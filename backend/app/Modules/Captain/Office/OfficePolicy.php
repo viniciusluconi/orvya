@@ -37,17 +37,24 @@ class OfficePolicy
 
     public const FALLBACK = 'fallback';
 
+    /**
+     * Só a triagem automática das publicações (a análise de cada publicação que chega), separada da Padrão para escolher
+     * um modelo próprio a ela. Sem configuração, segue a Padrão ({@see route()}).
+     */
+    public const PUBLICATIONS = 'publications';
+
     /** Rotas na ordem das telas; a Reserva pode ficar desligada. */
-    public const ROUTES = [self::STANDARD, self::STRONG, self::LIGHT, self::FALLBACK];
+    public const ROUTES = [self::STANDARD, self::STRONG, self::LIGHT, self::PUBLICATIONS, self::FALLBACK];
 
     /** Nome da rota guardado em CaptainUsage.route. */
-    public const ROUTE_CODE = [self::STANDARD => 'STANDARD', self::STRONG => 'STRONG', self::LIGHT => 'LIGHT', self::FALLBACK => 'FALLBACK'];
+    public const ROUTE_CODE = [self::STANDARD => 'STANDARD', self::STRONG => 'STRONG', self::LIGHT => 'LIGHT', self::PUBLICATIONS => 'PUBLICATIONS', self::FALLBACK => 'FALLBACK'];
 
     /** @var array<string, array{model: string, effort: string|null}> */
     public const DEFAULT_ROUTES = [
         self::STANDARD => ['model' => 'claude-sonnet-5-5', 'effort' => 'medium'],
         self::STRONG => ['model' => 'claude-opus-5-5', 'effort' => 'high'],
         self::LIGHT => ['model' => 'claude-haiku-5-5', 'effort' => 'low'],
+        self::PUBLICATIONS => ['model' => 'claude-sonnet-5-5', 'effort' => 'medium'],
         self::FALLBACK => ['model' => 'claude-sonnet-5-5', 'effort' => 'high'],
     ];
 
@@ -104,6 +111,10 @@ class OfficePolicy
         $routes = is_array($this->raw()['routes'] ?? null) ? $this->raw()['routes'] : [];
         if ($name === self::FALLBACK && array_key_exists($name, $routes) && $routes[$name] === null) {
             return null;
+        }
+        // Publicações sem modelo escolhido seguem a Padrão (o que era antes de a rota existir).
+        if ($name === self::PUBLICATIONS && ! is_array($routes[$name] ?? null)) {
+            return $this->route(self::STANDARD);
         }
         $r = is_array($routes[$name] ?? null) ? $routes[$name] : [];
         $default = self::DEFAULT_ROUTES[$name] ?? self::DEFAULT_ROUTES[self::STANDARD];

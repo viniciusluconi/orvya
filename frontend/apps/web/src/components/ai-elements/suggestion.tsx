@@ -1,50 +1,48 @@
 'use client';
 
 /*
- * AI Elements › Suggestion (registry.ai-sdk.dev/suggestion.json): as sugestões de pergunta numa linha que rola de lado.
+ * AI Elements › Suggestion (registry.ai-sdk.dev/suggestion.json): as sugestões de pergunta em pílulas que quebram linha,
+ * centralizadas, no desenho da imagem de referência do dono (11/12/2026).
  */
 import type { ComponentProps } from 'react';
-import { Button } from '@orvya/ui/shadcn/button';
-import { ScrollArea, ScrollBar } from '@orvya/ui/shadcn/scroll-area';
 import { cn } from '@orvya/ui/lib/utils';
 
-export type SuggestionsProps = ComponentProps<typeof ScrollArea>;
+export type SuggestionsProps = ComponentProps<'div'>;
 
+/** Pílulas em linhas, centralizadas, com 8 px entre elas nos dois sentidos. */
 export const Suggestions = ({ className, children, ...props }: SuggestionsProps) => (
-  <ScrollArea className="w-full overflow-x-auto whitespace-nowrap" {...props}>
-    <div className={cn('flex w-max flex-nowrap items-center gap-2', className)}>{children}</div>
-    <ScrollBar className="hidden" orientation="horizontal" />
-  </ScrollArea>
+  <div className={cn('flex w-full flex-wrap items-center justify-center gap-2', className)} {...props}>
+    {children}
+  </div>
 );
 
-export type SuggestionProps = Omit<ComponentProps<typeof Button>, 'onClick'> & {
+export type SuggestionProps = Omit<ComponentProps<'button'>, 'onClick'> & {
   suggestion: string;
   onClick?: (suggestion: string) => void;
 };
 
-export const Suggestion = ({
-  suggestion,
-  onClick,
-  className,
-  variant = 'outline',
-  size = 'sm',
-  children,
-  ...props
-}: SuggestionProps) => {
-  const handleClick = () => {
-    onClick?.(suggestion);
-  };
-
-  return (
-    <Button
-      className={cn('cursor-pointer rounded-full px-4', className)}
-      onClick={handleClick}
-      size={size}
-      type="button"
-      variant={variant}
-      {...props}
-    >
-      {children || suggestion}
-    </Button>
-  );
-};
+/*
+ * Pílula da imagem de referência: 30 px de altura, borda #CED5DE e texto #283C4E (os dois saem do azul-escuro da marca,
+ * --identity-primary-dark-soft, misturado ao fundo e a um cinza), 12 px (pedido do dono), 12 px de respiro e sombra curta
+ * embaixo. No hover, um roxo claro (10% do violeta do Captain sobre o fundo); no tema escuro, a borda e o texto do tema.
+ * É um <button> simples, e não o Button do shadcn: o chatwoot.css (fora das camadas) pinta todo botão outline de cinza
+ * sem borda e venceria estas classes.
+ */
+export const Suggestion = ({ suggestion, onClick, className, children, ...props }: SuggestionProps) => (
+  <button
+    type="button"
+    className={cn(
+      'inline-flex h-[30px] shrink-0 cursor-pointer items-center justify-center rounded-full border whitespace-nowrap',
+      'border-[color:color-mix(in_srgb,var(--identity-primary-dark-soft)_20%,var(--background))] bg-background px-3',
+      'text-[12px] leading-none font-normal text-[color:color-mix(in_srgb,var(--identity-primary-dark-soft)_47.5%,var(--identity-navy-subtle))]',
+      'shadow-[0_1px_3px_color-mix(in_srgb,var(--foreground)_8%,transparent)] transition-colors select-none',
+      'hover:bg-[color:color-mix(in_srgb,var(--identity-captain-violet)_10%,var(--background))] disabled:pointer-events-none disabled:opacity-50',
+      'dark:border-border dark:text-foreground',
+      className,
+    )}
+    onClick={() => onClick?.(suggestion)}
+    {...props}
+  >
+    {children || suggestion}
+  </button>
+);

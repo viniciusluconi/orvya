@@ -202,15 +202,11 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
   expect(await screen.findByRole('heading', { name: 'Comece a usar o Captain, Ana' })).toBeTruthy();
   const suggestions = screen.getByRole('list', { name: 'Sugestões' });
   expect(within(suggestions).getByText('Minha semana')).toBeTruthy();
-  // As conversas guardadas não ficam à vista: abrem num modal, pela lupa do cabeçalho.
+  // As conversas guardadas não ficam à vista: abrem na lista suspensa do botão flutuante abaixo do logo.
   expect(screen.queryByText('Suas conversas com o Captain aparecem aqui. Só você as vê.')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Buscar nas conversas' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
   expect(screen.getByText('Suas conversas com o Captain aparecem aqui. Só você as vê.')).toBeTruthy();
-  fireEvent.click(
-    within(screen.getByRole('dialog', { name: 'Conversas guardadas' })).getByRole('button', {
-      name: 'Fechar',
-    }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
 
   const box = screen.getByLabelText('Mensagem para o Captain');
   fireEvent.change(box, { target: { value: 'Quais prazos vencem nesta semana?' } });
@@ -232,13 +228,9 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
   expect(screen.getByLabelText('Mensagem para o Captain')).toBe(box);
   await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain/c9'));
   expect(screen.getByText(/^Quais prazos vencem nesta semana\?$/, { selector: 'header p' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Buscar nas conversas' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
   expect(await screen.findByRole('link', { name: 'Quais prazos vencem nesta semana?' })).toBeTruthy();
-  fireEvent.click(
-    within(screen.getByRole('dialog', { name: 'Conversas guardadas' })).getByRole('button', {
-      name: 'Fechar',
-    }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
 
   fireEvent.click(screen.getByRole('button', { name: 'Consultando os prazos' }));
   expect(screen.getByText(/2 resultados/)).toBeTruthy();
@@ -299,7 +291,7 @@ it('abre a conversa guardada, salva a minuta nos documentos, refaz a última res
   expect(screen.getByText(/^Contrato de honorários$/, { selector: 'header p' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Silva x Banco' }).getAttribute('href')).toBe('/app/matters/m1');
   expect(screen.getByText('/Redigir minuta')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Buscar nas conversas' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
   const history = screen.getByRole('navigation', { name: 'Histórico de conversas' });
   expect(within(history).getByRole('region', { name: 'Fixadas' })).toBeTruthy();
   expect(
@@ -307,11 +299,7 @@ it('abre a conversa guardada, salva a minuta nos documentos, refaz a última res
       .getByRole('link', { name: 'Contrato de honorários' })
       .getAttribute('aria-current'),
   ).toBe('page');
-  fireEvent.click(
-    within(screen.getByRole('dialog', { name: 'Conversas guardadas' })).getByRole('button', {
-      name: 'Fechar',
-    }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
 
   fireEvent.click(screen.getByRole('button', { name: 'Salvar nos documentos' }));
   await waitFor(() =>
@@ -377,7 +365,7 @@ it('renomeia a conversa aberta pela lista ou pelo cabeçalho, com um campo só e
   expect(await screen.findByText('Oi.')).toBeTruthy();
 
   // Pela lista: a conversa aberta também está no cabeçalho, mas só a lista vira campo (dois campos disputavam o foco).
-  fireEvent.click(screen.getByRole('button', { name: 'Buscar nas conversas' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Opções da conversa Contrato de honorários' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Renomear' }));
   const field = await screen.findByRole('textbox', { name: 'Nome da conversa' });
@@ -391,12 +379,8 @@ it('renomeia a conversa aberta pela lista ou pelo cabeçalho, com um campo só e
   await waitFor(() =>
     expect(patch).toHaveBeenCalledWith('/captain/chats/c1', { title: 'Honorários do contrato novo' }),
   );
-  // O nome novo aparece no cabeçalho ao fechar o modal.
-  fireEvent.click(
-    within(screen.getByRole('dialog', { name: 'Conversas guardadas' })).getByRole('button', {
-      name: 'Fechar',
-    }),
-  );
+  // O nome novo aparece no cabeçalho ao fechar a lista.
+  fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
   expect(await screen.findByText(/^Honorários do contrato novo$/, { selector: 'header p' })).toBeTruthy();
 
   // Pelo cabeçalho: o campo fica no lugar do título e o Escape desiste sem gravar.

@@ -18,7 +18,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { Badge, StatusDot, type StatusTone } from './Chips';
+import { Counter, StatusDot, type StatusTone } from './Chips';
 import { IconButton } from './Button';
 import { RouteLink } from './RouteLink';
 import {
@@ -109,10 +109,12 @@ export function TabContent<K extends string>({
         </span>
       )}
       {sidebar ? <span className="min-w-0 flex-1 truncate">{item.label}</span> : item.label}
-      {sidebar && item.count !== undefined && (
-        <Badge data-slot="tab-count" aria-hidden className="tabular-nums">
-          {item.count.toLocaleString('pt-BR')}
-        </Badge>
+      {/* No menu secundário, o mesmo contador do menu principal (ShellNavCount): o Counter neutro, até "99+" e sem o
+          zero (11/12/2026; antes, o Badge com o número inteiro, inclusive o zero). */}
+      {sidebar && !!item.count && (
+        <span data-slot="tab-count" aria-hidden className="ml-auto flex shrink-0">
+          <Counter value={item.count} tone="neutral" />
+        </span>
       )}
       {!sidebar && !!item.count && (
         <span data-slot="tab-count" aria-hidden className="orvya-tab-count tabular-nums">

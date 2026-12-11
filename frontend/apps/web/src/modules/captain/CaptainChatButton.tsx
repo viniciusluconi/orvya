@@ -35,13 +35,15 @@ export function CaptainChatLink({
     <Link
       to={CAPTAIN_CHAT_PATH}
       state={{ captain: prefill }}
+      // O desenho do "Experimente o Captain" do menu lateral (a marca, o nome em degradê com brilho no hover e o rastro
+      // que contorna o item), na altura compacta dos botões (11/12/2026; antes, um link azul com o ícone de conversa).
       className={cn(
-        'captain-link inline-flex items-center gap-1.5 self-start rounded-md px-1.5 py-1 text-sm font-medium no-underline',
+        'captain-nav-item relative inline-flex h-(--control-h-sm) items-center gap-2 self-start rounded-md px-2.5 text-sm no-underline',
         className,
       )}
     >
-      <Icon name="comment-dot" size="sm" aria-hidden />
-      {children}
+      <Icon name="captain" className="captain-mark" aria-hidden />
+      <span className="captain-text captain-shine">{children}</span>
     </Link>
   );
 }

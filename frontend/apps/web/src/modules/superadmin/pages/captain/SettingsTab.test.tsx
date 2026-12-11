@@ -35,6 +35,7 @@ const POLICY: OfficePolicyView = {
     standard: { model: 'claude-sonnet-5-5', effort: 'medium' },
     strong: { model: 'claude-opus-5-5', effort: 'high' },
     light: { model: 'claude-haiku-5-5', effort: 'low' },
+    publications: { model: 'claude-sonnet-5-5', effort: 'medium' },
     fallback: { model: 'claude-sonnet-5-5', effort: 'high' },
   },
   prices: {
@@ -147,7 +148,7 @@ it('salva as rotas, os créditos e os preços sem mexer nos planos', async () =>
 it('mostra quantos créditos gasta uma pergunta típica em cada rota', async () => {
   open();
   // Padrão (Sonnet 5.5): 20 mil lidos do cache, 3 mil de entrada e 1.500 de saída = US$ 0,023 → 1,64 crédito.
-  // Padrão e Reserva no Sonnet; o Forte, no Opus 5.5, fica em 3,2.
-  expect(await screen.findAllByText('Pergunta típica: cerca de 1,6 créditos.')).toHaveLength(2);
+  // Padrão, Publicações e Reserva no Sonnet; o Forte, no Opus 5.5, fica em 3,2.
+  expect(await screen.findAllByText('Pergunta típica: cerca de 1,6 créditos.')).toHaveLength(3);
   expect(screen.getByText('Pergunta típica: cerca de 3,2 créditos.')).toBeTruthy();
 });

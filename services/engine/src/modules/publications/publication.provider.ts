@@ -11,6 +11,8 @@ export interface RawPublication {
   journal: string | null;
   content: string;
   cnjNumber: string | null;
+  /** Tipo da comunicação no DJEN ("Intimação", "Citação", "Edital"…); separa as abas Intimação e Publicação da lista. */
+  communicationType?: string | null;
   externalId?: string | null;
 }
 

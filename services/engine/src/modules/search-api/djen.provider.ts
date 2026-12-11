@@ -67,6 +67,7 @@ export class DjenPublicationProvider implements PublicationProvider {
                 journal: p.court,
                 content: p.text,
                 cnjNumber: p.processNumber,
+                communicationType: p.communicationType,
                 externalId: String(p.id),
               });
         },

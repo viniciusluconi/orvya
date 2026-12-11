@@ -21,7 +21,7 @@ class PublicationsController extends Controller
 
     public function counts()
     {
-        return $this->svc->counts();
+        return $this->svc->counts($this->query(Schemas::publicationCountsQuery()));
     }
 
     public function import()

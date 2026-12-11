@@ -170,9 +170,12 @@ class PublicationsService
         return PublicationLink::linkPublicationsToMatters($tenantId ?? Ctx::tenantId());
     }
 
-    public function counts(): array
+    /**
+     * @param  array{kind?: string}  $q
+     */
+    public function counts(array $q = []): array
     {
-        $c = Publication::query()->select('status', Database::raw('count(*) as n'))->groupBy('status')->pluck('n', 'status')->all();
+        $c = self::ofKind(Publication::query(), $q['kind'] ?? 'ALL')->select('status', Database::raw('count(*) as n'))->groupBy('status')->pluck('n', 'status')->all();
         $searches = PublicationSearch::query()->count();
 
         return ['RECEIVED' => (int) ($c['RECEIVED'] ?? 0), 'ASSIGNED' => (int) ($c['ASSIGNED'] ?? 0), 'REJECTED' => (int) ($c['REJECTED'] ?? 0), 'searches' => $searches];
@@ -181,12 +184,12 @@ class PublicationsService
     /**
      * Situação, período e busca da lista; a navegação da página da publicação usa os mesmos filtros.
      *
-     * @param  array{status: string, period: string, q?: string|null}  $q
+     * @param  array{status: string, period: string, kind?: string, q?: string|null}  $q
      * @return Builder<Publication>
      */
     private function filtered(array $q): Builder
     {
-        $query = Publication::query()->where('status', $q['status']);
+        $query = self::ofKind(Publication::query()->where('status', $q['status']), $q['kind'] ?? 'ALL');
         if (isset(self::PERIOD_DAYS[$q['period']])) {
             $query->where('publishedAt', '>=', Carbon::now()->subDays(self::PERIOD_DAYS[$q['period']]));
         }
@@ -202,6 +205,22 @@ class PublicationsService
         }
 
         return $query;
+    }
+
+    /**
+     * Abas da lista: intimações (o tipo da comunicação do DJEN começa com "Intimação") e as demais publicações, inclusive
+     * as sem tipo (importadas ou capturadas antes de o tipo ser gravado e que o texto não indicou como intimação).
+     *
+     * @param  Builder<Publication>  $query
+     * @return Builder<Publication>
+     */
+    private static function ofKind(Builder $query, string $kind): Builder
+    {
+        return match ($kind) {
+            'INTIMATION' => $query->where('communicationType', 'ilike', 'intima%'),
+            'PUBLICATION' => $query->where(static fn ($w) => $w->whereNull('communicationType')->orWhere('communicationType', 'not ilike', 'intima%')),
+            default => $query,
+        };
     }
 
     public function list(array $q): array
@@ -256,7 +275,7 @@ class PublicationsService
      * Anterior e próxima na lista de onde a página foi aberta, na ordem dela (mais recente primeiro). A publicação tratada
      * ali deixa a lista, mas continua sendo a referência: a próxima é a seguinte a ela, e a posição fica nula.
      *
-     * @param  array{status: string, period: string, q?: string|null}  $q
+     * @param  array{status: string, period: string, kind?: string, q?: string|null}  $q
      * @return array{previousId: string|null, nextId: string|null, position: int|null, total: int}
      */
     public function neighbors(string $id, array $q): array

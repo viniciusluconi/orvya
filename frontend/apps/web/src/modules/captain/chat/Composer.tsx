@@ -11,7 +11,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { Icon, useToast } from '@orvya/ui';
+import { Icon, Tooltip, useToast } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { DropdownMenuSeparator } from '@orvya/ui/shadcn/dropdown-menu';
 import { cn } from '@orvya/ui/lib/utils';
@@ -887,36 +887,40 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
               )}
             </PromptInputActionMenuContent>
           </PromptInputActionMenu>
-          {/* Análise profunda: liga para a próxima mensagem e desliga depois do envio. Botão próprio (não o Button do
-              app, que tira o ícone dos botões com texto). */}
-          <button
-            type="button"
-            aria-pressed={deep}
-            disabled={!usable}
-            title={
+        </PromptInputTools>
+        <div
+          data-composer-area="submit"
+          className={cn('flex items-center gap-1 px-1.5', expanded ? 'h-9' : hero ? 'h-11' : 'h-10')}
+        >
+          {/* Análise profunda: liga para a próxima mensagem e desliga depois do envio. Fica à direita, logo antes do
+              enviar (11/12/2026). Botão próprio (não o Button do app, que tira o ícone dos botões com texto); a dica vai no Tooltip do app,
+              não no title nativo do navegador. */}
+          <Tooltip
+            content={
               deep
                 ? 'A próxima resposta vai ser mais cuidadosa. Clique para desligar.'
                 : 'Resposta mais cuidadosa, para casos que pedem análise detalhada.'
             }
-            onClick={() => {
-              setDeep((v) => !v);
-              input.current?.focus({ preventScroll: true });
-            }}
-            className={cn(
-              'ml-1 inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-xs whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-              deep
-                ? 'captain-chip font-medium'
-                : 'border-transparent bg-transparent text-muted-foreground enabled:hover:bg-secondary enabled:hover:text-foreground',
-            )}
           >
-            <Icon name="layer-group" className="size-3.5" aria-hidden />
-            Análise profunda
-          </button>
-        </PromptInputTools>
-        <div
-          data-composer-area="submit"
-          className={cn('flex items-center px-1.5', expanded ? 'h-9' : hero ? 'h-11' : 'h-10')}
-        >
+            <button
+              type="button"
+              aria-pressed={deep}
+              disabled={!usable}
+              onClick={() => {
+                setDeep((v) => !v);
+                input.current?.focus({ preventScroll: true });
+              }}
+              className={cn(
+                'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-xs whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                deep
+                  ? 'captain-chip font-medium'
+                  : 'border-transparent bg-transparent text-muted-foreground enabled:hover:bg-secondary enabled:hover:text-foreground',
+              )}
+            >
+              <Icon name="layer-group" className="size-3.5" aria-hidden />
+              Análise profunda
+            </button>
+          </Tooltip>
           {/* Neutro, com o ícone no cinza escuro do texto (o tamanho de ícone do InputGroup o deixaria no cinza claro). */}
           <PromptInputSubmit
             status={busy ? 'streaming' : 'ready'}

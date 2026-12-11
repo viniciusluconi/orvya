@@ -304,7 +304,7 @@ function AnswersCard() {
     { value: '', label: 'Padrão do modelo' },
     ...draft.efforts.map((e) => ({ value: e, label: EFFORT_LABEL[e] ?? e })),
   ];
-  const routes: RouteName[] = ['standard', 'strong', 'light', 'fallback'];
+  const routes: RouteName[] = ['standard', 'strong', 'light', 'publications', 'fallback'];
   const saveButton = canWrite && (
     <Button loading={saving} onClick={() => void save()}>
       Salvar opções
@@ -322,71 +322,74 @@ function AnswersCard() {
             label="Captain ligado no app dos escritórios"
           />
           <div className="grid gap-3">
-            {routes.map((name) => {
-              const route = draft.routes[name];
-              const example = route
-                ? creditsFor(
-                    typicalCost(draft.prices[route.model] ?? draft.prices[draft.models[0]]),
-                    draft.credit,
-                    true,
-                  )
-                : null;
-              return (
-                <div
-                  key={name}
-                  className="grid items-end gap-3 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,1fr)_200px_200px]"
-                >
-                  <div className="min-w-0">
-                    <p className="m-0 flex items-center gap-2 text-sm font-medium">
-                      {ROUTE_LABEL[name]}
-                      {name === 'fallback' && (
-                        <Switch
-                          checked={route !== null}
-                          disabled={!canWrite}
-                          onChange={(v) =>
-                            setRoute(name, v ? { model: 'claude-sonnet-5-5', effort: 'high' } : null)
-                          }
-                          label={route ? 'Ligada' : 'Desligada'}
-                        />
+            {/* A rota Publicações só aparece quando o servidor a conhece (versões anteriores não a devolvem). */}
+            {routes
+              .filter((name) => name === 'fallback' || draft.routes[name] !== undefined)
+              .map((name) => {
+                const route = draft.routes[name];
+                const example = route
+                  ? creditsFor(
+                      typicalCost(draft.prices[route.model] ?? draft.prices[draft.models[0]]),
+                      draft.credit,
+                      true,
+                    )
+                  : null;
+                return (
+                  <div
+                    key={name}
+                    className="grid items-end gap-3 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,1fr)_200px_200px]"
+                  >
+                    <div className="min-w-0">
+                      <p className="m-0 flex items-center gap-2 text-sm font-medium">
+                        {ROUTE_LABEL[name]}
+                        {name === 'fallback' && (
+                          <Switch
+                            checked={route !== null}
+                            disabled={!canWrite}
+                            onChange={(v) =>
+                              setRoute(name, v ? { model: 'claude-sonnet-5-5', effort: 'high' } : null)
+                            }
+                            label={route ? 'Ligada' : 'Desligada'}
+                          />
+                        )}
+                      </p>
+                      <p className="m-0 text-xs text-muted-foreground">{ROUTE_HINT[name]}</p>
+                      {example !== null && name !== 'light' && (
+                        <p className="m-0 mt-1 text-xs text-muted-foreground">
+                          Pergunta típica: cerca de {formatCredits(example)}{' '}
+                          {example === 1 ? 'crédito' : 'créditos'}.
+                        </p>
                       )}
-                    </p>
-                    <p className="m-0 text-xs text-muted-foreground">{ROUTE_HINT[name]}</p>
-                    {example !== null && name !== 'light' && (
-                      <p className="m-0 mt-1 text-xs text-muted-foreground">
-                        Pergunta típica: cerca de {formatCredits(example)}{' '}
-                        {example === 1 ? 'crédito' : 'créditos'}.
+                    </div>
+                    {route ? (
+                      <>
+                        <Field label="Modelo" htmlFor={`captain-${name}-model`}>
+                          <Select
+                            id={`captain-${name}-model`}
+                            disabled={!canWrite}
+                            value={route.model}
+                            onChange={(e) => setRoute(name, { ...route, model: e.target.value })}
+                            options={modelOptions}
+                          />
+                        </Field>
+                        <Field label="Inteligência" htmlFor={`captain-${name}-effort`}>
+                          <Select
+                            id={`captain-${name}-effort`}
+                            disabled={!canWrite}
+                            value={route.effort ?? ''}
+                            onChange={(e) => setRoute(name, { ...route, effort: e.target.value || null })}
+                            options={effortOptions}
+                          />
+                        </Field>
+                      </>
+                    ) : (
+                      <p className="m-0 text-xs text-muted-foreground sm:col-span-2">
+                        Sem reserva: se o Forte falhar, a pessoa vê o aviso de erro e pode tentar de novo.
                       </p>
                     )}
                   </div>
-                  {route ? (
-                    <>
-                      <Field label="Modelo" htmlFor={`captain-${name}-model`}>
-                        <Select
-                          id={`captain-${name}-model`}
-                          disabled={!canWrite}
-                          value={route.model}
-                          onChange={(e) => setRoute(name, { ...route, model: e.target.value })}
-                          options={modelOptions}
-                        />
-                      </Field>
-                      <Field label="Inteligência" htmlFor={`captain-${name}-effort`}>
-                        <Select
-                          id={`captain-${name}-effort`}
-                          disabled={!canWrite}
-                          value={route.effort ?? ''}
-                          onChange={(e) => setRoute(name, { ...route, effort: e.target.value || null })}
-                          options={effortOptions}
-                        />
-                      </Field>
-                    </>
-                  ) : (
-                    <p className="m-0 text-xs text-muted-foreground sm:col-span-2">
-                      Sem reserva: se o Forte falhar, a pessoa vê o aviso de erro e pode tentar de novo.
-                    </p>
-                  )}
-                </div>
-              );
-            })}
+                );
+              })}
           </div>
           <p className="m-0 text-xs text-muted-foreground">
             Inteligência: quanto o Captain pensa antes de responder. Mais inteligência, respostas mais

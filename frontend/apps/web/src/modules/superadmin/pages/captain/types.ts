@@ -10,7 +10,7 @@ export interface CaptainSettingsView {
   lastErrorAt: string | null;
 }
 
-export type RouteName = 'standard' | 'strong' | 'light' | 'fallback';
+export type RouteName = 'standard' | 'strong' | 'light' | 'publications' | 'fallback';
 
 /** Modelo e inteligência de uma rota; `effort` nulo usa o padrão do modelo. */
 export interface RouteConfig {
@@ -67,6 +67,7 @@ export const ROUTE_LABEL: Record<RouteName, string> = {
   standard: 'Padrão',
   strong: 'Forte',
   light: 'Leve',
+  publications: 'Publicações',
   fallback: 'Reserva',
 };
 
@@ -75,6 +76,8 @@ export const ROUTE_HINT: Record<RouteName, string> = {
   standard: 'As perguntas do dia a dia, quando a checagem do Leve diz que ele dá conta.',
   strong: 'Análise profunda, minutas, audiências, resumos de processo, peças e, na dúvida, o resto.',
   light: 'Tarefas curtas: o título da conversa e a checagem que escolhe entre Padrão e Forte.',
+  publications:
+    'Só a análise automática das publicações que chegam. Enquanto não for salva, segue o modelo da Padrão.',
   fallback: 'Responde no lugar do Forte quando ele falha antes de mandar qualquer texto.',
 };
 

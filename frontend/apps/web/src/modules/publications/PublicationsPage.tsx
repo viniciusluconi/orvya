@@ -17,6 +17,8 @@ import {
   FilterButton,
   FilterChips,
   IconButton,
+  SecondarySidebar,
+  type IconName,
   PageHeader,
   Pagination,
   Skeleton,
@@ -26,6 +28,7 @@ import {
   useToast,
   type FilterGroup,
 } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { collectCursorResults } from '@/lib/bulkSelection';
@@ -33,13 +36,27 @@ import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { useMe, usePerms } from '@/lib/auth';
 import { date, dateTime } from '@/lib/format';
 import { BulkPublicationActivities } from './BulkPublicationActivities';
+import { AssignModal } from './AssignModal';
 import { ImportModal } from './ImportModal';
+import { useAutoLinkMatter } from './autoLinkMatter';
 import { publicationText } from './publicationText';
 import { CaptainMark } from '@/modules/captain/icons';
-import { LEVEL_LABEL, usePublicationTriage, type PublicationTriageItem } from '@/modules/captain/api';
+import { usePublicationTriage, type PublicationTriageItem } from '@/modules/captain/api';
 import type { Publication, PublicationCounts } from './types';
 
 type Status = 'RECEIVED' | 'ASSIGNED' | 'REJECTED';
+/** Abas da lista: intimações e as demais publicações (pelo tipo da comunicação do DJEN). */
+type Kind = 'INTIMATION' | 'PUBLICATION';
+const KINDS: { key: Kind; label: string }[] = [
+  { key: 'INTIMATION', label: 'Intimação' },
+  { key: 'PUBLICATION', label: 'Publicação' },
+];
+/** Situações na barra lateral secundária (antes, as abas da lista). */
+const STATUSES: { key: Status; label: string; icon: IconName }[] = [
+  { key: 'RECEIVED', label: 'Recebidas', icon: 'inbox' },
+  { key: 'ASSIGNED', label: 'Concluídas', icon: 'check-circle' },
+  { key: 'REJECTED', label: 'Dispensadas', icon: 'archive' },
+];
 type Action = 'discard' | 'restore' | 'complete' | 'exclude';
 type PublicationsPage = { items: Publication[]; nextCursor: string | null; total: number };
 /** Ação em lote: texto em andamento e resultado (singular, plural). */
@@ -80,6 +97,9 @@ export default function PublicationsPage() {
   const [status, setStatus] = useUrlState<Status>('status', 'RECEIVED', (value): value is Status =>
     ['RECEIVED', 'ASSIGNED', 'REJECTED'].includes(value),
   );
+  const [kind, setKind] = useUrlState<Kind>('kind', 'INTIMATION', (value): value is Kind =>
+    ['INTIMATION', 'PUBLICATION'].includes(value),
+  );
   const [term, setTerm] = useUrlState('q', '');
   const [period, setPeriod] = useUrlState('period', 'all', (value): value is string =>
     PERIODS.some((period) => period.value === value),
@@ -88,25 +108,34 @@ export default function PublicationsPage() {
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [activitiesQueue, setActivitiesQueue] = useState<string[]>([]);
+  // "Atividade sugerida": a publicação aberta no Adicionar atividades com o prazo sugerido pelo Captain.
+  const [suggestedFor, setSuggestedFor] = useState<{
+    publication: Publication;
+    deadline: { title: string; dueDate: string };
+  } | null>(null);
   const canAccess = perms.can('publications.access');
   const noPlan = (me.plan?.limits.publicationNames ?? 0) === 0;
 
-  const counts = useQuery({
-    queryKey: ['publications', 'counts'],
+  // Contagens das duas abas: as recebidas de cada tipo vão no rótulo da aba; as do tipo aberto, na barra lateral.
+  const countsOf = (k: Kind) => ({
+    queryKey: ['publications', 'counts', k],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<PublicationCounts>('/publications/counts', undefined, { signal }),
+      api.get<PublicationCounts>('/publications/counts', { kind: k }, { signal }),
     enabled: canAccess,
   });
+  const intimationCounts = useQuery(countsOf('INTIMATION'));
+  const publicationCounts = useQuery(countsOf('PUBLICATION'));
+  const counts = kind === 'INTIMATION' ? intimationCounts : publicationCounts;
   const { query: list, pagination } = usePagedQuery({
-    queryKey: ['publications', 'list', status, term, period],
+    queryKey: ['publications', 'list', kind, status, term, period],
     queryFn: (page, signal) =>
-      api.get<PublicationsPage>('/publications', { status, q: term, period, ...page }, { signal }),
+      api.get<PublicationsPage>('/publications', { kind, status, q: term, period, ...page }, { signal }),
     enabled: canAccess,
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ['publications'] });
   // A página da publicação recebe a aba, a busca e o período da lista: a anterior e a próxima seguem a mesma lista.
   const publicationHref = (id: string) => {
-    const context = new URLSearchParams({ status });
+    const context = new URLSearchParams({ kind, status });
     if (term) context.set('q', term);
     if (period !== 'all') context.set('period', period);
     return `/app/publications/${id}?${context}`;
@@ -115,9 +144,9 @@ export default function PublicationsPage() {
   // Seleção múltipla como na lista de processos. Concluídas não aceitam mudança de situação, então ficam sem
   // seleção; trocar de aba ou de filtro limpa a seleção.
   const selectable = status !== 'ASSIGNED' && !perms.readOnly;
-  useEffect(() => setSelected([]), [status, term, period]);
+  useEffect(() => setSelected([]), [kind, status, term, period]);
   const allResults = useAllResultsSelection({
-    scope: [status, term, period],
+    scope: [kind, status, term, period],
     selected,
     onChange: setSelected,
     loadAll: (signal) =>
@@ -125,7 +154,7 @@ export default function PublicationsPage() {
         (cursor) =>
           api.get<PublicationsPage>(
             '/publications',
-            { status, q: term, period, cursor, limit: 100 },
+            { kind, status, q: term, period, cursor, limit: 100 },
             { signal },
           ),
         signal,
@@ -193,6 +222,24 @@ export default function PublicationsPage() {
       confirmLabel: 'Excluir do aplicativo',
       danger: true,
     });
+  // Ação de uma publicação, pelos botões do bloco: as mesmas confirmações e chamadas da ação em lote.
+  const runOne = async (id: string, action: Action) => {
+    if (action === 'discard' && !(await confirmDiscard(1))) return;
+    if (action === 'exclude' && !(await confirmNotOurs(1))) return;
+    const [running, one] = BULK_TEXT[action];
+    const toastId = toast.loading(`${running(1)}…`);
+    try {
+      await api.post(`/publications/${id}/${action}`);
+      toast.success(`Publicação ${one} com sucesso.`, { id: toastId });
+      setSelected((current) => current.filter((item) => item !== id));
+      refresh();
+    } catch (e) {
+      toast.error(errorMessage(e), { id: toastId });
+    }
+  };
+  // Buscar o processo nos tribunais e cadastrar exige criar registros (a mesma permissão do Monitor de buscas).
+  const canFindMatter = perms.can('records.create') && !perms.readOnly;
+  const autoLink = useAutoLinkMatter(refresh);
   const bulkActions = [
     ...(status === 'RECEIVED'
       ? [
@@ -228,11 +275,24 @@ export default function PublicationsPage() {
     );
 
   const c = counts.data;
-  const isEmpty = c && c.RECEIVED + c.ASSIGNED + c.REJECTED === 0;
+  const total = (x?: PublicationCounts) => (x ? x.RECEIVED + x.ASSIGNED + x.REJECTED : 0);
+  // Vazia só quando não há nada nos dois tipos: com intimações e sem publicações (ou o contrário), a aba vazia mostra
+  // o aviso dela.
+  const isEmpty =
+    !!intimationCounts.data &&
+    !!publicationCounts.data &&
+    total(intimationCounts.data) + total(publicationCounts.data) === 0;
   const items = list.data?.items ?? [];
   const pageIds = items.map((p) => p.id);
   const pageChecked = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
   const triage = usePublicationTriage(pageIds);
+  // "Atividade sugerida" só nas recebidas com prazo sugerido pelo Captain e para quem pode tratar.
+  const suggestionFor = (p: Publication) => {
+    const deadline = triage[p.id]?.deadline;
+    return !perms.readOnly && p.status === 'RECEIVED' && deadline
+      ? () => setSuggestedFor({ publication: p, deadline })
+      : undefined;
+  };
 
   return (
     <>
@@ -259,7 +319,7 @@ export default function PublicationsPage() {
           A captura automática é dos planos pagos. A importação continua disponível.
         </Banner>
       )}
-      {counts.isLoading ? (
+      {intimationCounts.isLoading || publicationCounts.isLoading ? (
         <Skeleton count={4} height={48} />
       ) : isEmpty ? (
         <EmptyState
@@ -277,116 +337,156 @@ export default function PublicationsPage() {
         />
       ) : (
         <div className="stack-sm">
-          <Tabs<Status>
+          {/* Abas do tipo da comunicação (11/12/2026), com as recebidas de cada uma; as situações (Recebidas,
+              Concluídas, Dispensadas), que eram as abas, ficam na barra lateral secundária. */}
+          <Tabs<Kind>
             idPrefix="tabs-publicationspage-1"
-            value={status}
-            onChange={setStatus}
-            ariaLabel="Situação das publicações"
-            items={(['RECEIVED', 'ASSIGNED', 'REJECTED'] as Status[]).map((k) => ({
-              key: k,
-              label: k === 'RECEIVED' ? 'Recebidas' : k === 'ASSIGNED' ? 'Concluídas' : 'Dispensadas',
+            value={kind}
+            onChange={setKind}
+            ariaLabel="Tipo das publicações"
+            items={KINDS.map(({ key, label }) => ({
+              key,
+              label,
+              count: (key === 'INTIMATION' ? intimationCounts : publicationCounts).data?.RECEIVED,
             }))}
           />
-          <TabPanel idPrefix="tabs-publicationspage-1" value={status}>
-            <Toolbar>
-              <FilterButton
-                title="Filtros das publicações"
+          <TabPanel idPrefix="tabs-publicationspage-1" value={kind}>
+            <SecondarySidebar<Status>
+              ariaLabel="Situação das publicações"
+              value={status}
+              onChange={setStatus}
+              items={STATUSES.map(({ key, label, icon }) => ({
+                key,
+                label,
+                icon: <Icon name={icon} />,
+                count: c?.[key],
+              }))}
+            >
+              <Toolbar>
+                <FilterButton
+                  title="Filtros das publicações"
+                  groups={PERIOD_GROUPS}
+                  value={{ period: period === 'all' ? '' : period }}
+                  onApply={(next) => setPeriod(next.period || 'all')}
+                />
+                {/* A busca vale ao parar de digitar, no Enter, ao sair do campo e ao limpar, como nas demais listagens. */}
+                <SearchBox inputLabel="Pesquisar publicações" value={term} onCommit={setTerm} />
+              </Toolbar>
+              <FilterChips
+                className="-mt-2 mb-2"
                 groups={PERIOD_GROUPS}
                 value={{ period: period === 'all' ? '' : period }}
-                onApply={(next) => setPeriod(next.period || 'all')}
+                onRemove={() => setPeriod('all')}
               />
-              {/* A busca vale ao parar de digitar, no Enter, ao sair do campo e ao limpar, como nas demais listagens. */}
-              <SearchBox inputLabel="Pesquisar publicações" value={term} onCommit={setTerm} />
-            </Toolbar>
-            <FilterChips
-              className="-mt-2 mb-2"
-              groups={PERIOD_GROUPS}
-              value={{ period: period === 'all' ? '' : period }}
-              onRemove={() => setPeriod('all')}
-            />
-            {list.isLoading ? (
-              <Skeleton count={3} height={120} />
-            ) : list.isError ? (
-              <ErrorCard
-                title="Não foi possível carregar as publicações."
-                error={list.error}
-                onRetry={() => list.refetch()}
-              />
-            ) : items.length === 0 ? (
-              term || period !== 'all' ? (
-                <EmptyState compact filtered title="Nenhuma publicação encontrada" />
-              ) : status === 'RECEIVED' ? (
-                <EmptyState
-                  compact
-                  illustration="alerts-ok"
-                  title="Tudo tratado por aqui!"
-                  description="Não há publicações aguardando tratamento."
+              {list.isLoading ? (
+                <Skeleton count={3} height={120} />
+              ) : list.isError ? (
+                <ErrorCard
+                  title="Não foi possível carregar as publicações."
+                  error={list.error}
+                  onRetry={() => list.refetch()}
                 />
+              ) : items.length === 0 ? (
+                term || period !== 'all' ? (
+                  <EmptyState compact filtered title="Nenhuma publicação encontrada" />
+                ) : status === 'RECEIVED' ? (
+                  <EmptyState
+                    compact
+                    illustration="alerts-ok"
+                    title="Tudo tratado por aqui!"
+                    description="Não há publicações aguardando tratamento."
+                  />
+                ) : (
+                  <EmptyState
+                    compact
+                    illustration="publications"
+                    title={`Nenhuma publicação ${status === 'ASSIGNED' ? 'concluída' : 'dispensada'}`}
+                  />
+                )
               ) : (
-                <EmptyState
-                  compact
-                  illustration="publications"
-                  title={`Nenhuma publicação ${status === 'ASSIGNED' ? 'concluída' : 'dispensada'}`}
-                />
-              )
-            ) : (
-              <>
-                {selectable && (
-                  <>
-                    <BulkBar
-                      count={selected.length}
-                      onClear={() => setSelected([])}
-                      total={list.data?.total}
-                      onSelectAll={allResults.selectAll}
-                      selectingAll={allResults.loading}
-                      disabled={bulkBusy || activitiesQueue.length > 0}
-                      actions={bulkActions}
-                    />
-                    <div className="flex items-center gap-3 px-2 py-2 text-sm text-muted-foreground">
-                      <Checkbox
-                        label="Selecionar todos desta página"
-                        checked={pageChecked}
-                        indeterminate={!pageChecked && pageIds.some((id) => selected.includes(id))}
-                        disabled={bulkBusy || allResults.loading}
-                        onCheckedChange={(checked) =>
-                          setSelected(
-                            checked === true
-                              ? [...new Set([...selected, ...pageIds])]
-                              : selected.filter((id) => !pageIds.includes(id)),
-                          )
-                        }
+                <>
+                  {selectable && (
+                    <>
+                      <BulkBar
+                        count={selected.length}
+                        onClear={() => setSelected([])}
+                        total={list.data?.total}
+                        onSelectAll={allResults.selectAll}
+                        selectingAll={allResults.loading}
+                        disabled={bulkBusy || activitiesQueue.length > 0}
+                        actions={bulkActions}
                       />
-                    </div>
-                  </>
-                )}
-                <ul aria-label="Publicações" className="list-frame m-0 min-w-0 list-none p-0">
-                  {items.map((p) => (
-                    <PublicationListItem
-                      key={p.id}
-                      p={p}
-                      triage={triage[p.id]}
-                      selection={
-                        selectable
-                          ? {
-                              checked: selected.includes(p.id),
-                              disabled: bulkBusy || allResults.loading,
-                              onChange: (checked) =>
-                                setSelected(
-                                  checked ? [...selected, p.id] : selected.filter((id) => id !== p.id),
-                                ),
-                            }
-                          : undefined
-                      }
-                      href={publicationHref(p.id)}
-                      onOpen={() => navigate(publicationHref(p.id), { state: { fromList: true } })}
-                    />
-                  ))}
-                </ul>
-                <Pagination {...pagination} />
-              </>
-            )}
+                      <div className="flex items-center gap-3 px-2 py-2 text-sm text-muted-foreground">
+                        <Checkbox
+                          label="Selecionar todos desta página"
+                          checked={pageChecked}
+                          indeterminate={!pageChecked && pageIds.some((id) => selected.includes(id))}
+                          disabled={bulkBusy || allResults.loading}
+                          onCheckedChange={(checked) =>
+                            setSelected(
+                              checked === true
+                                ? [...new Set([...selected, ...pageIds])]
+                                : selected.filter((id) => !pageIds.includes(id)),
+                            )
+                          }
+                        />
+                      </div>
+                    </>
+                  )}
+                  {/* Cada publicação num bloco próprio (11/12/2026; antes, linhas num quadro só). */}
+                  <ul aria-label="Publicações" className="m-0 flex min-w-0 list-none flex-col gap-3 p-0">
+                    {items.map((p) => (
+                      <PublicationListItem
+                        key={p.id}
+                        p={p}
+                        triage={triage[p.id]}
+                        selection={
+                          selectable
+                            ? {
+                                checked: selected.includes(p.id),
+                                disabled: bulkBusy || allResults.loading,
+                                onChange: (checked) =>
+                                  setSelected(
+                                    checked ? [...selected, p.id] : selected.filter((id) => id !== p.id),
+                                  ),
+                              }
+                            : undefined
+                        }
+                        href={publicationHref(p.id)}
+                        onOpen={() => navigate(publicationHref(p.id), { state: { fromList: true } })}
+                        onAction={perms.readOnly ? undefined : (action) => runOne(p.id, action)}
+                        onFindMatter={canFindMatter && p.cnjNumber ? () => autoLink.start(p) : undefined}
+                        onSuggested={suggestionFor(p)}
+                        findingMatter={autoLink.running === p.id}
+                        findBusy={!!autoLink.running}
+                      />
+                    ))}
+                  </ul>
+                  <Pagination {...pagination} />
+                </>
+              )}
+            </SecondarySidebar>
           </TabPanel>
         </div>
+      )}
+      {suggestedFor && (
+        <AssignModal
+          publication={suggestedFor.publication}
+          title="Atividade sugerida"
+          captainSuggestions={[
+            {
+              type: 'DEADLINE',
+              title: suggestedFor.deadline.title,
+              dueDate: suggestedFor.deadline.dueDate,
+              reason: 'Sugerida pelo Captain.',
+            },
+          ]}
+          onClose={() => setSuggestedFor(null)}
+          onDone={() => {
+            setSuggestedFor(null);
+            refresh();
+          }}
+        />
       )}
       {activitiesQueue.length > 0 && (
         <BulkPublicationActivities
@@ -412,14 +512,17 @@ export default function PublicationsPage() {
   );
 }
 
-const URGENCY_TONE = { ALTA: 'danger', MEDIA: 'warning', BAIXA: 'neutral' } as const;
-
 function PublicationListItem({
   p,
   triage,
   selection,
   href,
   onOpen,
+  onAction,
+  onFindMatter,
+  onSuggested,
+  findingMatter,
+  findBusy,
 }: {
   p: Publication;
   /** Triagem do Captain (automática ou do botão), quando houver. */
@@ -429,22 +532,54 @@ function PublicationListItem({
   href: string;
   /** Abre a página da publicação. */
   onOpen: () => void;
+  /** Concluir, dispensar, restaurar ou excluir esta publicação (sem ele, só leitura). */
+  onAction?: (action: Action) => Promise<void>;
+  /** Busca o processo nos tribunais pelo número, cadastra e vincula (sem processo vinculado nem sugerido). */
+  onFindMatter?: () => void;
+  /** Abre o Adicionar atividades com o prazo sugerido pelo Captain (só quando há sugestão). */
+  onSuggested?: () => void;
+  findingMatter: boolean;
+  findBusy: boolean;
 }) {
   const content = useMemo(() => publicationText(p.content), [p.content]);
+  const [busy, setBusy] = useState<Action | null>(null);
   const processNumber = p.cnjFormatted || p.cnjNumber;
-  const matter = p.matter ?? p.matterSuggestion;
   const long = content.length > 420;
-  // Clicar na linha abre a página da publicação. Ficam de fora os controles e links (cada um com a sua ação), os menus
-  // e diálogos abertos pela linha (em portal, fora do elemento) e o clique que só terminou de selecionar um trecho para copiar. O teclado usa o link "Abrir publicação".
+  const unlinked = !p.matter && !p.matterSuggestion && p.status !== 'ASSIGNED';
+  const act = (action: Action) => async () => {
+    if (!onAction || busy) return;
+    setBusy(action);
+    try {
+      await onAction(action);
+    } finally {
+      setBusy(null);
+    }
+  };
+  // Clicar no bloco abre a página da publicação. Ficam de fora os controles (cada um com a sua ação), os menus e
+  // diálogos abertos pelo bloco (em portal, fora do elemento) e o clique que só terminou de selecionar um trecho para
+  // copiar. O teclado usa o link "Abrir publicação".
   const openFromRow = (event: MouseEvent<HTMLLIElement>) => {
     const target = event.target as Element;
     if (!event.currentTarget.contains(target) || target.closest(ROW_CONTROLS)) return;
     if (window.getSelection()?.toString()) return;
     onOpen();
   };
+  const actions: { action: Action; label: string; danger?: boolean; primary?: boolean }[] =
+    p.status === 'RECEIVED'
+      ? [
+          { action: 'complete', label: 'Concluir', primary: true },
+          { action: 'discard', label: 'Dispensar' },
+          { action: 'exclude', label: 'Não é do escritório', danger: true },
+        ]
+      : p.status === 'REJECTED'
+        ? [
+            { action: 'restore', label: 'Restaurar' },
+            { action: 'exclude', label: 'Não é do escritório', danger: true },
+          ]
+        : [];
   return (
     <li
-      className="group/row flex min-w-0 cursor-pointer items-start gap-3 border-b border-border px-[var(--size-list-inset)] py-2.5 hover:bg-list-hover"
+      className="group/row flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-[0_1px_3px_color-mix(in_srgb,var(--foreground)_8%,transparent)]"
       onClick={openFromRow}
     >
       {selection && (
@@ -456,36 +591,28 @@ function PublicationListItem({
           onCheckedChange={(checked) => selection.onChange(checked === true)}
         />
       )}
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex min-h-(--control-h-sm) flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        {/* A seta fica sempre no canto de cima, à direita, mesmo quando o título do processo quebra a linha. */}
+        <div className="flex min-h-(--control-h-sm) items-start justify-between gap-3">
+          <div className="flex min-h-(--control-h-sm) min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
             <time dateTime={p.publishedAt} className="font-normal tabular-nums">
               {date(p.publishedAt)}
             </time>
             {p.journal && <span className="muted">{p.journal}</span>}
-            {processNumber && (
-              <span className="font-normal tabular-nums">
-                {matter ? (
-                  <Link
-                    className="text-primary-text hover:underline focus-visible:underline"
-                    to={`/app/matters/${matter.id}`}
-                  >
-                    {/* Vinculada: o título completo do processo; só sugerida (mesmo número), o número. */}
-                    {p.matter
-                      ? [`Ficha ${p.matter.recordNumber}`, processNumber, p.matter.label]
-                          .filter(Boolean)
-                          .join(' - ')
-                      : processNumber}
-                  </Link>
-                ) : (
-                  processNumber
-                )}
-              </span>
+            {/* Na aba Publicação, o tipo da comunicação (Citação, Edital…), quando o DJEN informou. */}
+            {p.communicationType && !/^intima/i.test(p.communicationType) && (
+              <span className="muted">{p.communicationType}</span>
             )}
-            {triage && p.status === 'RECEIVED' && (
-              <Badge tone={URGENCY_TONE[triage.urgency]}>
-                Urgência {LEVEL_LABEL[triage.urgency].toLowerCase()}
-              </Badge>
+            {/* O processo em texto comum, sem link (11/12/2026): vinculado, o título completo; só sugerido (mesmo
+                número), o número. */}
+            {processNumber && (
+              <span className="font-normal text-foreground tabular-nums [overflow-wrap:anywhere]">
+                {p.matter
+                  ? [`Ficha ${p.matter.recordNumber}`, processNumber, p.matter.label]
+                      .filter(Boolean)
+                      .join(' - ')
+                  : processNumber}
+              </span>
             )}
             {/* As recebidas não levam selo de situação; concluídas e dispensadas, sim. */}
             {p.status !== 'RECEIVED' && (
@@ -496,17 +623,34 @@ function PublicationListItem({
           </div>
           {/* À direita: abrir a página (secundário). */}
           <div className="ml-auto flex flex-none items-center gap-2">
-            {/* A seta fica sempre visível, mesmo com a linha inteira clicável (só o ícone desde 09/12/2026). */}
-            <IconButton asChild label="Abrir publicação" size="icon-xs" variant="outline">
+            {/* A seta fica sempre visível, mesmo com o bloco inteiro clicável (só o ícone desde 09/12/2026). Sem fundo em
+                repouso nem no hover (11/12/2026): no hover só o ícone escurece. `icon-link` é a variante que o CSS dos
+                botões só de ícone não pinta de cinza. */}
+            <IconButton
+              asChild
+              label="Abrir publicação"
+              size="icon-xs"
+              variant="icon-link"
+              className="text-muted-foreground hover:text-foreground dark:hover:text-foreground"
+            >
               <Link to={href} state={{ fromList: true }}>
                 <Icon name="arrow-right" size="sm" aria-hidden />
               </Link>
             </IconButton>
           </div>
         </div>
+        <p className="m-0 line-clamp-2 text-sm leading-[1.5] [overflow-wrap:anywhere] text-muted-foreground">
+          {content
+            ? !long
+              ? content
+              : `${content.slice(0, 420)}…`
+            : 'Conteúdo da publicação não informado.'}
+        </p>
+        {/* Leitura do Captain: no roxo claro do Captain (o fundo e a borda do .captain-chip), destacada da publicação e
+            logo abaixo da prévia do texto dela (11/12/2026). */}
         {triage && (triage.actDescription || triage.actLabel || triage.summary) && (
-          <p className="m-0 flex min-w-0 items-start gap-1.5 text-sm leading-[1.5]">
-            <CaptainMark size={14} className="captain-mark mt-[3px] shrink-0" />
+          <p className="m-0 flex min-w-0 items-start gap-1.5 rounded-lg border border-(--captain-line) bg-(--captain-soft) px-2.5 py-1.5 text-sm leading-[1.5]">
+            <CaptainMark size={16} className="captain-mark mt-0.5 shrink-0" />
             <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
               <span className="font-medium">{triage.actDescription || triage.actLabel}</span>
               {triage.deadline && (
@@ -519,13 +663,6 @@ function PublicationListItem({
             </span>
           </p>
         )}
-        <p className="m-0 line-clamp-2 text-sm leading-[1.5] [overflow-wrap:anywhere] text-muted-foreground">
-          {content
-            ? !long
-              ? content
-              : `${content.slice(0, 420)}…`
-            : 'Conteúdo da publicação não informado.'}
-        </p>
         <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs empty:hidden">
           {/* O processo vinculado já aparece no título; aqui ficam só as atividades criadas. */}
           {p.matter
@@ -546,6 +683,53 @@ function PublicationListItem({
             </span>
           )}
         </div>
+        {/* Ações da publicação em botões compactos ("Concluir" no azul do botão primário do app); sem processo vinculado,
+            buscar e vincular o processo pelo número. O bloco não muda de fundo no hover (11/12/2026). */}
+        {((onAction && actions.length > 0) || (unlinked && onFindMatter) || onSuggested) && (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {/* Com sugestão do Captain: o botão no roxo do Captain (o .captain-chip), com a marca dele, primeiro. No hover, o
+                mesmo roxo um pouco mais escuro (8% do roxo do Captain); ao clicar, encolhe a 97% como os demais botões.
+                O `!` vence o fundo do .captain-chip, que fica fora das camadas. */}
+            {onSuggested && (
+              <button
+                type="button"
+                onClick={onSuggested}
+                className="captain-chip inline-flex h-(--control-h-sm) cursor-pointer items-center gap-1.5 rounded-control-md border px-3.5 text-sm font-medium whitespace-nowrap transition-[background-color,transform] duration-100 ease-out hover:bg-[color-mix(in_oklch,var(--captain-soft),var(--captain-accent)_8%)]! active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
+              >
+                <CaptainMark size={14} className="" />
+                Atividade sugerida
+              </button>
+            )}
+            {onAction &&
+              actions.map(({ action, label, danger, primary }) => (
+                <Button
+                  key={action}
+                  size="xs"
+                  variant={primary ? 'default' : 'outline'}
+                  loading={busy === action}
+                  disabled={!!busy && busy !== action}
+                  onClick={act(action)}
+                  // O `!` vence a cor que o chatwoot.css dá aos botões outline (fora das camadas).
+                  className={cn(danger && 'text-destructive! hover:text-destructive!')}
+                >
+                  {label}
+                </Button>
+              ))}
+            {unlinked && onFindMatter && (
+              <Button
+                size="xs"
+                variant="outline"
+                icon={<Icon name="search" />}
+                loading={findingMatter}
+                disabled={findBusy && !findingMatter}
+                onClick={onFindMatter}
+                className="sm:ml-auto"
+              >
+                {findingMatter ? 'Buscando processo…' : 'Buscar e vincular processo'}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     </li>
   );

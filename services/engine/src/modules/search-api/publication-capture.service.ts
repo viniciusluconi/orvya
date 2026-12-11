@@ -80,6 +80,7 @@ export class PublicationCaptureService {
                     journal: p.journal,
                     content: cleanHtml(p.content),
                     cnjNumber: p.cnjNumber,
+                    communicationType: p.communicationType ?? null,
                   })),
                   skipDuplicates: true,
                 });

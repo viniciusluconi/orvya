@@ -16,6 +16,8 @@ export interface Publication {
   content: string;
   cnjNumber: string | null;
   cnjFormatted: string | null;
+  /** Tipo da comunicação no DJEN ("Intimação", "Citação", "Edital"…); nulo nas importadas e nas antigas sem tipo. */
+  communicationType?: string | null;
   status: 'RECEIVED' | 'ASSIGNED' | 'REJECTED';
   matterId: string | null;
   matter: MatterRef | null;

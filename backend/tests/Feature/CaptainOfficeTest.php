@@ -138,7 +138,13 @@ class CaptainOfficeTest extends TestCase
             'fallback' => null,
         ]])->assertOk()
             ->assertJsonPath('policy.routes.standard.model', 'claude-haiku-5-5')->assertJsonPath('policy.routes.strong.effort', null)
-            ->assertJsonPath('policy.routes.fallback', null);
+            ->assertJsonPath('policy.routes.fallback', null)
+            // Publicações sem modelo próprio seguem a Padrão.
+            ->assertJsonPath('policy.routes.publications.model', 'claude-haiku-5-5');
+        // Com modelo próprio, a rota Publicações muda sozinha, sem mexer na Padrão.
+        $sa['client']->put('/superadmin/captain/offices/policy', ['routes' => ['publications' => ['model' => 'claude-opus-5-5', 'effort' => 'low']]])->assertOk()
+            ->assertJsonPath('policy.routes.publications.model', 'claude-opus-5-5')->assertJsonPath('policy.routes.publications.effort', 'low')
+            ->assertJsonPath('policy.routes.standard.model', 'claude-haiku-5-5');
         $this->llm->script = [['text' => 'ok']];
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'texto'])->assertOk();
         $this->assertSame(['claude-haiku-5-5', 'high'], [end($this->llm->calls)['model'], end($this->llm->calls)['effort']]);
@@ -217,7 +223,7 @@ class CaptainOfficeTest extends TestCase
         $pub = Publication::admin()->create(['tenantId' => $t['tenant']->id, 'source' => 'IMPORT', 'publishedAt' => Carbon::parse('2026-03-02 12:00:00'), 'content' => 'Intime-se o autor para réplica no prazo de 15 dias.', 'status' => 'RECEIVED']);
         $json = ['resumo' => 'Intimação para réplica.', 'ato' => 'INTIMACAO', 'atoDescricao' => 'Intimação para réplica', 'providencia' => 'Apresentar réplica.',
             'prazo' => ['existe' => true, 'dias' => 15, 'contagem' => 'UTEIS', 'finalidade' => 'Réplica à contestação', 'fundamento' => 'prazo de 15 dias'],
-            'audiencia' => ['existe' => false], 'tarefa' => ['existe' => true, 'titulo' => 'Avisar o cliente'], 'urgencia' => 'MEDIA', 'pontosDeAtencao' => ['Conferir documentos'], 'confianca' => 'ALTA'];
+            'audiencia' => ['existe' => false], 'tarefa' => ['existe' => true, 'titulo' => 'Avisar o cliente'], 'pontosDeAtencao' => ['Conferir documentos']];
         $this->llm->script = [['text' => "Aqui está:\n```json\n".json_encode($json)."\n```"]];
         $r = $t['client']->post("/captain/tasks/publications/{$pub->id}", [])->assertOk();
         $this->assertSame('Intimação para réplica.', $r->json('result.summary'));
@@ -249,16 +255,17 @@ class CaptainOfficeTest extends TestCase
             'tenantId' => $tenantId, 'personKind' => 'PF', 'name' => 'Ana Ribeiro Prado', 'homonymRisk' => false, 'oabNumber' => '123456', 'oabUf' => 'SP',
             'scope' => 'ALL', 'states' => [], 'recipientIds' => [$t['user']->id], 'isActive' => true, 'activeFrom' => Carbon::now()->subDay(),
         ]);
-        $json = static fn (string $urgency) => "```json\n".json_encode(['resumo' => 'Intimação para pagar em 5 dias.', 'ato' => 'INTIMACAO', 'atoDescricao' => 'Intimação para pagamento',
-            'providencia' => 'Pagar ou impugnar.', 'prazo' => ['existe' => true, 'dias' => 5, 'contagem' => 'UTEIS', 'finalidade' => 'Pagamento', 'fundamento' => 'art. 523'],
-            'audiencia' => ['existe' => false], 'tarefa' => ['existe' => false], 'urgencia' => $urgency, 'pontosDeAtencao' => [], 'confianca' => 'ALTA'])."\n```";
+        // A urgência é calculada pelo sistema (prazo de até 5 dias é ALTA), não pelo modelo.
+        $json = static fn (int $days) => "```json\n".json_encode(['resumo' => "Intimação para pagar em $days dias.", 'ato' => 'INTIMACAO', 'atoDescricao' => 'Intimação para pagamento',
+            'providencia' => 'Pagar ou impugnar.', 'prazo' => ['existe' => true, 'dias' => $days, 'contagem' => 'UTEIS', 'finalidade' => 'Pagamento', 'fundamento' => 'art. 523'],
+            'audiencia' => ['existe' => false], 'tarefa' => ['existe' => false], 'pontosDeAtencao' => []])."\n```";
         $publication = fn (string $content) => Publication::admin()->create(['tenantId' => $tenantId, 'source' => 'IMPORT', 'publishedAt' => Carbon::now()->subHours(2),
             'content' => $content, 'cnjNumber' => '0001234-56.2026.8.26.0100', 'status' => 'RECEIVED']);
         // Como o executor da fila: o job roda no contexto do escritório da publicação.
         $run = static fn (Publication $p) => Ctx::runAsTenant($tenantId, static fn () => app(JobsService::class)->runNow(OfficeTriage::JOB, ['publicationId' => $p->id, '__tenantId' => $tenantId]));
 
         $urgent = $publication('Fica a parte executada intimada para pagar o débito em 5 dias.');
-        $this->llm->script = [['text' => $json('ALTA')]];
+        $this->llm->script = [['text' => $json(5)]];
         $this->assertSame(['situacao' => 'OK', 'avisados' => 1], $run($urgent));
         $alert = Alert::admin()->where('tenantId', $tenantId)->where('userId', $t['user']->id)->sole();
         $this->assertSame('PUBLICATION', $alert->category);
@@ -270,8 +277,8 @@ class CaptainOfficeTest extends TestCase
         $this->assertStringNotContainsString('intimada', (string) $alert->body);
         $this->assertStringNotContainsString('Intimação', (string) $alert->body);
 
-        // Urgência média: a triagem fica guardada, sem aviso.
-        $this->llm->script = [['text' => $json('MEDIA')]];
+        // Prazo maior (urgência média): a triagem fica guardada, sem aviso.
+        $this->llm->script = [['text' => $json(15)]];
         $this->assertSame(['situacao' => 'OK', 'avisados' => 0], $run($publication('Vista ao autor para manifestação.')));
         $this->assertSame(1, Alert::admin()->where('tenantId', $tenantId)->count());
     }

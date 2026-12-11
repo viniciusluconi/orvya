@@ -66,7 +66,7 @@ it('clicar na publicação abre a página dela com a aba e a busca da lista; a s
   const router = renderList([item]);
   const row = await rowOf(item.content);
   expect(within(row).getByRole('link', { name: 'Abrir publicação' }).getAttribute('href')).toBe(
-    '/app/publications/p1?status=RECEIVED&q=intima%C3%A7%C3%A3o',
+    '/app/publications/p1?kind=INTIMATION&status=RECEIVED&q=intima%C3%A7%C3%A3o',
   );
 
   fireEvent.click(within(row).getByRole('checkbox', { name: /Selecionar publicação de 20\/11\/2026/ }));
@@ -81,7 +81,7 @@ it('clicar na publicação abre a página dela com a aba e a busca da lista; a s
 
   fireEvent.click(screen.getByText(item.content));
   await waitFor(() => expect(router.state.location.pathname).toBe('/app/publications/p1'));
-  expect(router.state.location.search).toBe('?status=RECEIVED&q=intima%C3%A7%C3%A3o');
+  expect(router.state.location.search).toBe('?kind=INTIMATION&status=RECEIVED&q=intima%C3%A7%C3%A3o');
   expect(router.state.location.state).toEqual({ fromList: true });
   expect(await screen.findByRole('heading', { name: 'Página da publicação' })).toBeTruthy();
 });

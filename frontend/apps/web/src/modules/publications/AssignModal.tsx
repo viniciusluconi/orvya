@@ -250,7 +250,9 @@ export function AssignModal({
                     {/* Celular: a caixa fica sozinha na primeira coluna e os campos empilham na segunda. Tablet: tipo e título ao lado da
                         caixa; data e responsável na linha de baixo, alinhados aos campos. */}
                     <div className="grid grid-cols-[auto_140px_minmax(0,1fr)_190px_190px] items-end gap-2 py-2 max-md:grid-cols-[auto_minmax(0,1fr)] max-md:[&>*:not(:first-child)]:col-start-2 md:max-lg:grid-cols-[auto_repeat(2,minmax(0,1fr))] md:max-lg:[&>*:nth-child(4)]:col-start-2">
+                      {/* Na altura dos campos (a grade alinha pela base): a caixa fica no meio da linha dos campos. */}
                       <Checkbox
+                        className="h-(--control-h-md)"
                         aria-label={`Criar atividade ${i + 1}`}
                         checked={r.checked}
                         onCheckedChange={(checked) => update(i, { checked: checked === true })}

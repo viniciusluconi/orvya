@@ -65,7 +65,6 @@ export interface PublicationCaptainResult {
   hearing: { date: string; time: string | null; kind: string; place: string } | null;
   urgency: 'ALTA' | 'MEDIA' | 'BAIXA';
   attention: string[];
-  confidence: 'ALTA' | 'MEDIA' | 'BAIXA';
   suggestions: (PublicationSuggestion & { source?: 'AI' })[];
 }
 
@@ -95,8 +94,6 @@ export interface PublicationTriageItem {
   deadline: { title: string; dueDate: string } | null;
   automatic: boolean;
 }
-
-export const LEVEL_LABEL = { ALTA: 'Alta', MEDIA: 'Média', BAIXA: 'Baixa' } as const;
 
 export const STATUS_KEY = ['captain', 'status'] as const;
 

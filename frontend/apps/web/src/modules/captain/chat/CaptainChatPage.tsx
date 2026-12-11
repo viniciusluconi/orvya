@@ -20,9 +20,10 @@ import {
   IconButton,
   IconSetProvider,
   type IconSet,
-  Modal,
+  Popover,
   SearchBox,
   Skeleton,
+  Tooltip,
   isAbortError,
   useConfirm,
   useToast,
@@ -39,7 +40,6 @@ import {
   type ConversationContext,
 } from '@/components/ai-elements/conversation';
 import { Suggestion, Suggestions as SuggestionRow } from '@/components/ai-elements/suggestion';
-import { HEADER_ICON_LOOK } from '@/layouts/headerIconButton';
 import { CaptainEmblem, CaptainMark } from '@/modules/captain/icons';
 import { CAPTAIN_CONFIG_SECTIONS, captainConfigHref } from '@/modules/captain/configLinks';
 import { STATUS_KEY, formatCredits, useCaptainFeature, useCaptainStatus, type CaptainCredits } from '../api';
@@ -183,6 +183,17 @@ export default function CaptainChatPage() {
   // Como no painel do Copilot do Chatwoot, o histórico não fica sempre à vista: ele toma o lugar da conversa quando a
   // pessoa pede, e sai assim que ela abre uma conversa (`components-next/copilot/Copilot.vue`).
   const [showHistory, setShowHistory] = useState(false);
+  const historyButton = useRef<HTMLButtonElement>(null);
+  // Balão que apresenta o botão do histórico ao abrir o chat: aparece por 5 s e some sozinho (com 700 ms de saída).
+  const [historyHint, setHistoryHint] = useState<'on' | 'leaving' | 'off'>('on');
+  useEffect(() => {
+    const leave = setTimeout(() => setHistoryHint('leaving'), 5000);
+    const off = setTimeout(() => setHistoryHint('off'), 5700);
+    return () => {
+      clearTimeout(leave);
+      clearTimeout(off);
+    };
+  }, []);
   /** Termo da busca nas conversas guardadas; o campo mora dentro do histórico. */
   const [search, setSearch] = useState('');
   /** Conversa sendo renomeada e onde (na lista ou no cabeçalho): um campo só, para o foco não pular entre dois. */
@@ -751,9 +762,12 @@ export default function CaptainChatPage() {
             (é por ele que se renomeia e exclui). As conversas guardadas abrem num modal, sem tirar a conversa da tela. */}
           {/* `data-app-header`: os botões só de ícone ficam como os do cabeçalho do app, sem fundo em repouso e com o cinza
             só no hover e com o menu aberto (global.css). */}
+          {/* Sem a linha de baixo: uma sombra curta separa o cabeçalho da conversa (11/12/2026). `relative z-10` e o fundo a
+            deixam por cima da lista que rola; o `!` vence o `box-shadow: none` do :focus-within do global.css, que a
+            apagaria ao clicar num botão do cabeçalho. */}
           <header
             data-app-header=""
-            className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3"
+            className="relative z-10 flex h-12 shrink-0 items-center gap-5 bg-background px-3 shadow-[0_1px_3px_color-mix(in_srgb,var(--foreground)_10%,transparent),0_3px_10px_color-mix(in_srgb,var(--foreground)_8%,transparent)]!"
           >
             {/* Logo, Beta e a seta formam um botão só (10/12/2026): o cinza do hover e do menu aberto cobre os três. A lista
               leva às páginas de Configurações › Captain, só para administradores, que são quem as abre. */}
@@ -767,11 +781,16 @@ export default function CaptainChatPage() {
                       type="button"
                       title="Configurações do Captain"
                       // Sem fundo no hover e com a lista aberta: o nome do Captain é que brilha (.captain-shine, captain.css).
-                      className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2 font-[inherit] text-[length:inherit] text-inherit focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
+                      className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent pr-0 pl-2 font-[inherit] text-[length:inherit] text-inherit focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
                     >
                       <CaptainMark size={18} />
                       <span className="captain-text captain-shine">Captain</span>
-                      <Badge tone="info">Beta</Badge>
+                      {/* Selo de 18 px, 6 px de respiro lateral e a entrelinha mínima, com o texto aparado na altura das
+                        maiúsculas (text-box): o "Beta" fica no meio do selo em qualquer fonte (com a entrelinha normal,
+                        ele descia 1–2 px). Medidas ajustadas pelo dono no navegador (11/12/2026). */}
+                      <Badge tone="info" className="h-[18px] min-h-[18px] px-1.5 py-0.5 leading-[1.4px] [text-box:trim-both_cap_alphabetic]">
+                        Beta
+                      </Badge>
                       <Icon name="angle-down" className="size-3.5 text-primary" aria-hidden />
                       <span className="sr-only">Configurações do Captain</span>
                     </button>
@@ -786,23 +805,23 @@ export default function CaptainChatPage() {
                 <span className="inline-flex items-center gap-2 px-1">
                   <CaptainMark size={18} />
                   <span className="captain-text">Captain</span>
-                  <Badge tone="info">Beta</Badge>
+                  <Badge tone="info" className="h-[18px] min-h-[18px] px-1.5 py-0.5 leading-[1.4px] [text-box:trim-both_cap_alphabetic]">
+                    Beta
+                  </Badge>
                 </span>
               )}
             </h1>
             <div className="flex shrink-0 items-center gap-1">
-              {/* O mesmo botão dos ícones do cabeçalho do app (Monitor de buscas, sino): sem fundo, círculo cinza no hover. */}
-              <IconButton
-                label="Buscar nas conversas"
-                aria-haspopup="dialog"
-                onClick={() => setShowHistory(true)}
-                className={HEADER_ICON_LOOK}
+              {/* "+ Novo chat" como link de texto, sem desenho de botão (11/12/2026): o azul dos links do app, sublinhado
+                no hover e no foco. A busca nas conversas saiu daqui: fica na lista do botão flutuante, abaixo do logo. */}
+              <button
+                type="button"
+                onClick={newChat}
+                className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 px-1 text-sm leading-[1.4em]! text-primary-text hover:text-primary-text-hover hover:underline focus-visible:underline"
               >
-                <Icon name="search" aria-hidden />
-              </IconButton>
-              <IconButton label="Novo chat" onClick={newChat} className={HEADER_ICON_LOOK}>
-                <Icon name="plus" aria-hidden />
-              </IconButton>
+                <Icon name="plus" className="size-3.5" aria-hidden />
+                Novo chat
+              </button>
             </div>
             {title && (
               <>
@@ -855,21 +874,64 @@ export default function CaptainChatPage() {
             </div>
           </header>
 
-          <Modal
+          {/* Histórico de conversas (11/12/2026, no lugar da lupa do cabeçalho e do modal): botão flutuante logo abaixo do
+            logo do Captain, por cima da conversa, que abre a lista suspensa com a busca e as conversas do usuário. */}
+          <Tooltip content="Histórico de conversas" side="right" sideOffset={6}>
+            <button
+              ref={historyButton}
+              type="button"
+              aria-label="Histórico de conversas"
+              aria-haspopup="dialog"
+              aria-expanded={showHistory}
+              onClick={() => setShowHistory((v) => !v)}
+              className={cn(
+                'absolute top-[calc(3rem+28px)] left-7 z-20 inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-border bg-background p-0 text-foreground transition-colors hover:bg-action-hover',
+                'shadow-[0_1px_3px_color-mix(in_srgb,var(--foreground)_10%,transparent),0_3px_10px_color-mix(in_srgb,var(--foreground)_8%,transparent)]!',
+                showHistory && 'bg-action-hover',
+              )}
+            >
+              <Icon name="chart-no-axes-gantt" size="lg" aria-hidden />
+            </button>
+          </Tooltip>
+          {/* Balão informativo do botão do histórico, à direita dele: fundo branco, borda fina, sombra e a seta. Entra em
+            500 ms e sai em 700 ms, sempre suave; some antes se a lista for aberta. */}
+          {historyHint !== 'off' && !showHistory && (
+            <div
+              role="status"
+              className={cn(
+                'pointer-events-none absolute top-[calc(3rem+50px)] left-[86px] z-20 w-max max-w-xs -translate-y-1/2 rounded-lg border border-border bg-background px-3 py-2 text-[13px] leading-snug text-foreground',
+                // Sombra por filtro (drop-shadow), e não box-shadow: assim ela contorna também a seta.
+                '[filter:drop-shadow(0_2px_4px_color-mix(in_srgb,var(--foreground)_10%,transparent))_drop-shadow(0_8px_20px_color-mix(in_srgb,var(--foreground)_12%,transparent))]',
+                'animate-in fade-in-0 slide-in-from-left-2 [animation-duration:500ms] [animation-timing-function:cubic-bezier(0.16,1,0.3,1)]',
+                'transition-[opacity,translate] duration-700 ease-in-out motion-reduce:animate-none motion-reduce:transition-none',
+                historyHint === 'leaving' && '-translate-x-1 opacity-0',
+              )}
+            >
+              {/* A seta: triângulo de 8 × 16 px com a borda só nos dois lados de fora; o preenchimento cobre a borda do balão
+                na base, e a seta sai dele sem emenda. A ponta fica a 6 px do botão. */}
+              <svg
+                aria-hidden
+                width="8"
+                height="16"
+                viewBox="0 0 8 16"
+                className="absolute top-1/2 -left-2 -translate-y-1/2 overflow-visible fill-background stroke-border"
+              >
+                <path d="M8 0.5 L0.5 8 L8 15.5" strokeWidth="1" strokeLinejoin="round" />
+              </svg>
+              Aqui você pode acessar seu histórico de conversas com o Captain
+            </div>
+          )}
+          <Popover
+            anchor={historyButton}
             open={showHistory}
             onClose={() => setShowHistory(false)}
-            title="Conversas guardadas"
-            size="medium"
-            headerActions={
-              <button
-                type="button"
-                data-new-chat
-                onClick={newChat}
-                className="captain-link inline-flex items-center gap-1 rounded-full border-0 bg-transparent px-2 py-1 text-xs"
-              >
-                <Icon name="plus" className="size-3.5" aria-hidden /> Novo chat
-              </button>
-            }
+            align="start"
+            sideOffset={8}
+            // Sem `trapFocus`: a trava devolvia o foco à lista quando ele ia para o menu "⋯" de uma conversa (que abre
+            // fora dela, num portal), e o menu fechava no mesmo instante. Esc, clique fora e Tab seguem com o Popover.
+            role="dialog"
+            label="Histórico de conversas"
+            className="max-h-[min(70vh,560px)] w-80 overflow-y-auto p-2"
           >
             <HistoryView
               chats={chats}
@@ -886,7 +948,7 @@ export default function CaptainChatPage() {
               }}
               menu={(chat) => chatMenu(chat, 'list')}
             />
-          </Modal>
+          </Popover>
 
           {!feature.usable && feature.reason && (
             <Banner tone="warning" className="m-3 mb-0" title="O Captain não pode responder agora">
@@ -1021,26 +1083,32 @@ export default function CaptainChatPage() {
 }
 
 /**
- * Saldo de créditos do mês no cabeçalho do chat: neutro, em amarelo a partir de 20% e em vermelho quando acabou. A dica
- * mostra o total e quanto já foi usado.
+ * Saldo de créditos do mês no cabeçalho do chat: no roxo do Captain (o mesmo selo do botão Análise profunda ligado), em
+ * amarelo a partir de 20% e em vermelho quando acabou. A dica
+ * mostra o total e quanto já foi usado, no Tooltip do app.
  */
 function CreditsBadge({ credits }: { credits: CaptainCredits }) {
   const left = formatCredits(credits.left);
   return (
-    <span
-      title={`Créditos do Captain neste mês: ${formatCredits(credits.used)} usados de ${formatCredits(credits.total)}.`}
-      className={cn(
-        'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs whitespace-nowrap tabular-nums',
-        credits.blocked
-          ? 'border-danger/40 bg-danger/10 text-danger'
-          : credits.low
-            ? 'border-warning/30 bg-warning/10 text-warning-soft-foreground dark:text-warning'
-            : 'border-border text-muted-foreground',
-      )}
+    <Tooltip
+      content={`Créditos do Captain neste mês: ${formatCredits(credits.used)} usados de ${formatCredits(credits.total)}.`}
+      side="bottom"
     >
-      <Icon name="bolt" className="size-3.5" aria-hidden />
-      {credits.blocked ? 'Sem créditos' : `${left} ${left === '1' ? 'crédito' : 'créditos'}`}
-    </span>
+      <span
+        className={cn(
+          'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap tabular-nums',
+          credits.blocked
+            ? 'border-danger/40 bg-danger/10 text-danger'
+            : credits.low
+              ? 'border-warning/30 bg-warning/10 text-warning-soft-foreground dark:text-warning'
+              : 'captain-chip',
+        )}
+      >
+        {/* A marca do Captain na cor do texto do selo, como o ícone do botão Análise profunda. */}
+        <CaptainMark size={14} className="" />
+        {credits.blocked ? 'Sem créditos' : `${left} ${left === '1' ? 'crédito restante' : 'créditos restantes'}`}
+      </span>
+    </Tooltip>
   );
 }
 
@@ -1068,12 +1136,14 @@ function Suggestions({
       )}
     >
       <div className="min-h-0 overflow-hidden">
-        {/* As sugestões do AI Elements: pílulas numa linha que rola de lado. O respiro de 4 px deixa o anel de foco
-            aparecer inteiro dentro do recorte. */}
+        {/* As sugestões do AI Elements: pílulas que quebram linha, centralizadas sobre o composer. O respiro de 4 px
+            deixa o anel de foco aparecer inteiro dentro do recorte. */}
         <SuggestionRow role="list" aria-label="Sugestões" className="p-1">
           {skills.map((skill) => (
             <div key={skill.id} role="listitem">
-              <Suggestion suggestion={skill.label} title={skill.description} onClick={() => onPick(skill)} />
+              <Tooltip content={skill.description}>
+                <Suggestion suggestion={skill.label} onClick={() => onPick(skill)} />
+              </Tooltip>
             </div>
           ))}
         </SuggestionRow>
@@ -1166,8 +1236,8 @@ function HistoryView({
         onCommit={onSearch}
         commitDelay={250}
         inputLabel="Buscar nas conversas"
-        placeholder="Buscar nas conversas…"
-        className="mb-3 w-full [&_[data-slot=input-group]]:rounded-full"
+        placeholder="Pesquise no seu histórico"
+        className="mb-3 w-full"
       />
       {chats.isPending && <Skeleton height={32} count={5} />}
       {chats.error && <p className="m-0 px-1 text-sm text-destructive">{errorMessage(chats.error)}</p>}

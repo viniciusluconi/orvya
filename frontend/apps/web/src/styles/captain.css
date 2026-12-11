@@ -6,7 +6,7 @@
  * - .captain-mark: a marca (CaptainMark e o ícone `captain`) em azul;
  * - .captain-text: o nome "Captain" com o texto em degradê;
  * - .captain-card: cartão com anel azul e a faixa no topo, que se dissolve para baixo;
- * - .captain-link: ação em texto (Refazer, Usar o Captain) em azul;
+ * - .captain-link: ação em texto (Usar o Captain) em azul;
  * - .captain-chip: selo suave (Em uso, Captain incluído);
  * - .captain-composer: a moldura e a linha única da caixa de mensagem do chat (PromptInput do AI Elements).
  */

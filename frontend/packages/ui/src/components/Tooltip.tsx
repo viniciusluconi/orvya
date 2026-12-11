@@ -24,8 +24,15 @@ export function Tooltip({
   content,
   children,
   side = 'top',
+  sideOffset,
   ...rest
-}: { content?: ReactNode; children: ReactElement; side?: 'top' | 'right' | 'bottom' | 'left' } & Record<
+}: {
+  content?: ReactNode;
+  children: ReactElement;
+  side?: 'top' | 'right' | 'bottom' | 'left';
+  /** Distância entre a ponta da seta e o alvo, em px (padrão 0: a seta encosta no alvo). */
+  sideOffset?: number;
+} & Record<
   string,
   unknown
 >) {
@@ -48,7 +55,7 @@ export function Tooltip({
         <TooltipTrigger asChild {...rest} aria-describedby={describedBy}>
           {trigger}
         </TooltipTrigger>
-        <TooltipContent id={id} side={side}>
+        <TooltipContent id={id} side={side} sideOffset={sideOffset}>
           {content}
         </TooltipContent>
       </TooltipRoot>

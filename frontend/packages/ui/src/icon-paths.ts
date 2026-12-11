@@ -145,6 +145,7 @@ export const ICON_PATHS = {
     stroke: true,
   },
   'chart-line': { viewBox: '1 1 22 22', d: 'M3 3v16a2 2 0 0 0 2 2h16M19 9l-5 5-4-4-3 3', stroke: true },
+  'chart-no-axes-gantt': { viewBox: '1 1 22 22', d: 'M6 5h12M4 12h10M12 19h8', stroke: true },
   check: { viewBox: '1 1 22 22', d: 'M20 6 9 17l-5-5', stroke: true },
   'check-circle': {
     viewBox: '1 1 22 22',

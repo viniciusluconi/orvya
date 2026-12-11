@@ -47,6 +47,7 @@ const SYMBOLS = {
   'chart-bar': 'chart-column',
   'chart-column': 'chart-column',
   'chart-line': 'chart-line',
+  'chart-no-axes-gantt': 'chart-no-axes-gantt',
   check: 'check',
   'check-circle': 'circle-check',
   'check-double': 'check-check',

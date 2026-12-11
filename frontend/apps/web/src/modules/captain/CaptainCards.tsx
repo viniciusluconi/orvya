@@ -1,12 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { Badge, Banner, Button, Card } from '@orvya/ui';
+import { Banner, Button, Card } from '@orvya/ui';
 import { Shimmer } from '@/components/ai-elements/shimmer';
 import { CaptainMark } from '@/modules/captain/icons';
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 import {
-  LEVEL_LABEL,
   useCaptainFeature,
   type CaptainFeature,
   type CaptainTaskResponse,
@@ -14,8 +13,6 @@ import {
   type PublicationCaptainResult,
 } from './api';
 import { CaptainChatLink } from './CaptainChatButton';
-
-const URGENCY_TONE = { ALTA: 'danger', MEDIA: 'warning', BAIXA: 'neutral' } as const;
 
 function CaptainTitle({ children }: { children?: ReactNode }) {
   return (
@@ -61,8 +58,9 @@ function Footer({ data }: { data: CaptainTaskResponse<unknown> }) {
 
 /**
  * Pedido de uma tarefa do Captain (publicação ou processo): o resultado fica na sessão (cache do React Query) e só
- * é pedido de novo no "Refazer". Cada pedido conta uma ação do Captain. Com `storedPath` (a publicação), a análise já
- * guardada — automática ou de um pedido anterior — é lida ao abrir, sem gastar resposta.
+ * é pedido pelo botão de analisar (o "Refazer" saiu em 11/12/2026). Cada pedido conta uma ação do Captain. Com
+ * `storedPath` (a publicação), a análise já guardada — automática ou de um pedido anterior — é lida ao abrir, sem gastar
+ * resposta.
  */
 function useCaptainTask<T>(
   feature: CaptainFeature,
@@ -126,41 +124,11 @@ export function PublicationCaptainCard({
   return (
     <Card
       className="captain-card"
-      title={
-        <CaptainTitle>
-          {r && (
-            <span className="ml-1 flex flex-wrap items-center gap-2">
-              <Badge tone={URGENCY_TONE[r.urgency]}>Urgência {LEVEL_LABEL[r.urgency].toLowerCase()}</Badge>
-              <Badge
-                tone={r.confidence === 'ALTA' ? 'success' : r.confidence === 'MEDIA' ? 'caution' : 'warning'}
-              >
-                Confiança {LEVEL_LABEL[r.confidence].toLowerCase()}
-              </Badge>
-            </span>
-          )}
-        </CaptainTitle>
-      }
-      action={
-        r ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="captain-link"
-            loading={t.busy}
-            onClick={() => void t.run()}
-          >
-            Refazer
-          </Button>
-        ) : undefined
-      }
+      // Sem os selos de urgência e confiança (removidos em 11/12/2026).
+      title={<CaptainTitle />}
     >
       <div className="flex flex-col gap-3 [overflow-wrap:anywhere]">
         {t.error && <Banner tone="danger">{t.error}</Banner>}
-        {t.busy && r && (
-          <Shimmer as="p" className="text-sm">
-            Refazendo com os dados mais recentes…
-          </Shimmer>
-        )}
         {!r && t.loading && (
           <Shimmer as="p" className="text-sm">
             Procurando a triagem desta publicação…
@@ -254,30 +222,9 @@ export function MatterCaptainCard({
   if (!t.feature.visible) return null;
   const r = t.data?.result;
   return (
-    <Card
-      className="captain-card"
-      title={<CaptainTitle />}
-      action={
-        r ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="captain-link"
-            loading={t.busy}
-            onClick={() => void t.run()}
-          >
-            Refazer
-          </Button>
-        ) : undefined
-      }
-    >
+    <Card className="captain-card" title={<CaptainTitle />}>
       <div className="flex flex-col gap-3 [overflow-wrap:anywhere]">
         {t.error && <Banner tone="danger">{t.error}</Banner>}
-        {t.busy && r && (
-          <Shimmer as="p" className="text-sm">
-            Refazendo com os dados mais recentes…
-          </Shimmer>
-        )}
         {secret ? (
           <p className="m-0 text-sm text-muted-foreground">
             Processo em segredo de justiça: o Captain fica desligado para ele.

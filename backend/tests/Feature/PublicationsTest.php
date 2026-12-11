@@ -726,4 +726,28 @@ class PublicationsTest extends TestCase
         $other = $this->createTenantWithOwner();
         $other['client']->get("/publications/{$order[0]}/neighbors")->assertStatus(404);
     }
+
+    public function test_abas_intimacao_e_publicacao_filtram_pelo_tipo_da_comunicacao(): void
+    {
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $make = static fn (string $content, ?string $type, string $status = 'RECEIVED') => Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'DJEN', 'content' => $content, 'communicationType' => $type, 'publishedAt' => Carbon::now(), 'status' => $status]);
+        $intimation = $make('Fica a parte intimada.', 'Intimação');
+        $edital = $make('Edital de leilão.', 'Edital');
+        $untyped = $make('Importada sem tipo.', null);
+        $rejected = $make('Intimação dispensada.', 'INTIMAÇÃO', 'REJECTED');
+
+        $ids = static fn (string $query) => array_column($c->get('/publications?'.$query)->json('items'), 'id');
+        $this->assertEqualsCanonicalizing([$intimation->id], $ids('kind=INTIMATION'));
+        $this->assertEqualsCanonicalizing([$edital->id, $untyped->id], $ids('kind=PUBLICATION'));
+        // Sem `kind`, todas (quem já chamava a API não muda).
+        $this->assertEqualsCanonicalizing([$intimation->id, $edital->id, $untyped->id], $ids(''));
+        $this->assertSame([$rejected->id], $ids('status=REJECTED&kind=INTIMATION'));
+        $this->assertSame('Intimação', collect($c->get('/publications?kind=INTIMATION')->json('items'))->first()['communicationType']);
+
+        $counts = static fn (string $kind) => array_intersect_key($c->get('/publications/counts?kind='.$kind)->json(), ['RECEIVED' => 0, 'REJECTED' => 0]);
+        $this->assertSame(['RECEIVED' => 1, 'REJECTED' => 1], $counts('INTIMATION'));
+        $this->assertSame(['RECEIVED' => 2, 'REJECTED' => 0], $counts('PUBLICATION'));
+        $this->assertSame(2, $c->get("/publications/{$edital->id}/neighbors?kind=PUBLICATION")->json('total'));
+        $c->get('/publications?kind=OUTRO')->assertStatus(422);
+    }
 }

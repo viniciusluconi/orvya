@@ -66,14 +66,18 @@ class OfficeTasks
         - resumo: o que aconteceu, em até 3 frases.
         - ato: o tipo de ato publicado; atoDescricao: o ato em poucas palavras (por exemplo, "Intimação para réplica à contestação").
         - providencia: o que o escritório precisa fazer; "Nenhuma providência: só ciência." quando não houver.
-        - prazo: se a publicação abre prazo para o escritório. Use o número de dias escrito no texto. Se o texto não disser o número, mas a lei fixar o prazo daquele ato (por exemplo, 15 dias úteis para contestar no CPC), use-o e diga a base legal em fundamento; quando o número vier do texto, copie em fundamento o trecho curto que o menciona. contagem: UTEIS no processo civil, no trabalhista e nos juizados; CORRIDOS no processo penal e quando o texto disser. Não calcule a data de vencimento: o sistema calcula com os feriados do escritório. Não aplique prazo em dobro; se houver indício dele (Fazenda Pública, Defensoria, litisconsortes com procuradores diferentes), diga em pontosDeAtencao. finalidade: para que é o prazo (por exemplo, "Réplica à contestação"). Sem prazo: existe = false, dias = 0 e os textos vazios.
+        - prazo: se a publicação abre prazo para o cliente do escritório. Siga estas regras, nesta ordem:
+          1. De quem é o prazo: só conta o prazo do cliente do escritório. O papel do cliente vem em <processo>; sem ele, é a parte que o texto intima ou a quem manda fazer algo. Prazo da outra parte não conta (por exemplo, o executado citado para pagar quando o cliente é o exequente; a parte contrária intimada a se manifestar); cite-o em pontosDeAtencao.
+          2. Prazo escrito no texto: use o número de dias do texto e copie em fundamento o trecho curto que o menciona.
+          3. Intimação para o cliente fazer algo sem o número de dias no texto: se a lei fixar o prazo daquele ato, use-o e diga a base legal em fundamento (por exemplo, 15 dias úteis para contestar no CPC); se não fixar, use 5 dias úteis, com fundamento "CPC, art. 218, § 3º (prazo de 5 dias quando não houver prazo fixado)". Vale também para "sob pena de extinção", "sob pena de arquivamento" e semelhantes.
+          4. Recurso e embargos são facultativos: só abra prazo de recurso ou de embargos quando a sentença, decisão ou acórdão for desfavorável ao cliente. Não abra quando o resultado for favorável a ele ou o que ele pediu (por exemplo, extinção por desistência do próprio cliente, extinção por pagamento ao cliente credor, homologação de acordo do cliente) nem quando não der para saber de que lado o cliente está; nesses casos, se couber recurso, cite em pontosDeAtencao.
+          5. Mera ciência, sem nada a fazer: sem prazo.
+          contagem: UTEIS no processo civil, no trabalhista e nos juizados; CORRIDOS no processo penal, quando o texto disser e nos prazos de validade (de alvará, certidão, ofício) e de suspensão do processo, que correm em dias de calendário. Não calcule a data de vencimento: o sistema calcula com os feriados do escritório. Não aplique prazo em dobro; se houver indício dele (Fazenda Pública, Defensoria, litisconsortes com procuradores diferentes), diga em pontosDeAtencao. finalidade: para que é o prazo (por exemplo, "Réplica à contestação"). Sem prazo: existe = false, dias = 0 e os textos vazios.
         - audiencia: se a publicação marca audiência, sessão ou perícia, a data (AAAA-MM-DD), a hora (HH:MM, vazia se não houver), o tipo e o local ou o link; senão existe = false e os textos vazios.
         - tarefa: quando houver providência para o escritório que não seja cumprir o prazo nem comparecer à audiência (por exemplo, juntar documento, recolher custas, avisar o cliente), existe = true e titulo com a ação em poucas palavras, no infinitivo; senão existe = false e titulo vazio.
-        - urgencia: ALTA para prazo de até 5 dias, liminar, tutela de urgência, audiência próxima ou risco de perda de direito; BAIXA para mera ciência; MEDIA nos demais casos.
         - pontosDeAtencao: até 5 itens curtos; lista vazia se não houver.
-        - confianca: BAIXA quando o texto estiver truncado ou ambíguo ou quando o prazo vier só da lei; ALTA quando tudo estiver explícito.
         Responda só com um objeto JSON, sem texto antes ou depois, neste formato:
-        {"resumo":"","ato":"SENTENCA|DECISAO|DESPACHO|ACORDAO|INTIMACAO|CITACAO|AUDIENCIA|PAUTA|EDITAL|OUTRO","atoDescricao":"","providencia":"","prazo":{"existe":false,"dias":0,"contagem":"UTEIS|CORRIDOS","finalidade":"","fundamento":""},"audiencia":{"existe":false,"data":"","hora":"","tipo":"","local":""},"tarefa":{"existe":false,"titulo":""},"urgencia":"ALTA|MEDIA|BAIXA","pontosDeAtencao":[],"confianca":"ALTA|MEDIA|BAIXA"}
+        {"resumo":"","ato":"SENTENCA|DECISAO|DESPACHO|ACORDAO|INTIMACAO|CITACAO|AUDIENCIA|PAUTA|EDITAL|OUTRO","atoDescricao":"","providencia":"","prazo":{"existe":false,"dias":0,"contagem":"UTEIS|CORRIDOS","finalidade":"","fundamento":""},"audiencia":{"existe":false,"data":"","hora":"","tipo":"","local":""},"tarefa":{"existe":false,"titulo":""},"pontosDeAtencao":[]}
         TXT;
 
     private const MATTER = <<<'TXT'
@@ -290,7 +294,7 @@ class OfficeTasks
         if ($matter !== null) {
             $lines = [...$lines, '<processo>', ...OfficeContext::matterLines($matter, false), '</processo>'];
         }
-        $r = $this->account->run('publications', $automatic ? 'publication:auto' : 'publication', self::COMMON."\n\n".self::PUBLICATION, [['role' => 'user', 'content' => implode("\n", $lines)]], maxTokens: 8000, automatic: $automatic);
+        $r = $this->account->run('publications', $automatic ? 'publication:auto' : 'publication', self::COMMON."\n\n".self::PUBLICATION, [['role' => 'user', 'content' => implode("\n", $lines)]], maxTokens: 8000, route: $automatic ? OfficePolicy::PUBLICATIONS : OfficePolicy::STANDARD, automatic: $automatic);
         try {
             $d = self::json($r['text']);
         } catch (AppError $e) {
@@ -364,11 +368,29 @@ class OfficeTasks
             'action' => $action,
             'deadline' => $deadline,
             'hearing' => $hearing,
-            'urgency' => in_array($d['urgencia'] ?? null, ['ALTA', 'MEDIA', 'BAIXA'], true) ? $d['urgencia'] : 'MEDIA',
+            'urgency' => self::urgency($deadline, $hearing, $taskTitle !== '' || ! str_starts_with($action, 'Nenhuma providência')),
             'attention' => self::list($d['pontosDeAtencao'] ?? null, 5),
-            'confidence' => in_array($d['confianca'] ?? null, ['ALTA', 'MEDIA', 'BAIXA'], true) ? $d['confianca'] : 'BAIXA',
             'suggestions' => $suggestions,
         ];
+    }
+
+    /**
+     * Urgência da publicação, calculada aqui (desde 11/12/2026 o modelo não a decide): ALTA com prazo de até 5 dias ou
+     * audiência nos próximos 10 dias; BAIXA na mera ciência (sem prazo, audiência nem providência); MEDIA no resto. A
+     * urgência ALTA avisa os destinatários da pesquisa ({@see OfficeTriage::urgentNotice()}).
+     *
+     * @param  array{days: int, business: bool, purpose: string, basis: string}|null  $deadline
+     * @param  array{date: string, time: ?string, kind: string, place: string}|null  $hearing
+     */
+    private static function urgency(?array $deadline, ?array $hearing, bool $hasAction): string
+    {
+        $today = Carbon::now(OfficeContext::TZ)->startOfDay();
+        $hearingSoon = $hearing !== null && Carbon::parse($hearing['date'], OfficeContext::TZ)->between($today, $today->copy()->addDays(10));
+        if (($deadline !== null && $deadline['days'] <= 5) || $hearingSoon) {
+            return 'ALTA';
+        }
+
+        return $deadline === null && $hearing === null && ! $hasAction ? 'BAIXA' : 'MEDIA';
     }
 
     /**

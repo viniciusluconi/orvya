@@ -15,6 +15,7 @@ use App\Core\Database\Model;
  * @property string|null $journal
  * @property string $content
  * @property string|null $cnjNumber
+ * @property string|null $communicationType
  * @property string $status
  * @property string|null $matterId
  * @property string|null $treatedById

@@ -1543,6 +1543,8 @@ model Publication {
   journal      String?
   content      String
   cnjNumber    String?
+  /// Tipo da comunicação informado pelo DJEN ("Intimação", "Citação", "Edital"…); nulo nas importadas e nas antigas.
+  communicationType String?
   status       String    @default("RECEIVED")
   matterId     String?
   treatedById  String?

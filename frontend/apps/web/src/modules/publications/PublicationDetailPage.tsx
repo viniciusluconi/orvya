@@ -86,6 +86,9 @@ export default function PublicationDetailPage() {
   const status = isStatus(sp.get('status')) ? (sp.get('status') as PublicationStatus) : null;
   const term = sp.get('q') ?? '';
   const period = sp.get('period') ?? 'all';
+  // Aba de tipo da lista (Intimação ou Publicação); aberta por outro caminho, todas.
+  const kindParam = sp.get('kind');
+  const kind = kindParam === 'INTIMATION' || kindParam === 'PUBLICATION' ? kindParam : 'ALL';
   useEffect(() => {
     if (!status && p)
       setSp(
@@ -102,15 +105,16 @@ export default function PublicationDetailPage() {
     const context = new URLSearchParams({ status: listStatus });
     if (term) context.set('q', term);
     if (period !== 'all') context.set('period', period);
+    if (kind !== 'ALL') context.set('kind', kind);
     return context.toString();
-  }, [listStatus, term, period]);
+  }, [listStatus, term, period, kind]);
   const listUrl = `/app/publications?${listContext}`;
   const neighbors = useQuery({
-    queryKey: ['publications', 'neighbors', id, listStatus, term, period],
+    queryKey: ['publications', 'neighbors', id, listStatus, term, period, kind],
     queryFn: ({ signal }) =>
       api.get<PublicationNeighbors>(
         `/publications/${id}/neighbors`,
-        { status: listStatus, q: term, period },
+        { status: listStatus, q: term, period, kind },
         { signal },
       ),
     enabled: canAccess && !!p && !!status,

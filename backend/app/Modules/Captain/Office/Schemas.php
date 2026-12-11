@@ -123,6 +123,7 @@ final class Schemas
                 OfficePolicy::STANDARD => self::route()->optional(),
                 OfficePolicy::STRONG => self::route()->optional(),
                 OfficePolicy::LIGHT => self::route()->optional(),
+                OfficePolicy::PUBLICATIONS => self::route()->optional(),
                 OfficePolicy::FALLBACK => self::route()->optional()->nullable(),
             ])->optional(),
             'prices' => Z::object($prices)->optional(),

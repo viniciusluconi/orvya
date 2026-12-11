@@ -77,10 +77,14 @@ class Publications
         });
     }
 
+    /** Tipo da comunicação nas abas da lista: intimações, as demais publicações ou todas (o padrão, para quem não filtra). */
+    public const PUBLICATION_KINDS = ['ALL', 'INTIMATION', 'PUBLICATION'];
+
     public static function publicationListQuery(): Schema
     {
         return Z::object([
             'status' => Z::enum(self::PUBLICATION_STATUSES)->default('RECEIVED'),
+            'kind' => Z::enum(self::PUBLICATION_KINDS)->default('ALL'),
             'q' => Z::string()->trim()->optional(),
             'period' => Z::enum(self::PUBLICATION_PERIODS)->default('all'),
             'limit' => Z::coerceNumber()->int()->min(1)->max(100)->default(20),
@@ -93,8 +97,17 @@ class Publications
     {
         return Z::object([
             'status' => Z::enum(self::PUBLICATION_STATUSES)->default('RECEIVED'),
+            'kind' => Z::enum(self::PUBLICATION_KINDS)->default('ALL'),
             'q' => Z::string()->trim()->optional(),
             'period' => Z::enum(self::PUBLICATION_PERIODS)->default('all'),
+        ]);
+    }
+
+    /** Contagens das situações (a barra lateral da lista) dentro do tipo escolhido nas abas. */
+    public static function publicationCountsQuery(): Schema
+    {
+        return Z::object([
+            'kind' => Z::enum(self::PUBLICATION_KINDS)->default('ALL'),
         ]);
     }
 
