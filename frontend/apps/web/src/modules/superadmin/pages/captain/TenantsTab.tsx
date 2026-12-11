@@ -104,7 +104,7 @@ function RoutesCard({ q, picker }: { q: OfficesQuery; picker: ReactNode }) {
       {d && (
         <>
           <Table
-            caption="Gasto por rota"
+            caption="Rotas do mês"
             rows={d.routes}
             rowKey={(r) => r.route}
             columns={[

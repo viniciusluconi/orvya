@@ -93,6 +93,7 @@ class OfficeTriage
 
             return $this->account->triageRoom($a);
         }
+
         // Sem preferências salvas: tudo ligado, com a parte reservada dos créditos do plano.
         return $this->account->triageRoomFor($tenantId);
     }
