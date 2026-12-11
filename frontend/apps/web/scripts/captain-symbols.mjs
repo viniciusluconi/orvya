@@ -61,6 +61,7 @@ const SYMBOLS = {
   list: 'list',
   'paper-plane': 'send',
   paperclip: 'attach_file',
+  pause: 'pause:fill',
   'pen-to-square': 'edit_square',
   pin: 'push_pin',
   plus: 'add',

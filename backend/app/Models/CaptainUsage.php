@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Core\Database\Casts\DecimalValue;
 use App\Core\Database\Model;
 
 /**
@@ -18,6 +19,9 @@ use App\Core\Database\Model;
  * @property int $outputTokens
  * @property int $cacheReadTokens
  * @property int $cacheWriteTokens
+ * @property string|null $route
+ * @property string $costUsd
+ * @property string $credits
  * @property string|null $error
  * @property \Illuminate\Support\Carbon $createdAt
  */
@@ -38,6 +42,8 @@ class CaptainUsage extends Model
         'outputTokens' => 'integer',
         'cacheReadTokens' => 'integer',
         'cacheWriteTokens' => 'integer',
+        'costUsd' => DecimalValue::class,
+        'credits' => DecimalValue::class,
         'createdAt' => 'datetime',
     ];
 }

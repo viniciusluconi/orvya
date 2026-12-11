@@ -22,6 +22,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import {
   STATUS_KEY,
+  formatCredits,
   type CaptainAccountView,
   type CaptainFeature,
   type CaptainUsageView,
@@ -80,8 +81,6 @@ const FEATURE_USAGE: Record<string, string> = {
   COPILOT: 'Perguntas',
   KNOWLEDGE: 'Base de conhecimento',
 };
-
-const brl = (cents: number) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 // O mesmo item do menu principal (AppShell): 38 px de altura, ícone de 16 px, fundo cinza no hover e na página atual.
 const NAV_ITEM = cn(
@@ -170,7 +169,7 @@ function CaptainNav({ section, sub }: { section: CaptainConfigSection; sub: Know
 
 /**
  * Configurações › Captain: um menu lateral com uma página para cada parte — o que o Captain faz no escritório, quem pode
- * usar e o teto de respostas, o uso do mês e o assistente do escritório (a base de conhecimento). É tela de
+ * usar e o teto de créditos, os créditos do mês e o assistente do escritório (a base de conhecimento). É tela de
  * administrador.
  */
 export default function CaptainTab() {
@@ -191,7 +190,7 @@ export default function CaptainTab() {
   const [saving, setSaving] = useState(false);
   const a = q.data;
   useEffect(() => {
-    if (a) setLimit(a.monthlyActionLimit != null ? String(a.monthlyActionLimit) : '');
+    if (a) setLimit(a.monthlyCreditLimit != null ? String(a.monthlyCreditLimit) : '');
   }, [a]);
 
   const save = async (body: Record<string, unknown>, message: string) => {
@@ -299,7 +298,7 @@ export default function CaptainTab() {
                     Mudar estas opções e ver o uso é sempre só para administradores.
                   </p>
                 </div>
-                <Field label="Teto de respostas por mês" htmlFor="captain-limit">
+                <Field label="Teto de créditos por mês" htmlFor="captain-limit">
                   <div className="flex items-center gap-2">
                     <TextInput
                       id="captain-limit"
@@ -309,14 +308,14 @@ export default function CaptainTab() {
                       value={limit}
                       onChange={(e) => setLimit(e.target.value.replace(/\D/g, ''))}
                     />
-                    <span className="text-sm text-muted-foreground">respostas</span>
+                    <span className="text-sm text-muted-foreground">créditos</span>
                     <Button
                       variant="outline"
                       className="ml-auto"
                       loading={saving}
-                      disabled={limit === (a.monthlyActionLimit ? String(a.monthlyActionLimit) : '')}
+                      disabled={limit === (a.monthlyCreditLimit ? String(a.monthlyCreditLimit) : '')}
                       onClick={() =>
-                        void save({ monthlyActionLimit: limit ? Number(limit) : null }, 'Teto salvo.')
+                        void save({ monthlyCreditLimit: limit ? Number(limit) : null }, 'Teto salvo.')
                       }
                     >
                       Salvar
@@ -324,7 +323,8 @@ export default function CaptainTab() {
                   </div>
                 </Field>
                 <p className="mb-0 -mt-2 text-[12px] text-muted-foreground">
-                  Em branco: vale só a franquia do plano.
+                  Em branco: valem só os créditos do plano. Cada pergunta gasta créditos conforme o tamanho do
+                  trabalho; acabados os do mês, o Captain para até o dia 1º.
                 </p>
               </FormStack>
             </Card>
@@ -335,50 +335,34 @@ export default function CaptainTab() {
             <Card title="Uso e consumo" meta={`${u.month.slice(5)}/${u.month.slice(0, 4)}`}>
               <div className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <p className="m-0 text-xs text-muted-foreground">Respostas no mês</p>
+                  <p className="m-0 text-xs text-muted-foreground">Créditos do mês</p>
                   <p className="m-0 text-2xl font-semibold">
-                    {u.actions}
+                    {formatCredits(u.left)}
                     <span className="text-sm font-normal text-muted-foreground">
                       {' '}
-                      de {u.includedActions} incluídas
+                      de {formatCredits(u.total)} restantes
                     </span>
                   </p>
                   <ProgressBar
-                    label="Franquia do mês usada"
-                    value={
-                      u.includedActions > 0
-                        ? Math.min(100, Math.round((u.actions / u.includedActions) * 100))
-                        : 0
-                    }
-                    tone={u.actions >= u.includedActions ? 'warning' : 'success'}
+                    label="Créditos do mês usados"
+                    value={u.total > 0 ? Math.min(100, Math.round((u.used / u.total) * 100)) : 100}
+                    tone={u.blocked ? 'danger' : u.low ? 'warning' : 'success'}
                   />
+                  <p className="m-0 text-xs text-muted-foreground">
+                    {u.actions} {u.actions === 1 ? 'resposta' : 'respostas'} no mês
+                    {a.monthlyCreditLimit && a.monthlyCreditLimit < u.planCredits
+                      ? ` · teto do escritório: ${formatCredits(a.monthlyCreditLimit)} de ${formatCredits(u.planCredits)} do plano`
+                      : ''}
+                    .
+                  </p>
+                  {u.blocked ? (
+                    <Banner tone="danger">
+                      Os créditos deste mês acabaram. O Captain volta a responder no dia 1º.
+                    </Banner>
+                  ) : u.low ? (
+                    <Banner tone="warning">Restam menos de 20% dos créditos do mês.</Banner>
+                  ) : null}
                 </div>
-                {a.monthlyActionLimit ? (
-                  <div className="flex flex-col gap-1.5">
-                    <p className="m-0 text-xs text-muted-foreground">
-                      Teto do escritório: {a.monthlyActionLimit}
-                    </p>
-                    <ProgressBar
-                      label="Teto do escritório usado"
-                      value={Math.min(100, Math.round((u.actions / a.monthlyActionLimit) * 100))}
-                      tone={u.actions >= a.monthlyActionLimit ? 'danger' : 'primary'}
-                    />
-                  </div>
-                ) : null}
-                {u.extraActions > 0 && (
-                  <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-3 text-sm">
-                    <dt className="text-muted-foreground">Extras na fatura</dt>
-                    <dd className="m-0 text-right font-medium">
-                      {u.extraActions}
-                      {u.extraActionCents > 0 ? (
-                        <span className="font-normal text-muted-foreground">
-                          {' '}
-                          · {brl(u.extraActions * u.extraActionCents)}
-                        </span>
-                      ) : null}
-                    </dd>
-                  </dl>
-                )}
                 {usage.data && (
                   <>
                     <div className="border-t border-border pt-3 text-sm">
@@ -390,7 +374,9 @@ export default function CaptainTab() {
                           <li key={k} className="flex justify-between">
                             <span>{label}</span>
                             <span className="tabular-nums">
-                              {usage.data.byFeature[k as keyof CaptainUsageView['byFeature']] ?? 0}
+                              {formatCredits(
+                                usage.data.byFeature[k as keyof CaptainUsageView['byFeature']] ?? 0,
+                              )}
                             </span>
                           </li>
                         ))}
@@ -405,7 +391,7 @@ export default function CaptainTab() {
                           {usage.data.byUser.map((p) => (
                             <li key={p.userId} className="flex justify-between gap-2">
                               <span className="truncate">{p.name}</span>
-                              <span className="tabular-nums">{p.actions}</span>
+                              <span className="tabular-nums">{formatCredits(p.credits)}</span>
                             </li>
                           ))}
                         </ul>
@@ -414,7 +400,7 @@ export default function CaptainTab() {
                       )}
                       {usage.data.failed > 0 && (
                         <p className="m-0 mt-2 text-xs text-muted-foreground">
-                          {usage.data.failed} pedido(s) falharam e não contam.
+                          {usage.data.failed} pedido(s) falharam e não gastaram créditos.
                         </p>
                       )}
                     </div>

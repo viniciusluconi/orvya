@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Badge,
@@ -11,6 +11,7 @@ import {
   Select,
   Skeleton,
   Switch,
+  Table,
   TextInput,
   useConfirm,
   useToast,
@@ -19,13 +20,21 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useSaPerms } from '../../ui';
+import { formatCredits } from '@/modules/captain/api';
 import {
   EFFORT_LABEL,
   MODEL_LABEL,
   POLICY_KEY,
+  PRICE_LABEL,
+  ROUTE_HINT,
+  ROUTE_LABEL,
   SETTINGS_KEY,
   type CaptainSettingsView,
+  type CreditConfig,
+  type ModelPrice,
   type OfficePolicyView,
+  type RouteConfig,
+  type RouteName,
 } from './types';
 
 interface SettingsResponse {
@@ -38,8 +47,9 @@ interface TestResponse extends SettingsResponse {
 }
 
 /**
- * Super Admin › Captain › Configurações: a chave de API do Claude que todo o Captain usa, o modelo e a inteligência das
- * respostas, e se o Captain está ligado no app dos escritórios, com a franquia padrão e o preço da resposta extra.
+ * Super Admin › Captain › Configurações: a chave de API do Claude que todo o Captain usa, se o Captain está ligado no
+ * app dos escritórios, as rotas de modelo (Padrão, Forte, Leve e Reserva, cada uma com modelo e inteligência), como o
+ * custo real vira crédito e os preços dos modelos.
  */
 export function SettingsTab() {
   return (
@@ -189,6 +199,52 @@ function KeyCard() {
   );
 }
 
+/** Créditos de um custo em dólares, como o servidor calcula (OfficePolicy::credits), para os exemplos da tela. */
+function creditsFor(costUsd: number, c: CreditConfig, minimum: boolean) {
+  const credits =
+    Math.ceil(((costUsd * c.usdBrl * (1 + c.marginPct / 100) * 100) / c.valueCents) * 1000) / 1000;
+  return minimum ? Math.max(c.minPerQuestion, credits) : credits;
+}
+
+/** Pergunta típica dos exemplos: 20 mil tokens lidos do cache, 3 mil de entrada nova e 1.500 de saída. */
+function typicalCost(p: ModelPrice) {
+  return (20_000 * p.cacheRead + 3_000 * p.input + 1_500 * p.output) / 1_000_000;
+}
+
+const decimal = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 4 });
+const parseDecimal = (v: string) => {
+  const n = Number(v.replace(/\./g, '').replace(',', '.'));
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+};
+
+/** Campo numérico com vírgula: guarda o texto enquanto a pessoa digita e manda o número. */
+function DecimalInput({
+  value,
+  onChange,
+  ...props
+}: Omit<ComponentProps<typeof TextInput>, 'value' | 'onChange'> & {
+  value: number;
+  onChange: (v: number) => void;
+}) {
+  const [text, setText] = useState(decimal(value));
+  useEffect(() => {
+    if (parseDecimal(text) !== value) setText(decimal(value));
+    // Só reflete mudanças de fora (salvar, recarregar); o texto digitado manda enquanto bate com o valor.
+  }, [value]);
+  return (
+    <TextInput
+      {...props}
+      inputMode="decimal"
+      value={text}
+      onChange={(e) => {
+        const next = e.target.value.replace(/[^\d.,]/g, '');
+        setText(next);
+        onChange(parseDecimal(next));
+      }}
+    />
+  );
+}
+
 function AnswersCard() {
   const { canWrite } = useSaPerms();
   const toast = useToast();
@@ -214,16 +270,22 @@ function AnswersCard() {
       />
     );
   const set = (patch: Partial<OfficePolicyView>) => setDraft((d) => (d ? { ...d, ...patch } : d));
+  const setRoute = (name: RouteName, route: RouteConfig | null) =>
+    setDraft((d) => (d ? { ...d, routes: { ...d.routes, [name]: route } } : d));
+  const setCredit = (patch: Partial<CreditConfig>) =>
+    setDraft((d) => (d ? { ...d, credit: { ...d.credit, ...patch } } : d));
+  const setPrice = (model: string, patch: Partial<ModelPrice>) =>
+    setDraft((d) => (d ? { ...d, prices: { ...d.prices, [model]: { ...d.prices[model], ...patch } } } : d));
 
   const save = async () => {
     setSaving(true);
     try {
       const r = await api.put<{ policy: OfficePolicyView }>('/superadmin/captain/offices/policy', {
         enabled: draft.enabled,
-        model: draft.model,
-        effort: draft.effort,
-        extraActionCents: draft.extraActionCents,
-        defaultIncludedActions: draft.defaultIncludedActions,
+        routes: draft.routes,
+        prices: draft.prices,
+        credit: draft.credit,
+        defaultCredits: draft.defaultCredits,
         defaultDocuments: draft.defaultDocuments,
         defaultAssistants: draft.defaultAssistants,
       });
@@ -237,102 +299,220 @@ function AnswersCard() {
     }
   };
 
+  const modelOptions = draft.models.map((m) => ({ value: m, label: MODEL_LABEL[m] ?? m }));
+  const effortOptions = [
+    { value: '', label: 'Padrão do modelo' },
+    ...draft.efforts.map((e) => ({ value: e, label: EFFORT_LABEL[e] ?? e })),
+  ];
+  const routes: RouteName[] = ['standard', 'strong', 'light', 'fallback'];
+  const saveButton = canWrite && (
+    <Button loading={saving} onClick={() => void save()}>
+      Salvar opções
+    </Button>
+  );
+
   return (
-    <Card
-      title="Como o Captain responde"
-      action={
-        canWrite && (
-          <Button loading={saving} onClick={() => void save()}>
-            Salvar opções
-          </Button>
-        )
-      }
-    >
-      <FormStack>
-        <Switch
-          checked={draft.enabled}
-          disabled={!canWrite}
-          onChange={(v) => set({ enabled: v })}
-          label="Captain ligado no app dos escritórios"
+    <>
+      <Card title="Rotas de modelo" action={saveButton}>
+        <FormStack>
+          <Switch
+            checked={draft.enabled}
+            disabled={!canWrite}
+            onChange={(v) => set({ enabled: v })}
+            label="Captain ligado no app dos escritórios"
+          />
+          <div className="grid gap-3">
+            {routes.map((name) => {
+              const route = draft.routes[name];
+              const example = route
+                ? creditsFor(
+                    typicalCost(draft.prices[route.model] ?? draft.prices[draft.models[0]]),
+                    draft.credit,
+                    true,
+                  )
+                : null;
+              return (
+                <div
+                  key={name}
+                  className="grid items-end gap-3 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,1fr)_200px_200px]"
+                >
+                  <div className="min-w-0">
+                    <p className="m-0 flex items-center gap-2 text-sm font-medium">
+                      {ROUTE_LABEL[name]}
+                      {name === 'fallback' && (
+                        <Switch
+                          checked={route !== null}
+                          disabled={!canWrite}
+                          onChange={(v) =>
+                            setRoute(name, v ? { model: 'claude-sonnet-5-5', effort: 'high' } : null)
+                          }
+                          label={route ? 'Ligada' : 'Desligada'}
+                        />
+                      )}
+                    </p>
+                    <p className="m-0 text-xs text-muted-foreground">{ROUTE_HINT[name]}</p>
+                    {example !== null && name !== 'light' && (
+                      <p className="m-0 mt-1 text-xs text-muted-foreground">
+                        Pergunta típica: cerca de {formatCredits(example)}{' '}
+                        {example === 1 ? 'crédito' : 'créditos'}.
+                      </p>
+                    )}
+                  </div>
+                  {route ? (
+                    <>
+                      <Field label="Modelo" htmlFor={`captain-${name}-model`}>
+                        <Select
+                          id={`captain-${name}-model`}
+                          disabled={!canWrite}
+                          value={route.model}
+                          onChange={(e) => setRoute(name, { ...route, model: e.target.value })}
+                          options={modelOptions}
+                        />
+                      </Field>
+                      <Field label="Inteligência" htmlFor={`captain-${name}-effort`}>
+                        <Select
+                          id={`captain-${name}-effort`}
+                          disabled={!canWrite}
+                          value={route.effort ?? ''}
+                          onChange={(e) => setRoute(name, { ...route, effort: e.target.value || null })}
+                          options={effortOptions}
+                        />
+                      </Field>
+                    </>
+                  ) : (
+                    <p className="m-0 text-xs text-muted-foreground sm:col-span-2">
+                      Sem reserva: se o Forte falhar, a pessoa vê o aviso de erro e pode tentar de novo.
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <p className="m-0 text-xs text-muted-foreground">
+            Inteligência: quanto o Captain pensa antes de responder. Mais inteligência, respostas mais
+            cuidadosas, mais lentas e mais caras.
+          </p>
+        </FormStack>
+      </Card>
+
+      <Card title="Créditos" action={saveButton}>
+        <FormStack>
+          <p className="m-0 text-sm text-muted-foreground">
+            Cada resposta custa os tokens vezes o preço do modelo. Em reais pelo câmbio, com a margem de
+            segurança, o custo vira créditos pelo valor do crédito. A continuação depois de "Pode fazer" não
+            cobra de novo.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Valor do crédito" htmlFor="captain-credit-value" hint="Valor interno de 1 crédito.">
+              <MoneyInput
+                id="captain-credit-value"
+                disabled={!canWrite}
+                value={(draft.credit.valueCents / 100).toFixed(2)}
+                onChange={(v) => setCredit({ valueCents: Math.max(1, Math.round(Number(v ?? 0) * 100)) })}
+              />
+            </Field>
+            <Field label="Margem de segurança (%)" htmlFor="captain-credit-margin" hint="Sobre o custo real.">
+              <TextInput
+                id="captain-credit-margin"
+                inputMode="numeric"
+                disabled={!canWrite}
+                value={String(draft.credit.marginPct)}
+                onChange={(e) => setCredit({ marginPct: Number(e.target.value.replace(/\D/g, '') || 0) })}
+              />
+            </Field>
+            <Field
+              label="Câmbio (R$ por US$)"
+              htmlFor="captain-credit-fx"
+              hint="Os preços dos modelos são em dólar."
+            >
+              <DecimalInput
+                id="captain-credit-fx"
+                disabled={!canWrite}
+                value={draft.credit.usdBrl}
+                onChange={(v) => setCredit({ usdBrl: v })}
+              />
+            </Field>
+            <Field label="Mínimo por pergunta" htmlFor="captain-credit-min" hint="Em créditos.">
+              <DecimalInput
+                id="captain-credit-min"
+                disabled={!canWrite}
+                value={draft.credit.minPerQuestion}
+                onChange={(v) => setCredit({ minPerQuestion: v })}
+              />
+            </Field>
+            <Field
+              label="Créditos por mês"
+              htmlFor="captain-default"
+              hint="Nos planos sem número próprio (App dos escritórios)."
+            >
+              <TextInput
+                id="captain-default"
+                inputMode="numeric"
+                disabled={!canWrite}
+                value={String(draft.defaultCredits)}
+                onChange={(e) => set({ defaultCredits: Number(e.target.value.replace(/\D/g, '') || 0) })}
+              />
+            </Field>
+            <Field
+              label="Documentos por escritório"
+              htmlFor="captain-documents"
+              hint="Quantos documentos a base de conhecimento aceita nos planos sem número próprio."
+            >
+              <TextInput
+                id="captain-documents"
+                inputMode="numeric"
+                disabled={!canWrite}
+                value={String(draft.defaultDocuments)}
+                onChange={(e) => set({ defaultDocuments: Number(e.target.value.replace(/\D/g, '') || 0) })}
+              />
+            </Field>
+            <Field
+              label="Assistentes por escritório"
+              htmlFor="captain-assistants"
+              hint="Quantos assistentes do Captain o escritório pode ter nos planos sem número próprio."
+            >
+              <TextInput
+                id="captain-assistants"
+                inputMode="numeric"
+                disabled={!canWrite}
+                value={String(draft.defaultAssistants)}
+                onChange={(e) => set({ defaultAssistants: Number(e.target.value.replace(/\D/g, '') || 0) })}
+              />
+            </Field>
+          </div>
+          <p className="m-0 text-xs text-muted-foreground">
+            O escritório é avisado quando restam 20% dos créditos do mês; acabados os créditos, o Captain para
+            até o dia 1º.
+          </p>
+        </FormStack>
+      </Card>
+
+      <Card title="Preços dos modelos" meta="US$ por milhão de tokens" action={saveButton} flush>
+        <Table
+          rows={draft.models}
+          rowKey={(m) => m}
+          columns={[
+            { key: 'model', header: 'Modelo', render: (m) => MODEL_LABEL[m] ?? m },
+            ...(Object.keys(PRICE_LABEL) as (keyof ModelPrice)[]).map((kind) => ({
+              key: kind,
+              header: PRICE_LABEL[kind],
+              render: (m: string) => (
+                <DecimalInput
+                  aria-label={`${PRICE_LABEL[kind]} do ${MODEL_LABEL[m] ?? m}`}
+                  className="max-w-28"
+                  disabled={!canWrite}
+                  value={draft.prices[m]?.[kind] ?? 0}
+                  onChange={(v) => setPrice(m, { [kind]: v })}
+                />
+              ),
+            })),
+          ]}
         />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Modelo" htmlFor="captain-model" hint="Qual Claude responde.">
-            <Select
-              id="captain-model"
-              disabled={!canWrite}
-              value={draft.model}
-              onChange={(e) => set({ model: e.target.value })}
-              options={draft.models.map((m) => ({ value: m, label: MODEL_LABEL[m] ?? m }))}
-            />
-          </Field>
-          <Field
-            label="Inteligência"
-            htmlFor="captain-effort"
-            hint="Quanto o Captain pensa antes de responder: mais inteligência, respostas mais cuidadosas, mais lentas e mais caras."
-          >
-            <Select
-              id="captain-effort"
-              disabled={!canWrite}
-              value={draft.effort}
-              onChange={(e) => set({ effort: e.target.value })}
-              options={draft.efforts.map((e) => ({ value: e, label: EFFORT_LABEL[e] ?? e }))}
-            />
-          </Field>
-          <Field
-            label="Franquia padrão por mês"
-            htmlFor="captain-default"
-            hint="Respostas incluídas nos planos sem franquia própria."
-          >
-            <TextInput
-              id="captain-default"
-              inputMode="numeric"
-              disabled={!canWrite}
-              value={String(draft.defaultIncludedActions)}
-              onChange={(e) =>
-                set({ defaultIncludedActions: Number(e.target.value.replace(/\D/g, '') || 0) })
-              }
-            />
-          </Field>
-          <Field
-            label="Preço da resposta extra"
-            htmlFor="captain-extra"
-            hint="Zero: o Captain para quando a franquia do mês acaba."
-          >
-            <MoneyInput
-              id="captain-extra"
-              disabled={!canWrite}
-              value={(draft.extraActionCents / 100).toFixed(2)}
-              onChange={(v) => set({ extraActionCents: Math.round(Number(v ?? 0) * 100) })}
-            />
-          </Field>
-          <Field
-            label="Documentos por escritório"
-            htmlFor="captain-documents"
-            hint="Quantos documentos a base de conhecimento aceita nos planos sem número próprio."
-          >
-            <TextInput
-              id="captain-documents"
-              inputMode="numeric"
-              disabled={!canWrite}
-              value={String(draft.defaultDocuments)}
-              onChange={(e) => set({ defaultDocuments: Number(e.target.value.replace(/\D/g, '') || 0) })}
-            />
-          </Field>
-          <Field
-            label="Assistentes por escritório"
-            htmlFor="captain-assistants"
-            hint="Quantos assistentes do Captain o escritório pode ter nos planos sem número próprio."
-          >
-            <TextInput
-              id="captain-assistants"
-              inputMode="numeric"
-              disabled={!canWrite}
-              value={String(draft.defaultAssistants)}
-              onChange={(e) => set({ defaultAssistants: Number(e.target.value.replace(/\D/g, '') || 0) })}
-            />
-          </Field>
-        </div>
-      </FormStack>
-    </Card>
+        <p className="px-4 py-3 text-xs text-muted-foreground">
+          Os valores de fábrica são os da tabela da Anthropic de 10/12/2026. Confira quando a Anthropic mudar
+          os preços.
+        </p>
+      </Card>
+    </>
   );
 }

@@ -8,6 +8,7 @@
 @import '@orvya/tokens/identity.css';
 @import './fonts/inter.css';
 @import './fonts/plus-jakarta-sans.css';
+@import './fonts/source-serif-4.css';
 
 @import '../../../../packages/ui/icons.css' layer(components);
 @import '../../../../packages/ui/illustrations.css' layer(components);
@@ -525,6 +526,29 @@
   h6,
   [role='heading'] {
     font-weight: 600;
+  }
+  /* Letra dos títulos desde 10/12/2026: a Plus Jakarta Sans (--font-heading, token font-family-heading), no app e no
+     Super Admin; o resto do texto segue na Inter. Vale para os títulos em h1–h6 e para os títulos dos componentes
+     (modais, painéis, cartões, cabeçalho da página, seções e estados vazios). Com :where, uma classe da tela ainda vence. */
+  :where(
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6,
+    [role='heading'],
+    [data-slot='dialog-title'],
+    [data-slot='alert-dialog-title'],
+    [data-slot='sheet-title'],
+    [data-slot='drawer-title'],
+    [data-slot='card-title'],
+    [data-slot='page-header-title'],
+    [data-slot='section-title'],
+    [data-slot='empty-title'],
+    [data-slot='popover-title']
+  ) {
+    font-family: var(--font-heading);
   }
   :where(legend) {
     font-weight: 500;

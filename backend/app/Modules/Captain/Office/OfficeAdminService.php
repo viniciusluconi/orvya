@@ -2,107 +2,95 @@
 
 namespace App\Modules\Captain\Office;
 
-use App\Core\Errors\Errors;
 use App\Models\CaptainAccount;
 use App\Models\CaptainUsage;
-use App\Models\PlatformInvoice;
 use App\Models\Subscription;
 use App\Models\Tenant;
-use App\Modules\Subscription\InvoicesAdminService;
 use Illuminate\Support\Carbon;
-use Ramsey\Uuid\Uuid;
 
 /**
- * Super Admin › Captain › App dos escritórios: as respostas do mês por escritório e a cobrança do que passou da
- * franquia do plano.
- *
- * A cobrança é uma fatura avulsa ({@see InvoicesAdminService::create()}) com a operação derivada do escritório e do
- * mês (UUID v5): emitir de novo o mesmo mês devolve a mesma fatura, sem duplicar.
+ * Super Admin › Captain: os créditos do mês por escritório (gastos contra os do plano ou o teto do escritório) e o
+ * gasto por rota de modelo (respostas, tokens, custo real em dólares e em reais, e créditos cobrados). Desde
+ * 10/12/2026 o Captain para quando os créditos do mês acabam: não há resposta extra a cobrar.
  */
 class OfficeAdminService
 {
-    public function __construct(private OfficePolicy $policy, private InvoicesAdminService $invoices) {}
+    public function __construct(private OfficePolicy $policy) {}
 
-    public static function operationId(string $tenantId, string $month): string
+    /** @return array{0: Carbon, 1: Carbon} */
+    private static function range(string $month): array
     {
-        return Uuid::uuid5(Uuid::NAMESPACE_URL, "https://orvya.net/captain/$tenantId/$month")->toString();
+        $start = OfficeAccountService::monthStart($month);
+
+        return [$start, $start->copy()->setTimezone(OfficeAccountService::TZ)->addMonth()->startOfMonth()->utc()];
     }
 
     /** @return array<string, mixed> */
     public function offices(?string $month): array
     {
         $month ??= Carbon::now(OfficeAccountService::TZ)->format('Y-m');
-        $start = OfficeAccountService::monthStart($month);
-        $end = $start->copy()->setTimezone(OfficeAccountService::TZ)->addMonth()->startOfMonth()->utc();
-        $byTenant = CaptainUsage::admin()->where('status', 'OK')->where('createdAt', '>=', $start)->where('createdAt', '<', $end)
-            ->selectRaw('"tenantId", count(*) as n')->groupBy('tenantId')->pluck('n', 'tenantId')->all();
-        $accounts = CaptainAccount::admin()->get(['id', 'tenantId', 'members', 'monthlyActionLimit', 'updatedAt'])->keyBy('tenantId');
-        $ids = array_values(array_unique([...array_keys($byTenant), ...$accounts->keys()->all()]));
+        [$start, $end] = self::range($month);
+        $byTenant = CaptainUsage::admin()->where('createdAt', '>=', $start)->where('createdAt', '<', $end)
+            ->selectRaw('"tenantId", sum(credits) as c, sum("costUsd") as usd, count(*) filter (where status = \'OK\' and (route is null or route <> \'LIGHT\')) as n')
+            ->groupBy('tenantId')->get()->keyBy('tenantId');
+        $accounts = CaptainAccount::admin()->get(['id', 'tenantId', 'members', 'monthlyCreditLimit', 'updatedAt'])->keyBy('tenantId');
+        $ids = array_values(array_unique([...$byTenant->keys()->all(), ...$accounts->keys()->all()]));
         $tenants = $ids !== [] ? Tenant::admin()->whereIn('id', $ids)->get(['id', 'name'])->keyBy('id') : collect();
         $plans = $ids !== [] ? Subscription::admin()->with('plan:id,name')->whereIn('tenantId', $ids)->get(['tenantId', 'planId'])->keyBy('tenantId') : collect();
-        $price = $this->policy->extraActionCents();
-        $closed = $month < Carbon::now(OfficeAccountService::TZ)->format('Y-m');
+        $usdBrl = $this->policy->credit()['usdBrl'];
         $rows = [];
         foreach ($ids as $id) {
             $acc = $accounts->get($id);
-            $planId = $plans->get($id)?->planId;
-            $included = $this->policy->forPlan($planId)['includedActions'];
-            $actions = (int) ($byTenant[$id] ?? 0);
-            $extra = max(0, $actions - $included);
-            $invoice = $extra > 0 && $price > 0 ? PlatformInvoice::admin()->find('manual_'.self::operationId($id, $month)) : null;
+            $usage = $byTenant->get($id);
+            $planCredits = $this->policy->forPlan($plans->get($id)?->planId)['credits'];
+            $limit = $acc?->monthlyCreditLimit;
+            $usd = round((float) ($usage->usd ?? 0), 6);
             $rows[] = [
                 'tenantId' => $id,
                 'name' => $tenants->get($id)?->name ?? 'Escritório removido',
                 'plan' => $plans->get($id)?->plan?->name,
                 'members' => $acc?->members,
-                'monthlyActionLimit' => $acc?->monthlyActionLimit,
-                'actions' => $actions,
-                'includedActions' => $included,
-                'extraActions' => $extra,
-                'extraCents' => $extra * $price,
-                'invoice' => $invoice ? ['id' => $invoice->id, 'status' => $invoice->status, 'value' => (float) $invoice->value, 'dueDate' => $invoice->dueDate?->toDateString()] : null,
-                'canInvoice' => $closed && $extra > 0 && $price > 0 && $invoice === null,
+                'monthlyCreditLimit' => $limit,
+                'actions' => (int) ($usage->n ?? 0),
+                'credits' => round((float) ($usage->c ?? 0), 3),
+                'totalCredits' => $limit !== null ? min($planCredits, $limit) : $planCredits,
+                'costUsd' => $usd,
+                'costBrl' => round($usd * $usdBrl, 2),
             ];
         }
-        usort($rows, static fn ($a, $b) => [$b['actions'], $a['name']] <=> [$a['actions'], $b['name']]);
+        usort($rows, static fn ($a, $b) => [$b['credits'], $a['name']] <=> [$a['credits'], $b['name']]);
 
-        return ['month' => $month, 'closed' => $closed, 'extraActionCents' => $price, 'offices' => $rows];
+        return ['month' => $month, 'usdBrl' => $usdBrl, 'offices' => $rows, 'routes' => $this->routes($start, $end, $usdBrl)];
     }
 
     /**
-     * Emite a fatura das respostas do Captain além da franquia, de um mês fechado.
+     * Gasto do mês por rota (todos os escritórios): respostas que deram certo, falhas, tokens, custo real e créditos.
      *
-     * @param  array{month: string, dueDate: string, billingType: string}  $input
-     * @return array<string, mixed>
+     * @return list<array<string, mixed>>
      */
-    public function invoice(string $tenantId, array $input): array
+    private function routes(Carbon $start, Carbon $end, float $usdBrl): array
     {
-        $month = $input['month'];
-        if ($month >= Carbon::now(OfficeAccountService::TZ)->format('Y-m')) {
-            throw Errors::field('month', 'Emita a cobrança depois que o mês fechar.');
+        $rows = CaptainUsage::admin()->where('createdAt', '>=', $start)->where('createdAt', '<', $end)
+            ->selectRaw('coalesce(route, \'STANDARD\') as r, count(*) filter (where status = \'OK\') as ok, count(*) filter (where status = \'FAILED\') as failed,
+                sum("inputTokens" + "cacheReadTokens" + "cacheWriteTokens") as tin, sum("outputTokens") as tout, sum("costUsd") as usd, sum(credits) as c')
+            ->groupByRaw('coalesce(route, \'STANDARD\')')->get()->keyBy('r');
+        $out = [];
+        foreach (OfficePolicy::ROUTES as $name) {
+            $code = OfficePolicy::ROUTE_CODE[$name];
+            $r = $rows->get($code);
+            $usd = round((float) ($r->usd ?? 0), 6);
+            $out[] = [
+                'route' => $name,
+                'answers' => (int) ($r->ok ?? 0),
+                'failed' => (int) ($r->failed ?? 0),
+                'inputTokens' => (int) ($r->tin ?? 0),
+                'outputTokens' => (int) ($r->tout ?? 0),
+                'costUsd' => $usd,
+                'costBrl' => round($usd * $usdBrl, 2),
+                'credits' => round((float) ($r->c ?? 0), 3),
+            ];
         }
-        $price = $this->policy->extraActionCents();
-        if ($price <= 0) {
-            throw Errors::rule('CAPTAIN_NO_EXTRA_PRICE', 'Defina o preço da resposta extra na política do Captain antes de cobrar.');
-        }
-        $used = OfficeAccountService::monthActions($tenantId, $month);
-        $included = $this->policy->forPlan(OfficePolicy::planOf($tenantId))['includedActions'];
-        $extra = max(0, $used - $included);
-        if ($extra === 0) {
-            throw Errors::rule('CAPTAIN_NOTHING_TO_BILL', 'O escritório não passou da franquia do Captain neste mês.');
-        }
-        if ($extra * $price < 500) {
-            throw Errors::rule('CAPTAIN_BELOW_MINIMUM', 'O valor das respostas extras deste mês fica abaixo do mínimo de R$ 5,00 por fatura.');
-        }
-        [$y, $m] = explode('-', $month);
 
-        return $this->invoices->create([
-            'operationId' => self::operationId($tenantId, $month),
-            'tenantId' => $tenantId,
-            'value' => number_format($extra * $price / 100, 2, '.', ''),
-            'dueDate' => $input['dueDate'],
-            'description' => "Captain: {$extra} ".($extra === 1 ? 'resposta' : 'respostas')." além da franquia do plano em $m/$y",
-            'billingType' => $input['billingType'],
-        ]);
+        return $out;
     }
 }

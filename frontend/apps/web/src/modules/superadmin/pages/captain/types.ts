@@ -10,15 +10,44 @@ export interface CaptainSettingsView {
   lastErrorAt: string | null;
 }
 
+export type RouteName = 'standard' | 'strong' | 'light' | 'fallback';
+
+/** Modelo e inteligência de uma rota; `effort` nulo usa o padrão do modelo. */
+export interface RouteConfig {
+  model: string;
+  effort: string | null;
+}
+
+export interface ModelPrice {
+  input: number;
+  output: number;
+  cacheWrite: number;
+  cacheRead: number;
+}
+
+export interface CreditConfig {
+  /** Valor interno de 1 crédito, em centavos de real. */
+  valueCents: number;
+  /** Margem de segurança sobre o custo real, em %. */
+  marginPct: number;
+  /** Câmbio: reais por dólar. */
+  usdBrl: number;
+  /** Mínimo cobrado por pergunta, em créditos. */
+  minPerQuestion: number;
+}
+
 export interface OfficePolicyView {
   enabled: boolean;
-  model: string;
   models: string[];
   /** Inteligência (effort) do modelo: low, medium, high, xhigh ou max. */
-  effort: string;
   efforts: string[];
-  extraActionCents: number;
-  defaultIncludedActions: number;
+  /** A Reserva desligada vem nula. */
+  routes: Record<Exclude<RouteName, 'fallback'>, RouteConfig> & { fallback: RouteConfig | null };
+  /** Dólares por milhão de tokens, por modelo. */
+  prices: Record<string, ModelPrice>;
+  credit: CreditConfig;
+  /** Créditos por mês nos planos sem número próprio. */
+  defaultCredits: number;
   /** Tetos da base de conhecimento nos planos sem número próprio. */
   defaultDocuments: number;
   defaultAssistants: number;
@@ -28,11 +57,33 @@ export interface OfficePolicyView {
     name: string;
     isActive: boolean;
     enabled: boolean;
-    includedActions: number;
+    credits: number;
     documents: number;
     assistants: number;
   }[];
 }
+
+export const ROUTE_LABEL: Record<RouteName, string> = {
+  standard: 'Padrão',
+  strong: 'Forte',
+  light: 'Leve',
+  fallback: 'Reserva',
+};
+
+/** O que cada rota responde, para a tela. */
+export const ROUTE_HINT: Record<RouteName, string> = {
+  standard: 'As perguntas do dia a dia, quando a checagem do Leve diz que ele dá conta.',
+  strong: 'Análise profunda, minutas, audiências, resumos de processo, peças e, na dúvida, o resto.',
+  light: 'Tarefas curtas: o título da conversa e a checagem que escolhe entre Padrão e Forte.',
+  fallback: 'Responde no lugar do Forte quando ele falha antes de mandar qualquer texto.',
+};
+
+export const PRICE_LABEL: Record<keyof ModelPrice, string> = {
+  input: 'Entrada',
+  output: 'Saída',
+  cacheWrite: 'Gravação no cache',
+  cacheRead: 'Leitura do cache',
+};
 
 export const POLICY_KEY = ['sa', 'captain', 'offices', 'policy'] as const;
 

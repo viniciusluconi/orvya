@@ -561,7 +561,7 @@ export function AssistantMessage({
           </time>
         )}
       </p>
-      <MessageContent className="w-full overflow-visible text-[13.5px] leading-relaxed">
+      <MessageContent className="captain-response w-full overflow-visible text-[13.5px] leading-normal">
         {thinking && (
           <Shimmer as="p" className="text-sm">
             Pensando…
@@ -713,9 +713,17 @@ function CaptainProgress({ progress, onStop }: { progress: Progress; onStop?: ()
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums" aria-label="Tempo da resposta">
           {formatElapsed(elapsed)}
         </span>
+        {/* Só o ícone de pause, sem texto nem fundo (10/12/2026, a pedido do dono); o nome fica no aria-label e na dica. */}
         {onStop && (
-          <Button size="xs" variant="outline" className="shrink-0" onClick={onStop}>
-            Parar
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            className="no-fill shrink-0 rounded-full bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground"
+            onClick={onStop}
+            aria-label="Parar"
+            title="Parar"
+          >
+            <Icon name="pause" className="size-4" />
           </Button>
         )}
       </div>

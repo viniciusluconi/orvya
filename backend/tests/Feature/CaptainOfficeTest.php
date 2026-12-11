@@ -11,19 +11,16 @@ use App\Models\CaptainAccount;
 use App\Models\CaptainUsage;
 use App\Models\GlobalSetting;
 use App\Models\Matter;
-use App\Models\PlatformInvoice;
 use App\Models\Publication;
 use App\Models\PublicationSearch;
 use App\Models\Subscription;
 use App\Modules\Captain\CaptainSettings;
 use App\Modules\Captain\Office\FakeOfficeLlm;
-use App\Modules\Captain\Office\OfficeAdminService;
 use App\Modules\Captain\Office\OfficeLlm;
 use App\Modules\Captain\Office\OfficeLlmClient;
 use App\Modules\Captain\Office\OfficeLlmException;
 use App\Modules\Captain\Office\OfficePolicy;
 use App\Modules\Captain\Office\OfficeTriage;
-use App\Modules\Subscription\BillingUtil as B;
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -37,7 +34,7 @@ require_once __DIR__.'/PlanosFixtures.php';
 /**
  * O Captain no app dos escritórios com o motor falso: a política do Super Admin, a chave de API única da plataforma,
  * as preferências do escritório (funcionalidades, quem usa, teto), as tarefas (editor, publicação com prazo calculado,
- * processo), o Copilot com as permissões de quem pergunta, os tetos, a chave recusada e a cobrança das ações extras.
+ * processo), o Copilot com as permissões de quem pergunta, as rotas de modelo, os créditos e a chave recusada.
  * Os dados de cada cenário são únicos; as configurações globais são apagadas ao fim de cada teste.
  */
 class CaptainOfficeTest extends TestCase
@@ -86,7 +83,7 @@ class CaptainOfficeTest extends TestCase
 
         // Plano sem o Captain.
         $plan = $this->setPlanFunctions($t['tenant']->id, []);
-        $sa['client']->put('/superadmin/captain/offices/policy', ['plans' => [['id' => $plan->id, 'enabled' => false, 'includedActions' => 0]]])->assertOk();
+        $sa['client']->put('/superadmin/captain/offices/policy', ['plans' => [['id' => $plan->id, 'enabled' => false, 'credits' => 0]]])->assertOk();
         $t['client']->get('/captain/status')->assertOk()->assertJsonPath('available', false);
         $p = collect($sa['client']->get('/superadmin/captain/offices/policy')->assertOk()->json('policy.plans'))->firstWhere('id', $plan->id);
         $this->assertFalse($p['enabled']);
@@ -99,17 +96,20 @@ class CaptainOfficeTest extends TestCase
 
     public function test_resposta_do_captain_usa_a_chave_da_plataforma_e_registra_o_uso(): void
     {
-        $this->enable(['model' => 'claude-sonnet-5-5']);
+        $this->enable(['routes' => ['standard' => ['model' => 'claude-haiku-5-5', 'effort' => 'low']]]);
         $t = $this->createTenantWithOwner();
         $this->llm->script = [['text' => 'Texto corrigido.']];
         $r = $t['client']->post('/captain/tasks/rewrite', ['operation' => 'simple', 'text' => 'Fica Vossa Senhoria intimada'])->assertOk();
         $this->assertSame('Texto corrigido.', $r->json('text'));
         $call = $this->llm->calls[0];
         $this->assertStringStartsWith('sk-ant-plataforma-', $call['apiKey']);
-        $this->assertSame('claude-sonnet-5-5', $call['model']);
+        $this->assertSame('claude-haiku-5-5', $call['model']);
         $this->assertStringContainsString('linguagem simples', $call['system']);
         $u = CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->sole();
-        $this->assertSame(['EDITOR', 'OK', 'rewrite:simple'], [$u->feature, $u->status, $u->task]);
+        $this->assertSame(['EDITOR', 'OK', 'rewrite:simple', 'STANDARD'], [$u->feature, $u->status, $u->task, $u->route]);
+        // Custo real: 100 tokens de entrada e 50 de saída no preço do Haiku 5.5; abaixo do mínimo, cobra 1 crédito.
+        $this->assertSame('0.000035', $u->costUsd);
+        $this->assertSame('1', $u->credits);
         $view = $t['client']->get('/captain/account')->assertOk();
         $this->assertSame(1, $view->json('usage.actions'));
         // A conta do escritório não guarda credencial nenhuma.
@@ -117,26 +117,57 @@ class CaptainOfficeTest extends TestCase
         $this->assertSame([], array_intersect(['provider', 'model', 'effort', 'claudeKeyEnc', 'claudeKeyLast4', 'chatgptAccessToken', 'lastError'], array_keys($acc->getAttributes())));
     }
 
-    public function test_modelo_e_inteligencia_do_captain_vem_da_politica_do_super_admin(): void
+    public function test_rotas_de_modelo_vem_da_politica_do_super_admin(): void
     {
         $sa = $this->enable();
         $t = $this->createTenantWithOwner();
-        // O padrão responde sem o escritório escolher nada.
+        // Sem nada escolhido, o dia a dia vai para a rota Padrão.
         $this->llm->script = [['text' => 'ok']];
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'texto'])->assertOk();
-        $this->assertSame([OfficePolicy::DEFAULT_MODEL, OfficePolicy::DEFAULT_EFFORT], [$this->llm->calls[0]['model'], $this->llm->calls[0]['effort']]);
+        $standard = OfficePolicy::DEFAULT_ROUTES[OfficePolicy::STANDARD];
+        $this->assertSame([$standard['model'], $standard['effort']], [$this->llm->calls[0]['model'], $this->llm->calls[0]['effort']]);
+        $policy = $sa['client']->get('/superadmin/captain/offices/policy')->assertOk();
+        $this->assertSame(OfficePolicy::DEFAULT_ROUTES[OfficePolicy::STRONG]['model'], $policy->json('policy.routes.strong.model'));
+        $this->assertEquals(4, $policy->json('policy.prices.claude-opus-5-5.input'));
 
-        $sa['client']->put('/superadmin/captain/offices/policy', ['effort' => 'altissima'])->assertStatus(422);
-        $sa['client']->put('/superadmin/captain/offices/policy', ['model' => 'modelo-x'])->assertStatus(422);
-        $sa['client']->put('/superadmin/captain/offices/policy', ['model' => 'claude-haiku-5-5', 'effort' => 'high'])->assertOk()
-            ->assertJsonPath('policy.model', 'claude-haiku-5-5')->assertJsonPath('policy.effort', 'high');
+        $sa['client']->put('/superadmin/captain/offices/policy', ['routes' => ['standard' => ['model' => 'claude-opus-5-5', 'effort' => 'altissima']]])->assertStatus(422);
+        $sa['client']->put('/superadmin/captain/offices/policy', ['routes' => ['standard' => ['model' => 'modelo-x']]])->assertStatus(422);
+        $sa['client']->put('/superadmin/captain/offices/policy', ['routes' => [
+            'standard' => ['model' => 'claude-haiku-5-5', 'effort' => 'high'],
+            'strong' => ['model' => 'claude-sonnet-5-5', 'effort' => null],
+            'fallback' => null,
+        ]])->assertOk()
+            ->assertJsonPath('policy.routes.standard.model', 'claude-haiku-5-5')->assertJsonPath('policy.routes.strong.effort', null)
+            ->assertJsonPath('policy.routes.fallback', null);
         $this->llm->script = [['text' => 'ok']];
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'texto'])->assertOk();
         $this->assertSame(['claude-haiku-5-5', 'high'], [end($this->llm->calls)['model'], end($this->llm->calls)['effort']]);
 
-        // O escritório não escolhe modelo nem inteligência: esses campos não existem mais na conta dele.
+        // O escritório não escolhe modelo nem inteligência: esses campos não existem na conta dele.
         $t['client']->put('/captain/account', ['model' => 'claude-opus-5-5'])->assertOk();
         $t['client']->get('/captain/account')->assertOk()->assertJsonMissingPath('model')->assertJsonMissingPath('effort');
+    }
+
+    public function test_forte_que_falha_antes_de_responder_passa_para_a_reserva(): void
+    {
+        $sa = $this->enable();
+        $t = $this->createTenantWithOwner();
+        $matter = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Silva x Banco', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $json = (string) json_encode(['resumo' => 'Resumo.', 'situacaoAtual' => 'Fase inicial.', 'linhaDoTempo' => [], 'proximosPassos' => [], 'pontosDeAtencao' => []]);
+        $this->llm->script = [['throw' => ['UPSTREAM', 'Sobrecarga.']], ['text' => $json]];
+        $t['client']->post("/captain/tasks/matters/{$matter->id}")->assertOk();
+        $this->assertSame(
+            [OfficePolicy::DEFAULT_ROUTES[OfficePolicy::STRONG]['model'], OfficePolicy::DEFAULT_ROUTES[OfficePolicy::FALLBACK]['model']],
+            array_column($this->llm->calls, 'model'),
+        );
+        $routes = CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->orderBy('createdAt')->get(['route', 'status', 'credits'])
+            ->map(fn ($u) => [$u->route, $u->status, $u->credits])->all();
+        $this->assertSame([['STRONG', 'FAILED', '0'], ['FALLBACK', 'OK', '1']], $routes);
+
+        // Sem Reserva, a falha chega à pessoa.
+        $sa['client']->put('/superadmin/captain/offices/policy', ['routes' => ['fallback' => null]])->assertOk();
+        $this->llm->script = [['throw' => ['UPSTREAM', 'Sobrecarga.']]];
+        $t['client']->post("/captain/tasks/matters/{$matter->id}")->assertStatus(502);
     }
 
     public function test_chave_da_plataforma_cifrada_nunca_exposta_e_conferida_pelo_botao_testar(): void
@@ -288,23 +319,37 @@ class CaptainOfficeTest extends TestCase
         $this->assertArrayHasKey('erro', $this->llm->toolResults[3]['result']);
     }
 
-    public function test_tetos_franquia_do_plano_e_teto_do_escritorio(): void
+    public function test_creditos_do_plano_pelo_custo_real_e_teto_do_escritorio(): void
     {
-        $sa = $this->enable(['defaultIncludedActions' => 2, 'extraActionCents' => 0]);
+        $sa = $this->enable(['defaultCredits' => 3, 'credit' => ['minPerQuestion' => 1]]);
         $t = $this->createTenantWithOwner();
+        $status = $t['client']->get('/captain/status')->assertOk();
+        $this->assertEquals([3, 3, false, false], [$status->json('credits.total'), $status->json('credits.left'), $status->json('credits.low'), $status->json('credits.blocked')]);
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->assertOk();
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'b'])->assertOk();
-        $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'c'])->assertStatus(402);
-        // Com preço da ação extra, a franquia deixa de ser teto; o teto do escritório vale.
-        $sa['client']->put('/superadmin/captain/offices/policy', ['extraActionCents' => 50])->assertOk();
+        // Sobrou 1 de 3: abaixo de 20%? Não (33%). Gastos os 3, o Captain para.
+        $this->assertFalse($t['client']->get('/captain/status')->json('credits.low'));
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'c'])->assertOk();
-        $t['client']->put('/captain/account', ['monthlyActionLimit' => 3])->assertOk();
+        $status = $t['client']->get('/captain/status')->assertOk();
+        $this->assertEquals([0, true, true, false], [$status->json('credits.left'), $status->json('credits.low'), $status->json('credits.blocked'), $status->json('canUse')]);
+        $this->assertStringContainsString('créditos do Captain deste mês acabaram', (string) $status->json('reason'));
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'd'])->assertStatus(402);
+
+        // O custo real vira crédito pelo câmbio, com a margem, dividido pelo valor do crédito.
+        $sa['client']->put('/superadmin/captain/offices/policy', ['defaultCredits' => 1000, 'credit' => ['valueCents' => 1, 'marginPct' => 0, 'usdBrl' => 5, 'minPerQuestion' => 0]])->assertOk();
+        $policy = app(OfficePolicy::class);
+        $this->assertSame(0.5, $policy->credits(0.001, true));
+        $sa['client']->put('/superadmin/captain/offices/policy', ['credit' => ['marginPct' => 50]])->assertOk();
+        $this->assertSame(0.75, $policy->credits(0.001, true));
+
+        // O teto do escritório vale quando é menor que os créditos do plano.
+        $t['client']->put('/captain/account', ['monthlyCreditLimit' => 3])->assertOk();
+        $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'e'])->assertStatus(402);
         $view = $t['client']->get('/captain/account')->assertOk();
-        $this->assertSame([3, 2, 1], [$view->json('usage.actions'), $view->json('usage.includedActions'), $view->json('usage.extraActions')]);
+        $this->assertEquals([3, 1000, 3], [$view->json('usage.actions'), $view->json('usage.planCredits'), $view->json('usage.total')]);
         // Funcionalidade desligada.
-        $t['client']->put('/captain/account', ['monthlyActionLimit' => null, 'features' => ['editor' => false]])->assertOk();
-        $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'e'])->assertStatus(422)->assertJsonPath('error.code', 'CAPTAIN_FEATURE_OFF');
+        $t['client']->put('/captain/account', ['monthlyCreditLimit' => null, 'features' => ['editor' => false]])->assertOk();
+        $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'f'])->assertStatus(422)->assertJsonPath('error.code', 'CAPTAIN_FEATURE_OFF');
     }
 
     public function test_chave_recusada_fica_registrada_para_a_plataforma_e_o_escritorio_so_ve_indisponivel(): void
@@ -331,38 +376,34 @@ class CaptainOfficeTest extends TestCase
 
         $usage = $t['client']->get('/captain/usage')->assertOk();
         $this->assertSame(2, $usage->json('failed'));
-        $this->assertSame(['EDITOR' => 1], $usage->json('byFeature'));
+        $this->assertEquals(['EDITOR' => 1], $usage->json('byFeature'));
     }
 
-    public function test_super_admin_lista_os_escritorios_e_cobra_as_acoes_extras_do_mes_fechado(): void
+    public function test_super_admin_ve_os_creditos_por_escritorio_e_o_gasto_por_rota(): void
     {
         $t = $this->ativo();
-        $sa = $this->enable(['defaultIncludedActions' => 2, 'extraActionCents' => 150]);
+        $sa = $this->enable(['defaultCredits' => 50, 'credit' => ['usdBrl' => 5]]);
         $plan = Subscription::admin()->where('tenantId', $t['tenant']->id)->value('planId');
-        $sa['client']->put('/superadmin/captain/offices/policy', ['plans' => [['id' => $plan, 'enabled' => true, 'includedActions' => 2]]])->assertOk();
+        $sa['client']->put('/superadmin/captain/offices/policy', ['plans' => [['id' => $plan, 'enabled' => true, 'credits' => 40]]])->assertOk();
         $last = Carbon::now('America/Sao_Paulo')->startOfMonth()->subDays(10);
         $month = $last->format('Y-m');
-        foreach (range(1, 6) as $i) {
-            CaptainUsage::admin()->create(['tenantId' => $t['tenant']->id, 'feature' => 'EDITOR', 'task' => 'rewrite:fix', 'model' => 'claude-opus-5-5', 'status' => 'OK', 'createdAt' => $last->copy()->utc()]);
+        $base = ['tenantId' => $t['tenant']->id, 'feature' => 'COPILOT', 'task' => 'chat', 'model' => 'claude-opus-5-5', 'createdAt' => $last->copy()->utc()];
+        foreach (range(1, 3) as $i) {
+            CaptainUsage::admin()->create($base + ['route' => 'STRONG', 'status' => 'OK', 'inputTokens' => 1000, 'outputTokens' => 100, 'costUsd' => '0.006', 'credits' => '2']);
         }
-        CaptainUsage::admin()->create(['tenantId' => $t['tenant']->id, 'feature' => 'EDITOR', 'task' => 'rewrite:fix', 'model' => 'claude-opus-5-5', 'status' => 'FAILED', 'createdAt' => $last->copy()->utc()]);
+        CaptainUsage::admin()->create($base + ['route' => 'LIGHT', 'model' => 'claude-haiku-5-5', 'status' => 'OK', 'costUsd' => '0.0001', 'credits' => '0.01']);
+        CaptainUsage::admin()->create($base + ['route' => 'STRONG', 'status' => 'FAILED']);
         $list = $sa['client']->get('/superadmin/captain/offices?month='.$month)->assertOk();
         $row = collect($list->json('offices'))->firstWhere('tenantId', $t['tenant']->id);
-        $this->assertSame([6, 2, 4, 600, true], [$row['actions'], $row['includedActions'], $row['extraActions'], $row['extraCents'], $row['canInvoice']]);
-
-        $due = B::addDaysIso(B::todaySP(), 5);
-        $sa['client']->post("/superadmin/captain/offices/{$t['tenant']->id}/invoice", ['month' => Carbon::now('America/Sao_Paulo')->format('Y-m'), 'dueDate' => $due])->assertStatus(422);
-        $billingless = $this->createSuperAdmin('SUPER_ADMIN', ['CLIENTS']);
-        $billingless['client']->post("/superadmin/captain/offices/{$t['tenant']->id}/invoice", ['month' => $month, 'dueDate' => $due])->assertStatus(403);
-        $inv = $sa['client']->post("/superadmin/captain/offices/{$t['tenant']->id}/invoice", ['month' => $month, 'dueDate' => $due, 'billingType' => 'PIX'])->assertOk();
-        $this->assertSame('6.00', $inv->json('invoice.value'));
-        $this->assertSame('manual_'.OfficeAdminService::operationId($t['tenant']->id, $month), $inv->json('invoice.id'));
-        $again = $sa['client']->post("/superadmin/captain/offices/{$t['tenant']->id}/invoice", ['month' => $month, 'dueDate' => $due, 'billingType' => 'PIX'])->assertOk();
-        $this->assertSame($inv->json('invoice.id'), $again->json('invoice.id'));
-        $this->assertSame(1, PlatformInvoice::admin()->where('id', $inv->json('invoice.id'))->count());
-        $row = collect($sa['client']->get('/superadmin/captain/offices?month='.$month)->json('offices'))->firstWhere('tenantId', $t['tenant']->id);
-        $this->assertFalse($row['canInvoice']);
-        $this->assertNotNull($row['invoice']);
+        $this->assertSame([3, 40], [$row['actions'], $row['totalCredits']]);
+        $this->assertEqualsWithDelta(6.01, $row['credits'], 0.0001);
+        $this->assertEqualsWithDelta(0.09, $row['costBrl'], 0.001);
+        $routes = collect($list->json('routes'))->keyBy('route');
+        $this->assertSame([3, 1, 3300], [$routes['strong']['answers'], $routes['strong']['failed'], $routes['strong']['inputTokens'] + $routes['strong']['outputTokens']]);
+        $this->assertSame(1, $routes['light']['answers']);
+        $this->assertSame(0, $routes['standard']['answers']);
+        // A cobrança de respostas extras saiu: o Captain para quando os créditos acabam.
+        $sa['client']->post("/superadmin/captain/offices/{$t['tenant']->id}/invoice", ['month' => $month])->assertStatus(404);
     }
 
     public function test_cliente_da_anthropic_por_streaming_conduz_as_ferramentas_e_para_quando_pedem(): void

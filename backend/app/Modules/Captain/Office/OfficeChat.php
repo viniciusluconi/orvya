@@ -182,6 +182,7 @@ class OfficeChat
         private OfficeChatAttachments $attachments,
         private OfficeWrites $writes,
         private AuditService $audit,
+        private OfficeRouter $router,
     ) {}
 
     /**
@@ -592,6 +593,12 @@ class OfficeChat
     {
         $this->account->assertCanUse('copilot');
         $content = trim((string) ($in['content'] ?? ''));
+        // Análise profunda: o botão ao lado do + manda `deep`; "/analisar" no começo do texto vale o mesmo.
+        $deep = ($in['deep'] ?? false) === true;
+        if (preg_match('/^\/analisar(?:\s+|$)/iu', $content) === 1) {
+            $deep = true;
+            $content = trim((string) preg_replace('/^\/analisar/iu', '', $content));
+        }
         $skill = $in['skill'] ?? null;
         if ($skill !== null && (! isset(self::SKILLS[$skill]) || ! self::needs(self::SKILLS[$skill]['needs']))) {
             throw Errors::field('skill', 'Habilidade indisponível.');
@@ -652,9 +659,15 @@ class OfficeChat
         $ctx = Ctx::get();
         $userView = self::messageView($user);
         $chatId = $chat->id;
+        // A rota é decidida já dentro da resposta em eventos, depois do `start`: a checagem do Leve não atrasa a tela.
+        $routing = [
+            'question' => $user->content, 'skill' => $skill, 'deep' => $deep, 'files' => $files,
+            'mentionTypes' => array_column($resolved['mentions'], 'type'),
+            'contextChars' => array_sum(array_map(static fn (array $m) => is_string($m['content']) ? mb_strlen($m['content']) : 0, $messages)),
+        ];
 
-        return new StreamedResponse(function () use ($ctx, $system, $messages, $userView, $chatId, $skill) {
-            Ctx::run($ctx, fn () => $this->stream($chatId, $system, $messages, $userView, $skill));
+        return new StreamedResponse(function () use ($ctx, $system, $messages, $userView, $chatId, $skill, $routing) {
+            Ctx::run($ctx, fn () => $this->stream($chatId, $system, $messages, $userView, $skill, $routing));
         }, 200, self::HEADERS);
     }
 
@@ -684,19 +697,48 @@ class OfficeChat
         return [$emit, self::$aborted ?? static fn () => connection_aborted() === 1];
     }
 
-    /** @param list<array<string, mixed>> $messages */
-    private function stream(string $chatId, string $system, array $messages, array $userView, ?string $skill): void
+    /**
+     * @param  list<array<string, mixed>>  $messages
+     * @param  array{question: string, skill: ?string, deep: bool, files: list<array{mime: string}>, mentionTypes: list<string>, contextChars: int}  $routing
+     */
+    private function stream(string $chatId, string $system, array $messages, array $userView, ?string $skill, array $routing): void
     {
         [$emit, $aborted] = $this->open();
         $chat = CaptainChat::query()->find($chatId);
         $emit('start', ['chat' => $chat ? self::chatView($chat) : null, 'message' => $userView]);
+        $route = $this->router->chatRoute($routing['question'], $routing['skill'], $routing['deep'], $routing['files'], $routing['mentionTypes'], $routing['contextChars']);
         $state = ['parts' => [], 'text' => '', 'proposals' => []];
-        $out = $this->respond($state, $system, $messages, $skill, $emit, $aborted);
-        $run = $out['paused'] !== null ? $this->pause($state, $chatId, $system, $skill, $out['paused']) : null;
+        $out = $this->respond($state, $system, $messages, $skill, $emit, $aborted, $route, OfficeAccountService::CHARGE_QUESTION);
+        $run = $out['paused'] !== null ? $this->pause($state, $chatId, $system, $skill, $out['paused'] + ['route' => $out['route'] ?? $route]) : null;
         $message = CaptainChatMessage::query()->create(['tenantId' => Ctx::tenantId(), 'chatId' => $chatId, 'role' => 'ASSISTANT', ...self::columns($state, $out)]);
         $run?->update(['context' => ['messageId' => $message->id] + (is_array($run->context) ? $run->context : [])]);
         $chat?->update(['lastMessageAt' => Carbon::now()]);
         $this->finish($emit, $message, $chat, $out);
+        if ($chat !== null && $out['status'] === 'OK') {
+            $this->retitle($emit, $chat, $routing['question'], $state['text']);
+        }
+    }
+
+    /**
+     * Conversa nova (a primeira resposta deu certo): o Leve dá um título melhor que o começo da pergunta, se a pessoa
+     * ainda não o trocou. Vai depois do `done`, num evento `chat`, para não atrasar a resposta.
+     */
+    private function retitle(Closure $emit, CaptainChat $chat, string $question, string $answer): void
+    {
+        $chat = $chat->fresh() ?? $chat;
+        if (CaptainChatMessage::query()->where('chatId', $chat->id)->where('role', 'ASSISTANT')->count() !== 1 || trim($answer) === '') {
+            return;
+        }
+        $initial = $chat->title;
+        $title = $this->router->title($question !== '' ? $question : $initial, $answer);
+        if ($title === null || $title === $initial) {
+            return;
+        }
+        // Só troca se ninguém renomeou a conversa enquanto o título era escrito.
+        if (CaptainChat::query()->where('id', $chat->id)->where('title', $initial)->update(['title' => mb_substr($title, 0, 120)]) === 0) {
+            return;
+        }
+        $emit('chat', ['chat' => self::chatView($chat->fresh() ?? $chat)]);
     }
 
     /**
@@ -706,9 +748,9 @@ class OfficeChat
      *
      * @param  array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>}  $state
      * @param  list<array<string, mixed>>  $messages
-     * @return array{status: string, error: ?string, code: ?string, model: ?string, paused: ?array<string, mixed>}
+     * @return array{status: string, error: ?string, code: ?string, model: ?string, route: ?string, paused: ?array<string, mixed>}
      */
-    private function respond(array &$state, string $system, array $messages, ?string $skill, Closure $emit, Closure $aborted): array
+    private function respond(array &$state, string $system, array $messages, ?string $skill, Closure $emit, Closure $aborted, string $route, string $charge): array
     {
         $queue = [];
         $asked = [];
@@ -784,10 +826,12 @@ class OfficeChat
         $error = null;
         $code = null;
         $model = null;
+        $used = null;
         $paused = null;
         try {
-            $r = $this->account->run('copilot', 'chat'.($skill !== null ? ':'.$skill : ''), $system, $messages, $this->tools(), $execute, 8000, $onEvent);
+            $r = $this->account->run('copilot', 'chat'.($skill !== null ? ':'.$skill : ''), $system, $messages, $this->tools(), $execute, 8000, $onEvent, $route, $charge);
             $model = $r['model'];
+            $used = $r['route'];
             if ($r['stopped'] || $stopped) {
                 $status = 'STOPPED';
             } elseif (($r['paused'] ?? false) === true) {
@@ -819,7 +863,7 @@ class OfficeChat
             }
         }
 
-        return ['status' => $status, 'error' => $error, 'code' => $code, 'model' => $model, 'paused' => $paused];
+        return ['status' => $status, 'error' => $error, 'code' => $code, 'model' => $model, 'route' => $used, 'paused' => $paused];
     }
 
     /**
@@ -831,7 +875,8 @@ class OfficeChat
      */
     private function pause(array &$state, string $chatId, string $system, ?string $skill, array $paused, ?CaptainRun $run = null): CaptainRun
     {
-        $context = ['system' => $system, 'skill' => $skill, 'results' => $paused['results']];
+        // A rota segue na continuação: a resposta termina no mesmo modelo em que começou.
+        $context = ['system' => $system, 'skill' => $skill, 'results' => $paused['results'], 'route' => $paused['route'] ?? OfficePolicy::STANDARD];
         if ($run === null) {
             $run = CaptainRun::query()->create([
                 'tenantId' => Ctx::tenantId(), 'userId' => Ctx::userId(), 'chatId' => $chatId, 'kind' => 'CHAT', 'status' => 'AWAITING_APPROVAL',
@@ -897,7 +942,8 @@ class OfficeChat
      */
     public function decide(string $messageId, array $in): StreamedResponse
     {
-        $this->account->assertCanUse('copilot');
+        // A continuação não cobra de novo: segue mesmo com os créditos do mês no fim.
+        $this->account->assertCanUse('copilot', credits: false);
         $message = CaptainChatMessage::query()->where('id', $messageId)->where('role', 'ASSISTANT')
             ->whereIn('chatId', self::chatQuery()->select('id'))->first() ?? throw Errors::notFound('Mensagem não encontrada.');
         $runId = null;
@@ -967,9 +1013,10 @@ class OfficeChat
         $skill = is_string($context['skill'] ?? null) ? $context['skill'] : null;
         $earlier = is_array($context['results'] ?? null) ? $context['results'] : [];
         $messages = [...(is_array($run->transcript) ? $run->transcript : []), ['role' => 'user', 'content' => [...$earlier, ...$results]]];
-        $out = $this->respond($state, $system, $messages, $skill, $emit, $aborted);
+        $route = is_string($context['route'] ?? null) && in_array($context['route'], OfficePolicy::ROUTES, true) ? $context['route'] : OfficePolicy::STANDARD;
+        $out = $this->respond($state, $system, $messages, $skill, $emit, $aborted, $route, OfficeAccountService::CHARGE_NONE);
         if ($out['paused'] !== null) {
-            $this->pause($state, $message->chatId, $system, $skill, $out['paused'], $run);
+            $this->pause($state, $message->chatId, $system, $skill, $out['paused'] + ['route' => $route], $run);
         } else {
             $run->update([
                 'status' => $out['status'] === 'FAILED' ? 'FAILED' : 'DONE', 'transcript' => [], 'finishedAt' => Carbon::now(),

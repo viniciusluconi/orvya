@@ -5,12 +5,30 @@ import { api } from '@/lib/api';
 export type CaptainFeature =
   'editor' | 'publications' | 'matters' | 'copilot' | 'knowledge' | 'research' | 'triage';
 
+/**
+ * Créditos do Captain no mês: os do plano (ou o teto do escritório, se for menor), os gastos e o que sobra. `low` a
+ * partir de 20% do total; `blocked` quando zerou e o Captain para até o mês seguinte.
+ */
+export interface CaptainCredits {
+  total: number;
+  used: number;
+  left: number;
+  low: boolean;
+  blocked: boolean;
+}
+
 export interface CaptainStatus {
   available: boolean;
   ready?: boolean;
   canUse?: boolean;
   features?: Record<CaptainFeature, boolean>;
+  credits?: CaptainCredits;
   reason?: string | null;
+}
+
+/** Créditos para ler: inteiros sem casas, frações com uma casa ("12", "3,5"), arredondando para baixo. */
+export function formatCredits(value: number) {
+  return (Math.floor(value * 10) / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 }
 
 export interface CaptainAccountView {
@@ -18,20 +36,22 @@ export interface CaptainAccountView {
   ready: boolean;
   features: Record<CaptainFeature, boolean>;
   members: 'ALL' | 'ADMINS';
-  monthlyActionLimit: number | null;
-  usage: {
+  /** Teto do próprio escritório, em créditos por mês (null: só os do plano). */
+  monthlyCreditLimit: number | null;
+  usage: CaptainCredits & {
     month: string;
+    /** Respostas do mês. */
     actions: number;
-    includedActions: number;
-    extraActions: number;
-    extraActionCents: number;
+    /** Créditos do plano, antes do teto do escritório. */
+    planCredits: number;
   };
 }
 
 export interface CaptainUsageView {
   month: string;
-  byFeature: Partial<Record<'EDITOR' | 'PUBLICATIONS' | 'MATTERS' | 'COPILOT', number>>;
-  byUser: { userId: string; name: string; actions: number }[];
+  /** Créditos gastos por funcionalidade. */
+  byFeature: Partial<Record<'EDITOR' | 'PUBLICATIONS' | 'MATTERS' | 'COPILOT' | 'KNOWLEDGE', number>>;
+  byUser: { userId: string; name: string; credits: number; actions: number }[];
   failed: number;
 }
 

@@ -401,9 +401,9 @@
  * avulsa: ganham dos utilitários padrão dos componentes, mas uma classe com `!` na própria tela continua valendo.
  */
 @layer utilities {
-  /* Título da página: heading-1 do Chatwoot (18/24 px) na Inter de texto. */
+  /* Título da página: heading-1 do Chatwoot (18/24 px) na letra dos títulos (Plus Jakarta Sans, desde 10/12/2026). */
   :root[data-shell='superadmin'] [data-slot='page-header'] h1 {
-    font-family: var(--font-sans);
+    font-family: var(--font-heading);
     font-size: 1.125rem;
     line-height: 1.5rem;
     letter-spacing: -0.017em;

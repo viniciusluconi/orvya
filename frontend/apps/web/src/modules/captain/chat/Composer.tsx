@@ -60,7 +60,23 @@ export const SKILL_ICON: Record<string, IconName> = {
   prazo: APP_NAV_ICONS.calculations,
   tarefas: 'tasks',
   financeiro: APP_NAV_ICONS.financial,
+  analisar: 'layer-group',
 };
+
+/**
+ * "/analisar" na lista do "/": não é uma habilidade do servidor, é o mesmo que o botão Análise profunda (a resposta
+ * vai para a rota Forte). Escolhida, liga o botão e sai do texto.
+ */
+const DEEP_SKILL: ChatSkill = {
+  id: 'analisar',
+  label: 'Análise profunda',
+  group: 'Modo de resposta',
+  description: 'Resposta mais cuidadosa, para casos que pedem análise detalhada.',
+  mention: null,
+  placeholder: '',
+};
+/** "/analisar" digitado à mão no começo do texto. */
+const DEEP_COMMAND = /^\/analisar(?:\s+|$)/i;
 /** Os mesmos ícones dos módulos no menu do app (layouts/navIcons.ts). */
 const MENTION_ICON: Record<MentionType, IconName> = {
   matter: APP_NAV_ICONS.matters,
@@ -102,6 +118,8 @@ export interface ComposerSubmit {
   skill: ChatSkill | null;
   /** Arquivos colados (Ctrl+V), arrastados ou escolhidos no "+". */
   attachments: ComposerAttachment[];
+  /** Análise profunda (o botão ao lado do + ou /analisar): a resposta vai para a rota Forte. */
+  deep?: boolean;
 }
 
 export interface ComposerHandle {
@@ -170,6 +188,8 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
   const files = attachments.files;
   const [mentions, setMentions] = useState<ChatMention[]>([]);
   const [skill, setSkill] = useState<ChatSkill | null>(null);
+  /** Análise profunda ligada para a próxima mensagem; desliga sozinha depois do envio. */
+  const [deep, setDeep] = useState(false);
   const [dragging, setDragging] = useState(false);
   /** Texto que não cabe na linha única: a caixa abre, com o campo na largura toda e os botões embaixo. */
   const [expanded, setExpanded] = useState(false);
@@ -323,7 +343,12 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
   const skillOptions = useMemo(() => {
     if (picker?.kind !== 'skill') return [];
     const q = fold(picker.query);
-    return skills.filter((s) => !q || fold(`${s.id} ${s.label} ${s.description}`).includes(q));
+    // O /analisar só aparece pelo nome (a descrição dele não entra na busca, para não sujar as outras).
+    const deepOption = !q || fold(`${DEEP_SKILL.id} ${DEEP_SKILL.label}`).includes(q) ? [DEEP_SKILL] : [];
+    return [
+      ...deepOption,
+      ...skills.filter((s) => !q || fold(`${s.id} ${s.label} ${s.description}`).includes(q)),
+    ];
   }, [picker, skills]);
   const groups = useMemo(() => {
     const map = new Map<string, ChatSkill[]>();
@@ -414,6 +439,12 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
     const start = joins ? picker.start - 1 : picker.start;
     const next = text.slice(0, start) + text.slice(picker.end);
     setText(next);
+    if (s.id === DEEP_SKILL.id) {
+      setDeep(true);
+      setPicker(null);
+      requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
+      return;
+    }
     applySkill(s, next, start);
   };
 
@@ -442,16 +473,20 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
   const submit = (message: PromptInputMessage) => {
     if (!canSend) return false;
     const stamp = Date.now();
+    const content = message.text.trim();
+    const command = DEEP_COMMAND.test(content);
     onSubmit({
-      content: message.text.trim(),
+      content: command ? content.replace(DEEP_COMMAND, '').trim() : content,
       mentions,
       skill,
       attachments: message.files.flatMap((f, n) =>
         f.file ? [toComposerAttachment(f.file, `${stamp}-${n}`)] : [],
       ),
+      ...(deep || command ? { deep: true } : {}),
     });
     setMentions([]);
     setSkill(null);
+    setDeep(false);
     setPicker(null);
     setMentionType(null);
     dismissed.current = null;
@@ -478,6 +513,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
       setText(value.content);
       setMentions(value.mentions);
       setSkill(value.skill);
+      setDeep(!!value.deep);
       attachments.clear();
       if (value.attachments?.length) attachments.add(value.attachments.map((a) => a.file));
     },
@@ -851,6 +887,31 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
               )}
             </PromptInputActionMenuContent>
           </PromptInputActionMenu>
+          {/* Análise profunda: liga para a próxima mensagem e desliga depois do envio. Botão próprio (não o Button do
+              app, que tira o ícone dos botões com texto). */}
+          <button
+            type="button"
+            aria-pressed={deep}
+            disabled={!usable}
+            title={
+              deep
+                ? 'A próxima resposta vai ser mais cuidadosa. Clique para desligar.'
+                : 'Resposta mais cuidadosa, para casos que pedem análise detalhada.'
+            }
+            onClick={() => {
+              setDeep((v) => !v);
+              input.current?.focus({ preventScroll: true });
+            }}
+            className={cn(
+              'ml-1 inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-xs whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+              deep
+                ? 'captain-chip font-medium'
+                : 'border-transparent bg-transparent text-muted-foreground enabled:hover:bg-secondary enabled:hover:text-foreground',
+            )}
+          >
+            <Icon name="layer-group" className="size-3.5" aria-hidden />
+            Análise profunda
+          </button>
         </PromptInputTools>
         <div
           data-composer-area="submit"

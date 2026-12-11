@@ -139,7 +139,7 @@ class CaptainKnowledgeTest extends TestCase
     {
         $t = $this->createTenantWithOwner();
         $plan = $this->setPlanFunctions($t['tenant']->id, []);
-        $this->enable(['plans' => [['id' => $plan->id, 'enabled' => true, 'includedActions' => 100, 'documents' => 5, 'assistants' => 2]]]);
+        $this->enable(['plans' => [['id' => $plan->id, 'enabled' => true, 'credits' => 100, 'documents' => 5, 'assistants' => 2]]]);
 
         // O padrão já conta como um.
         $t['client']->get('/captain/knowledge/assistants')->assertOk();
@@ -356,7 +356,7 @@ class CaptainKnowledgeTest extends TestCase
     {
         $t = $this->createTenantWithOwner();
         $plan = $this->setPlanFunctions($t['tenant']->id, []);
-        $this->enable(['plans' => [['id' => $plan->id, 'enabled' => true, 'includedActions' => 100, 'documents' => 1, 'assistants' => 3]]]);
+        $this->enable(['plans' => [['id' => $plan->id, 'enabled' => true, 'credits' => 100, 'documents' => 1, 'assistants' => 3]]]);
         $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
         $url = '/captain/knowledge/assistants/'.$assistantId.'/documents';
 

@@ -93,10 +93,9 @@ class OfficeTriage
 
             return $this->account->triageRoom($a);
         }
-        // Sem preferências salvas: tudo ligado, com o teto da franquia do plano.
-        $included = $this->policy->forPlan(OfficePolicy::planOf($tenantId))['includedActions'];
 
-        return max(0, (int) floor($included * OfficeAccountService::TRIAGE_SHARE) - OfficeAccountService::monthActions($tenantId));
+        // Sem preferências salvas: tudo ligado, com a parte reservada dos créditos do plano.
+        return $this->account->triageRoomFor($tenantId);
     }
 
     /**

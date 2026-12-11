@@ -92,12 +92,12 @@ class CaptainChatTest extends TestCase
         $this->assertSame('Encontrei **1 processo**: Revisional Silva.', $done['message']['content']);
         $this->assertSame(['tool', 'text'], array_column($done['message']['parts'], 'type'));
         $this->assertSame('OK', $done['message']['status']);
-        $this->assertSame(OfficePolicy::DEFAULT_MODEL, CaptainChatMessage::admin()->where('role', 'ASSISTANT')->orderByDesc('createdAt')->value('model'));
+        $this->assertSame(OfficePolicy::DEFAULT_ROUTES[OfficePolicy::STANDARD]['model'], CaptainChatMessage::admin()->where('role', 'ASSISTANT')->orderByDesc('createdAt')->value('model'));
         $chatId = $done['chat']['id'];
         $this->assertSame('Quais processos do Silva estão ativos?', $done['chat']['title']);
 
         // A ação conta como Copilot, a conversa e as mensagens ficam guardadas.
-        $usage = CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->sole();
+        $usage = CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->where('task', 'chat')->sole();
         $this->assertSame(['COPILOT', 'chat', 'OK'], [$usage->feature, $usage->task, $usage->status]);
         $this->assertSame(['USER', 'ASSISTANT'], CaptainChatMessage::admin()->where('chatId', $chatId)->orderBy('createdAt')->orderBy('id')->pluck('role')->all());
         $this->assertSame([$chatId], array_column($t['client']->get('/captain/chats')->assertOk()->json(), 'id'));
@@ -309,7 +309,61 @@ class CaptainChatTest extends TestCase
         $done = self::last(self::events($t['client']->post('/captain/chat/messages', ['chatId' => $chatId, 'content' => 'Explique tudo'])), 'done');
         $this->assertSame('STOPPED', $done['message']['status']);
         $this->assertSame('Uma resposta', $done['message']['content']);
-        $this->assertSame(2, CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->where('status', 'OK')->count());
+        $this->assertSame(2, CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->where('task', 'chat')->where('status', 'OK')->count());
+    }
+
+    public function test_rotas_do_chat_titulo_pelo_leve_e_continuacao_sem_cobranca(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        [$standard, $strong, $light] = array_map(static fn (string $r) => OfficePolicy::DEFAULT_ROUTES[$r]['model'], [OfficePolicy::STANDARD, OfficePolicy::STRONG, OfficePolicy::LIGHT]);
+        $send = fn (array $body) => self::events($t['client']->post('/captain/chat/messages', $body));
+
+        // O Leve diz que o Padrão dá conta e dá o título da conversa nova, que chega depois do `done`.
+        $this->llm->title = 'Prazos de hoje';
+        $this->llm->script = [['text' => 'Nada vence hoje.']];
+        $events = $send(['content' => 'o que vence hoje?']);
+        $this->assertSame($standard, $this->llm->calls[0]['model']);
+        $this->assertSame(['route', 'title'], array_column($this->llm->lightCalls, 'kind'));
+        $this->assertSame($light, $this->llm->lightCalls[0]['model']);
+        $this->assertSame(['done', 'chat'], array_slice(array_column($events, 0), -2));
+        $this->assertSame('Prazos de hoje', self::last($events, 'chat')['chat']['title']);
+        $chatId = self::last($events, 'start')['chat']['id'];
+        $this->assertSame('Prazos de hoje', CaptainChat::admin()->where('id', $chatId)->value('title'));
+        $this->assertSame(['LIGHT', 'STANDARD', 'LIGHT'], CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->orderBy('createdAt')->orderBy('id')->pluck('route')->all());
+
+        // Na dúvida do Leve, Forte; o título só muda na primeira resposta.
+        $this->llm->route = 'talvez';
+        $this->llm->script = [['text' => 'Depende.']];
+        $events = $send(['chatId' => $chatId, 'content' => 'qual a melhor estratégia de defesa?']);
+        $this->assertSame($strong, end($this->llm->calls)['model']);
+        $this->assertNull(self::last($events, 'chat'));
+
+        // Análise profunda (o botão ou /analisar) e a minuta vão direto ao Forte, sem a checagem do Leve.
+        $this->llm->route = 'PADRAO';
+        $checks = count($this->llm->lightCalls);
+        $this->llm->script = [['text' => 'a'], ['text' => 'b'], ['text' => 'c']];
+        $send(['chatId' => $chatId, 'content' => 'veja o caso', 'deep' => true]);
+        $send(['chatId' => $chatId, 'content' => '/analisar o contrato']);
+        $send(['chatId' => $chatId, 'content' => 'notificação extrajudicial', 'skill' => 'minuta']);
+        $this->assertSame([$strong, $strong, $strong], array_column(array_slice($this->llm->calls, -3), 'model'));
+        $this->assertSame($checks, count($this->llm->lightCalls));
+        $this->assertStringStartsWith('o contrato', end($this->llm->calls[count($this->llm->calls) - 2]['messages'])['content']);
+
+        // Alteração pedida: a resposta para no cartão; a continuação depois da decisão segue na mesma rota e não cobra.
+        ActivityTitleItem::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'TASK', 'name' => 'Ligar para o cliente']);
+        $this->llm->script = [['tools' => [['criar_atividade', ['tipo' => 'TASK', 'titulo' => 'Ligar para o cliente', 'data' => '2026-12-20']]]], ['text' => 'Certo, não criei.']];
+        $done = self::last($send(['chatId' => $chatId, 'content' => 'crie a tarefa de ligar para o cliente']), 'done');
+        $callId = collect($done['message']['parts'])->firstWhere('type', 'tool')['approval']['callId'] ?? null;
+        $this->assertNotNull($callId);
+        $before = CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->where('task', 'chat')->count();
+        $events = self::events($t['client']->post("/captain/chat/messages/{$done['message']['id']}/decide", ['decisions' => [['callId' => $callId, 'approved' => false]]]));
+        $this->assertSame('Certo, não criei.', trim(implode('', array_map(static fn ($e) => $e[1]['text'], array_filter($events, static fn ($e) => $e[0] === 'text')))));
+        $this->assertSame($standard, end($this->llm->calls)['model']);
+        $continuation = CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->where('task', 'chat')->orderByDesc('createdAt')->orderByDesc('id')->first();
+        $this->assertSame($before + 1, CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->where('task', 'chat')->count());
+        $this->assertSame(['STANDARD', '0'], [$continuation->route, $continuation->credits]);
+        $this->assertNotSame('0', $continuation->costUsd);
     }
 
     public function test_sem_captain_o_erro_vem_antes_do_stream(): void

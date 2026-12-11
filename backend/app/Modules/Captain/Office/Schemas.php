@@ -2,10 +2,8 @@
 
 namespace App\Modules\Captain\Office;
 
-use App\Core\Shared\Schemas\Common;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
-use App\Modules\Subscription\Schemas as SubscriptionSchemas;
 
 /** Validação do Captain no app dos escritórios e da política no Super Admin. */
 final class Schemas
@@ -23,7 +21,7 @@ final class Schemas
                 'triage' => Z::boolean()->optional(),
             ])->optional(),
             'members' => Z::enum(['ALL', 'ADMINS'], 'Opção inválida.')->optional(),
-            'monthlyActionLimit' => Z::coerceNumber()->int()->min(1, 'Use pelo menos 1 ação.')->max(1_000_000)->optional()->nullable(),
+            'monthlyCreditLimit' => Z::coerceNumber()->int()->min(1, 'Use pelo menos 1 crédito.')->max(10_000_000)->optional()->nullable(),
         ]);
     }
 
@@ -68,6 +66,8 @@ final class Schemas
                 'data' => Z::string()->min(1)->max(14_000_000, 'Arquivo grande demais.'),
             ]))->max(OfficeChatAttachments::MAX_FILES, 'Anexe até '.OfficeChatAttachments::MAX_FILES.' arquivos por mensagem.')->optional(),
             'regenerate' => Z::boolean()->optional(),
+            // Análise profunda (o botão ao lado do + ou /analisar): a resposta vai para a rota Forte.
+            'deep' => Z::boolean()->optional(),
         ]);
     }
 
@@ -100,32 +100,48 @@ final class Schemas
         return Z::object(['q' => Z::string()->max(100)->optional(), 'type' => Z::enum(OfficeChat::MENTION_TYPES, 'Tipo inválido.')->optional()]);
     }
 
-    public static function policy(): Schema
+    /** Modelo e inteligência de uma rota; a inteligência vazia usa o padrão do modelo. */
+    private static function route(): Schema
     {
         return Z::object([
+            'model' => Z::enum(OfficePolicy::MODELS, 'Modelo inválido.'),
+            'effort' => Z::enum(OfficePolicy::EFFORTS, 'Inteligência inválida.')->optional()->nullable(),
+        ]);
+    }
+
+    public static function policy(): Schema
+    {
+        $price = Z::coerceNumber()->min(0)->max(10_000);
+        $prices = [];
+        foreach (OfficePolicy::MODELS as $model) {
+            $prices[$model] = Z::object(array_fill_keys(OfficePolicy::PRICE_KINDS, $price))->optional();
+        }
+
+        return Z::object([
             'enabled' => Z::boolean()->optional(),
-            'model' => Z::enum(OfficePolicy::MODELS, 'Modelo inválido.')->optional(),
-            'effort' => Z::enum(OfficePolicy::EFFORTS, 'Inteligência inválida.')->optional(),
-            'extraActionCents' => Z::coerceNumber()->int()->min(0)->max(100_000)->optional(),
-            'defaultIncludedActions' => Z::coerceNumber()->int()->min(0)->max(1_000_000)->optional(),
+            'routes' => Z::object([
+                OfficePolicy::STANDARD => self::route()->optional(),
+                OfficePolicy::STRONG => self::route()->optional(),
+                OfficePolicy::LIGHT => self::route()->optional(),
+                OfficePolicy::FALLBACK => self::route()->optional()->nullable(),
+            ])->optional(),
+            'prices' => Z::object($prices)->optional(),
+            'credit' => Z::object([
+                'valueCents' => Z::coerceNumber()->int()->min(1, 'O crédito vale pelo menos 1 centavo.')->max(100_000)->optional(),
+                'marginPct' => Z::coerceNumber()->int()->min(0)->max(1_000)->optional(),
+                'usdBrl' => Z::coerceNumber()->min(0.01, 'Informe o câmbio.')->max(1_000)->optional(),
+                'minPerQuestion' => Z::coerceNumber()->min(0)->max(10_000)->optional(),
+            ])->optional(),
+            'defaultCredits' => Z::coerceNumber()->int()->min(0)->max(10_000_000)->optional(),
             'defaultDocuments' => Z::coerceNumber()->int()->min(1)->max(100_000)->optional(),
             'defaultAssistants' => Z::coerceNumber()->int()->min(1)->max(1_000)->optional(),
             'plans' => Z::array(Z::object([
                 'id' => Z::string()->min(1),
                 'enabled' => Z::boolean(),
-                'includedActions' => Z::coerceNumber()->int()->min(0)->max(1_000_000),
+                'credits' => Z::coerceNumber()->int()->min(0)->max(10_000_000),
                 'documents' => Z::coerceNumber()->int()->min(1)->max(100_000)->optional(),
                 'assistants' => Z::coerceNumber()->int()->min(1)->max(1_000)->optional(),
             ]))->max(200)->optional(),
-        ]);
-    }
-
-    public static function invoice(): Schema
-    {
-        return Z::object([
-            'month' => Z::string()->regex('/^\d{4}-(0[1-9]|1[0-2])$/D', 'Mês inválido.'),
-            'dueDate' => Common::isoDate(),
-            'billingType' => Z::enum(SubscriptionSchemas::BILLING_TYPES, 'Selecione PIX, boleto ou cartão de crédito.')->default(SubscriptionSchemas::DEFAULT_BILLING_TYPE),
         ]);
     }
 }

@@ -10,16 +10,18 @@ use App\Models\CaptainUsage;
 use App\Models\User;
 use App\Modules\Captain\CaptainSettings;
 use App\Modules\Captain\Tools\RunService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Preferências do Captain no escritório (Configurações › Captain): as funcionalidades ligadas, quem pode usar e o teto
- * mensal de respostas. A credencial é uma só, da plataforma, e nunca passa por aqui.
+ * mensal de créditos. A credencial é uma só, da plataforma, e nunca passa por aqui.
  *
- * Toda ação passa por {@see run()}: confere a disponibilidade, a permissão e os tetos (franquia do plano e teto do
- * escritório), chama o motor e registra o uso. Chave recusada fica registrada em {@see CaptainSettings}, que é onde
- * alguém pode trocá-la.
+ * Toda ação passa por {@see run()}: confere a disponibilidade, a permissão e o saldo de créditos (os do plano, ou o
+ * teto do escritório se for menor), chama o motor na rota pedida ({@see OfficePolicy}) e registra o uso com o custo
+ * real e os créditos cobrados. Chave recusada fica registrada em {@see CaptainSettings}, que é onde alguém pode trocá-la.
  */
 class OfficeAccountService
 {
@@ -33,7 +35,16 @@ class OfficeAccountService
 
     public const TZ = 'America/Sao_Paulo';
 
-    /** Parte da franquia do plano que a triagem automática pode usar: o resto fica para quem pergunta. */
+    /** Cobra o custo real, com o mínimo por pergunta. */
+    public const CHARGE_QUESTION = 'question';
+
+    /** Cobra o custo real, sem mínimo: as tarefas curtas do Leve que fazem parte de uma pergunta (rota, título). */
+    public const CHARGE_EXACT = 'exact';
+
+    /** Não cobra: a continuação de uma resposta depois de "Pode fazer". O custo fica registrado. */
+    public const CHARGE_NONE = 'none';
+
+    /** Parte dos créditos do mês que a triagem automática pode usar: o resto fica para quem pergunta. */
     public const TRIAGE_SHARE = 0.8;
 
     public function __construct(
@@ -77,17 +88,53 @@ class OfficeAccountService
             : Carbon::now(self::TZ)->startOfMonth()->utc();
     }
 
-    /** Respostas do mês que deram certo (é o que a franquia do plano conta e a fatura cobra). */
-    public static function monthActions(string $tenantId, ?string $month = null): int
+    /** @return Builder<CaptainUsage> */
+    private static function monthQuery(string $tenantId, ?string $month)
     {
         $start = self::monthStart($month);
         $end = $start->copy()->setTimezone(self::TZ)->addMonth()->startOfMonth()->utc();
 
-        return CaptainUsage::admin()->where('tenantId', $tenantId)->where('status', 'OK')
-            ->where('createdAt', '>=', $start)->where('createdAt', '<', $end)->count();
+        return CaptainUsage::admin()->where('tenantId', $tenantId)->where('createdAt', '>=', $start)->where('createdAt', '<', $end);
     }
 
-    /** O que a tela do usuário precisa saber para mostrar os botões do Captain. */
+    /** Créditos gastos no mês. */
+    public static function monthCredits(string $tenantId, ?string $month = null): float
+    {
+        return round((float) self::monthQuery($tenantId, $month)->sum('credits'), 3);
+    }
+
+    /** Respostas do mês que deram certo, sem as tarefas curtas do Leve (rota e título). */
+    public static function monthActions(string $tenantId, ?string $month = null): int
+    {
+        return self::monthQuery($tenantId, $month)->where('status', 'OK')
+            ->where(static fn ($q) => $q->whereNull('route')->orWhere('route', '!=', 'LIGHT'))->count();
+    }
+
+    /**
+     * Saldo de créditos do mês: os do plano, ou o teto do escritório se for menor. `low` a partir de 20% do total;
+     * `blocked` quando zerou.
+     *
+     * @return array{total: int, used: float, left: float, low: bool, blocked: bool}
+     */
+    public function balance(string $tenantId, ?CaptainAccount $a = null): array
+    {
+        $total = $this->policy->forPlan(OfficePolicy::planOf($tenantId))['credits'];
+        $limit = ($a ?? $this->account())->monthlyCreditLimit;
+        if ($limit !== null) {
+            $total = min($total, $limit);
+        }
+        $used = self::monthCredits($tenantId);
+        $left = max(0.0, round($total - $used, 3));
+
+        return ['total' => $total, 'used' => $used, 'left' => $left, 'low' => $left <= $total * OfficePolicy::LOW_CREDITS, 'blocked' => $left <= 0];
+    }
+
+    private static function blockedMessage(): string
+    {
+        return 'Os créditos do Captain deste mês acabaram. Eles voltam no dia 1º do próximo mês.';
+    }
+
+    /** O que a tela do usuário precisa saber para mostrar os botões do Captain e o saldo. */
     public function status(): array
     {
         $tenantId = Ctx::tenantId();
@@ -95,17 +142,19 @@ class OfficeAccountService
             return ['available' => false];
         }
         $a = $this->account();
-        $canUse = $a->members === 'ALL' || Ctx::member()->isAdmin;
+        $allowed = $a->members === 'ALL' || Ctx::member()->isAdmin;
         $ready = $this->platform->ready();
+        $credits = $this->balance($tenantId, $a);
 
         return [
             'available' => true,
             'ready' => $ready,
-            'canUse' => $canUse,
+            'canUse' => $allowed && ! $credits['blocked'],
             'features' => self::features($a),
+            'credits' => $credits,
             'reason' => ! $ready
                 ? 'O Captain está indisponível no momento. Tente mais tarde.'
-                : (! $canUse ? 'Só os administradores do escritório usam o Captain.' : null),
+                : (! $allowed ? 'Só os administradores do escritório usam o Captain.' : ($credits['blocked'] ? self::blockedMessage() : null)),
         ];
     }
 
@@ -115,20 +164,18 @@ class OfficeAccountService
         $tenantId = Ctx::tenantId();
         $a = $this->account();
         $plan = $this->policy->forPlan(OfficePolicy::planOf($tenantId));
-        $used = self::monthActions($tenantId);
 
         return [
             'available' => $this->policy->availableFor($tenantId),
             'ready' => $this->platform->ready(),
             'features' => self::features($a),
             'members' => $a->members,
-            'monthlyActionLimit' => $a->monthlyActionLimit,
+            'monthlyCreditLimit' => $a->monthlyCreditLimit,
             'usage' => [
                 'month' => Carbon::now(self::TZ)->format('Y-m'),
-                'actions' => $used,
-                'includedActions' => $plan['includedActions'],
-                'extraActions' => max(0, $used - $plan['includedActions']),
-                'extraActionCents' => $this->policy->extraActionCents(),
+                'actions' => self::monthActions($tenantId),
+                'planCredits' => $plan['credits'],
+                ...$this->balance($tenantId, $a),
             ],
         ];
     }
@@ -144,8 +191,8 @@ class OfficeAccountService
         if (isset($input['members'])) {
             $patch['members'] = $input['members'];
         }
-        if (array_key_exists('monthlyActionLimit', $input)) {
-            $patch['monthlyActionLimit'] = $input['monthlyActionLimit'];
+        if (array_key_exists('monthlyCreditLimit', $input)) {
+            $patch['monthlyCreditLimit'] = $input['monthlyCreditLimit'];
         }
         if ($patch !== []) {
             $a->update($patch);
@@ -156,26 +203,34 @@ class OfficeAccountService
     }
 
     /**
-     * Quantas respostas a triagem automática ainda pode usar neste mês: até {@see TRIAGE_SHARE} da franquia do plano,
-     * dentro do teto do escritório, e nunca resposta extra cobrada.
+     * Quantas publicações a triagem automática ainda pode ler neste mês: o que sobra de {@see TRIAGE_SHARE} dos
+     * créditos do mês (o resto fica para quem pergunta), dividido pelo mínimo cobrado por pergunta. O gasto de todo o
+     * escritório conta, como contava na franquia em respostas.
      */
     public function triageRoom(CaptainAccount $a): int
     {
-        $tenantId = $a->tenantId;
-        $used = self::monthActions($tenantId);
-        $cap = (int) floor($this->policy->forPlan(OfficePolicy::planOf($tenantId))['includedActions'] * self::TRIAGE_SHARE);
-        if ($a->monthlyActionLimit !== null) {
-            $cap = min($cap, $a->monthlyActionLimit);
-        }
+        return $this->triageRoomFor($a->tenantId, $a);
+    }
 
-        return max(0, $cap - $used);
+    /** O mesmo, para um escritório fora do contexto atual (a varredura das publicações), com ou sem preferências salvas. */
+    public function triageRoomFor(string $tenantId, ?CaptainAccount $a = null): int
+    {
+        $total = $this->policy->forPlan(OfficePolicy::planOf($tenantId))['credits'];
+        if ($a?->monthlyCreditLimit !== null) {
+            $total = min($total, $a->monthlyCreditLimit);
+        }
+        $room = $total * self::TRIAGE_SHARE - self::monthCredits($tenantId);
+        $each = max(0.001, $this->policy->credit()['minPerQuestion']);
+
+        return max(0, (int) floor($room / $each));
     }
 
     /**
-     * Pode usar a funcionalidade agora? Lança o motivo quando não. `$system`: o Captain trabalhando sozinho (a triagem
+     * Pode usar a funcionalidade agora? Lança o motivo quando não. `$credits = false` deixa passar sem saldo: a
+     * continuação depois de "Pode fazer" não cobra de novo. `$system`: o Captain trabalhando sozinho (a triagem
      * automática), sem pessoa: não confere quem usa e fica dentro de {@see triageRoom()}.
      */
-    public function assertCanUse(string $feature, bool $system = false): CaptainAccount
+    public function assertCanUse(string $feature, bool $credits = true, bool $system = false): CaptainAccount
     {
         $tenantId = Ctx::tenantId();
         if (! $this->policy->availableFor($tenantId)) {
@@ -190,62 +245,80 @@ class OfficeAccountService
         }
         if ($system) {
             if ($this->triageRoom($a) < 1) {
-                throw Errors::planLimit('A triagem automática usou a parte da franquia do mês reservada a ela.');
+                throw Errors::planLimit('A triagem automática usou a parte dos créditos do mês reservada a ela.');
             }
 
             return $a;
         }
-        $used = self::monthActions($tenantId);
-        if ($a->monthlyActionLimit !== null && $used >= $a->monthlyActionLimit) {
-            throw Errors::planLimit("O escritório chegou ao teto de {$a->monthlyActionLimit} respostas do Captain neste mês.");
-        }
-        if ($this->policy->extraActionCents() === 0) {
-            $included = $this->policy->forPlan(OfficePolicy::planOf($tenantId))['includedActions'];
-            if ($used >= $included) {
-                throw Errors::planLimit("O plano inclui {$included} respostas do Captain por mês, e elas acabaram. Aguarde o próximo mês ou mude de plano.");
-            }
+        if ($credits && $this->balance($tenantId, $a)['blocked']) {
+            throw Errors::planLimit(self::blockedMessage());
         }
 
         return $a;
     }
 
     /**
-     * Executa uma ação do Captain: tetos, chave da plataforma, motor e registro do uso.
+     * Executa uma ação do Captain: saldo, chave da plataforma, motor na rota pedida e registro do uso com o custo real e
+     * os créditos ({@see CHARGE_QUESTION}, {@see CHARGE_EXACT} ou {@see CHARGE_NONE}).
      *
-     * Com `$onEvent`, a resposta chega em tempo real ({@see OfficeLlm::run()}); interrompida pela pessoa, conta como
-     * ação (os tokens foram gastos) e volta com `stopped`.
+     * Na rota Forte, uma falha do motor antes de qualquer texto chegar à pessoa passa a resposta para a Reserva (se
+     * estiver ligada). A tentativa que falhou fica registrada, sem cobrar.
+     *
+     * Com `$onEvent`, a resposta chega em tempo real ({@see OfficeLlm::run()}); interrompida pela pessoa, é cobrada (os
+     * tokens foram gastos) e volta com `stopped`.
      *
      * Uma ferramenta que altera dados pausa a execução: a resposta volta com `paused` e o que a tela precisa para
-     * pedir a confirmação ({@see RunService}). A ação já foi contada: os tokens foram gastos.
+     * pedir a confirmação ({@see RunService}). O que foi gasto até ali já foi cobrado.
      *
      * @param  list<array{role: string, content: string|list<array<string, mixed>>}>  $messages
      * @param  list<array{name: string, description: string, schema: array<string, mixed>}>  $tools
-     * @return array{text: string, tools: list<string>, model: string, stopped: bool, inputTokens: int, outputTokens: int, paused?: bool, transcript?: list<array<string, mixed>>, results?: list<array<string, mixed>>, pending?: list<array<string, mixed>>}
+     * @return array{text: string, tools: list<string>, model: string, route: string, credits: float, stopped: bool, inputTokens: int, outputTokens: int, paused?: bool, transcript?: list<array<string, mixed>>, results?: list<array<string, mixed>>, pending?: list<array<string, mixed>>}
      */
-    public function run(string $feature, string $task, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, bool $automatic = false): array
+    public function run(string $feature, string $task, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, string $route = OfficePolicy::STANDARD, string $charge = self::CHARGE_QUESTION, bool $automatic = false): array
     {
-        $a = $this->assertCanUse($feature, $automatic);
-        $model = $this->policy->model();
-        try {
-            $key = $this->platform->apiKey() ?? throw Errors::rule('CAPTAIN_NOT_READY', 'O Captain está indisponível no momento. Tente mais tarde.');
-            $r = $this->llm->run($key, $model, $system, $messages, $tools, $execute, $maxTokens, $onEvent, $this->policy->effort());
-        } catch (OfficeLlmException $e) {
-            $this->record($a, $feature, $task, $model, 'FAILED', 0, 0, error: $e->getMessage());
-            if ($e->kind === 'AUTH') {
-                Log::error('Captain: a Anthropic recusou a chave de API da plataforma', ['mensagem' => $e->getMessage()]);
-                $this->platform->recordFailure($e->getMessage());
-                throw Errors::upstream('O Captain está indisponível no momento. Tente mais tarde.');
+        $a = $this->assertCanUse($feature, $charge !== self::CHARGE_NONE, $automatic);
+        $key = $this->platform->apiKey() ?? throw Errors::rule('CAPTAIN_NOT_READY', 'O Captain está indisponível no momento. Tente mais tarde.');
+        $emitted = false;
+        $listener = $onEvent === null ? null : static function (string $type, array $data) use ($onEvent, &$emitted) {
+            if ($type === 'text') {
+                $emitted = true;
             }
-            throw $e->kind === 'LIMIT' ? Errors::rateLimited($e->getMessage()) : Errors::upstream($e->getMessage());
+
+            return $onEvent($type, $data);
+        };
+        $target = $this->policy->route($route) ?? $this->policy->route(OfficePolicy::STANDARD);
+        try {
+            $r = $this->llm->run($key, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
+        } catch (OfficeLlmException $e) {
+            $this->record($a, $feature, $task, $target['model'], $route, 'FAILED', error: $e->getMessage());
+            $fallback = $route === OfficePolicy::STRONG ? $this->policy->route(OfficePolicy::FALLBACK) : null;
+            if ($fallback === null || $emitted || ! in_array($e->kind, ['UPSTREAM', 'LIMIT'], true)) {
+                $this->fail($e);
+            }
+            Log::warning('Captain: a rota Forte falhou e a Reserva respondeu', ['mensagem' => $e->getMessage()]);
+            $route = OfficePolicy::FALLBACK;
+            $target = $fallback;
+            try {
+                $r = $this->llm->run($key, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
+            } catch (OfficeLlmException $again) {
+                $this->record($a, $feature, $task, $target['model'], $route, 'FAILED', error: $again->getMessage());
+                $this->fail($again);
+            }
         }
-        $this->record($a, $feature, $task, $model, 'OK', $r['inputTokens'], $r['outputTokens'], (int) ($r['cacheReadTokens'] ?? 0), (int) ($r['cacheWriteTokens'] ?? 0));
+        $in = (int) $r['inputTokens'];
+        $out = (int) $r['outputTokens'];
+        $cacheRead = (int) ($r['cacheReadTokens'] ?? 0);
+        $cacheWrite = (int) ($r['cacheWriteTokens'] ?? 0);
+        $cost = $this->policy->cost($target['model'], $in, $out, $cacheRead, $cacheWrite);
+        $credits = $charge === self::CHARGE_NONE ? 0.0 : $this->policy->credits($cost, $charge === self::CHARGE_QUESTION);
+        $this->record($a, $feature, $task, $target['model'], $route, 'OK', $in, $out, $cacheRead, $cacheWrite, $cost, $credits);
         $this->platform->clearFailure();
-        $out = [
-            'text' => $r['text'], 'tools' => $r['tools'], 'model' => $model, 'stopped' => (bool) ($r['stopped'] ?? false),
-            'inputTokens' => (int) $r['inputTokens'], 'outputTokens' => (int) $r['outputTokens'],
+        $result = [
+            'text' => $r['text'], 'tools' => $r['tools'], 'model' => $target['model'], 'route' => $route, 'credits' => $credits,
+            'stopped' => (bool) ($r['stopped'] ?? false), 'inputTokens' => $in, 'outputTokens' => $out,
         ];
         if (($r['paused'] ?? false) === true) {
-            $out += [
+            $result += [
                 'paused' => true,
                 'transcript' => $r['transcript'] ?? [],
                 'results' => $r['results'] ?? [],
@@ -253,35 +326,80 @@ class OfficeAccountService
             ];
         }
 
-        return $out;
+        return $result;
     }
 
-    private function record(CaptainAccount $a, string $feature, string $task, string $model, string $status, int $in, int $out, int $cacheRead = 0, int $cacheWrite = 0, ?string $error = null): void
+    /**
+     * Tarefa curta na rota Leve (a checagem da rota de uma pergunta, o título da conversa): o texto da resposta, ou null
+     * se falhar. Faz parte de uma pergunta já liberada, então não confere o saldo; cobra o custo real, sem mínimo.
+     */
+    public function light(string $task, string $system, string $content, int $maxTokens = 1024): ?string
+    {
+        try {
+            $key = $this->platform->apiKey();
+            $target = $this->policy->route(OfficePolicy::LIGHT);
+            if ($key === null || $target === null) {
+                return null;
+            }
+            $a = $this->account();
+            try {
+                $r = $this->llm->run($key, $target['model'], $system, [['role' => 'user', 'content' => $content]], [], null, $maxTokens, null, $target['effort']);
+            } catch (OfficeLlmException $e) {
+                $this->record($a, 'copilot', $task, $target['model'], OfficePolicy::LIGHT, 'FAILED', error: $e->getMessage());
+
+                return null;
+            }
+            $cost = $this->policy->cost($target['model'], (int) $r['inputTokens'], (int) $r['outputTokens'], (int) ($r['cacheReadTokens'] ?? 0), (int) ($r['cacheWriteTokens'] ?? 0));
+            $this->record($a, 'copilot', $task, $target['model'], OfficePolicy::LIGHT, 'OK', (int) $r['inputTokens'], (int) $r['outputTokens'], (int) ($r['cacheReadTokens'] ?? 0), (int) ($r['cacheWriteTokens'] ?? 0), $cost, $this->policy->credits($cost, false));
+
+            return trim($r['text']);
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        }
+    }
+
+    /** Falha do motor como erro da API do Orvya; chave recusada fica registrada para a plataforma. */
+    private function fail(OfficeLlmException $e): never
+    {
+        if ($e->kind === 'AUTH') {
+            Log::error('Captain: a Anthropic recusou a chave de API da plataforma', ['mensagem' => $e->getMessage()]);
+            $this->platform->recordFailure($e->getMessage());
+            throw Errors::upstream('O Captain está indisponível no momento. Tente mais tarde.');
+        }
+        throw $e->kind === 'LIMIT' ? Errors::rateLimited($e->getMessage()) : Errors::upstream($e->getMessage());
+    }
+
+    private function record(CaptainAccount $a, string $feature, string $task, string $model, string $route, string $status, int $in = 0, int $out = 0, int $cacheRead = 0, int $cacheWrite = 0, float $cost = 0.0, float $credits = 0.0, ?string $error = null): void
     {
         CaptainUsage::query()->create([
             // Sem pessoa na triagem automática: o uso fica sem autor.
             'tenantId' => $a->tenantId, 'userId' => Ctx::get()->userId, 'feature' => self::FEATURE_KIND[$feature],
-            'task' => mb_substr($task, 0, 60), 'model' => mb_substr($model, 0, 80), 'status' => $status, 'inputTokens' => $in, 'outputTokens' => $out,
-            'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite,
+            'task' => mb_substr($task, 0, 60), 'model' => mb_substr($model, 0, 80), 'route' => OfficePolicy::ROUTE_CODE[$route] ?? null,
+            'status' => $status, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite,
+            'costUsd' => number_format($cost, 6, '.', ''), 'credits' => number_format($credits, 3, '.', ''),
             'error' => $error !== null ? mb_substr($error, 0, 500) : null,
         ]);
     }
 
-    /** Uso do mês do escritório, por funcionalidade e por pessoa. */
+    /** Uso do mês do escritório: créditos por funcionalidade e por pessoa (com o número de respostas). */
     public function usage(?string $month): array
     {
         $start = self::monthStart($month);
         $end = $start->copy()->setTimezone(self::TZ)->addMonth()->startOfMonth()->utc();
         $base = CaptainUsage::query()->where('createdAt', '>=', $start)->where('createdAt', '<', $end);
-        $byFeature = (clone $base)->where('status', 'OK')->selectRaw('feature, count(*) as n')->groupBy('feature')->pluck('n', 'feature')->all();
-        $byUser = (clone $base)->where('status', 'OK')->whereNotNull('userId')->selectRaw('"userId", count(*) as n')->groupBy('userId')->orderByDesc('n')->limit(20)->pluck('n', 'userId')->all();
-        $names = $byUser !== [] ? User::admin()->whereIn('id', array_keys($byUser))->pluck('name', 'id')->all() : [];
+        $byFeature = (clone $base)->where('status', 'OK')->selectRaw('feature, sum(credits) as c')->groupBy('feature')->pluck('c', 'feature')->all();
+        $rows = (clone $base)->where('status', 'OK')->whereNotNull('userId')
+            ->selectRaw('"userId", sum(credits) as c, count(*) filter (where route is null or route <> \'LIGHT\') as n')
+            ->groupBy('userId')->orderByDesc('c')->limit(20)->get();
+        $names = $rows->isNotEmpty() ? User::admin()->whereIn('id', $rows->pluck('userId')->all())->pluck('name', 'id')->all() : [];
         $failed = (clone $base)->where('status', 'FAILED')->count();
 
         return [
             'month' => $start->copy()->setTimezone(self::TZ)->format('Y-m'),
-            'byFeature' => array_map('intval', $byFeature),
-            'byUser' => array_map(static fn ($id, $n) => ['userId' => $id, 'name' => $names[$id] ?? 'Usuário', 'actions' => (int) $n], array_keys($byUser), array_values($byUser)),
+            'byFeature' => array_map(static fn ($c) => round((float) $c, 3), $byFeature),
+            'byUser' => $rows->map(static fn ($r) => ['userId' => $r->userId, 'name' => $names[$r->userId] ?? 'Usuário', 'credits' => round((float) $r->c, 3), 'actions' => (int) $r->n])->values()->all(),
             'failed' => $failed,
         ];
     }
