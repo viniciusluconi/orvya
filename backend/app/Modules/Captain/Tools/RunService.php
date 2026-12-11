@@ -143,10 +143,11 @@ class RunService
     {
         $proposals = [];
         $feature = $run->kind === 'PLAYGROUND' ? 'knowledge' : 'copilot';
+        // A pergunta é cobrada na primeira volta; a continuação depois da confirmação não cobra de novo.
         try {
             $r = $this->account->run($feature, strtolower($run->kind), $this->copilot->system(), $messages, $this->registry->tools($assistantId), function (string $name, array $input) use ($assistantId, &$proposals) {
                 return $this->registry->execute($name, $input, $assistantId, $proposals);
-            }, 4000);
+            }, 4000, charge: (int) $run->modelCalls > 0 ? OfficeAccountService::CHARGE_NONE : OfficeAccountService::CHARGE_QUESTION);
         } catch (\Throwable $e) {
             $run->update(['status' => 'FAILED', 'error' => mb_substr($e->getMessage(), 0, 500), 'finishedAt' => Carbon::now()]);
 

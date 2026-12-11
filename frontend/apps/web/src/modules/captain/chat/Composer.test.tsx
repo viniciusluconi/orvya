@@ -144,6 +144,40 @@ it('a habilidade sem item envia sozinha; e-mails e datas não abrem as listas', 
   expect(onSubmit).toHaveBeenCalledWith({ content: '', mentions: [], skill: SKILLS[1], attachments: [] });
 });
 
+it('Análise profunda pelo botão ou por /analisar vai junto do envio e desliga depois', async () => {
+  const { box, type, onSubmit } = setup();
+  const deep = screen.getByRole('button', { name: 'Análise profunda' });
+  expect(deep.getAttribute('aria-pressed')).toBe('false');
+  fireEvent.click(deep);
+  expect(deep.getAttribute('aria-pressed')).toBe('true');
+  type('Qual a melhor estratégia?');
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(onSubmit).toHaveBeenLastCalledWith(
+    expect.objectContaining({ content: 'Qual a melhor estratégia?', deep: true }),
+  );
+  expect(deep.getAttribute('aria-pressed')).toBe('false');
+
+  // Na lista do "/", a opção liga o mesmo botão e sai do texto.
+  type('/anali');
+  const list = await screen.findByRole('listbox', { name: 'Habilidades do Captain' });
+  expect(
+    within(list)
+      .getAllByRole('option')
+      .map((o) => o.textContent),
+  ).toEqual([expect.stringContaining('Análise profunda')]);
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(box.value).toBe('');
+  expect(deep.getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(deep);
+
+  // Digitado à mão no começo do texto, também vale.
+  type('/analisar o contrato de locação');
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(onSubmit).toHaveBeenLastCalledWith(
+    expect.objectContaining({ content: 'o contrato de locação', deep: true }),
+  );
+});
+
 it('sem poder usar, a caixa mostra o motivo; durante a resposta o botão vira Parar', () => {
   const { box, view, onStop } = setup({
     usable: false,

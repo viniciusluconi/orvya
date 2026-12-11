@@ -2753,7 +2753,8 @@ model CaptainAccount {
   /// { editor, publications, matters, copilot }: ausente vale ligado.
   features           Json     @default("{}")
   members            String   @default("ALL")
-  monthlyActionLimit Int?
+  /// Teto do próprio escritório, em créditos por mês (null: só o do plano).
+  monthlyCreditLimit Int?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 }
@@ -2772,6 +2773,12 @@ model CaptainUsage {
   outputTokens     Int      @default(0)
   cacheReadTokens  Int      @default(0)
   cacheWriteTokens Int      @default(0)
+  /// Rota de modelo que respondeu: STANDARD, STRONG, LIGHT ou FALLBACK (null nos usos de antes das rotas).
+  route            String?
+  /// Custo real em dólares: os tokens vezes o preço do modelo (Super Admin › Captain).
+  costUsd          Decimal  @default(0) @db.Decimal(14, 6)
+  /// Créditos cobrados do escritório; zero na continuação depois de "Pode fazer".
+  credits          Decimal  @default(0) @db.Decimal(14, 3)
   error            String?
   createdAt        DateTime @default(now())
 

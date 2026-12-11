@@ -42,7 +42,7 @@ import { Suggestion, Suggestions as SuggestionRow } from '@/components/ai-elemen
 import { HEADER_ICON_LOOK } from '@/layouts/headerIconButton';
 import { CaptainEmblem, CaptainMark } from '@/modules/captain/icons';
 import { CAPTAIN_CONFIG_SECTIONS, captainConfigHref } from '@/modules/captain/configLinks';
-import { useCaptainFeature, useCaptainStatus } from '../api';
+import { STATUS_KEY, formatCredits, useCaptainFeature, useCaptainStatus, type CaptainCredits } from '../api';
 import type { CaptainChatPrefill } from '../CaptainChatButton';
 import {
   CHAT_KEYS,
@@ -432,6 +432,10 @@ export default function CaptainChatPage() {
           replaceAssistant(message);
           if (chat) setThread((t) => ({ ...t, chat }));
         },
+        onChat: ({ chat }) => {
+          if (threadRef.current.id === chat.id) setThread((t) => ({ ...t, chat }));
+          void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
+        },
         onError: ({ message, assistant: saved }) => {
           finished = true;
           flushText();
@@ -484,6 +488,8 @@ export default function CaptainChatPage() {
       if (!stream.current) setProgress(null);
       if (!stream.current) setAnnounce(finished ? 'Resposta do Captain pronta.' : '');
       void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
+      // O saldo de créditos do cabeçalho muda a cada resposta.
+      void qc.invalidateQueries({ queryKey: STATUS_KEY });
       const id = threadRef.current.id;
       if (finished && id) {
         // A tela já tem a conversa gravada: vai para o cache sem reler do servidor. Antes, cancela uma leitura em curso
@@ -535,6 +541,7 @@ export default function CaptainChatPage() {
           mentions: value.mentions.map(({ type, id }) => ({ type, id })),
           skill: value.skill?.id ?? null,
           ...(attachments.length ? { attachments } : {}),
+          ...(value.deep ? { deep: true } : {}),
         },
       },
       optimistic,
@@ -831,9 +838,10 @@ export default function CaptainChatPage() {
                 )}
               </>
             )}
-            {/* O menu da conversa aberta fica na outra ponta do cabeçalho. */}
-            {thread.chat && (
-              <div className="ml-auto shrink-0">
+            {/* O saldo de créditos e o menu da conversa aberta ficam na outra ponta do cabeçalho. */}
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              {status.data?.credits && <CreditsBadge credits={status.data.credits} />}
+              {thread.chat && (
                 <Dropdown
                   align="end"
                   trigger={(p) => (
@@ -843,8 +851,8 @@ export default function CaptainChatPage() {
                   )}
                   items={chatMenu(thread.chat, 'header')}
                 />
-              </div>
-            )}
+              )}
+            </div>
           </header>
 
           <Modal
@@ -883,6 +891,13 @@ export default function CaptainChatPage() {
           {!feature.usable && feature.reason && (
             <Banner tone="warning" className="m-3 mb-0" title="O Captain não pode responder agora">
               {feature.reason}
+            </Banner>
+          )}
+
+          {feature.usable && status.data?.credits?.low && (
+            <Banner tone="warning" className="m-3 mb-0">
+              Restam {formatCredits(status.data.credits.left)} dos {formatCredits(status.data.credits.total)}{' '}
+              créditos do Captain neste mês. Quando acabarem, ele volta a responder no dia 1º.
             </Banner>
           )}
 
@@ -974,12 +989,14 @@ export default function CaptainChatPage() {
                   );
                 })}
               </ConversationContent>
-              {/* Pílula flutuante com o texto, como os demais botões com texto do app (sem ícone). */}
+              {/* Só a seta, como a do enviar do Composer: sem fundo, borda nem sombra, em cinza meio transparente que
+                  escurece ao passar o mouse (10/12/2026, a pedido do dono). O nome segue no aria-label do botão.
+                  `no-fill` tira o cinza que o global.css dá a todo botão só de ícone (com !important). */}
               <ConversationScrollButton
-                size="sm"
-                className="z-10 rounded-full border-border bg-card px-4 text-foreground shadow-md hover:bg-muted"
+                variant="ghost"
+                className="no-fill z-10 border-0 bg-transparent text-muted-foreground/60 shadow-none hover:bg-transparent hover:text-foreground/80 dark:hover:bg-transparent"
               >
-                Ir para o fim
+                <Icon name="arrow-down" className="size-5" />
               </ConversationScrollButton>
             </Conversation>
           )}
@@ -1000,6 +1017,30 @@ export default function CaptainChatPage() {
         </section>
       </div>
     </IconSetProvider>
+  );
+}
+
+/**
+ * Saldo de créditos do mês no cabeçalho do chat: neutro, em amarelo a partir de 20% e em vermelho quando acabou. A dica
+ * mostra o total e quanto já foi usado.
+ */
+function CreditsBadge({ credits }: { credits: CaptainCredits }) {
+  const left = formatCredits(credits.left);
+  return (
+    <span
+      title={`Créditos do Captain neste mês: ${formatCredits(credits.used)} usados de ${formatCredits(credits.total)}.`}
+      className={cn(
+        'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs whitespace-nowrap tabular-nums',
+        credits.blocked
+          ? 'border-danger/40 bg-danger/10 text-danger'
+          : credits.low
+            ? 'border-warning/30 bg-warning/10 text-warning-soft-foreground dark:text-warning'
+            : 'border-border text-muted-foreground',
+      )}
+    >
+      <Icon name="bolt" className="size-3.5" aria-hidden />
+      {credits.blocked ? 'Sem créditos' : `${left} ${left === '1' ? 'crédito' : 'créditos'}`}
+    </span>
   );
 }
 

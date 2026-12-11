@@ -14,12 +14,11 @@ Route::prefix('superadmin/captain')->group(function () {
     Route::post('settings/test', [C::class, 'testSettings']);
 });
 
-// Super Admin › Captain › App dos escritórios: política por plano, consumo por escritório e cobrança das extras.
+// Super Admin › Captain: política (rotas, preços, créditos por plano), consumo por escritório e gasto por rota.
 Route::prefix('superadmin/captain/offices')->group(function () {
     Route::get('policy', [OA::class, 'policy']);
     Route::put('policy', [OA::class, 'savePolicy']);
     Route::get('', [OA::class, 'offices']);
-    Route::post('{tenantId}/invoice', [OA::class, 'invoice']);
 });
 
 // Captain no app do escritório: situação, preferências (administradores), tarefas, Copilot e o chat.

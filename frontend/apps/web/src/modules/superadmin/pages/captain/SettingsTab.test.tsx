@@ -29,12 +29,21 @@ const SETTINGS: CaptainSettingsView = {
 
 const POLICY: OfficePolicyView = {
   enabled: true,
-  model: 'claude-sonnet-5-5',
   models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
-  effort: 'medium',
   efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
-  extraActionCents: 20,
-  defaultIncludedActions: 100,
+  routes: {
+    standard: { model: 'claude-sonnet-5-5', effort: 'medium' },
+    strong: { model: 'claude-opus-5-5', effort: 'high' },
+    light: { model: 'claude-haiku-5-5', effort: 'low' },
+    fallback: { model: 'claude-sonnet-5-5', effort: 'high' },
+  },
+  prices: {
+    'claude-opus-5-5': { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 },
+    'claude-sonnet-5-5': { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 },
+    'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 },
+  },
+  credit: { valueCents: 10, marginPct: 30, usdBrl: 5.5, minPerQuestion: 1 },
+  defaultCredits: 500,
   defaultDocuments: 50,
   defaultAssistants: 3,
   plans: [
@@ -44,7 +53,7 @@ const POLICY: OfficePolicyView = {
       name: 'Essencial',
       isActive: true,
       enabled: true,
-      includedActions: 100,
+      credits: 500,
       documents: 50,
       assistants: 3,
     },
@@ -105,21 +114,40 @@ it('mostra a recusa da chave quando a Anthropic a rejeitou', async () => {
   expect(await screen.findByText(/A chave foi recusada/)).toBeTruthy();
 });
 
-it('salva o modelo, a inteligência e a franquia padrão sem mexer nos planos', async () => {
+it('salva as rotas, os créditos e os preços sem mexer nos planos', async () => {
   open();
-  const model = await screen.findByLabelText('Modelo');
+  const strong = await screen.findByLabelText('Modelo', { selector: '#captain-strong-model' });
   const put = vi.spyOn(api, 'put').mockResolvedValue({ policy: POLICY } as never);
-  fireEvent.change(model, { target: { value: 'claude-opus-5-5' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Salvar opções' }));
+  fireEvent.change(strong, { target: { value: 'claude-sonnet-5-5' } });
+  fireEvent.change(screen.getByLabelText('Inteligência', { selector: '#captain-light-effort' }), {
+    target: { value: '' },
+  });
+  fireEvent.change(screen.getByLabelText('Câmbio (R$ por US$)'), { target: { value: '5,25' } });
+  fireEvent.change(screen.getByLabelText('Saída do Claude Opus 5.5'), { target: { value: '22' } });
+  fireEvent.click(screen.getByLabelText('Ligada'));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Salvar opções' })[0]);
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith('/superadmin/captain/offices/policy', {
       enabled: true,
-      model: 'claude-opus-5-5',
-      effort: 'medium',
-      extraActionCents: 20,
-      defaultIncludedActions: 100,
+      routes: {
+        ...POLICY.routes,
+        strong: { model: 'claude-sonnet-5-5', effort: 'high' },
+        light: { model: 'claude-haiku-5-5', effort: null },
+        fallback: null,
+      },
+      prices: { ...POLICY.prices, 'claude-opus-5-5': { ...POLICY.prices['claude-opus-5-5'], output: 22 } },
+      credit: { ...POLICY.credit, usdBrl: 5.25 },
+      defaultCredits: 500,
       defaultDocuments: 50,
       defaultAssistants: 3,
     }),
   );
+});
+
+it('mostra quantos créditos gasta uma pergunta típica em cada rota', async () => {
+  open();
+  // Padrão (Sonnet 5.5): 20 mil lidos do cache, 3 mil de entrada e 1.500 de saída = US$ 0,023 → 1,64 crédito.
+  // Padrão e Reserva no Sonnet; o Forte, no Opus 5.5, fica em 3,2.
+  expect(await screen.findAllByText('Pergunta típica: cerca de 1,6 créditos.')).toHaveLength(2);
+  expect(screen.getByText('Pergunta típica: cerca de 3,2 créditos.')).toBeTruthy();
 });

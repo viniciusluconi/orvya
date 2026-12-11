@@ -1,7 +1,8 @@
 /* Plus Jakarta Sans (Tokotype), licença SIL OFL 1.1 em public/assets/fonts/plus-jakarta-sans/OFL.txt, hospedada no
- * Orvya: a letra do chat do Captain (.captain-chat, styles/captain.css), desde 10/12/2026. Os WOFF2 variáveis (eixo wght
+ * Orvya: a letra do chat do Captain (.captain-chat, styles/captain.css) e dos títulos do app e do Super Admin
+ * (--font-heading, styles/shadcn.css), desde 10/12/2026. Os WOFF2 variáveis (eixo wght
  * de 200 a 800) vêm do pacote @fontsource-variable/plus-jakarta-sans 5.3.1, nos recortes latin (o português inteiro) e
- * latin-ext; o navegador só baixa a fonte quando o chat abre. A versão vai no nome do arquivo porque /assets/fonts é
+ * latin-ext; o navegador só baixa a fonte quando ela aparece na tela. A versão vai no nome do arquivo porque /assets/fonts é
  * servido com cache imutável de um ano. */
 @font-face {
   font-family: 'Plus Jakarta Sans';

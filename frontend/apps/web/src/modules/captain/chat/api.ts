@@ -156,6 +156,8 @@ export interface SendBody {
   skill?: string | null;
   attachments?: { name: string; type: string; data: string }[];
   regenerate?: boolean;
+  /** Análise profunda: a resposta vai para a rota Forte. */
+  deep?: boolean;
 }
 
 export interface StreamHandlers {
@@ -167,6 +169,8 @@ export interface StreamHandlers {
   /** Cartão de confirmação pedido, ou decidido depois da resposta da pessoa. */
   onApproval?: (e: { index: number; summary: string; approval: ChatApproval }) => void;
   onDone?: (e: { message: ChatMessage; chat: ChatSummary | null }) => void;
+  /** Depois do `done` da primeira resposta: a conversa com o título que o Captain deu a ela. */
+  onChat?: (e: { chat: ChatSummary }) => void;
   onError?: (e: { message: string; code?: string | null; assistant?: ChatMessage }) => void;
 }
 
@@ -207,6 +211,9 @@ export function dispatchFrame(frame: string, h: StreamHandlers) {
       break;
     case 'done':
       h.onDone?.(p);
+      break;
+    case 'chat':
+      h.onChat?.(p);
       break;
     case 'error':
       h.onError?.(p);

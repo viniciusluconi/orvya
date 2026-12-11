@@ -12,7 +12,7 @@ use App\Core\Database\Model;
  * @property string $tenantId
  * @property mixed $features
  * @property string $members
- * @property int|null $monthlyActionLimit
+ * @property int|null $monthlyCreditLimit
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
  */
@@ -30,7 +30,7 @@ class CaptainAccount extends Model
 
     protected $casts = [
         'features' => JsonValue::class,
-        'monthlyActionLimit' => 'integer',
+        'monthlyCreditLimit' => 'integer',
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
     ];

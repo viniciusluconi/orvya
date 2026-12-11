@@ -1,25 +1,12 @@
-import { useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Badge,
-  Button,
-  Card,
-  DateInput,
-  Field,
-  FormStack,
-  Modal,
-  Select,
-  Skeleton,
-  Switch,
-  Table,
-  TextInput,
-  useToast,
-} from '@orvya/ui';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { Badge, Button, Card, Select, Skeleton, Switch, Table, TextInput, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
-import { addDaysIso, date, money } from '@/lib/format';
+import { money } from '@/lib/format';
+import { formatCredits } from '@/modules/captain/api';
 import { TenantLink, useSaPerms } from '../../ui';
-import { POLICY_KEY, type OfficePolicyView } from './types';
+import { POLICY_KEY, ROUTE_LABEL, type OfficePolicyView, type RouteName } from './types';
 
 type PlanRow = OfficePolicyView['plans'][number];
 
@@ -28,23 +15,40 @@ interface OfficeRow {
   name: string;
   plan: string | null;
   members: 'ALL' | 'ADMINS' | null;
-  monthlyActionLimit: number | null;
+  monthlyCreditLimit: number | null;
   actions: number;
-  includedActions: number;
-  documents: number;
-  assistants: number;
-  extraActions: number;
-  extraCents: number;
-  invoice: { id: string; status: string; value: number; dueDate: string | null } | null;
-  canInvoice: boolean;
+  credits: number;
+  totalCredits: number;
+  costUsd: number;
+  costBrl: number;
+}
+
+interface RouteSpend {
+  route: RouteName;
+  answers: number;
+  failed: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  costBrl: number;
+  credits: number;
 }
 
 interface OfficesView {
   month: string;
-  closed: boolean;
-  extraActionCents: number;
+  usdBrl: number;
   offices: OfficeRow[];
+  routes: RouteSpend[];
 }
+
+const usd = (v: number) =>
+  v.toLocaleString('pt-BR', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
+const tokens = (n: number) =>
+  n >= 1_000_000
+    ? `${(n / 1_000_000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi`
+    : n >= 1000
+      ? `${(n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil`
+      : String(n);
 
 const thisMonth = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7);
 const monthLabel = (m: string) =>
@@ -58,15 +62,93 @@ const lastMonths = (n: number) => {
 };
 
 /**
- * Super Admin › Captain › App dos escritórios: o Captain em cada plano, com a franquia de respostas por mês, e o
- * consumo do mês por escritório, com a cobrança das respostas além da franquia.
+ * Super Admin › Captain › App dos escritórios: o Captain em cada plano, com os créditos por mês, o gasto do mês por rota
+ * de modelo e os créditos de cada escritório. Acabados os créditos, o Captain para: não há resposta extra a cobrar.
  */
 export function TenantsTab() {
+  const [month, setMonth] = useState(thisMonth());
+  const q = useQuery({
+    queryKey: ['sa', 'captain', 'offices', 'list', month],
+    queryFn: ({ signal }) =>
+      api.get<OfficesView>(`/superadmin/captain/offices?month=${month}`, undefined, { signal }),
+  });
+  const picker = (
+    <Select
+      aria-label="Mês"
+      value={month}
+      onChange={(e) => setMonth(e.target.value)}
+      options={lastMonths(12).map((m) => ({ value: m, label: monthLabel(m) }))}
+    />
+  );
   return (
     <div className="grid gap-4">
       <PlansCard />
-      <OfficesCard />
+      <RoutesCard q={q} picker={picker} />
+      <OfficesCard q={q} month={month} />
     </div>
+  );
+}
+
+type OfficesQuery = UseQueryResult<OfficesView>;
+
+/** Gasto do mês por rota, em todos os escritórios: respostas, tokens, custo real e créditos cobrados. */
+function RoutesCard({ q, picker }: { q: OfficesQuery; picker: ReactNode }) {
+  const d = q.data;
+  return (
+    <Card title="Gasto por rota" action={picker} flush>
+      {q.isLoading && (
+        <div className="p-4">
+          <Skeleton height={36} count={3} />
+        </div>
+      )}
+      {d && (
+        <>
+          <Table
+            caption="Gasto por rota"
+            rows={d.routes}
+            rowKey={(r) => r.route}
+            columns={[
+              { key: 'route', header: 'Rota', render: (r) => ROUTE_LABEL[r.route] },
+              {
+                key: 'answers',
+                header: 'Respostas',
+                align: 'right',
+                render: (r) => (
+                  <span>
+                    {r.answers.toLocaleString('pt-BR')}
+                    {r.failed > 0 && (
+                      <span className="block text-xs text-muted-foreground">{r.failed} com falha</span>
+                    )}
+                  </span>
+                ),
+              },
+              {
+                key: 'tokens',
+                header: 'Tokens (entrada / saída)',
+                align: 'right',
+                render: (r) => `${tokens(r.inputTokens)} / ${tokens(r.outputTokens)}`,
+              },
+              {
+                key: 'cost',
+                header: 'Custo real',
+                align: 'right',
+                render: (r) => (
+                  <span>
+                    {money(r.costBrl)}
+                    <span className="block text-xs text-muted-foreground">{usd(r.costUsd)}</span>
+                  </span>
+                ),
+              },
+              { key: 'credits', header: 'Créditos', align: 'right', render: (r) => formatCredits(r.credits) },
+            ]}
+          />
+          <p className="px-4 py-3 text-xs text-muted-foreground">
+            Custo em reais pelo câmbio de Configurações (US$ 1 = {money(d.usdBrl)}). A Reserva só responde
+            quando a rota Forte falha.
+          </p>
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -104,7 +186,7 @@ function PlansCard() {
         plans: draft.plans.map((p) => ({
           id: p.id,
           enabled: p.enabled,
-          includedActions: p.includedActions,
+          credits: p.credits,
           documents: p.documents,
           assistants: p.assistants,
         })),
@@ -162,18 +244,16 @@ function PlansCard() {
             ),
           },
           {
-            key: 'included',
-            header: 'Respostas incluídas por mês',
+            key: 'credits',
+            header: 'Créditos por mês',
             render: (p) => (
               <TextInput
-                aria-label={`Respostas incluídas no plano ${p.name}`}
+                aria-label={`Créditos por mês no plano ${p.name}`}
                 inputMode="numeric"
                 className="max-w-32"
                 disabled={!canWrite || !p.enabled}
-                value={String(p.includedActions)}
-                onChange={(e) =>
-                  setPlan(p.id, { includedActions: Number(e.target.value.replace(/\D/g, '') || 0) })
-                }
+                value={String(p.credits)}
+                onChange={(e) => setPlan(p.id, { credits: Number(e.target.value.replace(/\D/g, '') || 0) })}
               />
             ),
           },
@@ -216,29 +296,10 @@ function PlansCard() {
   );
 }
 
-function OfficesCard() {
-  const { canBilling } = useSaPerms();
-  const [month, setMonth] = useState(thisMonth());
-  const [charging, setCharging] = useState<OfficeRow | null>(null);
-  const q = useQuery({
-    queryKey: ['sa', 'captain', 'offices', 'list', month],
-    queryFn: ({ signal }) =>
-      api.get<OfficesView>(`/superadmin/captain/offices?month=${month}`, undefined, { signal }),
-  });
+function OfficesCard({ q, month }: { q: OfficesQuery; month: string }) {
   const d = q.data;
   return (
-    <Card
-      title="Consumo por escritório"
-      action={
-        <Select
-          aria-label="Mês"
-          value={month}
-          onChange={(e) => setMonth(e.target.value)}
-          options={lastMonths(12).map((m) => ({ value: m, label: monthLabel(m) }))}
-        />
-      }
-      flush
-    >
+    <Card title="Créditos por escritório" meta={monthLabel(month)} flush>
       {q.isLoading && (
         <div className="p-4">
           <Skeleton height={36} count={4} />
@@ -253,166 +314,72 @@ function OfficesCard() {
           />
         </div>
       )}
-      {d && (
-        <>
-          <p className="border-b px-4 py-3 text-sm text-muted-foreground">
-            {d.closed
-              ? 'Mês fechado.'
-              : 'Mês em andamento: a cobrança das respostas extras abre quando o mês fechar.'}
-          </p>
-          {d.offices.length ? (
-            <Table
-              rows={d.offices}
-              rowKey={(r) => r.tenantId}
-              columns={[
-                {
-                  key: 'name',
-                  header: 'Escritório',
-                  render: (r) => (
-                    <span>
-                      <TenantLink tenant={{ id: r.tenantId, name: r.name }} />
-                      {r.plan && <span className="block text-xs text-muted-foreground">{r.plan}</span>}
-                    </span>
+      {d &&
+        (d.offices.length ? (
+          <Table
+            caption="Créditos por escritório"
+            rows={d.offices}
+            rowKey={(r) => r.tenantId}
+            columns={[
+              {
+                key: 'name',
+                header: 'Escritório',
+                render: (r) => (
+                  <span>
+                    <TenantLink tenant={{ id: r.tenantId, name: r.name }} />
+                    {r.plan && <span className="block text-xs text-muted-foreground">{r.plan}</span>}
+                  </span>
+                ),
+              },
+              {
+                key: 'who',
+                header: 'Quem usa',
+                render: (r) =>
+                  r.members === 'ADMINS' ? (
+                    'Só administradores'
+                  ) : r.members === 'ALL' ? (
+                    'Toda a equipe'
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
                   ),
-                },
-                {
-                  key: 'who',
-                  header: 'Quem usa',
-                  render: (r) =>
-                    r.members === 'ADMINS' ? (
-                      'Só administradores'
-                    ) : r.members === 'ALL' ? (
-                      'Toda a equipe'
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    ),
-                },
-                {
-                  key: 'actions',
-                  header: 'Respostas / franquia',
-                  align: 'right',
-                  render: (r) =>
-                    `${r.actions.toLocaleString('pt-BR')} / ${r.includedActions.toLocaleString('pt-BR')}`,
-                },
-                {
-                  key: 'limit',
-                  header: 'Teto do escritório',
-                  align: 'right',
-                  render: (r) =>
-                    r.monthlyActionLimit === null ? (
-                      <span className="text-muted-foreground">—</span>
-                    ) : (
-                      r.monthlyActionLimit.toLocaleString('pt-BR')
-                    ),
-                },
-                {
-                  key: 'extra',
-                  header: 'Extras',
-                  align: 'right',
-                  render: (r) =>
-                    r.extraActions ? (
-                      <span>
-                        {r.extraActions}
-                        <span className="block text-xs text-muted-foreground">
-                          {money(r.extraCents / 100)}
-                        </span>
-                      </span>
-                    ) : (
-                      '—'
-                    ),
-                },
-                {
-                  key: 'invoice',
-                  header: 'Fatura',
-                  render: (r) =>
-                    r.invoice ? (
-                      <span>
-                        {money(r.invoice.value)}
-                        <span className="block text-xs text-muted-foreground">
-                          {r.invoice.status}
-                          {r.invoice.dueDate ? ` · vence ${date(r.invoice.dueDate)}` : ''}
-                        </span>
-                      </span>
-                    ) : r.canInvoice && canBilling ? (
-                      <Button size="sm" variant="outline" onClick={() => setCharging(r)}>
-                        Emitir cobrança
-                      </Button>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    ),
-                },
-              ]}
-            />
-          ) : (
-            <p className="p-4 text-sm text-muted-foreground">
-              Nenhum escritório usou o Captain em {monthLabel(month)}.
-            </p>
-          )}
-        </>
-      )}
-      {charging && d && <InvoiceModal row={charging} month={d.month} onClose={() => setCharging(null)} />}
-    </Card>
-  );
-}
-
-function InvoiceModal({ row, month, onClose }: { row: OfficeRow; month: string; onClose: () => void }) {
-  const toast = useToast();
-  const qc = useQueryClient();
-  const [dueDate, setDueDate] = useState<string | null>(
-    addDaysIso(new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), 5),
-  );
-  const [billingType, setBillingType] = useState('PIX');
-  const [busy, setBusy] = useState(false);
-  const submit = async () => {
-    setBusy(true);
-    try {
-      await api.post(`/superadmin/captain/offices/${row.tenantId}/invoice`, { month, dueDate, billingType });
-      toast.success('Cobrança emitida.');
-      void qc.invalidateQueries({ queryKey: ['sa', 'captain', 'offices', 'list'] });
-      onClose();
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title="Emitir cobrança do Captain"
-      footer={
-        <>
-          <Button variant="cancel" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button loading={busy} disabled={!dueDate} onClick={() => void submit()}>
-            Emitir
-          </Button>
-        </>
-      }
-    >
-      <FormStack>
-        <p className="m-0 text-sm">
-          {row.name}: {row.extraActions} respostas além da franquia em {monthLabel(month)}, total de{' '}
-          <b>{money(row.extraCents / 100)}</b>.
-        </p>
-        <Field label="Vencimento" htmlFor="captain-invoice-due">
-          <DateInput id="captain-invoice-due" value={dueDate} onChange={setDueDate} />
-        </Field>
-        <Field label="Forma de pagamento" htmlFor="captain-invoice-type">
-          <Select
-            id="captain-invoice-type"
-            value={billingType}
-            onChange={(e) => setBillingType(e.target.value)}
-            options={[
-              { value: 'PIX', label: 'PIX' },
-              { value: 'BOLETO', label: 'Boleto' },
-              { value: 'CREDIT_CARD', label: 'Cartão de crédito' },
+              },
+              {
+                key: 'credits',
+                header: 'Créditos usados',
+                align: 'right',
+                render: (r) => (
+                  <span className={r.credits >= r.totalCredits ? 'text-danger' : undefined}>
+                    {formatCredits(r.credits)} / {formatCredits(r.totalCredits)}
+                    {r.monthlyCreditLimit !== null && (
+                      <span className="block text-xs text-muted-foreground">com o teto do escritório</span>
+                    )}
+                  </span>
+                ),
+              },
+              {
+                key: 'actions',
+                header: 'Respostas',
+                align: 'right',
+                render: (r) => r.actions.toLocaleString('pt-BR'),
+              },
+              {
+                key: 'cost',
+                header: 'Custo real',
+                align: 'right',
+                render: (r) => (
+                  <span>
+                    {money(r.costBrl)}
+                    <span className="block text-xs text-muted-foreground">{usd(r.costUsd)}</span>
+                  </span>
+                ),
+              },
             ]}
           />
-        </Field>
-      </FormStack>
-    </Modal>
+        ) : (
+          <p className="p-4 text-sm text-muted-foreground">
+            Nenhum escritório usou o Captain em {monthLabel(month)}.
+          </p>
+        ))}
+    </Card>
   );
 }

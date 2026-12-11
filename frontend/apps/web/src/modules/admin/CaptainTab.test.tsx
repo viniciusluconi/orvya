@@ -19,8 +19,17 @@ const ACCOUNT: CaptainAccountView = {
   ready: true,
   features: { editor: true, publications: true, matters: true, copilot: false, knowledge: true },
   members: 'ALL',
-  monthlyActionLimit: null,
-  usage: { month: '2026-12', actions: 12, includedActions: 100, extraActions: 0, extraActionCents: 20 },
+  monthlyCreditLimit: null,
+  usage: {
+    month: '2026-12',
+    actions: 12,
+    planCredits: 100,
+    total: 100,
+    used: 30.5,
+    left: 69.5,
+    low: false,
+    blocked: false,
+  },
 };
 
 function open(account: Partial<CaptainAccountView> = {}, path = '/app/config/captain') {
@@ -29,7 +38,7 @@ function open(account: Partial<CaptainAccountView> = {}, path = '/app/config/cap
       return {
         month: '2026-12',
         byFeature: { EDITOR: 10, COPILOT: 2 },
-        byUser: [{ userId: 'u1', name: 'Ana Souza', actions: 12 }],
+        byUser: [{ userId: 'u1', name: 'Ana Souza', credits: 30.5, actions: 12 }],
         failed: 0,
       } as never;
     return { ...ACCOUNT, ...account } as never;
@@ -68,7 +77,8 @@ it('mostra quem usa em Utilização e o uso do mês em Uso e consumo', async () 
   expect(await screen.findByText('Toda a equipe')).toBeTruthy();
   cleanup();
   open({}, '/app/config/captain/usage');
-  expect(await screen.findByText(/de 100 incluídas/)).toBeTruthy();
+  expect(await screen.findByText(/de 100 restantes/)).toBeTruthy();
+  expect(screen.getByText(/12 respostas no mês/)).toBeTruthy();
   expect(await screen.findByText('Ana Souza')).toBeTruthy();
 });
 
@@ -88,14 +98,14 @@ it('restringe o uso aos administradores', async () => {
   await waitFor(() => expect(put).toHaveBeenCalledWith('/captain/account', { members: 'ADMINS' }));
 });
 
-it('salva e limpa o teto de respostas do mês', async () => {
+it('salva e limpa o teto de créditos do mês', async () => {
   // O teto fica em Acesso desde que as configurações do Captain ganharam o menu lateral (10/12/2026).
   open({}, '/app/config/captain/access');
-  const field = await screen.findByLabelText('Teto de respostas por mês');
-  const put = vi.spyOn(api, 'put').mockResolvedValue({ ...ACCOUNT, monthlyActionLimit: 300 } as never);
+  const field = await screen.findByLabelText('Teto de créditos por mês');
+  const put = vi.spyOn(api, 'put').mockResolvedValue({ ...ACCOUNT, monthlyCreditLimit: 300 } as never);
   fireEvent.change(field, { target: { value: '300' } });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-  await waitFor(() => expect(put).toHaveBeenCalledWith('/captain/account', { monthlyActionLimit: 300 }));
+  await waitFor(() => expect(put).toHaveBeenCalledWith('/captain/account', { monthlyCreditLimit: 300 }));
 });
 
 it('fora do plano, explica que o Captain não está disponível', async () => {

@@ -20,12 +20,17 @@ afterEach(() => {
 
 const POLICY = {
   enabled: true,
-  model: 'claude-sonnet-5-5',
   models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
-  effort: 'medium',
   efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
-  extraActionCents: 20,
-  defaultIncludedActions: 100,
+  routes: {
+    standard: { model: 'claude-sonnet-5-5', effort: 'medium' },
+    strong: { model: 'claude-opus-5-5', effort: 'high' },
+    light: { model: 'claude-haiku-5-5', effort: 'low' },
+    fallback: null,
+  },
+  prices: {},
+  credit: { valueCents: 10, marginPct: 30, usdBrl: 5.5, minPerQuestion: 1 },
+  defaultCredits: 500,
   defaultDocuments: 50,
   defaultAssistants: 3,
   plans: [
@@ -35,31 +40,46 @@ const POLICY = {
       name: 'Essencial',
       isActive: true,
       enabled: true,
-      includedActions: 100,
+      credits: 500,
       documents: 50,
       assistants: 3,
     },
   ],
 };
 
+const route = (name: string, answers: number, credits: number) => ({
+  route: name,
+  answers,
+  failed: 0,
+  inputTokens: 1_250_000,
+  outputTokens: 42_000,
+  costUsd: 1.5,
+  costBrl: 8.25,
+  credits,
+});
+
 const OFFICES = {
   month: '2026-11',
-  closed: true,
-  extraActionCents: 20,
+  usdBrl: 5.5,
   offices: [
     {
       tenantId: 't1',
       name: 'Souza Advogados',
       plan: 'Essencial',
       members: 'ALL',
-      monthlyActionLimit: null,
+      monthlyCreditLimit: null,
       actions: 150,
-      includedActions: 100,
-      extraActions: 50,
-      extraCents: 1000,
-      invoice: null,
-      canInvoice: true,
+      credits: 512.5,
+      totalCredits: 500,
+      costUsd: 12.3456,
+      costBrl: 67.9,
     },
+  ],
+  routes: [
+    route('standard', 120, 300),
+    route('strong', 30, 212.5),
+    route('light', 300, 3),
+    route('fallback', 0, 0),
   ],
 };
 
@@ -80,34 +100,28 @@ function open() {
   );
 }
 
-it('salva a franquia de respostas de cada plano, sem tocar nas demais opções', async () => {
+it('salva os créditos de cada plano, sem tocar nas demais opções', async () => {
   open();
-  const input = await screen.findByLabelText('Respostas incluídas no plano Essencial');
+  const input = await screen.findByLabelText('Créditos por mês no plano Essencial');
   const put = vi.spyOn(api, 'put').mockResolvedValue({ policy: POLICY } as never);
-  fireEvent.change(input, { target: { value: '250' } });
+  fireEvent.change(input, { target: { value: '800' } });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith('/superadmin/captain/offices/policy', {
-      plans: [{ id: 'p1', enabled: true, includedActions: 250, documents: 50, assistants: 3 }],
+      plans: [{ id: 'p1', enabled: true, credits: 800, documents: 50, assistants: 3 }],
     }),
   );
 });
 
-it('mostra o consumo do mês e emite a cobrança das respostas extras', async () => {
+it('mostra o gasto do mês por rota e os créditos de cada escritório', async () => {
   open();
   expect(await screen.findByText('Souza Advogados')).toBeTruthy();
-  expect(screen.getByText('150 / 100')).toBeTruthy();
+  expect(screen.getByText('512,5 / 500')).toBeTruthy();
   expect(screen.getByText('Toda a equipe')).toBeTruthy();
-  const post = vi.spyOn(api, 'post').mockResolvedValue({ invoice: { id: 'i1' } } as never);
-  fireEvent.click(screen.getByRole('button', { name: 'Emitir cobrança' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Emitir cobrança do Captain' });
-  expect(within(dialog).getByText(/50 respostas além da franquia/)).toBeTruthy();
-  fireEvent.change(within(dialog).getByLabelText('Forma de pagamento'), { target: { value: 'BOLETO' } });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Emitir' }));
-  await waitFor(() =>
-    expect(post).toHaveBeenCalledWith(
-      '/superadmin/captain/offices/t1/invoice',
-      expect.objectContaining({ month: '2026-11', billingType: 'BOLETO' }),
-    ),
-  );
+  const routes = screen.getByRole('region', { name: 'Gasto por rota' });
+  expect(within(routes).getByText('Forte')).toBeTruthy();
+  expect(within(routes).getByText('212,5')).toBeTruthy();
+  expect(within(routes).getAllByText('1,3 mi / 42 mil')).toHaveLength(4);
+  // A cobrança de respostas extras saiu: o Captain para quando os créditos acabam.
+  expect(screen.queryByRole('button', { name: 'Emitir cobrança' })).toBeNull();
 });

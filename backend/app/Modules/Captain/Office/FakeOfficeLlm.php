@@ -11,6 +11,10 @@ use App\Modules\Captain\Tools\ToolApprovalRequired;
  *
  * Uma ferramenta que pede confirmação ({@see ToolApprovalRequired}) pausa aqui como no motor de verdade: a resposta
  * volta com `paused`, o `transcript`, os `results` e os `pending`.
+ *
+ * As tarefas curtas do Leve ({@see OfficeRouter}) não consomem o `$script` nem entram em `$calls`: a checagem da rota
+ * responde `$route` (PADRAO ou FORTE) e o título responde `$title` (vazio mantém o título da conversa). Ficam em
+ * `$lightCalls`.
  */
 class FakeOfficeLlm implements OfficeLlm
 {
@@ -25,8 +29,24 @@ class FakeOfficeLlm implements OfficeLlm
 
     public bool $validKey = true;
 
+    /** Resposta da checagem da rota: PADRAO ou FORTE. */
+    public string $route = 'PADRAO';
+
+    /** Título que o Leve dá às conversas novas; vazio mantém o do começo da pergunta. */
+    public string $title = '';
+
+    /** @var list<array{kind: string, model: string, effort: ?string, content: string}> */
+    public array $lightCalls = [];
+
     public function run(string $apiKey, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, ?string $effort = null): array
     {
+        foreach (['route' => OfficeRouter::ROUTE_SYSTEM, 'title' => OfficeRouter::TITLE_SYSTEM] as $kind => $prefix) {
+            if (str_starts_with($system, $prefix)) {
+                $this->lightCalls[] = ['kind' => $kind, 'model' => $model, 'effort' => $effort, 'content' => (string) ($messages[0]['content'] ?? '')];
+
+                return ['text' => $kind === 'route' ? $this->route : $this->title, 'tools' => [], 'inputTokens' => 200, 'outputTokens' => 5];
+            }
+        }
         $this->calls[] = ['apiKey' => $apiKey, 'model' => $model, 'effort' => $effort, 'system' => $system, 'messages' => $messages, 'tools' => array_column($tools, 'name'), 'descriptions' => array_column($tools, 'description', 'name'), 'maxTokens' => $maxTokens];
         $step = array_shift($this->script) ?? ['text' => 'ok'];
         if (isset($step['throw'])) {

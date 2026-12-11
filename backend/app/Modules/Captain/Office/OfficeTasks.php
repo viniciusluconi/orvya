@@ -267,7 +267,8 @@ class OfficeTasks
             ...OfficeContext::movementLines($m, OfficeContext::MAX_SUMMARY_MOVEMENTS, OfficeContext::MAX_SUMMARY_MOVEMENT_CHARS, OfficeContext::MAX_SUMMARY_CHARS, $notes),
             ...OfficeContext::matterPublicationLines($m, OfficeContext::MAX_SUMMARY_PUBLICATIONS, 3000, OfficeContext::MAX_SUMMARY_PUBLICATION_CHARS, $notes),
         ];
-        $r = $this->account->run('matters', 'matter', self::COMMON."\n\n".self::MATTER, [['role' => 'user', 'content' => implode("\n", $lines)]], maxTokens: 12000);
+        // Resumir o processo é trabalho da rota Forte.
+        $r = $this->account->run('matters', 'matter', self::COMMON."\n\n".self::MATTER, [['role' => 'user', 'content' => implode("\n", $lines)]], maxTokens: 12000, route: OfficePolicy::STRONG);
         $d = self::json($r['text']);
         $timeline = [];
         foreach (is_array($d['linhaDoTempo'] ?? null) ? $d['linhaDoTempo'] : [] as $item) {
