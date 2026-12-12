@@ -76,7 +76,7 @@ const SECTIONS: Section[] = [
         label: 'Cadastro público aberto',
         type: 'bool',
         hint: 'Com ele desligado, só o Super Admin cria escritórios.',
-        link: { label: 'Ver as telas do cadastro', to: signupScreensPath, icon: 'eye' },
+        link: { label: 'Ver as telas de acesso', to: signupScreensPath, icon: 'eye' },
       },
       { name: 'trialEnabled', label: 'Oferecer teste grátis', type: 'bool', showIf: 'enabled' },
       {

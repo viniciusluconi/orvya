@@ -16,14 +16,14 @@ import { settingsPath } from '../../paths';
 type Device = 'desktop' | 'mobile';
 
 /**
- * Configurações › Cadastro › Telas do cadastro: todas as etapas do cadastro público e da configuração inicial do app,
- * na ordem em que um escritório novo passa por elas. O iframe abre as próprias telas do app em modo de prévia
+ * Configurações › Cadastro › Telas de acesso: o login, a recuperação da senha e todas as etapas do cadastro público e
+ * da configuração inicial do app, na ordem em que um escritório novo passa por elas. O iframe abre as próprias telas do app em modo de prévia
  * (`/previa-do-cadastro`), então o que muda no app aparece aqui sem outro ajuste. Os botões das telas também andam.
  */
 export default function SignupScreensPage() {
   const [params, setParams] = useSearchParams();
   const requested = params.get('tela');
-  const screen: AccessPreviewScreen = isAccessPreviewScreen(requested) ? requested : 'signup-identity';
+  const screen: AccessPreviewScreen = isAccessPreviewScreen(requested) ? requested : 'login';
   const [device, setDevice] = useState<Device>('desktop');
   const frame = useRef<HTMLIFrameElement>(null);
   // Endereço inicial do iframe; as trocas seguintes vão por mensagem, sem recarregar as telas.
@@ -61,31 +61,11 @@ export default function SignupScreensPage() {
     <>
       <PageHeader
         back={<BackLink to={settingsPath('signup')} label="Configurações" />}
-        title="Telas do cadastro"
-        subtitle="O que um escritório novo vê, do cadastro público à configuração inicial do app. São as próprias telas do app, com dados de exemplo: nada é gravado nem enviado."
-        actions={
-          <div className="flex gap-1 rounded-md border p-1" role="group" aria-label="Tamanho da tela">
-            {(
-              [
-                ['desktop', 'Computador'],
-                ['mobile', 'Celular'],
-              ] as const
-            ).map(([value, label]) => (
-              <Button
-                key={value}
-                size="xs"
-                variant={device === value ? 'secondary' : 'ghost'}
-                aria-pressed={device === value}
-                onClick={() => setDevice(value)}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-        }
+        title="Telas de acesso"
+        subtitle="O que as pessoas veem antes de entrar no app: login, recuperação da senha, cadastro e configuração inicial. São as próprias telas, com dados de exemplo: nada é gravado nem enviado."
       />
       <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <nav aria-label="Telas" className="flex flex-col gap-5">
+        <nav aria-label="Telas" className="flex flex-col gap-5 lg:sticky lg:top-4 lg:self-start">
           {ACCESS_PREVIEW_GROUPS.map((group) => (
             <div key={group.title} className="flex flex-col gap-1">
               <h2 className="m-0 px-2 text-xs font-medium text-muted-foreground">{group.title}</h2>
@@ -118,13 +98,39 @@ export default function SignupScreensPage() {
         </nav>
         <section aria-label="Prévia da tela" className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="m-0 text-sm">
+            <p className="m-0 min-w-0 text-sm">
               <span className="text-muted-foreground">
                 {current.group} · {index + 1} de {ACCESS_PREVIEW_SCREENS.length}
               </span>{' '}
               <strong className="font-medium">{current.label}</strong>
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                className="flex gap-0.5 rounded-md bg-muted p-0.5"
+                role="group"
+                aria-label="Tamanho da tela"
+              >
+                {(
+                  [
+                    ['desktop', 'Computador'],
+                    ['mobile', 'Celular'],
+                  ] as const
+                ).map(([value, label]) => (
+                  <Button
+                    key={value}
+                    size="xs"
+                    variant="ghost"
+                    aria-pressed={device === value}
+                    className={cn(
+                      'text-muted-foreground',
+                      device === value && 'bg-background text-foreground shadow-xs hover:bg-background',
+                    )}
+                    onClick={() => setDevice(value)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
               <Button size="xs" variant="outline" disabled={index === 0} onClick={() => step(-1)}>
                 <Icon name="arrow-left" />
                 Anterior
@@ -146,22 +152,55 @@ export default function SignupScreensPage() {
               </Button>
             </div>
           </div>
-          <div className="flex justify-center overflow-hidden rounded-lg border bg-muted/40">
-            <iframe
-              ref={frame}
-              src={src}
-              title={`Prévia: ${current.label}`}
-              onLoad={() => send(screen)}
-              className={cn(
-                'block border-0 bg-white',
-                device === 'desktop'
-                  ? 'h-[max(40rem,calc(100dvh-16rem))] w-full'
-                  : 'my-6 h-[50rem] max-h-[calc(100dvh-12rem)] w-[390px] max-w-full rounded-[1.75rem] shadow-lg ring-1 ring-black/10',
-              )}
-            />
+          <div
+            className={cn(
+              'flex justify-center overflow-hidden rounded-xl border',
+              device === 'mobile' && 'bg-muted/50',
+            )}
+          >
+            {device === 'desktop' ? (
+              <div className="flex w-full flex-col">
+                {/* Barra de navegador com o endereço da tela, como a pessoa a vê. */}
+                <div className="flex items-center gap-3 border-b bg-muted/50 px-4 py-2.5" aria-hidden>
+                  <span className="flex gap-1.5">
+                    <span className="size-2.5 rounded-full bg-border" />
+                    <span className="size-2.5 rounded-full bg-border" />
+                    <span className="size-2.5 rounded-full bg-border" />
+                  </span>
+                  <span className="mx-auto w-full max-w-md truncate rounded-md bg-background px-3 py-1 text-center text-xs text-muted-foreground">
+                    app.orvya.net{screenPath(screen)}
+                  </span>
+                  <span className="w-[2.875rem]" />
+                </div>
+                <iframe
+                  ref={frame}
+                  src={src}
+                  title={`Prévia: ${current.label}`}
+                  onLoad={() => send(screen)}
+                  className="block h-[max(40rem,calc(100dvh-16rem))] w-full border-0 bg-white"
+                />
+              </div>
+            ) : (
+              <iframe
+                ref={frame}
+                src={src}
+                title={`Prévia: ${current.label}`}
+                onLoad={() => send(screen)}
+                className="my-6 block h-[50rem] max-h-[calc(100dvh-12rem)] w-[390px] max-w-full rounded-[1.75rem] border-0 bg-white shadow-lg ring-1 ring-black/10"
+              />
+            )}
           </div>
         </section>
       </div>
     </>
   );
+}
+
+/** Endereço da tela no app, mostrado na barra do navegador da prévia. */
+function screenPath(screen: AccessPreviewScreen): string {
+  if (screen === 'login') return '/login';
+  if (screen.startsWith('forgot-')) return '/forgot-password';
+  if (screen === 'reset-link') return '/reset-password/…';
+  if (screen.startsWith('welcome-')) return '/boas-vindas';
+  return '/signup';
 }

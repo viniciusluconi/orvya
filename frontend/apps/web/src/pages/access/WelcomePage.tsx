@@ -8,7 +8,7 @@ import { Spinner as InlineSpinner } from '@orvya/ui/shadcn/spinner';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
 import { useWelcomeOabAllowed } from '@/modules/onboarding/welcomeOabState';
-import { AccessBrand, AccessCard, AccessHeading, WelcomeSteps } from './AccessFrame';
+import { AccessCard, AccessFooter, AccessHeader, AccessHeading, WelcomeSteps } from './AccessFrame';
 import { readSiteOab } from './accessData';
 import { useAccessPreview } from './accessPreview';
 import { WELCOME_GOAL_KEYS, WELCOME_GOALS } from './welcomeGoals';
@@ -132,8 +132,9 @@ export function WelcomeFlow() {
 
   const exit = (
     <Button
-      variant="link"
-      className="px-0"
+      variant="ghost"
+      size="sm"
+      className="text-muted-foreground"
       onClick={() => !preview && navigate('/app/workspace', { replace: true })}
     >
       Pular e ir para o Orvya
@@ -190,13 +191,9 @@ export function WelcomeFlow() {
       <a className="skip-link" href="#conteudo">
         Pular para o conteúdo
       </a>
+      <AccessHeader brand="app" end={screen !== 'done' ? exit : undefined} />
       <main id="conteudo" tabIndex={-1} className="access-main">
         <div className="welcome-shell">
-          <div className="welcome-top">
-            <span aria-hidden />
-            <AccessBrand to="app" />
-            {screen !== 'done' ? exit : <span aria-hidden />}
-          </div>
           <WelcomeSteps steps={steps} current={stepIndex} />
           <div className="welcome-stage" data-layout={screen === 'oab' ? 'aside' : undefined}>
             {card}
@@ -208,6 +205,7 @@ export function WelcomeFlow() {
           </div>
         </div>
       </main>
+      <AccessFooter />
     </div>
   );
 }

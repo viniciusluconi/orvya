@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { loginSchema } from '@orvya/shared';
 import { Banner, Button, Checkbox, Field, PasswordInput, TextInput } from '@orvya/ui';
@@ -7,16 +7,18 @@ import { api, ApiError } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { captureOrigin } from '@/lib/origin';
 import { siteUrl } from '@/lib/siteLinks';
-import { GoogleErrorBanner } from '@/components/GoogleSignIn';
+import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { GoogleIdentityButton } from '@/components/GoogleIdentityButton';
 import { AppleSignInButton } from '@/components/AppleSignInButton';
-import { AccessCard, AccessLogo, AccessOr, AccessPage } from './AccessFrame';
+import { AccessCard, AccessHeading, AccessOr, AccessPage, AccessTrust } from './AccessFrame';
+import { forgetLastEmail, readLastLogin, rememberLastLogin } from './lastLogin';
+import { useAccessPreview } from './accessPreview';
 import { carriedEmail, freeTrial, safeNext, useAccessSettings } from './accessData';
 
 type Problems = { email?: string; password?: string; form?: string };
 
 /**
- * Entrar: o cartão com o logotipo, e-mail, senha e "Entrar", como no Astrea; abaixo, a recuperação da senha e, quando
+ * Entrar: título, e-mail e senha com rótulos visíveis (a recuperação da senha ao lado do rótulo) e "Entrar"; quando
  * ligado no Super Admin, o Google e, com o Services ID configurado, a Apple (só contas já ligadas ao ID Apple). O
  * cadastro fica na frase abaixo do cartão. Sem o mural de notícias.
  */
@@ -28,6 +30,8 @@ export default function LoginPage() {
   const [params] = useSearchParams();
   const refresh = useRefreshMe();
   const settings = useAccessSettings();
+  // Prévia do Super Admin (Telas de acesso): nada vai para a API e os links passam para a tela seguinte da prévia.
+  const preview = useAccessPreview();
   // Links de acesso antigos, enviados por e-mail: o segredo sai do endereço (não fica no histórico nem no Referer).
   useEffect(() => {
     if (new URLSearchParams(location.hash.slice(1)).has('access'))
@@ -35,7 +39,11 @@ export default function LoginPage() {
   }, [location.hash, location.pathname, location.search, navigate]);
   // Quem volta do cadastro ou da recuperação de senha já traz o e-mail: o foco vai direto para a senha.
   const [arrivedEmail] = useState(() => carriedEmail(location.state));
-  const [email, setEmail] = useState(arrivedEmail);
+  // Último jeito de entrar neste aparelho: marca "Usado da última vez" e, com o e-mail guardado, "Continuar como".
+  const [last, setLast] = useState(() => (preview ? null : readLastLogin()));
+  const knownEmail = !arrivedEmail && last?.method === 'password' ? (last.email ?? '') : '';
+  const [email, setEmail] = useState(arrivedEmail || knownEmail);
+  const [asKnown, setAsKnown] = useState(!!knownEmail);
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,7 +54,7 @@ export default function LoginPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || preview) return;
     const parsed = loginSchema.safeParse({ email, password, remember });
     if (!parsed.success) {
       const fields = new Set(parsed.error.issues.map((issue) => issue.path[0]));
@@ -65,6 +73,7 @@ export default function LoginPage() {
     setProblems({});
     try {
       const result = await api.post<{ redirectTo: string }>('/auth/login', parsed.data);
+      rememberLastLogin('password', remember ? parsed.data.email : undefined);
       await refresh();
       navigate(safeNext(params.get('next'), result.redirectTo), { replace: true });
     } catch (error) {
@@ -79,14 +88,19 @@ export default function LoginPage() {
 
   const signupLink = settings.data?.signupEnabled ? (
     <>
-      Ainda não usa o Orvya? <Link to="/signup">{freeTrial(offer) ? 'Teste grátis' : 'Crie sua conta'}</Link>
+      Ainda não usa o Orvya?{' '}
+      <Link to="/signup" onClick={() => preview?.go('signup-identity')}>
+        {freeTrial(offer) ? 'Teste grátis' : 'Crie sua conta'}
+      </Link>
     </>
   ) : undefined;
 
   return (
-    <AccessPage aside={signupLink}>
-      <AccessCard>
-        <AccessLogo />
+    <AccessPage aside={signupLink} showcase="login">
+      <AccessCard labelledBy="login-title">
+        <AccessHeading id="login-title" title="Entrar no Orvya">
+          {greeting()}! Que bom ter você de volta.
+        </AccessHeading>
         {params.get('expired') && (
           <Banner tone="warning">Sua sessão terminou. Entre de novo para continuar de onde parou.</Banner>
         )}
@@ -94,16 +108,38 @@ export default function LoginPage() {
           <Banner tone="success">Cadastro confirmado. Agora é só entrar.</Banner>
         )}
         <GoogleErrorBanner />
-        <div className="flex flex-col gap-2">
-          <form noValidate onSubmit={submit} aria-label="Entrar no Orvya" className="flex flex-col gap-4">
-            <Field htmlFor="email" error={problems.email}>
+        <form noValidate onSubmit={submit} aria-labelledby="login-title" className="flex flex-col gap-5">
+          {asKnown ? (
+            <div className="access-account">
+              <span className="access-account-avatar" aria-hidden>
+                {email.charAt(0).toUpperCase()}
+              </span>
+              <span className="access-account-text">
+                <small>Continuar como</small>
+                <strong>{email}</strong>
+              </span>
+              <Button
+                variant="link"
+                size="inline"
+                onClick={() => {
+                  forgetLastEmail();
+                  setLast(readLastLogin());
+                  setAsKnown(false);
+                  setEmail('');
+                  setTimeout(() => emailInput.current?.focus());
+                }}
+              >
+                Trocar
+              </Button>
+            </div>
+          ) : (
+            <Field htmlFor="email" label="E-mail" error={problems.email}>
               <TextInput
                 ref={emailInput}
                 id="email"
                 type="email"
-                aria-label="E-mail"
                 autoComplete="username"
-                placeholder="E-mail"
+                placeholder="voce@escritorio.com.br"
                 value={email}
                 disabled={busy}
                 onChange={(event) => {
@@ -112,64 +148,81 @@ export default function LoginPage() {
                 }}
               />
             </Field>
-            <Field htmlFor="password" error={problems.password}>
-              <PasswordInput
-                ref={passwordInput}
-                id="password"
-                aria-label="Senha"
-                autoComplete="current-password"
-                placeholder="Senha"
-                autoFocus={!!arrivedEmail}
-                value={password}
-                disabled={busy}
-                invalid={!!problems.form || undefined}
-                aria-describedby={problems.form ? 'login-problem' : undefined}
-                onChange={(event) => {
-                  setPassword(event.target.value);
-                  setProblems((current) => ({ ...current, password: undefined, form: undefined }));
-                }}
-              />
-            </Field>
-            {problems.form && (
-              <FieldError id="login-problem" role="alert">
-                {problems.form}
-              </FieldError>
-            )}
-            <Checkbox
-              id="remember"
-              label="Manter conectado neste aparelho"
-              checked={remember}
+          )}
+          <Field
+            htmlFor="password"
+            label="Senha"
+            error={problems.password}
+            labelExtra={
+              <Link
+                className="access-label-link"
+                to="/forgot-password"
+                state={{ email }}
+                onClick={() => preview?.go('forgot-email')}
+              >
+                Esqueceu a senha?
+              </Link>
+            }
+          >
+            <PasswordInput
+              ref={passwordInput}
+              id="password"
+              autoComplete="current-password"
+              autoFocus={!!arrivedEmail || asKnown}
+              value={password}
               disabled={busy}
-              onCheckedChange={(checked) => setRemember(checked === true)}
+              invalid={!!problems.form || undefined}
+              aria-describedby={problems.form ? 'login-problem' : undefined}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                setProblems((current) => ({ ...current, password: undefined, form: undefined }));
+              }}
             />
-            <Button type="submit" size="lg" block loading={busy}>
-              Entrar
-            </Button>
-          </form>
-          <Button variant="link" asChild className="self-center">
-            <Link to="/forgot-password" state={{ email }}>
-              Esqueceu sua senha?
-            </Link>
+          </Field>
+          {problems.form && (
+            <FieldError id="login-problem" role="alert">
+              {problems.form}
+            </FieldError>
+          )}
+          <Checkbox
+            id="remember"
+            label="Manter conectado neste aparelho"
+            checked={remember}
+            disabled={busy}
+            onCheckedChange={(checked) => setRemember(checked === true)}
+          />
+          <Button type="submit" size="lg" block loading={busy}>
+            Entrar
           </Button>
-        </div>
+        </form>
         {(settings.data?.googleLoginEnabled || settings.data?.appleLoginEnabled) && (
           <>
             <AccessOr />
             <div className="flex flex-col gap-3">
               {settings.data?.googleLoginEnabled && (
-                <GoogleIdentityButton next={params.get('next') || '/app'} remember={remember} />
+                <LastUsed when={last?.method === 'google'}>
+                  {preview ? (
+                    <GoogleButton label="Fazer login com o Google" />
+                  ) : (
+                    <GoogleIdentityButton next={params.get('next') || '/app'} remember={remember} />
+                  )}
+                </LastUsed>
               )}
               {settings.data?.appleLoginEnabled && (
-                <AppleSignInButton
-                  remember={remember}
-                  onSignedIn={(redirectTo) =>
-                    navigate(safeNext(params.get('next'), redirectTo), { replace: true })
-                  }
-                />
+                <LastUsed when={last?.method === 'apple'}>
+                  <AppleSignInButton
+                    remember={remember}
+                    onSignedIn={(redirectTo) => {
+                      rememberLastLogin('apple');
+                      navigate(safeNext(params.get('next'), redirectTo), { replace: true });
+                    }}
+                  />
+                </LastUsed>
               )}
             </div>
           </>
         )}
+        <AccessTrust />
         <p className="access-legal text-center">
           Ao acessar, você aceita os{' '}
           <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">
@@ -183,5 +236,23 @@ export default function LoginPage() {
         </p>
       </AccessCard>
     </AccessPage>
+  );
+}
+
+/** Saudação pela hora do aparelho, no título do login. */
+function greeting(hour = new Date().getHours()) {
+  if (hour >= 5 && hour < 12) return 'Bom dia';
+  if (hour >= 12 && hour < 18) return 'Boa tarde';
+  return 'Boa noite';
+}
+
+/** Selo "Usado da última vez" no canto do botão do jeito de entrar usado antes neste aparelho. */
+function LastUsed({ when, children }: { when: boolean; children: ReactNode }) {
+  if (!when) return <>{children}</>;
+  return (
+    <div className="access-last-used">
+      {children}
+      <span className="access-last-used-badge">Usado da última vez</span>
+    </div>
   );
 }

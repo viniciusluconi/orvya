@@ -1,65 +1,187 @@
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { Button, Logo, Spinner } from '@orvya/ui';
+import { useQuery } from '@tanstack/react-query';
+import { Button, Icon, Logo, Spinner } from '@orvya/ui';
 import { Check, ChevronRight } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
+import { api } from '@/lib/api';
+import { siteUrl } from '@/lib/siteLinks';
+import { AccessShowcase, type AccessShowcaseKind } from './AccessShowcase';
 import './access.css';
 
 /**
- * Página de acesso: fundo branco com a grade azul no topo, a coluna central com o cartão e, abaixo dele, a frase de
- * apoio (`aside`). Sem rodapé, como na tela de referência. `brand` mostra a marca acima do cartão (nas telas de etapas); no login
- * ela fica dentro do cartão.
+ * Página de acesso no modelo minimalista dos SaaS de referência (Vercel, Linear, Clerk, Stripe): fundo liso, a marca
+ * pequena no topo à esquerda, uma coluna estreita centralizada sem cartão e um rodapé discreto com os links legais.
+ * `aside` é a frase logo abaixo do formulário ("Ainda não usa o Orvya? Teste grátis"). `brand` diz para onde a marca
+ * leva: o login (telas públicas), o app (configuração inicial) ou lugar nenhum; sem ele, o site.
  */
 export function AccessPage({
   children,
   aside,
   size = 'base',
-  brand,
+  brand = 'site',
+  headerEnd,
+  showcase,
 }: {
   children: ReactNode;
   aside?: ReactNode;
   size?: 'base' | 'wide' | 'xwide';
-  brand?: 'login' | 'app' | 'static';
+  brand?: AccessBrandTarget;
+  /** Ação no canto direito do topo (o "Pular" da configuração inicial). */
+  headerEnd?: ReactNode;
+  /** Painel do produto à direita, no computador (login e senha, ou cadastro). */
+  showcase?: AccessShowcaseKind;
 }) {
   return (
-    <div className="access-page">
-      <a className="skip-link" href="#conteudo">
-        Pular para o conteúdo
-      </a>
-      <main id="conteudo" tabIndex={-1} className="access-main">
-        <div className="access-column" data-size={size}>
-          {brand && <AccessBrand to={brand} />}
-          {children}
-          {aside && <p className="access-aside">{aside}</p>}
-        </div>
-      </main>
+    <div className="access-page" data-showcase={showcase ? '' : undefined}>
+      <div className="access-shell">
+        <a className="skip-link" href="#conteudo">
+          Pular para o conteúdo
+        </a>
+        <AccessHeader brand={brand} end={headerEnd} />
+        <main id="conteudo" tabIndex={-1} className="access-main">
+          <div className="access-column" data-size={size}>
+            {children}
+            {aside && <p className="access-aside">{aside}</p>}
+          </div>
+        </main>
+        <AccessFooter />
+      </div>
+      {showcase && <AccessShowcase kind={showcase} />}
     </div>
   );
 }
 
-/** Marca acima do cartão: leva ao login (telas públicas), ao app (configuração inicial) ou não leva a lugar nenhum. */
-export function AccessBrand({ to }: { to: 'login' | 'app' | 'static' }) {
-  const logo = <Logo width={168} />;
+type AccessBrandTarget = 'site' | 'login' | 'app' | 'static';
+
+/** Topo das telas de acesso: a marca à esquerda e, quando houver, uma ação à direita. */
+export function AccessHeader({ brand, end }: { brand: AccessBrandTarget; end?: ReactNode }) {
   return (
-    <div className="access-brand">
-      {to === 'static' ? (
-        <span>{logo}</span>
-      ) : (
-        <Link
-          to={to === 'login' ? '/login' : '/app/workspace'}
-          aria-label={to === 'login' ? 'Orvya, ir para o login' : 'Orvya, ir para a Área de trabalho'}
-        >
-          {logo}
-        </Link>
-      )}
-    </div>
+    <header className="access-header">
+      <AccessBrand to={brand} />
+      {end && <div className="access-header-end">{end}</div>}
+    </header>
+  );
+}
+
+/** Marca no topo: leva ao site, ao login, ao app ou não leva a lugar nenhum. */
+export function AccessBrand({ to }: { to: AccessBrandTarget }) {
+  const logo = <Logo width={88} />;
+  if (to === 'static') return <span className="access-brand">{logo}</span>;
+  if (to === 'site')
+    return (
+      <a className="access-brand" href={siteUrl('/')} aria-label="Orvya, ir para o site">
+        {logo}
+      </a>
+    );
+  return (
+    <Link
+      className="access-brand"
+      to={to === 'login' ? '/login' : '/app/workspace'}
+      aria-label={to === 'login' ? 'Orvya, ir para o login' : 'Orvya, ir para a Área de trabalho'}
+    >
+      {logo}
+    </Link>
+  );
+}
+
+/** Rodapé discreto: a situação dos tribunais, os documentos legais e a ajuda, em outra aba. */
+export function AccessFooter() {
+  return (
+    <footer className="access-footer">
+      <span className="access-footer-start">
+        <span>© {new Date().getFullYear()} Orvya</span>
+        <AccessStatus />
+      </span>
+      <nav aria-label="Links do Orvya">
+        <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">
+          Termos de Uso
+        </a>
+        <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">
+          Privacidade
+        </a>
+        <a href={siteUrl('/ajuda')} target="_blank" rel="noreferrer">
+          Ajuda
+        </a>
+      </nav>
+    </footer>
+  );
+}
+
+type PublicState = 'OPERATIONAL' | 'UNSTABLE' | 'DOWN';
+type PublicStatus = { overall: PublicState; groups: { items: { name: string; state: PublicState }[] }[] };
+type PublicSources = { groups: { courts: { acronym: string; source: 'DIRECT' | 'JUSBR' }[] }[] };
+
+/**
+ * Todos os tribunais têm por onde ser consultados? Um tribunal fora do ar na consulta direta continua coberto pela
+ * reserva do JUS.BR (o motor cai nela quando a consulta ao tribunal falha), então só conta como problema quando o
+ * JUS.BR também está fora, isto é, quando nenhum tribunal lido só pelo JUS.BR responde. Instabilidade não tira a
+ * cobertura. Sem a lista das fontes, vale o estado geral.
+ */
+export function allCourtsCovered(status: PublicStatus, sources?: PublicSources): boolean {
+  if (status.overall !== 'DOWN') return true;
+  if (!Array.isArray(sources?.groups) || !Array.isArray(status.groups)) return false;
+  const source = new Map(
+    sources!.groups.flatMap((group) => group.courts.map((court) => [court.acronym, court.source] as const)),
+  );
+  const items = status.groups.flatMap((group) => group.items);
+  const viaJusbr = items.filter((item) => source.get(item.name) === 'JUSBR');
+  const jusbrUp = viaJusbr.some((item) => item.state !== 'DOWN');
+  return items.every((item) => item.state !== 'DOWN' || (jusbrUp && source.get(item.name) !== 'JUSBR'));
+}
+
+/**
+ * Situação dos tribunais no rodapé (a mesma fonte de status.orvya.net), de forma genérica: verde, "Todos os tribunais
+ * funcionando", enquanto todos estiverem cobertos, ainda que pela reserva do JUS.BR; âmbar só quando algum ficou sem
+ * nenhum caminho. Sem resposta, não aparece.
+ */
+function AccessStatus() {
+  const status = useQuery({
+    queryKey: ['public', 'status'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<PublicStatus>('/public/status', undefined, { signal }),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const overallDown = status.data?.overall === 'DOWN';
+  const sources = useQuery({
+    queryKey: ['public', 'coverage'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<PublicSources>('/public/coverage', undefined, { signal }),
+    enabled: overallDown,
+    retry: false,
+    staleTime: 10 * 60_000,
+  });
+  if (!status.data || (overallDown && sources.isPending)) return null;
+  const ok = allCourtsCovered(status.data, sources.data);
+  return (
+    <a
+      className="access-status"
+      data-ok={ok || undefined}
+      href="https://status.orvya.net/"
+      target="_blank"
+      rel="noreferrer"
+    >
+      <span className="access-status-dot" aria-hidden />
+      {ok ? 'Todos os tribunais funcionando' : 'Instabilidade em alguns tribunais'}
+    </a>
+  );
+}
+
+/** Linha de confiança abaixo do formulário: a conexão e o cuidado com os dados, como o login da Stripe. */
+export function AccessTrust() {
+  return (
+    <p className="access-trust">
+      <Icon name="lock" aria-hidden />
+      Conexão criptografada · Dados conforme a LGPD
+    </p>
   );
 }
 
 /**
- * Cartão branco das telas de acesso. `progress` põe a barra de andamento no topo (as etapas do cadastro e da senha), com o
- * texto lido pelos leitores de tela ("Etapa 2 de 5").
+ * Bloco do formulário. `progress` põe o andamento das etapas no topo (cadastro e recuperação da senha): "Etapa 2 de 4"
+ * e um traço fino por etapa, lido pelos leitores de tela como "Etapa 2 de 4 (50%)".
  */
 export function AccessCard({
   children,
@@ -80,7 +202,7 @@ export function AccessCard({
   );
 }
 
-/** Barra de andamento grossa, com o percentual dentro da parte preenchida; o leitor de tela ouve "Etapa 2 de 5 (40%)". */
+/** Andamento em traços finos, um por etapa: as feitas e a atual em azul, as próximas em cinza. */
 function AccessProgress({
   step,
   total,
@@ -90,7 +212,8 @@ function AccessProgress({
   total: number;
   label?: string;
 }) {
-  const percent = Math.round(Math.min(1, Math.max(0, step / total)) * 100);
+  const current = Math.min(total, Math.max(0, step));
+  const percent = Math.round((current / total) * 100);
   return (
     <div
       className="access-progress"
@@ -99,20 +222,16 @@ function AccessProgress({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
-      aria-valuetext={`Etapa ${step} de ${total} (${percent}%)`}
+      aria-valuetext={`Etapa ${current} de ${total} (${percent}%)`}
     >
-      <div className="access-progress-fill" style={{ width: `${percent}%` }}>
-        <span aria-hidden>{percent}%</span>
-      </div>
-    </div>
-  );
-}
-
-/** Logotipo no topo do cartão de login. */
-export function AccessLogo() {
-  return (
-    <div className="access-logo">
-      <Logo width={168} />
+      <span className="access-progress-label" aria-hidden>
+        Etapa {current} de {total}
+      </span>
+      <span className="access-progress-track" aria-hidden>
+        {Array.from({ length: total }, (_, index) => (
+          <span key={index} data-done={index < current || undefined} />
+        ))}
+      </span>
     </div>
   );
 }
