@@ -11,12 +11,14 @@ import {
   type AccessPreviewMessage,
   type AccessPreviewScreen,
 } from './accessPreview';
+import LoginPage from './LoginPage';
+import { PasswordPreview } from './PasswordPages';
 import { SignupPreview } from './SignupPage';
 import { WelcomeFlow } from './WelcomePage';
 
 /**
- * Prévia das telas do cadastro e da configuração inicial (`/previa-do-cadastro?tela=…`), aberta no iframe de Super Admin ›
- * Configurações › Cadastro › Telas do cadastro. Renderiza os próprios componentes das telas, então reflete sempre o
+ * Prévia das telas de acesso, do cadastro e da configuração inicial (`/previa-do-cadastro?tela=…`), aberta no iframe de
+ * Super Admin › Configurações › Cadastro › Telas de acesso. Renderiza os próprios componentes das telas, então reflete sempre o
  * layout atual do app. Só o Super Admin abre; nada vai para a API e os links não saem da prévia.
  */
 export default function AccessPreviewPage() {
@@ -28,7 +30,7 @@ export default function AccessPreviewPage() {
 function AccessPreviewFrame({ me }: { me: Me }) {
   const [params, setParams] = useSearchParams();
   const requested = params.get('tela');
-  const screen: AccessPreviewScreen = isAccessPreviewScreen(requested) ? requested : 'signup-identity';
+  const screen: AccessPreviewScreen = isAccessPreviewScreen(requested) ? requested : 'login';
   const offer = useAccessSettings().data?.offer;
   const embedded = window.parent !== window;
 
@@ -67,7 +69,11 @@ function AccessPreviewFrame({ me }: { me: Me }) {
   return (
     <AccessPreviewCtx.Provider value={preview}>
       <div className="contents" onClickCapture={keepInsidePreview}>
-        {screen.startsWith('welcome-') ? (
+        {screen === 'login' ? (
+          <LoginPage />
+        ) : screen.startsWith('forgot-') || screen === 'reset-link' ? (
+          <PasswordPreview screen={screen} />
+        ) : screen.startsWith('welcome-') ? (
           <AuthCtx.Provider value={welcomeMe}>
             <WelcomeFlow />
           </AuthCtx.Provider>

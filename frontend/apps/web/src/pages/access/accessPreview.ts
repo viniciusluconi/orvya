@@ -1,7 +1,8 @@
 import { createContext, useContext } from 'react';
 
 /**
- * Prévia das telas do cadastro e da configuração inicial para o Super Admin (Configurações › Cadastro › "Ver as telas").
+ * Prévia das telas de acesso (entrar, recuperar a senha, cadastro e configuração inicial) para o Super Admin
+ * (Configurações › Cadastro › "Ver as telas de acesso").
  * As próprias telas do app são renderizadas com dados de exemplo: o que muda nelas aparece na prévia sem outro ajuste.
  * Com a prévia ligada, as telas não chamam a API nem saem da página; os botões só passam para a tela seguinte (`go`).
  */
@@ -13,6 +14,16 @@ export const AccessPreviewCtx = createContext<AccessPreview | null>(null);
 export const useAccessPreview = () => useContext(AccessPreviewCtx);
 
 export const ACCESS_PREVIEW_GROUPS = [
+  {
+    title: 'Entrar e recuperar a senha',
+    screens: [
+      { id: 'login', label: 'Entrar' },
+      { id: 'forgot-email', label: 'Recuperar: e-mail da conta' },
+      { id: 'forgot-code', label: 'Recuperar: código por e-mail' },
+      { id: 'forgot-password', label: 'Recuperar: nova senha' },
+      { id: 'reset-link', label: 'Nova senha pelo link' },
+    ],
+  },
   {
     title: 'Cadastro pelo e-mail',
     screens: [
