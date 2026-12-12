@@ -109,23 +109,52 @@ export function AccessFooter() {
   );
 }
 
-type PublicStatus = { overall: 'OPERATIONAL' | 'UNSTABLE' | 'DOWN' };
+type PublicState = 'OPERATIONAL' | 'UNSTABLE' | 'DOWN';
+type PublicStatus = { overall: PublicState; groups: { items: { name: string; state: PublicState }[] }[] };
+type PublicSources = { groups: { courts: { acronym: string; source: 'DIRECT' | 'JUSBR' }[] }[] };
 
 /**
- * Situação dos tribunais (a mesma fonte de status.orvya.net), com o ponto verde quando todos funcionam e âmbar quando
- * algum oscila ou está fora do ar, como o "All systems operational" do Vercel e do Linear. Sem resposta, não aparece.
+ * Todos os tribunais têm por onde ser consultados? Um tribunal fora do ar na consulta direta continua coberto pela
+ * reserva do JUS.BR (o motor cai nela quando a consulta ao tribunal falha), então só conta como problema quando o
+ * JUS.BR também está fora, isto é, quando nenhum tribunal lido só pelo JUS.BR responde. Instabilidade não tira a
+ * cobertura. Sem a lista das fontes, vale o estado geral.
+ */
+export function allCourtsCovered(status: PublicStatus, sources?: PublicSources): boolean {
+  if (status.overall !== 'DOWN') return true;
+  if (!Array.isArray(sources?.groups) || !Array.isArray(status.groups)) return false;
+  const source = new Map(
+    sources!.groups.flatMap((group) => group.courts.map((court) => [court.acronym, court.source] as const)),
+  );
+  const items = status.groups.flatMap((group) => group.items);
+  const viaJusbr = items.filter((item) => source.get(item.name) === 'JUSBR');
+  const jusbrUp = viaJusbr.some((item) => item.state !== 'DOWN');
+  return items.every((item) => item.state !== 'DOWN' || (jusbrUp && source.get(item.name) !== 'JUSBR'));
+}
+
+/**
+ * Situação dos tribunais no rodapé (a mesma fonte de status.orvya.net), de forma genérica: verde, "Todos os tribunais
+ * funcionando", enquanto todos estiverem cobertos, ainda que pela reserva do JUS.BR; âmbar só quando algum ficou sem
+ * nenhum caminho. Sem resposta, não aparece.
  */
 function AccessStatus() {
   const status = useQuery({
-    queryKey: ['public', 'status', 'overall'],
+    queryKey: ['public', 'status'],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       api.get<PublicStatus>('/public/status', undefined, { signal }),
-    select: (data) => data.overall,
     retry: false,
-    staleTime: 5 * 60_000,
+    staleTime: 60_000,
   });
-  if (!status.data) return null;
-  const ok = status.data === 'OPERATIONAL';
+  const overallDown = status.data?.overall === 'DOWN';
+  const sources = useQuery({
+    queryKey: ['public', 'coverage'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<PublicSources>('/public/coverage', undefined, { signal }),
+    enabled: overallDown,
+    retry: false,
+    staleTime: 10 * 60_000,
+  });
+  if (!status.data || (overallDown && sources.isPending)) return null;
+  const ok = allCourtsCovered(status.data, sources.data);
   return (
     <a
       className="access-status"
