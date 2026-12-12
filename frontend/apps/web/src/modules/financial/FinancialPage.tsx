@@ -1,7 +1,8 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 import { useParams } from 'react-router-dom';
-import { Dropdown, EmptyState, PageHeader, PageLoading, Tabs } from '@orvya/ui';
+import { Dropdown, EmptyState, Icon, PageHeader, PageLoading, Tabs } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { usePerms } from '@/lib/auth';
 
@@ -13,12 +14,12 @@ const SettingsTab = lazy(() => import('./SettingsTab'));
 const HonorariesTab = lazy(() => import('../billing/BillingPage'));
 
 type Tab = 'entries' | 'bills' | 'honoraries' | 'cash-flow' | 'settings';
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'entries', label: 'Lançamentos' },
-  { key: 'bills', label: 'Faturas' },
-  { key: 'honoraries', label: 'Honorários' },
-  { key: 'cash-flow', label: 'Fluxo de caixa' },
-  { key: 'settings', label: 'Configurações' },
+const TABS: { key: Tab; label: string; icon: ReactNode }[] = [
+  { key: 'entries', label: 'Lançamentos', icon: <Icon name="exchange" /> },
+  { key: 'bills', label: 'Faturas', icon: <Icon name="receipt" /> },
+  { key: 'honoraries', label: 'Honorários', icon: <Icon name="money-bill" /> },
+  { key: 'cash-flow', label: 'Fluxo de caixa', icon: <Icon name="chart-area" /> },
+  { key: 'settings', label: 'Configurações', icon: <Icon name="cog" /> },
 ];
 
 /** Menu "ADICIONAR LANÇAMENTO ▾" (Honorário | Outras Entradas | Saída | Transferência). */

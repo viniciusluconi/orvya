@@ -256,8 +256,13 @@ export default function DashboardPage() {
           value={tab}
           onChange={setTab}
           items={[
-            { key: 'overview', label: 'Visão geral', count: problems || undefined },
-            { key: 'versions', label: 'Versões' },
+            {
+              key: 'overview',
+              label: 'Visão geral',
+              icon: <Icon name="th-large" />,
+              count: problems || undefined,
+            },
+            { key: 'versions', label: 'Versões', icon: <Icon name="code-merge" /> },
           ]}
         />
       )}

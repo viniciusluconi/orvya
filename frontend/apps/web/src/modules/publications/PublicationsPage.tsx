@@ -47,9 +47,9 @@ import type { Publication, PublicationCounts } from './types';
 type Status = 'RECEIVED' | 'ASSIGNED' | 'REJECTED';
 /** Abas da lista: intimações e as demais publicações (pelo tipo da comunicação do DJEN). */
 type Kind = 'INTIMATION' | 'PUBLICATION';
-const KINDS: { key: Kind; label: string }[] = [
-  { key: 'INTIMATION', label: 'Intimação' },
-  { key: 'PUBLICATION', label: 'Publicação' },
+const KINDS: { key: Kind; label: string; icon: IconName }[] = [
+  { key: 'INTIMATION', label: 'Intimação', icon: 'gavel' },
+  { key: 'PUBLICATION', label: 'Publicação', icon: 'newspaper' },
 ];
 /** Situações na barra lateral secundária (antes, as abas da lista). */
 const STATUSES: { key: Status; label: string; icon: IconName }[] = [
@@ -344,9 +344,10 @@ export default function PublicationsPage() {
             value={kind}
             onChange={setKind}
             ariaLabel="Tipo das publicações"
-            items={KINDS.map(({ key, label }) => ({
+            items={KINDS.map(({ key, label, icon }) => ({
               key,
               label,
+              icon: <Icon name={icon} />,
               count: (key === 'INTIMATION' ? intimationCounts : publicationCounts).data?.RECEIVED,
             }))}
           />

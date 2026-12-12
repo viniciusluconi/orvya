@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { FilterButton, FilterChips, SearchBox, type FilterGroup } from '@orvya/ui';
 import { collectCursorResults } from '@/lib/bulkSelection';
 import { BulkTable as Table } from '@/components/BulkTable';
@@ -45,9 +46,9 @@ import {
 
 import { AddActionButton } from '@/components/AddButton';
 type Tab = 'honoraries' | 'expenses';
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'honoraries', label: 'Honorários' },
-  { key: 'expenses', label: 'Despesas' },
+const TABS: { key: Tab; label: string; icon: ReactNode }[] = [
+  { key: 'honoraries', label: 'Honorários', icon: <Icon name="money-bill" /> },
+  { key: 'expenses', label: 'Despesas', icon: <Icon name="wallet" /> },
 ];
 const ADD_LABEL: Record<Tab, string> = {
   honoraries: 'Adicionar honorário',

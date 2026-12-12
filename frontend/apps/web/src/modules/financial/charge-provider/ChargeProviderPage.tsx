@@ -452,6 +452,7 @@ export function ChargeProviderSettings({
       {data.enabled && !replacing && (
         <Card
           title={`Conta credenciada no ${label}`}
+          icon={<Icon name="check-circle" />}
           action={
             canEdit ? (
               <div className="row">
@@ -512,7 +513,7 @@ export function ChargeProviderSettings({
       )}
 
       {showWizard && (
-        <Card title={`1. Conta ${label}`}>
+        <Card title={`1. Conta ${label}`} icon={<Icon name="landmark" />}>
           <div className="stack-sm">
             {!data.enabled && (
               <Field label="Provedor" required>
@@ -615,7 +616,7 @@ export function ChargeProviderSettings({
       )}
 
       {showWizard && env !== 'SIMULATED' && (
-        <Card title="2. Testar conexão">
+        <Card title="2. Testar conexão" icon={<Icon name="plug" />}>
           <div className="row">
             <Button
               variant="outline"
@@ -643,7 +644,10 @@ export function ChargeProviderSettings({
         </Card>
       )}
 
-      <Card title={showWizard ? '3. Padrões de cobrança' : 'Padrões de cobrança'}>
+      <Card
+        title={showWizard ? '3. Padrões de cobrança' : 'Padrões de cobrança'}
+        icon={<Icon name="sliders-h" />}
+      >
         <form className="stack-sm" onSubmit={(e) => e.preventDefault()}>
           {settingsFields}
           {!showWizard && canEdit && (
@@ -671,7 +675,10 @@ export function ChargeProviderSettings({
         </form>
       </Card>
 
-      <Card title={showWizard ? (efi ? '4. Notificações' : '4. Webhook') : efi ? 'Notificações' : 'Webhook'}>
+      <Card
+        title={showWizard ? (efi ? '4. Notificações' : '4. Webhook') : efi ? 'Notificações' : 'Webhook'}
+        icon={<Icon name={efi ? 'bell' : 'webhooks-logo'} />}
+      >
         {efi ? (
           efiNotice
         ) : (

@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BackLink, PageHeader, Segmented, Tabs } from '@orvya/ui';
+import { BackLink, Icon, PageHeader, Segmented, Tabs } from '@orvya/ui';
 import { integrationPath } from '../paths';
 
 const BASE = '/superadmin/integrations/courts';
@@ -8,14 +8,14 @@ const BASE = '/superadmin/integrations/courts';
  * integrações gerais (auxiliares das buscas). Cada aba aponta para a primeira subaba do grupo.
  */
 const LINKS = [
-  { key: '', label: 'Visão geral' },
-  { key: 'estaduais', label: 'Estaduais' },
-  { key: 'federais', label: 'Federais' },
-  { key: 'trts', label: 'Trabalho (TRTs)' },
-  { key: 'superiores', label: 'Superiores' },
-  { key: 'jusbr', label: 'JUS.BR' },
-  { key: 'cnj', label: 'Fontes do CNJ', target: 'djen' },
-  { key: 'gerais', label: 'Integrações gerais', target: '2captcha' },
+  { key: '', label: 'Visão geral', icon: <Icon name="th-large" /> },
+  { key: 'estaduais', label: 'Estaduais', icon: <Icon name="map-marker-alt" /> },
+  { key: 'federais', label: 'Federais', icon: <Icon name="landmark" /> },
+  { key: 'trts', label: 'Trabalho (TRTs)', icon: <Icon name="briefcase" /> },
+  { key: 'superiores', label: 'Superiores', icon: <Icon name="gavel" /> },
+  { key: 'jusbr', label: 'JUS.BR', icon: <Icon name="globe" /> },
+  { key: 'cnj', label: 'Fontes do CNJ', icon: <Icon name="newspaper" />, target: 'djen' },
+  { key: 'gerais', label: 'Integrações gerais', icon: <Icon name="plugs" />, target: '2captcha' },
 ];
 const SUBTABS: Record<string, { value: string; label: string }[]> = {
   cnj: [

@@ -1,6 +1,6 @@
 import { useMatterSectionScroll } from './useMatterSectionScroll';
 import { MonitorIcon } from './components';
-import { Badge, Tabs, Skeleton, ModalActions } from '@orvya/ui';
+import { Badge, Tabs, Skeleton, ModalActions, type IconName } from '@orvya/ui';
 import { Link } from 'react-router-dom';
 import { ErrorCard } from '@/components/ErrorCard';
 import type { MatterEditSession } from './MatterEditDrawer';
@@ -48,14 +48,15 @@ const MatterFinancialTab = lazy(() =>
   import('./MatterFinancialTab').then((m) => ({ default: m.MatterFinancialTab })),
 );
 
-/** Endereços antigos das abas: abrem a página do processo já na seção correspondente. */
-const SECTIONS = [
-  { key: 'data', label: 'Visão geral' },
-  { key: 'events', label: 'Andamentos' },
-  { key: 'activities', label: 'Atividades' },
-  { key: 'documents', label: 'Documentos' },
-  { key: 'financial', label: 'Financeiro' },
+// Ícones das abas (12/12/2026): Documentos e Financeiro iguais aos do menu principal (APP_NAV_ICONS).
+const SECTIONS: { key: string; label: string; icon: IconName }[] = [
+  { key: 'data', label: 'Visão geral', icon: 'th-large' },
+  { key: 'events', label: 'Andamentos', icon: 'history' },
+  { key: 'activities', label: 'Atividades', icon: 'tasks' },
+  { key: 'documents', label: 'Documentos', icon: 'file-alt' },
+  { key: 'financial', label: 'Financeiro', icon: 'dollar-sign' },
 ];
+/** Endereços antigos das abas: abrem a página do processo já na seção correspondente. */
 const LEGACY_SECTIONS: Record<string, string> = { history: 'events', summary: 'data' };
 
 /** Itens ocultos podem deixar separadores sobrando (no início, no fim ou em sequência). */
@@ -494,7 +495,12 @@ export default function MatterDetailPage() {
             <Tabs
               ariaLabel="Seções do processo"
               // O contador das abas é o mesmo do design system: visual, com o nome da aba só no rótulo.
-              items={SECTIONS.map((section) => ({ ...section, count: counts[section.key] || undefined }))}
+              items={SECTIONS.map((section) => ({
+                key: section.key,
+                label: section.label,
+                icon: <Icon name={section.icon} />,
+                count: counts[section.key] || undefined,
+              }))}
               value={tab}
               renderLink={(item, props, content) => {
                 const next = new URLSearchParams(sp);

@@ -571,9 +571,13 @@ export default function EnvelopeDetailPage() {
               value={tab}
               onChange={setTab}
               items={[
-                { key: 'destinatarios', label: `Destinatários (${e.recipients.length})` },
-                { key: 'detalhes', label: 'Detalhes' },
-                { key: 'historico', label: 'Histórico' },
+                {
+                  key: 'destinatarios',
+                  label: `Destinatários (${e.recipients.length})`,
+                  icon: <Icon name="users" />,
+                },
+                { key: 'detalhes', label: 'Detalhes', icon: <Icon name="info-circle" /> },
+                { key: 'historico', label: 'Histórico', icon: <Icon name="history" /> },
               ]}
             />
             <TabPanel idPrefix="odsign-envelope" value={tab}>

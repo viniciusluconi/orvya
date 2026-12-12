@@ -5,7 +5,7 @@ import {
   lawsuitSearchKindOf,
   type LawsuitSearchKind,
 } from '@orvya/shared';
-import { Button, Card, EmptyState, Icon, PageHeader, TabPanel, Tabs } from '@orvya/ui';
+import { Button, Card, EmptyState, Icon, PageHeader, TabPanel, Tabs, type IconName } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { CreditsPanel } from './CreditsPanel';
 import { CnjSearchForm, OabSearchForm, SourceSearchForm } from './SearchForms';
@@ -21,6 +21,9 @@ const FORMS: Record<LawsuitSearchKind, () => React.JSX.Element> = {
  * Busca de processos automática: um formulário por tipo de busca (`LAWSUIT_SEARCH_KIND`). Os formulários
  * ficam montados para preservar o que foi digitado ao trocar de tipo; a busca continua no servidor.
  */
+/** Ícone de cada tipo de busca nas abas (12/12/2026). */
+const KIND_ICON: Record<LawsuitSearchKind, IconName> = { CNJ: 'search', OAB: 'id-card', SOURCE: 'landmark' };
+
 export default function NewSearchPage() {
   const perms = usePerms();
   const navigate = useNavigate();
@@ -90,7 +93,11 @@ export default function NewSearchPage() {
                   { replace: true },
                 )
               }
-              items={LAWSUIT_SEARCH_KINDS.map((key) => ({ key, label: LAWSUIT_SEARCH_KIND[key].label }))}
+              items={LAWSUIT_SEARCH_KINDS.map((key) => ({
+                key,
+                label: LAWSUIT_SEARCH_KIND[key].label,
+                icon: <Icon name={KIND_ICON[key]} />,
+              }))}
             />
             <TabPanel idPrefix={TABS} value={kind}>
               <div className="flex flex-col gap-5">

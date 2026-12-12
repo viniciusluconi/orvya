@@ -1,5 +1,5 @@
 import { Outlet, useLocation } from 'react-router-dom';
-import { PageHeader, Tabs } from '@orvya/ui';
+import { Icon, PageHeader, Tabs } from '@orvya/ui';
 import { conversionsPath } from '../../paths';
 import { useSaPerms } from '../../ui';
 
@@ -24,8 +24,20 @@ export default function AcquisitionLayout() {
         className="mb-5"
         value={tab}
         items={[
-          { key: 'overview', label: 'Visão geral', to: BASE, hidden: !canClients },
-          { key: 'conversions', label: 'Conversões de anúncios', to: conversionsPath, hidden: !canPlatform },
+          {
+            key: 'overview',
+            label: 'Visão geral',
+            icon: <Icon name="th-large" />,
+            to: BASE,
+            hidden: !canClients,
+          },
+          {
+            key: 'conversions',
+            label: 'Conversões de anúncios',
+            icon: <Icon name="bullseye-pointer" />,
+            to: conversionsPath,
+            hidden: !canPlatform,
+          },
         ]}
       />
       <Outlet />

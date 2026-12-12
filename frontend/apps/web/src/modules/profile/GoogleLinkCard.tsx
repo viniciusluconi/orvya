@@ -11,7 +11,7 @@ import { dateTime } from '@/lib/format';
  * Meu perfil › Segurança: conectar/desconectar a conta Google usada no "Entrar com Google". `embedded`: dentro do painel
  * de Configurações › Integrações, que já tem o título e mostra a situação no menu; o cartão fica só com a conta e a ação.
  */
-export function GoogleLinkCard({ embedded = false }: { embedded?: boolean }) {
+export function GoogleLinkCard({ embedded = false, className }: { embedded?: boolean; className?: string }) {
   const me = useMe();
   const toast = useToast();
   const refresh = useRefreshMe();
@@ -48,10 +48,12 @@ export function GoogleLinkCard({ embedded = false }: { embedded?: boolean }) {
   if (!linked && !pub.data?.googleLoginEnabled) return null;
   return (
     <Card
+      className={className}
       {...(embedded
         ? {}
         : {
             title: 'Conta Google',
+            icon: <GoogleLogo />,
             meta: 'Entre no Orvya com um clique.',
             action: linked ? <Badge tone="success">Conectada</Badge> : undefined,
           })}
@@ -59,9 +61,9 @@ export function GoogleLinkCard({ embedded = false }: { embedded?: boolean }) {
       <div className="stack-sm">
         {linked ? (
           <>
+            {/* O logo fica no título (12/12/2026); embutido em Integrações, que não tem o título, ele segue ao lado do e-mail. */}
             <div className="row">
-              <GoogleLogo />
-              {/* E-mail longo quebra ao lado do logo no celular, sem descer para a linha de baixo nem estourar o card. */}
+              {embedded && <GoogleLogo />}
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 {linked.email ?? 'Conta Google'}
                 {linked.linkedAt && (

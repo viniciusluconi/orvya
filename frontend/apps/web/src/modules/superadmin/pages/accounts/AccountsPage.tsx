@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { PageHeader, Tabs } from '@orvya/ui';
+import { Icon, PageHeader, Tabs } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { api } from '@/lib/api';
 import { useSaPerms } from '../../ui';
@@ -84,8 +84,13 @@ export default function AccountsPage() {
         value={tab}
         onChange={setTab}
         items={[
-          { key: 'offices', label: 'Escritórios', count: o ? o.total : undefined },
-          { key: 'users', label: 'Usuários', count: u?.total },
+          {
+            key: 'offices',
+            label: 'Escritórios',
+            icon: <Icon name="building" />,
+            count: o ? o.total : undefined,
+          },
+          { key: 'users', label: 'Usuários', icon: <Icon name="users" />, count: u?.total },
         ]}
       />
       {tab === 'offices' ? (

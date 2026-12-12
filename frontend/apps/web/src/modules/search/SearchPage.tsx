@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { plural } from '@/lib/format';
 import { SearchBox } from '@orvya/ui';
 import { TabPanel } from '@orvya/ui';
@@ -6,22 +7,22 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { parseMatterRecordNumber } from '@orvya/shared';
-import { Badge, EmptyState, PageHeader, Sub, Table, TableCount, Tabs, type BadgeTone } from '@orvya/ui';
+import { Badge, EmptyState, Icon, PageHeader, Sub, Table, TableCount, Tabs, type BadgeTone } from '@orvya/ui';
 import { api } from '@/lib/api';
 import type { SearchResult, SearchType } from './types';
 
-const TABS: { key: SearchType; label: string }[] = [
-  { key: 'all', label: 'Todos' },
-  { key: 'task', label: 'Tarefas' },
-  { key: 'deadline', label: 'Prazos' },
-  { key: 'hearing', label: 'Audiências' },
-  { key: 'event', label: 'Eventos' },
-  { key: 'lawsuit', label: 'Judiciais' },
-  { key: 'case', label: 'Extrajudiciais' },
-  { key: 'appeal', label: 'Recursos' },
-  { key: 'incident', label: 'Desdobramentos' },
-  { key: 'consultation', label: 'Atendimentos' },
-  { key: 'contact', label: 'Contatos' },
+const TABS: { key: SearchType; label: string; icon: ReactNode }[] = [
+  { key: 'all', label: 'Todos', icon: <Icon name="search" /> },
+  { key: 'task', label: 'Tarefas', icon: <Icon name="clipboard-list" /> },
+  { key: 'deadline', label: 'Prazos', icon: <Icon name="stopwatch" /> },
+  { key: 'hearing', label: 'Audiências', icon: <Icon name="gavel" /> },
+  { key: 'event', label: 'Eventos', icon: <Icon name="calendar-alt" /> },
+  { key: 'lawsuit', label: 'Judiciais', icon: <Icon name="landmark" /> },
+  { key: 'case', label: 'Extrajudiciais', icon: <Icon name="briefcase" /> },
+  { key: 'appeal', label: 'Recursos', icon: <Icon name="layer-group" /> },
+  { key: 'incident', label: 'Desdobramentos', icon: <Icon name="sitemap" /> },
+  { key: 'consultation', label: 'Atendimentos', icon: <Icon name="user-sound" /> },
+  { key: 'contact', label: 'Contatos', icon: <Icon name="user" /> },
 ];
 const TONE: Partial<Record<SearchResult['type'], BadgeTone>> = {
   task: 'primary',

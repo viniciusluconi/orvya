@@ -714,7 +714,9 @@ function AddonsSection({ source }: { source: PlanCardData }) {
         <Card
           key={addon.type}
           title={ADDON_LABEL[addon.type] ?? addon.type}
+          icon={<Icon name={addon.type === 'EXTRA_USER' ? 'user-plus' : 'box'} />}
           meta={`Para o plano ${source.name}`}
+          className="h-full"
         >
           <p className={planPrice}>
             {formatBRL(addon.unitPrice)}

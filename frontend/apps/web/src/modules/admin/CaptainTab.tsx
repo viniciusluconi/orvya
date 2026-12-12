@@ -181,7 +181,7 @@ function LegalBaseCard() {
   const b = q.data?.legalBase;
   if (!b) return null;
   return (
-    <Card className="mt-5" title="Base jurídica do assistente">
+    <Card className="mt-5" title="Base jurídica do assistente" icon={<Icon name="book-open" />}>
       <p className="m-0 text-sm">
         O Captain redige e analisa peças seguindo a base jurídica do assistente, versão {b.version}, de{' '}
         {b.baseDate}. As instruções, diretrizes e limites do assistente do escritório valem mais que ela.
@@ -265,8 +265,8 @@ export default function CaptainTab() {
           </Banner>
         )}
         {section === 'features' && (
-          <div className="max-w-2xl">
-            <Card className="captain-card" title="Funcionalidades">
+          <div>
+            <Card className="captain-card" title="Funcionalidades" icon={<Icon name="sliders-h" />}>
               <FormStack>
                 {FEATURES.map((f) => (
                   <div key={f.key}>
@@ -292,8 +292,8 @@ export default function CaptainTab() {
           </div>
         )}
         {section === 'access' && (
-          <div className="max-w-2xl">
-            <Card title="Utilização">
+          <div>
+            <Card title="Utilização" icon={<Icon name="users" />}>
               <FormStack>
                 <div className="flex flex-col gap-1.5">
                   <span className="text-sm font-medium">Quem pode usar o Captain</span>
@@ -359,8 +359,12 @@ export default function CaptainTab() {
           </div>
         )}
         {section === 'usage' && (
-          <div className="max-w-2xl">
-            <Card title="Uso e consumo" meta={`${u.month.slice(5)}/${u.month.slice(0, 4)}`}>
+          <div>
+            <Card
+              title="Uso e consumo"
+              icon={<Icon name="chart-bar" />}
+              meta={`${u.month.slice(5)}/${u.month.slice(0, 4)}`}
+            >
               <div className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
                   <p className="m-0 text-xs text-muted-foreground">Créditos do mês</p>

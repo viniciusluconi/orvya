@@ -217,9 +217,13 @@ export function ReconciliationTab() {
           })
         }
         items={[
-          { key: 'runs', label: 'Conferências' },
-          { key: 'items', label: f.values.runId ? 'Divergências da conferência' : 'Todas as divergências' },
-          { key: 'webhooks', label: 'Notificações de pagamento' },
+          { key: 'runs', label: 'Conferências', icon: <Icon name="check-double" /> },
+          {
+            key: 'items',
+            icon: <Icon name="exclamation-triangle" />,
+            label: f.values.runId ? 'Divergências da conferência' : 'Todas as divergências',
+          },
+          { key: 'webhooks', label: 'Notificações de pagamento', icon: <Icon name="webhooks-logo" /> },
         ]}
       />
       <TabPanel idPrefix="tabs-reconciliationpage-1" value={tab}>

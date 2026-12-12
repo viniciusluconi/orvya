@@ -1,6 +1,6 @@
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Banner, Button, PageHeader, Tabs } from '@orvya/ui';
+import { Banner, Button, Icon, PageHeader, Tabs } from '@orvya/ui';
 import { PlusIcon } from '@orvya/ui/icons';
 import { api } from '@/lib/api';
 import { useSaPerms } from '../../ui';
@@ -132,11 +132,17 @@ export default function BillingPage() {
         value={tab}
         onChange={setTab}
         items={[
-          { key: 'invoices', label: 'Faturas', count: s ? s.openCount + s.overdueCount : undefined },
-          { key: 'subscriptions', label: 'Assinaturas' },
+          {
+            key: 'invoices',
+            label: 'Faturas',
+            icon: <Icon name="receipt" />,
+            count: s ? s.openCount + s.overdueCount : undefined,
+          },
+          { key: 'subscriptions', label: 'Assinaturas', icon: <Icon name="repeat" /> },
           {
             key: 'dunning',
             label: 'Inadimplência',
+            icon: <Icon name="exclamation-circle" />,
             status: s
               ? {
                   tone: s.delinquentTenants ? 'warning' : 'success',
@@ -149,6 +155,7 @@ export default function BillingPage() {
           {
             key: 'reconciliation',
             label: 'Conferência',
+            icon: <Icon name="check-double" />,
             status: s
               ? {
                   tone: action ? 'danger' : 'success',
@@ -156,8 +163,8 @@ export default function BillingPage() {
                 }
               : null,
           },
-          { key: 'rules', label: 'Regras' },
-          { key: 'results', label: 'Resultados' },
+          { key: 'rules', label: 'Regras', icon: <Icon name="sliders-h" /> },
+          { key: 'results', label: 'Resultados', icon: <Icon name="chart-bar" /> },
         ]}
       />
       {tab === 'invoices' && <InvoicesTab />}

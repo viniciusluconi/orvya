@@ -225,11 +225,17 @@ export function OdsignSettings() {
   // Conta e documentos na coluna principal; o plano numa coluna estreita ao lado quando cabe. A mesma tela entra em
   // Configurações › Integrações, mais estreita: a medida é a do próprio bloco (@container), e lá as colunas empilham.
   return (
-    <div className="@container max-w-[1120px]">
+    <div className="@container">
       {connect.dialogs}
       <div className="flex flex-col gap-6 @4xl:flex-row @4xl:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-6">
-          <Card title="Conta ODSign" icon={<OdsignSymbol className="size-6" />} action={status}>
+          {/* Símbolo em 24 px (12/12/2026): o cartão põe todo ícone do título em 20 px, e o desenho do ODSign tem folga
+              interna, então sem o ! ele ficava com cerca de 17 px. */}
+          <Card
+            title="Conta ODSign"
+            icon={<OdsignSymbol className="size-6! [&>svg]:size-full!" />}
+            action={status}
+          >
             <FormStack>
               {/* Conta criada junto com o cadastro do escritório: sendo preparada, ou o e-mail já tinha conta no ODSign. */}
               {c.provision && (

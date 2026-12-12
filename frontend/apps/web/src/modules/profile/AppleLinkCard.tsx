@@ -12,7 +12,7 @@ import { dateTime } from '@/lib/format';
  * Google, exige a senha atual e encerra as outras sessões. Aparece quando o login da Apple no web está ligado ou quando
  * a conta já tem um ID Apple (ligado pelo iPhone), para poder desconectar.
  */
-export function AppleLinkCard() {
+export function AppleLinkCard({ className }: { className?: string }) {
   const me = useMe();
   const refresh = useRefreshMe();
   const [modal, setModal] = useState<'link' | 'unlink' | null>(null);
@@ -28,15 +28,17 @@ export function AppleLinkCard() {
   if (!linked && !enabled) return null;
   return (
     <Card
+      className={className}
       title="ID Apple"
+      icon={<AppleLogo />}
       meta="Entre no Orvya com a Apple, no navegador e no iPhone."
       action={linked ? <Badge tone="success">Conectado</Badge> : undefined}
     >
       <div className="stack-sm">
         {linked ? (
           <>
+            {/* O logo fica no título (12/12/2026). */}
             <div className="row">
-              <AppleLogo />
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 {linked.email ?? 'ID Apple'}
                 {linked.linkedAt && (

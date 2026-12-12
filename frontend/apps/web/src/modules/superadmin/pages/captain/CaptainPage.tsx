@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
-import { PageHeader, Tabs } from '@orvya/ui';
+import type { ReactNode } from 'react';
+import { Icon, PageHeader, Tabs } from '@orvya/ui';
 import { CaptainMark } from '@/modules/captain/icons';
 import NotFoundPage from '@/pages/NotFoundPage';
 import { useSaPerms } from '../../ui';
@@ -9,10 +10,10 @@ import { TenantsTab } from './TenantsTab';
 
 type CaptainTab = 'settings' | 'legal' | 'tenants';
 
-const TABS: { key: CaptainTab; label: string }[] = [
-  { key: 'settings', label: 'Configurações' },
-  { key: 'legal', label: 'Base jurídica' },
-  { key: 'tenants', label: 'App dos escritórios' },
+const TABS: { key: CaptainTab; label: string; icon: ReactNode }[] = [
+  { key: 'settings', label: 'Configurações', icon: <Icon name="cog" /> },
+  { key: 'legal', label: 'Base jurídica', icon: <Icon name="book-open" /> },
+  { key: 'tenants', label: 'App dos escritórios', icon: <Icon name="building" /> },
 ];
 
 /** Super Admin › Captain: a configuração do Captain, a base jurídica comum e o que cada plano e escritório podem usar. */

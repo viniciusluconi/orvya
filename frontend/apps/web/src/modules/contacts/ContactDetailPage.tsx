@@ -210,15 +210,47 @@ export default function ContactDetailPage() {
         )}
         ariaLabel="Abas do contato"
         items={[
-          { key: 'data', label: 'Cadastro' },
-          { key: 'documents', label: 'Documentos', count: count(sm?.counts.documents) },
-          { key: 'consultations', label: 'Atendimentos', count: count(sm?.counts.consultations) },
-          { key: 'matters', label: 'Processos', count: count(sm?.counts.matters) },
-          { key: 'expenses', label: 'Despesas', count: count(sm?.counts.expenses), hidden: !canMoney },
-          { key: 'honoraries', label: 'Honorários', count: count(sm?.counts.honoraries), hidden: !canMoney },
-          { key: 'charges', label: 'Cobranças', hidden: !canCharges },
-          { key: 'notifications', label: 'Notificações', count: count(sm?.counts.notifications) },
-          { key: 'signatures', label: 'Assinaturas', hidden: !odsignEnabled },
+          { key: 'data', label: 'Cadastro', icon: <Icon name="id-card" /> },
+          {
+            key: 'documents',
+            label: 'Documentos',
+            icon: <Icon name="file-alt" />,
+            count: count(sm?.counts.documents),
+          },
+          {
+            key: 'consultations',
+            label: 'Atendimentos',
+            icon: <Icon name="user-sound" />,
+            count: count(sm?.counts.consultations),
+          },
+          {
+            key: 'matters',
+            label: 'Processos',
+            icon: <Icon name="folder" />,
+            count: count(sm?.counts.matters),
+          },
+          {
+            key: 'expenses',
+            label: 'Despesas',
+            icon: <Icon name="wallet" />,
+            count: count(sm?.counts.expenses),
+            hidden: !canMoney,
+          },
+          {
+            key: 'honoraries',
+            label: 'Honorários',
+            icon: <Icon name="money-bill" />,
+            count: count(sm?.counts.honoraries),
+            hidden: !canMoney,
+          },
+          { key: 'charges', label: 'Cobranças', icon: <Icon name="hand-holding-usd" />, hidden: !canCharges },
+          {
+            key: 'notifications',
+            label: 'Notificações',
+            icon: <Icon name="bell" />,
+            count: count(sm?.counts.notifications),
+          },
+          { key: 'signatures', label: 'Assinaturas', icon: <Icon name="odsign" />, hidden: !odsignEnabled },
         ]}
       />
       <div className="flex flex-col gap-5 pt-6">

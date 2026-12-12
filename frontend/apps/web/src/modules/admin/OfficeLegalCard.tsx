@@ -86,13 +86,18 @@ export function OfficeLegalCard({ office }: { office: OfficeLegal }) {
   return (
     <>
       <Card
-        wrapperClassName="xl:flex-1"
-        title="Peças e assinaturas"
+        title="Peças e assinaturas (Captain)"
+        // Marca do Captain em 24 px e no roxo do Captain (12/12/2026): o cartão põe os ícones do título em 20 px.
+        icon={
+          <Icon
+            name="captain"
+            className="size-6! text-(--identity-captain-violet) dark:text-(--identity-captain-violet-dark) [&>svg]:size-full!"
+          />
+        }
+        meta="O Captain usa estes dados ao redigir peças e documentos. Campo vazio, ele pergunta antes de usar."
+        className="h-full"
         action={<SectionAction label="Editar peças e assinaturas" onClick={() => setEdit(true)} />}
       >
-        <p className="mt-0 text-sm text-muted-foreground">
-          O Captain usa estes dados ao redigir peças e documentos. Campo vazio, ele pergunta antes de usar.
-        </p>
         <DescriptionList
           items={[
             ['Razão social', orDash(office.legalName)],

@@ -113,7 +113,12 @@ function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <Card title="Logotipo">
+    <Card
+      title="Logotipo"
+      icon={<Icon name="file-image" />}
+      meta="PNG, JPG ou GIF de até 1 MB, usado nos modelos em Word."
+      className="h-full"
+    >
       {/* A caixa mostra o logotipo ou, sem ele, uma imagem vazia; clicar nela abre a escolha do arquivo. Com logotipo, Trocar e Remover aparecem dentro dela ao passar o mouse ou com o foco do teclado.
           Sem logotipo, a caixa é o botão "Enviar logotipo" (o campo de arquivo fica oculto e não recebe foco). */}
       <div className="group relative">
@@ -232,11 +237,13 @@ export default function OfficeTab() {
   const o = office.data;
   return (
     <>
-      {/* Dados à esquerda; logotipo numa coluna estreita à direita (empilham abaixo de 1280 px). */}
-      <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
+      {/* Blocos em duas colunas (12/12/2026), como no Meu perfil: dados e peças em cima, logotipo e zona de perigo
+          embaixo, com a mesma altura na linha; abaixo de 768 px, um embaixo do outro. */}
+      <div className="grid gap-6 md:grid-cols-2">
         <Card
-          wrapperClassName="xl:flex-1"
           title="Dados do escritório"
+          icon={<Icon name="building" />}
+          className="h-full"
           action={
             <SectionAction
               label="Editar dados do escritório"
@@ -271,20 +278,10 @@ export default function OfficeTab() {
             />
           )}
         </Card>
-        <div className="flex flex-col gap-5 empty:hidden xl:w-80 xl:shrink-0">
-          {typeof o?.hasLogo === 'boolean' && <OfficeLogoCard hasLogo={o.hasLogo} />}
-        </div>
-      </div>
-      {/* Na largura de "Dados do escritório": a coluna vazia ocupa o lugar do logotipo a partir de 1280 px. */}
-      {o && 'legalProfile' in o && (
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
-          <OfficeLegalCard office={o} />
-          <div aria-hidden className="hidden xl:block xl:w-80 xl:shrink-0" />
-        </div>
-      )}
-      <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
-        <Card wrapperClassName="xl:flex-1" title="Zona de perigo">
-          <div className="flex items-center justify-between gap-5 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0 max-[900px]:flex-col max-[900px]:items-start [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">
+        {o && 'legalProfile' in o && <OfficeLegalCard office={o} />}
+        {typeof o?.hasLogo === 'boolean' && <OfficeLogoCard hasLogo={o.hasLogo} />}
+        <Card title="Zona de perigo" icon={<Icon name="exclamation-triangle" />} className="h-full">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0 [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">
             <div>
               <div className="text-sm font-normal">Financeiro</div>
               <p>Exclui lançamentos, transferências e faturas. Contas e categorias ficam.</p>
@@ -310,7 +307,7 @@ export default function OfficeTab() {
               Limpar dados do financeiro
             </Button>
           </div>
-          <div className="flex items-center justify-between gap-5 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0 max-[900px]:flex-col max-[900px]:items-start [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0 [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">
             <div>
               <div className="text-sm font-normal">Conta inteira</div>
               <p>
@@ -341,7 +338,6 @@ export default function OfficeTab() {
             </Button>
           </div>
         </Card>
-        <div aria-hidden className="hidden xl:block xl:w-80 xl:shrink-0" />
       </div>
       {editOffice && o && <OfficeModal office={o} onClose={() => setEditOffice(false)} />}
     </>

@@ -12,7 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { Bar, BarChart, Cell, Pie, PieChart, XAxis, YAxis } from 'recharts';
 import { ACTIVITY_TYPE_LABEL } from '@orvya/shared';
-import { Segmented, Select, Tabs } from '@orvya/ui';
+import { Icon, Segmented, Select, Tabs } from '@orvya/ui';
 import { api } from '@/lib/api';
 import {
   axis,
@@ -110,9 +110,9 @@ export function DashboardsPanel({ tab }: { tab: Tab }) {
             </Link>
           )}
           items={[
-            { key: 'overview', label: 'Visão geral' },
-            { key: 'strategic', label: 'Gestão estratégica' },
-            { key: 'personal', label: 'Estatísticas pessoais' },
+            { key: 'overview', label: 'Visão geral', icon: <Icon name="th-large" /> },
+            { key: 'strategic', label: 'Gestão estratégica', icon: <Icon name="chart-line" /> },
+            { key: 'personal', label: 'Estatísticas pessoais', icon: <Icon name="circle-user" /> },
           ]}
         />
         <div style={{ marginTop: 'var(--space-4)' }}>

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useUrlState } from '@/lib/useUrlState';
 import { collectCursorResults } from '@/lib/bulkSelection';
 import { BulkTable as Table } from '@/components/BulkTable';
@@ -50,10 +51,10 @@ import { SearchResultModal } from './SearchResultModal';
 import { REMOVE_SEARCH_MESSAGE, SearchControls } from './SearchControls';
 
 const TABS = 'lawsuit-search-results';
-const TAB_ITEMS: { key: ResultsTab; label: string }[] = [
-  { key: 'individual', label: 'Consulta processual' },
-  { key: 'batch', label: 'Consulta por advogado' },
-  { key: 'links', label: 'Em monitoramento' },
+const TAB_ITEMS: { key: ResultsTab; label: string; icon: ReactNode }[] = [
+  { key: 'individual', label: 'Consulta processual', icon: <Icon name="search" /> },
+  { key: 'batch', label: 'Consulta por advogado', icon: <Icon name="id-card" /> },
+  { key: 'links', label: 'Em monitoramento', icon: <Icon name="monitor-cloud" /> },
 ];
 const STATUS_FILTERS: { value: LawsuitSearchStatusFilter; label: string }[] = [
   { value: 'PENDING', label: 'Em andamento' },

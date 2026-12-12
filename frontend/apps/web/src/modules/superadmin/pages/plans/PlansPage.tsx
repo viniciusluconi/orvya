@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Button, PageHeader, Tabs } from '@orvya/ui';
+import { Button, Icon, PageHeader, Tabs } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { api } from '@/lib/api';
 import { useSaPerms, type AdminPage } from '../../ui';
@@ -114,11 +114,16 @@ export default function PlansPage() {
         value={tab}
         onChange={setTab}
         items={[
-          { key: 'plans', label: 'Planos', count: list.length || undefined },
-          { key: 'functions', label: 'Funções' },
-          { key: 'coupons', label: 'Cupons', count: coupons.data?.total },
-          { key: 'addons', label: 'Adicionais' },
-          { key: 'partners', label: 'Convênios' },
+          {
+            key: 'plans',
+            label: 'Planos',
+            icon: <Icon name="layer-group" />,
+            count: list.length || undefined,
+          },
+          { key: 'functions', label: 'Funções', icon: <Icon name="check-square" /> },
+          { key: 'coupons', label: 'Cupons', icon: <Icon name="tag" />, count: coupons.data?.total },
+          { key: 'addons', label: 'Adicionais', icon: <Icon name="box" /> },
+          { key: 'partners', label: 'Convênios', icon: <Icon name="address-book" /> },
         ]}
       />
       {tab === 'plans' && (

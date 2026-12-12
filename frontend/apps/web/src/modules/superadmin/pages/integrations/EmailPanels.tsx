@@ -167,22 +167,34 @@ export function EmailIntegration({
         value={section}
         onChange={setSection}
         items={[
-          { key: 'overview', label: 'Visão geral' },
+          { key: 'overview', label: 'Visão geral', icon: <Icon name="th-large" /> },
           {
             key: 'sent',
             label: 'Enviados',
+            icon: <Icon name="paper-plane" />,
             status: failed > 0 ? { tone: 'danger', label: `${failed} com falha` } : null,
           },
-          { key: 'deliverability', label: 'Entregabilidade' },
+          { key: 'deliverability', label: 'Entregabilidade', icon: <Icon name="envelope-circle-check" /> },
           {
             key: 'blocked',
             label: 'Bloqueados',
+            icon: <Icon name="ban" />,
             status:
               d.stats.suppressed > 0 ? { tone: 'warning', label: `${d.stats.suppressed} bloqueados` } : null,
           },
-          { key: 'api', label: 'API da Hostinger', status: on(d.api.enabled) },
-          { key: 'smtp', label: 'SMTP de reserva', status: on(d.smtpConfigured) },
-          { key: 'reach', label: 'Campanhas', status: on(d.reach.connected && d.reach.enabled) },
+          { key: 'api', label: 'API da Hostinger', icon: <Icon name="plug" />, status: on(d.api.enabled) },
+          {
+            key: 'smtp',
+            label: 'SMTP de reserva',
+            icon: <Icon name="server" />,
+            status: on(d.smtpConfigured),
+          },
+          {
+            key: 'reach',
+            label: 'Campanhas',
+            icon: <Icon name="bullhorn" />,
+            status: on(d.reach.connected && d.reach.enabled),
+          },
         ]}
       />
       <TabPanel idPrefix="email" value={section} className="flex flex-col gap-5">

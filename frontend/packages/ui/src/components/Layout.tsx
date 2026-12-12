@@ -100,10 +100,9 @@ export function TabContent<K extends string>({
       {item.icon && (
         <span
           aria-hidden
-          className={cn(
-            'flex shrink-0',
-            sidebar ? '[&_:is(svg,[data-symbol])]:size-4!' : '[&_:is(svg,[data-symbol])]:size-4.5',
-          )}
+          // 16 px nas abas e no menu secundário, o mesmo tamanho dos ícones do menu lateral (12/12/2026; antes, 18 px
+          // nas abas).
+          className="flex shrink-0 [&_:is(svg,[data-symbol])]:size-4!"
         >
           {item.icon}
         </span>

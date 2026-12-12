@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { PageHeader, Skeleton, Tabs } from '@orvya/ui';
+import { Icon, PageHeader, Skeleton, Tabs } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import NotFoundPage from '@/pages/NotFoundPage';
@@ -38,8 +38,13 @@ function RepositoryContent() {
         value={tab}
         onChange={setTab}
         items={[
-          { key: 'changes', label: 'Alterações', count: q.data?.repository?.pending || undefined },
-          { key: 'github', label: 'Conexão com o GitHub' },
+          {
+            key: 'changes',
+            label: 'Alterações',
+            icon: <Icon name="code-merge" />,
+            count: q.data?.repository?.pending || undefined,
+          },
+          { key: 'github', label: 'Conexão com o GitHub', icon: <Icon name="plug" /> },
         ]}
       />
       {q.isError ? (

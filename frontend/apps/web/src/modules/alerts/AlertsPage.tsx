@@ -159,8 +159,8 @@ export default function AlertsPage() {
           value={tab}
           onChange={setTab}
           items={[
-            { key: 'IMPORTANT', label: 'Importantes' },
-            { key: 'ALL', label: 'Todas' },
+            { key: 'IMPORTANT', label: 'Importantes', icon: <Icon name="star" /> },
+            { key: 'ALL', label: 'Todas', icon: <Icon name="bell" /> },
             ...ORDER.map((k) => ({ key: k as TabKey, label: ALERT_CATEGORY_LABEL[k] })),
           ]}
         />

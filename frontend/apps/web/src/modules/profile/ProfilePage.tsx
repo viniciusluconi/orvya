@@ -12,15 +12,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Icon,
   Avatar,
-  Badge,
   Banner,
   Button,
   Card,
   Checkbox,
   CopyButton,
-  DescriptionList,
   Field,
-  IconButton,
+  Modal,
+  type IconName,
   PageHeader,
   RadioGroup,
   Select,
@@ -43,23 +42,21 @@ import {
 } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { ME_KEY, useMe, useRefreshMe } from '@/lib/auth';
-import { dateTime, relative, plural } from '@/lib/format';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
-import { runBulkItems } from '@/lib/bulkSelection';
 import { useOdsignEnabled } from '@/modules/odsign/api';
+import { AppleCalendarIcon, GoogleCalendarIcon, OutlookIcon } from '@/components/CalendarBrandIcons';
 import { GoogleLinkCard } from './GoogleLinkCard';
 import { AppleLinkCard } from './AppleLinkCard';
 import { PasswordModal } from './PasswordModal';
 import { PhoneModal } from './PhoneModal';
-import { describeUserAgent } from './ua';
 
 type TabKey = 'identification' | 'notifications' | 'calendar' | 'security' | 'privacy';
-const TABS: { key: TabKey; label: string }[] = [
-  { key: 'identification', label: 'Identificação' },
-  { key: 'notifications', label: 'Notificações' },
-  { key: 'calendar', label: 'Agenda' },
-  { key: 'security', label: 'Segurança' },
-  { key: 'privacy', label: 'Privacidade' },
+const TABS: { key: TabKey; label: string; icon: ReactNode }[] = [
+  { key: 'identification', label: 'Identificação', icon: <Icon name="circle-user" /> },
+  { key: 'notifications', label: 'Notificações', icon: <Icon name="bell" /> },
+  { key: 'calendar', label: 'Agenda', icon: <Icon name="calendar-alt" /> },
+  { key: 'security', label: 'Segurança', icon: <Icon name="lock" /> },
+  { key: 'privacy', label: 'Privacidade', icon: <Icon name="shield-check" /> },
 ];
 const PrivacyTab = lazy(() => import('./PrivacyTab'));
 
@@ -80,7 +77,8 @@ export default function ProfilePage() {
           </Link>
         )}
       />
-      <div className="flex max-w-[880px] flex-col gap-6 pt-5">
+      {/* Todas as abas usam toda a largura da página (12/12/2026; antes, no máximo 880 px). */}
+      <div className="flex flex-col gap-6 pt-5">
         {tab === 'identification' && <IdentificationTab />}
         {tab === 'notifications' && <NotificationsTab />}
         {tab === 'calendar' && <CalendarTab />}
@@ -160,31 +158,66 @@ function IdentificationTab() {
   const e = formState.errors;
   const photoLabel = me.user.hasPhoto ? 'Alterar foto' : 'Enviar foto';
   const phone = me.user.phone ? masks.phone(me.user.phone) : null;
+  const askRemovePhoto = async () => {
+    if (
+      await confirm({
+        title: 'Remover foto',
+        message: 'Deseja remover a foto do perfil?',
+        confirmLabel: 'Remover',
+        danger: true,
+      })
+    )
+      removePhoto.mutate();
+  };
   return (
-    <>
-      <form onSubmit={handleSubmit((v) => save.mutate(v), onInvalid(toast))}>
-        {/* Um cartão só: a foto à esquerda (em cima, no celular) e os dados à direita. */}
-        <Card>
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-            {/* O avatar é o próprio botão de envio: a câmera aparece no hover (e no foco); o "x" no canto remove a foto. */}
-            <div className="relative size-[90px] shrink-0">
+    // Dois cartões lado a lado (12/12/2026), como na Segurança: o perfil (foto e nome, com Salvar no rodapé) e os dados
+    // de contato e acesso, cada um numa linha com a ação à direita. No celular, um embaixo do outro.
+    <div className="grid gap-6 md:grid-cols-2">
+      <form className="min-w-0" onSubmit={handleSubmit((v) => save.mutate(v), onInvalid(toast))}>
+        <Card
+          title="Perfil"
+          icon={<Icon name="circle-user" />}
+          wrapperClassName="h-full"
+          className="h-full"
+          footer={
+            <div className="ml-auto flex gap-2">
+              <Button
+                disabled={save.isPending || !formState.isDirty}
+                variant="cancel"
+                onClick={() =>
+                  profileDraft.close(() => reset({ name: me.user.name, nickname: me.user.nickname ?? '' }))
+                }
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" loading={save.isPending} disabled={!formState.isDirty}>
+                Salvar
+              </Button>
+            </div>
+          }
+        >
+          <div className="flex flex-col gap-5">
+            <div className="flex items-center gap-4">
+              {/* O avatar também envia a foto (a câmera aparece no hover e no foco); os botões ao lado deixam as ações
+                  visíveis sem depender do hover. */}
               <Tooltip content={photoLabel}>
+                {/* Atalho só do mouse: fora do teclado e dos leitores de tela, que usam o botão ao lado. */}
                 <button
                   type="button"
-                  aria-label={photoLabel}
-                  aria-describedby={photoHintId}
+                  tabIndex={-1}
+                  aria-hidden
                   aria-busy={upload.isPending || undefined}
                   disabled={upload.isPending}
                   onClick={() => fileRef.current?.click()}
-                  className="group/photo relative block size-full rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-progress"
+                  className="group/photo relative block size-18 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-progress"
                 >
                   <Avatar
                     name={me.user.name}
                     src={me.user.hasPhoto ? `/api/v1/me/photo?v=${photoV}` : undefined}
                     decorative
                     tooltip={false}
-                    className="size-[90px]"
-                    fallbackClassName="text-[34px]"
+                    className="size-18"
+                    fallbackClassName="text-[26px]"
                   />
                   <span
                     aria-hidden
@@ -193,30 +226,39 @@ function IdentificationTab() {
                       upload.isPending && 'opacity-100',
                     )}
                   >
-                    {upload.isPending ? <Spinner className="size-6" /> : <Icon name="camera" size="lg" />}
+                    {upload.isPending ? <Spinner className="size-5" /> : <Icon name="camera" size="md" />}
                   </span>
                 </button>
               </Tooltip>
-              {me.user.hasPhoto && (
-                <IconButton
-                  label="Remover foto"
-                  variant="default"
-                  icon={<Icon name="times" />}
-                  loading={removePhoto.isPending}
-                  className="absolute right-0 bottom-0 size-7 rounded-full bg-black text-white ring-2 ring-card hover:bg-black/85 active:bg-black/85 dark:bg-white dark:text-black dark:hover:bg-white/85 dark:active:bg-white/85 [&_:is(svg,[data-symbol])]:size-4"
-                  onClick={async () => {
-                    if (
-                      await confirm({
-                        title: 'Remover foto',
-                        message: 'Deseja remover a foto do perfil?',
-                        confirmLabel: 'Remover',
-                        danger: true,
-                      })
-                    )
-                      removePhoto.mutate();
-                  }}
-                />
-              )}
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <div className="min-w-0">
+                  <div className="truncate font-medium text-foreground">{me.user.name}</div>
+                  <div id={photoHintId} className="text-xs text-muted-foreground">
+                    JPG, PNG ou WEBP de até 5 MB.
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-describedby={photoHintId}
+                    loading={upload.isPending}
+                    onClick={() => fileRef.current?.click()}
+                  >
+                    {photoLabel}
+                  </Button>
+                  {me.user.hasPhoto && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      loading={removePhoto.isPending}
+                      onClick={askRemovePhoto}
+                    >
+                      Remover
+                    </Button>
+                  )}
+                </div>
+              </div>
               <FileInput
                 ref={fileRef}
                 type="file"
@@ -230,84 +272,85 @@ function IdentificationTab() {
                   ev.target.value = '';
                 }}
               />
-              <span id={photoHintId} className="sr-only">
-                JPG, PNG ou WEBP de até 5 MB.
-              </span>
             </div>
-            <div className="flex min-w-0 flex-1 flex-col gap-5">
-              {/* Salvar e Cancelar ao lado do nome, o único campo editado aqui; celular e senha abrem os modais deles. */}
-              <div className="flex flex-wrap items-end gap-3">
-                <Field
-                  label="Nome"
-                  required
-                  htmlFor="p-name"
-                  error={e.name?.message}
-                  className="min-w-0 flex-1 basis-60"
-                >
-                  <TextInput id="p-name" {...register('name')} invalid={!!e.name} />
-                </Field>
-                <input type="hidden" id="p-nick" {...register('nickname')} />
-                <Button
-                  disabled={save.isPending || !formState.isDirty}
-                  variant="cancel"
-                  onClick={() =>
-                    profileDraft.close(() => reset({ name: me.user.name, nickname: me.user.nickname ?? '' }))
-                  }
-                >
-                  Cancelar
-                </Button>
-                <Button type="submit" loading={save.isPending} disabled={!formState.isDirty}>
-                  Salvar
-                </Button>
-              </div>
-              <DescriptionList
-                items={[
-                  [
-                    'E-mail',
-                    <>
-                      {me.user.email}
-                      <span className="block text-sm text-muted-foreground">
-                        Para alterar, procure o suporte.
-                      </span>
-                    </>,
-                  ],
-                  [
-                    'Celular',
-                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      {phone ?? (me.impersonation ? '—' : null)}
-                      {!me.impersonation && (
-                        <Button
-                          variant="link"
-                          size="inline"
-                          aria-label={phone ? 'Alterar celular' : 'Informar celular'}
-                          onClick={() => setPhoneOpen(true)}
-                        >
-                          {phone ? 'Alterar' : 'Informar'}
-                        </Button>
-                      )}
-                    </span>,
-                  ],
-                  [
-                    'Senha',
-                    <Button
-                      variant="link"
-                      size="inline"
-                      aria-label="Alterar senha"
-                      onClick={() => setPw(true)}
-                    >
-                      Alterar
-                    </Button>,
-                  ],
-                ]}
-              />
-            </div>
+            <Field label="Nome" required htmlFor="p-name" error={e.name?.message}>
+              <TextInput id="p-name" {...register('name')} invalid={!!e.name} />
+            </Field>
+            <input type="hidden" id="p-nick" {...register('nickname')} />
           </div>
         </Card>
       </form>
+      <Card title="Contato e acesso" icon={<Icon name="id-card" />} className="h-full">
+        {/* Uma linha por dado: ícone, nome e valor à esquerda e a ação à direita, sempre no mesmo lugar. */}
+        <ul className="m-0 flex list-none flex-col p-0">
+          <AccessRow
+            icon="envelope"
+            label="E-mail"
+            value={me.user.email}
+            hint="Para alterar, procure o suporte."
+          />
+          <AccessRow
+            icon="mobile"
+            label="Celular"
+            value={phone ?? <span className="text-muted-foreground">Não informado</span>}
+            action={
+              !me.impersonation && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label={phone ? 'Alterar celular' : 'Informar celular'}
+                  onClick={() => setPhoneOpen(true)}
+                >
+                  {phone ? 'Alterar' : 'Informar'}
+                </Button>
+              )
+            }
+          />
+          <AccessRow
+            icon="key"
+            label="Senha"
+            value={<span aria-label="Senha definida">••••••••</span>}
+            action={
+              <Button variant="outline" size="sm" aria-label="Alterar senha" onClick={() => setPw(true)}>
+                Alterar
+              </Button>
+            }
+          />
+        </ul>
+      </Card>
       {/* Fora do formulário do perfil: o envio dos modais (portal) não pode subir até o "Salvar" do perfil. */}
       {pw && <PasswordModal onClose={() => setPw(false)} />}
       {phoneOpen && <PhoneModal onClose={() => setPhoneOpen(false)} />}
-    </>
+    </div>
+  );
+}
+
+/** Linha de Contato e acesso: ícone, rótulo e valor (com observação opcional) à esquerda; a ação à direita. */
+function AccessRow({
+  icon,
+  label,
+  value,
+  hint,
+  action,
+}: {
+  icon: IconName;
+  label: string;
+  value: ReactNode;
+  hint?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <li className="flex items-center gap-3 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <Icon name={icon} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="text-xs text-muted-foreground">{label}</div>
+        <div className="text-sm text-foreground [overflow-wrap:anywhere]">{value}</div>
+        {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
+      </div>
+      {action}
+    </li>
   );
 }
 
@@ -316,6 +359,8 @@ type Prefs = Record<string, any>;
 interface Pref {
   key: string;
   label: string;
+  /** Ícone do bloco (12/12/2026). */
+  icon: IconName;
   hint?: string;
   options: { value: string; label: string }[];
   read: (p: Prefs) => string;
@@ -362,12 +407,13 @@ const daily = (key: string): Pick<Pref, 'options' | 'read' | 'write'> => ({
 const PREFS: Pref[] = [
   {
     key: 'movements',
+    icon: 'monitor-cloud',
     label: 'Andamentos',
     hint: 'Novos andamentos dos processos monitorados.',
     ...channel(['movements']),
     extra: (p, set) => (
-      <div className="stack-sm" style={{ marginTop: 'var(--space-3)' }}>
-        <span className="muted">Além dos meus processos, incluir:</span>
+      <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
+        <span className="text-sm text-muted-foreground">Além dos meus processos, incluir:</span>
         <Checkbox
           label="Processos que sou envolvido"
           checked={!!p.movementsScope?.involved}
@@ -383,49 +429,63 @@ const PREFS: Pref[] = [
   },
   {
     key: 'events',
+    icon: 'calendar-alt',
     label: 'Eventos da agenda',
     hint: 'Eventos, audiências e prazos dos quais você participa.',
     ...channel(['events', 'hearings', 'deadlines']),
   },
-  { key: 'publications', label: 'Publicações', ...channel(['publications'], true) },
+  {
+    key: 'publications',
+    icon: 'bullhorn',
+    label: 'Publicações',
+    hint: 'Novas publicações e intimações dos diários.',
+    ...channel(['publications'], true),
+  },
   {
     key: 'financial',
+    icon: 'dollar-sign',
     label: 'Financeiro',
     hint: 'Faturas vencidas e honorários de êxito a cobrar quando o processo é encerrado.',
     ...toggle('financial'),
   },
   {
     key: 'billPaid',
+    icon: 'receipt',
     label: 'Pagamentos de boletos',
     ...toggle('billPaid', 'Receber notificações quando boletos emitidos forem pagos'),
   },
   // Vem ligada: todos recebem os envelopes do escritório, inclusive os enviados por outra pessoa ou direto no ODSign.
   {
     key: 'odsign',
+    icon: 'odsign',
     label: 'Assinatura digital (ODSign)',
     hint: 'Envelopes concluídos, recusados, anulados ou expirados, de todo o escritório.',
     ...toggle('odsign'),
   },
   {
     key: 'dailyDigest',
+    icon: 'sun',
     label: 'Compromissos do dia (agenda)',
     hint: 'Resumo diário, às 7h, dos compromissos em aberto do dia.',
     ...daily('dailyDigest'),
   },
   {
     key: 'dailyReport',
+    icon: 'moon',
     label: 'Relatório do dia (agenda)',
     hint: 'Resumo diário, às 19h, das atividades do dia cumpridas, não cumpridas e pendentes.',
     ...daily('dailyReport'),
   },
   {
     key: 'overdueTasks',
+    icon: 'clock',
     label: 'Tarefas atrasadas',
     hint: 'Resumo diário, às 7h, das atividades em aberto que já venceram.',
     ...channel(['overdueTasks']),
   },
   {
     key: 'tasks',
+    icon: 'user-check',
     label: 'Tarefas delegadas',
     hint: 'Quando alguém delegar uma tarefa para você.',
     ...channel(['tasks']),
@@ -433,6 +493,7 @@ const PREFS: Pref[] = [
   // Campanhas do Orvya pelo Hostinger Reach: vem ligada; desligar descadastra o contato no Reach na sincronização seguinte.
   {
     key: 'news',
+    icon: 'lightbulb',
     label: 'Novidades e dicas do Orvya',
     hint: 'E-mails ocasionais sobre recursos novos, dicas de uso e conteúdos para escritórios. Dá para sair a qualquer momento pelo link do próprio e-mail.',
     options: [{ value: 'ON', label: 'Receber por email' }, NOT_RECEIVE],
@@ -537,83 +598,63 @@ function NotificationsTab() {
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   if (!draft) return <Skeleton count={6} height={40} />;
   const set = (patch: Prefs) => setDraft((d) => deepMerge(d ?? {}, patch));
+  const discard = () =>
+    editor.close(() => {
+      editor.hydrate();
+      setDraft(q.data?.notificationPrefs ?? {});
+    });
   return (
+    // Um bloco por aviso (12/12/2026), como nas outras abas: ícone e nome no título, o "Celular" (push no app do
+    // iPhone) à direita na mesma linha e as opções de recebimento no corpo. Salvar e Cancelar valem para todos.
     <>
       <EmailBounceNotice />
-      <Card
-        footer={
-          <>
-            <Button
-              disabled={save.isPending}
-              variant="cancel"
-              onClick={() =>
-                editor.close(() => {
-                  editor.hydrate();
-                  setDraft(q.data?.notificationPrefs ?? {});
-                })
-              }
-            >
-              Cancelar
-            </Button>
-            <Button loading={save.isPending} onClick={() => save.mutate()}>
-              Salvar
-            </Button>
-          </>
-        }
-      >
-        <RemoteUpdateNotice
-          visible={editor.remoteChanged}
-          onReview={() =>
-            void editor.close(() => {
-              editor.hydrate();
-              setDraft(q.data?.notificationPrefs ?? {});
-            })
-          }
-        />
-        <div className="flex flex-col">
-          {/* Coluna Celular: notificações push no app do iPhone. */}
-          <div className="grid grid-cols-[260px_minmax(0,1fr)_88px] gap-5 border-b border-border pb-2 text-sm text-muted-foreground max-md:hidden">
-            <span />
-            <span />
-            <span>Celular</span>
-          </div>
-          {prefs.map((p) => (
-            <div
-              key={p.key}
-              className="grid grid-cols-[260px_minmax(0,1fr)_88px] gap-5 border-b border-border py-4 last:border-b-0 max-md:grid-cols-1 max-md:gap-2"
-            >
-              <div className="font-normal">
-                {p.label}
-                {p.hint && <div className="mt-0.5 text-sm font-normal text-muted-foreground">{p.hint}</div>}
-              </div>
-              <div>
-                <RadioGroup
-                  vertical
-                  ariaLabel={p.label}
-                  name={`pref-${p.key}`}
-                  value={p.read(draft)}
-                  onChange={(v) => set(p.write(v))}
-                  options={p.options}
-                />
-                {p.extra?.(draft, set)}
-              </div>
-              <div>
-                {p.push && (
-                  <Checkbox
-                    aria-label={`${p.label}: receber no celular`}
-                    label={<span className="md:sr-only">Receber no celular</span>}
-                    checked={pushOn(draft, p.push)}
-                    disabled={pushOff(draft, p.push)}
-                    onCheckedChange={(checked) =>
-                      set({ push: Object.fromEntries(p.push!.map((k) => [k, checked === true])) })
-                    }
-                  />
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
+      <RemoteUpdateNotice visible={editor.remoteChanged} onReview={() => void discard()} />
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        {prefs.map((p) => (
+          <Card
+            key={p.key}
+            title={p.label}
+            icon={<Icon name={p.icon} />}
+            meta={p.hint}
+            className="h-full"
+            action={
+              p.push && (
+                <Tooltip content="Receber também no app do celular">
+                  <span>
+                    <Checkbox
+                      aria-label={`${p.label}: receber no celular`}
+                      label="Celular"
+                      checked={pushOn(draft, p.push)}
+                      disabled={pushOff(draft, p.push)}
+                      onCheckedChange={(checked) =>
+                        set({ push: Object.fromEntries(p.push!.map((k) => [k, checked === true])) })
+                      }
+                    />
+                  </span>
+                </Tooltip>
+              )
+            }
+          >
+            <RadioGroup
+              vertical
+              ariaLabel={p.label}
+              name={`pref-${p.key}`}
+              value={p.read(draft)}
+              onChange={(v) => set(p.write(v))}
+              options={p.options}
+            />
+            {p.extra?.(draft, set)}
+          </Card>
+        ))}
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button disabled={save.isPending || !editor.dirty} variant="cancel" onClick={() => void discard()}>
+          Cancelar
+        </Button>
+        <Button loading={save.isPending} onClick={() => save.mutate()}>
+          Salvar
+        </Button>
+      </div>
     </>
   );
 }
@@ -622,7 +663,6 @@ function NotificationsTab() {
 /** Fuso horário e feed iCal da agenda: no Meu perfil e em Configurações › Integrações. */
 export function CalendarTab() {
   const toast = useToast();
-  const confirm = useConfirm();
   const qc = useQueryClient();
   const prefs = useQuery({
     queryKey: ['me', 'preferences'],
@@ -635,7 +675,6 @@ export function CalendarTab() {
       api.get<{ url: string; webcalUrl: string }>('/me/ical-url', undefined, { signal }),
   });
   const [tz, setTz] = useState('');
-  const [steps, setSteps] = useState(false);
   useEffect(() => {
     if (prefs.data && !editor.dirty) {
       editor.hydrate();
@@ -650,15 +689,6 @@ export function CalendarTab() {
       qc.invalidateQueries({ queryKey: ME_KEY });
       editor.commit();
       toast.success('Fuso horário atualizado.', { id });
-    },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
-  const rotate = useMutation({
-    mutationFn: () => api.post<{ url: string; webcalUrl: string }>('/me/ical-url/rotate'),
-    onMutate: () => toast.loading('Gerando novo link…'),
-    onSuccess: (d, _v, id) => {
-      qc.setQueryData(['me', 'ical'], d);
-      toast.success('Novo link gerado. Atualize a assinatura nos seus calendários.', { id });
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
@@ -713,9 +743,58 @@ export function CalendarTab() {
           </Button>
         </div>
       </Card>
-      {/* Google à esquerda e Apple/Outlook numa coluna estreita a partir de 1280 px; abaixo disso, um embaixo do outro. */}
-      <div className="contents xl:grid xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start xl:gap-6">
-        <Card title="Orvya com Google Calendar" meta="Somente leitura.">
+      {/* Três blocos do mesmo tamanho, um por calendário (12/12/2026), lado a lado a partir de 1024 px; abaixo disso, um
+          embaixo do outro. O "Passo a passo" de cada um fica na linha do título, à direita, e abre num modal. */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card
+          title="Google Agenda"
+          icon={<GoogleCalendarIcon />}
+          meta="Somente leitura."
+          // Passo a passo na linha do título, à direita (12/12/2026; o "Gerar novo link" saiu a pedido do dono).
+          action={
+            <StepsModalButton
+              calendar="Google Agenda"
+              icon={<GoogleCalendarIcon />}
+              note="O Google atualiza a agenda periodicamente: os compromissos podem levar algumas horas para aparecer."
+              steps={[
+                {
+                  title: 'Copie o link',
+                  text: (
+                    <>
+                      No bloco Google Agenda, clique em <strong>Copiar</strong>.
+                    </>
+                  ),
+                },
+                {
+                  title: 'Abra o Google Agenda',
+                  text: (
+                    <>
+                      No computador, acesse <strong>calendar.google.com</strong>.
+                    </>
+                  ),
+                },
+                {
+                  title: 'Adicione pelo URL',
+                  text: (
+                    <>
+                      No menu lateral, ao lado de <strong>Outras agendas</strong>, clique em{' '}
+                      <strong>+</strong> e escolha <strong>Do URL</strong>.
+                    </>
+                  ),
+                },
+                {
+                  title: 'Cole e confirme',
+                  text: (
+                    <>
+                      Cole o link e clique em <strong>Adicionar agenda</strong>.
+                    </>
+                  ),
+                },
+              ]}
+            />
+          }
+          className="h-full"
+        >
           {ical.isError ? (
             <ErrorCard error={ical.error} onRetry={() => ical.refetch()} />
           ) : ical.isLoading ? (
@@ -736,59 +815,78 @@ export function CalendarTab() {
                   message="Link copiado."
                 />
               </div>
-              <div className="row">
-                <Button variant="link" size="sm" onClick={() => setSteps((v) => !v)} aria-expanded={steps}>
-                  {steps ? 'Ocultar passo a passo' : 'Exibir passo a passo'}
-                </Button>
-                <span className="spacer" />
-                <Button
-                  variant="link"
-                  size="sm"
-                  icon={<Icon name="sync-alt" />}
-                  loading={rotate.isPending}
-                  onClick={async () => {
-                    if (
-                      await confirm({
-                        title: 'Gerar novo link',
-                        message:
-                          'O link atual deixará de funcionar e será necessário assinar novamente nos seus calendários.',
-                        confirmLabel: 'Gerar novo link',
-                      })
-                    )
-                      rotate.mutate();
-                  }}
-                >
-                  Gerar novo link
-                </Button>
-              </div>
-              {steps && (
-                <ol className="m-0 flex flex-col gap-1 pl-6 text-sm">
-                  <li>
-                    Clique em <strong>Copiar</strong> para copiar o link da sua agenda.
-                  </li>
-                  <li>Abra o Google Calendar no computador (calendar.google.com).</li>
-                  <li>
-                    No menu lateral, ao lado de <strong>Outras agendas</strong>, clique em <strong>+</strong>{' '}
-                    e escolha <strong>Do URL</strong>.
-                  </li>
-                  <li>
-                    Cole o link copiado e clique em <strong>Adicionar agenda</strong>.
-                  </li>
-                  <li>A atualização é feita pelo Google periodicamente (pode levar algumas horas).</li>
-                </ol>
-              )}
             </div>
           )}
         </Card>
-        <Card title="Orvya com Apple Calendar ou Outlook">
-          <div className="row">
+        <Card
+          title="Apple Calendar"
+          icon={<AppleCalendarIcon />}
+          meta="No Mac, no iPhone e no iPad."
+          action={
+            <StepsModalButton
+              calendar="Apple Calendar"
+              icon={<AppleCalendarIcon />}
+              note="O Calendário atualiza a assinatura periodicamente."
+              steps={[
+                {
+                  title: 'Abra no Calendário',
+                  text: (
+                    <>
+                      No Mac, no iPhone ou no iPad, clique em <strong>Adicionar ao Apple Calendar</strong>.
+                    </>
+                  ),
+                },
+                {
+                  title: 'Confirme a assinatura',
+                  text: (
+                    <>
+                      O Calendário pergunta se você quer assinar a agenda: clique em <strong>Assinar</strong>.
+                    </>
+                  ),
+                },
+                { title: 'Pronto', text: 'A agenda do Orvya passa a aparecer na lista de calendários.' },
+              ]}
+            />
+          }
+          className="h-full"
+        >
+          <div>
             <Button
               variant="outline"
               disabled={!ical.data}
               onClick={() => (window.location.href = ical.data!.webcalUrl)}
             >
-              Apple Calendar
+              Adicionar ao Apple Calendar
             </Button>
+          </div>
+        </Card>
+        <Card
+          title="Outlook"
+          icon={<OutlookIcon />}
+          meta="No Outlook na web."
+          className="h-full"
+          action={
+            <StepsModalButton
+              calendar="Outlook"
+              icon={<OutlookIcon />}
+              note="A Microsoft atualiza a agenda periodicamente: os compromissos podem levar algumas horas para aparecer."
+              steps={[
+                {
+                  title: 'Abra o Outlook',
+                  text: (
+                    <>
+                      Clique em <strong>Adicionar ao Outlook</strong>: o Outlook na web abre em outra aba, já
+                      com o link da sua agenda.
+                    </>
+                  ),
+                },
+                { title: 'Entre na sua conta', text: 'Se for pedido, entre com a sua conta da Microsoft.' },
+                { title: 'Confirme', text: 'Confirme a inclusão da agenda.' },
+              ]}
+            />
+          }
+        >
+          <div>
             <Button
               variant="outline"
               disabled={!ical.data}
@@ -800,7 +898,7 @@ export function CalendarTab() {
                 )
               }
             >
-              Outlook
+              Adicionar ao Outlook
             </Button>
           </div>
         </Card>
@@ -810,114 +908,96 @@ export function CalendarTab() {
   );
 }
 
-// ---------------- Segurança ----------------
-interface SessionRow {
-  id: string;
-  ip: string | null;
-  userAgent: string | null;
-  createdAt: string;
-  lastSeenAt: string;
-  current: boolean;
-}
-
-function SecurityTab() {
-  const toast = useToast();
-  const confirm = useConfirm();
-  const qc = useQueryClient();
-  const [pw, setPw] = useState(false);
-  const q = useQuery({
-    queryKey: ['auth', 'sessions'],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<SessionRow[]>('/auth/sessions', undefined, { signal }),
-  });
-  const revoke = useMutation({
-    mutationFn: (ids: string[]) => runBulkItems(ids, (id) => api.del(`/auth/sessions/${id}`)),
-    onMutate: (ids) => toast.loading(ids.length > 1 ? 'Encerrando as outras sessões…' : 'Encerrando sessão…'),
-    onSuccess: ({ succeeded, failed }, ids, id) => {
-      const reason = failed.length ? errorMessage(failed[0].error) : undefined;
-      if (!failed.length)
-        toast.success(ids.length > 1 ? 'As outras sessões foram encerradas.' : 'Sessão encerrada.', { id });
-      else if (succeeded.length)
-        toast.warning(
-          `${succeeded.length} de ${succeeded.length + failed.length} sessões encerradas; ${failed.length} ${failed.length === 1 ? 'continua ativa' : 'continuam ativas'}.`,
-          { id, description: reason },
-        );
-      else toast.error(reason ?? 'Não foi possível encerrar as sessões.', { id });
-      qc.invalidateQueries({ queryKey: ['auth', 'sessions'] });
-    },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
-  const others = (q.data ?? []).filter((x) => !x.current);
+/**
+ * "Passo a passo" de um calendário (12/12/2026): o botão, na linha do título do bloco, abre os passos num modal, numerados
+ * em círculos ligados por uma linha, cada um com um título curto e a explicação; o aviso final fica num quadro neutro.
+ */
+function StepsModalButton({
+  calendar,
+  icon,
+  steps,
+  note,
+}: {
+  calendar: string;
+  icon: ReactNode;
+  steps: { title: string; text: ReactNode }[];
+  note?: string;
+}) {
+  const [open, setOpen] = useState(false);
   return (
     <>
-      <Card title="Senha" meta="Ao alterar a senha, as demais sessões são encerradas.">
+      <Button variant="link" size="sm" onClick={() => setOpen(true)}>
+        Passo a passo
+      </Button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        size="narrow"
+        title={
+          <span className="flex items-center gap-2 [&>svg]:size-5">
+            {icon}
+            {calendar}
+          </span>
+        }
+        description={`Como ver a agenda do Orvya no ${calendar}.`}
+        footer={<Button onClick={() => setOpen(false)}>Entendi</Button>}
+      >
+        <div className="flex flex-col gap-5">
+          <ol className="m-0 flex list-none flex-col p-0">
+            {steps.map((step, index) => (
+              <li key={step.title} className="relative flex gap-3 pb-5 last:pb-0">
+                {/* Linha que liga um passo ao seguinte, do centro do círculo até o próximo. */}
+                {index < steps.length - 1 && (
+                  <span
+                    aria-hidden
+                    className="absolute top-8 bottom-0 left-3.5 w-px -translate-x-1/2 bg-border"
+                  />
+                )}
+                <span
+                  aria-hidden
+                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary tabular-nums"
+                >
+                  {index + 1}
+                </span>
+                <div className="min-w-0 flex-1 pt-0.5">
+                  <div className="text-sm font-medium text-foreground">
+                    <span className="sr-only">Passo {index + 1}: </span>
+                    {step.title}
+                  </div>
+                  <div className="text-sm text-muted-foreground [&_strong]:font-medium [&_strong]:text-foreground">
+                    {step.text}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+          {note && <Banner tone="gray">{note}</Banner>}
+        </div>
+      </Modal>
+    </>
+  );
+}
+
+// ---------------- Segurança ----------------
+// Sem o bloco "Sessões ativas" desde 12/12/2026, a pedido do dono.
+function SecurityTab() {
+  const [pw, setPw] = useState(false);
+  return (
+    // Dois blocos por linha (12/12/2026), com a mesma altura na linha; no celular, um embaixo do outro.
+    <div className="grid gap-6 md:grid-cols-2">
+      <Card
+        title="Senha"
+        icon={<Icon name="key" />}
+        meta="Ao alterar a senha, as demais sessões são encerradas."
+        className="h-full"
+      >
         <Button variant="outline" onClick={() => setPw(true)}>
           Alterar senha atual
         </Button>
       </Card>
-      <GoogleLinkCard />
-      <AppleLinkCard />
-      <Card
-        title="Sessões ativas"
-        action={
-          others.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              icon={<Icon name="sign-out" />}
-              onClick={async () => {
-                if (
-                  await confirm({
-                    title: 'Encerrar outras sessões',
-                    message: `Encerrar ${plural(others.length, 'sessão', 'sessões')} em outros dispositivos?`,
-                    confirmLabel: 'Encerrar',
-                    danger: true,
-                  })
-                )
-                  revoke.mutate(others.map((x) => x.id));
-              }}
-            >
-              Encerrar outras sessões
-            </Button>
-          )
-        }
-      >
-        {q.isError ? (
-          <ErrorCard error={q.error} onRetry={() => q.refetch()} />
-        ) : q.isLoading ? (
-          <Skeleton count={2} height={40} />
-        ) : (
-          <div className="flex flex-col">
-            {(q.data ?? []).map((x) => (
-              <div
-                key={x.id}
-                className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 last:border-b-0"
-              >
-                <div className="row">
-                  <Icon name="desktop" size="md" className="text-muted-foreground" />
-                  {/* `flex-1 min-w-0`: no celular o texto quebra ao lado do ícone, em vez de descer inteiro para baixo dele. */}
-                  <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                    <div>
-                      {describeUserAgent(x.userAgent)}{' '}
-                      {x.current && <Badge tone="success">Sessão atual</Badge>}
-                    </div>
-                    <div className="text-sm text-muted-foreground">
-                      {x.ip ?? 'IP desconhecido'} · último acesso {relative(x.lastSeenAt)} · iniciada em{' '}
-                      {dateTime(x.createdAt)}
-                    </div>
-                  </div>
-                </div>
-                {!x.current && (
-                  <Button variant="link" size="sm" onClick={() => revoke.mutate([x.id])}>
-                    Encerrar
-                  </Button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+      <GoogleLinkCard className="h-full" />
+      <AppleLinkCard className="h-full" />
       {pw && <PasswordModal onClose={() => setPw(false)} />}
-    </>
+    </div>
   );
 }
