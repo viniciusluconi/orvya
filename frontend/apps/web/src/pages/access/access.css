@@ -18,11 +18,15 @@
   min-width: 0;
   min-height: 100svh;
 }
-/* Com o painel do produto: o formulário à esquerda e o painel à direita, só no computador. */
+/* Com o painel do produto: o formulário à esquerda e o painel à direita, colado nas bordas, só no computador. Sem a
+   reserva da barra de rolagem (global.css), que deixaria uma faixa branca à direita do painel. */
 @media (min-width: 64rem) {
   .access-page[data-showcase] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 46%);
+  }
+  html:has(.access-page[data-showcase]) {
+    scrollbar-gutter: auto;
   }
 }
 
@@ -747,7 +751,6 @@
     top: 0;
     display: flex;
     height: 100svh;
-    padding: 0.75rem 0.75rem 0.75rem 0;
   }
 }
 .access-showcase-inner {
@@ -761,7 +764,6 @@
   min-width: 0;
   padding: clamp(2.5rem, 5vw, 4.5rem) 0;
   overflow: hidden;
-  border-radius: 1.25rem;
 }
 /* Grão por cima dos degradês, para o fundo não parecer chapado. */
 .access-showcase-inner::after {
