@@ -1,10 +1,13 @@
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { Button, Logo, Spinner } from '@orvya/ui';
+import { useQuery } from '@tanstack/react-query';
+import { Button, Icon, Logo, Spinner } from '@orvya/ui';
 import { Check, ChevronRight } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
+import { api } from '@/lib/api';
 import { siteUrl } from '@/lib/siteLinks';
+import { AccessShowcase, type AccessShowcaseKind } from './AccessShowcase';
 import './access.css';
 
 /**
@@ -19,6 +22,7 @@ export function AccessPage({
   size = 'base',
   brand = 'site',
   headerEnd,
+  showcase,
 }: {
   children: ReactNode;
   aside?: ReactNode;
@@ -26,20 +30,25 @@ export function AccessPage({
   brand?: AccessBrandTarget;
   /** Ação no canto direito do topo (o "Pular" da configuração inicial). */
   headerEnd?: ReactNode;
+  /** Painel do produto à direita, no computador (login e senha, ou cadastro). */
+  showcase?: AccessShowcaseKind;
 }) {
   return (
-    <div className="access-page">
-      <a className="skip-link" href="#conteudo">
-        Pular para o conteúdo
-      </a>
-      <AccessHeader brand={brand} end={headerEnd} />
-      <main id="conteudo" tabIndex={-1} className="access-main">
-        <div className="access-column" data-size={size}>
-          {children}
-          {aside && <p className="access-aside">{aside}</p>}
-        </div>
-      </main>
-      <AccessFooter />
+    <div className="access-page" data-showcase={showcase ? '' : undefined}>
+      <div className="access-shell">
+        <a className="skip-link" href="#conteudo">
+          Pular para o conteúdo
+        </a>
+        <AccessHeader brand={brand} end={headerEnd} />
+        <main id="conteudo" tabIndex={-1} className="access-main">
+          <div className="access-column" data-size={size}>
+            {children}
+            {aside && <p className="access-aside">{aside}</p>}
+          </div>
+        </main>
+        <AccessFooter />
+      </div>
+      {showcase && <AccessShowcase kind={showcase} />}
     </div>
   );
 }
@@ -77,11 +86,14 @@ export function AccessBrand({ to }: { to: AccessBrandTarget }) {
   );
 }
 
-/** Rodapé discreto: os documentos legais e a ajuda, em outra aba. */
+/** Rodapé discreto: a situação dos tribunais, os documentos legais e a ajuda, em outra aba. */
 export function AccessFooter() {
   return (
     <footer className="access-footer">
-      <span>© {new Date().getFullYear()} Orvya</span>
+      <span className="access-footer-start">
+        <span>© {new Date().getFullYear()} Orvya</span>
+        <AccessStatus />
+      </span>
       <nav aria-label="Links do Orvya">
         <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">
           Termos de Uso
@@ -94,6 +106,47 @@ export function AccessFooter() {
         </a>
       </nav>
     </footer>
+  );
+}
+
+type PublicStatus = { overall: 'OPERATIONAL' | 'UNSTABLE' | 'DOWN' };
+
+/**
+ * Situação dos tribunais (a mesma fonte de status.orvya.net), com o ponto verde quando todos funcionam e âmbar quando
+ * algum oscila ou está fora do ar, como o "All systems operational" do Vercel e do Linear. Sem resposta, não aparece.
+ */
+function AccessStatus() {
+  const status = useQuery({
+    queryKey: ['public', 'status', 'overall'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<PublicStatus>('/public/status', undefined, { signal }),
+    select: (data) => data.overall,
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+  if (!status.data) return null;
+  const ok = status.data === 'OPERATIONAL';
+  return (
+    <a
+      className="access-status"
+      data-ok={ok || undefined}
+      href="https://status.orvya.net/"
+      target="_blank"
+      rel="noreferrer"
+    >
+      <span className="access-status-dot" aria-hidden />
+      {ok ? 'Todos os tribunais funcionando' : 'Instabilidade em alguns tribunais'}
+    </a>
+  );
+}
+
+/** Linha de confiança abaixo do formulário: a conexão e o cuidado com os dados, como o login da Stripe. */
+export function AccessTrust() {
+  return (
+    <p className="access-trust">
+      <Icon name="lock" aria-hidden />
+      Conexão criptografada · Dados conforme a LGPD
+    </p>
   );
 }
 

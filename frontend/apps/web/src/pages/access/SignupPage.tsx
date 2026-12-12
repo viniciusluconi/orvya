@@ -317,7 +317,7 @@ function PasswordStep({
   onSend: () => void;
 }) {
   return (
-    <AccessPage brand="login" size="wide" aside={signInAside}>
+    <AccessPage brand="login" showcase="signup" size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Última etapa: a sua senha">
           Escolha a senha que você vai usar para entrar no Orvya.
@@ -429,7 +429,7 @@ function IdentityStep({
     onNext();
   };
   return (
-    <AccessPage brand="login" size="wide" aside={signInAside}>
+    <AccessPage brand="login" showcase="signup" size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Comece a usar o Orvya">
           {offerLine(offer)}
@@ -533,7 +533,7 @@ function VolumeStep({
   problem?: string;
 }) {
   return (
-    <AccessPage brand="login" size="wide" aside={signInAside}>
+    <AccessPage brand="login" showcase="signup" size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Qual é o tamanho da sua carteira de processos?">
           Com essa resposta, conhecemos melhor o seu escritório.
@@ -592,7 +592,7 @@ const PhoneField = forwardRef<
 /** E-mail de uma conta que já existe: entrar, recuperar a senha ou usar outro e-mail. */
 function ExistingAccount({ email, onOtherEmail }: { email: string; onOtherEmail: () => void }) {
   return (
-    <AccessPage brand="login" size="wide">
+    <AccessPage brand="login" showcase="signup" size="wide">
       <AccessCard labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Esse e-mail já tem conta no Orvya">
           Encontramos uma conta com <strong className="text-foreground">{email}</strong>. Entre para continuar
@@ -711,7 +711,7 @@ function ConfirmEmailStep({
   };
 
   return (
-    <AccessPage brand="login" size="wide">
+    <AccessPage brand="login" showcase="signup" size="wide">
       <AccessCard progress={{ step: 5, total: 5, label: 'Andamento do cadastro' }} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Confirme o seu e-mail">
           Mandamos um código de 6 dígitos para <strong className="text-foreground">{pending.email}</strong>.
@@ -845,7 +845,7 @@ function ProviderSignup({
 
   if (info.isPending)
     return (
-      <AccessPage brand="login">
+      <AccessPage brand="login" showcase="signup">
         <AccessCard>
           <Spinner label={texts.loading} />
         </AccessCard>
@@ -853,7 +853,7 @@ function ProviderSignup({
     );
   if (info.isError) {
     return (
-      <AccessPage brand="login" aside={signInAside}>
+      <AccessPage brand="login" showcase="signup" aside={signInAside}>
         <AccessCard>
           <ErrorCard title={texts.failed} error={info.error} onRetry={() => void info.refetch()} />
           <Button asChild size="lg" variant="outline" block>
@@ -955,7 +955,7 @@ function ProviderIdentityStep({
   const texts = PROVIDERS[provider];
   const phoneInput = useRef<HTMLInputElement>(null);
   return (
-    <AccessPage brand="login" size="wide" aside={signInAside}>
+    <AccessPage brand="login" showcase="signup" size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Comece a usar o Orvya">
           Você está usando a {texts.account} <strong className="text-foreground">{email}</strong>.
@@ -1022,7 +1022,7 @@ function ProviderIdentityStep({
 /** Cadastro desligado no Super Admin. */
 function SignupClosed() {
   return (
-    <AccessPage brand="login" aside={signInAside}>
+    <AccessPage brand="login" showcase="signup" aside={signInAside}>
       <AccessCard labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Cadastro indisponível no momento" />
         <Banner tone="warning">

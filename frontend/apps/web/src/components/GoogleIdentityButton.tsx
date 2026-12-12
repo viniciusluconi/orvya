@@ -12,6 +12,7 @@ import {
   type GoogleCredentialResponse,
 } from '@/lib/googleIdentity';
 import { googleErrorMessage } from './GoogleSignIn';
+import { rememberLastLogin } from '@/pages/access/lastLogin';
 
 /**
  * Entrar com o Google no login: o botão renderizado pelo Google ("Continuar com o Google") e o One Tap, configurados como
@@ -92,6 +93,7 @@ export function GoogleIdentityButton({
         if (code) throw new Error(googleErrorMessage(code));
         clearGoogleSignedOut();
         await actions.current.refresh();
+        if (active && !signupRef.current && !redirectTo.startsWith('/signup')) rememberLastLogin('google');
         if (active)
           actions.current.navigate(
             signupRef.current

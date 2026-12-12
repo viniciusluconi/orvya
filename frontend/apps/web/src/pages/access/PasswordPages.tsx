@@ -163,7 +163,7 @@ function EmailStep({ initial, onReceived }: { initial: string; onReceived: (valu
     }
   };
   return (
-    <AccessPage brand="login" aside={loginAside}>
+    <AccessPage brand="login" showcase="login" aside={loginAside}>
       <AccessCard
         progress={{ step: 1, total: 3, label: 'Andamento da recuperação' }}
         labelledBy="reset-title"
@@ -242,7 +242,7 @@ function CodeStep({
     }
   };
   return (
-    <AccessPage brand="login" aside={loginAside}>
+    <AccessPage brand="login" showcase="login" aside={loginAside}>
       <AccessCard
         progress={{ step: 2, total: 3, label: 'Andamento da recuperação' }}
         labelledBy="reset-title"
@@ -352,7 +352,7 @@ function NewPasswordStep({
     }
   };
   return (
-    <AccessPage brand="login" aside={loginAside}>
+    <AccessPage brand="login" showcase="login" aside={loginAside}>
       <AccessCard
         progress={{ step: 3, total: 3, label: 'Andamento da recuperação' }}
         labelledBy="reset-title"
@@ -417,7 +417,7 @@ export function ResetPasswordPage() {
     }
   };
   return (
-    <AccessPage brand="login" aside={loginAside}>
+    <AccessPage brand="login" showcase="login" aside={loginAside}>
       <AccessCard labelledBy="reset-title">
         <AccessHeading id="reset-title" title="Criar nova senha">
           Depois de salvar, você entra com a senha nova em qualquer aparelho.

@@ -105,7 +105,11 @@ export default function SignupScreensPage() {
               <strong className="font-medium">{current.label}</strong>
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex gap-0.5 rounded-md bg-muted p-0.5" role="group" aria-label="Tamanho da tela">
+              <div
+                className="flex gap-0.5 rounded-md bg-muted p-0.5"
+                role="group"
+                aria-label="Tamanho da tela"
+              >
                 {(
                   [
                     ['desktop', 'Computador'],
