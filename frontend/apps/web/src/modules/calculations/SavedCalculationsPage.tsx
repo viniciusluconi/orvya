@@ -134,6 +134,7 @@ export default function SavedCalculationsPage() {
     {
       key: 'type',
       header: 'Calculadora',
+      width: COLUMN_WIDTH.code,
       render: (r) => <Badge tone={TYPE_TONE[r.type]}>{TYPE_LABEL[r.type] ?? r.typeLabel}</Badge>,
     },
     {
@@ -158,6 +159,7 @@ export default function SavedCalculationsPage() {
     {
       key: 'summary',
       header: 'Resultado',
+      width: COLUMN_WIDTH.money,
       align: 'right',
       render: (r) =>
         r.summaryLabel ? (

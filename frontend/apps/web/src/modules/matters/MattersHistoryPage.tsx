@@ -3,7 +3,7 @@ import { SearchField } from '@orvya/ui';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
-import { Card, Chip, EmptyState, PageHeader, Pagination, Segmented, Skeleton } from '@orvya/ui';
+import { Chip, EmptyState, PageHeader, Pagination, Segmented, Skeleton } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { MovementList, useMovementActions } from './MatterHistoryTab';
 import { useQuickAdd } from '@/app/quickAdd';
@@ -80,7 +80,8 @@ export default function MattersHistoryPage() {
           )}
         </div>
       )}
-      <Card>
+      {/* Sem quadro (Card) em volta: a lista tem a própria borda, como em Contatos e Processos. */}
+      <div>
         {query.isError ? (
           <ErrorCard error={query.error} onRetry={() => query.refetch()} />
         ) : query.isLoading ? (
@@ -119,7 +120,7 @@ export default function MattersHistoryPage() {
           />
         )}
         <Pagination {...pagination} />
-      </Card>
+      </div>
       {actions.modal}
       {adding && <MovementModal onClose={() => setAdding(false)} onSaved={refresh} />}
     </>

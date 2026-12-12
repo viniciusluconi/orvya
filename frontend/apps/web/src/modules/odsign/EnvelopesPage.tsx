@@ -396,10 +396,15 @@ export default function EnvelopesPage() {
               key: 'subject',
               header: 'Nome',
               sortable: true,
-              width: COLUMN_WIDTH.primary,
               render: (e) => <EnvelopeName e={e} />,
             },
-            { key: 'status', header: 'Estado', sortable: true, render: (e) => <StatusCell e={e} /> },
+            {
+              key: 'status',
+              header: 'Estado',
+              sortable: true,
+              width: COLUMN_WIDTH.status,
+              render: (e) => <StatusCell e={e} />,
+            },
             // Nos excluídos, a data (e a ordem) é a da exclusão.
             deleted
               ? {

@@ -251,6 +251,7 @@ export default function IndicesPage() {
     {
       key: 'coverage',
       header: 'Cobertura',
+      width: 208,
       render: (i) =>
         i.coveredThrough ? (
           <span className="whitespace-nowrap">
@@ -272,6 +273,7 @@ export default function IndicesPage() {
     {
       key: 'last',
       header: 'Última execução',
+      width: COLUMN_WIDTH.dateTime,
       render: (i) =>
         i.lastJob ? (
           <span className="block">

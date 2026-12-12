@@ -18,10 +18,8 @@ import {
   EntityIcon,
   FilterButton,
   FilterChips,
-  IconButton,
   PageHeader,
   Pagination,
-  Sub,
   Table,
   TableCount,
   useConfirm,
@@ -69,17 +67,19 @@ const FILTERS: FilterGroup[] = [
   { key: 'notificationType', title: 'Tipo de notificação', options: NOTIF_TYPE_OPTS },
 ];
 type FilterValues = Record<'isClient' | 'notifications' | 'notificationType', string>;
-/** Número na linha de cima e o tipo embaixo, para caber na coluna sem partir o número. */
+/** Só o número, numa linha: o tipo (celular, fixo…) fica na dica, para a linha da lista não crescer. */
 const PhoneCell = ({ phone }: { phone?: Phone }) =>
   phone ? (
-    <>
+    <span
+      className="whitespace-nowrap"
+      title={
+        phone.type
+          ? (CONTACT_PHONE_TYPE_LABEL[phone.type as keyof typeof CONTACT_PHONE_TYPE_LABEL] ?? phone.type)
+          : undefined
+      }
+    >
       {phone.number}
-      {phone.type && (
-        <Sub>
-          {CONTACT_PHONE_TYPE_LABEL[phone.type as keyof typeof CONTACT_PHONE_TYPE_LABEL] ?? phone.type}
-        </Sub>
-      )}
-    </>
+    </span>
   ) : (
     <>—</>
   );
@@ -154,16 +154,6 @@ export default function ContactsListPage() {
   const totalAll = data?.totalAll ?? 0;
   const hasFilters = !!(dq || isClient || notifications || notificationType);
 
-  const del = useMutation({
-    mutationFn: (id: string) => api.del(`/contacts/${id}`),
-    onMutate: () => toast.loading('Excluindo contato…'),
-    onSuccess: (_r, _v, id) => {
-      toast.success('O contato foi excluído.', { id });
-      qc.invalidateQueries({ queryKey: ['contacts'] });
-    },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
-
   const batch = useMutation({
     mutationFn: async (action: ContactBatchInput['action']) => {
       if (perms.readOnly) throw new Error('Escritório em modo somente leitura.');
@@ -219,18 +209,6 @@ export default function ContactsListPage() {
     },
     onError: (error, _a, id) => toast.error(errorMessage(error), { id }),
   });
-
-  const remove = async (c: ContactListItem) => {
-    if (
-      await confirm({
-        title: 'Excluir contato',
-        message: `Confirma a exclusão do contato ${c.name}? Contatos vinculados a processos ativos não podem ser excluídos.`,
-        confirmLabel: 'Excluir',
-        danger: true,
-      })
-    )
-      del.mutate(c.id);
-  };
 
   return (
     <>
@@ -415,9 +393,10 @@ export default function ContactsListPage() {
               key: 'name',
               header: 'Nome',
               render: (r) => (
-                <div>
-                  <div className="font-medium text-foreground">{r.name}</div>
-                  {r.nickname && <Sub>{r.nickname}</Sub>}
+                // Nome e apelido na mesma linha, para a lista ficar compacta.
+                <div className="flex min-w-0 items-baseline gap-2">
+                  <span className="truncate font-medium text-foreground">{r.name}</span>
+                  {r.nickname && <span className="truncate text-sm text-muted-foreground">{r.nickname}</span>}
                 </div>
               ),
             },
@@ -429,6 +408,7 @@ export default function ContactsListPage() {
             },
             {
               key: 'email',
+              width: '26%',
               header: 'Email',
               // Sem quebra no meio do endereço (a célula da tabela quebra em qualquer ponto): trunca com
               // reticências e o endereço completo fica na dica, para ler e conferir sem abrir o contato.
@@ -444,36 +424,6 @@ export default function ContactsListPage() {
               },
             },
           ]}
-          actions={(r) => (
-            <>
-              <IconButton
-                label={r.notificationsCount ? `Notificações (${r.notificationsCount})` : 'Notificações'}
-                variant="ghost"
-                onClick={() => navigate(`/app/contacts/${r.id}/notifications`)}
-                size="icon-sm"
-              >
-                <Icon name="bell" className={r.notificationsCount ? 'text-primary-text' : undefined} />
-              </IconButton>
-              <IconButton
-                disabled={perms.readOnly || !r.canEdit}
-                label="Editar"
-                variant="ghost"
-                onClick={() => navigate(`/app/contacts/${r.id}/edit`)}
-                size="icon-sm"
-              >
-                <Icon name="edit" />
-              </IconButton>
-              <IconButton
-                disabled={perms.readOnly || !r.canDelete}
-                label="Excluir"
-                variant="ghost"
-                onClick={() => remove(r)}
-                size="icon-sm"
-              >
-                <Icon name="trash-alt" />
-              </IconButton>
-            </>
-          )}
           empty={<EmptyState compact filtered title="Nenhum contato encontrado" />}
         />
       )}

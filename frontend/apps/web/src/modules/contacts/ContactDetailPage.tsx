@@ -585,7 +585,6 @@ function MattersTab({ id, onAdd }: { id: string; onAdd: () => void }) {
           {
             key: 'title',
             header: 'Título',
-            width: COLUMN_WIDTH.primary,
             render: (r) => (
               <div>
                 <div className="font-medium text-foreground">{r.title}</div>
@@ -599,7 +598,12 @@ function MattersTab({ id, onAdd }: { id: string; onAdd: () => void }) {
             width: COLUMN_WIDTH.short,
             render: (r) => MATTER_TYPE_LABEL[r.type],
           },
-          { key: 'part', header: 'Participação', render: (r) => (r.isClient ? 'Cliente' : 'Envolvido') },
+          {
+            key: 'part',
+            width: COLUMN_WIDTH.short,
+            header: 'Participação',
+            render: (r) => (r.isClient ? 'Cliente' : 'Envolvido'),
+          },
           {
             key: 'resp',
             header: 'Responsável',
@@ -762,7 +766,7 @@ function HonorariesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onA
           {
             key: 'status',
             header: 'Status',
-            width: COLUMN_WIDTH.status,
+            width: 112,
             render: (r) => statusBadge(r.status),
           },
           {
@@ -773,6 +777,7 @@ function HonorariesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onA
           },
           {
             key: 'desc',
+            width: '18%',
             header: 'Descrição',
             render: (r) => <span className="font-medium">{r.description}</span>,
           },
@@ -780,7 +785,7 @@ function HonorariesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onA
           {
             key: 'resp',
             header: 'Responsável',
-            width: COLUMN_WIDTH.person,
+            width: 152,
             render: (r) => r.responsibleName ?? '—',
           },
           {

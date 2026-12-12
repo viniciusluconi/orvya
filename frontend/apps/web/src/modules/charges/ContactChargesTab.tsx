@@ -54,7 +54,6 @@ export function ContactChargesTab({ contactId }: { contactId: string }) {
           {
             key: 'description',
             header: 'Descrição',
-            width: COLUMN_WIDTH.primary,
             render: (r) => (
               <>
                 <span className="font-medium">{r.description || r.billingTypeLabel}</span>

@@ -17,6 +17,7 @@ import {
   type Column,
   type FilterGroup,
   type MenuItem,
+  COLUMN_WIDTH,
 } from '@orvya/ui';
 import { PLATFORM_ROLE_LABEL } from '@orvya/shared';
 import { api } from '@/lib/api';
@@ -112,6 +113,7 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
     },
     {
       key: 'tenants',
+      width: COLUMN_WIDTH.person,
       header: 'Escritórios',
       render: (row) =>
         row.tenants.length === 0 ? (
@@ -140,6 +142,7 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
     {
       key: 'role',
       header: 'Acesso ao painel',
+      width: COLUMN_WIDTH.short,
       hideBelow: 'lg',
       render: (row) =>
         row.platformRole === 'NONE' ? (
@@ -148,10 +151,16 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
           <Badge tone="info">{PLATFORM_ROLE_LABEL[row.platformRole] ?? row.platformRole}</Badge>
         ),
     },
-    { key: 'status', header: 'Situação', render: (row) => <UserStatusBadge u={row} /> },
+    {
+      key: 'status',
+      header: 'Situação',
+      width: COLUMN_WIDTH.status,
+      render: (row) => <UserStatusBadge u={row} />,
+    },
     {
       key: 'lastLoginAt',
       header: 'Último acesso',
+      width: COLUMN_WIDTH.dateTime,
       sortKey: 'lastLoginAt',
       render: (row) => (
         <span className="whitespace-nowrap text-muted-foreground">
@@ -162,6 +171,7 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
     {
       key: 'createdAt',
       header: 'Criado em',
+      width: COLUMN_WIDTH.date,
       sortKey: 'createdAt',
       hideBelow: 'xl',
       render: (row) => <span className="whitespace-nowrap">{date(row.createdAt)}</span>,

@@ -147,7 +147,7 @@ export function DunningTab() {
                 </span>
               ),
             },
-            { key: 'plan', header: 'Plano', width: COLUMN_WIDTH.short, render: (r) => r.plan?.code ?? '—' },
+            { key: 'plan', header: 'Plano', width: 128, render: (r) => r.plan?.code ?? '—' },
             {
               key: 'value',
               header: 'Valor vencido',
@@ -158,11 +158,16 @@ export function DunningTab() {
             {
               key: 'oldest',
               header: 'Fatura mais antiga',
-              width: COLUMN_WIDTH.code,
+              width: 176,
               render: (r) => (r.oldestDueDate ? `${date(r.oldestDueDate)} (${r.daysOverdue} dias)` : '—'),
             },
-            { key: 'stage', header: 'Etapa da cobrança', render: (r) => STAGES[r.stage] ?? r.stageLabel },
-            { key: 'next', header: 'Próxima ação', render: (r) => r.nextAction ?? '—' },
+            {
+              key: 'stage',
+              header: 'Etapa',
+              width: COLUMN_WIDTH.status,
+              render: (r) => STAGES[r.stage] ?? r.stageLabel,
+            },
+            { key: 'next', width: 160, header: 'Próxima ação', render: (r) => r.nextAction ?? '—' },
             {
               key: 'paused',
               header: 'Pausada até',

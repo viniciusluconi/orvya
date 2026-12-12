@@ -140,7 +140,6 @@ export default function ConsultationsListPage() {
     {
       key: 'subject',
       header: 'Assunto',
-      width: COLUMN_WIDTH.primary,
       render: (c) => (
         <span className={titleCell}>
           <strong>{c.subject}</strong>
@@ -151,7 +150,12 @@ export default function ConsultationsListPage() {
         </span>
       ),
     },
-    { key: 'clients', header: 'Clientes', render: (c) => c.clients.map((x) => x.name).join(', ') },
+    {
+      key: 'clients',
+      width: '21%',
+      header: 'Clientes',
+      render: (c) => c.clients.map((x) => x.name).join(', '),
+    },
     {
       key: 'last',
       header: 'Último registro',

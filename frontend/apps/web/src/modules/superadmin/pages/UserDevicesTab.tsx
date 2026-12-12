@@ -155,13 +155,19 @@ export function UserDevicesTab({ userId, canManage }: { userId: string; canManag
     {
       key: 'env',
       header: 'Ambiente',
+      width: COLUMN_WIDTH.short,
       render: (r) => (
         <Badge tone={r.environment === 'production' ? 'info' : 'caution'}>
           {r.environment === 'production' ? 'Produção' : 'Sandbox'}
         </Badge>
       ),
     },
-    { key: 'seen', header: 'Último uso', render: (r) => dateTime(r.lastSeenAt) },
+    {
+      key: 'seen',
+      header: 'Último uso',
+      width: COLUMN_WIDTH.dateTime,
+      render: (r) => dateTime(r.lastSeenAt),
+    },
     {
       key: 'session',
       header: 'Sessão',

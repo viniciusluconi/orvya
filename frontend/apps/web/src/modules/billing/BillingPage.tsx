@@ -224,7 +224,7 @@ function HonorariesTab({ summary }: { summary?: BillingSummary }) {
     {
       key: 'status',
       header: 'Status',
-      width: COLUMN_WIDTH.status,
+      width: 112,
       render: (h) => (
         <Badge tone={STATUS_TONE[h.status] ?? 'neutral'}>{HONORARY_STATUS_LABEL[h.status] ?? h.status}</Badge>
       ),
@@ -232,6 +232,7 @@ function HonorariesTab({ summary }: { summary?: BillingSummary }) {
     { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (h) => date(h.dueDate) || '—' },
     {
       key: 'desc',
+      width: '18%',
       header: 'Descrição',
       render: (h) => (
         <>
@@ -256,7 +257,7 @@ function HonorariesTab({ summary }: { summary?: BillingSummary }) {
     {
       key: 'resp',
       header: 'Responsável',
-      width: COLUMN_WIDTH.person,
+      width: 152,
       render: (h) => members.name(h.responsibleId),
     },
     {
@@ -458,7 +459,7 @@ function ExpensesTab({ summary }: { summary?: BillingSummary }) {
           {
             key: 'status',
             header: 'Status',
-            width: COLUMN_WIDTH.status,
+            width: 112,
             render: (e) => (
               <Badge tone={STATUS_TONE[e.status] ?? 'neutral'}>
                 {EXPENSE_STATUS_LABEL[e.status] ?? e.status}
@@ -468,6 +469,7 @@ function ExpensesTab({ summary }: { summary?: BillingSummary }) {
           { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (e) => date(e.date) },
           {
             key: 'desc',
+            width: '18%',
             header: 'Descrição',
             render: (e) => (
               <span className="row" style={{ gap: 'var(--space-2)' }}>
@@ -498,7 +500,7 @@ function ExpensesTab({ summary }: { summary?: BillingSummary }) {
           {
             key: 'resp',
             header: 'Responsável',
-            width: COLUMN_WIDTH.person,
+            width: 152,
             render: (e) => members.name(e.responsibleId),
           },
           {

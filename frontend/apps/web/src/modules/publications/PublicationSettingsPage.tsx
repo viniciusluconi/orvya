@@ -140,6 +140,7 @@ export default function PublicationSettingsPage() {
                 },
                 {
                   key: 'scope',
+                  width: '17%',
                   header: 'Abrangência',
                   render: (r) =>
                     `${PUBLICATION_SCOPE_LABEL[r.scope]}${r.states.length ? `: ${r.states.join(', ')}` : ''}`,
@@ -147,7 +148,7 @@ export default function PublicationSettingsPage() {
                 {
                   key: 'rec',
                   header: 'Quem recebe',
-                  width: COLUMN_WIDTH.person,
+                  width: '17%',
                   render: (r) => r.recipientIds.map((id) => name(id)).join(', '),
                 },
                 {

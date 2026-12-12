@@ -94,8 +94,9 @@ const MAX_ITEMS = 480;
 /** Opções de cada grupo de campos, abaixo deles. */
 const checks = 'flex flex-wrap items-center gap-x-6 gap-y-3';
 /** Parcela em cartão no celular: duas colunas, com o tipo subindo para o lado dos juros (`dense`). */
+/** Linha da parcela: sem o fundo de hover/foco das listas, porque é um formulário e não uma linha clicável. */
 const itemCard =
-  'max-md:grid max-md:grid-flow-row-dense max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-2 max-md:rounded-md max-md:border! max-md:border-border max-md:p-3';
+  'hover:bg-transparent focus-within:bg-transparent has-aria-expanded:bg-transparent max-md:grid max-md:grid-flow-row-dense max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-2 max-md:rounded-md max-md:border! max-md:border-border max-md:p-3';
 /** Campo da parcela no cartão, com o nome da coluna como rótulo visível acima. */
 const itemCell =
   'max-md:block max-md:min-w-0 max-md:p-0! max-md:whitespace-normal max-md:before:mb-1 max-md:before:block max-md:before:text-xs max-md:before:font-semibold max-md:before:text-muted-foreground max-md:before:content-[attr(data-label)]';

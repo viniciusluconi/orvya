@@ -43,7 +43,12 @@ export function IntegrationsTab({ id }: { id: string }) {
     );
   const cols: Column<IntegrationRow>[] = [
     { key: 'name', header: 'Conta', render: (r) => <span className="font-medium">{r.name}</span> },
-    { key: 'provider', header: 'Provedor', render: (r) => CHARGE_PROVIDER_LABEL[r.provider] ?? r.provider },
+    {
+      key: 'provider',
+      width: COLUMN_WIDTH.short,
+      header: 'Provedor',
+      render: (r) => CHARGE_PROVIDER_LABEL[r.provider] ?? r.provider,
+    },
     {
       key: 'env',
       header: 'Ambiente',

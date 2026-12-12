@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Badge,
-  Card,
   EmptyState,
   Field,
   FormModal,
@@ -77,7 +76,8 @@ export default function HolidaysTab() {
   const rows = q.data ?? [];
   return (
     <>
-      <Card>
+      {/* Sem quadro (Card) em volta: barra e lista soltas na página, como em Contatos e Processos. */}
+      <>
         <div className="page-toolbar mb-4">
           <Select
             aria-label="Ano"
@@ -102,7 +102,6 @@ export default function HolidaysTab() {
             {
               key: 'name',
               header: 'Feriado',
-              width: COLUMN_WIDTH.primary,
               render: (r) => <span className="font-medium">{r.name}</span>,
             },
             {
@@ -113,7 +112,12 @@ export default function HolidaysTab() {
                 <Badge tone={r.isNational ? 'neutral' : 'info'}>{SCOPE_LABEL[r.scope] ?? r.scope}</Badge>
               ),
             },
-            { key: 'place', header: 'Local', render: (r) => [r.city, r.uf].filter(Boolean).join('/') || '—' },
+            {
+              key: 'place',
+              width: 160,
+              header: 'Local',
+              render: (r) => [r.city, r.uf].filter(Boolean).join('/') || '—',
+            },
           ]}
           actions={(r) =>
             r.isNational ? null : (
@@ -139,7 +143,7 @@ export default function HolidaysTab() {
           }
           empty={<EmptyState compact illustration="calendar" title="Nenhum feriado neste ano" />}
         />
-      </Card>
+      </>
       {adding && (
         <HolidayModal
           place={place}

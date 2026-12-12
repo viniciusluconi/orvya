@@ -15,6 +15,7 @@ import {
   TextInput,
   useConfirm,
   useToast,
+  COLUMN_WIDTH,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
@@ -353,10 +354,17 @@ function SectionsTable({ rows, onOpen }: { rows: SectionRow[]; onOpen?: (r: Sect
         {
           key: 'verify',
           header: '"(verificar)"',
+          width: COLUMN_WIDTH.number,
           align: 'right',
           render: (r) => (r.verifyCount > 0 ? <Badge tone="warning">{r.verifyCount}</Badge> : '—'),
         },
-        { key: 'tokens', header: 'Tokens', align: 'right', render: (r) => num(r.tokens) },
+        {
+          key: 'tokens',
+          header: 'Tokens',
+          width: COLUMN_WIDTH.number,
+          align: 'right',
+          render: (r) => num(r.tokens),
+        },
       ]}
     />
   );
@@ -409,10 +417,28 @@ function VersionsCard({ versions, onView }: { versions: LegalVersion[]; onView: 
               </span>
             ),
           },
-          { key: 'date', header: 'Data da base', render: (v) => date(v.baseDate) },
-          { key: 'sent', header: 'Enviada em', render: (v) => dateTime(v.createdAt), hideBelow: 'md' },
-          { key: 'sections', header: 'Trechos', align: 'right', render: (v) => num(v.sectionCount) },
-          { key: 'verify', header: '"(verificar)"', align: 'right', render: (v) => num(v.verifyCount) },
+          { key: 'date', header: 'Data da base', width: COLUMN_WIDTH.date, render: (v) => date(v.baseDate) },
+          {
+            key: 'sent',
+            header: 'Enviada em',
+            width: COLUMN_WIDTH.dateTime,
+            render: (v) => dateTime(v.createdAt),
+            hideBelow: 'md',
+          },
+          {
+            key: 'sections',
+            header: 'Trechos',
+            width: COLUMN_WIDTH.number,
+            align: 'right',
+            render: (v) => num(v.sectionCount),
+          },
+          {
+            key: 'verify',
+            header: '"(verificar)"',
+            width: COLUMN_WIDTH.number,
+            align: 'right',
+            render: (v) => num(v.verifyCount),
+          },
           {
             key: 'actions',
             header: '',

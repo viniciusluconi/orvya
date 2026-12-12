@@ -536,7 +536,7 @@ export default function PlanPage() {
           <h2 id="invoice-title" className="text-lg">
             Faturas e pagamentos
           </h2>
-          <Card>
+          <div>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <Segmented
                 ariaLabel="Filtrar faturas"
@@ -640,7 +640,7 @@ export default function PlanPage() {
                 )}
               />
             )}
-          </Card>
+          </div>
         </section>
       )}
       {review && (

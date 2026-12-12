@@ -83,6 +83,7 @@ export function DocumentList({
         },
         {
           key: 'link',
+          width: '28%',
           header: 'Processo/cliente',
           render: (d) => (
             <>

@@ -17,6 +17,7 @@ import {
   useToast,
   type Column,
   type ToastId,
+  COLUMN_WIDTH,
 } from '@orvya/ui';
 import {
   PLATFORM_ACCESS_PRESETS,
@@ -172,6 +173,7 @@ export default function TeamPanel() {
     {
       key: 'last',
       header: 'Último acesso',
+      width: COLUMN_WIDTH.dateTime,
       render: (a) => (
         <span className="whitespace-nowrap">{a.lastLoginAt ? dateTime(a.lastLoginAt) : 'Nunca'}</span>
       ),
@@ -179,6 +181,7 @@ export default function TeamPanel() {
     {
       key: 'granted',
       header: 'Concedido',
+      width: COLUMN_WIDTH.dateTime,
       hideBelow: 'lg',
       render: (a) =>
         a.grantedAt ? (

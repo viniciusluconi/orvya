@@ -75,7 +75,6 @@ export function ContactSignaturesTab({ contactId }: { contactId: string }) {
           {
             key: 'subject',
             header: 'Nome',
-            width: COLUMN_WIDTH.primary,
             render: (e) => (
               <>
                 <span className="font-medium">{e.subject}</span>
@@ -83,7 +82,12 @@ export function ContactSignaturesTab({ contactId }: { contactId: string }) {
               </>
             ),
           },
-          { key: 'status', header: 'Estado', render: (e) => <StatusCell e={e} /> },
+          {
+            key: 'status',
+            header: 'Estado',
+            width: COLUMN_WIDTH.status,
+            render: (e) => <StatusCell e={e} />,
+          },
           {
             key: 'updated',
             header: 'Última alteração',

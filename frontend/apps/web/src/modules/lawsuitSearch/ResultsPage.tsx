@@ -285,6 +285,7 @@ export default function ResultsPage() {
               columns={[
                 {
                   key: 'date',
+                  width: 160,
                   header: links ? 'Monitorado desde' : 'Data',
                   render: (search) => <span className="whitespace-nowrap">{dateTime(search.createdAt)}</span>,
                 },
@@ -312,7 +313,7 @@ export default function ResultsPage() {
                 {
                   key: 'source',
                   header: 'Fonte',
-                  width: COLUMN_WIDTH.short,
+                  width: 184,
                   render: (search) => search.sourceLabel ?? '—',
                 },
                 {
@@ -326,6 +327,7 @@ export default function ResultsPage() {
                 },
                 {
                   key: 'results',
+                  width: 112,
                   header: links ? 'Cadastros vinculados' : 'Resultados',
                   render: searchResultSummary,
                 },

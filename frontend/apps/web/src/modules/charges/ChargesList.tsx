@@ -9,7 +9,6 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import {
   BulkBar,
   Button,
-  Card,
   Dropdown,
   EmptyState,
   Field,
@@ -577,7 +576,8 @@ export function ChargesList({
     setBulkReview({ mode, rows: [...candidates] });
   };
   return (
-    <Card>
+    // Sem o quadro (Card) em volta: busca, filtros e lista ficam soltos na página, como nas outras listas.
+    <>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -991,7 +991,7 @@ export function ChargesList({
           onProcessed={(id) => setSelected((current) => current.filter((item) => item !== id))}
         />
       )}
-    </Card>
+    </>
   );
 }
 

@@ -64,12 +64,12 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
 }
 
 function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
-  // Células com o respiro de 16 px das listas do Astrea.
+  // Linhas compactas em todas as listas: 8 px de respiro em cima e embaixo (eram 16 px até 12/12/2026).
   return (
     <td
       data-slot="table-cell"
       className={cn(
-        'px-[var(--size-list-cell-padding)] py-4 first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0',
+        'px-[var(--size-list-cell-padding)] py-2 first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0',
         className,
       )}
       {...props}

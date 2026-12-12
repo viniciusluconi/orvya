@@ -16,6 +16,7 @@ import {
   type Column,
   type FilterGroup,
   type MenuItem,
+  COLUMN_WIDTH,
 } from '@orvya/ui';
 import { Building2Icon } from '@orvya/ui/icons';
 import { AddButton } from '@/components/AddButton';
@@ -169,6 +170,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
     {
       key: 'owner',
       header: 'Titular',
+      width: COLUMN_WIDTH.person,
       hideBelow: 'xl',
       render: (t) =>
         t.owner ? (
@@ -183,6 +185,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
     {
       key: 'plan',
       header: 'Plano',
+      width: COLUMN_WIDTH.code,
       sortKey: 'plan',
       render: (t) =>
         t.plan ? (
@@ -198,6 +201,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
     {
       key: 'users',
       header: 'Usuários',
+      width: COLUMN_WIDTH.number,
       align: 'right',
       render: (t) => (
         <span className={t.usage.users >= t.usage.maxUsers ? 'text-destructive' : undefined}>
@@ -207,7 +211,8 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
     },
     {
       key: 'storage',
-      header: 'Armazenamento',
+      header: 'Espaço',
+      width: COLUMN_WIDTH.number,
       sortKey: 'storage',
       align: 'right',
       hideBelow: 'lg',
@@ -215,23 +220,32 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
     },
     {
       key: 'mrr',
-      header: 'Receita mensal',
+      header: 'Receita/mês',
+      width: COLUMN_WIDTH.money,
       sortKey: 'mrr',
       align: 'right',
       hideBelow: 'lg',
       render: (t) => money(t.mrr),
     },
-    { key: 'status', header: 'Situação', sortKey: 'status', render: (t) => <TenantStatusBadge t={t} /> },
+    {
+      key: 'status',
+      header: 'Situação',
+      width: COLUMN_WIDTH.status,
+      sortKey: 'status',
+      render: (t) => <TenantStatusBadge t={t} />,
+    },
     {
       key: 'nextDate',
       header: 'Fim do teste',
+      width: COLUMN_WIDTH.date,
       sortKey: 'nextDate',
       hideBelow: 'xl',
       render: (t) => <span className="whitespace-nowrap">{date(t.trialEndsAt) || '—'}</span>,
     },
     {
       key: 'createdAt',
-      header: 'Cliente desde',
+      header: 'Desde',
+      width: COLUMN_WIDTH.date,
       sortKey: 'createdAt',
       render: (t) => <span className="whitespace-nowrap">{date(t.createdAt)}</span>,
     },

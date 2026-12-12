@@ -67,7 +67,7 @@ export function MembersTab({ t }: { t: TenantDetail }) {
     {
       key: 'profile',
       header: 'Perfil',
-      width: COLUMN_WIDTH.short,
+      width: 160,
       render: (m) => PROFILE_LABEL[m.profile] ?? m.profile,
     },
     { key: 'admin', header: 'Admin', width: COLUMN_WIDTH.short, render: (m) => (m.isAdmin ? 'Sim' : 'Não') },

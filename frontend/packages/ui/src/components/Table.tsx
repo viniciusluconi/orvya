@@ -79,8 +79,8 @@ export const COLUMN_WIDTH = {
   primary: '40%',
   /** Segunda coluna de texto, quando a lista tem outras colunas de texto depois dela. */
   secondary: '24%',
-  /** dd/mm/aaaa */
-  date: 112,
+  /** dd/mm/aaaa (112 px partia a data em duas linhas em algumas fontes de peso médio; 120 desde 12/12/2026). */
+  date: 120,
   /** dd/mm/aaaa hh:mm ou tempo relativo. */
   dateTime: 152,
   /** Valores monetários (alinhados à direita). */
@@ -198,8 +198,14 @@ export const rowActionsClass =
   'pointer-coarse:pointer-events-auto pointer-coarse:translate-x-0 pointer-coarse:opacity-100 ' +
   '[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100';
 
+/**
+ * Botões só de ícone das ações da linha com 31 px no desktop (eram 38 px e esticavam as linhas de uma linha só além do
+ * padrão compacto das listas, desde 12/12/2026). Nos cartões (abaixo de 1024 px) fica o tamanho de toque.
+ */
+const compactRowButtons = 'lg:[&_button[data-size^=icon]]:size-(--control-h-sm)';
+
 /** Na tabela, as ações também ficam visíveis no modo cartão (abaixo de 1024 px). */
-const rowActions = `flex justify-end gap-0 [&_.row]:gap-0 ${rowActionsClass} max-lg:pointer-events-auto max-lg:translate-x-0 max-lg:opacity-100`;
+const rowActions = `flex justify-end gap-0 [&_.row]:gap-0 ${rowActionsClass} ${compactRowButtons} max-lg:pointer-events-auto max-lg:translate-x-0 max-lg:opacity-100`;
 
 /** Elementos interativos da linha: o clique neles (inclusive nos menus abertos a partir dela) não abre a linha. */
 const INTERACTIVE =
@@ -382,7 +388,9 @@ export function Table<T>({
               <TableHead
                 scope="col"
                 aria-label="Ações"
-                className={cn(showCardSelection && clippedHeader, rowMenu && 'w-12')}
+                // A coluna de ações encolhe até o tamanho dos botões (`w-px` numa tabela automática): a sobra de largura
+                // vai para a coluna principal, e não para um vazio à direita (desde 12/12/2026).
+                className={cn(showCardSelection && clippedHeader, 'lg:w-px', rowMenu && 'w-12')}
               />
             )}
           </TableRow>
@@ -458,7 +466,8 @@ export function Table<T>({
                         data-label={labels[i]}
                         className={cn(
                           'whitespace-normal',
-                          c.align === 'right' && 'text-right tabular-nums',
+                          // Valores e números (alinhados à direita) nunca partem a linha: "R$ 1.234,56" fica inteiro.
+                          c.align === 'right' && 'text-right tabular-nums lg:whitespace-nowrap',
                           cardCell,
                           labels[i] && cardLabel,
                           c.hideBelow && HIDE_BELOW[c.hideBelow],
@@ -493,7 +502,7 @@ export function Table<T>({
                     {trailing && (
                       <TableCell
                         className={cn(
-                          'overflow-hidden',
+                          'overflow-hidden lg:whitespace-nowrap',
                           cardCell,
                           'max-lg:justify-end',
                           rowMenu && 'lg:w-12',
@@ -504,14 +513,14 @@ export function Table<T>({
                           <div
                             className={
                               actionsVisibility === 'always'
-                                ? 'list-actions flex justify-end gap-0'
+                                ? `list-actions flex justify-end gap-0 ${compactRowButtons}`
                                 : rowActions
                             }
                           >
                             {actions(r)}
                           </div>
                         ) : (
-                          <div className="list-actions flex justify-end">
+                          <div className={`list-actions flex justify-end ${compactRowButtons}`}>
                             {rowMenu && (
                               <RowMenu items={rowMenu(r)} label={rowMenuLabel ? rowMenuLabel(r) : 'Ações'} />
                             )}

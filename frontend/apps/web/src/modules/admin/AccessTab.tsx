@@ -275,7 +275,11 @@ function UsersPane() {
             render: (r) => (
               <div>
                 {ACCESS_PROFILE_LABEL[r.profile]}
-                {extraAccess(r) && <Sub>{extraAccess(r)}</Sub>}
+                {extraAccess(r) && (
+                  <Sub>
+                    <span className="whitespace-nowrap">{extraAccess(r)}</span>
+                  </Sub>
+                )}
               </div>
             ),
           },

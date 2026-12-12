@@ -1,6 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { Badge, Button, Card, Select, Skeleton, Switch, Table, TextInput, useToast } from '@orvya/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Select,
+  Skeleton,
+  Switch,
+  Table,
+  TextInput,
+  useToast,
+  COLUMN_WIDTH,
+} from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { money } from '@/lib/format';
@@ -112,6 +123,7 @@ function RoutesCard({ q, picker }: { q: OfficesQuery; picker: ReactNode }) {
               {
                 key: 'answers',
                 header: 'Respostas',
+                width: COLUMN_WIDTH.number,
                 align: 'right',
                 render: (r) => (
                   <span>
@@ -131,6 +143,7 @@ function RoutesCard({ q, picker }: { q: OfficesQuery; picker: ReactNode }) {
               {
                 key: 'cost',
                 header: 'Custo real',
+                width: COLUMN_WIDTH.money,
                 align: 'right',
                 render: (r) => (
                   <span>
@@ -139,7 +152,13 @@ function RoutesCard({ q, picker }: { q: OfficesQuery; picker: ReactNode }) {
                   </span>
                 ),
               },
-              { key: 'credits', header: 'Créditos', align: 'right', render: (r) => formatCredits(r.credits) },
+              {
+                key: 'credits',
+                header: 'Créditos',
+                width: COLUMN_WIDTH.number,
+                align: 'right',
+                render: (r) => formatCredits(r.credits),
+              },
             ]}
           />
           <p className="px-4 py-3 text-xs text-muted-foreground">
@@ -334,6 +353,7 @@ function OfficesCard({ q, month }: { q: OfficesQuery; month: string }) {
               {
                 key: 'who',
                 header: 'Quem usa',
+                width: COLUMN_WIDTH.person,
                 render: (r) =>
                   r.members === 'ADMINS' ? (
                     'Só administradores'
@@ -346,6 +366,7 @@ function OfficesCard({ q, month }: { q: OfficesQuery; month: string }) {
               {
                 key: 'credits',
                 header: 'Créditos usados',
+                width: COLUMN_WIDTH.number,
                 align: 'right',
                 render: (r) => (
                   <span className={r.credits >= r.totalCredits ? 'text-danger' : undefined}>
@@ -359,12 +380,14 @@ function OfficesCard({ q, month }: { q: OfficesQuery; month: string }) {
               {
                 key: 'actions',
                 header: 'Respostas',
+                width: COLUMN_WIDTH.number,
                 align: 'right',
                 render: (r) => r.actions.toLocaleString('pt-BR'),
               },
               {
                 key: 'cost',
                 header: 'Custo real',
+                width: COLUMN_WIDTH.money,
                 align: 'right',
                 render: (r) => (
                   <span>

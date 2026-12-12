@@ -492,10 +492,7 @@
     line-height: 2.25rem;
   }
 
-  :root[data-shell='superadmin'] [data-slot='table-cell'] {
-    padding-top: 0.75rem;
-    padding-bottom: 0.75rem;
-  }
+  /* As células seguem o respiro compacto da célula compartilhada (8 px), como no resto do app (desde 12/12/2026). */
   @media (min-width: 1024px) {
     :root[data-shell='superadmin'] [data-slot='data-table'] > [data-slot='table-container'] {
       overflow-x: auto;

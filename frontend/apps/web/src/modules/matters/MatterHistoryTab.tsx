@@ -396,7 +396,7 @@ export function MovementList({
                 )}
                 <TableCell
                   className={cn(
-                    'hidden py-3 align-top tabular-nums @md:table-cell',
+                    'hidden align-top tabular-nums @md:table-cell',
                     canBulkDelete ? 'pl-0' : 'pl-(--movement-inset)',
                   )}
                 >
@@ -405,7 +405,7 @@ export function MovementList({
                 </TableCell>
                 <TableCell
                   className={cn(
-                    'py-3 align-top whitespace-normal [overflow-wrap:anywhere]',
+                    'align-top whitespace-normal [overflow-wrap:anywhere]',
                     !canBulkDelete && '@max-md:pl-(--movement-inset)',
                   )}
                 >
@@ -436,7 +436,7 @@ export function MovementList({
                   )}
                   {rowExtra?.(mv)}
                 </TableCell>
-                <TableCell className="hidden py-3 align-top whitespace-normal text-muted-foreground [overflow-wrap:anywhere] @2xl:table-cell">
+                <TableCell className="hidden align-top whitespace-normal text-muted-foreground [overflow-wrap:anywhere] @2xl:table-cell">
                   {by ?? '—'}
                 </TableCell>
                 {/* O respiro à direita (p-2 padrão) acomoda o deslize das ações ocultas sem estourar a largura. */}

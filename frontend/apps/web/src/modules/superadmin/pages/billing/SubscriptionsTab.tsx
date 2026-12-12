@@ -196,7 +196,7 @@ export function SubscriptionsTab() {
               ),
             },
             { key: 'plan', header: 'Plano', width: COLUMN_WIDTH.short, render: (r) => r.plan.name },
-            { key: 'cycle', header: 'Ciclo', width: COLUMN_WIDTH.short, render: (r) => cycleLabel(r.cycle) },
+            { key: 'cycle', header: 'Ciclo', width: 96, render: (r) => cycleLabel(r.cycle) },
             {
               key: 'value',
               header: 'Valor',
@@ -216,7 +216,7 @@ export function SubscriptionsTab() {
             {
               key: 'status',
               header: 'Status',
-              width: COLUMN_WIDTH.status,
+              width: 120,
               render: (r) => (
                 <StatusBadge
                   kind="subscription"
@@ -231,18 +231,20 @@ export function SubscriptionsTab() {
             },
             {
               key: 'type',
-              header: 'Forma de pagamento',
+              header: 'Forma',
               width: COLUMN_WIDTH.short,
               render: (r) => billingTypeLabel(r.billingType),
             },
             {
               key: 'period',
+              width: 216,
               header: 'Período atual',
               render: (r) =>
                 r.currentPeriodStart ? `${date(r.currentPeriodStart)} – ${date(r.currentPeriodEnd)}` : '—',
             },
             {
               key: 'pending',
+              width: 160,
               header: 'Mudança agendada',
               render: (r) =>
                 r.pendingPlan ? (

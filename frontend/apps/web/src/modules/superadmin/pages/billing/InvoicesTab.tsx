@@ -329,6 +329,7 @@ export function InvoicesTab() {
             },
             {
               key: 'desc',
+              width: COLUMN_WIDTH.secondary,
               header: 'Descrição / tipo',
               render: (r) => (
                 <div>
@@ -346,7 +347,7 @@ export function InvoicesTab() {
             {
               key: 'value',
               header: 'Valor',
-              width: COLUMN_WIDTH.money,
+              width: 160,
               align: 'right',
               render: (r) => (
                 <div>
@@ -376,7 +377,7 @@ export function InvoicesTab() {
             {
               key: 'type',
               header: 'Forma',
-              width: COLUMN_WIDTH.short,
+              width: 96,
               render: (r) => billingTypeLabel(r.billingType),
             },
             {

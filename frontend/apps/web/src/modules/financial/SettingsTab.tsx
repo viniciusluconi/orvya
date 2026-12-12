@@ -528,7 +528,6 @@ function Accounts() {
           {
             key: 'name',
             header: 'Conta',
-            width: COLUMN_WIDTH.primary,
             render: (a) => (
               <>
                 <span className="row" style={{ gap: 'var(--space-2)' }}>
@@ -548,6 +547,7 @@ function Accounts() {
           },
           {
             key: 'config',
+            width: COLUMN_WIDTH.code,
             header: 'Cobranças',
             render: (a) =>
               a.chargeEnabled ? (
@@ -579,7 +579,7 @@ function Accounts() {
           {
             key: 'balance',
             header: 'Saldo',
-            width: COLUMN_WIDTH.money,
+            width: 184,
             align: 'right',
             render: (a) => (
               <>

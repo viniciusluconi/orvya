@@ -19,6 +19,7 @@ import {
   Toolbar,
   type Column,
   type FilterGroup,
+  COLUMN_WIDTH,
 } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
@@ -157,6 +158,7 @@ export default function ActivityPage() {
     {
       key: 'when',
       header: 'Quando',
+      width: COLUMN_WIDTH.dateTime,
       render: (r) => (
         <span className="whitespace-nowrap">
           {relative(r.createdAt)}
@@ -167,6 +169,7 @@ export default function ActivityPage() {
     {
       key: 'actor',
       header: 'Quem',
+      width: COLUMN_WIDTH.person,
       render: (r) =>
         r.actor ? (
           <span className="flex items-center gap-3 lg:min-w-48">
@@ -205,6 +208,7 @@ export default function ActivityPage() {
     {
       key: 'ip',
       header: 'IP',
+      width: COLUMN_WIDTH.code,
       hideBelow: 'lg',
       render: (r) => <span className="font-mono text-xs">{r.ip ?? '—'}</span>,
     },
