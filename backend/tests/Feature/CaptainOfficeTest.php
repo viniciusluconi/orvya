@@ -462,7 +462,7 @@ class CaptainOfficeTest extends TestCase
             });
         $this->assertSame([['text', 'Vou '], ['text', 'buscar.'], ['tool', 'buscar'], ['text', "\n\nAchei "], ['text', '1 processo.']], $events);
         $this->assertSame([['buscar', ['termo' => 'Silva']]], $seen);
-        $this->assertSame(['text' => "Vou buscar.\n\nAchei 1 processo.", 'tools' => ['buscar'], 'inputTokens' => 40, 'outputTokens' => 28, 'cacheReadTokens' => 0, 'cacheWriteTokens' => 0], $r);
+        $this->assertSame(['text' => "Vou buscar.\n\nAchei 1 processo.", 'tools' => ['buscar'], 'inputTokens' => 40, 'outputTokens' => 28, 'cacheReadTokens' => 0, 'cacheWriteTokens' => 0, 'cacheWrite1hTokens' => 0], $r);
         // A segunda volta leva a resposta da ferramenta.
         $second = json_decode((string) $transport->requests[1]->getBody(), true);
         $this->assertTrue($second['stream']);

@@ -569,7 +569,7 @@ class PublicationsTest extends TestCase
         $this->assertSame('cnjNumber', $item->safeParse(['publishedAt' => '2026-10-20', 'content' => 'Número com dígito verificador errado', 'cnjNumber' => '0001234-56.2026.8.26.0100'])['error']->fieldErrors()[0]['path']);
         $this->assertFalse($item->safeParse(['publishedAt' => '31/02/2026', 'content' => 'Publicação com data inexistente'])['success']);
         $query = Schemas::publicationListQuery()->parse([]);
-        $this->assertSame(['status' => 'RECEIVED', 'period' => 'all', 'limit' => 20], $query);
+        $this->assertSame(['status' => 'RECEIVED', 'kind' => 'ALL', 'period' => 'all', 'limit' => 20], $query);
         $this->assertFalse(Schemas::publicationListQuery()->safeParse(['status' => 'EXCLUDED'])['success']);
         $this->assertFalse(Schemas::publicationListQuery()->safeParse(['limit' => '101'])['success']);
     }

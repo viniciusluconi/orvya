@@ -271,7 +271,8 @@ class DocumentsTest extends TestCase
         $this->assertStringContainsString('wordprocessingml', $docx->headers->get('Content-Type'));
         // O download de documento padrão sem arquivo sai como PDF.
         $this->assertSame('application/pdf', $c->get("/documents/$id/download")->headers->get('Content-Type'));
-        Http::assertSent(static fn ($request) => str_ends_with($request->url(), '/v1/documents/html/pdf') && $request['title'] === 'Procuração — Maria' && str_contains($request['html'], 'editado'));
+        // Sem título embutido no arquivo (documento limpo, 2.8.0): o nome vem da descrição, no Content-Disposition.
+        Http::assertSent(static fn ($request) => str_ends_with($request->url(), '/v1/documents/html/pdf') && $request['title'] === '' && str_contains($request['html'], 'editado'));
     }
 
     public function test_variavel_sem_valor_vira_linha_e_desconhecida_fica_como_esta(): void

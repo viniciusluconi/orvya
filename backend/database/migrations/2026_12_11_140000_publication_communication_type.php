@@ -1,7 +1,7 @@
 <?php
 
-use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Tipo da comunicação da publicação ("Intimação", "Citação", "Edital"…), como o DJEN informa (`tipoComunicacao`), para

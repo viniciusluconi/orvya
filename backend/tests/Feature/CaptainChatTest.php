@@ -178,12 +178,15 @@ class CaptainChatTest extends TestCase
         $events = self::events($t['client']->post('/captain/chat/messages', ['content' => 'Crie o prazo da contestação e a tarefa dos documentos']));
         [$free, $otherType, $exact, $noTitles] = array_column($this->llm->toolResults, 'result');
 
-        // A ferramenta traz a tabela do escritório, por tipo; a de outro escritório fica de fora.
-        $description = $this->llm->calls[0]['descriptions']['propor_atividade'];
-        $this->assertStringContainsString('- prazo (DEADLINE): "Contestação", "Impugnação à contestação", "Réplica".', $description);
-        $this->assertStringContainsString('- audiência (HEARING): "Audiência de Conciliação".', $description);
-        $this->assertStringContainsString('- tarefa (TASK): nenhum cadastrado', $description);
-        $this->assertStringNotContainsString('outro escritório', $description);
+        // A tabela do escritório, por tipo, vai nas instruções (a descrição da ferramenta é igual para todos os escritórios,
+        // pelo cache); a de outro escritório fica de fora.
+        $this->assertStringContainsString('«Títulos de atividade do escritório»', $this->llm->calls[0]['descriptions']['propor_atividade']);
+        $titles = $this->llm->calls[0]['system'];
+        $this->assertStringContainsString('## Títulos de atividade do escritório (para propor_atividade)', $titles);
+        $this->assertStringContainsString('- prazo (DEADLINE): "Contestação", "Impugnação à contestação", "Réplica".', $titles);
+        $this->assertStringContainsString('- audiência (HEARING): "Audiência de Conciliação".', $titles);
+        $this->assertStringContainsString('- tarefa (TASK): nenhum cadastrado', $titles);
+        $this->assertStringNotContainsString('Título de outro escritório', $titles);
 
         // Fora da tabela do tipo: nenhuma proposta; a IA recebe os títulos do tipo, o mais parecido primeiro, e tenta de novo.
         $this->assertStringContainsString('não está na tabela de títulos de prazo', $free['erro']);
@@ -261,7 +264,7 @@ class CaptainChatTest extends TestCase
         $this->llm->script = [['tools' => [
             ['calcular_prazo', ['data' => '2026-03-02', 'dias' => 15]],
             ['propor_atividade', ['tipo' => 'DEADLINE', 'titulo' => 'Contestação', 'data' => '2026-03-23', 'processoId' => $m->id]],
-            ['propor_documento', ['titulo' => 'Notificação extrajudicial', 'conteudo' => "# Notificação\n\nPrezado [nome],", 'processoId' => $m->id]],
+            ['propor_documento', ['titulo' => 'Notificação extrajudicial', 'conteudo' => "# Notificação\n\nPrezado Senhor,", 'processoId' => $m->id]],
         ], 'text' => 'O prazo vence em 23/03/2026.']];
         $events = self::events($t['client']->post('/captain/chat/messages', ['content' => '15 dias úteis da publicação de 02/03/2026', 'skill' => 'prazo']));
 
@@ -272,7 +275,7 @@ class CaptainChatTest extends TestCase
         $proposals = array_values(array_map(static fn ($e) => $e[1]['proposal'], array_filter($events, static fn ($e) => $e[0] === 'proposal')));
         $this->assertSame(['DEADLINE', 'DOCUMENT'], array_column($proposals, 'type'));
         $this->assertSame(['type' => 'DEADLINE', 'title' => 'Contestação', 'date' => '2026-03-23', 'time' => null, 'matterId' => $m->id, 'matterTitle' => 'Ação de cobrança', 'description' => null], $proposals[0]);
-        $this->assertSame("# Notificação\n\nPrezado [nome],", $proposals[1]['content']);
+        $this->assertSame("# Notificação\n\nPrezado Senhor,", $proposals[1]['content']);
         $done = self::last($events, 'done');
         $this->assertCount(2, $done['message']['proposals']);
         $this->assertSame(['tool', 'tool', 'tool', 'text'], array_column($done['message']['parts'], 'type'));

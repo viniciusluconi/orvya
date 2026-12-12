@@ -283,7 +283,8 @@ class DocumentsDocxTest extends TestCase
         $this->assertSame('Recibo João Souza.pdf', $docx->json('description'));
         $html = $this->sent('/html/docx')[0];
         $this->assertSame('<p>Recebi de João Souza.</p>', $html['html']);
-        $this->assertSame('Recibo João Souza.pdf', $html['title']);
+        // O arquivo sai sem título embutido (documento limpo, 2.8.0); o nome fica no arquivo e na descrição.
+        $this->assertSame('', $html['title']);
         $pdf = $c->post('/documents/generated', ['format' => 'PDF'] + $input);
         $pdf->assertStatus(201);
         $this->assertSame('Recibo João Souza.pdf', $pdf->json('fileName'));
