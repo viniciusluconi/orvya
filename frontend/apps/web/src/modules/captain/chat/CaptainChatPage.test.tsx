@@ -308,6 +308,8 @@ it('abre a conversa guardada, salva a minuta nos documentos, refaz a última res
       contentHtml: '<h2>Notificação</h2><p>Prezado senhor, <strong>notificamos</strong>…</p>',
       matterId: 'm1',
       contactId: undefined,
+      origin: 'CAPTAIN',
+      blankTemplate: false,
     }),
   );
   expect(await screen.findByRole('button', { name: /Abrir documento/ })).toBeTruthy();

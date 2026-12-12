@@ -137,7 +137,7 @@ it('mostra o texto completo com prazos e datas em destaque e a pesquisa, e vincu
   await waitFor(() =>
     expect(get).toHaveBeenCalledWith(
       '/publications/p1/neighbors',
-      { status: 'RECEIVED', q: '', period: 'all' },
+      { status: 'RECEIVED', q: '', period: 'all', kind: 'ALL' },
       expect.anything(),
     ),
   );
@@ -195,7 +195,7 @@ it('ao concluir com prazo indicado e nenhuma atividade, pede confirmação; depo
   expect(await screen.findByText('Segunda publicação.')).toBeTruthy();
   expect(get).toHaveBeenCalledWith(
     '/publications/p2/neighbors',
-    { status: 'RECEIVED', q: '', period: 'all' },
+    { status: 'RECEIVED', q: '', period: 'all', kind: 'ALL' },
     expect.anything(),
   );
 });

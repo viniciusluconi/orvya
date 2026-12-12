@@ -147,9 +147,9 @@ function ShowcaseMark() {
       <svg width="0" height="0" style={{ position: 'absolute' }}>
         <defs>
           <linearGradient id="access-mark-gradient" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#82B6FA" stopOpacity="0.9" />
-            <stop offset="55%" stopColor="#006ED5" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="#006ED5" stopOpacity="0" />
+            <stop offset="0%" style={{ stopColor: 'var(--identity-sky)', stopOpacity: 0.9 }} />
+            <stop offset="55%" style={{ stopColor: 'var(--identity-primary-700)', stopOpacity: 0.55 }} />
+            <stop offset="100%" style={{ stopColor: 'var(--identity-primary-700)', stopOpacity: 0 }} />
           </linearGradient>
         </defs>
       </svg>

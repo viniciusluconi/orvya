@@ -22,7 +22,7 @@ export type SuggestionProps = Omit<ComponentProps<'button'>, 'onClick'> & {
 };
 
 /*
- * Pílula da imagem de referência: 30 px de altura, borda #CED5DE e texto #283C4E (os dois saem do azul-escuro da marca,
+ * Pílula da imagem de referência: 30 px de altura, borda e texto em azul-acinzentado (os dois saem do azul-escuro da marca,
  * --identity-primary-dark-soft, misturado ao fundo e a um cinza), 12 px (pedido do dono), 12 px de respiro e sombra curta
  * embaixo. No hover, um roxo claro (10% do violeta do Captain sobre o fundo); no tema escuro, a borda e o texto do tema.
  * É um <button> simples, e não o Button do shadcn: o chatwoot.css (fora das camadas) pinta todo botão outline de cinza

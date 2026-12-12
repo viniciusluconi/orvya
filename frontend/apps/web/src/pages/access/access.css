@@ -70,10 +70,10 @@
   max-width: 25rem;
   min-width: 0;
 }
-.access-column[data-size='wide'] {
+.access-column[data-size="wide"] {
   max-width: 25rem;
 }
-.access-column[data-size='xwide'] {
+.access-column[data-size="xwide"] {
   max-width: 44rem;
 }
 
@@ -87,7 +87,7 @@
   overflow-wrap: anywhere;
 }
 /* "Esqueceu a senha?" e outras ações ao lado do rótulo ficam no canto direito da linha. */
-.access-card [data-slot='field-label-extra'] {
+.access-card [data-slot="field-label-extra"] {
   margin-left: auto;
 }
 
@@ -194,7 +194,7 @@
 }
 .access-or::before,
 .access-or::after {
-  content: '';
+  content: "";
   flex: 1;
   border-top: 1px solid var(--border);
 }
@@ -244,7 +244,7 @@
     transform 0.12s ease,
     color 0.12s ease;
 }
-.access-choice[aria-pressed='true'] {
+.access-choice[aria-pressed="true"] {
   border-color: var(--primary);
   background: var(--identity-primary-50);
 }
@@ -298,11 +298,11 @@
 .access-tips li .app-icon {
   color: var(--identity-neutral-400);
 }
-.access-tips li[data-met='true'] {
+.access-tips li[data-met="true"] {
   background: var(--success-soft);
   color: var(--success-soft-foreground);
 }
-.access-tips li[data-met='true'] .app-icon {
+.access-tips li[data-met="true"] .app-icon {
   color: var(--success);
 }
 
@@ -327,7 +327,7 @@
   box-shadow: var(--identity-shadow-chat-panel);
   text-align: center;
 }
-.access-overlay-box [data-slot='loading'] {
+.access-overlay-box [data-slot="loading"] {
   padding: 0;
   gap: 1.25rem;
   color: var(--foreground);
@@ -407,7 +407,7 @@
 }
 /* A linha antes de cada etapa liga o centro da anterior ao centro desta; fica verde quando a anterior foi concluída. */
 .welcome-steps li + li::before {
-  content: '';
+  content: "";
   position: absolute;
   top: calc(0.5rem - 1px);
   right: calc(50% + 0.75rem);
@@ -416,7 +416,7 @@
   border-radius: 2px;
   background: var(--border);
 }
-.welcome-steps li[data-state='done'] + li::before {
+.welcome-steps li[data-state="done"] + li::before {
   background: var(--success);
 }
 .welcome-steps-dot {
@@ -430,23 +430,23 @@
   background: var(--card);
   color: var(--identity-primary-foreground);
 }
-.welcome-steps li[data-state='done'] .welcome-steps-dot {
+.welcome-steps li[data-state="done"] .welcome-steps-dot {
   border-color: var(--success);
   background: var(--success);
 }
-.welcome-steps li[data-state='done'] .welcome-steps-dot .app-icon {
+.welcome-steps li[data-state="done"] .welcome-steps-dot .app-icon {
   --icon-size: 0.6875rem;
 }
-.welcome-steps li[data-state='current'] .welcome-steps-dot {
+.welcome-steps li[data-state="current"] .welcome-steps-dot {
   border-color: var(--success);
   box-shadow: 0 0 0 3px var(--success-soft);
 }
-.welcome-steps li[data-state='current'] {
+.welcome-steps li[data-state="current"] {
   color: var(--foreground);
   font-weight: 500;
 }
 @media (max-width: 29.99rem) {
-  .welcome-steps li:not([data-state='current']) .welcome-steps-label {
+  .welcome-steps li:not([data-state="current"]) .welcome-steps-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -569,7 +569,7 @@
   background: var(--identity-primary-50);
   color: var(--primary-text);
 }
-.welcome-badge[data-tone='success'] {
+.welcome-badge[data-tone="success"] {
   background: var(--success-soft);
   color: var(--success);
 }
@@ -718,7 +718,7 @@
 
 /* Luz difusa do azul da marca atrás do formulário: dá profundidade sem desenho nenhum (Huly, Unkey). */
 .access-shell::before {
-  content: '';
+  content: "";
   position: absolute;
   z-index: -1;
   top: 48%;
@@ -767,7 +767,7 @@
 }
 /* Grão por cima dos degradês, para o fundo não parecer chapado. */
 .access-showcase-inner::after {
-  content: '';
+  content: "";
   position: absolute;
   z-index: -1;
   inset: 0;
@@ -804,20 +804,44 @@
 }
 
 /* Login e senha: azul-tinta, degradê em malha (três luzes) e o símbolo recortado no canto. */
-.access-showcase-inner[data-tone='ink'] {
+.access-showcase-inner[data-tone="ink"] {
   justify-content: flex-end;
-  color: #fff;
+  color: var(--identity-primary-foreground);
   background:
-    radial-gradient(65% 55% at 12% 100%, color-mix(in oklab, #006ed5 85%, transparent), transparent 72%),
-    radial-gradient(45% 40% at 88% 8%, color-mix(in oklab, #82b6fa 38%, transparent), transparent 70%),
-    radial-gradient(60% 50% at 70% 60%, color-mix(in oklab, #1e3a8a 70%, transparent), transparent 75%),
-    linear-gradient(160deg, #0b1630 0%, #060b18 100%);
+    radial-gradient(
+      65% 55% at 12% 100%,
+      color-mix(in oklab, var(--identity-primary-700) 85%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      45% 40% at 88% 8%,
+      color-mix(in oklab, var(--identity-sky) 38%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      60% 50% at 70% 60%,
+      color-mix(in oklab, var(--identity-primary-dark-soft) 70%, transparent),
+      transparent 75%
+    ),
+    linear-gradient(
+      160deg,
+      color-mix(in oklab, var(--identity-primary-dark-soft) 55%, black) 0%,
+      color-mix(in oklab, var(--identity-primary-dark-soft) 28%, black) 100%
+    );
 }
-.access-showcase-inner[data-tone='ink'] h2 span {
-  color: color-mix(in oklab, #82b6fa 80%, #fff);
+.access-showcase-inner[data-tone="ink"] h2 span {
+  color: color-mix(
+    in oklab,
+    var(--identity-sky) 80%,
+    var(--identity-primary-foreground)
+  );
 }
-.access-showcase-inner[data-tone='ink'] .access-showcase-copy p {
-  color: color-mix(in oklab, #fff 68%, transparent);
+.access-showcase-inner[data-tone="ink"] .access-showcase-copy p {
+  color: color-mix(
+    in oklab,
+    var(--identity-primary-foreground) 68%,
+    transparent
+  );
 }
 .access-showcase-mark {
   position: absolute;
@@ -838,8 +862,20 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
-  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 12%,
+    black 88%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 12%,
+    black 88%,
+    transparent
+  );
 }
 .access-showcase-marquee {
   display: flex;
@@ -856,10 +892,19 @@
 }
 .access-showcase-marquee > span > span {
   padding: 0.375rem 0.875rem;
-  border: 1px solid color-mix(in oklab, #fff 14%, transparent);
+  border: 1px solid
+    color-mix(in oklab, var(--identity-primary-foreground) 14%, transparent);
   border-radius: 999px;
-  background: color-mix(in oklab, #fff 4%, transparent);
-  color: color-mix(in oklab, #fff 72%, transparent);
+  background: color-mix(
+    in oklab,
+    var(--identity-primary-foreground) 4%,
+    transparent
+  );
+  color: color-mix(
+    in oklab,
+    var(--identity-primary-foreground) 72%,
+    transparent
+  );
   font-size: var(--text-xs);
   font-weight: 500;
   letter-spacing: 0.04em;
@@ -874,20 +919,28 @@
 }
 
 /* Cadastro: pedra clara com um horizonte azul subindo do pé do painel. */
-.access-showcase-inner[data-tone='stone'] {
+.access-showcase-inner[data-tone="stone"] {
   justify-content: center;
   gap: 3rem;
   color: var(--foreground);
   background:
     radial-gradient(
       120% 55% at 50% 118%,
-      #006ed5 0%,
-      color-mix(in oklab, #82b6fa 70%, transparent) 38%,
+      var(--identity-primary-700) 0%,
+      color-mix(in oklab, var(--identity-sky) 70%, transparent) 38%,
       transparent 70%
     ),
-    linear-gradient(180deg, #f4f2ee 0%, #efede8 55%, #e9eef6 100%);
+    linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--identity-mist) 88%, var(--identity-amber-100))
+        0%,
+      color-mix(in oklab, var(--identity-mist) 82%, var(--identity-amber-100))
+        55%,
+      color-mix(in oklab, var(--identity-mist) 70%, var(--identity-primary-100))
+        100%
+    );
 }
-.access-showcase-inner[data-tone='stone'] h2 span {
+.access-showcase-inner[data-tone="stone"] h2 span {
   color: var(--primary-text);
 }
 .access-showcase-figure {
@@ -901,7 +954,11 @@
   font-weight: 600;
   line-height: 0.85;
   letter-spacing: -0.06em;
-  background: linear-gradient(180deg, #0b1630 20%, #006ed5 100%);
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--identity-primary-dark-soft) 55%, black) 20%,
+    var(--identity-primary-700) 100%
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
