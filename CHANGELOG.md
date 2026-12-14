@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [2.8.1] — 14/12/2026
+
+- Telas de acesso: visual minimalista com painel lateral, último acesso e status dos tribunais
+- Listas: linhas mais compactas e larguras de coluna pela necessidade do conteúdo
+- Abas e blocos com ícones, no padrão do Meu perfil
+- Cobranças: colunas Nome e Descrição com larguras ajustadas e cabeçalhos mais curtos (Pagamento, Vencimento)
+
 ## [2.8.0] — 11/12/2026
 
 - Captain: base jurídica do assistente, comum a todos os escritórios e versionada; o Captain redige e analisa peças seguindo a base, com as orientações de cada escritório acima dela
