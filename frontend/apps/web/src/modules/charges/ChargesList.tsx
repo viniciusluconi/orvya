@@ -734,12 +734,15 @@ export function ChargesList({
             efi
               ? efiColumns
               : [
+                  // Larguras (14/12/2026): o Nome fica com o espaço que sobra e nunca menos de 144 px (antes, espremido
+                  // pela Descrição e pelos cabeçalhos longos, quebrava letra por letra a 1440 px); a Descrição fica com
+                  // 16% e corta o texto com reticências, sem impor largura mínima.
                   {
                     key: 'name',
                     header: 'Nome',
                     sortable: true,
                     render: (r) => (
-                      <span className="flex items-start gap-2">
+                      <span className="flex min-w-36 items-start gap-2">
                         <Icon
                           name="user"
                           size="sm"
@@ -773,9 +776,13 @@ export function ChargesList({
                   {
                     key: 'description',
                     header: 'Descrição',
+                    width: '16%',
                     sortable: true,
                     render: (r) => (
-                      <span className="block max-w-72 truncate" title={r.description ?? undefined}>
+                      <span
+                        className="block truncate [contain:inline-size]"
+                        title={r.description ?? undefined}
+                      >
                         {r.description || '—'}
                         {r.origin && (
                           <Sub>{r.origin === 'bill' ? 'Gerada por fatura' : 'Gerada por lançamento'}</Sub>
@@ -785,14 +792,14 @@ export function ChargesList({
                   },
                   {
                     key: 'billingType',
-                    header: 'Forma de pagamento',
+                    header: 'Pagamento',
                     width: COLUMN_WIDTH.short,
                     sortable: true,
                     render: (r) => r.billingTypeLabel,
                   },
                   {
                     key: 'dueDate',
-                    header: 'Data de vencimento',
+                    header: 'Vencimento',
                     width: COLUMN_WIDTH.date,
                     sortable: true,
                     render: (r) => (
