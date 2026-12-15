@@ -25,8 +25,9 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Configuração inicial (`/boas-vindas`), logo depois de criar a conta, no fluxo do Astrea: as etapas no topo (cadastro,
- * objetivo, processos, confirmação e equipe), o objetivo e a confirmação dele, a OAB para trazer os processos (com o
- * porquê ao lado), a conferência dos dados, o convite da equipe e a tela final com o atalho do objetivo. A OAB e a equipe
+ * processos, confirmação, objetivo e equipe). A OAB vem primeiro (com o porquê ao lado): é ela que traz os processos e
+ * liga as publicações do DJEN, o momento de valor do teste. Depois, a conferência dos dados, o objetivo e a confirmação
+ * dele, o convite da equipe e a tela final com o atalho do objetivo. A OAB e a equipe
  * só aparecem para quem pode usá-las; "Pular e ir para o Orvya" sai a qualquer momento.
  */
 export default function WelcomePage() {
@@ -54,7 +55,7 @@ export function WelcomeFlow() {
   // As etapas valem para a visita inteira: começar a busca muda `welcomeOabPending`, mas a etapa continua na lista.
   const [withOab] = useState(() => oabAllowed && !!me.user.welcomeOabPending);
   const [withTeam] = useState(() => perms.can('admin.access'));
-  const [localScreen, setLocalScreen] = useState<Screen>('goal');
+  const [localScreen, setLocalScreen] = useState<Screen>(() => (withOab ? 'oab' : 'goal'));
   const screen: Screen = preview ? (preview.screen.replace(/^welcome-/, '') as Screen) : localScreen;
   const setScreen = (next: Screen) => (preview ? preview.go(`welcome-${next}`) : setLocalScreen(next));
   const [goal, setGoal] = useState<SignupGoal | null>(null);
@@ -74,19 +75,21 @@ export function WelcomeFlow() {
 
   const steps = [
     'Cadastro',
-    'Objetivo',
     ...(withOab ? ['Processos', 'Confirmação'] : []),
+    'Objetivo',
     ...(withTeam ? ['Equipe'] : []),
   ];
   const stepIndex = {
-    goal: 1,
-    'goal-done': 1,
-    oab: 2,
-    confirm: 3,
+    oab: 1,
+    confirm: 2,
+    goal: withOab ? 3 : 1,
+    'goal-done': withOab ? 3 : 1,
     team: withOab ? 4 : 2,
     done: steps.length,
   }[screen];
-  const afterOab = (): Screen => (withTeam ? 'team' : 'done');
+  // A OAB vem antes do objetivo; depois do objetivo, a equipe (quem pode convidar) e a tela final.
+  const afterOab = (): Screen => 'goal';
+  const afterGoal = (): Screen => (withTeam ? 'team' : 'done');
   // Na prévia, as telas abertas direto pela lista mostram o primeiro objetivo e a inscrição de exemplo.
   const shownGoal = goal ?? (preview ? WELCOME_GOAL_KEYS[0]! : null);
   const shownOab = preview && !oab.oabNumber ? PREVIEW_OAB : oab;
@@ -147,7 +150,7 @@ export function WelcomeFlow() {
       <GoalConfirmed
         goal={shownGoal!}
         onBack={() => setScreen('goal')}
-        onNext={() => setScreen(withOab ? 'oab' : afterOab())}
+        onNext={() => setScreen(afterGoal())}
       />
     );
   } else if (screen === 'oab') {
@@ -314,6 +317,10 @@ function WhyOab({ headingId }: { headingId?: string }) {
             Os processos em que você atua chegam sozinhos, sem cadastrar um por um.
           </li>
           <li>
+            <Check size="xs" aria-hidden />
+            As publicações do DJEN em seu nome passam a chegar no Orvya em até 48 horas.
+          </li>
+          <li>
             <Check size="xs" aria-hidden />O monitoramento começa junto, dentro do limite do seu plano.
           </li>
           <li>
@@ -362,8 +369,9 @@ function OabStep({
   };
   return (
     <AccessCard labelledBy="welcome-title">
-      <AccessHeading id="welcome-title" title="Traga todos os seus processos de uma vez">
-        Informe a sua OAB e o Orvya procura os processos em que você atua.
+      <AccessHeading id="welcome-title" title="Traga seus processos e suas publicações">
+        Informe a sua OAB: o Orvya procura os processos em que você atua e passa a acompanhar as suas
+        publicações no DJEN.
       </AccessHeading>
       <form noValidate className="flex flex-col gap-4" onSubmit={submit}>
         <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
@@ -451,7 +459,8 @@ function ConfirmStep({
   return (
     <AccessCard labelledBy="welcome-title">
       <AccessHeading id="welcome-title" center title="Está tudo certo com estes dados?">
-        Vamos procurar no Diário de Justiça Eletrônico Nacional os processos ligados a esta inscrição.
+        Vamos procurar os processos ligados a esta inscrição e acompanhar as publicações dela no Diário de
+        Justiça Eletrônico Nacional.
       </AccessHeading>
       <div className="welcome-identity">
         <CircleCheck size="md" aria-hidden />
@@ -660,7 +669,8 @@ function DoneStep({ goal, oab }: { goal: SignupGoal | null; oab: Oab | null }) {
               </strong>{' '}
               a partir da OAB {oab.oabNumber}/{oab.oabUf}.
             </>
-          )}
+          )}{' '}
+          As publicações do DJEN em seu nome começam a chegar em até 48 horas, em Publicações.
         </p>
       ) : (
         monitored > 0 && (

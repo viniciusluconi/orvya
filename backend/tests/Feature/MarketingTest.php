@@ -114,7 +114,7 @@ class MarketingTest extends TestCase
 
         $csv = $sa['client']->get("/superadmin/acquisition/export?from=$iso&to=$iso&dimension=source")->assertOk();
         $this->assertStringContainsString('Valor;Visitas;Cliques nos botões;Cadastros', (string) $csv->getContent());
-        $this->assertStringContainsString("$source;340;25;2;2;1;1;1;219,00", (string) $csv->getContent());
+        $this->assertStringContainsString("$source;340;25;2;2;0;1;1;1;219,00", (string) $csv->getContent());
         $this->assertStringContainsString('Testes vencidos sem pagamento;Cancelados', (string) $csv->getContent());
 
         $ficha = $sa['client']->get("/superadmin/tenants/$paidTenant/attribution")->assertOk();

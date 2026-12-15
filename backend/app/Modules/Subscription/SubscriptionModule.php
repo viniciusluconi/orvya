@@ -16,6 +16,7 @@ class SubscriptionModule extends ServiceProvider
         $jobs->cron('trial.expire', '30 0 * * *', static fn () => app(SubscriptionService::class)->expireTrials());
         // Aviso 2 dias antes do fim do teste (o de teste encerrado sai no trial.expire).
         $jobs->cron('trial.ending.notice', '10 9 * * *', static fn () => app(TrialMessagesService::class)->endingSoon());
+        $jobs->cron('trial.oab.reminder', '0 12 * * *', static fn () => app(TrialMessagesService::class)->oabReminder());
         $jobs->cron('limits.expire', '40 0 * * *', static fn () => app(SubscriptionService::class)->expireCustomLimits());
         $jobs->cron('subscriptions.dunning', '0 9 * * *', static fn () => app(DunningService::class)->run());
         $jobs->cron('platform.metrics.snapshot', '55 23 * * *', static fn (array $d = []) => app(MetricsService::class)->snapshot($d['date'] ?? null));

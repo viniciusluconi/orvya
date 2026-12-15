@@ -26,6 +26,7 @@ use App\Models\Movement;
 use App\Models\StakeholderRole;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Matters\AutomaticMovements;
 use App\Modules\Matters\CourtDataProvider;
 use App\Modules\Matters\CourtLink;
@@ -198,6 +199,9 @@ class ResultImports
             if ($mon->autoImport) {
                 $update['autoImportPending'] = SearchAttempt::isPending($latest->status) || AutoImport::hasOpen($next);
                 AutoImport::importSettled($tenantId, $next, $update['autoImportPending']);
+            } else {
+                // Importação por Buscar processos também é o marco "processos importados" do funil (só a primeira vale).
+                MarketingEvents::imported($tenantId, count(array_filter($next, static fn ($r) => Js::truthy($r['importedMatterId'] ?? null))));
             }
             if ((! $mon->autoImport || ! in_array($latest->status, ['QUEUED', 'RUNNING', 'FAILED'], true)) && (count($results) === 1 || $allImported)) {
                 $update += ['matterId' => $matterId, 'status' => 'LINKED'];

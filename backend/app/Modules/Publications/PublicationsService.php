@@ -131,6 +131,40 @@ class PublicationsService
         });
     }
 
+    /**
+     * Boas-vindas: a OAB informada vira também um nome acompanhado no DJEN, para as publicações chegarem durante o teste
+     * (a importação de processos sozinha não traz publicação nenhuma). Só quando o plano tem Publicações, há vaga no limite
+     * de nomes e a OAB ainda não é acompanhada no escritório; uma falha aqui nunca interrompe a importação.
+     */
+    public function followWelcomeOab(string $oabNumber, string $oabUf): ?PublicationSearch
+    {
+        $tenantId = Ctx::tenantId();
+        $userId = Ctx::userId();
+        try {
+            $digits = Validators::onlyDigits($oabNumber);
+            if ($digits === '' || ! FeatureAccess::enabled('publications', $tenantId)) {
+                return null;
+            }
+            if (PublicationSearch::query()->where('tenantId', $tenantId)->where('oabNumber', $digits)->where('oabUf', $oabUf)->exists()) {
+                return null;
+            }
+            $name = trim((string) User::admin()->where('id', $userId)->value('name'));
+            if (mb_strlen($name) < 3) {
+                return null;
+            }
+
+            return $this->createSearch([
+                'kind' => 'DIARIO', 'personKind' => 'PF', 'name' => mb_substr($name, 0, 200), 'homonymRisk' => false,
+                'oabNumber' => $digits, 'oabUf' => $oabUf, 'cpf' => null, 'scope' => 'ALL', 'states' => [],
+                'recipientIds' => [$userId], 'isActive' => true,
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
+    }
+
     public function updateSearch(string $id, array $b): PublicationSearch
     {
         return $this->withNamesLock(function () use ($id, $b) {

@@ -10,12 +10,13 @@ use App\Core\Http\Controller;
 use App\Core\Services\FeatureAccess;
 use App\Core\Shared\Schemas\Auth;
 use App\Core\Support\Js;
+use App\Modules\Publications\PublicationsService;
 use Illuminate\Http\Request;
 
 /** Busca automática de processos e monitoramento (monitors.controller.ts). */
 class MonitorsController extends Controller
 {
-    public function __construct(private MonitorsService $svc) {}
+    public function __construct(private MonitorsService $svc, private PublicationsService $publications) {}
 
     /** Disponibilidade do módulo no plano do escritório. */
     private function ensureFlag(): void
@@ -56,8 +57,11 @@ class MonitorsController extends Controller
     {
         $body = $this->body(Auth::welcomeOab());
         $this->ensureFlag();
+        $started = $this->svc->startWelcomeOab($body);
+        // Depois da busca: a OAB passa a ser acompanhada no DJEN (as publicações chegam a partir de 48 horas).
+        $this->publications->followWelcomeOab((string) $body['oabNumber'], (string) $body['oabUf']);
 
-        return $this->svc->startWelcomeOab($body);
+        return $started;
     }
 
     /** "Não tenho OAB": encerra o lembrete das boas-vindas sem criar busca. */

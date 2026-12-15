@@ -4,13 +4,16 @@ namespace App\Modules\Subscription;
 
 use App\Core\Services\AuditService;
 use App\Models\AuditLog;
+use App\Models\LawsuitMonitor;
+use App\Models\PublicationSearch;
 use App\Models\Tenant;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
  * Mensagens do teste grátis que levam ao momento de valor (importar os processos e tratar a primeira publicação): o
- * e-mail de boas-vindas logo depois do cadastro e o aviso 2 dias antes do fim do teste. O de teste encerrado continua
+ * e-mail de boas-vindas logo depois do cadastro, o lembrete da OAB no dia seguinte e o aviso 2 dias antes do fim do teste. O de teste encerrado continua
  * em SubscriptionService::expireTrials. Uma falha no envio nunca afeta o cadastro.
  */
 class TrialMessagesService
@@ -38,6 +41,43 @@ class TrialMessagesService
         } catch (Throwable $e) {
             report($e);
         }
+    }
+
+    /**
+     * Diário: no dia seguinte ao cadastro (entre 20 e 44 horas depois), lembra quem ainda não informou a OAB de que é ela
+     * que traz os processos e liga as publicações do DJEN. Uma vez por escritório; não vai para quem disse que não tem OAB
+     * (o dono já não tem a etapa pendente). Devolve quantos foram lembrados.
+     */
+    public function oabReminder(?Carbon $now = null): int
+    {
+        $now ??= Carbon::now();
+        $count = 0;
+        $tenants = Tenant::admin()->where('status', 'TRIAL')->whereNull('deletedAt')->whereBetween('createdAt', [$now->copy()->subHours(44), $now->copy()->subHours(20)])->get(['id', 'ownerUserId']);
+        foreach ($tenants as $t) {
+            if (! $t->ownerUserId || ! User::admin()->where('id', $t->ownerUserId)->where('welcomeOabPending', true)->exists()) {
+                continue;
+            }
+            if (LawsuitMonitor::admin()->where('tenantId', $t->id)->where('mode', 'OAB_BATCH')->exists()
+                || PublicationSearch::admin()->where('tenantId', $t->id)->whereNotNull('oabNumber')->exists()
+                || AuditLog::admin()->where('action', 'tenant.trial.oab-reminder')->where('entityId', $t->id)->exists()) {
+                continue;
+            }
+            try {
+                $this->lifecycle->notifyTenantAdmins(
+                    $t->id, 'trial-oab', 'Falta um passo para seus processos e publicações chegarem — Orvya', 'Informe a sua OAB',
+                    '<p>Seu escritório já está no Orvya, mas ainda falta a OAB.</p>'
+                    .'<p>Com o número e a UF da OAB, o Orvya encontra e cadastra os seus processos e passa a acompanhar as publicações do DJEN em seu nome. Leva menos de um minuto, e as publicações começam a chegar em até 48 horas.</p>'
+                    .'<p>Prefere ajuda? Responda este e-mail ou escreva para suporte@orvya.net e fazemos a configuração com você.</p>',
+                    ['label' => 'Informar a OAB', 'url' => $this->appUrl('/boas-vindas')],
+                );
+                $this->audit->log(['action' => 'tenant.trial.oab-reminder', 'entity' => 'Tenant', 'entityId' => $t->id, 'tenantId' => $t->id]);
+                $count++;
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $count;
     }
 
     /**

@@ -35,6 +35,7 @@ export interface AcquisitionRow {
   clicks: number;
   signups: number;
   trials: number;
+  oab: number;
   imported: number;
   treated: number;
   paid: number;
@@ -61,7 +62,7 @@ const rate = (part: number, whole: number) =>
 
 /**
  * Super Admin › Aquisição: de onde vêm os escritórios, sem cookie nem pixel. Visitas e cliques do site, cadastro, teste,
- * processos importados, primeira publicação tratada, pagamento e receita mensal por fonte, meio, campanha, página de
+ * OAB informada, processos importados, primeira publicação tratada, pagamento e receita mensal por fonte, meio, campanha, página de
  * entrada, referência, clique de anúncio, convênio ou canal; com o gasto mensal digitado, o custo por cliente.
  */
 export default function AcquisitionPage() {
@@ -110,6 +111,13 @@ function AcquisitionReportPage() {
       render: (r) => r.signups,
     },
     { key: 'trials', header: 'Testes', width: COLUMN_WIDTH.number, align: 'right', render: (r) => r.trials },
+    {
+      key: 'oab',
+      header: 'OAB informada',
+      width: COLUMN_WIDTH.number,
+      align: 'right',
+      render: (r) => r.oab ?? 0,
+    },
     {
       key: 'imported',
       header: 'Importaram',
@@ -190,12 +198,13 @@ function AcquisitionReportPage() {
             </Field>
           </FormRow>
           {t && (
-            <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-border pt-5 sm:grid-cols-4 xl:grid-cols-7">
+            <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-border pt-5 sm:grid-cols-4 xl:grid-cols-8">
               {(
                 [
                   ['Visitas', t.visits.toLocaleString('pt-BR')],
                   ['Cadastros', String(t.signups)],
                   ['Testes', String(t.trials)],
+                  ['OAB informada', String(t.oab ?? 0)],
                   ['Importaram', String(t.imported)],
                   ['Pagantes', String(t.paid)],
                   ['Receita mensal', brl(t.mrrCents)],
