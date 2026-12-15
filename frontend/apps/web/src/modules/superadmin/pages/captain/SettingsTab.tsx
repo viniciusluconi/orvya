@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentProps } from 'react';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Badge,
@@ -56,8 +56,10 @@ interface TestResponse extends SettingsResponse {
 export function SettingsTab() {
   return (
     <div className="grid gap-4">
-      <KeyCard />
-      <SubscriptionCard />
+      <div className="grid items-stretch gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+        <KeyCard />
+        <SubscriptionCard />
+      </div>
       <AnswersCard />
     </div>
   );
@@ -432,6 +434,29 @@ function DecimalInput({
   );
 }
 
+/** Campo compacto: rótulo pequeno em cima, dica curta embaixo. */
+function MiniField({
+  label,
+  htmlFor,
+  hint,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="grid min-w-0 content-start gap-1">
+      <label htmlFor={htmlFor} className="text-xs font-medium text-foreground">
+        {label}
+      </label>
+      {children}
+      {hint && <span className="truncate text-[11px] text-muted-foreground">{hint}</span>}
+    </div>
+  );
+}
+
 function AnswersCard() {
   const { canWrite } = useSaPerms();
   const toast = useToast();
@@ -508,7 +533,7 @@ function AnswersCard() {
             onChange={(v) => set({ enabled: v })}
             label="Captain ligado no app dos escritórios"
           />
-          <div className="grid gap-3">
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {/* A rota Publicações só aparece quando o servidor a conhece (versões anteriores não a devolvem). */}
             {routes
               .filter((name) => name === 'fallback' || draft.routes[name] !== undefined)
@@ -522,35 +547,37 @@ function AnswersCard() {
                     )
                   : null;
                 return (
-                  <div
-                    key={name}
-                    className="grid items-end gap-3 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,1fr)_200px_200px]"
-                  >
-                    <div className="min-w-0">
-                      <p className="m-0 flex items-center gap-2 text-sm font-medium">
-                        {ROUTE_LABEL[name]}
-                        {name === 'fallback' && (
-                          <Switch
-                            checked={route !== null}
-                            disabled={!canWrite}
-                            onChange={(v) =>
-                              setRoute(name, v ? { model: 'claude-sonnet-5-5', effort: 'high' } : null)
-                            }
-                            label={route ? 'Ligada' : 'Desligada'}
-                          />
-                        )}
-                      </p>
-                      <p className="m-0 text-xs text-muted-foreground">{ROUTE_HINT[name]}</p>
-                      {example !== null && name !== 'light' && (
-                        <p className="m-0 mt-1 text-xs text-muted-foreground">
-                          Pergunta típica: cerca de {formatCredits(example)}{' '}
-                          {example === 1 ? 'crédito' : 'créditos'}.
-                        </p>
+                  <div key={name} className="flex min-w-0 flex-col gap-2 rounded-lg border border-border p-3">
+                    <div className="flex min-h-6 items-center justify-between gap-2">
+                      <p className="m-0 truncate text-sm font-medium">{ROUTE_LABEL[name]}</p>
+                      {name === 'fallback' ? (
+                        <Switch
+                          checked={route !== null}
+                          disabled={!canWrite}
+                          onChange={(v) =>
+                            setRoute(name, v ? { model: 'claude-sonnet-5-5', effort: 'high' } : null)
+                          }
+                          label={route ? 'Ligada' : 'Desligada'}
+                        />
+                      ) : (
+                        example !== null &&
+                        name !== 'light' && (
+                          <span
+                            className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
+                            title="Custo de uma pergunta típica"
+                          >
+                            ~{formatCredits(example)} {example === 1 ? 'crédito' : 'créditos'}
+                          </span>
+                        )
                       )}
                     </div>
+                    <p className="m-0 line-clamp-2 text-xs text-muted-foreground" title={ROUTE_HINT[name]}>
+                      {ROUTE_HINT[name]}
+                    </p>
                     {route ? (
-                      <>
-                        <Field label="Modelo" htmlFor={`captain-${name}-model`}>
+                      <div className="mt-auto grid grid-cols-2 gap-2">
+                        <label className="grid min-w-0 gap-1 text-[11px] text-muted-foreground" htmlFor={`captain-${name}-model`}>
+                          Modelo
                           <Select
                             id={`captain-${name}-model`}
                             disabled={!canWrite}
@@ -558,8 +585,9 @@ function AnswersCard() {
                             onChange={(e) => setRoute(name, { ...route, model: e.target.value })}
                             options={modelOptions}
                           />
-                        </Field>
-                        <Field label="Inteligência" htmlFor={`captain-${name}-effort`}>
+                        </label>
+                        <label className="grid min-w-0 gap-1 text-[11px] text-muted-foreground" htmlFor={`captain-${name}-effort`}>
+                          Inteligência
                           <Select
                             id={`captain-${name}-effort`}
                             disabled={!canWrite}
@@ -567,10 +595,10 @@ function AnswersCard() {
                             onChange={(e) => setRoute(name, { ...route, effort: e.target.value || null })}
                             options={effortOptions}
                           />
-                        </Field>
-                      </>
+                        </label>
+                      </div>
                     ) : (
-                      <p className="m-0 text-xs text-muted-foreground sm:col-span-2">
+                      <p className="m-0 mt-auto text-xs text-muted-foreground">
                         Sem reserva: se o Forte falhar, a pessoa vê o aviso de erro e pode tentar de novo.
                       </p>
                     )}
@@ -586,121 +614,137 @@ function AnswersCard() {
       </Card>
 
       <Card title="Créditos" action={saveButton}>
-        <FormStack>
-          <p className="m-0 text-sm text-muted-foreground">
-            Cada resposta custa os tokens vezes o preço do modelo. Em reais pelo câmbio, com a margem de
-            segurança, o custo vira créditos pelo valor do crédito. A continuação depois de "Pode fazer" não
-            cobra de novo.
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="Valor do crédito" htmlFor="captain-credit-value" hint="Valor interno de 1 crédito.">
-              <MoneyInput
-                id="captain-credit-value"
-                disabled={!canWrite}
-                value={(draft.credit.valueCents / 100).toFixed(2)}
-                onChange={(v) => setCredit({ valueCents: Math.max(1, Math.round(Number(v ?? 0) * 100)) })}
-              />
-            </Field>
-            <Field label="Margem de segurança (%)" htmlFor="captain-credit-margin" hint="Sobre o custo real.">
-              <TextInput
-                id="captain-credit-margin"
-                inputMode="numeric"
-                disabled={!canWrite}
-                value={String(draft.credit.marginPct)}
-                onChange={(e) => setCredit({ marginPct: Number(e.target.value.replace(/\D/g, '') || 0) })}
-              />
-            </Field>
-            <Field
-              label="Câmbio (R$ por US$)"
-              htmlFor="captain-credit-fx"
-              hint="Os preços dos modelos são em dólar."
-            >
-              <DecimalInput
-                id="captain-credit-fx"
-                disabled={!canWrite}
-                value={draft.credit.usdBrl}
-                onChange={(v) => setCredit({ usdBrl: v })}
-              />
-            </Field>
-            <Field label="Mínimo por pergunta" htmlFor="captain-credit-min" hint="Em créditos.">
-              <DecimalInput
-                id="captain-credit-min"
-                disabled={!canWrite}
-                value={draft.credit.minPerQuestion}
-                onChange={(v) => setCredit({ minPerQuestion: v })}
-              />
-            </Field>
-            <Field
-              label="Créditos por mês"
-              htmlFor="captain-default"
-              hint="Nos planos sem número próprio (App dos escritórios)."
-            >
-              <TextInput
-                id="captain-default"
-                inputMode="numeric"
-                disabled={!canWrite}
-                value={String(draft.defaultCredits)}
-                onChange={(e) => set({ defaultCredits: Number(e.target.value.replace(/\D/g, '') || 0) })}
-              />
-            </Field>
-            <Field
-              label="Documentos por escritório"
-              htmlFor="captain-documents"
-              hint="Quantos documentos a base de conhecimento aceita nos planos sem número próprio."
-            >
-              <TextInput
-                id="captain-documents"
-                inputMode="numeric"
-                disabled={!canWrite}
-                value={String(draft.defaultDocuments)}
-                onChange={(e) => set({ defaultDocuments: Number(e.target.value.replace(/\D/g, '') || 0) })}
-              />
-            </Field>
-            <Field
-              label="Assistentes por escritório"
-              htmlFor="captain-assistants"
-              hint="Quantos assistentes do Captain o escritório pode ter nos planos sem número próprio."
-            >
-              <TextInput
-                id="captain-assistants"
-                inputMode="numeric"
-                disabled={!canWrite}
-                value={String(draft.defaultAssistants)}
-                onChange={(e) => set({ defaultAssistants: Number(e.target.value.replace(/\D/g, '') || 0) })}
-              />
-            </Field>
-          </div>
-          <p className="m-0 text-xs text-muted-foreground">
-            O escritório é avisado quando restam 20% dos créditos do mês; acabados os créditos, o Captain para
-            até o dia 1º.
-          </p>
-        </FormStack>
+        <div className="grid gap-4 lg:grid-cols-2 lg:divide-x lg:divide-border">
+          <section className="grid content-start gap-3 lg:pr-4">
+            <div>
+              <p className="m-0 text-sm font-medium">Conversão em créditos</p>
+              <p className="m-0 text-xs text-muted-foreground">
+                Custo do modelo em US$ × câmbio × margem ÷ valor do crédito.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+              <MiniField label="Valor do crédito" htmlFor="captain-credit-value" hint="Valor interno de 1 crédito">
+                <MoneyInput
+                  id="captain-credit-value"
+                  disabled={!canWrite}
+                  value={(draft.credit.valueCents / 100).toFixed(2)}
+                  onChange={(v) => setCredit({ valueCents: Math.max(1, Math.round(Number(v ?? 0) * 100)) })}
+                />
+              </MiniField>
+              <MiniField label="Margem de segurança" htmlFor="captain-credit-margin" hint="% sobre o custo real">
+                <TextInput
+                  id="captain-credit-margin"
+                  inputMode="numeric"
+                  disabled={!canWrite}
+                  value={String(draft.credit.marginPct)}
+                  onChange={(e) => setCredit({ marginPct: Number(e.target.value.replace(/\D/g, '') || 0) })}
+                />
+              </MiniField>
+              <MiniField label="Câmbio" htmlFor="captain-credit-fx" hint="R$ por US$">
+                <DecimalInput
+                  id="captain-credit-fx"
+                  disabled={!canWrite}
+                  value={draft.credit.usdBrl}
+                  onChange={(v) => setCredit({ usdBrl: v })}
+                />
+              </MiniField>
+              <MiniField label="Mínimo por pergunta" htmlFor="captain-credit-min" hint="Em créditos">
+                <DecimalInput
+                  id="captain-credit-min"
+                  disabled={!canWrite}
+                  value={draft.credit.minPerQuestion}
+                  onChange={(v) => setCredit({ minPerQuestion: v })}
+                />
+              </MiniField>
+            </div>
+            <p className="m-0 rounded-md bg-muted px-2.5 py-1.5 text-xs text-muted-foreground">
+              US$ 1,00 de custo ={' '}
+              <span className="font-medium text-foreground">
+                {formatCredits(creditsFor(1, draft.credit, false))} créditos
+              </span>
+              . A continuação depois de "Pode fazer" não cobra de novo.
+            </p>
+          </section>
+          <section className="grid content-start gap-3 lg:pl-4">
+            <div>
+              <p className="m-0 text-sm font-medium">Franquia padrão do escritório</p>
+              <p className="m-0 text-xs text-muted-foreground">Vale nos planos sem número próprio.</p>
+            </div>
+            <div className="grid grid-cols-3 gap-x-3 gap-y-2.5">
+              <MiniField label="Créditos/mês" htmlFor="captain-default">
+                <TextInput
+                  id="captain-default"
+                  inputMode="numeric"
+                  disabled={!canWrite}
+                  value={String(draft.defaultCredits)}
+                  onChange={(e) => set({ defaultCredits: Number(e.target.value.replace(/\D/g, '') || 0) })}
+                />
+              </MiniField>
+              <MiniField label="Documentos" htmlFor="captain-documents" hint="Na base de conhecimento">
+                <TextInput
+                  id="captain-documents"
+                  inputMode="numeric"
+                  disabled={!canWrite}
+                  value={String(draft.defaultDocuments)}
+                  onChange={(e) => set({ defaultDocuments: Number(e.target.value.replace(/\D/g, '') || 0) })}
+                />
+              </MiniField>
+              <MiniField label="Assistentes" htmlFor="captain-assistants">
+                <TextInput
+                  id="captain-assistants"
+                  inputMode="numeric"
+                  disabled={!canWrite}
+                  value={String(draft.defaultAssistants)}
+                  onChange={(e) => set({ defaultAssistants: Number(e.target.value.replace(/\D/g, '') || 0) })}
+                />
+              </MiniField>
+            </div>
+            <p className="m-0 rounded-md bg-muted px-2.5 py-1.5 text-xs text-muted-foreground">
+              Aviso ao escritório quando restam 20%; acabados os créditos, o Captain para até o dia 1º.
+            </p>
+          </section>
+        </div>
       </Card>
 
       <Card title="Preços dos modelos" meta="US$ por milhão de tokens" action={saveButton} flush>
         <Table
+          compact
           rows={draft.models}
           rowKey={(m) => m}
           columns={[
-            { key: 'model', header: 'Modelo', render: (m) => MODEL_LABEL[m] ?? m },
+            {
+              key: 'model',
+              header: 'Modelo',
+              render: (m) => <span className="whitespace-nowrap font-medium">{MODEL_LABEL[m] ?? m}</span>,
+            },
             ...(Object.keys(PRICE_LABEL) as (keyof ModelPrice)[]).map((kind) => ({
               key: kind,
               header: PRICE_LABEL[kind],
               render: (m: string) => (
                 <DecimalInput
                   aria-label={`${PRICE_LABEL[kind]} do ${MODEL_LABEL[m] ?? m}`}
-                  className="max-w-28"
+                  className="w-24"
                   disabled={!canWrite}
                   value={draft.prices[m]?.[kind] ?? 0}
                   onChange={(v) => setPrice(m, { [kind]: v })}
                 />
               ),
             })),
+            {
+              key: 'typical',
+              header: 'Pergunta típica',
+              render: (m: string) =>
+                draft.prices[m] ? (
+                  <span className="whitespace-nowrap text-muted-foreground">
+                    ~{formatCredits(creditsFor(typicalCost(draft.prices[m]), draft.credit, true))} créditos
+                  </span>
+                ) : null,
+            },
           ]}
         />
-        <p className="px-4 py-3 text-xs text-muted-foreground">
-          Os valores de fábrica são os da tabela da Anthropic de 10/12/2026. Confira quando a Anthropic mudar
-          os preços.
+        <p className="m-0 px-4 py-2.5 text-xs text-muted-foreground">
+          Valores de fábrica da tabela da Anthropic de 10/12/2026. Pergunta típica: 20 mil tokens do cache, 3 mil
+          de entrada e 1.500 de saída.
         </p>
       </Card>
     </>

@@ -65,6 +65,11 @@ export interface QuickAddContext {
    */
   title?: string;
   titleItemId?: string;
+  /**
+   * Responsável inicial da atividade nova (ex.: a pessoa ou a equipe proposta pelo Captain), editável no formulário.
+   * `name` é o nome da pessoa ou da equipe; `label`, como aparece fora do formulário ("Equipe Trabalhista").
+   */
+  responsible?: { id: string; name?: string; label: string; kind: 'USER' | 'TEAM' };
   movementId?: string;
   /** Valores detectados no tribunal, sempre revisados no formulário antes de salvar. */
   hearingSuggestion?: CourtHearingDetection & { excerpt?: string | null };

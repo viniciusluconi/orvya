@@ -70,6 +70,11 @@ const CHAT_ICONS: IconSet = { viewBox: CAPTAIN_SYMBOL_VIEWBOX, paths: CAPTAIN_SY
 
 /** Mensagens do Captain montadas na tela (ainda chegando, ou interrompidas antes de o servidor mandar a versão gravada). */
 const LOCAL_ASSISTANT = 'captain-local-';
+/**
+ * Coluna do chat: avisos, conversa e composer com a mesma largura (3/4 da área menos 120 px, nunca menos que os
+ * 768 px de antes; no celular, a largura toda) e o mesmo respiro lateral.
+ */
+const CHAT_COLUMN = 'mx-auto w-[max(calc(60%_-_120px),min(100%,40rem))] px-4';
 
 type RunRequest =
   | { kind: 'send'; body: SendBody }
@@ -950,24 +955,29 @@ export default function CaptainChatPage() {
             />
           </Popover>
 
+          {/* Avisos na mesma coluna da conversa e do composer (largura e respiro do ConversationContent). */}
           {!feature.usable && feature.reason && (
-            <Banner tone="warning" className="m-3 mb-0" title="O Captain não pode responder agora">
-              {feature.reason}
-            </Banner>
+            <div className={`${CHAT_COLUMN} pt-3`}>
+              <Banner tone="warning" title="O Captain não pode responder agora">
+                {feature.reason}
+              </Banner>
+            </div>
           )}
 
           {feature.usable && status.data?.credits?.low && (
-            <Banner tone="warning" className="m-3 mb-0">
-              Restam {formatCredits(status.data.credits.left)} dos {formatCredits(status.data.credits.total)}{' '}
-              créditos do Captain neste mês. Quando acabarem, ele volta a responder no dia 1º.
-            </Banner>
+            <div className={`${CHAT_COLUMN} pt-3`}>
+              <Banner tone="warning">
+                Restam {formatCredits(status.data.credits.left)} dos {formatCredits(status.data.credits.total)}{' '}
+                créditos do Captain neste mês. Quando acabarem, ele volta a responder no dia 1º.
+              </Banner>
+            </div>
           )}
 
           {empty ? (
             // A conversa vazia (ConversationEmptyState do AI Elements): a marca do Captain com o título e a explicação no
             // meio da área, e as sugestões junto do composer.
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6">
-              <ConversationEmptyState className="mx-auto max-w-3xl gap-4 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
+              <ConversationEmptyState className="mx-auto max-w-[40rem] gap-4 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
                 <CaptainEmblem size={56} />
                 <div className="flex flex-col gap-1">
                   <h2 className="m-0 text-base leading-8 font-medium">
@@ -989,7 +999,7 @@ export default function CaptainChatPage() {
             >
               {/* A conversa e o composer ocupam 3/4 da área do chat menos 120 px (10/12/2026; antes, até 768 px), sem ficar
                 mais estreitos que os 768 px de antes; no celular, a largura toda. */}
-              <ConversationContent className="mx-auto w-[max(calc(75%_-_120px),min(100%,48rem))] gap-6 px-4 py-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
+              <ConversationContent className={`${CHAT_COLUMN} gap-6 py-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300`}>
                 {loadingChat &&
                   [0, 1].map((n) => (
                     <div key={n} className="flex flex-col gap-3">
@@ -1065,7 +1075,7 @@ export default function CaptainChatPage() {
           {!missing && (
             <div
               ref={dock}
-              className="relative mx-auto w-[max(calc(75%_-_120px),min(100%,48rem))] shrink-0 px-4 pb-2.5"
+              className={`${CHAT_COLUMN} relative shrink-0 pb-2.5`}
             >
               <Suggestions skills={suggestions} show={empty && feature.usable} onPick={suggest} />
               <Composer ref={composer} hero={empty} autoFocus {...composerProps} />

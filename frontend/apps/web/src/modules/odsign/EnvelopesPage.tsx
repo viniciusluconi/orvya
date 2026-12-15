@@ -39,6 +39,7 @@ import { DateTimeCell, StatusCell } from './parts';
 import { useEnvelopeActions } from './useEnvelopeActions';
 import { ConnectionBanner } from './ConnectionBanner';
 import { NotConnected } from './NotConnected';
+import { OdsignLogo } from './OdsignLogo';
 
 type Sort = { key: string; dir: 'asc' | 'desc' };
 const SITUATION_KEYS: string[] = SITUATIONS.map((s) => s.value);
@@ -272,7 +273,13 @@ export default function EnvelopesPage() {
   return (
     <>
       <PageHeader
-        title="Assinatura digital"
+        title={
+          <span className="inline-flex flex-wrap items-center gap-x-3">
+            Assinatura digital
+            {/* Logotipo do ODSign bem pequeno depois do título, centrado na linha (decorativo). */}
+            <OdsignLogo className="h-3.5" />
+          </span>
+        }
         actions={
           <>
             {/* Só ícone, como os botões do cabeçalho do app (IconButton padrão: redondo, sem fundo e com o fundo de

@@ -6,12 +6,14 @@ use App\Core\Errors\Errors;
 use App\Core\Shared\Matters;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
+use App\Models\Activity;
 use App\Models\Court;
 use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Models\Movement;
 use App\Models\Publication;
 use App\Models\StakeholderRole;
+use App\Modules\Activities\ActivityUtils;
 use App\Modules\Publications\PublicationRules;
 use Illuminate\Support\Carbon;
 
@@ -45,9 +47,66 @@ final class OfficeContext
         }
     }
 
+    /** Dia de um instante (andamento, publicação, alteração) em Brasília. Para coluna `date`, use {@see day()}. */
     public static function date(?Carbon $d): string
     {
         return $d ? $d->copy()->setTimezone(self::TZ)->format('d/m/Y') : 'sem data';
+    }
+
+    /**
+     * Data pura (coluna `date`: vencimento, nascimento, distribuição), gravada como meia-noite UTC: o dia gravado, sem
+     * passar pelo fuso. Pelo fuso de Brasília, ela voltaria um dia (o vencimento de 15/12 sairia 14/12).
+     */
+    public static function day(?Carbon $d): string
+    {
+        return $d ? $d->copy()->utc()->format('d/m/Y') : 'sem data';
+    }
+
+    /** Dia da atividade (AAAA-MM-DD): o vencimento gravado ou, sem ele, o dia do início em Brasília. */
+    public static function activityDay(Activity $a): ?string
+    {
+        return ActivityUtils::isoOf($a->dueDate) ?? $a->startAt?->copy()->setTimezone(self::TZ)->format('Y-m-d');
+    }
+
+    /**
+     * Quando é a atividade, como a pessoa lê: "15/12/2026" no prazo e na tarefa; "15/12/2026 14:00" na audiência e no
+     * evento, com "às 15:00" quando o término é no mesmo dia; "15/12/2026 (dia inteiro)" no evento sem hora.
+     */
+    public static function activityWhen(Activity $a): string
+    {
+        if (! in_array($a->type, ['HEARING', 'EVENT'], true) || $a->startAt === null) {
+            $day = self::activityDay($a);
+
+            return $day !== null ? Carbon::parse($day)->format('d/m/Y') : 'sem data';
+        }
+        $start = $a->startAt->copy()->setTimezone(self::TZ);
+        if ($a->allDay) {
+            return $start->format('d/m/Y').' (dia inteiro)';
+        }
+        $text = $start->format('d/m/Y H:i');
+        $end = $a->endAt?->copy()->setTimezone(self::TZ);
+        if ($end !== null && $end->gt($start)) {
+            $text .= $end->isSameDay($start) ? ' às '.$end->format('H:i') : ' até '.$end->format('d/m/Y H:i');
+        }
+
+        return $text;
+    }
+
+    /** Distância de um dia (AAAA-MM-DD) até hoje, em Brasília: "hoje", "amanhã", "ontem", "em 3 dias", "há 2 dias". */
+    public static function relativeDay(?string $day): ?string
+    {
+        if ($day === null || preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) !== 1) {
+            return null;
+        }
+        $diff = (int) round(Carbon::parse(ActivityUtils::spToday())->diffInDays(Carbon::parse($day), false));
+
+        return match (true) {
+            $diff === 0 => 'hoje',
+            $diff === 1 => 'amanhã',
+            $diff === -1 => 'ontem',
+            $diff > 1 => "em $diff dias",
+            default => 'há '.abs($diff).' dias',
+        };
     }
 
     public static function today(): string
@@ -109,7 +168,7 @@ final class OfficeContext
             Js::truthy($m->subject) ? 'Assunto: '.$m->subject : null,
             $court !== '' ? 'Juízo: '.$court : null,
             Js::truthy($m->instance) ? 'Instância: '.$m->instance : null,
-            $names && $m->distributedAt ? 'Distribuído em: '.self::date($m->distributedAt) : null,
+            $names && $m->distributedAt ? 'Distribuído em: '.self::day($m->distributedAt) : null,
             $names && $m->claimValue !== null ? 'Valor da causa: R$ '.number_format((float) $m->claimValue, 2, ',', '.') : null,
         ]));
         $people = [];

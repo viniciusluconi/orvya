@@ -26,6 +26,7 @@ use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -113,7 +114,21 @@ class MonitoringCollector
                         $route->snapshot = $value;
                     };
                 }
-                $route->moves = $this->court->fetchMovements($row->cnjNumber, $route->courtCode, $initial ? null : $row->lastCompleteAt, $options);
+                try {
+                    $route->moves = $this->court->fetchMovements($row->cnjNumber, $route->courtCode, $initial ? null : $row->lastCompleteAt, $options);
+                } catch (Throwable $error) {
+                    // Processo cadastrado no 2º grau cujo recurso não aparece mais (os autos voltaram à origem):
+                    // vale o 1º grau. Só no vínculo do próprio processo; a instância cadastrada não recebe outro grau.
+                    if (! self::readsOriginInstead($route, $error)) {
+                        throw $error;
+                    }
+                    unset($options['grade']);
+                    try {
+                        $route->moves = $this->court->fetchMovements($row->cnjNumber, $route->courtCode, $initial ? null : $row->lastCompleteAt, $options);
+                    } catch (Throwable $fallback) {
+                        throw MonitoringSchedule::isMonitoringDeferral($fallback) ? $fallback : $error;
+                    }
+                }
                 if ($route->snapshot) {
                     $route->snapshotCourtId = CourtLink::resolveResultCourt($route->snapshot['courtCode'] ?? null, null)?->id;
                 }
@@ -233,9 +248,16 @@ class MonitoringCollector
             // Segredo de justiça: nenhuma consulta pública mostra o processo. Desliga a busca automática em
             // vez de repetir para sempre (gastava a cota do JUS.BR e atrasava a carteira inteira).
             if ($error instanceof AppError && $error->errorCode === 'SEARCH_SEALED') {
-                $this->disableSealedMonitoring($row->id, $tenantId);
+                $this->disableMonitoring($row->id, $tenantId, sealed: true);
 
                 return ['monitors' => 1, 'movementsAdded' => 0, 'outcome' => 'SEALED_DISABLED'];
+            }
+            // Execução da pena: tramita no SEEU, sem consulta pública nem conector. Nunca concluída e só com
+            // processos dessa classe, a busca automática é desligada com aviso em vez de falhar todo dia.
+            if (! $row->lastCompleteAt && ! MonitoringSchedule::isMonitoringDeferral($error) && $this->onlyPenalExecution($row->id, $tenantId)) {
+                $this->disableMonitoring($row->id, $tenantId, sealed: false);
+
+                return ['monitors' => 1, 'movementsAdded' => 0, 'outcome' => 'PENAL_EXECUTION_DISABLED'];
             }
             $sourceCode = $error instanceof AppError && is_string($error->details['code'] ?? null) ? '/'.$error->details['code'] : '';
             $retryAt = MonitoringSchedule::monitoringRetryAt($error);
@@ -267,10 +289,49 @@ class MonitoringCollector
     }
 
     /**
-     * Desliga o monitoramento dos processos (e instâncias) ligados a esta coleta, como o "desvincular" do
-     * processo, marca o segredo de justiça e avisa o responsável. Quem tiver acesso religa no processo.
+     * O vínculo do processo (sem instância cadastrada) no 2º grau falhou sem ser adiamento nem segredo de
+     * justiça: a coleta tenta o 1º grau antes de registrar a falha.
      */
-    private function disableSealedMonitoring(string $monitoringId, string $tenantId): void
+    private static function readsOriginInstead(object $route, Throwable $error): bool
+    {
+        if ($route->grade !== 'G2' || MonitoringSchedule::isMonitoringDeferral($error)) {
+            return false;
+        }
+        if ($error instanceof AppError && $error->errorCode === 'SEARCH_SEALED') {
+            return false;
+        }
+        foreach ($route->targets as $target) {
+            if ($target->instanceId) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** Todos os processos ativos ligados à coleta são de execução da pena (SEEU). */
+    private function onlyPenalExecution(string $monitoringId, string $tenantId): bool
+    {
+        $matterIds = MonitoringTarget::query()->where('tenantId', $tenantId)->where('monitoringId', $monitoringId)->pluck('matterId')->unique()->all();
+        $classes = Matter::query()->where('tenantId', $tenantId)->whereIn('id', $matterIds)->whereNull('deletedAt')->pluck('actionType')->all();
+        if ($classes === []) {
+            return false;
+        }
+        foreach ($classes as $class) {
+            if (! is_string($class) || ! str_starts_with(Str::lower(Str::ascii(trim($class))), 'execucao da pena')) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Desliga o monitoramento dos processos (e instâncias) ligados a esta coleta, como o "desvincular" do
+     * processo, e avisa o responsável. Segredo de justiça (`sealed`) também marca o processo; a execução
+     * da pena (SEEU) só desliga. Quem tiver acesso religa no processo.
+     */
+    private function disableMonitoring(string $monitoringId, string $tenantId, bool $sealed): void
     {
         $matters = [];
         Db::tx(function () use ($monitoringId, $tenantId, &$matters) {
@@ -283,13 +344,13 @@ class MonitoringCollector
                     continue;
                 }
                 Matter::query()->where('id', $target->matterId)->where('tenantId', $tenantId)
-                    ->update(['isMonitored' => false, 'monitorStatus' => null, 'judicialSecrecy' => true, 'version' => Database::raw('"version" + 1')]);
+                    ->update(['isMonitored' => false, 'monitorStatus' => null, ...($sealed ? ['judicialSecrecy' => true] : []), 'version' => Database::raw('"version" + 1')]);
                 $matters[$target->matterId] = true;
             }
             $this->limits->reconcileMonitoring($tenantId);
-            $this->audit->log(['action' => 'monitoring.sealed_disabled', 'entity' => 'ProcessMonitoring', 'entityId' => $monitoringId, 'after' => ['matterIds' => array_keys($matters)]], 'pgsql');
+            $this->audit->log(['action' => $sealed ? 'monitoring.sealed_disabled' : 'monitoring.penal_execution_disabled', 'entity' => 'ProcessMonitoring', 'entityId' => $monitoringId, 'after' => ['matterIds' => array_keys($matters)]], 'pgsql');
         });
-        Log::info("Coleta $monitoringId do escritório $tenantId desligada: processo em segredo de justiça.");
+        Log::info("Coleta $monitoringId do escritório $tenantId desligada: ".($sealed ? 'processo em segredo de justiça.' : 'execução da pena (SEEU).'));
         foreach (array_keys($matters) as $matterId) {
             $matter = Matter::query()->where('id', $matterId)->where('tenantId', $tenantId)->first(['id', 'title', 'cnjNumber', 'responsibleId', 'createdById']);
             $userId = $matter?->responsibleId ?: $matter?->createdById;
@@ -300,8 +361,10 @@ class MonitoringCollector
                 $this->alerts->notify($userId, [
                     'tenantId' => $tenantId,
                     'category' => 'LAWSUIT',
-                    'title' => 'Monitoramento desligado: processo em segredo de justiça',
-                    'body' => trim(($matter->title ?: '').' '.($matter->cnjNumber ? "({$matter->cnjNumber})" : '')).'. As consultas públicas não mostram processos em segredo de justiça, então a busca automática foi desligada.',
+                    'title' => $sealed ? 'Monitoramento desligado: processo em segredo de justiça' : 'Monitoramento desligado: execução da pena no SEEU',
+                    'body' => trim(($matter->title ?: '').' '.($matter->cnjNumber ? "({$matter->cnjNumber})" : '')).'. '.($sealed
+                        ? 'As consultas públicas não mostram processos em segredo de justiça, então a busca automática foi desligada.'
+                        : 'A execução da pena tramita no SEEU, que não tem consulta automática, então a busca automática foi desligada.'),
                     'link' => "/app/matters/{$matter->id}",
                 ]);
             } catch (Throwable) {

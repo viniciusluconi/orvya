@@ -716,31 +716,6 @@
   text-underline-offset: 0.2em;
 }
 
-/* Luz difusa do azul da marca atrás do formulário: dá profundidade sem desenho nenhum (Huly, Unkey). */
-.access-shell::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: 48%;
-  left: 50%;
-  width: min(48rem, 140%);
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in oklab, var(--primary) 10%, transparent),
-    color-mix(in oklab, var(--primary) 4%, transparent) 55%,
-    transparent
-  );
-  pointer-events: none;
-}
-@media (max-width: 29.99rem) {
-  .access-shell::before {
-    top: 16rem;
-  }
-}
-
 /* ---- Painel do produto (AccessShowcase) ---- */
 .access-showcase {
   display: none;
@@ -857,65 +832,51 @@
   fill: url(#access-mark-gradient) !important;
 }
 
-/* Siglas dos tribunais cobertos, deslizando devagar em duas faixas opostas. */
-.access-showcase-courts {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent,
-    black 12%,
-    black 88%,
-    transparent
-  );
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    black 12%,
-    black 88%,
-    transparent
-  );
-}
-.access-showcase-marquee {
-  display: flex;
-  width: max-content;
-  animation: access-marquee 90s linear infinite;
-}
-.access-showcase-marquee[data-reverse] {
-  animation-direction: reverse;
-}
-.access-showcase-marquee > span {
-  display: flex;
-  gap: 0.5rem;
-  padding-right: 0.5rem;
-}
-.access-showcase-marquee > span > span {
-  padding: 0.375rem 0.875rem;
+/* Selo do Captain acima do título e a nota do Beta abaixo do texto. */
+.access-showcase-badge {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.375rem 0.875rem 0.375rem 0.5rem;
   border: 1px solid
-    color-mix(in oklab, var(--identity-primary-foreground) 14%, transparent);
+    color-mix(in oklab, var(--identity-primary-foreground) 16%, transparent);
   border-radius: 999px;
   background: color-mix(
     in oklab,
-    var(--identity-primary-foreground) 4%,
-    transparent
-  );
-  color: color-mix(
-    in oklab,
-    var(--identity-primary-foreground) 72%,
+    var(--identity-primary-foreground) 6%,
     transparent
   );
   font-size: var(--text-xs);
   font-weight: 500;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  letter-spacing: 0.02em;
+  color: color-mix(
+    in oklab,
+    var(--identity-primary-foreground) 86%,
+    transparent
+  );
 }
-@keyframes access-marquee {
-  to {
-    transform: translateX(-50%);
-  }
+/* Selo "Beta" no estilo do site (orvya.net, .cpt-plan-beta, o menor): degradê azul → roxo, branco, maiúsculas. */
+.access-showcase-beta {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: linear-gradient(100deg, #2781f6, #8b5cf6);
+  color: #fff;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+.access-showcase-inner[data-tone="ink"] .access-showcase-copy .access-showcase-note {
+  font-size: var(--text-xs);
+  color: color-mix(
+    in oklab,
+    var(--identity-primary-foreground) 50%,
+    transparent
+  );
 }
 
 /* Cadastro: pedra clara com um horizonte azul subindo do pé do painel. */
@@ -995,11 +956,6 @@
   font-weight: 600;
   color: var(--primary-text);
   font-variant-numeric: tabular-nums;
-}
-@media (prefers-reduced-motion: reduce) {
-  .access-showcase-marquee {
-    animation: none;
-  }
 }
 
 /* ---- Detalhes do login ---- */

@@ -91,7 +91,7 @@ export function AccessFooter() {
   return (
     <footer className="access-footer">
       <span className="access-footer-start">
-        <span>© {new Date().getFullYear()} Orvya</span>
+        <span>© {new Date().getFullYear()} Orvya Digital Ltda - Todos os direitos reservados.</span>
         <AccessStatus />
       </span>
       <nav aria-label="Links do Orvya">
@@ -156,16 +156,10 @@ function AccessStatus() {
   if (!status.data || (overallDown && sources.isPending)) return null;
   const ok = allCourtsCovered(status.data, sources.data);
   return (
-    <a
-      className="access-status"
-      data-ok={ok || undefined}
-      href="https://status.orvya.net/"
-      target="_blank"
-      rel="noreferrer"
-    >
+    <span className="access-status" data-ok={ok || undefined}>
       <span className="access-status-dot" aria-hidden />
       {ok ? 'Todos os tribunais funcionando' : 'Instabilidade em alguns tribunais'}
-    </a>
+    </span>
   );
 }
 

@@ -23,6 +23,7 @@ class OfficeController extends Controller
         private OfficeChat $chat,
         private RateLimitService $rate,
         private LegalBaseService $legal,
+        private OfficeDocuments $documents,
     ) {}
 
     public function status()
@@ -159,5 +160,17 @@ class OfficeController extends Controller
         $this->limit();
 
         return $this->chat->decide($id, $this->body(Schemas::chatDecision()));
+    }
+
+    /** Arquivo gerado pelo Captain no chat (PDF ou Word), para quem o pediu. */
+    public function chatFile(string $token)
+    {
+        return $this->documents->download($token);
+    }
+
+    /** Salva nos documentos do Orvya um arquivo gerado no chat (pedido da pessoa, pelo cartão). */
+    public function saveChatFile(string $token)
+    {
+        return $this->documents->save($token, $this->body(Schemas::chatFileSave()));
     }
 }

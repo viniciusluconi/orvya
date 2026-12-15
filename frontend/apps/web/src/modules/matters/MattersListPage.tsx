@@ -623,7 +623,7 @@ export default function MattersListPage() {
                 {m.cnjNumber && (
                   <CopyButton
                     iconOnly
-                    icon="clone"
+                    icon="copy"
                     size="inline"
                     text={formatCnj(m.cnjNumber)}
                     label="Copiar número do processo"

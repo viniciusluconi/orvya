@@ -319,7 +319,10 @@ export class RealCourtDataProvider implements CourtDataProvider {
         await this.prisma.admin.publicCollectionUse.deleteMany({ where: { id: reservation.id } }).catch(() => undefined);
       if (error instanceof JusbrError)
         throw Errors.upstream(
-          'O serviço de consulta judicial não concluiu a operação. Tente novamente após a regularização do serviço.',
+          // "Não encontrado" é resposta do JUS.BR, não falha do serviço: o texto diz o que houve.
+          error.code === 'NOT_FOUND'
+            ? 'O processo não foi encontrado nas consultas públicas.'
+            : 'O serviço de consulta judicial não concluiu a operação. Tente novamente após a regularização do serviço.',
           { code: error.code, ...(error.retryAfterMs ? { retryAfterMs: error.retryAfterMs } : {}) },
         );
       throw error;

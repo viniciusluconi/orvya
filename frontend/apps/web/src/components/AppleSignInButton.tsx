@@ -44,14 +44,12 @@ export function AppleButtonBase({
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       className={cn(
-        'inline-flex h-10 w-full max-w-[400px] items-center justify-center gap-2 self-center rounded-[4px] bg-black px-3 text-sm font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-50',
+        'relative inline-flex h-10 w-full max-w-[400px] items-center justify-center self-center rounded-[4px] bg-black px-10 text-sm font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-50',
         className,
       )}
-      style={{
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif',
-      }}
+      style={{ fontFamily: "'Inter', var(--identity-font-family), sans-serif" }}
     >
-      <AppleLogo size={16} />
+      <AppleLogo size={20} className="absolute left-3 top-1/2 -translate-y-1/2" />
       <span>{busy ? 'Aguardando a Apple…' : label}</span>
     </button>
   );

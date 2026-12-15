@@ -154,6 +154,8 @@ final class ActivityUtils
         $q->where(static function ($w) use ($m) {
             $w->where('visibility', 'PUBLIC')->orWhere('createdById', $m->userId)->orWhere('responsibleId', $m->userId);
             if ($m->teamIds !== []) {
+                // Equipe responsável vê o processo como o usuário responsável (MatterAccess, Permissions::canViewMatter).
+                $w->orWhereIn('responsibleTeamId', $m->teamIds);
                 $w->orWhere(static fn ($t) => $t->where('visibility', 'TEAM')->whereIn('teamId', $m->teamIds));
             }
         });

@@ -260,7 +260,7 @@ const IMAGE_CONTENT_TYPES: Record<DocxImage["extension"], string> = {
 };
 
 /** Largura e altura em pixels (PNG, JPEG ou GIF); `null` se não reconhecer. */
-function imageSize(image: DocxImage): { width: number; height: number } | null {
+export function imageSize(image: DocxImage): { width: number; height: number } | null {
   const data = image.data;
   if (image.extension === "png" && data.length >= 24)
     return { width: data.readUInt32BE(16), height: data.readUInt32BE(20) };

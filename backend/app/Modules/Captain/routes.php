@@ -54,6 +54,9 @@ Route::prefix('captain')->group(function () {
     Route::get('chat/mentions', [O::class, 'mentions']);
     Route::post('chat/messages', [O::class, 'sendChat']);
     Route::post('chat/messages/{id}/decide', [O::class, 'decideChat']);
+    // Arquivos que o Captain gerou no chat: baixar (só quem pediu) e salvar nos documentos do Orvya.
+    Route::get('chat/files/{token}', [O::class, 'chatFile']);
+    Route::post('chat/files/{token}/save', [O::class, 'saveChatFile']);
     Route::get('chats', [O::class, 'chats']);
     Route::get('chats/{id}', [O::class, 'chat']);
     Route::patch('chats/{id}', [O::class, 'updateChat']);

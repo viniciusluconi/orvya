@@ -399,8 +399,8 @@ export const PUBLIC_COURT_DEFS: Record<PublicCourt, PublicCourtDef> = {
     integration: 'PUBLIC_TJPR_PROJUDI',
     service: 'PUBLIC_TJPR_PROJUDI',
     accountOnly: true,
-    // O Projudi é um só para as instâncias: a busca da conta (`buscaProcessosQualquerInstancia`) traz o
-    // 2º grau e as turmas recursais.
+    // O Projudi é um só para as instâncias: na conta, a `buscaProcessosQualquerInstancia` traz o 1º grau
+    // e, com `instanciaSuperior=true` ("Buscar Recursos"), o 2º grau e as turmas recursais.
     appellate: [
       {
         grade: 'G2',

@@ -203,7 +203,16 @@ function ActivityForm({
           }
         : existing
           ? { id: existing.responsibleId ?? '', label: memberName(existing.responsibleId) }
-          : { id: me.user.id, label: me.user.name },
+          : context.responsible?.kind === 'TEAM'
+            ? {
+                id: context.responsible.id,
+                label: context.responsible.name ?? context.responsible.label,
+                sublabel: 'Equipe',
+                kind: 'TEAM',
+              }
+            : context.responsible
+              ? { id: context.responsible.id, label: context.responsible.name ?? context.responsible.label }
+              : { id: me.user.id, label: me.user.name },
       participants: (existing?.participantIds ?? []).map((id) => ({ id, label: memberName(id) })),
       priority: String(existing?.priority ?? 0),
       location: detected?.location ?? existing?.location ?? '',

@@ -77,6 +77,8 @@ export interface ActivityProposal {
   matterId: string | null;
   matterTitle: string | null;
   description: string | null;
+  /** Pessoa ou equipe responsável pedida ao Captain ("Equipe <nome>" no rótulo); sem ela, o formulário abre com quem pede. */
+  responsible?: { id: string; name?: string; label: string; kind: 'USER' | 'TEAM' } | null;
 }
 
 export interface DocumentProposal {
@@ -92,7 +94,30 @@ export interface DocumentProposal {
   blankTemplate?: boolean;
 }
 
-export type ChatProposal = ActivityProposal | DocumentProposal;
+/** Arquivo gerado pelo Captain (PDF ou Word, no timbrado do escritório), baixado por `id` (endereço assinado). */
+export interface ChatFile {
+  id: string;
+  name: string;
+  mime: string;
+  format: 'PDF' | 'DOCX';
+  size: number;
+  /** Documento do Orvya em que o arquivo foi salvo (só quando a pessoa pediu). */
+  documentId: string | null;
+}
+
+export interface FileProposal {
+  type: 'FILE';
+  title: string;
+  /** De onde saiu: a peça no timbrado (PIECE) ou um modelo do escritório (TEMPLATE). */
+  source: { kind?: 'PIECE' | 'TEMPLATE' | 'CHARGES'; letterhead?: string | null; template?: string | null };
+  matterId: string | null;
+  matterTitle: string | null;
+  contactId: string | null;
+  contactName: string | null;
+  files: ChatFile[];
+}
+
+export type ChatProposal = ActivityProposal | DocumentProposal | FileProposal;
 
 export interface ChatMessage {
   id: string;

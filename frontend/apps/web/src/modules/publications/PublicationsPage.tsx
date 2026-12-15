@@ -17,7 +17,6 @@ import {
   FilterButton,
   FilterChips,
   IconButton,
-  SecondarySidebar,
   type IconName,
   PageHeader,
   Pagination,
@@ -45,17 +44,25 @@ import { usePublicationTriage, type PublicationTriageItem } from '@/modules/capt
 import type { Publication, PublicationCounts } from './types';
 
 type Status = 'RECEIVED' | 'ASSIGNED' | 'REJECTED';
-/** Abas da lista: intimações e as demais publicações (pelo tipo da comunicação do DJEN). */
-type Kind = 'INTIMATION' | 'PUBLICATION';
+/**
+ * Abas da lista: todas (a padrão, desde 15/12/2026), intimações e as demais publicações (pelo tipo da comunicação do
+ * DJEN). O `ALL` é o mesmo valor que a API e a página da publicação já tratam como "sem filtro de tipo".
+ */
+type Kind = 'ALL' | 'INTIMATION' | 'PUBLICATION';
 const KINDS: { key: Kind; label: string; icon: IconName }[] = [
+  { key: 'ALL', label: 'Todas', icon: 'layer-group' },
   { key: 'INTIMATION', label: 'Intimação', icon: 'gavel' },
   { key: 'PUBLICATION', label: 'Publicação', icon: 'newspaper' },
 ];
-/** Situações na barra lateral secundária (antes, as abas da lista). */
-const STATUSES: { key: Status; label: string; icon: IconName }[] = [
-  { key: 'RECEIVED', label: 'Recebidas', icon: 'inbox' },
-  { key: 'ASSIGNED', label: 'Concluídas', icon: 'check-circle' },
-  { key: 'REJECTED', label: 'Dispensadas', icon: 'archive' },
+/**
+ * Situações num botão de filtro próprio depois da busca, com a situação ativa como título (desde 15/12/2026; antes, a
+ * barra lateral secundária e, antes dela, as abas da lista). "Recebidas" é a padrão: no filtro ela vale '' (a opção do
+ * topo, sem o "Todos").
+ */
+const STATUSES: { key: Status; label: string }[] = [
+  { key: 'RECEIVED', label: 'Recebidas' },
+  { key: 'ASSIGNED', label: 'Concluídas' },
+  { key: 'REJECTED', label: 'Dispensadas' },
 ];
 type Action = 'discard' | 'restore' | 'complete' | 'exclude';
 type PublicationsPage = { items: Publication[]; nextCursor: string | null; total: number };
@@ -97,8 +104,8 @@ export default function PublicationsPage() {
   const [status, setStatus] = useUrlState<Status>('status', 'RECEIVED', (value): value is Status =>
     ['RECEIVED', 'ASSIGNED', 'REJECTED'].includes(value),
   );
-  const [kind, setKind] = useUrlState<Kind>('kind', 'INTIMATION', (value): value is Kind =>
-    ['INTIMATION', 'PUBLICATION'].includes(value),
+  const [kind, setKind] = useUrlState<Kind>('kind', 'ALL', (value): value is Kind =>
+    ['ALL', 'INTIMATION', 'PUBLICATION'].includes(value),
   );
   const [term, setTerm] = useUrlState('q', '');
   const [period, setPeriod] = useUrlState('period', 'all', (value): value is string =>
@@ -116,16 +123,18 @@ export default function PublicationsPage() {
   const canAccess = perms.can('publications.access');
   const noPlan = (me.plan?.limits.publicationNames ?? 0) === 0;
 
-  // Contagens das duas abas: as recebidas de cada tipo vão no rótulo da aba; as do tipo aberto, na barra lateral.
+  // Contagens das abas: as recebidas de cada uma vão no rótulo da aba; as da aba aberta, na barra lateral.
   const countsOf = (k: Kind) => ({
     queryKey: ['publications', 'counts', k],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       api.get<PublicationCounts>('/publications/counts', { kind: k }, { signal }),
     enabled: canAccess,
   });
+  const allCounts = useQuery(countsOf('ALL'));
   const intimationCounts = useQuery(countsOf('INTIMATION'));
   const publicationCounts = useQuery(countsOf('PUBLICATION'));
-  const counts = kind === 'INTIMATION' ? intimationCounts : publicationCounts;
+  const countsByKind = { ALL: allCounts, INTIMATION: intimationCounts, PUBLICATION: publicationCounts };
+  const counts = countsByKind[kind];
   const { query: list, pagination } = usePagedQuery({
     queryKey: ['publications', 'list', kind, status, term, period],
     queryFn: (page, signal) =>
@@ -135,7 +144,8 @@ export default function PublicationsPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['publications'] });
   // A página da publicação recebe a aba, a busca e o período da lista: a anterior e a próxima seguem a mesma lista.
   const publicationHref = (id: string) => {
-    const context = new URLSearchParams({ kind, status });
+    // Na aba Todas o tipo fica de fora, como a página da publicação faz na volta para a lista.
+    const context = new URLSearchParams(kind === 'ALL' ? { status } : { kind, status });
     if (term) context.set('q', term);
     if (period !== 'all') context.set('period', period);
     return `/app/publications/${id}?${context}`;
@@ -275,6 +285,20 @@ export default function PublicationsPage() {
     );
 
   const c = counts.data;
+  // Situação no próprio botão (o título é a situação ativa), com as contagens da aba aberta.
+  const statusGroups: FilterGroup[] = [
+    {
+      key: 'status',
+      title: 'Situação',
+      options: STATUSES.map(({ key, label }) => ({
+        value: key === 'RECEIVED' ? '' : key,
+        label,
+        count: c?.[key],
+      })),
+    },
+  ];
+  const statusLabel = STATUSES.find(({ key }) => key === status)?.label ?? 'Recebidas';
+  const periodValue = { period: period === 'all' ? '' : period };
   const total = (x?: PublicationCounts) => (x ? x.RECEIVED + x.ASSIGNED + x.REJECTED : 0);
   // Vazia só quando não há nada nos dois tipos: com intimações e sem publicações (ou o contrário), a aba vazia mostra
   // o aviso dela.
@@ -337,8 +361,9 @@ export default function PublicationsPage() {
         />
       ) : (
         <div className="stack-sm">
-          {/* Abas do tipo da comunicação (11/12/2026), com as recebidas de cada uma; as situações (Recebidas,
-              Concluídas, Dispensadas), que eram as abas, ficam na barra lateral secundária. */}
+          {/* Abas do tipo da comunicação (11/12/2026; Todas, a padrão, desde 15/12/2026), com as recebidas de cada
+              uma; as situações (Recebidas, Concluídas, Dispensadas) ficam num botão de filtro próprio depois da busca,
+              com a ativa como título e Recebidas como padrão (até 15/12/2026, na barra lateral secundária). */}
           <Tabs<Kind>
             idPrefix="tabs-publicationspage-1"
             value={kind}
@@ -348,35 +373,33 @@ export default function PublicationsPage() {
               key,
               label,
               icon: <Icon name={icon} />,
-              count: (key === 'INTIMATION' ? intimationCounts : publicationCounts).data?.RECEIVED,
+              count: countsByKind[key].data?.RECEIVED,
             }))}
           />
           <TabPanel idPrefix="tabs-publicationspage-1" value={kind}>
-            <SecondarySidebar<Status>
-              ariaLabel="Situação das publicações"
-              value={status}
-              onChange={setStatus}
-              items={STATUSES.map(({ key, label, icon }) => ({
-                key,
-                label,
-                icon: <Icon name={icon} />,
-                count: c?.[key],
-              }))}
-            >
+            <div className="flex min-w-0 flex-col gap-4">
               <Toolbar>
                 <FilterButton
                   title="Filtros das publicações"
                   groups={PERIOD_GROUPS}
-                  value={{ period: period === 'all' ? '' : period }}
+                  value={periodValue}
                   onApply={(next) => setPeriod(next.period || 'all')}
                 />
                 {/* A busca vale ao parar de digitar, no Enter, ao sair do campo e ao limpar, como nas demais listagens. */}
                 <SearchBox inputLabel="Pesquisar publicações" value={term} onCommit={setTerm} />
+                <FilterButton
+                  label={statusLabel}
+                  title="Situação das publicações"
+                  groups={statusGroups}
+                  value={{ status: status === 'RECEIVED' ? '' : status }}
+                  count={0}
+                  onApply={(next) => setStatus((next.status || 'RECEIVED') as Status)}
+                />
               </Toolbar>
               <FilterChips
                 className="-mt-2 mb-2"
                 groups={PERIOD_GROUPS}
-                value={{ period: period === 'all' ? '' : period }}
+                value={periodValue}
                 onRemove={() => setPeriod('all')}
               />
               {list.isLoading ? (
@@ -466,7 +489,7 @@ export default function PublicationsPage() {
                   <Pagination {...pagination} />
                 </>
               )}
-            </SecondarySidebar>
+            </div>
           </TabPanel>
         </div>
       )}

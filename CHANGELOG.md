@@ -1,5 +1,34 @@
 # Histórico de versões
 
+## [2.9.8] — 15/12/2026
+
+- Captain: acesso às Cobranças (Asaas e Efí) para quem tem o Financeiro: contas de cobrança, resumo por situação, busca, detalhe de cobrança e carnê, cobranças do contato, sincronização e serviços municipais
+- Captain: emite cobranças e carnês (Efí: carnê; Asaas: boleto parcelado), altera, remove, cancela carnê, dá baixa, reenvia, anota, vincula a contato ou lançamento e emite NFS-e, sempre com cartão de confirmação
+- Captain: entrega no chat o PDF dos boletos e do carnê, pronto para baixar; nova habilidade "Emitir cobrança ou carnê"
+
+## [2.9.7] — 15/12/2026
+
+- Captain: peças e documentos entregues no chat como arquivo PDF ou Word, conforme o pedido (sem pedido, os dois), gerados no timbrado do escritório e no padrão da base jurídica (Parte 11): endereçamento, autos, tópicos, citações, tabelas, fecho, cidade, data e assinaturas
+- Captain: usa os modelos do escritório (lista, lê e entrega o modelo preenchido com os dados do processo e da pessoa)
+- Captain: salva nos documentos do Orvya só quando a pessoa pede, no chat ou pelo botão do cartão; os arquivos não salvos saem junto com a conversa
+
+## [2.9.6] — 15/12/2026
+
+- Captain: mostra e atribui equipes como responsáveis nas atividades e nos processos ("Equipe X" e "minha equipe"), nas consultas, nos cartões de confirmação e nas propostas, que abrem o formulário já com a equipe
+- Captain: vencimentos de prazos e tarefas, do financeiro, nascimento, distribuição e cálculos deixam de aparecer um dia antes
+- Captain: consultas de atividades e prazos com o total, os atrasados, "hoje/amanhã/em N dias" e filtro por pessoa ou equipe; situação cancelada e evento de dia inteiro corretos
+- Captain: busca sem acento, pela ficha do processo e por CPF ou CNPJ; registros de andamento fora das listas de atividades
+- Captain: "Minha semana" com os prazos e as audiências de quem pergunta e das equipes dela, começando pelos atrasados
+- Visibilidade: os membros da equipe responsável por um processo privado passam a ver as atividades e os documentos dele na agenda, na área de trabalho e nos demais módulos
+
+## [2.9.5] — 15/12/2026
+
+- Monitoramento: o Projudi do TJPR passa a ler todas as páginas de andamentos (processos com mais de 500 andamentos deixam de ficar com histórico parcial)
+- Monitoramento: agravos, originárias do 2º grau e turmas recursais do TJPR passam a ser encontrados pela busca de recursos do Projudi
+- Monitoramento: processo cadastrado no 2º grau cujo recurso não aparece mais passa a ser acompanhado pelo 1º grau
+- Monitoramento: execução da pena (SEEU), sem consulta automática, tem a busca desligada com aviso ao responsável em vez de falhar todo dia
+- Mensagem clara quando o processo não é encontrado nas consultas públicas
+
 ## [2.9.4] — 15/12/2026
 
 - Publicações: toda publicação com um único processo cadastrado com o mesmo número CNJ é vinculada automaticamente

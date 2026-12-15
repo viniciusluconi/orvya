@@ -339,7 +339,7 @@ export default function PublicationDetailPage() {
           {processNumber}
           <CopyButton
             iconOnly
-            icon="clone"
+            icon="copy"
             text={processNumber}
             label="Copiar número do processo"
             message="Número do processo copiado."
@@ -396,7 +396,7 @@ export default function PublicationDetailPage() {
                 )}
                 <CopyButton
                   iconOnly
-                  icon="clone"
+                  icon="copy"
                   text={processNumber}
                   label="Copiar número do processo"
                   message="Número do processo copiado."

@@ -36,6 +36,7 @@ import {
 } from '@/components/ai-elements/message';
 import { Shimmer } from '@/components/ai-elements/shimmer';
 import { useQuickAdd } from '@/app/quickAdd';
+import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
@@ -50,7 +51,9 @@ import {
   type ChatPart,
   type ChatProposal,
   type ChatSkill,
+  type ChatFile,
   type DocumentProposal,
+  type FileProposal,
 } from './api';
 import { attachmentIcon, formatSize } from './attachments';
 import { mentionIcon, skillIcon } from './Composer';
@@ -634,7 +637,7 @@ export function AssistantMessage({
               className={MESSAGE_ACTION}
               onClick={() => void copy()}
             >
-              <Icon name={copied ? 'check' : 'copy'} className="size-3!" aria-hidden />
+              <Icon name={copied ? 'copy-check' : 'copy'} className="size-3!" aria-hidden />
             </MessageAction>
           )}
           {last && regenerate && (
@@ -738,10 +741,133 @@ function CaptainProgress({ progress, onStop }: { progress: Progress; onStop?: ()
 }
 
 function ProposalCard({ proposal }: { proposal: ChatProposal }) {
+  if (proposal.type === 'FILE') return <FileCard proposal={proposal} />;
   return proposal.type === 'DOCUMENT' ? (
     <DocumentCard proposal={proposal} />
   ) : (
     <ActivityCard proposal={proposal} />
+  );
+}
+
+const FILE_LABEL: Record<ChatFile['format'], string> = { PDF: 'PDF', DOCX: 'Word' };
+
+/**
+ * Documento gerado pelo Captain no timbrado do escritório (Parte 11 da base jurídica): os arquivos pedidos (PDF e/ou
+ * Word) para abrir e baixar. Só vai para os documentos do Orvya quando a pessoa pede: no chat ou pelo botão daqui.
+ */
+function FileCard({ proposal: p }: { proposal: FileProposal }) {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [saved, setSaved] = useState<Record<string, string>>(() =>
+    Object.fromEntries(p.files.flatMap((f) => (f.documentId ? [[f.id, f.documentId]] : []))),
+  );
+  const url = (f: ChatFile) => `/captain/chat/files/${encodeURIComponent(f.id)}`;
+  const open = async (f: ChatFile) => {
+    try {
+      if (f.format === 'PDF') await api.openPdf(url(f));
+      else await api.download(url(f), undefined, f.name);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+  const download = async (f: ChatFile) => {
+    try {
+      await api.download(url(f), undefined, f.name);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+  const save = async () => {
+    setBusy('save');
+    try {
+      let last: string | null = null;
+      for (const f of p.files) {
+        if (saved[f.id]) continue;
+        const doc = await api.post<{ id: string }>(`${url(f)}/save`, {
+          matterId: p.matterId ?? undefined,
+          contactId: p.contactId ?? undefined,
+          title: p.title.slice(0, 190),
+        });
+        last = doc.id;
+        setSaved((s) => ({ ...s, [f.id]: doc.id }));
+      }
+      const id = last;
+      toast.success(p.files.length > 1 ? 'Arquivos salvos nos documentos.' : 'Arquivo salvo nos documentos.', {
+        action: id ? { label: 'Abrir', onClick: () => navigate(`/app/documents/${id}/edit`) } : undefined,
+      });
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const allSaved = p.files.every((f) => saved[f.id]);
+  const firstSaved = p.files.map((f) => saved[f.id]).find(Boolean);
+  const origin =
+    p.source?.kind === 'TEMPLATE'
+      ? `Modelo «${p.source.template}»`
+      : p.source?.letterhead
+        ? `Timbrado: ${p.source.letterhead}`
+        : null;
+  return (
+    <Artifact className="border-(--captain-line)">
+      <ArtifactHeader className="px-3 py-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className={CARD_ICON} aria-hidden>
+            <Icon name={p.source?.kind === 'CHARGES' ? 'hand-holding-usd' : 'file-signature'} size="sm" />
+          </span>
+          <div className="min-w-0">
+            <ArtifactDescription className="text-[11px] font-medium tracking-wide uppercase">
+              {p.source?.kind === 'CHARGES' ? 'Boletos da cobrança' : 'Documento gerado'}
+            </ArtifactDescription>
+            <ArtifactTitle className="truncate text-[13px]" title={p.title}>
+              {p.title}
+            </ArtifactTitle>
+            {(p.matterTitle || p.contactName || origin) && (
+              <ArtifactDescription className="truncate text-xs">
+                {[p.matterTitle, p.contactName, origin].filter(Boolean).join(' · ')}
+              </ArtifactDescription>
+            )}
+          </div>
+        </div>
+      </ArtifactHeader>
+      <ArtifactContent className="flex flex-col gap-1.5 px-3 py-2.5">
+        {p.files.map((f) => (
+          <div key={f.id} className="flex min-w-0 items-center gap-2.5 rounded-md border border-border px-2.5 py-2">
+            <FileTypeIcon fileName={f.name} />
+            <button
+              type="button"
+              className="min-w-0 flex-1 cursor-pointer text-left"
+              onClick={() => void open(f)}
+              title={f.format === 'PDF' ? 'Abrir o PDF' : 'Baixar o Word'}
+            >
+              <span className="block truncate text-[13px] font-medium text-foreground">{f.name}</span>
+              <span className="block text-xs text-muted-foreground">
+                {FILE_LABEL[f.format]} · {formatSize(f.size)}
+                {saved[f.id] ? ' · salvo nos documentos' : ''}
+              </span>
+            </button>
+            <ArtifactAction tooltip={`Baixar ${FILE_LABEL[f.format]}`} onClick={() => void download(f)}>
+              <Icon name="download" className="size-3.5" aria-hidden />
+            </ArtifactAction>
+          </div>
+        ))}
+      </ArtifactContent>
+      <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2.5">
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          {allSaved && firstSaved ? (
+            <Button size="sm" variant="outline" onClick={() => navigate(`/app/documents/${firstSaved}/edit`)}>
+              <Icon name="check-circle" size="sm" aria-hidden className="text-success" /> Abrir nos documentos
+            </Button>
+          ) : (
+            <Button size="sm" variant="outline" loading={busy === 'save'} onClick={() => void save()}>
+              Salvar nos documentos
+            </Button>
+          )}
+        </span>
+      </div>
+    </Artifact>
   );
 }
 
@@ -778,6 +904,7 @@ function ActivityCard({ proposal: p }: { proposal: ActivityProposal }) {
           {date(p.date)}
           {p.time ? ` às ${p.time}` : ''}
           {p.matterTitle ? ` · ${p.matterTitle}` : ''}
+          {p.responsible ? ` · ${p.responsible.label}` : ''}
         </span>
       </ConfirmationTitle>
       <ConfirmationActions className="shrink-0 self-start sm:self-auto">
@@ -800,6 +927,7 @@ function ActivityCard({ proposal: p }: { proposal: ActivityProposal }) {
               matterId: p.matterId ?? undefined,
               matterLabel: p.matterTitle ?? undefined,
               description: p.description ?? undefined,
+              responsible: p.responsible ?? undefined,
               onSaved: () => setCreated(true),
             })
           }
@@ -873,7 +1001,7 @@ function DocumentCard({ proposal: p }: { proposal: DocumentProposal }) {
         </div>
         <ArtifactActions>
           <ArtifactAction tooltip="Copiar texto" onClick={() => void copy()}>
-            <Icon name={copied ? 'check' : 'copy'} className="size-3.5" aria-hidden />
+            <Icon name={copied ? 'copy-check' : 'copy'} className="size-3.5" aria-hidden />
           </ArtifactAction>
         </ArtifactActions>
       </ArtifactHeader>

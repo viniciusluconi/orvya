@@ -21,8 +21,8 @@ use Illuminate\Support\Carbon;
  * recusa explícita para quem não foi.
  *
  * É esta a forma de cumprir "nenhuma alteração sem confirmação explícita na interface" para as ferramentas de fora do
- * Orvya. As ferramentas do próprio Orvya continuam só de leitura, com as propostas (`propor_atividade`,
- * `propor_documento`) que a pessoa confirma no formulário de sempre.
+ * Orvya. As ferramentas do próprio Orvya continuam só de leitura, com as propostas (`propor_atividade`) que a pessoa
+ * confirma no formulário de sempre, e os arquivos de `gerar_documento`, entregues no chat.
  */
 class RunService
 {

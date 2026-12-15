@@ -39,7 +39,7 @@ export const COPY_DONE_MS = 1500;
 
 /**
  * Botão de copiar, o mesmo no aplicativo, no Super Admin e no portal: só ícone (`iconOnly`, com o rótulo como nome
- * acessível e dica) ou com texto, ao lado do valor copiado. Depois da cópia aceita, o ícone vira ✓ por um instante e o
+ * acessível e dica) ou com texto, ao lado do valor copiado. Depois da cópia aceita, o ícone vira `copy-check` por um instante e o
  * aviso `message` confirma; a falha mostra a alternativa manual. Sem `text` (e sem `disabled`), não aparece.
  */
 export function CopyButton({
@@ -60,7 +60,7 @@ export function CopyButton({
   /** Aviso de sucesso; o padrão é "Copiado.". */
   message?: string;
   iconOnly?: boolean;
-  /** Ícone antes da cópia; o número do processo usa `clone` em todo o app. */
+  /** Ícone antes da cópia; `copy` em todo o app, inclusive no número do processo (15/12/2026). */
   icon?: IconName;
   variant?: ComponentProps<typeof Button>['variant'];
   size?: ComponentProps<typeof Button>['size'];
@@ -81,7 +81,7 @@ export function CopyButton({
       timer.current = setTimeout(() => setDone(false), COPY_DONE_MS);
     }
   };
-  const icon = <Icon name={done ? 'check' : symbol} />;
+  const icon = <Icon name={done ? 'copy-check' : symbol} />;
   const off = disabled || !text;
   if (iconOnly)
     return (

@@ -67,10 +67,10 @@ class OfficeChat
         Destaque sempre o que importa: **negrito** em datas, horários, prazos, valores e decisões; !!assim!! (vermelho) em problema ou pendência, como atraso, vencimento, falta de responsável ou de dado; ++assim++ (verde) no que está resolvido, como concluída, paga ou assinado.
         Todo processo, atividade (prazo, tarefa, audiência ou evento), contato, documento, assinatura, publicação, cálculo ou lançamento financeiro de que a resposta der detalhes vai num bloco orvya, que o chat mostra como cartão:
         ```orvya
-        Audiência: [Audiência de Conciliação](?activity=ID)
-        Quando: **Hoje, 17h40**
+        Prazo: [Réplica à contestação](?activity=ID)
+        Vence: !!hoje, DD/MM!!
         Processo: [Silva x Souza](/app/matters/ID)
-        Responsável: !!ninguém definido!!
+        Responsável: Equipe Trabalhista
         ```
         Na primeira linha do bloco vão o tipo e o nome do item, com o link; nas seguintes, de uma a cinco linhas "Rótulo: valor", só com o que responde à pergunta e com os destaques. Itens do mesmo assunto vão no mesmo bloco, separados por uma linha em branco. Item citado de passagem, sem detalhes, fica como link no texto. Não repita em bloco o que já aparece num cartão de confirmação ou de proposta, e nunca use blocos dentro de minutas.
         Ao citar um item que veio das ferramentas ou das menções, escreva o nome dele como link Markdown para a página do item, com o id recebido: processo [título](/app/matters/ID), contato [nome](/app/contacts/ID), atividade, prazo, audiência ou tarefa [título](?activity=ID), documento [título](/app/documents/ID/edit) e publicação [descrição](/app/publications/ID). Processo citado dentro de outro item usa o processoId; cliente, o clienteId. Só use ids que vieram nos dados; sem id, escreva o nome sem link. Não ponha o link em negrito.
@@ -93,7 +93,7 @@ class OfficeChat
         'buscar_contatos' => 'Buscando contatos', 'ver_contato' => 'Lendo a ficha do contato', 'buscar_atividades' => 'Buscando atividades',
         'ver_atividade' => 'Lendo a atividade', 'buscar_documentos' => 'Buscando documentos', 'ver_documento' => 'Lendo o documento',
         'listar_publicacoes' => 'Consultando publicações', 'ver_publicacao' => 'Lendo a publicação', 'resumo_financeiro' => 'Consultando o financeiro',
-        'calcular_prazo' => 'Calculando o prazo', 'propor_atividade' => 'Preparando a atividade', 'propor_documento' => 'Redigindo a minuta', 'buscar_base_juridica' => 'Consultando a base jurídica',
+        'calcular_prazo' => 'Calculando o prazo', 'propor_atividade' => 'Preparando a atividade', 'gerar_documento' => 'Gerando o documento no timbrado', 'listar_modelos' => 'Vendo os modelos do escritório', 'ver_modelo' => 'Lendo o modelo', 'buscar_base_juridica' => 'Consultando a base jurídica',
         'web_search' => 'Pesquisando em fontes oficiais', 'web_fetch' => 'Lendo a fonte oficial',
     ];
 
@@ -115,7 +115,7 @@ class OfficeChat
         'agenda' => [
             'label' => 'Minha semana', 'group' => 'Processos e agenda', 'description' => 'Prazos, audiências e tarefas dos próximos 7 dias, por dia e por urgência.',
             'mention' => null, 'placeholder' => 'Pergunte sobre a sua agenda ou peça um período', 'needs' => null,
-            'prompt' => 'Liste os prazos e audiências de hoje até 7 dias (listar_prazos) e as tarefas abertas de quem pergunta no período (buscar_atividades com minhas=true), agrupados por dia, destacando o que vence hoje e amanhã. Termine com uma ordem de trabalho sugerida.',
+            'prompt' => 'Liste os prazos e audiências de quem pergunta e das equipes dela de hoje até 7 dias (listar_prazos com minhas=true), começando pelos atrasados que a ferramenta trouxer, e as tarefas abertas dela no período (buscar_atividades com minhas=true, tipo TASK), agrupados por dia, destacando o que vence hoje e amanhã e dizendo quando o responsável é uma equipe. Termine com uma ordem de trabalho sugerida.',
         ],
         'publicacoes' => [
             'label' => 'Triagem de publicações', 'group' => 'Processos e agenda', 'description' => 'O que cada publicação nova pede, a urgência e o prazo calculado.',
@@ -143,9 +143,9 @@ class OfficeChat
             'prompt' => 'Pesquise o tema em sites oficiais com web_search (STF, STJ, TST e tribunais estaduais e federais para decisões; Planalto e LexML para leis). Entregue: 1) a resposta curta; 2) os precedentes ou dispositivos encontrados, cada um com tribunal, número, relator e data quando a página trouxer, e o que decide em uma frase; 3) o que não encontrou ou precisa conferir. Não cite nada que não tenha vindo da pesquisa.',
         ],
         'minuta' => [
-            'label' => 'Redigir minuta', 'group' => 'Redação', 'description' => 'Petição simples, notificação, procuração, contrato ou parecer, pronta para revisar.',
+            'label' => 'Redigir minuta', 'group' => 'Redação', 'description' => 'Petição, notificação, procuração ou contrato em PDF ou Word, no timbrado do escritório.',
             'mention' => 'matter', 'placeholder' => 'Diga o documento e cite o processo ou o cliente com @', 'needs' => null,
-            'prompt' => 'Redija a minuta pedida seguindo a base jurídica do assistente: providência e modelo (Partes 3 e 7), estilo e estrutura (Partes 5 e 6), com a qualificação vinda de ver_contato e ver_processo e os dados do escritório. Se faltar dado essencial (que muda a peça ou o pedido), pergunte no chat antes, em até 3 perguntas objetivas, e só depois redija; dado acessório, redija sem ele e diga o que ficou de fora. A minuta sai limpa, pronta para protocolo: sem colchetes, campos, variáveis, "XX", notas ou ressalvas. Para fundamentar, se a pesquisa em sites oficiais estiver disponível (web_search), use-a e cite só o que confirmou; o que não confirmar fica fora da peça e vai na resposta como sugestão de pesquisa. Não invente jurisprudência nem fatos. Entregue o texto com propor_documento e, na resposta, o prazo, o que anexar, os dados assumidos e os riscos.',
+            'prompt' => 'Redija a minuta pedida seguindo a base jurídica do assistente: providência e modelo (Partes 3 e 7), estilo e estrutura (Partes 5 e 6), com a qualificação vinda de ver_contato e ver_processo e os dados do escritório. Se faltar dado essencial (que muda a peça ou o pedido), pergunte no chat antes, em até 3 perguntas objetivas, e só depois redija; dado acessório, redija sem ele e diga o que ficou de fora. A minuta sai limpa, pronta para protocolo: sem colchetes, campos, variáveis, "XX", notas ou ressalvas. Para fundamentar, se a pesquisa em sites oficiais estiver disponível (web_search), use-a e cite só o que confirmou; o que não confirmar fica fora da peça e vai na resposta como sugestão de pesquisa. Não invente jurisprudência nem fatos. Se o escritório tiver modelo para a peça (listar_modelos), siga-o: entregue o próprio modelo (modeloId) quando servir como está, ou use o texto dele (ver_modelo) como base. Entregue o arquivo com gerar_documento, com a peça na marcação da Parte 11.3, no formato pedido (PDF ou DOCX; sem pedido, os dois), e salve nos documentos do Orvya só se a pessoa pedir. Na resposta, o prazo, o que anexar, os dados assumidos e os riscos.',
         ],
         'email' => [
             'label' => 'Escrever e-mail', 'group' => 'Redação', 'description' => 'E-mail profissional com assunto, para cliente, colega ou cartório.',
@@ -171,6 +171,11 @@ class OfficeChat
             'label' => 'Resumo financeiro', 'group' => 'Cálculos e organização', 'description' => 'A receber, a pagar, recebidos e em aberto do mês.',
             'mention' => null, 'placeholder' => 'Qual mês? (padrão: o atual)', 'needs' => 'financial',
             'prompt' => 'Com resumo_financeiro, apresente o mês em uma tabela (a receber, recebido, a pagar, pago, em aberto) e os maiores lançamentos em aberto, destacando os vencidos.',
+        ],
+        'cobranca' => [
+            'label' => 'Emitir cobrança ou carnê', 'group' => 'Cálculos e organização', 'description' => 'Boleto, Pix, link ou carnê para um cliente, com o PDF pronto para enviar.',
+            'mention' => 'contact', 'placeholder' => 'Cite o cliente com @ e diga valor, vencimento e parcelas', 'needs' => 'financial',
+            'prompt' => 'Emita a cobrança pedida. Ache o cliente (o citado ou buscar_contatos) e a conta (contas_de_cobranca; se houver mais de uma, pergunte qual). Se faltar valor, vencimento, forma ou número de parcelas, pergunte de uma vez antes de emitir. Carnê: forma "carne", parcelas de 2 a 12 e o valor total. Chame criar_cobranca e, emitida, entregue o PDF com baixar_boletos.',
         ],
     ];
 
@@ -214,7 +219,7 @@ class OfficeChat
 
     private static function label(string $name): string
     {
-        return self::TOOL_LABELS[$name] ?? OfficeWrites::LABELS[$name] ?? 'Consultando o Orvya';
+        return self::TOOL_LABELS[$name] ?? OfficeCharges::READ_LABELS[$name] ?? OfficeWrites::label($name) ?? 'Consultando o Orvya';
     }
 
     private static function needs(?string $module): bool
@@ -264,7 +269,7 @@ class OfficeChat
     {
         return [
             'id' => $m->id, 'role' => $m->role, 'content' => $m->content, 'parts' => OfficeChatAttachments::view($m->parts), 'mentions' => is_array($m->mentions) ? $m->mentions : [],
-            'skill' => $m->skill, 'proposals' => is_array($m->proposals) ? $m->proposals : [], 'status' => $m->status, 'error' => $m->error,
+            'skill' => $m->skill, 'proposals' => is_array($m->proposals) ? array_map(OfficeDocuments::view(...), $m->proposals) : [], 'status' => $m->status, 'error' => $m->error,
             'createdAt' => $m->createdAt?->toIso8601String(),
         ];
     }
@@ -307,8 +312,11 @@ class OfficeChat
     {
         $chat = self::find($id);
         $files = CaptainChatMessage::query()->where('chatId', $chat->id)->where('role', 'USER')->pluck('parts')->all();
+        // Arquivos gerados pelo Captain na conversa (os salvos nos documentos têm cópia própria e ficam).
+        $generated = CaptainChatMessage::query()->where('chatId', $chat->id)->where('role', 'ASSISTANT')->pluck('proposals')
+            ->flatMap(static fn ($p) => array_map(static fn (string $key) => [['type' => 'attachment', 'key' => $key, 'name' => '', 'mime' => '']], OfficeDocuments::keys($p)))->all();
         $chat->delete();
-        $this->attachments->remove($files);
+        $this->attachments->remove([...$files, ...$generated]);
     }
 
     private static function like(string $q): string
@@ -350,13 +358,13 @@ class OfficeChat
                     ->when($term === '', static fn ($w) => $w->orderByDesc('isClient')->orderByDesc('updatedAt'), static fn ($w) => $w->orderBy('name'))
                     ->limit($limit)->get(['id', 'name', 'nickname', 'isClient', 'kind'])
                     ->map(static fn (Contact $c) => ['type' => 'contact', 'id' => $c->id, 'label' => $c->name, 'sublabel' => implode(' · ', array_filter([$c->isClient ? 'Cliente' : 'Contato', $c->kind === 'COMPANY' ? 'Pessoa jurídica' : null, $c->nickname]))])->all(),
-                'activity' => Activity::query()->whereNull('deletedAt')->where(ActivityUtils::visibleActivityWhere($member))
+                'activity' => Activity::query()->whereNull('deletedAt')->whereIn('type', array_keys(OfficeCopilot::ACTIVITY_TYPES))->where(ActivityUtils::visibleActivityWhere($member))
                     ->where(static fn ($w) => $w->whereNull('matterId')->orWhereNotIn('matterId', self::secretMatterIds()))
                     ->when($term !== '', static fn ($w) => $w->whereRaw(self::unaccent('title'), [self::like($term)])->orderByRaw('coalesce("dueDate", "startAt") desc nulls last'),
                         static fn ($w) => $w->where('status', 'OPEN')->where(static fn ($x) => $x->where('dueDate', '>=', Carbon::now(OfficeContext::TZ)->toDateString())->orWhere('startAt', '>=', Carbon::now()->startOfDay()))->orderByRaw('coalesce("dueDate", "startAt") asc'))
-                    ->with('matter:id,title')->limit($limit)->get(['id', 'type', 'title', 'dueDate', 'startAt', 'matterId', 'status'])
+                    ->with('matter:id,title')->limit($limit)->get(['id', 'type', 'title', 'dueDate', 'startAt', 'endAt', 'allDay', 'matterId', 'status'])
                     ->map(static fn (Activity $a) => ['type' => 'activity', 'id' => $a->id, 'label' => $a->title, 'sublabel' => implode(' · ', array_filter([
-                        ucfirst(OfficeCopilot::ACTIVITY_TYPES[$a->type] ?? ''), OfficeContext::date($a->dueDate ?? $a->startAt), $a->matter?->title, $a->status === 'DONE' ? 'concluída' : null,
+                        ucfirst(OfficeCopilot::ACTIVITY_TYPES[$a->type] ?? ''), OfficeContext::activityWhen($a), $a->matter?->title, ['DONE' => 'concluída', 'CANCELED' => 'cancelada'][$a->status] ?? null,
                     ], Js::truthy(...)))])->all(),
                 'document' => Document::query()->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere($member))
                     ->where(static fn ($w) => $w->whereNull('matterId')->orWhereNotIn('matterId', self::secretMatterIds()))
@@ -374,7 +382,8 @@ class OfficeChat
     /** @return list<array<string, mixed>> */
     private function mentionMatters(string $term, int $limit): array
     {
-        $q = Matter::query()->whereNull('deletedAt')->where('judicialSecrecy', false)->where(ActivityUtils::visibleMatterWhere(Ctx::member()));
+        // A mesma visibilidade da lista de processos (a equipe responsável vê o processo).
+        $q = Matter::query()->where($this->copilot->visibleMatters())->where('judicialSecrecy', false);
         if ($term !== '') {
             $digits = Validators::onlyDigits($term);
             $q->where(static function ($w) use ($term, $digits) {
@@ -511,7 +520,7 @@ class OfficeChat
             } else {
                 $proposals = is_array($m->proposals) ? $m->proposals : [];
                 if ($proposals !== []) {
-                    $content .= "\n\n[Propostas mostradas: ".implode('; ', array_map(static fn ($p) => ($p['type'] === 'DOCUMENT' ? 'minuta' : (OfficeCopilot::ACTIVITY_TYPES[$p['type']] ?? $p['type'])).' «'.($p['title'] ?? '').'»', $proposals)).']';
+                    $content .= "\n\n[Propostas mostradas: ".implode('; ', array_map(static fn ($p) => (match ($p['type']) { 'DOCUMENT' => 'minuta', 'FILE' => 'arquivo '.implode(' e ', array_column(is_array($p['files'] ?? null) ? $p['files'] : [], 'name')), default => OfficeCopilot::ACTIVITY_TYPES[$p['type']] ?? $p['type'] }).' «'.($p['title'] ?? '').'»', $proposals)).']';
                 }
                 if ($changes !== []) {
                     $content .= "\n\n[Alterações pedidas nesta resposta: ".implode('; ', $changes).']';
@@ -557,9 +566,9 @@ class OfficeChat
     private function chatSystem(string $question = '', ?string $skill = null, bool $deep = false): string
     {
         // Parte fixa (com cache, igual para todos os escritórios): regras do Copilot e do chat e a pesquisa. Parte que muda:
-        // data, quem pergunta, títulos e orientações do escritório. A base jurídica entra entre as duas.
+        // data, quem pergunta, títulos, pessoas e equipes e orientações do escritório. A base jurídica entra entre as duas.
         $stable = $this->copilot->rules(true)."\n\n".self::SYSTEM.$this->copilot->researchPrompt();
-        $dynamic = $this->copilot->today().$this->copilot->titlesPrompt().$this->copilot->assistantPrompt();
+        $dynamic = $this->copilot->today().$this->copilot->titlesPrompt().$this->copilot->people()->prompt().$this->copilot->assistantPrompt();
         $query = trim($question.' '.($skill !== null ? self::SKILLS[$skill]['label'] : ''));
         $pinned = [...($deep ? ['2.12', '2.4'] : []), ...(self::LEGAL_PINS[$skill ?? ''] ?? [])];
 
@@ -591,14 +600,27 @@ class OfficeChat
 
             return $n === 0 ? 'Nada encontrado' : ($n === 1 ? '1 resultado' : "$n resultados");
         }
+        // Listas com o total (buscar_atividades, listar_prazos): o total, e os atrasados dos prazos.
+        if (is_array($result) && isset($result['total'], $result['itens']) && is_array($result['itens'])) {
+            $n = (int) $result['total'];
+            $text = $n === 0 ? 'Nada encontrado' : ($n === 1 ? '1 resultado' : "$n resultados");
+            $late = is_array($result['atrasados'] ?? null) ? (int) ($result['atrasados']['total'] ?? 0) : 0;
+
+            return $late > 0 ? $text.', '.($late === 1 ? '1 atrasado' : "$late atrasados") : $text;
+        }
 
         return match ($name) {
             'calcular_prazo' => 'Vence em '.($result['vencimentoFormatado'] ?? ''),
             'panorama_processos' => sprintf('%d no total, %d ativos', (int) ($result['total'] ?? 0), (int) ($result['ativos'] ?? 0)),
             'ver_processo' => 'Cadastro, andamentos e atividades',
             'ver_contato' => (string) ($result['nome'] ?? 'Ficha lida'),
-            'propor_atividade', 'propor_documento' => 'Proposta pronta para conferir',
+            'propor_atividade' => 'Proposta pronta para conferir',
+            'gerar_documento' => 'Arquivo pronto para baixar',
+            'listar_modelos' => count(is_array($result['modelos'] ?? null) ? $result['modelos'] : []).' modelos do escritório',
             'resumo_financeiro' => 'Mês '.($result['mes'] ?? ''),
+            'baixar_boletos' => 'PDF pronto para baixar',
+            'contas_de_cobranca' => count(is_array($result['contas'] ?? null) ? $result['contas'] : []).' conta(s) de cobrança',
+            'ver_cobranca' => (string) ($result['cliente'] ?? $result['situacao'] ?? 'Cobrança lida'),
             default => is_array($result) && isset($result['titulo']) ? (string) $result['titulo'] : 'Consulta feita',
         };
     }
@@ -841,7 +863,7 @@ class OfficeChat
             $state['parts'][$index]['summary'] = mb_substr(self::summary($name, $result), 0, 160);
             $emit('tool_done', ['index' => $index, 'summary' => $state['parts'][$index]['summary']]);
             foreach (array_slice($state['proposals'], $before) as $p) {
-                $emit('proposal', ['proposal' => $p]);
+                $emit('proposal', ['proposal' => OfficeDocuments::view($p)]);
             }
 
             return $result;

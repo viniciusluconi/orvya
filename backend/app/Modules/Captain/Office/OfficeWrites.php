@@ -15,9 +15,6 @@ use App\Models\ActivityTitleItem;
 use App\Models\Contact;
 use App\Models\Matter;
 use App\Models\MatterParty;
-use App\Models\Membership;
-use App\Models\Team;
-use App\Models\User;
 use App\Modules\Activities\ActivitiesService;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Activities\TaskListsService;
@@ -34,13 +31,15 @@ use Throwable;
 
 /**
  * Alterações que o Captain faz no chat quando a pessoa pede: criar, editar, concluir, reabrir, cancelar e excluir
- * atividades, e criar, editar e excluir processos e contatos.
+ * atividades, e criar, editar e excluir processos e contatos. As cobranças (emitir, carnê, alterar, remover, baixa,
+ * reenvio, anotação, vínculos e NFS-e) vêm de {@see OfficeCharges}, pelo mesmo fluxo de cartão.
  *
  * Cada ferramenta tem duas etapas. `prepare` confere o pedido (dados, permissão, segredo de justiça) sem gravar nada e
  * monta o cartão de confirmação com o que muda; o chat para a resposta ali, até a pessoa decidir. `apply` grava depois
  * do OK, pelos mesmos serviços da tela (mesmas regras, histórico, auditoria e avisos), relendo o registro, porque ele
  * pode ter mudado enquanto a pessoa decidia: atividades e processos conferem a versão; contatos, a última alteração.
- * Processo em segredo de justiça fica de fora, como no resto do Captain.
+ * Processo em segredo de justiça fica de fora, como no resto do Captain. O responsável é uma pessoa do escritório ou uma
+ * equipe ({@see OfficePeople}), como no formulário.
  */
 class OfficeWrites
 {
@@ -87,20 +86,24 @@ class OfficeWrites
 
     private const ISO = 'Y-m-d\TH:i:s.v\Z';
 
-    /** @var array<string, string>|null Membros ativos do escritório (id => nome), lidos uma vez por pedido. */
-    private ?array $members = null;
-
     public function __construct(
         private ActivitiesService $activities,
         private TaskListsService $taskLists,
         private MattersService $matters,
         private ContactsService $contacts,
         private OfficeCopilot $copilot,
+        private OfficeCharges $charges,
     ) {}
 
     public static function handles(string $name): bool
     {
-        return in_array($name, self::TOOLS, true);
+        return in_array($name, self::TOOLS, true) || OfficeCharges::handlesWrite($name);
+    }
+
+    /** Rótulo da etapa: atividades, processos e contatos daqui; cobranças de {@see OfficeCharges}. */
+    public static function label(string $name): ?string
+    {
+        return self::LABELS[$name] ?? OfficeCharges::WRITE_LABELS[$name] ?? null;
     }
 
     /** @return list<array{name: string, description: string, schema: array<string, mixed>}> */
@@ -117,7 +120,7 @@ class OfficeWrites
             'horaFim' => $s('HH:MM: término da audiência ou do evento'),
             'processoId' => $s(),
             'descricao' => $s(),
-            'responsavel' => $s('Nome de alguém da equipe; sem ele, fica com quem pede'),
+            'responsavel' => $s('Pessoa ou equipe responsável: o nome de alguém do escritório ou "Equipe <nome>" (lista em «Pessoas e equipes do escritório»); sem ele, fica com quem pede'),
             'prioridade' => ['type' => 'integer', 'enum' => [0, 1, 2, 3], 'description' => '0 sem, 1 baixa, 2 média, 3 alta'],
         ];
         $party = ['type' => 'object', 'properties' => (object) [
@@ -133,7 +136,7 @@ class OfficeWrites
             'valorCausa' => $s('Em reais, ex.: 15000.50'),
             'distribuidoEm' => $s('AAAA-MM-DD'),
             'observacoes' => $s('Texto inteiro das observações (substitui o atual)'),
-            'responsavel' => $s('Nome de alguém da equipe; sem ele, fica com quem pede'),
+            'responsavel' => $s('Pessoa ou equipe responsável: o nome de alguém do escritório ou "Equipe <nome>"; sem ele, fica com quem pede'),
         ];
         $contact = [
             'nome' => $s(),
@@ -150,7 +153,7 @@ class OfficeWrites
 
         return [
             ['name' => 'criar_atividade', 'description' => 'Cria um prazo, tarefa, audiência ou evento quando a pessoa pede. Audiência exige processoId e hora; evento sem hora fica como dia inteiro. O que for específico do caso vai na descrição.'.$confirm, 'schema' => $obj(['tipo' => ['type' => 'string', 'enum' => array_keys(OfficeCopilot::ACTIVITY_TYPES)], ...$activity], ['tipo', 'titulo', 'data'])],
-            ['name' => 'editar_atividade', 'description' => 'Altera uma atividade pelo id (buscar_atividades, ver_atividade): mande só o que muda. O tipo não muda. Para mudar o horário de audiência ou evento, mande hora (e horaFim, se mudar).'.$confirm, 'schema' => $obj(['id' => $s(), ...$activity], ['id'])],
+            ['name' => 'editar_atividade', 'description' => 'Altera uma atividade pelo id (buscar_atividades, ver_atividade): mande só o que muda. O tipo não muda. Para mudar o horário de audiência ou evento, mande hora (e horaFim, se mudar). Para passar a atividade a outra pessoa ou a uma equipe, mande responsavel.'.$confirm, 'schema' => $obj(['id' => $s(), ...$activity], ['id'])],
             ['name' => 'mudar_situacao_atividade', 'description' => 'Conclui, reabre ou cancela uma atividade pelo id. resultado: o que foi feito, ou o motivo do cancelamento.'.$confirm, 'schema' => $obj(['id' => $s(), 'situacao' => ['type' => 'string', 'enum' => ['concluida', 'aberta', 'cancelada']], 'resultado' => $s()], ['id', 'situacao'])],
             ['name' => 'excluir_atividade', 'description' => 'Exclui uma atividade pelo id. Ela fica na lixeira por 30 dias; numa série, só esta ocorrência sai.'.$confirm, 'schema' => $obj(['id' => $s()], ['id'])],
             ['name' => 'criar_processo', 'description' => 'Cadastra um processo judicial ou um caso. Precisa de ao menos um cliente, com a qualificação; envolvidos são as outras partes. O título sai das partes.'.$confirm, 'schema' => $obj(['tipo' => ['type' => 'string', 'enum' => ['processo', 'caso']], 'clientes' => ['type' => 'array', 'items' => $party], 'envolvidos' => ['type' => 'array', 'items' => $party], ...$matter], ['clientes'])],
@@ -159,6 +162,7 @@ class OfficeWrites
             ['name' => 'criar_contato', 'description' => 'Cadastra um cliente ou contato. Antes, confira com buscar_contatos se ele já existe.'.$confirm, 'schema' => $obj([...$contact, 'telefones' => $list, 'emails' => $list], ['nome'])],
             ['name' => 'editar_contato', 'description' => 'Altera a ficha de um contato pelo id: mande só o que muda. Telefones e e-mails entram e saem pelas listas de adicionar e remover; acrescentarObservacao junta um parágrafo ao fim das observações.'.$confirm, 'schema' => $obj(['id' => $s(), ...$contact, 'adicionarTelefones' => $list, 'removerTelefones' => $list, 'adicionarEmails' => $list, 'removerEmails' => $list, 'acrescentarObservacao' => $s()], ['id'])],
             ['name' => 'excluir_contato', 'description' => 'Exclui um contato pelo id. Quem é parte de processo ativo não pode ser excluído.'.$confirm, 'schema' => $obj(['id' => $s()], ['id'])],
+            ...$this->charges->writeTools(),
         ];
     }
 
@@ -171,6 +175,9 @@ class OfficeWrites
      */
     public function prepare(string $name, array $in): array
     {
+        if (OfficeCharges::handlesWrite($name)) {
+            return $this->charges->prepare($name, $in);
+        }
         try {
             return match ($name) {
                 'criar_atividade' => $this->createActivity($in),
@@ -198,6 +205,9 @@ class OfficeWrites
      */
     public function apply(string $name, array $input): array
     {
+        if (OfficeCharges::handlesWrite($name)) {
+            return $this->charges->apply($name, $input);
+        }
         try {
             return match ($name) {
                 'criar_atividade' => $this->applyCreateActivity($input),
@@ -244,7 +254,7 @@ class OfficeWrites
         $responsible = $this->responsible(self::str($in, 'responsavel'));
         $priority = self::priority($in['prioridade'] ?? null) ?? 0;
         $description = self::str($in, 'descricao');
-        $payload = ['type' => $type, 'title' => $item['name'], 'titleItemId' => $item['id'], 'priority' => $priority, ...$when, 'matterId' => $matter?->id, 'responsibleId' => $responsible['id']];
+        $payload = ['type' => $type, 'title' => $item['name'], 'titleItemId' => $item['id'], 'priority' => $priority, ...$when, 'matterId' => $matter?->id, ...self::responsibleFields($responsible)];
         if ($type === 'TASK') {
             $payload['taskListId'] = $this->taskList();
         }
@@ -262,7 +272,7 @@ class OfficeWrites
                 'changes' => self::rows([
                     ['Data', null, self::whenText($type, $payload['dueDate'] ?? null, $payload['startAt'] ?? null, $payload['endAt'] ?? null, (bool) ($payload['allDay'] ?? false))],
                     ['Processo', null, $matter?->title],
-                    ['Responsável', null, $responsible['name']],
+                    ['Responsável', null, $responsible['label']],
                     ['Prioridade', null, $priority > 0 ? self::PRIORITY[$priority] : null],
                     ['Descrição', null, $shown !== '' ? self::clip($shown) : null],
                 ]),
@@ -327,9 +337,10 @@ class OfficeWrites
         $name = self::str($in, 'responsavel');
         if ($name !== '') {
             $responsible = $this->responsible($name);
-            if ($responsible['id'] !== $a->responsibleId || Js::truthy($a->responsibleTeamId)) {
-                $patch['responsibleId'] = $responsible['id'];
-                $rows[] = ['Responsável', $this->responsibleName($a->responsibleId, $a->responsibleTeamId), $responsible['name']];
+            if (! self::sameResponsible($responsible, $a->responsibleId, $a->responsibleTeamId)) {
+                // Um ou outro: o serviço limpa o campo que não veio (ActivitiesService::update).
+                $patch[$responsible['kind'] === 'TEAM' ? 'responsibleTeamId' : 'responsibleId'] = $responsible['id'];
+                $rows[] = ['Responsável', $this->responsibleName($a->responsibleId, $a->responsibleTeamId), $responsible['label']];
             }
         }
         $priority = self::priority($in['prioridade'] ?? null);
@@ -603,7 +614,7 @@ class OfficeWrites
             'claimValue' => self::money(self::str($in, 'valorCausa')),
             'distributedAt' => $date !== '' ? $date : null,
             'notes' => self::nullable(self::str($in, 'observacoes'), 20000),
-            'responsibleId' => $responsible['id'],
+            ...self::responsibleFields($responsible, true),
             'visibility' => 'PUBLIC',
         ];
         MattersUtil::zb(MatterSchemas::matter(), $payload);
@@ -621,7 +632,7 @@ class OfficeWrites
                     ['Juízo', null, $payload['courtDivision']],
                     ['Valor da causa', null, self::matterValue('claimValue', $payload['claimValue'], null)],
                     ['Distribuído em', null, self::matterValue('distributedAt', $payload['distributedAt'], null)],
-                    ['Responsável', null, $responsible['name']],
+                    ['Responsável', null, $responsible['label']],
                     ['Observações', null, self::matterValue('notes', $payload['notes'], null)],
                 ]),
             ],
@@ -674,9 +685,9 @@ class OfficeWrites
         $name = self::str($in, 'responsavel');
         if ($name !== '') {
             $responsible = $this->responsible($name);
-            if ($responsible['id'] !== $m->responsibleId || Js::truthy($m->responsibleTeamId)) {
-                $patch += ['responsibleId' => $responsible['id'], 'responsibleTeamId' => null];
-                $rows[] = ['Responsável', $this->responsibleName($m->responsibleId, $m->responsibleTeamId), $responsible['name']];
+            if (! self::sameResponsible($responsible, $m->responsibleId, $m->responsibleTeamId)) {
+                $patch += self::responsibleFields($responsible, true);
+                $rows[] = ['Responsável', $this->responsibleName($m->responsibleId, $m->responsibleTeamId), $responsible['label']];
             }
         }
         $status = ['ativo' => 'ACTIVE', 'encerrado' => 'CLOSED'][self::str($in, 'situacao')] ?? null;
@@ -1181,50 +1192,42 @@ class OfficeWrites
     // ---------------------------------------------------------------- equipe e auxiliares
 
     /**
-     * Responsável pelo nome (sem acento nem caixa; basta um pedaço, se só uma pessoa tiver). Sem nome, quem pede.
+     * Responsável pelo nome: uma pessoa do escritório ou uma equipe ("Equipe <nome>", "minha equipe"), sem acento nem
+     * caixa ({@see OfficePeople::resolve()}). Sem nome, quem pede.
      *
-     * @return array{id: string, name: string}
+     * @return array{kind: 'USER'|'TEAM', id: string, name: string, label: string}
      */
     private function responsible(string $name): array
     {
-        $members = $this->members();
-        if ($name === '') {
-            return ['id' => Ctx::userId(), 'name' => $members[Ctx::userId()] ?? (Ctx::get()->userName ?? 'Quem pediu')];
-        }
-        $key = self::key($name);
-        $found = array_filter($members, static fn (string $n) => self::key($n) === $key);
-        if (count($found) !== 1) {
-            $found = array_filter($members, static fn (string $n) => str_contains(self::key($n), $key));
-        }
-        if (count($found) === 1) {
-            return ['id' => (string) array_key_first($found), 'name' => (string) reset($found)];
-        }
-        $options = implode(', ', array_slice(array_values($found !== [] ? $found : $members), 0, 30));
+        return $this->copilot->people()->resolve($name);
+    }
 
-        throw self::no($found !== [] ? "Mais de uma pessoa da equipe tem esse nome: $options." : 'Ninguém da equipe se chama "'.mb_substr($name, 0, 80).'". Equipe: '.$options.'.');
+    /**
+     * Os campos do responsável no formato dos serviços: um usuário OU uma equipe. `$both` manda o outro campo vazio, para
+     * a edição do processo, que substitui o cadastro inteiro.
+     *
+     * @param  array{kind: string, id: string}  $responsible
+     * @return array<string, string|null>
+     */
+    private static function responsibleFields(array $responsible, bool $both = false): array
+    {
+        $team = $responsible['kind'] === 'TEAM';
+        $fields = $team ? ['responsibleTeamId' => $responsible['id']] : ['responsibleId' => $responsible['id']];
+
+        return $both ? $fields + ($team ? ['responsibleId' => null] : ['responsibleTeamId' => null]) : $fields;
+    }
+
+    /** @param array{kind: string, id: string} $responsible */
+    private static function sameResponsible(array $responsible, ?string $userId, ?string $teamId): bool
+    {
+        return $responsible['kind'] === 'TEAM'
+            ? $responsible['id'] === $teamId
+            : $responsible['id'] === $userId && ! Js::truthy($teamId);
     }
 
     private function responsibleName(?string $userId, ?string $teamId): string
     {
-        if (Js::truthy($teamId)) {
-            return 'Equipe '.(Team::query()->where('id', $teamId)->value('name') ?? '');
-        }
-        if (! Js::truthy($userId)) {
-            return '—';
-        }
-
-        return $this->members()[$userId] ?? (string) (User::admin()->where('id', $userId)->value('name') ?? '—');
-    }
-
-    /** @return array<string, string> */
-    private function members(): array
-    {
-        if ($this->members === null) {
-            $ids = Membership::admin()->where('tenantId', Ctx::tenantId())->where('status', 'ACTIVE')->where('isCustomerPortal', false)->pluck('userId')->all();
-            $this->members = $ids === [] ? [] : User::admin()->whereIn('id', $ids)->orderBy('name')->pluck('name', 'id')->map(static fn ($n) => (string) $n)->all();
-        }
-
-        return $this->members;
+        return $this->copilot->people()->label($userId, $teamId) ?? '—';
     }
 
     /**

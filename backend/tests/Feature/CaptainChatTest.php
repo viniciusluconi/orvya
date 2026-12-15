@@ -264,7 +264,8 @@ class CaptainChatTest extends TestCase
         $this->llm->script = [['tools' => [
             ['calcular_prazo', ['data' => '2026-03-02', 'dias' => 15]],
             ['propor_atividade', ['tipo' => 'DEADLINE', 'titulo' => 'Contestação', 'data' => '2026-03-23', 'processoId' => $m->id]],
-            ['propor_documento', ['titulo' => 'Notificação extrajudicial', 'conteudo' => "# Notificação\n\nPrezado Senhor,", 'processoId' => $m->id]],
+            // Peça com pendência: o gerador recusa antes de gerar e devolve o que corrigir (Parte 11.4).
+            ['gerar_documento', ['titulo' => 'Notificação extrajudicial', 'formato' => 'PDF', 'conteudo' => "@TITULO: NOTIFICAÇÃO\nPrezado Senhor [NOME],", 'processoId' => $m->id]],
         ], 'text' => 'O prazo vence em 23/03/2026.']];
         $events = self::events($t['client']->post('/captain/chat/messages', ['content' => '15 dias úteis da publicação de 02/03/2026', 'skill' => 'prazo']));
 
@@ -273,11 +274,11 @@ class CaptainChatTest extends TestCase
         $this->assertSame('2026-03-23', $calc['vencimento']);
         $this->assertSame('03/03/2026', $calc['inicioDaContagem']);
         $proposals = array_values(array_map(static fn ($e) => $e[1]['proposal'], array_filter($events, static fn ($e) => $e[0] === 'proposal')));
-        $this->assertSame(['DEADLINE', 'DOCUMENT'], array_column($proposals, 'type'));
+        $this->assertSame(['DEADLINE'], array_column($proposals, 'type'));
         $this->assertSame(['type' => 'DEADLINE', 'title' => 'Contestação', 'date' => '2026-03-23', 'time' => null, 'matterId' => $m->id, 'matterTitle' => 'Ação de cobrança', 'description' => null], $proposals[0]);
-        $this->assertSame("# Notificação\n\nPrezado Senhor,", $proposals[1]['content']);
+        $this->assertNotEmpty($this->llm->toolResults[2]['result']['pendencias']);
         $done = self::last($events, 'done');
-        $this->assertCount(2, $done['message']['proposals']);
+        $this->assertCount(1, $done['message']['proposals']);
         $this->assertSame(['tool', 'tool', 'tool', 'text'], array_column($done['message']['parts'], 'type'));
         $this->assertSame('Vence em 23/03/2026 (segunda-feira)', $done['message']['parts'][0]['summary']);
         // Nada é criado sem a pessoa confirmar.

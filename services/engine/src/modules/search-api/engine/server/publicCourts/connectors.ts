@@ -547,8 +547,8 @@ const PROJUDI_OWN_FIELDS = new Set([
 
 export async function runProjudi(digits: string, deps: ConnectorDeps): Promise<PublicProcess> {
   const def = deps.definition ?? PUBLIC_COURT_DEFS[deps.court];
-  // TJPR com a conta da plataforma: a busca de processos do advogado, na sessão autenticada (a busca
-  // de qualquer instância traz também o 2º grau e as turmas recursais).
+  // TJPR com a conta da plataforma: a busca de processos do advogado, na sessão autenticada; o recurso
+  // com número próprio (2º grau e turmas recursais) vem da "Buscar Recursos" (`projudiAppealSearch`).
   if (deps.court === 'TJPR_PROJUDI' && deps.config.useAccount)
     return withProjudiAccount((session) => projudiAccountSearch(session, digits), {
       signal: deps.signal,
@@ -593,25 +593,40 @@ async function projudiAccountSearch(session: CourtSession, digits: string): Prom
     ['flagNumeroProcessoUnico', 'true'],
     ['numeroProcesso', formatCnjNumber(digits)],
   );
-  const result = await session.post(new URL(form.action || PROJUDI_ACCOUNT_SEARCH_URL, page.url), fields, {
+  let result = await session.post(new URL(form.action || PROJUDI_ACCOUNT_SEARCH_URL, page.url), fields, {
     Referer: page.url,
   });
   signedIn(result.text);
-  const outcome = classifyProjudiResult(result.text, digits);
+  let outcome = classifyProjudiResult(result.text, digits);
+  // Recurso com número próprio (agravo, originária do 2º grau, turma recursal): a busca de processos só
+  // vê o 1º grau; o recurso está na "Buscar Recursos" da mesma página.
+  let appeal = false;
+  if (outcome.kind === 'NOT_FOUND') {
+    const found = await projudiAppealSearch(session, page.url, digits, signedIn);
+    if (found) {
+      result = found;
+      outcome = classifyProjudiResult(result.text, digits);
+      appeal = true;
+    }
+  }
   if (outcome.kind === 'REFUSED')
     throw new PublicCourtError('INVALID_RESPONSE', `O tribunal recusou a consulta: ${outcome.message}`);
   if (outcome.kind === 'SEALED') throw new PublicCourtError('NOT_FOUND', PUBLIC_SEALED_MESSAGE);
   if (outcome.kind !== 'LIST' && outcome.kind !== 'DETAIL') throw new PublicCourtError('NOT_FOUND');
   let detail = result;
   if (outcome.kind === 'LIST') {
-    const link = outcome.links.find((target) => /\/processo\.do\?/.test(target)) ?? outcome.links[0];
+    const link =
+      outcome.links.find((target) => (appeal ? /\/recurso\.do\?/ : /\/processo\.do\?/).test(target)) ??
+      outcome.links[0];
     detail = await session.get(new URL(link, result.url), { Referer: result.url });
     signedIn(detail.text);
     if (classifyProjudiResult(detail.text, digits).kind !== 'DETAIL')
       throw new PublicCourtError('INVALID_RESPONSE');
   }
+  // Recurso: `recursoForm` em `recurso.do`, com as abas e a paginação próprias do 2º grau.
+  const view = appeal ? PROJUDI_APPEAL_VIEW : PROJUDI_PROCESS_VIEW;
   const processoForm = detail.text.match(
-    /<form\b[^>]*id\s*=\s*["']processoForm["'][^>]*>([\s\S]*?)<\/form>/i,
+    new RegExp(`<form\\b[^>]*id\\s*=\\s*["']${view.form}["'][^>]*>([\\s\\S]*?)<\\/form>`, 'i'),
   );
   const tabFields = processoForm
     ? formFields(processoForm[1]).filter(([name]) => name !== 'selectedIcon')
@@ -620,7 +635,7 @@ async function projudiAccountSearch(session: CourtSession, digits: string): Prom
     if (!tabFields) return null;
     try {
       const page = await session.post(
-        new URL('/projudi/visualizacaoProcesso.do?actionType=visualizar', detail.url),
+        new URL(view.action, detail.url),
         [...tabFields, ['selectedIcon', name]],
         { Referer: detail.url },
       );
@@ -632,7 +647,7 @@ async function projudiAccountSearch(session: CourtSession, digits: string): Prom
       return null;
     }
   };
-  const info = await tab('tabDadosProcesso');
+  const info = await tab(view.infoTab);
   const parties = await tab('tabPartes');
   const process = parseProjudiAccountDetail(detail.text, { info, parties }, digits);
   if (!process.movements.length)
@@ -640,10 +655,104 @@ async function projudiAccountSearch(session: CourtSession, digits: string): Prom
       'INVALID_RESPONSE',
       'Página do processo do Projudi sem andamentos reconhecidos.',
     );
-  const pageSize = Number(tabFields?.find(([name]) => name === 'movimentacoesPageSize')?.[1]);
+  const pageSize = Number(tabFields?.find(([name]) => name === `${view.pages}PageSize`)?.[1]);
   if (Number.isFinite(pageSize) && pageSize > 0 && process.movements.length >= pageSize)
-    process.movementsComplete = false;
+    process.movementsComplete = await projudiMovementPages(session, detail, tabFields!, digits, process, signedIn, view);
   return process;
+}
+
+/** Página do processo (1º grau) e do recurso no Projudi com conta: formulário, abas e paginação dos andamentos. */
+type ProjudiView = { form: string; action: string; infoTab: string; movementsTab: string; pages: string };
+const PROJUDI_PROCESS_VIEW: ProjudiView = {
+  form: 'processoForm',
+  action: '/projudi/visualizacaoProcesso.do?actionType=visualizar',
+  infoTab: 'tabDadosProcesso',
+  movementsTab: 'tabMovimentacoesProcesso',
+  pages: 'movimentacoes',
+};
+const PROJUDI_APPEAL_VIEW: ProjudiView = {
+  form: 'recursoForm',
+  action: '/projudi/processo/recursal/recurso.do?actionType=visualizar',
+  infoTab: 'tabDadosRecurso',
+  movementsTab: 'tabMovimentacoesRecurso',
+  pages: 'movimentacoesRecurso',
+};
+
+/**
+ * "Buscar Recursos" da conta (observado em 15/12/2026): o mesmo formulário com `instanciaSuperior=true`
+ * troca para a busca do 2º grau e das turmas recursais, pelo `numeroRecurso`. Sem o formulário: `null`.
+ */
+async function projudiAppealSearch(
+  session: CourtSession,
+  referer: string,
+  digits: string,
+  signedIn: (html: string) => void,
+): Promise<Awaited<ReturnType<CourtSession['post']>> | null> {
+  const formOf = (html: string) =>
+    html.match(/<form\b[^>]*id\s*=\s*["']buscaProcessosQualquerInstanciaForm["'][^>]*>([\s\S]*?)<\/form>/i)?.[1] ?? null;
+  const action = new URL('/projudi/processo/buscaProcessosQualquerInstancia.do?actionType=pesquisar', referer);
+  const start = await session.get(PROJUDI_ACCOUNT_SEARCH_URL);
+  signedIn(start.text);
+  const first = formOf(start.text);
+  if (!first) return null;
+  const switched = await session.post(
+    action,
+    [...formFields(first).filter(([name]) => name !== 'instanciaSuperior'), ['instanciaSuperior', 'true']],
+    { Referer: start.url },
+  );
+  signedIn(switched.text);
+  const appealForm = formOf(switched.text);
+  if (!appealForm || !/name\s*=\s*["']numeroRecurso["']/i.test(appealForm)) return null;
+  const fields = formFields(appealForm).filter(([name]) => name !== 'numeroRecurso' && name !== 'filtroAdvogado');
+  fields.push(['filtroAdvogado', 'qualquerAdvogado'], ['numeroRecurso', formatCnjNumber(digits)]);
+  const result = await session.post(action, fields, { Referer: switched.url });
+  signedIn(result.text);
+  return result;
+}
+
+/** Teto de páginas de andamentos do Projudi com conta (500 por página: até 10 mil andamentos). */
+const PROJUDI_MOVEMENT_PAGES = 20;
+
+/**
+ * Demais páginas da aba "Movimentações" (observado em 15/12/2026): o `processoForm` com
+ * `movimentacoesPageNumber` (500 por página, do mais recente ao mais antigo) e a seta "Próxima página"
+ * (`arrowNextOn`) enquanto houver outra. Junta tudo em `process.movements`; completo só ao ler a última.
+ */
+async function projudiMovementPages(
+  session: CourtSession,
+  detail: { url: string; text: string },
+  tabFields: [string, string][],
+  digits: string,
+  process: PublicProcess,
+  signedIn: (html: string) => void,
+  view: ProjudiView,
+): Promise<boolean> {
+  const base = tabFields.filter(([name]) => name !== `${view.pages}PageNumber`);
+  const movements = new Map(process.movements.map((movement) => [movement.key, movement]));
+  let html = detail.text;
+  let complete = !/arrowNextOn/.test(html);
+  for (let number = 2; number <= PROJUDI_MOVEMENT_PAGES && /arrowNextOn/.test(html); number++) {
+    try {
+      const page = await session.post(
+        new URL(view.action, detail.url),
+        [...base, ['selectedIcon', view.movementsTab], [`${view.pages}PageNumber`, String(number)]],
+        { Referer: detail.url },
+      );
+      signedIn(page.text);
+      html = page.text;
+      const rows = parseProjudiDetail(html, digits).movements;
+      if (!rows.length) return false;
+      for (const movement of rows) movements.set(movement.key, movement);
+    } catch (error) {
+      if (error instanceof PublicCourtError && error.code === 'LOGIN_REQUIRED') throw error;
+      return false;
+    }
+    complete = !/arrowNextOn/.test(html);
+  }
+  process.movements = [...movements.values()].sort((a, b) =>
+    b.at > a.at ? 1 : b.at < a.at ? -1 : (b.sequence ?? 0) - (a.sequence ?? 0),
+  );
+  return complete;
 }
 
 /** Busca pelo número na consulta pública do Projudi; o CAPTCHA só é resolvido se a página o pedir. */

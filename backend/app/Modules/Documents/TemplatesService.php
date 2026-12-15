@@ -347,7 +347,7 @@ class TemplatesService
      *
      * @return array{bytes: string, extension: 'png'|'jpeg'|'gif'}|null
      */
-    private function officeLogo(): ?array
+    public function officeLogo(): ?array
     {
         $key = Tenant::admin()->where('id', Ctx::tenantId())->value('logoKey');
         if (! Js::truthy($key)) {

@@ -90,6 +90,15 @@ final class Schemas
         ]);
     }
 
+    public static function chatFileSave(): Schema
+    {
+        return Z::object([
+            'matterId' => Z::string()->max(40)->optional()->nullable(),
+            'contactId' => Z::string()->max(40)->optional()->nullable(),
+            'title' => Z::string()->trim()->max(190)->optional()->nullable(),
+        ]);
+    }
+
     public static function chatQuery(): Schema
     {
         return Z::object(['q' => Z::string()->max(100)->optional()]);

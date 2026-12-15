@@ -135,8 +135,9 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
     // A saudação e a lista de atividades ocupam linhas inteiras; os cards e o calendário ficam lado a lado.
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-6 gap-y-4 min-[901px]:grid-cols-[minmax(0,1fr)_280px] min-[901px]:grid-rows-[auto_auto_1fr]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 min-[901px]:col-span-2">
+        {/* Saudação toda no cinza-escuro do texto, sem o nome em azul (15/12/2026); peso 600, o padrão do título. */}
         <PageTitle>
-          {greeting()}, <span className="text-primary">{firstName}</span>
+          {greeting()}, {firstName}
         </PageTitle>
       </div>
       <section
