@@ -227,7 +227,9 @@ final class OfficeCharges
 
             return [
                 'id' => $a->id, 'nome' => $a->name, 'provedor' => ChargeSchemas::CHARGE_PROVIDER_LABEL[ChargeProviderRegistry::providerOf($a)] ?? ChargeProviderRegistry::providerOf($a),
-                'ambiente' => match ($a->chargeEnvironment) { 'SANDBOX' => 'teste (sandbox)', 'SIMULATED' => 'simulado', default => 'produção' }, 'ativa' => (bool) $a->isActive,
+                'ambiente' => match ($a->chargeEnvironment) {
+                    'SANDBOX' => 'teste (sandbox)', 'SIMULATED' => 'simulado', default => 'produção'
+                }, 'ativa' => (bool) $a->isActive,
                 'formas' => $forms, 'carne' => in_array('CARNET', $caps['billingTypes'] ?? [], true) ? 'forma "carne" com parcelas' : (Js::truthy($caps['installments'] ?? null) ? 'boleto parcelado' : 'não'),
                 'alteraveis' => $caps['editableFields'] ?? [], 'notaFiscal' => Js::truthy($caps['invoices'] ?? null), 'detalhamento' => $gw !== null && ChargeGatewayUtils::hasDetails($gw),
                 'multaFixa' => Js::truthy($caps['fixedFine'] ?? null), 'correios' => Js::truthy($caps['postalService'] ?? null),

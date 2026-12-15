@@ -708,7 +708,6 @@ function AnswersCard() {
 
       <Card title="Preços dos modelos" meta="US$ por milhão de tokens" action={saveButton} flush>
         <Table
-          compact
           rows={draft.models}
           rowKey={(m) => m}
           columns={[

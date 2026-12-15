@@ -168,7 +168,7 @@ it('salva as rotas, os créditos e os preços sem mexer nos planos', async () =>
   fireEvent.change(screen.getByLabelText('Inteligência', { selector: '#captain-light-effort' }), {
     target: { value: '' },
   });
-  fireEvent.change(screen.getByLabelText('Câmbio (R$ por US$)'), { target: { value: '5,25' } });
+  fireEvent.change(screen.getByLabelText('Câmbio'), { target: { value: '5,25' } });
   fireEvent.change(screen.getByLabelText('Saída do Claude Opus 5.5'), { target: { value: '22' } });
   fireEvent.click(screen.getByLabelText('Ligada'));
   fireEvent.click(screen.getAllByRole('button', { name: 'Salvar opções' })[0]);
@@ -194,6 +194,7 @@ it('mostra quantos créditos gasta uma pergunta típica em cada rota', async () 
   open();
   // Padrão (Sonnet 5.5): 20 mil lidos do cache, 3 mil de entrada e 1.500 de saída = US$ 0,023 → 1,64 crédito.
   // Padrão, Publicações e Reserva no Sonnet; o Forte, no Opus 5.5, fica em 3,2.
-  expect(await screen.findAllByText('Pergunta típica: cerca de 1,6 créditos.')).toHaveLength(3);
-  expect(screen.getByText('Pergunta típica: cerca de 3,2 créditos.')).toBeTruthy();
+  // Etiquetas na ordem das rotas: Padrão, Forte e Publicações (a Reserva mostra a chave de ligar no lugar).
+  const chips = await screen.findAllByTitle('Custo de uma pergunta típica');
+  expect(chips.map((c) => c.textContent)).toEqual(['~1,6 créditos', '~3,2 créditos', '~1,6 créditos']);
 });

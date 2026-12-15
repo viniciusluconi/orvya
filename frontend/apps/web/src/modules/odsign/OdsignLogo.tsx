@@ -4,7 +4,7 @@ import { cn } from '@orvya/ui/lib/utils';
 /**
  * Logotipo horizontal do ODSign (símbolo + "ODSign"), desenhado a partir do arquivo oficial (odsign-horizontal-cor.svg).
  * O símbolo vem no ultramar da marca (`text-odsign`, clareado no tema escuro) e o nome sai na cor do texto
- * (`currentColor`), para não sumir no tema escuro como o marinho #0E132F do original. É decorativo (`aria-hidden`):
+ * (`currentColor`), para não sumir no tema escuro como o marinho do original. É decorativo (`aria-hidden`):
  * quem usa dá o nome ao lado ou num rótulo. O tamanho vem da altura pelo `className` (a largura segue a proporção).
  */
 export function OdsignLogo({ className, ...props }: SVGAttributes<SVGSVGElement>) {

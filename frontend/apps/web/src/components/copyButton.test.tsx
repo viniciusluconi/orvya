@@ -72,7 +72,7 @@ describe('CopyButton', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.click(button);
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('0000.1111'));
-    await waitFor(() => expect(button.querySelector('[data-symbol="check"]')).toBeTruthy());
+    await waitFor(() => expect(button.querySelector('[data-symbol="copy-check"]')).toBeTruthy());
     expect(button.hasAttribute('data-copied')).toBe(true);
     expect(await screen.findByText('Linha digitável copiada.')).toBeTruthy();
     await act(async () => {

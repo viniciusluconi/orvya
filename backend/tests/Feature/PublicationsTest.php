@@ -368,10 +368,11 @@ class PublicationsTest extends TestCase
         $other = $this->createTenantWithOwner();
         $this->makeMatter($other['tenant']->id, $other['user']->id, $one);
         $this->assertSame(0, PublicationLink::linkPublicationsToMatters($other['tenant']->id));
-        $this->assertSame(1, PublicationLink::linkPublicationsToMatters($tenant->id));
+        // Qualquer situação menos "Não é do escritório" ganha o vínculo; número com dois processos fica sem.
+        $this->assertSame(2, PublicationLink::linkPublicationsToMatters($tenant->id));
         $this->assertSame($matter->id, Publication::admin()->find($pub->id)->matterId);
         $this->assertNull(Publication::admin()->find($duplicated->id)->matterId);
-        $this->assertNull(Publication::admin()->find($assigned->id)->matterId);
+        $this->assertSame($matter->id, Publication::admin()->find($assigned->id)->matterId);
         $this->assertSame(0, PublicationLink::linkPublicationsToMatters($tenant->id));
     }
 

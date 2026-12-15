@@ -334,7 +334,7 @@ class MonitoringCollector
     private function disableMonitoring(string $monitoringId, string $tenantId, bool $sealed): void
     {
         $matters = [];
-        Db::tx(function () use ($monitoringId, $tenantId, &$matters) {
+        Db::tx(function () use ($monitoringId, $tenantId, $sealed, &$matters) {
             $targets = MonitoringTarget::query()->where('tenantId', $tenantId)->where('monitoringId', $monitoringId)->get(['matterId', 'instanceId']);
             foreach ($targets as $target) {
                 $this->limits->deactivateMonitoring($target->matterId, $target->instanceId);

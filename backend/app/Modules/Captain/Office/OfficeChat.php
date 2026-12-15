@@ -520,7 +520,9 @@ class OfficeChat
             } else {
                 $proposals = is_array($m->proposals) ? $m->proposals : [];
                 if ($proposals !== []) {
-                    $content .= "\n\n[Propostas mostradas: ".implode('; ', array_map(static fn ($p) => (match ($p['type']) { 'DOCUMENT' => 'minuta', 'FILE' => 'arquivo '.implode(' e ', array_column(is_array($p['files'] ?? null) ? $p['files'] : [], 'name')), default => OfficeCopilot::ACTIVITY_TYPES[$p['type']] ?? $p['type'] }).' «'.($p['title'] ?? '').'»', $proposals)).']';
+                    $content .= "\n\n[Propostas mostradas: ".implode('; ', array_map(static fn ($p) => (match ($p['type']) {
+                        'DOCUMENT' => 'minuta', 'FILE' => 'arquivo '.implode(' e ', array_column(is_array($p['files'] ?? null) ? $p['files'] : [], 'name')), default => OfficeCopilot::ACTIVITY_TYPES[$p['type']] ?? $p['type']
+                    }).' «'.($p['title'] ?? '').'»', $proposals)).']';
                 }
                 if ($changes !== []) {
                     $content .= "\n\n[Alterações pedidas nesta resposta: ".implode('; ', $changes).']';

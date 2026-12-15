@@ -173,11 +173,9 @@ it('cria a conta em etapas e segue para a configuração inicial com a OAB do si
   ]);
   fireEvent.change(screen.getByLabelText(/Código recebido/), { target: { value: '123456' } });
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar e entrar' }));
-  await screen.findByRole('heading', { name: 'O que você quer resolver primeiro no Orvya?' });
+  // A configuração inicial começa pela OAB, já preenchida com a do site.
+  await screen.findByRole('heading', { name: 'Traga seus processos e suas publicações' });
   expect(api.post).toHaveBeenCalledWith('/auth/signup/verify', { token: 't'.repeat(43), code: '123456' });
-  fireEvent.click(screen.getByRole('radio', { name: /Controlar processos e prazos/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
   expect(((await screen.findByLabelText(/Número da OAB/)) as HTMLInputElement).value).toBe('12345');
   expect((screen.getByLabelText(/^UF/) as HTMLSelectElement).value).toBe('PR');
 });
@@ -301,15 +299,8 @@ it('aceita o convite com nome e senha', async () => {
   });
 });
 
-it('configuração inicial: objetivo, OAB conferida antes da busca, convite e o atalho do objetivo', async () => {
+it('configuração inicial: OAB conferida antes da busca, objetivo, convite e o atalho do objetivo', async () => {
   open('/boas-vindas');
-  const goal = await screen.findByRole('radio', { name: /Receber as publicações/ });
-  expect(screen.getByRole('button', { name: 'Continuar' })).toHaveProperty('disabled', true);
-  fireEvent.click(goal);
-  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
-  await screen.findByRole('heading', { name: 'Ótima escolha!' });
-  expect(api.put).toHaveBeenCalledWith('/me/signup-goal', { goal: 'PUBLICATIONS' });
-  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Buscar meus processos' }));
   expect(await screen.findByText('Informe o número da OAB (ex.: 123456 ou 123456A).')).toBeTruthy();
   expect(screen.getByText('Selecione o estado.')).toBeTruthy();
@@ -320,8 +311,15 @@ it('configuração inicial: objetivo, OAB conferida antes da busca, convite e o 
   expect(screen.getByText('OAB 12345/PR')).toBeTruthy();
   expect(api.post).not.toHaveBeenCalledWith('/lawsuit-monitors/welcome-oab', expect.anything());
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar e buscar' }));
-  await screen.findByRole('heading', { name: 'Traga a sua equipe para o Orvya' }, { timeout: 4000 });
+  const goal = await screen.findByRole('radio', { name: /Receber as publicações/ }, { timeout: 4000 });
   expect(api.post).toHaveBeenCalledWith('/lawsuit-monitors/welcome-oab', { oabNumber: '12345', oabUf: 'PR' });
+  expect(screen.getByRole('button', { name: 'Continuar' })).toHaveProperty('disabled', true);
+  fireEvent.click(goal);
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+  await screen.findByRole('heading', { name: 'Ótima escolha!' });
+  expect(api.put).toHaveBeenCalledWith('/me/signup-goal', { goal: 'PUBLICATIONS' });
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+  await screen.findByRole('heading', { name: 'Traga a sua equipe para o Orvya' });
   fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'João Pereira' } });
   fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'joao@example.com' } });
   fireEvent.click(screen.getByRole('button', { name: 'Enviar convite' }));
@@ -339,14 +337,15 @@ it('configuração inicial: objetivo, OAB conferida antes da busca, convite e o 
   await screen.findByText('Destino /app/publications');
 });
 
-it('configuração inicial: "Não tenho OAB" encerra o lembrete e segue para a equipe', async () => {
+it('configuração inicial: "Não tenho OAB" encerra o lembrete e segue para o objetivo e a equipe', async () => {
   open('/boas-vindas');
-  fireEvent.click(await screen.findByRole('radio', { name: /Organizar o financeiro/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Não tenho OAB' }));
-  await screen.findByRole('heading', { name: 'Traga a sua equipe para o Orvya' });
+  fireEvent.click(await screen.findByRole('radio', { name: /Organizar o financeiro/ }));
   expect(api.del).toHaveBeenCalledWith('/lawsuit-monitors/welcome-oab');
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+  await screen.findByRole('heading', { name: 'Ótima escolha!' });
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+  await screen.findByRole('heading', { name: 'Traga a sua equipe para o Orvya' });
   fireEvent.click(screen.getByRole('button', { name: 'Continuar sem convidar' }));
   await screen.findByRole('heading', { name: 'Seu Orvya está pronto para usar' });
   expect(screen.getByText(/você monitora até/)).toBeTruthy();

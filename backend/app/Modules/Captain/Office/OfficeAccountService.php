@@ -338,6 +338,10 @@ class OfficeAccountService
                 $this->fail($again, $subscription);
             }
         }
+        if (! isset($r)) {
+            // Sem resposta e sem erro guardado não acontece: cada falha acima termina em fail().
+            throw new \LogicException('Captain: chamada ao modelo terminou sem resposta.');
+        }
         $in = (int) $r['inputTokens'];
         $out = (int) $r['outputTokens'];
         $cacheRead = (int) ($r['cacheReadTokens'] ?? 0);
