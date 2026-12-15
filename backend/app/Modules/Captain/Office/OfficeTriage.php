@@ -53,7 +53,7 @@ class OfficeTriage
     /** Uma volta do cron: enfileira a triagem das publicações novas dos escritórios que a usam. */
     public function due(): array
     {
-        if (! $this->platform->ready()) {
+        if (! $this->platform->anyReady()) {
             return ['enfileiradas' => 0, 'motivo' => 'Captain sem chave'];
         }
         $rows = Publication::admin()->from('Publication as p')
@@ -81,7 +81,7 @@ class OfficeTriage
     /** Quantas o escritório pode triar agora (0 quando não usa a triagem automática). */
     private function room(string $tenantId): int
     {
-        if (! $this->policy->availableFor($tenantId) || ! FeatureAccess::enabled('publications', $tenantId)) {
+        if (! $this->platform->readyFor($tenantId) || ! $this->policy->availableFor($tenantId) || ! FeatureAccess::enabled('publications', $tenantId)) {
             return 0;
         }
         $a = CaptainAccount::admin()->where('tenantId', $tenantId)->first();

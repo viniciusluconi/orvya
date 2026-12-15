@@ -25,6 +25,13 @@ RUN rm -f /usr/local/etc/php-fpm.d/zz-docker.conf
 COPY infra/php/zz-global.conf /usr/local/etc/php-fpm.d/zz-global.conf
 
 FROM php-base AS runtime
+# Claude Code CLI (binário nativo, versão fixa): a conexão do Captain pela assinatura do Claude, só no escritório
+# escolhido em Super Admin › Captain (OfficeLlmCli). Sem atualização automática; o token vem do painel, por pedido.
+ARG CLAUDE_CODE_VERSION=2.1.345
+RUN curl -fsSL https://claude.ai/install.sh | bash -s "$CLAUDE_CODE_VERSION" \
+ && install -m 0755 "$(readlink -f /root/.local/bin/claude)" /usr/local/bin/claude \
+ && rm -rf /root/.local/share/claude /root/.local/bin/claude /root/.claude /root/.claude.json \
+ && DISABLE_AUTOUPDATER=1 HOME=/tmp claude --version
 ENV COMPOSER_ALLOW_SUPERUSER=1
 WORKDIR /var/www/html
 # 1 instala as dependências de desenvolvimento (PHPUnit, Pint, Larastan); use 0 fora do ambiente local.

@@ -8,6 +8,25 @@ export interface CaptainSettingsView {
   /** Última recusa da chave, quando houve. */
   lastError: string | null;
   lastErrorAt: string | null;
+  /** Conexão pela assinatura do Claude (Claude Code CLI), para um escritório ou todos. Versões anteriores não a devolvem. */
+  subscription?: CaptainSubscriptionView;
+}
+
+/** Valor enviado em `subscriptionTenantId` quando a assinatura vale para todos os escritórios. */
+export const ALL_OFFICES = '*';
+
+export interface CaptainSubscriptionView {
+  configured: boolean;
+  tokenLast4: string | null;
+  /** O escritório que responde pela assinatura; os demais seguem na chave de API. Nulo quando vale para todos. */
+  tenantId: string | null;
+  tenantName: string | null;
+  /** A assinatura vale para todos os escritórios. Versões anteriores não devolvem. */
+  allOffices?: boolean;
+  /** Escritórios de quem está no Super Admin: as opções além de todos os escritórios. */
+  offices: { id: string; name: string }[];
+  lastError: string | null;
+  lastErrorAt: string | null;
 }
 
 export type RouteName = 'standard' | 'strong' | 'light' | 'publications' | 'fallback';

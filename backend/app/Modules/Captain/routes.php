@@ -13,6 +13,7 @@ Route::prefix('superadmin/captain')->group(function () {
     Route::get('settings', [C::class, 'settingsView']);
     Route::put('settings', [C::class, 'saveSettings']);
     Route::post('settings/test', [C::class, 'testSettings']);
+    Route::post('settings/subscription/test', [C::class, 'testSubscription']);
 });
 
 // Super Admin › Captain: política (rotas, preços, créditos por plano), consumo por escritório e gasto por rota.

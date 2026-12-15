@@ -22,6 +22,7 @@ import { dateTime } from '@/lib/format';
 import { useSaPerms } from '../../ui';
 import { formatCredits } from '@/modules/captain/api';
 import {
+  ALL_OFFICES,
   EFFORT_LABEL,
   MODEL_LABEL,
   POLICY_KEY,
@@ -47,7 +48,8 @@ interface TestResponse extends SettingsResponse {
 }
 
 /**
- * Super Admin › Captain › Configurações: a chave de API do Claude que todo o Captain usa, se o Captain está ligado no
+ * Super Admin › Captain › Configurações: a chave de API do Claude que o Captain usa, a assinatura do Claude (um
+ * escritório ou todos), se o Captain está ligado no
  * app dos escritórios, as rotas de modelo (Padrão, Forte, Leve e Reserva, cada uma com modelo e inteligência), como o
  * custo real vira crédito e os preços dos modelos.
  */
@@ -55,6 +57,7 @@ export function SettingsTab() {
   return (
     <div className="grid gap-4">
       <KeyCard />
+      <SubscriptionCard />
       <AnswersCard />
     </div>
   );
@@ -118,7 +121,7 @@ function KeyCard() {
     if (
       !(await confirm({
         title: 'Remover a chave?',
-        message: 'Sem a chave, o Captain para de responder em todos os escritórios.',
+        message: 'Sem a chave, o Captain para de responder nos escritórios que não usam a assinatura.',
         confirmLabel: 'Remover',
         danger: true,
       }))
@@ -187,6 +190,190 @@ function KeyCard() {
                 Testar
               </Button>
               {s.keySource === 'settings' && (
+                <Button variant="outline" onClick={() => void remove()}>
+                  Remover
+                </Button>
+              )}
+            </div>
+          </>
+        )}
+      </FormStack>
+    </Card>
+  );
+}
+
+/**
+ * Conexão pela assinatura do Claude: o token de `claude setup-token` e o escritório que responde por ela (ou todos os
+ * escritórios), pelo Claude Code CLI. Os termos da Anthropic não permitem atender os clientes por uma assinatura, então
+ * a opção de todos os escritórios fica a critério de quem administra a plataforma.
+ */
+function SubscriptionCard() {
+  const { canWrite } = useSaPerms();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: SETTINGS_KEY,
+    queryFn: ({ signal }) => api.get<SettingsResponse>('/superadmin/captain/settings', undefined, { signal }),
+  });
+  const [token, setToken] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+
+  const sub = q.data?.settings.subscription;
+  if (!sub) return null;
+
+  const put = async (body: Record<string, unknown>, done: string) => {
+    setSaving(true);
+    try {
+      qc.setQueryData(SETTINGS_KEY, await api.put<SettingsResponse>('/superadmin/captain/settings', body));
+      toast.success(done);
+      return true;
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const test = async () => {
+    setTesting(true);
+    try {
+      const r = await api.post<TestResponse>('/superadmin/captain/settings/subscription/test', {});
+      qc.setQueryData(SETTINGS_KEY, { settings: r.settings });
+      if (r.ok) toast.success(r.message);
+      else toast.error(r.message);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const remove = async () => {
+    if (
+      !(await confirm({
+        title: 'Remover a assinatura?',
+        message: 'O Captain volta a responder pela chave de API.',
+        confirmLabel: 'Remover',
+        danger: true,
+      }))
+    )
+      return;
+    await put({ removeSubscription: true }, 'Assinatura removida.');
+  };
+
+  const allOffices = sub.allOffices === true;
+  const active = sub.configured && (allOffices || !!sub.tenantId);
+  const officeOptions = [
+    { value: '', label: 'Nenhum (todos na chave de API)' },
+    { value: ALL_OFFICES, label: 'Todos os escritórios' },
+    ...sub.offices.map((o) => ({ value: o.id, label: o.name })),
+  ];
+
+  return (
+    <Card
+      className="captain-card"
+      title="Assinatura do Claude"
+      meta="Claude Code"
+      action={
+        active ? (
+          <Badge tone="success">Em uso</Badge>
+        ) : sub.configured ? (
+          <Badge tone="warning">Sem escritório</Badge>
+        ) : (
+          <Badge>Desligada</Badge>
+        )
+      }
+    >
+      <FormStack>
+        <p className="m-0 text-sm text-muted-foreground">
+          Um escritório ou todos os escritórios podem responder pela sua assinatura do Claude; os escritórios
+          fora da escolha seguem na chave de API. Gere o token com <code>claude setup-token</code> num
+          computador com o Claude Code. Ele vale por um ano. Se a assinatura falhar antes de responder, a
+          chave de API responde no lugar.
+        </p>
+        {sub.configured && (
+          <p className="m-0 text-sm text-muted-foreground">
+            Token salvo, terminado em <b>{sub.tokenLast4}</b>
+            {allOffices ? (
+              <>
+                , em uso em <b>todos os escritórios</b>.
+              </>
+            ) : sub.tenantName ? (
+              <>
+                , em uso no escritório <b>{sub.tenantName}</b>.
+              </>
+            ) : (
+              '. Escolha o escritório abaixo.'
+            )}
+          </p>
+        )}
+        {sub.lastError && (
+          <Banner tone="danger">
+            O token foi recusado{sub.lastErrorAt ? ` em ${dateTime(sub.lastErrorAt)}` : ''}: {sub.lastError}{' '}
+            Gere outro e salve de novo.
+          </Banner>
+        )}
+        {canWrite && (
+          <>
+            <Field
+              label={sub.configured ? 'Trocar o token' : 'Token da assinatura'}
+              htmlFor="captain-sub-token"
+              hint="Começa com sk-ant-oat."
+            >
+              <TextInput
+                id="captain-sub-token"
+                type="password"
+                autoComplete="off"
+                placeholder="sk-ant-oat…"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+              />
+            </Field>
+            <Field
+              label="Escritório"
+              htmlFor="captain-sub-office"
+              hint="Todos os escritórios ou os escritórios de que você participa."
+            >
+              <Select
+                id="captain-sub-office"
+                disabled={!sub.configured && !token.trim()}
+                value={allOffices ? ALL_OFFICES : (sub.tenantId ?? '')}
+                onChange={(e) =>
+                  void put(
+                    {
+                      subscriptionTenantId: e.target.value || null,
+                      ...(token.trim() ? { subscriptionToken: token.trim() } : {}),
+                    },
+                    'Escritório salvo.',
+                  ).then((ok) => ok && setToken(''))
+                }
+                options={officeOptions}
+              />
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                loading={saving}
+                disabled={!token.trim()}
+                onClick={() =>
+                  void put({ subscriptionToken: token.trim() }, 'Token salvo.').then(
+                    (ok) => ok && setToken(''),
+                  )
+                }
+              >
+                Salvar
+              </Button>
+              <Button
+                variant="outline"
+                loading={testing}
+                disabled={!sub.configured}
+                onClick={() => void test()}
+              >
+                Testar
+              </Button>
+              {sub.configured && (
                 <Button variant="outline" onClick={() => void remove()}>
                   Remover
                 </Button>

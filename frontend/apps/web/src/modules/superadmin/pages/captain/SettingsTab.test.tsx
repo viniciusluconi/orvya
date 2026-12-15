@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import fixtures from '@/test/fixtures/superadmin.json';
 import { SettingsTab } from './SettingsTab';
-import type { CaptainSettingsView, OfficePolicyView } from './types';
+import type { CaptainSettingsView, CaptainSubscriptionView, OfficePolicyView } from './types';
 
 const me = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock('@/lib/auth', () => ({ useMe: () => me.current }));
@@ -23,6 +23,17 @@ const SETTINGS: CaptainSettingsView = {
   keySource: 'settings',
   keyLast4: 'ab12',
   ready: true,
+  lastError: null,
+  lastErrorAt: null,
+};
+
+const SUBSCRIPTION: CaptainSubscriptionView = {
+  configured: true,
+  tokenLast4: 'oat1',
+  tenantId: null,
+  tenantName: null,
+  allOffices: true,
+  offices: [{ id: 't1', name: 'Escritório Um' }],
   lastError: null,
   lastErrorAt: null,
 };
@@ -113,6 +124,40 @@ it('sem chave, avisa que o Captain não responde e não deixa testar', async () 
 it('mostra a recusa da chave quando a Anthropic a rejeitou', async () => {
   open({ lastError: 'A Anthropic recusou esta chave de API.', lastErrorAt: '2026-12-08T10:00:00Z' });
   expect(await screen.findByText(/A chave foi recusada/)).toBeTruthy();
+});
+
+it('deixa a assinatura do Claude valer para todos os escritórios', async () => {
+  open({ subscription: SUBSCRIPTION });
+  expect(await screen.findByText('Em uso')).toBeTruthy();
+  expect(screen.getByText('todos os escritórios')).toBeTruthy();
+  const office = screen.getByLabelText('Escritório') as HTMLSelectElement;
+  expect(office.value).toBe('*');
+  expect(screen.getByRole('option', { name: 'Todos os escritórios' })).toBeTruthy();
+
+  const put = vi.spyOn(api, 'put').mockResolvedValue({
+    settings: { ...SETTINGS, subscription: SUBSCRIPTION },
+  } as never);
+  fireEvent.change(office, { target: { value: 't1' } });
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith('/superadmin/captain/settings', { subscriptionTenantId: 't1' }),
+  );
+});
+
+it('oferece todos os escritórios para a assinatura do Claude', async () => {
+  open({
+    subscription: { ...SUBSCRIPTION, tenantId: 't1', tenantName: 'Escritório Um', allOffices: false },
+  });
+  const office = (await screen.findByLabelText('Escritório')) as HTMLSelectElement;
+  expect(office.value).toBe('t1');
+  expect(screen.getByRole('option', { name: 'Todos os escritórios' })).toBeTruthy();
+
+  const put = vi.spyOn(api, 'put').mockResolvedValue({
+    settings: { ...SETTINGS, subscription: SUBSCRIPTION },
+  } as never);
+  fireEvent.change(office, { target: { value: '*' } });
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith('/superadmin/captain/settings', { subscriptionTenantId: '*' }),
+  );
 });
 
 it('salva as rotas, os créditos e os preços sem mexer nos planos', async () => {

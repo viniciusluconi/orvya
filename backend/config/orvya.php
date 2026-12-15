@@ -160,6 +160,9 @@ return [
         // Chave de API do Claude usada quando ela não foi salva em Super Admin › Captain › Configurações.
         'anthropic_key' => env('ANTHROPIC_API_KEY') ?: null,
 
+        // Claude Code CLI usado pela conexão por assinatura (o escritório escolhido ou todos, em Super Admin › Captain).
+        'claude_bin' => (string) env('CLAUDE_CODE_BIN', 'claude'),
+
         // Embeddings da base de conhecimento, no serviço `embeddings` do compose (docker-compose.yml).
         'embeddings' => [
             'url' => (string) env('EMBEDDINGS_URL', 'http://embeddings:3500'),

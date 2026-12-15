@@ -216,6 +216,45 @@ class CaptainOfficeTest extends TestCase
         $other['client']->get('/superadmin/captain/settings')->assertStatus(403);
     }
 
+    public function test_assinatura_do_claude_pode_valer_para_todos_os_escritorios(): void
+    {
+        $sa = $this->createSuperAdmin();
+        $t1 = $this->createTenantWithOwner();
+        $t2 = $this->createTenantWithOwner();
+        $token = 'sk-ant-oat01-'.str_repeat('t', 20).'fim2';
+
+        $sa['client']->put('/superadmin/captain/settings', [
+            'subscriptionToken' => $token,
+            'subscriptionTenantId' => CaptainSettings::ALL_TENANTS,
+        ])->assertOk()
+            ->assertJsonPath('settings.subscription.configured', true)
+            ->assertJsonPath('settings.subscription.tokenLast4', 'fim2')
+            ->assertJsonPath('settings.subscription.tenantId', null)
+            ->assertJsonPath('settings.subscription.allOffices', true);
+
+        // Sem a chave da plataforma, os dois escritórios respondem pela assinatura.
+        config(['orvya.captain.anthropic_key' => null]);
+        $settings = app(CaptainSettings::class);
+        $this->assertSame(CaptainSettings::ALL_TENANTS, $settings->subscriptionTenantId());
+        $this->assertTrue($settings->usesSubscription($t1['tenant']->id));
+        $this->assertTrue($settings->usesSubscription($t2['tenant']->id));
+        $this->assertTrue($settings->readyFor($t1['tenant']->id));
+
+        // A escolha de um único escritório continua restrita a ele.
+        $sa['client']->put('/superadmin/captain/settings', ['subscriptionTenantId' => $t1['tenant']->id])->assertOk()
+            ->assertJsonPath('settings.subscription.tenantId', $t1['tenant']->id)
+            ->assertJsonPath('settings.subscription.allOffices', false);
+        $this->assertTrue($settings->usesSubscription($t1['tenant']->id));
+        $this->assertFalse($settings->usesSubscription($t2['tenant']->id));
+
+        // Sem token, a escolha não vale.
+        $sa['client']->put('/superadmin/captain/settings', ['removeSubscription' => true])->assertOk()
+            ->assertJsonPath('settings.subscription.configured', false)
+            ->assertJsonPath('settings.subscription.tenantId', null)
+            ->assertJsonPath('settings.subscription.allOffices', false);
+        $this->assertFalse($settings->usesSubscription($t1['tenant']->id));
+    }
+
     public function test_publicacao_resume_e_sugere_prazo_com_os_feriados_e_respeita_o_segredo(): void
     {
         $this->enable();

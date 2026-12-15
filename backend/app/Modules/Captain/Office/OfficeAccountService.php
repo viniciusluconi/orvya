@@ -50,6 +50,7 @@ class OfficeAccountService
     public function __construct(
         private OfficePolicy $policy,
         private OfficeLlm $llm,
+        private OfficeLlmCli $cli,
         private CaptainSettings $platform,
         private AuditService $audit,
     ) {}
@@ -143,7 +144,7 @@ class OfficeAccountService
         }
         $a = $this->account();
         $allowed = $a->members === 'ALL' || Ctx::member()->isAdmin;
-        $ready = $this->platform->ready();
+        $ready = $this->platform->readyFor($tenantId);
         $credits = $this->balance($tenantId, $a);
 
         return [
@@ -167,7 +168,7 @@ class OfficeAccountService
 
         return [
             'available' => $this->policy->availableFor($tenantId),
-            'ready' => $this->platform->ready(),
+            'ready' => $this->platform->readyFor($tenantId),
             'features' => self::features($a),
             'members' => $a->members,
             'monthlyCreditLimit' => $a->monthlyCreditLimit,
@@ -258,6 +259,21 @@ class OfficeAccountService
     }
 
     /**
+     * O motor e a credencial do escritório do contexto: a assinatura do Claude pelo Claude Code CLI, se ele for o
+     * escolhido (ou todos os escritórios) em Super Admin › Captain, ou a Messages API com a chave da plataforma.
+     *
+     * @return array{0: OfficeLlm, 1: string|null, 2: bool} motor, credencial e se é a assinatura
+     */
+    private function engine(): array
+    {
+        if ($this->platform->usesSubscription(Ctx::tenantId())) {
+            return [$this->cli, $this->platform->subscriptionToken(), true];
+        }
+
+        return [$this->llm, $this->platform->apiKey(), false];
+    }
+
+    /**
      * Executa uma ação do Captain: saldo, chave da plataforma, motor na rota pedida e registro do uso com o custo real e
      * os créditos ({@see CHARGE_QUESTION}, {@see CHARGE_EXACT} ou {@see CHARGE_NONE}).
      *
@@ -277,7 +293,8 @@ class OfficeAccountService
     public function run(string $feature, string $task, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, string $route = OfficePolicy::STANDARD, string $charge = self::CHARGE_QUESTION, bool $automatic = false): array
     {
         $a = $this->assertCanUse($feature, $charge !== self::CHARGE_NONE, $automatic);
-        $key = $this->platform->apiKey() ?? throw Errors::rule('CAPTAIN_NOT_READY', 'O Captain está indisponível no momento. Tente mais tarde.');
+        [$llm, $key, $subscription] = $this->engine();
+        $key ??= throw Errors::rule('CAPTAIN_NOT_READY', 'O Captain está indisponível no momento. Tente mais tarde.');
         $emitted = false;
         $listener = $onEvent === null ? null : static function (string $type, array $data) use ($onEvent, &$emitted) {
             if ($type === 'text') {
@@ -288,21 +305,37 @@ class OfficeAccountService
         };
         $target = $this->policy->route($route) ?? $this->policy->route(OfficePolicy::STANDARD);
         try {
-            $r = $this->llm->run($key, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
+            $r = $llm->run($key, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
         } catch (OfficeLlmException $e) {
             $this->record($a, $feature, $task, $target['model'], $route, 'FAILED', error: $e->getMessage());
+            // A assinatura falhou antes de qualquer texto: com a chave de API configurada, a resposta vai por ela.
+            $apiKey = $subscription && ! $emitted ? $this->platform->apiKey() : null;
+            if ($apiKey !== null) {
+                $this->subscriptionFailed($e);
+                Log::warning('Captain: a assinatura do Claude falhou e a chave de API respondeu', ['mensagem' => $e->getMessage()]);
+                try {
+                    $r = $this->llm->run($apiKey, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
+                    $subscription = false;
+                } catch (OfficeLlmException $again) {
+                    $this->record($a, $feature, $task, $target['model'], $route, 'FAILED', error: $again->getMessage());
+                    $this->fail($again);
+                }
+            }
+        }
+        if (! isset($r) && isset($e)) {
+            /** @var OfficeLlmException $e */
             $fallback = $route === OfficePolicy::STRONG ? $this->policy->route(OfficePolicy::FALLBACK) : null;
             if ($fallback === null || $emitted || ! in_array($e->kind, ['UPSTREAM', 'LIMIT'], true)) {
-                $this->fail($e);
+                $this->fail($e, $subscription);
             }
             Log::warning('Captain: a rota Forte falhou e a Reserva respondeu', ['mensagem' => $e->getMessage()]);
             $route = OfficePolicy::FALLBACK;
             $target = $fallback;
             try {
-                $r = $this->llm->run($key, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
+                $r = $llm->run($key, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
             } catch (OfficeLlmException $again) {
                 $this->record($a, $feature, $task, $target['model'], $route, 'FAILED', error: $again->getMessage());
-                $this->fail($again);
+                $this->fail($again, $subscription);
             }
         }
         $in = (int) $r['inputTokens'];
@@ -312,7 +345,7 @@ class OfficeAccountService
         $cost = $this->policy->cost($target['model'], $in, $out, $cacheRead, $cacheWrite, (int) ($r['cacheWrite1hTokens'] ?? 0));
         $credits = $charge === self::CHARGE_NONE ? 0.0 : $this->policy->credits($cost, $charge === self::CHARGE_QUESTION);
         $this->record($a, $feature, $task, $target['model'], $route, 'OK', $in, $out, $cacheRead, $cacheWrite, $cost, $credits);
-        $this->platform->clearFailure();
+        $this->platform->clearFailure($subscription);
         $result = [
             'text' => $r['text'], 'tools' => $r['tools'], 'model' => $target['model'], 'route' => $route, 'credits' => $credits,
             'stopped' => (bool) ($r['stopped'] ?? false), 'inputTokens' => $in, 'outputTokens' => $out,
@@ -336,14 +369,14 @@ class OfficeAccountService
     public function light(string $task, string $system, string $content, int $maxTokens = 1024): ?string
     {
         try {
-            $key = $this->platform->apiKey();
+            [$llm, $key] = $this->engine();
             $target = $this->policy->route(OfficePolicy::LIGHT);
             if ($key === null || $target === null) {
                 return null;
             }
             $a = $this->account();
             try {
-                $r = $this->llm->run($key, $target['model'], $system, [['role' => 'user', 'content' => $content]], [], null, $maxTokens, null, $target['effort']);
+                $r = $llm->run($key, $target['model'], $system, [['role' => 'user', 'content' => $content]], [], null, $maxTokens, null, $target['effort']);
             } catch (OfficeLlmException $e) {
                 $this->record($a, 'copilot', $task, $target['model'], OfficePolicy::LIGHT, 'FAILED', error: $e->getMessage());
 
@@ -360,9 +393,22 @@ class OfficeAccountService
         }
     }
 
-    /** Falha do motor como erro da API do Orvya; chave recusada fica registrada para a plataforma. */
-    private function fail(OfficeLlmException $e): never
+    /** Token da assinatura recusado: fica registrado em Super Admin › Captain › Configurações. */
+    private function subscriptionFailed(OfficeLlmException $e): void
     {
+        if ($e->kind === 'AUTH') {
+            Log::error('Captain: a Anthropic recusou o token da assinatura do Claude', ['mensagem' => $e->getMessage()]);
+            $this->platform->recordFailure($e->getMessage(), true);
+        }
+    }
+
+    /** Falha do motor como erro da API do Orvya; chave (ou token da assinatura) recusada fica registrada para a plataforma. */
+    private function fail(OfficeLlmException $e, bool $subscription = false): never
+    {
+        if ($subscription && $e->kind === 'AUTH') {
+            $this->subscriptionFailed($e);
+            throw Errors::upstream('O token da assinatura do Claude foi recusado. Gere outro com claude setup-token em Super Admin › Captain.');
+        }
         if ($e->kind === 'AUTH') {
             Log::error('Captain: a Anthropic recusou a chave de API da plataforma', ['mensagem' => $e->getMessage()]);
             $this->platform->recordFailure($e->getMessage());
