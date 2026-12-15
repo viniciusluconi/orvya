@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [2.9.4] — 15/12/2026
+
+- Publicações: toda publicação com um único processo cadastrado com o mesmo número CNJ é vinculada automaticamente
+- A publicação vinculada entra nos andamentos do processo já no vínculo (automático ou manual), não só na conclusão
+- Dispensar ou restaurar não remove o vínculo nem o andamento; trocar o processo leva o andamento junto
+- Publicações já recebidas, dispensadas e concluídas com processo ganham o andamento que faltava
+
 ## [2.9.3] — 14/12/2026
 
 - Captain: assinatura do Claude pode valer para todos os escritórios, além de um único escritório, escolhido em Super Admin › Captain › Configurações
