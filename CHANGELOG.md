@@ -1,5 +1,26 @@
 # Histórico de versões
 
+## [2.9.3] — 14/12/2026
+
+- Captain: assinatura do Claude pode valer para todos os escritórios, além de um único escritório, escolhido em Super Admin › Captain › Configurações
+
+## [2.9.2] — 14/12/2026
+
+- Captain: conexão pela assinatura do Claude (Claude Code CLI com o token de claude setup-token), só para um escritório escolhido em Super Admin › Captain › Configurações; os demais seguem na chave de API
+- Se a assinatura falhar antes de responder, a chave de API responde no lugar
+- Claude Code 2.1.345 instalado na imagem do backend
+
+## [2.9.1] — 14/12/2026
+
+- E-mails do teste grátis (boas-vindas, lembrete da OAB e aviso de fim do teste) com os modelos cadastrados: antes não eram enviados
+
+## [2.9.0] — 14/12/2026
+
+- Boas-vindas: a OAB vem primeiro e os textos explicam que ela traz os processos e as publicações do DJEN
+- A OAB informada nas boas-vindas passa a ser acompanhada no DJEN (nome acompanhado), dentro do limite do plano
+- E-mail no dia seguinte ao cadastro para quem ainda não informou a OAB
+- Funil: importação por Buscar processos também conta como processos importados; coluna OAB informada em Aquisição
+
 ## [2.8.1] — 14/12/2026
 
 - Telas de acesso: visual minimalista com painel lateral, último acesso e status dos tribunais
