@@ -27,7 +27,8 @@ function MatterLink({ matter }: { matter: MatterRef }) {
 }
 
 /**
- * Processo da publicação. Vinculada (pelo número, automaticamente, ou aqui): o processo e o que a conclusão faz com ele.
+ * Processo da publicação. Vinculada (pelo número, automaticamente, ou aqui): o processo, com a publicação já nos
+ * andamentos dele, em qualquer situação (recebida, concluída ou dispensada).
  * Sem vínculo: o processo com o mesmo número, em um clique, ou a busca por título e número; sem processo com o número,
  * o cadastro dele já com o número preenchido, voltando para cá. Vincular não conclui: a publicação segue na mesma aba.
  */
@@ -92,22 +93,12 @@ export function PublicationMatterCard({
         {p.matter && !changing && (
           <>
             <MatterLink matter={p.matter} />
-            {p.status === 'RECEIVED' && (
-              <p className="m-0 text-sm text-muted-foreground">
-                Ao concluir, a publicação entra nos andamentos deste processo.
-              </p>
-            )}
-            {p.status === 'ASSIGNED' && (
-              <p className="m-0 text-sm text-muted-foreground">
-                A publicação está nos andamentos do processo.{' '}
-                <Link
-                  className="text-primary-text hover:underline"
-                  to={`/app/matters/${p.matter.id}?tab=events`}
-                >
-                  Ver andamentos
-                </Link>
-              </p>
-            )}
+            <p className="m-0 text-sm text-muted-foreground">
+              A publicação está nos andamentos do processo.{' '}
+              <Link className="text-primary-text hover:underline" to={`/app/matters/${p.matter.id}?tab=events`}>
+                Ver andamentos
+              </Link>
+            </p>
           </>
         )}
         {suggestion && !changing && (
@@ -136,7 +127,7 @@ export function PublicationMatterCard({
           <>
             {!p.matter && !suggestion && (
               <p className="m-0 text-sm text-muted-foreground">
-                Vincule a publicação ao processo dela: ao concluir, ela entra nos andamentos do processo.
+                Vincule a publicação ao processo dela para ela entrar nos andamentos do processo.
               </p>
             )}
             <Field

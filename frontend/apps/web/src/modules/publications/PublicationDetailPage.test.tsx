@@ -155,9 +155,7 @@ it('mostra o texto completo com prazos e datas em destaque e a pesquisa, e vincu
   post.mockResolvedValueOnce(publication({ matterId: 'm1', matter: MATTER, matterSuggestion: null }));
   fireEvent.click(screen.getByRole('button', { name: 'Vincular a este processo' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/publications/p1/link', { matterId: 'm1' }));
-  expect(
-    await screen.findByText('Ao concluir, a publicação entra nos andamentos deste processo.'),
-  ).toBeTruthy();
+  expect(await screen.findByText(/A publicação está nos andamentos do processo\./)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Trocar' })).toBeTruthy();
   // Vincular não conclui: os botões de tratamento continuam, e o título mostra o processo vinculado.
   expect(screen.getByRole('button', { name: 'Concluir' })).toBeTruthy();

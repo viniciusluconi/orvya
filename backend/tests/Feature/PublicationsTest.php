@@ -666,13 +666,17 @@ class PublicationsTest extends TestCase
         $linked = $c->post("/publications/{$pub->id}/link", ['matterId' => $other->id]);
         $linked->assertOk();
         $this->assertSame(['RECEIVED', $other->id, $other->id, []], [$linked->json('status'), $linked->json('matterId'), $linked->json('matter.id'), $linked->json('activities')]);
-        // Trocar o processo é vincular de novo; a publicação continua em Recebidas, sem andamento no processo.
+        $this->assertSame(1, Movement::admin()->where('matterId', $other->id)->where('source', 'PUBLICATION')->count());
+        // Trocar o processo é vincular de novo; a publicação continua em Recebidas, e o andamento vai junto.
         $c->post("/publications/{$pub->id}/link", ['matterId' => $matter->id])->assertOk()->assertJsonPath('matter.id', $matter->id);
         $this->assertSame(2, AuditLog::admin()->where('tenantId', $tenant->id)->where('action', 'publication.link')->where('entityId', $pub->id)->count());
         $this->assertContains($pub->id, array_column($c->get('/publications?status=RECEIVED')->json('items'), 'id'));
-        $this->assertSame(0, Movement::admin()->where('matterId', $matter->id)->count());
+        $this->assertSame(0, Movement::admin()->where('matterId', $other->id)->count());
+        $this->assertSame(1, Movement::admin()->where('matterId', $matter->id)->where('source', 'PUBLICATION')->count());
 
-        // A conclusão registra no processo vinculado; concluída, o vínculo não muda mais.
+        // Dispensar mantém o vínculo e o andamento; a conclusão não duplica; concluída, o vínculo não muda mais.
+        $c->post("/publications/{$pub->id}/discard")->assertOk()->assertJsonPath('matterId', $matter->id);
+        $c->post("/publications/{$pub->id}/restore")->assertOk()->assertJsonPath('matterId', $matter->id);
         $c->post("/publications/{$pub->id}/complete")->assertOk()->assertJsonPath('status', 'ASSIGNED');
         $this->assertSame(1, Movement::admin()->where('matterId', $matter->id)->where('source', 'PUBLICATION')->count());
         $c->post("/publications/{$pub->id}/link", ['matterId' => $other->id])->assertStatus(409)->assertJsonPath('error.code', 'PUBLICATION_ALREADY_ASSIGNED');

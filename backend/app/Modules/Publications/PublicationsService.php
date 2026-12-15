@@ -17,7 +17,6 @@ use App\Core\Support\Pagination;
 use App\Models\Activity;
 use App\Models\Matter;
 use App\Models\Membership;
-use App\Models\Movement;
 use App\Models\Publication;
 use App\Models\PublicationSearch;
 use App\Models\TaskList;
@@ -45,11 +44,6 @@ class PublicationsService
         private AlertsService $alerts,
         private PublicationProvider $provider,
     ) {}
-
-    private static function escapeHtml(string $s): string
-    {
-        return str_replace(['&', '<', '>'], ['&amp;', '&lt;', '&gt;'], $s);
-    }
 
     private static function spDate(Carbon $date): string
     {
@@ -330,8 +324,8 @@ class PublicationsService
     }
 
     /**
-     * Vincula a publicação ainda não concluída a um processo, sem tratá-la: ela continua na mesma aba e, ao ser concluída,
-     * é registrada nos andamentos dele. Trocar o processo é vincular de novo; a concluída já está registrada e não muda.
+     * Vincula a publicação ainda não concluída a um processo, sem tratá-la: ela continua na mesma aba e já entra nos
+     * andamentos dele. Trocar o processo é vincular de novo (o andamento vai junto); a concluída não muda.
      */
     public function link(string $id, array $b): array
     {
@@ -343,10 +337,13 @@ class PublicationsService
         if (! $matter) {
             throw Errors::field('matterId', 'Processo não encontrado.');
         }
-        $linked = Publication::query()->where('id', $id)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])->update(['matterId' => $matter->id]);
-        if (! $linked) {
-            throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Esta publicação já foi concluída no processo.');
-        }
+        Db::tx(static function () use ($id, $matter) {
+            $linked = Publication::query()->where('id', $id)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])->update(['matterId' => $matter->id]);
+            if (! $linked) {
+                throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Esta publicação já foi concluída no processo.');
+            }
+            PublicationLink::syncMovement(Ctx::tenantId(), $id);
+        });
         $this->audit->log(['action' => 'publication.link', 'entity' => 'Publication', 'entityId' => $id, 'before' => ['matterId' => $pub->matterId], 'after' => ['matterId' => $matter->id]]);
 
         return $this->detail($id);
@@ -562,17 +559,8 @@ class PublicationsService
                 ]);
                 $acts[] = array_intersect_key($activity->toArray(), array_flip(['id', 'type', 'title', 'dueDate', 'startAt', 'responsibleId']));
             }
-            Movement::query()->create([
-                'tenantId' => $tenantId,
-                'matterId' => $matter->id,
-                'source' => 'PUBLICATION',
-                'occurredAt' => $pub->publishedAt,
-                'contentHtml' => '<p><strong>Publicação'.(Js::truthy($pub->journal) ? ' — '.self::escapeHtml($pub->journal) : '').'</strong></p><p>'.preg_replace('/\n+/', '</p><p>', self::escapeHtml(PublicationRules::stripHtml($pub->content))).'</p>',
-                'createdById' => $me->userId,
-                'responsibleId' => $matter->responsibleId,
-            ]);
-            Matter::query()->where('id', $matter->id)->where('tenantId', $tenantId)->where(static fn ($w) => $w->whereNull('lastMovementAt')->orWhere('lastMovementAt', '<', $pub->publishedAt))
-                ->update(['lastMovementAt' => $pub->publishedAt]);
+            // O andamento já existe desde o vínculo (automático ou manual): aqui ele é criado, ou levado ao processo escolhido.
+            PublicationLink::syncMovement($tenantId, $pub->id);
 
             return $acts;
         });
@@ -623,8 +611,9 @@ class PublicationsService
     }
 
     /**
-     * "Não é do escritório": a publicação chegou por engano. O conteúdo e os dados são apagados; fica só o registro mínimo
-     * (status `EXCLUDED`) com o mesmo id, que impede a captura de trazê-la de novo. Não aparece em nenhuma lista nem contagem.
+     * "Não é do escritório": a publicação chegou por engano. O conteúdo e os dados são apagados, com o andamento que o
+     * vínculo criou; fica só o registro mínimo (status `EXCLUDED`) com o mesmo id, que impede a captura de trazê-la de
+     * novo. Não aparece em nenhuma lista nem contagem.
      */
     public function exclude(string $id): array
     {
@@ -632,17 +621,21 @@ class PublicationsService
         if ($pub->status === 'ASSIGNED') {
             throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações concluídas não podem ser excluídas.');
         }
-        $removed = Publication::query()->where('id', $id)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])
-            ->update(['status' => 'EXCLUDED', 'content' => '', 'journal' => null, 'cnjNumber' => null, 'matterId' => null, 'treatedById' => Ctx::userId(), 'treatedAt' => Carbon::now()]);
-        if (! $removed) {
-            throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações concluídas não podem ser excluídas.');
-        }
+        Db::tx(static function () use ($id) {
+            $removed = Publication::query()->where('id', $id)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])
+                ->update(['status' => 'EXCLUDED', 'content' => '', 'journal' => null, 'cnjNumber' => null, 'matterId' => null, 'treatedById' => Ctx::userId(), 'treatedAt' => Carbon::now()]);
+            if (! $removed) {
+                throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações concluídas não podem ser excluídas.');
+            }
+            PublicationLink::removeMovement(Ctx::tenantId(), $id);
+        });
         MarketingEvents::publicationTreated(Ctx::tenantId());
         $this->audit->log(['action' => 'publication.exclude', 'entity' => 'Publication', 'entityId' => $id, 'after' => ['reason' => 'NOT_OURS']]);
 
         return ['id' => $id, 'excluded' => true];
     }
 
+    /** Dispensar só trata a publicação: o vínculo com o processo e o andamento dela continuam. */
     public function discard(string $id): array
     {
         $pub = $this->findActive($id);
@@ -668,7 +661,7 @@ class PublicationsService
         if ($pub->status !== 'REJECTED') {
             throw Errors::rule('PUBLICATION_NOT_REJECTED', 'Somente publicações descartadas podem ser restauradas.');
         }
-        $restored = Publication::query()->where('id', $id)->where('status', 'REJECTED')->update(['status' => 'RECEIVED', 'matterId' => null, 'treatedById' => null, 'treatedAt' => null]);
+        $restored = Publication::query()->where('id', $id)->where('status', 'REJECTED')->update(['status' => 'RECEIVED', 'treatedById' => null, 'treatedAt' => null]);
         if (! $restored) {
             throw Errors::rule('PUBLICATION_NOT_REJECTED', 'Somente publicações descartadas podem ser restauradas.');
         }
