@@ -7,6 +7,9 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { useDebounced } from '@/lib/useDebounced';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { SavedViewTabs } from '@/modules/views/SavedViewTabs';
+import { hideColumns } from '@/modules/views/ColumnsMenu';
+import { useHiddenColumns } from '@/modules/views/useListViews';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
@@ -67,6 +70,15 @@ const BATCH_RUNNING: Record<ContactBatchInput['action'], (n: number) => string> 
 };
 
 /** Filtros da lista num único botão (`FilterButton`), como em Processos: um painel com as seções, aplicadas juntas. */
+/** Parâmetros da URL que as visões salvas guardam (filtros e busca). */
+const CONTACT_VIEW_KEYS = ['q', 'isClient', 'notifications', 'notificationType', 'tagIds', 'mine'];
+/** Colunas que a visão pode esconder (o nome fica sempre). */
+const CONTACT_COLUMNS = [
+  { key: 'kind', label: 'Tipo' },
+  { key: 'tags', label: 'Etiquetas' },
+  { key: 'phone', label: 'Telefone' },
+  { key: 'email', label: 'Email' },
+];
 const FILTERS: FilterGroup[] = [
   { key: 'isClient', title: 'Tipo', options: CLIENT_OPTS },
   { key: 'notifications', title: 'Notificações', options: NOTIF_OPTS },
@@ -126,6 +138,9 @@ export default function ContactsListPage() {
   const notifications = sp.get('notifications') ?? '';
   const notificationType = sp.get('notificationType') ?? '';
   const tagIds = sp.get('tagIds') ?? '';
+  // Aba "Meus" das visões: contatos cadastrados por mim.
+  const mine = sp.get('mine') === 'true';
+  const { hidden } = useHiddenColumns();
   const filterValues: FilterValues = { isClient, notifications, notificationType, tagIds };
 
   const setParams = (patch: Partial<Record<string, string>>) => {
@@ -141,13 +156,14 @@ export default function ContactsListPage() {
     setSp(n, { replace: true });
     setSelected([]);
   };
-  useEffect(() => setSelected([]), [dq, isClient, notifications, notificationType, tagIds]);
+  useEffect(() => setSelected([]), [dq, isClient, notifications, notificationType, tagIds, mine]);
   const filters = {
     q: urlQuery || undefined,
     isClient: isClient || undefined,
     notifications: notifications || undefined,
     notificationType: notificationType || undefined,
     tagIds: tagIds || undefined,
+    mine: mine || undefined,
   };
   const { query, rows, total, data, pagination } = usePagedQuery({
     queryKey: ['contacts', filters],
@@ -252,6 +268,16 @@ export default function ContactsListPage() {
             ]}
           />
         }
+      />
+      <SavedViewTabs
+        module="CONTACTS"
+        keys={CONTACT_VIEW_KEYS}
+        pageKey="contacts.page"
+        columns={CONTACT_COLUMNS}
+        defaults={[
+          { id: 'all', label: 'Todos', params: {} },
+          { id: 'mine', label: 'Meus', params: { mine: 'true' } },
+        ]}
       />
       <div className="page-toolbar mb-4">
         <FilterButton
@@ -379,76 +405,81 @@ export default function ContactsListPage() {
           onRowClick={(r) => navigate(`/app/contacts/${r.id}/data`)}
           renderExpanded={(r) => <ContactPeek id={r.id} />}
           expandLabel={(r) => `Resumo de ${r.name}`}
-          columns={[
-            {
-              key: 'kind',
-              header: 'Tipo',
-              width: 64,
-              render: (r) => (
-                <Tooltip
-                  content={`${r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'} · ${r.isClient ? 'Cliente' : 'Contato'}`}
-                >
-                  <span className="inline-flex">
-                    {/* Ícones preenchidos ("fill") em cinza escuro no tipo do contato; cliente ou contato fica na dica. */}
-                    <IconSetProvider value={CONTACT_KIND_ICONS}>
-                      <EntityIcon size="sm" className="text-ink-neutral/75">
-                        {r.kind === 'PERSON' ? (
-                          <Icon name="user" className="size-3.5!" />
-                        ) : (
-                          <Icon name="building" className="size-3.5!" />
-                        )}
-                      </EntityIcon>
-                    </IconSetProvider>
-                    <span className="sr-only">
-                      {r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'},{' '}
-                      {r.isClient ? 'cliente' : 'contato'}
+          columns={hideColumns(
+            [
+              {
+                key: 'kind',
+                header: 'Tipo',
+                width: 64,
+                render: (r) => (
+                  <Tooltip
+                    content={`${r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'} · ${r.isClient ? 'Cliente' : 'Contato'}`}
+                  >
+                    <span className="inline-flex">
+                      {/* Ícones preenchidos ("fill") em cinza escuro no tipo do contato; cliente ou contato fica na dica. */}
+                      <IconSetProvider value={CONTACT_KIND_ICONS}>
+                        <EntityIcon size="sm" className="text-ink-neutral/75">
+                          {r.kind === 'PERSON' ? (
+                            <Icon name="user" className="size-3.5!" />
+                          ) : (
+                            <Icon name="building" className="size-3.5!" />
+                          )}
+                        </EntityIcon>
+                      </IconSetProvider>
+                      <span className="sr-only">
+                        {r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'},{' '}
+                        {r.isClient ? 'cliente' : 'contato'}
+                      </span>
                     </span>
-                  </span>
-                </Tooltip>
-              ),
-            },
-            {
-              key: 'name',
-              header: 'Nome',
-              render: (r) => (
-                // Nome e apelido na mesma linha, para a lista ficar compacta.
-                <div className="flex min-w-0 items-baseline gap-2">
-                  <span className="truncate font-medium text-foreground">{r.name}</span>
-                  {r.nickname && <span className="truncate text-sm text-muted-foreground">{r.nickname}</span>}
-                </div>
-              ),
-            },
-            {
-              key: 'tags',
-              header: 'Etiquetas',
-              width: COLUMN_WIDTH.secondary,
-              hideBelow: 'lg',
-              render: (r) => <TagChips tags={r.tags} max={2} />,
-            },
-            {
-              key: 'phone',
-              header: 'Telefone',
-              width: COLUMN_WIDTH.code,
-              render: (r) => <PhoneCell phone={r.phones[0]} />,
-            },
-            {
-              key: 'email',
-              width: '26%',
-              header: 'Email',
-              // Sem quebra no meio do endereço (a célula da tabela quebra em qualquer ponto): trunca com
-              // reticências e o endereço completo fica na dica, para ler e conferir sem abrir o contato.
-              render: (r) => {
-                const address = r.emails[0]?.address;
-                return address ? (
-                  <span className="block truncate" title={address}>
-                    {address}
-                  </span>
-                ) : (
-                  '—'
-                );
+                  </Tooltip>
+                ),
               },
-            },
-          ]}
+              {
+                key: 'name',
+                header: 'Nome',
+                render: (r) => (
+                  // Nome e apelido na mesma linha, para a lista ficar compacta.
+                  <div className="flex min-w-0 items-baseline gap-2">
+                    <span className="truncate font-medium text-foreground">{r.name}</span>
+                    {r.nickname && (
+                      <span className="truncate text-sm text-muted-foreground">{r.nickname}</span>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                key: 'tags',
+                header: 'Etiquetas',
+                width: COLUMN_WIDTH.secondary,
+                hideBelow: 'lg',
+                render: (r) => <TagChips tags={r.tags} max={2} />,
+              },
+              {
+                key: 'phone',
+                header: 'Telefone',
+                width: COLUMN_WIDTH.code,
+                render: (r) => <PhoneCell phone={r.phones[0]} />,
+              },
+              {
+                key: 'email',
+                width: '26%',
+                header: 'Email',
+                // Sem quebra no meio do endereço (a célula da tabela quebra em qualquer ponto): trunca com
+                // reticências e o endereço completo fica na dica, para ler e conferir sem abrir o contato.
+                render: (r) => {
+                  const address = r.emails[0]?.address;
+                  return address ? (
+                    <span className="block truncate" title={address}>
+                      {address}
+                    </span>
+                  ) : (
+                    '—'
+                  );
+                },
+              },
+            ],
+            hidden,
+          )}
           empty={<EmptyState compact filtered title="Nenhum contato encontrado" />}
         />
       )}

@@ -273,6 +273,24 @@ class AsaasTenantChargesTest extends TestCase
         $this->assertSame([$c['id']], array_column($client->get('/financial/charges?'.self::q($t))->json('items'), 'id'));
     }
 
+    public function test_aba_meus_traz_o_parcelamento_inteiro_e_o_que_a_pessoa_emitiu_do_lancamento_de_outra(): void
+    {
+        $t = $this->setupOffice();
+        $ana = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER', ['canAccessFinancial' => true]);
+        // Parcelamento em 3 emitido pelo titular: as três parcelas são dele, não só a primeira.
+        $t['client']->post('/financial/charges', self::base($t['account']->id, $t['contact']->id, ['billingType' => 'PIX', 'value' => '90.00', 'installmentCount' => 3, 'description' => 'Acordo']))->assertStatus(201);
+        // Lançamento criado pelo titular e cobrado pela Ana: a cobrança é de quem emitiu.
+        $category = FinancialCategory::admin()->where('tenantId', $t['tenant']->id)->where('allowsEntries', true)->where('name', 'Honorários')->firstOrFail();
+        $entry = FinancialEntry::admin()->create(['tenantId' => $t['tenant']->id, 'direction' => 'IN', 'kind' => 'STANDALONE', 'dueDate' => Carbon::parse(self::addDays(self::todaySP(), 3).'T00:00:00Z'), 'description' => 'Honorários', 'value' => '300.00', 'categoryId' => $category->id, 'accountId' => $t['account']->id, 'counterpartId' => $t['contact']->id, 'createdById' => $t['user']->id]);
+        $issued = $ana['client']->post("/financial/entries/{$entry->id}/charge", ['billingType' => 'BOLETO'])->assertStatus(201)->json('chargeExternalId');
+
+        $owner = $t['client']->get('/financial/charges?'.self::q($t, ['mine' => 'true', 'sort' => 'value', 'dir' => 'asc']))->assertOk();
+        $this->assertSame(['30.00', '30.00', '30.00', '300.00'], array_column($owner->json('items'), 'value'), 'O titular criou o lançamento cobrado');
+        $mine = $ana['client']->get('/financial/charges?'.self::q($t, ['mine' => 'true']))->assertOk();
+        $this->assertSame([$issued], array_column($mine->json('items'), 'id'));
+        $this->assertSame(4, $t['client']->get('/financial/charges?'.self::q($t))->json('total'));
+    }
+
     public function test_cobranca_de_lancamento_nao_e_editavel_aqui_e_remocao_cancela_no_lancamento(): void
     {
         $t = $this->setupOffice();

@@ -230,6 +230,8 @@ final class Schemas
             'dir' => Z::enum(['asc', 'desc'])->default('desc'),
             'page' => Z::coerceNumber()->int()->min(1)->default(1),
             'pageSize' => Z::coerceNumber()->int()->min(1)->max(100)->default(20),
+            // Aba "Meus" das visões: cobranças dos lançamentos que quem consulta emitiu.
+            'mine' => Z::union([Z::boolean(), Z::string()])->optional()->transform(static fn ($v) => $v === null ? Z::undefined() : ($v === true || $v === 'true' || $v === '1')),
         ]));
     }
 

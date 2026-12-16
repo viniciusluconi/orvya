@@ -40,6 +40,9 @@ class MatterList
                 $q->where(static fn ($w) => $w->whereIn('responsibleId', $ids)
                     ->orWhereIn('responsibleTeamId', TeamMember::query()->whereIn('userId', $ids)->select('teamId')));
             }
+            if (($f['unassigned'] ?? null) === true) {
+                $q->whereNull('responsibleId');
+            }
             if ($f['clientIds'] !== []) {
                 $q->whereHas('parties', static fn ($p) => $p->where('isClient', true)->whereIn('contactId', $f['clientIds']));
             }

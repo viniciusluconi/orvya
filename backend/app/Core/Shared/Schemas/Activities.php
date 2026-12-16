@@ -223,6 +223,8 @@ class Activities
             'includeOverdue' => self::booleanFlag(),
             // Somente atividades "minhas" (responsável ou dono da lista) — área de trabalho.
             'mine' => self::booleanFlag(),
+            // Aba "Sem responsável" das visões: atividade sem pessoa responsável (só de equipe, ou de uma fila).
+            'unassigned' => self::booleanFlag(),
             'priority' => Z::coerceNumber()->int()->min(0)->max(3)->optional(),
             'view' => Z::enum(['list', 'calendar'])->default('list'),
             'sort' => Z::string()->optional(),
