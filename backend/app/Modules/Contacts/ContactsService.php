@@ -79,6 +79,10 @@ class ContactsService
             $conds[] = '"tagIds" && ?::text[]';
             $bindings[] = Db::arrayParam($q['tagIds']);
         }
+        if (($q['mine'] ?? false) === true) {
+            $conds[] = '"createdById" = ?';
+            $bindings[] = Ctx::userId();
+        }
         if (array_key_exists('isClient', $q)) {
             $conds[] = '"isClient" = ?';
             $bindings[] = $q['isClient'] ? 'true' : 'false';

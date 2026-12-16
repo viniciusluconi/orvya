@@ -83,6 +83,16 @@ ALTER TABLE "Tag" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "Tag";
 CREATE POLICY tenant_isolation ON "Tag" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
+ALTER TABLE "SavedView" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "SavedView" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "SavedView";
+CREATE POLICY tenant_isolation ON "SavedView" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
+ALTER TABLE "SavedViewOrder" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "SavedViewOrder" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "SavedViewOrder";
+CREATE POLICY tenant_isolation ON "SavedViewOrder" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
 ALTER TABLE "Folder" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "Folder" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "Folder";

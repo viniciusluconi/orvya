@@ -86,6 +86,9 @@ class ConsultationsService
                 $w->where('status', 'ACTIVE')->where('waitingOn', $q['waitingOn']);
             }
             TagsService::filter($w, $q['tagIds'] ?? []);
+            if (($q['mine'] ?? false) === true) {
+                $w->where('responsibleId', Ctx::userId());
+            }
             if (Js::truthy($q['from'] ?? null)) {
                 $w->where('createdAt', '>=', Carbon::parse("{$q['from']}T00:00:00-03:00")->utc());
             }

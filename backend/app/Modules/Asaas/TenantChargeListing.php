@@ -2,10 +2,13 @@
 
 namespace App\Modules\Asaas;
 
+use App\Core\Context\Ctx;
 use App\Core\Errors\Errors;
 use App\Core\Support\Js;
+use App\Models\AuditLog;
 use App\Models\Contact;
 use App\Models\FinancialAccount;
+use App\Models\FinancialEntry;
 use App\Modules\Charges\ChargeProviderRegistry;
 use Collator;
 use Illuminate\Support\Facades\Log;
@@ -71,6 +74,14 @@ class TenantChargeListing
         $inv = $this->data->invoices($account, $gw, Js::truthy($q['fresh'] ?? null));
         $term = Js::truthy($q['q'] ?? null) ? TenantChargeFormat::norm($q['q']) : null;
         $views = array_map(fn ($p) => $this->views->view($p, $cus, $inv), $all);
+        if (($q['mine'] ?? false) === true) {
+            // Só as cobranças que esta pessoa emitiu pelo Orvya: a partir de um lançamento dela ou avulsas (a emissão avulsa
+            // fica só na auditoria, com o id da cobrança no provedor).
+            $mine = FinancialEntry::query()->where('createdById', Ctx::userId())->whereNotNull('chargeExternalId')->pluck('chargeExternalId')
+                ->merge(AuditLog::query()->where('action', 'financial.charge.create')->where('actorId', Ctx::userId())->whereNotNull('entityId')->pluck('entityId'))
+                ->flip();
+            $views = array_values(array_filter($views, static fn ($v) => isset($mine[$v['id']])));
+        }
         $grouped = $gw->provider === 'EFI' ? $this->views->groupCarnets($views) : $views;
         // Linhas existentes no período (na Efí, o carnê conta como uma).
         $existing = count($grouped);

@@ -547,6 +547,9 @@ class ActivitiesService
             if ($has('mine')) {
                 $w->where(static fn ($or) => $or->where(ActivityUtils::myResponsibleWhere($m))->orWhereHas('taskList', static fn ($t) => $t->where('ownerId', $m->userId)));
             }
+            if ($has('unassigned')) {
+                $w->whereNull('responsibleId');
+            }
             $term = isset($q['q']) ? Js::trim((string) $q['q']) : '';
             if ($term !== '') {
                 // Prisma envia o termo sem escapar: `%` e `_` continuam sendo curingas, como no original.
