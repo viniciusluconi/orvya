@@ -90,6 +90,8 @@ export interface ContactInsights {
     model: string | null;
     at: string | null;
   } | null;
+  /** O insight guardado usou um registro que a pessoa não vê mais: saiu, e a tela pede para gerar de novo. */
+  stale?: boolean;
   pending: { id: string; type: string; title: string; date: string | null; overdue: boolean; link: string }[];
   /** Null para quem não acessa o financeiro. */
   overdueCharges:

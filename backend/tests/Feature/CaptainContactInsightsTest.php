@@ -103,9 +103,29 @@ class CaptainContactInsightsTest extends TestCase
         $this->assertNotNull($stored->json('insight.at'));
         $this->assertCount($calls, $this->llm->calls);
 
-        // Fonte que sai (a atividade excluída) some do tópico guardado.
+        $this->assertFalse($stored->json('stale'));
+        $this->assertSame("/app/financial/bills?bill={$bill->id}", $stored->json('overdueCharges.0.link'));
+
+        // Registro que deixou de ser visível (aqui, a atividade excluída): o insight inteiro sai e a tela pede para gerar.
         Activity::admin()->where('id', $deadline->id)->update(['deletedAt' => Carbon::now()]);
-        $this->assertSame(['MATTER'], array_column($t['client']->get("/captain/contacts/{$client->id}/insights")->json('insight.topics.0.sources'), 'type'));
+        $after = $t['client']->get("/captain/contacts/{$client->id}/insights")->assertOk();
+        $this->assertNull($after->json('insight'));
+        $this->assertTrue($after->json('stale'));
+    }
+
+    public function test_atendimento_e_atividade_de_processo_em_segredo_nao_vao_para_o_modelo(): void
+    {
+        [$t, $client, $matters] = $this->scenario();
+        $tid = $t['tenant']->id;
+        $u = $t['user']->id;
+        Consultation::admin()->create(['tenantId' => $tid, 'subject' => 'Conversa do segredo', 'clientIds' => [$client->id], 'matterId' => $matters['secret']->id, 'responsibleId' => $u, 'createdById' => $u]);
+        Activity::admin()->create(['tenantId' => $tid, 'type' => 'TASK', 'title' => 'Tarefa do segredo', 'status' => 'OPEN', 'dueDate' => Carbon::now()->addDay()->toDateString(), 'matterId' => $matters['secret']->id, 'responsibleId' => $u, 'createdById' => $u]);
+        $this->answer();
+        $r = $t['client']->post("/captain/tasks/contacts/{$client->id}")->assertOk();
+        $prompt = end($this->llm->calls)['messages'][0]['content'];
+        $this->assertStringNotContainsString('Conversa do segredo', $prompt);
+        $this->assertStringNotContainsString('Tarefa do segredo', $prompt);
+        $this->assertNotContains('Tarefa do segredo', array_column($r->json('pending'), 'title'));
     }
 
     public function test_cada_um_ve_o_seu_sem_processo_restrito_nem_financeiro_e_isolamento(): void

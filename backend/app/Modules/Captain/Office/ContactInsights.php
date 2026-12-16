@@ -56,9 +56,28 @@ class ContactInsights
         $contact = $this->contact($contactId);
         $row = CaptainContactInsight::query()->where('contactId', $contact->id)->where('userId', Ctx::userId())->first();
         $data = $this->gather($contact);
+        $insight = null;
+        $stale = false;
+        if ($row) {
+            $stored = (array) $row->result;
+            // Os tópicos vieram de registros que a pessoa via ao gerar. Se algum deixou de ser visível (acesso revogado,
+            // segredo de justiça, exclusão), o texto pode trazer o que ela não vê mais: o insight inteiro sai.
+            $visible = array_flip(array_map(static fn ($r) => $r['type'].':'.$r['id'], $data['refs']));
+            foreach ((array) ($stored['context'] ?? []) as $key) {
+                if (! is_string($key) || ! isset($visible[$key])) {
+                    $stale = true;
+                    break;
+                }
+            }
+            if (! $stale) {
+                $insight = ['topics' => $this->resolveTopics((array) ($stored['topics'] ?? []), $data['refs']), 'notes' => (array) $row->notes, 'model' => $row->model, 'at' => $row->updatedAt?->toISOString()];
+            }
+        }
 
         return [
-            'insight' => $row ? ['topics' => $this->resolveTopics((array) $row->result, $data['refs']), 'notes' => (array) $row->notes, 'model' => $row->model, 'at' => $row->updatedAt?->toISOString()] : null,
+            'insight' => $insight,
+            // Insight guardado que não vale mais: a tela pede para gerar de novo.
+            'stale' => $stale,
             'pending' => $data['pending'],
             'overdueCharges' => $data['overdueCharges'],
         ];
@@ -85,13 +104,16 @@ class ContactInsights
             $topics[] = ['title' => $title, 'detail' => self::str($t['detalhe'] ?? null, 800), 'action' => self::str($t['acao'] ?? null, 400), 'sources' => $sources];
         }
         $topics = array_slice($topics, 0, 6);
+        // `context`: todos os registros enviados ao modelo; na leitura, um que a pessoa não veja mais invalida o insight.
+        $context = array_values(array_map(static fn ($ref) => $ref['type'].':'.$ref['id'], $data['refs']));
         $row = CaptainContactInsight::query()->updateOrCreate(
             ['tenantId' => Ctx::tenantId(), 'contactId' => $contact->id, 'userId' => Ctx::userId()],
-            ['result' => $topics, 'notes' => $data['notes'], 'model' => $r['model']],
+            ['result' => ['topics' => $topics, 'context' => $context], 'notes' => $data['notes'], 'model' => $r['model']],
         );
 
         return [
             'insight' => ['topics' => $this->resolveTopics($topics, $data['refs']), 'notes' => $data['notes'], 'model' => $r['model'], 'at' => $row->updatedAt?->toISOString()],
+            'stale' => false,
             'pending' => $data['pending'],
             'overdueCharges' => $data['overdueCharges'],
         ];
@@ -156,9 +178,9 @@ class ContactInsights
         /** @var Collection<int, Matter> $matters */
         $matters = $matterIds === [] ? collect() : Matter::query()->whereIn('id', $matterIds)->where(ActivityUtils::visibleMatterWhere($member))
             ->orderByRaw("status = 'ACTIVE' desc")->orderByDesc('updatedAt')->limit(self::MAX_MATTERS + 50)->get();
-        $secret = $matters->where('judicialSecrecy', true)->count();
-        if ($secret > 0) {
-            $notes[] = $secret === 1 ? '1 processo em segredo de justiça ficou de fora.' : "$secret processos em segredo de justiça ficaram de fora.";
+        $secretCount = $matters->where('judicialSecrecy', true)->count();
+        if ($secretCount > 0) {
+            $notes[] = $secretCount === 1 ? '1 processo em segredo de justiça ficou de fora.' : "$secretCount processos em segredo de justiça ficaram de fora.";
         }
         $matters = $matters->where('judicialSecrecy', false)->take(self::MAX_MATTERS)->values();
         if ($matters->isNotEmpty()) {
@@ -173,7 +195,11 @@ class ContactInsights
             $lines[] = '</processos>';
         }
 
+        // Segredo de justiça: nem o processo, nem o atendimento ligado a ele, nem as atividades deles vão para o modelo.
+        $secret = static fn () => Matter::query()->select('id')->where('judicialSecrecy', true);
+        $notSecret = static fn (string $column) => static fn ($q) => $q->whereNull($column)->orWhereNotIn($column, $secret());
         $consultations = Consultation::query()->whereNull('deletedAt')->whereRaw('"clientIds" @> ARRAY[?]::text[]', [$contact->id])
+            ->where($notSecret('matterId'))->where($notSecret('restrictedMatterId'))
             ->where(ActivityUtils::visibleConsultationWhere($member))->orderByRaw("status = 'ACTIVE' desc")->orderByDesc('updatedAt')->limit(self::MAX_CONSULTATIONS)->get();
         if ($consultations->isNotEmpty()) {
             $lines[] = '<atendimentos>';
@@ -196,6 +222,7 @@ class ContactInsights
         if ($matterIds !== [] || $consultationIds !== []) {
             $activities = Activity::query()->where(ActivityUtils::visibleActivityWhere($member))->whereNull('deletedAt')->where('status', 'OPEN')
                 ->where(static fn ($q) => $q->whereIn('matterId', $matterIds)->orWhereIn('consultationId', $consultationIds))
+                ->where($notSecret('matterId'))->where($notSecret('restrictedMatterId'))
                 ->orderByRaw('coalesce("dueDate", "startAt"::date) asc nulls last')->limit(self::MAX_ACTIVITIES)->get(['id', 'type', 'title', 'dueDate', 'startAt', 'matterId', 'consultationId']);
             $today = ActivityUtils::spToday();
             if ($activities->isNotEmpty()) {
@@ -223,7 +250,7 @@ class ContactInsights
             $overdueCharges = Bill::query()->where('clientId', $contact->id)
                 ->where(static fn ($q) => $q->where('status', 'OVERDUE')->orWhere(static fn ($w) => $w->where('status', 'OPEN')->where('dueDate', '<', $today)))
                 ->orderBy('dueDate')->limit(20)->get(['id', 'number', 'dueDate', 'netValue'])
-                ->map(static fn (Bill $b) => ['id' => $b->id, 'number' => $b->number, 'dueDate' => $b->dueDate?->toDateString(), 'value' => number_format((float) $b->netValue, 2, '.', ''), 'link' => "/app/financial/bills/{$b->id}"])
+                ->map(static fn (Bill $b) => ['id' => $b->id, 'number' => $b->number, 'dueDate' => $b->dueDate?->toDateString(), 'value' => number_format((float) $b->netValue, 2, '.', ''), 'link' => "/app/financial/bills?bill={$b->id}"])
                 ->all();
         }
         if ($matters->isEmpty() && $consultations->isEmpty()) {

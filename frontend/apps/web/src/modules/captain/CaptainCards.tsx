@@ -343,7 +343,11 @@ export function ContactCaptainCard({ contactId }: { contactId: string }) {
               </Shimmer>
             ) : (
               <span className="text-sm text-muted-foreground">
-                {f.usable ? 'Tópicos para falar com o cliente, com a ação sugerida e a fonte.' : f.reason}
+                {!f.usable
+                  ? f.reason
+                  : data?.stale
+                    ? 'Os processos ou atendimentos deste cliente mudaram desde a última vez. Gere de novo.'
+                    : 'Tópicos para falar com o cliente, com a ação sugerida e a fonte.'}
               </span>
             )}
           </div>
