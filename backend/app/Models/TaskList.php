@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $name
  * @property bool $isDefault
  * @property int $sortOrder
+ * @property string|null $teamId
+ * @property string|null $lastAssignedUserId
  */
 class TaskList extends Model
 {

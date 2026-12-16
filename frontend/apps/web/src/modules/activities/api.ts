@@ -92,6 +92,13 @@ export interface TaskList {
   isDefault: boolean;
   sortOrder: number;
   openCount: number;
+  /** Fila da equipe: compartilhada com os membros da equipe; as tarefas ficam sem responsável até alguém pegar. */
+  teamId?: string | null;
+  isQueue?: boolean;
+  teamName?: string | null;
+  unassignedCount?: number;
+  /** Quem gerencia a fila (distribui e renomeia): administrador, coordenador ou quem a criou. */
+  canManage?: boolean;
 }
 
 export interface Page<T> {
