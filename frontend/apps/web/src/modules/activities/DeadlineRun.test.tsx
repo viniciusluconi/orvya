@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -28,7 +28,6 @@ function Where() {
   return <output data-testid="where">{loc.pathname + loc.search}</output>;
 }
 const where = () => screen.getByTestId('where').textContent;
-const runBar = () => screen.findByRole('toolbar', { name: 'Modo prazo: Atrasados' });
 
 const detail = (id: string, title: string) => ({
   id,
@@ -108,50 +107,63 @@ it('busca a fila dos cartões e começa pela primeira; sem atividades, não come
   expect(deadlineRun.get()).toBeNull();
 });
 
-it('percorre a fila: próxima, anterior, concluir avança e a última encerra o modo', async () => {
+it('no modo prazo, o cabeçalho mostra a posição e as setas, e Concluir do rodapé avança até o fim', async () => {
   deadlineRun.set(RUN);
   const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
   renderAt('/app/matters/m1?activity=a1');
-  const bar = await screen.findByRole('toolbar', { name: 'Modo prazo: Atrasados' });
-  expect(bar.textContent).toContain('Prazo 1 de 2');
+  expect(await screen.findByText('Prazo 1 de 2 · Atrasados')).toBeTruthy();
+  // Sem faixa nem botões repetidos: o painel continua com um só Concluir.
+  expect(screen.queryByRole('toolbar', { name: /Modo prazo/ })).toBeNull();
+  await screen.findByText('Contestação', { selector: '.activity-title' });
+  expect(screen.getAllByRole('button', { name: 'Concluir' })).toHaveLength(1);
   expect(screen.getByRole('button', { name: 'Anterior' })).toHaveProperty('disabled', true);
 
   fireEvent.click(screen.getByRole('button', { name: 'Próxima' }));
   await waitFor(() => expect(where()).toBe('/app/workspace?activity=a2'));
-  expect((await screen.findByRole('toolbar', { name: 'Modo prazo: Atrasados' })).textContent).toContain(
-    'Prazo 2 de 2',
-  );
+  expect(await screen.findByText('Prazo 2 de 2 · Atrasados')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Anterior' }));
   await waitFor(() => expect(where()).toBe('/app/matters/m1?activity=a1'));
 
   // Concluir (sem o diálogo de resultado nos testes) grava e avança.
   await screen.findByText('Contestação', { selector: '.activity-title' });
-  fireEvent.click(within(await runBar()).getByRole('button', { name: 'Concluir' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/activities/a1/complete', {}));
   await waitFor(() => expect(where()).toBe('/app/workspace?activity=a2'));
   await screen.findByText('Réplica', { selector: '.activity-title' });
-  // O Concluir do rodapé do painel também avança durante o modo prazo.
-  fireEvent.click(
-    within(screen.getByRole('toolbar', { name: 'Ações da atividade' })).getByRole('button', {
-      name: 'Concluir',
-    }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/activities/a2/complete', {}));
   await waitFor(() => expect(where()).toBe('/app/workspace'));
   expect(deadlineRun.get()).toBeNull();
 });
 
-it('o X sai do modo e volta para onde a fila começou', async () => {
+it('reagendar pela data do painel é o Reprogramar: grava e passa à próxima', async () => {
+  deadlineRun.set(RUN);
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  renderAt('/app/matters/m1?activity=a1');
+  await screen.findByText('Contestação', { selector: '.activity-title' });
+  fireEvent.click(screen.getByRole('button', { name: /^Reagendar:/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Amanhã' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/activities/a1/reschedule',
+      expect.objectContaining({ preset: 'DATE' }),
+    ),
+  );
+  await waitFor(() => expect(where()).toBe('/app/workspace?activity=a2'));
+});
+
+it('o X do painel sai do modo e volta para onde a fila começou', async () => {
   deadlineRun.set(RUN);
   renderAt('/app/matters/m1?activity=a1');
-  await screen.findByRole('toolbar', { name: 'Modo prazo: Atrasados' });
-  fireEvent.click(screen.getByRole('button', { name: 'Sair do modo prazo' }));
+  await screen.findByText('Prazo 1 de 2 · Atrasados');
+  fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
   await waitFor(() => expect(where()).toBe('/app/workspace'));
   expect(deadlineRun.get()).toBeNull();
 });
 
-it('fora do modo prazo, o painel da atividade não mostra a barra', async () => {
+it('fora do modo prazo, o painel não mostra posição nem setas', async () => {
   renderAt('/app/matters/m1?activity=a1');
   await screen.findByText('Contestação', { selector: '.activity-title' });
-  expect(screen.queryByRole('toolbar', { name: /Modo prazo/ })).toBeNull();
+  expect(screen.queryByText(/Prazo \d+ de/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Próxima' })).toBeNull();
 });
