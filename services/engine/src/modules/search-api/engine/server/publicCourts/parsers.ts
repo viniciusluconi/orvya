@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { PublicCourt } from '@prisma/client';
+import { isValidCnpj, isValidCpf } from '@orvya/shared';
 import { formatCnjNumber } from '../../lib/cnj';
 import type { LookupParty } from '../../lib/jusbr';
 import { onlyDigits } from '../../lib/text';
@@ -95,6 +96,22 @@ function splitMaskedDocument(text: string): {
     kind,
     documentPrefix: prefix.length >= 2 ? prefix : null,
   };
+}
+
+/**
+ * CPF/CNPJ completo mostrado na sessão autenticada ("123.456.789-09" → "12345678909"), só com os
+ * dígitos verificadores certos; mascarado ("076.***") ou inválido fica `null`.
+ */
+export function fullPartyDocument(text: string | null | undefined): string | null {
+  if (!text || text.includes('*')) return null;
+  const digits = onlyDigits(text);
+  if (digits.length === 11) return isValidCpf(digits) ? digits : null;
+  if (digits.length === 14) return isValidCnpj(digits) ? digits : null;
+  return null;
+}
+
+function documentKind(document: string | null): PublicParty['kind'] {
+  return document ? (document.length === 14 ? 'COMPANY' : 'INDIVIDUAL') : null;
 }
 
 /** "NOME DO ADVOGADO   PR094049" → nome e OAB (UF + número + letra opcional). */
@@ -317,6 +334,10 @@ function eprocParties(html: string): PublicParty[] {
       const role = roles[column] || null;
       const fallback = column === 0 ? 'ACTIVE' : column === 1 ? 'PASSIVE' : 'THIRD';
       const pole = poleOfRole(role, fallback);
+      if (EPROC_PARTY_NAME.test(cell)) {
+        parties.push(...eprocAccountParties(cell, pole, role));
+        return;
+      }
       let current: PublicParty | null = null;
       for (const line of htmlLines(cell)) {
         const partyLine = line.match(/^[-–]\s+(.+)$/);
@@ -342,6 +363,45 @@ function eprocParties(html: string): PublicParty[] {
     });
   }
   return parties;
+}
+
+/** Nome da parte na capa da sessão autenticada (`<a class="infraNomeParte" data-parte="AUTOR">`). */
+const EPROC_PARTY_NAME = /<(a|span)\b[^>]*class\s*=\s*["'][^"']*\binfraNomeParte\b[^"']*["'][^>]*>([\s\S]*?)<\/\1>/i;
+
+/**
+ * Célula de um polo na capa do eproc com a conta (observado no TJPR em 16/12/2026): cada parte é um
+ * `infraNomeParte`, seguido do CPF/CNPJ completo (`<span id="spnCpfParteAutor0">`), do tipo
+ * ("- Pessoa Física") e dos advogados, um por linha ("NOME   PR094049 Tipo de Usuário: ADVOGADO").
+ */
+function eprocAccountParties(cell: string, pole: PublicParty['pole'], role: string | null): PublicParty[] {
+  const names = [...cell.matchAll(new RegExp(EPROC_PARTY_NAME.source, 'gi'))];
+  return names.flatMap((match, index) => {
+    const name = htmlText(match[2]);
+    if (!name) return [];
+    const rest = cell.slice((match.index ?? 0) + match[0].length, names[index + 1]?.index ?? cell.length);
+    const shown = rest.match(/<span\b[^>]*id\s*=\s*["']spnCpfParte[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
+    const shownText = shown ? htmlText(shown[1]) : '';
+    const document = fullPartyDocument(shownText);
+    const prefix = onlyDigits(shownText.split('*')[0] ?? '');
+    const text = htmlText(rest);
+    const lawyers = htmlLines(rest)
+      .map((line) => splitLawyer(line.replace(/\s*Tipo de Usu[áa]rio:.*$/i, '').trim()))
+      .filter((lawyer): lawyer is { name: string; oab: string } => !!lawyer?.oab)
+      .slice(0, 50);
+    return [
+      {
+        name: name.slice(0, 300),
+        pole,
+        role: role ? role.slice(0, 100) : null,
+        kind:
+          documentKind(document) ??
+          (/Pessoa Jur[ií]dica/i.test(text) ? 'COMPANY' : /Pessoa F[ií]sica/i.test(text) ? 'INDIVIDUAL' : null),
+        document,
+        documentPrefix: document ?? (prefix.length >= 2 ? prefix : null),
+        lawyers,
+      },
+    ];
+  });
 }
 
 function eprocSubjects(html: string): PublicProcess['subjects'] {
@@ -1012,9 +1072,10 @@ const PROJUDI_ACCOUNT_POLES: Record<string, PublicParty['pole']> = {
 /**
  * Aba "Partes e Outros" da sessão da conta (`tabPartes`): cada polo começa pelos ocultos
  * `promoventesPageSize` (ativo), `promovidasPageSize` (passivo) ou `terceirasPageSize` (terceiros),
- * seguidos do papel em `<h4>` ("Exequente", "Executado", "Terceiros") e da `resultTable`
- * "Nome | Observação | Advogados"; advogados em `<li>OAB 12345N-PR - NOME</li>`. O documento não
- * aparece. Observado em 13/10/2026.
+ * seguidos do papel em `<h4>` ("Exequente", "Executado", "Terceiros") e da `resultTable`; advogados
+ * em `<li>OAB 12345N-PR - NOME</li>`. As colunas vão pelo cabeçalho: "Nome | Observação | Advogados"
+ * (13/10/2026, sem o documento) ou "(ícone) | Nome | RG | CPF/CNPJ | Observação | Advogados"
+ * (16/12/2026, com o CPF/CNPJ completo; a linha seguinte, de uma célula, é o endereço).
  */
 export function projudiAccountParties(source: string): PublicParty[] {
   const html = withoutComments(source).replace(/<script[\s\S]*?<\/script>/gi, ' ');
@@ -1026,12 +1087,24 @@ export function projudiAccountParties(source: string): PublicParty[] {
     const heading = htmlText(section[2]);
     const role =
       heading && !(pole === 'THIRD' && /^terceir/i.test(heading)) ? heading.toUpperCase().slice(0, 80) : null;
-    for (const row of tableRows(section[3])) {
-      if (row.cells.length < 3) continue;
+    const rows = tableRows(section[3]);
+    const header = rows.find((row) => row.cells.some((cell) => roleKey(htmlText(cell)) === 'NOME'));
+    const headings = header ? header.cells.map((cell) => roleKey(htmlText(cell))) : [];
+    const column = (pattern: RegExp, fallback: number) => {
+      const found = headings.findIndex((heading) => pattern.test(heading));
+      return found >= 0 || !header ? (found >= 0 ? found : fallback) : -1;
+    };
+    const nameColumn = column(/^NOME$/, 0);
+    const documentColumn = column(/^CPF/, -1);
+    const lawyersColumn = column(/^ADVOGADO/, 2);
+    for (const row of rows) {
+      if (row === header || row.cells.length < 3 || nameColumn < 0 || !row.cells[nameColumn]) continue;
       // Sem a observação em negrito e itálico ("(Revel…)") junto do nome.
-      const name = htmlText(row.cells[0].replace(/<b>\s*<i>[\s\S]*?<\/i>\s*<\/b>/gi, ' '));
+      const name = htmlText(row.cells[nameColumn].replace(/<b>\s*<i>[\s\S]*?<\/i>\s*<\/b>/gi, ' '));
       if (!name || PROJUDI_HEADER_WORDS.test(roleKey(name))) continue;
-      const items = row.cells[2].match(/<li\b[^>]*>[\s\S]*?(?=<li\b|<\/ul>|$)/gi) ?? [row.cells[2]];
+      const document = documentColumn >= 0 ? fullPartyDocument(htmlText(row.cells[documentColumn] ?? '')) : null;
+      const lawyersCell = (lawyersColumn >= 0 ? row.cells[lawyersColumn] : null) ?? '';
+      const items = lawyersCell.match(/<li\b[^>]*>[\s\S]*?(?=<li\b|<\/ul>|$)/gi) ?? [lawyersCell];
       const lawyers = items
         .map((item) => htmlText(item).match(/OAB\s*:?\s*(\d{3,8}[A-Z]?)\s*[-/]\s*([A-Z]{2})\s*-\s*(.+)$/i))
         .flatMap((match) =>
@@ -1050,9 +1123,9 @@ export function projudiAccountParties(source: string): PublicParty[] {
         name: name.slice(0, 300),
         pole,
         role,
-        kind: null,
-        document: null,
-        documentPrefix: null,
+        kind: documentKind(document),
+        document,
+        documentPrefix: document,
         lawyers,
       });
     }

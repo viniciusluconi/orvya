@@ -260,7 +260,10 @@ class SearchQueries
                         'instance' => $item['instance'] ?? null,
                     ]);
 
-                    return [...$item, 'courtCode' => CourtCodes::normalize(is_string($item['courtCode'] ?? null) ? $item['courtCode'] : null), 'courtBranch' => $court ?? '', 'courtForum' => '', 'resultIndex' => $resultOffset + $index, 'cnjFormatted' => Validators::formatCnj($item['cnjNumber']), 'importedMatterId' => $visible ? $mid : null, 'importedMatterTitle' => $visible ? $matterBy[$mid] : null];
+                    // O CPF/CNPJ das partes (`document`) fica no servidor: só vai para o contato na importação.
+                    $parties = array_map(static fn ($party) => is_array($party) ? array_diff_key($party, ['document' => true]) : $party, is_array($item['parties'] ?? null) ? $item['parties'] : []);
+
+                    return [...$item, 'parties' => $parties, 'courtCode' => CourtCodes::normalize(is_string($item['courtCode'] ?? null) ? $item['courtCode'] : null), 'courtBranch' => $court ?? '', 'courtForum' => '', 'resultIndex' => $resultOffset + $index, 'cnjFormatted' => Validators::formatCnj($item['cnjNumber']), 'importedMatterId' => $visible ? $mid : null, 'importedMatterTitle' => $visible ? $matterBy[$mid] : null];
                 }, array_slice($results, $resultOffset, $resultPage), array_keys(array_slice($results, $resultOffset, $resultPage))) : [],
             ];
         }, $parsed)];
