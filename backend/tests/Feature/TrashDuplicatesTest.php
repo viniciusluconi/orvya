@@ -254,7 +254,7 @@ class TrashDuplicatesTest extends TestCase
         $u = $t['user']->id;
         Db::adminTx(static fn () => app(TenantProvisioningService::class)->provision($tenantId, $u));
         $old = Carbon::now()->subDays(40);
-        [$paying, $calculated, $loose] = array_map(static fn ($name) => Contact::admin()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => $name, 'createdById' => $u, 'deletedAt' => $old]), ['Pagador', 'Calculado', 'Solto']);
+        [$paying, $calculated, $documented, $loose] = array_map(static fn ($name) => Contact::admin()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => $name, 'createdById' => $u, 'deletedAt' => $old]), ['Pagador', 'Calculado', 'Documentado', 'Solto']);
         $entry = FinancialEntry::admin()->create([
             'tenantId' => $tenantId, 'direction' => 'IN', 'kind' => 'STANDALONE', 'dueDate' => Carbon::parse('2026-12-30'), 'description' => 'Honorários', 'value' => '100.00',
             'categoryId' => FinancialCategory::admin()->where('tenantId', $tenantId)->where('allowsEntries', true)->value('id'),
@@ -262,7 +262,11 @@ class TrashDuplicatesTest extends TestCase
         ]);
         DebtCalculation::admin()->create(['tenantId' => $tenantId, 'contactId' => $calculated->id, 'createdById' => $u, 'updateDate' => '2026-11-01', 'indexCode' => 'NONE', 'interestRule' => ['kind' => 'NONE'], 'penalty' => ['kind' => 'NONE'], 'attorneyFee' => ['kind' => 'NONE']]);
 
+        $doc = Document::admin()->create(['tenantId' => $tenantId, 'kind' => 'LINK', 'description' => 'Procuração', 'url' => 'https://exemplo.com.br/p', 'contactId' => $documented->id, 'responsibleId' => $u, 'createdById' => $u]);
+
         app(TrashService::class)->purge(Carbon::now(), $tenantId);
+        $this->assertNotNull(Contact::admin()->find($documented->id), 'O documento continua com o cliente');
+        $this->assertSame($documented->id, Document::admin()->findOrFail($doc->id)->contactId);
         // O recebimento e o cálculo continuam sabendo de quem são; o contato sem vínculo sai de vez.
         $this->assertNotNull(Contact::admin()->find($paying->id));
         $this->assertSame($paying->id, FinancialEntry::admin()->findOrFail($entry->id)->counterpartId);

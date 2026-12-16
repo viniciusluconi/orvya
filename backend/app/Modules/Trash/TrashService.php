@@ -299,7 +299,7 @@ class TrashService
     }
 
     /**
-     * Lançamento, cálculo ou envelope de assinatura com o contato: o banco apagaria só o vínculo (fica nulo), e o
+     * Lançamento, cálculo, envelope de assinatura ou documento com o contato: o banco apagaria só o vínculo (fica nulo), e o
      * recebimento ou o cálculo perderiam de quem são. O contato fica, oculto, enquanto houver um deles.
      */
     private static function contactKeptBy(string $tenantId, string $contactId): bool
@@ -307,7 +307,9 @@ class TrashService
         return FinancialEntry::admin()->where('tenantId', $tenantId)->where('counterpartId', $contactId)->exists()
             || DebtCalculation::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
             || RgpsCalculation::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
-            || OdsignEnvelope::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists();
+            || OdsignEnvelope::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
+            // Documento: `contactId` sem chave estrangeira; apagar o contato deixaria o documento sem cliente.
+            || Document::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists();
     }
 
     /**
