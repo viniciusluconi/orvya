@@ -324,8 +324,9 @@ class HistoryService
 
             return $this->list($entity, $id, $field);
         }
-        // Categoria e centro de custo do lançamento: só voltam se ainda existem e estão ativos, como na edição.
-        if ($model === 'FinancialEntry' && in_array($field, ['categoryId', 'costCenterId', 'accountId'], true) && is_string($value) && $value !== '') {
+        // Categoria, centro de custo, conta, contato e processo do lançamento: só voltam se ainda existem e estão ativos
+        // (contato fora da lixeira, processo visível), como na edição.
+        if ($model === 'FinancialEntry' && in_array($field, ['categoryId', 'costCenterId', 'accountId', 'counterpartId', 'matterId'], true) && is_string($value) && $value !== '') {
             app(EntriesService::class)->assertRefs([$field => $value]);
         }
         // Responsável do atendimento: só volta quem segue ativo no escritório (fora do Portal), como no processo.

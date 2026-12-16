@@ -214,6 +214,13 @@ class FieldHistoryTest extends TestCase
         $this->assertFalse($items['counterpartId']['restorable']);
         $t['client']->post("/history/ENTRY/{$entry->id}/restore", ['auditId' => $items['counterpartId']['auditId'], 'field' => 'counterpartId'])->assertStatus(422);
         $this->assertSame($new->id, FinancialEntry::admin()->find($entry->id)->counterpartId);
+
+        // Sem cobrança, o contato anterior pode voltar, mas não se foi para a lixeira (excluído ou mesclado).
+        FinancialEntry::admin()->where('id', $entry->id)->update(['chargeExternalId' => null, 'chargeStatus' => null]);
+        Contact::admin()->where('id', $old->id)->update(['deletedAt' => Carbon::now()]);
+        $t['client']->post("/history/ENTRY/{$entry->id}/restore", ['auditId' => $items['counterpartId']['auditId'], 'field' => 'counterpartId'])
+            ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Contato não encontrado');
+        $this->assertSame($new->id, FinancialEntry::admin()->find($entry->id)->counterpartId);
     }
 
     public function test_baixa_na_auditoria_responsavel_do_atendimento_ativo_e_comparacao_so_no_valor(): void
