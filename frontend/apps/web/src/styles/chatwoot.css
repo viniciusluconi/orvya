@@ -332,7 +332,7 @@
   background: color-mix(in srgb, var(--foreground) 9%, transparent);
   color: var(--foreground);
   font-size: 0.6875rem;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1;
 }
 .orvya-tab:is([aria-selected='true'], [aria-current='page']) .orvya-tab-count {

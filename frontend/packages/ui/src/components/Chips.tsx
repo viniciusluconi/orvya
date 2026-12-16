@@ -198,7 +198,7 @@ export function EntityIcon({
  * número em grafite escuro, centralizado, porque quantidade informa, não é ação nem status, e o azul fica para o que
  * é clicável. O fundo branco com contorno também resolve o contraste sobre os dias do calendário, que têm fundo
  * próprio (seleção, hoje, hover): um selo cinza se perderia neles. Formato de selo: raio dos badges (4 px), 20 px de
- * altura, número de 11 px em 600 tabular. Cor só onde há alerta ou estado, com o tom explícito (ex.: o `solid`
+ * altura, número de 11 px em 400 tabular (desde 16/12/2026; antes, 600). Cor só onde há alerta ou estado, com o tom explícito (ex.: o `solid`
  * vermelho de não lidas no canto do sino); `solid` nos demais tons é o selo cheio, na cor forte do tom com o número
  * branco, sem contorno.
  */
@@ -230,12 +230,12 @@ export function Counter({
       aria-label={label ?? String(value)}
       title={value > 99 ? (label ?? String(value)) : undefined}
       className={cn(
-        'h-5 min-w-5 items-center justify-center rounded-sm px-1.5 text-center text-[11px] leading-none font-semibold tabular-nums',
+        'h-5 min-w-5 items-center justify-center rounded-sm px-1.5 text-center text-[11px] leading-none font-normal tabular-nums',
         !solid &&
           'bg-background text-secondary-foreground outline-1 outline-solid -outline-offset-1 outline-border',
         solid && [
           SOLID_COUNTER[tone],
-          'px-1 py-0 text-[11px] leading-4 font-semibold normal-case text-white outline-0',
+          'px-1 py-0 text-[11px] leading-4 font-normal normal-case text-white outline-0',
         ],
         className,
       )}
