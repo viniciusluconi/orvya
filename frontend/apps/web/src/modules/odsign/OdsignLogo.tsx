@@ -6,11 +6,15 @@ import { cn } from '@orvya/ui/lib/utils';
  * O símbolo vem no ultramar da marca (`text-odsign`, clareado no tema escuro) e o nome sai na cor do texto
  * (`currentColor`), para não sumir no tema escuro como o marinho do original. É decorativo (`aria-hidden`):
  * quem usa dá o nome ao lado ou num rótulo. O tamanho vem da altura pelo `className` (a largura segue a proporção).
+ * `mono` pinta o símbolo também na cor do texto (logotipo monocromático, na cor que o `className` der).
+ * A caixa vai de -8 a 108 (16/12/2026; antes, de 0 a 108): o centro do símbolo (y = 50) fica no centro da caixa, e o
+ * `items-center` de quem usa alinha o logotipo pelo meio do símbolo, não pelo rabo do "g"; o símbolo ocupa 100/116 da
+ * altura.
  */
-export function OdsignLogo({ className, ...props }: SVGAttributes<SVGSVGElement>) {
+export function OdsignLogo({ className, mono, ...props }: SVGAttributes<SVGSVGElement> & { mono?: boolean }) {
   return (
     <svg
-      viewBox="0 0 495.04 108"
+      viewBox="0 -8 495.04 116"
       aria-hidden="true"
       focusable="false"
       {...props}
@@ -18,7 +22,7 @@ export function OdsignLogo({ className, ...props }: SVGAttributes<SVGSVGElement>
       className={cn('inline-block h-4 w-auto shrink-0', className)}
     >
       <path
-        className="fill-current text-odsign"
+        className={cn('fill-current', !mono && 'text-odsign')}
         d="M0 0H50A50 50 0 0 1 100 50A50 50 0 0 1 50 100A50 50 0 0 1 0 50ZM25 50A25 25 0 1 0 75 50A25 25 0 1 0 25 50Z"
       />
       <path

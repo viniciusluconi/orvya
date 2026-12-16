@@ -277,8 +277,10 @@ export default function EnvelopesPage() {
         title={
           <span className="inline-flex flex-wrap items-center gap-x-3">
             Assinatura digital
-            {/* Logotipo do ODSign bem pequeno depois do título, centrado na linha (decorativo). */}
-            <OdsignLogo className="h-3.5" />
+            {/* Logotipo do ODSign depois do título (decorativo), monocromático no cinza claro (neutral-400) e com o símbolo
+                na altura das maiúsculas do título (20 px de caixa, 17 px de símbolo; desde 16/12/2026, antes 14 px e nas
+                cores da marca), centrado pelo meio do símbolo. */}
+            <OdsignLogo mono className="h-5 text-[color:var(--identity-neutral-400)]" />
           </span>
         }
         actions={
