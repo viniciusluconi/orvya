@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [2.9.9] — 15/12/2026
+
+- Avisos ao cliente: a aba Notificações do contato passa a enviar os e-mails cadastrados (andamentos dos processos, audiências agendadas e faturas emitidas), uma vez por dia às 7h30, só quando há novidade
+- Andamentos: os novos dos tribunais e os manuais compartilhados com o cliente, nos processos em que ele é cliente; sem carga histórica, publicações do DJEN nem anotações internas
+- E-mail em nome do escritório, com o contato dele e descadastro em um clique; a aba mostra quando o cliente se descadastrou
+- Comando orvya:avisos-clientes para simular a rodada sem enviar
+
 ## [2.9.8] — 15/12/2026
 
 - Captain: acesso às Cobranças (Asaas e Efí) para quem tem o Financeiro: contas de cobrança, resumo por situação, busca, detalhe de cobrança e carnê, cobranças do contato, sincronização e serviços municipais
