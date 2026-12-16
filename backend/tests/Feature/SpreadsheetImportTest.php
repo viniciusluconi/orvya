@@ -104,6 +104,32 @@ class SpreadsheetImportTest extends TestCase
         $this->assertStringContainsString("123;Fulano;\n", $res->json('rejectedCsv'));
     }
 
+    public function test_homonimo_com_outro_documento_nao_recebe_o_processo(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $this->assertTrue(Validators::isValidCpf('11144477735') && Validators::isValidCpf('39053344705'));
+        $other = Contact::admin()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => 'Maria Lima', 'documents' => ['cpf' => '52998224725'], 'createdById' => $t['user']->id]);
+        $noDoc = Contact::admin()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => 'João Sem Documento', 'createdById' => $t['user']->id]);
+        [$a, $b, $c, $d] = [self::cnj(), self::cnj(), self::cnj(), self::cnj()];
+        $csv = "numero_cnj;cliente;cpf_cnpj\n"
+            ."$a;Maria Lima;111.444.777-35\n"
+            ."$b;Maria Lima;390.533.447-05\n"
+            ."$c;Maria Lima;111.444.777-35\n"
+            ."$d;Joao sem documento;123.456.789-09\n";
+        $t['client']->upload('/matters/import', 'file', $csv, 'processos.csv')->assertOk()->assertJsonPath('created', 4);
+        $client = fn (string $cnj) => Contact::admin()->findOrFail(MatterParty::admin()->where('matterId', Matter::admin()->where('tenantId', $tenantId)->where('cnjNumber', $cnj)->value('id'))->value('contactId'));
+
+        // Nem a Maria já cadastrada (outro CPF) nem a da linha anterior (outro CPF) recebem o processo.
+        $this->assertNotSame($other->id, $client($a)->id);
+        $this->assertSame('11144477735', $client($a)->documents['cpf']);
+        $this->assertSame('39053344705', $client($b)->documents['cpf']);
+        $this->assertNotSame($client($a)->id, $client($b)->id);
+        // Mesmo CPF: a mesma pessoa. Homônimo sem documento: continua servindo.
+        $this->assertSame($client($a)->id, $client($c)->id);
+        $this->assertSame($noDoc->id, $client($d)->id);
+    }
+
     public function test_planilha_grande_e_recusada_sem_ler_tudo_e_so_ate_a_coluna_60(): void
     {
         $t = $this->createTenantWithOwner();

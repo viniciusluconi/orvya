@@ -126,8 +126,8 @@ class MatterImport
     }
 
     /**
-     * Cliente da linha: o contato com o mesmo CPF/CNPJ, ou com o mesmo nome; sem nenhum dos dois, um contato novo com o
-     * nome (e o documento) da planilha.
+     * Cliente da linha: o contato com o mesmo CPF/CNPJ, ou com o mesmo nome (sem documento que conflite); sem nenhum dos
+     * dois, um contato novo com o nome (e o documento) da planilha.
      *
      * @return array{contactId: string, label: string}|null
      */
@@ -143,7 +143,12 @@ class MatterImport
         if ($name === '') {
             return null;
         }
-        $found = Contact::query()->whereNull('deletedAt')->whereRaw('f_unaccent(lower(trim(name))) = f_unaccent(lower(trim(?)))', [$name])->orderBy('createdAt')->first(['id', 'name']);
+        $byName = Contact::query()->whereNull('deletedAt')->whereRaw('f_unaccent(lower(trim(name))) = f_unaccent(lower(trim(?)))', [$name]);
+        if ($document !== '') {
+            // Com documento na planilha, o homônimo só serve se não tiver CPF/CNPJ: com outro documento, é outra pessoa.
+            $byName->whereRaw("coalesce(documents->>'cpf', '') = ''")->whereRaw("coalesce(documents->>'cnpj', '') = ''");
+        }
+        $found = $byName->orderBy('createdAt')->first(['id', 'name']);
         if ($found) {
             return ['contactId' => $found->id, 'label' => $found->name];
         }
