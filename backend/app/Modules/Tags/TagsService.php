@@ -77,12 +77,16 @@ class TagsService
         return $tag;
     }
 
-    /** Exclui a etiqueta e a tira de todos os registros, na mesma transação. */
+    /**
+     * Exclui a etiqueta e a tira de todos os registros, na mesma transação. A trava da etiqueta vem antes da limpeza:
+     * quem a está aplicando (`FOR SHARE` em `validTags`) termina antes, e quem chega depois já não a encontra.
+     */
     public function remove(string $id): void
     {
         $tag = $this->find($id);
         $tenantId = Ctx::tenantId();
         Db::tx(static function () use ($id, $tenantId) {
+            Tag::query()->where('id', $id)->lockForUpdate()->first(['id']);
             foreach (self::TABLES as $table) {
                 Db::app()->update("UPDATE \"$table\" SET \"tagIds\" = array_remove(\"tagIds\", ?) WHERE \"tenantId\" = ? AND ? = ANY(\"tagIds\")", [$id, $tenantId, $id]);
             }
@@ -99,12 +103,16 @@ class TagsService
      */
     public function assign(string $entity, string $id, array $tagIds): array
     {
-        $tagIds = $this->validTags($tagIds);
         $row = $this->visible($entity)->where('id', $id)->first(['id', 'tagIds']);
         if (! $row) {
             throw Errors::notFound(self::notFound($entity));
         }
-        $this->save($entity, $id, $tagIds);
+        $tagIds = Db::tx(function () use ($entity, $id, $tagIds) {
+            $tagIds = $this->validTags($tagIds);
+            $this->save($entity, $id, $tagIds);
+
+            return $tagIds;
+        });
         $this->audit->log(['action' => 'tags.assign', 'entity' => self::TABLES[$entity], 'entityId' => $id, 'before' => ['tagIds' => $row->tagIds ?? []], 'after' => ['tagIds' => $tagIds]]);
 
         return $tagIds;
@@ -120,11 +128,12 @@ class TagsService
     public function apply(array $b): array
     {
         $entity = $b['entity'];
-        $tagIds = $this->validTags($b['tagIds']);
         $ids = array_values(array_unique($b['ids']));
         $updated = [];
         $failed = [];
-        Db::tx(function () use ($ids, $tagIds, $b, $entity, &$updated, &$failed) {
+        $tagIds = [];
+        Db::tx(function () use ($ids, $b, $entity, &$tagIds, &$updated, &$failed) {
+            $tagIds = $this->validTags($b['tagIds']);
             // Lê e trava os registros dentro da transação (em ordem de id, sem impasse entre lotes): outro "Etiquetar"
             // no mesmo registro espera este terminar e parte das etiquetas já gravadas, sem desfazer uma a outra.
             $rows = $this->visible($entity)->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get(['id', 'tagIds'])->keyBy('id');
@@ -201,7 +210,9 @@ class TagsService
     private function validTags(array $tagIds): array
     {
         $tagIds = array_values(array_unique($tagIds));
-        if ($tagIds !== [] && Tag::query()->whereIn('id', $tagIds)->count() !== count($tagIds)) {
+        // Chamada dentro da transação de gravação: `FOR SHARE` segura as etiquetas até o fim dela, e a exclusão
+        // (`FOR UPDATE` em `remove`) espera. Sem isso, a etiqueta apagada no meio voltaria ao registro como órfã.
+        if ($tagIds !== [] && count(Tag::query()->whereIn('id', $tagIds)->orderBy('id')->sharedLock()->pluck('id')) !== count($tagIds)) {
             throw Errors::field('tagIds', 'Etiqueta não encontrada');
         }
 
