@@ -7,6 +7,7 @@ use App\Core\Jobs\JobsService;
 use App\Models\Activity;
 use App\Models\Consultation;
 use App\Models\Contact;
+use App\Models\DebtCalculation;
 use App\Models\Document;
 use App\Models\Honorary;
 use App\Models\Matter;
@@ -224,5 +225,20 @@ class TrashDuplicatesTest extends TestCase
         $t['client']->post("/trash/MATTER/{$a->id}/restore")->assertOk();
         $chain = Matter::admin()->whereIn('id', [$p->id, $a->id, $c->id])->pluck('parentMatterId', 'id');
         $this->assertSame([$p->id => $c->id, $a->id => $p->id, $c->id => null], [$p->id => $chain[$p->id], $a->id => $chain[$a->id], $c->id => $chain[$c->id]]);
+    }
+
+    public function test_processo_com_calculo_salvo_nao_sai_de_vez(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        $private = Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'CASE', 'title' => 'Com cálculo', 'responsibleId' => $u, 'createdById' => $u, 'visibility' => 'PRIVATE', 'deletedAt' => Carbon::now()->subDays(40)]);
+        $movement = Movement::admin()->create(['tenantId' => $tenantId, 'matterId' => $private->id, 'source' => 'MANUAL', 'occurredAt' => Carbon::now()->subDays(50), 'contentHtml' => '<p>x</p>']);
+        $calc = DebtCalculation::admin()->create(['tenantId' => $tenantId, 'matterId' => $private->id, 'createdById' => $u, 'updateDate' => '2026-11-01', 'indexCode' => 'NONE', 'interestRule' => ['kind' => 'NONE'], 'penalty' => ['kind' => 'NONE'], 'attorneyFee' => ['kind' => 'NONE']]);
+        $result = app(TrashService::class)->purge(Carbon::now(), $tenantId);
+        $this->assertGreaterThanOrEqual(1, $result['kept']);
+        $this->assertNotNull(Matter::admin()->find($private->id));
+        $this->assertSame($private->id, DebtCalculation::admin()->findOrFail($calc->id)->matterId, 'O cálculo segue preso ao processo restrito');
+        $this->assertNotNull(Movement::admin()->find($movement->id), 'Os dados do processo retido ficam');
     }
 }

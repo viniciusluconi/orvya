@@ -13,6 +13,7 @@ use App\Models\ActivityAttachment;
 use App\Models\AuditLog;
 use App\Models\Consultation;
 use App\Models\Contact;
+use App\Models\DebtCalculation;
 use App\Models\Demand;
 use App\Models\Document;
 use App\Models\Expense;
@@ -22,6 +23,7 @@ use App\Models\Matter;
 use App\Models\MatterInstance;
 use App\Models\MatterParty;
 use App\Models\Movement;
+use App\Models\RgpsCalculation;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Matters\MatterRows;
@@ -218,6 +220,13 @@ class TrashService
                 foreach ($rows as $row) {
                     $cursor = $row->id;
                     if ($type === 'MATTER') {
+                        // Cálculos salvos no processo saem de vez com ele? Não: são trabalho de alguém e, soltos
+                        // (`matterId` nulo), ficariam visíveis a todo o escritório. O processo fica, oculto e com os dados.
+                        if (DebtCalculation::admin()->where('matterId', $row->id)->exists() || RgpsCalculation::admin()->where('matterId', $row->id)->exists()) {
+                            $kept++;
+
+                            continue;
+                        }
                         $this->purgeMatterData($row->id);
                     }
                     try {
