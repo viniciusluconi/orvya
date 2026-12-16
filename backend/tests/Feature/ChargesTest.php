@@ -365,6 +365,8 @@ class ChargesTest extends TestCase
         $own->assertStatus(201);
         $this->assertSame([$own->json('id')], array_column($c->get("/financial/charges?$q&source=ORVYA")->json('items'), 'id'));
         $this->assertSame([(string) $ext['charge_id']], array_column($c->get("/financial/charges?$q&source=PROVIDER")->json('items'), 'id'));
+        // Aba "Meus" das visões salvas: só a cobrança emitida pelo Orvya a partir de um lançamento desta pessoa.
+        $this->assertSame([$own->json('id')], array_column($c->get("/financial/charges?$q&mine=true")->json('items'), 'id'));
 
         // "Sincronizar" lê a Efí agora; a situação nova aparece.
         FinancialAccount::admin()->where('id', $account)->update(['chargeSyncedAt' => Carbon::now()->subMinutes(3)]);

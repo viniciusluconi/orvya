@@ -4,6 +4,7 @@ import { chargeEnvironmentLabel, chargeProviderLabel, type ChargeGroup } from '@
 import { todayIso } from '@/lib/format';
 import type { Account } from '@/modules/financial/api';
 import { periodRange } from './api';
+import { useUrlFilters } from '@/modules/views/useUrlFilters';
 import { ChargesList, EMPTY_LIST_FILTERS, type ListFilters } from './ChargesList';
 import { ChargesSummary, SummaryControls, type SummaryFilters } from './ChargesSummary';
 
@@ -24,7 +25,21 @@ export default function ChargesTab({
 }) {
   const [accountId, setAccountId] = useState(() => (accounts.find((a) => a.isDefault) ?? accounts[0]).id);
   const [summary, setSummary] = useState<SummaryFilters>({ period: 'this-month', chart: false });
-  const [list, setList] = useState<ListFilters>(EMPTY_LIST_FILTERS);
+  // Filtros da listagem na URL: a visão salva guarda e restaura todos eles.
+  const url = useUrlFilters();
+  const list: ListFilters = {
+    status: url.get('status') as ListFilters['status'],
+    billingType: url.get('billingType'),
+    period: (url.get('period') || EMPTY_LIST_FILTERS.period) as ListFilters['period'],
+    source: url.get('source') as ListFilters['source'],
+  };
+  const setList = (next: ListFilters) =>
+    url.set({
+      status: next.status,
+      billingType: next.billingType,
+      period: next.period === EMPTY_LIST_FILTERS.period ? null : next.period,
+      source: next.source,
+    });
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
   const openGroup = (status: ChargeGroup) => {
     setList({ ...EMPTY_LIST_FILTERS, status, period: summary.period });

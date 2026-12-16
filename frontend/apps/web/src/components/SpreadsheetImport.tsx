@@ -108,6 +108,9 @@ export function SpreadsheetImport({
         };
         if (previous?.warnings?.length || r.warnings?.length)
           next.warnings = [...(previous?.warnings ?? []), ...(r.warnings ?? [])];
+        // Avisos de possíveis repetidos (contatos) também se somam.
+        if (Array.isArray(previous?.duplicates) && Array.isArray(r.duplicates))
+          next.duplicates = [...previous.duplicates, ...r.duplicates];
         if (typeof next.monitored === 'number' && typeof previous?.monitored === 'number')
           next.monitored = previous.monitored + next.monitored;
         return next;

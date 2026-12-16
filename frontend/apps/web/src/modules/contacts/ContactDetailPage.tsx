@@ -52,6 +52,7 @@ import {
   type ContactTab,
 } from './types';
 import { ContactSignaturesTab } from '@/modules/odsign/ContactSignaturesTab';
+import { FieldHistory } from '@/modules/history/FieldHistory';
 import { useOdsignEnabled } from '@/modules/odsign/api';
 import { ContactChargesTab } from '@/modules/charges/ContactChargesTab';
 import { useContactChargesEnabled } from '@/modules/charges/api';
@@ -263,6 +264,7 @@ export default function ContactDetailPage() {
           },
           { key: 'messages', label: 'Mensagens', icon: <Icon name="comments" /> },
           { key: 'signatures', label: 'Assinaturas', icon: <Icon name="odsign" />, hidden: !odsignEnabled },
+          { key: 'history', label: 'Histórico', icon: <Icon name="history" /> },
         ]}
       />
       <div className="flex flex-col gap-5 pt-6">
@@ -280,6 +282,7 @@ export default function ContactDetailPage() {
         {tab === 'notifications' && <NotificationsTab c={c} onChange={refresh} />}
         {tab === 'messages' && <MessagesTab contactId={id} />}
         {tab === 'signatures' && odsignEnabled && <ContactSignaturesTab contactId={id} />}
+        {tab === 'history' && <FieldHistory entity="CONTACT" id={id} />}
       </div>
       {sending && <SendMessageModal contactId={c.id} onClose={() => setSending(false)} />}
     </>

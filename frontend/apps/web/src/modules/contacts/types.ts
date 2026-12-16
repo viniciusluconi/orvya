@@ -151,5 +151,6 @@ export const CONTACT_TABS = [
   'notifications',
   'messages',
   'signatures',
+  'history',
 ] as const;
 export type ContactTab = (typeof CONTACT_TABS)[number];

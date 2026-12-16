@@ -1,4 +1,5 @@
 import { useMatterSectionScroll } from './useMatterSectionScroll';
+import { FieldHistoryModal } from '@/modules/history/FieldHistory';
 import { MonitorIcon } from './components';
 import { Badge, Tabs, Skeleton, ModalActions, type IconName } from '@orvya/ui';
 import { TagPicker } from '../tags/TagPicker';
@@ -109,6 +110,7 @@ export default function MatterDetailPage() {
   const [attachMode, setAttachMode] = useState<null | 'child' | 'parent'>(null);
   const [attachTarget, setAttachTarget] = useState<AcOption | null>(null);
   const [instOpen, setInstOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [newInst, setNewInst] = useState('FIRST');
   const [editSession, setEditSession] = useState<MatterEditSession | null>(null);
   const editTrigger = useRef<HTMLElement | null>(null);
@@ -328,6 +330,7 @@ export default function MatterDetailPage() {
       onClick: () => beginEdit('process'),
       hidden: !m.permissions.canEdit || perms.readOnly || !!editSession,
     },
+    { label: 'Histórico de alterações', onClick: () => setHistoryOpen(true) },
     {
       label: m.status === 'ACTIVE' ? 'Encerrar' : 'Ativar',
       onClick: changeStatus,
@@ -485,6 +488,7 @@ export default function MatterDetailPage() {
             </>
           }
         />
+        {historyOpen && <FieldHistoryModal entity="MATTER" id={m.id} onClose={() => setHistoryOpen(false)} />}
       </div>
       <div className="mb-5 min-w-0 bg-background py-2">
         <div className="md:hidden">

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from '@/lib/api';
@@ -135,4 +136,26 @@ it('importa o mesmo arquivo da prévia, mesmo se outro for escolhido enquanto el
   await waitFor(() => expect(upload).toHaveBeenLastCalledWith('/contacts/import', expect.any(FormData)));
   const form = upload.mock.calls.at(-1)![1] as FormData;
   expect((form.get('file') as File).name).toBe('a.csv');
+});
+
+it('avisa os possíveis repetidos depois de importar', async () => {
+  vi.spyOn(api, 'upload').mockImplementation((async (path: string) =>
+    path.endsWith('/preview')
+      ? { header: ['nome', 'email'], rows: [['Ana', 'ana@x.test']], total: 1, mapping: { name: 0, email: 1 } }
+      : {
+          created: 1,
+          rejectedCsv: '',
+          errors: [],
+          duplicates: [{ line: 2, contactId: 'c9', name: 'Ana Lima', matches: ['email'] }],
+        }) as typeof api.upload);
+  renderModal(
+    <MemoryRouter>
+      <ImportModal onClose={vi.fn()} />
+    </MemoryRouter>,
+  );
+  await pick('contatos.csv');
+  fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Importar/ }));
+  expect(await screen.findByText('Possíveis repetidos')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Ana Lima' }).getAttribute('href')).toBe('/app/contacts/c9/data');
 });
