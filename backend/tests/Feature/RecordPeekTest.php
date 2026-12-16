@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Activity;
+use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\FinancialCategory;
 use App\Models\FinancialEntry;
@@ -47,6 +48,8 @@ class RecordPeekTest extends TestCase
         $this->assertTrue($res->json('deadlines.items.0.overdue'));
         $this->assertSame(2, $res->json('charges.total'));
         $this->assertSame('500.50', $res->json('charges.value'));
+        // 2026-12-01 já passou: a parcela 1 está vencida; a parcela 2 (2027) não.
+        $this->assertSame(['total' => 1, 'value' => '200.00'], $res->json('charges.overdue'));
         $this->assertSame(['Parcela 1', 'Parcela 2'], array_column($res->json('charges.items'), 'description'));
         $this->assertSame(['Ana Cliente', 'Banco Réu'], array_column($res->json('parties.items'), 'name'));
         $this->assertSame('Réu', $res->json('parties.items.1.roleName'));
@@ -84,8 +87,23 @@ class RecordPeekTest extends TestCase
         $member = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
         $res = $member['client']->get("/contacts/{$c->id}/peek")->assertStatus(200);
         $this->assertSame(2, $res->json('matters.total'));
+        $this->assertSame(1, $res->json('matters.active'));
         $this->assertSame([$active->id, $closed->id], array_column($res->json('matters.items'), 'id'));
         $this->assertNull($res->json('charges'));
         $this->assertSame(3, $t['client']->get("/contacts/{$c->id}/peek")->json('matters.total'));
+
+        // Atendimentos ativos do contato: quem espera o escritório primeiro; o encerrado não entra.
+        $mkc = static fn (string $subject, ?string $waiting, string $status = 'ACTIVE') => Consultation::admin()->create([
+            'tenantId' => $tenantId, 'subject' => $subject, 'clientIds' => [$c->id], 'responsibleId' => $u, 'createdById' => $u,
+            'status' => $status, 'waitingOn' => $waiting, 'waitingSince' => $waiting ? Carbon::now() : null, 'lastNoteAt' => Carbon::now(),
+        ]);
+        $mkc('Sem espera', null);
+        $mkc('Aguardando o cliente', 'CLIENT');
+        $mkc('Aguardando o escritório', 'OFFICE');
+        $mkc('Encerrado', null, 'CLOSED');
+        $peek = $t['client']->get("/contacts/{$c->id}/peek")->assertStatus(200);
+        $this->assertSame(3, $peek->json('consultations.total'));
+        $this->assertSame(['Aguardando o escritório', 'Aguardando o cliente', 'Sem espera'], array_column($peek->json('consultations.items'), 'subject'));
+        $this->assertSame('OFFICE', $peek->json('consultations.items.0.waitingOn'));
     }
 }

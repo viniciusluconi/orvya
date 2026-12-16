@@ -3,9 +3,12 @@ import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ACTIVITY_TYPE_LABEL, formatCnj, type ActivityType } from '@orvya/shared';
 import { Badge, Skeleton } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
-import { date, dateTime, money } from '@/lib/format';
+import { date, dateTime, money, relative } from '@/lib/format';
+import { WaitingBadge } from '@/modules/consultations/WaitingBadge';
+import type { WaitingOn } from '@/modules/consultations/types';
 
 interface Block<T> {
   total: number;
@@ -29,7 +32,7 @@ interface PeekCharge {
   overdue: boolean;
   chargeUrl: string | null;
 }
-type Charges = (Block<PeekCharge> & { value: string }) | null;
+type Charges = (Block<PeekCharge> & { value: string; overdue?: { total: number; value: string } }) | null;
 interface PeekParty {
   id: string;
   contactId: string;
@@ -44,6 +47,14 @@ interface PeekMatter {
   status: 'ACTIVE' | 'CLOSED';
   cnjNumber: string | null;
   recordNumber: string;
+  lastMovementAt?: string | null;
+}
+interface PeekConsultation {
+  id: string;
+  subject: string;
+  waitingOn: WaitingOn | null;
+  waitingSince: string | null;
+  lastNoteAt: string | null;
 }
 export interface MatterPeekData {
   deadlines: Block<PeekDeadline>;
@@ -51,70 +62,133 @@ export interface MatterPeekData {
   parties: Block<PeekParty>;
 }
 export interface ContactPeekData {
-  matters: Block<PeekMatter>;
+  matters: Block<PeekMatter> & { active?: number };
+  consultations?: Block<PeekConsultation>;
   charges: Charges;
 }
 
 const linkClass = 'text-primary-text no-underline hover:text-primary-text-hover hover:underline';
+const grid = 'grid gap-3 py-1 md:grid-cols-2 xl:grid-cols-3';
 
-function Section({ title, more, children }: { title: string; more?: ReactNode; children: ReactNode }) {
+/**
+ * Um bloco do resumo: cartão com o título e a quantidade à esquerda, o resumo (total, vencidos) à direita, as linhas e,
+ * quando há mais do que cabe, o "Ver todos".
+ */
+function PeekCard({
+  title,
+  total,
+  summary,
+  more,
+  empty,
+  children,
+}: {
+  title: string;
+  total: number;
+  summary?: ReactNode;
+  more?: { shown: number; to: string };
+  empty: string;
+  children: ReactNode;
+}) {
   return (
-    <section className="flex min-w-0 flex-col gap-1.5" aria-label={title}>
-      <h3 className="m-0 text-xs font-semibold uppercase text-muted-foreground">{title}</h3>
-      <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">{children}</ul>
-      {more}
+    <section
+      aria-label={title}
+      className="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-background p-3"
+    >
+      <header className="flex min-w-0 items-baseline justify-between gap-3">
+        <h3 className="m-0 flex items-baseline gap-1.5 text-sm font-semibold text-foreground">
+          {title}
+          {total > 0 && <span className="font-normal text-muted-foreground tabular-nums">{total}</span>}
+        </h3>
+        {summary && <div className="min-w-0 text-right text-sm">{summary}</div>}
+      </header>
+      {total === 0 ? (
+        <p className="m-0 text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">{children}</ul>
+      )}
+      {more && total > more.shown && (
+        <Link to={more.to} className={cn('text-sm', linkClass)}>
+          Ver todos ({total})
+        </Link>
+      )}
     </section>
   );
 }
-const Empty = ({ children }: { children: ReactNode }) => (
-  <li className="text-muted-foreground">{children}</li>
-);
-const More = ({ shown, total, to }: { shown: number; total: number; to: string }) =>
-  total > shown ? (
-    <Link to={to} className={`text-sm ${linkClass}`}>
-      e mais {total - shown}
-    </Link>
-  ) : null;
 
-function ChargesSection({ charges, to }: { charges: Charges; to: string }) {
-  if (!charges) return null;
+/** Linha do resumo: o principal e o detalhe embaixo, à esquerda; o valor ou a situação, à direita. */
+function PeekRow({ main, detail, side }: { main: ReactNode; detail?: ReactNode; side?: ReactNode }) {
   return (
-    <Section
-      title={`Cobranças em aberto${charges.total ? ` · ${money(charges.value)}` : ''}`}
-      more={<More shown={charges.items.length} total={charges.total} to={to} />}
-    >
-      {!charges.items.length && <Empty>Nenhuma cobrança em aberto.</Empty>}
-      {charges.items.map((c) => (
-        <li key={c.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <span className="min-w-0 truncate">{c.description}</span>
-          <span className="tabular-nums">{money(c.value)}</span>
-          <span className={c.overdue ? 'text-destructive' : 'text-muted-foreground'}>
-            {c.overdue ? 'venceu' : 'vence'} em {date(c.dueDate)}
-          </span>
-          {c.chargeUrl && (
-            <a href={c.chargeUrl} target="_blank" rel="noopener noreferrer" className={linkClass}>
-              Fatura
-            </a>
-          )}
-        </li>
-      ))}
-    </Section>
+    <li className="flex min-w-0 items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
+      <div className="min-w-0">
+        <div className="truncate text-sm">{main}</div>
+        {detail && <div className="truncate text-xs text-muted-foreground">{detail}</div>}
+      </div>
+      {side && <div className="shrink-0 text-right text-sm tabular-nums">{side}</div>}
+    </li>
   );
 }
 
-const grid = 'grid gap-4 py-2 sm:grid-cols-2 lg:grid-cols-3';
+function ChargesCard({ charges, to }: { charges: Charges; to: string }) {
+  if (!charges) return null;
+  const overdue = charges.overdue;
+  return (
+    <PeekCard
+      title="Cobranças em aberto"
+      total={charges.total}
+      empty="Nenhuma cobrança em aberto."
+      more={{ shown: charges.items.length, to }}
+      summary={
+        charges.total > 0 && (
+          <>
+            <div className="font-semibold tabular-nums text-foreground">{money(charges.value)}</div>
+            {!!overdue?.total && (
+              <div className="text-xs text-destructive tabular-nums">{money(overdue.value)} vencido</div>
+            )}
+          </>
+        )
+      }
+    >
+      {charges.items.map((c) => (
+        <PeekRow
+          key={c.id}
+          main={c.description}
+          detail={
+            <>
+              <span className={c.overdue ? 'text-destructive' : undefined}>
+                {c.overdue ? 'Venceu' : 'Vence'} em {date(c.dueDate)}
+              </span>
+              {c.chargeUrl && (
+                <>
+                  {' · '}
+                  <a href={c.chargeUrl} target="_blank" rel="noopener noreferrer" className={linkClass}>
+                    Fatura
+                  </a>
+                </>
+              )}
+            </>
+          }
+          side={<span className="font-medium text-foreground">{money(c.value)}</span>}
+        />
+      ))}
+    </PeekCard>
+  );
+}
 
 function Loading() {
   return (
     <div className={grid} aria-busy>
-      <Skeleton height={56} />
-      <Skeleton height={56} />
-      <Skeleton height={56} />
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex flex-col gap-2 rounded-md border border-border bg-background p-3">
+          <Skeleton height={16} width={120} />
+          <Skeleton height={14} />
+          <Skeleton height={14} />
+        </div>
+      ))}
     </div>
   );
 }
 
-/** Linha que se expande na lista de Processos: próximos prazos e audiências, cobranças em aberto e partes. */
+/** Linha que se expande na lista de Processos: prazos e audiências em aberto, cobranças em aberto e partes. */
 export function MatterPeek({ id }: { id: string }) {
   const loc = useLocation();
   const q = useQuery({
@@ -130,59 +204,68 @@ export function MatterPeek({ id }: { id: string }) {
     p.set('activity', activityId);
     return `${loc.pathname}?${p}`;
   };
+  const late = deadlines.items.filter((a) => a.overdue).length;
   return (
     <div className={grid}>
-      <Section
+      <PeekCard
         title="Prazos e audiências"
-        more={
-          <More
-            shown={deadlines.items.length}
-            total={deadlines.total}
-            to={`/app/matters/${id}?tab=activities`}
-          />
+        total={deadlines.total}
+        empty="Nenhum prazo ou audiência em aberto."
+        more={{ shown: deadlines.items.length, to: `/app/matters/${id}?tab=activities` }}
+        summary={
+          late > 0 && (
+            <span className="text-destructive">{late === 1 ? '1 atrasado' : `${late} atrasados`}</span>
+          )
         }
       >
-        {!deadlines.items.length && <Empty>Nenhum prazo ou audiência em aberto.</Empty>}
         {deadlines.items.map((a) => (
-          <li key={a.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-            <Badge tone={a.overdue ? 'danger' : 'neutral'}>{ACTIVITY_TYPE_LABEL[a.type]}</Badge>
-            <Link to={activityHref(a.id)} className={`min-w-0 truncate ${linkClass}`}>
-              {a.title}
-            </Link>
-            <span className={a.overdue ? 'text-destructive' : 'text-muted-foreground'}>
-              {a.dueDate
-                ? date(a.dueDate)
-                : a.startAt
-                  ? a.allDay
-                    ? date(a.startAt)
-                    : dateTime(a.startAt)
-                  : 'Sem data'}
-            </span>
-          </li>
+          <PeekRow
+            key={a.id}
+            main={
+              <Link to={activityHref(a.id)} className={linkClass}>
+                {a.title}
+              </Link>
+            }
+            detail={[ACTIVITY_TYPE_LABEL[a.type], a.responsibleName].filter(Boolean).join(' · ')}
+            side={
+              <span className={a.overdue ? 'text-destructive' : 'text-foreground'}>
+                {a.dueDate
+                  ? date(a.dueDate)
+                  : a.startAt
+                    ? a.allDay
+                      ? date(a.startAt)
+                      : dateTime(a.startAt)
+                    : 'Sem data'}
+              </span>
+            }
+          />
         ))}
-      </Section>
-      <ChargesSection charges={charges} to="/app/financial/entries" />
-      <Section
+      </PeekCard>
+      <ChargesCard charges={charges} to="/app/financial/entries" />
+      <PeekCard
         title="Partes"
-        more={<More shown={parties.items.length} total={parties.total} to={`/app/matters/${id}`} />}
+        total={parties.total}
+        empty="Nenhuma parte cadastrada."
+        more={{ shown: parties.items.length, to: `/app/matters/${id}` }}
       >
-        {!parties.items.length && <Empty>Nenhuma parte cadastrada.</Empty>}
         {parties.items.map((p) => (
-          <li key={p.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-            <Link to={`/app/contacts/${p.contactId}/data`} className={`min-w-0 truncate ${linkClass}`}>
-              {p.name}
-            </Link>
-            <span className="text-muted-foreground">
-              {[p.isClient ? 'Cliente' : null, p.roleName].filter(Boolean).join(' · ')}
-            </span>
-          </li>
+          <PeekRow
+            key={p.id}
+            main={
+              <Link to={`/app/contacts/${p.contactId}/data`} className={linkClass}>
+                {p.name}
+              </Link>
+            }
+            detail={p.roleName ?? undefined}
+            side={p.isClient ? <Badge tone="info">Cliente</Badge> : undefined}
+          />
         ))}
-      </Section>
+      </PeekCard>
     </div>
   );
 }
 
-/** Linha que se expande na lista de Contatos: processos em que é parte e cobranças em aberto. */
+/** Linha que se expande na lista de Contatos: processos, atendimentos ativos e cobranças em aberto. */
 export function ContactPeek({ id }: { id: string }) {
   const q = useQuery({
     queryKey: ['contacts', id, 'peek'],
@@ -190,25 +273,74 @@ export function ContactPeek({ id }: { id: string }) {
   });
   if (q.isLoading) return <Loading />;
   if (q.isError || !q.data) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
-  const { matters, charges } = q.data;
+  const { matters, consultations, charges } = q.data;
+  const active = matters.active;
   return (
     <div className={grid}>
-      <Section
+      <PeekCard
         title="Processos"
-        more={<More shown={matters.items.length} total={matters.total} to={`/app/contacts/${id}/matters`} />}
+        total={matters.total}
+        empty="Nenhum processo."
+        more={{ shown: matters.items.length, to: `/app/contacts/${id}/matters` }}
+        summary={
+          active !== undefined &&
+          matters.total > 0 && (
+            <span className="text-muted-foreground">{active === 1 ? '1 ativo' : `${active} ativos`}</span>
+          )
+        }
       >
-        {!matters.items.length && <Empty>Nenhum processo.</Empty>}
         {matters.items.map((m) => (
-          <li key={m.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-            <Link to={`/app/matters/${m.id}`} className={`min-w-0 truncate ${linkClass}`}>
-              {m.cnjNumber ? formatCnj(m.cnjNumber) : `Ficha ${m.recordNumber}`}
-            </Link>
-            <span className="min-w-0 truncate text-muted-foreground">{m.title}</span>
-            {m.status === 'CLOSED' && <Badge>Encerrado</Badge>}
-          </li>
+          <PeekRow
+            key={m.id}
+            main={
+              <Link to={`/app/matters/${m.id}`} className={cn(linkClass, 'tabular-nums')}>
+                {m.cnjNumber ? formatCnj(m.cnjNumber) : `Ficha ${m.recordNumber}`}
+              </Link>
+            }
+            detail={m.title}
+            side={
+              m.status === 'CLOSED' ? (
+                <Badge>Encerrado</Badge>
+              ) : m.lastMovementAt ? (
+                <>
+                  <div className="text-xs text-muted-foreground">Últ. andamento</div>
+                  <div className="text-foreground">{date(m.lastMovementAt)}</div>
+                </>
+              ) : (
+                <span className="text-xs text-muted-foreground">Sem andamentos</span>
+              )
+            }
+          />
         ))}
-      </Section>
-      <ChargesSection charges={charges} to={`/app/contacts/${id}/charges`} />
+      </PeekCard>
+      {consultations && (
+        <PeekCard
+          title="Atendimentos ativos"
+          total={consultations.total}
+          empty="Nenhum atendimento ativo."
+          more={{ shown: consultations.items.length, to: `/app/contacts/${id}/consultations` }}
+        >
+          {consultations.items.map((c) => (
+            <PeekRow
+              key={c.id}
+              main={
+                <Link to={`/app/consultations/${c.id}`} className={linkClass}>
+                  {c.subject}
+                </Link>
+              }
+              detail={
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <WaitingBadge waitingOn={c.waitingOn} since={c.waitingSince} />
+                  <span className="truncate">
+                    {c.lastNoteAt ? `Último registro ${relative(c.lastNoteAt)}` : 'Sem registros'}
+                  </span>
+                </span>
+              }
+            />
+          ))}
+        </PeekCard>
+      )}
+      <ChargesCard charges={charges} to={`/app/contacts/${id}/charges`} />
     </div>
   );
 }

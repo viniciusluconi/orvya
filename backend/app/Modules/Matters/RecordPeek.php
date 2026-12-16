@@ -8,6 +8,7 @@ use App\Core\Shared\Matters;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Js;
 use App\Models\Activity;
+use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\FinancialEntry;
 use App\Models\Matter;
@@ -65,7 +66,7 @@ class RecordPeek
         ];
     }
 
-    /** Contato: processos em que é parte (visíveis ao usuário) e cobranças em aberto. */
+    /** Contato: processos em que é parte e atendimentos ativos (os que o usuário vê) e cobranças em aberto. */
     public function contact(string $id): array
     {
         if (! Contact::query()->where('id', $id)->whereNull('deletedAt')->exists()) {
@@ -74,15 +75,30 @@ class RecordPeek
         $matters = Matter::query()->whereNull('deletedAt')->where($this->access->visibilityWhere())
             ->whereHas('parties', static fn ($p) => $p->where('contactId', $id));
         $total = (clone $matters)->count();
+        $active = (clone $matters)->where('status', 'ACTIVE')->count();
         $items = $matters->orderByRaw("CASE WHEN status = 'ACTIVE' THEN 0 ELSE 1 END")->orderByRaw('"lastMovementAt" DESC NULLS LAST')->orderByDesc('createdAt')->orderBy('id')
-            ->limit(self::LIMIT)->get(['id', 'title', 'type', 'status', 'cnjNumber', 'recordNumber']);
+            ->limit(self::LIMIT)->get(['id', 'title', 'type', 'status', 'cnjNumber', 'recordNumber', 'lastMovementAt']);
+        $consultations = Consultation::query()->whereNull('deletedAt')->where('status', 'ACTIVE')
+            ->where(ActivityUtils::visibleConsultationWhere(Ctx::member()))->whereRaw('? = ANY("clientIds")', [$id]);
+        $consultationTotal = (clone $consultations)->count();
+        // Quem espera o escritório primeiro, depois quem espera o cliente, depois o registro mais recente.
+        $consultationItems = $consultations->orderByRaw("CASE \"waitingOn\" WHEN 'OFFICE' THEN 0 WHEN 'CLIENT' THEN 1 ELSE 2 END")
+            ->orderByRaw('"lastNoteAt" DESC NULLS LAST')->orderBy('id')->limit(self::LIMIT)
+            ->get(['id', 'subject', 'waitingOn', 'waitingSince', 'lastNoteAt']);
 
         return [
             'matters' => [
                 'total' => $total,
+                'active' => $active,
                 'items' => $items->map(static fn (Matter $m) => [
                     'id' => $m->id, 'title' => $m->title, 'type' => $m->type, 'status' => $m->status, 'cnjNumber' => $m->cnjNumber,
-                    'recordNumber' => Matters::formatMatterRecordNumber($m->recordNumber),
+                    'recordNumber' => Matters::formatMatterRecordNumber($m->recordNumber), 'lastMovementAt' => $m->lastMovementAt,
+                ])->all(),
+            ],
+            'consultations' => [
+                'total' => $consultationTotal,
+                'items' => $consultationItems->map(static fn (Consultation $c) => [
+                    'id' => $c->id, 'subject' => $c->subject, 'waitingOn' => $c->waitingOn, 'waitingSince' => $c->waitingSince, 'lastNoteAt' => $c->lastNoteAt,
                 ])->all(),
             ],
             'charges' => $this->openCharges(static fn ($q) => $q->where('counterpartId', $id)),
@@ -94,7 +110,7 @@ class RecordPeek
      * financeiro; para os demais, `null` (a interface não mostra o bloco).
      *
      * @param  callable(Builder): mixed  $scope
-     * @return array{total: int, value: string, items: list<array<string, mixed>>}|null
+     * @return array{total: int, value: string, overdue: array{total: int, value: string}, items: list<array<string, mixed>>}|null
      */
     private function openCharges(callable $scope): ?array
     {
@@ -107,11 +123,15 @@ class RecordPeek
         $total = (clone $q)->count();
         $sum = (string) ((clone $q)->sum('value') ?? '0');
         $today = ActivityUtils::pureDate(ActivityUtils::spToday());
+        $overdue = (clone $q)->where('dueDate', '<', $today);
+        $overdueCount = (clone $overdue)->count();
+        $overdueSum = (string) ($overdue->sum('value') ?? '0');
         $items = $q->orderBy('dueDate')->orderBy('id')->limit(self::LIMIT)->get(['id', 'description', 'value', 'dueDate', 'chargeStatus', 'chargeUrl']);
 
         return [
             'total' => $total,
             'value' => MattersUtil::fixed2(MattersUtil::round2(MattersUtil::num($sum))),
+            'overdue' => ['total' => $overdueCount, 'value' => MattersUtil::fixed2(MattersUtil::round2(MattersUtil::num($overdueSum)))],
             'items' => $items->map(static fn (FinancialEntry $e) => [
                 'id' => $e->id, 'description' => $e->description, 'value' => $e->value, 'dueDate' => $e->dueDate,
                 'overdue' => $e->dueDate->lt($today), 'chargeStatus' => $e->chargeStatus, 'chargeUrl' => $e->chargeUrl,
