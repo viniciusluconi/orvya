@@ -10,7 +10,7 @@ if (!defined('ABSPATH')) {
 /** Endereço do sprite de ícones do Orvya empacotado no tema. */
 function orvya_tr_sprite(): string
 {
-    return get_template_directory_uri() . '/assets/img/interface.svg';
+    return get_template_directory_uri() . '/assets/img/hs-icons.svg';
 }
 
 /** Ícone do sprite do Orvya (ids "oi-*"). */
@@ -97,6 +97,7 @@ function orvya_tr_dark_head(): bool
 /** Links internos importados do orvya.net apontam para a raiz do site atual. */
 function orvya_tr_local_urls(string $html): string
 {
+    $html = str_replace('/_astro/interface.BiVxwsbT.svg', wp_make_link_relative(orvya_tr_sprite()), $html);
     return str_replace(['href="https://orvya.net/', "href='https://orvya.net/"], ['href="' . esc_url(home_url('/')), "href='" . esc_url(home_url('/'))], $html);
 }
 

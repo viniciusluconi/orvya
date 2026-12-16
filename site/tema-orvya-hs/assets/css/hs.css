@@ -5,11 +5,11 @@
    cabeçalho, rodapé e os componentes do conteúdo das páginas.
    ===================================================================== */
 
-/* ---------- Fontes ---------- */
-@font-face{font-family:"Figtree";font-style:normal;font-weight:300 700;font-display:swap;src:url(../fonts/figtree-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
-@font-face{font-family:"Figtree";font-style:normal;font-weight:300 700;font-display:swap;src:url(../fonts/figtree-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"Source Serif 4";font-style:normal;font-weight:200 700;font-display:swap;src:url(../fonts/source-serif-4-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
-@font-face{font-family:"Source Serif 4";font-style:normal;font-weight:200 700;font-display:swap;src:url(../fonts/source-serif-4-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+/* ---------- Fontes (licença OFL): Onest no lugar da sans e Literata no lugar da serifada da referência ---------- */
+@font-face{font-family:"Onest";font-style:normal;font-weight:300 700;font-display:swap;src:url(../fonts/onest-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Onest";font-style:normal;font-weight:300 700;font-display:swap;src:url(../fonts/onest-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Literata";font-style:normal;font-weight:300 600;font-display:swap;src:url(../fonts/literata-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Literata";font-style:normal;font-weight:300 600;font-display:swap;src:url(../fonts/literata-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 
 /* ---------- Tokens ---------- */
 :root{
@@ -32,8 +32,8 @@
   --hs-on-dark:#F8F5EE;
   --hs-on-dark-muted:rgba(255,255,255,.62);
   --hs-focus:#2781F6;
-  --hs-sans:"Figtree",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --hs-serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --hs-sans:"Onest",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --hs-serif:"Literata",Georgia,"Times New Roman",serif;
   --hs-max:1220px;
   --hs-narrow:1080px;
   --hs-wide:1460px;
@@ -881,4 +881,175 @@ body.hs-site .detail-hero .actions .text-link{justify-content:center}
   .hs-burger[aria-expanded=true] span:nth-child(3){transform:rotate(-45deg)}
   .hs-burger:focus-visible{outline:2px solid var(--hs-focus);outline-offset:2px}
   .hs-bar__inner{align-items:center}
+}
+
+/* =====================================================================
+   MEDIDAS DA REFERÊNCIA (valores medidos no site de referência, desktop e celular)
+   Texto em #1F1F1F; corpo 16/28 peso 300; títulos serifados peso 300.
+   ===================================================================== */
+body.hs-site{color:var(--hs-ink);font-weight:300;line-height:28px}
+body.hs-site :is(h1,h2,h3,h4,h5,h6){font-weight:300;letter-spacing:normal}
+body.hs-site :is(strong,b){font-weight:500}
+.hs-eyebrow{font-size:14px;line-height:22px;font-weight:500;letter-spacing:normal}
+.hs-h1{font-size:65px;line-height:78px;font-weight:300;letter-spacing:normal}
+.hs-hero--split .hs-h1{font-size:56px;line-height:64px}
+.hs-hero__lede{max-width:1100px;margin-top:24px;font-size:18px;line-height:32px;font-weight:300;color:var(--hs-ink)}
+.hs-hero--split .hs-hero__lede{max-width:560px}
+.hs-h2,.hs-row__text .hs-h2{font-size:40px;line-height:44px;font-weight:300;letter-spacing:normal}
+.hs-platform__aside .hs-h2{font-size:40px;line-height:44px}
+.hs-head__body>.hs-h2{flex-basis:520px;max-width:520px}
+.hs-head__body>.hs-lede{flex-basis:520px;max-width:520px;padding-top:4px}
+.hs-h3{font-size:24px;line-height:34px;font-weight:500!important;letter-spacing:normal}
+.hs-lede,.hs-body{font-size:16px;line-height:28px;font-weight:300;color:var(--hs-ink)}
+.hs-body-lg{font-size:18px;line-height:32px;font-weight:300;color:var(--hs-ink)}
+.hs-fine{font-size:14px;line-height:22px;font-weight:300;color:var(--hs-ink)}
+.hs-chip{font-size:14px;line-height:22px;font-weight:500}
+.hs-chip .icon{width:16px;height:16px}
+
+/* botões: 8px de raio, peso 500 */
+.hs-btn,body.hs-site .button{font-weight:500;border-radius:8px}
+.hs-hero .hs-ctas .hs-btn,.hs-hero--split .hs-ctas .hs-btn{min-height:68px;padding:16px 40px;font-size:18px;line-height:32px}
+.hs-btn--sm{min-height:42px;padding:8px 16px;font-size:14px;line-height:22px}
+
+/* links de texto */
+.hs-tlink{font-size:16px;line-height:28px;font-weight:500}
+.hs-card__more,.hs-tlink.hs-card__more{font-size:14px;line-height:22px;font-weight:500}
+.hs-arrow{width:14px;height:14px}
+
+/* fotos do herói */
+.hs-photo{height:560px;min-height:0}
+.hs-photo__cap{left:32px;right:32px;bottom:32px;font-size:28px;line-height:30.8px;font-weight:300}
+
+/* faixa de logos */
+.hs-logos__label{font-size:18px;line-height:28px;font-weight:500;text-transform:uppercase}
+
+/* cartões da plataforma, como na referência: título, linha, lista, linha, saiba mais */
+.hs-card{gap:0;padding:32px 32px 24px}
+.hs-card__title{margin:0 0 16px;padding-bottom:16px;border-bottom:1px solid var(--hs-line);font-size:18px!important;line-height:28px;font-weight:500!important}
+.hs-card__icon{width:26px;height:26px}
+.hs-card .hs-checks{margin:0 0 16px}
+.hs-card__more{margin-top:auto;padding-top:16px;border-top:1px solid var(--hs-line)}
+.hs-checks{gap:8px;font-size:14px;line-height:22px;font-weight:300;color:var(--hs-ink)}
+.hs-checks--lg{font-size:16px;line-height:28px}
+.hs-check{width:18px;height:18px;margin-top:2px}
+.hs-checks li{grid-template-columns:18px 1fr}
+.hs-platform__cards{gap:24px}
+
+/* IA */
+.hs-aicard h3{font-size:24px;line-height:34px;font-weight:500!important}
+.hs-aicard p{font-size:16px;line-height:28px;font-weight:300;color:var(--hs-ink)}
+
+/* abas, estatísticas e selos */
+.hs-tab{font-size:16px;line-height:28px;font-weight:500}
+.hs-case__body .hs-body{font-size:16px;line-height:28px}
+.hs-stat strong{font-size:40px;line-height:44px;font-weight:500}
+.hs-stat span{font-size:14px;line-height:24.5px;font-weight:300}
+.hs-badges .hs-h3{font-size:24px;line-height:34px}
+
+/* perguntas */
+.hs-faq__item summary{font-size:18px;line-height:28px;font-weight:500}
+.hs-faq__a p{font-size:16px;line-height:28px;font-weight:300;color:var(--hs-ink)}
+
+/* faixa final */
+.hs-band__title{font-size:48px;line-height:55.4px;font-weight:300;max-width:900px}
+.hs-band__text{font-size:18px;line-height:32px;font-weight:300}
+
+/* benefícios e linhas das campanhas */
+.hs-benefit h3{font-size:18px;line-height:28px;font-weight:500!important}
+.hs-benefit p{font-size:16px;line-height:28px;font-weight:300;color:var(--hs-ink)}
+
+/* menu */
+.hs-utility{font-size:12px;line-height:20px;font-weight:500}
+.hs-utility__link .icon{width:16px;height:16px;opacity:1}
+.hs-nav__link{font-size:16px;line-height:28px;font-weight:500}
+.hs-mega__icon .icon{width:26px;height:26px}
+.hs-mega__item{grid-template-columns:26px 1fr}
+.hs-mega__title{font-size:18px;line-height:28px;font-weight:500}
+.hs-mega__desc,.hs-mega__text small{font-size:14px;line-height:22px;font-weight:300;color:var(--hs-ink)}
+.hs-mega__text strong{font-size:16px;line-height:28px;font-weight:500}
+.hs-mega__text em{font-size:14px;line-height:22px;font-weight:500}
+.hs-feature{font-size:16px;line-height:24px;font-weight:500}
+
+/* conteúdo existente (recursos, soluções, índices) */
+body.hs-site .lede{font-size:18px;line-height:32px;font-weight:300;color:var(--hs-ink)}
+body.hs-site :is(.detail-hero,.ap-hero,.cv-hero) h1,body.hs-site :is(.index-title,.article-title) h1{font-size:56px;line-height:64px;font-weight:300;letter-spacing:normal}
+body.hs-site :is(.section,.prose) h2,body.hs-site .faq-section h2,body.hs-site .soft-section h2{font-size:40px;line-height:44px;font-weight:300}
+body.hs-site .steps-panel h2{font-size:28px;line-height:32px}
+body.hs-site .benefit-list li,body.hs-site .practice-grid p,body.hs-site .steps-panel li{font-size:16px;line-height:28px;font-weight:300;color:var(--hs-ink)}
+body.hs-site .faqs summary{font-size:18px;line-height:28px;font-weight:500}
+body.hs-site .faqs details>:not(summary){font-weight:300;color:var(--hs-ink)}
+body.hs-site .directory-title{font-size:18px;line-height:28px;font-weight:500}
+body.hs-site .directory p,body.hs-site .directory-main p{font-size:14px;line-height:22px;font-weight:300;color:var(--hs-ink)}
+body.hs-site .action-band h2{font-size:48px;line-height:55.4px;font-weight:300}
+body.hs-site .action-band p{font-size:18px;line-height:32px;font-weight:300}
+body.hs-site .prose{font-size:16px;line-height:28px;font-weight:300;color:var(--hs-ink)}
+body.hs-site .tr-post-card__title{font-size:18px;line-height:28px;font-weight:500}
+body.hs-site .tr-post-card__excerpt{font-size:14px;line-height:22px;font-weight:300;color:var(--hs-ink)}
+body.hs-site .crumb{font-size:14px;line-height:22px;font-weight:300}
+
+/* planos */
+body.hs-site .plan-title h2{font-weight:500!important}
+body.hs-site .plan-audience,body.hs-site .plan-limits{font-weight:300;color:var(--hs-ink)!important}
+body.hs-site .plan-price strong{font-weight:500!important}
+
+/* rodapé */
+.hs-foot__title{font-size:14px;line-height:16px;font-weight:500;margin-bottom:16px}
+.hs-foot__links a{font-size:12px;line-height:28.8px;font-weight:500;padding:0}
+.hs-foot__copy{font-size:12px;line-height:20px;font-weight:500}
+.hs-foot__legal a,.hs-foot__legal button{font-size:14px;line-height:24.5px;font-weight:500}
+.hs-foot__apps{font-size:14px;font-weight:300}
+.hs-foot__icons .icon{width:26px;height:26px}
+
+/* ---------- Celular ---------- */
+@media (max-width:767px){
+  .hs-h1,.hs-hero--split .hs-h1{font-size:40px;line-height:41.8px;letter-spacing:normal}
+  .hs-hero__lede{font-size:18px;line-height:32px}
+  .hs-h2,.hs-row__text .hs-h2,.hs-platform__aside .hs-h2{font-size:32px;line-height:36px}
+  .hs-head__body>.hs-h2,.hs-head__body>.hs-lede{max-width:none}
+  .hs-hero .hs-ctas .hs-btn,.hs-hero--split .hs-ctas .hs-btn,.hs-ctas .hs-btn,body.hs-site .detail-hero .actions .button,body.hs-site .detail-hero .actions .text-link{width:100%;min-height:56px;padding:12px 24px;border-radius:8px;font-size:18px;line-height:32px}
+  body.hs-site .action-band .button{border-radius:8px}
+  .hs-bar__actions .hs-btn--sm{min-height:42px;padding:8px 16px;border-radius:8px;font-size:14px;line-height:22px;font-weight:500}
+  .hs-photo{height:440px}
+  .hs-photo__cap{left:24px;right:24px;bottom:24px;font-size:28px;line-height:31.5px}
+  .hs-logos__label{font-size:16px;line-height:24px}
+  .hs-h3,.hs-aicard h3{font-size:22px;line-height:32px}
+  .hs-stat strong{font-size:32px;line-height:36px}
+  .hs-band__title,body.hs-site .action-band h2{font-size:40px;line-height:41.8px}
+  .hs-faq__item summary,body.hs-site .faqs summary{font-size:16px;line-height:28px}
+  body.hs-site :is(.detail-hero,.ap-hero,.cv-hero) h1,body.hs-site :is(.index-title,.article-title) h1{font-size:40px;line-height:41.8px}
+  body.hs-site :is(.section,.prose) h2,body.hs-site .faq-section h2,body.hs-site .soft-section h2{font-size:32px;line-height:36px}
+  .hs-card{padding:24px 24px 20px}
+  .hs-foot__title{font-size:16px;line-height:24px;margin:0}
+}
+@media (max-width:1079px){
+  .hs-nav__link{font-size:16px;line-height:24px;font-weight:400}
+  .hs-nav__extra .hs-utility__link{font-size:16px;font-weight:400}
+  .hs-nav__mobile .hs-btn{min-height:44px;font-size:15px;font-weight:500}
+  .hs-search input{font-weight:300}
+}
+
+/* Aviso de cookies: faixa escura de largura total, como na referência */
+body.hs-site .cookie-prefs aside.cookie-notice:not([hidden]){left:0;right:0;bottom:0;inset-inline:0;display:flex;align-items:center;justify-content:space-between;gap:16px 32px;padding:20px max(24px,calc((100% - 1220px) / 2)) calc(20px + env(safe-area-inset-bottom));border:0;border-radius:0;background:var(--hs-ink);color:#fff;box-shadow:none}
+body.hs-site .cookie-notice strong{display:block;margin-bottom:2px;color:#fff;font-size:14px;line-height:22px;font-weight:500}
+body.hs-site .cookie-notice p{margin:0;color:#fff;font-size:12.8px;line-height:19.2px;font-weight:300}
+body.hs-site .cookie-notice a{color:#fff;text-decoration:underline;text-underline-offset:2px}
+body.hs-site .cookie-notice .cookie-actions{display:flex;flex:none;align-items:center;gap:12px}
+body.hs-site .cookie-prefs button{min-height:46px;padding:8px 20px;border-radius:8px;font:500 14px/24.5px var(--hs-sans)}
+body.hs-site .cookie-notice button{border:2px solid #fff;background:transparent;color:#fff}
+body.hs-site .cookie-notice button:hover{background:rgba(255,255,255,.12);border-color:#fff}
+body.hs-site .cookie-notice button.solid{border-color:#fff;background:#fff;color:var(--hs-ink)}
+body.hs-site .cookie-notice button.solid:hover{background:#EDEDED}
+body.hs-site .cookie-notice button[data-consent-open]{border-color:transparent;padding-inline:8px;text-decoration:underline;text-underline-offset:4px}
+body.hs-site .cookie-prefs dialog{border:0;border-radius:16px;font-family:var(--hs-sans);box-shadow:var(--hs-shadow-panel)}
+body.hs-site .cookie-prefs dialog h2{font-family:var(--hs-serif);font-weight:300;font-size:28px;line-height:32px}
+body.hs-site .cookie-prefs dialog p{color:var(--hs-ink);font-weight:300}
+body.hs-site .cookie-prefs dialog .solid{background:var(--hs-blue);border-color:var(--hs-blue);color:#fff}
+@media (max-width:767px){
+  body.hs-site .cookie-prefs aside.cookie-notice:not([hidden]){flex-direction:column;align-items:stretch;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+  body.hs-site .cookie-notice .cookie-actions{flex-wrap:wrap}
+  body.hs-site .cookie-notice .cookie-actions button{flex:1 1 40%;min-height:40px;font-size:13px}
+  body.hs-site .cookie-notice button[data-consent-open]{flex-basis:100%;order:3}
+  .hs-head__rule .hs-btn{min-height:56px;padding:12px 24px;font-size:16px;line-height:28px}
+  .hs-h3,.hs-aicard h3{font-size:24px;line-height:34px}
+  .hs-hero .hs-ctas .hs-btn,.hs-hero--split .hs-ctas .hs-btn{min-height:68px;padding:16px 24px}
 }

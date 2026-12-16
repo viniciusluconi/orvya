@@ -75,7 +75,7 @@ def what():
 def platform():
     cards = ''.join(f'''<article class="hs-card hs-card--hub hs-reveal">
 <h3 class="hs-card__title">{icon(i, 22, 'icon hs-card__icon')}<a href="{h}">{n}</a></h3>
-<p class="hs-card__desc">{items[0]}</p>
+{checks(items)}
 {tlink('Saiba mais', h, 'hs-tlink hs-card__more')}
 </article>''' for i, n, h, items in MODULES)
     return f'''<section class="hs-section hs-platform hs-bg-soft" aria-labelledby="hs-platform-title">

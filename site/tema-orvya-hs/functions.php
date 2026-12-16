@@ -10,7 +10,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('ORVYA_TR_VERSION', '2.0.9');
+define('ORVYA_TR_VERSION', '2.1.2');
 define('ORVYA_TR_DIR', __DIR__);
 
 require_once ORVYA_TR_DIR . '/inc/helpers.php';
@@ -50,8 +50,8 @@ add_action('wp_head', function () {
     $fonts = get_template_directory_uri() . '/assets/fonts/';
     echo '<meta name="theme-color" content="#ffffff">' . "\n";
     echo '<link rel="icon" href="' . esc_url(get_template_directory_uri() . '/assets/img/orvya-icone-app-azul.svg') . '" type="image/svg+xml">' . "\n";
-    echo '<link rel="preload" href="' . esc_url($fonts . 'figtree-latin.woff2') . '" as="font" type="font/woff2" crossorigin="anonymous">' . "\n";
-    echo '<link rel="preload" href="' . esc_url($fonts . 'source-serif-4-latin.woff2') . '" as="font" type="font/woff2" crossorigin="anonymous">' . "\n";
+    echo '<link rel="preload" href="' . esc_url($fonts . 'onest-latin.woff2') . '" as="font" type="font/woff2" crossorigin="anonymous">' . "\n";
+    echo '<link rel="preload" href="' . esc_url($fonts . 'literata-latin.woff2') . '" as="font" type="font/woff2" crossorigin="anonymous">' . "\n";
     if (is_front_page()) {
         echo '<link rel="preload" as="image" href="/telas/publicacoes.webp" fetchpriority="high">' . "\n";
     }
@@ -157,3 +157,8 @@ add_action('pre_get_posts', function (WP_Query $q) {
 /* O resumo dos artigos é a linha de apoio do próprio artigo. */
 add_filter('excerpt_length', fn() => 32);
 add_filter('excerpt_more', fn() => '…');
+
+/* Ícones do conteúdo das páginas: o sprite antigo (/_astro/interface…svg) passa a usar o conjunto do tema, com os mesmos ids. */
+add_filter('the_content', function ($html) {
+    return str_replace('/_astro/interface.BiVxwsbT.svg', wp_make_link_relative(orvya_tr_sprite()), (string) $html);
+}, 20);

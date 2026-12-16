@@ -41,7 +41,7 @@ function orvya_hs_menu(): array
             'bottom' => [
                 ['oi-inteligencia', 'Captain, a IA do Orvya', 'Pergunte, resuma e organize com a IA que conhece o seu escritório (Beta)', '/recursos/captain/'],
                 ['oi-calculos', 'Cálculos jurídicos', 'Atualização monetária e cálculos previdenciários', '/recursos/calculos/'],
-                ['oi-escritorio', 'API Jurídica', 'Processos e publicações para integrar ao seu sistema', '/api/'],
+                ['oi-api', 'API Jurídica', 'Processos e publicações para integrar ao seu sistema', '/api/'],
             ],
         ],
         [
@@ -61,7 +61,7 @@ function orvya_hs_menu(): array
                 ['oi-agenda', 'Organizar a rotina', 'Conversas com clientes viram registros e tarefas', '/solucoes/organizacao-da-rotina/'],
                 ['oi-painel', 'Gerir o escritório', 'Carteira, agenda da equipe e honorários a faturar', '/solucoes/gestao-de-escritorios/'],
                 ['oi-workflows', 'Aumentar a produtividade', 'Modelos e rotinas recorrentes padronizadas', '/solucoes/produtividade-juridica/'],
-                ['oi-visao-lista', 'Comparar softwares', 'Orvya, Astrea, Projuris ADV e ADVBOX lado a lado', '/comparacoes/'],
+                ['oi-comparar', 'Comparar softwares', 'Orvya, Astrea, Projuris ADV e ADVBOX lado a lado', '/comparacoes/'],
             ],
             'bottom' => [],
         ],
@@ -80,9 +80,9 @@ function orvya_hs_menu(): array
                 ['oi-modelo', 'Guias de gestão', 'Percursos de leitura para decisões do escritório', '/guias/'],
                 ['oi-prazo', 'Calculadora de prazos', 'Calcule prazos processuais em dias úteis, grátis', '/ferramentas/calculadora-de-prazos/'],
                 ['oi-busca-automatica', 'Processos pela OAB', 'Consulte publicações do DJEN no seu nome', '/ferramentas/processos-pela-oab/'],
-                ['oi-visao-lista', 'Cobertura dos tribunais', 'Fontes consultadas pelo Orvya em cada tribunal', '/cobertura-dos-tribunais/'],
+                ['oi-tribunal', 'Cobertura dos tribunais', 'Fontes consultadas pelo Orvya em cada tribunal', '/cobertura-dos-tribunais/'],
                 ['oi-ajuda', 'Perguntas frequentes', 'Teste gratuito, migração, permissões e contratação', '/perguntas-frequentes/'],
-                ['oi-recebidas', 'Migração para o Orvya', 'Como trazer os dados de outro sistema', '/migracao/'],
+                ['oi-migracao', 'Migração para o Orvya', 'Como trazer os dados de outro sistema', '/migracao/'],
                 ['oi-atendimento', 'Fale com a equipe', 'Planos, dúvidas sobre recursos e suporte', '/contato/'],
             ],
             'bottom' => [],
@@ -96,7 +96,7 @@ function orvya_hs_utility(): array
     return [
         'left'  => [
             ['Central de ajuda', ORVYA_HS_HELP, 'oi-ajuda', true],
-            ['API Jurídica', '/api/', 'oi-escritorio', false],
+            ['API Jurídica', '/api/', 'oi-api', false],
             ['Fale com a equipe', '/contato/', 'oi-atendimento', false],
         ],
         'right' => [
@@ -133,7 +133,7 @@ function orvya_hs_item(array $it, string $cls = 'hs-mega__item'): string
 {
     [$icon, $title, $desc, $url] = $it;
     return '<li><a class="' . $cls . '"' . orvya_hs_attrs($url) . '>'
-        . '<span class="hs-mega__icon">' . orvya_tr_icon($icon, 24) . '</span>'
+        . '<span class="hs-mega__icon">' . orvya_tr_icon($icon, 26) . '</span>'
         . '<span class="hs-mega__text"><strong>' . esc_html($title) . '</strong><small>' . esc_html($desc) . '</small>'
         . '<em>Saiba mais</em></span></a></li>';
 }
@@ -180,7 +180,7 @@ function orvya_hs_utility_links(string $side): string
     $html = '';
     foreach (orvya_hs_utility()[$side] as [$label, $url, $icon, $ext]) {
         $html .= '<a class="hs-utility__link"' . orvya_hs_attrs($url) . '>'
-            . ($icon ? orvya_tr_icon($icon, 15) : '') . esc_html($label) . '</a>';
+            . ($icon ? orvya_tr_icon($icon, 16) : '') . esc_html($label) . '</a>';
     }
     return $html;
 }
