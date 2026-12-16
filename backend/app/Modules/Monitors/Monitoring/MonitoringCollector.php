@@ -18,6 +18,7 @@ use App\Models\Movement;
 use App\Models\ProcessMonitoring;
 use App\Models\Tenant;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Contacts\PartyDocuments;
 use App\Modules\Matters\AutomaticMovements;
 use App\Modules\Matters\CourtDataProvider;
 use App\Modules\Matters\CourtLink;
@@ -97,7 +98,7 @@ class MonitoringCollector
                 $grade = $record->instance === 'SECOND' ? 'G2' : (in_array($record->instance ?? '', ['SUPERIOR', 'SUPREME'], true) ? 'SUP' : null);
                 $courtCode = $link->instanceId || $grade ? ($record->courtId ? ($byCourt[$record->courtId] ?? null) : null) : null;
                 $key = ($courtCode ?? '').':'.($grade ?? 'AUTO');
-                $routes[$key] ??= (object) ['courtCode' => $courtCode, 'grade' => $grade, 'targets' => [], 'moves' => [], 'snapshot' => null, 'snapshotCourtId' => null];
+                $routes[$key] ??= (object) ['courtCode' => $courtCode, 'grade' => $grade, 'targets' => [], 'moves' => [], 'snapshot' => null, 'snapshotCourtId' => null, 'parties' => []];
                 $routes[$key]->targets[] = $link;
             }
             if ($routes === []) {
@@ -110,11 +111,14 @@ class MonitoringCollector
                 if ($route->grade !== null) {
                     $options['grade'] = $route->grade;
                 }
-                if ($initial) {
-                    $options['onSnapshot'] = static function (array $value) use ($route) {
+                // A capa do processo (`snapshot`) só completa o cadastro na primeira coleta; as partes, com o CPF/CNPJ
+                // que o tribunal mostrar, vêm em toda coleta para completar os contatos (`PartyDocuments`).
+                $options['onSnapshot'] = static function (array $value) use ($route, $initial) {
+                    $route->parties = is_array($value['parties'] ?? null) ? $value['parties'] : [];
+                    if ($initial) {
                         $route->snapshot = $value;
-                    };
-                }
+                    }
+                };
                 try {
                     $route->moves = $this->court->fetchMovements($row->cnjNumber, $route->courtCode, $initial ? null : $row->lastCompleteAt, $options);
                 } catch (Throwable $error) {
@@ -140,6 +144,7 @@ class MonitoringCollector
             // OutboundMessage é restrito ao papel administrativo: alerta, e-mail e watermark no mesmo commit.
             $movementsAdded = Db::adminTx(function () use ($row, $tenantId, $generation, $routes, $byTarget, $startedAt, &$afterCommit, &$outcome) {
                 $this->locks->advisoryLock($tenantId.':monitoring-quota', 'admin');
+                $documented = [];
                 // A lista diária não usa o lock de cota; o lock da linha impede perder sinais recebidos entre a leitura e o watermark.
                 $this->locks->lockRow('ProcessMonitoring', $row->id, $tenantId, 'admin');
                 $current = ProcessMonitoring::admin()->where('id', $row->id)->where('tenantId', $tenantId)->where('requested', true)->where('suspended', false)->where('generation', $generation)->first();
@@ -164,6 +169,16 @@ class MonitoringCollector
                     $matter = Matter::admin()->where('id', $target->matterId)->where('tenantId', $tenantId)->whereNull('deletedAt')->where('status', 'ACTIVE')->first();
                     if (! $matter) {
                         continue;
+                    }
+                    // CPF/CNPJ das partes nos contatos do processo, uma vez por processo; num ponto de salvamento, para
+                    // uma falha aqui não desfazer os andamentos.
+                    if ($route->parties !== [] && ! isset($documented[$matter->id])) {
+                        $documented[$matter->id] = true;
+                        try {
+                            Db::admin()->transaction(static fn () => PartyDocuments::fillMatterParties($tenantId, $matter->id, $route->parties));
+                        } catch (Throwable $error) {
+                            Log::warning('Monitoramento: documento das partes não gravado.', ['matterId' => $matter->id, 'error' => $error->getMessage()]);
+                        }
                     }
                     // Só o que é anterior ao último andamento conhecido é carga histórica.
                     $knownQuery = Movement::admin()->where('tenantId', $tenantId)->where('matterId', $matter->id)->where('source', 'AUTOMATIC');

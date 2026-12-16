@@ -1130,9 +1130,14 @@ model TaskList {
   name       String
   isDefault  Boolean    @default(false)
   sortOrder  Int        @default(0)
+  /// Fila da equipe: lista compartilhada com os membros desta equipe (tarefas sem responsável até alguém pegar).
+  teamId     String?
+  /// Rodízio da fila: o último membro que recebeu tarefa na distribuição.
+  lastAssignedUserId String?
   activities Activity[]
 
   @@index([tenantId, ownerId])
+  @@index([tenantId, teamId])
 }
 
 model ActivityTitleItem {

@@ -3,12 +3,14 @@ import type { LookupParty } from '../../lib/jusbr';
 import type { AppealGrade, PublicGrade, PublicSystem } from './courts';
 
 /**
- * Processo lido na consulta pública de um tribunal, já normalizado (sem HTML). Os documentos das
- * partes vêm mascarados nos portais: fica só o começo visível (`documentPrefix`), usado para
- * conferir um homônimo do escritório sem expor o CPF/CNPJ.
+ * Processo lido na consulta pública de um tribunal, já normalizado (sem HTML). Nas consultas
+ * públicas os documentos das partes vêm mascarados: fica só o começo visível (`documentPrefix`),
+ * usado para conferir um homônimo do escritório. Na sessão autenticada do Projudi e do eproc do
+ * TJPR (16/12/2026) o CPF/CNPJ vem completo (`document`), para o cadastro das partes do processo.
  */
 export type PublicParty = Omit<LookupParty, 'document'> & {
-  document: null;
+  /** CPF (11 dígitos) ou CNPJ (14) completo e válido, só da sessão autenticada; senão `null`. */
+  document: string | null;
   /** Dígitos visíveis do CPF/CNPJ mascarado ("076" de "076.**********"). */
   documentPrefix: string | null;
 };

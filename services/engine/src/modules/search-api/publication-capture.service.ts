@@ -19,7 +19,12 @@ import { linkPublicationsToMatters } from '../publications/publications.service'
  */
 const RECAPTURE_DAYS = 7;
 
-function captureSince(search: { lastSyncAt: Date | null; activeFrom: Date }): Date {
+/**
+ * Início do período lido no DJEN. A primeira leitura começa em `activeFrom`: 48 horas no futuro para os nomes cadastrados
+ * à mão (a pesquisa só entra na rodada depois disso) e 15 dias no passado para a OAB das boas-vindas, que assim traz as
+ * publicações recentes logo na primeira rodada. Depois, relê os últimos RECAPTURE_DAYS dias, nunca antes de `activeFrom`.
+ */
+export function captureSince(search: { lastSyncAt: Date | null; activeFrom: Date }): Date {
   if (!search.lastSyncAt) return search.activeFrom;
   const lookback = new Date(search.lastSyncAt.getTime() - RECAPTURE_DAYS * 86_400_000);
   return lookback > search.activeFrom ? lookback : search.activeFrom;

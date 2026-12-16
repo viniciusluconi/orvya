@@ -57,6 +57,7 @@ import { useOdsignEnabled } from '@/modules/odsign/api';
 import { ContactChargesTab } from '@/modules/charges/ContactChargesTab';
 import { useContactChargesEnabled } from '@/modules/charges/api';
 import { previewDocument } from '@/modules/documents/openDocument';
+import { ContactCaptainCard } from '@/modules/captain/CaptainCards';
 import type { DocumentItem } from '@/modules/documents/types';
 
 const label = (rec: Record<string, string>, v?: string | null) => (v ? (rec[v] ?? v) : null);
@@ -432,26 +433,29 @@ function DataTab({ c }: { c: Contact }) {
     { title: 'Outros documentos', items: pf ? filled(otherDocs) : [] },
     { title: 'Conta bancária', items: filled(bank) },
   ].filter((s) => s.items.length > 0);
-  // Seções lado a lado a partir de 1280 px; abaixo disso, uma embaixo da outra.
+  // Seções lado a lado a partir de 1280 px; abaixo disso, uma embaixo da outra. O Captain vem antes, na largura toda.
   return (
-    <div className="grid grid-cols-1 items-start gap-x-10 gap-y-8 xl:grid-cols-2">
-      <FormSection title="Identificação">
-        <DescriptionList items={identity} />
-      </FormSection>
-      <FormSection title="Contato">
-        <DescriptionList items={contactItems} />
-      </FormSection>
-      {optional.map((s) => (
-        <FormSection key={s.title} title={s.title}>
-          <DescriptionList items={s.items} />
+    <>
+      <ContactCaptainCard contactId={c.id} />
+      <div className="grid grid-cols-1 items-start gap-x-10 gap-y-8 xl:grid-cols-2">
+        <FormSection title="Identificação">
+          <DescriptionList items={identity} />
         </FormSection>
-      ))}
-      {c.comments && (
-        <FormSection title="Comentários">
-          <p className="m-0 whitespace-pre-wrap">{c.comments}</p>
+        <FormSection title="Contato">
+          <DescriptionList items={contactItems} />
         </FormSection>
-      )}
-    </div>
+        {optional.map((s) => (
+          <FormSection key={s.title} title={s.title}>
+            <DescriptionList items={s.items} />
+          </FormSection>
+        ))}
+        {c.comments && (
+          <FormSection title="Comentários">
+            <p className="m-0 whitespace-pre-wrap">{c.comments}</p>
+          </FormSection>
+        )}
+      </div>
+    </>
   );
 }
 
