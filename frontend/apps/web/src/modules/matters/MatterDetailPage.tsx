@@ -1,6 +1,7 @@
 import { useMatterSectionScroll } from './useMatterSectionScroll';
 import { MonitorIcon } from './components';
 import { Badge, Tabs, Skeleton, ModalActions, type IconName } from '@orvya/ui';
+import { TagPicker } from '../tags/TagPicker';
 import { Link } from 'react-router-dom';
 import { ErrorCard } from '@/components/ErrorCard';
 import type { MatterEditSession } from './MatterEditDrawer';
@@ -450,6 +451,9 @@ export default function MatterDetailPage() {
                 {!isCase && <MonitorIcon monitored={m.isMonitored} status={m.monitorStatus} />}
                 {m.actionType && <span>{m.actionType}</span>}
                 <span>Ficha {m.recordNumber}</span>
+              </span>
+              <span className="mt-1 flex">
+                <TagPicker entity="MATTER" id={m.id} tags={m.tags} />
               </span>
             </>
           }

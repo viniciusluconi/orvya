@@ -9,7 +9,10 @@ use App\Core\Services\EventsService;
 use App\Core\Shared\Enums;
 use App\Core\Support\Js;
 use App\Core\Support\Pagination;
+use App\Models\Activity;
 use App\Models\Alert;
+use App\Models\Consultation;
+use App\Models\Document;
 use App\Models\HearingSuggestionFeedback;
 use App\Models\Matter;
 use App\Models\Movement;
@@ -27,14 +30,46 @@ class AlertsInboxService
         private AlertContextService $alertContext,
     ) {}
 
+    /**
+     * Registro do aviso (coluna do `Alert` → modelo): o processo do andamento, a atividade, o documento ou o
+     * atendimento. Quem deixa de ver o registro deixa de ver o aviso.
+     */
+    public const SCOPES = [
+        'movementMatterId' => Matter::class,
+        'activityId' => Activity::class,
+        'documentId' => Document::class,
+        'consultationId' => Consultation::class,
+    ];
+
+    /** Regra de visibilidade do registro para o membro atual. */
+    private static function visible(string $column): Closure
+    {
+        $m = Ctx::member();
+
+        return match ($column) {
+            'movementMatterId' => ActivityUtils::visibleMatterWhere($m),
+            'activityId' => ActivityUtils::visibleActivityWhere($m),
+            'documentId' => ActivityUtils::visibleDocumentWhere($m),
+            'consultationId' => ActivityUtils::visibleConsultationWhere($m),
+        };
+    }
+
     /** O acesso pode ter sido revogado depois da entrega: lista, contadores e ações usam a mesma regra. */
     private function accessibleWhere(): Closure
     {
         $userId = Ctx::userId();
-        $alerts = Alert::query()->where('userId', $userId)->whereNotNull('movementMatterId')->distinct()->pluck('movementMatterId')->all();
-        $matters = $alerts !== [] ? Matter::query()->whereIn('id', $alerts)->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->pluck('id')->all() : [];
+        $allowed = [];
+        foreach (self::SCOPES as $column => $model) {
+            $ids = Alert::query()->where('userId', $userId)->whereNotNull($column)->distinct()->pluck($column)->all();
+            $allowed[$column] = $ids !== [] ? $model::query()->whereIn('id', $ids)->where(self::visible($column))->pluck('id')->all() : [];
+        }
 
-        return static fn ($q) => $q->where('userId', $userId)->where(static fn ($w) => $w->whereNull('movementMatterId')->orWhereIn('movementMatterId', $matters));
+        return static function ($q) use ($userId, $allowed) {
+            $q->where('userId', $userId);
+            foreach ($allowed as $column => $ids) {
+                $q->where(static fn ($w) => $w->whereNull($column)->orWhereIn($column, $ids));
+            }
+        };
     }
 
     /** Mesma regra de `accessibleWhere`, conferida só para este alerta (sem varrer todos os do usuário). */
@@ -44,8 +79,10 @@ class AlertsInboxService
         if (! $a) {
             throw Errors::notFound();
         }
-        if ($a->movementMatterId && ! Matter::query()->where('id', $a->movementMatterId)->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->exists()) {
-            throw Errors::notFound();
+        foreach (self::SCOPES as $column => $model) {
+            if ($a->{$column} && ! $model::query()->where('id', $a->{$column})->where(self::visible($column))->exists()) {
+                throw Errors::notFound();
+            }
         }
 
         return $a;

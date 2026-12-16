@@ -7,6 +7,8 @@ use App\Core\Jobs\JobsService;
 use App\Core\Shared\NotificationPrefs;
 use App\Core\Shared\Permissions;
 use App\Models\Activity;
+use App\Models\Consultation;
+use App\Models\Document;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\OutboundMessage;
@@ -406,14 +408,14 @@ class MailService
             }
         }
 
-        return self::recipientHasAccess($row->tenantId, $userId, $authorization['matterId'] ?? null, $authorization['activityId'] ?? null, $row->to);
+        return self::recipientHasAccess($row->tenantId, $userId, $authorization['matterId'] ?? null, $authorization['activityId'] ?? null, $row->to, $authorization['documentId'] ?? null, $authorization['consultationId'] ?? null);
     }
 
     /**
      * Vínculo ativo (fora do portal) com usuário ativo e, conforme o caso, acesso ao processo ou à atividade, conferidos na
      * hora do envio. Vale para o e-mail (`$email`: o endereço ainda é o da conta) e para o push dos avisos.
      */
-    public static function recipientHasAccess(string $tenantId, string $userId, ?string $matterId = null, ?string $activityId = null, ?string $email = null): bool
+    public static function recipientHasAccess(string $tenantId, string $userId, ?string $matterId = null, ?string $activityId = null, ?string $email = null, ?string $documentId = null, ?string $consultationId = null): bool
     {
         $member = Membership::admin()->where('tenantId', $tenantId)->where('userId', $userId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
             ->whereHas('user', fn ($q) => $q->where('isActive', true)->when($email !== null, fn ($u) => $u->where('email', $email)))
@@ -422,11 +424,21 @@ class MailService
         if (! $member) {
             return false;
         }
-        if ($activityId !== null) {
-            $teams = TeamMember::admin()->where('tenantId', $tenantId)->where('userId', $userId)->pluck('teamId')->all();
+        // Registro do aviso (atividade, documento ou atendimento): reconfere se ainda o vê, pelo processo a que pertence.
+        $scoped = array_filter([
+            [Activity::class, $activityId, ActivityUtils::visibleActivityWhere(...)],
+            [Document::class, $documentId, ActivityUtils::visibleDocumentWhere(...)],
+            [Consultation::class, $consultationId, ActivityUtils::visibleConsultationWhere(...)],
+        ], static fn ($check) => $check[1] !== null);
+        if ($scoped !== []) {
+            $ctx = MemberCtx::from($member, TeamMember::admin()->where('tenantId', $tenantId)->where('userId', $userId)->pluck('teamId')->all());
+            foreach ($scoped as [$model, $recordId, $where]) {
+                if (! $model::admin()->where('id', $recordId)->where('tenantId', $tenantId)->whereNull('deletedAt')->where($where($ctx))->exists()) {
+                    return false;
+                }
+            }
 
-            return Activity::admin()->where('id', $activityId)->where('tenantId', $tenantId)->whereNull('deletedAt')
-                ->where(ActivityUtils::visibleActivityWhere(MemberCtx::from($member, $teams)))->exists();
+            return true;
         }
         if ($matterId === null) {
             return true;

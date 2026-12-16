@@ -5,6 +5,7 @@ namespace App\Modules\Contacts;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Controller;
 use App\Core\Http\Http;
+use App\Modules\Matters\RecordPeek;
 use Illuminate\Http\Request;
 
 /** Contatos (contacts.controller.ts). */
@@ -48,6 +49,12 @@ class ContactsController extends Controller
     public function get(string $id)
     {
         return $this->svc->get($id);
+    }
+
+    /** Linha que se expande na lista: processos e cobranças em aberto. */
+    public function peek(string $id)
+    {
+        return app(RecordPeek::class)->contact($id);
     }
 
     public function update(string $id)

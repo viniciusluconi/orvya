@@ -172,6 +172,29 @@ class SuperadminTest extends TestCase
         return null;
     }
 
+    public function test_requisicao_atrasada_da_impersonacao_encerrada_nao_apaga_o_cookie_do_painel(): void
+    {
+        $sa = $this->createSuperAdmin();
+        $t = $this->createTenantWithOwner();
+        $id = $t['tenant']->id;
+        $cookies = $this->panel($sa['user']->id);
+        $panelToken = $cookies[SessionService::SESSION_COOKIE];
+        $imp = $this->send('POST', "/superadmin/tenants/$id/impersonate", $cookies, ['mode' => 'READ_ONLY', 'reason' => 'Chamado #4822 — conferir dados', 'minutes' => 30]);
+        $this->assertSame(200, $imp->status(), $imp->getContent());
+        $child = [SessionService::SESSION_COOKIE => self::cookieValue($imp, SessionService::SESSION_COOKIE), SessionService::PARENT_COOKIE => $panelToken, SessionService::CSRF_COOKIE => 'csrf-teste'];
+        $this->assertSame($panelToken, self::cookieValue($this->send('POST', '/superadmin/impersonation/end', $child), SessionService::SESSION_COOKIE));
+        // Uma requisição do escritório que saiu antes do "Voltar ao painel" chega depois, com o cookie antigo: 401, sem
+        // apagar o cookie de sessão que o encerramento acabou de pôr (o do painel).
+        $late = $this->send('GET', '/alerts/counts', $child);
+        $this->assertSame(401, $late->status());
+        $this->assertNull(self::cookieValue($late, SessionService::SESSION_COOKIE));
+        $this->assertSame(200, $this->send('GET', '/superadmin/dashboard', $cookies)->status());
+        // Cookie de sessão desconhecida continua sendo apagado.
+        $unknown = $this->send('GET', '/alerts/counts', [SessionService::SESSION_COOKIE => 'token-que-nao-existe']);
+        $this->assertSame(401, $unknown->status());
+        $this->assertSame('', self::cookieValue($unknown, SessionService::SESSION_COOKIE));
+    }
+
     public function test_impersonacao_le_bloqueia_encerra_e_restaura(): void
     {
         $sa = $this->createSuperAdmin();

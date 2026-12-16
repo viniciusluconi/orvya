@@ -20,6 +20,7 @@ Route::post('matters/{id}/reopen', [M::class, 'reopen']);
 Route::patch('matters/{id}/important', [M::class, 'important']);
 Route::patch('matters/{id}/honorary-banner', [M::class, 'banner']);
 Route::get('matters/{id}/overview', [M::class, 'overview']);
+Route::get('matters/{id}/peek', [M::class, 'peek']);
 Route::get('matters/{id}/report', [M::class, 'report']);
 Route::get('matters/{id}/parties/export', [M::class, 'exportParties']);
 Route::get('matters/{id}/parties', [M::class, 'parties']);

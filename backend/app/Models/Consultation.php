@@ -24,6 +24,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
  * @property \Illuminate\Support\Carbon|null $deletedAt
+ * @property array $tagIds
+ * @property string|null $waitingOn
+ * @property \Illuminate\Support\Carbon|null $waitingSince
+ * @property \Illuminate\Support\Carbon|null $waitingAlertedAt
  */
 class Consultation extends Model
 {
@@ -44,6 +48,9 @@ class Consultation extends Model
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
         'deletedAt' => 'datetime',
+        'tagIds' => PgArray::class,
+        'waitingSince' => 'datetime',
+        'waitingAlertedAt' => 'datetime',
     ];
 
     public function matter(): BelongsTo

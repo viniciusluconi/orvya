@@ -13,6 +13,7 @@ export type AdminTabKey =
   | 'integrations'
   | 'workflows'
   | 'tables'
+  | 'tags'
   | 'holidays'
   | 'plan'
   | 'captain';
@@ -53,6 +54,7 @@ export function useAdminTabItems() {
     },
 
     { key: 'tables', label: 'Tabelas', icon: <Icon name="table" /> },
+    { key: 'tags', label: 'Etiquetas', icon: <Icon name="tag" /> },
     { key: 'holidays', label: 'Feriados', icon: <Icon name="calendar-alt" /> },
   ];
   return items;

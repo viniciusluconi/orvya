@@ -1,3 +1,4 @@
+import type { TagRef } from '../tags/api';
 import { CONTACT_EMAIL_TYPE_LABEL, CONTACT_PHONE_TYPE_LABEL, formatCpfCnpj } from '@orvya/shared';
 
 // Tipos e utilitários do módulo Contatos (web).
@@ -48,6 +49,8 @@ export interface ContactDocuments {
 }
 
 export interface ContactListItem {
+  /** Etiquetas do escritório aplicadas ao contato. */
+  tags?: TagRef[];
   canEdit?: boolean;
   canDelete?: boolean;
   id: string;

@@ -150,6 +150,8 @@ export const matterFiltersSchema = z.object({
   important: z.boolean().optional().nullable(),
   monitorStatus: z.array(z.enum(MONITOR_STATUSES)).default([]),
   instances: z.array(z.enum(INSTANCES)).default([]),
+  /** Etiquetas do escritório: o processo tem ao menos uma delas. */
+  tagIds: z.array(z.string()).max(50).default([]),
   q: z.string().trim().optional().nullable(),
 });
 export type MatterFilters = z.infer<typeof matterFiltersSchema>;

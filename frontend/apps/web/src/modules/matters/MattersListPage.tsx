@@ -57,6 +57,10 @@ import { Toggle } from '@orvya/ui/shadcn/toggle';
 import { filterChips, titleCell } from './styles';
 
 import { AddActionButton } from '@/components/AddButton';
+import { useTags } from '../tags/api';
+import { MatterPeek } from '@/components/RowPeek';
+import { TagChips, TagDot } from '../tags/TagChips';
+import { BulkTagModal } from '../tags/BulkTagModal';
 /** Atalhos de período no filtro: pílulas que ficam destacadas quando selecionadas. */
 /** Períodos rápidos, "Definir" e "Limpar" num só formato compacto: 26 px de altura, mesmo texto e mesmo padding. */
 const presetToggle =
@@ -109,6 +113,7 @@ function AdvancedFilters({
     value.clientIds.length ? 'CLIENT' : value.teamId ? 'TEAM' : 'RESPONSIBLE',
   );
   const { members } = useMembers();
+  const tags = useTags();
   const [preset, setPreset] = useState<string>(
     value.lastMovement?.from || value.lastMovement?.to ? 'custom' : '',
   );
@@ -314,6 +319,30 @@ function AdvancedFilters({
             ))}
           </div>
         </FilterSection>
+        {!!tags.data?.length && (
+          <FilterSection title="Etiquetas">
+            <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label="Etiquetas">
+              {tags.data.map((tag) => (
+                <Checkbox
+                  key={tag.id}
+                  label={
+                    <span className="inline-flex items-center gap-1.5">
+                      <TagDot color={tag.color} />
+                      {tag.name}
+                    </span>
+                  }
+                  checked={f.tagIds.includes(tag.id)}
+                  onCheckedChange={(checked) =>
+                    setF({
+                      ...f,
+                      tagIds: checked === true ? [...f.tagIds, tag.id] : f.tagIds.filter((x) => x !== tag.id),
+                    })
+                  }
+                />
+              ))}
+            </div>
+          </FilterSection>
+        )}
       </FilterPanel>
     </div>
   );
@@ -429,6 +458,8 @@ export default function MattersListPage() {
   const [bulkClient, setBulkClient] = useState<AcOption | null>(null);
 
   const [bulkResp, setBulkResp] = useState('');
+  const [tagging, setTagging] = useState(false);
+  const tags = useTags();
 
   const effective = useMemo(() => ({ ...filters, q: dq.trim() || null }), [filters, dq]);
   const {
@@ -592,6 +623,13 @@ export default function MattersListPage() {
       clear: () => setFilters({ ...filters, monitorStatus: filters.monitorStatus.filter((x) => x !== m) }),
     }),
   );
+  filters.tagIds.forEach((id) =>
+    chips.push({
+      key: `t${id}`,
+      label: `Etiqueta ${tags.data?.find((tag) => tag.id === id)?.name ?? ''}`.trim(),
+      clear: () => setFilters({ ...filters, tagIds: filters.tagIds.filter((x) => x !== id) }),
+    }),
+  );
   filters.instances.forEach((i) =>
     chips.push({
       key: `i${i}`,
@@ -640,6 +678,12 @@ export default function MattersListPage() {
             <span className="text-sm text-muted-foreground">
               <MatterSides title={m.title} />
             </span>
+            {/* Etiquetas abaixo das partes, sem coluna própria. */}
+            {!!m.tags?.length && (
+              <span className="mt-1 flex">
+                <TagChips tags={m.tags} max={3} />
+              </span>
+            )}
           </span>
         );
       },
@@ -856,6 +900,7 @@ export default function MattersListPage() {
                 ),
                 onClick: () => runBulk('UNMARK_IMPORTANT'),
               },
+              { label: 'Etiquetar', icon: <Icon name="tag" />, onClick: () => setTagging(true) },
               { label: 'Encerrar', onClick: () => runBulk('CLOSE') },
               { label: 'Ativar', onClick: () => runBulk('ACTIVATE') },
               {
@@ -904,6 +949,8 @@ export default function MattersListPage() {
               sort={sort}
               onSort={setSort}
               getRowLabel={(m) => m.title}
+              renderExpanded={(m) => <MatterPeek id={m.id} />}
+              expandLabel={(m) => `Resumo de ${m.title}`}
               empty={<EmptyState compact filtered title="Nenhum processo encontrado" />}
             />
           </div>
@@ -956,6 +1003,9 @@ export default function MattersListPage() {
           />
         )}
       </Modal>
+      {tagging && (
+        <BulkTagModal entity="MATTER" ids={selected} onClose={() => setTagging(false)} onDone={setSelected} />
+      )}
     </>
   );
 }

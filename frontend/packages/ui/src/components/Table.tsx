@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { SortAscIcon, SortDescIcon, SortIcon } from '@orvya/ui/icons';
 import {
   Table as ShadTable,
@@ -132,6 +132,15 @@ export interface TableProps<T> {
   muted?: (row: T) => boolean;
   /** Recarregando com a página anterior visível. */
   refreshing?: boolean;
+  /**
+   * Linha que se expande: uma seta no fim da linha abre `renderExpanded(row)` logo abaixo, sem sair da lista. O
+   * conteúdo só é montado quando a linha abre (carregamento sob demanda fica com quem renderiza).
+   */
+  renderExpanded?: (row: T) => ReactNode;
+  /** Nome acessível da seta (ex.: "Resumo de Ação de cobrança"). */
+  expandLabel?: (row: T) => string;
+  /** Onde fica a seta: no fim da linha, à direita (padrão), ou no início. */
+  expandAt?: 'start' | 'end';
 }
 
 /** Menu ⋮ das linhas e dos cabeçalhos de detalhe: some quando nenhum item está disponível. */
@@ -245,14 +254,58 @@ export function Table<T>({
   rowMenuLabel,
   muted,
   refreshing,
+  renderExpanded,
+  expandLabel,
+  expandAt = 'end',
 }: TableProps<T>) {
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleExpanded = (id: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const expandable = !!renderExpanded;
   const allIds = rows.filter((row) => !isRowSelectable || isRowSelectable(row)).map(rowKey);
   const selection = new Set(selected);
   const allChecked = allIds.length > 0 && allIds.every((id) => selection.has(id));
   const labels = columns.map((c) => c.label ?? (typeof c.header === 'string' ? c.header : ''));
   const sortable = columns.filter((column) => !!sortKeyOf(column));
   const trailing = !!actions || !!rowMenu;
+  const span = columns.length + (selectable ? 1 : 0) + (trailing ? 1 : 0) + (expandable ? 1 : 0);
   const showCardSelection = selectable && !loading && rows.length > 0;
+  const atEnd = expandAt === 'end';
+  const expandHead = (
+    <TableHead
+      scope="col"
+      aria-label="Detalhes"
+      className={cn('w-9', atEnd && 'w-12', showCardSelection && clippedHeader)}
+    />
+  );
+  const expandCell = (r: T, id: string, open: boolean) => (
+    <TableCell
+      className={cn(
+        'w-9',
+        atEnd ? 'w-12 text-right' : 'pr-0',
+        cardCell,
+        'max-lg:w-auto',
+        atEnd && 'max-lg:justify-end',
+      )}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <IconButton
+        label={expandLabel ? expandLabel(r) : 'Ver detalhes'}
+        variant="ghost"
+        size="icon-xs"
+        aria-expanded={open}
+        data-row-expand
+        onClick={() => toggleExpanded(id)}
+      >
+        <Icon name="angle-right" className={cn('transition-transform', open && 'rotate-90')} />
+      </IconButton>
+    </TableCell>
+  );
   if (error) return <>{error}</>;
   return (
     // O contêiner da tabela rola só na horizontal: vazia no modo cartão, ela fica sem altura e o cabeçalho reservado aos
@@ -319,6 +372,7 @@ export function Table<T>({
         {caption && <TableCaption className="sr-only">{caption}</TableCaption>}
         <TableHeader className={showCardSelection ? 'max-lg:block' : clippedHeader}>
           <TableRow className={showCardSelection ? 'max-lg:block max-lg:border-b-0!' : undefined}>
+            {expandable && expandAt === 'start' && expandHead}
             {selectable && (
               <TableHead
                 scope="col"
@@ -393,142 +447,154 @@ export function Table<T>({
                 className={cn(showCardSelection && clippedHeader, 'lg:w-px', rowMenu && 'w-12')}
               />
             )}
+            {expandable && expandAt === 'end' && expandHead}
           </TableRow>
         </TableHeader>
         <TableBody className={cardBody}>
           {loading
             ? Array.from({ length: 5 }, (_, i) => (
                 <TableRow key={i} className={cn('', cardRow)}>
-                  <TableCell
-                    colSpan={columns.length + (selectable ? 1 : 0) + (trailing ? 1 : 0)}
-                    className="max-lg:block"
-                  >
+                  <TableCell colSpan={span} className="max-lg:block">
                     <Skeleton className="h-3.5 w-full" />
                   </TableCell>
                 </TableRow>
               ))
             : rows.map((r) => {
                 const id = rowKey(r);
+                const open = expandable && expanded.has(id);
                 return (
-                  <TableRow
-                    key={id}
-                    data-state={selection.has(id) ? 'selected' : undefined}
-                    data-muted={muted?.(r) || undefined}
-                    className={cn(
-                      'group/row',
-                      onRowClick && 'cursor-pointer',
-                      muted?.(r) && 'opacity-60',
-                      cardRow,
-                    )}
-                    tabIndex={onRowClick && !rowHref ? 0 : undefined}
-                    aria-label={onRowClick && rowLabel ? rowLabel(r) : undefined}
-                    onClick={
-                      onRowClick
-                        ? (e) => {
-                            if ((e.target as Element).closest(INTERACTIVE)) return;
-                            onRowClick(r);
-                          }
-                        : undefined
-                    }
-                    onKeyDown={
-                      onRowClick
-                        ? (e) => {
-                            if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-                              e.preventDefault();
+                  <Fragment key={id}>
+                    <TableRow
+                      data-state={selection.has(id) ? 'selected' : undefined}
+                      data-muted={muted?.(r) || undefined}
+                      className={cn(
+                        'group/row',
+                        onRowClick && 'cursor-pointer',
+                        muted?.(r) && 'opacity-60',
+                        cardRow,
+                      )}
+                      tabIndex={onRowClick && !rowHref ? 0 : undefined}
+                      aria-label={onRowClick && rowLabel ? rowLabel(r) : undefined}
+                      onClick={
+                        onRowClick
+                          ? (e) => {
+                              if ((e.target as Element).closest(INTERACTIVE)) return;
                               onRowClick(r);
                             }
-                          }
-                        : undefined
-                    }
-                  >
-                    {selectable && (
-                      <TableCell
-                        className={cn('w-10', cardCell, 'max-lg:w-auto')}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <Checkbox
-                          aria-label={`Selecionar ${getRowLabel ? getRowLabel(r) : id}`}
-                          checked={selection.has(id)}
-                          disabled={
-                            loading || selectingAllResults || (isRowSelectable && !isRowSelectable(r))
-                          }
-                          onCheckedChange={(checked) =>
-                            onSelectedChange?.(
-                              checked === true ? [...selected, id] : selected.filter((x) => x !== id),
-                            )
-                          }
-                        />
-                      </TableCell>
-                    )}
-                    {columns.map((c, i) => (
-                      <TableCell
-                        key={c.key}
-                        data-label={labels[i]}
-                        className={cn(
-                          'whitespace-normal',
-                          // Valores e números (alinhados à direita) nunca partem a linha: "R$ 1.234,56" fica inteiro.
-                          c.align === 'right' && 'text-right tabular-nums lg:whitespace-nowrap',
-                          cardCell,
-                          labels[i] && cardLabel,
-                          c.hideBelow && HIDE_BELOW[c.hideBelow],
-                        )}
-                      >
-                        {/* No modo cartão, o selo de situação longo (ex.: "Aguardando repasse da disputa") quebra dentro da
-                            célula em vez de passar da borda; o selo cresce em altura (badge.tsx). */}
-                        <div
+                          : undefined
+                      }
+                      onKeyDown={
+                        onRowClick
+                          ? (e) => {
+                              if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                                e.preventDefault();
+                                onRowClick(r);
+                              }
+                            }
+                          : undefined
+                      }
+                    >
+                      {expandable && expandAt === 'start' && expandCell(r, id, open)}
+                      {selectable && (
+                        <TableCell
+                          className={cn('w-10', cardCell, 'max-lg:w-auto')}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Checkbox
+                            aria-label={`Selecionar ${getRowLabel ? getRowLabel(r) : id}`}
+                            checked={selection.has(id)}
+                            disabled={
+                              loading || selectingAllResults || (isRowSelectable && !isRowSelectable(r))
+                            }
+                            onCheckedChange={(checked) =>
+                              onSelectedChange?.(
+                                checked === true ? [...selected, id] : selected.filter((x) => x !== id),
+                              )
+                            }
+                          />
+                        </TableCell>
+                      )}
+                      {columns.map((c, i) => (
+                        <TableCell
+                          key={c.key}
+                          data-label={labels[i]}
                           className={cn(
-                            'min-w-0 [overflow-wrap:anywhere] max-lg:flex-1 max-lg:[&_[data-slot=badge]]:max-w-full max-lg:[&_[data-slot=badge]]:whitespace-normal',
-                            c.align === 'right' && 'max-lg:text-right',
+                            'whitespace-normal',
+                            // Valores e números (alinhados à direita) nunca partem a linha: "R$ 1.234,56" fica inteiro.
+                            c.align === 'right' && 'text-right tabular-nums lg:whitespace-nowrap',
+                            cardCell,
+                            labels[i] && cardLabel,
+                            c.hideBelow && HIDE_BELOW[c.hideBelow],
                           )}
                         >
-                          {rowHref && (linkColumnKey ? c.key === linkColumnKey : i === 0) ? (
-                            renderRowLink ? (
-                              renderRowLink(r, c.render(r))
-                            ) : (
-                              <a
-                                data-slot="table-row-link"
-                                href={rowHref(r)}
-                                className="text-primary-text transition-colors hover:text-primary-text-hover"
-                              >
-                                {c.render(r)}
-                              </a>
-                            )
-                          ) : (
-                            c.render(r)
-                          )}
-                        </div>
-                      </TableCell>
-                    ))}
-                    {trailing && (
-                      <TableCell
-                        className={cn(
-                          'overflow-hidden lg:whitespace-nowrap',
-                          cardCell,
-                          'max-lg:justify-end',
-                          rowMenu && 'lg:w-12',
-                        )}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {actions ? (
+                          {/* No modo cartão, o selo de situação longo (ex.: "Aguardando repasse da disputa") quebra dentro da
+                            célula em vez de passar da borda; o selo cresce em altura (badge.tsx). */}
                           <div
-                            className={
-                              actionsVisibility === 'always'
-                                ? `list-actions flex justify-end gap-0 ${compactRowButtons}`
-                                : rowActions
-                            }
+                            className={cn(
+                              'min-w-0 [overflow-wrap:anywhere] max-lg:flex-1 max-lg:[&_[data-slot=badge]]:max-w-full max-lg:[&_[data-slot=badge]]:whitespace-normal',
+                              c.align === 'right' && 'max-lg:text-right',
+                            )}
                           >
-                            {actions(r)}
-                          </div>
-                        ) : (
-                          <div className={`list-actions flex justify-end ${compactRowButtons}`}>
-                            {rowMenu && (
-                              <RowMenu items={rowMenu(r)} label={rowMenuLabel ? rowMenuLabel(r) : 'Ações'} />
+                            {rowHref && (linkColumnKey ? c.key === linkColumnKey : i === 0) ? (
+                              renderRowLink ? (
+                                renderRowLink(r, c.render(r))
+                              ) : (
+                                <a
+                                  data-slot="table-row-link"
+                                  href={rowHref(r)}
+                                  className="text-primary-text transition-colors hover:text-primary-text-hover"
+                                >
+                                  {c.render(r)}
+                                </a>
+                              )
+                            ) : (
+                              c.render(r)
                             )}
                           </div>
-                        )}
-                      </TableCell>
+                        </TableCell>
+                      ))}
+                      {trailing && (
+                        <TableCell
+                          className={cn(
+                            'overflow-hidden lg:whitespace-nowrap',
+                            cardCell,
+                            'max-lg:justify-end',
+                            rowMenu && 'lg:w-12',
+                          )}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {actions ? (
+                            <div
+                              className={
+                                actionsVisibility === 'always'
+                                  ? `list-actions flex justify-end gap-0 ${compactRowButtons}`
+                                  : rowActions
+                              }
+                            >
+                              {actions(r)}
+                            </div>
+                          ) : (
+                            <div className={`list-actions flex justify-end ${compactRowButtons}`}>
+                              {rowMenu && (
+                                <RowMenu
+                                  items={rowMenu(r)}
+                                  label={rowMenuLabel ? rowMenuLabel(r) : 'Ações'}
+                                />
+                              )}
+                            </div>
+                          )}
+                        </TableCell>
+                      )}
+                      {expandable && expandAt === 'end' && expandCell(r, id, open)}
+                    </TableRow>
+                    {open && (
+                      <TableRow data-row-expanded className={cn('bg-muted/40 hover:bg-muted/40', cardRow)}>
+                        <TableCell colSpan={span} className="whitespace-normal max-lg:block">
+                          {renderExpanded!(r)}
+                        </TableCell>
+                      </TableRow>
                     )}
-                  </TableRow>
+                  </Fragment>
                 );
               })}
         </TableBody>

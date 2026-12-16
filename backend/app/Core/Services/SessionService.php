@@ -131,6 +131,19 @@ class SessionService
         }
     }
 
+    /**
+     * O cookie traz uma sessão de impersonação já encerrada. Quem encerrou ("Voltar ao painel") já trocou o cookie pela
+     * sessão do painel: uma requisição atrasada que ainda leva o cookie antigo não pode apagar o novo (`clear`), senão
+     * o Super Admin cai no login.
+     */
+    public function isEndedImpersonation(Request $req): bool
+    {
+        $id = $this->idFromRequest($req);
+        $s = $id ? Session::admin()->find($id, ['id', 'impersonatedBy', 'revokedAt']) : null;
+
+        return $s !== null && $s->impersonatedBy !== null && $s->revokedAt !== null;
+    }
+
     public function clear(): void
     {
         ResponseCookies::queue(Cookie::create(self::SESSION_COOKIE)->withValue('')->withExpires(1)->withPath('/'));

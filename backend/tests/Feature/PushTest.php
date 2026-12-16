@@ -8,7 +8,9 @@ use App\Core\Jobs\JobsService;
 use App\Core\Services\SessionService;
 use App\Models\Alert;
 use App\Models\Bill;
+use App\Models\Consultation;
 use App\Models\Contact;
+use App\Models\Document;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\PushDevice;
@@ -262,6 +264,34 @@ class PushTest extends TestCase
         $restricted = Alert::admin()->create(['tenantId' => $tenantA->id, 'userId' => $sup->id, 'category' => 'LAWSUIT', 'title' => 'Processo', 'link' => "/app/matters/{$matter->id}"]);
         $this->assertSame(0, $this->send($tenantA->id, $sup->id, [$restricted->id], ['matterId' => $matter->id])['sent']);
         $this->assertSame([], $fake->sent);
+    }
+
+    public function test_documento_e_atendimento_do_aviso_sao_reconferidos_no_envio(): void
+    {
+        $fake = $this->apns();
+        ['user' => $owner, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['client' => $supClient, 'user' => $sup] = $this->addMember($tenant->id, 'SUPERVISED_LAWYER');
+        $this->register($supClient);
+        $matter = Matter::admin()->create(['tenantId' => $tenant->id, 'type' => 'LAWSUIT', 'title' => 'Processo '.self::uid(), 'visibility' => 'PUBLIC', 'responsibleId' => $owner->id, 'createdById' => $owner->id]);
+        $doc = Document::admin()->create(['tenantId' => $tenant->id, 'kind' => 'LINK', 'description' => 'Procuração', 'url' => 'https://exemplo.com.br/doc', 'matterId' => $matter->id, 'responsibleId' => $sup->id, 'createdById' => $owner->id]);
+        $consultation = Consultation::admin()->create(['tenantId' => $tenant->id, 'subject' => 'Inventário', 'matterId' => $matter->id, 'responsibleId' => $sup->id, 'createdById' => $owner->id]);
+
+        // O aviso leva o documento e o atendimento até o job do push.
+        $spy = $this->pushSpy();
+        app(AlertsService::class)->notify($sup->id, ['tenantId' => $tenant->id, 'category' => 'CUSTOMER_PORTAL', 'prefKey' => 'clientViewed', 'title' => 'Baixou', 'documentId' => $doc->id]);
+        app(AlertsService::class)->notify($sup->id, ['tenantId' => $tenant->id, 'category' => 'OTHER', 'prefKey' => 'consultationWaiting', 'title' => 'Aguardando', 'consultationId' => $consultation->id]);
+        $this->assertSame([['prefKey' => 'clientViewed', 'activityId' => null, 'documentId' => $doc->id], ['prefKey' => 'consultationWaiting', 'activityId' => null, 'consultationId' => $consultation->id]], array_column($spy->calls, 'scope'));
+        $this->app->forgetInstance(PushService::class);
+
+        // O processo fica restrito depois de o aviso entrar na fila: nada sai para quem deixou de vê-lo.
+        Matter::admin()->where('id', $matter->id)->update(['visibility' => 'PRIVATE']);
+        $docAlert = Alert::admin()->where('userId', $sup->id)->where('title', 'Baixou')->value('id');
+        $waitAlert = Alert::admin()->where('userId', $sup->id)->where('title', 'Aguardando')->value('id');
+        $this->assertSame(0, $this->send($tenant->id, $sup->id, [$docAlert], ['prefKey' => 'clientViewed', 'documentId' => $doc->id])['sent']);
+        $this->assertSame(0, $this->send($tenant->id, $sup->id, [$waitAlert], ['prefKey' => 'consultationWaiting', 'consultationId' => $consultation->id])['sent']);
+        $this->assertSame([], $fake->sent);
+        Matter::admin()->where('id', $matter->id)->update(['visibility' => 'PUBLIC']);
+        $this->assertSame(1, $this->send($tenant->id, $sup->id, [$docAlert], ['prefKey' => 'clientViewed', 'documentId' => $doc->id])['sent']);
     }
 
     public function test_token_recusado_pelo_apns_sai_e_falha_temporaria_volta_a_fila(): void

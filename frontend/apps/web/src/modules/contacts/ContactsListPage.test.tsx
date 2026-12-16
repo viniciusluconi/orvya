@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -32,6 +32,7 @@ function setup(canEdit = true) {
             phones: [],
             emails: [],
             notificationsCount: 0,
+            tags: [{ id: 'vip', name: 'VIP', color: 'amber' }],
             canEdit,
             canDelete: canEdit,
           },
@@ -39,6 +40,42 @@ function setup(canEdit = true) {
         total: 1,
         totalAll: 1,
         nextCursor: null,
+      };
+    if (path === '/tags')
+      return [
+        { id: 'vip', name: 'VIP', color: 'amber', usage: { CONTACT: 1, MATTER: 0, CONSULTATION: 0 } },
+        { id: 'ind', name: 'Indicação', color: 'green', usage: { CONTACT: 0, MATTER: 0, CONSULTATION: 0 } },
+      ];
+    if (path === '/contacts/contact/peek')
+      return {
+        matters: { total: 0, active: 0, items: [] },
+        consultations: {
+          total: 1,
+          items: [
+            {
+              id: 'c1',
+              subject: 'Revisão de contrato',
+              waitingOn: 'CLIENT',
+              waitingSince: '2026-12-10T12:00:00Z',
+              lastNoteAt: null,
+            },
+          ],
+        },
+        charges: {
+          total: 1,
+          value: '150.00',
+          overdue: { total: 1, value: '150.00' },
+          items: [
+            {
+              id: 'e1',
+              description: 'Honorários',
+              value: '150.00',
+              dueDate: '2026-12-01',
+              overdue: true,
+              chargeUrl: null,
+            },
+          ],
+        },
       };
     throw new Error(`Requisição inesperada: ${path}`);
   }) as typeof api.get);
@@ -110,5 +147,59 @@ it('reúne os filtros num único botão, aplica-os juntos e mostra os aplicados 
   fireEvent.click(screen.getByRole('button', { name: /Remover.*Tipo: Cliente|Tipo: Cliente.*remover/i }));
   await waitFor(() => expect(screen.queryByText('Tipo: Cliente')).toBeNull());
   expect(screen.getByRole('button', { name: 'Filtrar (1)' })).toBeTruthy();
+  client.clear();
+});
+
+it('mostra as etiquetas, filtra por elas e etiqueta os selecionados em lote', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ updated: ['contact'], failed: [] });
+  const { client } = setup();
+  await screen.findByRole('checkbox', { name: 'Selecionar Maria' });
+  expect(screen.getByText('VIP')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Indicação' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+  await waitFor(() =>
+    expect(api.get).toHaveBeenCalledWith(
+      '/contacts',
+      expect.objectContaining({ tagIds: 'ind' }),
+      expect.anything(),
+    ),
+  );
+  expect(screen.getByText('Etiquetas: Indicação')).toBeTruthy();
+
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar Maria' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Etiquetar' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Etiquetar 1 contato' });
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: 'VIP' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Etiquetar' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/tags/apply', {
+      entity: 'CONTACT',
+      ids: ['contact'],
+      tagIds: ['vip'],
+      mode: 'ADD',
+    }),
+  );
+  client.clear();
+});
+
+it('a seta da linha abre o resumo do contato sem sair da lista', async () => {
+  const { client } = setup();
+  await screen.findByRole('checkbox', { name: 'Selecionar Maria' });
+  expect(api.get).not.toHaveBeenCalledWith('/contacts/contact/peek', undefined, expect.anything());
+  const arrow = screen.getByRole('button', { name: 'Resumo de Maria' });
+  fireEvent.click(arrow);
+  expect(arrow.getAttribute('aria-expanded')).toBe('true');
+  await screen.findByText('Nenhum processo.');
+  expect(screen.getByText('Honorários')).toBeTruthy();
+  expect(screen.getByText(/vencido$/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Revisão de contrato' }).getAttribute('href')).toBe(
+    '/app/consultations/c1',
+  );
+  expect(screen.getByText('Aguardando o cliente')).toBeTruthy();
+  expect(api.get).toHaveBeenCalledWith('/contacts/contact/peek', undefined, expect.anything());
+  fireEvent.click(arrow);
+  expect(screen.queryByText('Nenhum processo.')).toBeNull();
   client.clear();
 });

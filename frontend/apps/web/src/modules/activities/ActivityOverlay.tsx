@@ -68,6 +68,8 @@ import {
 import { ActivityDescriptionEditor, useActivityNotes } from './ActivityDescriptionEditor';
 import { ActivityResult, authorSignature } from './ActivityResult';
 import { ActivityReminderButton } from './ActivityReminderButton';
+import { DeadlineRunArrows, DeadlineRunPosition } from './DeadlineRunNav';
+import { deadlineRun, runPath, useDeadlineRun } from './deadlineRun';
 
 // Data, responsável e prioridade sem moldura nem fundo, alinhados ao rótulo; nos editáveis, o hover só escurece o texto
 // e a seta (do cinza para a cor do texto).
@@ -97,6 +99,16 @@ export default function ActivityOverlayHost() {
   });
   const id = new URLSearchParams(loc.search).get('activity');
   const close = () => {
+    // O X do painel no modo prazo sai do modo e volta para onde a fila começou. Atividade de fora da fila (a pessoa
+    // saiu dela pelo Voltar do navegador) fecha no lugar, e a fila esquecida termina.
+    const current = deadlineRun.get();
+    if (current) {
+      deadlineRun.set(null);
+      if (current.items.some((item) => item.id === id)) {
+        navigate(current.returnTo, { replace: true });
+        return;
+      }
+    }
     const p = new URLSearchParams(loc.search);
     p.delete('activity');
     const q = p.toString();
@@ -109,6 +121,9 @@ export default function ActivityOverlayHost() {
 function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const navigate = useNavigate();
+  const runState = useDeadlineRun();
+  const runIndex = runState ? runState.items.findIndex((item) => item.id === id) : -1;
   const confirm = useConfirm();
   const requestClose = async () => {
     if (await draftRegistry.requestExit(confirm)) onClose();
@@ -129,7 +144,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
   const askCompletion = useCompletionPrompt();
   const askCancellation = useCancellationPrompt();
   const cancelCurrent = async (activity: ActivityDetail) => {
-    if (await askCancellation(activity)) onClose();
+    if (await askCancellation(activity)) closeOrAdvance();
   };
   // Um aviso por ação: "processando" → resultado (mensagens próprias para concluir, reabrir e cancelar).
   const run = useMutation({
@@ -148,8 +163,20 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
     run.mutate({
       fn: () => api.put(`/activities/${id}?scope=this`, body, { 'If-Match': String(q.data?.version ?? '') }),
     });
+  // No modo prazo, reagendar pela data do painel é o "Reprogramar": grava e passa à próxima.
   const reschedule = (day: string, startTime?: string) =>
-    run.mutate({ fn: () => rescheduleActivity(id, day, startTime), loading: 'Reagendando atividade…' });
+    void run
+      .mutateAsync({
+        fn: () => rescheduleActivity(id, day, startTime),
+        loading: 'Reagendando atividade…',
+        done: runIndex >= 0 ? 'Atividade reprogramada.' : undefined,
+      })
+      .then(
+        () => {
+          if (runIndex >= 0) advance();
+        },
+        () => undefined,
+      );
   const reopen = (activityId: string) =>
     run.mutate({
       fn: () => api.post(`/activities/${activityId}/reopen`),
@@ -166,6 +193,29 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
       { onSuccess },
     );
 
+  // Modo prazo: concluir, reagendar, cancelar ou excluir avançam; na última, a fila termina e o painel fecha.
+  const goTo = (index: number) => {
+    if (!runState) return;
+    const next = { ...runState, index };
+    deadlineRun.set(next);
+    navigate(runPath(next, index), { replace: true });
+  };
+  const exitRun = () => {
+    const returnTo = runState?.returnTo;
+    deadlineRun.set(null);
+    if (returnTo) navigate(returnTo, { replace: true });
+    else onClose();
+  };
+  const advance = () => {
+    if (!runState) return;
+    if (runIndex < runState.items.length - 1) return goTo(runIndex + 1);
+    toast.success(
+      `Pronto: você passou pelas ${runState.items.length} atividades de ${runState.label.toLowerCase()}.`,
+    );
+    exitRun();
+  };
+  /** Fora do modo prazo, fecha o painel; dentro dele, passa à próxima. */
+  const closeOrAdvance = () => (runIndex >= 0 ? advance() : onClose());
   const remove = async () => {
     if (!a) return;
     const recurring = !!(a.recurrenceParentId || a.recurrenceRule);
@@ -185,7 +235,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
         id: toastId,
       });
       refresh();
-      onClose();
+      closeOrAdvance();
     } catch (e) {
       toast.error(errorMessage(e), { id: toastId });
     }
@@ -372,8 +422,8 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
         if (await confirm(reopenConfirm(a))) reopen(a.id);
         return;
       }
-      const input = await askCompletion(a, (input) => complete(a.id, input), onClose);
-      if (input) onClose();
+      const input = await askCompletion(a, (input) => complete(a.id, input), closeOrAdvance);
+      if (input) closeOrAdvance();
     };
     return (
       <div
@@ -429,19 +479,31 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
     );
   };
 
-  const headerActions = a ? <>{a.type !== 'RECORD' && <ActivityReminderButton activity={a} />}</> : undefined;
-  // Processo e atendimento ficam na lista de dados do modal (desde 29/11/2026); no cabeçalho, só a recorrência.
-  const headerExtra = a?.recurrenceRule ? (
-    <div className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground">
-      <span className="flex items-center gap-2">
-        <Icon
-          name="repeat"
-          size="xs"
-          aria-label={RECURRENCE_LABEL[a.recurrenceRule as keyof typeof RECURRENCE_LABEL]}
-        />
-      </span>
-    </div>
-  ) : undefined;
+  const inRun = runState !== null && runIndex >= 0;
+  const headerActions =
+    a || inRun ? (
+      <>
+        {inRun && <DeadlineRunArrows run={runState} index={runIndex} disabled={run.isPending} onGo={goTo} />}
+        {a && a.type !== 'RECORD' && <ActivityReminderButton activity={a} />}
+      </>
+    ) : undefined;
+  // Processo e atendimento ficam na lista de dados do modal (desde 29/11/2026); no cabeçalho, a recorrência e, no
+  // modo prazo, a posição na fila.
+  const headerExtra =
+    a?.recurrenceRule || inRun ? (
+      <div className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground">
+        {inRun && <DeadlineRunPosition run={runState} index={runIndex} />}
+        {a?.recurrenceRule && (
+          <span className="flex items-center gap-2">
+            <Icon
+              name="repeat"
+              size="xs"
+              aria-label={RECURRENCE_LABEL[a.recurrenceRule as keyof typeof RECURRENCE_LABEL]}
+            />
+          </span>
+        )}
+      </div>
+    ) : undefined;
 
   const accent = a ? TYPE_COLOR[a.type] : 'var(--primary)';
   return (

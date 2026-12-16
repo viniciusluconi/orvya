@@ -369,6 +369,8 @@ model Tenant {
   purgedAt           DateTime?
   logoKey            String?
   deadlineRecessSuspension Boolean          @default(true)
+  /// Dias "Aguardando o cliente" no atendimento até avisar o responsável.
+  consultationWaitDays Int                @default(3)
   /// Razão social, cidade das peças e o perfil jurídico (signatários, assinatura, preposto e conta para alvará) que a base jurídica do Captain usa.
   legalName          String?
   piecesCity         String?
@@ -856,6 +858,8 @@ model Contact {
   createdAt         DateTime              @default(now())
   updatedAt         DateTime              @updatedAt
   deletedAt         DateTime?
+  /// Etiquetas do escritório (Tag.id), aplicadas na ficha, na lista ou em lote.
+  tagIds            String[]  @default([])
   parties           MatterParty[]
   notifications     ContactNotification[]
   honoraries        Honorary[]
@@ -879,6 +883,19 @@ model ContactNotification {
   contact    Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, contactId])
+}
+
+/// Etiquetas do escritório (nome e cor), aplicadas a contatos, processos e atendimentos (`tagIds`).
+model Tag {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  /// Chave da paleta (ex.: blue, green): a interface converte em cor.
+  color     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, name])
 }
 
 // ----------------------------------------------------------------------------
@@ -963,6 +980,8 @@ model Matter {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   deletedAt       DateTime?
+  /// Etiquetas do escritório (Tag.id), aplicadas na ficha, na lista ou em lote.
+  tagIds            String[]  @default([])
   folder          Folder?          @relation(fields: [folderId], references: [id], onDelete: SetNull)
   responsibleTeam Team?            @relation(fields: [responsibleTeamId], references: [id], onDelete: Restrict)
   parentMatter    Matter?          @relation("Apensos", fields: [parentMatterId], references: [id], onDelete: SetNull)
@@ -1077,6 +1096,13 @@ model Consultation {
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
   deletedAt     DateTime?
+  /// Etiquetas do escritório (Tag.id), aplicadas na ficha, na lista ou em lote.
+  tagIds            String[]  @default([])
+  /// De quem é a vez no atendimento ativo: CLIENT (aguardando o cliente), OFFICE (aguardando o escritório) ou nulo.
+  waitingOn     String?
+  waitingSince  DateTime?
+  /// Último aviso ao responsável por espera longa do cliente (um por período de espera).
+  waitingAlertedAt DateTime?
   matter        Matter?            @relation(fields: [matterId], references: [id], onDelete: SetNull)
   restrictedMatter Matter?         @relation("ConsultationRestriction", fields: [restrictedMatterId], references: [id], onDelete: Restrict)
   notes         ConsultationNote[]
@@ -1087,6 +1113,7 @@ model Consultation {
 
   @@index([tenantId, lastNoteAt, createdAt])
   @@index([tenantId, restrictedMatterId])
+  @@index([tenantId, waitingOn])
 }
 
 model ConsultationNote {
@@ -1304,6 +1331,8 @@ model Document {
   consultationId     String?
   contactId          String?
   shareWithClient    Boolean             @default(false)
+  /// Último download pelo Portal do Cliente.
+  clientDownloadedAt DateTime?
   responsibleId      String
   createdById        String
   createdAt          DateTime            @default(now())
@@ -1640,11 +1669,18 @@ model Alert {
   movementGroupKey String?
   movementIds      String[] @default([])
   handledMovementIds String[] @default([])
+  /// Aviso único por evento (ex.: boleto visualizado): o mesmo evento não gera outro aviso para o mesmo usuário.
+  dedupeKey        String?
+  /// Registro do aviso: a caixa de avisos esconde o aviso de quem deixou de ver a atividade, o documento ou o atendimento.
+  activityId       String?
+  documentId       String?
+  consultationId   String?
 
   @@index([tenantId, userId, readAt])
   @@index([tenantId, userId, createdAt, id], map: "Alert_tenant_user_created_idx")
   @@index([tenantId, userId, movementMatterId])
   @@unique([tenantId, userId, movementGroupKey])
+  @@unique([tenantId, userId, dedupeKey])
 }
 
 /// Feedback sobre as sugestões de audiência extraídas dos andamentos (docs/SUGESTOES_AUDIENCIA.md).
