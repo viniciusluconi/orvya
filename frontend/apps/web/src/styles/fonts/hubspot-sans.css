@@ -1,0 +1,20 @@
+/* HubSpot Sans 2.000 (KH Type para a HubSpot, Inc.), usada com licença do dono, hospedada no Orvya: a letra do texto
+ * e dos títulos do app, do Super Admin e do chat do Captain desde 16/12/2026, no lugar da Inter e da Plus Jakarta Sans
+ * (que seguem como reserva). Só há dois pesos, Book (400) e Medium (500): as faixas abaixo fazem os pesos até 450 usarem
+ * o Book e os de 451 a 900 (títulos, negritos e cabeçalhos de tabela em 600) usarem o Medium, sem negrito sintético.
+ * Sem itálico: o navegador inclina o Book. A versão vai no nome do arquivo porque /assets/fonts é servido com cache
+ * imutável de um ano. */
+@font-face {
+  font-family: 'HubSpot Sans';
+  src: url('/assets/fonts/hubspot-sans/hubspot-sans-2.000-book.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 450;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'HubSpot Sans';
+  src: url('/assets/fonts/hubspot-sans/hubspot-sans-2.000-medium.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 451 900;
+  font-display: swap;
+}

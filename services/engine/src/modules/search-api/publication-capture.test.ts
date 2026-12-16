@@ -7,7 +7,7 @@ import type { PrismaService } from '../../core/prisma.service';
 import { Errors } from '../../core/errors';
 import { DjenPublicationProvider } from './djen.provider';
 import type { SearchApiService } from './search-api.service';
-import { PublicationCaptureService } from './publication-capture.service';
+import { PublicationCaptureService, captureSince } from './publication-capture.service';
 import { forEachCommunicationPage } from './engine/server/cnj/djen';
 
 vi.mock('./engine/server/operationLease', () => ({
@@ -86,4 +86,28 @@ it('abrangência por estado consulta os tribunais do estado e os superiores', as
   const courts = vi.mocked(forEachCommunicationPage).mock.calls.map(([parameters]) => (parameters as { siglaTribunal?: string }).siglaTribunal);
   // O STF não é consultado no DJEN; órgãos fora da lista do DJEN (MP) ficam de fora.
   expect(courts).toEqual(['TJSP', 'TRE-SP', 'STJ', 'TST', 'TSE', 'STM']);
+});
+
+it('OAB das boas-vindas: a primeira leitura pede ao DJEN os últimos 15 dias; as seguintes, os últimos 7', async () => {
+  const now = new Date('2026-12-16T15:00:00Z');
+  const activeFrom = new Date(now.getTime() - 15 * 86_400_000);
+  expect(captureSince({ lastSyncAt: null, activeFrom })).toEqual(activeFrom);
+  const lastSyncAt = new Date('2026-12-16T13:00:00Z');
+  expect(captureSince({ lastSyncAt, activeFrom })).toEqual(new Date(lastSyncAt.getTime() - 7 * 86_400_000));
+  // Nunca antes do início: logo depois da primeira leitura, a releitura de 7 dias fica dentro dos 15.
+  expect(captureSince({ lastSyncAt: new Date(activeFrom.getTime() + 86_400_000), activeFrom })).toEqual(activeFrom);
+
+  vi.useFakeTimers({ now, toFake: ['Date'] });
+  try {
+    vi.mocked(forEachCommunicationPage).mockImplementation(async () => {});
+    const provider = new DjenPublicationProvider({} as SearchApiService, {} as PrismaService);
+    await provider.fetchNew(
+      { id: 's', kind: 'DIARIO', name: 'Ana', oabNumber: '12345', oabUf: 'SP', scope: 'ALL', states: [], personKind: 'PF' },
+      captureSince({ lastSyncAt: null, activeFrom }),
+    );
+    const [parameters] = vi.mocked(forEachCommunicationPage).mock.calls[0];
+    expect(parameters).toMatchObject({ numeroOab: '12345', ufOab: 'SP', dataDisponibilizacaoInicio: '2026-12-01', dataDisponibilizacaoFim: '2026-12-16' });
+  } finally {
+    vi.useRealTimers();
+  }
 });

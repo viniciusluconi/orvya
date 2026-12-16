@@ -29,6 +29,7 @@ import { invalidateActivities, useTaskLists, type Activity, type Page } from '@/
 import { InviteColleaguesModal } from './InviteColleaguesModal';
 import { SavedViewTabs } from '@/modules/views/SavedViewTabs';
 import { WorkspaceOverview } from './WorkspaceOverview';
+import { QueuePanel, QueueShortcuts } from './TeamQueues';
 import { cn } from '@orvya/ui/lib/utils';
 import { listClass, rowClass, rowMainClass, rowMetaClass, titlePlainClass } from './classes';
 
@@ -51,6 +52,7 @@ export default function WorkspacePage() {
   const perms = usePerms();
   const navigate = useNavigate();
   const quickAdd = useQuickAdd();
+  const lists = useTaskLists();
   const qc = useQueryClient();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
@@ -59,6 +61,7 @@ export default function WorkspacePage() {
   // Abas "Meus" e "Sem responsável" das visões salvas.
   const mine = params.get('mine') === 'true';
   const unassigned = params.get('unassigned') === 'true';
+  const queue = lists.data?.find((l) => l.id === listId && l.isQueue) ?? null;
 
   const [showToday, setShowToday] = useState(true);
   const [showDone, setShowDone] = useState(false);
@@ -168,8 +171,13 @@ export default function WorkspacePage() {
           ) : listId ? (
             <TaskListTitle id={listId} />
           ) : (
-            !empty && open.length === 0 && <h2 className={listTitle}>Atividades de hoje</h2>
+            <>
+              {/* Filas da equipe de que a pessoa participa: atalhos com o que está sem responsável. */}
+              <QueueShortcuts />
+              {!empty && open.length === 0 && <h2 className={listTitle}>Atividades de hoje</h2>}
+            </>
           )}
+          {listId && !trash && queue && q.isSuccess && <QueuePanel list={queue} items={items} />}
           {empty && !trash ? (
             <EmptyState
               illustration="tasks"

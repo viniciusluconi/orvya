@@ -318,7 +318,7 @@ function WhyOab({ headingId }: { headingId?: string }) {
           </li>
           <li>
             <Check size="xs" aria-hidden />
-            As publicações do DJEN em seu nome passam a chegar no Orvya em até 48 horas.
+            As publicações do DJEN em seu nome chegam ao Orvya em poucas horas, já com as dos últimos 15 dias.
           </li>
           <li>
             <Check size="xs" aria-hidden />O monitoramento começa junto, dentro do limite do seu plano.
@@ -670,7 +670,7 @@ function DoneStep({ goal, oab }: { goal: SignupGoal | null; oab: Oab | null }) {
               a partir da OAB {oab.oabNumber}/{oab.oabUf}.
             </>
           )}{' '}
-          As publicações do DJEN em seu nome começam a chegar em até 48 horas, em Publicações.
+          As publicações do DJEN em seu nome, já com as dos últimos 15 dias, chegam em poucas horas, em Publicações.
         </p>
       ) : (
         monitored > 0 && (

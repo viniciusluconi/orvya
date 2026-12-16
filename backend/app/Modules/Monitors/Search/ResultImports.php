@@ -26,6 +26,7 @@ use App\Models\Movement;
 use App\Models\StakeholderRole;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Contacts\PartyDocuments;
 use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Matters\AutomaticMovements;
 use App\Modules\Matters\CourtDataProvider;
@@ -264,8 +265,28 @@ class ResultImports
             if ($name === '') {
                 continue;
             }
-            $contact = Contact::query()->where('tenantId', $tenantId)->where('name', 'ilike', Db::likeEscape($name))->whereNull('deletedAt')->orderBy('id')->first()
-                ?? Contact::query()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => $name, 'createdById' => $userId]);
+            // Com o CPF/CNPJ do tribunal (Projudi e eproc do TJPR com a conta): o contato que já tem o documento; senão
+            // o de mesmo nome, que recebe o documento se não tiver nenhum (com outro documento, é homônimo: contato novo).
+            $document = PartyDocuments::of($party);
+            $contact = $document ? PartyDocuments::contactWith($tenantId, $document) : null;
+            if (! $contact) {
+                $named = Contact::query()->where('tenantId', $tenantId)->where('name', 'ilike', Db::likeEscape($name))->whereNull('deletedAt')->orderBy('id')->first();
+                if ($named && $document) {
+                    $documents = is_array($named->documents) ? $named->documents : [];
+                    if (Js::truthy($documents['cpf'] ?? null) || Js::truthy($documents['cnpj'] ?? null)) {
+                        $named = null;
+                    } else {
+                        PartyDocuments::fill($named, $document);
+                    }
+                }
+                $contact = $named ?? Contact::query()->create([
+                    'tenantId' => $tenantId,
+                    'kind' => $document && $document[0] === 'cnpj' ? 'COMPANY' : 'PERSON',
+                    'name' => $name,
+                    ...($document ? ['documents' => [$document[0] => $document[1]]] : []),
+                    'createdById' => $userId,
+                ]);
+            }
             $ofOffice = static fn ($q) => $q->whereNull('tenantId')->orWhere('tenantId', $tenantId);
             $pole = ($party['pole'] ?? null) === 'THIRD' ? null : ($party['pole'] ?? null);
             $role = Js::truthy($party['role'] ?? null) ? StakeholderRole::query()->where('name', 'ilike', Db::likeEscape($party['role']))->where($ofOffice)->first() : null;

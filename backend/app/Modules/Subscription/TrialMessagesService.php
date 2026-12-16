@@ -66,7 +66,7 @@ class TrialMessagesService
                 $this->lifecycle->notifyTenantAdmins(
                     $t->id, 'trial-oab', 'Falta um passo para seus processos e publicações chegarem — Orvya', 'Informe a sua OAB',
                     '<p>Seu escritório já está no Orvya, mas ainda falta a OAB.</p>'
-                    .'<p>Com o número e a UF da OAB, o Orvya encontra e cadastra os seus processos e passa a acompanhar as publicações do DJEN em seu nome. Leva menos de um minuto, e as publicações começam a chegar em até 48 horas.</p>'
+                    .'<p>Com o número e a UF da OAB, o Orvya encontra e cadastra os seus processos e passa a acompanhar as publicações do DJEN em seu nome. Leva menos de um minuto, e as publicações chegam em poucas horas, já com as dos últimos 15 dias.</p>'
                     .'<p>Prefere ajuda? Responda este e-mail ou escreva para suporte@orvya.net e fazemos a configuração com você.</p>',
                     ['label' => 'Informar a OAB', 'url' => $this->appUrl('/boas-vindas')],
                 );
