@@ -179,6 +179,12 @@ class AlertsService
                     if (Js::truthy($input['dedupeKey'] ?? null)) {
                         $data['dedupeKey'] = mb_substr((string) $input['dedupeKey'], 0, 300);
                     }
+                    // A caixa de avisos reconfere o registro na leitura: quem deixa de vê-lo deixa de ver o aviso.
+                    foreach (AlertsInboxService::SCOPES as $column => $_) {
+                        if (Js::truthy($input[$column] ?? null)) {
+                            $data[$column] = (string) $input[$column];
+                        }
+                    }
                     $grouped = $input['category'] === 'MOVEMENT' && ! empty($input['movement'])
                         ? $this->movementNotification($userId, $tenantId, $input['movement'], $data, $connection)
                         : null;

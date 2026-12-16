@@ -1643,6 +1643,10 @@ model Alert {
   handledMovementIds String[] @default([])
   /// Aviso único por evento (ex.: boleto visualizado): o mesmo evento não gera outro aviso para o mesmo usuário.
   dedupeKey        String?
+  /// Registro do aviso: a caixa de avisos esconde o aviso de quem deixou de ver a atividade, o documento ou o atendimento.
+  activityId       String?
+  documentId       String?
+  consultationId   String?
 
   @@index([tenantId, userId, readAt])
   @@index([tenantId, userId, createdAt, id], map: "Alert_tenant_user_created_idx")
