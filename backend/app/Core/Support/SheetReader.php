@@ -97,7 +97,8 @@ final class SheetReader
      */
     public static function toCsv(array $header, array $rows): string
     {
-        $line = static fn (array $cells) => implode(';', array_map(static fn ($c) => preg_match('/[;"\r\n]/', (string) $c) ? '"'.str_replace('"', '""', (string) $c).'"' : (string) $c, $cells));
+        // Vírgula também vai entre aspas: o separador volta a ser reconhecido como `;` na reimportação.
+        $line = static fn (array $cells) => implode(';', array_map(static fn ($c) => preg_match('/[;,"\r\n]/', (string) $c) ? '"'.str_replace('"', '""', (string) $c).'"' : (string) $c, $cells));
 
         return implode("\n", [$line($header), ...array_map($line, $rows)])."\n";
     }
@@ -217,9 +218,26 @@ final class SheetReader
             return [];
         }
         $first = $records[0]['value'];
-        $sep = substr_count($first, ';') > substr_count($first, ',') ? ';' : ',';
+        // Conta só o que está fora das aspas ("Nome, completo" não é separador); no empate, `;` (o padrão no Brasil).
+        $sep = self::countOutsideQuotes($first, ',') > self::countOutsideQuotes($first, ';') ? ',' : ';';
 
         return array_map(static fn ($r) => ['line' => $r['line'], 'cells' => self::split($r['value'], $sep)], $records);
+    }
+
+    private static function countOutsideQuotes(string $line, string $char): int
+    {
+        $count = 0;
+        $inQuotes = false;
+        $n = strlen($line);
+        for ($i = 0; $i < $n; $i++) {
+            if ($line[$i] === '"') {
+                $inQuotes = ! $inQuotes;
+            } elseif (! $inQuotes && $line[$i] === $char) {
+                $count++;
+            }
+        }
+
+        return $count;
     }
 
     /** @return list<string> */

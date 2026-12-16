@@ -50,6 +50,24 @@ class SpreadsheetImportTest extends TestCase
         $t['client']->upload('/contacts/import', 'file', "nome;tipo;cliente\nCarla;PF;sim\n", 'contatos.csv')->assertOk()->assertJsonPath('created', 1);
     }
 
+    public function test_linhas_rejeitadas_de_csv_com_virgula_no_cabecalho_voltam_e_reimportam(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $mapping = ['mapping' => json_encode(['name' => 0, 'email' => 1])];
+        // CSV com vírgula, e uma vírgula dentro do nome da coluna.
+        $csv = "\"Nome, completo\",Email\nAna Souza,ana@exemplo.test\n,sem-nome@exemplo.test\n";
+        $res = $t['client']->upload('/contacts/import', 'file', $csv, 'contatos.csv', $mapping)->assertOk();
+        $this->assertSame(1, $res->json('created'));
+        $rejected = $res->json('rejectedCsv');
+        $this->assertSame("\"Nome, completo\";Email\n;sem-nome@exemplo.test\n", $rejected);
+
+        // A pessoa corrige a linha no CSV devolvido e reenvia com o mesmo mapeamento: nome e e-mail em colunas separadas.
+        $fixed = "\"Nome, completo\";Email\nBeto Lima;beto@exemplo.test\n";
+        $t['client']->upload('/contacts/import', 'file', $fixed, 'contatos-rejeitados.csv', $mapping)->assertOk()->assertJsonPath('created', 1);
+        $beto = Contact::admin()->where('tenantId', $t['tenant']->id)->where('name', 'Beto Lima')->firstOrFail();
+        $this->assertSame('beto@exemplo.test', $beto->emails[0]['address'] ?? null);
+    }
+
     public function test_planilhas_modelo_para_baixar(): void
     {
         $t = $this->createTenantWithOwner();
