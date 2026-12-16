@@ -377,6 +377,7 @@ export default function ContactsListPage() {
           onRowClick={(r) => navigate(`/app/contacts/${r.id}/data`)}
           renderExpanded={(r) => <ContactPeek id={r.id} />}
           expandLabel={(r) => `Resumo de ${r.name}`}
+          expandAt="end"
           columns={[
             {
               key: 'kind',

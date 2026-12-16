@@ -139,6 +139,8 @@ export interface TableProps<T> {
   renderExpanded?: (row: T) => ReactNode;
   /** Nome acessível da seta (ex.: "Resumo de Ação de cobrança"). */
   expandLabel?: (row: T) => string;
+  /** Onde fica a seta: no início da linha (padrão) ou no fim, à direita. */
+  expandAt?: 'start' | 'end';
 }
 
 /** Menu ⋮ das linhas e dos cabeçalhos de detalhe: some quando nenhum item está disponível. */
@@ -254,6 +256,7 @@ export function Table<T>({
   refreshing,
   renderExpanded,
   expandLabel,
+  expandAt = 'start',
 }: TableProps<T>) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const toggleExpanded = (id: string) =>
@@ -272,6 +275,37 @@ export function Table<T>({
   const trailing = !!actions || !!rowMenu;
   const span = columns.length + (selectable ? 1 : 0) + (trailing ? 1 : 0) + (expandable ? 1 : 0);
   const showCardSelection = selectable && !loading && rows.length > 0;
+  const atEnd = expandAt === 'end';
+  const expandHead = (
+    <TableHead
+      scope="col"
+      aria-label="Detalhes"
+      className={cn('w-9', atEnd && 'w-12', showCardSelection && clippedHeader)}
+    />
+  );
+  const expandCell = (r: T, id: string, open: boolean) => (
+    <TableCell
+      className={cn(
+        'w-9',
+        atEnd ? 'w-12 text-right' : 'pr-0',
+        cardCell,
+        'max-lg:w-auto',
+        atEnd && 'max-lg:justify-end',
+      )}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <IconButton
+        label={expandLabel ? expandLabel(r) : 'Ver detalhes'}
+        variant="ghost"
+        size="icon-xs"
+        aria-expanded={open}
+        data-row-expand
+        onClick={() => toggleExpanded(id)}
+      >
+        <Icon name="angle-right" className={cn('transition-transform', open && 'rotate-90')} />
+      </IconButton>
+    </TableCell>
+  );
   if (error) return <>{error}</>;
   return (
     // O contêiner da tabela rola só na horizontal: vazia no modo cartão, ela fica sem altura e o cabeçalho reservado aos
@@ -338,13 +372,7 @@ export function Table<T>({
         {caption && <TableCaption className="sr-only">{caption}</TableCaption>}
         <TableHeader className={showCardSelection ? 'max-lg:block' : clippedHeader}>
           <TableRow className={showCardSelection ? 'max-lg:block max-lg:border-b-0!' : undefined}>
-            {expandable && (
-              <TableHead
-                scope="col"
-                aria-label="Detalhes"
-                className={cn('w-9', showCardSelection && clippedHeader)}
-              />
-            )}
+            {expandable && expandAt === 'start' && expandHead}
             {selectable && (
               <TableHead
                 scope="col"
@@ -419,6 +447,7 @@ export function Table<T>({
                 className={cn(showCardSelection && clippedHeader, 'lg:w-px', rowMenu && 'w-12')}
               />
             )}
+            {expandable && expandAt === 'end' && expandHead}
           </TableRow>
         </TableHeader>
         <TableBody className={cardBody}>
@@ -465,26 +494,7 @@ export function Table<T>({
                           : undefined
                       }
                     >
-                      {expandable && (
-                        <TableCell
-                          className={cn('w-9 pr-0', cardCell, 'max-lg:w-auto')}
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <IconButton
-                            label={expandLabel ? expandLabel(r) : 'Ver detalhes'}
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-expanded={open}
-                            data-row-expand
-                            onClick={() => toggleExpanded(id)}
-                          >
-                            <Icon
-                              name="angle-right"
-                              className={cn('transition-transform', open && 'rotate-90')}
-                            />
-                          </IconButton>
-                        </TableCell>
-                      )}
+                      {expandable && expandAt === 'start' && expandCell(r, id, open)}
                       {selectable && (
                         <TableCell
                           className={cn('w-10', cardCell, 'max-lg:w-auto')}
@@ -575,6 +585,7 @@ export function Table<T>({
                           )}
                         </TableCell>
                       )}
+                      {expandable && expandAt === 'end' && expandCell(r, id, open)}
                     </TableRow>
                     {open && (
                       <TableRow data-row-expanded className={cn('bg-muted/40 hover:bg-muted/40', cardRow)}>
