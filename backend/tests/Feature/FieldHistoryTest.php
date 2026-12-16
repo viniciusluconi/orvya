@@ -64,6 +64,27 @@ class FieldHistoryTest extends TestCase
         $c->post("/history/CONTACT/$id/restore", ['auditId' => 'nao-existe', 'field' => 'name'])->assertStatus(404);
     }
 
+    public function test_passaporte_fica_no_historico_e_valor_ocultado_nao_volta(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $c = $t['client'];
+        $id = $c->post('/contacts', ['name' => 'Ana Souza', 'kind' => 'PERSON', 'documents' => ['passport' => ['number' => 'AB123456', 'issuer' => 'PF']]])->assertStatus(201)->json('id');
+        $c->put("/contacts/$id", ['name' => 'Ana Souza', 'kind' => 'PERSON', 'documents' => ['passport' => ['number' => 'CD987654', 'issuer' => 'PF']]])->assertOk();
+
+        $change = collect($this->history($t, 'CONTACT', $id))->firstWhere('field', 'documents');
+        $this->assertNotNull($change);
+        $c->post("/history/CONTACT/$id/restore", ['auditId' => $change['auditId'], 'field' => 'documents'])->assertOk();
+        $this->assertSame('AB123456', Contact::admin()->findOrFail($id)->documents['passport']['number']);
+
+        // Registro antigo, de quando o passaporte saía ocultado: não grava o marcador no lugar do documento.
+        $old = AuditLog::admin()->create(['tenantId' => $t['tenant']->id, 'actorId' => $t['user']->id, 'action' => 'contact.update', 'entity' => 'Contact', 'entityId' => $id,
+            'before' => ['documents' => ['passport' => '[REDACTED]']], 'after' => ['documents' => ['passport' => '[REDACTED]']]]);
+        $c->post("/history/CONTACT/$id/restore", ['auditId' => $old->id, 'field' => 'documents'])->assertStatus(422)->assertJsonPath('error.code', 'HISTORY_REDACTED');
+        $this->assertSame('AB123456', Contact::admin()->findOrFail($id)->documents['passport']['number']);
+        // Senha continua fora do log.
+        $this->assertSame(['password' => '[REDACTED]', 'passport' => ['number' => 'X']], AuditService::redact(['password' => 'segredo', 'passport' => ['number' => 'X']]));
+    }
+
     public function test_origem_captain_importacao_monitoramento_e_sistema(): void
     {
         $t = $this->createTenantWithOwner();

@@ -11,7 +11,8 @@ use Illuminate\Support\Carbon;
 /** Trilha de auditoria. Em transação de escritório, informe a conexão 'pgsql' para gravar no mesmo commit. */
 class AuditService
 {
-    private const SECRET_KEYS = '/pass(word)?|secret|token|apiKey|key(Enc)?$|hash/i';
+    // `pass(?!port)`: senha some do log, mas o passaporte do contato (documentos) fica, para o histórico poder restaurá-lo.
+    private const SECRET_KEYS = '/pass(?!port)(word)?|secret|token|apiKey|key(Enc)?$|hash/i';
 
     /** Origens da alteração, para o histórico de cada campo. */
     public const SOURCES = ['PERSON', 'CAPTAIN', 'MONITOR', 'IMPORT', 'SYSTEM'];

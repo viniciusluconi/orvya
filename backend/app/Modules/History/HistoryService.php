@@ -300,6 +300,10 @@ class HistoryService
             throw Errors::notFound('Alteração não encontrada no histórico.');
         }
         $value = $before[$field];
+        if (self::redacted($value)) {
+            // Registro antigo com parte ocultada no log: restaurar gravaria o marcador no lugar do dado.
+            throw Errors::rule('HISTORY_REDACTED', 'Esta alteração não guardou o valor completo. Edite a ficha.');
+        }
         $current = FieldHistory::snapshot($model, $record)[$field];
         if (FieldHistory::same(FieldHistory::normalize($value), $current, $field)) {
             throw Errors::rule('HISTORY_SAME_VALUE', 'O campo já está com esse valor.');
@@ -343,5 +347,20 @@ class HistoryService
         ]);
 
         return $this->list($entity, $id, $field);
+    }
+
+    private static function redacted(mixed $value): bool
+    {
+        if (is_array($value)) {
+            foreach ($value as $item) {
+                if (self::redacted($item)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        return $value === '[REDACTED]';
     }
 }
