@@ -14,6 +14,7 @@ use App\Models\FinancialEntry;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\StakeholderRole;
+use App\Models\Team;
 use App\Modules\Captain\Office\OfficeWrites;
 use App\Modules\Tenants\TenantProvisioningService;
 use Illuminate\Support\Carbon;
@@ -151,5 +152,45 @@ class FieldHistoryTest extends TestCase
         $intern['client']->get('/history/ENTRY/qualquer')->assertStatus(403);
         // Entidade desconhecida.
         $t['client']->get("/history/OUTRA/{$contact->id}")->assertStatus(422);
+    }
+
+    public function test_responsavel_volta_em_par_encerrar_aparece_e_lancamento_respeita_cobranca_e_sigilo(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        $team = Team::admin()->create(['tenantId' => $tenantId, 'name' => 'Cível']);
+        $m = Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'CASE', 'title' => 'Inventário', 'responsibleId' => $u, 'createdById' => $u, 'visibility' => 'PUBLIC']);
+        // Pessoa → equipe (como a ficha grava: uma ou outra) e restaurar a pessoa traz o par inteiro de volta.
+        Matter::admin()->where('id', $m->id)->update(['responsibleId' => null, 'responsibleTeamId' => $team->id]);
+        Ctx::runAsTenant($tenantId, static fn () => app(AuditService::class)->log(['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $m->id, 'before' => ['responsibleId' => $u, 'responsibleTeamId' => null], 'after' => ['responsibleId' => null, 'responsibleTeamId' => $team->id]]), ['userId' => $u]);
+        $change = collect($this->history($t, 'MATTER', $m->id))->firstWhere('field', 'responsibleId');
+        $t['client']->post("/history/MATTER/{$m->id}/restore", ['auditId' => $change['auditId'], 'field' => 'responsibleId'])->assertOk();
+        $this->assertSame([$u, null], [Matter::admin()->find($m->id)->responsibleId, Matter::admin()->find($m->id)->responsibleTeamId]);
+
+        // Encerrar pela ficha também muda a situação no histórico.
+        $t['client']->post("/matters/{$m->id}/close")->assertSuccessful();
+        $status = collect($this->history($t, 'MATTER', $m->id))->firstWhere('field', 'status');
+        $this->assertSame(['Ativo', 'Encerrado', false], [$status['beforeText'], $status['afterText'], $status['restorable']]);
+
+        // Lançamento: processo privado aparece sem o nome para quem não o vê; contato com cobrança ativa não volta.
+        Db::adminTx(static fn () => app(TenantProvisioningService::class)->provision($tenantId, $u));
+        $finance = $this->addMember($tenantId, 'COLLABORATOR', ['canAccessFinancial' => true]);
+        $private = Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'CASE', 'title' => 'Acordo sigiloso', 'responsibleId' => $u, 'createdById' => $u, 'visibility' => 'PRIVATE']);
+        $old = $this->contact($t, 'Cliente antigo');
+        $new = $this->contact($t, 'Cliente novo');
+        $entry = FinancialEntry::admin()->create([
+            'tenantId' => $tenantId, 'direction' => 'IN', 'kind' => 'STANDALONE', 'dueDate' => Carbon::parse('2026-12-30'), 'description' => 'Honorários', 'value' => '100.00',
+            'categoryId' => FinancialCategory::admin()->where('tenantId', $tenantId)->where('allowsEntries', true)->value('id'),
+            'accountId' => FinancialAccount::admin()->where('tenantId', $tenantId)->value('id'), 'counterpartId' => $new->id, 'createdById' => $u,
+            'chargeExternalId' => 'pay_1', 'chargeStatus' => 'PENDING',
+        ]);
+        Ctx::runAsTenant($tenantId, static fn () => app(AuditService::class)->log(['action' => 'financial.entry.update', 'entity' => 'FinancialEntry', 'entityId' => $entry->id, 'before' => ['matterId' => $private->id, 'counterpartId' => $old->id], 'after' => ['matterId' => null, 'counterpartId' => $new->id]]), ['userId' => $u]);
+        $items = collect($finance['client']->get("/history/ENTRY/{$entry->id}")->assertOk()->json())->keyBy('field');
+        $this->assertSame('Processo restrito', $items['matterId']['beforeText']);
+        $this->assertSame('Acordo sigiloso', collect($this->history($t, 'ENTRY', $entry->id))->firstWhere('field', 'matterId')['beforeText']);
+        $this->assertFalse($items['counterpartId']['restorable']);
+        $t['client']->post("/history/ENTRY/{$entry->id}/restore", ['auditId' => $items['counterpartId']['auditId'], 'field' => 'counterpartId'])->assertStatus(422);
+        $this->assertSame($new->id, FinancialEntry::admin()->find($entry->id)->counterpartId);
     }
 }
