@@ -28,6 +28,7 @@ import { ActivityList } from '@/modules/activities/ActivityList';
 import { invalidateActivities, useTaskLists, type Activity, type Page } from '@/modules/activities/api';
 import { InviteColleaguesModal } from './InviteColleaguesModal';
 import { WorkspaceOverview } from './WorkspaceOverview';
+import { QueuePanel, QueueShortcuts } from './TeamQueues';
 import { cn } from '@orvya/ui/lib/utils';
 import { listClass, rowClass, rowMainClass, rowMetaClass, titlePlainClass } from './classes';
 
@@ -47,11 +48,13 @@ export default function WorkspacePage() {
   const perms = usePerms();
   const navigate = useNavigate();
   const quickAdd = useQuickAdd();
+  const lists = useTaskLists();
   const qc = useQueryClient();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const listId = params.get('list') ?? '';
   const trash = params.get('trash') === '1';
+  const queue = lists.data?.find((l) => l.id === listId && l.isQueue) ?? null;
 
   const [showToday, setShowToday] = useState(true);
   const [showDone, setShowDone] = useState(false);
@@ -147,8 +150,13 @@ export default function WorkspacePage() {
           ) : listId ? (
             <TaskListTitle id={listId} />
           ) : (
-            !empty && open.length === 0 && <h2 className={listTitle}>Atividades de hoje</h2>
+            <>
+              {/* Filas da equipe de que a pessoa participa: atalhos com o que está sem responsável. */}
+              <QueueShortcuts />
+              {!empty && open.length === 0 && <h2 className={listTitle}>Atividades de hoje</h2>}
+            </>
           )}
+          {listId && !trash && queue && q.isSuccess && <QueuePanel list={queue} items={items} />}
           {empty && !trash ? (
             <EmptyState
               illustration="tasks"

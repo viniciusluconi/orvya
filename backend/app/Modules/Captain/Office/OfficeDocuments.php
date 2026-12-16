@@ -134,7 +134,8 @@ final class OfficeDocuments
         $warnings = [];
         $source = [];
         try {
-            if ($in['modeloId'] !== '' && trim($in['conteudo']) === '') {
+            $fromTemplate = $in['modeloId'] !== '' && trim($in['conteudo']) === '';
+            if ($fromTemplate) {
                 [$docx, $source] = $this->fromTemplate($in['modeloId'], $title, $matter, $contact, $in['valores'], $blank);
             } else {
                 if (trim($in['conteudo']) === '') {
@@ -152,7 +153,13 @@ final class OfficeDocuments
                 [$docx, $warnings, $source] = $this->piece($in['conteudo'], $matter, $contact);
             }
             $docx = CleanDocument::cleanDocx($docx, DocumentsService::officeName());
-            if (! $blank) {
+            if ($fromTemplate) {
+                // Modelo do escritório entregue como está: os campos que ele deixa para completar no Word não barram a
+                // geração; viram aviso para a pessoa conferir.
+                foreach ($blank ? [] : CleanDocument::problems(CleanDocument::docxText($docx)) as $p) {
+                    $warnings[] = 'Completar no Word ('.$p['motivo'].'): '.$p['trecho'];
+                }
+            } elseif (! $blank) {
                 CleanDocument::assertClean(CleanDocument::docxText($docx));
             }
             $name = self::fileBase($title);

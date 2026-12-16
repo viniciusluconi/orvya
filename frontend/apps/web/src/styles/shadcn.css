@@ -1,4 +1,4 @@
-/* Preset shadcn com a tipografia Inter e os ícones Lucide. */
+/* Preset shadcn com a tipografia HubSpot Sans e os ícones Lucide. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -6,6 +6,7 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@orvya/tokens/identity.css';
+@import './fonts/hubspot-sans.css';
 @import './fonts/inter.css';
 @import './fonts/plus-jakarta-sans.css';
 @import './fonts/source-serif-4.css';
@@ -527,8 +528,8 @@
   [role='heading'] {
     font-weight: 600;
   }
-  /* Letra dos títulos desde 10/12/2026: a Plus Jakarta Sans (--font-heading, token font-family-heading), no app e no
-     Super Admin; o resto do texto segue na Inter. Vale para os títulos em h1–h6 e para os títulos dos componentes
+  /* Letra dos títulos (--font-heading, token font-family-heading), no app e no Super Admin: a HubSpot Sans desde
+     16/12/2026, a mesma do texto (antes a Plus Jakarta Sans, desde 10/12/2026). Vale para os títulos em h1–h6 e para os títulos dos componentes
      (modais, painéis, cartões, cabeçalho da página, seções e estados vazios). Com :where, uma classe da tela ainda vence. */
   :where(
     h1,

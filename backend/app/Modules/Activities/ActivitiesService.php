@@ -674,6 +674,14 @@ class ActivitiesService
         if (! array_key_exists('description', $input) && Js::truthy($titleItem->defaultDescription)) {
             $input['description'] = $titleItem->defaultDescription;
         }
+        // Fila da equipe: a tarefa entra sem responsável, com a equipe da fila, até alguém pegar (TeamQueuesService).
+        if ($input['type'] === 'TASK' && Js::truthy($input['taskListId'] ?? null)) {
+            $queueTeam = TaskList::query()->where('id', $input['taskListId'])->value('teamId');
+            if ($queueTeam !== null) {
+                $input['responsibleId'] = null;
+                $input['responsibleTeamId'] = $queueTeam;
+            }
+        }
         $this->assertRefs($m, $input);
         $data = self::stampDescription($this->dataOf($input['type'], $input), null);
         /** @var Activity $created */

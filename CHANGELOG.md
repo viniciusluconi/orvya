@@ -1,5 +1,18 @@
 # Histórico de versões
 
+## [2.9.11] — 16/12/2026
+
+- Monitoramento do TJPR: o Projudi e o eproc com a conta voltam a ler as partes do processo (as páginas mudaram de formato), agora com o CPF/CNPJ completo
+- O CPF/CNPJ das partes vai para o contato do processo de mesmo nome que ainda não tem documento; nunca troca um documento cadastrado nem repete o mesmo em dois contatos
+- Na importação de processos, o contato é achado primeiro pelo documento e criado já com ele (CNPJ vira empresa)
+- Interface: HubSpot Sans no texto e nos títulos; menu lateral e botões no peso 400
+
+## [2.9.10] — 16/12/2026
+
+- Documentos: gerar a partir de um modelo do escritório não é mais barrado pelos campos que o modelo deixa para completar no Word ([informar], mov. XX, R$ 0,00 (zero))
+- A trava de documento limpo vale só para a peça escrita pelo Captain; com modelo do escritório, o Captain entrega e avisa o que completar
+- Sai a opção "Modelo em branco" do gerador de documentos, que deixou de ser necessária
+
 ## [2.9.9] — 15/12/2026
 
 - Avisos ao cliente: a aba Notificações do contato passa a enviar os e-mails cadastrados (andamentos dos processos, audiências agendadas e faturas emitidas), uma vez por dia às 7h30, só quando há novidade

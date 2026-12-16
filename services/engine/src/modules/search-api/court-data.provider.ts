@@ -209,7 +209,12 @@ export class RealCourtDataProvider implements CourtDataProvider {
   }
   private mapPublic(p: PublicProcess, collectedAt = new Date()): CourtLawsuit {
     const parties = mergeCourtParties(
-      p.parties.map((p) => ({ name: p.name, role: p.role ?? POLE_ROLE[p.pole], pole: p.pole })),
+      p.parties.map((p) => ({
+        name: p.name,
+        role: p.role ?? POLE_ROLE[p.pole],
+        pole: p.pole,
+        ...(p.document ? { document: p.document } : {}),
+      })),
     );
     return {
       cnjNumber: p.digits,
