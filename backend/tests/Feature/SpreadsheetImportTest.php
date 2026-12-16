@@ -112,6 +112,10 @@ class SpreadsheetImportTest extends TestCase
         $t['client']->upload('/contacts/import/preview', 'file', $big, 'grande.xlsx')->assertStatus(422)
             ->assertJsonPath('error.details.fieldErrors.0.message', 'Importe no máximo 5.000 registros por vez.');
 
+        // 5.000 registros, uma linha vazia e mais um: recusada, não importa só os primeiros calada.
+        $gap = SheetTemplate::build('xlsx', ['Nome', 'Documento'], [...array_map(static fn (int $i) => ["Pessoa $i", ''], range(1, 5000)), ['', ''], ['Depois da linha vazia', '']]);
+        $t['client']->upload('/contacts/import/preview', 'file', $gap, 'com-vazia.xlsx')->assertStatus(422);
+
         $wide = SheetTemplate::build('xlsx', array_map(static fn (int $c) => "Coluna $c", range(1, 70)), [array_map(static fn (int $c) => "v$c", range(1, 70))]);
         $preview = $t['client']->upload('/contacts/import/preview', 'file', $wide, 'larga.xlsx')->assertOk();
         $this->assertCount(SheetReader::MAX_COLUMNS, $preview->json('header'));

@@ -69,13 +69,16 @@ export function SpreadsheetImport({
   const failure = (e: unknown) =>
     e instanceof ApiError ? (e.fieldErrors.file ?? errorMessage(e)) : errorMessage(e);
 
+  // O arquivo da prévia: a importação envia este, mesmo que outro tenha sido escolhido enquanto a prévia carregava.
+  const [previewFile, setPreviewFile] = useState<File | null>(null);
   const read = useMutation({
-    mutationFn: () => {
+    mutationFn: (file: File) => {
       const f = new FormData();
-      f.append('file', files[0]);
+      f.append('file', file);
       return api.upload<Preview>(`${endpoint}/preview`, f);
     },
-    onSuccess: (p) => {
+    onSuccess: (p, file) => {
+      setPreviewFile(file);
       setPreview(p);
       setMapping(Object.fromEntries(fields.map((field) => [field.key, p.mapping[field.key] ?? ''])));
     },
@@ -87,7 +90,9 @@ export function SpreadsheetImport({
       const f = new FormData();
       f.append(
         'file',
-        result ? new File([rejected], `${noun.many}-rejeitados.csv`, { type: 'text/csv' }) : files[0],
+        result
+          ? new File([rejected], `${noun.many}-rejeitados.csv`, { type: 'text/csv' })
+          : (previewFile ?? files[0]),
       );
       const chosen = Object.fromEntries(Object.entries(mapping).filter(([, v]) => v !== ''));
       f.append('mapping', JSON.stringify(chosen));
@@ -177,7 +182,11 @@ export function SpreadsheetImport({
             <Button variant="cancel" onClick={requestClose}>
               Cancelar
             </Button>
-            <Button disabled={!files.length} loading={read.isPending} onClick={() => read.mutate()}>
+            <Button
+              disabled={!files.length}
+              loading={read.isPending}
+              onClick={() => files[0] && read.mutate(files[0])}
+            >
               Continuar
             </Button>
           </>

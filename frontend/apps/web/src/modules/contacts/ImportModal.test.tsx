@@ -117,3 +117,22 @@ it('na reimportação das rejeitadas, soma os vinculados ao tribunal e mantém o
   expect(await screen.findByText(/2 vinculados ao tribunal/)).toBeTruthy();
   expect(screen.getByText(/Salvo sem vínculo com o tribunal/)).toBeTruthy();
 });
+
+it('importa o mesmo arquivo da prévia, mesmo se outro for escolhido enquanto ela carrega', async () => {
+  let release: (v: unknown) => void = () => {};
+  const upload = vi.spyOn(api, 'upload').mockImplementation(((path: string) =>
+    path.endsWith('/preview')
+      ? new Promise((resolve) => {
+          release = () => resolve({ header: ['Nome'], rows: [['Ana']], total: 1, mapping: { name: 0 } });
+        })
+      : Promise.resolve({ created: 1, rejectedCsv: '', errors: [] })) as typeof api.upload);
+  renderModal(<ImportModal onClose={vi.fn()} />);
+  await pick('a.csv', 'Nome\nAna\n');
+  fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
+  await pick('b.csv', 'Documento;Nome\n1;Bia\n');
+  release(null);
+  fireEvent.click(await screen.findByRole('button', { name: 'Importar 1 linha' }));
+  await waitFor(() => expect(upload).toHaveBeenLastCalledWith('/contacts/import', expect.any(FormData)));
+  const form = upload.mock.calls.at(-1)![1] as FormData;
+  expect((form.get('file') as File).name).toBe('a.csv');
+});

@@ -107,6 +107,24 @@ final class SheetReader
     {
         $path = tempnam(sys_get_temp_dir(), 'imp');
         file_put_contents($path, $buffer);
+        // Célula além do limite não é lida, mas marca a planilha: dados depois de uma linha vazia não somem calados.
+        $filter = new class(self::MAX_ROWS + 1, self::MAX_COLUMNS) implements IReadFilter
+        {
+            public bool $beyond = false;
+
+            public function __construct(private int $rows, private int $columns) {}
+
+            public function readCell(string $columnAddress, int $row, string $worksheetName = ''): bool
+            {
+                if ($row > $this->rows) {
+                    $this->beyond = true;
+
+                    return false;
+                }
+
+                return Coordinate::columnIndexFromString($columnAddress) <= $this->columns;
+            }
+        };
         try {
             $reader = IOFactory::createReader('Xlsx');
             $reader->setReadDataOnly(false);
@@ -116,15 +134,7 @@ final class SheetReader
             if ($first !== null) {
                 $reader->setLoadSheetsOnly([$first]);
             }
-            $reader->setReadFilter(new class(self::MAX_ROWS + 2, self::MAX_COLUMNS) implements IReadFilter
-            {
-                public function __construct(private int $rows, private int $columns) {}
-
-                public function readCell(string $columnAddress, int $row, string $worksheetName = ''): bool
-                {
-                    return $row <= $this->rows && Coordinate::columnIndexFromString($columnAddress) <= $this->columns;
-                }
-            });
+            $reader->setReadFilter($filter);
             $sheet = $reader->load($path)->getSheet(0);
         } catch (Throwable) {
             throw Errors::field('file', 'Não foi possível ler a planilha. Salve como .xlsx ou .csv e tente de novo.');
@@ -132,7 +142,7 @@ final class SheetReader
             @unlink($path);
         }
         $lastRow = $sheet->getHighestDataRow();
-        if ($lastRow > self::MAX_ROWS + 1) {
+        if ($filter->beyond || $lastRow > self::MAX_ROWS + 1) {
             throw Errors::field('file', 'Importe no máximo '.number_format(self::MAX_ROWS, 0, ',', '.').' registros por vez.');
         }
         $lastColumn = min(Coordinate::columnIndexFromString($sheet->getHighestDataColumn()), self::MAX_COLUMNS);
