@@ -3,13 +3,19 @@
  * (que seguem como reserva). Só há dois pesos, Book (400) e Medium (500): as faixas abaixo fazem os pesos até 450 usarem
  * o Book e os de 451 a 900 (títulos, negritos e cabeçalhos de tabela em 600) usarem o Medium, sem negrito sintético.
  * Sem itálico: o navegador inclina o Book. A versão vai no nome do arquivo porque /assets/fonts é servido com cache
- * imutável de um ano; o "r2" (16/12/2026) é o zero tabular (zero.tf) sem o ponto central, nos dois pesos. */
+ * imutável de um ano; o "r2" (16/12/2026) é o zero tabular (zero.tf) sem o ponto central, nos dois pesos. *
+ * Centro vertical (16/12/2026): a fonte tem 950/250 de ascendente/descendente, e o Chrome arredonda cada uma para o
+ * pixel (no texto de 14 px, 13,3 → 13 e 3,5 → 4), o que subia o texto ~1 px nos botões e nos campos. Os overrides
+ * abaixo (100% e 28,57%) dão 14/4 px exatos no texto de 14 px e mantêm o centro das maiúsculas no centro da caixa. */
 @font-face {
   font-family: 'HubSpot Sans';
   src: url('/assets/fonts/hubspot-sans/hubspot-sans-2.000-r2-book.woff2') format('woff2');
   font-style: normal;
   font-weight: 100 450;
   font-display: swap;
+  ascent-override: 100%;
+  descent-override: 28.57%;
+  line-gap-override: 0%;
 }
 @font-face {
   font-family: 'HubSpot Sans';
@@ -17,4 +23,7 @@
   font-style: normal;
   font-weight: 451 900;
   font-display: swap;
+  ascent-override: 100%;
+  descent-override: 28.57%;
+  line-gap-override: 0%;
 }
