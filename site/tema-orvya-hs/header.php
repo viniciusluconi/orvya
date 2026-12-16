@@ -32,12 +32,17 @@ $img = get_template_directory_uri() . '/assets/img/';
             </a>
             <nav class="hs-nav" id="hs-nav" aria-label="Menu principal" data-hs-nav>
                 <div class="hs-nav__scroller">
+                    <form class="hs-search" role="search" action="<?php echo esc_url(home_url('/')); ?>" method="get">
+                        <label class="screen-reader-text" for="hs-search-input">Buscar no Orvya</label>
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" focusable="false"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                        <input id="hs-search-input" type="search" name="s" placeholder="Buscar no Orvya" autocomplete="off">
+                    </form>
                     <?php echo orvya_hs_primary_nav(); ?>
                     <div class="hs-nav__mobile">
                         <a class="hs-btn hs-btn--primary hs-btn--block" href="<?php echo esc_url(ORVYA_HS_SIGNUP); ?>" data-cta="trial">Comece grátis</a>
                         <a class="hs-btn hs-btn--secondary hs-btn--block" href="<?php echo esc_url(home_url('/planos/')); ?>" data-cta="plans">Ver planos</a>
                         <a class="hs-btn hs-btn--dark hs-btn--block" href="<?php echo esc_url(ORVYA_HS_LOGIN); ?>" data-cta="login">Fazer login</a>
-                        <div class="hs-nav__extra"><?php echo orvya_hs_utility_links('left'); ?></div>
+                        <div class="hs-nav__extra"><?php echo orvya_hs_utility_links('left'); ?><a class="hs-utility__link"<?php echo orvya_hs_attrs('/sobre/'); ?>>Sobre a Orvya</a></div>
                     </div>
                 </div>
             </nav>
