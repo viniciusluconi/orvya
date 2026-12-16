@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Database\Casts\DecimalValue;
 use App\Core\Errors\AppError;
 use App\Core\Http\Controller;
+use App\Core\Services\AuditService;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Schemas\Activities as ActivitySchemas;
 use App\Core\Shared\Validators;
@@ -204,6 +205,13 @@ class OfficeWrites
      * @return array<string, mixed> `ok`, com o id, o título e o link do item quando ele continua existindo, ou `erro`
      */
     public function apply(string $name, array $input): array
+    {
+        // O que o Captain grava entra no histórico de cada ficha com a origem "Captain".
+        return AuditService::as('CAPTAIN', fn () => $this->applyConfirmed($name, $input));
+    }
+
+    /** @param array<string, mixed> $input */
+    private function applyConfirmed(string $name, array $input): array
     {
         if (OfficeCharges::handlesWrite($name)) {
             return $this->charges->apply($name, $input);

@@ -25,6 +25,7 @@ import {
   useToast,
   type ToastId,
   COLUMN_WIDTH,
+  type Column,
 } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import {
@@ -67,6 +68,10 @@ import {
 } from './efi/EfiDetailModal';
 import { openExternal, whatsAppLink } from './efi/api';
 import { InvoiceModal } from './InvoiceModal';
+import { SavedViewTabs } from '@/modules/views/SavedViewTabs';
+import { hideColumns } from '@/modules/views/ColumnsMenu';
+import { useHiddenColumns } from '@/modules/views/useListViews';
+import { useUrlFilters } from '@/modules/views/useUrlFilters';
 import { LinkContactModal } from './LinkContactModal';
 import { LinkEntryModal } from './LinkEntryModal';
 
@@ -78,7 +83,26 @@ export interface ListFilters {
   source: ChargeSource | '';
 }
 export const EMPTY_LIST_FILTERS: ListFilters = { status: '', billingType: '', period: 'all', source: '' };
-type SortKey = 'name' | 'value' | 'description' | 'billingType' | 'dueDate' | 'created';
+const SORT_KEYS = ['name', 'value', 'description', 'billingType', 'dueDate', 'created'] as const;
+type SortKey = (typeof SORT_KEYS)[number];
+/** Parâmetros da URL que as visões salvas de cobranças guardam. */
+const CHARGE_VIEW_KEYS = ['q', 'status', 'billingType', 'period', 'source', 'sort', 'mine'];
+/** Colunas que a visão pode esconder (o cliente fica sempre), na tabela de cada provedor. */
+const EFI_VIEW_COLUMNS = [
+  { key: 'status', label: 'Status' },
+  { key: 'parcel', label: 'Parcela' },
+  { key: 'dueDate', label: 'Próx. venc.' },
+  { key: 'created', label: 'Emissão' },
+  { key: 'value', label: 'Valor' },
+  { key: 'number', label: 'Nº' },
+];
+const ASAAS_VIEW_COLUMNS = [
+  { key: 'value', label: 'Valor' },
+  { key: 'description', label: 'Descrição' },
+  { key: 'billingType', label: 'Pagamento' },
+  { key: 'dueDate', label: 'Vencimento' },
+  { key: 'created', label: 'Emissão' },
+];
 type Sort = { key: SortKey; dir: 'asc' | 'desc' };
 
 const STATUS_ICON: Record<ChargeGroup, 'check-circle' | 'clock' | 'exclamation-circle'> = {
@@ -127,9 +151,23 @@ export function ChargesList({
   const perms = usePerms();
   const confirm = useConfirm();
   const qc = useQueryClient();
-  const [q, setQ] = useState('');
+  // Busca, ordenação e a aba "Meus" na URL, com os demais filtros: a visão salva guarda e restaura todos.
+  const url = useUrlFilters();
+  const { hidden } = useHiddenColumns();
+  const urlQ = url.get('q');
+  const [q, setQ] = useState(urlQ);
   const dq = useDebounced(q);
-  const [userSort, setUserSort] = useState<Sort | null>(null);
+  useEffect(() => setQ(urlQ), [urlQ]);
+  useEffect(() => {
+    if (dq !== urlQ) url.set({ q: dq.trim() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dq]);
+  const mine = url.get('mine') === 'true';
+  const [sortKey, sortDir] = url.get('sort').split(':');
+  const userSort: Sort | null = SORT_KEYS.includes(sortKey as SortKey)
+    ? { key: sortKey as SortKey, dir: sortDir === 'asc' ? 'asc' : 'desc' }
+    : null;
+  const setUserSort = (next: Sort) => url.set({ sort: `${next.key}:${next.dir}` });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(30);
   const [selected, setSelected] = useState<string[]>([]);
@@ -165,7 +203,8 @@ export function ChargesList({
     status: filters.status || undefined,
     billingType: filters.billingType || undefined,
     source: (efi && filters.source) || undefined,
-    q: dq || undefined,
+    q: urlQ || undefined,
+    mine: mine || undefined,
     sort: sort.key,
     dir: sort.dir,
   };
@@ -178,7 +217,8 @@ export function ChargesList({
     filters.billingType,
     filters.period,
     filters.source,
-    dq,
+    urlQ,
+    mine,
     sort.key,
     sort.dir,
   ]);
@@ -578,6 +618,15 @@ export function ChargesList({
   return (
     // Sem o quadro (Card) em volta: busca, filtros e lista ficam soltos na página, como nas outras listas.
     <>
+      <SavedViewTabs
+        module="CHARGES"
+        keys={CHARGE_VIEW_KEYS}
+        columns={efi ? EFI_VIEW_COLUMNS : ASAAS_VIEW_COLUMNS}
+        defaults={[
+          { id: 'all', label: 'Todos', params: {} },
+          { id: 'mine', label: 'Meus', params: { mine: 'true' } },
+        ]}
+      />
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -730,7 +779,7 @@ export function ChargesList({
           onSort={(s) => setUserSort({ key: s.key as SortKey, dir: s.dir })}
           getRowLabel={(r) => `${r.customerName}, ${formatBRL(r.value)}, vencimento ${date(r.dueDate)}`}
           onRowClick={efi ? openDetail : undefined}
-          columns={
+          columns={hideColumns<Column<ChargeRow>>(
             efi
               ? efiColumns
               : [
@@ -826,8 +875,9 @@ export function ChargesList({
                     hideBelow: 'lg',
                     render: (r) => <span className="whitespace-nowrap">{date(r.dateCreated)}</span>,
                   },
-                ]
-          }
+                ],
+            hidden,
+          )}
           actions={(r) =>
             efi ? (
               <Dropdown

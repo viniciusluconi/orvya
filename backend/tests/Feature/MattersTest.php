@@ -602,6 +602,8 @@ class MattersTest extends TestCase
         $c->post("/matters/$id/movements", ['contentHtml' => '<p>Juntada</p>', 'date' => '2026-10-01', 'time' => '10:00'])->assertStatus(201);
         $c->post("/matters/$id/demands", ['subject' => 'Danos morais', 'originalValue' => '1000.00', 'baseDate' => '2026-01-10'])->assertStatus(201);
 
+        $movements = Movement::admin()->where('matterId', $id)->count();
+        $demands = Demand::admin()->where('matterId', $id)->count();
         $c->del("/matters/$id")->assertStatus(204);
         $c->get("/matters/$id")->assertStatus(404);
         $this->assertNotNull(Activity::admin()->find($deadline->id)->deletedAt);
@@ -611,13 +613,13 @@ class MattersTest extends TestCase
         $this->assertNull(Consultation::admin()->find($cons->id)->matterId);
         $this->assertNull(Document::admin()->find($doc->id)->matterId);
         $this->assertNull(Matter::admin()->find($child['id'])->parentMatterId);
-        $this->assertSame(0, Movement::admin()->where('matterId', $id)->count());
-        $this->assertSame(0, Demand::admin()->where('matterId', $id)->count());
+        // Andamentos e demandas ficam com o processo na lixeira: a restauração os traz de volta.
+        $this->assertSame([$movements, $demands], [Movement::admin()->where('matterId', $id)->count(), Demand::admin()->where('matterId', $id)->count()]);
         $this->assertSame(1, Alert::admin()->where('userId', $member['user']->id)->where('category', 'LAWSUIT')->count());
         $alert = Alert::admin()->where('userId', $member['user']->id)->where('category', 'LAWSUIT')->first();
         $this->assertNotNull($alert);
         $this->assertStringStartsWith('Processo judicial excluído: ', $alert->title);
-        $this->assertStringContainsString(' excluiu o processo. Prazos e audiências vinculados também foram excluídos.', $alert->body);
+        $this->assertStringContainsString(' excluiu o processo. Prazos e audiências vinculados foram para a lixeira com ele, por 30 dias.', $alert->body);
     }
 
     public function test_exclusao_de_processo_privado_mantem_itens_restritos(): void

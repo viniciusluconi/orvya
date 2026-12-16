@@ -488,12 +488,15 @@ model AuditLog {
   requestId      String?
   ip             String?
   userAgent      String?
+  /// Por onde veio a alteração: PERSON, CAPTAIN, MONITOR, IMPORT ou SYSTEM (histórico de cada campo).
+  source         String?
   createdAt      DateTime @default(now())
 
   @@index([tenantId, createdAt])
   @@index([action, createdAt])
   @@index([actorId, createdAt])
   @@index([entity, entityId])
+  @@index([entity, entityId, createdAt])
 }
 
 model TenantExport {
@@ -833,10 +836,13 @@ model Contact {
   createdAt         DateTime              @default(now())
   updatedAt         DateTime              @updatedAt
   deletedAt         DateTime?
+  /// Cliente pediu para não receber mais e-mails do escritório (link do rodapé das mensagens).
+  messagesOptOutAt  DateTime?
   /// Etiquetas do escritório (Tag.id), aplicadas na ficha, na lista ou em lote.
   tagIds            String[]  @default([])
   parties           MatterParty[]
   notifications     ContactNotification[]
+  messages          ContactMessage[]
   honoraries        Honorary[]
   expenses          Expense[]
   bills             Bill[]
@@ -860,6 +866,42 @@ model ContactNotification {
 }
 
 /// Etiquetas do escritório (nome e cor), aplicadas a contatos, processos e atendimentos (`tagIds`).
+model MessageTemplate {
+  id          String   @id @default(cuid())
+  tenantId    String
+  /// TEMPLATE (assunto e texto) ou QUICK (resposta rápida).
+  kind        String   @default("TEMPLATE")
+  name        String
+  subject     String?
+  body        String
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, kind, name])
+}
+
+/// Mensagem individual a um contato (EMAIL ou WHATSAPP), opcionalmente ligada a um processo.
+model ContactMessage {
+  id                String   @id @default(cuid())
+  tenantId          String
+  contactId         String
+  matterId          String?
+  channel           String
+  toAddress         String
+  subject           String?
+  body              String
+  templateId        String?
+  sentById          String
+  outboundMessageId String?
+  createdAt         DateTime @default(now())
+  contact           Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  matter            Matter?  @relation(fields: [matterId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, contactId, createdAt])
+  @@index([tenantId, matterId, createdAt])
+}
+
 model Tag {
   id        String   @id @default(cuid())
   tenantId  String
@@ -870,6 +912,37 @@ model Tag {
   updatedAt DateTime @updatedAt
 
   @@index([tenantId, name])
+}
+
+/// Visão salva de uma lista (filtros, colunas e ordenação, como parâmetros da URL da lista). É da pessoa (PERSONAL),
+/// de uma equipe (TEAM, com teamId) ou do escritório (OFFICE).
+model SavedView {
+  id         String   @id @default(cuid())
+  tenantId   String
+  /// Lista: CONTACTS, MATTERS, CONSULTATIONS, TASKS ou CHARGES.
+  module     String
+  name       String
+  ownerId    String
+  visibility String   @default("PERSONAL")
+  teamId     String?
+  /// { params: { chave: valor } } com os parâmetros da URL da lista.
+  config     Json     @default("{}")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([tenantId, module])
+  @@index([tenantId, ownerId])
+}
+
+/// Ordem das abas de cada pessoa em cada lista.
+model SavedViewOrder {
+  tenantId  String
+  userId    String
+  module    String
+  viewIds   String[] @default([])
+  updatedAt DateTime @updatedAt
+
+  @@id([tenantId, userId, module])
 }
 
 // ----------------------------------------------------------------------------
@@ -913,6 +986,7 @@ model MatterRecordCounter {
 
 model Matter {
   debtCalculations DebtCalculation[]
+  contactMessages ContactMessage[]
   rgpsCalculations RgpsCalculation[]
   id              String           @id @default(cuid())
   tenantId        String

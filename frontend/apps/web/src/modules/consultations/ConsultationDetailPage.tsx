@@ -1,4 +1,5 @@
 import { useRecordSelection } from '@/components/BulkTable';
+import { FieldHistoryModal } from '@/modules/history/FieldHistory';
 import { Checkbox } from '@orvya/ui';
 import { TagPicker } from '../tags/TagPicker';
 import { WaitingBadge } from './WaitingBadge';
@@ -56,6 +57,7 @@ export default function ConsultationDetailPage() {
   const [note, setNote] = useState('');
   const [noteErr, setNoteErr] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [editing, setEditing] = useState<{ id: string; html: string } | null>(null);
   const noteGuard = useEditorGuard(note, busy);
   const editGuard = useEditorGuard(editing, busy, !!editing);
@@ -191,6 +193,7 @@ export default function ConsultationDetailPage() {
       onClick: () => quickAdd('CONSULTATION', { ...ctx, editId: c.id }),
       hidden: !c.permissions.canEdit,
     },
+    { label: 'Histórico de alterações', onClick: () => setHistoryOpen(true) },
     {
       label: c.status === 'ACTIVE' ? 'Encerrar' : 'Reabrir',
       onClick: () =>
@@ -313,6 +316,9 @@ export default function ConsultationDetailPage() {
           </>
         }
       />
+      {historyOpen && (
+        <FieldHistoryModal entity="CONSULTATION" id={c.id} onClose={() => setHistoryOpen(false)} />
+      )}
 
       <Card
         title="Registros do atendimento"

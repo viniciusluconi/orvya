@@ -66,6 +66,8 @@ final class Schemas
             'waitingOn' => Z::enum([...self::WAITING_ON, 'NONE'])->optional(),
             'tagIds' => Z::union([Z::string(), Z::array(Z::string())])->optional()->transform(static fn ($v) => $v === null ? []
                 : array_values(array_filter(array_map('trim', is_array($v) ? $v : explode(',', $v)), static fn ($s) => $s !== ''))),
+            // Aba "Meus" das visões: atendimentos de que quem consulta é responsável.
+            'mine' => Z::union([Z::boolean(), Z::string()])->optional()->transform(static fn ($v) => $v === null ? Z::undefined() : ($v === true || $v === 'true' || $v === '1')),
         ]);
     }
 

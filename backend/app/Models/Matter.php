@@ -86,6 +86,11 @@ class Matter extends Model
         return $this->hasMany(DebtCalculation::class, 'matterId', 'id');
     }
 
+    public function contactMessages(): HasMany
+    {
+        return $this->hasMany(ContactMessage::class, 'matterId', 'id');
+    }
+
     public function rgpsCalculations(): HasMany
     {
         return $this->hasMany(RgpsCalculation::class, 'matterId', 'id');

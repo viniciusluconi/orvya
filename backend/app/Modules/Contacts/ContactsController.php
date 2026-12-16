@@ -5,6 +5,7 @@ namespace App\Modules\Contacts;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Controller;
 use App\Core\Http\Http;
+use App\Core\Services\AuditService;
 use App\Core\Support\SheetTemplate;
 use App\Modules\Matters\RecordPeek;
 use Illuminate\Http\Request;
@@ -12,7 +13,7 @@ use Illuminate\Http\Request;
 /** Contatos (contacts.controller.ts). */
 class ContactsController extends Controller
 {
-    public function __construct(private ContactsService $svc) {}
+    public function __construct(private ContactsService $svc, private ContactDuplicates $duplicates) {}
 
     public function list()
     {
@@ -27,7 +28,11 @@ class ContactsController extends Controller
     #[HttpCode(200)]
     public function import()
     {
-        return $this->svc->importCsv($this->uploaded('file', 5 * 1024 * 1024), self::mapping());
+        $file = $this->uploaded('file', 5 * 1024 * 1024);
+        $mapping = self::mapping();
+
+        // Contatos cadastrados pela planilha entram no histórico com a origem "importação".
+        return AuditService::as('IMPORT', fn () => $this->svc->importCsv($file, $mapping));
     }
 
     /** Prévia da planilha para o passo de mapeamento das colunas. */
@@ -63,6 +68,20 @@ class ContactsController extends Controller
         $decoded = json_decode($raw, true);
 
         return is_array($decoded) ? $decoded : null;
+    }
+
+    /** Aviso do cadastro: contatos com o mesmo CPF/CNPJ, e-mail ou telefone (não bloqueia). */
+    public function duplicates()
+    {
+        $q = $this->query(Schemas::duplicates());
+
+        return $this->duplicates->find($q['document'] ?? null, $q['email'] ?? null, $q['phone'] ?? null, $q['excludeId'] ?? null);
+    }
+
+    /** "Possíveis duplicados": pares parecidos, para abrir a mesclagem. */
+    public function duplicatePairs()
+    {
+        return ['items' => $this->duplicates->pairs()];
     }
 
     #[HttpCode(200)]

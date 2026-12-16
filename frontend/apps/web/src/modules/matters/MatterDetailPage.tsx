@@ -1,4 +1,5 @@
 import { useMatterSectionScroll } from './useMatterSectionScroll';
+import { FieldHistoryModal } from '@/modules/history/FieldHistory';
 import { MonitorIcon } from './components';
 import { Badge, Tabs, Skeleton, ModalActions, type IconName } from '@orvya/ui';
 import { TagPicker } from '../tags/TagPicker';
@@ -46,6 +47,9 @@ const MatterEvents = lazy(() => import('./MatterHistoryTab').then((m) => ({ defa
 const MatterDocumentsTab = lazy(() =>
   import('./MatterDocumentsTab').then((m) => ({ default: m.MatterDocumentsTab })),
 );
+const MessagesTab = lazy(() =>
+  import('@/modules/messages/MessagesTab').then((m) => ({ default: m.MessagesTab })),
+);
 const CommentsPanel = lazy(() =>
   import('@/modules/comments/CommentsPanel').then((m) => ({ default: m.CommentsPanel })),
 );
@@ -60,6 +64,7 @@ const SECTIONS: { key: string; label: string; icon: IconName }[] = [
   { key: 'activities', label: 'Atividades', icon: 'tasks' },
   { key: 'documents', label: 'Documentos', icon: 'file-alt' },
   { key: 'financial', label: 'Financeiro', icon: 'dollar-sign' },
+  { key: 'messages', label: 'Mensagens', icon: 'comments' },
   { key: 'comments', label: 'Comentários', icon: 'comments' },
 ];
 /** Endereços antigos das abas: abrem a página do processo já na seção correspondente. */
@@ -110,6 +115,7 @@ export default function MatterDetailPage() {
   const [attachMode, setAttachMode] = useState<null | 'child' | 'parent'>(null);
   const [attachTarget, setAttachTarget] = useState<AcOption | null>(null);
   const [instOpen, setInstOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [newInst, setNewInst] = useState('FIRST');
   const [editSession, setEditSession] = useState<MatterEditSession | null>(null);
   const editTrigger = useRef<HTMLElement | null>(null);
@@ -329,6 +335,7 @@ export default function MatterDetailPage() {
       onClick: () => beginEdit('process'),
       hidden: !m.permissions.canEdit || perms.readOnly || !!editSession,
     },
+    { label: 'Histórico de alterações', onClick: () => setHistoryOpen(true) },
     {
       label: m.status === 'ACTIVE' ? 'Encerrar' : 'Ativar',
       onClick: changeStatus,
@@ -487,6 +494,7 @@ export default function MatterDetailPage() {
             </>
           }
         />
+        {historyOpen && <FieldHistoryModal entity="MATTER" id={m.id} onClose={() => setHistoryOpen(false)} />}
       </div>
       <div className="mb-5 min-w-0 bg-background py-2">
         <div className="md:hidden">
@@ -544,6 +552,20 @@ export default function MatterDetailPage() {
           {tab === 'activities' && <MatterActivitiesTab matterId={m.id} />}
           {tab === 'documents' && <MatterDocumentsTab matterId={m.id} onAdd={add} canAdd={!perms.readOnly} />}
           {tab === 'financial' && <MatterFinancialTab data={data} onEdit={beginEdit} onAdd={add} />}
+          {tab === 'messages' && (
+            <MessagesTab
+              matterId={m.id}
+              // Clientes primeiro: são os destinatários de quase todas as mensagens do processo.
+              contacts={[...m.parties]
+                .sort(
+                  (a, b) =>
+                    Number(b.isMainClient) - Number(a.isMainClient) ||
+                    Number(b.isClient) - Number(a.isClient),
+                )
+                .filter((p, i, all) => all.findIndex((x) => x.contactId === p.contactId) === i)
+                .map((p) => ({ id: p.contactId, name: p.contactName }))}
+            />
+          )}
           {tab === 'comments' && <CommentsPanel entity="MATTER" id={m.id} />}
           {tab === 'data' && (
             <MatterOverview data={data} onEdit={beginEdit} onAdd={add} onNavigate={navigateTab} />

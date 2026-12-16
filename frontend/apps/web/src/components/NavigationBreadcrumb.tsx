@@ -31,11 +31,13 @@ const SECTIONS: Record<string, string> = {
   workflows: 'Workflows',
   integrations: 'Integrações',
   odsign: 'Assinatura digital',
+  trash: 'Lixeira',
 };
 const PAGES: Record<string, string> = {
   'workspace/lists': 'Gerenciar listas',
   'contacts/new': 'Adicionar contato',
   'contacts/merge': 'Mesclar contatos',
+  'contacts/duplicates': 'Possíveis duplicados',
   'matters/new': 'Adicionar processo',
   'matters/history': 'Andamentos',
   'calculos/novo': 'Adicionar cálculo',
