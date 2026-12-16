@@ -300,7 +300,7 @@ class HistoryService
         }
         $value = $before[$field];
         $current = FieldHistory::snapshot($model, $record)[$field];
-        if (FieldHistory::same(FieldHistory::normalize($value), $current)) {
+        if (FieldHistory::same(FieldHistory::normalize($value), $current, $field)) {
             throw Errors::rule('HISTORY_SAME_VALUE', 'O campo já está com esse valor.');
         }
         if ($model === 'Matter' && in_array($field, self::MATTER_RESPONSIBLE, true)) {
@@ -318,6 +318,13 @@ class HistoryService
             ]);
 
             return $this->list($entity, $id, $field);
+        }
+        // Responsável do atendimento: só volta quem segue ativo no escritório (fora do Portal), como no processo.
+        if ($model === 'Consultation' && $field === 'responsibleId') {
+            if (! is_string($value) || $value === '') {
+                throw Errors::rule('HISTORY_RESPONSIBLE_REQUIRED', 'O atendimento ficaria sem responsável. Edite a ficha para escolher um.');
+            }
+            $this->checkResponsible($value, null);
         }
         if ($model === 'Matter') {
             Matter::query()->where('id', $record->getKey())->update([$field => $value, 'version' => MatterRows::bumpVersion()]);

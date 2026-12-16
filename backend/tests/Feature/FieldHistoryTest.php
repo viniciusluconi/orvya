@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Context\MemberCtx;
 use App\Core\Database\Db;
 use App\Core\Services\AuditService;
+use App\Core\Services\FieldHistory;
 use App\Models\AuditLog;
 use App\Models\Contact;
 use App\Models\FinancialAccount;
@@ -192,5 +193,39 @@ class FieldHistoryTest extends TestCase
         $this->assertFalse($items['counterpartId']['restorable']);
         $t['client']->post("/history/ENTRY/{$entry->id}/restore", ['auditId' => $items['counterpartId']['auditId'], 'field' => 'counterpartId'])->assertStatus(422);
         $this->assertSame($new->id, FinancialEntry::admin()->find($entry->id)->counterpartId);
+    }
+
+    public function test_baixa_na_auditoria_responsavel_do_atendimento_ativo_e_comparacao_so_no_valor(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        $client = $this->contact($t, 'Cliente');
+
+        // Baixa pela edição: sem histórico de campo, mas no antes e depois da auditoria.
+        Db::adminTx(static fn () => app(TenantProvisioningService::class)->provision($tenantId, $u));
+        $entry = FinancialEntry::admin()->create([
+            'tenantId' => $tenantId, 'direction' => 'IN', 'kind' => 'STANDALONE', 'dueDate' => Carbon::parse('2026-12-30'), 'description' => 'Honorários', 'value' => '100.00',
+            'categoryId' => FinancialCategory::admin()->where('tenantId', $tenantId)->where('allowsEntries', true)->value('id'),
+            'accountId' => FinancialAccount::admin()->where('tenantId', $tenantId)->value('id'), 'counterpartId' => $client->id, 'createdById' => $u,
+        ]);
+        $t['client']->put("/financial/entries/{$entry->id}", ['settled' => true, 'settledAt' => '2026-12-16'])->assertOk();
+        $log = AuditLog::admin()->where('entityId', $entry->id)->where('action', 'financial.entry.update')->latest('createdAt')->firstOrFail();
+        $this->assertSame([false, true], [$log->before['settled'], $log->after['settled']]);
+        $this->assertArrayHasKey('settledAt', $log->after);
+
+        // Responsável anterior do atendimento que saiu do escritório não volta.
+        $ana = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $cid = $t['client']->post('/consultations', ['clientIds' => [$client->id], 'subject' => 'Consulta', 'responsibleId' => $ana['user']->id, 'noteHtml' => '<p>x</p>'])->assertStatus(201)->json('id');
+        $t['client']->put("/consultations/$cid", ['clientIds' => [$client->id], 'subject' => 'Consulta', 'responsibleId' => $u])->assertOk();
+        Membership::admin()->where('tenantId', $tenantId)->where('userId', $ana['user']->id)->update(['status' => 'INACTIVE']);
+        $change = collect($this->history($t, 'CONSULTATION', $cid))->firstWhere('field', 'responsibleId');
+        $t['client']->post("/history/CONSULTATION/$cid/restore", ['auditId' => $change['auditId'], 'field' => 'responsibleId'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'HISTORY_RESPONSIBLE_INACTIVE');
+
+        // Só o valor compara como número.
+        $this->assertTrue(FieldHistory::same('100', '100.00', 'value'));
+        $this->assertFalse(FieldHistory::same('001', '1', 'code'));
+        $this->assertFalse(FieldHistory::same('001', '1'));
     }
 }

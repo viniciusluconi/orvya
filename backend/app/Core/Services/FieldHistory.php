@@ -109,7 +109,7 @@ final class FieldHistory
             }
             $a = self::normalize($before[$field] ?? null);
             $b = self::normalize($after[$field]);
-            if (self::same($a, $b)) {
+            if (self::same($a, $b, $field)) {
                 continue;
             }
             $old[$field] = $a;
@@ -119,9 +119,10 @@ final class FieldHistory
         return [$old, $new];
     }
 
-    public static function same(mixed $a, mixed $b): bool
+    public static function same(mixed $a, mixed $b, ?string $field = null): bool
     {
-        if (is_numeric($a) && is_numeric($b)) {
+        // Só o valor do lançamento compara como número ("100" = "100.00"); nos demais, "001" e "1" são diferentes.
+        if ($field === 'value' && is_numeric($a) && is_numeric($b)) {
             return abs((float) $a - (float) $b) < 0.000001;
         }
 
