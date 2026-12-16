@@ -122,10 +122,10 @@ it('importa o mesmo arquivo da prévia, mesmo se outro for escolhido enquanto el
   let release: (v: unknown) => void = () => {};
   const upload = vi.spyOn(api, 'upload').mockImplementation(((path: string) =>
     path.endsWith('/preview')
-      ? new Promise((resolve) => {
+      ? new Promise<unknown>((resolve) => {
           release = () => resolve({ header: ['Nome'], rows: [['Ana']], total: 1, mapping: { name: 0 } });
         })
-      : Promise.resolve({ created: 1, rejectedCsv: '', errors: [] })) as typeof api.upload);
+      : Promise.resolve({ created: 1, rejectedCsv: '', errors: [] })) as unknown as typeof api.upload);
   renderModal(<ImportModal onClose={vi.fn()} />);
   await pick('a.csv', 'Nome\nAna\n');
   fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
