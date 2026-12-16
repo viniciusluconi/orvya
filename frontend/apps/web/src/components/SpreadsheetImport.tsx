@@ -95,7 +95,18 @@ export function SpreadsheetImport({
     },
     onMutate: () => toast.loading(result ? 'Reimportando linhas rejeitadas…' : `Importando ${noun.many}…`),
     onSuccess: (r, _v, id) => {
-      setResult((previous) => ({ ...r, created: (previous?.created ?? 0) + r.created }));
+      // Nova tentativa (só as linhas corrigidas): soma o que entrou e guarda os avisos e contagens das anteriores.
+      setResult((previous) => {
+        const next: ImportOutcome & Record<string, unknown> = {
+          ...r,
+          created: (previous?.created ?? 0) + r.created,
+        };
+        if (previous?.warnings?.length || r.warnings?.length)
+          next.warnings = [...(previous?.warnings ?? []), ...(r.warnings ?? [])];
+        if (typeof next.monitored === 'number' && typeof previous?.monitored === 'number')
+          next.monitored = previous.monitored + next.monitored;
+        return next;
+      });
       setRejected(r.rejectedCsv);
       for (const key of invalidate) void qc.invalidateQueries({ queryKey: [key] });
       const rejectedLines = r.errors.length;

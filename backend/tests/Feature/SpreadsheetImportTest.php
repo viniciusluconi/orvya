@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Core\Shared\Validators;
+use App\Core\Support\SheetReader;
 use App\Core\Support\SheetTemplate;
 use App\Models\Contact;
 use App\Models\Matter;
@@ -101,5 +102,18 @@ class SpreadsheetImportTest extends TestCase
         $this->assertSame(0, MatterParty::admin()->where('matterId', Matter::admin()->where('tenantId', $tenantId)->where('cnjNumber', $c)->value('id'))->count());
         $this->assertSame(1, Matter::admin()->where('tenantId', $other['tenant']->id)->where('cnjNumber', $a)->count());
         $this->assertStringContainsString("123;Fulano;\n", $res->json('rejectedCsv'));
+    }
+
+    public function test_planilha_grande_e_recusada_sem_ler_tudo_e_so_ate_a_coluna_60(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $rows = array_map(static fn (int $i) => ["Pessoa $i", ''], range(1, 5001));
+        $big = SheetTemplate::build('xlsx', ['Nome', 'Documento'], $rows);
+        $t['client']->upload('/contacts/import/preview', 'file', $big, 'grande.xlsx')->assertStatus(422)
+            ->assertJsonPath('error.details.fieldErrors.0.message', 'Importe no máximo 5.000 registros por vez.');
+
+        $wide = SheetTemplate::build('xlsx', array_map(static fn (int $c) => "Coluna $c", range(1, 70)), [array_map(static fn (int $c) => "v$c", range(1, 70))]);
+        $preview = $t['client']->upload('/contacts/import/preview', 'file', $wide, 'larga.xlsx')->assertOk();
+        $this->assertCount(SheetReader::MAX_COLUMNS, $preview->json('header'));
     }
 }

@@ -7,6 +7,7 @@ use App\Core\Http\UploadFile;
 use Normalizer;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
 use Throwable;
 
 /**
@@ -17,6 +18,9 @@ use Throwable;
 final class SheetReader
 {
     public const MAX_ROWS = 5000;
+
+    /** Colunas lidas da planilha: o bastante para qualquer cadastro, sem ler a aba inteira. */
+    public const MAX_COLUMNS = 60;
 
     /** @return array{header: list<string>, rows: list<array{line: int, cells: list<string>}>, format: string} */
     public static function read(?UploadFile $file, string $what = 'registros'): array
@@ -106,6 +110,21 @@ final class SheetReader
         try {
             $reader = IOFactory::createReader('Xlsx');
             $reader->setReadDataOnly(false);
+            // Só a primeira aba, e só até uma linha além do limite e a coluna 60: arquivo pequeno com milhares de
+            // células (ou outras abas grandes) não estoura a memória antes da validação.
+            $first = $reader->listWorksheetNames($path)[0] ?? null;
+            if ($first !== null) {
+                $reader->setLoadSheetsOnly([$first]);
+            }
+            $reader->setReadFilter(new class(self::MAX_ROWS + 2, self::MAX_COLUMNS) implements IReadFilter
+            {
+                public function __construct(private int $rows, private int $columns) {}
+
+                public function readCell(string $columnAddress, int $row, string $worksheetName = ''): bool
+                {
+                    return $row <= $this->rows && Coordinate::columnIndexFromString($columnAddress) <= $this->columns;
+                }
+            });
             $sheet = $reader->load($path)->getSheet(0);
         } catch (Throwable) {
             throw Errors::field('file', 'Não foi possível ler a planilha. Salve como .xlsx ou .csv e tente de novo.');
@@ -116,7 +135,7 @@ final class SheetReader
         if ($lastRow > self::MAX_ROWS + 1) {
             throw Errors::field('file', 'Importe no máximo '.number_format(self::MAX_ROWS, 0, ',', '.').' registros por vez.');
         }
-        $lastColumn = min(Coordinate::columnIndexFromString($sheet->getHighestDataColumn()), 60);
+        $lastColumn = min(Coordinate::columnIndexFromString($sheet->getHighestDataColumn()), self::MAX_COLUMNS);
         $out = [];
         for ($r = 1; $r <= $lastRow; $r++) {
             $cells = [];

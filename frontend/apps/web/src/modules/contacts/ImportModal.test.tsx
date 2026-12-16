@@ -92,3 +92,28 @@ it('sem a coluna do número CNJ, não deixa importar processos', async () => {
     ((await screen.findByRole('button', { name: 'Importar 1 linha' })) as HTMLButtonElement).disabled,
   ).toBe(true);
 });
+
+it('na reimportação das rejeitadas, soma os vinculados ao tribunal e mantém os avisos anteriores', async () => {
+  let round = 0;
+  vi.spyOn(api, 'upload').mockImplementation((async (path: string) => {
+    if (path.endsWith('/preview')) return { header: ['CNJ'], rows: [['x']], total: 2, mapping: { cnj: 0 } };
+    round++;
+    return round === 1
+      ? {
+          created: 1,
+          monitored: 1,
+          rejectedCsv: 'CNJ\n123\n',
+          errors: [{ line: 3, message: 'Número inválido' }],
+          warnings: [{ line: 2, message: 'Salvo sem vínculo com o tribunal' }],
+        }
+      : { created: 1, monitored: 1, rejectedCsv: '', errors: [], warnings: [] };
+  }) as typeof api.upload);
+  renderModal(<MatterImportModal onClose={vi.fn()} />);
+  await pick('processos.csv', 'CNJ\nx\n');
+  fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Importar 2 linhas' }));
+  expect(await screen.findByText(/1 vinculado ao tribunal/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Reimportar' }));
+  expect(await screen.findByText(/2 vinculados ao tribunal/)).toBeTruthy();
+  expect(screen.getByText(/Salvo sem vínculo com o tribunal/)).toBeTruthy();
+});
