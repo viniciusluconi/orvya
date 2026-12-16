@@ -2952,6 +2952,22 @@ model CaptainResponse {
 /// Cenário do assistente: uma situação reconhecível ("cliente pede andamento do processo") com a instrução de como
 /// conduzi-la. Entra no prompt do Captain quando está ligado. RLS por escritório.
 /// Triagem do Captain de uma publicação: automática quando ela chega ou pedida na página. Uma por publicação.
+/// Insights do cliente pelo Captain (card na ficha do contato): o último gerado por pessoa, porque depende do que cada
+/// um vê. Pendências e cobranças vencidas são lidas na hora, fora daqui.
+model CaptainContactInsight {
+  id        String   @id @default(cuid())
+  tenantId  String
+  contactId String
+  userId    String
+  result    Json
+  notes     Json     @default("[]")
+  model     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, contactId, userId])
+}
+
 model CaptainPublicationTriage {
   id            String   @id @default(cuid())
   tenantId      String

@@ -42,7 +42,8 @@ class OfficeTasks
         'CITACAO' => 'Citação', 'AUDIENCIA' => 'Audiência', 'PAUTA' => 'Pauta de julgamento', 'EDITAL' => 'Edital', 'OUTRO' => 'Outro',
     ];
 
-    private const COMMON = <<<'TXT'
+    /** Regras comuns às tarefas do Captain no escritório (também usadas pelos insights do cliente). */
+    public const COMMON = <<<'TXT'
         Você é o Captain, a IA do Orvya, e trabalha para um escritório de advocacia brasileiro dentro do sistema de gestão Orvya. Um advogado do escritório vai conferir o seu trabalho antes de usá-lo: o seu papel é poupar leitura e organizar a informação, não decidir por ele.
         Escreva em português do Brasil, com acentos, frases curtas e linguagem direta.
         Use só o que está nos dados enviados. Nunca invente número de processo, data, nome, valor, artigo de lei que não se aplique, ou jurisprudência. Quando a informação faltar ou estiver ambígua, diga isso em vez de completar.

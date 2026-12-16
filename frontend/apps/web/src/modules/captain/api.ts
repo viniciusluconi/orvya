@@ -76,6 +76,26 @@ export interface MatterCaptainResult {
   attention: string[];
 }
 
+/** Insights do cliente (card na ficha do contato): tópicos guardados por pessoa, com pendências e cobranças lidas agora. */
+export interface ContactInsightSource {
+  type: 'MATTER' | 'CONSULTATION' | 'ACTIVITY';
+  id: string;
+  label: string;
+  link: string;
+}
+export interface ContactInsights {
+  insight: {
+    topics: { title: string; detail: string; action: string; sources: ContactInsightSource[] }[];
+    notes: string[];
+    model: string | null;
+    at: string | null;
+  } | null;
+  pending: { id: string; type: string; title: string; date: string | null; overdue: boolean; link: string }[];
+  /** Null para quem não acessa o financeiro. */
+  overdueCharges:
+    { id: string; number: number; dueDate: string | null; value: string; link: string }[] | null;
+}
+
 export interface CaptainTaskResponse<T> {
   result: T;
   notes: string[];

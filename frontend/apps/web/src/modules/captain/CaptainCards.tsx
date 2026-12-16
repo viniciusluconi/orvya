@@ -1,14 +1,16 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { Banner, Button, Card } from '@orvya/ui';
+import { Link } from 'react-router-dom';
+import { Badge, Banner, Button, Card } from '@orvya/ui';
 import { Shimmer } from '@/components/ai-elements/shimmer';
 import { CaptainMark } from '@/modules/captain/icons';
 import { api, errorMessage } from '@/lib/api';
-import { date, dateTime } from '@/lib/format';
+import { date, dateTime, money } from '@/lib/format';
 import {
   useCaptainFeature,
   type CaptainFeature,
   type CaptainTaskResponse,
+  type ContactInsights,
   type MatterCaptainResult,
   type PublicationCaptainResult,
 } from './api';
@@ -284,6 +286,138 @@ export function MatterCaptainCard({
               <Footer data={t.data} />
             </>
           )
+        )}
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * Captain na ficha do contato: de 3 a 6 tópicos para falar com o cliente, cada um com a ação sugerida e as fontes
+ * (processo, atendimento ou atividade). Gerado sob demanda (uma ação do Captain) e guardado por pessoa; "Refazer" gera
+ * de novo. Pendências e cobranças vencidas vêm da leitura, sem gastar resposta.
+ */
+export function ContactCaptainCard({ contactId }: { contactId: string }) {
+  const f = useCaptainFeature('matters');
+  const qc = useQueryClient();
+  const key = ['captain', 'contact-insights', contactId];
+  const stored = useQuery({
+    queryKey: key,
+    queryFn: ({ signal }) =>
+      api.get<ContactInsights>(`/captain/contacts/${contactId}/insights`, undefined, { signal }),
+    enabled: f.visible,
+    retry: false,
+  });
+  const run = useMutation({
+    mutationFn: () => api.post<ContactInsights>(`/captain/tasks/contacts/${contactId}`, {}),
+    onSuccess: (data) => qc.setQueryData(key, data),
+  });
+  if (!f.visible) return null;
+  const data = stored.data;
+  const insight = data?.insight ?? null;
+  const pending = data?.pending ?? [];
+  const charges = data?.overdueCharges ?? [];
+  const button = (label: string, variant?: 'link') => (
+    <Button
+      variant={variant}
+      size={variant ? 'sm' : undefined}
+      loading={run.isPending}
+      disabled={!f.usable}
+      title={f.usable ? undefined : (f.reason ?? undefined)}
+      onClick={() => run.mutate()}
+    >
+      {label}
+    </Button>
+  );
+  return (
+    <Card className="captain-card" title={<CaptainTitle />}>
+      <div className="flex flex-col gap-3 [overflow-wrap:anywhere]">
+        {run.isError && <Banner tone="danger">{errorMessage(run.error)}</Banner>}
+        {stored.isError && <Banner tone="danger">{errorMessage(stored.error)}</Banner>}
+        {!insight ? (
+          <div className="flex flex-wrap items-center gap-3">
+            {button('Gerar insights do cliente')}
+            {run.isPending ? (
+              <Shimmer as="span" className="text-sm">
+                Lendo os processos, atendimentos e atividades…
+              </Shimmer>
+            ) : (
+              <span className="text-sm text-muted-foreground">
+                {f.usable ? 'Tópicos para falar com o cliente, com a ação sugerida e a fonte.' : f.reason}
+              </span>
+            )}
+          </div>
+        ) : (
+          <>
+            <ol className="m-0 flex list-none flex-col gap-3 p-0">
+              {insight.topics.map((t, i) => (
+                <li key={i} className="text-sm">
+                  <strong>{t.title}</strong>
+                  {t.detail && <p className="m-0 mt-0.5">{t.detail}</p>}
+                  {t.action && (
+                    <p className="m-0 mt-0.5">
+                      <strong>Ação sugerida: </strong>
+                      {t.action}
+                    </p>
+                  )}
+                  {t.sources.length > 0 && (
+                    <p className="m-0 mt-0.5 flex flex-wrap gap-x-3 text-xs">
+                      {t.sources.map((s) => (
+                        <Link key={`${s.type}:${s.id}`} to={s.link} className="text-primary hover:underline">
+                          {s.label}
+                        </Link>
+                      ))}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ol>
+            {insight.notes.length > 0 && (
+              <ul className="m-0 list-none space-y-0.5 p-0 text-xs text-muted-foreground">
+                {insight.notes.map((n, i) => (
+                  <li key={i}>{n}</li>
+                ))}
+              </ul>
+            )}
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span>
+                Gerado pelo Captain{insight.at ? ` em ${dateTime(insight.at)}` : ''}. Confira antes de usar.
+              </span>
+              {button('Refazer', 'link')}
+            </div>
+          </>
+        )}
+        {pending.length > 0 && (
+          <div>
+            <strong className="text-sm">Pendências</strong>
+            <ul className="m-0 mt-1 list-none space-y-1 p-0 text-sm">
+              {pending.slice(0, 8).map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center gap-2">
+                  <Link to={p.link} className="hover:underline">
+                    {p.title}
+                  </Link>
+                  {p.date && <span className="text-muted-foreground">{date(p.date)}</span>}
+                  {p.overdue && <Badge tone="danger">Vencida</Badge>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {charges.length > 0 && (
+          <div>
+            <strong className="text-sm">Cobranças vencidas</strong>
+            <ul className="m-0 mt-1 list-none space-y-1 p-0 text-sm">
+              {charges.map((b) => (
+                <li key={b.id}>
+                  <Link to={b.link} className="hover:underline">
+                    Fatura {b.number}
+                  </Link>{' '}
+                  · {money(b.value)}
+                  {b.dueDate ? ` · venceu em ${date(b.dueDate)}` : ''}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
     </Card>
