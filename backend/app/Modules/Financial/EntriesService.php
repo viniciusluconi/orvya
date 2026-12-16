@@ -235,7 +235,7 @@ class EntriesService
 
     // ------------------------------------------------------------------ validações
 
-    private function assertRefs(array $r): void
+    public function assertRefs(array $r): void
     {
         if (Js::truthy($r['categoryId'] ?? null)) {
             $c = FinancialCategory::query()->where('id', $r['categoryId'])->first();

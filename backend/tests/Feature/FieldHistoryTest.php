@@ -223,6 +223,15 @@ class FieldHistoryTest extends TestCase
         $t['client']->post("/history/CONSULTATION/$cid/restore", ['auditId' => $change['auditId'], 'field' => 'responsibleId'])
             ->assertStatus(422)->assertJsonPath('error.code', 'HISTORY_RESPONSIBLE_INACTIVE');
 
+        // Categoria anterior desativada não volta.
+        $old = FinancialCategory::admin()->where('tenantId', $tenantId)->where('allowsEntries', true)->where('id', '<>', $entry->categoryId)->where('status', 'ACTIVE')->whereNull('defaultFor')->firstOrFail();
+        $t['client']->put("/financial/entries/{$entry->id}", ['categoryId' => $old->id])->assertOk();
+        FinancialCategory::admin()->where('id', $old->id)->update(['status' => 'INACTIVE']);
+        $t['client']->put("/financial/entries/{$entry->id}", ['categoryId' => FinancialCategory::admin()->where('tenantId', $tenantId)->where('allowsEntries', true)->where('status', 'ACTIVE')->whereNull('defaultFor')->value('id')])->assertOk();
+        $cat = collect($this->history($t, 'ENTRY', $entry->id))->firstWhere('field', 'categoryId');
+        $t['client']->post("/history/ENTRY/{$entry->id}/restore", ['auditId' => $cat['auditId'], 'field' => 'categoryId'])
+            ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Categoria inativa');
+
         // Só o valor compara como número.
         $this->assertTrue(FieldHistory::same('100', '100.00', 'value'));
         $this->assertFalse(FieldHistory::same('001', '1', 'code'));

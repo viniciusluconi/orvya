@@ -19,6 +19,7 @@ use App\Models\Membership;
 use App\Models\Team;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Financial\EntriesService;
 use App\Modules\Matters\MatterAccess;
 use App\Modules\Matters\MatterRows;
 use Illuminate\Database\Eloquent\Model;
@@ -318,6 +319,10 @@ class HistoryService
             ]);
 
             return $this->list($entity, $id, $field);
+        }
+        // Categoria e centro de custo do lançamento: só voltam se ainda existem e estão ativos, como na edição.
+        if ($model === 'FinancialEntry' && in_array($field, ['categoryId', 'costCenterId', 'accountId'], true) && is_string($value) && $value !== '') {
+            app(EntriesService::class)->assertRefs([$field => $value]);
         }
         // Responsável do atendimento: só volta quem segue ativo no escritório (fora do Portal), como no processo.
         if ($model === 'Consultation' && $field === 'responsibleId') {
