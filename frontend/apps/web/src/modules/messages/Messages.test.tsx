@@ -218,3 +218,33 @@ it('trocar o processo refaz o modelo com os dados do processo escolhido', async 
   fireEvent.change(within(dialog).getByLabelText('Processo'), { target: { value: '' } });
   await waitFor(() => expect(text()).toBe('Seu processo .'));
 });
+
+it('trocar o processo não apaga resposta rápida nem texto editado e avisa para conferir', async () => {
+  vi.spyOn(api, 'get').mockImplementation(((path: string) => {
+    if (path === '/messages/context') return Promise.resolve(CONTEXT);
+    if (path === '/message-templates')
+      return Promise.resolve([
+        ...TEMPLATES,
+        { id: 'q1', kind: 'QUICK', name: 'Prazo', subject: null, body: 'Prazo do {{processo.titulo}}.' },
+      ]);
+    return Promise.resolve([]);
+  }) as never);
+  const post = vi
+    .spyOn(api, 'post')
+    .mockImplementation(((_path: string, input: { body: string }) =>
+      Promise.resolve({
+        subject: null,
+        body: input.body.startsWith('Prazo') ? 'Prazo do .' : 'Olá.',
+      })) as never);
+  mount(<SendMessageModal contactId="c1" onClose={vi.fn()} />);
+  const dialog = await screen.findByRole('dialog', { name: 'Enviar mensagem' });
+  const text = () => (within(dialog).getByLabelText(/Mensagem/) as HTMLTextAreaElement).value;
+  fireEvent.change(within(dialog).getByLabelText(/Mensagem/), { target: { value: 'Oi, Ana.' } });
+  fireEvent.change(await within(dialog).findByLabelText('Modelo'), { target: { value: 'q1' } });
+  await waitFor(() => expect(text()).toBe('Oi, Ana.\n\nPrazo do .'));
+  const renders = post.mock.calls.length;
+  fireEvent.change(within(dialog).getByLabelText('Processo'), { target: { value: 'm1' } });
+  expect(text()).toBe('Oi, Ana.\n\nPrazo do .');
+  expect(post.mock.calls.length).toBe(renders);
+  expect(within(dialog).getByText(/personalizado com outro processo/)).toBeTruthy();
+});

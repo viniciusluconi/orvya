@@ -49,6 +49,9 @@ export function SendMessageModal({
   const [matterId, setMatterId] = useState(fixedMatter ?? '');
   const currentMatter = useRef(matterId);
   currentMatter.current = matterId;
+  /** Texto que o último modelo inteiro gerou (sem edição depois) e o processo com que o texto foi personalizado. */
+  const lastRender = useRef<string | null>(null);
+  const [personalizedFor, setPersonalizedFor] = useState<string | null>(null);
   const [templateId, setTemplateId] = useState('');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
@@ -88,9 +91,13 @@ export function SendMessageModal({
       if (r.subject) setSubject(r.subject);
       // Resposta rápida entra no fim do texto; o modelo (ou o mesmo modelo para outro processo) troca o texto todo.
       const t = templates.data?.find((x) => x.id === id);
-      setBody((current) =>
-        !replace && t?.kind === 'QUICK' && current.trim() ? `${current.trimEnd()}\n\n${r.body}` : r.body,
-      );
+      setBody((current) => {
+        const quick = !replace && t?.kind === 'QUICK' && current.trim();
+        const next = quick ? `${current.trimEnd()}\n\n${r.body}` : r.body;
+        lastRender.current = quick ? null : next;
+        return next;
+      });
+      setPersonalizedFor(matter);
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -202,6 +209,8 @@ export function SendMessageModal({
                 setTemplateId('');
                 setSubject('');
                 setBody('');
+                setPersonalizedFor(null);
+                lastRender.current = null;
                 if (!fixedMatter) setMatterId('');
               }}
               options={contacts.map((c) => ({ value: c.id, label: c.name }))}
@@ -260,8 +269,10 @@ export function SendMessageModal({
               value={matterId}
               onChange={(e) => {
                 setMatterId(e.target.value);
-                // O modelo já trouxe os dados do processo anterior (ou nenhum): refaz o texto com o processo escolhido.
-                if (templateId)
+                // Texto só do modelo, sem edição: refaz com o processo escolhido. Texto escrito ou com resposta rápida
+                // fica como está, com o aviso para conferir.
+                const t = templates.data?.find((x) => x.id === templateId);
+                if (t?.kind === 'TEMPLATE' && lastRender.current !== null && lastRender.current === body)
                   applyTemplate.mutate({ id: templateId, matter: e.target.value, replace: true });
               }}
               placeholder="Nenhum"
@@ -289,6 +300,11 @@ export function SendMessageModal({
               }))}
             />
           </Field>
+        )}
+        {personalizedFor !== null && personalizedFor !== matterId && body.trim() && (
+          <Banner tone="warning">
+            O texto foi personalizado com outro processo. Confira os dados antes de enviar.
+          </Banner>
         )}
         {channel === 'EMAIL' && (
           <Field label="Assunto" required htmlFor="msg-subject" error={errors.subject}>
