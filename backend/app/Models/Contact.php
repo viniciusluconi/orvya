@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Core\Database\Casts\JsonValue;
+use App\Core\Database\Casts\PgArray;
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -46,6 +47,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
  * @property \Illuminate\Support\Carbon|null $deletedAt
+ * @property \Illuminate\Support\Carbon|null $messagesOptOutAt
+ * @property array $tagIds
  */
 class Contact extends Model
 {
@@ -74,6 +77,8 @@ class Contact extends Model
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
         'deletedAt' => 'datetime',
+        'messagesOptOutAt' => 'datetime',
+        'tagIds' => PgArray::class,
     ];
 
     public function debtCalculations(): HasMany
@@ -94,6 +99,11 @@ class Contact extends Model
     public function notifications(): HasMany
     {
         return $this->hasMany(ContactNotification::class, 'contactId', 'id');
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(ContactMessage::class, 'contactId', 'id');
     }
 
     public function honoraries(): HasMany

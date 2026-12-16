@@ -4,6 +4,7 @@ namespace App\Modules\Workspace;
 
 use App\Core\Http\Controller;
 use App\Core\Shared\Schemas\Activities;
+use App\Core\Validation\Z;
 
 /** Widgets da Área de trabalho (workspace.controller.ts). */
 class WorkspaceController extends Controller
@@ -13,6 +14,12 @@ class WorkspaceController extends Controller
     public function summary()
     {
         return $this->svc->summary($this->query(Activities::myActivitiesQuery()->pick(['responsibleIds'])));
+    }
+
+    /** Fila do modo prazo, um a um: as atividades dos cartões "Hoje" ou "Atrasados". */
+    public function run()
+    {
+        return $this->svc->run($this->query(Z::object(['scope' => Z::enum(['today', 'overdue'])]))['scope']);
     }
 
     public function calendar()

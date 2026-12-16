@@ -11,7 +11,34 @@ use Illuminate\Support\Carbon;
 /** Trilha de auditoria. Em transação de escritório, informe a conexão 'pgsql' para gravar no mesmo commit. */
 class AuditService
 {
-    private const SECRET_KEYS = '/pass(word)?|secret|token|apiKey|key(Enc)?$|hash/i';
+    // `pass(?!port)`: senha some do log, mas o passaporte do contato (documentos) fica, para o histórico poder restaurá-lo.
+    private const SECRET_KEYS = '/pass(?!port)(word)?|secret|token|apiKey|key(Enc)?$|hash/i';
+
+    /** Origens da alteração, para o histórico de cada campo. */
+    public const SOURCES = ['PERSON', 'CAPTAIN', 'MONITOR', 'IMPORT', 'SYSTEM'];
+
+    /** Origem marcada por `as` para tudo o que for auditado dentro dela. */
+    private static ?string $source = null;
+
+    /**
+     * Executa `$fn` com a origem marcada (Captain, monitoramento, importação): o que for auditado lá dentro sai com ela.
+     * Sem marcação, a origem é a pessoa (com usuário no contexto) ou o sistema (rotinas).
+     *
+     * @template T
+     *
+     * @param  callable(): T  $fn
+     * @return T
+     */
+    public static function as(string $source, callable $fn): mixed
+    {
+        $previous = self::$source;
+        self::$source = $source;
+        try {
+            return $fn();
+        } finally {
+            self::$source = $previous;
+        }
+    }
 
     /** Remove segredos de snapshots antes de gravar. */
     public static function redact(mixed $value): mixed
@@ -41,7 +68,7 @@ class AuditService
     }
 
     /**
-     * @param  array{action: string, entity?: string|null, entityId?: string|null, before?: mixed, after?: mixed, reason?: string|null, tenantId?: string|null}  $input
+     * @param  array{action: string, entity?: string|null, entityId?: string|null, before?: mixed, after?: mixed, reason?: string|null, tenantId?: string|null, source?: string|null}  $input
      */
     public function log(array $input, string $connection = 'admin'): AuditLog
     {
@@ -62,6 +89,7 @@ class AuditService
             'requestId' => $c->requestId,
             'ip' => $c->ip,
             'userAgent' => $c->userAgent !== null ? mb_substr($c->userAgent, 0, 300) : null,
+            'source' => $input['source'] ?? self::$source ?? ($c->userId ? 'PERSON' : 'SYSTEM'),
         ]);
     }
 }

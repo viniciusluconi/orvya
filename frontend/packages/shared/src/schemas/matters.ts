@@ -144,12 +144,16 @@ export const matterFiltersSchema = z.object({
     .optional()
     .nullable(),
   responsibleIds: z.array(z.string()).default([]),
+  /** Aba "Sem responsável": processo sem pessoa responsável (só de equipe). */
+  unassigned: z.boolean().optional().nullable(),
   clientIds: z.array(z.string()).default([]),
   teamId: optId,
   type: z.enum(['LAWSUIT', 'CASE', 'ALL']).default('ALL'),
   important: z.boolean().optional().nullable(),
   monitorStatus: z.array(z.enum(MONITOR_STATUSES)).default([]),
   instances: z.array(z.enum(INSTANCES)).default([]),
+  /** Etiquetas do escritório: o processo tem ao menos uma delas. */
+  tagIds: z.array(z.string()).max(50).default([]),
   q: z.string().trim().optional().nullable(),
 });
 export type MatterFilters = z.infer<typeof matterFiltersSchema>;

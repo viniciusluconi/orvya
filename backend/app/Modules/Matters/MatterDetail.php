@@ -16,6 +16,7 @@ use App\Models\MatterParty;
 use App\Models\StakeholderRole;
 use App\Models\Team;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Tags\TagsService;
 use Collator;
 
 /** Detalhe do processo: carrega o registro com as relações da tela e monta a resposta. */
@@ -114,6 +115,8 @@ class MatterDetail
             'monitorStatus' => $m->monitorStatus,
             'lastMovementAt' => $m->lastMovementAt,
             'closedAt' => $m->closedAt,
+            'tagIds' => $m->tagIds ?? [],
+            'tags' => TagsService::present($m->tagIds, TagsService::lookup([$m->tagIds])),
             'folder' => $m->folder ? ['id' => $m->folder->id, 'name' => $m->folder->name, 'number' => $m->folder->number] : null,
             'folderId' => $m->folderId,
             'parentMatter' => $parent,

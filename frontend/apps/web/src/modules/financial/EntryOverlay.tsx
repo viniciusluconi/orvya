@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { FieldHistoryModal } from '@/modules/history/FieldHistory';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ENTRY_IN_KIND_LABEL, ENTRY_OUT_KIND_LABEL, formatBRL } from '@orvya/shared';
@@ -47,6 +48,7 @@ export function EntryViewModal({
   const [settling, setSettling] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [showCharge, setShowCharge] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [attachmentsPending, setAttachmentsPending] = useState(false);
   const queryKey = ['financial', 'entry', id];
   const query = useQuery({
@@ -161,6 +163,9 @@ export function EntryViewModal({
                 onClick={() => void askDelete()}
               >
                 Excluir
+              </Button>
+              <Button variant="outline" icon={<Icon name="history" />} onClick={() => setHistoryOpen(true)}>
+                Histórico
               </Button>
               {charge && (
                 <Button
@@ -300,6 +305,9 @@ export function EntryViewModal({
         />
       )}
       {showCharge && charge && <ChargeResultModal result={charge} onClose={() => setShowCharge(false)} />}
+      {historyOpen && entry && (
+        <FieldHistoryModal entity="ENTRY" id={entry.id} onClose={() => setHistoryOpen(false)} />
+      )}
     </>
   );
 }

@@ -56,6 +56,8 @@ interface Office {
   hasLogo?: boolean;
   /** Suspensão de 20/12 a 20/01 (CPC, art. 220) nas sugestões de prazo. Uma API anterior não envia o campo. */
   deadlineRecessSuspension?: boolean;
+  /** Dias "Aguardando o cliente" no atendimento até avisar o responsável. Uma API anterior não envia o campo. */
+  consultationWaitDays?: number;
   /** Peças e assinaturas (base jurídica do Captain). Uma API anterior não envia os campos. */
   legalName?: string | null;
   piecesCity?: string | null;
@@ -274,6 +276,14 @@ export default function OfficeTab() {
                       ] as [string, string],
                     ]
                   : []),
+                ...(typeof o.consultationWaitDays === 'number'
+                  ? [
+                      [
+                        'Atendimento aguardando o cliente',
+                        `Avisar o responsável após ${o.consultationWaitDays} ${o.consultationWaitDays === 1 ? 'dia' : 'dias'}`,
+                      ] as [string, string],
+                    ]
+                  : []),
               ]}
             />
           )}
@@ -363,6 +373,13 @@ function OfficeModal({ office, onClose }: { office: Office; onClose: () => void 
   });
   const [areas, setAreas] = useState((office.practiceAreas ?? []).join(', '));
   const [suspension, setSuspension] = useState(office.deadlineRecessSuspension ?? true);
+  const [waitDays, setWaitDays] = useState(String(office.consultationWaitDays ?? 3));
+  const waitDaysValue = Number(waitDays);
+  const waitDaysError =
+    typeof office.consultationWaitDays === 'number' &&
+    (!Number.isInteger(waitDaysValue) || waitDaysValue < 1 || waitDaysValue > 90)
+      ? 'Informe de 1 a 90 dias'
+      : undefined;
   const { register, control, handleSubmit, setError, formState, watch } = useForm<OfficeFV>({
     resolver: zodResolver(officeSchema),
     defaultValues: {
@@ -388,6 +405,7 @@ function OfficeModal({ office, onClose }: { office: Office; onClose: () => void 
         ...(typeof office.deadlineRecessSuspension === 'boolean'
           ? { deadlineRecessSuspension: suspension }
           : {}),
+        ...(typeof office.consultationWaitDays === 'number' ? { consultationWaitDays: waitDaysValue } : {}),
       });
     },
     onMutate: () => toast.loading('Salvando dados do escritório…'),
@@ -426,7 +444,10 @@ function OfficeModal({ office, onClose }: { office: Office; onClose: () => void 
       /* falha silenciosa */
     }
   };
-  const submit = handleSubmit((v) => save.mutate(v), onInvalid(toast));
+  const submit = handleSubmit((v) => {
+    if (waitDaysError) return toast.error(waitDaysError);
+    save.mutate(v);
+  }, onInvalid(toast));
   const formId = useId();
   return (
     <Modal
@@ -494,6 +515,26 @@ function OfficeModal({ office, onClose }: { office: Office; onClose: () => void 
               label="Suspender de 20/12 a 20/01 (CPC, art. 220)"
               checked={suspension}
               onCheckedChange={(checked) => setSuspension(checked === true)}
+            />
+          </Field>
+        )}
+        {typeof office.consultationWaitDays === 'number' && (
+          <Field
+            label="Atendimento aguardando o cliente"
+            htmlFor="o-wait-days"
+            error={waitDaysError}
+            hint="Dias sem retorno do cliente até avisar o responsável. Nada é enviado ao cliente."
+          >
+            <TextInput
+              id="o-wait-days"
+              type="number"
+              min={1}
+              max={90}
+              inputMode="numeric"
+              className="max-w-28"
+              value={waitDays}
+              invalid={!!waitDaysError}
+              onChange={(e) => setWaitDays(e.target.value)}
             />
           </Field>
         )}

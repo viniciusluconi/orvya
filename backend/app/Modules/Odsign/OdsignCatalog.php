@@ -46,6 +46,12 @@ final class OdsignCatalog
         'completed' => 'Cópia entregue', 'declined' => 'Recusou',
     ];
 
+    /** Situação do signatário que abriu o envelope ("Visualizado"): vira o aviso "visualizou o envelope" a quem enviou. */
+    public const RECIPIENT_VIEWED = 'delivered';
+
+    /** Situações anteriores à visualização: a passagem delas para {@see self::RECIPIENT_VIEWED} é uma visualização nova. */
+    public const RECIPIENT_NOT_VIEWED = ['created', 'sent'];
+
     public const CHANNELS = ['email', 'whatsapp', 'sms'];
 
     public const CHANNEL_LABEL = ['email' => 'E-mail', 'whatsapp' => 'WhatsApp', 'sms' => 'SMS'];

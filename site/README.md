@@ -1,0 +1,51 @@
+# Site público (orvya.net)
+
+O site público é um WordPress na Hostinger (fora deste servidor). Esta pasta guarda o código do tema ativo
+e os geradores do conteúdo das páginas reestruturadas, para revisão e histórico.
+
+## Tema `orvya-hs` (ativo desde 16/12/2026)
+
+Layout no padrão de sites de software B2B de referência (HubSpot): barra utilitária, menu principal com painéis
+abertos no clique, barra fixa com o ícone da marca ao rolar, fontes HubSpot Sans e HubSpot Serif (usadas com
+permissão do titular; os arquivos `assets/fonts/HubSpot*.woff2` ficam só no servidor e não entram neste
+repositório público), com Onest e Literata (OFL) como alternativas, ícones Lucide (ISC) em
+`assets/img/hs-icons.svg` com os mesmos ids `oi-*` do conjunto anterior,
+fundo creme, cartões com borda fina, faixa final escura e rodapé em colunas. Mantém a cor primária (`#2781F6`)
+e os logotipos do Orvya.
+
+- `tema-orvya-hs/inc/hs-nav.php`: estrutura do menu (Recursos, Soluções, Planos, Conteúdos), barra utilitária e rodapé.
+- `tema-orvya-hs/header.php`, `footer.php`: cabeçalho e rodapé novos.
+- `tema-orvya-hs/assets/css/hs.css`: camada visual, carregada por último. Também restiliza o conteúdo que já
+  existia nas páginas (heróis claros, cartões, perguntas, faixa final e planos).
+- `tema-orvya-hs/assets/js/hs.js`: menu, gaveta do celular, carrossel, abas, faixa de logos, chamada fixa no celular,
+  tabela de comparação dos planos.
+- O chat de atendimento (Libredesk) carrega depois da primeira interação ou de 12 s, para não cobrir o herói.
+
+No servidor, o tema também tem arquivos que não estão aqui e não mudaram: `style.css`, os módulos compilados
+em `assets/js/orvya/*.astro_*.js`, as fontes Inter/Host Grotesk e `assets/img/ilustracoes/`.
+
+## Conteúdo das páginas
+
+Gerado por `conteudo/home.py` (página inicial, ID 8) e `conteudo/lp.py` (campanhas: software jurídico, ID 27, e
+monitoramento de publicações, ID 227, criada nesta mudança). O HTML gerado está em `conteudo/gerado/`.
+`conteudo/golive.php` publica o conteúdo e os metadados (SEO e FAQ em JSON-LD) com `wp eval-file`.
+
+Recursos e soluções (25 páginas e os 2 índices, exceto o Captain) são convertidos do HTML anterior por
+`conteudo/convert.py` (`python3 convert.py <export-das-páginas.json> <saída>`); o resultado está em
+`conteudo/gerado/recursos-solucoes/`, nomeado pelo ID da página.
+
+## Páginas dos anúncios (Google Ads)
+
+| Grupo de anúncios | Página final |
+|---|---|
+| Software jurídico | `/` e `/campanhas/software-juridico/` |
+| Monitoramento de publicações (DJEN) | `/campanhas/monitoramento-de-publicacoes/` |
+
+Os links de cadastro (`app.orvya.net/signup`) recebem `gclid`, UTM, `lp` e `ts` pelo script de privacidade do
+site, como antes: as conversões offline continuam atribuídas.
+
+## Reverter
+
+Backups no servidor, em `~/backups/`: `orvya-tr-20261216145035.tgz` (tema anterior) e `site-pages-pre-hs.json`
+(conteúdo e metadados de todas as páginas antes da mudança). Para voltar: `wp theme activate orvya-tr` e restaurar
+o `post_content`/metadados das páginas 8 e 27 a partir do JSON; despublicar a página 227.

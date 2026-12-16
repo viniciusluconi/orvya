@@ -49,6 +49,11 @@ class ConsultationsController extends Controller
         return $this->svc->setStatus($id, 'ACTIVE');
     }
 
+    public function waiting(string $id)
+    {
+        return $this->svc->setWaiting($id, $this->body(Schemas::waiting())['waitingOn']);
+    }
+
     public function addNote(string $id)
     {
         return $this->svc->addNote($id, $this->body(Schemas::note()));

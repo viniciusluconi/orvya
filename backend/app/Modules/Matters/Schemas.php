@@ -155,12 +155,15 @@ final class Schemas
             'status' => Z::enum(['ACTIVE', 'CLOSED', 'ALL'])->default('ACTIVE'),
             'lastMovement' => Z::object(['kind' => Z::enum(self::LAST_MOVEMENT_KINDS), 'from' => Common::optIsoDate(), 'to' => Common::optIsoDate()])->optional()->nullable(),
             'responsibleIds' => Z::array(Z::string())->default([]),
+            // Aba "Sem responsável" das visões: processo sem pessoa responsável (só de equipe).
+            'unassigned' => Z::boolean()->optional()->nullable(),
             'clientIds' => Z::array(Z::string())->default([]),
             'teamId' => Common::optId(),
             'type' => Z::enum(['LAWSUIT', 'CASE', 'ALL'])->default('ALL'),
             'important' => Z::boolean()->optional()->nullable(),
             'monitorStatus' => Z::array(Z::enum(self::MONITOR_STATUSES))->default([]),
             'instances' => Z::array(Z::enum(Enums::INSTANCES))->default([]),
+            'tagIds' => Z::array(Z::string())->max(50)->default([]),
             'q' => Z::string()->trim()->optional()->nullable(),
         ]);
     }

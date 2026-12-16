@@ -223,7 +223,11 @@ class OdsignEnvelopesService
                     $update[$key] = $links[$key];
                 }
             }
+            $viewed = self::newlyViewed((array) $existing->recipients, $columns['recipients']);
             $existing->update($update);
+            if ($viewed !== []) {
+                $this->noticeViewed($existing, $viewed);
+            }
 
             return $existing;
         }
@@ -1291,6 +1295,53 @@ class OdsignEnvelopesService
             ]);
         } catch (Throwable $error) {
             Log::warning("[ODSign] Aviso do envelope {$e->id} não criado: {$error->getMessage()}");
+        }
+    }
+
+    /**
+     * Signatários que passaram a "Visualizado" desde o espelho anterior (o envelope recém-importado não conta: a primeira
+     * leitura não sabe o que já tinha sido visto).
+     *
+     * @param  list<array<string, mixed>>  $previous
+     * @param  list<array<string, mixed>>  $current
+     * @return list<array<string, mixed>>
+     */
+    private static function newlyViewed(array $previous, array $current): array
+    {
+        $before = [];
+        foreach ($previous as $r) {
+            if (is_array($r) && isset($r['id'])) {
+                $before[$r['id']] = $r['status'] ?? null;
+            }
+        }
+
+        return array_values(array_filter($current, static fn ($r) => isset($r['id']) && self::actsOn($r) && ($r['status'] ?? null) === OdsignCatalog::RECIPIENT_VIEWED
+            && array_key_exists($r['id'], $before) && in_array($before[$r['id']], [null, ...OdsignCatalog::RECIPIENT_NOT_VIEWED], true)));
+    }
+
+    /**
+     * "Visualizou o envelope": um aviso por signatário para quem enviou o envelope pelo Orvya (o envelope importado do
+     * ODSign não tem responsável no Orvya e não avisa). O webhook repetido e a conferência não repetem (`dedupeKey`).
+     *
+     * @param  list<array<string, mixed>>  $recipients
+     */
+    private function noticeViewed(OdsignEnvelope $e, array $recipients): void
+    {
+        if (! Js::truthy($e->createdById) || $e->deletedAt !== null) {
+            return;
+        }
+        foreach ($recipients as $r) {
+            try {
+                $name = Js::truthy($r['name'] ?? null) ? $r['name'] : ($r['email'] ?? 'Signatário');
+                app(AlertsService::class)->notify($e->createdById, [
+                    'tenantId' => $e->tenantId ?? Ctx::tenantId(), 'category' => 'DOCUMENT',
+                    'title' => mb_substr("$name visualizou o envelope: {$e->subject}", 0, 200),
+                    'link' => self::NOTICE_LINK.$e->id, 'prefKey' => 'clientViewed',
+                    'dedupeKey' => "envelope-viewed:{$e->id}:{$r['id']}",
+                ]);
+            } catch (Throwable $error) {
+                Log::warning("[ODSign] Aviso de visualização do envelope {$e->id} não criado: {$error->getMessage()}");
+            }
         }
     }
 

@@ -14,6 +14,7 @@ import { Bar, BarChart, Cell, Pie, PieChart, XAxis, YAxis } from 'recharts';
 import { ACTIVITY_TYPE_LABEL } from '@orvya/shared';
 import { Icon, Segmented, Select, Tabs } from '@orvya/ui';
 import { api } from '@/lib/api';
+import { CompareTab } from './CompareTab';
 import {
   axis,
   ByResponsibleChart,
@@ -35,7 +36,7 @@ import {
   type Totals,
 } from './charts';
 
-export type Tab = 'overview' | 'strategic' | 'personal';
+export type Tab = 'overview' | 'strategic' | 'personal' | 'compare';
 export const PERIOD_OPTIONS = [
   { value: 'week', label: 'Esta semana' },
   { value: 'month', label: 'Este mês' },
@@ -86,7 +87,7 @@ interface Personal {
   totals: Totals;
 }
 
-export const BI_TABS = ['overview', 'strategic', 'personal'] as const;
+export const BI_TABS = ['overview', 'strategic', 'personal', 'compare'] as const;
 
 /** Endereço do Business Intelligence: um item do menu secundário de Relatórios (desde 05/12/2026). */
 export const biPath = (tab: string = 'overview') => `/app/reports?tab=bi&view=${tab}`;
@@ -113,12 +114,14 @@ export function DashboardsPanel({ tab }: { tab: Tab }) {
             { key: 'overview', label: 'Visão geral', icon: <Icon name="th-large" /> },
             { key: 'strategic', label: 'Gestão estratégica', icon: <Icon name="chart-line" /> },
             { key: 'personal', label: 'Estatísticas pessoais', icon: <Icon name="circle-user" /> },
+            { key: 'compare', label: 'Comparativo', icon: <Icon name="chart-line" /> },
           ]}
         />
         <div style={{ marginTop: 'var(--space-4)' }}>
           {tab === 'overview' && <OverviewTab />}
           {tab === 'strategic' && <StrategicTab />}
           {tab === 'personal' && <PersonalTab />}
+          {tab === 'compare' && <CompareTab />}
         </div>
       </div>
     </>

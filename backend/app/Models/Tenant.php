@@ -43,6 +43,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property \Illuminate\Support\Carbon|null $purgedAt
  * @property string|null $logoKey
  * @property bool $deadlineRecessSuspension
+ * @property int $consultationWaitDays
  * @property string|null $legalName
  * @property string|null $piecesCity
  * @property mixed|null $legalProfile
@@ -72,6 +73,7 @@ class Tenant extends Model
         'purgeScheduledAt' => 'datetime',
         'purgedAt' => 'datetime',
         'deadlineRecessSuspension' => 'boolean',
+        'consultationWaitDays' => 'integer',
         'legalProfile' => JsonValue::class,
     ];
 

@@ -3,11 +3,13 @@
 namespace App\Modules\Contacts;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Cuid;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Http\UploadFile;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
+use App\Core\Services\FieldHistory;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
@@ -15,9 +17,12 @@ use App\Core\Support\MatterAccess;
 use App\Core\Support\Pagination;
 use App\Core\Support\Reports;
 use App\Core\Support\RequestIntent;
+use App\Core\Support\SheetReader;
+use App\Models\AuditLog;
 use App\Models\Bill;
 use App\Models\Consultation;
 use App\Models\Contact;
+use App\Models\ContactMessage;
 use App\Models\ContactNotification;
 use App\Models\DebtCalculation;
 use App\Models\Document;
@@ -32,15 +37,16 @@ use App\Models\ProviderCharge;
 use App\Models\ProviderCustomerLink;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Tags\Schemas as TagSchemas;
+use App\Modules\Tags\TagsService;
 use Illuminate\Support\Carbon;
-use Normalizer;
 use stdClass;
 use Throwable;
 
 /** Contatos: lista com filtros, CRUD PF/PJ, exclusão protegida, mesclagem, resumo das abas, notificações, importação e exportação. */
 class ContactsService
 {
-    public function __construct(private AuditService $audit) {}
+    public function __construct(private AuditService $audit, private ContactDuplicates $duplicates) {}
 
     private static function dateOrNull(?string $value): ?Carbon
     {
@@ -73,6 +79,14 @@ class ContactsService
             $conds[] = 'id = ANY(?::text[])';
             $bindings[] = Db::arrayParam($q['ids']);
         }
+        if (($q['tagIds'] ?? []) !== []) {
+            $conds[] = '"tagIds" && ?::text[]';
+            $bindings[] = Db::arrayParam($q['tagIds']);
+        }
+        if (($q['mine'] ?? false) === true) {
+            $conds[] = '"createdById" = ?';
+            $bindings[] = Ctx::userId();
+        }
         if (array_key_exists('isClient', $q)) {
             $conds[] = '"isClient" = ?';
             $bindings[] = $q['isClient'] ? 'true' : 'false';
@@ -100,7 +114,7 @@ class ContactsService
         ['rows' => $rows, 'total' => $total, 'all' => $all] = Db::tx(function () use ($where, $bindings, $q, $offset) {
             $ids = array_column(Db::app()->select("SELECT id FROM \"Contact\" WHERE $where ORDER BY name ASC, id ASC LIMIT ? OFFSET ?", [...$bindings, $q['limit'] + 1, $offset]), 'id');
             $rows = Contact::query()->whereIn('id', $ids)->orderBy('name')->orderBy('id')
-                ->select(['createdById', 'id', 'kind', 'isClient', 'name', 'nickname', 'phones', 'emails', 'documents', 'createdAt'])
+                ->select(['createdById', 'id', 'kind', 'isClient', 'name', 'nickname', 'phones', 'emails', 'documents', 'tagIds', 'createdAt'])
                 ->withCount(['notifications as notificationsCount' => static fn ($n) => $n->where('isActive', true)])
                 ->get();
             $total = (int) Db::app()->selectOne("SELECT count(*) AS total FROM \"Contact\" WHERE $where", $bindings)->total;
@@ -109,12 +123,13 @@ class ContactsService
             return ['rows' => $rows, 'total' => $total, 'all' => $all];
         });
         $member = Ctx::member();
-        $items = $rows->map(static function (Contact $contact) use ($member) {
+        $tags = TagsService::lookup($rows->pluck('tagIds'));
+        $items = $rows->map(static function (Contact $contact) use ($member, $tags) {
             $row = $contact->toArray();
             $owner = ['createdById' => $contact->createdById];
             unset($row['createdById']);
 
-            return $row + ['canEdit' => Permissions::canEditRecord($member, $owner), 'canDelete' => Permissions::canDeleteRecord($member, $owner)];
+            return $row + ['tags' => TagsService::present($contact->tagIds, $tags), 'canEdit' => Permissions::canEditRecord($member, $owner), 'canDelete' => Permissions::canDeleteRecord($member, $owner)];
         })->all();
 
         return Pagination::toPage($items, $offset, $q['limit'], $total) + ['totalAll' => $all];
@@ -137,6 +152,7 @@ class ContactsService
         $member = Ctx::member();
 
         return $contact->toArray() + [
+            'tags' => TagsService::present($contact->tagIds, TagsService::lookup([$contact->tagIds])),
             'createdByName' => $creator,
             'canEdit' => Permissions::canEditRecord($member, $contact),
             'canDelete' => Permissions::canDeleteRecord($member, $contact),
@@ -200,9 +216,13 @@ class ContactsService
         if (! Permissions::canEditRecord(Ctx::member(), ['createdById' => $before->createdById])) {
             throw Errors::forbidden('Você não tem permissão para editar este contato.');
         }
-        $previous = ['name' => $before->name, 'isClient' => $before->isClient, 'kind' => $before->kind];
+        $previous = FieldHistory::snapshot('Contact', $before);
         $before->update($this->data($input));
-        $this->audit->log(['action' => 'contact.update', 'entity' => 'Contact', 'entityId' => $id, 'before' => $previous, 'after' => ['name' => $before->name, 'isClient' => $before->isClient, 'kind' => $before->kind]]);
+        // Antes e depois de cada campo alterado, para o histórico da ficha.
+        [$old, $new] = FieldHistory::changes('Contact', $previous, FieldHistory::snapshot('Contact', $before->refresh()));
+        if ($new !== []) {
+            $this->audit->log(['action' => 'contact.update', 'entity' => 'Contact', 'entityId' => $id, 'before' => $old, 'after' => $new]);
+        }
 
         return $before;
     }
@@ -329,8 +349,15 @@ class ContactsService
         $data['phones'] = self::uniq($collect('phones'), static fn ($p) => Validators::onlyDigits($p['number'] ?? ''));
         $data['emails'] = self::uniq($collect('emails'), static fn ($e) => mb_strtolower((string) ($e['address'] ?? '')));
         $data['websites'] = self::uniq($collect('websites'), static fn ($w) => mb_strtolower((string) ($w['url'] ?? '')));
+        // Etiquetas: as de todos os contatos mesclados, até o limite por registro.
+        $data['tagIds'] = array_slice(array_values(array_unique($collect('tagIds'))), 0, TagSchemas::MAX_PER_RECORD);
         $data['addresses'] = self::uniq($collect('addresses'), static fn ($a) => mb_strtolower(Validators::onlyDigits($a['zipCode'] ?? '').'|'.($a['number'] ?? '').'|'.($a['street'] ?? '')));
 
+        // Descadastro de qualquer um dos mesclados vale para o contato mantido: o cliente pediu para não receber.
+        $optOut = $all->pluck('messagesOptOutAt')->filter()->min();
+        if ($optOut !== null) {
+            $data['messagesOptOutAt'] = $optOut;
+        }
         $tenantId = Ctx::tenantId();
         $keepId = $keep->id;
         $moved = Db::tx(function () use ($tenantId, $keepId, $mergeIds, $data) {
@@ -351,6 +378,7 @@ class ContactsService
             $r['financialEntries'] = FinancialEntry::query()->whereIn('counterpartId', $mergeIds)->update(['counterpartId' => $keepId]);
             $r['documents'] = Document::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
             $r['notifications'] = ContactNotification::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+            $r['messages'] = ContactMessage::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
             FinancialAccount::query()->whereIn('managerContactId', $mergeIds)->update(['managerContactId' => $keepId]);
             Membership::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
             // Cobranças espelhadas, cálculos e clientes do provedor também seguem o contato mantido. Por conta de
@@ -592,122 +620,63 @@ class ContactsService
     }
 
     /** Importação CSV com cabeçalho `nome,tipo,cliente,cpf_cnpj,email,telefone` (separador , ou ;). */
-    public function importCsv(?UploadFile $file): array
+    /**
+     * Campos da importação de contatos e os nomes de cabeçalho aceitos para cada um (o mapeamento automático, quando a
+     * pessoa não escolhe as colunas na tela, e a planilha modelo).
+     */
+    public const IMPORT_FIELDS = [
+        'name' => ['nome', 'nome completo', 'razão social', 'name'],
+        'kind' => ['tipo', 'tipo de pessoa', 'pessoa'],
+        'isClient' => ['cliente', 'é cliente'],
+        'document' => ['cpf_cnpj', 'cpf/cnpj', 'cpf', 'cnpj', 'documento'],
+        'email' => ['email', 'e-mail'],
+        'phone' => ['telefone', 'celular', 'fone', 'whatsapp'],
+    ];
+
+    /** Prévia da planilha: cabeçalho, as primeiras linhas e o mapeamento sugerido. */
+    public function importPreview(?UploadFile $file): array
     {
-        if (! $file) {
-            throw Errors::field('file', 'Selecione a planilha (.csv).');
-        }
-        $text = $file->buffer;
-        if (! mb_check_encoding($text, 'UTF-8') || str_contains($text, "\u{FFFD}")) {
-            $text = mb_convert_encoding($file->buffer, 'UTF-8', 'ISO-8859-1');
-        }
-        $text = preg_replace('/^\x{FEFF}/u', '', $text);
+        $sheet = SheetReader::read($file, 'contatos');
 
-        // Uma linha física dentro de aspas faz parte do campo, não de outro contato.
-        $lines = [];
-        $record = '';
-        $quoted = false;
-        $physicalLine = 1;
-        $recordLine = 1;
-        $finish = static function () use (&$record, &$lines, &$recordLine) {
-            if (Js::trim($record) !== '') {
-                if (count($lines) >= 5001) {
-                    throw Errors::field('file', 'Importe no máximo 5.000 contatos por vez.');
-                }
-                $lines[] = ['value' => $record, 'line' => $recordLine];
-            }
-            $record = '';
-        };
-        $length = strlen($text);
-        for ($i = 0; $i < $length; $i++) {
-            $ch = $text[$i];
-            if ($ch === '"') {
-                $record .= $ch;
-                if ($quoted && ($text[$i + 1] ?? '') === '"') {
-                    $record .= '"';
-                    $i++;
-                } else {
-                    $quoted = ! $quoted;
-                }
-            } elseif ($ch === "\n" || $ch === "\r") {
-                if ($ch === "\r" && ($text[$i + 1] ?? '') === "\n") {
-                    $i++;
-                }
-                if ($quoted) {
-                    $record .= "\n";
-                } else {
-                    $finish();
-                }
-                $physicalLine++;
-                if (! $quoted) {
-                    $recordLine = $physicalLine;
-                }
-            } else {
-                $record .= $ch;
-            }
-        }
-        if ($quoted) {
-            throw Errors::field('file', "Campo entre aspas não foi fechado (linha $recordLine).");
-        }
-        $finish();
-        if (count($lines) < 2) {
-            throw Errors::field('file', 'A planilha está vazia.');
-        }
-        $first = $lines[0]['value'];
-        $sep = substr_count($first, ';') > substr_count($first, ',') ? ';' : ',';
-        $parse = static function (string $line) use ($sep) {
-            $out = [];
-            $cur = '';
-            $inQuotes = false;
-            $n = strlen($line);
-            for ($i = 0; $i < $n; $i++) {
-                $ch = $line[$i];
-                if ($inQuotes) {
-                    if ($ch === '"' && ($line[$i + 1] ?? '') === '"') {
-                        $cur .= '"';
-                        $i++;
-                    } elseif ($ch === '"') {
-                        $inQuotes = false;
-                    } else {
-                        $cur .= $ch;
-                    }
-                } elseif ($ch === '"') {
-                    $inQuotes = true;
-                } elseif ($ch === $sep) {
-                    $out[] = Js::trim($cur);
-                    $cur = '';
-                } else {
-                    $cur .= $ch;
-                }
-            }
-            $out[] = Js::trim($cur);
+        return [
+            'header' => $sheet['header'],
+            'rows' => array_map(static fn ($r) => $r['cells'], array_slice($sheet['rows'], 0, 5)),
+            'total' => count($sheet['rows']),
+            'mapping' => (object) SheetReader::columns($sheet['header'], self::IMPORT_FIELDS, null),
+        ];
+    }
 
-            return $out;
-        };
-        $norm = static fn (string $s) => Js::trim(mb_strtolower((string) preg_replace('/[\x{0300}-\x{036f}]/u', '', (string) Normalizer::normalize($s, Normalizer::FORM_D))));
-        $header = array_map($norm, $parse($first));
-        $col = static fn (string $n) => ($index = array_search($n, $header, true)) === false ? -1 : $index;
-        if ($col('nome') < 0) {
-            throw Errors::field('file', 'Cabeçalho inválido. Use: nome,tipo,cliente,cpf_cnpj,email,telefone');
+    /**
+     * Importa contatos de CSV ou XLSX. `$mapping` (campo → coluna) vem do passo de mapeamento; sem ele, as colunas são
+     * reconhecidas pelo cabeçalho. Linhas inválidas voltam com o motivo e em CSV, para corrigir e reenviar.
+     *
+     * @param  array<string, mixed>|null  $mapping
+     */
+    public function importCsv(?UploadFile $file, ?array $mapping = null): array
+    {
+        $sheet = SheetReader::read($file, 'contatos');
+        $header = $sheet['header'];
+        $cols = SheetReader::columns($header, self::IMPORT_FIELDS, $mapping);
+        if (! isset($cols['name'])) {
+            throw Errors::field('file', $mapping === null ? 'Cabeçalho inválido. Use: nome,tipo,cliente,cpf_cnpj,email,telefone' : 'Escolha a coluna do nome.');
         }
-        if (count($lines) > 5001) {
-            throw Errors::field('file', 'Importe no máximo 5.000 contatos por vez.');
-        }
+        $norm = static fn (string $s) => SheetReader::norm($s);
         $errors = [];
         $toCreate = [];
+        // Retrato dos contatos que já existiam, antes de gravar a planilha (para o aviso de repetidos).
+        $existing = $this->duplicates->index();
         $tenantId = Ctx::tenantId();
         $userId = Ctx::userId();
-        foreach (array_slice($lines, 1) as ['value' => $line, 'line' => $lineNo]) {
-            $cells = $parse($line);
-            $get = static fn (string $n) => $col($n) >= 0 ? ($cells[$col($n)] ?? '') : '';
-            $name = $get('nome');
+        foreach ($sheet['rows'] as ['cells' => $cells, 'line' => $lineNo]) {
+            $get = static fn (string $field) => isset($cols[$field]) ? Js::trim((string) ($cells[$cols[$field]] ?? '')) : '';
+            $name = $get('name');
             if ($name === '') {
                 $errors[] = ['line' => $lineNo, 'message' => 'Nome obrigatório'];
 
                 continue;
             }
-            $tipo = $norm($get('tipo'));
-            $doc = Validators::onlyDigits($get('cpf_cnpj'));
+            $tipo = $norm($get('kind'));
+            $doc = Validators::onlyDigits($get('document'));
             $kind = str_starts_with($tipo, 'pj') || str_contains($tipo, 'jurid') || str_contains($tipo, 'empresa') || strlen($doc) === 14 ? 'COMPANY' : 'PERSON';
             $documents = [];
             if ($doc !== '') {
@@ -727,13 +696,14 @@ class ContactsService
 
                 continue;
             }
-            $phone = $get('telefone');
+            $phone = $get('phone');
             $toCreate[] = [
+                'id' => Cuid::generate(),
                 'tenantId' => $tenantId,
                 'createdById' => $userId,
                 'name' => mb_substr($name, 0, 200),
                 'kind' => $kind,
-                'isClient' => in_array($norm($get('cliente')), ['sim', 's', 'true', '1', 'cliente', 'x'], true),
+                'isClient' => in_array($norm($get('isClient')), ['sim', 's', 'true', '1', 'cliente', 'x'], true),
                 'documents' => Js::obj($documents),
                 'emails' => $email !== '' ? [['type' => 'BUSINESS', 'address' => $email]] : [],
                 'phones' => $phone !== '' ? [['type' => 'MOBILE_BUSINESS', 'number' => $phone, 'operator' => null]] : [],
@@ -741,12 +711,29 @@ class ContactsService
         }
         if ($toCreate !== []) {
             Contact::insertRows($toCreate);
+            // Cadastro de cada contato no histórico da ficha, com a origem "importação" (um registro por contato, em lote).
+            $now = Carbon::now();
+            AuditLog::insertRows(array_map(static fn (array $c) => [
+                'tenantId' => $tenantId, 'actorId' => $userId, 'action' => 'contact.create', 'entity' => 'Contact', 'entityId' => $c['id'],
+                'after' => ['name' => $c['name'], 'kind' => $c['kind'], 'isClient' => $c['isClient']], 'source' => 'IMPORT', 'createdAt' => $now,
+            ], $toCreate), 'admin');
         }
-        $this->audit->log(['action' => 'contact.import', 'entity' => 'Contact', 'after' => ['created' => count($toCreate), 'errors' => count($errors), 'file' => $file->originalname]]);
+        // Aviso (não bloqueio) das linhas com CPF/CNPJ, e-mail ou telefone de um contato que já existia ou que apareceu
+        // antes na mesma planilha.
+        $rejectedLines = array_flip(array_column($errors, 'line'));
+        $accepted = [];
+        foreach ($sheet['rows'] as ['cells' => $cells, 'line' => $lineNo]) {
+            if (! isset($rejectedLines[$lineNo])) {
+                $get = static fn (string $field) => isset($cols[$field]) ? Js::trim((string) ($cells[$cols[$field]] ?? '')) : '';
+                $accepted[] = ['line' => $lineNo, 'name' => $get('name'), 'document' => $get('document'), 'email' => $get('email'), 'phone' => $get('phone')];
+            }
+        }
+        $duplicates = $this->duplicates->importWarnings($accepted, $existing);
+        $this->audit->log(['action' => 'contact.import', 'entity' => 'Contact', 'after' => ['created' => count($toCreate), 'errors' => count($errors), 'file' => $file?->originalname, 'format' => $sheet['format']]]);
         $rejected = array_flip(array_column($errors, 'line'));
-        $rejectedLines = array_values(array_filter(array_slice($lines, 1), static fn ($l) => isset($rejected[$l['line']])));
-        $rejectedCsv = $errors !== [] ? implode("\n", [$first, ...array_column($rejectedLines, 'value')])."\n" : '';
+        $rejectedCells = array_values(array_map(static fn ($r) => $r['cells'], array_filter($sheet['rows'], static fn ($r) => isset($rejected[$r['line']]))));
+        $rejectedCsv = $errors !== [] ? SheetReader::toCsv($header, $rejectedCells) : '';
 
-        return ['created' => count($toCreate), 'errors' => $errors, 'rejectedCsv' => $rejectedCsv];
+        return ['created' => count($toCreate), 'errors' => $errors, 'rejectedCsv' => $rejectedCsv, 'duplicates' => $duplicates];
     }
 }

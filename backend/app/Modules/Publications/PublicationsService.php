@@ -26,6 +26,7 @@ use App\Models\Workflow;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Activities\TaskTitle;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Comments\Followers;
 use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,6 +38,16 @@ use Illuminate\Support\Facades\DB as Database;
 class PublicationsService
 {
     private const PERIOD_DAYS = ['7d' => 7, '30d' => 30, '90d' => 90, '365d' => 365];
+
+    /** Carência dos nomes criados ou com termos alterados à mão: a captura começa 48 horas depois. */
+    public const GRACE_HOURS = 48;
+
+    /**
+     * OAB das boas-vindas: sem carência, e a primeira captura traz as publicações disponibilizadas no DJEN nos últimos
+     * 15 dias (a captura começa em `activeFrom`). A rotina já relê 7 dias a cada rodada; 15 dias custam uma consulta a
+     * mais por OAB, uma vez só, e trazem publicações com prazo ainda em curso para o teste começar com a caixa cheia.
+     */
+    public const WELCOME_BACKFILL_DAYS = 15;
 
     public function __construct(
         private AuditService $audit,
@@ -111,14 +122,15 @@ class PublicationsService
         });
     }
 
-    public function createSearch(array $b): PublicationSearch
+    /** `$activeFrom`: início da captura; omitido, a carência de 48 horas. */
+    public function createSearch(array $b, ?Carbon $activeFrom = null): PublicationSearch
     {
-        return $this->withNamesLock(function () use ($b) {
+        return $this->withNamesLock(function () use ($b, $activeFrom) {
             if ($b['isActive']) {
                 $this->limits->assert('publicationNames', 1);
             }
             $this->validRecipients($b['recipientIds']);
-            $row = PublicationSearch::query()->create(['tenantId' => Ctx::tenantId(), 'activeFrom' => Carbon::now()->addHours(48)] + self::searchData($b));
+            $row = PublicationSearch::query()->create(['tenantId' => Ctx::tenantId(), 'activeFrom' => $activeFrom ?? Carbon::now()->addHours(self::GRACE_HOURS)] + self::searchData($b));
             $this->audit->log(['action' => 'publicationSearch.create', 'entity' => 'PublicationSearch', 'entityId' => $row->id, 'after' => $row]);
 
             return $row;
@@ -127,7 +139,9 @@ class PublicationsService
 
     /**
      * Boas-vindas: a OAB informada vira também um nome acompanhado no DJEN, para as publicações chegarem durante o teste
-     * (a importação de processos sozinha não traz publicação nenhuma). Só quando o plano tem Publicações, há vaga no limite
+     * (a importação de processos sozinha não traz publicação nenhuma). Sem a carência de 48 horas: a primeira captura
+     * traz os últimos WELCOME_BACKFILL_DAYS dias, e as que citam processos importados depois se vinculam na importação.
+     * Alterar os termos depois, à mão, volta a aplicar a carência (updateSearch). Só quando o plano tem Publicações, há vaga no limite
      * de nomes e a OAB ainda não é acompanhada no escritório; uma falha aqui nunca interrompe a importação.
      */
     public function followWelcomeOab(string $oabNumber, string $oabUf): ?PublicationSearch
@@ -151,7 +165,7 @@ class PublicationsService
                 'kind' => 'DIARIO', 'personKind' => 'PF', 'name' => mb_substr($name, 0, 200), 'homonymRisk' => false,
                 'oabNumber' => $digits, 'oabUf' => $oabUf, 'cpf' => null, 'scope' => 'ALL', 'states' => [],
                 'recipientIds' => [$userId], 'isActive' => true,
-            ]);
+            ], Carbon::now()->subDays(self::WELCOME_BACKFILL_DAYS));
         } catch (\Throwable $e) {
             report($e);
 
@@ -172,7 +186,7 @@ class PublicationsService
             $this->validRecipients($b['recipientIds']);
             $changedTerms = $row->name !== $b['name'] || $row->oabNumber !== $b['oabNumber'] || $row->oabUf !== $b['oabUf'];
             $before = $row->toArray();
-            $row->update(self::searchData($b) + ($changedTerms ? ['activeFrom' => Carbon::now()->addHours(48)] : []));
+            $row->update(self::searchData($b) + ($changedTerms ? ['activeFrom' => Carbon::now()->addHours(self::GRACE_HOURS)] : []));
             $this->audit->log(['action' => 'publicationSearch.update', 'entity' => 'PublicationSearch', 'entityId' => $id, 'before' => $before, 'after' => $row]);
 
             return $row;
@@ -567,7 +581,7 @@ class PublicationsService
 
         $search = Js::truthy($pub->searchId) ? PublicationSearch::query()->where('id', $pub->searchId)->first(['recipientIds']) : null;
         $recipients = array_values(array_filter(
-            array_unique(array_merge($search?->recipientIds ?? [], ActivityUtils::responsibleUserIds($matter->responsibleId, $matter->responsibleTeamId), array_values(array_filter(array_column($created, 'responsibleId'), Js::truthy(...))))),
+            array_unique(array_merge($search?->recipientIds ?? [], ActivityUtils::responsibleUserIds($matter->responsibleId, $matter->responsibleTeamId), Followers::ofMatter($tenantId, $matter->id), array_values(array_filter(array_column($created, 'responsibleId'), Js::truthy(...))))),
             static fn (string $userId) => $userId !== $me->userId,
         ));
         if ($recipients !== []) {
@@ -577,6 +591,8 @@ class PublicationsService
                 'title' => "Publicação atribuída ao processo {$matter->title}",
                 'body' => $created !== [] ? count($created).' atividade(s) criada(s) a partir da publicação.' : 'A publicação foi vinculada ao processo.',
                 'link' => "/app/matters/{$matter->id}",
+                // Quem segue o processo (ou recebe pela pesquisa) e não o vê fica de fora.
+                'matterId' => $matter->id,
             ]);
         }
         $this->audit->log(['action' => 'publication.assign', 'entity' => 'Publication', 'entityId' => $pub->id, 'after' => ['matterId' => $matter->id, 'activities' => array_column($created, 'id'), 'workflowId' => $b['workflowId']]]);

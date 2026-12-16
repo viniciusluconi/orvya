@@ -1,5 +1,9 @@
 import { useRecordSelection } from '@/components/BulkTable';
+import { FieldHistoryModal } from '@/modules/history/FieldHistory';
 import { Checkbox } from '@orvya/ui';
+import { TagPicker } from '../tags/TagPicker';
+import { WaitingBadge } from './WaitingBadge';
+import { WAITING_ON_LABEL } from './types';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
@@ -29,6 +33,8 @@ import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
 import { useQuickAdd, type QuickAddKind } from '@/app/quickAdd';
 import type { ConsultationDetail, ConsultationNote } from './types';
+import { CommentsPanel } from '@/modules/comments/CommentsPanel';
+import { FollowButton } from '@/modules/comments/FollowButton';
 import {
   cardIcon,
   timeline,
@@ -51,6 +57,7 @@ export default function ConsultationDetailPage() {
   const [note, setNote] = useState('');
   const [noteErr, setNoteErr] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [editing, setEditing] = useState<{ id: string; html: string } | null>(null);
   const noteGuard = useEditorGuard(note, busy);
   const editGuard = useEditorGuard(editing, busy, !!editing);
@@ -186,6 +193,7 @@ export default function ConsultationDetailPage() {
       onClick: () => quickAdd('CONSULTATION', { ...ctx, editId: c.id }),
       hidden: !c.permissions.canEdit,
     },
+    { label: 'Histórico de alterações', onClick: () => setHistoryOpen(true) },
     {
       label: c.status === 'ACTIVE' ? 'Encerrar' : 'Reabrir',
       onClick: () =>
@@ -231,9 +239,12 @@ export default function ConsultationDetailPage() {
       <PageHeader
         title={c.subject}
         badges={
-          <Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>
-            {c.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}
-          </Badge>
+          <>
+            <Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>
+              {c.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}
+            </Badge>
+            <WaitingBadge waitingOn={c.status === 'ACTIVE' ? c.waitingOn : null} since={c.waitingSince} />
+          </>
         }
         subtitle={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -253,6 +264,38 @@ export default function ConsultationDetailPage() {
               </span>
             )}
             <span>Responsável: {c.responsibleName ?? '—'}</span>
+            {c.status === 'ACTIVE' && !perms.readOnly && (
+              <Dropdown
+                trigger={(p) => (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<Icon name="user-clock" />}
+                    iconRight={<Icon name="angle-down" />}
+                    {...p}
+                  >
+                    {c.waitingOn ? WAITING_ON_LABEL[c.waitingOn] : 'De quem é a vez'}
+                  </Button>
+                )}
+                items={(
+                  [
+                    ['CLIENT', WAITING_ON_LABEL.CLIENT],
+                    ['OFFICE', WAITING_ON_LABEL.OFFICE],
+                    [null, 'Sem espera'],
+                  ] as const
+                ).map(([value, label]) => ({
+                  label,
+                  disabled: (c.waitingOn ?? null) === value || busy,
+                  onClick: () =>
+                    act(
+                      () => api.put<ConsultationDetail>(`/consultations/${id}/waiting`, { waitingOn: value }),
+                      value ? `Marcado como “${label}”.` : 'Espera retirada.',
+                      'Salvando…',
+                    ),
+                }))}
+              />
+            )}
+            <TagPicker entity="CONSULTATION" id={c.id} tags={c.tags} />
           </span>
         }
         actions={
@@ -268,10 +311,14 @@ export default function ConsultationDetailPage() {
               )}
               items={plus}
             />
+            <FollowButton entity="CONSULTATION" id={c.id} />
             <RowMenu label="Mais ações" items={menu} />
           </>
         }
       />
+      {historyOpen && (
+        <FieldHistoryModal entity="CONSULTATION" id={c.id} onClose={() => setHistoryOpen(false)} />
+      )}
 
       <Card
         title="Registros do atendimento"
@@ -402,6 +449,19 @@ export default function ConsultationDetailPage() {
           })}
         </div>
       </Card>
+      {/* Âncora dos avisos de comentário (/app/consultations/:id#comentarios). */}
+      <div id="comentarios" className="mt-5">
+        <Card
+          title="Comentários da equipe"
+          icon={
+            <span className={cardIcon}>
+              <Icon name="comments" />
+            </span>
+          }
+        >
+          <CommentsPanel entity="CONSULTATION" id={c.id} />
+        </Card>
+      </div>
     </>
   );
 }

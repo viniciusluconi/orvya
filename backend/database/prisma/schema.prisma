@@ -369,6 +369,8 @@ model Tenant {
   purgedAt           DateTime?
   logoKey            String?
   deadlineRecessSuspension Boolean          @default(true)
+  /// Dias "Aguardando o cliente" no atendimento até avisar o responsável.
+  consultationWaitDays Int                @default(3)
   /// Razão social, cidade das peças e o perfil jurídico (signatários, assinatura, preposto e conta para alvará) que a base jurídica do Captain usa.
   legalName          String?
   piecesCity         String?
@@ -511,12 +513,15 @@ model AuditLog {
   requestId      String?
   ip             String?
   userAgent      String?
+  /// Por onde veio a alteração: PERSON, CAPTAIN, MONITOR, IMPORT ou SYSTEM (histórico de cada campo).
+  source         String?
   createdAt      DateTime @default(now())
 
   @@index([tenantId, createdAt])
   @@index([action, createdAt])
   @@index([actorId, createdAt])
   @@index([entity, entityId])
+  @@index([entity, entityId, createdAt])
 }
 
 model TenantExport {
@@ -856,8 +861,13 @@ model Contact {
   createdAt         DateTime              @default(now())
   updatedAt         DateTime              @updatedAt
   deletedAt         DateTime?
+  /// Cliente pediu para não receber mais e-mails do escritório (link do rodapé das mensagens).
+  messagesOptOutAt  DateTime?
+  /// Etiquetas do escritório (Tag.id), aplicadas na ficha, na lista ou em lote.
+  tagIds            String[]  @default([])
   parties           MatterParty[]
   notifications     ContactNotification[]
+  messages          ContactMessage[]
   honoraries        Honorary[]
   expenses          Expense[]
   bills             Bill[]
@@ -879,6 +889,86 @@ model ContactNotification {
   contact    Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, contactId])
+}
+
+/// Etiquetas do escritório (nome e cor), aplicadas a contatos, processos e atendimentos (`tagIds`).
+model MessageTemplate {
+  id          String   @id @default(cuid())
+  tenantId    String
+  /// TEMPLATE (assunto e texto) ou QUICK (resposta rápida).
+  kind        String   @default("TEMPLATE")
+  name        String
+  subject     String?
+  body        String
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, kind, name])
+}
+
+/// Mensagem individual a um contato (EMAIL ou WHATSAPP), opcionalmente ligada a um processo.
+model ContactMessage {
+  id                String   @id @default(cuid())
+  tenantId          String
+  contactId         String
+  matterId          String?
+  channel           String
+  toAddress         String
+  subject           String?
+  body              String
+  templateId        String?
+  sentById          String
+  outboundMessageId String?
+  createdAt         DateTime @default(now())
+  contact           Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  matter            Matter?  @relation(fields: [matterId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, contactId, createdAt])
+  @@index([tenantId, matterId, createdAt])
+}
+
+model Tag {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  /// Chave da paleta (ex.: blue, green): a interface converte em cor.
+  color     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, name])
+}
+
+/// Visão salva de uma lista (filtros, colunas e ordenação, como parâmetros da URL da lista). É da pessoa (PERSONAL),
+/// de uma equipe (TEAM, com teamId) ou do escritório (OFFICE).
+model SavedView {
+  id         String   @id @default(cuid())
+  tenantId   String
+  /// Lista: CONTACTS, MATTERS, CONSULTATIONS, TASKS ou CHARGES.
+  module     String
+  name       String
+  ownerId    String
+  visibility String   @default("PERSONAL")
+  teamId     String?
+  /// { params: { chave: valor } } com os parâmetros da URL da lista.
+  config     Json     @default("{}")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([tenantId, module])
+  @@index([tenantId, ownerId])
+}
+
+/// Ordem das abas de cada pessoa em cada lista.
+model SavedViewOrder {
+  tenantId  String
+  userId    String
+  module    String
+  viewIds   String[] @default([])
+  updatedAt DateTime @updatedAt
+
+  @@id([tenantId, userId, module])
 }
 
 // ----------------------------------------------------------------------------
@@ -922,6 +1012,7 @@ model MatterRecordCounter {
 
 model Matter {
   debtCalculations DebtCalculation[]
+  contactMessages ContactMessage[]
   rgpsCalculations RgpsCalculation[]
   id              String           @id @default(cuid())
   tenantId        String
@@ -963,6 +1054,8 @@ model Matter {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   deletedAt       DateTime?
+  /// Etiquetas do escritório (Tag.id), aplicadas na ficha, na lista ou em lote.
+  tagIds            String[]  @default([])
   folder          Folder?          @relation(fields: [folderId], references: [id], onDelete: SetNull)
   responsibleTeam Team?            @relation(fields: [responsibleTeamId], references: [id], onDelete: Restrict)
   parentMatter    Matter?          @relation("Apensos", fields: [parentMatterId], references: [id], onDelete: SetNull)
@@ -1077,6 +1170,13 @@ model Consultation {
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
   deletedAt     DateTime?
+  /// Etiquetas do escritório (Tag.id), aplicadas na ficha, na lista ou em lote.
+  tagIds            String[]  @default([])
+  /// De quem é a vez no atendimento ativo: CLIENT (aguardando o cliente), OFFICE (aguardando o escritório) ou nulo.
+  waitingOn     String?
+  waitingSince  DateTime?
+  /// Último aviso ao responsável por espera longa do cliente (um por período de espera).
+  waitingAlertedAt DateTime?
   matter        Matter?            @relation(fields: [matterId], references: [id], onDelete: SetNull)
   restrictedMatter Matter?         @relation("ConsultationRestriction", fields: [restrictedMatterId], references: [id], onDelete: Restrict)
   notes         ConsultationNote[]
@@ -1087,6 +1187,7 @@ model Consultation {
 
   @@index([tenantId, lastNoteAt, createdAt])
   @@index([tenantId, restrictedMatterId])
+  @@index([tenantId, waitingOn])
 }
 
 model ConsultationNote {
@@ -1127,9 +1228,14 @@ model TaskList {
   name       String
   isDefault  Boolean    @default(false)
   sortOrder  Int        @default(0)
+  /// Fila da equipe: lista compartilhada com os membros desta equipe (tarefas sem responsável até alguém pegar).
+  teamId     String?
+  /// Rodízio da fila: o último membro que recebeu tarefa na distribuição.
+  lastAssignedUserId String?
   activities Activity[]
 
   @@index([tenantId, ownerId])
+  @@index([tenantId, teamId])
 }
 
 model ActivityTitleItem {
@@ -1246,10 +1352,31 @@ model Comment {
   text       String
   mentions   String[]
   createdAt  DateTime  @default(now())
+  /// Comentário de registro: processo (`matterId`), atendimento ou contato; a atividade segue com o histórico dela.
+  consultationId String?
+  contactId      String?
   activity   Activity? @relation(fields: [activityId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, createdAt])
   @@index([tenantId, activityId, createdAt])
+  @@index([tenantId, matterId, createdAt])
+  @@index([tenantId, consultationId, createdAt])
+  @@index([tenantId, contactId, createdAt])
+}
+
+/// "Seguir" processo ou atendimento: recebe os mesmos avisos do responsável, conforme as próprias preferências.
+model RecordFollower {
+  id             String   @id @default(cuid())
+  tenantId       String
+  userId         String
+  matterId       String?
+  consultationId String?
+  createdAt      DateTime @default(now())
+
+  @@unique([tenantId, userId, matterId])
+  @@unique([tenantId, userId, consultationId])
+  @@index([tenantId, matterId])
+  @@index([tenantId, consultationId])
 }
 
 model Workflow {
@@ -1304,6 +1431,8 @@ model Document {
   consultationId     String?
   contactId          String?
   shareWithClient    Boolean             @default(false)
+  /// Último download pelo Portal do Cliente.
+  clientDownloadedAt DateTime?
   responsibleId      String
   createdById        String
   createdAt          DateTime            @default(now())
@@ -1640,11 +1769,20 @@ model Alert {
   movementGroupKey String?
   movementIds      String[] @default([])
   handledMovementIds String[] @default([])
+  /// Aviso único por evento (ex.: boleto visualizado): o mesmo evento não gera outro aviso para o mesmo usuário.
+  dedupeKey        String?
+  /// Registro do aviso: a caixa de avisos esconde o aviso de quem deixou de ver a atividade, o documento ou o atendimento.
+  activityId       String?
+  documentId       String?
+  consultationId   String?
+  /// Processo do aviso (comentário no processo): a caixa de avisos reconfere se a pessoa ainda o vê.
+  matterId         String?
 
   @@index([tenantId, userId, readAt])
   @@index([tenantId, userId, createdAt, id], map: "Alert_tenant_user_created_idx")
   @@index([tenantId, userId, movementMatterId])
   @@unique([tenantId, userId, movementGroupKey])
+  @@unique([tenantId, userId, dedupeKey])
 }
 
 /// Feedback sobre as sugestões de audiência extraídas dos andamentos (docs/SUGESTOES_AUDIENCIA.md).
@@ -2916,6 +3054,22 @@ model CaptainResponse {
 /// Cenário do assistente: uma situação reconhecível ("cliente pede andamento do processo") com a instrução de como
 /// conduzi-la. Entra no prompt do Captain quando está ligado. RLS por escritório.
 /// Triagem do Captain de uma publicação: automática quando ela chega ou pedida na página. Uma por publicação.
+/// Insights do cliente pelo Captain (card na ficha do contato): o último gerado por pessoa, porque depende do que cada
+/// um vê. Pendências e cobranças vencidas são lidas na hora, fora daqui.
+model CaptainContactInsight {
+  id        String   @id @default(cuid())
+  tenantId  String
+  contactId String
+  userId    String
+  result    Json
+  notes     Json     @default("[]")
+  model     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, contactId, userId])
+}
+
 model CaptainPublicationTriage {
   id            String   @id @default(cuid())
   tenantId      String

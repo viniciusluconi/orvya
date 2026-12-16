@@ -1,0 +1,30 @@
+/* planos.css */
+@font-face{font-family:"Ubuntu";font-style:normal;font-weight:500;font-display:swap;src:url(../fonts/ubuntu-500.woff2) format("woff2")}
+@font-face{font-family:"Ubuntu";font-style:normal;font-weight:700;font-display:swap;src:url(../fonts/ubuntu-700.woff2) format("woff2")}
+.pricing .plan-grid{gap:16px;padding-top:14px}
+.pricing .plan-card{position:relative;border-radius:20px;border:1px solid var(--line);background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px -14px rgba(16,24,40,.18);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.pricing .plan-card:hover{transform:translateY(-4px);border-color:#c7dcf2;box-shadow:0 2px 4px rgba(16,24,40,.05),0 22px 44px -20px rgba(0,70,140,.35)}
+.pricing .plan-card:before{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;border-top:4px solid #8dbdea;-webkit-mask:linear-gradient(#000 0 0) top/100% 22px no-repeat;mask:linear-gradient(#000 0 0) top/100% 22px no-repeat}
+.pricing .plan-card.featured{border:1.5px solid var(--primary);background:linear-gradient(180deg,#eef6fe 0%,#fff 48%);box-shadow:0 2px 4px rgba(0,60,120,.06),0 26px 50px -24px rgba(0,90,180,.5)}
+.pricing .plan-card.featured:before{inset:-1.5px;border-top:5px solid #2781f6}
+.pricing .plan-title{gap:10px;row-gap:12px;min-height:2.6rem}.pricing .plan-title:after{content:"";flex:0 0 100%;order:9;height:3px;background:linear-gradient(90deg,#2781f6,#5aaaf0) left/34px 3px no-repeat;border-radius:3px}
+.pricing .plan-title h2{font-family:"Ubuntu",var(--font-display,"Inter"),system-ui,sans-serif;font-weight:700;font-size:clamp(1.6rem,2.1vw,2rem);letter-spacing:-.02em;line-height:1.1;color:#0d1b2e}
+.pricing .plan-card.featured .plan-title h2{background:linear-gradient(100deg,#206aca,#0a78db);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pricing .plan-card.featured .plan-badge{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:linear-gradient(90deg,#206aca,#0a78db);color:#fff;font-size:.72rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:5px 13px;box-shadow:0 6px 16px -6px rgba(0,88,170,.6);white-space:nowrap}
+.pricing .plan-price strong{font-family:var(--font-display,"Inter"),system-ui,sans-serif;font-weight:700;color:#0d1b2e}
+.pricing .plan-save{flex:0 0 100%;display:flex;align-items:center;gap:6px;width:100%;min-width:0;box-sizing:border-box;margin-top:.6rem;padding:.34rem .7rem;border-radius:999px;background:linear-gradient(90deg,#e3f6ec,#d3f0e1);border:1px solid #a8dcbf;color:#046a41;font-size:.78rem;font-weight:600;line-height:1.25;white-space:normal}
+.pricing .plan-save:before{content:"";flex:none;width:15px;height:15px;border-radius:50%;background:#0a8f58 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/10px no-repeat}
+.pricing .plan-save[hidden]{display:none!important}
+.pricing .plan-limits{border-top-style:dashed}
+.pricing .plan-card .button{min-height:48px;border-radius:12px;font-weight:600;transition:background .2s,color .2s,box-shadow .2s,transform .2s}
+.pricing .plan-card.featured .button{box-shadow:0 10px 22px -10px rgba(0,88,170,.7)}
+.pricing .cycle-save{margin-left:.4rem;padding:.08rem .42rem;border-radius:999px;background:#0a8f58;color:#fff;font-size:.68rem;font-weight:700}
+.pricing .pricing-cycles [aria-pressed=false] .cycle-save{background:#d3f0e1;color:#046a41}
+@media (prefers-reduced-motion:reduce){.pricing .plan-card,.pricing .plan-card:hover{transition:none;transform:none}}
+@media (width<=580px){.pricing .plan-grid{gap:22px}}
+.pricing .plan-card:has(.plan-save:not([hidden])) .plan-benefit{display:none}
+.pricing [data-offer-banner],.pricing .offer-banner{display:none!important}
+.pricing [data-pricing-state],.pricing .pricing-source{display:none!important}
+.pricing .plan-mobile-app{display:flex;align-items:center;gap:.45em;margin-top:.2rem;padding:.5rem .65rem;border-radius:10px;background:#f3f7fb;border:1px solid #e1eaf3;font-weight:500;color:#0d1b2e}
+.pricing .plan-store-icons{display:inline-flex;align-items:center;gap:5px;flex:none}
+.pricing .plan-store-icons img{display:block;width:14px;height:16px;object-fit:contain}

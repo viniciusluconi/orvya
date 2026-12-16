@@ -65,6 +65,8 @@ class Office
             'practiceAreas' => Z::array(Z::string()->trim()->min(1))->max(30)->default([]),
             // Suspensão de 20/12 a 20/01 (CPC, art. 220) nas sugestões de prazo; ausente, fica como está.
             'deadlineRecessSuspension' => Z::boolean()->optional(),
+            // Dias "Aguardando o cliente" no atendimento até avisar o responsável; ausente, fica como está.
+            'consultationWaitDays' => Z::coerceNumber()->int('Informe um número inteiro')->min(1, 'Mínimo de 1 dia')->max(90, 'Máximo de 90 dias')->optional(),
         ]);
     }
 

@@ -12,6 +12,8 @@ use App\Core\Shared\Permissions;
 use App\Core\Support\Js;
 use App\Models\Activity;
 use App\Models\Alert;
+use App\Models\Consultation;
+use App\Models\Document;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Movement;
@@ -128,14 +130,24 @@ class AlertsService
                     return 0;
                 }
             }
-            if (! empty($input['activityId']) && $ids !== []) {
-                // Responsável, participante ou mencionado não ganha acesso à atividade de processo que não vê:
-                // título e comentário ficariam no aviso de quem recebe 404 ao abri-la.
+            // Responsável, participante ou mencionado não ganha acesso ao registro de processo que não vê (atividade,
+            // documento ou atendimento): título e conteúdo ficariam no aviso de quem recebe 404 ao abri-lo.
+            $scoped = array_filter([
+                [Activity::class, $input['activityId'] ?? null, ActivityUtils::visibleActivityWhere(...)],
+                [Document::class, $input['documentId'] ?? null, ActivityUtils::visibleDocumentWhere(...)],
+                [Consultation::class, $input['consultationId'] ?? null, ActivityUtils::visibleConsultationWhere(...)],
+                [Matter::class, $input['matterId'] ?? null, ActivityUtils::visibleMatterWhere(...)],
+            ], static fn ($check) => ! empty($check[1]));
+            if ($scoped !== [] && $ids !== []) {
                 $teams = TeamMember::on($db)->where('tenantId', $tenantId)->whereIn('userId', $ids)->get(['userId', 'teamId']);
                 $visible = [];
                 foreach ($members->filter(static fn ($m) => in_array($m->userId, $ids, true)) as $member) {
                     $ctx = MemberCtx::from($member, $teams->where('userId', $member->userId)->pluck('teamId')->values()->all());
-                    if (Activity::on($db)->where('id', $input['activityId'])->where('tenantId', $tenantId)->where(ActivityUtils::visibleActivityWhere($ctx))->exists()) {
+                    $sees = true;
+                    foreach ($scoped as [$model, $recordId, $where]) {
+                        $sees = $sees && $model::on($db)->where('id', $recordId)->where('tenantId', $tenantId)->where($where($ctx))->exists();
+                    }
+                    if ($sees) {
                         $visible[] = $member->userId;
                     }
                 }
@@ -165,6 +177,15 @@ class AlertsService
                         'link' => $input['link'] ?? null,
                         'important' => Js::truthy($input['important'] ?? null),
                     ];
+                    if (Js::truthy($input['dedupeKey'] ?? null)) {
+                        $data['dedupeKey'] = mb_substr((string) $input['dedupeKey'], 0, 300);
+                    }
+                    // A caixa de avisos reconfere o registro na leitura: quem deixa de vê-lo deixa de ver o aviso.
+                    foreach (AlertsInboxService::SCOPES as $column => $_) {
+                        if (Js::truthy($input[$column] ?? null)) {
+                            $data[$column] = (string) $input[$column];
+                        }
+                    }
                     $grouped = $input['category'] === 'MOVEMENT' && ! empty($input['movement'])
                         ? $this->movementNotification($userId, $tenantId, $input['movement'], $data, $connection)
                         : null;
@@ -172,7 +193,11 @@ class AlertsService
                     if ($grouped && ! $grouped['changed']) {
                         continue;
                     }
-                    $alerts = $grouped ? $grouped['alerts'] : [Alert::on($db)->create($data)];
+                    $alerts = $grouped ? $grouped['alerts'] : (isset($data['dedupeKey']) ? $this->createOnce($data, $connection) : [Alert::on($db)->create($data)]);
+                    // Evento já avisado a este usuário (webhook repetido, nova sincronização): nada de novo.
+                    if ($alerts === []) {
+                        continue;
+                    }
                     $created += count($alerts);
                     // O SSE é uma invalidação, não transporta conteúdo processual que pode ter sido revogado.
                     foreach ($alerts as $alert) {
@@ -189,7 +214,8 @@ class AlertsService
                     }
                     // O job relê o aviso e reconfere acesso e preferências no envio (o andamento, pelo processo do aviso).
                     if ($this->push->enabled()) {
-                        $scope = ['prefKey' => Js::truthy($prefKey) ? $prefKey : null, 'activityId' => $input['activityId'] ?? null];
+                        $scope = ['prefKey' => Js::truthy($prefKey) ? $prefKey : null, 'activityId' => $input['activityId'] ?? null]
+                            + array_filter(['documentId' => $input['documentId'] ?? null, 'consultationId' => $input['consultationId'] ?? null, 'matterId' => $input['matterId'] ?? null], Js::truthy(...));
                         $push = fn () => $this->push->queue($tenantId, $userId, array_map(static fn (Alert $alert) => $alert->id, $alerts), $scope);
                         if ($connection !== null) {
                             $afterCommit[] = $push;
@@ -248,7 +274,7 @@ class AlertsService
             'template' => "alert.$category",
             'tenantId' => $tenantId,
             // O e-mail reproduz o conteúdo: no envio, o MailService confere de novo o vínculo, o acesso e a preferência.
-            'authorization' => array_filter(['userId' => $userId, 'prefKey' => $prefKey, 'activityId' => $input['activityId'] ?? null], Js::truthy(...)),
+            'authorization' => array_filter(['userId' => $userId, 'prefKey' => $prefKey, 'activityId' => $input['activityId'] ?? null, 'documentId' => $input['documentId'] ?? null, 'consultationId' => $input['consultationId'] ?? null, 'matterId' => $input['matterId'] ?? null], Js::truthy(...)),
         ];
         $dedupeKey = null;
         if (! empty($input['movement'])) {
@@ -269,6 +295,27 @@ class AlertsService
         } catch (Throwable $e) {
             Log::warning('Falha ao enfileirar e-mail de alerta: '.$e->getMessage());
         }
+    }
+
+    /**
+     * Aviso único por evento e usuário (`dedupeKey`): a trava e a conferência evitam o segundo aviso quando o mesmo
+     * evento chega duas vezes ao mesmo tempo; o índice único do banco é a última garantia.
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<Alert>
+     */
+    private function createOnce(array $data, ?string $transaction): array
+    {
+        $save = static function (string $conn) use ($data): array {
+            Database::connection($conn)->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["{$data['tenantId']}:alert-dedupe:{$data['userId']}:{$data['dedupeKey']}"]);
+            if (Alert::on($conn)->where('tenantId', $data['tenantId'])->where('userId', $data['userId'])->where('dedupeKey', $data['dedupeKey'])->exists()) {
+                return [];
+            }
+
+            return [Alert::on($conn)->create($data)];
+        };
+
+        return $transaction !== null ? $save($transaction) : Ctx::runAsTenant($data['tenantId'], static fn () => Db::tx(static fn () => $save('pgsql')));
     }
 
     /**

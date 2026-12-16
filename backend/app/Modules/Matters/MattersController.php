@@ -7,8 +7,11 @@ use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
 use App\Core\Http\Http;
+use App\Core\Services\AuditService;
 use App\Core\Shared\Schemas\Common;
+use App\Core\Support\SheetTemplate;
 use App\Core\Validation\Schema;
+use App\Modules\Contacts\ContactsController;
 use Illuminate\Http\Request;
 use stdClass;
 
@@ -18,6 +21,7 @@ class MattersController extends Controller
     public function __construct(
         private MattersService $svc,
         private MatterOverviewService $overviewSvc,
+        private MatterImport $importer,
     ) {}
 
     private static function zb(Schema $schema): mixed
@@ -84,6 +88,36 @@ class MattersController extends Controller
         return $this->svc->create(self::zb(Schemas::matter()));
     }
 
+    /** Importação de processos por planilha de números CNJ (e cliente). */
+    #[HttpCode(200)]
+    #[RequireOffice('records.create')]
+    public function import()
+    {
+        $file = $this->uploaded('file', 5 * 1024 * 1024);
+        $mapping = ContactsController::mapping();
+
+        // Processos e clientes cadastrados pela planilha entram no histórico com a origem "importação".
+        return AuditService::as('IMPORT', fn () => $this->importer->import($file, $mapping));
+    }
+
+    #[HttpCode(200)]
+    #[RequireOffice('records.create')]
+    public function importPreview()
+    {
+        return $this->importer->preview($this->uploaded('file', 5 * 1024 * 1024));
+    }
+
+    public function importTemplate()
+    {
+        $format = request()->query('format') === 'csv' ? 'csv' : 'xlsx';
+        $file = SheetTemplate::build($format, ['numero_cnj', 'cliente', 'cpf_cnpj'], [
+            ['1000589-21.2026.8.26.0100', 'Maria da Silva', '529.982.247-25'],
+            ['0001234-56.2025.5.02.0001', '', ''],
+        ]);
+
+        return Http::sendFile($file, "modelo-processos.$format", $format === 'csv' ? Http::CSV : Http::XLSX);
+    }
+
     #[HttpCode(200)]
     #[RequireOffice('records.create')]
     public function lookup()
@@ -94,6 +128,12 @@ class MattersController extends Controller
     public function get(string $id)
     {
         return $this->svc->get($id);
+    }
+
+    /** Linha que se expande na lista: próximos prazos e audiências, cobranças em aberto e partes. */
+    public function peek(string $id)
+    {
+        return app(RecordPeek::class)->matter($id);
     }
 
     public function update(Request $request, string $id)

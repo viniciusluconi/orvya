@@ -547,6 +547,9 @@ class ActivitiesService
             if ($has('mine')) {
                 $w->where(static fn ($or) => $or->where(ActivityUtils::myResponsibleWhere($m))->orWhereHas('taskList', static fn ($t) => $t->where('ownerId', $m->userId)));
             }
+            if ($has('unassigned')) {
+                $w->whereNull('responsibleId');
+            }
             $term = isset($q['q']) ? Js::trim((string) $q['q']) : '';
             if ($term !== '') {
                 // Prisma envia o termo sem escapar: `%` e `_` continuam sendo curingas, como no original.
@@ -673,6 +676,14 @@ class ActivitiesService
         $titleItem = $this->resolveTitle($input['type'], $input);
         if (! array_key_exists('description', $input) && Js::truthy($titleItem->defaultDescription)) {
             $input['description'] = $titleItem->defaultDescription;
+        }
+        // Fila da equipe: a tarefa entra sem responsável, com a equipe da fila, até alguém pegar (TeamQueuesService).
+        if ($input['type'] === 'TASK' && Js::truthy($input['taskListId'] ?? null)) {
+            $queueTeam = TaskList::query()->where('id', $input['taskListId'])->value('teamId');
+            if ($queueTeam !== null) {
+                $input['responsibleId'] = null;
+                $input['responsibleTeamId'] = $queueTeam;
+            }
         }
         $this->assertRefs($m, $input);
         $data = self::stampDescription($this->dataOf($input['type'], $input), null);

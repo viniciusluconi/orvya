@@ -11,21 +11,20 @@ use App\Core\Shared\Permissions;
 use App\Core\Support\Js;
 use App\Models\Activity;
 use App\Models\Consultation;
-use App\Models\Demand;
 use App\Models\Document;
 use App\Models\Expense;
 use App\Models\FinancialEntry;
 use App\Models\Honorary;
-use App\Models\LawsuitMonitor;
 use App\Models\Matter;
-use App\Models\MatterInstance;
-use App\Models\MatterParty;
-use App\Models\Movement;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
 
-/** Exclusão do processo: barra o que tem financeiro lançado, solta os vínculos e avisa quem o acompanhava. */
+/**
+ * Exclusão do processo: barra o que tem financeiro lançado, solta os vínculos e avisa quem o acompanhava. O processo vai
+ * para a lixeira por 30 dias com partes, andamentos, instâncias e demandas; os vínculos soltos ficam na auditoria, para
+ * "Restaurar" reatá-los (TrashService). A rotina da lixeira apaga de vez o que passou de 30 dias.
+ */
 class MatterRemoval
 {
     public function __construct(
@@ -52,7 +51,8 @@ class MatterRemoval
         $notifyIds = [];
         // O que sai de processo restrito continua restrito a quem via o processo, que fica na tabela por soft delete.
         $restricted = $m->visibility === 'PUBLIC' ? [] : ['restrictedMatterId' => $id];
-        $deletedActivities = Db::tx(function () use ($id, $now, $restricted, &$notifyIds) {
+        $unlinked = [];
+        $deletedActivities = Db::tx(function () use ($id, $now, $restricted, &$notifyIds, &$unlinked) {
             $this->limits->deactivateMonitoring($id);
             $activities = Activity::query()->where('matterId', $id)->whereNull('deletedAt')->with(['participants:activityId,userId', 'responsibleTeam:id', 'responsibleTeam.members:teamId,userId'])->get();
             foreach ($activities as $activity) {
@@ -70,12 +70,16 @@ class MatterRemoval
             if ($legal !== []) {
                 Activity::query()->whereIn('id', $legal)->update(['deletedAt' => $now]);
             }
+            // Tarefas, eventos, atendimentos, documentos e processos filhos se soltam (continuam visíveis a quem via o
+            // processo); a lista fica na auditoria para a restauração reatá-los. Partes, andamentos, instâncias e
+            // demandas ficam com o processo na lixeira.
+            $unlinked = [
+                'activities' => Activity::query()->where('matterId', $id)->whereIn('type', ['TASK', 'EVENT'])->pluck('id')->all(),
+                'consultations' => Consultation::query()->where('matterId', $id)->pluck('id')->all(),
+                'documents' => Document::query()->where('matterId', $id)->pluck('id')->all(),
+                'children' => Matter::query()->where('parentMatterId', $id)->pluck('id')->all(),
+            ];
             Activity::query()->where('matterId', $id)->whereIn('type', ['TASK', 'EVENT'])->update(['matterId' => null] + $restricted);
-            Movement::query()->where('matterId', $id)->delete();
-            Demand::query()->where('matterId', $id)->delete();
-            MatterInstance::query()->where('matterId', $id)->delete();
-            MatterParty::query()->where('matterId', $id)->delete();
-            LawsuitMonitor::query()->where('matterId', $id)->delete();
             Consultation::query()->where('matterId', $id)->update(['matterId' => null] + $restricted);
             Document::query()->where('matterId', $id)->update(['matterId' => null] + $restricted);
             Matter::query()->where('parentMatterId', $id)->update(['parentMatterId' => null]);
@@ -94,9 +98,9 @@ class MatterRemoval
         $this->alerts->createAlerts(array_map('strval', array_keys($notifyIds)), [
             'category' => 'LAWSUIT',
             'title' => 'Processo '.mb_strtolower(Enums::MATTER_TYPE_LABEL[$m->type], 'UTF-8')." excluído: {$m->title}",
-            'body' => "$actor excluiu o processo. Prazos e audiências vinculados também foram excluídos.",
+            'body' => "$actor excluiu o processo. Prazos e audiências vinculados foram para a lixeira com ele, por 30 dias.",
             'link' => null,
         ], $m);
-        $this->audit->log(['action' => 'matter.delete', 'entity' => 'Matter', 'entityId' => $id, 'before' => ['title' => $m->title, 'type' => $m->type, 'status' => $m->status], 'after' => ['deletedActivities' => $deletedActivities]]);
+        $this->audit->log(['action' => 'matter.delete', 'entity' => 'Matter', 'entityId' => $id, 'before' => ['title' => $m->title, 'type' => $m->type, 'status' => $m->status, 'parentMatterId' => $m->parentMatterId, 'wasMonitored' => (bool) $m->isMonitored], 'after' => ['deletedActivities' => $deletedActivities, 'unlinked' => $unlinked]]);
     }
 }

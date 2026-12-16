@@ -1,3 +1,4 @@
+import type { TagRef } from '../tags/api';
 import { INSTANCE_LABEL, type ActivityStatus, type Instance, type MatterFilters } from '@orvya/shared';
 
 // Tipos das respostas da API de processos (apps/api/src/modules/matters).
@@ -31,6 +32,8 @@ export interface MatterListItem {
   createdById: string;
   parentMatterId: string | null;
   attachedCount: number;
+  /** Etiquetas do escritório aplicadas ao processo. */
+  tags?: TagRef[];
 }
 
 export interface MattersPage {
@@ -67,6 +70,8 @@ export interface MatterInstanceRow {
 }
 
 export interface MatterDetail {
+  /** Etiquetas do escritório aplicadas ao processo. */
+  tags?: TagRef[];
   id: string;
   recordNumber: string;
   type: MatterType;
@@ -252,6 +257,7 @@ export const DEFAULT_FILTERS: MatterFilters = {
   important: null,
   monitorStatus: [],
   instances: [],
+  tagIds: [],
   q: null,
 };
 

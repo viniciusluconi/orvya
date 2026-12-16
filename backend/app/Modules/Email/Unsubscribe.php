@@ -21,6 +21,8 @@ final class Unsubscribe
         'movements' => 'Andamentos', 'events' => 'Eventos da agenda', 'hearings' => 'Audiências', 'deadlines' => 'Prazos',
         'publications' => 'Publicações', 'financial' => 'Financeiro', 'billPaid' => 'Pagamentos de boletos',
         'odsign' => 'Assinatura digital (ODSign)', 'overdueTasks' => 'Tarefas atrasadas', 'tasks' => 'Tarefas delegadas',
+        'clientViewed' => 'Cliente visualizou', 'consultationWaiting' => 'Atendimento aguardando o cliente',
+        'comments' => 'Comentários e menções',
     ];
 
     /** Avisos que o rodapé desliga juntos, como na tela (Eventos da agenda reúne eventos, audiências e prazos). */

@@ -2,10 +2,11 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { WorkspaceCalendar, WorkspaceSummary } from '@orvya/shared';
-import { Icon, type IconName, MiniCalendar, PageTitle, Panel, Skeleton } from '@orvya/ui';
+import { Button, Icon, type IconName, MiniCalendar, PageTitle, Panel, Skeleton, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { APP_NAV_ICONS } from '@/layouts/navIcons';
-import { api } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
+import { runPath, startDeadlineRun, type RunScope } from '@/modules/activities/deadlineRun';
 import { addDaysIso, todayIso } from '@/lib/format';
 import { cn } from '@orvya/ui/lib/utils';
 import { useMe, usePerms } from '@/lib/auth';
@@ -22,6 +23,8 @@ interface Metric {
   /** Número em vermelho quando há algo a resolver (valor > 0). */
   alert?: boolean;
   dangerHover?: boolean;
+  /** Ação ao lado do número (ex.: "Começar" o modo prazo), fora do link da linha. */
+  action?: ReactNode;
 }
 
 /** Linha de uma métrica: rótulo à esquerda e o número de 14 px à direita, sem seta; a descrição fica na dica. */
@@ -33,6 +36,7 @@ function MetricCard({
   alert,
   dangerHover,
   loading,
+  action,
 }: Metric & { loading?: boolean }) {
   // Cores só pelos tokens do tema: o texto em destaque é o `foreground` (Marinho no claro, branco no escuro).
   const hoverColor = dangerHover
@@ -61,18 +65,67 @@ function MetricCard({
   // Linhas de 24 px, sem divisórias, para o card ficar com a altura dos cards do Financeiro; o hover destaca o número e o texto.
   const className =
     'group/metric flex h-6 min-w-0 items-center gap-3 rounded-control-md pr-1 text-left no-underline pointer-coarse:h-8';
-  return to && !loading ? (
-    <Link
-      to={to}
-      title={description}
-      className={cn(className, rowLink, dangerHover ? 'hover:text-destructive' : 'hover:text-foreground')}
-    >
-      {body}
-    </Link>
-  ) : (
-    <div className={className} title={description}>
-      {body}
+  const row =
+    to && !loading ? (
+      <Link
+        to={to}
+        title={description}
+        className={cn(
+          className,
+          rowLink,
+          action && 'flex-1',
+          dangerHover ? 'hover:text-destructive' : 'hover:text-foreground',
+        )}
+      >
+        {body}
+      </Link>
+    ) : (
+      <div className={cn(className, action && 'flex-1')} title={description}>
+        {body}
+      </div>
+    );
+  return action ? (
+    <div className="flex min-w-0 items-center gap-2">
+      {row}
+      {action}
     </div>
+  ) : (
+    row
+  );
+}
+
+/**
+ * "Começar": percorre as atividades do cartão uma a uma (modo prazo), com a ficha do processo ou do atendimento atrás
+ * e a barra no topo do painel da atividade.
+ */
+function StartRun({ scope, count }: { scope: RunScope; count?: number }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (!count) return null;
+  return (
+    <Button
+      variant="link"
+      size="xs"
+      className="h-6 shrink-0 px-0"
+      loading={busy}
+      aria-label={scope === 'today' ? 'Começar as atividades de hoje' : 'Começar as atividades atrasadas'}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          const returnTo = `${window.location.pathname}${window.location.search}`;
+          const run = await startDeadlineRun(scope, returnTo);
+          if (run) navigate(runPath(run, 0));
+          else toast.info('Nada para percorrer agora.');
+        } catch (error) {
+          toast.error(errorMessage(error));
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      Começar
+    </Button>
   );
 }
 
@@ -155,6 +208,7 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
                 description="Compromissos marcados para hoje"
                 value={s?.commitments.today}
                 to={`/app/calendar?view=list&date=${today}&from=${today}&to=${today}`}
+                action={<StartRun scope="today" count={s?.commitments.today} />}
               />
               <MetricCard
                 loading={loading}
@@ -164,6 +218,7 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
                 description="Prazos e atividades que já venceram"
                 value={s?.commitments.overdue}
                 to="/app/calendar?view=list&status=OVERDUE"
+                action={<StartRun scope="overdue" count={s?.commitments.overdue} />}
               />
               <MetricCard
                 loading={loading}

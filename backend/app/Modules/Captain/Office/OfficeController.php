@@ -24,6 +24,7 @@ class OfficeController extends Controller
         private RateLimitService $rate,
         private LegalBaseService $legal,
         private OfficeDocuments $documents,
+        private ContactInsights $insights,
     ) {}
 
     public function status()
@@ -99,6 +100,21 @@ class OfficeController extends Controller
         $this->limit();
 
         return $this->tasks->matter($id);
+    }
+
+    /** Insights do cliente guardados (da pessoa), com pendências e cobranças vencidas lidas agora: sem gastar resposta. */
+    public function contactInsights(string $id)
+    {
+        return $this->insights->stored($id);
+    }
+
+    /** Gera ou refaz os insights do cliente: uma resposta do Captain. */
+    #[HttpCode(200)]
+    public function contact(string $id)
+    {
+        $this->limit();
+
+        return $this->insights->generate($id);
     }
 
     #[HttpCode(200)]

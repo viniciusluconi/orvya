@@ -7,6 +7,7 @@ use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Http\UploadFile;
 use App\Core\Services\AuditService;
+use App\Core\Services\FieldHistory;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Money;
 use App\Core\Support\Js;
@@ -234,7 +235,7 @@ class EntriesService
 
     // ------------------------------------------------------------------ validações
 
-    private function assertRefs(array $r): void
+    public function assertRefs(array $r): void
     {
         if (Js::truthy($r['categoryId'] ?? null)) {
             $c = FinancialCategory::query()->where('id', $r['categoryId'])->first();
@@ -405,7 +406,19 @@ class EntriesService
         if (Js::truthy($e->billId) && $truthy('dueDate')) {
             Bill::query()->where('id', $e->billId)->whereIn('status', ['OPEN', 'OVERDUE'])->update(['dueDate' => BillingUtil::dateOf($input['dueDate'])]);
         }
-        $this->audit->log(['action' => 'financial.entry.update', 'entity' => 'FinancialEntry', 'entityId' => $id, 'before' => $e->toArray(), 'after' => $input]);
+        // Antes e depois de cada campo alterado, para o histórico do lançamento.
+        $fresh = FinancialEntry::query()->findOrFail($id);
+        [$old, $new] = FieldHistory::changes('FinancialEntry', FieldHistory::snapshot('FinancialEntry', $e), FieldHistory::snapshot('FinancialEntry', $fresh));
+        // Baixa, data da baixa e tipo não têm histórico de campo (nem "Restaurar"), mas seguem na auditoria.
+        foreach (['settled', 'settledAt', 'kind'] as $key) {
+            $a = FieldHistory::normalize($e->{$key});
+            $b = FieldHistory::normalize($fresh->{$key});
+            if (! FieldHistory::same($a, $b, $key)) {
+                $old[$key] = $a;
+                $new[$key] = $b;
+            }
+        }
+        $this->audit->log(['action' => 'financial.entry.update', 'entity' => 'FinancialEntry', 'entityId' => $id, 'before' => $old, 'after' => $new + ['scope' => $input['scope'] ?? 'this']]);
 
         return $this->get($id);
     }

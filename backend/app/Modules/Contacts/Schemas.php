@@ -155,6 +155,19 @@ final class Schemas
             'notifications' => Z::enum(['ALL', 'WITH', 'WITHOUT'])->optional(),
             'notificationType' => Z::string()->optional(),
             'ids' => $strArray,
+            'tagIds' => $strArray,
+            // Aba "Meus" das visões: contatos cadastrados por quem consulta.
+            'mine' => $boolish,
+        ]);
+    }
+
+    public static function duplicates(): Schema
+    {
+        return Z::object([
+            'document' => Z::string()->max(30)->optional(),
+            'email' => Z::string()->max(200)->optional(),
+            'phone' => Z::string()->max(40)->optional(),
+            'excludeId' => Z::string()->max(40)->optional(),
         ]);
     }
 

@@ -12,6 +12,7 @@ use App\Models\Movement;
 use App\Models\TeamMember;
 use App\Models\UserPreference;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Comments\Followers;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -96,13 +97,17 @@ class MovementAlerts
         return ['movements' => $rows->count(), 'matters' => $matters, 'alerts' => $alerts];
     }
 
-    /** Responsável e, conforme "Alertas › Andamentos" no perfil, envolvidos e todos os processos públicos. */
+    /** Responsável, quem segue o processo e, conforme "Alertas › Andamentos" no perfil, envolvidos e todos os públicos. */
     private function movementRecipients(string $tenantId, Matter $matter): array
     {
         // Usuário responsável ou, quando o processo é de uma equipe, os membros dela.
         $recipients = Js::truthy($matter->responsibleId)
             ? [$matter->responsibleId => true]
             : array_fill_keys(TeamMember::admin()->where('tenantId', $tenantId)->where('teamId', $matter->responsibleTeamId)->pluck('userId')->all(), true);
+        // Quem segue o processo recebe como o responsável; o AlertsService confere se ainda o vê.
+        foreach (Followers::ofMatter($tenantId, $matter->id) as $follower) {
+            $recipients[$follower] = true;
+        }
         $team = $matter->teamId ? TeamMember::admin()->where('tenantId', $tenantId)->where('teamId', $matter->teamId)->pluck('userId')->all() : [];
         $activities = Activity::admin()->where('tenantId', $tenantId)->where('matterId', $matter->id)->whereNull('deletedAt')->distinct()->get(['responsibleId', 'responsibleTeamId']);
         $teamIds = $activities->pluck('responsibleTeamId')->filter()->unique()->values()->all();

@@ -11,6 +11,11 @@ final class Schemas
 {
     public const CONSULTATION_STATUS_LABEL = ['ACTIVE' => 'Ativo', 'CLOSED' => 'Encerrado'];
 
+    /** De quem é a vez no atendimento ativo. */
+    public const WAITING_ON = ['CLIENT', 'OFFICE'];
+
+    public const WAITING_ON_LABEL = ['CLIENT' => 'Aguardando o cliente', 'OFFICE' => 'Aguardando o escritório'];
+
     private static function clientIds(): Schema
     {
         return Z::array(Z::string())->min(1, 'Informe ao menos um cliente');
@@ -57,7 +62,18 @@ final class Schemas
             'matterId' => Z::string()->optional(),
             'from' => Common::optIsoDate(),
             'to' => Common::optIsoDate(),
+            // CLIENT, OFFICE ou NONE (ativo sem espera marcada).
+            'waitingOn' => Z::enum([...self::WAITING_ON, 'NONE'])->optional(),
+            'tagIds' => Z::union([Z::string(), Z::array(Z::string())])->optional()->transform(static fn ($v) => $v === null ? []
+                : array_values(array_filter(array_map('trim', is_array($v) ? $v : explode(',', $v)), static fn ($s) => $s !== ''))),
+            // Aba "Meus" das visões: atendimentos de que quem consulta é responsável.
+            'mine' => Z::union([Z::boolean(), Z::string()])->optional()->transform(static fn ($v) => $v === null ? Z::undefined() : ($v === true || $v === 'true' || $v === '1')),
         ]);
+    }
+
+    public static function waiting(): Schema
+    {
+        return Z::object(['waitingOn' => Z::enum(self::WAITING_ON)->nullable()]);
     }
 
     public static function convert(): Schema

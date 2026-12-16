@@ -18,6 +18,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $text
  * @property array $mentions
  * @property \Illuminate\Support\Carbon $createdAt
+ * @property string|null $consultationId
+ * @property string|null $contactId
  */
 class Comment extends Model
 {

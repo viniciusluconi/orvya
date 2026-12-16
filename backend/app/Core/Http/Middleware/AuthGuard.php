@@ -96,7 +96,10 @@ class AuthGuard
         $isAuthMe = $req->route()?->getActionName() === AuthController::class.'@me';
         $session = $this->sessions->resolve($req);
         if (! $session) {
-            $this->sessions->clear();
+            // Impersonação encerrada: o cookie já foi trocado pelo do painel; a resposta atrasada não o apaga.
+            if (! $this->sessions->isEndedImpersonation($req)) {
+                $this->sessions->clear();
+            }
             throw Errors::unauthenticated();
         }
 

@@ -1038,7 +1038,47 @@ class TenantAsaasService
             return 'PROCESSED';
         }
 
+        if ($event === 'PAYMENT_BANK_SLIP_VIEWED' || $event === 'PAYMENT_CHECKOUT_VIEWED') {
+            // Cobrança já paga ou cancelada: a visualização não interessa mais a ninguém.
+            if ((Js::truthy($current) && (self::isPaid($current) || $current === 'CANCELED')) || $bill?->status === 'PAID') {
+                return 'IGNORED_STALE';
+            }
+            $this->noticeViewed($tenantId, (string) $paymentId, $p['value'] ?? null, $bill, $entry, $afterCommit);
+
+            return 'PROCESSED';
+        }
+
         return 'IGNORED';
+    }
+
+    /**
+     * "Cliente visualizou o boleto": um aviso por cobrança para quem a emitiu (o autor do lançamento), se ainda tem
+     * acesso ao financeiro; sem ele (fatura sem lançamento, autor sem acesso), para quem cuida do financeiro. A primeira
+     * visualização avisa; as seguintes e a reentrega do webhook não repetem (`dedupeKey`).
+     *
+     * @param  list<callable>  $afterCommit
+     */
+    private function noticeViewed(string $tenantId, string $paymentId, mixed $value, ?Bill $bill, ?FinancialEntry $entry, array &$afterCommit): void
+    {
+        $finance = Membership::query()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('canAccessFinancial', true)->where('isCustomerPortal', false)->pluck('userId')->all();
+        $owner = $entry?->createdById;
+        $recipients = Js::truthy($owner) && in_array($owner, $finance, true) ? [$owner] : $finance;
+        if ($recipients === []) {
+            return;
+        }
+        $contactId = $bill?->clientId ?? $entry?->counterpartId;
+        $contact = Js::truthy($contactId) ? Contact::query()->where('id', $contactId)->first(['id', 'name']) : null;
+        $value ??= $entry?->value ?? $bill?->grossValue;
+        $due = $bill?->dueDate ?? $entry?->dueDate;
+        $this->alerts->notifyInTransaction($recipients, [
+            'tenantId' => $tenantId,
+            'category' => 'FINANCIAL',
+            'title' => 'Cliente visualizou a cobrança: '.($contact?->name ?? 'cliente').($value !== null ? ' — '.Money::formatBRL(Js::number($value)) : ''),
+            'body' => $due ? 'Vencimento em '.$due->format('d/m/Y').'.' : null,
+            'link' => $bill ? "/app/financial/bills/{$bill->id}" : '/app/financial',
+            'prefKey' => 'clientViewed',
+            'dedupeKey' => "charge-viewed:$paymentId",
+        ], 'pgsql', $afterCommit);
     }
 
     /**

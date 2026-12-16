@@ -1,4 +1,5 @@
 import { collectCursorResults, runIdBatches } from '@/lib/bulkSelection';
+import { MatterImportModal } from './MatterImportModal';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
@@ -8,6 +9,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
   Icon,
+  RowMenu,
   Autocomplete,
   Badge,
   BulkBar,
@@ -49,14 +51,21 @@ import {
 import { api, errorMessage } from '@/lib/api';
 import { date, todayIso, plural } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
-import { usePerms } from '@/lib/auth';
+import { useMe, usePerms } from '@/lib/auth';
 import { MatterSides, MonitorIcon, useJobPolling } from './components';
 import { jobSummary, jobToastId, type JobMessages } from '@/lib/backgroundJobs';
 import { DEFAULT_FILTERS, type MatterListItem, type MattersPage } from './types';
+import { SavedViewTabs } from '@/modules/views/SavedViewTabs';
+import { hideColumns } from '@/modules/views/ColumnsMenu';
+import { useHiddenColumns } from '@/modules/views/useListViews';
 import { Toggle } from '@orvya/ui/shadcn/toggle';
 import { filterChips, titleCell } from './styles';
 
 import { AddActionButton } from '@/components/AddButton';
+import { useTags } from '../tags/api';
+import { MatterPeek } from '@/components/RowPeek';
+import { TagChips, TagDot } from '../tags/TagChips';
+import { BulkTagModal } from '../tags/BulkTagModal';
 /** Atalhos de período no filtro: pílulas que ficam destacadas quando selecionadas. */
 /** Períodos rápidos, "Definir" e "Limpar" num só formato compacto: 26 px de altura, mesmo texto e mesmo padding. */
 const presetToggle =
@@ -109,6 +118,7 @@ function AdvancedFilters({
     value.clientIds.length ? 'CLIENT' : value.teamId ? 'TEAM' : 'RESPONSIBLE',
   );
   const { members } = useMembers();
+  const tags = useTags();
   const [preset, setPreset] = useState<string>(
     value.lastMovement?.from || value.lastMovement?.to ? 'custom' : '',
   );
@@ -314,6 +324,30 @@ function AdvancedFilters({
             ))}
           </div>
         </FilterSection>
+        {!!tags.data?.length && (
+          <FilterSection title="Etiquetas">
+            <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label="Etiquetas">
+              {tags.data.map((tag) => (
+                <Checkbox
+                  key={tag.id}
+                  label={
+                    <span className="inline-flex items-center gap-1.5">
+                      <TagDot color={tag.color} />
+                      {tag.name}
+                    </span>
+                  }
+                  checked={f.tagIds.includes(tag.id)}
+                  onCheckedChange={(checked) =>
+                    setF({
+                      ...f,
+                      tagIds: checked === true ? [...f.tagIds, tag.id] : f.tagIds.filter((x) => x !== tag.id),
+                    })
+                  }
+                />
+              ))}
+            </div>
+          </FilterSection>
+        )}
       </FilterPanel>
     </div>
   );
@@ -349,6 +383,15 @@ const bulkJobMessages = (action: MatterBulkAction, count: number): JobMessages =
   };
 };
 
+/** Parâmetros da URL que as visões salvas guardam (filtros, busca e ordenação). */
+const MATTER_VIEW_KEYS = ['filters', 'q', 'sort', 'clientId'];
+/** Colunas que a visão pode esconder (o processo fica sempre). */
+const MATTER_COLUMNS = [
+  { key: 'action', label: 'Classe / Assunto' },
+  { key: 'forum', label: 'Juízo' },
+  { key: 'lastMovementAt', label: 'Últ. andamento' },
+];
+
 /** Lista de processos (doc 01 §3.8). */
 export default function MattersListPage() {
   const navigate = useNavigate();
@@ -357,6 +400,8 @@ export default function MattersListPage() {
   const perms = usePerms();
   const [sp, setSp] = useSearchParams();
   const { members, name: memberName } = useMembers();
+  const me = useMe();
+  const { hidden } = useHiddenColumns();
   const filters = useMemo<MatterFilters>(() => {
     try {
       const parsed = matterFiltersSchema.safeParse({
@@ -426,9 +471,12 @@ export default function MattersListPage() {
   const [selected, setSelected] = useState<string[]>([]);
   useEffect(() => setSelected([]), [JSON.stringify(filters), dq, sort.key, sort.dir]);
   const [bulkModal, setBulkModal] = useState<BulkModal>(null);
+  const [importing, setImporting] = useState(false);
   const [bulkClient, setBulkClient] = useState<AcOption | null>(null);
 
   const [bulkResp, setBulkResp] = useState('');
+  const [tagging, setTagging] = useState(false);
+  const tags = useTags();
 
   const effective = useMemo(() => ({ ...filters, q: dq.trim() || null }), [filters, dq]);
   const {
@@ -553,6 +601,12 @@ export default function MattersListPage() {
       clear: () => setFilters({ ...filters, lastMovement: null }),
     });
   }
+  if (filters.unassigned)
+    chips.push({
+      key: 'unassigned',
+      label: 'Sem responsável',
+      clear: () => setFilters({ ...filters, unassigned: null }),
+    });
   filters.responsibleIds.forEach((id) =>
     chips.push({
       key: `r${id}`,
@@ -590,6 +644,13 @@ export default function MattersListPage() {
       key: `m${m}`,
       label: MONITOR_STATUS_LABEL[m],
       clear: () => setFilters({ ...filters, monitorStatus: filters.monitorStatus.filter((x) => x !== m) }),
+    }),
+  );
+  filters.tagIds.forEach((id) =>
+    chips.push({
+      key: `t${id}`,
+      label: `Etiqueta ${tags.data?.find((tag) => tag.id === id)?.name ?? ''}`.trim(),
+      clear: () => setFilters({ ...filters, tagIds: filters.tagIds.filter((x) => x !== id) }),
     }),
   );
   filters.instances.forEach((i) =>
@@ -640,6 +701,12 @@ export default function MattersListPage() {
             <span className="text-sm text-muted-foreground">
               <MatterSides title={m.title} />
             </span>
+            {/* Etiquetas abaixo das partes, sem coluna própria. */}
+            {!!m.tags?.length && (
+              <span className="mt-1 flex">
+                <TagChips tags={m.tags} max={3} />
+              </span>
+            )}
           </span>
         );
       },
@@ -687,6 +754,7 @@ export default function MattersListPage() {
       hidden: !perms.feature('lawsuitSearch'),
     },
     { label: 'Processo', onClick: () => navigate('/app/matters/new') },
+    { label: 'Importar planilha', onClick: () => setImporting(true), hidden: perms.readOnly },
   ];
 
   const filtering = chips.length > 0 || !!dq.trim() || filters.status !== 'ACTIVE';
@@ -699,11 +767,23 @@ export default function MattersListPage() {
       <PageHeader
         title="Processos"
         actions={
-          <Dropdown
-            align="end"
-            trigger={(p) => <AddActionButton text="Adicionar" label="Adicionar processo" {...p} />}
-            items={addMenu}
-          />
+          <>
+            <Dropdown
+              align="end"
+              trigger={(p) => <AddActionButton text="Adicionar" label="Adicionar processo" {...p} />}
+              items={addMenu}
+            />
+            <RowMenu
+              label="Mais ações dos processos"
+              items={[
+                {
+                  label: 'Lixeira',
+                  icon: <Icon name="trash-alt" />,
+                  onClick: () => navigate('/app/trash?type=MATTER'),
+                },
+              ]}
+            />
+          </>
         }
       />
 
@@ -726,6 +806,27 @@ export default function MattersListPage() {
         />
       ) : (
         <>
+          <SavedViewTabs
+            module="MATTERS"
+            keys={MATTER_VIEW_KEYS}
+            pageKey="matters.page"
+            columns={MATTER_COLUMNS}
+            defaults={[
+              { id: 'all', label: 'Todos', params: {} },
+              {
+                id: 'mine',
+                label: 'Meus',
+                params: {
+                  filters: JSON.stringify({ ...DEFAULT_FILTERS, responsibleIds: [me.user?.id ?? ''] }),
+                },
+              },
+              {
+                id: 'unassigned',
+                label: 'Sem responsável',
+                params: { filters: JSON.stringify({ ...DEFAULT_FILTERS, unassigned: true }) },
+              },
+            ]}
+          />
           <SearchField
             inputLabel="Pesquisar processos"
             onClear={() => updateQ('')}
@@ -856,6 +957,7 @@ export default function MattersListPage() {
                 ),
                 onClick: () => runBulk('UNMARK_IMPORTANT'),
               },
+              { label: 'Etiquetar', icon: <Icon name="tag" />, onClick: () => setTagging(true) },
               { label: 'Encerrar', onClick: () => runBulk('CLOSE') },
               { label: 'Ativar', onClick: () => runBulk('ACTIVATE') },
               {
@@ -889,7 +991,7 @@ export default function MattersListPage() {
           <div>
             <Table
               caption="Processos"
-              columns={columns}
+              columns={hideColumns(columns, hidden)}
               rows={items}
               rowKey={(m) => m.id}
               loading={query.isLoading || q.trim() !== appliedQ}
@@ -904,6 +1006,8 @@ export default function MattersListPage() {
               sort={sort}
               onSort={setSort}
               getRowLabel={(m) => m.title}
+              renderExpanded={(m) => <MatterPeek id={m.id} />}
+              expandLabel={(m) => `Resumo de ${m.title}`}
               empty={<EmptyState compact filtered title="Nenhum processo encontrado" />}
             />
           </div>
@@ -956,6 +1060,10 @@ export default function MattersListPage() {
           />
         )}
       </Modal>
+      {tagging && (
+        <BulkTagModal entity="MATTER" ids={selected} onClose={() => setTagging(false)} onDone={setSelected} />
+      )}
+      {importing && <MatterImportModal onClose={() => setImporting(false)} />}
     </>
   );
 }

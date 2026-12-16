@@ -10,6 +10,7 @@ Route::put('consultations/{id}', [C::class, 'update']);
 Route::delete('consultations/{id}', [C::class, 'remove']);
 Route::post('consultations/{id}/close', [C::class, 'close']);
 Route::post('consultations/{id}/reopen', [C::class, 'reopen']);
+Route::put('consultations/{id}/waiting', [C::class, 'waiting']);
 Route::post('consultations/{id}/notes', [C::class, 'addNote']);
 Route::put('consultations/{id}/notes/{nid}', [C::class, 'updateNote']);
 Route::delete('consultations/{id}/notes/{nid}', [C::class, 'removeNote']);

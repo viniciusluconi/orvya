@@ -77,6 +77,32 @@ ALTER TABLE "ContactNotification" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "ContactNotification";
 CREATE POLICY tenant_isolation ON "ContactNotification" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
+-- Etiquetas do escritório (Configurações › Etiquetas).
+ALTER TABLE "Tag" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Tag" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "Tag";
+CREATE POLICY tenant_isolation ON "Tag" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
+-- Mensagens ao cliente e modelos do escritório (ficha do contato e do processo).
+ALTER TABLE "MessageTemplate" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "MessageTemplate" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "MessageTemplate";
+CREATE POLICY tenant_isolation ON "MessageTemplate" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "ContactMessage" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ContactMessage" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "ContactMessage";
+CREATE POLICY tenant_isolation ON "ContactMessage" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
+ALTER TABLE "SavedView" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "SavedView" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "SavedView";
+CREATE POLICY tenant_isolation ON "SavedView" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
+ALTER TABLE "SavedViewOrder" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "SavedViewOrder" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "SavedViewOrder";
+CREATE POLICY tenant_isolation ON "SavedViewOrder" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
 ALTER TABLE "Folder" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "Folder" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "Folder";
@@ -147,6 +173,12 @@ ALTER TABLE "Comment" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "Comment" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "Comment";
 CREATE POLICY tenant_isolation ON "Comment" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
+-- Quem segue processo ou atendimento ("Seguir").
+ALTER TABLE "RecordFollower" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "RecordFollower" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "RecordFollower";
+CREATE POLICY tenant_isolation ON "RecordFollower" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
 ALTER TABLE "Workflow" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "Workflow" FORCE ROW LEVEL SECURITY;
@@ -638,6 +670,11 @@ ALTER TABLE "CaptainPublicationTriage" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "CaptainPublicationTriage" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "CaptainPublicationTriage";
 CREATE POLICY tenant_isolation ON "CaptainPublicationTriage" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+-- Insights do cliente pelo Captain (por pessoa).
+ALTER TABLE "CaptainContactInsight" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainContactInsight" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainContactInsight";
+CREATE POLICY tenant_isolation ON "CaptainContactInsight" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 ALTER TABLE "CaptainScenario" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "CaptainScenario" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "CaptainScenario";

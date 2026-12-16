@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $consultationId
  * @property string|null $contactId
  * @property bool $shareWithClient
+ * @property \Illuminate\Support\Carbon|null $clientDownloadedAt
  * @property string $responsibleId
  * @property string $createdById
  * @property \Illuminate\Support\Carbon $createdAt
@@ -50,6 +51,7 @@ class Document extends Model
         'sizeBytes' => BigIntString::class,
         'allowFields' => 'boolean',
         'shareWithClient' => 'boolean',
+        'clientDownloadedAt' => 'datetime',
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
         'deletedAt' => 'datetime',
