@@ -167,17 +167,35 @@ class TrashService
         $relinked = $relink(Activity::class, (array) ($unlinked['activities'] ?? []))
             + $relink(Consultation::class, (array) ($unlinked['consultations'] ?? []))
             + $relink(Document::class, (array) ($unlinked['documents'] ?? []));
-        $children = (array) ($unlinked['children'] ?? []);
-        if ($children !== []) {
-            Matter::query()->whereIn('id', $children)->whereNull('parentMatterId')->whereNull('deletedAt')->update(['parentMatterId' => $id]);
-        }
+        // Apensos: o pai e os filhos voltam só se não fecharem um ciclo com o que mudou enquanto o processo estava na
+        // lixeira (ex.: o antigo pai apensado a um antigo filho), como confere `MatterAttachments::attach()`.
         $parent = $before['parentMatterId'] ?? null;
-        if (is_string($parent) && Matter::query()->where('id', $parent)->whereNull('deletedAt')->exists()) {
+        if (is_string($parent) && Matter::query()->where('id', $parent)->whereNull('deletedAt')->exists() && ! self::inAncestry($id, $parent)) {
             Matter::query()->where('id', $id)->update(['parentMatterId' => $parent]);
+        }
+        $children = Matter::query()->whereIn('id', (array) ($unlinked['children'] ?? []))->whereNull('parentMatterId')->whereNull('deletedAt')->pluck('id')->all();
+        foreach ($children as $child) {
+            if (! self::inAncestry($child, $id)) {
+                Matter::query()->where('id', $child)->whereNull('parentMatterId')->update(['parentMatterId' => $id]);
+            }
         }
 
         // O vínculo com o tribunal não volta sozinho: liberou a vaga do plano; a pessoa vincula de novo na ficha.
         return ['restoredActivities' => $activities, 'relinked' => $relinked, 'wasMonitored' => (bool) ($before['wasMonitored'] ?? false)];
+    }
+
+    /** `$candidate` é `$start` ou um dos processos acima dele na cadeia de apensos? */
+    private static function inAncestry(string $candidate, ?string $start): bool
+    {
+        $seen = [];
+        for ($current = $start; $current !== null && ! isset($seen[$current]); $current = Matter::query()->where('id', $current)->value('parentMatterId')) {
+            if ($current === $candidate) {
+                return true;
+            }
+            $seen[$current] = true;
+        }
+
+        return false;
     }
 
     /**
@@ -230,8 +248,9 @@ class TrashService
 
     /**
      * Antes de o atendimento sair de vez: atividades e documentos ligados a ele herdam a restrição do processo do
-     * atendimento (`restrictedMatterId`), senão ficariam visíveis a todo o escritório quando o vínculo cair. Honorários e
-     * despesas não têm essa coluna: se algum depende só deste atendimento restrito, ele fica (oculto, sem sair da lixeira).
+     * atendimento (`restrictedMatterId`), senão ficariam visíveis a todo o escritório quando o vínculo cair. O atendimento
+     * fica (oculto, sem sair da lixeira) quando a restrição dele não tem como passar adiante: item ligado também a outro
+     * processo (a regra exige ver os dois, e só cabe um) ou honorário e despesa (sem a coluna) de fora do mesmo processo.
      */
     private static function releaseConsultation(string $id): bool
     {
@@ -241,7 +260,16 @@ class TrashService
             return true;
         }
         foreach ([Honorary::class, Expense::class] as $billing) {
-            if ($billing::admin()->where('tenantId', $c->tenantId)->where('consultationId', $id)->whereNull('matterId')->exists()) {
+            if ($billing::admin()->where('tenantId', $c->tenantId)->where('consultationId', $id)
+                ->where(static fn ($q) => $q->whereNull('matterId')->orWhere('matterId', '<>', $restriction))->exists()) {
+                return false;
+            }
+        }
+        foreach ([Activity::class, Document::class] as $model) {
+            $elsewhere = $model::admin()->where('tenantId', $c->tenantId)->where('consultationId', $id)->where(static fn ($q) => $q
+                ->where(static fn ($w) => $w->whereNotNull('matterId')->where('matterId', '<>', $restriction))
+                ->orWhere(static fn ($w) => $w->whereNull('matterId')->whereNotNull('restrictedMatterId')->where('restrictedMatterId', '<>', $restriction)))->exists();
+            if ($elsewhere) {
                 return false;
             }
         }

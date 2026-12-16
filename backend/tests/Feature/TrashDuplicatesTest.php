@@ -198,7 +198,31 @@ class TrashDuplicatesTest extends TestCase
         $this->assertSame($private->id, Document::admin()->findOrFail($doc->id)->restrictedMatterId);
         $member['client']->get("/documents/{$doc->id}")->assertStatus(404);
         $this->assertNotNull(Consultation::admin()->find($withFee->id));
+        // Documento ligado também a um processo público: a restrição do atendimento não cabe nele, o atendimento fica.
+        $public = Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'CASE', 'title' => 'Público', 'responsibleId' => $u, 'createdById' => $u, 'visibility' => 'PUBLIC']);
+        $dual = Consultation::admin()->create(['tenantId' => $tenantId, 'subject' => 'Duplo', 'clientIds' => [], 'matterId' => $private->id, 'responsibleId' => $u, 'createdById' => $u, 'deletedAt' => $old]);
+        $both = Document::admin()->create(['tenantId' => $tenantId, 'kind' => 'LINK', 'description' => 'Dos dois', 'url' => 'https://exemplo.com.br/d', 'matterId' => $public->id, 'consultationId' => $dual->id, 'responsibleId' => $u, 'createdById' => $u]);
+        app(TrashService::class)->purge(Carbon::now(), $tenantId);
+        $this->assertNotNull(Consultation::admin()->find($dual->id));
+        $member['client']->get("/documents/{$both->id}")->assertStatus(404);
         // O atendimento que ficou ainda cita o contato: ele não sai de vez.
         $this->assertNotNull(Contact::admin()->find($client->id));
+    }
+
+    public function test_restaurar_nao_fecha_ciclo_de_apensos(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        $new = static fn (string $title, ?string $parent = null) => Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'CASE', 'title' => $title, 'responsibleId' => $u, 'createdById' => $u, 'visibility' => 'PUBLIC', 'parentMatterId' => $parent]);
+        $p = $new('Pai');
+        $a = $new('Meio', $p->id);
+        $c = $new('Filho', $a->id);
+        $t['client']->del("/matters/{$a->id}")->assertStatus(204);
+        // Na lixeira: o antigo pai vai para baixo do antigo filho.
+        Matter::admin()->where('id', $p->id)->update(['parentMatterId' => $c->id]);
+        $t['client']->post("/trash/MATTER/{$a->id}/restore")->assertOk();
+        $chain = Matter::admin()->whereIn('id', [$p->id, $a->id, $c->id])->pluck('parentMatterId', 'id');
+        $this->assertSame([$p->id => $c->id, $a->id => $p->id, $c->id => null], [$p->id => $chain[$p->id], $a->id => $chain[$a->id], $c->id => $chain[$c->id]]);
     }
 }
