@@ -136,6 +136,7 @@ class AlertsService
                 [Activity::class, $input['activityId'] ?? null, ActivityUtils::visibleActivityWhere(...)],
                 [Document::class, $input['documentId'] ?? null, ActivityUtils::visibleDocumentWhere(...)],
                 [Consultation::class, $input['consultationId'] ?? null, ActivityUtils::visibleConsultationWhere(...)],
+                [Matter::class, $input['matterId'] ?? null, ActivityUtils::visibleMatterWhere(...)],
             ], static fn ($check) => ! empty($check[1]));
             if ($scoped !== [] && $ids !== []) {
                 $teams = TeamMember::on($db)->where('tenantId', $tenantId)->whereIn('userId', $ids)->get(['userId', 'teamId']);
@@ -214,7 +215,7 @@ class AlertsService
                     // O job relê o aviso e reconfere acesso e preferências no envio (o andamento, pelo processo do aviso).
                     if ($this->push->enabled()) {
                         $scope = ['prefKey' => Js::truthy($prefKey) ? $prefKey : null, 'activityId' => $input['activityId'] ?? null]
-                            + array_filter(['documentId' => $input['documentId'] ?? null, 'consultationId' => $input['consultationId'] ?? null], Js::truthy(...));
+                            + array_filter(['documentId' => $input['documentId'] ?? null, 'consultationId' => $input['consultationId'] ?? null, 'matterId' => $input['matterId'] ?? null], Js::truthy(...));
                         $push = fn () => $this->push->queue($tenantId, $userId, array_map(static fn (Alert $alert) => $alert->id, $alerts), $scope);
                         if ($connection !== null) {
                             $afterCommit[] = $push;
@@ -273,7 +274,7 @@ class AlertsService
             'template' => "alert.$category",
             'tenantId' => $tenantId,
             // O e-mail reproduz o conteúdo: no envio, o MailService confere de novo o vínculo, o acesso e a preferência.
-            'authorization' => array_filter(['userId' => $userId, 'prefKey' => $prefKey, 'activityId' => $input['activityId'] ?? null, 'documentId' => $input['documentId'] ?? null, 'consultationId' => $input['consultationId'] ?? null], Js::truthy(...)),
+            'authorization' => array_filter(['userId' => $userId, 'prefKey' => $prefKey, 'activityId' => $input['activityId'] ?? null, 'documentId' => $input['documentId'] ?? null, 'consultationId' => $input['consultationId'] ?? null, 'matterId' => $input['matterId'] ?? null], Js::truthy(...)),
         ];
         $dedupeKey = null;
         if (! empty($input['movement'])) {

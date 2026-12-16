@@ -33,6 +33,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms, useRefreshMe } from '@/lib/auth';
 import { useQuickAdd, type QuickAddContext, type QuickAddKind } from '@/app/quickAdd';
 import { useAmbientQuickAdd } from '@/app/quickAddContext';
+import { FollowButton } from '@/modules/comments/FollowButton';
 import type { MatterDetail, Overview } from './types';
 
 const MatterEditDrawer = lazy(() =>
@@ -45,6 +46,9 @@ const MatterEvents = lazy(() => import('./MatterHistoryTab').then((m) => ({ defa
 const MatterDocumentsTab = lazy(() =>
   import('./MatterDocumentsTab').then((m) => ({ default: m.MatterDocumentsTab })),
 );
+const CommentsPanel = lazy(() =>
+  import('@/modules/comments/CommentsPanel').then((m) => ({ default: m.CommentsPanel })),
+);
 const MatterFinancialTab = lazy(() =>
   import('./MatterFinancialTab').then((m) => ({ default: m.MatterFinancialTab })),
 );
@@ -56,6 +60,7 @@ const SECTIONS: { key: string; label: string; icon: IconName }[] = [
   { key: 'activities', label: 'Atividades', icon: 'tasks' },
   { key: 'documents', label: 'Documentos', icon: 'file-alt' },
   { key: 'financial', label: 'Financeiro', icon: 'dollar-sign' },
+  { key: 'comments', label: 'Comentários', icon: 'comments' },
 ];
 /** Endereços antigos das abas: abrem a página do processo já na seção correspondente. */
 const LEGACY_SECTIONS: Record<string, string> = { history: 'events', summary: 'data' };
@@ -461,6 +466,7 @@ export default function MatterDetailPage() {
             <>
               {/* As ações do cabeçalho são botões só de ícone, no mesmo desenho do "Mais ações"; o Adicionar vem
                   primeiro e mantém o azul, por ser a ação principal da página. */}
+              <FollowButton entity="MATTER" id={m.id} />
               {!perms.readOnly && (
                 <Dropdown
                   align="end"
@@ -538,6 +544,7 @@ export default function MatterDetailPage() {
           {tab === 'activities' && <MatterActivitiesTab matterId={m.id} />}
           {tab === 'documents' && <MatterDocumentsTab matterId={m.id} onAdd={add} canAdd={!perms.readOnly} />}
           {tab === 'financial' && <MatterFinancialTab data={data} onEdit={beginEdit} onAdd={add} />}
+          {tab === 'comments' && <CommentsPanel entity="MATTER" id={m.id} />}
           {tab === 'data' && (
             <MatterOverview data={data} onEdit={beginEdit} onAdd={add} onNavigate={navigateTab} />
           )}

@@ -56,6 +56,7 @@ import { useOdsignEnabled } from '@/modules/odsign/api';
 import { ContactChargesTab } from '@/modules/charges/ContactChargesTab';
 import { useContactChargesEnabled } from '@/modules/charges/api';
 import { previewDocument } from '@/modules/documents/openDocument';
+import { CommentsPanel } from '@/modules/comments/CommentsPanel';
 import type { DocumentItem } from '@/modules/documents/types';
 
 const label = (rec: Record<string, string>, v?: string | null) => (v ? (rec[v] ?? v) : null);
@@ -252,6 +253,7 @@ export default function ContactDetailPage() {
             icon: <Icon name="bell" />,
             count: count(sm?.counts.notifications),
           },
+          { key: 'comments', label: 'Comentários', icon: <Icon name="comments" /> },
           { key: 'signatures', label: 'Assinaturas', icon: <Icon name="odsign" />, hidden: !odsignEnabled },
         ]}
       />
@@ -268,6 +270,7 @@ export default function ContactDetailPage() {
         )}
         {tab === 'charges' && canCharges && <ContactChargesTab contactId={id} />}
         {tab === 'notifications' && <NotificationsTab c={c} onChange={refresh} />}
+        {tab === 'comments' && <CommentsPanel entity="CONTACT" id={id} />}
         {tab === 'signatures' && odsignEnabled && <ContactSignaturesTab contactId={id} />}
       </div>
     </>

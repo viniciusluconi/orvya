@@ -154,6 +154,12 @@ ALTER TABLE "Comment" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "Comment";
 CREATE POLICY tenant_isolation ON "Comment" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
+-- Quem segue processo ou atendimento ("Seguir").
+ALTER TABLE "RecordFollower" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "RecordFollower" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "RecordFollower";
+CREATE POLICY tenant_isolation ON "RecordFollower" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
 ALTER TABLE "Workflow" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "Workflow" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "Workflow";

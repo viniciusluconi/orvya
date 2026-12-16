@@ -24,6 +24,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Alerts\AlertMail;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Comments\Followers;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
 use Illuminate\Support\Carbon;
@@ -265,7 +266,11 @@ class ActivityJobsService
             if (! $claim) {
                 return false;
             }
-            $this->alerts->notifyInTransaction(array_values(array_unique([...self::responsibleOf($a), ...$a->participants->pluck('userId')->all()])), [
+            // Prazo e audiência avisam também quem segue o processo ou o atendimento (o aviso confere se a pessoa os vê).
+            $followers = in_array($a->type, ['DEADLINE', 'HEARING'], true)
+                ? [...Followers::ofMatter($a->tenantId, $a->matterId), ...Followers::ofConsultation($a->tenantId, $a->consultationId)]
+                : [];
+            $this->alerts->notifyInTransaction(array_values(array_unique([...self::responsibleOf($a), ...$a->participants->pluck('userId')->all(), ...$followers])), [
                 'tenantId' => $a->tenantId,
                 'category' => ActivityUtils::ALERT_CATEGORY_OF[$a->type],
                 'title' => "$label se aproximando: ".mb_substr($a->title, 0, 120),

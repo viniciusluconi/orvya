@@ -149,6 +149,7 @@ export const CONTACT_TABS = [
   'honoraries',
   'charges',
   'notifications',
+  'comments',
   'signatures',
 ] as const;
 export type ContactTab = (typeof CONTACT_TABS)[number];

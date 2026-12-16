@@ -1246,10 +1246,31 @@ model Comment {
   text       String
   mentions   String[]
   createdAt  DateTime  @default(now())
+  /// Comentário de registro: processo (`matterId`), atendimento ou contato; a atividade segue com o histórico dela.
+  consultationId String?
+  contactId      String?
   activity   Activity? @relation(fields: [activityId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, createdAt])
   @@index([tenantId, activityId, createdAt])
+  @@index([tenantId, matterId, createdAt])
+  @@index([tenantId, consultationId, createdAt])
+  @@index([tenantId, contactId, createdAt])
+}
+
+/// "Seguir" processo ou atendimento: recebe os mesmos avisos do responsável, conforme as próprias preferências.
+model RecordFollower {
+  id             String   @id @default(cuid())
+  tenantId       String
+  userId         String
+  matterId       String?
+  consultationId String?
+  createdAt      DateTime @default(now())
+
+  @@unique([tenantId, userId, matterId])
+  @@unique([tenantId, userId, consultationId])
+  @@index([tenantId, matterId])
+  @@index([tenantId, consultationId])
 }
 
 model Workflow {
@@ -1647,6 +1668,8 @@ model Alert {
   activityId       String?
   documentId       String?
   consultationId   String?
+  /// Processo do aviso (comentário no processo): a caixa de avisos reconfere se a pessoa ainda o vê.
+  matterId         String?
 
   @@index([tenantId, userId, readAt])
   @@index([tenantId, userId, createdAt, id], map: "Alert_tenant_user_created_idx")
