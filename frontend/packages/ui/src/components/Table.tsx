@@ -133,13 +133,13 @@ export interface TableProps<T> {
   /** Recarregando com a página anterior visível. */
   refreshing?: boolean;
   /**
-   * Linha que se expande: uma seta no início da linha abre `renderExpanded(row)` logo abaixo, sem sair da lista. O
+   * Linha que se expande: uma seta no fim da linha abre `renderExpanded(row)` logo abaixo, sem sair da lista. O
    * conteúdo só é montado quando a linha abre (carregamento sob demanda fica com quem renderiza).
    */
   renderExpanded?: (row: T) => ReactNode;
   /** Nome acessível da seta (ex.: "Resumo de Ação de cobrança"). */
   expandLabel?: (row: T) => string;
-  /** Onde fica a seta: no início da linha (padrão) ou no fim, à direita. */
+  /** Onde fica a seta: no fim da linha, à direita (padrão), ou no início. */
   expandAt?: 'start' | 'end';
 }
 
@@ -256,7 +256,7 @@ export function Table<T>({
   refreshing,
   renderExpanded,
   expandLabel,
-  expandAt = 'start',
+  expandAt = 'end',
 }: TableProps<T>) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const toggleExpanded = (id: string) =>
