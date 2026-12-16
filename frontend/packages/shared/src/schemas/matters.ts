@@ -144,6 +144,8 @@ export const matterFiltersSchema = z.object({
     .optional()
     .nullable(),
   responsibleIds: z.array(z.string()).default([]),
+  /** Aba "Sem responsável": processo sem pessoa responsável (só de equipe). */
+  unassigned: z.boolean().optional().nullable(),
   clientIds: z.array(z.string()).default([]),
   teamId: optId,
   type: z.enum(['LAWSUIT', 'CASE', 'ALL']).default('ALL'),

@@ -50,10 +50,13 @@ import {
 import { api, errorMessage } from '@/lib/api';
 import { date, todayIso, plural } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
-import { usePerms } from '@/lib/auth';
+import { useMe, usePerms } from '@/lib/auth';
 import { MatterSides, MonitorIcon, useJobPolling } from './components';
 import { jobSummary, jobToastId, type JobMessages } from '@/lib/backgroundJobs';
 import { DEFAULT_FILTERS, type MatterListItem, type MattersPage } from './types';
+import { SavedViewTabs } from '@/modules/views/SavedViewTabs';
+import { hideColumns } from '@/modules/views/ColumnsMenu';
+import { useHiddenColumns } from '@/modules/views/useListViews';
 import { Toggle } from '@orvya/ui/shadcn/toggle';
 import { filterChips, titleCell } from './styles';
 
@@ -379,6 +382,15 @@ const bulkJobMessages = (action: MatterBulkAction, count: number): JobMessages =
   };
 };
 
+/** Parâmetros da URL que as visões salvas guardam (filtros, busca e ordenação). */
+const MATTER_VIEW_KEYS = ['filters', 'q', 'sort', 'clientId'];
+/** Colunas que a visão pode esconder (o processo fica sempre). */
+const MATTER_COLUMNS = [
+  { key: 'action', label: 'Classe / Assunto' },
+  { key: 'forum', label: 'Juízo' },
+  { key: 'lastMovementAt', label: 'Últ. andamento' },
+];
+
 /** Lista de processos (doc 01 §3.8). */
 export default function MattersListPage() {
   const navigate = useNavigate();
@@ -387,6 +399,8 @@ export default function MattersListPage() {
   const perms = usePerms();
   const [sp, setSp] = useSearchParams();
   const { members, name: memberName } = useMembers();
+  const me = useMe();
+  const { hidden } = useHiddenColumns();
   const filters = useMemo<MatterFilters>(() => {
     try {
       const parsed = matterFiltersSchema.safeParse({
@@ -586,6 +600,12 @@ export default function MattersListPage() {
       clear: () => setFilters({ ...filters, lastMovement: null }),
     });
   }
+  if (filters.unassigned)
+    chips.push({
+      key: 'unassigned',
+      label: 'Sem responsável',
+      clear: () => setFilters({ ...filters, unassigned: null }),
+    });
   filters.responsibleIds.forEach((id) =>
     chips.push({
       key: `r${id}`,
@@ -773,6 +793,27 @@ export default function MattersListPage() {
         />
       ) : (
         <>
+          <SavedViewTabs
+            module="MATTERS"
+            keys={MATTER_VIEW_KEYS}
+            pageKey="matters.page"
+            columns={MATTER_COLUMNS}
+            defaults={[
+              { id: 'all', label: 'Todos', params: {} },
+              {
+                id: 'mine',
+                label: 'Meus',
+                params: {
+                  filters: JSON.stringify({ ...DEFAULT_FILTERS, responsibleIds: [me.user?.id ?? ''] }),
+                },
+              },
+              {
+                id: 'unassigned',
+                label: 'Sem responsável',
+                params: { filters: JSON.stringify({ ...DEFAULT_FILTERS, unassigned: true }) },
+              },
+            ]}
+          />
           <SearchField
             inputLabel="Pesquisar processos"
             onClear={() => updateQ('')}
@@ -937,7 +978,7 @@ export default function MattersListPage() {
           <div>
             <Table
               caption="Processos"
-              columns={columns}
+              columns={hideColumns(columns, hidden)}
               rows={items}
               rowKey={(m) => m.id}
               loading={query.isLoading || q.trim() !== appliedQ}

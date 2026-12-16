@@ -2,10 +2,13 @@
 
 namespace App\Modules\Asaas;
 
+use App\Core\Context\Ctx;
 use App\Core\Errors\Errors;
 use App\Core\Support\Js;
+use App\Models\AuditLog;
 use App\Models\Contact;
 use App\Models\FinancialAccount;
+use App\Models\FinancialEntry;
 use App\Modules\Charges\ChargeProviderRegistry;
 use Collator;
 use Illuminate\Support\Facades\Log;
@@ -62,6 +65,44 @@ class TenantChargeListing
         ];
     }
 
+    /**
+     * Aba "Meus" das visões: as cobranças que esta pessoa emitiu pelo Orvya. Cada emissão leva a referência do Orvya
+     * (`entry:`, `bill:` ou `charge:`) para todas as parcelas, então o filtro é pela referência: o parcelamento entra
+     * inteiro, com o carnê completo. Conta quem emitiu (a auditoria da emissão, inclusive a partir do lançamento de
+     * outra pessoa) e quem criou o lançamento cobrado.
+     *
+     * @param  list<array<string, mixed>>  $payments
+     * @return list<array<string, mixed>>
+     */
+    private function onlyMine(array $payments): array
+    {
+        $userId = Ctx::userId();
+        $refs = [];
+        $ids = [];
+        foreach (AuditLog::query()->where('action', 'financial.charge.create')->where('actorId', $userId)->get(['entity', 'entityId', 'after']) as $log) {
+            $after = is_array($log->after) ? $log->after : [];
+            $ref = match ($log->entity) {
+                'FinancialEntry' => 'entry:'.$log->entityId,
+                'Bill' => 'bill:'.$log->entityId,
+                default => $after['externalReference'] ?? null,
+            };
+            if ($ref) {
+                $refs[$ref] = true;
+            }
+            foreach ([$after['chargeExternalId'] ?? null, $log->entity === 'Charge' ? $log->entityId : null] as $id) {
+                if ($id) {
+                    $ids[(string) $id] = true;
+                }
+            }
+        }
+        foreach (FinancialEntry::query()->where('createdById', $userId)->whereNotNull('chargeExternalId')->get(['id', 'chargeExternalId']) as $entry) {
+            $refs['entry:'.$entry->id] = true;
+            $ids[(string) $entry->chargeExternalId] = true;
+        }
+
+        return array_values(array_filter($payments, static fn ($p) => isset($refs[(string) ($p['externalReference'] ?? '')]) || isset($ids[(string) ($p['id'] ?? '')])));
+    }
+
     /** @return array{rows: list<array<string, mixed>>, existing: int} */
     private function rows(array $q): array
     {
@@ -70,6 +111,9 @@ class TenantChargeListing
         $cus = $this->data->customers($account, $gw, array_values(array_unique(array_map(static fn ($p) => $p['customer'] ?? '', $all))));
         $inv = $this->data->invoices($account, $gw, Js::truthy($q['fresh'] ?? null));
         $term = Js::truthy($q['q'] ?? null) ? TenantChargeFormat::norm($q['q']) : null;
+        if (($q['mine'] ?? false) === true) {
+            $all = $this->onlyMine($all);
+        }
         $views = array_map(fn ($p) => $this->views->view($p, $cus, $inv), $all);
         $grouped = $gw->provider === 'EFI' ? $this->views->groupCarnets($views) : $views;
         // Linhas existentes no período (na Efí, o carnê conta como uma).
