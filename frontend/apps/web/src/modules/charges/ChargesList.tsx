@@ -16,6 +16,7 @@ import {
   FilterPanel,
   Icon,
   IconButton,
+  REFRESH_BUTTON,
   Pagination,
   Select,
   Sub,
@@ -592,6 +593,7 @@ export function ChargesList({
               // A última sincronização fica na dica do botão; o andamento e o resultado vêm no aviso (toast).
               <IconButton
                 label="Sincronizar com a Efí"
+                className={REFRESH_BUTTON}
                 title={`Sincronizar com a Efí · ${sync.status.data?.syncedAt ? `sincronizado ${relative(sync.status.data.syncedAt)}` : 'ainda não sincronizado'}`}
                 variant="ghost"
                 disabled={sync.run.isPending}
@@ -606,6 +608,7 @@ export function ChargesList({
               <IconButton
                 label="Atualizar com o provedor"
                 variant="ghost"
+                className={REFRESH_BUTTON}
                 onClick={() => {
                   fresh.current = true;
                   refresh();

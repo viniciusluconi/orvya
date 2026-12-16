@@ -145,6 +145,14 @@ export const BoxIconButton = forwardRef<
  * no hover e com o menu ou o painel aberto (`aria-expanded`). O `!` vence o cinza claro que o `Button` dá aos botões
  * só de ícone que abrem menu.
  */
+/**
+ * Botões de atualizar e sincronizar (desde 16/12/2026): só o ícone, pequeno (14 px), em cinza, sem a caixa cinza dos
+ * botões só de ícone e sem fundo no hover, com o menu aberto ou pressionado; o hover só escurece o ícone. O `no-fill` tira
+ * o botão da regra global de fundo (styles/global.css) e os `!` vencem o hover redondo do `ghost`. O anel de foco fica.
+ */
+export const REFRESH_BUTTON =
+  'no-fill bg-transparent! hover:bg-transparent! active:bg-transparent! aria-expanded:bg-transparent! text-muted-foreground hover:text-foreground [&_:is(svg,[data-symbol])]:size-3.5!';
+
 export const rowActionHover = 'rounded-full hover:bg-action-hover! aria-expanded:bg-action-hover!';
 
 /**

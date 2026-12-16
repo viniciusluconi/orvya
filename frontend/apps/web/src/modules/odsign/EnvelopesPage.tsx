@@ -14,6 +14,7 @@ import {
   FilterSection,
   Icon,
   IconButton,
+  REFRESH_BUTTON,
   PageHeader,
   Pagination,
   RowMenu,
@@ -360,6 +361,7 @@ export default function EnvelopesPage() {
                 <IconButton
                   label="Atualizar"
                   size="icon-xs"
+                  className={REFRESH_BUTTON}
                   loading={sync.isPending}
                   onClick={() => sync.mutate()}
                 >
