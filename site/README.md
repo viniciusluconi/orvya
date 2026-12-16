@@ -30,6 +30,10 @@ Gerado por `conteudo/home.py` (página inicial, ID 8) e `conteudo/lp.py` (campan
 monitoramento de publicações, ID 227, criada nesta mudança). O HTML gerado está em `conteudo/gerado/`.
 `conteudo/golive.php` publica o conteúdo e os metadados (SEO e FAQ em JSON-LD) com `wp eval-file`.
 
+Recursos e soluções (25 páginas e os 2 índices, exceto o Captain) são convertidos do HTML anterior por
+`conteudo/convert.py` (`python3 convert.py <export-das-páginas.json> <saída>`); o resultado está em
+`conteudo/gerado/recursos-solucoes/`, nomeado pelo ID da página.
+
 ## Páginas dos anúncios (Google Ads)
 
 | Grupo de anúncios | Página final |

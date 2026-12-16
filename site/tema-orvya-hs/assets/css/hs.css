@@ -1058,3 +1058,89 @@ body.hs-site .cookie-prefs dialog .solid{background:var(--hs-blue);border-color:
   .hs-h3,.hs-aicard h3{font-size:24px;line-height:34px}
   .hs-hero .hs-ctas .hs-btn,.hs-hero--split .hs-ctas .hs-btn{min-height:68px;padding:16px 24px}
 }
+
+/* =====================================================================
+   PÁGINAS DE RECURSOS E SOLUÇÕES NO LAYOUT NOVO
+   ===================================================================== */
+.hs-hero--page{padding-top:24px}
+.hs-hero--page .crumb{margin:0 0 32px;font-size:14px;line-height:22px;font-weight:300;color:var(--hs-ink)}
+.hs-hero--page .crumb ol{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;padding:0;list-style:none}
+.hs-hero--page .crumb li{display:inline-flex;align-items:center;gap:6px}
+.hs-hero--page .crumb a{color:var(--hs-ink);text-decoration:underline;text-decoration-color:var(--hs-line-mid);text-underline-offset:4px}
+.hs-hero--page .crumb a:hover{text-decoration-color:var(--hs-blue)}
+.hs-hero--page .crumb .icon{width:12px;height:12px;opacity:.6}
+.hs-hero--center.hs-hero--page .crumb ol{justify-content:center}
+.hs-hero--page .hs-fine{margin-top:16px}
+.hs-shot--video{position:relative;margin:0;aspect-ratio:auto}
+.hs-shot--video video{display:block;width:100%;height:auto}
+
+.hs-practice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.hs-practice__example h3,.hs-steps h3{margin:0 0 8px;font-family:var(--hs-sans)!important;font-size:18px;line-height:28px;font-weight:500!important}
+.hs-steps{padding:32px;border:1px solid var(--hs-line);border-radius:var(--hs-r);background:#fff}
+.hs-steps ol{display:grid;gap:0;margin:16px 0 0;padding:0;list-style:none;counter-reset:none}
+.hs-steps li{display:grid;grid-template-columns:44px 1fr;gap:16px;align-items:start;padding:16px 0;border-top:1px solid var(--hs-line);font-size:16px;line-height:28px;font-weight:300}
+.hs-steps li:first-child{border-top:0;padding-top:4px}
+.hs-step__n{font-family:var(--hs-serif);font-size:28px;line-height:30px;font-weight:300;color:var(--hs-blue)}
+.hs-benefit__lead{margin:0;font-size:18px;line-height:28px;font-weight:500;color:var(--hs-ink)}
+.hs-after{margin-top:28px}
+
+.hs-related{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.hs-card--link .hs-card__title{border-bottom:0;padding-bottom:0;margin-bottom:24px}
+.hs-card--link .hs-card__more{border-top:1px solid var(--hs-line)}
+.hs-more{margin-top:40px;border-top:1px solid var(--hs-ink);border-bottom:1px solid var(--hs-line)}
+.hs-more>summary{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:20px 0;font-size:18px;line-height:28px;font-weight:500;cursor:pointer;list-style:none}
+.hs-more>summary::-webkit-details-marker{display:none}
+.hs-more[open] .hs-faq__icon::after{transform:rotate(0)}
+.hs-more__body{padding:0 0 24px;max-width:860px}
+.hs-more__body h2{margin:28px 0 8px;font-size:24px!important;line-height:32px!important}
+.hs-more__body details{border-bottom:1px solid var(--hs-line);padding:8px 0}
+.hs-more__body summary{font-weight:500;cursor:pointer}
+
+/* índices: barra de âncoras e catálogo */
+.hs-anchors{position:sticky;top:calc(var(--hs-bar-h) - 1px);z-index:20;background:#fff;border-block:1px solid var(--hs-line)}
+.hs-anchors__inner{display:flex;justify-content:center;gap:8px;overflow-x:auto;scrollbar-width:none}
+.hs-anchors__inner::-webkit-scrollbar{display:none}
+.hs-anchors a{flex:none;padding:14px 16px 10px;border-bottom:4px solid transparent;color:var(--hs-ink);font-size:16px;line-height:24px;font-weight:500;text-decoration:none;white-space:nowrap;transition:border-color .15s linear}
+.hs-anchors a:hover{border-bottom-color:var(--hs-blue)}
+.hs-group+.hs-group{margin-top:64px}
+.hs-group__title{margin:0 0 24px;scroll-margin-top:calc(var(--hs-bar-h) + 72px)}
+.hs-catalog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.hs-card__desc{margin:0 0 16px;font-size:16px;line-height:28px;font-weight:300;color:var(--hs-ink)}
+.hs-card--hub .hs-card__desc+.hs-card__more{margin-top:auto}
+
+@media (max-width:899px){
+  .hs-practice,.hs-related,.hs-catalog{grid-template-columns:1fr}
+  .hs-anchors__inner{justify-content:flex-start}
+}
+@media (max-width:767px){
+  .hs-hero--page .crumb{margin-bottom:20px;font-size:13px}
+  .hs-steps{padding:24px}
+  .hs-group+.hs-group{margin-top:48px}
+}
+
+/* =====================================================================
+   BOTÃO DO MENU NO DESENHO DA REFERÊNCIA:
+   linha do meio mais longa, linhas externas mais curtas e centralizadas,
+   traço grosso e arredondado; o X mantém a mesma espessura
+   ===================================================================== */
+@media (max-width:1079px){
+  .hs-burger span{left:7px;width:26px;height:3px;margin-top:-1.5px;border-radius:3px}
+  .hs-burger span:nth-child(1),.hs-burger span:nth-child(3){left:10px;width:20px}
+  .hs-burger span:nth-child(1){transform:translateY(-8px)}
+  .hs-burger span:nth-child(3){transform:translateY(8px)}
+  .hs-burger[aria-expanded=true] span{left:7px;width:26px;height:3px;margin-top:-1.5px}
+  .hs-burger[aria-expanded=true] span:nth-child(1){transform:rotate(45deg)}
+  .hs-burger[aria-expanded=true] span:nth-child(3){transform:rotate(-45deg)}
+  .hs-burger span{transition:transform .25s var(--hs-ease),opacity .15s linear,width .2s var(--hs-ease),left .2s var(--hs-ease)}
+}
+
+/* Cabeçalho no celular: sombra da referência, sem borda inferior */
+@media (max-width:1079px){
+  .hs-bar{border-bottom:0!important}
+  .hs-header{box-shadow:var(--hs-shadow-nav)}
+  .hs-header:has(.hs-nav.is-open){box-shadow:none}
+}
+.hs-anchors__inner{justify-content:flex-start;gap:4px}
+.hs-anchors__inner>a:first-child{margin-left:auto}
+.hs-anchors__inner>a:last-child{margin-right:auto}
+.hs-anchors a{padding:12px 14px 8px;font-size:15px}
