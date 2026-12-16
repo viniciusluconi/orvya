@@ -8,7 +8,8 @@ import { APP_NAV_ICONS } from '@/layouts/navIcons';
 import { ITEM_LANGUAGE, TONE, parseItemBlock, plainInline, rehypeTones, settleItemBlock } from './itemBlock';
 
 /** Cartões do chat (itens e confirmações): fundo do cartão, borda cinza, cantos de 12 px e texto de 13 px. */
-export const CAPTAIN_CARD = 'rounded-xl border border-border bg-card text-[13px]';
+// Fundo no cinza bem fraco do app (bg-muted/50, o dos cabeçalhos do ai-elements), desde 16/12/2026; antes, bg-card.
+export const CAPTAIN_CARD = 'rounded-xl border border-border bg-muted/50 text-[13px]';
 /** Linhas "Rótulo: valor" dos cartões: o rótulo em cinza, na largura do maior, e o valor no resto. */
 export const CARD_ROWS = 'm-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-0.5 text-xs';
 

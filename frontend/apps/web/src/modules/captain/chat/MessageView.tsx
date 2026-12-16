@@ -379,9 +379,10 @@ function ApprovalCard({
       role="group"
       aria-label={`${a.title}${a.item ? `: ${a.item}` : ''}`}
       // Cartão compacto (10/12/2026): fundo do cartão e borda cinza no lugar do azul do alerta, cabeçalho numa linha,
-      // só o valor novo de cada campo e botões pequenos à esquerda.
+      // só o valor novo de cada campo e botões pequenos à esquerda. Fundo no cinza bem fraco do app (bg-muted/50) desde
+      // 16/12/2026; antes, bg-card.
       className={cn(
-        'gap-1.5 rounded-xl bg-card px-3 py-2 text-[13px] [--alert-border:var(--border)]',
+        'gap-1.5 rounded-xl bg-muted/50 px-3 py-2 text-[13px] [--alert-border:var(--border)]',
         a.state === 'requested' &&
           a.danger &&
           '[--alert-border:color-mix(in_srgb,var(--identity-danger)_40%,transparent)]',
