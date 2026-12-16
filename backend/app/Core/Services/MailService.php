@@ -13,6 +13,7 @@ use App\Models\OutboundMessage;
 use App\Models\TeamMember;
 use App\Models\UserPreference;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Contacts\ContactNotifications;
 use App\Modules\Email\MailApiSettings;
 use App\Modules\Email\MailApiTransportException;
 use App\Modules\Email\Suppressions;
@@ -81,13 +82,21 @@ class MailService
     /**
      * Só banco: pode participar do mesmo commit que o evento de domínio.
      *
-     * @param  array{to: string, subject: string, html: string, text?: string, template?: string, tenantId?: string|null, authorization?: array{userId: string, prefKey?: string|null, matterId?: string, activityId?: string}}  $msg
+     * `contactNotificationId` e `unsubscribeUrl`: aviso ao cliente do escritório (aba Notificações do contato), conferido de
+     * novo no envio e com o descadastro em um clique dele.
+     *
+     * @param  array{to: string, subject: string, html: string, text?: string, template?: string, tenantId?: string|null, authorization?: array{userId: string, prefKey?: string|null, matterId?: string, activityId?: string}, contactNotificationId?: string, unsubscribeUrl?: string}  $msg
      */
     public function persist(array $msg, string $connection = 'admin', ?string $dedupeKey = null): OutboundMessage
     {
         $payload = ['html' => $msg['html'], 'text' => $msg['text'] ?? MailTemplates::mailText($msg['html'])];
         if (! empty($msg['authorization'])) {
             $payload['authorization'] = $msg['authorization'];
+        }
+        foreach (['contactNotificationId', 'unsubscribeUrl'] as $key) {
+            if (! empty($msg[$key]) && is_string($msg[$key])) {
+                $payload[$key] = $msg[$key];
+            }
         }
         $data = [
             'tenantId' => $msg['tenantId'] ?? null, 'channel' => 'EMAIL', 'to' => $msg['to'], 'template' => $msg['template'] ?? 'generic',
@@ -199,6 +208,8 @@ class MailService
         $contentMissing = false;
         $delivered = false;
         $authorization = null;
+        $contactNotice = null;
+        $contactUnsubscribe = null;
         if (! empty($msg['outboundId'])) {
             $now = Carbon::now();
             $claim = OutboundMessage::admin()->where('id', $msg['outboundId'])->where('channel', 'EMAIL')->where('attempts', '<', self::MAX_MAIL_ATTEMPTS)
@@ -213,6 +224,10 @@ class MailService
             if (! empty($payload['authorization'])) {
                 $authorization = ['row' => $row, 'authorization' => $payload['authorization']];
             }
+            if (is_string($payload['contactNotificationId'] ?? null)) {
+                $contactNotice = $payload['contactNotificationId'];
+                $contactUnsubscribe = is_string($payload['unsubscribeUrl'] ?? null) ? $payload['unsubscribeUrl'] : null;
+            }
             // Jobs anteriores à migração ainda podem carregar o HTML omitido do registro antigo.
             $html = ($payload['html'] ?? null) === '[html omitido]' ? ($msg['html'] ?? null) : ($payload['html'] ?? null);
             $contentMissing = ! is_string($html);
@@ -225,6 +240,12 @@ class MailService
 
                 return;
             }
+            // Aviso ao cliente do escritório: o cadastro pode ter sido removido ou descadastrado depois de entrar na fila.
+            if ($contactNotice !== null && ! ContactNotifications::stillActive($contactNotice)) {
+                $update(['status' => 'CANCELED', 'error' => 'Aviso ao cliente removido ou descadastrado.']);
+
+                return;
+            }
             if ($contentMissing) {
                 throw new RuntimeException('Conteúdo do e-mail indisponível para recuperação.');
             }
@@ -234,9 +255,10 @@ class MailService
 
                 return;
             }
-            // Link de descadastro do rodapé: o aviso com chave de preferência ganha o link assinado; os demais, as preferências.
+            // Link de descadastro do rodapé: o aviso com chave de preferência ganha o link assinado; o aviso ao cliente, o
+            // do cadastro dele; os demais, as preferências.
             $prefKey = $authorization['authorization']['prefKey'] ?? null;
-            $unsubscribe = is_string($prefKey) && $prefKey !== '' ? Unsubscribe::url((string) $authorization['authorization']['userId'], $prefKey) : null;
+            $unsubscribe = is_string($prefKey) && $prefKey !== '' ? Unsubscribe::url((string) $authorization['authorization']['userId'], $prefKey) : $contactUnsubscribe;
             $msg['html'] = str_replace(Unsubscribe::PLACEHOLDER, htmlspecialchars($unsubscribe ?? Unsubscribe::preferencesUrl(), ENT_QUOTES), (string) $msg['html']);
             if (isset($msg['text']) && is_string($msg['text'])) {
                 $msg['text'] = str_replace(Unsubscribe::PLACEHOLDER, $unsubscribe ?? Unsubscribe::preferencesUrl(), $msg['text']);

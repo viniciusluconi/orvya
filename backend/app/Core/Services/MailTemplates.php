@@ -361,6 +361,8 @@ final class MailTemplates
      * 2. Mensagem: título, texto do modelo, botão, endereço do botão por extenso (só nos modelos com `fallback`, que
      *    dependem do link) e nota.
      * 3. Rodapé: segurança e suporte, motivo do envio, copyright e links, sem o endereço do aplicativo nem o da empresa.
+     *    Nos avisos a quem não tem conta (o cliente do escritório), `help` troca a linha de segurança e suporte e
+     *    `unsubscribe` é o rótulo do único link de descadastro, trocado no envio.
      *
      * O `preheader` só aparece na prévia da caixa de entrada.
      *
@@ -391,7 +393,14 @@ final class MailTemplates
             $links[$app.'/app/profile/notifications'] = 'Preferências de notificação';
             // Trocado no envio (MailService) pelo descadastro em um clique deste aviso.
             $links[Unsubscribe::PLACEHOLDER] = 'Parar de receber este aviso';
+        } elseif (! empty($info['unsubscribe'])) {
+            // Aviso a quem não tem conta (o cliente do escritório): só o descadastro em um clique, também trocado no envio.
+            $links[Unsubscribe::PLACEHOLDER] = $e((string) $info['unsubscribe']);
         }
+        // Quem não tem conta não fala com o suporte do Orvya: o aviso diz com quem falar (`help`).
+        $help = ! empty($info['help'])
+            ? $e((string) $info['help'])
+            : 'Por segurança, o Orvya nunca pede sua senha por e-mail. Precisa de ajuda? Escreva para <a href="mailto:'.$support.'" style="'.$footerLink.'">'.$support.'</a>.';
         $links[$e((string) config('brand.links.privacy'))] = 'Política de Privacidade';
         $links[$e((string) config('brand.links.terms'))] = 'Termos de Uso';
         $linkRow = implode(' &nbsp;|&nbsp; ', array_map(static fn (string $href, string $label) => '<a href="'.$href.'" style="'.$footerLink.';white-space:nowrap">'.$label.'</a>', array_keys($links), $links));
@@ -426,7 +435,7 @@ HTML;
 {$note}
 </td></tr>
 <tr><td style="padding:20px 0 0;border-top:1px solid {$t['border']};font-size:12px;line-height:18px;color:{$t['muted']};font-family:{$t['font']}">
-<p style="margin:0 0 10px">Por segurança, o Orvya nunca pede sua senha por e-mail. Precisa de ajuda? Escreva para <a href="mailto:{$support}" style="{$footerLink}">{$support}</a>.</p>
+<p style="margin:0 0 10px">{$help}</p>
 <p style="margin:0 0 10px">{$e($info['reason'])}</p>
 <p style="margin:0 0 10px">© {$year} {$company}</p>
 <p style="margin:0">{$linkRow}</p>

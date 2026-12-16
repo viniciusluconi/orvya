@@ -8,6 +8,10 @@ use App\Core\Http\Attributes\SkipCsrf;
 use App\Core\Http\Controller;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
+use App\Models\ContactNotification;
+use App\Models\Tenant;
+use App\Modules\Contacts\ContactNotificationMail;
+use App\Modules\Contacts\ContactUnsubscribe;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
@@ -17,7 +21,8 @@ use Throwable;
 /**
  * Rotas públicas do e-mail (sem sessão nem CSRF):
  *
- * - `GET /email/unsubscribe?t=` mostra a confirmação; `POST` desliga o aviso. O `POST` também atende o descadastro em
+ * - `GET /email/unsubscribe?t=` mostra a confirmação; `POST` desliga o aviso (do usuário, ou o aviso ao cliente cadastrado
+ *   na aba Notificações do contato, pelo token de `ContactUnsubscribe`). O `POST` também atende o descadastro em
  *   um clique dos provedores (RFC 8058, `List-Unsubscribe-Post`), que chega sem corpo de formulário além do token.
  * - `POST /webhooks/hostinger-mail`: aviso de mensagem recebida da Mail API (o segredo do webhook vem como Bearer). O
  *   corpo não é usado: o aviso só enfileira a leitura da caixa, que confere tudo pela API.
@@ -32,6 +37,9 @@ class EmailPublicController extends Controller
     {
         $token = (string) $request->query('t', '');
         $parsed = Unsubscribe::parse($token);
+        if (! $parsed && ($notice = ContactUnsubscribe::parse($token)) !== null) {
+            return $this->contactUnsubscribeForm($token, $notice);
+        }
         if (! $parsed) {
             return $this->page('Link inválido', '<p>Este link de descadastro não é válido ou foi alterado. Você pode escolher os avisos que recebe em <a href="'.e(Unsubscribe::preferencesUrl()).'">Meu perfil › Notificações</a>.</p>', 400);
         }
@@ -45,7 +53,11 @@ class EmailPublicController extends Controller
     #[HttpCode(200)]
     public function unsubscribe(Request $request)
     {
-        $parsed = Unsubscribe::parse((string) ($request->query('t') ?? $request->input('t', '')));
+        $token = (string) ($request->query('t') ?? $request->input('t', ''));
+        $parsed = Unsubscribe::parse($token);
+        if (! $parsed && ($notice = ContactUnsubscribe::parse($token)) !== null) {
+            return $this->contactUnsubscribe($notice);
+        }
         if (! $parsed) {
             return $this->page('Link inválido', '<p>Este link de descadastro não é válido ou foi alterado.</p>', 400);
         }
@@ -60,6 +72,39 @@ class EmailPublicController extends Controller
         $label = e(Unsubscribe::label($parsed['prefKey']));
 
         return $this->page('Pronto', '<p>Você não vai mais receber por e-mail os avisos de <strong>'.$label.'</strong>. Se mudar de ideia, é só ligar de novo em <a href="'.e(Unsubscribe::preferencesUrl()).'">Meu perfil › Notificações</a>.</p>');
+    }
+
+    /** Confirmação do descadastro de um aviso ao cliente (aba Notificações do contato no escritório). */
+    private function contactUnsubscribeForm(string $token, string $notificationId): Response
+    {
+        $n = ContactNotification::admin()->where('id', $notificationId)->first(['id', 'tenantId', 'type', 'isActive']);
+        if (! $n || ! $n->isActive) {
+            return $this->page('Pronto', '<p>Você já não recebe mais estes e-mails. Para voltar a receber, fale com o escritório.</p>');
+        }
+        $office = e((string) Tenant::admin()->where('id', $n->tenantId)->value('name'));
+        $label = e(ContactNotificationMail::LABEL[$n->type] ?? 'estes avisos');
+
+        return $this->page('Parar de receber por e-mail', '<p>Confirme para não receber mais os e-mails do escritório <strong>'.$office.'</strong> com '.$label.'.</p>'
+            .'<form method="post" action="'.e(rtrim((string) config('app.url'), '/').'/api/v1/email/unsubscribe?t='.rawurlencode($token)).'"><button type="submit">Parar de receber</button></form>'
+            .'<p class="muted">Para voltar a receber, fale com o escritório.</p>');
+    }
+
+    /** Desliga o aviso ao cliente (`isActive = false`); a aba do contato mostra o descadastro ao escritório. */
+    private function contactUnsubscribe(string $notificationId): Response
+    {
+        $n = ContactNotification::admin()->where('id', $notificationId)->first(['id', 'tenantId', 'type', 'email', 'isActive']);
+        if ($n && $n->isActive) {
+            ContactNotification::admin()->where('id', $n->id)->update(['isActive' => false]);
+            try {
+                $this->audit->log(['action' => 'contact.notification.unsubscribe', 'entity' => 'ContactNotification', 'entityId' => $n->id, 'tenantId' => $n->tenantId, 'before' => ['isActive' => true], 'after' => ['isActive' => false, 'type' => $n->type]]);
+            } catch (Throwable) {
+                // O descadastro já valeu; a auditoria não pode desfazê-lo.
+            }
+        }
+        $office = $n ? (string) Tenant::admin()->where('id', $n->tenantId)->value('name') : '';
+        $label = e($n ? (ContactNotificationMail::LABEL[$n->type] ?? 'estes avisos') : 'estes avisos');
+
+        return $this->page('Pronto', '<p>Você não vai mais receber os e-mails '.($office !== '' ? 'do escritório <strong>'.e($office).'</strong> ' : '').'com '.$label.'. Para voltar a receber, fale com o escritório.</p>');
     }
 
     #[HttpCode(202)]

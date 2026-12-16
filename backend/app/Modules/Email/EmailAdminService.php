@@ -222,6 +222,7 @@ final class EmailAdminService
         return [
             'alert.movement' => 'Andamentos', 'alert.task' => 'Tarefas', 'alert.calendar' => 'Agenda', 'alert.other' => 'Outros avisos',
             'alert.publication' => 'Publicações', 'alerts.dailyDigest' => 'Compromissos do dia', 'alerts.dailyReport' => 'Relatório do dia',
+            'contact.notification' => 'Avisos ao cliente',
             'ops.alert' => 'Alertas de operação', 'signup-verification' => 'Código de cadastro',
             'login-code' => 'Código de acesso', 'support.verification' => 'Código do atendimento', 'password.reset' => 'Redefinição de senha', 'tenant.deleted' => 'Escritório excluído',
             'trial-expired' => 'Fim do período de teste', 'membership.invite' => 'Convite para o escritório', 'portal.invite' => 'Convite para o portal',

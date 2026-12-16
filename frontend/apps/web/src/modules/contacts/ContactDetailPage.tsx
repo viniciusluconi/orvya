@@ -848,6 +848,14 @@ interface NotifRow {
   lastSentAt: string | null;
   isActive: boolean;
 }
+/** O que cada aviso leva ao cliente (rotina contacts.notifications do backend). */
+const NOTIFICATION_HINT: Record<string, string> = {
+  MOVEMENTS:
+    'Os andamentos novos dos tribunais e os marcados para o cliente, nos processos em que ele é cliente.',
+  HEARINGS: 'As audiências marcadas nos processos em que ele é cliente.',
+  BILLS: 'As faturas emitidas em nome dele, com o link de pagamento.',
+};
+const NOTIFICATION_SCHEDULE = 'Um e-mail por dia, às 7h30, só quando há novidade.';
 function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
@@ -927,7 +935,8 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
             key: 'last',
             header: 'Último envio',
             width: COLUMN_WIDTH.dateTime,
-            render: (r) => (r.lastSentAt ? dateTime(r.lastSentAt) : '—'),
+            render: (r) =>
+              !r.isActive ? 'Descadastrado pelo cliente' : r.lastSentAt ? dateTime(r.lastSentAt) : '—',
           },
         ]}
         actions={(r) => (
@@ -956,7 +965,7 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
             compact
             illustration="notifications"
             title="Nenhuma notificação cadastrada"
-            description="Envie ao cliente, por e-mail, as novidades dos processos."
+            description={`Envie ao cliente, por e-mail, os andamentos, as audiências e as faturas. ${NOTIFICATION_SCHEDULE}`}
           />
         }
       />
@@ -981,7 +990,13 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
             submit();
           }}
         >
-          <Field label="Tipo" required htmlFor="n-type" error={errors.type}>
+          <Field
+            label="Tipo"
+            required
+            htmlFor="n-type"
+            error={errors.type}
+            hint={`${NOTIFICATION_HINT[type] ?? ''} ${NOTIFICATION_SCHEDULE}`.trim()}
+          >
             <Select
               id="n-type"
               value={type}
