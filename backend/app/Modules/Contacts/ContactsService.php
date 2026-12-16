@@ -3,11 +3,13 @@
 namespace App\Modules\Contacts;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Cuid;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Http\UploadFile;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
+use App\Core\Services\FieldHistory;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
@@ -15,6 +17,7 @@ use App\Core\Support\MatterAccess;
 use App\Core\Support\Pagination;
 use App\Core\Support\Reports;
 use App\Core\Support\RequestIntent;
+use App\Models\AuditLog;
 use App\Models\Bill;
 use App\Models\Consultation;
 use App\Models\Contact;
@@ -208,9 +211,13 @@ class ContactsService
         if (! Permissions::canEditRecord(Ctx::member(), ['createdById' => $before->createdById])) {
             throw Errors::forbidden('Você não tem permissão para editar este contato.');
         }
-        $previous = ['name' => $before->name, 'isClient' => $before->isClient, 'kind' => $before->kind];
+        $previous = FieldHistory::snapshot('Contact', $before);
         $before->update($this->data($input));
-        $this->audit->log(['action' => 'contact.update', 'entity' => 'Contact', 'entityId' => $id, 'before' => $previous, 'after' => ['name' => $before->name, 'isClient' => $before->isClient, 'kind' => $before->kind]]);
+        // Antes e depois de cada campo alterado, para o histórico da ficha.
+        [$old, $new] = FieldHistory::changes('Contact', $previous, FieldHistory::snapshot('Contact', $before->refresh()));
+        if ($new !== []) {
+            $this->audit->log(['action' => 'contact.update', 'entity' => 'Contact', 'entityId' => $id, 'before' => $old, 'after' => $new]);
+        }
 
         return $before;
     }
@@ -739,6 +746,7 @@ class ContactsService
             }
             $phone = $get('telefone');
             $toCreate[] = [
+                'id' => Cuid::generate(),
                 'tenantId' => $tenantId,
                 'createdById' => $userId,
                 'name' => mb_substr($name, 0, 200),
@@ -751,6 +759,12 @@ class ContactsService
         }
         if ($toCreate !== []) {
             Contact::insertRows($toCreate);
+            // Cadastro de cada contato no histórico da ficha, com a origem "importação" (um registro por contato, em lote).
+            $now = Carbon::now();
+            AuditLog::insertRows(array_map(static fn (array $c) => [
+                'tenantId' => $tenantId, 'actorId' => $userId, 'action' => 'contact.create', 'entity' => 'Contact', 'entityId' => $c['id'],
+                'after' => ['name' => $c['name'], 'kind' => $c['kind'], 'isClient' => $c['isClient']], 'source' => 'IMPORT', 'createdAt' => $now,
+            ], $toCreate), 'admin');
         }
         $this->audit->log(['action' => 'contact.import', 'entity' => 'Contact', 'after' => ['created' => count($toCreate), 'errors' => count($errors), 'file' => $file->originalname]]);
         $rejected = array_flip(array_column($errors, 'line'));
