@@ -203,8 +203,17 @@ class TrashService
                         $this->purgeMatterData($row->id);
                     }
                     try {
-                        Db::adminTx(static fn () => $model::admin()->where('id', $row->id)->delete());
-                        $purged++;
+                        $gone = Db::adminTx(static function () use ($type, $model, $row) {
+                            if ($type === 'CONSULTATION' && ! self::releaseConsultation($row->id)) {
+                                return false;
+                            }
+                            if ($type === 'CONTACT' && self::contactInConsultations($row->tenantId, $row->id)) {
+                                return false;
+                            }
+
+                            return $model::admin()->where('id', $row->id)->delete() > 0;
+                        });
+                        $gone ? $purged++ : $kept++;
                     } catch (Throwable) {
                         // Ainda referenciado (lançamento, parte de processo encerrado): fica oculto, sem os dados.
                         $kept++;
@@ -217,6 +226,37 @@ class TrashService
         }
 
         return ['purged' => $purged, 'kept' => $kept];
+    }
+
+    /**
+     * Antes de o atendimento sair de vez: atividades e documentos ligados a ele herdam a restrição do processo do
+     * atendimento (`restrictedMatterId`), senão ficariam visíveis a todo o escritório quando o vínculo cair. Honorários e
+     * despesas não têm essa coluna: se algum depende só deste atendimento restrito, ele fica (oculto, sem sair da lixeira).
+     */
+    private static function releaseConsultation(string $id): bool
+    {
+        $c = Consultation::admin()->where('id', $id)->first(['id', 'tenantId', 'matterId', 'restrictedMatterId']);
+        $restriction = $c?->matterId ?? $c?->restrictedMatterId;
+        if (! $c || $restriction === null) {
+            return true;
+        }
+        foreach ([Honorary::class, Expense::class] as $billing) {
+            if ($billing::admin()->where('tenantId', $c->tenantId)->where('consultationId', $id)->whereNull('matterId')->exists()) {
+                return false;
+            }
+        }
+        foreach ([Activity::class, Document::class] as $model) {
+            $model::admin()->where('tenantId', $c->tenantId)->where('consultationId', $id)->whereNull('matterId')->whereNull('restrictedMatterId')
+                ->update(['restrictedMatterId' => $restriction]);
+        }
+
+        return true;
+    }
+
+    /** `Consultation.clientIds` é lista, sem chave estrangeira: o contato citado num atendimento não sai de vez. */
+    private static function contactInConsultations(string $tenantId, string $contactId): bool
+    {
+        return Consultation::admin()->where('tenantId', $tenantId)->whereRaw('"clientIds" @> ARRAY[?]::text[]', [$contactId])->exists();
     }
 
     /**

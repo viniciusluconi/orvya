@@ -8,6 +8,7 @@ use App\Models\Activity;
 use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\Document;
+use App\Models\Honorary;
 use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Models\Movement;
@@ -172,5 +173,32 @@ class TrashDuplicatesTest extends TestCase
         $own = Contact::admin()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => 'Do membro', 'createdById' => $member['user']->id, 'deletedAt' => Carbon::now()]);
         $this->contact($t, 'Do titular', ['deletedAt' => Carbon::now()]);
         $this->assertSame([$own->id], array_column($member['client']->get('/trash?type=CONTACT')->assertOk()->json(), 'id'));
+    }
+
+    public function test_atendimento_de_processo_privado_passa_a_restricao_e_contato_citado_fica(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        $member = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $private = Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'CASE', 'title' => 'Sigiloso', 'responsibleId' => $u, 'createdById' => $u, 'visibility' => 'PRIVATE']);
+        $client = $this->contact($t, 'Cliente citado', ['deletedAt' => Carbon::now()->subDays(40)]);
+        $old = Carbon::now()->subDays(40);
+        $c = Consultation::admin()->create(['tenantId' => $tenantId, 'subject' => 'Reservado', 'clientIds' => [$client->id], 'matterId' => $private->id, 'responsibleId' => $u, 'createdById' => $u, 'deletedAt' => $old]);
+        $note = Activity::admin()->create(['tenantId' => $tenantId, 'type' => 'TASK', 'title' => 'Tarefa do atendimento', 'startAt' => Carbon::now(), 'consultationId' => $c->id, 'responsibleId' => $u, 'createdById' => $u]);
+        $doc = Document::admin()->create(['tenantId' => $tenantId, 'kind' => 'LINK', 'description' => 'Parecer', 'url' => 'https://exemplo.com.br/p', 'consultationId' => $c->id, 'responsibleId' => $u, 'createdById' => $u]);
+        // Honorário sem processo, só do atendimento restrito: o atendimento fica.
+        $withFee = Consultation::admin()->create(['tenantId' => $tenantId, 'subject' => 'Com honorário', 'clientIds' => [$client->id], 'matterId' => $private->id, 'responsibleId' => $u, 'createdById' => $u, 'deletedAt' => $old]);
+        $other = $this->contact($t, 'Outro');
+        Honorary::admin()->create(['tenantId' => $tenantId, 'kind' => 'FIXED', 'description' => 'Consulta', 'value' => '100.00', 'consultationId' => $withFee->id, 'clientId' => $other->id, 'responsibleId' => $u]);
+
+        app(TrashService::class)->purge(Carbon::now(), $tenantId);
+        $this->assertNull(Consultation::admin()->find($c->id));
+        $this->assertSame($private->id, Activity::admin()->findOrFail($note->id)->restrictedMatterId);
+        $this->assertSame($private->id, Document::admin()->findOrFail($doc->id)->restrictedMatterId);
+        $member['client']->get("/documents/{$doc->id}")->assertStatus(404);
+        $this->assertNotNull(Consultation::admin()->find($withFee->id));
+        // O atendimento que ficou ainda cita o contato: ele não sai de vez.
+        $this->assertNotNull(Contact::admin()->find($client->id));
     }
 }
