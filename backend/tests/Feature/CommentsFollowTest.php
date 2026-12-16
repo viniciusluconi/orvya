@@ -15,6 +15,7 @@ use App\Models\Movement;
 use App\Models\RecordFollower;
 use App\Models\UserPreference;
 use App\Modules\Auth\AuthService;
+use App\Modules\Comments\CommentsService;
 use App\Modules\Monitors\Monitoring\MovementAlerts;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
@@ -141,5 +142,22 @@ class CommentsFollowTest extends TestCase
         ]));
         $this->assertSame([0, 0], $seen);
         $this->assertSame(1, RecordFollower::admin()->where('matterId', $m->id)->count());
+    }
+
+    public function test_acima_do_limite_somem_os_mais_antigos_e_nao_os_novos(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $m = $this->matter($t);
+        $now = now();
+        $rows = [];
+        for ($i = 0; $i < CommentsService::MAX_LIST + 2; $i++) {
+            $rows[] = ['id' => 'cmt'.str_pad((string) $i, 6, '0', STR_PAD_LEFT).self::uid(), 'tenantId' => $t['tenant']->id, 'matterId' => $m->id, 'authorId' => $t['user']->id, 'kind' => 'MANUAL', 'text' => "Comentário $i", 'mentions' => '{}', 'createdAt' => $now->copy()->subMinutes(1000 - $i)];
+        }
+        Database::connection('admin')->table('Comment')->insert($rows);
+        $t['client']->post('/comments', ['entity' => 'MATTER', 'id' => $m->id, 'text' => 'O mais novo'])->assertStatus(201);
+        $list = $t['client']->get("/comments?entity=MATTER&id={$m->id}")->assertOk()->json();
+        $this->assertCount(CommentsService::MAX_LIST, $list);
+        $this->assertSame('O mais novo', end($list)['text']);
+        $this->assertNotContains('Comentário 0', array_column($list, 'text'));
     }
 }

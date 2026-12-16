@@ -30,6 +30,9 @@ class CommentsService
 {
     public const PREF_KEY = 'comments';
 
+    /** Comentários devolvidos por registro (os mais recentes). */
+    public const MAX_LIST = 500;
+
     private const COLUMN = ['MATTER' => 'matterId', 'CONSULTATION' => 'consultationId', 'CONTACT' => 'contactId'];
 
     public function __construct(private AuditService $audit, private AlertsService $alerts, private MatterAccess $matters) {}
@@ -38,9 +41,10 @@ class CommentsService
     public function list(string $entity, string $id): array
     {
         $this->record($entity, $id);
-        $rows = Comment::query()->where(self::COLUMN[$entity], $id)->where('kind', 'MANUAL')->orderBy('createdAt')->orderBy('id')->limit(500)->get();
+        // Os mais recentes, em ordem cronológica: acima do limite, somem os mais antigos, nunca os novos.
+        $rows = Comment::query()->where(self::COLUMN[$entity], $id)->where('kind', 'MANUAL')->orderByDesc('createdAt')->orderByDesc('id')->limit(self::MAX_LIST)->get();
 
-        return $this->present($rows->all());
+        return $this->present(array_reverse($rows->all()));
     }
 
     /** @param array{entity: string, id: string, text: string, mentions: list<string>} $b */
