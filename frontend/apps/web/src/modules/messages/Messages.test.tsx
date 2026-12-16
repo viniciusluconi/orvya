@@ -229,13 +229,11 @@ it('trocar o processo não apaga resposta rápida nem texto editado e avisa para
       ]);
     return Promise.resolve([]);
   }) as never);
-  const post = vi
-    .spyOn(api, 'post')
-    .mockImplementation(((_path: string, input: { body: string }) =>
-      Promise.resolve({
-        subject: null,
-        body: input.body.startsWith('Prazo') ? 'Prazo do .' : 'Olá.',
-      })) as never);
+  const post = vi.spyOn(api, 'post').mockImplementation(((_path: string, input: { body: string }) =>
+    Promise.resolve({
+      subject: null,
+      body: input.body.startsWith('Prazo') ? 'Prazo do .' : 'Olá.',
+    })) as never);
   mount(<SendMessageModal contactId="c1" onClose={vi.fn()} />);
   const dialog = await screen.findByRole('dialog', { name: 'Enviar mensagem' });
   const text = () => (within(dialog).getByLabelText(/Mensagem/) as HTMLTextAreaElement).value;
@@ -246,5 +244,23 @@ it('trocar o processo não apaga resposta rápida nem texto editado e avisa para
   fireEvent.change(within(dialog).getByLabelText('Processo'), { target: { value: 'm1' } });
   expect(text()).toBe('Oi, Ana.\n\nPrazo do .');
   expect(post.mock.calls.length).toBe(renders);
+  expect(within(dialog).getByText(/personalizado com outro processo/)).toBeTruthy();
+});
+
+it('trocar o processo não troca o assunto editado', async () => {
+  mockGet();
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ subject: 'Olá, Ana', body: 'Bem-vinda, Ana.' } as never);
+  mount(<SendMessageModal contactId="c1" onClose={vi.fn()} />);
+  const dialog = await screen.findByRole('dialog', { name: 'Enviar mensagem' });
+  fireEvent.change(await within(dialog).findByLabelText('Modelo'), { target: { value: 't1' } });
+  const subject = () => within(dialog).getByLabelText(/Assunto/) as HTMLInputElement;
+  await waitFor(() => expect(subject().value).toBe('Olá, Ana'));
+  fireEvent.change(subject(), { target: { value: 'Assunto meu' } });
+  const renders = post.mock.calls.length;
+  fireEvent.change(within(dialog).getByLabelText('Processo'), { target: { value: 'm1' } });
+  expect(post.mock.calls.length).toBe(renders);
+  expect(subject().value).toBe('Assunto meu');
   expect(within(dialog).getByText(/personalizado com outro processo/)).toBeTruthy();
 });

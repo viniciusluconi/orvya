@@ -51,6 +51,7 @@ export function SendMessageModal({
   currentMatter.current = matterId;
   /** Texto que o último modelo inteiro gerou (sem edição depois) e o processo com que o texto foi personalizado. */
   const lastRender = useRef<string | null>(null);
+  const lastSubject = useRef<string | null>(null);
   const [personalizedFor, setPersonalizedFor] = useState<string | null>(null);
   const [templateId, setTemplateId] = useState('');
   const [subject, setSubject] = useState('');
@@ -89,6 +90,7 @@ export function SendMessageModal({
       // Resposta de um contato ou processo que já foi trocado: descarta.
       if (!r || r.forContact !== currentContact.current || matter !== currentMatter.current) return;
       if (r.subject) setSubject(r.subject);
+      lastSubject.current = r.subject || null;
       // Resposta rápida entra no fim do texto; o modelo (ou o mesmo modelo para outro processo) troca o texto todo.
       const t = templates.data?.find((x) => x.id === id);
       setBody((current) => {
@@ -211,6 +213,7 @@ export function SendMessageModal({
                 setBody('');
                 setPersonalizedFor(null);
                 lastRender.current = null;
+                lastSubject.current = null;
                 if (!fixedMatter) setMatterId('');
               }}
               options={contacts.map((c) => ({ value: c.id, label: c.name }))}
@@ -269,10 +272,14 @@ export function SendMessageModal({
               value={matterId}
               onChange={(e) => {
                 setMatterId(e.target.value);
-                // Texto só do modelo, sem edição: refaz com o processo escolhido. Texto escrito ou com resposta rápida
-                // fica como está, com o aviso para conferir.
+                // Texto e assunto só do modelo, sem edição: refaz com o processo escolhido. Texto ou assunto escrito, ou
+                // com resposta rápida, fica como está, com o aviso para conferir.
                 const t = templates.data?.find((x) => x.id === templateId);
-                if (t?.kind === 'TEMPLATE' && lastRender.current !== null && lastRender.current === body)
+                const untouched =
+                  lastRender.current !== null &&
+                  lastRender.current === body &&
+                  (lastSubject.current === null || lastSubject.current === subject);
+                if (t?.kind === 'TEMPLATE' && untouched)
                   applyTemplate.mutate({ id: templateId, matter: e.target.value, replace: true });
               }}
               placeholder="Nenhum"
