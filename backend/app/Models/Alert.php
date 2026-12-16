@@ -26,6 +26,7 @@ use App\Core\Database\Model;
  * @property string|null $activityId
  * @property string|null $documentId
  * @property string|null $consultationId
+ * @property string|null $matterId
  */
 class Alert extends Model
 {

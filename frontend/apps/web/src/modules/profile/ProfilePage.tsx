@@ -499,6 +499,13 @@ const PREFS: Pref[] = [
     ...channel(['tasks']),
   },
   {
+    key: 'comments',
+    icon: 'comments',
+    label: 'Comentários e menções',
+    hint: 'Quando alguém mencionar você ou comentar em processo ou atendimento seu ou que você segue.',
+    ...channel(['comments'], true),
+  },
+  {
     key: 'consultationWaiting',
     icon: 'user-clock',
     label: 'Atendimento aguardando o cliente',

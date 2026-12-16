@@ -39,6 +39,7 @@ class AlertsInboxService
         'activityId' => Activity::class,
         'documentId' => Document::class,
         'consultationId' => Consultation::class,
+        'matterId' => Matter::class,
     ];
 
     /** Regra de visibilidade do registro para o membro atual. */
@@ -51,6 +52,7 @@ class AlertsInboxService
             'activityId' => ActivityUtils::visibleActivityWhere($m),
             'documentId' => ActivityUtils::visibleDocumentWhere($m),
             'consultationId' => ActivityUtils::visibleConsultationWhere($m),
+            'matterId' => ActivityUtils::visibleMatterWhere($m),
         };
     }
 

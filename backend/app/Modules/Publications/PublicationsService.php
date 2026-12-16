@@ -26,6 +26,7 @@ use App\Models\Workflow;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Activities\TaskTitle;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Comments\Followers;
 use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Database\Eloquent\Builder;
@@ -580,7 +581,7 @@ class PublicationsService
 
         $search = Js::truthy($pub->searchId) ? PublicationSearch::query()->where('id', $pub->searchId)->first(['recipientIds']) : null;
         $recipients = array_values(array_filter(
-            array_unique(array_merge($search?->recipientIds ?? [], ActivityUtils::responsibleUserIds($matter->responsibleId, $matter->responsibleTeamId), array_values(array_filter(array_column($created, 'responsibleId'), Js::truthy(...))))),
+            array_unique(array_merge($search?->recipientIds ?? [], ActivityUtils::responsibleUserIds($matter->responsibleId, $matter->responsibleTeamId), Followers::ofMatter($tenantId, $matter->id), array_values(array_filter(array_column($created, 'responsibleId'), Js::truthy(...))))),
             static fn (string $userId) => $userId !== $me->userId,
         ));
         if ($recipients !== []) {
@@ -590,6 +591,8 @@ class PublicationsService
                 'title' => "Publicação atribuída ao processo {$matter->title}",
                 'body' => $created !== [] ? count($created).' atividade(s) criada(s) a partir da publicação.' : 'A publicação foi vinculada ao processo.',
                 'link' => "/app/matters/{$matter->id}",
+                // Quem segue o processo (ou recebe pela pesquisa) e não o vê fica de fora.
+                'matterId' => $matter->id,
             ]);
         }
         $this->audit->log(['action' => 'publication.assign', 'entity' => 'Publication', 'entityId' => $pub->id, 'after' => ['matterId' => $matter->id, 'activities' => array_column($created, 'id'), 'workflowId' => $b['workflowId']]]);

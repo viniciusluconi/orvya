@@ -59,6 +59,7 @@ import { useContactChargesEnabled } from '@/modules/charges/api';
 import { previewDocument } from '@/modules/documents/openDocument';
 import { MessagesTab } from '@/modules/messages/MessagesTab';
 import { SendMessageModal } from '@/modules/messages/SendMessageModal';
+import { CommentsPanel } from '@/modules/comments/CommentsPanel';
 import { ContactCaptainCard } from '@/modules/captain/CaptainCards';
 import type { DocumentItem } from '@/modules/documents/types';
 
@@ -263,6 +264,7 @@ export default function ContactDetailPage() {
             count: count(sm?.counts.notifications),
           },
           { key: 'messages', label: 'Mensagens', icon: <Icon name="comments" /> },
+          { key: 'comments', label: 'Comentários', icon: <Icon name="comments" /> },
           { key: 'signatures', label: 'Assinaturas', icon: <Icon name="odsign" />, hidden: !odsignEnabled },
           { key: 'history', label: 'Histórico', icon: <Icon name="history" /> },
         ]}
@@ -281,6 +283,7 @@ export default function ContactDetailPage() {
         {tab === 'charges' && canCharges && <ContactChargesTab contactId={id} />}
         {tab === 'notifications' && <NotificationsTab c={c} onChange={refresh} />}
         {tab === 'messages' && <MessagesTab contactId={id} />}
+        {tab === 'comments' && <CommentsPanel entity="CONTACT" id={id} />}
         {tab === 'signatures' && odsignEnabled && <ContactSignaturesTab contactId={id} />}
         {tab === 'history' && <FieldHistory entity="CONTACT" id={id} />}
       </div>

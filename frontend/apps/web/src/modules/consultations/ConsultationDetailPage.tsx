@@ -33,6 +33,8 @@ import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
 import { useQuickAdd, type QuickAddKind } from '@/app/quickAdd';
 import type { ConsultationDetail, ConsultationNote } from './types';
+import { CommentsPanel } from '@/modules/comments/CommentsPanel';
+import { FollowButton } from '@/modules/comments/FollowButton';
 import {
   cardIcon,
   timeline,
@@ -309,6 +311,7 @@ export default function ConsultationDetailPage() {
               )}
               items={plus}
             />
+            <FollowButton entity="CONSULTATION" id={c.id} />
             <RowMenu label="Mais ações" items={menu} />
           </>
         }
@@ -446,6 +449,19 @@ export default function ConsultationDetailPage() {
           })}
         </div>
       </Card>
+      {/* Âncora dos avisos de comentário (/app/consultations/:id#comentarios). */}
+      <div id="comentarios" className="mt-5">
+        <Card
+          title="Comentários da equipe"
+          icon={
+            <span className={cardIcon}>
+              <Icon name="comments" />
+            </span>
+          }
+        >
+          <CommentsPanel entity="CONSULTATION" id={c.id} />
+        </Card>
+      </div>
     </>
   );
 }

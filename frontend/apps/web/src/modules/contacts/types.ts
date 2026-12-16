@@ -150,6 +150,7 @@ export const CONTACT_TABS = [
   'charges',
   'notifications',
   'messages',
+  'comments',
   'signatures',
   'history',
 ] as const;
