@@ -5,14 +5,17 @@ namespace Tests\Feature;
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Services\MailService;
+use App\Core\Services\SettingsService;
 use App\Models\Contact;
 use App\Models\ContactMessage;
 use App\Models\EmailSuppression;
 use App\Models\Matter;
 use App\Models\MessageTemplate;
 use App\Models\OutboundMessage;
+use App\Modules\Email\MailApiSettings;
 use App\Modules\Messages\MessageUnsubscribe;
 use Illuminate\Support\Facades\DB as Database;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /** Mensagens individuais ao cliente: modelos, e-mail com descadastro, WhatsApp, histórico, visibilidade e isolamento. */
@@ -202,5 +205,41 @@ class MessagesTest extends TestCase
             Database::connection('pgsql')->table('MessageTemplate')->where('tenantId', $t['tenant']->id)->count(),
         ]));
         $this->assertSame([0, 0], $seen);
+    }
+
+    public function test_com_a_mail_api_ligada_a_mensagem_com_resposta_ao_escritorio_sai_pelo_smtp(): void
+    {
+        $api = app(MailApiSettings::class);
+        $api->update(['tokenEnc' => $api->enc('token-de-teste'), 'mailboxId' => 'caixa-1', 'address' => 'nao-responda@orvya.net', 'enabled' => true]);
+        Http::fake(['*' => Http::response(['ok' => true])]);
+        try {
+            $t = $this->createTenantWithOwner();
+            Database::connection('admin')->table('Tenant')->where('id', $t['tenant']->id)->update(['email' => 'contato@escritorio.test']);
+            $c = $this->contact($t);
+            $send = fn () => OutboundMessage::admin()->findOrFail(ContactMessage::admin()->findOrFail(
+                $t['client']->post('/messages/email', ['contactId' => $c->id, 'to' => $c->emails[0]['address'], 'subject' => 'A', 'body' => 'B'])->assertStatus(201)->json('id'),
+            )->outboundMessageId);
+
+            // Com SMTP (aqui, um endereço que recusa a conexão): não passa pela API, que não leva o "responder para".
+            config(['orvya.smtp.host' => '127.0.0.1', 'orvya.smtp.port' => 1, 'orvya.smtp.from' => 'Orvya <nao-responda@orvya.net>']);
+            $out = $send();
+            OutboundMessage::admin()->where('id', $out->id)->update(['status' => 'QUEUED', 'attempts' => 0]);
+            try {
+                app(MailService::class)->deliver(['outboundId' => $out->id]);
+            } catch (\Throwable) {
+                // O SMTP de teste recusa: importa só que a API não foi usada.
+            }
+            Http::assertNotSent(static fn ($request) => str_contains($request->url(), '/send'));
+
+            // Sem SMTP, vai pela API mesmo.
+            config(['orvya.smtp.host' => null]);
+            app(SettingsService::class)->remove('mail.smtp');
+            $out = $send();
+            OutboundMessage::admin()->where('id', $out->id)->update(['status' => 'QUEUED', 'attempts' => 0]);
+            app(MailService::class)->deliver(['outboundId' => $out->id]);
+            Http::assertSent(static fn ($request) => str_contains($request->url(), '/send'));
+        } finally {
+            $api->clear();
+        }
     }
 }

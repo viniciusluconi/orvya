@@ -169,3 +169,27 @@ it('e-mail devolvido aparece como "Voltou" e situação desconhecida não quebra
   expect(await screen.findByText('Voltou')).toBeTruthy();
   expect(screen.getByText('Sem situação')).toBeTruthy();
 });
+
+it('no processo, trocar o contato limpa o texto já personalizado pelo modelo', async () => {
+  mockGet();
+  vi.spyOn(api, 'post').mockResolvedValue({ subject: 'Olá, Ana', body: 'Bem-vinda, Ana.' } as never);
+  mount(
+    <SendMessageModal
+      contacts={[
+        { id: 'c1', name: 'Ana' },
+        { id: 'c2', name: 'Bruno' },
+      ]}
+      matterId="m1"
+      onClose={vi.fn()}
+    />,
+  );
+  const dialog = await screen.findByRole('dialog', { name: 'Enviar mensagem' });
+  fireEvent.change(await within(dialog).findByLabelText('Modelo'), { target: { value: 't1' } });
+  await waitFor(() =>
+    expect((within(dialog).getByLabelText(/Mensagem/) as HTMLTextAreaElement).value).toBe('Bem-vinda, Ana.'),
+  );
+  fireEvent.change(within(dialog).getByLabelText(/Contato/), { target: { value: 'c2' } });
+  expect((within(dialog).getByLabelText(/Mensagem/) as HTMLTextAreaElement).value).toBe('');
+  expect((within(dialog).getByLabelText(/Assunto/) as HTMLInputElement).value).toBe('');
+  expect((within(dialog).getByLabelText('Modelo') as HTMLSelectElement).value).toBe('');
+});

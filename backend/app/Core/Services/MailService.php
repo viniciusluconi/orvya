@@ -284,6 +284,11 @@ class MailService
             }
             $api = app(MailApiSettings::class);
             $useApi = $override === null ? $api->sendingEnabled() : ($override['transport'] ?? null) === 'api';
+            // A Mail API não leva o "responder para": mensagem do escritório ao cliente sai pelo SMTP quando há um, para a
+            // resposta ir ao escritório. Sem SMTP, vai pela API, e o rodapé diz com quem falar (e-mail do escritório).
+            if ($useApi && $override === null && is_string($msg['replyTo'] ?? null) && $this->smtpSettings() !== null) {
+                $useApi = false;
+            }
             if ($useApi) {
                 try {
                     $this->sendViaApi($api, $msg);

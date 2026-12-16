@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
@@ -41,6 +41,8 @@ export function SendMessageModal({
   const perms = usePerms();
   const [contactId, setContactId] = useState(fixedContact ?? contacts?.[0]?.id ?? '');
   const ctx = useMessageContext(contactId || null, fixedMatter);
+  const currentContact = useRef(contactId);
+  currentContact.current = contactId;
   const templates = useMessageTemplates();
   const [channel, setChannel] = useState<MessageChannel>('EMAIL');
   const [to, setTo] = useState('');
@@ -66,18 +68,21 @@ export function SendMessageModal({
   }, [data, channel]);
 
   const applyTemplate = useMutation({
-    mutationFn: (id: string) => {
+    mutationFn: async (id: string) => {
       const t = templates.data?.find((x) => x.id === id);
-      if (!t) return Promise.resolve(null);
-      return api.post<{ subject: string | null; body: string }>('/messages/render', {
-        contactId,
+      if (!t) return null;
+      const forContact = contactId;
+      const r = await api.post<{ subject: string | null; body: string }>('/messages/render', {
+        contactId: forContact,
         matterId: matterId || null,
         subject: t.subject,
         body: t.body,
       });
+      return { ...r, forContact };
     },
     onSuccess: (r, id) => {
-      if (!r) return;
+      // Resposta de um contato que já foi trocado: descarta.
+      if (!r || r.forContact !== currentContact.current) return;
       if (r.subject) setSubject(r.subject);
       // Resposta rápida entra no fim do texto; o modelo troca o texto todo.
       const t = templates.data?.find((x) => x.id === id);
@@ -189,7 +194,14 @@ export function SendMessageModal({
             <Select
               id="msg-contact"
               value={contactId}
-              onChange={(e) => setContactId(e.target.value)}
+              onChange={(e) => {
+                // O texto do modelo já veio com os dados do contato anterior: outro contato começa do zero.
+                setContactId(e.target.value);
+                setTemplateId('');
+                setSubject('');
+                setBody('');
+                if (!fixedMatter) setMatterId('');
+              }}
               options={contacts.map((c) => ({ value: c.id, label: c.name }))}
             />
           </Field>
