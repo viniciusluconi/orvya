@@ -7,6 +7,7 @@ use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
 use App\Core\Http\Http;
+use App\Core\Services\AuditService;
 use App\Core\Shared\Schemas\Common;
 use App\Core\Support\SheetTemplate;
 use App\Core\Validation\Schema;
@@ -92,7 +93,11 @@ class MattersController extends Controller
     #[RequireOffice('records.create')]
     public function import()
     {
-        return $this->importer->import($this->uploaded('file', 5 * 1024 * 1024), ContactsController::mapping());
+        $file = $this->uploaded('file', 5 * 1024 * 1024);
+        $mapping = ContactsController::mapping();
+
+        // Processos e clientes cadastrados pela planilha entram no histórico com a origem "importação".
+        return AuditService::as('IMPORT', fn () => $this->importer->import($file, $mapping));
     }
 
     #[HttpCode(200)]

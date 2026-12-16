@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
+use App\Core\Services\FieldHistory;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Js;
 use App\Core\Support\Pagination;
@@ -54,6 +55,15 @@ class ConsultationsService
     private function visibleMatter(string $matterId): ?Matter
     {
         return Matter::query()->where('id', $matterId)->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->first(['id', 'title', 'type']);
+    }
+
+    /** Antes e depois de cada campo alterado, para o histórico da ficha. @param array<string, mixed> $previous */
+    private function auditChanges(string $id, array $previous): void
+    {
+        [$old, $new] = FieldHistory::changes('Consultation', $previous, FieldHistory::snapshot('Consultation', Consultation::query()->findOrFail($id)));
+        if ($new !== []) {
+            $this->audit->log(['action' => 'consultation.update', 'entity' => 'Consultation', 'entityId' => $id, 'before' => $old, 'after' => $new]);
+        }
     }
 
     private function updateRow(string $id, array $data): void
@@ -231,7 +241,9 @@ class ConsultationsService
     {
         $before = $this->editable($id);
         $clientIds = $this->validate($b);
+        $previous = FieldHistory::snapshot('Consultation', $before);
         $before->update(['subject' => $b['subject'], 'clientIds' => $clientIds, 'matterId' => $b['matterId'], 'responsibleId' => $b['responsibleId'] ?? $before->responsibleId]);
+        $this->auditChanges($id, $previous);
 
         return $this->get($id);
     }
@@ -248,9 +260,10 @@ class ConsultationsService
 
     public function setStatus(string $id, string $status): array
     {
-        $this->editable($id);
+        $previous = FieldHistory::snapshot('Consultation', $this->editable($id));
         // Encerrar ou reabrir zera a espera: a vez é marcada de novo no atendimento ativo.
         $this->updateRow($id, ['status' => $status, 'closedAt' => $status === 'CLOSED' ? Carbon::now() : null, 'waitingOn' => null, 'waitingSince' => null, 'waitingAlertedAt' => null]);
+        $this->auditChanges($id, $previous);
 
         return $this->get($id);
     }

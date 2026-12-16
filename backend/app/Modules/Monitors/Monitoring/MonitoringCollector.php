@@ -7,6 +7,7 @@ use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
+use App\Core\Services\FieldHistory;
 use App\Core\Shared\CourtNames;
 use App\Core\Support\Js;
 use App\Models\Court;
@@ -216,6 +217,11 @@ class MonitoringCollector
                             $update['distributedAt'] = Carbon::parse($snapshot['distributedAt'].'T00:00:00Z')->utc();
                         }
                         Matter::admin()->where('id', $matter->id)->where('tenantId', $tenantId)->update($update);
+                        // Dados vindos do tribunal entram no histórico da ficha com a origem "monitoramento".
+                        [$old, $new] = FieldHistory::changes('Matter', FieldHistory::snapshot('Matter', $matter), $update);
+                        if ($new !== []) {
+                            $this->audit->log(['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $matter->id, 'tenantId' => $tenantId, 'before' => $old, 'after' => $new, 'source' => 'MONITOR']);
+                        }
                     }
                     $news = $target->initialized ? $fresh : ($known ? MovementAlerts::freshSinceKnown($fresh, $known) : []);
                     if ($news !== []) {

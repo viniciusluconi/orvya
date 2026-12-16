@@ -513,12 +513,15 @@ model AuditLog {
   requestId      String?
   ip             String?
   userAgent      String?
+  /// Por onde veio a alteração: PERSON, CAPTAIN, MONITOR, IMPORT ou SYSTEM (histórico de cada campo).
+  source         String?
   createdAt      DateTime @default(now())
 
   @@index([tenantId, createdAt])
   @@index([action, createdAt])
   @@index([actorId, createdAt])
   @@index([entity, entityId])
+  @@index([entity, entityId, createdAt])
 }
 
 model TenantExport {

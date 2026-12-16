@@ -7,6 +7,7 @@ use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
+use App\Core\Services\FieldHistory;
 use App\Core\Shared\CourtNames;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Js;
@@ -170,7 +171,9 @@ class MatterWrites
             $this->parties->writeParties($id, $b['parties']);
         });
         $saved = $this->details->get($id);
-        $this->audit->log(['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $id, 'before' => ['title' => $current->title, 'type' => $current->type, 'version' => $current->version], 'after' => ['title' => $saved['title'], 'type' => $b['type']]]);
+        // Antes e depois de cada campo alterado, para o histórico da ficha.
+        [$old, $new] = FieldHistory::changes('Matter', FieldHistory::snapshot('Matter', $current), FieldHistory::snapshot('Matter', Matter::query()->findOrFail($id)));
+        $this->audit->log(['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $id, 'before' => $old + ['version' => $current->version], 'after' => $new]);
         if ($saved['cnjNumber'] !== $current->cnjNumber) {
             $this->linkPublications($saved['cnjNumber']);
         }

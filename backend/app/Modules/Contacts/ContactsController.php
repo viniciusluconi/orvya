@@ -5,6 +5,7 @@ namespace App\Modules\Contacts;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Controller;
 use App\Core\Http\Http;
+use App\Core\Services\AuditService;
 use App\Core\Support\SheetTemplate;
 use App\Modules\Matters\RecordPeek;
 use Illuminate\Http\Request;
@@ -27,7 +28,11 @@ class ContactsController extends Controller
     #[HttpCode(200)]
     public function import()
     {
-        return $this->svc->importCsv($this->uploaded('file', 5 * 1024 * 1024), self::mapping());
+        $file = $this->uploaded('file', 5 * 1024 * 1024);
+        $mapping = self::mapping();
+
+        // Contatos cadastrados pela planilha entram no histórico com a origem "importação".
+        return AuditService::as('IMPORT', fn () => $this->svc->importCsv($file, $mapping));
     }
 
     /** Prévia da planilha para o passo de mapeamento das colunas. */
