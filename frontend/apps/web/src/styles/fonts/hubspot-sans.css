@@ -3,17 +3,17 @@
  * (que seguem como reserva). Só há dois pesos, Book (400) e Medium (500): as faixas abaixo fazem os pesos até 450 usarem
  * o Book e os de 451 a 900 (títulos, negritos e cabeçalhos de tabela em 600) usarem o Medium, sem negrito sintético.
  * Sem itálico: o navegador inclina o Book. A versão vai no nome do arquivo porque /assets/fonts é servido com cache
- * imutável de um ano. */
+ * imutável de um ano; o "r2" (16/12/2026) é o zero tabular (zero.tf) sem o ponto central, nos dois pesos. */
 @font-face {
   font-family: 'HubSpot Sans';
-  src: url('/assets/fonts/hubspot-sans/hubspot-sans-2.000-book.woff2') format('woff2');
+  src: url('/assets/fonts/hubspot-sans/hubspot-sans-2.000-r2-book.woff2') format('woff2');
   font-style: normal;
   font-weight: 100 450;
   font-display: swap;
 }
 @font-face {
   font-family: 'HubSpot Sans';
-  src: url('/assets/fonts/hubspot-sans/hubspot-sans-2.000-medium.woff2') format('woff2');
+  src: url('/assets/fonts/hubspot-sans/hubspot-sans-2.000-r2-medium.woff2') format('woff2');
   font-style: normal;
   font-weight: 451 900;
   font-display: swap;
