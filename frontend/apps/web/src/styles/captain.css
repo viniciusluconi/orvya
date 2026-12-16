@@ -488,7 +488,7 @@
 
 /* Letra das respostas do Captain (.captain-response, a MessageContent do MessageView), desde 10/12/2026, a pedido do
    dono: o texto na Inter do app e os títulos na Source Serif 4 (styles/fonts/source-serif-4.css), no lugar da Plus
-   Jakarta Sans do resto do chat. Os negritos e títulos seguem o teto de 500 do .captain-chat. */
+   Jakarta Sans do resto do chat (hoje a HubSpot Sans, a do app). Os negritos e títulos seguem o teto de 500 do .captain-chat. */
 .captain-response {
   font-family: var(--identity-font-family);
 }
@@ -517,7 +517,7 @@
 
 /*
  * Chat do Captain (/app/captain, `.captain-chat` na raiz da página), desde 10/12/2026: índigo no lugar do azul do app,
- * a Plus Jakarta Sans (styles/fonts/plus-jakarta-sans.css) e nenhum peso acima de 500, nem nos títulos e negritos das
+ * a letra do app (HubSpot Sans desde 16/12/2026; antes a Plus Jakarta Sans) e nenhum peso acima de 500, nem nos títulos e negritos das
  * respostas. Os ícones são os do Material Symbols no peso 600 (modules/captain/chat/symbols.ts, pelo IconSetProvider).
  * As variáveis do azul primário são trocadas aqui: botões, links, foco e o composer seguem o índigo sem mudar os
  * componentes. Os menus e modais abertos do chat vão para fora da página (portal): ficam com a letra e as cores do app,
@@ -538,7 +538,7 @@
   --button-primary-hover: var(--identity-captain-700);
   --button-primary-active: var(--identity-captain-800);
   --ring: var(--identity-captain-500);
-  --font-sans: 'Plus Jakarta Sans', var(--identity-font-family);
+  --font-sans: var(--identity-font-family);
   --font-heading: var(--font-sans);
   font-family: var(--font-sans);
   font-feature-settings: normal;
