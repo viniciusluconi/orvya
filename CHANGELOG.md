@@ -1,5 +1,18 @@
 # Histórico de versões
 
+## [2.10.0] — 16/12/2026
+
+- CRM: visões salvas nas listas (Todos, Meus, Sem responsável e as visões de cada um)
+- CRM: histórico de cada campo, com a origem, e Restaurar
+- CRM: duplicados e lixeira de 30 dias para contato, processo e atendimento
+- CRM: importação CSV/XLSX com mapeamento de colunas e processos por planilha de CNJ
+- CRM: mensagens ao cliente com modelos e histórico; comentários com @menção e "Seguir" processo e atendimento
+- CRM: insights do cliente pelo Captain na ficha do contato e painel comparativo com período livre, corte por responsável e exportação
+- CRM: filas da equipe com "Pegar", distribuição manual e rodízio
+- Interface: texto centrado na vertical nos botões e campos, contadores no peso 400, "Ações" da seleção em azul, botões de atualizar discretos e logotipo do ODSign monocromático
+- Captain: cartões de ação e de item no cinza fraco do app
+- Correção: as listas suspensas dos painéis de filtro voltam a abrir
+
 ## [2.9.11] — 16/12/2026
 
 - Monitoramento do TJPR: o Projudi e o eproc com a conta voltam a ler as partes do processo (as páginas mudaram de formato), agora com o CPF/CNPJ completo
