@@ -24,6 +24,7 @@ use App\Modules\Documents\DocumentEngine;
 use App\Modules\Documents\Files;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /** Portal do Cliente (portal.service.ts): tudo restrito ao contato da sessão. Recurso de outro contato ou escritório: 404. */
@@ -202,6 +203,7 @@ class PortalService
         if (! $d) {
             throw Errors::notFound('Documento não encontrado.');
         }
+        $this->recordDownload($d, $contactId);
         if ($d->kind === 'LINK') {
             return redirect()->away($d->url ?? '/portal', 302);
         }
@@ -220,5 +222,29 @@ class PortalService
         }
 
         return Files::streamDownload($file, $d->fileName ?? 'arquivo', $d->mimeType);
+    }
+
+    /**
+     * Registra o download pelo cliente (último download no documento e evento na auditoria) e avisa o responsável pelo
+     * documento: um aviso por documento e cliente, na primeira vez (`dedupeKey`). Falha aqui não impede o download.
+     */
+    private function recordDownload(Document $d, string $contactId): void
+    {
+        try {
+            Document::query()->where('id', $d->id)->toBase()->update(['clientDownloadedAt' => Carbon::now()]);
+            $this->audit->log(['action' => 'portal.document.download', 'entity' => 'Document', 'entityId' => $d->id, 'after' => ['contactId' => $contactId]]);
+            $name = Contact::query()->where('id', $contactId)->value('name') ?? 'O cliente';
+            $link = $d->matterId ? "/app/matters/{$d->matterId}?tab=documents" : ($d->contactId ? "/app/contacts/{$d->contactId}/documents" : '/app/documents');
+            $this->alerts->notify($d->responsibleId, [
+                'category' => 'CUSTOMER_PORTAL',
+                'title' => mb_substr("$name baixou o documento: {$d->description}", 0, 200),
+                'body' => 'Download pelo Portal do Cliente.',
+                'link' => $link,
+                'prefKey' => 'clientViewed',
+                'dedupeKey' => "portal-download:{$d->id}:$contactId",
+            ]);
+        } catch (Throwable $e) {
+            Log::warning("Download do documento {$d->id} pelo Portal não registrado: {$e->getMessage()}");
+        }
     }
 }

@@ -19,6 +19,7 @@ use App\Models\Membership;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Tags\TagsService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 
@@ -78,6 +79,13 @@ class ConsultationsService
             if (Js::truthy($q['matterId'] ?? null)) {
                 $w->where('matterId', $q['matterId']);
             }
+            // A espera só vale no atendimento ativo: o encerrado não aguarda ninguém.
+            if (($q['waitingOn'] ?? null) === 'NONE') {
+                $w->where('status', 'ACTIVE')->whereNull('waitingOn');
+            } elseif (Js::truthy($q['waitingOn'] ?? null)) {
+                $w->where('status', 'ACTIVE')->where('waitingOn', $q['waitingOn']);
+            }
+            TagsService::filter($w, $q['tagIds'] ?? []);
             if (Js::truthy($q['from'] ?? null)) {
                 $w->where('createdAt', '>=', Carbon::parse("{$q['from']}T00:00:00-03:00")->utc());
             }
@@ -103,6 +111,7 @@ class ConsultationsService
         $matterIds = array_values(array_filter(array_map(static fn ($r) => $r->matterId, $page['items']), Js::truthy(...)));
         $visibleMatters = $matterIds !== [] ? Matter::query()->whereIn('id', $matterIds)->where(ActivityUtils::visibleMatterWhere($member))->pluck('id')->all() : [];
         $visibleSet = array_flip($visibleMatters);
+        $tags = TagsService::lookup(array_map(static fn ($r) => $r->tagIds, $page['items']));
         $page['items'] = array_map(static fn (Consultation $r) => [
             'id' => $r->id,
             'subject' => $r->subject,
@@ -114,6 +123,9 @@ class ConsultationsService
             'responsibleId' => $r->responsibleId,
             'responsibleName' => $users[$r->responsibleId] ?? null,
             'lastNoteAt' => $r->lastNoteAt,
+            'waitingOn' => $r->status === 'ACTIVE' ? $r->waitingOn : null,
+            'waitingSince' => $r->status === 'ACTIVE' ? $r->waitingSince : null,
+            'tags' => TagsService::present($r->tagIds, $tags),
             'notesCount' => (int) $r->notesCount,
             'closedAt' => $r->closedAt,
             'createdAt' => $r->createdAt,
@@ -153,9 +165,10 @@ class ConsultationsService
         $matter = Js::truthy($c->matterId) ? $this->visibleMatter($c->matterId) : null;
         $member = Ctx::member();
         $row = ['clientIds' => $clientIds] + $c->toArray();
-        unset($row['restrictedMatterId']);
+        unset($row['restrictedMatterId'], $row['waitingAlertedAt']);
 
         return $row + [
+            'tags' => TagsService::present($c->tagIds, TagsService::lookup([$c->tagIds])),
             'clients' => array_map(static fn ($cid) => ['id' => $cid, 'name' => $contacts[$cid] ?? '—'], $clientIds),
             'matter' => $matter?->toArray(),
             'responsibleName' => $users[$c->responsibleId] ?? null,
@@ -233,7 +246,26 @@ class ConsultationsService
     public function setStatus(string $id, string $status): array
     {
         $this->editable($id);
-        $this->updateRow($id, ['status' => $status, 'closedAt' => $status === 'CLOSED' ? Carbon::now() : null]);
+        // Encerrar ou reabrir zera a espera: a vez é marcada de novo no atendimento ativo.
+        $this->updateRow($id, ['status' => $status, 'closedAt' => $status === 'CLOSED' ? Carbon::now() : null, 'waitingOn' => null, 'waitingSince' => null, 'waitingAlertedAt' => null]);
+
+        return $this->get($id);
+    }
+
+    /**
+     * De quem é a vez no atendimento ativo: "Aguardando o cliente", "Aguardando o escritório" ou nenhum (null). A
+     * contagem dos dias de espera recomeça a cada troca; repetir a mesma situação não a reinicia.
+     */
+    public function setWaiting(string $id, ?string $waitingOn): array
+    {
+        $c = $this->load($id);
+        if ($c->status !== 'ACTIVE') {
+            throw Errors::rule('CONSULTATION_CLOSED', 'Reabra o atendimento para marcar de quem é a vez.');
+        }
+        if ($c->waitingOn !== $waitingOn) {
+            $this->updateRow($id, ['waitingOn' => $waitingOn, 'waitingSince' => $waitingOn ? Carbon::now() : null, 'waitingAlertedAt' => null]);
+            $this->audit->log(['action' => 'consultation.waiting', 'entity' => 'Consultation', 'entityId' => $id, 'before' => ['waitingOn' => $c->waitingOn], 'after' => ['waitingOn' => $waitingOn]]);
+        }
 
         return $this->get($id);
     }

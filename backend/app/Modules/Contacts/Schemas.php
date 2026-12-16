@@ -155,6 +155,7 @@ final class Schemas
             'notifications' => Z::enum(['ALL', 'WITH', 'WITHOUT'])->optional(),
             'notificationType' => Z::string()->optional(),
             'ids' => $strArray,
+            'tagIds' => $strArray,
         ]);
     }
 

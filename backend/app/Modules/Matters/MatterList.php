@@ -12,6 +12,7 @@ use App\Core\Support\Js;
 use App\Core\Support\Pagination;
 use App\Models\Matter;
 use App\Models\TeamMember;
+use App\Modules\Tags\TagsService;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -45,6 +46,7 @@ class MatterList
             if (Js::truthy($f['teamId'] ?? null)) {
                 $q->where('teamId', $f['teamId']);
             }
+            TagsService::filter($q, $f['tagIds'] ?? []);
             if ($f['instances'] !== []) {
                 $q->whereIn('instance', $f['instances']);
             }
@@ -177,7 +179,8 @@ class MatterList
             ->withCount(['attached as attachedCount' => static fn ($q) => $q->whereNull('deletedAt')->where($visible)]);
     }
 
-    private function toListItem(Matter $m): array
+    /** @param array<string, array{id: string, name: string, color: string}> $tags */
+    private function toListItem(Matter $m, array $tags = []): array
     {
         $clients = $m->parties->all();
         usort($clients, static fn ($a, $b) => (int) $b->isMainClient - (int) $a->isMainClient);
@@ -210,6 +213,7 @@ class MatterList
             'createdAt' => $m->createdAt,
             'distributedAt' => $m->distributedAt,
             'closedAt' => $m->closedAt,
+            'tags' => TagsService::present($m->tagIds, $tags),
         ];
     }
 
@@ -219,7 +223,8 @@ class MatterList
         $offset = Pagination::decodeCursor($s['cursor'] ?? null);
         $rows = $this->orderBy($this->listQuery($where), $s['sort'] ?? null)->offset($offset)->limit($s['limit'] + 1)->get();
         $total = Matter::query()->where($where)->count();
-        $page = Pagination::toPage($rows->map(fn (Matter $r) => $this->toListItem($r))->all(), $offset, $s['limit'], $total);
+        $tags = TagsService::lookup($rows->pluck('tagIds'));
+        $page = Pagination::toPage($rows->map(fn (Matter $r) => $this->toListItem($r, $tags))->all(), $offset, $s['limit'], $total);
         // Total geral (sem filtros além de visibilidade) para "N de M processos".
         $grandTotal = Matter::query()->whereNull('deletedAt')->where($this->access->visibilityWhere())->count();
 
@@ -234,6 +239,8 @@ class MatterList
             throw Errors::rule('REPORT_LIMIT_EXCEEDED', 'O relatório permite até '.number_format($max, 0, ',', '.').' processos. Refine os filtros.');
         }
 
-        return $rows->map(fn (Matter $r) => $this->toListItem($r))->all();
+        $tags = TagsService::lookup($rows->pluck('tagIds'));
+
+        return $rows->map(fn (Matter $r) => $this->toListItem($r, $tags))->all();
     }
 }

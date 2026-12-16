@@ -161,6 +161,7 @@ final class Schemas
             'important' => Z::boolean()->optional()->nullable(),
             'monitorStatus' => Z::array(Z::enum(self::MONITOR_STATUSES))->default([]),
             'instances' => Z::array(Z::enum(Enums::INSTANCES))->default([]),
+            'tagIds' => Z::array(Z::string())->max(50)->default([]),
             'q' => Z::string()->trim()->optional()->nullable(),
         ]);
     }

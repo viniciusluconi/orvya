@@ -165,6 +165,9 @@ class AlertsService
                         'link' => $input['link'] ?? null,
                         'important' => Js::truthy($input['important'] ?? null),
                     ];
+                    if (Js::truthy($input['dedupeKey'] ?? null)) {
+                        $data['dedupeKey'] = mb_substr((string) $input['dedupeKey'], 0, 300);
+                    }
                     $grouped = $input['category'] === 'MOVEMENT' && ! empty($input['movement'])
                         ? $this->movementNotification($userId, $tenantId, $input['movement'], $data, $connection)
                         : null;
@@ -172,7 +175,11 @@ class AlertsService
                     if ($grouped && ! $grouped['changed']) {
                         continue;
                     }
-                    $alerts = $grouped ? $grouped['alerts'] : [Alert::on($db)->create($data)];
+                    $alerts = $grouped ? $grouped['alerts'] : (isset($data['dedupeKey']) ? $this->createOnce($data, $connection) : [Alert::on($db)->create($data)]);
+                    // Evento já avisado a este usuário (webhook repetido, nova sincronização): nada de novo.
+                    if ($alerts === []) {
+                        continue;
+                    }
                     $created += count($alerts);
                     // O SSE é uma invalidação, não transporta conteúdo processual que pode ter sido revogado.
                     foreach ($alerts as $alert) {
@@ -269,6 +276,27 @@ class AlertsService
         } catch (Throwable $e) {
             Log::warning('Falha ao enfileirar e-mail de alerta: '.$e->getMessage());
         }
+    }
+
+    /**
+     * Aviso único por evento e usuário (`dedupeKey`): a trava e a conferência evitam o segundo aviso quando o mesmo
+     * evento chega duas vezes ao mesmo tempo; o índice único do banco é a última garantia.
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<Alert>
+     */
+    private function createOnce(array $data, ?string $transaction): array
+    {
+        $save = static function (string $conn) use ($data): array {
+            Database::connection($conn)->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["{$data['tenantId']}:alert-dedupe:{$data['userId']}:{$data['dedupeKey']}"]);
+            if (Alert::on($conn)->where('tenantId', $data['tenantId'])->where('userId', $data['userId'])->where('dedupeKey', $data['dedupeKey'])->exists()) {
+                return [];
+            }
+
+            return [Alert::on($conn)->create($data)];
+        };
+
+        return $transaction !== null ? $save($transaction) : Ctx::runAsTenant($data['tenantId'], static fn () => Db::tx(static fn () => $save('pgsql')));
     }
 
     /**

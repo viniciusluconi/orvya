@@ -96,6 +96,12 @@ class MattersController extends Controller
         return $this->svc->get($id);
     }
 
+    /** Linha que se expande na lista: próximos prazos e audiências, cobranças em aberto e partes. */
+    public function peek(string $id)
+    {
+        return app(RecordPeek::class)->matter($id);
+    }
+
     public function update(Request $request, string $id)
     {
         return $this->svc->update($id, self::zb(Schemas::matter()), MattersUtil::parseIfMatch($request->header('if-match')));

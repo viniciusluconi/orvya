@@ -22,6 +22,7 @@ use App\Core\Database\Model;
  * @property string|null $movementGroupKey
  * @property array $movementIds
  * @property array $handledMovementIds
+ * @property string|null $dedupeKey
  */
 class Alert extends Model
 {

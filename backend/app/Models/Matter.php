@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Core\Database\Casts\DecimalValue;
+use App\Core\Database\Casts\PgArray;
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -48,6 +49,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
  * @property \Illuminate\Support\Carbon|null $deletedAt
+ * @property array $tagIds
  */
 class Matter extends Model
 {
@@ -76,6 +78,7 @@ class Matter extends Model
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
         'deletedAt' => 'datetime',
+        'tagIds' => PgArray::class,
     ];
 
     public function debtCalculations(): HasMany

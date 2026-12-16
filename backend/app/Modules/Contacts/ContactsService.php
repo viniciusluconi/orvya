@@ -32,6 +32,7 @@ use App\Models\ProviderCharge;
 use App\Models\ProviderCustomerLink;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Tags\TagsService;
 use Illuminate\Support\Carbon;
 use Normalizer;
 use stdClass;
@@ -73,6 +74,10 @@ class ContactsService
             $conds[] = 'id = ANY(?::text[])';
             $bindings[] = Db::arrayParam($q['ids']);
         }
+        if (($q['tagIds'] ?? []) !== []) {
+            $conds[] = '"tagIds" && ?::text[]';
+            $bindings[] = Db::arrayParam($q['tagIds']);
+        }
         if (array_key_exists('isClient', $q)) {
             $conds[] = '"isClient" = ?';
             $bindings[] = $q['isClient'] ? 'true' : 'false';
@@ -100,7 +105,7 @@ class ContactsService
         ['rows' => $rows, 'total' => $total, 'all' => $all] = Db::tx(function () use ($where, $bindings, $q, $offset) {
             $ids = array_column(Db::app()->select("SELECT id FROM \"Contact\" WHERE $where ORDER BY name ASC, id ASC LIMIT ? OFFSET ?", [...$bindings, $q['limit'] + 1, $offset]), 'id');
             $rows = Contact::query()->whereIn('id', $ids)->orderBy('name')->orderBy('id')
-                ->select(['createdById', 'id', 'kind', 'isClient', 'name', 'nickname', 'phones', 'emails', 'documents', 'createdAt'])
+                ->select(['createdById', 'id', 'kind', 'isClient', 'name', 'nickname', 'phones', 'emails', 'documents', 'tagIds', 'createdAt'])
                 ->withCount(['notifications as notificationsCount' => static fn ($n) => $n->where('isActive', true)])
                 ->get();
             $total = (int) Db::app()->selectOne("SELECT count(*) AS total FROM \"Contact\" WHERE $where", $bindings)->total;
@@ -109,12 +114,13 @@ class ContactsService
             return ['rows' => $rows, 'total' => $total, 'all' => $all];
         });
         $member = Ctx::member();
-        $items = $rows->map(static function (Contact $contact) use ($member) {
+        $tags = TagsService::lookup($rows->pluck('tagIds'));
+        $items = $rows->map(static function (Contact $contact) use ($member, $tags) {
             $row = $contact->toArray();
             $owner = ['createdById' => $contact->createdById];
             unset($row['createdById']);
 
-            return $row + ['canEdit' => Permissions::canEditRecord($member, $owner), 'canDelete' => Permissions::canDeleteRecord($member, $owner)];
+            return $row + ['tags' => TagsService::present($contact->tagIds, $tags), 'canEdit' => Permissions::canEditRecord($member, $owner), 'canDelete' => Permissions::canDeleteRecord($member, $owner)];
         })->all();
 
         return Pagination::toPage($items, $offset, $q['limit'], $total) + ['totalAll' => $all];
@@ -137,6 +143,7 @@ class ContactsService
         $member = Ctx::member();
 
         return $contact->toArray() + [
+            'tags' => TagsService::present($contact->tagIds, TagsService::lookup([$contact->tagIds])),
             'createdByName' => $creator,
             'canEdit' => Permissions::canEditRecord($member, $contact),
             'canDelete' => Permissions::canDeleteRecord($member, $contact),

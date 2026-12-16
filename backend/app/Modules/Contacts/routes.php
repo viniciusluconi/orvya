@@ -10,6 +10,7 @@ Route::post('contacts/merge', [C::class, 'merge']);
 Route::post('contacts', [C::class, 'create']);
 Route::post('contacts/batch', [C::class, 'batch']);
 Route::get('contacts/{id}', [C::class, 'get']);
+Route::get('contacts/{id}/peek', [C::class, 'peek']);
 Route::put('contacts/{id}', [C::class, 'update']);
 Route::delete('contacts/{id}', [C::class, 'remove']);
 Route::get('contacts/{id}/summary', [C::class, 'summary']);
