@@ -8,10 +8,12 @@ use App\Core\Http\Attributes\SkipCsrf;
 use App\Core\Http\Controller;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
+use App\Models\Contact;
 use App\Models\ContactNotification;
 use App\Models\Tenant;
 use App\Modules\Contacts\ContactNotificationMail;
 use App\Modules\Contacts\ContactUnsubscribe;
+use App\Modules\Messages\MessageUnsubscribe;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
@@ -22,7 +24,8 @@ use Throwable;
  * Rotas públicas do e-mail (sem sessão nem CSRF):
  *
  * - `GET /email/unsubscribe?t=` mostra a confirmação; `POST` desliga o aviso (do usuário, ou o aviso ao cliente cadastrado
- *   na aba Notificações do contato, pelo token de `ContactUnsubscribe`). O `POST` também atende o descadastro em
+ *   na aba Notificações do contato, pelo token de `ContactUnsubscribe`, ou as mensagens do escritório ao cliente, pelo de
+ *   `MessageUnsubscribe`). O `POST` também atende o descadastro em
  *   um clique dos provedores (RFC 8058, `List-Unsubscribe-Post`), que chega sem corpo de formulário além do token.
  * - `POST /webhooks/hostinger-mail`: aviso de mensagem recebida da Mail API (o segredo do webhook vem como Bearer). O
  *   corpo não é usado: o aviso só enfileira a leitura da caixa, que confere tudo pela API.
@@ -39,6 +42,9 @@ class EmailPublicController extends Controller
         $parsed = Unsubscribe::parse($token);
         if (! $parsed && ($notice = ContactUnsubscribe::parse($token)) !== null) {
             return $this->contactUnsubscribeForm($token, $notice);
+        }
+        if (! $parsed && ($contactId = MessageUnsubscribe::parse($token)) !== null) {
+            return $this->messagesUnsubscribeForm($token, $contactId);
         }
         if (! $parsed) {
             return $this->page('Link inválido', '<p>Este link de descadastro não é válido ou foi alterado. Você pode escolher os avisos que recebe em <a href="'.e(Unsubscribe::preferencesUrl()).'">Meu perfil › Notificações</a>.</p>', 400);
@@ -57,6 +63,9 @@ class EmailPublicController extends Controller
         $parsed = Unsubscribe::parse($token);
         if (! $parsed && ($notice = ContactUnsubscribe::parse($token)) !== null) {
             return $this->contactUnsubscribe($notice);
+        }
+        if (! $parsed && ($contactId = MessageUnsubscribe::parse($token)) !== null) {
+            return $this->messagesUnsubscribe($contactId);
         }
         if (! $parsed) {
             return $this->page('Link inválido', '<p>Este link de descadastro não é válido ou foi alterado.</p>', 400);
@@ -105,6 +114,38 @@ class EmailPublicController extends Controller
         $label = e($n ? (ContactNotificationMail::LABEL[$n->type] ?? 'estes avisos') : 'estes avisos');
 
         return $this->page('Pronto', '<p>Você não vai mais receber os e-mails '.($office !== '' ? 'do escritório <strong>'.e($office).'</strong> ' : '').'com '.$label.'. Para voltar a receber, fale com o escritório.</p>');
+    }
+
+    /** Confirmação do descadastro das mensagens do escritório (enviadas da ficha do contato ou do processo). */
+    private function messagesUnsubscribeForm(string $token, string $contactId): Response
+    {
+        $c = Contact::admin()->where('id', $contactId)->first(['id', 'tenantId', 'messagesOptOutAt']);
+        if (! $c || $c->messagesOptOutAt !== null) {
+            return $this->page('Pronto', '<p>Você já não recebe mais estes e-mails. Para voltar a receber, fale com o escritório.</p>');
+        }
+        $office = e((string) Tenant::admin()->where('id', $c->tenantId)->value('name'));
+
+        return $this->page('Parar de receber por e-mail', '<p>Confirme para não receber mais e-mails do escritório <strong>'.$office.'</strong> enviados pelo Orvya.</p>'
+            .'<form method="post" action="'.e(rtrim((string) config('app.url'), '/').'/api/v1/email/unsubscribe?t='.rawurlencode($token)).'"><button type="submit">Parar de receber</button></form>'
+            .'<p class="muted">Para voltar a receber, fale com o escritório.</p>');
+    }
+
+    /** Grava o descadastro no contato; a ficha mostra ao escritório, e os e-mails ainda na fila não saem. */
+    private function messagesUnsubscribe(string $contactId): Response
+    {
+        $c = Contact::admin()->where('id', $contactId)->first(['id', 'tenantId', 'messagesOptOutAt']);
+        if ($c && $c->messagesOptOutAt === null) {
+            $now = Carbon::now();
+            Contact::admin()->where('id', $c->id)->whereNull('messagesOptOutAt')->update(['messagesOptOutAt' => $now]);
+            try {
+                $this->audit->log(['action' => 'contact.messages.unsubscribe', 'entity' => 'Contact', 'entityId' => $c->id, 'tenantId' => $c->tenantId, 'before' => ['messagesOptOutAt' => null], 'after' => ['messagesOptOutAt' => $now->toIso8601String()]]);
+            } catch (Throwable) {
+                // O descadastro já valeu; a auditoria não pode desfazê-lo.
+            }
+        }
+        $office = $c ? (string) Tenant::admin()->where('id', $c->tenantId)->value('name') : '';
+
+        return $this->page('Pronto', '<p>Você não vai mais receber e-mails '.($office !== '' ? 'do escritório <strong>'.e($office).'</strong> ' : '').'enviados pelo Orvya. Para voltar a receber, fale com o escritório.</p>');
     }
 
     #[HttpCode(202)]

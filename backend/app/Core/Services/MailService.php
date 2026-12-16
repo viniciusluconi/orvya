@@ -20,6 +20,7 @@ use App\Modules\Email\MailApiSettings;
 use App\Modules\Email\MailApiTransportException;
 use App\Modules\Email\Suppressions;
 use App\Modules\Email\Unsubscribe;
+use App\Modules\Messages\MessagesService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -87,7 +88,10 @@ class MailService
      * `contactNotificationId` e `unsubscribeUrl`: aviso ao cliente do escritório (aba Notificações do contato), conferido de
      * novo no envio e com o descadastro em um clique dele.
      *
-     * @param  array{to: string, subject: string, html: string, text?: string, template?: string, tenantId?: string|null, authorization?: array{userId: string, prefKey?: string|null, matterId?: string, activityId?: string}, contactNotificationId?: string, unsubscribeUrl?: string}  $msg
+     * `contactMessageId`: mensagem do escritório ao cliente (ficha do contato ou do processo), conferida de novo no envio
+     * (cliente descadastrado ou contato na lixeira não recebe), com o descadastro dele e a resposta para o escritório.
+     *
+     * @param  array{to: string, subject: string, html: string, text?: string, template?: string, tenantId?: string|null, authorization?: array{userId: string, prefKey?: string|null, matterId?: string, activityId?: string}, contactNotificationId?: string, contactMessageId?: string, unsubscribeUrl?: string, replyTo?: string|null}  $msg
      */
     public function persist(array $msg, string $connection = 'admin', ?string $dedupeKey = null): OutboundMessage
     {
@@ -95,7 +99,7 @@ class MailService
         if (! empty($msg['authorization'])) {
             $payload['authorization'] = $msg['authorization'];
         }
-        foreach (['contactNotificationId', 'unsubscribeUrl'] as $key) {
+        foreach (['contactNotificationId', 'contactMessageId', 'unsubscribeUrl', 'replyTo'] as $key) {
             if (! empty($msg[$key]) && is_string($msg[$key])) {
                 $payload[$key] = $msg[$key];
             }
@@ -212,6 +216,7 @@ class MailService
         $authorization = null;
         $contactNotice = null;
         $contactUnsubscribe = null;
+        $contactMessage = null;
         if (! empty($msg['outboundId'])) {
             $now = Carbon::now();
             $claim = OutboundMessage::admin()->where('id', $msg['outboundId'])->where('channel', 'EMAIL')->where('attempts', '<', self::MAX_MAIL_ATTEMPTS)
@@ -230,10 +235,17 @@ class MailService
                 $contactNotice = $payload['contactNotificationId'];
                 $contactUnsubscribe = is_string($payload['unsubscribeUrl'] ?? null) ? $payload['unsubscribeUrl'] : null;
             }
+            if (is_string($payload['contactMessageId'] ?? null)) {
+                $contactMessage = $payload['contactMessageId'];
+                $contactUnsubscribe = is_string($payload['unsubscribeUrl'] ?? null) ? $payload['unsubscribeUrl'] : null;
+            }
             // Jobs anteriores à migração ainda podem carregar o HTML omitido do registro antigo.
             $html = ($payload['html'] ?? null) === '[html omitido]' ? ($msg['html'] ?? null) : ($payload['html'] ?? null);
             $contentMissing = ! is_string($html);
             $msg = ['to' => $row->to, 'subject' => $row->subject ?? '', 'html' => $html ?? '', 'text' => $payload['text'] ?? ($msg['text'] ?? null), 'outboundId' => $row->id];
+            if (is_string($payload['replyTo'] ?? null)) {
+                $msg['replyTo'] = $payload['replyTo'];
+            }
         }
         $update = fn (array $data) => OutboundMessage::admin()->where('id', $owned['id'])->where('status', $owned['status'])->where('attempts', $owned['attempts'])->where('lastAttemptAt', $owned['lastAttemptAt'])->update($data);
         try {
@@ -245,6 +257,11 @@ class MailService
             // Aviso ao cliente do escritório: o cadastro pode ter sido removido ou descadastrado depois de entrar na fila.
             if ($contactNotice !== null && ! ContactNotifications::stillActive($contactNotice)) {
                 $update(['status' => 'CANCELED', 'error' => 'Aviso ao cliente removido ou descadastrado.']);
+
+                return;
+            }
+            if ($contactMessage !== null && ! MessagesService::stillAllowed($contactMessage)) {
+                $update(['status' => 'CANCELED', 'error' => 'Cliente descadastrado ou contato removido.']);
 
                 return;
             }
@@ -267,6 +284,11 @@ class MailService
             }
             $api = app(MailApiSettings::class);
             $useApi = $override === null ? $api->sendingEnabled() : ($override['transport'] ?? null) === 'api';
+            // A Mail API não leva o "responder para": mensagem do escritório ao cliente sai pelo SMTP quando há um, para a
+            // resposta ir ao escritório. Sem SMTP, vai pela API, e o rodapé diz com quem falar (e-mail do escritório).
+            if ($useApi && $override === null && is_string($msg['replyTo'] ?? null) && $this->smtpSettings() !== null) {
+                $useApi = false;
+            }
             if ($useApi) {
                 try {
                     $this->sendViaApi($api, $msg);
@@ -340,7 +362,7 @@ class MailService
     {
         $email = (new Email)
             ->from(new Address($s['fromEmail'], (string) ($s['fromName'] ?? '')))
-            ->replyTo(new Address(MailTemplates::MAIL_SUPPORT, 'Suporte Orvya'))
+            ->replyTo(is_string($msg['replyTo'] ?? null) ? new Address($msg['replyTo']) : new Address(MailTemplates::MAIL_SUPPORT, 'Suporte Orvya'))
             ->to($msg['to'])
             ->subject($msg['subject'])
             ->html($msg['html'])
