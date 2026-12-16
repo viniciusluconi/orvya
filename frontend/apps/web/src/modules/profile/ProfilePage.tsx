@@ -454,6 +454,14 @@ const PREFS: Pref[] = [
     label: 'Pagamentos de boletos',
     ...toggle('billPaid', 'Receber notificações quando boletos emitidos forem pagos'),
   },
+  // Vem ligada: só na área de notificações (e no celular), um aviso por evento.
+  {
+    key: 'clientViewed',
+    icon: 'eye',
+    label: 'Cliente visualizou',
+    hint: 'Boleto ou fatura aberta, envelope do ODSign visualizado e documento baixado no Portal do Cliente.',
+    ...toggle('clientViewed'),
+  },
   // Vem ligada: todos recebem os envelopes do escritório, inclusive os enviados por outra pessoa ou direto no ODSign.
   {
     key: 'odsign',
@@ -489,6 +497,13 @@ const PREFS: Pref[] = [
     label: 'Tarefas delegadas',
     hint: 'Quando alguém delegar uma tarefa para você.',
     ...channel(['tasks']),
+  },
+  {
+    key: 'consultationWaiting',
+    icon: 'user-clock',
+    label: 'Atendimento aguardando o cliente',
+    hint: 'Atendimento seu sem retorno do cliente depois do prazo do escritório.',
+    ...toggle('consultationWaiting'),
   },
   // Campanhas do Orvya pelo Hostinger Reach: vem ligada; desligar descadastra o contato no Reach na sincronização seguinte.
   {

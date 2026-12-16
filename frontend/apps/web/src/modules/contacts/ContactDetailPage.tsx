@@ -1,4 +1,5 @@
 import { TabPanel, COLUMN_WIDTH, ModalActions } from '@orvya/ui';
+import { TagPicker } from '../tags/TagPicker';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -153,6 +154,7 @@ export default function ContactDetailPage() {
               {c.createdByName ? ` por ${c.createdByName}` : ''}
             </span>
             <span>{c.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'}</span>
+            <TagPicker entity="CONTACT" id={c.id} tags={c.tags} />
           </div>
         }
         actions={

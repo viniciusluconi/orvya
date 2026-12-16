@@ -36,6 +36,9 @@ import { ImportModal } from './ImportModal';
 import type { ContactListItem, ContactsPage, Phone } from './types';
 
 import { AddActionButton } from '@/components/AddButton';
+import { tagFilterGroup, useTags } from '../tags/api';
+import { TagChips } from '../tags/TagChips';
+import { BulkTagModal } from '../tags/BulkTagModal';
 const CLIENT_OPTS = [
   { value: '', label: 'Todos' },
   { value: 'true', label: 'Cliente' },
@@ -66,7 +69,7 @@ const FILTERS: FilterGroup[] = [
   { key: 'notifications', title: 'Notificações', options: NOTIF_OPTS },
   { key: 'notificationType', title: 'Tipo de notificação', options: NOTIF_TYPE_OPTS },
 ];
-type FilterValues = Record<'isClient' | 'notifications' | 'notificationType', string>;
+type FilterValues = Record<'isClient' | 'notifications' | 'notificationType' | 'tagIds', string>;
 /** Só o número, numa linha: o tipo (celular, fixo…) fica na dica, para a linha da lista não crescer. */
 const PhoneCell = ({ phone }: { phone?: Phone }) =>
   phone ? (
@@ -111,11 +114,16 @@ export default function ContactsListPage() {
   }, [dq]);
   const [selected, setSelected] = useState<string[]>([]);
   const [importOpen, setImportOpen] = useState(false);
+  const [tagging, setTagging] = useState(false);
+  const tags = useTags();
+  const tagGroup = tagFilterGroup(tags.data);
+  const filterGroups = tagGroup ? [...FILTERS, tagGroup] : FILTERS;
 
   const isClient = sp.get('isClient') ?? '';
   const notifications = sp.get('notifications') ?? '';
   const notificationType = sp.get('notificationType') ?? '';
-  const filterValues: FilterValues = { isClient, notifications, notificationType };
+  const tagIds = sp.get('tagIds') ?? '';
+  const filterValues: FilterValues = { isClient, notifications, notificationType, tagIds };
 
   const setParams = (patch: Partial<Record<string, string>>) => {
     const n = new URLSearchParams(sp);
@@ -130,12 +138,13 @@ export default function ContactsListPage() {
     setSp(n, { replace: true });
     setSelected([]);
   };
-  useEffect(() => setSelected([]), [dq, isClient, notifications, notificationType]);
+  useEffect(() => setSelected([]), [dq, isClient, notifications, notificationType, tagIds]);
   const filters = {
     q: urlQuery || undefined,
     isClient: isClient || undefined,
     notifications: notifications || undefined,
     notificationType: notificationType || undefined,
+    tagIds: tagIds || undefined,
   };
   const { query, rows, total, data, pagination } = usePagedQuery({
     queryKey: ['contacts', filters],
@@ -152,7 +161,7 @@ export default function ContactsListPage() {
       ),
   });
   const totalAll = data?.totalAll ?? 0;
-  const hasFilters = !!(dq || isClient || notifications || notificationType);
+  const hasFilters = !!(dq || isClient || notifications || notificationType || tagIds);
 
   const batch = useMutation({
     mutationFn: async (action: ContactBatchInput['action']) => {
@@ -244,7 +253,7 @@ export default function ContactsListPage() {
       <div className="page-toolbar mb-4">
         <FilterButton
           title="Filtros dos contatos"
-          groups={FILTERS}
+          groups={filterGroups}
           value={filterValues}
           onApply={setParams}
         />
@@ -271,7 +280,7 @@ export default function ContactsListPage() {
       </div>
       <FilterChips
         className="-mt-2 mb-4"
-        groups={FILTERS}
+        groups={filterGroups}
         value={filterValues}
         onRemove={(key) => setParams({ [key]: '' })}
       />
@@ -294,6 +303,7 @@ export default function ContactsListPage() {
             icon: <Icon name="user" />,
             onClick: () => batch.mutate('SET_CONTACT'),
           },
+          { label: 'Etiquetar', icon: <Icon name="tag" />, onClick: () => setTagging(true) },
           { separator: true },
           {
             label:
@@ -401,6 +411,13 @@ export default function ContactsListPage() {
               ),
             },
             {
+              key: 'tags',
+              header: 'Etiquetas',
+              width: COLUMN_WIDTH.secondary,
+              hideBelow: 'lg',
+              render: (r) => <TagChips tags={r.tags} max={2} />,
+            },
+            {
               key: 'phone',
               header: 'Telefone',
               width: COLUMN_WIDTH.code,
@@ -429,6 +446,14 @@ export default function ContactsListPage() {
       )}
       <Pagination {...pagination} />
       {importOpen && <ImportModal onClose={() => setImportOpen(false)} />}
+      {tagging && (
+        <BulkTagModal
+          entity="CONTACT"
+          ids={selected}
+          onClose={() => setTagging(false)}
+          onDone={setSelected}
+        />
+      )}
     </>
   );
 }

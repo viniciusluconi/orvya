@@ -1,5 +1,8 @@
 import { useRecordSelection } from '@/components/BulkTable';
 import { Checkbox } from '@orvya/ui';
+import { TagPicker } from '../tags/TagPicker';
+import { WaitingBadge } from './WaitingBadge';
+import { WAITING_ON_LABEL } from './types';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
@@ -231,9 +234,12 @@ export default function ConsultationDetailPage() {
       <PageHeader
         title={c.subject}
         badges={
-          <Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>
-            {c.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}
-          </Badge>
+          <>
+            <Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>
+              {c.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}
+            </Badge>
+            <WaitingBadge waitingOn={c.status === 'ACTIVE' ? c.waitingOn : null} since={c.waitingSince} />
+          </>
         }
         subtitle={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -253,6 +259,32 @@ export default function ConsultationDetailPage() {
               </span>
             )}
             <span>Responsável: {c.responsibleName ?? '—'}</span>
+            {c.status === 'ACTIVE' && !perms.readOnly && (
+              <Dropdown
+                trigger={(p) => (
+                  <Button variant="ghost" size="sm" icon={<Icon name="user-clock" />} iconRight={<Icon name="angle-down" />} {...p}>
+                    {c.waitingOn ? WAITING_ON_LABEL[c.waitingOn] : 'De quem é a vez'}
+                  </Button>
+                )}
+                items={(
+                  [
+                    ['CLIENT', WAITING_ON_LABEL.CLIENT],
+                    ['OFFICE', WAITING_ON_LABEL.OFFICE],
+                    [null, 'Sem espera'],
+                  ] as const
+                ).map(([value, label]) => ({
+                  label,
+                  disabled: (c.waitingOn ?? null) === value || busy,
+                  onClick: () =>
+                    act(
+                      () => api.put<ConsultationDetail>(`/consultations/${id}/waiting`, { waitingOn: value }),
+                      value ? `Marcado como “${label}”.` : 'Espera retirada.',
+                      'Salvando…',
+                    ),
+                }))}
+              />
+            )}
+            <TagPicker entity="CONSULTATION" id={c.id} tags={c.tags} />
           </span>
         }
         actions={

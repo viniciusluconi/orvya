@@ -1,4 +1,13 @@
+import type { TagRef } from '../tags/api';
+
 // Tipos das respostas da API de atendimentos (apps/api/src/modules/consultations).
+
+/** De quem é a vez no atendimento ativo. */
+export type WaitingOn = 'CLIENT' | 'OFFICE';
+export const WAITING_ON_LABEL: Record<WaitingOn, string> = {
+  CLIENT: 'Aguardando o cliente',
+  OFFICE: 'Aguardando o escritório',
+};
 
 export interface ConsultationListItem {
   permissions: { canEdit: boolean; canDelete: boolean };
@@ -11,6 +20,9 @@ export interface ConsultationListItem {
   responsibleId: string;
   responsibleName: string | null;
   lastNoteAt: string | null;
+  waitingOn?: WaitingOn | null;
+  waitingSince?: string | null;
+  tags?: TagRef[];
   notesCount: number;
   closedAt: string | null;
   createdAt: string;
@@ -46,6 +58,9 @@ export interface ConsultationDetail {
   createdByName: string | null;
   closedAt: string | null;
   lastNoteAt: string | null;
+  waitingOn?: WaitingOn | null;
+  waitingSince?: string | null;
+  tags?: TagRef[];
   createdAt: string;
   notes: ConsultationNote[];
   permissions: { canEdit: boolean; canDelete: boolean };

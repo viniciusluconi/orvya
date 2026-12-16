@@ -11,6 +11,7 @@ import {
   Icon,
   Autocomplete,
   Button,
+  Checkbox,
   Chip,
   DateInput,
   EmptyState,
@@ -30,7 +31,11 @@ import { api } from '@/lib/api';
 import { date, relative } from '@/lib/format';
 import { suggest } from '@/lib/lookups';
 import { useQuickAdd } from '@/app/quickAdd';
-import type { ConsultationListItem, ConsultationsPage } from './types';
+import { WAITING_ON_LABEL, type ConsultationListItem, type ConsultationsPage, type WaitingOn } from './types';
+import { WaitingBadge } from './WaitingBadge';
+import { useTags } from '../tags/api';
+import { TagChips, TagDot } from '../tags/TagChips';
+import { useTagPrompt } from '../tags/useTagPrompt';
 import { titleCell } from '@/modules/matters/styles';
 
 import { AddButton } from '@/components/AddButton';
@@ -41,11 +46,21 @@ const STATUS = [
 ] as const;
 type Status = (typeof STATUS)[number]['value'];
 
+type Waiting = '' | WaitingOn | 'NONE';
+const WAITING: { value: Waiting; label: string }[] = [
+  { value: '', label: 'Todos' },
+  { value: 'CLIENT', label: WAITING_ON_LABEL.CLIENT },
+  { value: 'OFFICE', label: WAITING_ON_LABEL.OFFICE },
+  { value: 'NONE', label: 'Sem espera' },
+];
+
 interface ConsultationFilters {
   status: Status;
   client: AcOption | null;
   from: string | null;
   to: string | null;
+  waitingOn: Waiting;
+  tagIds: string[];
 }
 
 /** Painel único dos filtros dos atendimentos: situação, período de criação e cliente, aplicados juntos. */
@@ -60,6 +75,7 @@ function ConsultationFiltersPanel({
 }) {
   const [draft, setDraft] = useState(value);
   const set = (patch: Partial<ConsultationFilters>) => setDraft((current) => ({ ...current, ...patch }));
+  const tags = useTags();
   return (
     <FilterPanel className="w-[560px]" onCancel={onCancel} onApply={() => onApply(draft)}>
       <FilterSection title="Situação">
@@ -68,6 +84,14 @@ function ConsultationFiltersPanel({
           value={draft.status}
           onChange={(status) => set({ status })}
           options={STATUS.map((x) => ({ value: x.value, label: x.label }))}
+        />
+      </FilterSection>
+      <FilterSection title="De quem é a vez">
+        <RadioGroup<Waiting>
+          ariaLabel="De quem é a vez"
+          value={draft.waitingOn}
+          onChange={(waitingOn) => set({ waitingOn })}
+          options={WAITING}
         />
       </FilterSection>
       <div className="grid grid-cols-2 items-start gap-3 max-sm:grid-cols-1">
@@ -97,6 +121,30 @@ function ConsultationFiltersPanel({
           />
         </FilterSection>
       </div>
+      {!!tags.data?.length && (
+        <FilterSection title="Etiquetas">
+          <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label="Etiquetas">
+            {tags.data.map((tag) => (
+              <Checkbox
+                key={tag.id}
+                label={
+                  <span className="inline-flex items-center gap-1.5">
+                    <TagDot color={tag.color} />
+                    {tag.name}
+                  </span>
+                }
+                checked={draft.tagIds.includes(tag.id)}
+                onCheckedChange={(checked) =>
+                  set({
+                    tagIds:
+                      checked === true ? [...draft.tagIds, tag.id] : draft.tagIds.filter((x) => x !== tag.id),
+                  })
+                }
+              />
+            ))}
+          </div>
+        </FilterSection>
+      )}
     </FilterPanel>
   );
 }
@@ -112,6 +160,10 @@ export default function ConsultationsListPage() {
   const [client, setClient] = useState<AcOption | null>(null);
   const [from, setFrom] = useState<string | null>(null);
   const [to, setTo] = useState<string | null>(null);
+  const [waitingOn, setWaitingOn] = useState<Waiting>('');
+  const [tagIds, setTagIds] = useState<string[]>([]);
+  const tags = useTags();
+  const tagPrompt = useTagPrompt('CONSULTATION');
   const filters = useMemo(
     () => ({
       status,
@@ -119,8 +171,10 @@ export default function ConsultationsListPage() {
       clientId: client?.id,
       from: from ?? undefined,
       to: to ?? undefined,
+      waitingOn: waitingOn || undefined,
+      tagIds: tagIds.length ? tagIds.join(',') : undefined,
     }),
-    [status, dq, client, from, to],
+    [status, dq, client, from, to, waitingOn, tagIds],
   );
   const {
     query,
@@ -147,6 +201,12 @@ export default function ConsultationsListPage() {
             {c.status === 'ACTIVE' ? 'Ativo' : `Encerrado em ${date(c.closedAt?.slice(0, 10))}`}
             {c.matter ? ` · ${c.matter.title}` : ''}
           </Sub>
+          {(c.waitingOn || !!c.tags?.length) && (
+            <span className="mt-1 flex flex-wrap items-center gap-1">
+              <WaitingBadge waitingOn={c.waitingOn} since={c.waitingSince} />
+              <TagChips tags={c.tags} max={3} />
+            </span>
+          )}
         </span>
       ),
     },
@@ -177,7 +237,8 @@ export default function ConsultationsListPage() {
     },
   ];
 
-  const filtering = status !== 'ACTIVE' || !!dq || !!client || !!from || !!to;
+  const filtering =
+    status !== 'ACTIVE' || !!dq || !!client || !!from || !!to || !!waitingOn || tagIds.length > 0;
   if (!query.isLoading && !query.isError && grand === 0 && !filtering)
     return (
       <>
@@ -207,17 +268,19 @@ export default function ConsultationsListPage() {
           <>
             <FilterButton
               title="Filtros dos atendimentos"
-              count={[status !== 'ALL', client, from || to].filter(Boolean).length}
+              count={[status !== 'ALL', client, from || to, waitingOn, tagIds.length].filter(Boolean).length}
             >
               {(close) => (
                 <ConsultationFiltersPanel
-                  value={{ status, client, from, to }}
+                  value={{ status, client, from, to, waitingOn, tagIds }}
                   onCancel={close}
                   onApply={(next) => {
                     setStatus(next.status);
                     setClient(next.client);
                     setFrom(next.from);
                     setTo(next.to);
+                    setWaitingOn(next.waitingOn);
+                    setTagIds(next.tagIds);
                     close();
                   }}
                 />
@@ -233,6 +296,8 @@ export default function ConsultationsListPage() {
                   setClient(null);
                   setFrom(null);
                   setTo(null);
+                  setWaitingOn('');
+                  setTagIds([]);
                 }}
               >
                 Limpar filtros
@@ -264,6 +329,16 @@ export default function ConsultationsListPage() {
           >{`Criados ${from && to ? `de ${date(from)} a ${date(to)}` : from ? `a partir de ${date(from)}` : `até ${date(to)}`}`}</Chip>
         )}
         {client && <Chip filter onRemove={() => setClient(null)}>{`Cliente: ${client.label}`}</Chip>}
+        {waitingOn && (
+          <Chip filter onRemove={() => setWaitingOn('')}>
+            {WAITING.find((x) => x.value === waitingOn)?.label ?? ''}
+          </Chip>
+        )}
+        {tagIds.map((id) => (
+          <Chip key={id} filter onRemove={() => setTagIds(tagIds.filter((x) => x !== id))}>
+            {`Etiqueta: ${tags.data?.find((tag) => tag.id === id)?.name ?? ''}`}
+          </Chip>
+        ))}
       </FilterChips>
 
       <div style={{ marginTop: 'var(--space-6)' }}>
@@ -283,6 +358,23 @@ export default function ConsultationsListPage() {
         }
         onBulkComplete={() => query.refetch()}
         bulkActions={[
+          {
+            label: 'Etiquetar',
+            confirmInPrepare: true,
+            prepare: async (rows) => {
+              const choice = await tagPrompt.prompt(rows.length);
+              if (!choice) return null;
+              return async (row) => {
+                const result = await api.post<{ failed: { message: string }[] }>('/tags/apply', {
+                  entity: 'CONSULTATION',
+                  ids: [row.id],
+                  ...choice,
+                });
+                if (result.failed.length) throw new Error(result.failed[0].message);
+              };
+            },
+            run: () => Promise.resolve(),
+          },
           {
             label: 'Encerrar atendimentos',
             when: (row) => !!row.permissions?.canEdit && row.status === 'ACTIVE',
@@ -310,6 +402,7 @@ export default function ConsultationsListPage() {
         empty={<EmptyState compact filtered title="Nenhum atendimento encontrado" />}
       />
       <Pagination {...pagination} />
+      {tagPrompt.element}
     </>
   );
 }
