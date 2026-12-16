@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 /** Contatos (contacts.controller.ts). */
 class ContactsController extends Controller
 {
-    public function __construct(private ContactsService $svc) {}
+    public function __construct(private ContactsService $svc, private ContactDuplicates $duplicates) {}
 
     public function list()
     {
@@ -68,6 +68,20 @@ class ContactsController extends Controller
         $decoded = json_decode($raw, true);
 
         return is_array($decoded) ? $decoded : null;
+    }
+
+    /** Aviso do cadastro: contatos com o mesmo CPF/CNPJ, e-mail ou telefone (não bloqueia). */
+    public function duplicates()
+    {
+        $q = $this->query(Schemas::duplicates());
+
+        return $this->duplicates->find($q['document'] ?? null, $q['email'] ?? null, $q['phone'] ?? null, $q['excludeId'] ?? null);
+    }
+
+    /** "Possíveis duplicados": pares parecidos, para abrir a mesclagem. */
+    public function duplicatePairs()
+    {
+        return ['items' => $this->duplicates->pairs()];
     }
 
     #[HttpCode(200)]

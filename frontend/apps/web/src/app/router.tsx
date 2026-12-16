@@ -16,6 +16,7 @@ import { routes as workspace } from '@/modules/workspace/routes';
 import { routes as calendar } from '@/modules/calendar/routes';
 import { routes as workflows } from '@/modules/workflows/routes';
 import { routes as contacts } from '@/modules/contacts/routes';
+import { routes as trash } from '@/modules/trash/routes';
 import { routes as consultations } from '@/modules/consultations/routes';
 import { routes as matters } from '@/modules/matters/routes';
 import { routes as lawsuitSearch } from '@/modules/lawsuitSearch/routes';
@@ -216,6 +217,7 @@ const appRoutes: RouteObject[] = [
   ...workspace,
   ...calendar,
   ...contacts,
+  ...trash,
   ...consultations,
   ...matters,
   ...financial,

@@ -11,6 +11,8 @@ Route::get('contacts/import/template', [C::class, 'importTemplate']);
 Route::post('contacts/merge', [C::class, 'merge']);
 Route::post('contacts', [C::class, 'create']);
 Route::post('contacts/batch', [C::class, 'batch']);
+Route::get('contacts/duplicates', [C::class, 'duplicates']);
+Route::get('contacts/duplicate-pairs', [C::class, 'duplicatePairs']);
 Route::get('contacts/{id}', [C::class, 'get']);
 Route::get('contacts/{id}/peek', [C::class, 'peek']);
 Route::put('contacts/{id}', [C::class, 'update']);

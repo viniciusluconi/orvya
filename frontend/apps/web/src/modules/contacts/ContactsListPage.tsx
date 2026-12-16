@@ -13,6 +13,7 @@ import { useHiddenColumns } from '@/modules/views/useListViews';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
+  RowMenu,
   Icon,
   BulkBar,
   Button,
@@ -243,30 +244,47 @@ export default function ContactsListPage() {
       <PageHeader
         title="Contatos"
         actions={
-          <Dropdown
-            align="end"
-            trigger={(p) => (
-              <AddActionButton
-                text="Adicionar"
-                label="Adicionar contato"
-                disabled={perms.readOnly}
-                title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined}
-                {...p}
-              />
-            )}
-            items={[
-              {
-                label: 'Adicionar contato',
-                icon: <Icon name="user-plus" />,
-                onClick: () => navigate('/app/contacts/new'),
-              },
-              {
-                label: 'Importar planilha',
-                icon: <Icon name="file-upload" />,
-                onClick: () => setImportOpen(true),
-              },
-            ]}
-          />
+          <>
+            <Dropdown
+              align="end"
+              trigger={(p) => (
+                <AddActionButton
+                  text="Adicionar"
+                  label="Adicionar contato"
+                  disabled={perms.readOnly}
+                  title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined}
+                  {...p}
+                />
+              )}
+              items={[
+                {
+                  label: 'Adicionar contato',
+                  icon: <Icon name="user-plus" />,
+                  onClick: () => navigate('/app/contacts/new'),
+                },
+                {
+                  label: 'Importar planilha',
+                  icon: <Icon name="file-upload" />,
+                  onClick: () => setImportOpen(true),
+                },
+              ]}
+            />
+            <RowMenu
+              label="Mais ações dos contatos"
+              items={[
+                {
+                  label: 'Possíveis duplicados',
+                  icon: <Icon name="clone" />,
+                  onClick: () => navigate('/app/contacts/duplicates'),
+                },
+                {
+                  label: 'Lixeira',
+                  icon: <Icon name="trash-alt" />,
+                  onClick: () => navigate('/app/trash?type=CONTACT'),
+                },
+              ]}
+            />
+          </>
         }
       />
       <SavedViewTabs

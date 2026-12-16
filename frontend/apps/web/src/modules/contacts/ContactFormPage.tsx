@@ -1,4 +1,5 @@
 import { useRequestIntent } from '@/lib/useRequestIntent';
+import { DuplicateWarning } from './DuplicateWarning';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { FormErrorSummary } from '@orvya/ui';
 import { useDraftGuard } from '@orvya/ui';
@@ -487,6 +488,12 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
         }}
       >
         <FormErrorSummary errors={errors} />
+        <DuplicateWarning
+          document={watch('documents.cpf') || watch('documents.cnpj') || undefined}
+          email={watch('emails')?.[0]?.address}
+          phone={watch('phones')?.[0]?.number}
+          excludeId={id}
+        />
         {frame(
           <>
             <div className="mb-6">

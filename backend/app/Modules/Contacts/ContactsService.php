@@ -45,7 +45,7 @@ use Throwable;
 /** Contatos: lista com filtros, CRUD PF/PJ, exclusão protegida, mesclagem, resumo das abas, notificações, importação e exportação. */
 class ContactsService
 {
-    public function __construct(private AuditService $audit) {}
+    public function __construct(private AuditService $audit, private ContactDuplicates $duplicates) {}
 
     private static function dateOrNull(?string $value): ?Carbon
     {
@@ -656,6 +656,8 @@ class ContactsService
         $norm = static fn (string $s) => SheetReader::norm($s);
         $errors = [];
         $toCreate = [];
+        // Retrato dos contatos que já existiam, antes de gravar a planilha (para o aviso de repetidos).
+        $existing = $this->duplicates->index();
         $tenantId = Ctx::tenantId();
         $userId = Ctx::userId();
         foreach ($sheet['rows'] as ['cells' => $cells, 'line' => $lineNo]) {
@@ -709,11 +711,22 @@ class ContactsService
                 'after' => ['name' => $c['name'], 'kind' => $c['kind'], 'isClient' => $c['isClient']], 'source' => 'IMPORT', 'createdAt' => $now,
             ], $toCreate), 'admin');
         }
+        // Aviso (não bloqueio) das linhas com CPF/CNPJ, e-mail ou telefone de um contato que já existia ou que apareceu
+        // antes na mesma planilha.
+        $rejectedLines = array_flip(array_column($errors, 'line'));
+        $accepted = [];
+        foreach ($sheet['rows'] as ['cells' => $cells, 'line' => $lineNo]) {
+            if (! isset($rejectedLines[$lineNo])) {
+                $get = static fn (string $field) => isset($cols[$field]) ? Js::trim((string) ($cells[$cols[$field]] ?? '')) : '';
+                $accepted[] = ['line' => $lineNo, 'name' => $get('name'), 'document' => $get('document'), 'email' => $get('email'), 'phone' => $get('phone')];
+            }
+        }
+        $duplicates = $this->duplicates->importWarnings($accepted, $existing);
         $this->audit->log(['action' => 'contact.import', 'entity' => 'Contact', 'after' => ['created' => count($toCreate), 'errors' => count($errors), 'file' => $file?->originalname, 'format' => $sheet['format']]]);
         $rejected = array_flip(array_column($errors, 'line'));
         $rejectedCells = array_values(array_map(static fn ($r) => $r['cells'], array_filter($sheet['rows'], static fn ($r) => isset($rejected[$r['line']]))));
         $rejectedCsv = $errors !== [] ? SheetReader::toCsv($header, $rejectedCells) : '';
 
-        return ['created' => count($toCreate), 'errors' => $errors, 'rejectedCsv' => $rejectedCsv];
+        return ['created' => count($toCreate), 'errors' => $errors, 'rejectedCsv' => $rejectedCsv, 'duplicates' => $duplicates];
     }
 }
