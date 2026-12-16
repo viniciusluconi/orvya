@@ -3,17 +3,22 @@
 namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Db;
 use App\Core\Jobs\JobsService;
 use App\Models\Activity;
 use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\DebtCalculation;
 use App\Models\Document;
+use App\Models\FinancialAccount;
+use App\Models\FinancialCategory;
+use App\Models\FinancialEntry;
 use App\Models\Honorary;
 use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Models\Movement;
 use App\Models\StakeholderRole;
+use App\Modules\Tenants\TenantProvisioningService;
 use App\Modules\Trash\TrashModule;
 use App\Modules\Trash\TrashService;
 use Illuminate\Support\Carbon;
@@ -240,5 +245,28 @@ class TrashDuplicatesTest extends TestCase
         $this->assertNotNull(Matter::admin()->find($private->id));
         $this->assertSame($private->id, DebtCalculation::admin()->findOrFail($calc->id)->matterId, 'O cálculo segue preso ao processo restrito');
         $this->assertNotNull(Movement::admin()->find($movement->id), 'Os dados do processo retido ficam');
+    }
+
+    public function test_contato_de_lancamento_ou_calculo_nao_sai_de_vez(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        Db::adminTx(static fn () => app(TenantProvisioningService::class)->provision($tenantId, $u));
+        $old = Carbon::now()->subDays(40);
+        [$paying, $calculated, $loose] = array_map(static fn ($name) => Contact::admin()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => $name, 'createdById' => $u, 'deletedAt' => $old]), ['Pagador', 'Calculado', 'Solto']);
+        $entry = FinancialEntry::admin()->create([
+            'tenantId' => $tenantId, 'direction' => 'IN', 'kind' => 'STANDALONE', 'dueDate' => Carbon::parse('2026-12-30'), 'description' => 'Honorários', 'value' => '100.00',
+            'categoryId' => FinancialCategory::admin()->where('tenantId', $tenantId)->where('allowsEntries', true)->value('id'),
+            'accountId' => FinancialAccount::admin()->where('tenantId', $tenantId)->value('id'), 'counterpartId' => $paying->id, 'createdById' => $u,
+        ]);
+        DebtCalculation::admin()->create(['tenantId' => $tenantId, 'contactId' => $calculated->id, 'createdById' => $u, 'updateDate' => '2026-11-01', 'indexCode' => 'NONE', 'interestRule' => ['kind' => 'NONE'], 'penalty' => ['kind' => 'NONE'], 'attorneyFee' => ['kind' => 'NONE']]);
+
+        app(TrashService::class)->purge(Carbon::now(), $tenantId);
+        // O recebimento e o cálculo continuam sabendo de quem são; o contato sem vínculo sai de vez.
+        $this->assertNotNull(Contact::admin()->find($paying->id));
+        $this->assertSame($paying->id, FinancialEntry::admin()->findOrFail($entry->id)->counterpartId);
+        $this->assertNotNull(Contact::admin()->find($calculated->id));
+        $this->assertNull(Contact::admin()->find($loose->id));
     }
 }

@@ -17,12 +17,14 @@ use App\Models\DebtCalculation;
 use App\Models\Demand;
 use App\Models\Document;
 use App\Models\Expense;
+use App\Models\FinancialEntry;
 use App\Models\Honorary;
 use App\Models\LawsuitMonitor;
 use App\Models\Matter;
 use App\Models\MatterInstance;
 use App\Models\MatterParty;
 use App\Models\Movement;
+use App\Models\OdsignEnvelope;
 use App\Models\RgpsCalculation;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
@@ -234,7 +236,7 @@ class TrashService
                             if ($type === 'CONSULTATION' && ! self::releaseConsultation($row->id)) {
                                 return false;
                             }
-                            if ($type === 'CONTACT' && self::contactInConsultations($row->tenantId, $row->id)) {
+                            if ($type === 'CONTACT' && (self::contactInConsultations($row->tenantId, $row->id) || self::contactKeptBy($row->tenantId, $row->id))) {
                                 return false;
                             }
 
@@ -294,6 +296,18 @@ class TrashService
     private static function contactInConsultations(string $tenantId, string $contactId): bool
     {
         return Consultation::admin()->where('tenantId', $tenantId)->whereRaw('"clientIds" @> ARRAY[?]::text[]', [$contactId])->exists();
+    }
+
+    /**
+     * Lançamento, cálculo ou envelope de assinatura com o contato: o banco apagaria só o vínculo (fica nulo), e o
+     * recebimento ou o cálculo perderiam de quem são. O contato fica, oculto, enquanto houver um deles.
+     */
+    private static function contactKeptBy(string $tenantId, string $contactId): bool
+    {
+        return FinancialEntry::admin()->where('tenantId', $tenantId)->where('counterpartId', $contactId)->exists()
+            || DebtCalculation::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
+            || RgpsCalculation::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
+            || OdsignEnvelope::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists();
     }
 
     /**
