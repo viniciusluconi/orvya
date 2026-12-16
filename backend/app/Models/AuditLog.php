@@ -22,6 +22,7 @@ use App\Core\Database\Model;
  * @property string|null $requestId
  * @property string|null $ip
  * @property string|null $userAgent
+ * @property string|null $source
  * @property \Illuminate\Support\Carbon $createdAt
  */
 class AuditLog extends Model

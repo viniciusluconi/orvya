@@ -27,12 +27,16 @@ import { ResponsibleAvatar } from '@/modules/activities/ResponsibleAvatar';
 import { ActivityList } from '@/modules/activities/ActivityList';
 import { invalidateActivities, useTaskLists, type Activity, type Page } from '@/modules/activities/api';
 import { InviteColleaguesModal } from './InviteColleaguesModal';
+import { SavedViewTabs } from '@/modules/views/SavedViewTabs';
 import { WorkspaceOverview } from './WorkspaceOverview';
 import { QueuePanel, QueueShortcuts } from './TeamQueues';
 import { cn } from '@orvya/ui/lib/utils';
 import { listClass, rowClass, rowMainClass, rowMetaClass, titlePlainClass } from './classes';
 
 import { AddButton } from '@/components/AddButton';
+/** Parâmetros da URL que as visões salvas de tarefas guardam: a lista de tarefas e as abas padrão. */
+const TASK_VIEW_KEYS = ['list', 'mine', 'unassigned'];
+
 /** Título da lista abaixo dos indicadores. */
 const listTitle = 'm-0 mb-3 font-heading text-base text-foreground';
 
@@ -54,6 +58,9 @@ export default function WorkspacePage() {
   const [params, setParams] = useSearchParams();
   const listId = params.get('list') ?? '';
   const trash = params.get('trash') === '1';
+  // Abas "Meus" e "Sem responsável" das visões salvas.
+  const mine = params.get('mine') === 'true';
+  const unassigned = params.get('unassigned') === 'true';
   const queue = lists.data?.find((l) => l.id === listId && l.isQueue) ?? null;
 
   const [showToday, setShowToday] = useState(true);
@@ -71,6 +78,8 @@ export default function WorkspacePage() {
     from: listId ? undefined : today,
     to: listId ? undefined : today,
     includeOverdue: listId ? undefined : true,
+    mine: mine || undefined,
+    unassigned: unassigned || undefined,
   };
   const {
     query: q,
@@ -96,7 +105,7 @@ export default function WorkspacePage() {
     queryFn: ({ signal }) => api.get<Page<Activity>>('/activities', { limit: 1 }, { signal }),
     enabled: !trash && !listId,
   });
-  const unfiltered = !listId;
+  const unfiltered = !listId && !mine && !unassigned;
   const empty =
     q.isSuccess &&
     unfiltered &&
@@ -144,6 +153,18 @@ export default function WorkspacePage() {
       )}
       <div className="min-w-0">
         <section id="workspace-activities" tabIndex={-1} aria-label="Atividades" className="min-w-0">
+          {!trash && (
+            <SavedViewTabs
+              module="TASKS"
+              keys={TASK_VIEW_KEYS}
+              pageKey="activities.page"
+              defaults={[
+                { id: 'all', label: 'Todos', params: {} },
+                { id: 'mine', label: 'Meus', params: { mine: 'true' } },
+                { id: 'unassigned', label: 'Sem responsável', params: { unassigned: 'true' } },
+              ]}
+            />
+          )}
           {/* Sem atividade nenhuma, o estado vazio já tem o próprio título. */}
           {trash ? (
             <h2 className={listTitle}>Lixeira</h2>

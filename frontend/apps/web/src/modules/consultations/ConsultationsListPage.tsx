@@ -4,7 +4,7 @@ import { Tooltip, COLUMN_WIDTH } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { SearchField } from '@orvya/ui';
 import { useDebounced } from '@/lib/useDebounced';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
@@ -40,6 +40,10 @@ import { useTagPrompt } from '../tags/useTagPrompt';
 import { titleCell } from '@/modules/matters/styles';
 
 import { AddButton } from '@/components/AddButton';
+import { SavedViewTabs } from '@/modules/views/SavedViewTabs';
+import { hideColumns } from '@/modules/views/ColumnsMenu';
+import { useHiddenColumns } from '@/modules/views/useListViews';
+import { useUrlFilters } from '@/modules/views/useUrlFilters';
 const STATUS = [
   { value: 'ACTIVE', label: 'Ativos' },
   { value: 'CLOSED', label: 'Encerrados' },
@@ -150,32 +154,69 @@ function ConsultationFiltersPanel({
   );
 }
 
+/** Parâmetros da URL que as visões salvas guardam. */
+const CONSULTATION_VIEW_KEYS = [
+  'q',
+  'status',
+  'clientId',
+  'clientName',
+  'from',
+  'to',
+  'waitingOn',
+  'tagIds',
+  'mine',
+];
+/** Colunas que a visão pode esconder (o assunto fica sempre). */
+const CONSULTATION_COLUMNS = [
+  { key: 'clients', label: 'Clientes' },
+  { key: 'last', label: 'Último registro' },
+  { key: 'resp', label: 'Responsável' },
+];
+
 /** Lista de atendimentos (doc 01 §3.14): status, cliente, período; colunas Assunto | Clientes | Último registro | Responsável. */
 export default function ConsultationsListPage() {
   const navigate = useNavigate();
   const quickAdd = useQuickAdd();
-  const [status, setStatus] = useState<Status>('ACTIVE');
-  const [q, setQ] = useState('');
+  // Filtros na URL (como em processos): a visão salva guarda e restaura todos eles.
+  const url = useUrlFilters('consultations.page');
+  const { hidden } = useHiddenColumns();
+  const status = (url.get('status') || 'ACTIVE') as Status;
+  const urlQ = url.get('q');
+  const [q, setQ] = useState(urlQ);
   const dq = useDebounced(q, 350);
-
-  const [client, setClient] = useState<AcOption | null>(null);
-  const [from, setFrom] = useState<string | null>(null);
-  const [to, setTo] = useState<string | null>(null);
-  const [waitingOn, setWaitingOn] = useState<Waiting>('');
-  const [tagIds, setTagIds] = useState<string[]>([]);
+  useEffect(() => setQ(urlQ), [urlQ]);
+  useEffect(() => {
+    if (dq !== urlQ) url.set({ q: dq.trim() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dq]);
+  const client: AcOption | null = url.get('clientId')
+    ? { id: url.get('clientId'), label: url.get('clientName') }
+    : null;
+  const from = url.get('from') || null;
+  const to = url.get('to') || null;
+  const waitingOn = url.get('waitingOn') as Waiting;
+  const tagIds = url.get('tagIds') ? url.get('tagIds').split(',') : [];
+  const mine = url.get('mine') === 'true';
+  const setStatus = (value: Status) => url.set({ status: value === 'ACTIVE' ? null : value });
+  const setClient = (value: AcOption | null) => url.set({ clientId: value?.id, clientName: value?.label });
+  const setPeriod = (start: string | null, end: string | null) => url.set({ from: start, to: end });
+  const setWaitingOn = (value: Waiting) => url.set({ waitingOn: value });
+  const setTagIds = (ids: string[]) => url.set({ tagIds: ids.join(',') });
   const tags = useTags();
   const tagPrompt = useTagPrompt('CONSULTATION');
   const filters = useMemo(
     () => ({
       status,
-      q: dq || undefined,
+      q: urlQ || undefined,
       clientId: client?.id,
       from: from ?? undefined,
       to: to ?? undefined,
       waitingOn: waitingOn || undefined,
       tagIds: tagIds.length ? tagIds.join(',') : undefined,
+      mine: mine || undefined,
     }),
-    [status, dq, client, from, to, waitingOn, tagIds],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [status, urlQ, client?.id, from, to, waitingOn, tagIds.join(), mine],
   );
   const {
     query,
@@ -239,7 +280,7 @@ export default function ConsultationsListPage() {
   ];
 
   const filtering =
-    status !== 'ACTIVE' || !!dq || !!client || !!from || !!to || !!waitingOn || tagIds.length > 0;
+    status !== 'ACTIVE' || !!dq || !!client || !!from || !!to || !!waitingOn || tagIds.length > 0 || mine;
   if (!query.isLoading && !query.isError && grand === 0 && !filtering)
     return (
       <>
@@ -278,6 +319,16 @@ export default function ConsultationsListPage() {
           </>
         }
       />
+      <SavedViewTabs
+        module="CONSULTATIONS"
+        keys={CONSULTATION_VIEW_KEYS}
+        pageKey="consultations.page"
+        columns={CONSULTATION_COLUMNS}
+        defaults={[
+          { id: 'all', label: 'Todos', params: {} },
+          { id: 'mine', label: 'Meus', params: { mine: 'true' } },
+        ]}
+      />
       <SearchField
         inputLabel="Pesquisar atendimentos"
         value={q}
@@ -293,12 +344,15 @@ export default function ConsultationsListPage() {
                   value={{ status, client, from, to, waitingOn, tagIds }}
                   onCancel={close}
                   onApply={(next) => {
-                    setStatus(next.status);
-                    setClient(next.client);
-                    setFrom(next.from);
-                    setTo(next.to);
-                    setWaitingOn(next.waitingOn);
-                    setTagIds(next.tagIds);
+                    url.set({
+                      status: next.status === 'ACTIVE' ? null : next.status,
+                      clientId: next.client?.id,
+                      clientName: next.client?.label,
+                      from: next.from,
+                      to: next.to,
+                      waitingOn: next.waitingOn,
+                      tagIds: next.tagIds.join(','),
+                    });
                     close();
                   }}
                 />
@@ -310,12 +364,7 @@ export default function ConsultationsListPage() {
                 size="sm"
                 onClick={() => {
                   setQ('');
-                  setStatus('ACTIVE');
-                  setClient(null);
-                  setFrom(null);
-                  setTo(null);
-                  setWaitingOn('');
-                  setTagIds([]);
+                  url.set(Object.fromEntries(CONSULTATION_VIEW_KEYS.map((key) => [key, null])));
                 }}
               >
                 Limpar filtros
@@ -340,10 +389,7 @@ export default function ConsultationsListPage() {
         {(from || to) && (
           <Chip
             filter
-            onRemove={() => {
-              setFrom(null);
-              setTo(null);
-            }}
+            onRemove={() => setPeriod(null, null)}
           >{`Criados ${from && to ? `de ${date(from)} a ${date(to)}` : from ? `a partir de ${date(from)}` : `até ${date(to)}`}`}</Chip>
         )}
         {client && <Chip filter onRemove={() => setClient(null)}>{`Cliente: ${client.label}`}</Chip>}
@@ -411,7 +457,7 @@ export default function ConsultationsListPage() {
           },
         ]}
         caption="Atendimentos"
-        columns={columns}
+        columns={hideColumns(columns, hidden)}
         rows={items}
         rowKey={(c) => c.id}
         loading={query.isLoading || query.isPlaceholderData}

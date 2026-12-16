@@ -513,12 +513,15 @@ model AuditLog {
   requestId      String?
   ip             String?
   userAgent      String?
+  /// Por onde veio a alteração: PERSON, CAPTAIN, MONITOR, IMPORT ou SYSTEM (histórico de cada campo).
+  source         String?
   createdAt      DateTime @default(now())
 
   @@index([tenantId, createdAt])
   @@index([action, createdAt])
   @@index([actorId, createdAt])
   @@index([entity, entityId])
+  @@index([entity, entityId, createdAt])
 }
 
 model TenantExport {
@@ -896,6 +899,37 @@ model Tag {
   updatedAt DateTime @updatedAt
 
   @@index([tenantId, name])
+}
+
+/// Visão salva de uma lista (filtros, colunas e ordenação, como parâmetros da URL da lista). É da pessoa (PERSONAL),
+/// de uma equipe (TEAM, com teamId) ou do escritório (OFFICE).
+model SavedView {
+  id         String   @id @default(cuid())
+  tenantId   String
+  /// Lista: CONTACTS, MATTERS, CONSULTATIONS, TASKS ou CHARGES.
+  module     String
+  name       String
+  ownerId    String
+  visibility String   @default("PERSONAL")
+  teamId     String?
+  /// { params: { chave: valor } } com os parâmetros da URL da lista.
+  config     Json     @default("{}")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([tenantId, module])
+  @@index([tenantId, ownerId])
+}
+
+/// Ordem das abas de cada pessoa em cada lista.
+model SavedViewOrder {
+  tenantId  String
+  userId    String
+  module    String
+  viewIds   String[] @default([])
+  updatedAt DateTime @updatedAt
+
+  @@id([tenantId, userId, module])
 }
 
 // ----------------------------------------------------------------------------

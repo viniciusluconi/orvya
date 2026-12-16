@@ -156,6 +156,8 @@ final class Schemas
             'notificationType' => Z::string()->optional(),
             'ids' => $strArray,
             'tagIds' => $strArray,
+            // Aba "Meus" das visões: contatos cadastrados por quem consulta.
+            'mine' => $boolish,
         ]);
     }
 
