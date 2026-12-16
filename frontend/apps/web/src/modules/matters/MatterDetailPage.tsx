@@ -45,6 +45,9 @@ const MatterEvents = lazy(() => import('./MatterHistoryTab').then((m) => ({ defa
 const MatterDocumentsTab = lazy(() =>
   import('./MatterDocumentsTab').then((m) => ({ default: m.MatterDocumentsTab })),
 );
+const MessagesTab = lazy(() =>
+  import('@/modules/messages/MessagesTab').then((m) => ({ default: m.MessagesTab })),
+);
 const MatterFinancialTab = lazy(() =>
   import('./MatterFinancialTab').then((m) => ({ default: m.MatterFinancialTab })),
 );
@@ -56,6 +59,7 @@ const SECTIONS: { key: string; label: string; icon: IconName }[] = [
   { key: 'activities', label: 'Atividades', icon: 'tasks' },
   { key: 'documents', label: 'Documentos', icon: 'file-alt' },
   { key: 'financial', label: 'Financeiro', icon: 'dollar-sign' },
+  { key: 'messages', label: 'Mensagens', icon: 'comments' },
 ];
 /** Endereços antigos das abas: abrem a página do processo já na seção correspondente. */
 const LEGACY_SECTIONS: Record<string, string> = { history: 'events', summary: 'data' };
@@ -538,6 +542,20 @@ export default function MatterDetailPage() {
           {tab === 'activities' && <MatterActivitiesTab matterId={m.id} />}
           {tab === 'documents' && <MatterDocumentsTab matterId={m.id} onAdd={add} canAdd={!perms.readOnly} />}
           {tab === 'financial' && <MatterFinancialTab data={data} onEdit={beginEdit} onAdd={add} />}
+          {tab === 'messages' && (
+            <MessagesTab
+              matterId={m.id}
+              // Clientes primeiro: são os destinatários de quase todas as mensagens do processo.
+              contacts={[...m.parties]
+                .sort(
+                  (a, b) =>
+                    Number(b.isMainClient) - Number(a.isMainClient) ||
+                    Number(b.isClient) - Number(a.isClient),
+                )
+                .filter((p, i, all) => all.findIndex((x) => x.contactId === p.contactId) === i)
+                .map((p) => ({ id: p.contactId, name: p.contactName }))}
+            />
+          )}
           {tab === 'data' && (
             <MatterOverview data={data} onEdit={beginEdit} onAdd={add} onNavigate={navigateTab} />
           )}

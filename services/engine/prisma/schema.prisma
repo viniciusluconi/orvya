@@ -833,10 +833,13 @@ model Contact {
   createdAt         DateTime              @default(now())
   updatedAt         DateTime              @updatedAt
   deletedAt         DateTime?
+  /// Cliente pediu para não receber mais e-mails do escritório (link do rodapé das mensagens).
+  messagesOptOutAt  DateTime?
   /// Etiquetas do escritório (Tag.id), aplicadas na ficha, na lista ou em lote.
   tagIds            String[]  @default([])
   parties           MatterParty[]
   notifications     ContactNotification[]
+  messages          ContactMessage[]
   honoraries        Honorary[]
   expenses          Expense[]
   bills             Bill[]
@@ -860,6 +863,42 @@ model ContactNotification {
 }
 
 /// Etiquetas do escritório (nome e cor), aplicadas a contatos, processos e atendimentos (`tagIds`).
+model MessageTemplate {
+  id          String   @id @default(cuid())
+  tenantId    String
+  /// TEMPLATE (assunto e texto) ou QUICK (resposta rápida).
+  kind        String   @default("TEMPLATE")
+  name        String
+  subject     String?
+  body        String
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, kind, name])
+}
+
+/// Mensagem individual a um contato (EMAIL ou WHATSAPP), opcionalmente ligada a um processo.
+model ContactMessage {
+  id                String   @id @default(cuid())
+  tenantId          String
+  contactId         String
+  matterId          String?
+  channel           String
+  toAddress         String
+  subject           String?
+  body              String
+  templateId        String?
+  sentById          String
+  outboundMessageId String?
+  createdAt         DateTime @default(now())
+  contact           Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  matter            Matter?  @relation(fields: [matterId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, contactId, createdAt])
+  @@index([tenantId, matterId, createdAt])
+}
+
 model Tag {
   id        String   @id @default(cuid())
   tenantId  String
@@ -913,6 +952,7 @@ model MatterRecordCounter {
 
 model Matter {
   debtCalculations DebtCalculation[]
+  contactMessages ContactMessage[]
   rgpsCalculations RgpsCalculation[]
   id              String           @id @default(cuid())
   tenantId        String

@@ -56,6 +56,8 @@ import { useOdsignEnabled } from '@/modules/odsign/api';
 import { ContactChargesTab } from '@/modules/charges/ContactChargesTab';
 import { useContactChargesEnabled } from '@/modules/charges/api';
 import { previewDocument } from '@/modules/documents/openDocument';
+import { MessagesTab } from '@/modules/messages/MessagesTab';
+import { SendMessageModal } from '@/modules/messages/SendMessageModal';
 import type { DocumentItem } from '@/modules/documents/types';
 
 const label = (rec: Record<string, string>, v?: string | null) => (v ? (rec[v] ?? v) : null);
@@ -91,6 +93,7 @@ export default function ContactDetailPage() {
   const qc = useQueryClient();
   const perms = usePerms();
   const quickAdd = useQuickAdd();
+  const [sending, setSending] = useState(false);
   const odsignEnabled = useOdsignEnabled();
   // Cobranças (Asaas e Efí) ficam com quem acessa o financeiro, como o módulo Cobranças, e só com conta credenciada.
   const canCharges = useContactChargesEnabled(perms.can('financial.access')) && perms.can('financial.access');
@@ -177,6 +180,11 @@ export default function ContactDetailPage() {
                 { label: 'Despesa', onClick: () => quickAdd('EXPENSE', ctx), hidden: !canMoney },
               ]}
             />
+            {!perms.readOnly && (
+              <IconButton label="Enviar mensagem" onClick={() => setSending(true)}>
+                <Icon name="paper-plane" />
+              </IconButton>
+            )}
             {c.canEdit && (
               <IconButton label="Editar contato" onClick={() => navigate(`/app/contacts/${id}/edit`)}>
                 <Icon name="edit" />
@@ -252,6 +260,7 @@ export default function ContactDetailPage() {
             icon: <Icon name="bell" />,
             count: count(sm?.counts.notifications),
           },
+          { key: 'messages', label: 'Mensagens', icon: <Icon name="comments" /> },
           { key: 'signatures', label: 'Assinaturas', icon: <Icon name="odsign" />, hidden: !odsignEnabled },
         ]}
       />
@@ -268,8 +277,10 @@ export default function ContactDetailPage() {
         )}
         {tab === 'charges' && canCharges && <ContactChargesTab contactId={id} />}
         {tab === 'notifications' && <NotificationsTab c={c} onChange={refresh} />}
+        {tab === 'messages' && <MessagesTab contactId={id} />}
         {tab === 'signatures' && odsignEnabled && <ContactSignaturesTab contactId={id} />}
       </div>
+      {sending && <SendMessageModal contactId={c.id} onClose={() => setSending(false)} />}
     </>
   );
 }

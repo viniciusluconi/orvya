@@ -83,6 +83,16 @@ ALTER TABLE "Tag" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "Tag";
 CREATE POLICY tenant_isolation ON "Tag" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
+-- Mensagens ao cliente e modelos do escritório (ficha do contato e do processo).
+ALTER TABLE "MessageTemplate" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "MessageTemplate" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "MessageTemplate";
+CREATE POLICY tenant_isolation ON "MessageTemplate" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "ContactMessage" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ContactMessage" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "ContactMessage";
+CREATE POLICY tenant_isolation ON "ContactMessage" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
 ALTER TABLE "Folder" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "Folder" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "Folder";

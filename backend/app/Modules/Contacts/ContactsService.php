@@ -18,6 +18,7 @@ use App\Core\Support\RequestIntent;
 use App\Models\Bill;
 use App\Models\Consultation;
 use App\Models\Contact;
+use App\Models\ContactMessage;
 use App\Models\ContactNotification;
 use App\Models\DebtCalculation;
 use App\Models\Document;
@@ -341,6 +342,11 @@ class ContactsService
         $data['tagIds'] = array_slice(array_values(array_unique($collect('tagIds'))), 0, TagSchemas::MAX_PER_RECORD);
         $data['addresses'] = self::uniq($collect('addresses'), static fn ($a) => mb_strtolower(Validators::onlyDigits($a['zipCode'] ?? '').'|'.($a['number'] ?? '').'|'.($a['street'] ?? '')));
 
+        // Descadastro de qualquer um dos mesclados vale para o contato mantido: o cliente pediu para não receber.
+        $optOut = $all->pluck('messagesOptOutAt')->filter()->min();
+        if ($optOut !== null) {
+            $data['messagesOptOutAt'] = $optOut;
+        }
         $tenantId = Ctx::tenantId();
         $keepId = $keep->id;
         $moved = Db::tx(function () use ($tenantId, $keepId, $mergeIds, $data) {
@@ -361,6 +367,7 @@ class ContactsService
             $r['financialEntries'] = FinancialEntry::query()->whereIn('counterpartId', $mergeIds)->update(['counterpartId' => $keepId]);
             $r['documents'] = Document::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
             $r['notifications'] = ContactNotification::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+            $r['messages'] = ContactMessage::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
             FinancialAccount::query()->whereIn('managerContactId', $mergeIds)->update(['managerContactId' => $keepId]);
             Membership::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
             // Cobranças espelhadas, cálculos e clientes do provedor também seguem o contato mantido. Por conta de

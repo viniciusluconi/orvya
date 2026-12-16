@@ -1,0 +1,149 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { FeedbackProvider } from '@orvya/ui';
+import { afterEach, expect, it, vi } from 'vitest';
+import { api } from '@/lib/api';
+import type { MessageContext, MessageTemplate } from './api';
+import { SendMessageModal } from './SendMessageModal';
+import { MessagesTab } from './MessagesTab';
+
+vi.mock('@/lib/auth', () => ({
+  usePerms: () => ({ can: () => false, readOnly: false }),
+}));
+
+const clients: QueryClient[] = [];
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+});
+
+const CONTEXT: MessageContext = {
+  contact: { id: 'c1', name: 'Ana' },
+  optOutAt: null,
+  emails: [
+    { address: 'velho@ana.test', blocked: 'SUPPRESSED' },
+    { address: 'ana@ana.test', blocked: null },
+  ],
+  phones: [{ number: '11987654321', type: 'WHATSAPP' }],
+  matters: [{ id: 'm1', title: 'Ana x Banco', cnjNumber: null }],
+};
+const TEMPLATES: MessageTemplate[] = [
+  {
+    id: 't1',
+    kind: 'TEMPLATE',
+    name: 'Boas-vindas',
+    subject: 'Olá, {{cliente.nome}}',
+    body: 'Bem-vinda, {{cliente.nome}}.',
+  },
+];
+
+function mount(node: React.ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <FeedbackProvider>{node}</FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function mockGet(extra: Record<string, unknown> = {}) {
+  return vi.spyOn(api, 'get').mockImplementation(((path: string) => {
+    if (path === '/messages/context') return Promise.resolve(CONTEXT);
+    if (path === '/message-templates') return Promise.resolve(TEMPLATES);
+    if (path in extra) return Promise.resolve(extra[path]);
+    return Promise.resolve([]);
+  }) as never);
+}
+
+it('envia e-mail com modelo preenchido e só para endereço que recebe', async () => {
+  mockGet();
+  const post = vi
+    .spyOn(api, 'post')
+    .mockImplementation(((path: string) =>
+      Promise.resolve(
+        path === '/messages/render' ? { subject: 'Olá, Ana', body: 'Bem-vinda, Ana.' } : { id: 'msg1' },
+      )) as never);
+  const onClose = vi.fn();
+  mount(<SendMessageModal contactId="c1" onClose={onClose} />);
+  const dialog = await screen.findByRole('dialog', { name: 'Enviar mensagem' });
+  const to = within(dialog).getByLabelText(/Para/) as HTMLSelectElement;
+  await waitFor(() => expect(to.value).toBe('ana@ana.test'));
+  expect(
+    (within(dialog).getByRole('option', { name: 'velho@ana.test (não recebe)' }) as HTMLOptionElement)
+      .disabled,
+  ).toBe(true);
+
+  fireEvent.change(within(dialog).getByLabelText('Modelo'), { target: { value: 't1' } });
+  await waitFor(() =>
+    expect((within(dialog).getByLabelText(/Assunto/) as HTMLInputElement).value).toBe('Olá, Ana'),
+  );
+  expect((within(dialog).getByLabelText(/Mensagem/) as HTMLTextAreaElement).value).toBe('Bem-vinda, Ana.');
+  fireEvent.change(within(dialog).getByLabelText('Processo'), { target: { value: 'm1' } });
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Enviar e-mail' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/messages/email', {
+      contactId: 'c1',
+      matterId: 'm1',
+      templateId: 't1',
+      to: 'ana@ana.test',
+      subject: 'Olá, Ana',
+      body: 'Bem-vinda, Ana.',
+    }),
+  );
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+});
+
+it('WhatsApp abre a conversa pelo link wa.me devolvido', async () => {
+  mockGet();
+  const win = { opener: {}, location: { href: '' }, close: vi.fn() };
+  vi.spyOn(window, 'open').mockReturnValue(win as never);
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ message: { id: 'msg1' }, url: 'https://wa.me/5511987654321?text=Oi' } as never);
+  mount(<SendMessageModal contactId="c1" onClose={vi.fn()} />);
+  const dialog = await screen.findByRole('dialog', { name: 'Enviar mensagem' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'WhatsApp' }));
+  await waitFor(() =>
+    expect((within(dialog).getByLabelText(/Para/) as HTMLSelectElement).value).toBe('11987654321'),
+  );
+  expect(within(dialog).queryByLabelText(/Assunto/)).toBeNull();
+  fireEvent.change(within(dialog).getByLabelText(/Mensagem/), { target: { value: 'Oi' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Abrir no WhatsApp' }));
+  await waitFor(() => expect(win.location.href).toBe('https://wa.me/5511987654321?text=Oi'));
+  expect(post).toHaveBeenCalledWith(
+    '/messages/whatsapp',
+    expect.objectContaining({ to: '11987654321', body: 'Oi' }),
+  );
+  expect(win.opener).toBeNull();
+});
+
+it('histórico do contato lista as mensagens com canal, processo e situação', async () => {
+  mockGet({
+    '/messages': [
+      {
+        id: 'msg1',
+        channel: 'EMAIL',
+        toAddress: 'ana@ana.test',
+        subject: 'Andamento',
+        body: 'Seu processo andou.',
+        createdAt: '2026-12-16T12:00:00.000Z',
+        status: 'SENT',
+        sentAt: null,
+        sentBy: { id: 'u1', name: 'Bruno' },
+        contact: { id: 'c1', name: 'Ana' },
+        matter: { id: 'm1', title: 'Ana x Banco' },
+      },
+    ],
+  });
+  mount(<MessagesTab contactId="c1" />);
+  expect(await screen.findByText('Andamento')).toBeTruthy();
+  expect(screen.getByText('Enviado')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Ana x Banco' }).getAttribute('href')).toBe('/app/matters/m1');
+  expect(screen.getByRole('button', { name: 'Enviar mensagem' })).toBeTruthy();
+});
