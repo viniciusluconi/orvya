@@ -6,8 +6,10 @@ use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
+use App\Core\Services\StorageService;
 use App\Core\Shared\Permissions;
 use App\Models\Activity;
+use App\Models\ActivityAttachment;
 use App\Models\AuditLog;
 use App\Models\Consultation;
 use App\Models\Contact;
@@ -23,6 +25,7 @@ use App\Models\Movement;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Matters\MatterRows;
+use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -46,7 +49,13 @@ class TrashService
 
     private const ENTITY = ['CONTACT' => 'Contact', 'MATTER' => 'Matter', 'CONSULTATION' => 'Consultation'];
 
-    public function __construct(private AuditService $audit) {}
+    /** Lote de leitura da lixeira e da rotina. */
+    private const BATCH = 500;
+
+    /** Itens mostrados por tipo na lixeira. */
+    private const SHOWN = 200;
+
+    public function __construct(private AuditService $audit, private StorageService $storage, private PlanLimitsService $limits) {}
 
     private static function since(): Carbon
     {
@@ -85,8 +94,19 @@ class TrashService
     /** @return list<array<string, mixed>> */
     public function list(string $type): array
     {
-        $rows = $this->deleted($type)->orderByDesc('deletedAt')->limit(500)->get();
-        $rows = $rows->filter(fn (Model $row) => $this->allowed($type, $row))->take(200)->values();
+        // Quem não coordena só exclui (e restaura) o que criou: o filtro vai ao banco. As demais regras (processo que a
+        // pessoa vê) são conferidas em lotes, até juntar os itens da tela ou acabar a lixeira dos 30 dias.
+        $member = Ctx::member();
+        $base = $this->deleted($type)->when($member->profile !== 'COORDINATOR', static fn ($q) => $q->where('createdById', $member->userId));
+        $rows = collect();
+        for ($offset = 0; $rows->count() < self::SHOWN; $offset += self::BATCH) {
+            $batch = (clone $base)->orderByDesc('deletedAt')->orderBy('id')->offset($offset)->limit(self::BATCH)->get();
+            $rows = $rows->merge($batch->filter(fn (Model $row) => $this->allowed($type, $row)));
+            if ($batch->count() < self::BATCH) {
+                break;
+            }
+        }
+        $rows = $rows->take(self::SHOWN)->values();
         $by = AuditLog::query()->where('entity', self::ENTITY[$type])->where('action', self::ACTION[$type].'.delete')
             ->whereIn('entityId', $rows->pluck('id')->all())->orderBy('createdAt')->pluck('actorId', 'entityId')->all();
         $names = $by !== [] ? User::admin()->whereIn('id', array_values(array_unique(array_filter($by))))->pluck('name', 'id')->all() : [];
@@ -172,43 +192,66 @@ class TrashService
         $purged = 0;
         $kept = 0;
         foreach (['MATTER' => Matter::class, 'CONSULTATION' => Consultation::class, 'CONTACT' => Contact::class] as $type => $model) {
-            $rows = $model::admin()->whereNotNull('deletedAt')->where('deletedAt', '<', $limit)
-                ->when($onlyTenant, static fn ($q) => $q->where('tenantId', $onlyTenant))->orderBy('deletedAt')->limit(500)->get(['id', 'tenantId']);
-            foreach ($rows as $row) {
-                try {
-                    Db::adminTx(static function () use ($type, $model, $row) {
-                        if ($type === 'MATTER') {
-                            foreach ([Movement::class, Demand::class, MatterInstance::class, MatterParty::class, LawsuitMonitor::class] as $child) {
-                                $child::admin()->where('matterId', $row->id)->delete();
-                            }
-                            Activity::admin()->where('matterId', $row->id)->whereNotNull('deletedAt')->delete();
-                        }
-                        $model::admin()->where('id', $row->id)->delete();
-                    });
-                    $purged++;
-                } catch (Throwable $e) {
-                    // Ainda referenciado (lançamento, parte de processo encerrado): fica oculto. Os dados do processo
-                    // saem mesmo assim.
-                    $kept++;
+            // Em lotes, pelo id: um registro que fica (ainda referenciado) não trava a fila dos seguintes.
+            $cursor = '';
+            do {
+                $rows = $model::admin()->whereNotNull('deletedAt')->where('deletedAt', '<', $limit)->where('id', '>', $cursor)
+                    ->when($onlyTenant, static fn ($q) => $q->where('tenantId', $onlyTenant))->orderBy('id')->limit(self::BATCH)->get(['id', 'tenantId']);
+                foreach ($rows as $row) {
+                    $cursor = $row->id;
                     if ($type === 'MATTER') {
-                        try {
-                            Db::adminTx(static function () use ($row) {
-                                foreach ([Movement::class, Demand::class, MatterInstance::class, MatterParty::class, LawsuitMonitor::class] as $child) {
-                                    $child::admin()->where('matterId', $row->id)->delete();
-                                }
-                            });
-                        } catch (Throwable $inner) {
-                            Log::error('trash.purge: processo '.$row->id.': '.$inner->getMessage());
-                        }
+                        $this->purgeMatterData($row->id);
+                    }
+                    try {
+                        Db::adminTx(static fn () => $model::admin()->where('id', $row->id)->delete());
+                        $purged++;
+                    } catch (Throwable) {
+                        // Ainda referenciado (lançamento, parte de processo encerrado): fica oculto, sem os dados.
+                        $kept++;
                     }
                 }
-            }
+            } while ($rows->count() === self::BATCH);
         }
         if ($purged || $kept) {
             $this->audit->log(['action' => 'trash.purge', 'after' => ['purged' => $purged, 'kept' => $kept, 'before' => $limit->toIso8601String()], 'tenantId' => $onlyTenant]);
         }
 
         return ['purged' => $purged, 'kept' => $kept];
+    }
+
+    /**
+     * Apaga os dados do processo que sai de vez: partes, andamentos, instâncias, demandas, buscas e as atividades que
+     * ficaram presas a ele (prazos e audiências da lixeira e os registros). Os registros saem junto: soltos do processo,
+     * ficariam visíveis a todo o escritório mesmo vindo de processo privado.
+     */
+    private function purgeMatterData(string $matterId): void
+    {
+        try {
+            $files = Db::adminTx(static function () use ($matterId) {
+                foreach ([Movement::class, Demand::class, MatterInstance::class, MatterParty::class, LawsuitMonitor::class] as $child) {
+                    $child::admin()->where('matterId', $matterId)->delete();
+                }
+                $ids = Activity::admin()->where('matterId', $matterId)->pluck('id')->all();
+                $files = $ids === [] ? collect() : ActivityAttachment::admin()->whereIn('activityId', $ids)->get(['storageKey', 'sizeBytes', 'tenantId']);
+                if ($ids !== []) {
+                    Activity::admin()->whereIn('id', $ids)->delete();
+                }
+
+                return $files;
+            });
+        } catch (Throwable $e) {
+            Log::error('trash.purge: processo '.$matterId.': '.$e->getMessage());
+
+            return;
+        }
+        foreach ($files as $file) {
+            try {
+                $this->storage->remove($file->storageKey);
+                $this->limits->addStorage(-$file->sizeBytes, $file->tenantId);
+            } catch (Throwable $e) {
+                Log::error('trash.purge: anexo de atividade não removido: '.$e->getMessage());
+            }
+        }
     }
 
     /** @param array<string, mixed> $d */

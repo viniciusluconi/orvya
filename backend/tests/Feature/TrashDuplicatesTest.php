@@ -144,4 +144,33 @@ class TrashDuplicatesTest extends TestCase
         $this->assertNull(Matter::admin()->find($m->id));
         Ctx::runAsTenant($other['tenant']->id, fn () => $this->assertSame(0, Contact::query()->where('id', $recent->id)->count()));
     }
+
+    public function test_registro_de_processo_privado_sai_junto_e_retido_nao_trava_a_rotina(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        $member = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $private = Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'CASE', 'title' => 'Sigiloso', 'responsibleId' => $u, 'createdById' => $u, 'visibility' => 'PRIVATE']);
+        $record = Activity::admin()->create(['tenantId' => $tenantId, 'type' => 'RECORD', 'title' => 'Conversa reservada', 'startAt' => Carbon::now(), 'matterId' => $private->id, 'responsibleId' => $u, 'createdById' => $u]);
+        $t['client']->del("/matters/{$private->id}")->assertStatus(204);
+        Matter::admin()->where('id', $private->id)->update(['deletedAt' => Carbon::now()->subDays(31)]);
+        // Contato excluído mas ainda usado num processo encerrado: fica oculto; o outro sai normalmente.
+        $kept = $this->contact($t, 'Ainda referenciado', ['deletedAt' => Carbon::now()->subDays(40)]);
+        $closed = Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'CASE', 'title' => 'Encerrado', 'status' => 'CLOSED', 'responsibleId' => $u, 'createdById' => $u, 'visibility' => 'PUBLIC']);
+        MatterParty::admin()->create(['tenantId' => $tenantId, 'matterId' => $closed->id, 'contactId' => $kept->id, 'roleId' => StakeholderRole::admin()->create(['tenantId' => $tenantId, 'name' => 'Autor'])->id, 'isClient' => true]);
+        $gone = $this->contact($t, 'Pode sair', ['deletedAt' => Carbon::now()->subDays(35)]);
+
+        $result = app(TrashService::class)->purge(Carbon::now(), $tenantId);
+        $this->assertGreaterThanOrEqual(1, $result['kept']);
+        $this->assertNull(Activity::admin()->find($record->id), 'O registro do processo privado não fica solto e visível');
+        $this->assertNull(Matter::admin()->find($private->id));
+        $this->assertNotNull(Contact::admin()->find($kept->id));
+        $this->assertNull(Contact::admin()->find($gone->id));
+
+        // Quem não coordena vê na lixeira o que ele mesmo excluiria (o que criou).
+        $own = Contact::admin()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => 'Do membro', 'createdById' => $member['user']->id, 'deletedAt' => Carbon::now()]);
+        $this->contact($t, 'Do titular', ['deletedAt' => Carbon::now()]);
+        $this->assertSame([$own->id], array_column($member['client']->get('/trash?type=CONTACT')->assertOk()->json(), 'id'));
+    }
 }
