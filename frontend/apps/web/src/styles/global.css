@@ -883,7 +883,7 @@ button[aria-current='date']:hover {
 
 /* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app, e todos ficam com texto de 14 px no peso 400, sem
    caixa alta e sem espaçamento extra entre as letras (desde 29/11/2026; antes, 12 px no peso 600, em caixa alta e com
-   0,7 px entre as letras). Vale também para
+   0,7 px entre as letras). O peso 400 (Book da HubSpot Sans) vale desde 16/12/2026; antes, 500. Vale também para
    os de texto (link e ghost), os filtros, as alternâncias (Toggle e ToggleGroup) e as opções de grupos (página atual,
    mês). Os links dentro de frases e listas (`size="inline"`) seguem o tamanho, o peso e a caixa do texto em volta.
    Os gatilhos de menu, popover e dica do Radix trocam o `data-slot` do botão pelo deles: a classe `group/button` da base
@@ -891,7 +891,7 @@ button[aria-current='date']:hover {
 :is([data-slot='button'], .group\/button, [data-slot='toggle'], [data-slot='toggle-group-item']) {
   column-gap: 4px;
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 400;
 }
 :is([data-slot='button'], .group\/button)[data-size='inline'] {
   font-size: inherit;
@@ -931,7 +931,7 @@ button[aria-current='date']:hover {
   height: var(--control-h-sm);
   padding-inline: 0.75rem;
   border-radius: var(--radius-control-sm);
-  font-weight: 500;
+  font-weight: 400;
 }
 :is(
     :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
@@ -1007,10 +1007,10 @@ button[aria-current='date']:hover {
   background: var(--identity-danger);
   color: var(--identity-primary-foreground);
 }
-/* A navegação lateral usa o peso 500 (Medium) em todos os itens, inclusive no ativo e durante o hover (desde 29/11/2026;
-   antes, Regular). */
+/* A navegação lateral usa o peso 400 (Book da HubSpot Sans) em todos os itens, inclusive no ativo e durante o hover
+   (desde 16/12/2026; de 29/11/2026 até então, 500). */
 :is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) {
-  font-weight: 500;
+  font-weight: 400;
 }
 /* Item ativo: sem barra azul na borda esquerda (removida em 05/12/2026; antes, 5 × 20 px). */
 /* Item ativo: igual ao hover, no fundo, no texto e no ícone (desde 08/12/2026; antes, texto e ícone em azul). */
