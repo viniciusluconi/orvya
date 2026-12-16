@@ -14,6 +14,7 @@ use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\User;
 use App\Modules\Alerts\AlertsService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,6 +28,10 @@ use Illuminate\Support\Facades\DB;
  */
 class TeamQueuesService
 {
+    private const DISTRIBUTE_BATCH = 500;
+
+    private const DISTRIBUTE_SCAN = 5000;
+
     public function __construct(private AuditService $audit, private AlertsService $alerts, private ActivitiesService $activities) {}
 
     /** Quem gerencia a fila: administrador, coordenador ou quem a criou. */
@@ -122,13 +127,11 @@ class TeamQueuesService
         if ($members === []) {
             throw Errors::rule('QUEUE_NO_MEMBERS', 'A equipe não tem membros ativos para receber as tarefas.');
         }
-        $tasks = Activity::query()->where('taskListId', $list->id)->where('status', 'OPEN')->whereNull('deletedAt')->whereNull('responsibleId')
-            ->orderByRaw('"dueDate" asc nulls last')->orderBy('createdAt')->orderBy('id')->limit(500)->get();
         $ids = array_keys($members);
         $last = $list->lastAssignedUserId ? array_search($list->lastAssignedUserId, $ids, true) : false;
         $next = $last === false ? 0 : ($last + 1) % count($ids);
         $byUser = [];
-        foreach ($tasks as $task) {
+        foreach ($this->waiting($list) as $task) {
             // A vez é do próximo membro que vê a tarefa; se nenhum vê, ela fica na fila.
             $userId = null;
             for ($try = 0; $try < count($ids); $try++) {
@@ -162,6 +165,38 @@ class TeamQueuesService
         ];
     }
 
+    /**
+     * Tarefas sem responsável da fila, em lotes. As que nenhum membro vê ficam para trás e não travam as seguintes: o
+     * próximo lote começa depois delas. Até 5.000 por rodízio.
+     *
+     * @return \Generator<int, Activity>
+     */
+    private function waiting(TaskList $list): \Generator
+    {
+        $skipped = 0;
+        for ($scanned = 0; $scanned < self::DISTRIBUTE_SCAN; $scanned += self::DISTRIBUTE_BATCH) {
+            $batch = self::openTasks()->where('taskListId', $list->id)->whereNull('responsibleId')
+                ->orderByRaw('"dueDate" asc nulls last')->orderBy('createdAt')->orderBy('id')
+                ->offset($skipped)->limit(self::DISTRIBUTE_BATCH)->get();
+            foreach ($batch as $task) {
+                yield $task;
+                // Atribuída, sai da busca; a que ficou sem responsável continua nela e é pulada no próximo lote.
+                if (Activity::query()->where('id', $task->id)->whereNull('responsibleId')->exists()) {
+                    $skipped++;
+                }
+            }
+            if ($batch->count() < self::DISTRIBUTE_BATCH) {
+                return;
+            }
+        }
+    }
+
+    /** Só tarefas: prazo e audiência têm as próprias regras de quem edita, e a fila não passa por cima delas. */
+    private static function openTasks(): Builder
+    {
+        return Activity::query()->where('type', 'TASK')->where('status', 'OPEN')->whereNull('deletedAt');
+    }
+
     /** Responsável novo, sem a equipe, e a versão sobe: uma edição aberta antes recebe conflito em vez de desfazer. */
     private static function assignment(string $userId): array
     {
@@ -177,7 +212,7 @@ class TeamQueuesService
     /** @return array{0: Activity, 1: TaskList} */
     private function queued(string $activityId): array
     {
-        $a = Activity::query()->where('id', $activityId)->whereNull('deletedAt')->where(ActivityUtils::visibleActivityWhere(Ctx::member()))->first();
+        $a = Activity::query()->where('id', $activityId)->where('type', 'TASK')->whereNull('deletedAt')->where(ActivityUtils::visibleActivityWhere(Ctx::member()))->first();
         $list = $a?->taskListId ? TaskList::query()->where('id', $a->taskListId)->whereNotNull('teamId')->first() : null;
         if (! $a || ! $list) {
             throw Errors::notFound('Tarefa da fila não encontrada.');

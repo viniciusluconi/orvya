@@ -35,7 +35,8 @@ class TaskListsService
         $visible = ActivityUtils::visibleActivityWhere(Ctx::member());
         $open = static fn () => Activity::query()->whereIn('taskListId', $lists->pluck('id')->all())->whereNull('deletedAt')->where('status', 'OPEN')->where($visible);
         $counts = $open()->select('taskListId', DB::raw('count(*) as n'))->groupBy('taskListId')->toBase()->pluck('n', 'taskListId');
-        $unassigned = $open()->whereNull('responsibleId')->select('taskListId', DB::raw('count(*) as n'))->groupBy('taskListId')->toBase()->pluck('n', 'taskListId');
+        // Sem responsável: só tarefas, as únicas que a fila distribui.
+        $unassigned = $open()->where('type', 'TASK')->whereNull('responsibleId')->select('taskListId', DB::raw('count(*) as n'))->groupBy('taskListId')->toBase()->pluck('n', 'taskListId');
         $teamIds = $lists->pluck('teamId')->filter()->unique()->values()->all();
         $teamNames = $teamIds === [] ? collect() : Team::query()->whereIn('id', $teamIds)->pluck('name', 'id');
         $member = Ctx::member();

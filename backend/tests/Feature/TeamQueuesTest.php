@@ -133,4 +133,34 @@ class TeamQueuesTest extends TestCase
         $ana['client']->post("/activities/$open/claim")->assertOk();
         $this->assertSame($before + 1, Activity::admin()->find($open)->version);
     }
+
+    public function test_so_tarefa_entra_e_a_que_ninguem_ve_nao_trava_o_rodizio(): void
+    {
+        [$t, $ana, $bia, , $queue] = $this->queue();
+        $tid = $t['tenant']->id;
+        $template = Activity::admin()->findOrFail($this->task($t, $queue, 'Modelo'));
+        $copy = static fn (array $extra) => $extra + array_intersect_key($template->getAttributes(), array_flip(['tenantId', 'type', 'title', 'status', 'taskListId', 'responsibleTeamId', 'createdById', 'priority', 'createdAt', 'updatedAt']));
+        // Prazo com a fila marcada (a API de atividades aceita `taskListId` em qualquer tipo): a fila não mexe nele.
+        $deadline = 'prazo-'.$queue;
+        Activity::admin()->insert($copy(['id' => $deadline, 'type' => 'DEADLINE', 'dueDate' => '2025-01-01']));
+        $ana['client']->post("/activities/$deadline/claim")->assertStatus(404);
+        $t['client']->post("/activities/$deadline/assign", ['userId' => $ana['user']->id])->assertStatus(404);
+
+        // Tarefas antigas de um processo que nenhum membro vê, à frente de uma que todos veem.
+        $hidden = Matter::admin()->create(['tenantId' => $tid, 'type' => 'CASE', 'title' => 'Só do dono', 'status' => 'ACTIVE', 'visibility' => 'PRIVATE', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        Activity::admin()->where('id', $template->id)->update(['matterId' => $hidden->id, 'dueDate' => '2026-01-01']);
+        $rows = [];
+        for ($i = 0; $i < 501; $i++) {
+            $rows[] = $copy(['id' => "oculta-$i-$queue", 'matterId' => $hidden->id, 'dueDate' => '2026-01-01']);
+        }
+        foreach (array_chunk($rows, 200) as $chunk) {
+            Activity::admin()->insert($chunk);
+        }
+        $visible = $this->task($t, $queue, 'Para qualquer um');
+
+        $t['client']->post("/task-lists/$queue/distribute")->assertOk()->assertJsonPath('assigned', 1);
+        $this->assertSame($ana['user']->id, Activity::admin()->find($visible)->responsibleId);
+        $this->assertNull(Activity::admin()->find($deadline)->responsibleId);
+        $this->assertSame(502, Activity::admin()->where('taskListId', $queue)->where('type', 'TASK')->whereNull('responsibleId')->count());
+    }
 }
