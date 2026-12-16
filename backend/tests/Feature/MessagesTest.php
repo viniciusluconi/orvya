@@ -82,7 +82,7 @@ class MessagesTest extends TestCase
         $this->assertSame('contato@silva.test', $out->payload['replyTo']);
         $this->assertStringContainsString('Seu processo andou.', $out->payload['html']);
         $this->assertStringContainsString('Para responder, fale com o escritório Silva Advogados', $out->payload['html']);
-        $this->assertSame(MessageUnsubscribe::url($c->id), $out->payload['unsubscribeUrl']);
+        $this->assertSame(MessageUnsubscribe::url($row->id), $out->payload['unsubscribeUrl']);
 
         $this->assertSame([$row->id], array_column($t['client']->get("/messages?contactId={$c->id}")->json(), 'id'));
         $this->assertSame([$row->id], array_column($t['client']->get("/messages?matterId={$m->id}")->json(), 'id'));
@@ -100,7 +100,7 @@ class MessagesTest extends TestCase
         $sent = $t['client']->post('/messages/email', ['contactId' => $c->id, 'to' => $to, 'subject' => 'A', 'body' => 'B'])->assertStatus(201);
         $outId = ContactMessage::admin()->findOrFail($sent->json('id'))->outboundMessageId;
 
-        $token = MessageUnsubscribe::token($c->id);
+        $token = MessageUnsubscribe::token($sent->json('id'));
         $this->get('/api/v1/email/unsubscribe?t='.rawurlencode($token))->assertStatus(200)->assertSee('Parar de receber');
         $this->post('/api/v1/email/unsubscribe?t='.rawurlencode($token))->assertStatus(200)->assertSee('Você não vai mais receber');
         $this->assertNotNull(Contact::admin()->findOrFail($c->id)->messagesOptOutAt);
@@ -147,6 +147,34 @@ class MessagesTest extends TestCase
         $t['client']->post('/contacts/merge', ['keepId' => $keep->id, 'mergeIds' => [$dup->id]])->assertStatus(200);
         $this->assertSame(['Do duplicado'], array_column($t['client']->get("/messages?contactId={$keep->id}")->json(), 'body'));
         $this->assertNotNull(Contact::admin()->findOrFail($keep->id)->messagesOptOutAt);
+    }
+
+    public function test_descadastro_de_mensagem_enviada_ao_duplicado_vale_para_o_contato_mantido(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $keep = $this->contact($t);
+        $dup = $this->contact($t);
+        $sent = $t['client']->post('/messages/email', ['contactId' => $dup->id, 'to' => $dup->emails[0]['address'], 'subject' => 'A', 'body' => 'B'])->assertStatus(201);
+        $t['client']->post('/contacts/merge', ['keepId' => $keep->id, 'mergeIds' => [$dup->id]])->assertStatus(200);
+        $this->post('/api/v1/email/unsubscribe?t='.rawurlencode(MessageUnsubscribe::token($sent->json('id'))))->assertStatus(200);
+        $this->assertNotNull(Contact::admin()->findOrFail($keep->id)->messagesOptOutAt);
+
+        // Token antigo, com o id do contato mesclado, segue a mescla pela auditoria.
+        $legacy = $this->contact($t);
+        $other = $this->contact($t);
+        $t['client']->post('/contacts/merge', ['keepId' => $other->id, 'mergeIds' => [$legacy->id]])->assertStatus(200);
+        $this->assertSame($other->id, MessageUnsubscribe::parse(self::legacyToken($legacy->id)));
+    }
+
+    /** Token no formato antigo (id do contato), como os links já enviados antes da troca. */
+    private static function legacyToken(string $contactId): string
+    {
+        $b64 = static fn (string $raw) => rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+        $key = (string) config('app.key');
+        $key = str_starts_with($key, 'base64:') ? (string) base64_decode(substr($key, 7)) : $key;
+        $payload = $b64('message|'.$contactId);
+
+        return $payload.'.'.$b64(substr(hash_hmac('sha256', 'unsubscribe-message|'.$payload, $key, true), 0, 18));
     }
 
     public function test_quem_nao_ve_o_processo_nao_ve_a_mensagem_dele_e_isolamento(): void

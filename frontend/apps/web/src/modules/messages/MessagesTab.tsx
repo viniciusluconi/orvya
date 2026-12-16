@@ -4,7 +4,7 @@ import { Badge, Button, COLUMN_WIDTH, EmptyState, Icon, Modal, Table } from '@or
 import { ErrorCard } from '@/components/ErrorCard';
 import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
-import { CHANNEL_LABEL, MESSAGE_STATUS, useMessages, type ContactMessage } from './api';
+import { CHANNEL_LABEL, messageStatus, useMessages, type ContactMessage } from './api';
 import { SendMessageModal } from './SendMessageModal';
 
 /**
@@ -107,7 +107,7 @@ export function MessagesTab({
               key: 'status',
               header: 'Situação',
               render: (m) => (
-                <Badge tone={MESSAGE_STATUS[m.status].tone}>{MESSAGE_STATUS[m.status].label}</Badge>
+                <Badge tone={messageStatus(m.status).tone}>{messageStatus(m.status).label}</Badge>
               ),
             },
           ]}

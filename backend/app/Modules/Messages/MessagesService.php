@@ -191,7 +191,7 @@ class MessagesService
                 'subject' => $subject,
                 'html' => MessageMail::html($office, $subject, $body),
                 'contactMessageId' => $id,
-                'unsubscribeUrl' => MessageUnsubscribe::url($contact->id),
+                'unsubscribeUrl' => MessageUnsubscribe::url($id),
                 'replyTo' => is_string($office['email']) && filter_var($office['email'], FILTER_VALIDATE_EMAIL) ? $office['email'] : null,
             ]);
             $message = ContactMessage::admin()->create([

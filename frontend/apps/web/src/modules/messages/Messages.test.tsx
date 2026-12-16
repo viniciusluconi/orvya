@@ -147,3 +147,25 @@ it('histórico do contato lista as mensagens com canal, processo e situação', 
   expect(screen.getByRole('link', { name: 'Ana x Banco' }).getAttribute('href')).toBe('/app/matters/m1');
   expect(screen.getByRole('button', { name: 'Enviar mensagem' })).toBeTruthy();
 });
+
+it('e-mail devolvido aparece como "Voltou" e situação desconhecida não quebra a aba', async () => {
+  const base = {
+    channel: 'EMAIL',
+    toAddress: 'ana@ana.test',
+    body: 'Texto',
+    createdAt: '2026-12-16T12:00:00.000Z',
+    sentAt: null,
+    sentBy: { id: 'u1', name: 'Bruno' },
+    contact: { id: 'c1', name: 'Ana' },
+    matter: null,
+  };
+  mockGet({
+    '/messages': [
+      { ...base, id: 'm1', subject: 'Devolvido', status: 'BOUNCED' },
+      { ...base, id: 'm2', subject: 'Estranho', status: 'ALGO_NOVO' },
+    ],
+  });
+  mount(<MessagesTab contactId="c1" />);
+  expect(await screen.findByText('Voltou')).toBeTruthy();
+  expect(screen.getByText('Sem situação')).toBeTruthy();
+});

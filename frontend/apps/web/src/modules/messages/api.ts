@@ -20,7 +20,7 @@ export interface ContactMessage {
   body: string;
   createdAt: string;
   /** E-mail: situação do envio. WhatsApp: OPENED (conversa aberta pelo Orvya). */
-  status: 'QUEUED' | 'SENDING' | 'SENT' | 'FAILED' | 'CANCELED' | 'OPENED';
+  status: 'QUEUED' | 'SENDING' | 'SENT' | 'FAILED' | 'CANCELED' | 'BOUNCED' | 'OPENED';
   sentAt: string | null;
   sentBy: { id: string; name: string | null };
   contact: { id: string; name: string | null };
@@ -70,7 +70,15 @@ export const MESSAGE_STATUS: Record<
   SENT: { label: 'Enviado', tone: 'success' },
   FAILED: { label: 'Falhou', tone: 'danger' },
   CANCELED: { label: 'Não enviado', tone: 'neutral' },
+  BOUNCED: { label: 'Voltou', tone: 'danger' },
   OPENED: { label: 'Conversa aberta', tone: 'success' },
 };
 
 export const CHANNEL_LABEL: Record<MessageChannel, string> = { EMAIL: 'E-mail', WHATSAPP: 'WhatsApp' };
+
+/** Situação da mensagem para a tela; situação desconhecida aparece neutra, sem quebrar a aba. */
+export function messageStatus(status: string) {
+  return (
+    MESSAGE_STATUS[status as ContactMessage['status']] ?? { label: 'Sem situação', tone: 'neutral' as const }
+  );
+}
