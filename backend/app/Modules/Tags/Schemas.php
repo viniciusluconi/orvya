@@ -8,8 +8,11 @@ use App\Core\Validation\Z;
 /** Validação das etiquetas (packages/shared/src/schemas/tags.ts). */
 final class Schemas
 {
-    /** Paleta fixa: a interface converte a chave em cor, nos temas claro e escuro. */
-    public const COLORS = ['gray', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'];
+    /**
+     * Paleta fixa: as famílias de cor da marca (o tema do app prende as demais paletas do Tailwind a elas), para cada
+     * cor sair diferente das outras. A interface converte a chave em cor, nos temas claro e escuro.
+     */
+    public const COLORS = ['gray', 'red', 'amber', 'green', 'blue'];
 
     /** Registros que recebem etiquetas. */
     public const ENTITIES = ['CONTACT', 'MATTER', 'CONSULTATION'];

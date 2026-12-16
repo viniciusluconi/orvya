@@ -1,17 +1,16 @@
 import { Badge, Tooltip } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
-import { tagDotClass, type TagRef } from './api';
+import { tagBadgeClass, tagDotClass, type TagRef } from './api';
 
 /** Bolinha da cor da etiqueta (decorativa: o nome vem ao lado). */
 export function TagDot({ color }: { color: string }) {
   return <span className={cn('inline-block size-2 shrink-0 rounded-full', tagDotClass(color))} aria-hidden />;
 }
 
-/** Uma etiqueta: selo neutro com a bolinha da cor. */
+/** Uma etiqueta: selo com o fundo na cor da etiqueta e o texto claro ou escuro, pelo contraste. */
 export function TagChip({ tag }: { tag: TagRef }) {
   return (
-    <Badge tone="neutral" className="max-w-40 gap-1.5" data-tag={tag.id}>
-      <TagDot color={tag.color} />
+    <Badge tone="neutral" className={cn('max-w-40 outline-0', tagBadgeClass(tag.color))} data-tag={tag.id}>
       <span className="truncate">{tag.name}</span>
     </Badge>
   );

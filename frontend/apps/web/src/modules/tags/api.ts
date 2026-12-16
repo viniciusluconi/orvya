@@ -5,18 +5,16 @@ import { api } from '@/lib/api';
 /** Registros que recebem etiquetas (backend: Tags\Schemas::ENTITIES). */
 export type TagEntity = 'CONTACT' | 'MATTER' | 'CONSULTATION';
 
-/** Paleta fixa das etiquetas (backend: Tags\Schemas::COLORS). */
+/**
+ * Paleta fixa das etiquetas (backend: Tags\Schemas::COLORS): as famílias de cor da marca. O tema do app prende as demais
+ * paletas do Tailwind a estas (roxo vira cinza, rosa vira vermelho…), então só elas saem diferentes entre si.
+ */
 export const TAG_COLORS = [
   { value: 'gray', label: 'Cinza' },
   { value: 'red', label: 'Vermelho' },
-  { value: 'orange', label: 'Laranja' },
-  { value: 'amber', label: 'Amarelo' },
+  { value: 'amber', label: 'Laranja' },
   { value: 'green', label: 'Verde' },
-  { value: 'teal', label: 'Verde-água' },
   { value: 'blue', label: 'Azul' },
-  { value: 'indigo', label: 'Anil' },
-  { value: 'purple', label: 'Roxo' },
-  { value: 'pink', label: 'Rosa' },
 ] as const;
 export type TagColor = (typeof TAG_COLORS)[number]['value'];
 
@@ -32,22 +30,20 @@ export interface Tag extends TagRef {
 }
 
 /**
- * Cor da bolinha: classes fixas da paleta do Tailwind (a mesma nos dois temas). Ficam escritas por extenso para o
- * Tailwind gerá-las; uma cor desconhecida cai no cinza.
+ * Cor de cada etiqueta: o fundo da badge (e a bolinha dos filtros e seletores) e o texto, claro ou escuro, o que der
+ * mais contraste nesse fundo (ao menos 4,5:1, o mínimo de leitura). Classes escritas por extenso, para o Tailwind
+ * gerá-las; uma cor desconhecida cai no cinza.
  */
-const TAG_DOT_CLASS: Record<TagColor, string> = {
-  gray: 'bg-slate-500',
-  red: 'bg-red-500',
-  orange: 'bg-orange-500',
-  amber: 'bg-amber-500',
-  green: 'bg-green-500',
-  teal: 'bg-teal-500',
-  blue: 'bg-blue-500',
-  indigo: 'bg-indigo-500',
-  purple: 'bg-purple-500',
-  pink: 'bg-pink-500',
+const TAG_STYLE: Record<TagColor, { bg: string; text: string }> = {
+  gray: { bg: 'bg-slate-600', text: 'text-white' },
+  red: { bg: 'bg-red-600', text: 'text-white' },
+  amber: { bg: 'bg-amber-400', text: 'text-black' },
+  green: { bg: 'bg-green-600', text: 'text-white' },
+  blue: { bg: 'bg-blue-700', text: 'text-white' },
 };
-export const tagDotClass = (color: string) => TAG_DOT_CLASS[color as TagColor] ?? TAG_DOT_CLASS.gray;
+const styleOf = (color: string) => TAG_STYLE[color as TagColor] ?? TAG_STYLE.gray;
+export const tagDotClass = (color: string) => styleOf(color).bg;
+export const tagBadgeClass = (color: string) => `${styleOf(color).bg} ${styleOf(color).text}`;
 
 export const tagsKey = ['tags'] as const;
 export function useTags(enabled = true) {

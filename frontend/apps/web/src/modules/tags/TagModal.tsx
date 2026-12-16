@@ -87,7 +87,12 @@ export function TagModal({ tag, onClose }: { tag?: Tag; onClose: () => void }) {
             options={TAG_COLORS.map((option) => ({
               value: option.value,
               label: option.label,
-              icon: <TagDot color={option.value} />,
+              // Na altura da linha do texto, para a bolinha ficar centrada no nome da cor.
+              icon: (
+                <span className="inline-flex h-[1lh] items-center">
+                  <TagDot color={option.value} />
+                </span>
+              ),
             }))}
           />
         </Field>
