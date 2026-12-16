@@ -678,6 +678,12 @@ export default function MattersListPage() {
             <span className="text-sm text-muted-foreground">
               <MatterSides title={m.title} />
             </span>
+            {/* Etiquetas abaixo das partes, sem coluna própria. */}
+            {!!m.tags?.length && (
+              <span className="mt-1 flex">
+                <TagChips tags={m.tags} max={3} />
+              </span>
+            )}
           </span>
         );
       },
@@ -698,13 +704,6 @@ export default function MattersListPage() {
       width: COLUMN_WIDTH.secondary,
       // Registros antigos podem trazer a vara repetida no juízo (formulário + captura).
       render: (m) => (m.forum ? dedupeCourtParts(m.forum.split(' / ')).join(' / ') || '—' : '—'),
-    },
-    {
-      key: 'tags',
-      header: 'Etiquetas',
-      width: COLUMN_WIDTH.short,
-      hideBelow: 'xl',
-      render: (m) => <TagChips tags={m.tags} max={2} />,
     },
     {
       key: 'lastMovementAt',
