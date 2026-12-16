@@ -41,7 +41,9 @@ export function SavedViewModal({
   const myTeams = teams.filter((team) => admin || team.memberIds.includes(userId));
   const [name, setName] = useState(view?.name ?? '');
   const [visibility, setVisibility] = useState<ViewVisibility>(view?.visibility ?? 'PERSONAL');
-  const [teamId, setTeamId] = useState(view?.teamId ?? myTeams[0]?.id ?? '');
+  const [chosenTeam, setTeamId] = useState(view?.teamId ?? '');
+  // As equipes podem chegar depois de o modal abrir: sem escolha, vale a primeira da lista carregada.
+  const teamId = chosenTeam || myTeams[0]?.id || '';
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const save = useMutation({
     mutationFn: () => {

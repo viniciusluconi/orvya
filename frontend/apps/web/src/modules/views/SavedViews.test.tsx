@@ -153,3 +153,18 @@ it('no escritório somente leitura, as abas abrem as visões mas não criam nem 
   expect(screen.queryByRole('button', { name: /Salvar/ })).toBeNull();
   permissions.readOnly = false;
 });
+
+it('compartilhar com a equipe usa a primeira equipe mesmo sem escolher na lista', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue(view({ id: 'v7' }) as never);
+  renderTabs('/app/contacts?isClient=true', []);
+  fireEvent.click(await screen.findByRole('button', { name: 'Nova visão' }));
+  fireEvent.change(screen.getByLabelText(/Nome/), { target: { value: 'Equipe' } });
+  fireEvent.click(screen.getByRole('radio', { name: 'Minha equipe' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/saved-views',
+      expect.objectContaining({ visibility: 'TEAM', teamId: 't1' }),
+    ),
+  );
+});
