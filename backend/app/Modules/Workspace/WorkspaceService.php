@@ -24,6 +24,9 @@ use Illuminate\Support\Facades\DB;
 /** Widgets da Área de trabalho (lógica de workspace.controller.ts). */
 class WorkspaceService
 {
+    /** Atividades por rodada do modo prazo: o bastante para um dia de trabalho sem carregar a agenda inteira. */
+    private const RUN_LIMIT = 200;
+
     /** Compromissos em aberto: a mesma base dos cards e do calendário da Área de trabalho, para os números baterem. @param list<string>|null $responsibleIds */
     private static function openCommitments(MemberCtx $m, ?array $responsibleIds = null): Closure
     {
@@ -54,6 +57,32 @@ class WorkspaceService
                 });
             });
         };
+    }
+
+    /**
+     * Fila do modo prazo (um a um) a partir dos cartões "Hoje" e "Atrasados": as mesmas atividades que o número do
+     * cartão conta, em ordem de data (a mais antiga primeiro nos atrasados), com o processo ou o atendimento que fica
+     * atrás de cada uma.
+     *
+     * @return array{items: list<array<string, mixed>>, total: int}
+     */
+    public function run(string $scope): array
+    {
+        $today = ActivityUtils::spToday();
+        $between = $scope === 'today' ? self::commitmentsBetween($today, ActivityUtils::addDaysIso($today, 1)) : self::commitmentsBetween(null, $today);
+        $query = Activity::query()->where(self::openCommitments(Ctx::member()))->where($between);
+        $total = (clone $query)->count();
+        $rows = $query->orderByRaw('coalesce("dueDate", ("startAt" AT TIME ZONE \'UTC\' AT TIME ZONE \'America/Sao_Paulo\')::date) ASC')
+            ->orderByRaw('"startAt" ASC NULLS LAST')->orderBy('id')->limit(self::RUN_LIMIT)
+            ->get(['id', 'type', 'title', 'dueDate', 'startAt', 'matterId', 'consultationId']);
+
+        return [
+            'total' => $total,
+            'items' => $rows->map(static fn (Activity $a) => [
+                'id' => $a->id, 'type' => $a->type, 'title' => $a->title, 'dueDate' => $a->dueDate, 'startAt' => $a->startAt,
+                'matterId' => $a->matterId, 'consultationId' => $a->consultationId,
+            ])->all(),
+        ];
     }
 
     /** Resumo de compromissos e novos andamentos. @param array{responsibleIds?: list<string>} $q */

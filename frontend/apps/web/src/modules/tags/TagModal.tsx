@@ -19,7 +19,8 @@ export function TagModal({ tag, onClose }: { tag?: Tag; onClose: () => void }) {
     onSuccess: (_saved, _v, id) => {
       void qc.invalidateQueries({ queryKey: tagsKey });
       // Listas e fichas mostram o nome e a cor da etiqueta.
-      for (const key of ['contacts', 'matters', 'consultations']) void qc.invalidateQueries({ queryKey: [key] });
+      for (const key of ['contacts', 'matters', 'consultations'])
+        void qc.invalidateQueries({ queryKey: [key] });
       toast.success(tag ? 'Etiqueta atualizada.' : 'Etiqueta cadastrada.', { id });
       onClose();
     },
@@ -55,7 +56,13 @@ export function TagModal({ tag, onClose }: { tag?: Tag; onClose: () => void }) {
       }
     >
       <FormStack>
-        <Field label="Nome" required htmlFor="tag-name" error={error} hint="Ex.: VIP, Indicação, Inadimplente.">
+        <Field
+          label="Nome"
+          required
+          htmlFor="tag-name"
+          error={error}
+          hint="Ex.: VIP, Indicação, Inadimplente."
+        >
           <TextInput
             id="tag-name"
             value={name}

@@ -31,8 +31,7 @@ export function TagPicker({
   const all = useTags(open);
   const current = local ?? (tags ?? []).map((tag) => tag.id);
   const save = useMutation({
-    mutationFn: (tagIds: string[]) =>
-      api.put<{ tagIds: string[] }>('/tags/assign', { entity, id, tagIds }),
+    mutationFn: (tagIds: string[]) => api.put<{ tagIds: string[] }>('/tags/assign', { entity, id, tagIds }),
     onSuccess: () => invalidateTagged(qc, entity),
     onError: (error) => {
       setLocal(null);
@@ -72,7 +71,11 @@ export function TagPicker({
             ) : !all.data?.length ? (
               <p className="text-sm text-muted-foreground">Nenhuma etiqueta cadastrada.</p>
             ) : (
-              <div role="group" aria-label="Etiquetas" className="flex max-h-64 flex-col gap-2 overflow-y-auto">
+              <div
+                role="group"
+                aria-label="Etiquetas"
+                className="flex max-h-64 flex-col gap-2 overflow-y-auto"
+              >
                 {all.data.map((tag) => (
                   <Checkbox
                     key={tag.id}

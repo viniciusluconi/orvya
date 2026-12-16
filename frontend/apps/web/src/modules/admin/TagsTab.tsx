@@ -1,15 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  Button,
-  COLUMN_WIDTH,
-  EmptyState,
-  Icon,
-  IconButton,
-  Table,
-  useConfirm,
-  useToast,
-} from '@orvya/ui';
+import { Button, COLUMN_WIDTH, EmptyState, Icon, IconButton, Table, useConfirm, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { useTags, tagsKey, type Tag } from '../tags/api';
@@ -38,7 +29,8 @@ export default function TagsTab() {
     onMutate: () => toast.loading('Excluindo etiqueta…'),
     onSuccess: (_r, _v, id) => {
       void qc.invalidateQueries({ queryKey: tagsKey });
-      for (const key of ['contacts', 'matters', 'consultations']) void qc.invalidateQueries({ queryKey: [key] });
+      for (const key of ['contacts', 'matters', 'consultations'])
+        void qc.invalidateQueries({ queryKey: [key] });
       toast.success('Etiqueta excluída.', { id });
     },
     onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
@@ -77,7 +69,12 @@ export default function TagsTab() {
           ]}
           actions={(tag) => (
             <>
-              <IconButton label={`Editar ${tag.name}`} variant="ghost" size="icon-sm" onClick={() => setModal(tag)}>
+              <IconButton
+                label={`Editar ${tag.name}`}
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setModal(tag)}
+              >
                 <Icon name="edit" />
               </IconButton>
               <IconButton

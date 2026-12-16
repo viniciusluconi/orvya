@@ -146,7 +146,8 @@ export function BulkTagModal({
       invalidateTagged(qc, entity);
       const ok = result.updated.length;
       const failed = result.failed.length;
-      if (!failed) toast.success(`${countOf(entity, ok)} ${ok === 1 ? 'atualizado' : 'atualizados'}.`, { id });
+      if (!failed)
+        toast.success(`${countOf(entity, ok)} ${ok === 1 ? 'atualizado' : 'atualizados'}.`, { id });
       else if (ok)
         toast.warning(`${ok} de ${ids.length} ${many} atualizados. ${failed} não.`, {
           id,

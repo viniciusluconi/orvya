@@ -59,6 +59,10 @@ export function tagFilterGroup(tags: TagRef[] | undefined): FilterGroup | null {
 /** Listas e fichas que mostram etiquetas, para atualizar depois de etiquetar. */
 export function invalidateTagged(qc: QueryClient, entity: TagEntity) {
   void qc.invalidateQueries({ queryKey: tagsKey });
-  const keys: Record<TagEntity, string> = { CONTACT: 'contacts', MATTER: 'matters', CONSULTATION: 'consultations' };
+  const keys: Record<TagEntity, string> = {
+    CONTACT: 'contacts',
+    MATTER: 'matters',
+    CONSULTATION: 'consultations',
+  };
   void qc.invalidateQueries({ queryKey: [keys[entity]] });
 }

@@ -39,6 +39,7 @@ import { AddActionButton } from '@/components/AddButton';
 import { tagFilterGroup, useTags } from '../tags/api';
 import { TagChips } from '../tags/TagChips';
 import { BulkTagModal } from '../tags/BulkTagModal';
+import { ContactPeek } from '@/components/RowPeek';
 const CLIENT_OPTS = [
   { value: '', label: 'Todos' },
   { value: 'true', label: 'Cliente' },
@@ -374,6 +375,8 @@ export default function ContactsListPage() {
           onSelectedChange={setSelected}
           selectingAllResults={allResults.loading}
           onRowClick={(r) => navigate(`/app/contacts/${r.id}/data`)}
+          renderExpanded={(r) => <ContactPeek id={r.id} />}
+          expandLabel={(r) => `Resumo de ${r.name}`}
           columns={[
             {
               key: 'kind',

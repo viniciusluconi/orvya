@@ -262,7 +262,13 @@ export default function ConsultationDetailPage() {
             {c.status === 'ACTIVE' && !perms.readOnly && (
               <Dropdown
                 trigger={(p) => (
-                  <Button variant="ghost" size="sm" icon={<Icon name="user-clock" />} iconRight={<Icon name="angle-down" />} {...p}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<Icon name="user-clock" />}
+                    iconRight={<Icon name="angle-down" />}
+                    {...p}
+                  >
                     {c.waitingOn ? WAITING_ON_LABEL[c.waitingOn] : 'De quem é a vez'}
                   </Button>
                 )}

@@ -68,6 +68,8 @@ import {
 import { ActivityDescriptionEditor, useActivityNotes } from './ActivityDescriptionEditor';
 import { ActivityResult, authorSignature } from './ActivityResult';
 import { ActivityReminderButton } from './ActivityReminderButton';
+import { DeadlineRunBar } from './DeadlineRunBar';
+import { deadlineRun, runPath, useDeadlineRun } from './deadlineRun';
 
 // Data, responsável e prioridade sem moldura nem fundo, alinhados ao rótulo; nos editáveis, o hover só escurece o texto
 // e a seta (do cinza para a cor do texto).
@@ -97,6 +99,8 @@ export default function ActivityOverlayHost() {
   });
   const id = new URLSearchParams(loc.search).get('activity');
   const close = () => {
+    // Fechar o painel durante o modo prazo também sai do modo (a barra mora no painel).
+    if (deadlineRun.get()) deadlineRun.set(null);
     const p = new URLSearchParams(loc.search);
     p.delete('activity');
     const q = p.toString();
@@ -109,6 +113,9 @@ export default function ActivityOverlayHost() {
 function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const navigate = useNavigate();
+  const runState = useDeadlineRun();
+  const runIndex = runState ? runState.items.findIndex((item) => item.id === id) : -1;
   const confirm = useConfirm();
   const requestClose = async () => {
     if (await draftRegistry.requestExit(confirm)) onClose();
@@ -165,6 +172,64 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
       },
       { onSuccess },
     );
+
+  // Modo prazo: Concluir e Reprogramar avançam; na última, a fila termina e o painel fecha.
+  const goTo = (index: number) => {
+    if (!runState) return;
+    const next = { ...runState, index };
+    deadlineRun.set(next);
+    navigate(runPath(next, index), { replace: true });
+  };
+  const exitRun = () => {
+    const returnTo = runState?.returnTo;
+    deadlineRun.set(null);
+    if (returnTo) navigate(returnTo, { replace: true });
+    else onClose();
+  };
+  const advance = () => {
+    if (!runState) return;
+    if (runIndex < runState.items.length - 1) return goTo(runIndex + 1);
+    toast.success(
+      `Pronto: você passou pelas ${runState.items.length} atividades de ${runState.label.toLowerCase()}.`,
+    );
+    exitRun();
+  };
+  const runBar =
+    runState && runIndex >= 0 ? (
+      <DeadlineRunBar
+        run={runState}
+        index={runIndex}
+        busy={run.isPending}
+        canComplete={!!a && a.status === 'OPEN' && a.permissions.canComplete}
+        reschedule={
+          a && a.permissions.canEdit && a.status === 'OPEN' ? (
+            <ScheduleButton
+              button
+              label="Reprogramar"
+              activity={a}
+              disabled={run.isPending}
+              onPick={(day, startTime) =>
+                void run
+                  .mutateAsync({
+                    fn: () => rescheduleActivity(id, day, startTime),
+                    loading: 'Reprogramando…',
+                    done: 'Atividade reprogramada.',
+                  })
+                  .then(advance, () => undefined)
+              }
+            />
+          ) : undefined
+        }
+        onGo={goTo}
+        onComplete={() => {
+          if (!a) return;
+          void askCompletion(a, (input) => complete(a.id, input)).then((input) => {
+            if (input) advance();
+          });
+        }}
+        onExit={exitRun}
+      />
+    ) : undefined;
 
   const remove = async () => {
     if (!a) return;
@@ -373,7 +438,10 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
         return;
       }
       const input = await askCompletion(a, (input) => complete(a.id, input), onClose);
-      if (input) onClose();
+      if (input) {
+        if (runIndex >= 0) advance();
+        else onClose();
+      }
     };
     return (
       <div
@@ -462,6 +530,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
       ariaLabel={a ? `${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}` : 'Atividade'}
       accent={accent}
       unpadded
+      banner={runBar}
       footer={footer()}
     >
       {content()}
@@ -486,11 +555,16 @@ export function ScheduleButton({
   onPick,
   compact,
   label,
+  button,
+  disabled,
 }: {
   activity: Pick<Activity, 'type' | 'allDay' | 'dueDate' | 'startAt'>;
   onPick: (day: string, startTime?: string) => void;
   compact?: boolean;
   label?: string;
+  /** Botão com texto (ex.: "Reprogramar" na barra do modo prazo), no lugar do selo com a data. */
+  button?: boolean;
+  disabled?: boolean;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -522,7 +596,20 @@ export function ScheduleButton({
   }
   return (
     <>
-      {compact ? (
+      {button ? (
+        <Button
+          ref={ref}
+          variant="outline"
+          size="sm"
+          icon={<Icon name="calendar-alt" />}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          disabled={disabled}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {label ?? 'Reagendar'}
+        </Button>
+      ) : compact ? (
         <RowActionButton
           ref={ref}
           label="Reagendar"

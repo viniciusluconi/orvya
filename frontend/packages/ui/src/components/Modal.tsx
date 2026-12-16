@@ -33,6 +33,11 @@ export interface ModalProps {
   role?: 'dialog' | 'alertdialog';
   title?: ReactNode;
   headerExtra?: ReactNode;
+  /**
+   * Faixa acima do cabeçalho, presa ao topo enquanto a página rola (ex.: a barra do modo prazo nas atividades). Fica
+   * dentro do diálogo: os botões dela funcionam com o modal aberto.
+   */
+  banner?: ReactNode;
   /** Ações do cabeçalho, alinhadas ao título e ao botão Fechar. */
   headerActions?: ReactNode;
   footer?: ReactNode;
@@ -98,6 +103,7 @@ export function Modal({
   title,
   description,
   headerExtra,
+  banner,
   headerActions,
   footer,
   children,
@@ -233,6 +239,7 @@ export function Modal({
             <XIcon className="size-5!" />
           </Button>
         )}
+        {banner}
         <Header
           className={cn(
             'flex min-w-0 shrink-0 flex-row items-start justify-between gap-3 p-4 text-left sm:pl-6',
