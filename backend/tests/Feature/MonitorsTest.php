@@ -22,6 +22,7 @@ use App\Models\MonitoringTarget;
 use App\Models\Movement;
 use App\Models\ProcessMonitoring;
 use App\Models\Publication;
+use App\Models\PublicationSearch;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Alerts\AlertMail;
@@ -31,6 +32,7 @@ use App\Modules\Matters\CourtDataProvider;
 use App\Modules\Matters\MockCourtDataProvider;
 use App\Modules\Monitors\MonitoringSchedule;
 use App\Modules\Monitors\MonitorsService;
+use App\Modules\Publications\PublicationsService;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -400,7 +402,8 @@ class MonitorsTest extends TestCase
 
     public function test_boas_vindas_oab(): void
     {
-        ['client' => $client, 'user' => $user] = $this->createTenantWithOwner();
+        ['client' => $client, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        Tenant::admin()->where('id', $tenant->id)->update(['customLimits' => json_encode(['publicationNames' => ['value' => 10]])]);
         User::admin()->where('id', $user->id)->update(['welcomeOabPending' => true]);
         $this->assertNull($client->get('/lawsuit-monitors/welcome-oab')->json('search'));
         $this->assertSame(422, $client->post('/lawsuit-monitors/welcome-oab', ['oabNumber' => 'x', 'oabUf' => 'SP'])->status());
@@ -411,6 +414,10 @@ class MonitorsTest extends TestCase
         $saved = LawsuitMonitor::admin()->find($first->json('id'));
         $this->assertTrue((bool) $saved->autoImport);
         $this->assertSame('12345', $saved->oabNumber);
+        // A OAB também passa a ser acompanhada no DJEN, sem carência e com a captura começando 15 dias atrás.
+        $search = PublicationSearch::admin()->where('tenantId', $tenant->id)->sole();
+        $this->assertSame(['12345', 'SP'], [$search->oabNumber, $search->oabUf]);
+        $this->assertEqualsWithDelta(PublicationsService::WELCOME_BACKFILL_DAYS * 24, Carbon::parse($search->activeFrom)->diffInHours(Carbon::now(), false), 1);
     }
 
     public function test_boas_vindas_nao_tenho_oab_encerra_o_lembrete_sem_criar_busca(): void
