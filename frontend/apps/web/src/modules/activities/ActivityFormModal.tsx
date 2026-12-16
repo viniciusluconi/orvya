@@ -634,14 +634,27 @@ function ActivityForm({
                   {responsibleField}
                 </FormRow>
                 <FormRow style={cols('14rem minmax(0,1fr)')}>
-                  <Field label="Lista de tarefas" required error={err('taskListId')} htmlFor="af-list">
+                  <Field
+                    label="Lista de tarefas"
+                    required
+                    error={err('taskListId')}
+                    htmlFor="af-list"
+                    hint={
+                      lists.data?.find((l) => l.id === watch('taskListId'))?.isQueue
+                        ? 'Fila da equipe: a tarefa entra sem responsável até alguém pegar.'
+                        : undefined
+                    }
+                  >
                     {newList === null ? (
                       <>
                         <Select
                           id="af-list"
                           {...register('taskListId')}
                           invalid={!!err('taskListId')}
-                          options={(lists.data ?? []).map((l) => ({ value: l.id, label: l.name }))}
+                          options={(lists.data ?? []).map((l) => ({
+                            value: l.id,
+                            label: l.isQueue ? `Fila: ${l.name}` : l.name,
+                          }))}
                         />
                         <Button
                           variant="link"
