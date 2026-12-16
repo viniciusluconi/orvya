@@ -1,7 +1,9 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
+import { Link } from 'react-router-dom';
+import { matchText, type DuplicateMatch } from './DuplicateWarning';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, FileDrop, Modal, Textarea, Field, useToast } from '@orvya/ui';
+import { Banner, Button, FileDrop, Modal, Textarea, Field, useToast } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 
 const TEMPLATE =
@@ -13,6 +15,8 @@ interface ImportResult {
   created: number;
   rejectedCsv: string;
   errors: { line: number; message: string }[];
+  /** Linhas cadastradas mesmo assim, com documento, e-mail ou telefone de outro contato (aviso). */
+  duplicates?: { line: number; contactId: string | null; name: string; matches: DuplicateMatch['matches'] }[];
 }
 
 /** Importar planilha de contatos (CSV). */
@@ -112,6 +116,26 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
       {result ? (
         <div className="stack-sm">
           <p className="m-0">{contacts(result.created)}.</p>
+          {!!result.duplicates?.length && (
+            <Banner tone="warning" title="Possíveis repetidos">
+              <ul className="m-0 max-h-[160px] list-none overflow-auto p-0 text-sm">
+                {result.duplicates.map((d) => (
+                  <li key={d.line}>
+                    Linha {d.line}: {matchText(d.matches)} de{' '}
+                    {d.contactId ? (
+                      <Link to={`/app/contacts/${d.contactId}/data`} target="_blank" rel="noopener">
+                        {d.name}
+                      </Link>
+                    ) : (
+                      `${d.name} (linha anterior)`
+                    )}
+                    .
+                  </li>
+                ))}
+              </ul>
+              <Link to="/app/contacts/duplicates">Ver possíveis duplicados</Link>
+            </Banner>
+          )}
           {/* Primeiro o motivo de cada linha; depois o texto para corrigir e reenviar só essas linhas. */}
           {result.errors.length > 0 && (
             <>

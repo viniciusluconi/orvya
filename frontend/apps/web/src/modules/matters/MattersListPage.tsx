@@ -8,6 +8,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
   Icon,
+  RowMenu,
   Autocomplete,
   Badge,
   BulkBar,
@@ -743,11 +744,23 @@ export default function MattersListPage() {
       <PageHeader
         title="Processos"
         actions={
-          <Dropdown
-            align="end"
-            trigger={(p) => <AddActionButton text="Adicionar" label="Adicionar processo" {...p} />}
-            items={addMenu}
-          />
+          <>
+            <Dropdown
+              align="end"
+              trigger={(p) => <AddActionButton text="Adicionar" label="Adicionar processo" {...p} />}
+              items={addMenu}
+            />
+            <RowMenu
+              label="Mais ações dos processos"
+              items={[
+                {
+                  label: 'Lixeira',
+                  icon: <Icon name="trash-alt" />,
+                  onClick: () => navigate('/app/trash?type=MATTER'),
+                },
+              ]}
+            />
+          </>
         }
       />
 

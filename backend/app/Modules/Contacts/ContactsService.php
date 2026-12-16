@@ -42,7 +42,7 @@ use Throwable;
 /** Contatos: lista com filtros, CRUD PF/PJ, exclusão protegida, mesclagem, resumo das abas, notificações, importação e exportação. */
 class ContactsService
 {
-    public function __construct(private AuditService $audit) {}
+    public function __construct(private AuditService $audit, private ContactDuplicates $duplicates) {}
 
     private static function dateOrNull(?string $value): ?Carbon
     {
@@ -705,6 +705,8 @@ class ContactsService
         }
         $errors = [];
         $toCreate = [];
+        // Retrato dos contatos que já existiam, antes de gravar a planilha (para o aviso de repetidos).
+        $existing = $this->duplicates->index();
         $tenantId = Ctx::tenantId();
         $userId = Ctx::userId();
         foreach (array_slice($lines, 1) as ['value' => $line, 'line' => $lineNo]) {
@@ -752,11 +754,23 @@ class ContactsService
         if ($toCreate !== []) {
             Contact::insertRows($toCreate);
         }
+        // Aviso (não bloqueio) das linhas com CPF/CNPJ, e-mail ou telefone de um contato que já existia ou que apareceu
+        // antes na mesma planilha.
+        $rejectedLines = array_flip(array_column($errors, 'line'));
+        $accepted = [];
+        foreach (array_slice($lines, 1) as ['value' => $line, 'line' => $lineNo]) {
+            if (! isset($rejectedLines[$lineNo])) {
+                $cells = $parse($line);
+                $get = static fn (string $n) => $col($n) >= 0 ? ($cells[$col($n)] ?? '') : '';
+                $accepted[] = ['line' => $lineNo, 'name' => $get('nome'), 'document' => $get('cpf_cnpj'), 'email' => $get('email'), 'phone' => $get('telefone')];
+            }
+        }
+        $duplicates = $this->duplicates->importWarnings($accepted, $existing);
         $this->audit->log(['action' => 'contact.import', 'entity' => 'Contact', 'after' => ['created' => count($toCreate), 'errors' => count($errors), 'file' => $file->originalname]]);
         $rejected = array_flip(array_column($errors, 'line'));
         $rejectedLines = array_values(array_filter(array_slice($lines, 1), static fn ($l) => isset($rejected[$l['line']])));
         $rejectedCsv = $errors !== [] ? implode("\n", [$first, ...array_column($rejectedLines, 'value')])."\n" : '';
 
-        return ['created' => count($toCreate), 'errors' => $errors, 'rejectedCsv' => $rejectedCsv];
+        return ['created' => count($toCreate), 'errors' => $errors, 'rejectedCsv' => $rejectedCsv, 'duplicates' => $duplicates];
     }
 }

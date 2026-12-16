@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
   Icon,
+  RowMenu,
   Autocomplete,
   Button,
   Checkbox,
@@ -259,7 +260,24 @@ export default function ConsultationsListPage() {
 
   return (
     <>
-      <PageHeader title="Atendimentos" actions={<AddButton label="Adicionar atendimento" onClick={add} />} />
+      <PageHeader
+        title="Atendimentos"
+        actions={
+          <>
+            <AddButton label="Adicionar atendimento" onClick={add} />
+            <RowMenu
+              label="Mais ações dos atendimentos"
+              items={[
+                {
+                  label: 'Lixeira',
+                  icon: <Icon name="trash-alt" />,
+                  onClick: () => navigate('/app/trash?type=CONSULTATION'),
+                },
+              ]}
+            />
+          </>
+        }
+      />
       <SearchField
         inputLabel="Pesquisar atendimentos"
         value={q}
