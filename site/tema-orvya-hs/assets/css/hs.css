@@ -864,3 +864,21 @@ body.hs-site .detail-hero .actions .text-link{justify-content:center}
   .hs-logos__label{flex:0 0 100%}
   .hs-marquee{flex:1 1 calc(100% - 48px)}
 }
+
+/* Logo centralizado opticamente (o "y" desce abaixo da linha de base) */
+.hs-brand__logo{transform:translateY(12%)}
+
+/* Botão do menu: três linhas com o mesmo centro, X simétrico ao abrir */
+@media (max-width:1079px){
+  .hs-burger{position:relative;display:block;width:40px;height:40px;padding:0;margin-right:-6px;border:0;border-radius:8px;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .hs-burger span{position:absolute;left:7px;top:50%;width:26px;height:3px;margin-top:-1.5px;border-radius:2px;background:var(--hs-ink);transform-origin:50% 50%;transition:transform .25s var(--hs-ease),opacity .15s linear,height .15s linear}
+  .hs-burger span:nth-child(1){transform:translateY(-8px)}
+  .hs-burger span:nth-child(2){transform:none}
+  .hs-burger span:nth-child(3){transform:translateY(8px)}
+  .hs-burger[aria-expanded=true] span{height:2px;margin-top:-1px}
+  .hs-burger[aria-expanded=true] span:nth-child(1){transform:rotate(45deg)}
+  .hs-burger[aria-expanded=true] span:nth-child(2){opacity:0}
+  .hs-burger[aria-expanded=true] span:nth-child(3){transform:rotate(-45deg)}
+  .hs-burger:focus-visible{outline:2px solid var(--hs-focus);outline-offset:2px}
+  .hs-bar__inner{align-items:center}
+}
