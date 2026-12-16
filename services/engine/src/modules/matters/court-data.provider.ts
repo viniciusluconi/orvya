@@ -39,6 +39,11 @@ export interface CourtParty {
   name: string;
   role: string;
   pole: 'ACTIVE' | 'PASSIVE' | 'THIRD';
+  /**
+   * CPF (11 dígitos) ou CNPJ (14) completo e válido, quando o tribunal mostra (sessão autenticada do
+   * Projudi e do eproc do TJPR, desde 16/12/2026): o Laravel grava no contato da parte.
+   */
+  document?: string;
 }
 
 /**
@@ -49,13 +54,19 @@ export function hasRegistrablePoles(parties: readonly Pick<CourtParty, 'name' | 
   return new Set(parties.filter((party) => party.name?.trim()).map((party) => party.pole)).size >= 2;
 }
 
-/** Une as partes de várias fontes sem repetir o mesmo nome no mesmo polo. */
+/** Une as partes de várias fontes sem repetir o mesmo nome no mesmo polo (o documento de uma completa a outra). */
 export function mergeCourtParties(...lists: readonly (readonly CourtParty[] | undefined)[]): CourtParty[] {
   const key = (party: CourtParty) =>
     `${party.pole}:${party.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase()}`;
   const merged = new Map<string, CourtParty>();
   for (const list of lists)
-    for (const party of list ?? []) if (party.name?.trim() && !merged.has(key(party))) merged.set(key(party), party);
+    for (const party of list ?? []) {
+      if (!party.name?.trim()) continue;
+      const known = merged.get(key(party));
+      if (!known) merged.set(key(party), party);
+      // A mesma parte de outra fonte completa o documento que faltava.
+      else if (!known.document && party.document) merged.set(key(party), { ...known, document: party.document });
+    }
   return [...merged.values()];
 }
 
