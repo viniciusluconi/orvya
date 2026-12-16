@@ -122,10 +122,12 @@ class TagsService
         $entity = $b['entity'];
         $tagIds = $this->validTags($b['tagIds']);
         $ids = array_values(array_unique($b['ids']));
-        $rows = $this->visible($entity)->whereIn('id', $ids)->get(['id', 'tagIds'])->keyBy('id');
         $updated = [];
         $failed = [];
-        Db::tx(function () use ($ids, $rows, $tagIds, $b, $entity, &$updated, &$failed) {
+        Db::tx(function () use ($ids, $tagIds, $b, $entity, &$updated, &$failed) {
+            // Lê e trava os registros dentro da transação (em ordem de id, sem impasse entre lotes): outro "Etiquetar"
+            // no mesmo registro espera este terminar e parte das etiquetas já gravadas, sem desfazer uma a outra.
+            $rows = $this->visible($entity)->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get(['id', 'tagIds'])->keyBy('id');
             foreach ($ids as $id) {
                 $row = $rows[$id] ?? null;
                 if (! $row) {
