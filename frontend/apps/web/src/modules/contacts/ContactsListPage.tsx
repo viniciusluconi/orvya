@@ -18,6 +18,7 @@ import {
   EntityIcon,
   FilterButton,
   FilterChips,
+  IconSetProvider,
   PageHeader,
   Pagination,
   Table,
@@ -40,6 +41,7 @@ import { tagFilterGroup, useTags } from '../tags/api';
 import { TagChips } from '../tags/TagChips';
 import { BulkTagModal } from '../tags/BulkTagModal';
 import { ContactPeek } from '@/components/RowPeek';
+import { CONTACT_KIND_ICONS } from './kindIcons';
 const CLIENT_OPTS = [
   { value: '', label: 'Todos' },
   { value: 'true', label: 'Cliente' },
@@ -388,13 +390,16 @@ export default function ContactsListPage() {
                   content={`${r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'} · ${r.isClient ? 'Cliente' : 'Contato'}`}
                 >
                   <span className="inline-flex">
-                    <EntityIcon size="sm" active={r.isClient}>
-                      {r.kind === 'PERSON' ? (
-                        <Icon name="user" className="size-3.5!" />
-                      ) : (
-                        <Icon name="building" className="size-3.5!" />
-                      )}
-                    </EntityIcon>
+                    {/* Ícones preenchidos ("fill") no tipo do contato. */}
+                    <IconSetProvider value={CONTACT_KIND_ICONS}>
+                      <EntityIcon size="sm" active={r.isClient}>
+                        {r.kind === 'PERSON' ? (
+                          <Icon name="user" className="size-3.5!" />
+                        ) : (
+                          <Icon name="building" className="size-3.5!" />
+                        )}
+                      </EntityIcon>
+                    </IconSetProvider>
                     <span className="sr-only">
                       {r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'},{' '}
                       {r.isClient ? 'cliente' : 'contato'}
