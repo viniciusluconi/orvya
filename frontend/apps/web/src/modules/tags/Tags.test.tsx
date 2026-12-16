@@ -72,3 +72,41 @@ it('Configurações › Etiquetas lista o uso e cadastra uma etiqueta nova', asy
   fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/tags', { name: 'Inadimplente', color: 'red' }));
 });
+
+it('depois de gravar, a ficha volta a seguir o servidor, inclusive a mudança de outra pessoa', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({ tagIds: ['vip', 'ind'] } as never);
+  vi.spyOn(api, 'get').mockResolvedValue(TAGS as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  const vip = { id: 'vip', name: 'VIP', color: 'amber' as const };
+  const ind = { id: 'ind', name: 'Indicação', color: 'green' as const };
+  const ui = (tags: { id: string; name: string; color: 'amber' | 'green' }[]) => (
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <MemoryRouter>
+          <TagPicker entity="CONTACT" id="c1" tags={tags} />
+        </MemoryRouter>
+      </FeedbackProvider>
+    </QueryClientProvider>
+  );
+  const { rerender } = render(ui([vip]));
+  fireEvent.click(screen.getByRole('button', { name: 'Etiquetas' }));
+  const group = await screen.findByRole('group', { name: 'Etiquetas' });
+  fireEvent.click(within(group).getByRole('checkbox', { name: 'Indicação' }));
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+  // O registro volta do servidor com a gravação; depois, outra pessoa tira o VIP.
+  rerender(ui([vip, ind]));
+  rerender(ui([ind]));
+  await waitFor(() =>
+    expect(within(group).getByRole('checkbox', { name: 'VIP' }).getAttribute('aria-checked')).toBe('false'),
+  );
+  // A próxima marcação parte do que está gravado, e não da seleção antiga.
+  fireEvent.click(within(group).getByRole('checkbox', { name: 'VIP' }));
+  await waitFor(() =>
+    expect(put).toHaveBeenLastCalledWith('/tags/assign', {
+      entity: 'CONTACT',
+      id: 'c1',
+      tagIds: ['ind', 'vip'],
+    }),
+  );
+});

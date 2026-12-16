@@ -6,6 +6,7 @@ use App\Core\Jobs\JobsService;
 use App\Models\Alert;
 use App\Models\Consultation;
 use App\Models\Contact;
+use App\Models\Matter;
 use App\Models\OutboundMessage;
 use App\Models\Tenant;
 use App\Models\UserPreference;
@@ -121,5 +122,19 @@ class ConsultationWaitingTest extends TestCase
         $t['client']->put('/office', $body)->assertStatus(200)->assertJsonPath('consultationWaitDays', 7);
         $t['client']->put('/office', ['consultationWaitDays' => 0] + $body)->assertStatus(422);
         $this->assertSame(7, Tenant::admin()->find($tenantId)->consultationWaitDays);
+    }
+
+    public function test_nao_avisa_responsavel_que_nao_ve_o_atendimento_de_processo_privado(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $outsider = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $matter = Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'CASE', 'title' => 'Sigiloso', 'visibility' => 'PRIVATE', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $id = $this->consultation($t, 'Atendimento sigiloso');
+        Consultation::admin()->where('id', $id)->update(['matterId' => $matter->id, 'responsibleId' => $outsider['user']->id, 'waitingOn' => 'CLIENT', 'waitingSince' => Carbon::now()->subDays(5)]);
+        $this->assertSame(1, app(ConsultationWaitAlerts::class)->run(null, $tenantId)['alerted']);
+        $this->assertSame(0, Alert::admin()->where('tenantId', $tenantId)->where('link', "/app/consultations/$id")->count());
+        // Um por período de espera: a rodada seguinte não tenta de novo.
+        $this->assertNotNull(Consultation::admin()->find($id)->waitingAlertedAt);
     }
 }

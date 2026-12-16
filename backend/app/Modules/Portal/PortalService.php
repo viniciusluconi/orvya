@@ -242,6 +242,8 @@ class PortalService
                 'link' => $link,
                 'prefKey' => 'clientViewed',
                 'dedupeKey' => "portal-download:{$d->id}:$contactId",
+                // Só avisa se o responsável ainda vê o documento (processo privado ou de equipe).
+                'documentId' => $d->id,
             ]);
         } catch (Throwable $e) {
             Log::warning("Download do documento {$d->id} pelo Portal não registrado: {$e->getMessage()}");

@@ -51,6 +51,8 @@ class ConsultationWaitAlerts
                             'link' => "/app/consultations/{$c->id}",
                             'prefKey' => 'consultationWaiting',
                             'dedupeKey' => "consultation-waiting:{$c->id}:".$c->waitingSince->getTimestampMs(),
+                            // Ser responsável não dá acesso ao atendimento de processo que a pessoa não vê.
+                            'consultationId' => $c->id,
                         ]);
                     });
                     // Marca mesmo sem destinatário ativo: o aviso é um por período de espera, e não uma fila.

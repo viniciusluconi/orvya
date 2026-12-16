@@ -12,6 +12,8 @@ use App\Core\Shared\Permissions;
 use App\Core\Support\Js;
 use App\Models\Activity;
 use App\Models\Alert;
+use App\Models\Consultation;
+use App\Models\Document;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Movement;
@@ -128,14 +130,23 @@ class AlertsService
                     return 0;
                 }
             }
-            if (! empty($input['activityId']) && $ids !== []) {
-                // Responsável, participante ou mencionado não ganha acesso à atividade de processo que não vê:
-                // título e comentário ficariam no aviso de quem recebe 404 ao abri-la.
+            // Responsável, participante ou mencionado não ganha acesso ao registro de processo que não vê (atividade,
+            // documento ou atendimento): título e conteúdo ficariam no aviso de quem recebe 404 ao abri-lo.
+            $scoped = array_filter([
+                [Activity::class, $input['activityId'] ?? null, ActivityUtils::visibleActivityWhere(...)],
+                [Document::class, $input['documentId'] ?? null, ActivityUtils::visibleDocumentWhere(...)],
+                [Consultation::class, $input['consultationId'] ?? null, ActivityUtils::visibleConsultationWhere(...)],
+            ], static fn ($check) => ! empty($check[1]));
+            if ($scoped !== [] && $ids !== []) {
                 $teams = TeamMember::on($db)->where('tenantId', $tenantId)->whereIn('userId', $ids)->get(['userId', 'teamId']);
                 $visible = [];
                 foreach ($members->filter(static fn ($m) => in_array($m->userId, $ids, true)) as $member) {
                     $ctx = MemberCtx::from($member, $teams->where('userId', $member->userId)->pluck('teamId')->values()->all());
-                    if (Activity::on($db)->where('id', $input['activityId'])->where('tenantId', $tenantId)->where(ActivityUtils::visibleActivityWhere($ctx))->exists()) {
+                    $sees = true;
+                    foreach ($scoped as [$model, $recordId, $where]) {
+                        $sees = $sees && $model::on($db)->where('id', $recordId)->where('tenantId', $tenantId)->where($where($ctx))->exists();
+                    }
+                    if ($sees) {
                         $visible[] = $member->userId;
                     }
                 }

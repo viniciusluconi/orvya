@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Checkbox, Icon, Popover, useToast } from '@orvya/ui';
@@ -27,17 +27,32 @@ export function TagPicker({
   const qc = useQueryClient();
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  // Seleção otimista só até o registro voltar do servidor: depois vale o que está gravado, inclusive mudanças de outra
+  // pessoa (sem isso, a próxima marcação reenviaria a seleção antiga e desfaria a alteração alheia).
   const [local, setLocal] = useState<string[] | null>(null);
   const all = useTags(open);
-  const current = local ?? (tags ?? []).map((tag) => tag.id);
+  const serverIds = (tags ?? []).map((tag) => tag.id);
+  const serverKey = serverIds.join(',');
+  const current = local ?? serverIds;
   const save = useMutation({
     mutationFn: (tagIds: string[]) => api.put<{ tagIds: string[] }>('/tags/assign', { entity, id, tagIds }),
-    onSuccess: () => invalidateTagged(qc, entity),
+    onSuccess: (saved) => {
+      setLocal(saved.tagIds);
+      invalidateTagged(qc, entity);
+    },
     onError: (error) => {
       setLocal(null);
       toast.error(errorMessage(error));
     },
   });
+  // O registro atualizado chegou do servidor (ou é outro registro): solta a seleção otimista. Enquanto a gravação está
+  // em andamento, uma leitura antiga não a substitui.
+  const pending = useRef(false);
+  pending.current = save.isPending;
+  useEffect(() => {
+    if (!pending.current) setLocal(null);
+  }, [serverKey]);
+  useEffect(() => setLocal(null), [entity, id]);
   const readOnly = disabled || perms.readOnly;
   const shown: TagRef[] = local
     ? local

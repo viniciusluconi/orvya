@@ -149,4 +149,22 @@ class ClientViewedAlertsTest extends TestCase
         $this->assertSame(404, $portal->get("/portal/documents/{$hidden->id}/download")->status());
         $this->assertNull(Document::admin()->find($hidden->id)->clientDownloadedAt);
     }
+
+    public function test_download_no_portal_nao_avisa_responsavel_que_nao_ve_o_processo(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        $tenantId = $owner['tenant']->id;
+        $outsider = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $contact = Contact::admin()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => 'Cliente '.self::uid(), 'isClient' => true, 'createdById' => $owner['user']->id]);
+        // Processo privado do titular: o advogado responsável pelo documento não vê o processo.
+        $matter = Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'LAWSUIT', 'title' => 'Sigiloso '.self::uid(), 'visibility' => 'PRIVATE', 'responsibleId' => $owner['user']->id, 'createdById' => $owner['user']->id]);
+        MatterParty::admin()->create(['tenantId' => $tenantId, 'matterId' => $matter->id, 'contactId' => $contact->id, 'isClient' => true]);
+        $doc = Document::admin()->create(['tenantId' => $tenantId, 'kind' => 'LINK', 'description' => 'Acordo sigiloso', 'url' => 'https://exemplo.com.br/doc', 'matterId' => $matter->id, 'shareWithClient' => true, 'responsibleId' => $outsider['user']->id, 'createdById' => $owner['user']->id]);
+        $pu = User::admin()->create(['email' => 'portal-'.self::uid().'@teste.local', 'name' => 'Cliente Portal', 'passwordHash' => password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 4]), 'passwordChangedAt' => Carbon::now()]);
+        Membership::admin()->create(['tenantId' => $tenantId, 'userId' => $pu->id, 'profile' => 'COLLABORATOR', 'status' => 'ACTIVE', 'isCustomerPortal' => true, 'contactId' => $contact->id]);
+
+        $this->assertSame(302, $this->clientFor($pu->id, $tenantId, 'PORTAL')->get("/portal/documents/{$doc->id}/download")->status());
+        $this->assertNotNull(Document::admin()->find($doc->id)->clientDownloadedAt);
+        $this->assertSame(0, Alert::admin()->where('tenantId', $tenantId)->where('dedupeKey', "portal-download:{$doc->id}:{$contact->id}")->count());
+    }
 }
