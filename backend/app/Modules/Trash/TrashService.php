@@ -17,14 +17,17 @@ use App\Models\DebtCalculation;
 use App\Models\Demand;
 use App\Models\Document;
 use App\Models\Expense;
+use App\Models\FinancialAccount;
 use App\Models\FinancialEntry;
 use App\Models\Honorary;
 use App\Models\LawsuitMonitor;
 use App\Models\Matter;
 use App\Models\MatterInstance;
 use App\Models\MatterParty;
+use App\Models\Membership;
 use App\Models\Movement;
 use App\Models\OdsignEnvelope;
+use App\Models\ProviderCharge;
 use App\Models\RgpsCalculation;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
@@ -299,7 +302,8 @@ class TrashService
     }
 
     /**
-     * Lançamento, cálculo, envelope de assinatura ou documento com o contato: o banco apagaria só o vínculo (fica nulo), e o
+     * Lançamento, cálculo, envelope de assinatura, documento, conta financeira (gestor), acesso ao Portal ou cobrança com o
+     * contato: o banco apagaria só o vínculo (fica nulo), e o
      * recebimento ou o cálculo perderiam de quem são. O contato fica, oculto, enquanto houver um deles.
      */
     private static function contactKeptBy(string $tenantId, string $contactId): bool
@@ -309,7 +313,11 @@ class TrashService
             || RgpsCalculation::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
             || OdsignEnvelope::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
             // Documento: `contactId` sem chave estrangeira; apagar o contato deixaria o documento sem cliente.
-            || Document::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists();
+            || Document::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
+            // Gestor de conta financeira, usuário do Portal e cobrança: o banco também anularia o vínculo.
+            || FinancialAccount::admin()->where('tenantId', $tenantId)->where('managerContactId', $contactId)->exists()
+            || Membership::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
+            || ProviderCharge::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists();
     }
 
     /**

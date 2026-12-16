@@ -16,6 +16,7 @@ use App\Models\FinancialEntry;
 use App\Models\Honorary;
 use App\Models\Matter;
 use App\Models\MatterParty;
+use App\Models\Membership;
 use App\Models\Movement;
 use App\Models\StakeholderRole;
 use App\Modules\Tenants\TenantProvisioningService;
@@ -271,6 +272,28 @@ class TrashDuplicatesTest extends TestCase
         $this->assertNotNull(Contact::admin()->find($paying->id));
         $this->assertSame($paying->id, FinancialEntry::admin()->findOrFail($entry->id)->counterpartId);
         $this->assertNotNull(Contact::admin()->find($calculated->id));
+        $this->assertNull(Contact::admin()->find($loose->id));
+    }
+
+    public function test_gestor_de_conta_e_contato_do_portal_nao_saem_de_vez(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        Db::adminTx(static fn () => app(TenantProvisioningService::class)->provision($tenantId, $u));
+        $old = Carbon::now()->subDays(40);
+        [$manager, $portal, $loose] = array_map(static fn ($name) => Contact::admin()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => $name, 'createdById' => $u, 'deletedAt' => $old]), ['Gestor', 'Do Portal', 'Solto']);
+        $account = FinancialAccount::admin()->where('tenantId', $tenantId)->firstOrFail();
+        FinancialAccount::admin()->where('id', $account->id)->update(['managerContactId' => $manager->id]);
+        $member = $this->addMember($tenantId, 'COLLABORATOR');
+        Membership::admin()->where('tenantId', $tenantId)->where('userId', $member['user']->id)->update(['contactId' => $portal->id]);
+
+        app(TrashService::class)->purge(Carbon::now(), $tenantId);
+        // A conta continua com o gestor e o acesso continua ligado ao contato; o contato sem vínculo sai de vez.
+        $this->assertNotNull(Contact::admin()->find($manager->id));
+        $this->assertSame($manager->id, FinancialAccount::admin()->findOrFail($account->id)->managerContactId);
+        $this->assertNotNull(Contact::admin()->find($portal->id));
+        $this->assertSame($portal->id, Membership::admin()->where('tenantId', $tenantId)->where('userId', $member['user']->id)->value('contactId'));
         $this->assertNull(Contact::admin()->find($loose->id));
     }
 }
