@@ -600,13 +600,13 @@ export function BulkBar({
           {actions && (
             <Dropdown
               trigger={(p) => (
-                // Sobre o cinza da barra (o mesmo do botão secundário), o menu fica no cinza das linhas (`--border`), com
-                // o hover um pouco mais escuro, como os demais botões neutros. A seta e o X da barra ficam com 16 px (`xs`,
-                // desde 26/11/2026), em vez dos 25 px das setas de menu e dos 20 px dos botões só de ícone.
+                // Menu "Ações" no botão primário azul (desde 16/12/2026; antes, no cinza das linhas, `--border`). A seta e o
+                // X da barra ficam com 16 px (`xs`, desde 26/11/2026), em vez dos 25 px das setas de menu e dos 20 px dos
+                // botões só de ícone.
                 <Button
-                  variant="secondary"
+                  variant="default"
                   size="sm"
-                  className="[&_:is(svg,[data-symbol])]:size-(--icon-xs)! bg-border hover:bg-[color-mix(in_oklch,var(--border),var(--ink-neutral)_6%)] aria-expanded:bg-[color-mix(in_oklch,var(--border),var(--ink-neutral)_6%)]"
+                  className="[&_:is(svg,[data-symbol])]:size-(--icon-xs)!"
                   iconRight={<Icon name="angle-down" />}
                   disabled={disabled || selectingAll}
                   {...p}
