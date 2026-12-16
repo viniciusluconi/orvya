@@ -390,9 +390,9 @@ export default function ContactsListPage() {
                   content={`${r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'} · ${r.isClient ? 'Cliente' : 'Contato'}`}
                 >
                   <span className="inline-flex">
-                    {/* Ícones preenchidos ("fill") no tipo do contato. */}
+                    {/* Ícones preenchidos ("fill") em cinza escuro no tipo do contato; cliente ou contato fica na dica. */}
                     <IconSetProvider value={CONTACT_KIND_ICONS}>
-                      <EntityIcon size="sm" active={r.isClient}>
+                      <EntityIcon size="sm" className="text-ink-neutral/75">
                         {r.kind === 'PERSON' ? (
                           <Icon name="user" className="size-3.5!" />
                         ) : (
