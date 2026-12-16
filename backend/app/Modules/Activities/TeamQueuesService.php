@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Context\MemberCtx;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
+use App\Core\Services\MailService;
 use App\Models\Activity;
 use App\Models\Membership;
 use App\Models\TaskList;
@@ -13,6 +14,7 @@ use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\User;
 use App\Modules\Alerts\AlertsService;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Filas da equipe: uma lista de tarefas compartilhada com os membros de uma equipe.
@@ -68,7 +70,7 @@ class TeamQueuesService
             throw Errors::forbidden('Só os membros da equipe pegam tarefas da fila.');
         }
         $taken = Activity::query()->where('id', $a->id)->where('status', 'OPEN')->whereNull('responsibleId')->whereNull('deletedAt')
-            ->update(['responsibleId' => $m->userId, 'responsibleTeamId' => null]);
+            ->update(self::assignment($m->userId));
         if (! $taken) {
             throw Errors::conflict('QUEUE_TAKEN', 'Alguém já pegou esta tarefa.');
         }
@@ -88,7 +90,11 @@ class TeamQueuesService
         if (! $this->isMember($list->teamId, $userId)) {
             throw Errors::field('userId', 'Escolha um membro ativo da equipe.');
         }
-        Activity::query()->where('id', $a->id)->update(['responsibleId' => $userId, 'responsibleTeamId' => null]);
+        // Quem recebe precisa ver a tarefa (processo ou atendimento restrito): senão, ficaria responsável sem abri-la.
+        if (! self::sees($userId, $a->id)) {
+            throw Errors::field('userId', 'Este membro não vê a tarefa (processo ou atendimento restrito).');
+        }
+        Activity::query()->where('id', $a->id)->update(self::assignment($userId));
         $name = User::admin()->where('id', $userId)->value('name') ?? 'um colega';
         $this->activities->history($a->id, (Ctx::get()->userName ?? 'O gestor')." passou a tarefa da fila para $name.");
         $this->notify([$userId => [$a]]);
@@ -123,8 +129,20 @@ class TeamQueuesService
         $next = $last === false ? 0 : ($last + 1) % count($ids);
         $byUser = [];
         foreach ($tasks as $task) {
-            $userId = $ids[$next];
-            $done = Activity::query()->where('id', $task->id)->whereNull('responsibleId')->update(['responsibleId' => $userId, 'responsibleTeamId' => null]);
+            // A vez é do próximo membro que vê a tarefa; se nenhum vê, ela fica na fila.
+            $userId = null;
+            for ($try = 0; $try < count($ids); $try++) {
+                $candidate = $ids[($next + $try) % count($ids)];
+                if (self::sees($candidate, $task->id)) {
+                    $userId = $candidate;
+                    $next = ($next + $try) % count($ids);
+                    break;
+                }
+            }
+            if ($userId === null) {
+                continue;
+            }
+            $done = Activity::query()->where('id', $task->id)->whereNull('responsibleId')->update(self::assignment($userId));
             if (! $done) {
                 continue; // Alguém pegou enquanto o rodízio rodava.
             }
@@ -142,6 +160,18 @@ class TeamQueuesService
             'assigned' => $assigned,
             'byUser' => array_values(array_map(static fn ($userId) => ['userId' => (string) $userId, 'name' => $members[$userId], 'count' => count($byUser[$userId])], array_keys($byUser))),
         ];
+    }
+
+    /** Responsável novo, sem a equipe, e a versão sobe: uma edição aberta antes recebe conflito em vez de desfazer. */
+    private static function assignment(string $userId): array
+    {
+        return ['responsibleId' => $userId, 'responsibleTeamId' => null, 'version' => DB::raw('"version" + 1')];
+    }
+
+    /** O membro vê a tarefa (vínculo ativo e o processo ou atendimento dela visíveis a ele)? */
+    private static function sees(string $userId, string $activityId): bool
+    {
+        return MailService::recipientHasAccess(Ctx::tenantId(), $userId, activityId: $activityId);
     }
 
     /** @return array{0: Activity, 1: TaskList} */
@@ -174,23 +204,28 @@ class TeamQueuesService
         return $users->mapWithKeys(static fn (User $u) => [$u->id => (string) $u->name])->all();
     }
 
-    /** Um aviso por pessoa: a tarefa (ou quantas) da fila que passou para ela. @param array<string, list<Activity>> $byUser */
+    /**
+     * Um aviso por tarefa, cada um com a atividade como escopo: o AlertsService confere se a pessoa a vê, e a caixa de
+     * avisos esconde o aviso se ela deixar de ver. @param array<string, list<Activity>> $byUser
+     */
     private function notify(array $byUser): void
     {
         $me = Ctx::userId();
         foreach ($byUser as $userId => $tasks) {
-            if ($userId === $me || $tasks === []) {
+            if ($userId === $me) {
                 continue;
             }
-            $one = count($tasks) === 1;
-            $this->alerts->notify($userId, [
-                'category' => 'TASK',
-                'prefKey' => 'tasks',
-                'email' => true,
-                'title' => $one ? 'Tarefa da fila atribuída a você' : count($tasks).' tarefas da fila atribuídas a você',
-                'body' => $one ? 'Tarefa: '.$tasks[0]->title : implode('; ', array_map(static fn (Activity $t) => $t->title, array_slice($tasks, 0, 5))),
-                'link' => $one ? ActivityUtils::activityLink($tasks[0]->id, 'TASK') : '/app/workspace',
-            ] + ($one ? ['activityId' => $tasks[0]->id] : []));
+            foreach ($tasks as $task) {
+                $this->alerts->notify($userId, [
+                    'category' => 'TASK',
+                    'prefKey' => 'tasks',
+                    'email' => true,
+                    'title' => 'Tarefa da fila atribuída a você',
+                    'body' => 'Tarefa: '.$task->title,
+                    'link' => ActivityUtils::activityLink($task->id, 'TASK'),
+                    'activityId' => $task->id,
+                ]);
+            }
         }
     }
 }

@@ -67,7 +67,9 @@ export function QueuePanel({ list, items }: { list: TaskList; items: Activity[] 
   const team = teams.find((t) => t.id === list.teamId);
   const isMember = !!team?.memberIds.includes(me.user.id);
   const teamMembers = members.filter((m) => m.status === 'ACTIVE' && team?.memberIds.includes(m.userId));
+  // Tarefas sem responsável desta página; a contagem da fila inteira (só o que a pessoa vê) vem de /task-lists.
   const unassigned = items.filter((a) => a.status === 'OPEN' && !a.responsibleId);
+  const waiting = Math.max(list.unassignedCount ?? 0, unassigned.length);
   const refresh = () => {
     invalidateActivities(qc);
     void qc.invalidateQueries({ queryKey: ['task-lists'] });
@@ -96,7 +98,7 @@ export function QueuePanel({ list, items }: { list: TaskList; items: Activity[] 
             variant="outline"
             size="sm"
             icon={<Icon name="sync-alt" />}
-            disabled={unassigned.length === 0 || act.isPending}
+            disabled={waiting === 0 || act.isPending}
             onClick={() =>
               act.mutate(async () => {
                 const r = await api.post<{ assigned: number }>(`/task-lists/${list.id}/distribute`);
@@ -111,7 +113,11 @@ export function QueuePanel({ list, items }: { list: TaskList; items: Activity[] 
         )}
       </div>
       {unassigned.length === 0 ? (
-        <p className="m-0 text-sm">Nenhuma tarefa sem responsável.</p>
+        <p className="m-0 text-sm">
+          {waiting > 0
+            ? `${waiting} sem responsável em outras páginas da lista.`
+            : 'Nenhuma tarefa sem responsável.'}
+        </p>
       ) : (
         <ul className={listClass} aria-label="Sem responsável">
           {unassigned.map((a) => (

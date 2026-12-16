@@ -31,7 +31,9 @@ class TaskListsService
         $lists = TaskList::query()->where(static fn ($q) => $q->where(static fn ($own) => $own->where('ownerId', $userId)->whereNull('teamId'))
             ->orWhere(static fn ($queue) => $queue->whereNotNull('teamId')->where(static fn ($w) => $w->where('ownerId', $userId)->orWhereIn('teamId', $teams))))
             ->orderBy('isDefault', 'desc')->orderByRaw('"teamId" is not null')->orderBy('sortOrder')->orderBy('name')->get();
-        $open = static fn () => Activity::query()->whereIn('taskListId', $lists->pluck('id')->all())->whereNull('deletedAt')->where('status', 'OPEN');
+        // Só o que a pessoa vê (a fila é compartilhada: tarefa de processo restrito não entra na conta de quem não o vê).
+        $visible = ActivityUtils::visibleActivityWhere(Ctx::member());
+        $open = static fn () => Activity::query()->whereIn('taskListId', $lists->pluck('id')->all())->whereNull('deletedAt')->where('status', 'OPEN')->where($visible);
         $counts = $open()->select('taskListId', DB::raw('count(*) as n'))->groupBy('taskListId')->toBase()->pluck('n', 'taskListId');
         $unassigned = $open()->whereNull('responsibleId')->select('taskListId', DB::raw('count(*) as n'))->groupBy('taskListId')->toBase()->pluck('n', 'taskListId');
         $teamIds = $lists->pluck('teamId')->filter()->unique()->values()->all();

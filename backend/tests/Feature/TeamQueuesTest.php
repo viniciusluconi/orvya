@@ -110,4 +110,27 @@ class TeamQueuesTest extends TestCase
         $seen = Ctx::runAsTenant($other['tenant']->id, static fn () => Db::tx(static fn () => Database::connection('pgsql')->table('TaskList')->where('id', $queue)->count()));
         $this->assertSame(0, $seen);
     }
+
+    public function test_rodizio_e_atribuicao_respeitam_quem_ve_e_a_versao_sobe(): void
+    {
+        [$t, $ana, $bia, , $queue] = $this->queue();
+        // Processo privado de que só a Bia é responsável: só ela vê a tarefa ligada a ele.
+        $private = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'CASE', 'title' => 'Sigiloso', 'status' => 'ACTIVE', 'visibility' => 'PRIVATE', 'responsibleId' => $bia['user']->id, 'createdById' => $t['user']->id]);
+        $secret = $t['client']->post('/activities', $this->catalogTitle($t['client'], 'TASK', 'Do sigiloso') + ['taskListId' => $queue, 'matterId' => $private->id, 'responsibleId' => $t['user']->id, 'dueDate' => '2027-01-10'])
+            ->assertStatus(201)->json('id');
+        $this->assertSame(0, collect($ana['client']->get('/task-lists')->json())->firstWhere('id', $queue)['unassignedCount']);
+        $this->assertSame(1, collect($bia['client']->get('/task-lists')->json())->firstWhere('id', $queue)['unassignedCount']);
+        $t['client']->post("/activities/$secret/assign", ['userId' => $ana['user']->id])->assertStatus(422);
+
+        // A vez seria da Ana (primeira pelo nome), mas ela não vê: vai para a Bia.
+        $t['client']->post("/task-lists/$queue/distribute")->assertOk()->assertJsonPath('assigned', 1);
+        $this->assertSame($bia['user']->id, Activity::admin()->find($secret)->responsibleId);
+        $this->assertSame(0, Alert::admin()->where('userId', $ana['user']->id)->where('title', 'Tarefa da fila atribuída a você')->count());
+
+        // Pegar sobe a versão: a edição aberta antes recebe conflito em vez de desfazer.
+        $open = $this->task($t, $queue, 'Comum');
+        $before = Activity::admin()->find($open)->version;
+        $ana['client']->post("/activities/$open/claim")->assertOk();
+        $this->assertSame($before + 1, Activity::admin()->find($open)->version);
+    }
 }

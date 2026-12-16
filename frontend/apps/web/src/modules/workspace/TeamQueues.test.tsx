@@ -97,3 +97,11 @@ it('membro pega a tarefa e o gestor atribui e distribui em rodízio', async () =
   fireEvent.click(screen.getByRole('button', { name: 'Distribuir em rodízio' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/task-lists/q1/distribute'));
 });
+
+it('o rodízio fica disponível pela contagem da fila, mesmo sem tarefa sem responsável nesta página', async () => {
+  mount(<QueuePanel list={QUEUE} items={[]} />);
+  expect(screen.getByText('2 sem responsável em outras páginas da lista.')).toBeTruthy();
+  expect((screen.getByRole('button', { name: 'Distribuir em rodízio' }) as HTMLButtonElement).disabled).toBe(
+    false,
+  );
+});
