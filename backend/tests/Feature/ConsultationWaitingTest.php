@@ -10,6 +10,7 @@ use App\Models\Matter;
 use App\Models\OutboundMessage;
 use App\Models\Tenant;
 use App\Models\UserPreference;
+use App\Modules\Alerts\AlertsService;
 use App\Modules\Auth\AuthService;
 use App\Modules\Consultations\ConsultationWaitAlerts;
 use Illuminate\Support\Carbon;
@@ -136,5 +137,26 @@ class ConsultationWaitingTest extends TestCase
         $this->assertSame(0, Alert::admin()->where('tenantId', $tenantId)->where('link', "/app/consultations/$id")->count());
         // Um por período de espera: a rodada seguinte não tenta de novo.
         $this->assertNotNull(Consultation::admin()->find($id)->waitingAlertedAt);
+    }
+
+    public function test_periodo_novo_aberto_durante_a_rodada_nao_fica_marcado_como_avisado(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $id = $this->consultation($t);
+        $t['client']->put("/consultations/$id/waiting", ['waitingOn' => 'CLIENT'])->assertStatus(200);
+        Consultation::admin()->where('id', $id)->update(['waitingSince' => Carbon::now()->subDays(5)]);
+        // Enquanto a rodada avisa o período antigo, alguém troca a vez e volta para "Aguardando o cliente".
+        $this->partialMock(AlertsService::class, fn ($m) => $m->shouldReceive('notify')->once()->andReturnUsing(function () use ($t, $id) {
+            $t['client']->put("/consultations/$id/waiting", ['waitingOn' => 'OFFICE'])->assertStatus(200);
+            $t['client']->put("/consultations/$id/waiting", ['waitingOn' => 'CLIENT'])->assertStatus(200);
+
+            return 1;
+        }));
+        $this->assertSame(1, app(ConsultationWaitAlerts::class)->run(null, $tenantId)['alerted']);
+        $saved = Consultation::admin()->findOrFail($id);
+        $this->assertSame('CLIENT', $saved->waitingOn);
+        // O período novo continua sem aviso e recebe o seu quando passar do limite.
+        $this->assertNull($saved->waitingAlertedAt);
     }
 }

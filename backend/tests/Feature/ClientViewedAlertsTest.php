@@ -148,6 +148,12 @@ class ClientViewedAlertsTest extends TestCase
         $hidden = Document::admin()->create(['tenantId' => $tenantId, 'kind' => 'LINK', 'description' => 'Interno', 'url' => 'https://exemplo.com.br/x', 'matterId' => $matter->id, 'shareWithClient' => false, 'responsibleId' => $responsible['user']->id, 'createdById' => $owner['user']->id]);
         $this->assertSame(404, $portal->get("/portal/documents/{$hidden->id}/download")->status());
         $this->assertNull(Document::admin()->find($hidden->id)->clientDownloadedAt);
+        // Arquivo que não sai do armazenamento: a tentativa falha e não conta como download nem avisa.
+        $missing = Document::admin()->create(['tenantId' => $tenantId, 'kind' => 'FILE', 'description' => 'Contrato', 'storageKey' => "tenants/$tenantId/nao-existe-".self::uid().'.pdf', 'fileName' => 'contrato.pdf', 'mimeType' => 'application/pdf', 'matterId' => $matter->id, 'shareWithClient' => true, 'responsibleId' => $responsible['user']->id, 'createdById' => $owner['user']->id]);
+        $this->assertSame(404, $portal->get("/portal/documents/{$missing->id}/download")->status());
+        $this->assertNull(Document::admin()->find($missing->id)->clientDownloadedAt);
+        $this->assertSame(0, AuditLog::admin()->where('tenantId', $tenantId)->where('action', 'portal.document.download')->where('entityId', $missing->id)->count());
+        $this->assertSame(0, Alert::admin()->where('tenantId', $tenantId)->where('dedupeKey', "portal-download:{$missing->id}:{$contact->id}")->count());
     }
 
     public function test_download_no_portal_nao_avisa_responsavel_que_nao_ve_o_processo(): void

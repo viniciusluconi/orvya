@@ -203,14 +203,18 @@ class PortalService
         if (! $d) {
             throw Errors::notFound('Documento não encontrado.');
         }
-        $this->recordDownload($d, $contactId);
+        // O download só é registrado (e avisado) depois que o arquivo está pronto: tentativa que falha não conta.
         if ($d->kind === 'LINK') {
+            $this->recordDownload($d, $contactId);
+
             return redirect()->away($d->url ?? '/portal', 302);
         }
         if ($d->kind === 'STANDARD' && ! $d->storageKey) {
             $name = mb_substr((string) preg_replace('/[^\p{L}\p{N} _.-]/u', '', $d->description), 0, 80) ?: 'documento';
+            $pdf = $this->engine->htmlToPdf($d->contentHtml ?? '', $d->description);
+            $this->recordDownload($d, $contactId);
 
-            return Http::sendFile($this->engine->htmlToPdf($d->contentHtml ?? '', $d->description), "$name.pdf", Http::PDF);
+            return Http::sendFile($pdf, "$name.pdf", Http::PDF);
         }
         if (! $d->storageKey) {
             throw Errors::notFound('Arquivo não encontrado.');
@@ -220,6 +224,7 @@ class PortalService
         } catch (Throwable) {
             throw Errors::notFound('Arquivo não encontrado no armazenamento.');
         }
+        $this->recordDownload($d, $contactId);
 
         return Files::streamDownload($file, $d->fileName ?? 'arquivo', $d->mimeType);
     }

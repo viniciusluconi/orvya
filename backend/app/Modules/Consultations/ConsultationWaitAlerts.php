@@ -55,8 +55,10 @@ class ConsultationWaitAlerts
                             'consultationId' => $c->id,
                         ]);
                     });
-                    // Marca mesmo sem destinatário ativo: o aviso é um por período de espera, e não uma fila.
-                    Consultation::admin()->where('id', $c->id)->where('tenantId', $c->tenantId)->toBase()->update(['waitingAlertedAt' => $now]);
+                    // Marca mesmo sem destinatário ativo: o aviso é um por período de espera, e não uma fila. Só marca o
+                    // período lido: se a vez mudou durante a rodada, o período novo fica livre para o seu próprio aviso.
+                    Consultation::admin()->where('id', $c->id)->where('tenantId', $c->tenantId)->where('waitingOn', 'CLIENT')
+                        ->where('waitingSince', $c->waitingSince)->whereNull('waitingAlertedAt')->toBase()->update(['waitingAlertedAt' => $now]);
                     $result['alerted']++;
                 } catch (Throwable $e) {
                     $result['failed']++;
