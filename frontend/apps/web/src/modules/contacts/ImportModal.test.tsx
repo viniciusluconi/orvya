@@ -1,41 +1,94 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from '@/lib/api';
 import { ImportModal } from './ImportModal';
+import { MatterImportModal } from '../matters/MatterImportModal';
 
+const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
+  clients.splice(0).forEach((client) => client.clear());
   vi.restoreAllMocks();
 });
 
+function renderModal(ui: React.ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>{ui}</FeedbackProvider>
+    </QueryClientProvider>,
+  );
+}
+
+async function pick(name: string, content = 'Nome;Doc\nMaria;123\n') {
+  const input = (await screen.findByRole('dialog')).querySelector<HTMLInputElement>(
+    'input[data-slot="file-drop-input"]',
+  )!;
+  fireEvent.change(input, { target: { files: [new File([content], name)] } });
+}
+
 it('mostra o motivo quando a planilha inteira é recusada', async () => {
-  const message = 'Cabeçalho inválido. Use: nome,tipo,cliente,cpf_cnpj,email,telefone';
+  const message = 'A planilha está vazia.';
   const upload = vi.spyOn(api, 'upload').mockRejectedValue(
     new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
       fieldErrors: [{ path: 'file', message }],
     }),
   );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <QueryClientProvider client={client}>
-      <FeedbackProvider>
-        <ImportModal onClose={vi.fn()} />
-      </FeedbackProvider>
-    </QueryClientProvider>,
-  );
-  const input = (await screen.findByRole('dialog')).querySelector<HTMLInputElement>(
-    'input[data-slot="file-drop-input"]',
-  )!;
-  fireEvent.change(input, {
-    target: {
-      files: [new File(['name,email\nMaria,maria@teste.local\n'], 'contatos.csv', { type: 'text/csv' })],
-    },
-  });
-  fireEvent.click(await screen.findByRole('button', { name: 'Importar' }));
-  await waitFor(() => expect(upload).toHaveBeenCalledWith('/contacts/import', expect.any(FormData)));
+  renderModal(<ImportModal onClose={vi.fn()} />);
+  await pick('contatos.csv');
+  fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
+  await waitFor(() => expect(upload).toHaveBeenCalledWith('/contacts/import/preview', expect.any(FormData)));
   expect(await screen.findByText(message)).toBeTruthy();
   expect(screen.queryByText('Revise os campos indicados')).toBeNull();
-  client.clear();
+});
+
+it('mapeia as colunas com prévia e envia o mapeamento escolhido', async () => {
+  const upload = vi.spyOn(api, 'upload').mockImplementation((async (path: string, form: FormData) =>
+    path.endsWith('/preview')
+      ? {
+          header: ['Nome Completo', 'Documento', 'Celular'],
+          rows: [['Ana Souza', '529.982.247-25', '(11) 98765-4321']],
+          total: 2,
+          mapping: { name: 0, document: 1 },
+        }
+      : {
+          created: 1,
+          rejectedCsv: 'Nome Completo;Documento;Celular\n;111;\n',
+          errors: [{ line: 3, message: 'Nome obrigatório' }],
+          mapping: form.get('mapping'),
+        }) as typeof api.upload);
+  renderModal(<ImportModal onClose={vi.fn()} />);
+  await pick('clientes.xlsx');
+  fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
+  // Sugestão vinda do cabeçalho; o telefone a pessoa escolhe.
+  expect(((await screen.findByLabelText(/^Nome/)) as HTMLSelectElement).value).toBe('0');
+  fireEvent.change(screen.getByLabelText('Telefone'), { target: { value: '2' } });
+  const table = screen.getByRole('table', { name: 'Prévia da importação' });
+  expect(within(table).getByText('(11) 98765-4321')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Importar 2 linhas' }));
+  await waitFor(() => expect(upload).toHaveBeenLastCalledWith('/contacts/import', expect.any(FormData)));
+  const form = upload.mock.calls.at(-1)![1] as FormData;
+  expect(JSON.parse(String(form.get('mapping')))).toEqual({ name: 0, document: 1, phone: 2 });
+  expect(await screen.findByText('Linha 3: Nome obrigatório')).toBeTruthy();
+  expect((screen.getByLabelText(/Corrigir linhas rejeitadas/) as HTMLTextAreaElement).value).toContain(
+    ';111;',
+  );
+});
+
+it('sem a coluna do número CNJ, não deixa importar processos', async () => {
+  vi.spyOn(api, 'upload').mockResolvedValue({
+    header: ['Cliente'],
+    rows: [['Maria']],
+    total: 1,
+    mapping: { client: 0 },
+  } as never);
+  renderModal(<MatterImportModal onClose={vi.fn()} />);
+  await pick('processos.csv', 'Cliente\nMaria\n');
+  fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
+  expect(
+    ((await screen.findByRole('button', { name: 'Importar 1 linha' })) as HTMLButtonElement).disabled,
+  ).toBe(true);
 });
