@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('contacts', [C::class, 'list']);
 Route::get('contacts/export', [C::class, 'export']);
 Route::post('contacts/import', [C::class, 'import']);
+Route::post('contacts/import/preview', [C::class, 'importPreview']);
+Route::get('contacts/import/template', [C::class, 'importTemplate']);
 Route::post('contacts/merge', [C::class, 'merge']);
 Route::post('contacts', [C::class, 'create']);
 Route::post('contacts/batch', [C::class, 'batch']);

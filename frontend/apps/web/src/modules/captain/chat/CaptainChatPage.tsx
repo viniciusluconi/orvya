@@ -793,7 +793,10 @@ export default function CaptainChatPage() {
                       {/* Selo de 18 px, 6 px de respiro lateral e a entrelinha mínima, com o texto aparado na altura das
                         maiúsculas (text-box): o "Beta" fica no meio do selo em qualquer fonte (com a entrelinha normal,
                         ele descia 1–2 px). Medidas ajustadas pelo dono no navegador (11/12/2026). */}
-                      <Badge tone="info" className="h-[18px] min-h-[18px] px-1.5 py-0.5 leading-[1.4px] [text-box:trim-both_cap_alphabetic]">
+                      <Badge
+                        tone="info"
+                        className="h-[18px] min-h-[18px] px-1.5 py-0.5 leading-[1.4px] [text-box:trim-both_cap_alphabetic]"
+                      >
                         Beta
                       </Badge>
                       <Icon name="angle-down" className="size-3.5 text-primary" aria-hidden />
@@ -810,7 +813,10 @@ export default function CaptainChatPage() {
                 <span className="inline-flex items-center gap-2 px-1">
                   <CaptainMark size={18} />
                   <span className="captain-text">Captain</span>
-                  <Badge tone="info" className="h-[18px] min-h-[18px] px-1.5 py-0.5 leading-[1.4px] [text-box:trim-both_cap_alphabetic]">
+                  <Badge
+                    tone="info"
+                    className="h-[18px] min-h-[18px] px-1.5 py-0.5 leading-[1.4px] [text-box:trim-both_cap_alphabetic]"
+                  >
                     Beta
                   </Badge>
                 </span>
@@ -967,8 +973,9 @@ export default function CaptainChatPage() {
           {feature.usable && status.data?.credits?.low && (
             <div className={`${CHAT_COLUMN} pt-3`}>
               <Banner tone="warning">
-                Restam {formatCredits(status.data.credits.left)} dos {formatCredits(status.data.credits.total)}{' '}
-                créditos do Captain neste mês. Quando acabarem, ele volta a responder no dia 1º.
+                Restam {formatCredits(status.data.credits.left)} dos{' '}
+                {formatCredits(status.data.credits.total)} créditos do Captain neste mês. Quando acabarem, ele
+                volta a responder no dia 1º.
               </Banner>
             </div>
           )}
@@ -999,7 +1006,9 @@ export default function CaptainChatPage() {
             >
               {/* A conversa e o composer ocupam 3/4 da área do chat menos 120 px (10/12/2026; antes, até 768 px), sem ficar
                 mais estreitos que os 768 px de antes; no celular, a largura toda. */}
-              <ConversationContent className={`${CHAT_COLUMN} gap-6 py-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300`}>
+              <ConversationContent
+                className={`${CHAT_COLUMN} gap-6 py-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300`}
+              >
                 {loadingChat &&
                   [0, 1].map((n) => (
                     <div key={n} className="flex flex-col gap-3">
@@ -1073,10 +1082,7 @@ export default function CaptainChatPage() {
             </Conversation>
           )}
           {!missing && (
-            <div
-              ref={dock}
-              className={`${CHAT_COLUMN} relative shrink-0 pb-2.5`}
-            >
+            <div ref={dock} className={`${CHAT_COLUMN} relative shrink-0 pb-2.5`}>
               <Suggestions skills={suggestions} show={empty && feature.usable} onPick={suggest} />
               <Composer ref={composer} hero={empty} autoFocus {...composerProps} />
               {!empty && (
@@ -1116,7 +1122,9 @@ function CreditsBadge({ credits }: { credits: CaptainCredits }) {
       >
         {/* A marca do Captain na cor do texto do selo, como o ícone do botão Análise profunda. */}
         <CaptainMark size={14} className="" />
-        {credits.blocked ? 'Sem créditos' : `${left} ${left === '1' ? 'crédito restante' : 'créditos restantes'}`}
+        {credits.blocked
+          ? 'Sem créditos'
+          : `${left} ${left === '1' ? 'crédito restante' : 'créditos restantes'}`}
       </span>
     </Tooltip>
   );

@@ -1,6 +1,6 @@
 import { useRecordSelection } from '@/components/BulkTable';
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AddButton } from '@/components/AddButton';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -8,6 +8,7 @@ import {
   Checkbox,
   Icon,
   Badge,
+  Button,
   Card,
   Field,
   rowActionsClass,
@@ -25,6 +26,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useTaskLists, type TaskList } from '@/modules/activities/api';
 import { cn } from '@orvya/ui/lib/utils';
 import { listClass, rowClass, rowFocusClass, rowMainClass, rowMetaClass, titlePlainClass } from './classes';
+import { NewQueueModal, useCanCreateQueue } from './TeamQueues';
 
 /** Gerenciar listas de tarefas (renomear, ordenar, excluir; lista padrão protegida). */
 export default function TaskListsPage() {
@@ -34,6 +36,8 @@ export default function TaskListsPage() {
   const confirm = useConfirm();
   const lists = useTaskLists();
   const [adding, setAdding] = useState(false);
+  const [addingQueue, setAddingQueue] = useState(false);
+  const canCreateQueue = useCanCreateQueue();
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ['task-lists'] });
@@ -80,7 +84,16 @@ export default function TaskListsPage() {
     <div className="page-form">
       <PageHeader
         title="Gerenciar listas"
-        actions={<AddButton label="Adicionar lista" onClick={() => setAdding(true)} />}
+        actions={
+          <>
+            {canCreateQueue && (
+              <Button variant="outline" icon={<Icon name="users" />} onClick={() => setAddingQueue(true)}>
+                Nova fila da equipe
+              </Button>
+            )}
+            <AddButton label="Adicionar lista" onClick={() => setAdding(true)} />
+          </>
+        }
       />
       <Card>
         {lists.isError ? (
@@ -97,7 +110,7 @@ export default function TaskListsPage() {
                   <Checkbox
                     aria-label={`Selecionar ${l.name}`}
                     checked={selection.selected.includes(l.id)}
-                    disabled={selection.busy || l.isDefault}
+                    disabled={selection.busy || l.isDefault || l.canManage === false}
                     onCheckedChange={(checked) => selection.toggle(l, checked === true)}
                   />
                   <div className={rowMainClass}>
@@ -160,13 +173,16 @@ export default function TaskListsPage() {
                       </div>
                     ) : (
                       <span className={titlePlainClass}>
-                        {l.name} {l.isDefault && <Badge>Padrão</Badge>}
+                        {l.name} {l.isDefault && <Badge>Padrão</Badge>}{' '}
+                        {l.isQueue && <Badge tone="info">Fila · {l.teamName ?? 'equipe'}</Badge>}
                       </span>
                     )}
                     <div className={rowMetaClass}>
                       <span>
                         {l.openCount === 1 ? '1 tarefa a concluir' : `${l.openCount} tarefas a concluir`}
+                        {l.isQueue && ` · ${l.unassignedCount ?? 0} sem responsável`}
                       </span>
+                      <Link to={`/app/workspace?list=${l.id}`}>Abrir</Link>
                     </div>
                   </div>
                   <div
@@ -175,7 +191,7 @@ export default function TaskListsPage() {
                       'ml-auto flex shrink-0 flex-wrap items-center justify-end gap-0 [--list-action-compact:var(--space-2)]',
                     )}
                   >
-                    {!l.isDefault && (
+                    {!l.isDefault && !l.isQueue && (
                       <>
                         <RowActionButton
                           label="Mover para cima"
@@ -198,7 +214,7 @@ export default function TaskListsPage() {
                       </>
                     )}
                     <RowActionButton
-                      disabled={action.isPending}
+                      disabled={action.isPending || l.canManage === false}
                       label="Renomear"
                       variant="ghost"
                       onClick={() => setEditing({ id: l.id, name: l.name })}
@@ -206,7 +222,7 @@ export default function TaskListsPage() {
                     >
                       <Icon name="edit" />
                     </RowActionButton>
-                    {!l.isDefault && (
+                    {!l.isDefault && l.canManage !== false && (
                       <RowActionButton
                         label="Excluir lista"
                         disabled={action.isPending}
@@ -234,6 +250,7 @@ export default function TaskListsPage() {
         )}
       </Card>
       {adding && <NewTaskListModal onClose={() => setAdding(false)} onSaved={refresh} />}
+      {addingQueue && <NewQueueModal onClose={() => setAddingQueue(false)} />}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { collectCursorResults, runIdBatches } from '@/lib/bulkSelection';
+import { MatterImportModal } from './MatterImportModal';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
@@ -456,6 +457,7 @@ export default function MattersListPage() {
   const [selected, setSelected] = useState<string[]>([]);
   useEffect(() => setSelected([]), [JSON.stringify(filters), dq, sort.key, sort.dir]);
   const [bulkModal, setBulkModal] = useState<BulkModal>(null);
+  const [importing, setImporting] = useState(false);
   const [bulkClient, setBulkClient] = useState<AcOption | null>(null);
 
   const [bulkResp, setBulkResp] = useState('');
@@ -732,6 +734,7 @@ export default function MattersListPage() {
       hidden: !perms.feature('lawsuitSearch'),
     },
     { label: 'Processo', onClick: () => navigate('/app/matters/new') },
+    { label: 'Importar planilha', onClick: () => setImporting(true), hidden: perms.readOnly },
   ];
 
   const filtering = chips.length > 0 || !!dq.trim() || filters.status !== 'ACTIVE';
@@ -1019,6 +1022,7 @@ export default function MattersListPage() {
       {tagging && (
         <BulkTagModal entity="MATTER" ids={selected} onClose={() => setTagging(false)} onDone={setSelected} />
       )}
+      {importing && <MatterImportModal onClose={() => setImporting(false)} />}
     </>
   );
 }

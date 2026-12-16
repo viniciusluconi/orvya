@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Autocomplete,
-  Checkbox,
   EmptyState,
   Field,
   FormRow,
@@ -38,7 +37,6 @@ export default function GeneratedDocumentForm({ context, onClose }: QuickAddProp
   const [format, setFormat] = useState<'DOCX' | 'PDF'>('DOCX');
   const [variables, setVariables] = useState<TemplateCustomVariable[] | null>(null);
   const [customValues, setCustomValues] = useState<Record<string, string>>({});
-  const [blankTemplate, setBlankTemplate] = useState(false);
   const { errors, validate, apiError } = useFormErrors();
   const qc = useQueryClient();
   const toast = useToast();
@@ -63,7 +61,6 @@ export default function GeneratedDocumentForm({ context, onClose }: QuickAddProp
     responsibleId: responsible?.id ?? '',
     format,
     customValues,
-    blankTemplate,
   };
   const preview = useQuery({
     queryKey: ['documents', 'generated-title', templateId, link?.id, person?.id, responsible?.id, baseTitle],
@@ -116,7 +113,7 @@ export default function GeneratedDocumentForm({ context, onClose }: QuickAddProp
     onError: (e) => apiError(e, toastId),
   });
   const editor = useEditorGuard(
-    { link, person, responsible, templateId, title, format, customValues, blankTemplate },
+    { link, person, responsible, templateId, title, format, customValues },
     generate.isPending,
   );
   const close = () => editor.close(onClose);
@@ -256,12 +253,6 @@ export default function GeneratedDocumentForm({ context, onClose }: QuickAddProp
                   />
                 </Field>
               </FormRow>
-              {/* Sem a marca, o documento só é gerado limpo: sem campos, variáveis ou pendências. */}
-              <Checkbox
-                label="Modelo em branco (gerar com campos a preencher)"
-                checked={blankTemplate}
-                onCheckedChange={(v) => setBlankTemplate(v === true)}
-              />
               {!templates.data?.length && (
                 <EmptyState
                   compact

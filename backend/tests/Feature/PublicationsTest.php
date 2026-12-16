@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Core\Context\Ctx;
 use App\Core\Shared\Validators;
 use App\Models\Activity;
 use App\Models\Alert;
@@ -23,6 +24,7 @@ use App\Modules\Publications\PublicationCsv;
 use App\Modules\Publications\PublicationLink;
 use App\Modules\Publications\PublicationProvider;
 use App\Modules\Publications\PublicationRules;
+use App\Modules\Publications\PublicationsService;
 use App\Modules\Publications\Schemas;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -105,6 +107,31 @@ class PublicationsTest extends TestCase
         $c->del("/publication-searches/$id")->assertStatus(204);
         $c->del("/publication-searches/$id")->assertStatus(404);
         $c->put("/publication-searches/$id", self::searchBody($user->id))->assertStatus(404);
+    }
+
+    /** OAB das boas-vindas: nome acompanhado sem a carência de 48h, com a captura começando 15 dias atrás. */
+    public function test_oab_das_boas_vindas_acompanha_sem_carencia_e_recaptura_os_ultimos_15_dias(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $this->allowNames($tenant->id);
+        $follow = fn (string $oab) => Ctx::runAsTenant($tenant->id, fn () => app(PublicationsService::class)->followWelcomeOab($oab, 'SP'), ['userId' => $user->id]);
+        $this->assertNotNull($follow('12.345'));
+        $search = PublicationSearch::admin()->where('tenantId', $tenant->id)->sole();
+        $this->assertSame(['12345', 'SP', 'ALL', [$user->id], true], [$search->oabNumber, $search->oabUf, $search->scope, $search->recipientIds, (bool) $search->isActive]);
+        $days = Carbon::parse($search->activeFrom)->diffInHours(Carbon::now(), false) / 24;
+        $this->assertEqualsWithDelta(PublicationsService::WELCOME_BACKFILL_DAYS, $days, 0.1);
+        $this->assertSame(15, PublicationsService::WELCOME_BACKFILL_DAYS);
+        // Repetir a mesma OAB não cria outro nome nem mexe no início da captura.
+        $this->assertNull($follow('12345'));
+        $this->assertSame(1, PublicationSearch::admin()->where('tenantId', $tenant->id)->count());
+        $this->assertEquals($search->activeFrom, PublicationSearch::admin()->find($search->id)->activeFrom);
+        // A lista não mostra "Ativa a partir de": a captura já começou.
+        $this->assertLessThan(0, Carbon::now()->diffInSeconds(Carbon::parse($c->get('/publication-searches')->json('items.0.activeFrom')), false));
+
+        // Alterar os termos à mão volta a aplicar a carência de 48h.
+        $renamed = $c->put("/publication-searches/{$search->id}", ['name' => 'Ana Ribeiro Prado Lima', 'oabNumber' => '12345'] + self::searchBody($user->id));
+        $renamed->assertOk();
+        $this->assertGreaterThan(47, Carbon::now()->diffInHours(Carbon::parse($renamed->json('activeFrom')), false));
     }
 
     public function test_plano_sem_nomes_de_publicacao_responde_402(): void
