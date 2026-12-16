@@ -136,13 +136,30 @@ class DashboardCompare
         fwrite($fh, "\xEF\xBB\xBF");
         fputcsv($fh, array_column($columns, 'header'), ';', '"', '');
         foreach ($lines as $l) {
-            fputcsv($fh, array_map(static fn ($c) => is_float($l[$c['key']]) ? str_replace('.', ',', (string) $l[$c['key']]) : (string) ($l[$c['key']] ?? ''), $columns), ';', '"', '');
+            fputcsv($fh, array_map(static fn ($c) => self::csvCell($l[$c['key']] ?? null), $columns), ';', '"', '');
         }
         rewind($fh);
         $buf = (string) stream_get_contents($fh);
         fclose($fh);
 
         return ['buf' => $buf, 'name' => "$name.csv"];
+    }
+
+    /**
+     * Célula do CSV: número com vírgula decimal; texto (o nome do responsável) com fórmula neutralizada, como nas demais
+     * exportações (`SuperadminUtil::csvCell`): "=1+1" vira "'=1+1". Número negativo continua número.
+     */
+    private static function csvCell(mixed $v): string
+    {
+        if ($v === null) {
+            return '';
+        }
+        if (is_int($v) || is_float($v)) {
+            return str_replace('.', ',', (string) $v);
+        }
+        $s = (string) $v;
+
+        return preg_match('/^[=+\-@\t\r\n]/', $s) && ! preg_match('/^[+-]?\d[\d.,]*$/D', $s) ? "'".$s : $s;
     }
 
     /** Variação % do período sobre o anterior; sem base (anterior zero e atual maior), null. */

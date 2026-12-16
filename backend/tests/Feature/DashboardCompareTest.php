@@ -9,6 +9,7 @@ use App\Models\Movement;
 use App\Models\Team;
 use App\Models\TeamMember;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB as Database;
 use Tests\TestCase;
 
 /** Painel comparativo: período livre × anterior, variação, corte por responsável e equipe, permissões e exportação. */
@@ -83,6 +84,13 @@ class DashboardCompareTest extends TestCase
         $lines = explode("\n", trim(substr($csv->getContent(), 3)));
         $this->assertStringStartsWith('Responsável;"Atividades concluídas (atual)"', $lines[0]);
         $this->assertStringStartsWith('Total;2;0;;', $lines[1]);
+        // Nome que parece fórmula sai neutralizado; variação negativa continua número.
+        Database::connection('admin')->table('User')->where('id', $t['user']->id)->update(['name' => '=1+1']);
+        $this->done($t, $t['user']->id, '2026-10-25');
+        $this->done($t, $t['user']->id, '2026-10-26');
+        $this->done($t, $t['user']->id, '2026-10-27');
+        $csv = (string) $t['client']->get('/dashboards/compare/export?format=csv&from=2026-11-01&to=2026-11-10')->getContent();
+        $this->assertStringContainsString("\n'=1+1;2;3;-33,3;", $csv);
         $xlsx = $t['client']->get('/dashboards/compare/export?format=xlsx&from=2026-11-01&to=2026-11-10')->assertOk();
         $this->assertStringContainsString('spreadsheetml', $xlsx->headers->get('Content-Type'));
         $this->assertStringContainsString('comparativo-2026-11-01-a-2026-11-10.xlsx', (string) $xlsx->headers->get('Content-Disposition'));
