@@ -24,7 +24,7 @@ import {
 import { Button } from '@orvya/ui/shadcn/button';
 import { cn } from '@orvya/ui/lib/utils';
 import { useFieldControl } from './fieldContext';
-import { useOverlayFocus } from './overlays';
+import { isLaterLayer, useOverlayFocus } from './overlays';
 
 export interface PopoverProps {
   anchor: RefObject<HTMLElement | null>;
@@ -54,18 +54,6 @@ const tabbables = (root: Element) =>
   Array.from(root.querySelectorAll<HTMLElement>(TABBABLE)).filter(
     (el) => el.tabIndex >= 0 && !el.closest('[hidden], [inert], [aria-hidden="true"]'),
   );
-
-/** Camadas flutuantes (popovers e menus do Radix) abertas depois de `element`, como um Autocomplete dentro deste popover. */
-function isLaterLayer(element: HTMLElement, target: Node) {
-  const other = (target instanceof Element ? target : target.parentElement)?.closest(
-    '[data-popover], [data-radix-popper-content-wrapper]',
-  );
-  return (
-    !!other &&
-    !other.contains(element) &&
-    !!(element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING)
-  );
-}
 
 /** Devolve o foco ao controle da âncora (campo ou botão) depois de fechar por Escape. */
 function focusAnchor(anchor: HTMLElement | null) {

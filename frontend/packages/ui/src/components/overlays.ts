@@ -63,6 +63,18 @@ export function restoreFocus(trigger: HTMLElement | null) {
   if (trigger?.isConnected && (!top || top.contains(trigger))) trigger.focus({ preventScroll: true });
 }
 
+/** Camadas flutuantes (popovers e menus do Radix) abertas depois de `element`, como um Autocomplete dentro deste popover. */
+export function isLaterLayer(element: HTMLElement, target: Node) {
+  const other = (target instanceof Element ? target : target.parentElement)?.closest(
+    '[data-popover], [data-radix-popper-content-wrapper]',
+  );
+  return (
+    !!other &&
+    !other.contains(element) &&
+    !!(element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING)
+  );
+}
+
 /**
  * Ciclo único de foco e scroll para camadas que não são diálogos do Radix (navegação móvel, CLI expandida,
  * popovers com `trapFocus`). O `Modal` usa o FocusScope do Radix e só compartilha os auxiliares acima.
@@ -141,8 +153,12 @@ export function useOverlayFocus({
         }
       }
     };
+    // O foco numa camada aberta depois desta (a lista de um Select, um menu ou um Autocomplete dentro do painel, que o
+    // Radix monta num portal fora dele) não é foco "fora": puxá-lo de volta fechava a lista no mesmo instante
+    // (16/12/2026, listas do painel de filtros dos Processos que não abriam).
     const containFocus = (event: FocusEvent) => {
-      if (isTopOverlay(layer.current) && element && !element.contains(event.target as Node))
+      const target = event.target as Node;
+      if (isTopOverlay(layer.current) && element && !element.contains(target) && !isLaterLayer(element, target))
         focusInitial(element);
     };
     document.addEventListener('focusin', containFocus);
