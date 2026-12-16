@@ -90,6 +90,10 @@ class MessagesTest extends TestCase
         $this->assertSame([$row->id], array_column($t['client']->get("/messages?contactId={$c->id}")->json(), 'id'));
         $this->assertSame([$row->id], array_column($t['client']->get("/messages?matterId={$m->id}")->json(), 'id'));
         $this->assertSame($m->title, $t['client']->get("/messages?contactId={$c->id}")->json('0.matter.title'));
+        $this->assertSame('QUEUED', $t['client']->get("/messages?contactId={$c->id}")->json('0.status'));
+        // Registro de envio já apagado pela retenção: a situação final se perdeu, e a mensagem não volta a "Na fila".
+        OutboundMessage::admin()->where('id', $out->id)->delete();
+        $this->assertSame('UNKNOWN', $t['client']->get("/messages?contactId={$c->id}")->json('0.status'));
         $t['client']->get('/messages')->assertStatus(422);
     }
 

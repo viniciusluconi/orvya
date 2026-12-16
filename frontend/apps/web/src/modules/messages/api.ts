@@ -20,7 +20,8 @@ export interface ContactMessage {
   body: string;
   createdAt: string;
   /** E-mail: situação do envio. WhatsApp: OPENED (conversa aberta pelo Orvya). */
-  status: 'QUEUED' | 'SENDING' | 'SENT' | 'FAILED' | 'CANCELED' | 'BOUNCED' | 'OPENED';
+  /** `UNKNOWN`: o registro de envio já saiu pela retenção; a aba mostra "Sem situação". */
+  status: 'QUEUED' | 'SENDING' | 'SENT' | 'FAILED' | 'CANCELED' | 'BOUNCED' | 'OPENED' | 'UNKNOWN';
   sentAt: string | null;
   sentBy: { id: string; name: string | null };
   contact: { id: string; name: string | null };
@@ -72,6 +73,7 @@ export const MESSAGE_STATUS: Record<
   CANCELED: { label: 'Não enviado', tone: 'neutral' },
   BOUNCED: { label: 'Voltou', tone: 'danger' },
   OPENED: { label: 'Conversa aberta', tone: 'success' },
+  UNKNOWN: { label: 'Sem situação', tone: 'neutral' },
 };
 
 export const CHANNEL_LABEL: Record<MessageChannel, string> = { EMAIL: 'E-mail', WHATSAPP: 'WhatsApp' };

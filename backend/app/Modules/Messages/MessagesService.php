@@ -298,7 +298,8 @@ class MessagesService
                 'subject' => $r->subject,
                 'body' => $r->body,
                 'createdAt' => $r->createdAt?->toIso8601String(),
-                'status' => $r->channel === 'WHATSAPP' ? 'OPENED' : ($out->status ?? 'QUEUED'),
+                // Registro de envio apagado pela retenção (enviado, cancelado ou falhou há muito): a situação final se perdeu.
+                'status' => $r->channel === 'WHATSAPP' ? 'OPENED' : ($out->status ?? ($r->outboundMessageId ? 'UNKNOWN' : 'QUEUED')),
                 'sentAt' => $out?->sentAt?->toIso8601String(),
                 'sentBy' => ['id' => $r->sentById, 'name' => $users[$r->sentById] ?? null],
                 'contact' => ['id' => $r->contactId, 'name' => $contacts[$r->contactId] ?? null],
