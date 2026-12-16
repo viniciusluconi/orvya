@@ -1,15 +1,10 @@
 import { Badge, Tooltip } from '@orvya/ui';
-import { tagColorVar, type TagRef } from './api';
+import { cn } from '@orvya/ui/lib/utils';
+import { tagDotClass, type TagRef } from './api';
 
 /** Bolinha da cor da etiqueta (decorativa: o nome vem ao lado). */
 export function TagDot({ color }: { color: string }) {
-  return (
-    <span
-      className="inline-block size-2 shrink-0 rounded-full"
-      style={{ background: tagColorVar(color) }}
-      aria-hidden
-    />
-  );
+  return <span className={cn('inline-block size-2 shrink-0 rounded-full', tagDotClass(color))} aria-hidden />;
 }
 
 /** Uma etiqueta: selo neutro com a bolinha da cor. */

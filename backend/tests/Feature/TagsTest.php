@@ -126,4 +126,17 @@ class TagsTest extends TestCase
         $this->assertSame(0, $seen);
         $this->assertSame('Do escritório A', Tag::admin()->find($tagA)->name);
     }
+
+    public function test_mesclar_contatos_une_as_etiquetas(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $vip = $this->tag($t, 'VIP');
+        $ind = $this->tag($t, 'Indicação', 'green');
+        $keep = $this->contact($t);
+        $other = $this->contact($t);
+        $t['client']->put('/tags/assign', ['entity' => 'CONTACT', 'id' => $keep->id, 'tagIds' => [$vip]])->assertStatus(200);
+        $t['client']->put('/tags/assign', ['entity' => 'CONTACT', 'id' => $other->id, 'tagIds' => [$ind, $vip]])->assertStatus(200);
+        $t['client']->post('/contacts/merge', ['keepId' => $keep->id, 'mergeIds' => [$other->id]])->assertStatus(200);
+        $this->assertSame([$vip, $ind], Contact::admin()->find($keep->id)->tagIds);
+    }
 }

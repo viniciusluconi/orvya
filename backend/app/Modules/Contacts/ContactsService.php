@@ -32,6 +32,7 @@ use App\Models\ProviderCharge;
 use App\Models\ProviderCustomerLink;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Tags\Schemas as TagSchemas;
 use App\Modules\Tags\TagsService;
 use Illuminate\Support\Carbon;
 use Normalizer;
@@ -336,6 +337,8 @@ class ContactsService
         $data['phones'] = self::uniq($collect('phones'), static fn ($p) => Validators::onlyDigits($p['number'] ?? ''));
         $data['emails'] = self::uniq($collect('emails'), static fn ($e) => mb_strtolower((string) ($e['address'] ?? '')));
         $data['websites'] = self::uniq($collect('websites'), static fn ($w) => mb_strtolower((string) ($w['url'] ?? '')));
+        // Etiquetas: as de todos os contatos mesclados, até o limite por registro.
+        $data['tagIds'] = array_slice(array_values(array_unique($collect('tagIds'))), 0, TagSchemas::MAX_PER_RECORD);
         $data['addresses'] = self::uniq($collect('addresses'), static fn ($a) => mb_strtolower(Validators::onlyDigits($a['zipCode'] ?? '').'|'.($a['number'] ?? '').'|'.($a['street'] ?? '')));
 
         $tenantId = Ctx::tenantId();

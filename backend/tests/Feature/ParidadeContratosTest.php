@@ -38,6 +38,13 @@ class ParidadeContratosTest extends TestCase
      */
     private const REMOVED_STRICT_FIELDS = ['searchApiSourceUpdateSchema' => ['apiKey']];
 
+    /**
+     * Campos novos do PHP, que o zod original não conhecia: o filtro por etiquetas das listas (Fase 1 do CRM, 12/2026),
+     * que vem vazio por padrão. Saem só do resultado do PHP, e só quando o zod não devolve o campo; o restante segue
+     * comparado.
+     */
+    private const ADDED_FIELDS = ['contactsQuery' => ['tagIds'], 'matterFiltersSchema' => ['tagIds'], 'matterSearchSchema' => ['tagIds'], 'consultationListQuerySchema' => ['tagIds']];
+
     public function test_schemas_php_respondem_como_o_zod_original(): void
     {
         // A fixture é decodificada como a API decodifica o corpo: `{}` e `[]` distintos (REV-016).
@@ -55,7 +62,7 @@ class ParidadeContratosTest extends TestCase
             if ($case === null) {
                 continue;
             }
-            $actual = self::runCase($case);
+            $actual = self::withoutAddedFields(self::runCase($case), $case);
             $diverges = self::key($case['expected'] instanceof \stdClass ? [] : $case['expected'], null) !== self::key($actual, $case['expected']);
             $id = $case['id'];
             if ($diverges && ! isset($accepted[$id])) {
@@ -117,6 +124,22 @@ class ParidadeContratosTest extends TestCase
         $case['expected'] = $expected;
 
         return $case;
+    }
+
+    /** @param array<string, mixed> $actual @return array<string, mixed> */
+    private static function withoutAddedFields(array $actual, array $case): array
+    {
+        $expected = $case['expected'];
+        if (($actual['success'] ?? null) !== true || ! is_array($actual['data'] ?? null) || ! is_array($expected) || ! is_array($expected['data'] ?? null)) {
+            return $actual;
+        }
+        foreach (self::ADDED_FIELDS[$case['ts']] ?? [] as $field) {
+            if (! array_key_exists($field, $expected['data'])) {
+                unset($actual['data'][$field]);
+            }
+        }
+
+        return $actual;
     }
 
     /** @return array<string, mixed> */

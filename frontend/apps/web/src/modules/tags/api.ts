@@ -31,9 +31,23 @@ export interface Tag extends TagRef {
   usage: Record<TagEntity, number>;
 }
 
-/** Cor da bolinha: a paleta do Tailwind, a mesma nos dois temas. */
-export const tagColorVar = (color: string) =>
-  `var(--color-${color === 'gray' ? 'slate' : TAG_COLORS.some((c) => c.value === color) ? color : 'slate'}-500)`;
+/**
+ * Cor da bolinha: classes fixas da paleta do Tailwind (a mesma nos dois temas). Ficam escritas por extenso para o
+ * Tailwind gerá-las; uma cor desconhecida cai no cinza.
+ */
+const TAG_DOT_CLASS: Record<TagColor, string> = {
+  gray: 'bg-slate-500',
+  red: 'bg-red-500',
+  orange: 'bg-orange-500',
+  amber: 'bg-amber-500',
+  green: 'bg-green-500',
+  teal: 'bg-teal-500',
+  blue: 'bg-blue-500',
+  indigo: 'bg-indigo-500',
+  purple: 'bg-purple-500',
+  pink: 'bg-pink-500',
+};
+export const tagDotClass = (color: string) => TAG_DOT_CLASS[color as TagColor] ?? TAG_DOT_CLASS.gray;
 
 export const tagsKey = ['tags'] as const;
 export function useTags(enabled = true) {
