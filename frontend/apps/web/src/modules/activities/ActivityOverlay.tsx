@@ -99,12 +99,15 @@ export default function ActivityOverlayHost() {
   });
   const id = new URLSearchParams(loc.search).get('activity');
   const close = () => {
-    // O X do painel no modo prazo sai do modo e volta para onde a fila começou.
+    // O X do painel no modo prazo sai do modo e volta para onde a fila começou. Atividade de fora da fila (a pessoa
+    // saiu dela pelo Voltar do navegador) fecha no lugar, e a fila esquecida termina.
     const current = deadlineRun.get();
     if (current) {
       deadlineRun.set(null);
-      navigate(current.returnTo, { replace: true });
-      return;
+      if (current.items.some((item) => item.id === id)) {
+        navigate(current.returnTo, { replace: true });
+        return;
+      }
     }
     const p = new URLSearchParams(loc.search);
     p.delete('activity');

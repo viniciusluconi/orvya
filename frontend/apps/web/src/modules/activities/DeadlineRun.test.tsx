@@ -68,6 +68,7 @@ function renderAt(path: string) {
   vi.spyOn(api, 'get').mockImplementation((async (url: string) => {
     if (url === '/activities/a1') return detail('a1', 'Contestação');
     if (url === '/activities/a2') return detail('a2', 'Réplica');
+    if (url === '/activities/a9') return detail('a9', 'Avulsa');
     if (url.startsWith('/lookups/') || url.includes('/notes')) return [];
     return { items: [], total: 0, nextCursor: null };
   }) as typeof api.get);
@@ -158,6 +159,17 @@ it('o X do painel sai do modo e volta para onde a fila começou', async () => {
   await screen.findByText('Prazo 1 de 2 · Atrasados');
   fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
   await waitFor(() => expect(where()).toBe('/app/workspace'));
+  expect(deadlineRun.get()).toBeNull();
+});
+
+it('atividade de fora da fila fecha no lugar e encerra a fila esquecida', async () => {
+  // A pessoa saiu da fila pelo Voltar do navegador e abriu outra atividade em outra página.
+  deadlineRun.set(RUN);
+  renderAt('/app/contacts/c1?activity=a9');
+  await screen.findByText('Avulsa', { selector: '.activity-title' });
+  expect(screen.queryByText(/Prazo \d+ de/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+  await waitFor(() => expect(where()).toBe('/app/contacts/c1'));
   expect(deadlineRun.get()).toBeNull();
 });
 

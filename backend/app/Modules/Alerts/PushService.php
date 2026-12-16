@@ -51,10 +51,11 @@ class PushService
     /**
      * Enfileira o push dos avisos `$alertIds` de `$userId`. Dentro de transação, o job só entra na fila depois do commit
      * (sem ele, não há aviso para enviar). `$scope` diz o que reconferir no envio: `prefKey` (preferência que desliga o
-     * aviso), `matterId` (processo) e `activityId` (atividade). Falha aqui não desfaz o aviso: o push é melhor esforço.
+     * aviso), `matterId` (processo), `activityId` (atividade), `documentId` (documento) e `consultationId` (atendimento).
+     * Falha aqui não desfaz o aviso: o push é melhor esforço.
      *
      * @param  list<string>  $alertIds
-     * @param  array{prefKey?: ?string, matterId?: ?string, activityId?: ?string}  $scope
+     * @param  array{prefKey?: ?string, matterId?: ?string, activityId?: ?string, documentId?: ?string, consultationId?: ?string}  $scope
      */
     public function queue(string $tenantId, string $userId, array $alertIds, array $scope = []): void
     {
@@ -70,6 +71,8 @@ class PushService
             'prefKey' => $scope['prefKey'] ?? null,
             'matterId' => $scope['matterId'] ?? null,
             'activityId' => $scope['activityId'] ?? null,
+            'documentId' => $scope['documentId'] ?? null,
+            'consultationId' => $scope['consultationId'] ?? null,
         ], static fn ($v) => $v !== null && $v !== '');
         Database::connection('admin')->afterCommit(function () use ($userId, $data) {
             try {
@@ -140,7 +143,7 @@ class PushService
      * Job `push.alert.send`. Envia só o aviso que ainda existe e não foi lido, para vínculo ativo com acesso ao registro e
      * com a preferência ligada na área de notificações e no celular.
      *
-     * @param  array{tenantId: string, userId: string, alertIds: list<string>, prefKey?: string, matterId?: string, activityId?: string}  $data
+     * @param  array{tenantId: string, userId: string, alertIds: list<string>, prefKey?: string, matterId?: string, activityId?: string, documentId?: string, consultationId?: string}  $data
      * @return array{sent: int, removed: int}
      */
     public function sendJob(array $data): array
@@ -175,8 +178,10 @@ class PushService
             }
             $matterId = $alert->movementMatterId ?? ($data['matterId'] ?? null);
             $activityId = $data['activityId'] ?? null;
-            $key = ($matterId ?? '').'|'.($activityId ?? '');
-            $access[$key] ??= MailService::recipientHasAccess($tenantId, $userId, $matterId, $activityId);
+            $documentId = $data['documentId'] ?? null;
+            $consultationId = $data['consultationId'] ?? null;
+            $key = implode('|', [$matterId ?? '', $activityId ?? '', $documentId ?? '', $consultationId ?? '']);
+            $access[$key] ??= MailService::recipientHasAccess($tenantId, $userId, $matterId, $activityId, documentId: $documentId, consultationId: $consultationId);
             if (! $access[$key]) {
                 continue;
             }
