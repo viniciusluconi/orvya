@@ -128,6 +128,16 @@ class CaptainContactInsightsTest extends TestCase
         $this->assertNotContains('Tarefa do segredo', array_column($r->json('pending'), 'title'));
     }
 
+    public function test_evento_de_dia_inteiro_vai_ao_modelo_sem_hora(): void
+    {
+        [$t, $client, $matters] = $this->scenario();
+        Activity::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'EVENT', 'title' => 'Reunião anual', 'status' => 'OPEN', 'allDay' => true, 'startAt' => Carbon::parse('2027-01-20 03:00:00'), 'dueDate' => '2027-01-20', 'matterId' => $matters['open']->id, 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $this->answer();
+        $t['client']->post("/captain/tasks/contacts/{$client->id}")->assertOk();
+        $prompt = end($this->llm->calls)['messages'][0]['content'];
+        $this->assertMatchesRegularExpression('/Reunião anual; 20\/01\/2027 \(dia inteiro\)/u', $prompt);
+    }
+
     public function test_cada_um_ve_o_seu_sem_processo_restrito_nem_financeiro_e_isolamento(): void
     {
         [$t, $client, $matters] = $this->scenario();

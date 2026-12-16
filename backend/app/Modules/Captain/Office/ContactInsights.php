@@ -223,7 +223,7 @@ class ContactInsights
             $activities = Activity::query()->where(ActivityUtils::visibleActivityWhere($member))->whereNull('deletedAt')->where('status', 'OPEN')
                 ->where(static fn ($q) => $q->whereIn('matterId', $matterIds)->orWhereIn('consultationId', $consultationIds))
                 ->where($notSecret('matterId'))->where($notSecret('restrictedMatterId'))
-                ->orderByRaw('coalesce("dueDate", "startAt"::date) asc nulls last')->limit(self::MAX_ACTIVITIES)->get(['id', 'type', 'title', 'dueDate', 'startAt', 'matterId', 'consultationId']);
+                ->orderByRaw('coalesce("dueDate", "startAt"::date) asc nulls last')->limit(self::MAX_ACTIVITIES)->get(['id', 'type', 'title', 'dueDate', 'startAt', 'endAt', 'allDay', 'matterId', 'consultationId']);
             $today = ActivityUtils::spToday();
             if ($activities->isNotEmpty()) {
                 $lines[] = '<atividades_em_aberto>';
