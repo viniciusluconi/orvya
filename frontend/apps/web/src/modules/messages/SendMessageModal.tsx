@@ -47,6 +47,8 @@ export function SendMessageModal({
   const [channel, setChannel] = useState<MessageChannel>('EMAIL');
   const [to, setTo] = useState('');
   const [matterId, setMatterId] = useState(fixedMatter ?? '');
+  const currentMatter = useRef(matterId);
+  currentMatter.current = matterId;
   const [templateId, setTemplateId] = useState('');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
@@ -68,26 +70,26 @@ export function SendMessageModal({
   }, [data, channel]);
 
   const applyTemplate = useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id, matter }: { id: string; matter: string; replace?: boolean }) => {
       const t = templates.data?.find((x) => x.id === id);
       if (!t) return null;
       const forContact = contactId;
       const r = await api.post<{ subject: string | null; body: string }>('/messages/render', {
         contactId: forContact,
-        matterId: matterId || null,
+        matterId: matter || null,
         subject: t.subject,
         body: t.body,
       });
       return { ...r, forContact };
     },
-    onSuccess: (r, id) => {
-      // Resposta de um contato que já foi trocado: descarta.
-      if (!r || r.forContact !== currentContact.current) return;
+    onSuccess: (r, { id, matter, replace }) => {
+      // Resposta de um contato ou processo que já foi trocado: descarta.
+      if (!r || r.forContact !== currentContact.current || matter !== currentMatter.current) return;
       if (r.subject) setSubject(r.subject);
-      // Resposta rápida entra no fim do texto; o modelo troca o texto todo.
+      // Resposta rápida entra no fim do texto; o modelo (ou o mesmo modelo para outro processo) troca o texto todo.
       const t = templates.data?.find((x) => x.id === id);
       setBody((current) =>
-        t?.kind === 'QUICK' && current.trim() ? `${current.trimEnd()}\n\n${r.body}` : r.body,
+        !replace && t?.kind === 'QUICK' && current.trim() ? `${current.trimEnd()}\n\n${r.body}` : r.body,
       );
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -172,7 +174,7 @@ export function SendMessageModal({
           confirmLabel={channel === 'EMAIL' ? 'Enviar e-mail' : 'Abrir no WhatsApp'}
           onConfirm={submit}
           loading={send.isPending}
-          disabled={!!noAddress || !!blockedAll}
+          disabled={!!noAddress || !!blockedAll || applyTemplate.isPending}
         />
       }
     >
@@ -256,7 +258,12 @@ export function SendMessageModal({
             <Select
               id="msg-matter"
               value={matterId}
-              onChange={(e) => setMatterId(e.target.value)}
+              onChange={(e) => {
+                setMatterId(e.target.value);
+                // O modelo já trouxe os dados do processo anterior (ou nenhum): refaz o texto com o processo escolhido.
+                if (templateId)
+                  applyTemplate.mutate({ id: templateId, matter: e.target.value, replace: true });
+              }}
               placeholder="Nenhum"
               options={(data?.matters ?? []).map((m) => ({
                 value: m.id,
@@ -273,7 +280,7 @@ export function SendMessageModal({
               disabled={applyTemplate.isPending || !contactId}
               onChange={(e) => {
                 setTemplateId(e.target.value);
-                if (e.target.value) applyTemplate.mutate(e.target.value);
+                if (e.target.value) applyTemplate.mutate({ id: e.target.value, matter: matterId });
               }}
               placeholder="Nenhum"
               options={(templates.data ?? []).map((t) => ({

@@ -84,6 +84,14 @@ it('envia e-mail com modelo preenchido e só para endereço que recebe', async (
   );
   expect((within(dialog).getByLabelText(/Mensagem/) as HTMLTextAreaElement).value).toBe('Bem-vinda, Ana.');
   fireEvent.change(within(dialog).getByLabelText('Processo'), { target: { value: 'm1' } });
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/messages/render', expect.objectContaining({ matterId: 'm1' })),
+  );
+  await waitFor(() =>
+    expect(
+      (within(dialog).getByRole('button', { name: 'Enviar e-mail' }) as HTMLButtonElement).disabled,
+    ).toBe(false),
+  );
 
   fireEvent.click(within(dialog).getByRole('button', { name: 'Enviar e-mail' }));
   await waitFor(() =>
@@ -192,4 +200,21 @@ it('no processo, trocar o contato limpa o texto já personalizado pelo modelo', 
   expect((within(dialog).getByLabelText(/Mensagem/) as HTMLTextAreaElement).value).toBe('');
   expect((within(dialog).getByLabelText(/Assunto/) as HTMLInputElement).value).toBe('');
   expect((within(dialog).getByLabelText('Modelo') as HTMLSelectElement).value).toBe('');
+});
+it('trocar o processo refaz o modelo com os dados do processo escolhido', async () => {
+  mockGet();
+  vi.spyOn(api, 'post').mockImplementation(((_path: string, input: { matterId: string | null }) =>
+    Promise.resolve({
+      subject: 'Olá, Ana',
+      body: input.matterId ? 'Seu processo Ana x Banco.' : 'Seu processo .',
+    })) as never);
+  mount(<SendMessageModal contactId="c1" onClose={vi.fn()} />);
+  const dialog = await screen.findByRole('dialog', { name: 'Enviar mensagem' });
+  fireEvent.change(await within(dialog).findByLabelText('Modelo'), { target: { value: 't1' } });
+  const text = () => (within(dialog).getByLabelText(/Mensagem/) as HTMLTextAreaElement).value;
+  await waitFor(() => expect(text()).toBe('Seu processo .'));
+  fireEvent.change(within(dialog).getByLabelText('Processo'), { target: { value: 'm1' } });
+  await waitFor(() => expect(text()).toBe('Seu processo Ana x Banco.'));
+  fireEvent.change(within(dialog).getByLabelText('Processo'), { target: { value: '' } });
+  await waitFor(() => expect(text()).toBe('Seu processo .'));
 });
