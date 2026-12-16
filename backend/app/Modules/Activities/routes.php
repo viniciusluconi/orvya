@@ -17,6 +17,8 @@ Route::get('activities/{id}', [A::class, 'detail']);
 Route::put('activities/{id}', [A::class, 'update']);
 Route::delete('activities/{id}', [A::class, 'remove']);
 Route::post('activities/{id}/restore', [A::class, 'restore']);
+Route::post('activities/{id}/claim', [L::class, 'claim']);
+Route::post('activities/{id}/assign', [L::class, 'assign']);
 Route::post('activities/{id}/complete', [A::class, 'complete']);
 Route::post('activities/{id}/reopen', [A::class, 'reopen']);
 Route::post('activities/{id}/cancel', [A::class, 'cancel']);
@@ -30,6 +32,8 @@ Route::post('activities/{id}/apply-workflow', [A::class, 'applyWorkflow']);
 
 Route::get('task-lists', [L::class, 'list']);
 Route::post('task-lists', [L::class, 'create']);
+Route::post('task-lists/queues', [L::class, 'createQueue']);
+Route::post('task-lists/{id}/distribute', [L::class, 'distribute']);
 Route::patch('task-lists/reorder', [L::class, 'reorder']);
 Route::put('task-lists/{id}', [L::class, 'update']);
 Route::delete('task-lists/{id}', [L::class, 'remove']);

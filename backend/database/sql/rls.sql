@@ -650,6 +650,11 @@ ALTER TABLE "CaptainPublicationTriage" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "CaptainPublicationTriage" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "CaptainPublicationTriage";
 CREATE POLICY tenant_isolation ON "CaptainPublicationTriage" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+-- Insights do cliente pelo Captain (por pessoa).
+ALTER TABLE "CaptainContactInsight" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CaptainContactInsight" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "CaptainContactInsight";
+CREATE POLICY tenant_isolation ON "CaptainContactInsight" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 ALTER TABLE "CaptainScenario" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "CaptainScenario" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "CaptainScenario";

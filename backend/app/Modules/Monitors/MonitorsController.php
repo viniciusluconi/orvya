@@ -58,7 +58,7 @@ class MonitorsController extends Controller
         $body = $this->body(Auth::welcomeOab());
         $this->ensureFlag();
         $started = $this->svc->startWelcomeOab($body);
-        // Depois da busca: a OAB passa a ser acompanhada no DJEN (as publicações chegam a partir de 48 horas).
+        // Depois da busca: a OAB passa a ser acompanhada no DJEN, sem carência, e a primeira captura traz os últimos 15 dias.
         $this->publications->followWelcomeOab((string) $body['oabNumber'], (string) $body['oabUf']);
 
         return $started;

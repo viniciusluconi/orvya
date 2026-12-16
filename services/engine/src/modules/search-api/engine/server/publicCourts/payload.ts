@@ -39,7 +39,7 @@ export const publicProcessSchema = z.object({
         pole: z.enum(['ACTIVE', 'PASSIVE', 'THIRD']),
         role: z.string().max(500).nullable(),
         kind: z.enum(['INDIVIDUAL', 'COMPANY']).nullable(),
-        document: z.null(),
+        document: z.string().regex(/^(\d{11}|\d{14})$/).nullable(),
         documentPrefix: z.string().max(14).nullable(),
         lawyers: z
           .array(

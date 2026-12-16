@@ -45,6 +45,8 @@ Route::prefix('captain')->group(function () {
     Route::post('tasks/rewrite', [O::class, 'rewrite']);
     Route::post('tasks/publications/{id}', [O::class, 'publication']);
     Route::post('tasks/matters/{id}', [O::class, 'matter']);
+    Route::post('tasks/contacts/{id}', [O::class, 'contact']);
+    Route::get('contacts/{id}/insights', [O::class, 'contactInsights']);
     // Triagem guardada das publicações (automática ou pelo botão), lida sem gastar resposta.
     Route::get('publications/triage', [O::class, 'triageList']);
     Route::get('publications/{id}/triage', [O::class, 'triage']);

@@ -793,9 +793,12 @@ function FileCard({ proposal: p }: { proposal: FileProposal }) {
         setSaved((s) => ({ ...s, [f.id]: doc.id }));
       }
       const id = last;
-      toast.success(p.files.length > 1 ? 'Arquivos salvos nos documentos.' : 'Arquivo salvo nos documentos.', {
-        action: id ? { label: 'Abrir', onClick: () => navigate(`/app/documents/${id}/edit`) } : undefined,
-      });
+      toast.success(
+        p.files.length > 1 ? 'Arquivos salvos nos documentos.' : 'Arquivo salvo nos documentos.',
+        {
+          action: id ? { label: 'Abrir', onClick: () => navigate(`/app/documents/${id}/edit`) } : undefined,
+        },
+      );
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -834,7 +837,10 @@ function FileCard({ proposal: p }: { proposal: FileProposal }) {
       </ArtifactHeader>
       <ArtifactContent className="flex flex-col gap-1.5 px-3 py-2.5">
         {p.files.map((f) => (
-          <div key={f.id} className="flex min-w-0 items-center gap-2.5 rounded-md border border-border px-2.5 py-2">
+          <div
+            key={f.id}
+            className="flex min-w-0 items-center gap-2.5 rounded-md border border-border px-2.5 py-2"
+          >
             <FileTypeIcon fileName={f.name} />
             <button
               type="button"
