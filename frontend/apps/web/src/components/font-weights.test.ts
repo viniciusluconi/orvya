@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-/** Pesos da Inter na interface (desde 29/11/2026): 400 para o texto regular e a navegação lateral e 500 para destaque. */
+/**
+ * Pesos da Inter na interface, na escala do HubSpot (desde 17/12/2026): 300 (Light) nas descrições de cartão, campo,
+ * vazio, diálogo e gaveta e nos botões só de texto; 400 no texto regular, no menu lateral e nos badges; 500 no título da
+ * página e na aba atual; 600 (Semibold) nos rótulos de campo, nos cabeçalhos de tabela e nos nomes clicáveis das células.
+ * Negrito (700 em diante) e os pesos extremos ficam fora.
+ */
 const sources: Record<string, string> = {
   ...import.meta.glob<string>(['/src/**/*.{ts,tsx,css}', '!/src/**/*.test.{ts,tsx}'], {
     query: '?raw',
@@ -14,10 +19,10 @@ const sources: Record<string, string> = {
 };
 
 const FORBIDDEN = [
-  /(?<![\w-])font-(thin|extralight|light|bold|extrabold|black)(?![\w-])/g,
+  /(?<![\w-])font-(thin|extralight|bold|extrabold|black)(?![\w-])/g,
   /(?<![\w-])font-\[\d+\]/g,
-  /font-weight:\s*(?!400\b|500\b|normal\b|inherit\b)[\w-]+/g,
-  /fontWeight:[^,}]*?(?:\b(?!400\b|500\b)\d{3}\b|['"](?:bold|bolder|lighter)['"])/g,
+  /font-weight:\s*(?!300\b|400\b|500\b|600\b|normal\b|inherit\b)[\w-]+/g,
+  /fontWeight:[^,}]*?(?:\b(?!300\b|400\b|500\b|600\b)\d{3}\b|['"](?:bold|bolder|lighter)['"])/g,
 ];
 
 /**
@@ -46,17 +51,17 @@ function openingTag(text: string, start: number) {
 }
 
 describe('pesos de fonte', () => {
-  it('usa 400 e 500 na interface, e 700 só nos cabeçalhos das listas', () => {
+  it('usa só 300, 400, 500 e 600 na interface, sem negrito (o B do botão Negrito do editor de .docx é a exceção)', () => {
     // As declarações @font-face dizem a faixa de pesos que cada arquivo da fonte atende (ex.: a Light, de 100 a 300), não
-    // um peso usado na tela.
+    // um peso usado na tela. O botão Negrito da barra do editor de .docx (ONLYOFFICE) desenha a letra B em negrito, como
+    // nos editores de texto: o peso é o próprio desenho do comando, não um peso de interface.
     const offenders = Object.entries(sources).flatMap(([file, text]) =>
       text
         .split('\n')
         .flatMap((line, index) =>
           line.includes('@font-face') ||
-          (line.startsWith(':is(.sidebar-nav-item,') && line.endsWith('{ font-weight: 400; }')) ||
-          (line.startsWith(":is([data-slot='table-head'],") &&
-            line.endsWith('font-size: 11px; font-weight: 700; }'))
+          (file.endsWith('/DocxEditor.tsx') &&
+            line.includes('#id-toolbar-btn-bold.orvya-glyph::before { font-weight: 700; }'))
             ? []
             : FORBIDDEN.flatMap((pattern) =>
                 [...line.matchAll(pattern)].map((m) => `${file}:${index + 1} ${m[0]}`),

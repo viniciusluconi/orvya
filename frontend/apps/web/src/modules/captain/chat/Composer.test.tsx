@@ -112,11 +112,14 @@ it('com / lista as habilidades; a que pede um processo abre a busca de processos
   ).toEqual([expect.stringContaining('Resumir processo')]);
   fireEvent.keyDown(box, { key: 'Enter' });
 
-  expect(await screen.findByRole('listbox', { name: 'Itens do Orvya' })).toBeTruthy();
+  const items = await screen.findByRole('listbox', { name: 'Itens do Orvya' });
   await waitFor(() =>
     expect(get).toHaveBeenCalledWith('/captain/chat/mentions', { type: 'matter' }, expect.anything()),
   );
-  expect(screen.getByRole('button', { name: /Processos/ }).getAttribute('aria-pressed')).toBe('true');
+  // Sem a faixa de tipos: a busca já vem restrita a processos e a lista só mostra o grupo deles.
+  const group = await within(items).findByRole('group', { name: 'Processos' });
+  expect(within(group).getByRole('option', { name: /Silva x Banco/ })).toBeTruthy();
+  expect(within(items).getAllByRole('group')).toHaveLength(1);
   expect(box.value).toBe('@');
   expect(screen.getByText('/Resumir processo')).toBeTruthy();
 

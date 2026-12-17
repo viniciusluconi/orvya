@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Tabela "ActivityDocument". Gerado por scripts/tools/generate-models.mjs a partir de schema.prisma; não editar.
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $activityId
  * @property string $documentId
  * @property string $createdById
- * @property \Illuminate\Support\Carbon $createdAt
+ * @property Carbon $createdAt
  */
 class ActivityDocument extends Model
 {

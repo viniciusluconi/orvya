@@ -354,7 +354,8 @@ describe('ODSign › Envelopes', () => {
     expect(within(table).getByText('Para: Vinicius Luconi')).toBeTruthy();
     // Em curso é sempre Reenviar, inclusive na vez do remetente: Assinar levava ao app do ODSign.
     expect(within(table).getAllByRole('button', { name: 'Reenviar' })).toHaveLength(2);
-    for (const label of ['Baixar', 'Copiar', 'Enviar'])
+    // Concluído: Visualizar abre o documento assinado no visualizador do app (o download fica lá dentro).
+    for (const label of ['Visualizar', 'Copiar', 'Enviar'])
       expect(within(table).getByRole('button', { name: label })).toBeTruthy();
     expect(within(table).queryByRole('button', { name: 'Assinar' })).toBeNull();
 
@@ -579,15 +580,20 @@ describe('ODSign › Envelopes', () => {
     fireEvent.click(within(table).getByRole('checkbox', { name: 'Selecionar Assine: Contrato B.pdf' }));
     const bar = await screen.findByRole('region', { name: 'Ações em lote' });
     expect(within(bar).getByText('2 selecionados')).toBeTruthy();
-    fireEvent.click(within(bar).getByRole('button', { name: 'Ações' }));
+    // As cinco primeiras ações ficam em linha na barra; as demais, no "Mais" (sem o menu "Ações").
+    const action = (name: string) => within(bar).getByRole('button', { name }) as HTMLButtonElement;
+    expect(action('Reenviar convites').disabled).toBe(false);
+    expect(action('Enviar rascunhos').disabled).toBe(true);
+    expect(action('Baixar documentos assinados').disabled).toBe(true);
+    expect(action('Anular envelopes').disabled).toBe(false);
+    fireEvent.click(within(bar).getByRole('button', { name: 'Mais' }));
     const item = async (name: string) => screen.findByRole('menuitem', { name });
-    expect((await item('Reenviar convites')).getAttribute('aria-disabled')).not.toBe('true');
-    expect((await item('Enviar rascunhos')).getAttribute('aria-disabled')).toBe('true');
-    expect((await item('Baixar documentos assinados')).getAttribute('aria-disabled')).toBe('true');
     // Excluir em lote deixa de fora os envelopes em curso (anule antes), como o Eliminar em lote do ODSign.
     expect((await item('Excluir envelopes')).getAttribute('aria-disabled')).toBe('true');
     expect((await item('Restaurar envelopes')).getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(await item('Anular envelopes'));
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    fireEvent.click(action('Anular envelopes'));
 
     const dialog = await screen.findByRole('dialog', { name: 'Anular 2 envelopes' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Anular' }));
@@ -716,7 +722,12 @@ describe('ODSign › Detalhes do envelope', () => {
   it('em curso na vez do remetente: Reenviar no lugar de Assinar e nada que abra o envelope no app do ODSign', async () => {
     show(detail({ id: 'e4', subject: 'Assine: Procuração.pdf', waitingFor: 'me', progress: 50 }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Assine: Procuração.pdf' })).toBeTruthy();
-    expect(screen.getByText('Aguardando Ana Prado · 50% concluído')).toBeTruthy();
+    // Quem está na vez é o título do aviso do andamento; o percentual fica ao lado das assinaturas e na barra.
+    expect(screen.getByText('Aguardando Ana Prado')).toBeTruthy();
+    expect(screen.getByText('50%')).toBeTruthy();
+    expect(
+      screen.getByRole('progressbar', { name: 'Andamento das assinaturas' }).getAttribute('aria-valuenow'),
+    ).toBe('50');
     expect(screen.queryByText('É necessário assinar')).toBeNull();
     expect(screen.getByRole('button', { name: 'Reenviar' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Assinar' })).toBeNull();

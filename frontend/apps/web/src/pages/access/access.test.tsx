@@ -118,19 +118,21 @@ function open(entry: string) {
   );
 }
 
+// Os campos obrigatórios das telas de acesso trazem o "*" no rótulo (modelo do Cloudflare, desde 17/12/2026): os rótulos
+// são procurados pelo começo do texto.
 const rejectField = (path: string, message: string) =>
   new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados.', { fieldErrors: [{ path, message }] });
 
 it('entra pelo cartão sem o mural de notícias e mostra a recusa da API junto da senha', async () => {
   open('/login');
-  const email = await screen.findByLabelText('E-mail');
+  const email = await screen.findByLabelText(/^E-mail/);
   expect(screen.queryByText(/Notícias/)).toBeNull();
   expect(await screen.findByRole('link', { name: 'Teste grátis' })).toBeTruthy();
   vi.mocked(api.post).mockRejectedValueOnce(
     new ApiError(401, 'INVALID_CREDENTIALS', 'E-mail ou senha inválidos.'),
   );
   fireEvent.change(email, { target: { value: 'mariana@example.com' } });
-  fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'Senha@2026' } });
+  fireEvent.change(screen.getByLabelText(/^Senha/), { target: { value: 'Senha@2026' } });
   fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
   expect((await screen.findByRole('alert')).textContent).toBe('E-mail ou senha inválidos.');
   fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
@@ -147,8 +149,8 @@ it('cria a conta em etapas e segue para a configuração inicial com a OAB do si
   open('/signup?oab=12345&uf=pr');
   fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
   expect(await screen.findByText('Conte pra gente o seu nome.')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Como você se chama?'), { target: { value: 'Mariana Costa' } });
-  fireEvent.change(screen.getByLabelText('Qual é o seu melhor e-mail?'), {
+  fireEvent.change(screen.getByLabelText(/^Como você se chama\?/), { target: { value: 'Mariana Costa' } });
+  fireEvent.change(screen.getByLabelText(/^Qual é o seu melhor e-mail\?/), {
     target: { value: 'mariana@example.com' },
   });
   fireEvent.change(screen.getByLabelText(/Celular com DDD/), { target: { value: '45999991234' } });
@@ -169,6 +171,9 @@ it('cria a conta em etapas e segue para a configuração inicial com a OAB do si
         password: 'Senha@2026',
         processVolume: 'FROM_51_TO_150',
       },
+      // Sem o Turnstile ligado no Super Admin, o cadastro vai sem o cabeçalho X-Turnstile-Token.
+      undefined,
+      {},
     ],
   ]);
   fireEvent.change(screen.getByLabelText(/Código recebido/), { target: { value: '123456' } });
@@ -185,10 +190,10 @@ it('e-mail com conta leva ao login com o endereço preenchido', async () => {
     rejectField('email', 'Este e-mail já possui cadastro. Entre com sua senha.'),
   );
   open('/signup');
-  fireEvent.change(await screen.findByLabelText('Como você se chama?'), {
+  fireEvent.change(await screen.findByLabelText(/^Como você se chama\?/), {
     target: { value: 'Mariana Costa' },
   });
-  fireEvent.change(screen.getByLabelText('Qual é o seu melhor e-mail?'), {
+  fireEvent.change(screen.getByLabelText(/^Qual é o seu melhor e-mail\?/), {
     target: { value: 'mariana@example.com' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
@@ -197,7 +202,7 @@ it('e-mail com conta leva ao login com o endereço preenchido', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Começar meu teste grátis' }));
   await screen.findByRole('heading', { name: 'Esse e-mail já tem conta no Orvya' });
   fireEvent.click(screen.getByRole('link', { name: 'Entrar com este e-mail' }));
-  expect(((await screen.findByLabelText('E-mail')) as HTMLInputElement).value).toBe('mariana@example.com');
+  expect(((await screen.findByLabelText(/^E-mail/)) as HTMLInputElement).value).toBe('mariana@example.com');
 });
 
 it('celular recusado pela API volta à etapa da identidade com o aviso', async () => {
@@ -205,10 +210,10 @@ it('celular recusado pela API volta à etapa da identidade com o aviso', async (
     rejectField('phone', 'Informe um celular válido com DDD, como (45) 99999-9999.'),
   );
   open('/signup');
-  fireEvent.change(await screen.findByLabelText('Como você se chama?'), {
+  fireEvent.change(await screen.findByLabelText(/^Como você se chama\?/), {
     target: { value: 'Mariana Costa' },
   });
-  fireEvent.change(screen.getByLabelText('Qual é o seu melhor e-mail?'), {
+  fireEvent.change(screen.getByLabelText(/^Qual é o seu melhor e-mail\?/), {
     target: { value: 'mariana@example.com' },
   });
   fireEvent.change(screen.getByLabelText(/Celular com DDD/), { target: { value: '45999991234' } });
@@ -222,10 +227,10 @@ it('celular recusado pela API volta à etapa da identidade com o aviso', async (
 
 it('celular em branco não vai no cadastro e o número digitado torto trava antes do envio', async () => {
   open('/signup');
-  fireEvent.change(await screen.findByLabelText('Como você se chama?'), {
+  fireEvent.change(await screen.findByLabelText(/^Como você se chama\?/), {
     target: { value: 'Mariana Costa' },
   });
-  fireEvent.change(screen.getByLabelText('Qual é o seu melhor e-mail?'), {
+  fireEvent.change(screen.getByLabelText(/^Qual é o seu melhor e-mail\?/), {
     target: { value: 'mariana@example.com' },
   });
   fireEvent.change(screen.getByLabelText(/Celular com DDD/), { target: { value: '45999' } });
@@ -239,12 +244,17 @@ it('celular em branco não vai no cadastro e o número digitado torto trava ante
   fireEvent.change(await screen.findByLabelText(/Crie uma senha/), { target: { value: 'Senha@2026' } });
   fireEvent.click(screen.getByRole('button', { name: 'Começar meu teste grátis' }));
   await screen.findByRole('heading', { name: 'Confirme o seu e-mail' });
-  expect(api.post).toHaveBeenCalledWith('/auth/signup', {
-    name: 'Mariana Costa',
-    email: 'mariana@example.com',
-    password: 'Senha@2026',
-    processVolume: 'UP_TO_50',
-  });
+  expect(api.post).toHaveBeenCalledWith(
+    '/auth/signup',
+    {
+      name: 'Mariana Costa',
+      email: 'mariana@example.com',
+      password: 'Senha@2026',
+      processVolume: 'UP_TO_50',
+    },
+    undefined,
+    {},
+  );
 });
 
 it('cadastro desligado mostra o aviso e o caminho do login', async () => {
@@ -256,7 +266,7 @@ it('cadastro desligado mostra o aviso e o caminho do login', async () => {
 
 it('recupera a senha em três etapas e cria a nova senha pelo link do e-mail', async () => {
   open('/forgot-password');
-  fireEvent.change(await screen.findByLabelText('E-mail'), { target: { value: 'mariana@example.com' } });
+  fireEvent.change(await screen.findByLabelText(/^E-mail/), { target: { value: 'mariana@example.com' } });
   fireEvent.click(screen.getByRole('button', { name: 'Enviar código por e-mail' }));
   await screen.findByRole('heading', { name: 'Digite o código' });
   fireEvent.change(screen.getByLabelText(/Código recebido/), { target: { value: '654321' } });
@@ -267,7 +277,7 @@ it('recupera a senha em três etapas e cria a nova senha pelo link do e-mail', a
   expect(await screen.findByText('As senhas não conferem.')).toBeTruthy();
   fireEvent.change(screen.getByLabelText(/Confirmar senha/), { target: { value: 'nova-senha' } });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar nova senha' }));
-  expect(((await screen.findByLabelText('E-mail')) as HTMLInputElement).value).toBe('mariana@example.com');
+  expect(((await screen.findByLabelText(/^E-mail/)) as HTMLInputElement).value).toBe('mariana@example.com');
   expect(api.post).toHaveBeenCalledWith('/auth/reset-password/code', {
     token: 'r'.repeat(43),
     code: '654321',
@@ -320,8 +330,8 @@ it('configuração inicial: OAB conferida antes da busca, objetivo, convite e o 
   expect(api.put).toHaveBeenCalledWith('/me/signup-goal', { goal: 'PUBLICATIONS' });
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
   await screen.findByRole('heading', { name: 'Traga a sua equipe para o Orvya' });
-  fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'João Pereira' } });
-  fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'joao@example.com' } });
+  fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: 'João Pereira' } });
+  fireEvent.change(screen.getByLabelText(/^E-mail/), { target: { value: 'joao@example.com' } });
   fireEvent.click(screen.getByRole('button', { name: 'Enviar convite' }));
   await screen.findByRole('heading', { name: 'Seu Orvya está pronto para usar' });
   expect(api.post).toHaveBeenCalledWith('/office/members', {

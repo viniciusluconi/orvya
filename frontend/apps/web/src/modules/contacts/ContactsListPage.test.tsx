@@ -102,11 +102,13 @@ it('oferece as ações em lote e preserva contatos que não puderam ser excluíd
   expect(screen.queryByText('Nenhum telefone')).toBeNull();
   expect(screen.queryByText('Nenhum email')).toBeNull();
   expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2);
-  fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
+  // As ações ficam em linha na barra do lote (formato do HubSpot), sem o menu "Ações".
+  const bar = screen.getByRole('region', { name: 'Ações em lote' });
+  expect(within(bar).queryByRole('button', { name: 'Ações' })).toBeNull();
   for (const name of ['Definir como clientes', 'Definir como contatos', 'Excluir selecionados'])
-    expect(screen.getByRole('menuitem', { name })).toBeTruthy();
-  expect(screen.queryByRole('menuitem', { name: 'Exportar selecionados (XLSX)' })).toBeNull();
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Excluir selecionados' }));
+    expect(within(bar).getByRole('button', { name })).toBeTruthy();
+  expect(within(bar).queryByRole('button', { name: 'Exportar selecionados (XLSX)' })).toBeNull();
+  fireEvent.click(within(bar).getByRole('button', { name: 'Excluir selecionados' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Excluir' }));
   await waitFor(() =>
     expect(batch).toHaveBeenCalledWith('/contacts/batch', { ids: ['contact'], action: 'DELETE' }),
@@ -168,8 +170,8 @@ it('mostra as etiquetas, filtra por elas e etiqueta os selecionados em lote', as
   expect(screen.getByText('Etiquetas: Indicação')).toBeTruthy();
 
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar Maria' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Etiquetar' }));
+  const bar = screen.getByRole('region', { name: 'Ações em lote' });
+  fireEvent.click(within(bar).getByRole('button', { name: 'Etiquetar' }));
   const dialog = await screen.findByRole('dialog', { name: 'Etiquetar 1 contato' });
   fireEvent.click(within(dialog).getByRole('checkbox', { name: 'VIP' }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Etiquetar' }));
@@ -184,22 +186,12 @@ it('mostra as etiquetas, filtra por elas e etiqueta os selecionados em lote', as
   client.clear();
 });
 
-it('a seta da linha abre o resumo do contato sem sair da lista', async () => {
+it('a linha não tem mais a seta do resumo: o nome leva à ficha do contato, sem consultar o resumo', async () => {
+  // O resumo expansível da linha saiu na 2.11.0 (listagens no formato do HubSpot).
   const { client } = setup();
   await screen.findByRole('checkbox', { name: 'Selecionar Maria' });
+  expect(screen.queryByRole('button', { name: 'Resumo de Maria' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Maria' }).getAttribute('href')).toBe('/app/contacts/contact/data');
   expect(api.get).not.toHaveBeenCalledWith('/contacts/contact/peek', undefined, expect.anything());
-  const arrow = screen.getByRole('button', { name: 'Resumo de Maria' });
-  fireEvent.click(arrow);
-  expect(arrow.getAttribute('aria-expanded')).toBe('true');
-  await screen.findByText('Nenhum processo.');
-  expect(screen.getByText('Honorários')).toBeTruthy();
-  expect(screen.getByText(/vencido$/)).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Revisão de contrato' }).getAttribute('href')).toBe(
-    '/app/consultations/c1',
-  );
-  expect(screen.getByText('Aguardando o cliente')).toBeTruthy();
-  expect(api.get).toHaveBeenCalledWith('/contacts/contact/peek', undefined, expect.anything());
-  fireEvent.click(arrow);
-  expect(screen.queryByText('Nenhum processo.')).toBeNull();
   client.clear();
 });

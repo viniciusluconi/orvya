@@ -11,6 +11,7 @@ use App\Models\AuditLog;
 use App\Models\Contact;
 use App\Models\MatterParty;
 use App\Models\StakeholderRole;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
@@ -188,8 +189,8 @@ final class PartyDocuments
     /**
      * A parte do processo que corresponde à do tribunal.
      *
-     * @param  \Illuminate\Support\Collection<string, Contact>  $contacts
-     * @param  \Illuminate\Support\Collection<int, MatterParty>  $links
+     * @param  Collection<string, Contact>  $contacts
+     * @param  Collection<int, MatterParty>  $links
      * @param  array{0: 'cpf'|'cnpj', 1: string}|null  $document
      */
     private static function matterContact($contacts, $links, string $key, ?array $document, ?string $pole): ?Contact

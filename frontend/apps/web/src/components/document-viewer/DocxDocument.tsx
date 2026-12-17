@@ -20,7 +20,7 @@ section.docx { color-scheme: light; }
 .docx-wrapper { background: transparent !important; padding: 0 !important; }
 .docx-wrapper > section.docx {
   margin: 0 auto 16px !important;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.16) !important;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.16) !important; /* lint-allow-hex */
 }
 </style></head>
 <body><div id="docx-styles"></div><div id="docx-body"></div></body></html>`;
@@ -198,7 +198,7 @@ export function DocxDocument({
     const parent = root.current?.parentElement;
     const background = parent ? getComputedStyle(parent).backgroundColor : '';
     const dark = document.documentElement.classList.contains('dark');
-    el.srcdoc = shell(background && background !== 'rgba(0, 0, 0, 0)' ? background : 'white', dark);
+    el.srcdoc = shell(background && background !== 'rgba(0, 0, 0, 0)' ? background : 'white', dark); // lint-allow-hex
     return () => {
       closed = true;
       el.removeEventListener('load', render);

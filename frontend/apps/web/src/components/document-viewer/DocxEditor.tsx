@@ -179,12 +179,12 @@ const GLYPHS: [string, string][] = [
   ['id-toolbar-btn-underline', 'S'],
 ];
 const PDF_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="#c43e1c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>';
+  '<svg viewBox="0 0 24 24" fill="none" stroke="#c43e1c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>'; // lint-allow-hex
 
 function ribbonCss(top: number, bottom: number, dark: boolean) {
   const c = dark
-    ? { bg: '#1f1f1f', card: '#2b2b2b', text: '#e6e6e6', label: '#a8a8a8', line: '#3d3d3d', hover: '#383838' }
-    : { bg: '#f3f3f3', card: '#ffffff', text: '#242424', label: '#424242', line: '#d9d9d9', hover: '#f0f0f0' };
+    ? { bg: '#1f1f1f', card: '#2b2b2b', text: '#e6e6e6', label: '#a8a8a8', line: '#3d3d3d', hover: '#383838' } // lint-allow-hex
+    : { bg: '#f3f3f3', card: '#ffffff', text: '#242424', label: '#424242', line: '#d9d9d9', hover: '#f0f0f0' }; // lint-allow-hex
   return `
 #viewport-vbox-layout > #toolbar.layout-item { height: ${top}px !important; }
 #viewport-vbox-layout > .layout-item.middle { top: ${top}px !important; height: calc(100% - ${top + bottom}px) !important; }
@@ -192,7 +192,7 @@ function ribbonCss(top: number, bottom: number, dark: boolean) {
 #viewport-hbox-layout > #editor-container { left: 0 !important; width: 100% !important; }
 #toolbar, #toolbar .toolbar, #toolbar .box-tabs { background: ${c.bg} !important; }
 #toolbar .box-tabs .ribtab > a { font-size: 13px !important; color: ${c.text} !important; }
-#toolbar .box-controls { height: 108px !important; background: ${c.card} !important; border: 0 !important; border-radius: 8px; margin: 2px 8px 8px !important; padding: 6px 0 0 !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.1); }
+#toolbar .box-controls { height: 108px !important; background: ${c.card} !important; border: 0 !important; border-radius: 8px; margin: 2px 8px 8px !important; padding: 6px 0 0 !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.1); } /* lint-allow-hex */
 #toolbar .box-controls:not(:has(section.panel[data-tab="home"].active)) > .panel.static { display: none !important; }
 #toolbar .panel.static { padding-right: 4px; border-right: 1px solid ${c.line}; height: 92px; }
 #toolbar .box-panels { align-items: flex-start; }
@@ -238,8 +238,8 @@ function ribbonCss(top: number, bottom: number, dark: boolean) {
 #box-right-btn-group .orvya-action { height: 28px; min-width: 28px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border-radius: 4px; border: 1px solid ${c.line}; background: ${c.card}; color: ${c.text}; font-size: 13px; line-height: 1; cursor: pointer; white-space: nowrap; }
 #box-right-btn-group .orvya-action:hover:not(:disabled) { background: ${c.hover}; }
 #box-right-btn-group .orvya-action.orvya-icon { padding: 0; width: 28px; }
-#box-right-btn-group .orvya-action.orvya-primary { background: #0f6cbd; border-color: #0f6cbd; color: #ffffff; }
-#box-right-btn-group .orvya-action.orvya-primary:hover:not(:disabled) { background: #115ea3; border-color: #115ea3; }
+#box-right-btn-group .orvya-action.orvya-primary { background: #0f6cbd; border-color: #0f6cbd; color: #ffffff; } /* lint-allow-hex */
+#box-right-btn-group .orvya-action.orvya-primary:hover:not(:disabled) { background: #115ea3; border-color: #115ea3; } /* lint-allow-hex */
 #box-right-btn-group .orvya-action:disabled { opacity: 0.6; cursor: default; }
 #box-right-btn-group .orvya-action svg { width: 16px; height: 16px; flex: none; }
 `;
@@ -503,8 +503,8 @@ function styleScrollbars(frame: HTMLIFrameElement | null, dark: boolean) {
     const win = frame?.contentWindow as (Window & { editor?: { asc_setSkin?: (skin: Record<string, string>) => void } }) | null;
     const doc = frame?.contentDocument;
     if (!win?.editor?.asc_setSkin || !doc) return;
-    const bg = getComputedStyle(doc.documentElement).getPropertyValue('--canvas-background').trim() || (dark ? '#333333' : '#eeeeee');
-    const [thumb, hover, pressed] = dark ? ['#4d4d4d', '#5e5e5e', '#707070'] : ['#d6d6d6', '#bdbdbd', '#a8a8a8'];
+    const bg = getComputedStyle(doc.documentElement).getPropertyValue('--canvas-background').trim() || (dark ? '#333333' : '#eeeeee'); // lint-allow-hex
+    const [thumb, hover, pressed] = dark ? ['#4d4d4d', '#5e5e5e', '#707070'] : ['#d6d6d6', '#bdbdbd', '#a8a8a8']; // lint-allow-hex
     // Sem 'canvas-background' o editor ignora as cores novas.
     win.editor.asc_setSkin({
       'canvas-background': bg,

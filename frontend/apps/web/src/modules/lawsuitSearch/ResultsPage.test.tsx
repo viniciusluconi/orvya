@@ -200,8 +200,10 @@ it.each(['CNJ', 'OAB_BATCH'])('oferece pausa, retomada e remoção na seleção 
   const choose = async (action: string) => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar search' }));
     const bar = await screen.findByRole('region', { name: 'Ações em lote' });
-    fireEvent.click(within(bar).getByRole('button', { name: 'Ações' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: action }));
+    // A ação fica em linha na barra do lote, sem o menu "Ações".
+    const button = within(bar).getByRole('button', { name: action });
+    await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(button);
   };
   await choose('Pausar buscas');
   await waitFor(() => expect(post).toHaveBeenCalledWith('/lawsuit-monitors/search/pause'));

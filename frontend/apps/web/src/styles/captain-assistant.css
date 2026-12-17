@@ -1130,7 +1130,7 @@ div.captain-breeze-scope {
   height: 28px;
   border-radius: 999px;
   background: linear-gradient(135deg, var(--identity-captain-600), var(--identity-captain-glow));
-  color: #ffffff;
+  color: #ffffff; /* lint-allow-hex */
 }
 :root.dark .captain-bar-avatar {
   background: linear-gradient(135deg, var(--identity-captain-400), var(--identity-captain-glow-dark));

@@ -646,7 +646,7 @@ describe('estruturas de lista e navegação secundária', () => {
     expect(within(region).getByRole('table', { name: 'Fluxo de caixa de 2026' })).toBeTruthy();
   });
 
-  it('o menu secundário marca a seção atual, mostra o grupo e troca pelo clique', () => {
+  it('o menu secundário marca a seção atual, mostra o grupo e troca pelo clique', async () => {
     function View() {
       const [value, setValue] = useState<'office' | 'team' | 'security'>('office');
       return (
@@ -665,27 +665,39 @@ describe('estruturas de lista e navegação secundária', () => {
       );
     }
     render(<View />);
-    const nav = within(screen.getByRole('navigation', { name: 'Seções das configurações' }));
-    const office = nav.getByRole('button', { name: /^Escritório/ });
-    const security = nav.getByRole('button', { name: /^Segurança/ });
+    // Sem barra de abas acima, o título da seção aberta é o botão que abre o menu suspenso das seções (desde 17/12/2026;
+    // antes, uma coluna de navegação à esquerda do conteúdo).
+    const title = screen.getByRole('button', { name: 'Seções das configurações: Escritório' });
+    expect(title.closest('h2')?.textContent).toBe('Escritório');
+    fireEvent.keyDown(title, { key: 'Enter' });
+    // O Radix nomeia o menu pelo botão que o abre (aria-labelledby), que leva o nome das seções e a seção aberta.
+    const menu = within(await screen.findByRole('menu', { name: /^Seções das configurações/ }));
+    const office = menu.getByRole('menuitem', { name: /^Escritório/ });
+    const security = menu.getByRole('menuitem', { name: /^Segurança/ });
     expect(office.getAttribute('aria-current')).toBe('true');
-    // Mesmo item do menu principal (40 px), com o ícone que a seção informa (de volta em 10/12/2026).
+    // O item traz o ícone que a seção informa e o visto de seção aberta, que nos outros fica invisível.
     expect(office.querySelector('[data-symbol="building"]')).not.toBeNull();
-    expect(office.classList.contains('h-10')).toBe(true);
-    expect(office.classList.contains('hover:bg-sidebar-accent')).toBe(true);
-    // A seção atual ganha o fundo do hover pelo aria-current, sem mudar o peso do rótulo.
-    expect(office.classList.contains('aria-[current=true]:bg-sidebar-accent')).toBe(true);
+    expect(office.querySelector('[data-symbol="check"]')!.closest('.app-icon')!.classList.contains('invisible')).toBe(
+      false,
+    );
+    expect(security.querySelector('[data-symbol="check"]')!.closest('.app-icon')!.classList.contains('invisible')).toBe(
+      true,
+    );
+    // A seção atual não muda o peso do rótulo.
     expect(office.classList.contains('font-medium')).toBe(false);
     expect(security.getAttribute('aria-current')).toBeNull();
-    expect(nav.getByText('Acesso')).toBeTruthy();
+    expect(menu.getByText('Acesso')).toBeTruthy();
     // Ao contrário das abas, o menu secundário mantém o contador.
     expect(
-      nav.getByRole('button', { name: /^Equipe/ }).querySelector('[data-slot="tab-count"]')!.textContent,
+      menu.getByRole('menuitem', { name: /^Equipe/ }).querySelector('[data-slot="tab-count"]')!.textContent,
     ).toBe('4');
     fireEvent.click(security);
-    expect(security.getAttribute('aria-current')).toBe('true');
-    expect(office.getAttribute('aria-current')).toBeNull();
-    expect(security.classList.contains('font-medium')).toBe(false);
+    const reopened = screen.getByRole('button', { name: 'Seções das configurações: Segurança' });
+    expect(reopened.closest('h2')?.textContent).toBe('Segurança');
     expect(screen.getByText('Conteúdo de security')).toBeTruthy();
+    fireEvent.keyDown(reopened, { key: 'Enter' });
+    const again = within(await screen.findByRole('menu', { name: /^Seções das configurações/ }));
+    expect(again.getByRole('menuitem', { name: /^Segurança/ }).getAttribute('aria-current')).toBe('true');
+    expect(again.getByRole('menuitem', { name: /^Escritório/ }).getAttribute('aria-current')).toBeNull();
   });
 });

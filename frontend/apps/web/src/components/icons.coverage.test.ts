@@ -237,7 +237,9 @@ describe('catálogo de ícones do app', () => {
         expect(viewBox).toBe('0 128 1536 1536');
         expect(stroke).toBe(false);
       } else if (name === 'captain') {
-        expect(viewBox).toBe('0 0 556 556');
+        // A grade 556 × 556 do glifo do Chatwoot cresceu para caber o brilho (duas estrelas no canto superior direito,
+        // desde 17/12/2026): a mesma moldura de CAPTAIN_VIEWBOX em modules/captain/icons.tsx.
+        expect(viewBox).toBe('0 -84 640 640');
         expect(stroke).toBe(false);
       } else {
         expect(viewBox, name).toBe('1 1 22 22');

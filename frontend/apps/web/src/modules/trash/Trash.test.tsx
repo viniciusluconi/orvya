@@ -63,7 +63,9 @@ it('lixeira lista por tipo e restaura', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Restaurar Ação de cobrança' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/trash/MATTER/m1/restore'));
   expect(await screen.findByText(/Vincule de novo ao tribunal/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('tab', { name: 'Contatos' }));
+  // O tipo de registro fica numa lista suspensa (antes, abas).
+  fireEvent.click(screen.getByRole('button', { name: 'Tipo de registro: Processos' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Contatos' }));
   await waitFor(() => expect(get).toHaveBeenCalledWith('/trash', { type: 'CONTACT' }, expect.anything()));
   expect(await screen.findByText('Nada na lixeira.')).toBeTruthy();
 });

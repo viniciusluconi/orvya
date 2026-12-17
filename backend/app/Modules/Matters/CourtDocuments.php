@@ -99,7 +99,6 @@ final class CourtDocuments
     }
 
     /**
-     * @param  mixed  $items
      * @return list<array{id: string, name: string, type: ?string}>
      */
     private static function items(mixed $items): array

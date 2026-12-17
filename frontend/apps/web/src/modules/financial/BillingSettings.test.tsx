@@ -60,7 +60,12 @@ it('edita somente os campos de faturamento exibidos no Financeiro', async () => 
 it('o acesso direto sem permissão administrativa não consulta o faturamento', async () => {
   access.admin = false;
   openSettings();
-  await screen.findByRole('button', { name: 'Contas' });
-  expect(screen.queryByRole('button', { name: 'Faturamento' })).toBeNull();
+  // As seções ficam num menu suspenso aberto pelo título da seção: sem permissão, abre em Contas e não lista Faturamento.
+  const sections = await screen.findByRole('button', { name: 'Configurações do financeiro: Contas' });
+  fireEvent.keyDown(sections, { key: 'Enter' });
+  const menu = await screen.findByRole('menu', { name: 'Configurações do financeiro' });
+  expect(within(menu).getByRole('menuitem', { name: /Contas/ })).toBeTruthy();
+  expect(within(menu).queryByRole('menuitem', { name: /Faturamento/ })).toBeNull();
+  expect(screen.queryByText('Próxima fatura')).toBeNull();
   expect(api.get).not.toHaveBeenCalledWith('/office/billing-settings', undefined, expect.anything());
 });

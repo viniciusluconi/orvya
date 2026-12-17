@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,12 +6,13 @@ import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
 import IntegrationsPage from './IntegrationsPage';
 
-const access = vi.hoisted(() => ({ financial: false, odsign: false }));
+const access = vi.hoisted(() => ({ financial: false, odsign: false, admin: true }));
 
 vi.mock('@/lib/auth', async (original) => ({
   ...(await original<typeof import('@/lib/auth')>()),
   usePerms: () => ({
-    can: (perm: string) => perm !== 'financial.access' || access.financial,
+    can: (perm: string) =>
+      perm === 'financial.access' ? access.financial : perm === 'admin.access' ? access.admin : true,
     feature: () => true,
     planFeature: () => true,
     readOnly: false,
@@ -69,15 +70,28 @@ afterEach(() => {
   vi.restoreAllMocks();
   access.financial = false;
   access.odsign = false;
+  access.admin = true;
 });
+
+/**
+ * Sem acesso às configurações (sem as abas acima), o próprio título da seção abre o menu das integrações (desde
+ * 17/12/2026 o menu secundário é suspenso, no lugar da coluna de navegação).
+ */
+async function openMenu(current: string) {
+  const name = `Integrações: ${current}`;
+  fireEvent.keyDown(await screen.findByRole('button', { name }), { key: 'Enter' });
+  // O menu leva o nome do botão que o abre (aria-labelledby do Radix).
+  return screen.findByRole('menu', { name });
+}
 
 describe('integrações do escritório', () => {
   it('sem acesso ao financeiro, não pede as contas (evita o 403), esconde Cobranças e abre a agenda', async () => {
+    access.admin = false;
     const get = renderPage();
-    const nav = await screen.findByRole('navigation', { name: 'Integrações' });
-    expect(within(nav).queryByRole('link', { name: /Cobranças/ })).toBeNull();
     expect(await screen.findByRole('heading', { name: 'Agenda no seu calendário' })).toBeTruthy();
-    expect(within(nav).getByRole('link', { name: 'Agenda no calendário' }).getAttribute('aria-current')).toBe(
+    const nav = await openMenu('Agenda no calendário');
+    expect(within(nav).queryByRole('menuitem', { name: /Cobranças/ })).toBeNull();
+    expect(within(nav).getByRole('menuitem', { name: 'Agenda no calendário' }).getAttribute('aria-current')).toBe(
       'page',
     );
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -98,20 +112,23 @@ describe('integrações do escritório', () => {
   it('separa as do escritório das pessoais e o endereço de cada item abre as configurações dele', async () => {
     access.financial = true;
     access.odsign = true;
+    access.admin = false;
     renderPage('/app/integrations/odsign');
-    const nav = await screen.findByRole('navigation', { name: 'Integrações' });
-    expect(within(nav).getByText('Do escritório')).toBeTruthy();
-    expect(within(nav).getByText('Pessoais')).toBeTruthy();
-    expect(
-      within(nav)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual(['ODSign', 'Cobranças', 'Agenda no calendário']);
     expect(await screen.findByRole('heading', { name: 'ODSign (assinatura eletrônica)' })).toBeTruthy();
     expect(await screen.findByText('Só administradores do escritório configuram a integração')).toBeTruthy();
+    const nav = await openMenu('ODSign');
+    expect(within(nav).getByText('Do escritório')).toBeTruthy();
+    expect(within(nav).getByText('Pessoais')).toBeTruthy();
+    const items = within(nav).getAllByRole('menuitem');
+    expect(items.map((link) => link.textContent)).toEqual(['ODSign', 'Cobranças', 'Agenda no calendário']);
+    expect(items.map((link) => link.getAttribute('href'))).toEqual([
+      '/app/integrations/odsign',
+      '/app/integrations/cobrancas',
+      '/app/integrations/agenda',
+    ]);
     // A situação da conexão fica ao lado do nome, para leitores de tela também.
-    expect(within(nav).getByRole('link', { name: 'ODSign Conectada' }).getAttribute('aria-current')).toBe(
-      'page',
-    );
+    expect(
+      (await within(nav).findByRole('menuitem', { name: 'ODSign Conectada' })).getAttribute('aria-current'),
+    ).toBe('page');
   });
 });
