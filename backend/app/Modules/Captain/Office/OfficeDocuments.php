@@ -208,20 +208,21 @@ final class OfficeDocuments
     }
 
     /**
-     * Entrega no chat um arquivo pronto (boletos e carnês das cobranças), no mesmo cartão de arquivo das peças: cifrado no
-     * armazenamento do escritório, preso à conversa e baixado por endereço assinado só por quem pediu.
+     * Entrega no chat um arquivo pronto (boletos e carnês das cobranças, documentos assinados no ODSign), no mesmo cartão de
+     * arquivo das peças: cifrado no armazenamento do escritório, preso à conversa e baixado por endereço assinado só por
+     * quem pediu. `$source` diz de onde veio, para o cartão: CHARGES (cobranças) ou SIGNATURES (assinatura digital).
      *
      * @param  list<array<string, mixed>>  $proposals
      * @return array{name: string, size: int}
      */
-    public function deliver(string $title, string $fileName, string $bytes, string $mime, ?Contact $contact, array &$proposals): array
+    public function deliver(string $title, string $fileName, string $bytes, string $mime, ?Contact $contact, array &$proposals, string $source = 'CHARGES', ?Matter $matter = null): array
     {
         $name = self::fileBase((string) preg_replace('/\.pdf$/iu', '', $fileName)).'.pdf';
         $key = $this->storage->key(Ctx::tenantId(), 'captain-chat', $name);
         $this->storage->put($key, Crypto::encryptBuffer($bytes));
         $proposals[] = [
-            'type' => 'FILE', 'title' => mb_substr($title, 0, 200), 'source' => ['kind' => 'CHARGES'],
-            'matterId' => null, 'matterTitle' => null, 'contactId' => $contact?->id, 'contactName' => $contact?->name,
+            'type' => 'FILE', 'title' => mb_substr($title, 0, 200), 'source' => ['kind' => $source],
+            'matterId' => $matter?->id, 'matterTitle' => $matter?->title, 'contactId' => $contact?->id, 'contactName' => $contact?->name,
             'files' => [['id' => self::token($key, $name), 'name' => $name, 'mime' => $mime, 'format' => 'PDF', 'size' => strlen($bytes), 'key' => $key, 'documentId' => null]],
         ];
 

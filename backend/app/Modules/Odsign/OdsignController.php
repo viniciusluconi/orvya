@@ -236,11 +236,4 @@ class OdsignController extends Controller
 
         return $this->envelopes->link($id, $this->body(Schemas::linkBody()));
     }
-
-    public function archive(string $id)
-    {
-        $this->ensureEnabled();
-
-        return $this->envelopes->archive($id, $this->body(Schemas::archiveBody()));
-    }
 }

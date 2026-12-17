@@ -226,14 +226,6 @@ final class Schemas
         ]);
     }
 
-    public static function archiveBody(): Schema
-    {
-        return Z::object([
-            'kind' => Z::enum(['signed', 'package'])->default('signed'),
-            'description' => Z::string()->trim()->max(200)->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? $v : null),
-        ]);
-    }
-
     public static function documentKind(): Schema
     {
         return Z::enum(OdsignCatalog::DOCUMENT_KINDS, 'Tipo de documento inválido.');

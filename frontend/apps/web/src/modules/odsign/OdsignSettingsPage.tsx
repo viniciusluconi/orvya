@@ -13,7 +13,6 @@ import {
   PageHeader,
   ProgressBar,
   PageLoading,
-  Switch,
   useConfirm,
   useToast,
 } from '@orvya/ui';
@@ -158,14 +157,6 @@ export function OdsignSettings() {
     qc.setQueryData(CONNECTION_KEY, data);
     void qc.invalidateQueries({ queryKey: ODSIGN_KEY });
   };
-  const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) => api.put<OdsignConnection>('/odsign/connection', body),
-    onSuccess: (data) => {
-      apply(data);
-      toast.success('Preferência salva.');
-    },
-    onError: (e) => toast.error(errorMessage(e)),
-  });
   const refresh = useMutation({
     mutationFn: () => api.post<OdsignConnection>('/odsign/connection/test'),
     onSuccess: (data) => {
@@ -352,13 +343,10 @@ export function OdsignSettings() {
           {c.status && (
             <Card title="Documentos assinados e sincronização" icon={<Icon name="archive" size="lg" />}>
               <FormStack>
-                <Switch
-                  checked={c.autoArchive}
-                  disabled={save.isPending}
-                  onChange={(v) => save.mutate({ autoArchive: v })}
-                  label="Guardar o PDF assinado nos documentos do contato ou do processo vinculado"
-                />
-                <p className="m-0 text-xs text-muted-foreground">Cada envelope pode mudar essa escolha.</p>
+                <p className="m-0 text-sm text-muted-foreground">
+                  O PDF assinado de cada envelope concluído vai sozinho para os documentos do Orvya, no contato e no
+                  processo vinculados.
+                </p>
                 <DescriptionList
                   inline
                   items={[

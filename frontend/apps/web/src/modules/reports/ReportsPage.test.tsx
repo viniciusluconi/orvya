@@ -53,9 +53,9 @@ function open(query = '') {
 it('navega entre os nove relatórios e mostra a quantidade, sem listar registros', async () => {
   open();
   await screen.findByText('47');
-  const nav = within(screen.getByRole('navigation', { name: 'Tipos de relatório' }));
-  expect(nav.getAllByRole('link')).toHaveLength(11); // nove relatórios, a Análise de atividades e o Business Intelligence
-  expect(nav.getByRole('link', { name: 'Atividades' }).getAttribute('aria-current')).toBe('page');
+  const nav = within(await openReports('Atividades'));
+  expect(nav.getAllByRole('menuitem')).toHaveLength(11); // nove relatórios, a Análise de atividades e o Business Intelligence
+  expect(nav.getByRole('menuitem', { name: 'Atividades' }).getAttribute('aria-current')).toBe('page');
   expect(screen.queryByRole('table')).toBeNull();
   expect(screen.queryByText('Registro que não deve ser listado')).toBeNull();
 });
@@ -83,9 +83,9 @@ it('preserva filtros ao trocar de relatório e exporta os dados filtrados', asyn
   fireEvent.change(reportSearch(), { target: { value: 'Maria' } });
   fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
   await screen.findByText('2');
-  fireEvent.click(screen.getByRole('link', { name: 'Contatos' }));
+  await pickReport('Atividades', 'Contatos');
   await screen.findByText('47');
-  fireEvent.click(screen.getByRole('link', { name: 'Atividades' }));
+  await pickReport('Contatos', 'Atividades');
   await screen.findByText('2');
   expect((reportSearch() as HTMLInputElement).value).toBe('Maria');
   fireEvent.click(screen.getByRole('button', { name: 'Exportar planilha' }));
@@ -102,8 +102,11 @@ it('oculta os relatórios financeiros do menu e do seletor sem permissão, inclu
   financial = false;
   open('?tab=charges');
   await screen.findByText('47');
-  expect(screen.queryByRole('link', { name: 'Cobranças' })).toBeNull();
-  expect(screen.queryByRole('link', { name: 'Extrato' })).toBeNull();
+  const nav = within(await openReports('Atividades'));
+  expect(nav.getAllByRole('menuitem')).toHaveLength(8); // seis relatórios, a Análise de atividades e o Business Intelligence
+  expect(nav.queryByRole('menuitem', { name: 'Cobranças' })).toBeNull();
+  expect(nav.queryByRole('menuitem', { name: 'Extrato' })).toBeNull();
+  expect(nav.queryByRole('menuitem', { name: 'Fluxo de caixa' })).toBeNull();
   expect(screen.queryByRole('option', { name: 'Fluxo de caixa' })).toBeNull();
   expect(screen.queryByRole('option', { name: 'Cobranças' })).toBeNull();
   expect(vi.mocked(api.get).mock.calls.some(([path]) => path.startsWith('/financial/'))).toBe(false);
@@ -120,9 +123,9 @@ it('troca o relatório na navegação secundária e preserva alterações penden
   open();
   await screen.findByText('47');
   fireEvent.change(reportSearch(), { target: { value: 'Rascunho' } });
-  fireEvent.click(screen.getByRole('link', { name: 'Contatos' }));
-  await screen.findByRole('heading', { name: 'Contatos' });
-  fireEvent.click(screen.getByRole('link', { name: 'Atividades' }));
+  await pickReport('Atividades', 'Contatos');
+  await screen.findByRole('region', { name: 'Contatos' });
+  await pickReport('Contatos', 'Atividades');
   expect((reportSearch() as HTMLInputElement).value).toBe('Rascunho');
   expect(screen.getByText('Alterações pendentes')).toBeTruthy();
   expect((screen.getByRole('button', { name: 'Gerar PDF' }) as HTMLButtonElement).disabled).toBe(true);
@@ -295,6 +298,20 @@ it('não envia filtros ocultos da listagem no relatório completo de um processo
   );
   expect(screen.queryByRole('button', { name: 'Exportar planilha' })).toBeNull();
 });
+
+/**
+ * Navegação secundária: desde 17/12/2026 é um menu suspenso aberto pelo título do relatório aberto (no lugar da coluna
+ * ao lado). O menu leva o nome do botão que o abre (aria-labelledby do Radix).
+ */
+async function openReports(current: string) {
+  const name = `Tipos de relatório: ${current}`;
+  fireEvent.keyDown(await screen.findByRole('button', { name }), { key: 'Enter' });
+  return screen.findByRole('menu', { name });
+}
+
+async function pickReport(current: string, next: string) {
+  fireEvent.click(within(await openReports(current)).getByRole('menuitem', { name: next }));
+}
 
 /** A pesquisa fica sempre visível, no mesmo campo de busca da Agenda. */
 function reportSearch() {

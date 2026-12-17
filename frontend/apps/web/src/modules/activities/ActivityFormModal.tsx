@@ -45,7 +45,8 @@ import { suggest, useMembers } from '@/lib/lookups';
 import { TYPE_NOUN, useInvalidateActivities, useTaskLists, type ActivityDetail } from './api';
 import { ActivityTitleSelect } from './ActivityTitleSelect';
 import { ActivityAttachments } from './ActivityAttachments';
-import { PendingAttachmentsField, uploadPendingAttachments } from './PendingAttachments';
+import { PendingAttachmentsField, linkPendingDocuments, uploadPendingAttachments } from './PendingAttachments';
+import type { OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
 import { inlineClass, linkSmClass } from './classes';
 
 interface FormValues {
@@ -150,6 +151,7 @@ function ActivityForm({
   const [saving, setSaving] = useState(false);
   const [attachmentsPending, setAttachmentsPending] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [pendingDocs, setPendingDocs] = useState<OrvyaDocumentRef[]>([]);
   const formId = useId();
 
   const defaults = useMemo<FormValues>(() => {
@@ -266,7 +268,7 @@ function ActivityForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lists.data]);
 
-  const dirty = formState.isDirty || pendingFiles.length > 0;
+  const dirty = formState.isDirty || pendingFiles.length > 0 || pendingDocs.length > 0;
 
   const draft = useDraftGuard(dirty, saving || attachmentsPending);
   const requestClose = () => draft.close(onClose);
@@ -393,6 +395,16 @@ function ActivityForm({
             toast.error(
               `${Noun} adicionad${noun.art}, mas os anexos não foram enviados: ${errorMessage(error)}`,
               { id: filesToastId },
+            );
+          }
+        }
+        if (!existing && pendingDocs.length) {
+          try {
+            await linkPendingDocuments(res.id, pendingDocs);
+          } catch (error) {
+            // A atividade já existe: avisa e segue; os documentos podem ser escolhidos de novo ao editar.
+            toast.error(
+              `${Noun} adicionad${noun.art}, mas os documentos do Orvya não foram anexados: ${errorMessage(error)}`,
             );
           }
         }
@@ -926,7 +938,13 @@ function ActivityForm({
               </>
             )}
             {!existing && (
-              <PendingAttachmentsField files={pendingFiles} onChange={setPendingFiles} disabled={saving} />
+              <PendingAttachmentsField
+                files={pendingFiles}
+                onChange={setPendingFiles}
+                documents={pendingDocs}
+                onDocumentsChange={setPendingDocs}
+                disabled={saving}
+              />
             )}
             {/* O mesmo rótulo do formulário de inclusão; na edição, cada arquivo é salvo na hora, sem esperar o Salvar. */}
             {existing && (
@@ -934,6 +952,7 @@ function ActivityForm({
                 <ActivityAttachments
                   activityId={existing.id}
                   attachments={existing.attachments ?? []}
+                  documents={existing.documents ?? []}
                   canEdit={existing.permissions?.canEdit ?? false}
                   onUpdated={invalidate}
                   disabled={saving}

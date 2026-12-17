@@ -1278,6 +1278,7 @@ model Activity {
   consultation        Consultation?         @relation(fields: [consultationId], references: [id], onDelete: SetNull)
   participants        ActivityParticipant[]
   attachments         ActivityAttachment[]
+  documents           ActivityDocument[]
   comments            Comment[]
 
   @@index([tenantId, titleItemId])
@@ -1303,6 +1304,22 @@ model ActivityAttachment {
   activity    Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, activityId, createdAt])
+}
+
+/// Documento do escritório anexado à atividade sem novo envio: só o vínculo (o arquivo segue em Documentos).
+model ActivityDocument {
+  id          String   @id @default(cuid())
+  tenantId    String
+  activityId  String
+  documentId  String
+  createdById String
+  createdAt   DateTime @default(now())
+  activity    Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  document    Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([activityId, documentId])
+  @@index([tenantId, activityId, createdAt])
+  @@index([tenantId, documentId])
 }
 
 model ActivityParticipant {
@@ -1396,6 +1413,8 @@ model Document {
   contentHtml        String?
   /// 'CAPTAIN' na minuta salva do Captain: gerar DOCX/PDF exige o documento limpo (salvo `allowFields`).
   origin             String?
+  /// Arquivo gerado pelo sistema (ex.: "boleto:asaas:pay_123"): evita gravar o mesmo duas vezes.
+  sourceKey          String?
   /// Modelo em branco pedido expressamente: pode sair com campos a preencher.
   allowFields        Boolean             @default(false)
   matterId           String?
@@ -1414,10 +1433,12 @@ model Document {
   matter             Matter?             @relation(fields: [matterId], references: [id], onDelete: SetNull)
   restrictedMatter   Matter?             @relation("DocumentRestriction", fields: [restrictedMatterId], references: [id], onDelete: Restrict)
   consultation       Consultation?       @relation(fields: [consultationId], references: [id], onDelete: SetNull)
+  activities         ActivityDocument[]
 
   @@index([tenantId, createdAt, id])
   @@index([tenantId, matterId])
   @@index([tenantId, restrictedMatterId])
+  @@unique([tenantId, sourceKey])
 }
 
 model DocumentTemplate {

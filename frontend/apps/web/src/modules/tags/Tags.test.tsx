@@ -39,7 +39,8 @@ it('na ficha, marca e desmarca etiquetas e grava na hora', async () => {
   const put = vi.spyOn(api, 'put').mockResolvedValue({ tagIds: ['vip', 'ind'] } as never);
   renderUi(<TagPicker entity="MATTER" id="m1" tags={[{ id: 'vip', name: 'VIP', color: 'amber' }]} />);
   expect(screen.getByText('VIP')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Etiquetas' }));
+  // Só o ícone; o nome acessível traz a quantidade de etiquetas.
+  fireEvent.click(screen.getByRole('button', { name: 'Etiquetas (1)' }));
   const group = await screen.findByRole('group', { name: 'Etiquetas' });
   expect(within(group).getByRole('checkbox', { name: 'VIP' }).getAttribute('aria-checked')).toBe('true');
   fireEvent.click(within(group).getByRole('checkbox', { name: 'Indicação' }));
@@ -90,7 +91,8 @@ it('depois de gravar, a ficha volta a seguir o servidor, inclusive a mudança de
     </QueryClientProvider>
   );
   const { rerender } = render(ui([vip]));
-  fireEvent.click(screen.getByRole('button', { name: 'Etiquetas' }));
+  // Só o ícone; o nome acessível traz a quantidade de etiquetas.
+  fireEvent.click(screen.getByRole('button', { name: 'Etiquetas (1)' }));
   const group = await screen.findByRole('group', { name: 'Etiquetas' });
   fireEvent.click(within(group).getByRole('checkbox', { name: 'Indicação' }));
   await waitFor(() => expect(put).toHaveBeenCalledTimes(1));

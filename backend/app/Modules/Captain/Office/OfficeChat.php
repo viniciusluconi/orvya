@@ -177,6 +177,11 @@ class OfficeChat
             'mention' => 'contact', 'placeholder' => 'Cite o cliente com @ e diga valor, vencimento e parcelas', 'needs' => 'financial',
             'prompt' => 'Emita a cobrança pedida. Ache o cliente (o citado ou buscar_contatos) e a conta (contas_de_cobranca; se houver mais de uma, pergunte qual). Se faltar valor, vencimento, forma ou número de parcelas, pergunte de uma vez antes de emitir. Carnê: forma "carne", parcelas de 2 a 12 e o valor total. Chame criar_cobranca e, emitida, entregue o PDF com baixar_boletos.',
         ],
+        'assinatura' => [
+            'label' => 'Enviar para assinatura', 'group' => 'Redação', 'description' => 'Envelope no ODSign com um documento do Orvya, um anexo ou a peça gerada aqui.',
+            'mention' => 'contact', 'placeholder' => 'Cite quem assina com @ e diga o documento (ou anexe o arquivo)', 'needs' => 'odsign',
+            'prompt' => 'Monte e envie o envelope de assinatura pedido. Documento: o anexo ou arquivo desta conversa ("arquivo:<nome>"), um documento do Orvya (buscar_documentos, "documento:<id>") ou, se a pessoa pedir para redigir, gere antes com gerar_documento e use o arquivo gerado. Destinatários: os contatos citados (contatoId; e-mail e celular vêm da ficha) e quem mais a pessoa disser; se faltar e-mail ou celular, pergunte antes. Use os padrões da tela (WhatsApp quando há celular, documento pessoal e CPF) salvo pedido diferente, e a ordem de assinatura só se a pessoa pedir. Vincule o processo citado. Chame criar_envelope e, depois do resultado, diga quem recebe o convite.',
+        ],
     ];
 
     /**
@@ -219,7 +224,7 @@ class OfficeChat
 
     private static function label(string $name): string
     {
-        return self::TOOL_LABELS[$name] ?? OfficeCharges::READ_LABELS[$name] ?? OfficeWrites::label($name) ?? 'Consultando o Orvya';
+        return self::TOOL_LABELS[$name] ?? OfficeCharges::READ_LABELS[$name] ?? OfficeSignatures::READ_LABELS[$name] ?? OfficeWrites::label($name) ?? 'Consultando o Orvya';
     }
 
     private static function needs(?string $module): bool
@@ -229,6 +234,7 @@ class OfficeChat
         return match ($module) {
             'publications' => Permissions::can($member, 'publications.access') && FeatureAccess::enabled('publications', Ctx::tenantId()),
             'financial' => $member->canAccessFinancial && FeatureAccess::enabled('financial', Ctx::tenantId()),
+            'odsign' => OfficeSignatures::available(),
             'research' => OfficeAccountService::featureOn('research'),
             default => true,
         };
@@ -623,6 +629,9 @@ class OfficeChat
             'baixar_boletos' => 'PDF pronto para baixar',
             'contas_de_cobranca' => count(is_array($result['contas'] ?? null) ? $result['contas'] : []).' conta(s) de cobrança',
             'ver_cobranca' => (string) ($result['cliente'] ?? $result['situacao'] ?? 'Cobrança lida'),
+            'baixar_envelope' => 'PDF pronto para baixar',
+            'resumo_assinaturas' => ($result['conectado'] ?? false) ? 'Assinatura digital conectada' : 'Assinatura digital sem conexão',
+            'sincronizar_envelopes' => sprintf('%d novo(s), %d atualizado(s)', (int) ($result['novos'] ?? 0), (int) ($result['atualizados'] ?? 0)),
             default => is_array($result) && isset($result['titulo']) ? (string) $result['titulo'] : 'Consulta feita',
         };
     }
@@ -757,6 +766,8 @@ class OfficeChat
         $emit('start', ['chat' => $chat ? self::chatView($chat) : null, 'message' => $userView]);
         $route = $this->router->chatRoute($routing['question'], $routing['skill'], $routing['deep'], $routing['files'], $routing['mentionTypes'], $routing['contextChars']);
         $state = ['parts' => [], 'text' => '', 'proposals' => []];
+        // As ferramentas que usam os arquivos da conversa (o envelope de assinatura com um anexo) sabem em qual estão.
+        OfficeChatScope::enter($chatId, $state['proposals']);
         $out = $this->respond($state, $system, $messages, $skill, $emit, $aborted, $route, OfficeAccountService::CHARGE_QUESTION);
         $run = $out['paused'] !== null ? $this->pause($state, $chatId, $system, $skill, $out['paused'] + ['route' => $out['route'] ?? $route]) : null;
         $message = CaptainChatMessage::query()->create(['tenantId' => Ctx::tenantId(), 'chatId' => $chatId, 'role' => 'ASSISTANT', ...self::columns($state, $out)]);
@@ -1037,6 +1048,7 @@ class OfficeChat
             'text' => (string) $message->content,
             'proposals' => is_array($message->proposals) ? $message->proposals : [],
         ];
+        OfficeChatScope::enter($message->chatId, $state['proposals']);
         $calls = CaptainToolCall::query()->where('runId', $run->id)->where('status', 'PENDING_APPROVAL')->get()->keyBy('callId');
         $results = [];
         foreach ($state['parts'] as $i => $part) {

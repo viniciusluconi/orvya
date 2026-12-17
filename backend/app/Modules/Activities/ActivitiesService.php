@@ -659,6 +659,8 @@ class ActivitiesService
         return $out + [
             'breadcrumbs' => $breadcrumbs,
             'attachments' => $attachments,
+            // Documentos do Orvya anexados sem novo envio: só os que quem pede vê.
+            'documents' => app(ActivityDocumentsService::class)->list($id),
             'permissions' => $this->perms($m, $a),
             'seriesId' => $a->recurrenceParentId ?? ($a->recurrenceRule ? $a->id : null),
         ];

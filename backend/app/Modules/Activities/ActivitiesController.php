@@ -14,7 +14,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 /** Atividades (activities.controller.ts). */
 class ActivitiesController extends Controller
 {
-    public function __construct(private ActivitiesService $svc, private ActivityAttachmentsService $attachments) {}
+    public function __construct(private ActivitiesService $svc, private ActivityAttachmentsService $attachments, private ActivityDocumentsService $documents) {}
 
     /** Arquivos nos campos `files`/`file`, com o limite de 20 sobre todo o envio, como o AnyFilesInterceptor. @return list<UploadFile> */
     private static function uploads(Request $request): array
@@ -148,6 +148,18 @@ class ActivitiesController extends Controller
     public function removeAttachment(string $id, string $attachmentId)
     {
         return $this->attachments->remove($id, $attachmentId);
+    }
+
+    /** Anexa documentos que já estão no Orvya (só o vínculo, sem novo envio). */
+    #[HttpCode(200)]
+    public function linkDocuments(string $id)
+    {
+        return $this->documents->link($id, $this->body(Schemas::linkDocuments())['documentIds']);
+    }
+
+    public function unlinkDocument(string $id, string $documentId)
+    {
+        return $this->documents->unlink($id, $documentId);
     }
 
     public function history(string $id)

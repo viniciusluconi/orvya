@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Icon, Spinner } from '@orvya/ui';
+import { Button, Icon, Logo, Spinner } from '@orvya/ui';
+import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { api, errorMessage } from '@/lib/api';
 import type { DocEditTarget } from './viewerStore';
 
@@ -58,6 +59,90 @@ function styleFrame(frame: HTMLIFrameElement | null) {
 }
 
 /**
+ * Rolagem suave como no Word (17/12/2026, a pedido do dono): cada giro da roda vira uma animação curta que acelera
+ * devagar no começo e freia devagar no fim, no lugar do salto seco do ONLYOFFICE. O editor ouve o evento antigo
+ * `mousewheel` (onmousewheel em #id_main) e rola 45 px por giro (wheelDelta 120): a roda real é barrada na captura e a
+ * mesma distância é repassada em passos pequenos, um por quadro, como `mousewheel`. Giros seguidos somam a distância e
+ * seguem do ponto em que estão, só freando no fim. Ficam como antes: o touchpad (que já rola contínuo), Ctrl/⌘ + roda
+ * (zoom), Shift e a rolagem lateral, o que está fora da área do documento, o Firefox (sem `onmousewheel`) e quem pede
+ * menos movimento no sistema.
+ */
+/** Pixels por giro (wheelDelta 120), os mesmos do ONLYOFFICE. */
+const WHEEL_STEP_PX = 45;
+const SMOOTH_WHEEL_MS = 380;
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+type LegacyWheel = WheelEvent & { wheelDeltaY?: number };
+type FrameWindow = Window & typeof globalThis & { __orvyaSmoothWheel?: boolean; onmousewheel?: unknown };
+function frameWindow(frame: HTMLIFrameElement | null): FrameWindow | null {
+  try {
+    const view = (frame?.contentWindow ?? null) as FrameWindow | null;
+    return view?.document ? view : null;
+  } catch {
+    return null;
+  }
+}
+function smoothWheel(frame: HTMLIFrameElement | null) {
+  const win = frameWindow(frame);
+  if (!win || win.__orvyaSmoothWheel || !('onmousewheel' in win)) return;
+  if (win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  win.__orvyaSmoothWheel = true;
+  let target: Element | null = null;
+  let point = { x: 0, y: 0 };
+  let total = 0; // pixels do trecho em curso
+  let done = 0; // pixels já repassados neste trecho
+  let start = 0;
+  let ease = easeInOut;
+  let raf = 0;
+  const emit = (px: number) => {
+    const el = target?.isConnected ? target : win.document.getElementById('id_main');
+    if (!el) return;
+    // O editor converte -45 * wheelDelta / 120 e corta a fração: arredondar para cima devolve os pixels exatos.
+    const units = Math.ceil((Math.abs(px) * 120) / WHEEL_STEP_PX);
+    const init = {
+      bubbles: true,
+      cancelable: true,
+      deltaY: px,
+      wheelDeltaY: px > 0 ? -units : units,
+      clientX: point.x,
+      clientY: point.y,
+    } as WheelEventInit;
+    el.dispatchEvent(new win.WheelEvent('mousewheel', init));
+  };
+  const step = (now: number) => {
+    const t = Math.min(1, (now - start) / SMOOTH_WHEEL_MS);
+    const want = Math.trunc(total * ease(t));
+    if (want !== done) {
+      emit(want - done);
+      done = want;
+    }
+    raf = t < 1 ? win.requestAnimationFrame(step) : 0;
+  };
+  win.addEventListener(
+    'wheel',
+    (event) => {
+      const e = event as LegacyWheel;
+      const wheel = e.wheelDeltaY ?? 0;
+      if (!e.isTrusted || e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (!wheel || wheel % 120 !== 0) return;
+      const el = e.target as Element | null;
+      if (typeof el?.closest !== 'function' || !el.closest('#id_main')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      target = el;
+      point = { x: e.clientX, y: e.clientY };
+      // Em movimento, o novo giro soma ao que falta e só freia no fim; parado, também acelera devagar no começo.
+      ease = raf ? easeOut : easeInOut;
+      total = total - done + (-wheel / 120) * WHEEL_STEP_PX;
+      done = 0;
+      start = win.performance.now();
+      if (!raf) raf = win.requestAnimationFrame(step);
+    },
+    { capture: true, passive: false },
+  );
+}
+
+/**
  * Faixa de opções no desenho do Word (17/12/2026, a pedido do dono, "o mais próximo possível"):
  * - abas sobre o fundo cinza do Word, a ativa sublinhada (opções do próprio ONLYOFFICE), "Revisão" e "Exibir";
  * - botões num cartão branco arredondado, com o nome de cada grupo embaixo, como no Word, em todas as abas;
@@ -94,12 +179,12 @@ const GLYPHS: [string, string][] = [
   ['id-toolbar-btn-underline', 'S'],
 ];
 const PDF_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="#c43e1c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>';
+  '<svg viewBox="0 0 24 24" fill="none" stroke="#c43e1c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>'; // lint-allow-hex
 
 function ribbonCss(top: number, bottom: number, dark: boolean) {
   const c = dark
-    ? { bg: '#1f1f1f', card: '#2b2b2b', text: '#e6e6e6', label: '#a8a8a8', line: '#3d3d3d', hover: '#383838' }
-    : { bg: '#f3f3f3', card: '#ffffff', text: '#242424', label: '#424242', line: '#d9d9d9', hover: '#f0f0f0' };
+    ? { bg: '#1f1f1f', card: '#2b2b2b', text: '#e6e6e6', label: '#a8a8a8', line: '#3d3d3d', hover: '#383838' } // lint-allow-hex
+    : { bg: '#f3f3f3', card: '#ffffff', text: '#242424', label: '#424242', line: '#d9d9d9', hover: '#f0f0f0' }; // lint-allow-hex
   return `
 #viewport-vbox-layout > #toolbar.layout-item { height: ${top}px !important; }
 #viewport-vbox-layout > .layout-item.middle { top: ${top}px !important; height: calc(100% - ${top + bottom}px) !important; }
@@ -107,7 +192,7 @@ function ribbonCss(top: number, bottom: number, dark: boolean) {
 #viewport-hbox-layout > #editor-container { left: 0 !important; width: 100% !important; }
 #toolbar, #toolbar .toolbar, #toolbar .box-tabs { background: ${c.bg} !important; }
 #toolbar .box-tabs .ribtab > a { font-size: 13px !important; color: ${c.text} !important; }
-#toolbar .box-controls { height: 108px !important; background: ${c.card} !important; border: 0 !important; border-radius: 8px; margin: 2px 8px 8px !important; padding: 6px 0 0 !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.1); }
+#toolbar .box-controls { height: 108px !important; background: ${c.card} !important; border: 0 !important; border-radius: 8px; margin: 2px 8px 8px !important; padding: 6px 0 0 !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.1); } /* lint-allow-hex */
 #toolbar .box-controls:not(:has(section.panel[data-tab="home"].active)) > .panel.static { display: none !important; }
 #toolbar .panel.static { padding-right: 4px; border-right: 1px solid ${c.line}; height: 92px; }
 #toolbar .box-panels { align-items: flex-start; }
@@ -139,19 +224,35 @@ function ribbonCss(top: number, bottom: number, dark: boolean) {
 #toolbar #id-toolbar-btn-underline.orvya-glyph::before { text-decoration: underline; }
 #box-right-btn-group .orvya-qat { display: inline-flex; gap: 2px; margin-right: 8px; align-items: center; }
 #box-right-btn-group > .hedset:has(#slot-btn-edit-mode), #box-right-btn-group > .hedset:has(> .btn-slot:not([id])), #box-right-btn-group #tlb-box-users { display: none !important; }
+#toolbar .box-tabs .extra.left { display: flex !important; align-items: center; width: auto !important; padding: 0 14px 0 12px; }
+#toolbar .box-tabs .orvya-brand { display: inline-flex; align-items: center; height: 32px; }
+#toolbar .box-tabs .orvya-brand svg { display: block; position: relative; top: 2px; width: auto !important; height: 20px !important; }
+#box-doc-name { display: flex !important; align-items: center; justify-content: flex-start !important; min-width: 0; overflow: hidden; }
+#box-doc-name .orvya-doctitle { display: inline-flex; align-items: center; gap: 8px; min-width: 0; margin: 0 auto 0 20px; font-size: 13px; font-weight: 500; color: ${c.text}; white-space: nowrap; }
+#box-doc-name .orvya-doctitle-icon { flex: none; width: 16px !important; height: 16px !important; }
+#box-doc-name .orvya-doctitle-icon img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#box-doc-name .orvya-doctitle-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#id_vertical_scroll canvas { clip-path: inset(15px 3.5px 15px 3.5px round 999px); }
+#id_horizontal_scroll canvas { clip-path: inset(3.5px 15px 3.5px 15px round 999px); }
 #box-right-btn-group .orvya-actions { display: inline-flex; align-items: center; gap: 8px; margin: 0 8px 0 4px; }
 #box-right-btn-group .orvya-action { height: 28px; min-width: 28px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border-radius: 4px; border: 1px solid ${c.line}; background: ${c.card}; color: ${c.text}; font-size: 13px; line-height: 1; cursor: pointer; white-space: nowrap; }
 #box-right-btn-group .orvya-action:hover:not(:disabled) { background: ${c.hover}; }
 #box-right-btn-group .orvya-action.orvya-icon { padding: 0; width: 28px; }
-#box-right-btn-group .orvya-action.orvya-primary { background: #0f6cbd; border-color: #0f6cbd; color: #ffffff; }
-#box-right-btn-group .orvya-action.orvya-primary:hover:not(:disabled) { background: #115ea3; border-color: #115ea3; }
+#box-right-btn-group .orvya-action.orvya-primary { background: #0f6cbd; border-color: #0f6cbd; color: #ffffff; } /* lint-allow-hex */
+#box-right-btn-group .orvya-action.orvya-primary:hover:not(:disabled) { background: #115ea3; border-color: #115ea3; } /* lint-allow-hex */
 #box-right-btn-group .orvya-action:disabled { opacity: 0.6; cursor: default; }
 #box-right-btn-group .orvya-action svg { width: 16px; height: 16px; flex: none; }
 `;
 }
 
 /** Ações do visualizador na linha das abas, no desenho dos botões do Office (contorno fino; a principal em azul). */
-type EditorActions = { finish: () => void; download: () => void; close: () => void };
+type EditorActions = {
+  finish: () => void;
+  download: () => void;
+  close: () => void;
+  /** Logo do Orvya e ícone do tipo do arquivo, desenhados no app (fora do quadro), e o nome do documento. */
+  brand: () => { logo: Element | null; icon: Element | null; title: string };
+};
 const ACTION_ICONS = {
   check: '<path d="M20 6 9 17l-5-5"/>',
   download: '<path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
@@ -160,6 +261,42 @@ const ACTION_ICONS = {
 const actionIcon = (paths: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 export const FINISH_BUTTON_ID = 'orvya-finish';
+
+/**
+ * Linha das abas no lugar do cabeçalho do visualizador (17/12/2026): a logo do Orvya antes de "Arquivo" e o ícone com o
+ * nome do documento depois de "Exibir". Logo e ícone vêm do app já desenhados; a cor da logo (variável do tema, que não
+ * existe no quadro) vai resolvida.
+ */
+function buildBrand(doc: Document, actions: EditorActions) {
+  const left = doc.querySelector<HTMLElement>('#toolbar .box-tabs .extra.left');
+  const name = doc.getElementById('box-doc-name');
+  const { logo, icon, title } = actions.brand();
+  if (left && logo && !left.querySelector('.orvya-brand')) {
+    const brand = doc.createElement('span');
+    brand.className = 'orvya-brand';
+    const copy = doc.importNode(logo, true) as SVGElement;
+    copy.style.fill = getComputedStyle(logo).fill;
+    copy.removeAttribute('width');
+    copy.removeAttribute('height');
+    brand.appendChild(copy);
+    left.prepend(brand);
+  }
+  if (name && !name.querySelector('.orvya-doctitle')) {
+    const box = doc.createElement('span');
+    box.className = 'orvya-doctitle';
+    box.title = title;
+    if (icon) {
+      const iconCopy = doc.importNode(icon, true) as HTMLElement;
+      iconCopy.classList.add('orvya-doctitle-icon');
+      box.appendChild(iconCopy);
+    }
+    const text = doc.createElement('span');
+    text.className = 'orvya-doctitle-text';
+    text.textContent = title.replace(/\.[a-z0-9]{1,5}$/i, '') || title;
+    box.appendChild(text);
+    name.replaceChildren(box);
+  }
+}
 
 function buildActions(doc: Document, actions: EditorActions) {
   const right = doc.getElementById('box-right-btn-group');
@@ -333,6 +470,7 @@ function styleRibbon(frame: HTMLIFrameElement | null, dark: boolean, onExportPdf
   const build = () => {
     buildRibbon(root, onExportPdf);
     buildActions(root, actions);
+    buildBrand(root, actions);
   };
   build();
   new MutationObserver(build).observe(toolbar, { childList: true, subtree: true });
@@ -351,6 +489,40 @@ function hideTableGridlines(frame: HTMLIFrameElement | null) {
     api?.put_ShowTableEmptyLine?.(false);
   } catch {
     // Quadro já fechado.
+  }
+}
+
+/**
+ * Rolagem do documento no desenho da do app (17/12/2026, pedido do dono): o ONLYOFFICE a desenha num canvas próprio,
+ * com as cores do tema dele; aqui elas viram a alça cinza discreta do app (10% do texto sobre o fundo), mais escura no
+ * hover e no arraste, e as setas somem na cor do fundo. O recorte no CSS (`#id_vertical_scroll canvas`) tira as pontas
+ * das setas e deixa a barra fina e arredondada.
+ */
+function styleScrollbars(frame: HTMLIFrameElement | null, dark: boolean) {
+  try {
+    const win = frame?.contentWindow as (Window & { editor?: { asc_setSkin?: (skin: Record<string, string>) => void } }) | null;
+    const doc = frame?.contentDocument;
+    if (!win?.editor?.asc_setSkin || !doc) return;
+    const bg = getComputedStyle(doc.documentElement).getPropertyValue('--canvas-background').trim() || (dark ? '#333333' : '#eeeeee'); // lint-allow-hex
+    const [thumb, hover, pressed] = dark ? ['#4d4d4d', '#5e5e5e', '#707070'] : ['#d6d6d6', '#bdbdbd', '#a8a8a8']; // lint-allow-hex
+    // Sem 'canvas-background' o editor ignora as cores novas.
+    win.editor.asc_setSkin({
+      'canvas-background': bg,
+      'canvas-scroll-thumb': thumb,
+      'canvas-scroll-thumb-hover': hover,
+      'canvas-scroll-thumb-pressed': pressed,
+      'canvas-scroll-thumb-border': thumb,
+      'canvas-scroll-thumb-border-hover': hover,
+      'canvas-scroll-thumb-border-pressed': pressed,
+      'canvas-scroll-thumb-target': thumb,
+      'canvas-scroll-thumb-target-hover': hover,
+      'canvas-scroll-thumb-target-pressed': pressed,
+      'canvas-scroll-arrow': bg,
+      'canvas-scroll-arrow-hover': bg,
+      'canvas-scroll-arrow-pressed': bg,
+    });
+  } catch {
+    // Editor fechado ou sem a API de cores: fica a barra padrão dele.
   }
 }
 
@@ -383,6 +555,7 @@ export function DocxEditor({
   finishing,
   onFinish,
   onClose,
+  title,
 }: {
   target: DocEditTarget;
   onSession: (key: string) => void;
@@ -391,6 +564,8 @@ export function DocxEditor({
   finishing: boolean;
   onFinish: () => void;
   onClose: () => void;
+  /** Nome do arquivo, mostrado com o ícone do tipo na linha das abas. */
+  title: string;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -401,6 +576,9 @@ export function DocxEditor({
   const handlers = useRef({ onReady, onFinish, onClose });
   handlers.current = { onReady, onFinish, onClose };
   const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const brandSource = useRef<HTMLDivElement>(null);
+  const titleRef = useRef(title);
+  titleRef.current = title;
   const targetKey = JSON.stringify(target);
 
   useEffect(() => {
@@ -452,8 +630,15 @@ export function DocxEditor({
                 finish: () => handlers.current.onFinish(),
                 download: () => editor?.downloadAs('docx'),
                 close: () => handlers.current.onClose(),
+                brand: () => ({
+                  logo: brandSource.current?.querySelector('svg') ?? null,
+                  icon: brandSource.current?.querySelector('[data-symbol], svg:not(:first-child)') ?? null,
+                  title: titleRef.current,
+                }),
               });
               hideTableGridlines(frame);
+              styleScrollbars(frame, dark);
+              smoothWheel(frame);
               setState('ready');
               handlers.current.onReady(true);
             },
@@ -470,7 +655,10 @@ export function DocxEditor({
               link.click();
               link.remove();
             },
-            onDocumentReady: () => hideTableGridlines(frameRef.current),
+            onDocumentReady: () => {
+              hideTableGridlines(frameRef.current);
+              styleScrollbars(frameRef.current, dark);
+            },
             onError: () => {
               if (closed) return;
               setError(new Error('O editor encontrou um erro ao abrir o arquivo.'));
@@ -512,6 +700,11 @@ export function DocxEditor({
   return (
     <div className="absolute inset-0">
       <div ref={holder} className={state === 'failed' ? 'hidden' : 'size-full'} />
+      {/* Logo e ícone do arquivo para a linha das abas do editor (copiados para dentro do quadro). */}
+      <div ref={brandSource} aria-hidden className="pointer-events-none absolute size-0 overflow-hidden opacity-0">
+        <Logo height={20} />
+        <FileTypeIcon fileName={title} size="sm" />
+      </div>
       {state === 'loading' && (
         <div className="absolute inset-0 flex items-center justify-center bg-muted">
           <Spinner label="Abrindo o editor…" />

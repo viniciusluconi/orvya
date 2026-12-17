@@ -2,9 +2,10 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { ApiError, api } from '@/lib/api';
 import type { ChatMessage, ChatSummary } from './api';
+import { CaptainAssistantProvider } from '../assistant/CaptainAssistant';
 import CaptainChatPage from './CaptainChatPage';
 
 const quick = vi.hoisted(() => ({ add: vi.fn() }));
@@ -18,6 +19,11 @@ vi.mock('@/lib/auth', () => ({
   }),
   usePerms: () => ({ can: () => true, canCreateActivity: () => true, readOnly: false }),
 }));
+
+// A conversa entra pelo lazy() do provider: carregada antes, o primeiro teste não espera a compilação dela.
+beforeAll(async () => {
+  await import('./CaptainChat');
+});
 
 const clients: QueryClient[] = [];
 afterEach(() => {
@@ -135,6 +141,7 @@ function open(path: string, get: (path: string, query?: unknown) => unknown) {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <FeedbackProvider>
+          <CaptainAssistantProvider>
           <Routes>
             <Route
               path="/app/captain/:chatId?"
@@ -146,6 +153,7 @@ function open(path: string, get: (path: string, query?: unknown) => unknown) {
               }
             />
           </Routes>
+          </CaptainAssistantProvider>
         </FeedbackProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -199,14 +207,14 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
     ]);
   });
 
-  expect(await screen.findByRole('heading', { name: 'Comece a usar o Assistente, Ana' })).toBeTruthy();
-  const suggestions = screen.getByRole('list', { name: 'Sugestões' });
+  expect(await screen.findByRole('heading', { name: 'Como posso ajudar, Ana?' })).toBeTruthy();
+  const suggestions = await screen.findByRole('list', { name: 'Sugerido' });
   expect(within(suggestions).getByText('Minha semana')).toBeTruthy();
-  // As conversas guardadas não ficam à vista: abrem na lista suspensa do botão flutuante abaixo do logo.
+  // As conversas guardadas não ficam à vista: abrem em "Conversas", no menu da tela cheia.
   expect(screen.queryByText('Suas conversas com o Assistente aparecem aqui. Só você as vê.')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
-  expect(screen.getByText('Suas conversas com o Assistente aparecem aqui. Só você as vê.')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Conversas' }));
+  expect(await screen.findByText('Suas conversas com o Assistente aparecem aqui. Só você as vê.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
 
   const box = screen.getByLabelText('Mensagem para o Assistente');
   fireEvent.change(box, { target: { value: 'Quais prazos vencem nesta semana?' } });
@@ -224,13 +232,16 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
     expect.objectContaining({ headers: { Accept: 'text/event-stream' } }),
   );
   // As sugestões se recolhem (saem da leitura de tela) e o composer é o mesmo: não perde o foco nem o que estiver nele.
-  expect(screen.queryByRole('list', { name: 'Sugestões' })).toBeNull();
+  expect(screen.queryByRole('list', { name: 'Sugerido' })).toBeNull();
   expect(screen.getByLabelText('Mensagem para o Assistente')).toBe(box);
   await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain/c9'));
   expect(screen.getByText(/^Quais prazos vencem nesta semana\?$/, { selector: 'header p' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
-  expect(await screen.findByRole('link', { name: 'Quais prazos vencem nesta semana?' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Conversas' }));
+  const history = await screen.findByRole('navigation', { name: 'Histórico de conversas' });
+  expect(
+    await within(history).findByRole('button', { name: 'Quais prazos vencem nesta semana?' }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
 
   fireEvent.click(screen.getByRole('button', { name: 'Consultando os prazos' }));
   expect(screen.getByText(/2 resultados/)).toBeTruthy();
@@ -291,15 +302,21 @@ it('abre a conversa guardada, salva a minuta nos documentos, refaz a última res
   expect(screen.getByText(/^Contrato de honorários$/, { selector: 'header p' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Silva x Banco' }).getAttribute('href')).toBe('/app/matters/m1');
   expect(screen.getByText('/Redigir minuta')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
-  const history = screen.getByRole('navigation', { name: 'Histórico de conversas' });
-  expect(within(history).getByRole('region', { name: 'Fixadas' })).toBeTruthy();
+  // A conversa aberta fica marcada nas recentes do menu da tela cheia.
   expect(
-    within(within(history).getByRole('region', { name: 'Hoje' }))
-      .getByRole('link', { name: 'Contrato de honorários' })
+    within(screen.getByRole('navigation', { name: 'Menu do Assistente' }))
+      .getByRole('button', { name: 'Contrato de honorários' })
       .getAttribute('aria-current'),
   ).toBe('page');
-  fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Conversas' }));
+  const history = await screen.findByRole('navigation', { name: 'Histórico de conversas' });
+  expect(within(history).getByRole('region', { name: 'Fixadas' })).toBeTruthy();
+  expect(
+    within(within(history).getByRole('region', { name: 'Hoje' })).getByRole('button', {
+      name: 'Contrato de honorários',
+    }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
 
   fireEvent.click(screen.getByRole('button', { name: 'Salvar nos documentos' }));
   await waitFor(() =>
@@ -366,14 +383,17 @@ it('renomeia a conversa aberta pela lista ou pelo cabeçalho, com um campo só e
   });
   expect(await screen.findByText('Oi.')).toBeTruthy();
 
-  // Pela lista: a conversa aberta também está no cabeçalho, mas só a lista vira campo (dois campos disputavam o foco).
-  fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Opções da conversa Contrato de honorários' }));
+  // Pela lista (as recentes do menu da tela cheia): a conversa aberta também está no cabeçalho, mas só a lista vira
+  // campo (dois campos disputavam o foco).
+  const list = await screen.findByRole('navigation', { name: 'Menu do Assistente' });
+  fireEvent.click(
+    await within(list).findByRole('button', { name: 'Opções da conversa Contrato de honorários' }),
+  );
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Renomear' }));
   const field = await screen.findByRole('textbox', { name: 'Nome da conversa' });
   expect(screen.getAllByRole('textbox', { name: 'Nome da conversa' })).toHaveLength(1);
   expect(
-    within(screen.getByRole('navigation', { name: 'Histórico de conversas' })).getByRole('textbox'),
+    within(screen.getByRole('navigation', { name: 'Menu do Assistente' })).getByRole('textbox'),
   ).toBe(field);
   await waitFor(() => expect(document.activeElement).toBe(field));
   fireEvent.change(field, { target: { value: 'Honorários do contrato novo' } });
@@ -381,8 +401,7 @@ it('renomeia a conversa aberta pela lista ou pelo cabeçalho, com um campo só e
   await waitFor(() =>
     expect(patch).toHaveBeenCalledWith('/captain/chats/c1', { title: 'Honorários do contrato novo' }),
   );
-  // O nome novo aparece no cabeçalho ao fechar a lista.
-  fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
+  // O nome novo aparece no cabeçalho.
   expect(await screen.findByText(/^Honorários do contrato novo$/, { selector: 'header p' })).toBeTruthy();
 
   // Pelo cabeçalho: o campo fica no lugar do título e o Escape desiste sem gravar.
@@ -420,7 +439,7 @@ it('a pergunta recusada antes de começar volta para a caixa; parar guarda a res
       'Resuma o processo',
     ),
   );
-  expect(screen.getByRole('heading', { name: 'Comece a usar o Assistente, Ana' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Como posso ajudar, Ana?' })).toBeTruthy();
 
   response.mockImplementationOnce(async (_m, _p, _b, options) => {
     const encoder = new TextEncoder();
@@ -462,17 +481,19 @@ it('sem o Assistente ligado no escritório, explica e leva às configurações',
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/app/captain']}>
         <FeedbackProvider>
+          <CaptainAssistantProvider>
           <Routes>
             <Route path="/app/captain/:chatId?" element={<CaptainChatPage />} />
+            <Route path="*" element={<Where />} />
           </Routes>
+          </CaptainAssistantProvider>
         </FeedbackProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
   expect(await screen.findByText('O Assistente não está ativo neste escritório')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Abrir as configurações do Assistente' }).getAttribute('href')).toBe(
-    '/app/config/captain',
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Abrir as configurações do Assistente' }));
+  await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/app/config/captain'));
 });
 
 it('vindo de um processo, a caixa já chega com o processo citado (pelo estado da navegação, fora da URL)', async () => {
@@ -493,6 +514,7 @@ it('vindo de um processo, a caixa já chega com o processo citado (pelo estado d
         ]}
       >
         <FeedbackProvider>
+          <CaptainAssistantProvider>
           <Routes>
             <Route
               path="/app/captain/:chatId?"
@@ -504,11 +526,13 @@ it('vindo de um processo, a caixa já chega com o processo citado (pelo estado d
               }
             />
           </Routes>
+          </CaptainAssistantProvider>
         </FeedbackProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  const chips = await screen.findByLabelText('Itens da mensagem');
-  expect(within(chips).getByText('Silva x Banco')).toBeTruthy();
+  // O item citado vai para a barra de cima da caixa, com o × para tirá-lo.
+  expect(await screen.findByRole('button', { name: 'Tirar Silva x Banco' })).toBeTruthy();
+  expect(screen.getByText('Silva x Banco')).toBeTruthy();
   expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain');
 });

@@ -315,10 +315,12 @@ describe('iconografia acessível', () => {
     expect(xs.style.getPropertyValue('--icon-size')).toBe('var(--icon-xs)');
     expect(largest.style.getPropertyValue('--icon-size')).toBe('var(--icon-2xl)');
     expect(fill.style.getPropertyValue('--icon-size')).toBe('100%');
-    // A escala do componente é a dos tokens (--icon-xs … --icon-2xl), sem degrau abaixo de 16 px.
+    // A escala do componente é a dos tokens (--icon-xs … --icon-2xl). Os quatro primeiros degraus seguem a escala do
+    // HubSpot (12/16/16/20 px, desde 17/12/2026), sem degrau abaixo de 12 px.
     for (const [step, px] of Object.entries(ICON_SIZES))
       expect(tokenValues[`icon-${step}` as keyof typeof tokenValues], step).toBe(`${px}px`);
-    expect(Math.min(...Object.values(ICON_SIZES))).toBe(16);
+    expect([ICON_SIZES.xs, ICON_SIZES.sm, ICON_SIZES.md, ICON_SIZES.lg]).toEqual([12, 16, 16, 20]);
+    expect(Math.min(...Object.values(ICON_SIZES))).toBe(12);
   });
 });
 

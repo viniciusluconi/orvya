@@ -60,7 +60,7 @@ html:has([data-document-viewer]) {
 }
 
 .document-viewer-page .textLayer ::selection {
-  background: rgba(0, 0, 255, 0.25);
+  background: rgba(0, 0, 255, 0.25); /* lint-allow-hex */
   background: color-mix(in srgb, AccentColor, transparent 50%);
   color: transparent;
 }
@@ -82,7 +82,17 @@ html:has([data-document-viewer]) {
   top: 0;
 }
 
-/* Editor de .docx aberto: Concluir edição, Baixar e Fechar ficam na linha das abas do editor (DocxEditor). */
+/* Editor de .docx aberto: logo, nome do documento, Concluir edição, Baixar e Fechar ficam na linha das abas do editor
+   (DocxEditor); o cabeçalho do visualizador some da tela e fica só para os leitores de tela. */
 .document-viewer-editing [data-modal-close] {
   display: none;
+}
+.document-viewer-editing [data-slot='dialog-header'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

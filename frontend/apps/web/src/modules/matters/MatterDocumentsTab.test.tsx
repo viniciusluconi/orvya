@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
+import { closeDocumentViewer, getCurrentDocument } from '@/components/document-viewer/viewerStore';
 import { MatterDocumentsTab } from './MatterDocumentsTab';
 
 const { quickAdd } = vi.hoisted(() => ({ quickAdd: vi.fn() }));
@@ -11,6 +12,7 @@ vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => quickAdd }));
 const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
+  closeDocumentViewer();
   clients.splice(0).forEach((client) => client.clear());
   vi.restoreAllMocks();
   quickAdd.mockReset();
@@ -57,7 +59,7 @@ function open(canAdd = true, canEdit = true, kind = 'FILE') {
 }
 
 it('usa as colunas, metadados e ações por ícone da lista de documentos, mantendo a prévia e a edição vinculada', async () => {
-  const preview = vi.spyOn(api, 'openPdf').mockResolvedValue({ status: 'opened' });
+  const file = vi.spyOn(api, 'file').mockResolvedValue({ blob: new Blob(), name: 'peticao.pdf', type: null });
   const download = vi.spyOn(api, 'download').mockResolvedValue(undefined);
   open();
   const title = await screen.findByText('Petição de teste');
@@ -67,13 +69,18 @@ it('usa as colunas, metadados e ações por ícone da lista de documentos, mante
   expect(screen.getByRole('img', { name: 'Arquivo' })).toBeTruthy();
   expect(await screen.findByText('Responsável de teste')).toBeTruthy();
   expect(screen.getByText(/peticao.pdf ·/)).toBeTruthy();
+  // O PDF abre no visualizador do app (em tela cheia), lido pela API, sem baixar.
   fireEvent.click(title);
-  await waitFor(() => expect(preview).toHaveBeenCalledWith('/documents/doc/download'));
+  const viewed = getCurrentDocument();
+  expect(viewed?.name).toBe('peticao.pdf');
+  await viewed!.load(new AbortController().signal);
+  expect(file).toHaveBeenCalledWith('/documents/doc/download', undefined, 'peticao.pdf', expect.anything());
+  expect(download).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Baixar' }));
   await waitFor(() =>
     expect(download).toHaveBeenCalledWith('/documents/doc/download', undefined, 'peticao.pdf'),
   );
-  expect(preview).toHaveBeenCalledTimes(1);
+  expect(file).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
   expect(quickAdd).toHaveBeenCalledWith('DOCUMENT_FILE', { editId: 'doc', matterId: 'matter' });
 });
@@ -105,8 +112,7 @@ it.each(['FILE', 'LINK'])(
     const remove = vi.spyOn(api, 'del').mockResolvedValue(undefined);
     open(true, true, kind);
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar doc' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Excluir' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Ações em lote' })).getByRole('button', { name: 'Excluir' }));
     await screen.findByText('Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.');
     expect(remove).not.toHaveBeenCalled();
     const invalidate = vi.spyOn(clients[0], 'invalidateQueries');
@@ -124,13 +130,17 @@ it.each(['FILE', 'LINK'])(
 it('não disponibiliza exclusão em lote no modo somente leitura', async () => {
   open(false);
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar doc' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
-  expect(screen.queryByRole('menuitem', { name: 'Excluir' })).toBeNull();
+  const bar = screen.getByRole('region', { name: 'Ações em lote' });
+  expect(within(bar).getByRole('button', { name: 'Baixar documentos' })).toBeTruthy();
+  expect(within(bar).queryByRole('button', { name: 'Excluir' })).toBeNull();
 });
 
 it('desabilita excluir em lote para documentos sem permissão de edição', async () => {
   open(true, false);
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar doc' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
-  expect(screen.getByRole('menuitem', { name: 'Excluir' }).getAttribute('aria-disabled')).toBe('true');
+  const bar = screen.getByRole('region', { name: 'Ações em lote' });
+  expect((within(bar).getByRole('button', { name: 'Excluir' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((within(bar).getByRole('button', { name: 'Baixar documentos' }) as HTMLButtonElement).disabled).toBe(
+    false,
+  );
 });

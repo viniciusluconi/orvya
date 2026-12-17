@@ -6,6 +6,7 @@ use App\Core\Database\Casts\BigIntString;
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Tabela "Document". Gerado por scripts/tools/generate-models.mjs a partir de schema.prisma; não editar.
@@ -28,12 +29,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $consultationId
  * @property string|null $contactId
  * @property bool $shareWithClient
- * @property \Illuminate\Support\Carbon|null $clientDownloadedAt
+ * @property Carbon|null $clientDownloadedAt
  * @property string $responsibleId
  * @property string $createdById
- * @property \Illuminate\Support\Carbon $createdAt
- * @property \Illuminate\Support\Carbon $updatedAt
- * @property \Illuminate\Support\Carbon|null $deletedAt
+ * @property Carbon $createdAt
+ * @property Carbon $updatedAt
+ * @property Carbon|null $deletedAt
  */
 class Document extends Model
 {
@@ -75,5 +76,10 @@ class Document extends Model
     public function odsignEnvelopes(): HasMany
     {
         return $this->hasMany(OdsignEnvelope::class, 'signedDocumentId', 'id');
+    }
+
+    public function activities(): HasMany
+    {
+        return $this->hasMany(ActivityDocument::class, 'documentId', 'id');
     }
 }

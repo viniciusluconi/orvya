@@ -284,6 +284,12 @@ class Activities
         return Z::object(['name' => Z::string()->trim()->min(1, 'Obrigatório')->max(60, 'Máximo de 60 caracteres')]);
     }
 
+    /** Documentos do Orvya para anexar à atividade (só o vínculo). */
+    public static function linkDocuments(): Schema
+    {
+        return Z::object(['documentIds' => Z::array(Z::string()->min(1))->min(1, 'Escolha ao menos um documento.')->max(50)]);
+    }
+
     public static function taskListReorder(): Schema
     {
         return Z::object(['ids' => Z::array(Z::string())->min(1)]);

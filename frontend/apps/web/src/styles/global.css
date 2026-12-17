@@ -77,13 +77,15 @@
    * Botões com texto (tamanhos xs, sm e lg) não levam ícone: só os botões só de ícone (icon-*) mostram o glifo. Ficam as
    * setas de menu e de direção (angle-*), indicadores de ordenação e de carregamento (spinner-third). Exceção: os nomes
    * de arquivo das listas de anexos (`data-file-link`), com o ícone do tipo do arquivo (desde 29/11/2026), o "Filtrar" e
-   * a ação principal das páginas ("+ Adicionar contato"), com o funil e o "+" como no HubSpot (desde 17/12/2026).
+   * a ação principal das páginas ("+ Adicionar contato"), com o funil e o "+" como no HubSpot (desde 17/12/2026), e os
+   * botões marcados com `data-with-icon` (o Editar do visualizador de .docx, desde 17/12/2026).
    */
   [data-slot='button']:is([data-size='xs'], [data-size='sm'], [data-size='lg']):not(
       [data-table-sort],
       [data-file-link],
       [data-filter-trigger],
-      [data-add-action]
+      [data-add-action],
+      [data-with-icon]
     )
     > .app-icon:not([data-symbol^='angle-'], [data-symbol='spinner-third']) {
     display: none;
@@ -1056,10 +1058,10 @@ button[aria-current='date']:hover {
 :is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) {
   font-weight: 400;
 }
-/* Itens do menu lateral principal em pílula (raio cheio), como os botões (17/12/2026). Os itens dos menus secundários
-   (SecondarySidebar e o menu que ela vira nas abas) voltaram a ser retos, como antes (pedido do dono, 17/12/2026). */
+/* Itens do menu lateral principal com cantos de 8 px (17/12/2026, pedido do dono; antes, pílula de raio cheio). Os itens
+   dos menus secundários (SecondarySidebar e o menu que ela vira nas abas) seguem retos (pedido do dono, 17/12/2026). */
 .sidebar-nav-item {
-  border-radius: 999px;
+  border-radius: 8px;
 }
 /* Item ativo: sem barra azul na borda esquerda (removida em 05/12/2026; antes, 5 × 20 px). */
 /* Item ativo: igual ao hover, no fundo, no texto e no ícone (desde 08/12/2026; antes, texto e ícone em azul). */

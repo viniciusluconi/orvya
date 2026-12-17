@@ -45,7 +45,7 @@ it('contém teclado e rolagem na gaveta de tablet e devolve o foco ao fechar', (
   const last = screen.getByRole('link', { name: 'Último destino' });
   act(() => last.focus());
   fireEvent.keyDown(last, { key: 'Tab' });
-  expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Orvya — Área de trabalho' }));
+  expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Orvya — Início' }));
   expect(document.body.style.overflow).toBe('hidden');
   expect(screen.getByRole('dialog', { name: 'Menu de teste' }).getAttribute('aria-modal')).toBe('true');
   fireEvent.keyDown(document, { key: 'Escape' });

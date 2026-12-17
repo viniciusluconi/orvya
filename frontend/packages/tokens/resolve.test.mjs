@@ -27,13 +27,13 @@ test('todos os aliases do catálogo resolvem, com as cores da identidade visual 
   assert.equal(values['identity-brand'], values['color-primary']);
   assert.equal(values['color-primary'], values['identity-primary-action']);
   assert.equal(values['identity-primary-action'], '#2781F6');
-  // Cinzas puros (R = G = B): texto, superfície clara, texto secundário, bordas e o Marinho.
-  assert.equal(values['color-text'], '#212121');
+  // Cinzas do HubSpot (R = G = B, 17/12/2026): texto, superfície clara, texto secundário, bordas e o Marinho.
+  assert.equal(values['color-text'], '#333333');
   assert.equal(values['identity-sky'], '#82B6FA');
-  assert.equal(values['identity-mist'], '#F3F3F3');
-  assert.equal(values['color-text-muted'], '#747474');
-  assert.equal(values['identity-line'], '#E1E1E1');
-  assert.equal(values['identity-navy'], '#2B2B2B');
+  assert.equal(values['identity-mist'], '#F0F0F0');
+  assert.equal(values['color-text-muted'], '#666666');
+  assert.equal(values['identity-line'], '#CCCCCC');
+  assert.equal(values['identity-navy'], '#141414');
   assert.deepEqual([values['identity-radius-control'], values['identity-radius-surface']], ['8px', '8px']);
   assert.deepEqual(
     [values['color-success'], values['color-warning'], values['color-danger']],

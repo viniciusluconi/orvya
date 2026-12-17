@@ -6,6 +6,7 @@ use App\Core\Database\Casts\PgArray;
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Tabela "Activity". Gerado por scripts/tools/generate-models.mjs a partir de schema.prisma; não editar.
@@ -18,17 +19,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $description
  * @property string $status
  * @property int $priority
- * @property \Illuminate\Support\Carbon|null $startAt
- * @property \Illuminate\Support\Carbon|null $endAt
+ * @property Carbon|null $startAt
+ * @property Carbon|null $endAt
  * @property bool $allDay
- * @property \Illuminate\Support\Carbon|null $dueDate
+ * @property Carbon|null $dueDate
  * @property string|null $location
  * @property string|null $modality
  * @property string|null $meetingUrl
  * @property int|null $alertAmount
  * @property string|null $alertUnit
- * @property \Illuminate\Support\Carbon|null $alertAt
- * @property \Illuminate\Support\Carbon|null $alertSentAt
+ * @property Carbon|null $alertAt
+ * @property Carbon|null $alertSentAt
  * @property array $externalEmails
  * @property string|null $responsibleId
  * @property string|null $responsibleTeamId
@@ -38,19 +39,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $restrictedMatterId
  * @property string|null $consultationId
  * @property string|null $recurrenceRule
- * @property \Illuminate\Support\Carbon|null $recurrenceUntil
+ * @property Carbon|null $recurrenceUntil
  * @property string|null $recurrenceParentId
  * @property string|null $sourcePublicationId
  * @property string|null $sourceMovementId
- * @property \Illuminate\Support\Carbon|null $completedAt
+ * @property Carbon|null $completedAt
  * @property string|null $completedById
- * @property \Illuminate\Support\Carbon|null $descriptionUpdatedAt
+ * @property Carbon|null $descriptionUpdatedAt
  * @property string|null $descriptionUpdatedById
  * @property string|null $completionResult
  * @property int $version
- * @property \Illuminate\Support\Carbon $createdAt
- * @property \Illuminate\Support\Carbon $updatedAt
- * @property \Illuminate\Support\Carbon|null $deletedAt
+ * @property Carbon $createdAt
+ * @property Carbon $updatedAt
+ * @property Carbon|null $deletedAt
  */
 class Activity extends Model
 {
@@ -121,6 +122,11 @@ class Activity extends Model
     public function attachments(): HasMany
     {
         return $this->hasMany(ActivityAttachment::class, 'activityId', 'id');
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(ActivityDocument::class, 'activityId', 'id');
     }
 
     public function comments(): HasMany

@@ -26,7 +26,7 @@ async function expectTrail(path: string, page: ReactNode, expected: string[]) {
 
 it('na aba do contato, o último elo é o nome da aba, e não o nome do contato de novo', async () => {
   await expectTrail('/app/contacts/c1/charges', <h1>Maria Souza</h1>, [
-    'Área de trabalho',
+    'Início',
     'Contatos',
     'Maria Souza',
     'Cobranças',
@@ -35,7 +35,7 @@ it('na aba do contato, o último elo é o nome da aba, e não o nome do contato 
 
 it('a aba Cadastro do contato aparece com o mesmo nome da tela', async () => {
   await expectTrail('/app/contacts/c1/data', <h1>Maria Souza</h1>, [
-    'Área de trabalho',
+    'Início',
     'Contatos',
     'Maria Souza',
     'Cadastro',
@@ -51,7 +51,7 @@ it('o cabeçalho comum das Configurações não nomeia a página do workflow', a
       </div>
       <h1>Novo workflow</h1>
     </>,
-    ['Área de trabalho', 'Configurações', 'Workflows', 'Novo workflow'],
+    ['Início', 'Configurações', 'Workflows', 'Novo workflow'],
   );
 });
 
@@ -75,7 +75,7 @@ it.each([
 
 it('mesclar contatos usa o mesmo nome da página', async () => {
   await expectTrail('/app/contacts/merge', <h1>Mesclar contatos</h1>, [
-    'Área de trabalho',
+    'Início',
     'Contatos',
     'Mesclar contatos',
   ]);
@@ -83,7 +83,7 @@ it('mesclar contatos usa o mesmo nome da página', async () => {
 
 it('os detalhes do envelope ficam direto sob Assinatura digital, sem o elo que só redireciona para a lista', async () => {
   await expectTrail('/app/odsign/envelopes/e1', <h1>Acordo extrajudicial</h1>, [
-    'Área de trabalho',
+    'Início',
     'Assinatura digital',
     'Acordo extrajudicial',
   ]);

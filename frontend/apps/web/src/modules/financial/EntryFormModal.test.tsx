@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from '@/lib/api';
 import type { Entry } from './api';
 import EntryFormModal from './EntryFormModal';
+import { closeDocumentViewer, getCurrentDocument } from '@/components/document-viewer/viewerStore';
 
 const clients: QueryClient[] = [];
 let entry: Entry;
@@ -62,6 +63,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  closeDocumentViewer();
   clients.splice(0).forEach((client) => client.clear());
   vi.restoreAllMocks();
 });
@@ -159,8 +161,14 @@ it('exige confirmação para excluir e mantém o download', async () => {
     entry = { ...entry, attachments: [] };
     return entry as never;
   });
+  // O nome abre o PDF no visualizador do app; o download fica no botão Baixar da linha.
   fireEvent.click(screen.getByRole('button', { name: 'anterior.pdf' }));
-  expect(download).toHaveBeenCalledWith('/financial/entries/entry/attachments/0', undefined, 'anterior.pdf');
+  expect(getCurrentDocument()?.name).toBe('anterior.pdf');
+  expect(download).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Baixar anterior.pdf' }));
+  await waitFor(() =>
+    expect(download).toHaveBeenCalledWith('/financial/entries/entry/attachments/0', undefined, 'anterior.pdf'),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Excluir anterior.pdf' }));
   const dialog = await screen.findByRole('dialog', { name: 'Excluir documento?' });
   expect(remove).not.toHaveBeenCalled();

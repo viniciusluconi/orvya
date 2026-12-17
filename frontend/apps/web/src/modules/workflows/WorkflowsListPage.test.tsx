@@ -15,7 +15,16 @@ const permissions = vi.hoisted(() => ({
     return action === 'admin.access' && this.admin;
   },
 }));
-vi.mock('@/lib/auth', () => ({ usePerms: () => permissions }));
+// Para o administrador, as abas das configurações (AdminTabs) também leem a sessão (useMe).
+vi.mock('@/lib/auth', () => ({
+  usePerms: () => permissions,
+  useMe: () => ({
+    user: { id: 'u1', name: 'Pessoa', google: null, platformRole: 'NONE' },
+    tenant: { id: 't1', name: 'Escritório' },
+    membership: { profile: 'ADMIN' },
+    features: {},
+  }),
+}));
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

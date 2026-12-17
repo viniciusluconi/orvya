@@ -260,11 +260,11 @@
 /* Google em branco, com o texto escuro e contorno fino, e Apple em preto, com o texto branco (17/12/2026, pedido do
    dono; de tarde o Google foi laranja). */
 .access-social-tile--google {
-  background: #ffffff;
-  color: #171717;
+  background: #ffffff; /* lint-allow-hex */
+  color: #171717; /* lint-allow-hex */
 }
 .access-social-tile--google:hover:not(:disabled, [aria-disabled='true']) {
-  background: #f5f5f5;
+  background: #f5f5f5; /* lint-allow-hex */
 }
 .access-social-tile-badge {
   display: inline-flex;
@@ -274,16 +274,16 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: #ffffff;
+  background: #ffffff; /* lint-allow-hex */
 }
 .access-social-tile--apple {
-  border-color: #000000;
-  background: #000000;
-  color: #ffffff;
+  border-color: #000000; /* lint-allow-hex */
+  background: #000000; /* lint-allow-hex */
+  color: #ffffff; /* lint-allow-hex */
 }
 .access-social-tile--apple:hover:not(:disabled, [aria-disabled='true']) {
-  border-color: #262626;
-  background: #262626;
+  border-color: #262626; /* lint-allow-hex */
+  background: #262626; /* lint-allow-hex */
 }
 .access-social-tile:focus-visible {
   outline: 1px solid var(--focus-outline);
@@ -1165,12 +1165,12 @@
 
 /* ==========================================================================================================================
    Modelo do login e do cadastro do Cloudflare (17/12/2026, pedido do dono), medido no próprio dash.cloudflare.com:
-   fundo #fafafa, coluna de 352 px (login) e 448 px (cadastro), título de 24/32 px (login, centralizado) e 30/36 px
+   fundo #fafafa, coluna de 352 px (login) e 448 px (cadastro), título de 24/32 px (login, centralizado) e 30/36 px lint-allow-hex
    (cadastro, à esquerda), controles de 40 px com cantos de 8 px e contorno de 1 px em sombra, rótulos de 14 px em 500,
    "OU" em 12 px maiúsculo entre linhas e os links centralizados embaixo. Fica no fim do arquivo para prevalecer.
    ========================================================================================================================== */
 :root:not(.dark) .access-page {
-  background: #fafafa;
+  background: #fafafa; /* lint-allow-hex */
 }
 .access-page {
   letter-spacing: -0.01em;
@@ -1194,7 +1194,7 @@
   text-decoration: none;
   box-shadow:
     0 0 0 1px var(--border),
-    0 1px 2px rgb(0 0 0 / 0.05);
+    0 1px 2px rgb(0 0 0 / 0.05); /* lint-allow-hex */
 }
 .access-header-link:hover {
   background: var(--identity-gray-light);
@@ -1264,7 +1264,7 @@
   border: 0;
   box-shadow:
     0 0 0 1px var(--border),
-    0 1px 2px rgb(0 0 0 / 0.05);
+    0 1px 2px rgb(0 0 0 / 0.05); /* lint-allow-hex */
 }
 
 /* Google e Apple: lado a lado no login; empilhados e na largura toda no cadastro (`data-stack`). */
@@ -1290,10 +1290,10 @@
   font-weight: 500;
   box-shadow:
     0 0 0 1px var(--border),
-    0 1px 2px rgb(0 0 0 / 0.05);
+    0 1px 2px rgb(0 0 0 / 0.05); /* lint-allow-hex */
 }
 .access-social-tile--apple {
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); /* lint-allow-hex */
 }
 .access-social-tile-badge {
   width: 20px;

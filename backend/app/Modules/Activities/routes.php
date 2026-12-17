@@ -27,6 +27,8 @@ Route::post('activities/{id}/reschedule', [A::class, 'reschedule']);
 Route::post('activities/{id}/attachments', [A::class, 'uploadAttachments']);
 Route::get('activities/{id}/attachments/{attachmentId}', [A::class, 'downloadAttachment']);
 Route::delete('activities/{id}/attachments/{attachmentId}', [A::class, 'removeAttachment']);
+Route::post('activities/{id}/documents', [A::class, 'linkDocuments']);
+Route::delete('activities/{id}/documents/{documentId}', [A::class, 'unlinkDocument']);
 Route::get('activities/{id}/history', [A::class, 'history']);
 Route::post('activities/{id}/apply-workflow', [A::class, 'applyWorkflow']);
 

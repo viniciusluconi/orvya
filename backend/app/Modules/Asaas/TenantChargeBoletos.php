@@ -25,6 +25,42 @@ class TenantChargeBoletos
     ) {}
 
     /**
+     * PDF de um boleto só (o que vai para os documentos do Orvya na emissão): o arquivo servido pelo próprio provedor
+     * da conta ou, no ambiente simulado, o gerado pelo engine. Null quando a cobrança não tem boleto (Pix, cartão);
+     * falha temporária (boleto ainda não pronto, provedor fora) lança, para a fila tentar de novo.
+     *
+     * @return array{bytes: string, payment: array<string, mixed>}|null
+     */
+    public function slip(object $account, object $gw, string $id): ?array
+    {
+        $p = $gw->getPayment($id);
+        if (Js::truthy($p['deleted'] ?? null) || ! Js::truthy($p['bankSlipUrl'] ?? null)) {
+            return null;
+        }
+        if ($account->chargeEnvironment === 'SIMULATED') {
+            $idf = $gw->identificationField($id);
+            $cus = $this->data->customers($account, $gw, [$p['customer'] ?? '']);
+            $payment = ['id' => $p['id'], 'value' => $p['value'], 'dueDate' => $p['dueDate']] + (Js::truthy($p['description'] ?? null) ? ['description' => $p['description']] : []);
+            $merged = $this->engine->json('/v1/pdf/boletos', ['items' => [['id' => $id, 'simulated' => ['payment' => $payment, 'customer' => $cus[$p['customer'] ?? '']['name'] ?? $p['payer']['name'] ?? 'Cliente', 'line' => $idf['identificationField'] ?? '']]]]);
+            $bytes = (string) base64_decode((string) ($merged['pdfBase64'] ?? ''));
+        } else {
+            if (! ChargeGatewayUtils::isProviderHost($p['bankSlipUrl'], $gw->capabilities['slipHosts'])) {
+                throw new RuntimeException('Endereço do boleto fora do provedor da conta.');
+            }
+            $res = Http::timeout(20)->connectTimeout(15)->withoutRedirecting()->get($p['bankSlipUrl']);
+            $bytes = $res->body();
+            if (! $res->successful()) {
+                throw new RuntimeException("Boleto indisponível no provedor (status {$res->status()}).");
+            }
+        }
+        if (strlen($bytes) > 10 * 1024 * 1024 || substr($bytes, 0, 4) !== '%PDF') {
+            throw new RuntimeException('O provedor ainda não devolveu o PDF do boleto.');
+        }
+
+        return ['bytes' => $bytes, 'payment' => $p];
+    }
+
+    /**
      * Junta os PDFs dos boletos num único arquivo (serviço engine). Só busca PDFs servidos pelo próprio provedor da conta.
      *
      * @return array{pdf: string, failed: list<string>}

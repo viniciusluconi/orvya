@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -46,7 +46,8 @@ it('baixa também os documentos selecionados manualmente em uma página anterior
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar a' }));
   fireEvent.click(screen.getByRole('button', { name: 'Próxima página' }));
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar b' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
+  // As ações do lote ficam em linha na barra, sem o menu "Ações".
+  const bar = screen.getByRole('region', { name: 'Ações em lote' });
   for (const name of [
     'Baixar arquivos',
     'Alterar responsável',
@@ -54,8 +55,8 @@ it('baixa também os documentos selecionados manualmente em uma página anterior
     'Ocultar dos clientes',
     'Excluir',
   ])
-    expect(screen.getByRole('menuitem', { name })).toBeTruthy();
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Baixar arquivos' }));
+    expect(within(bar).getByRole('button', { name })).toBeTruthy();
+  fireEvent.click(within(bar).getByRole('button', { name: 'Baixar arquivos' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Baixar arquivos' }));
   await waitFor(() => expect(download).toHaveBeenCalledTimes(2));
   expect(get).toHaveBeenCalledWith('/documents/a');
@@ -142,8 +143,9 @@ it.each([false, true])(
     );
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar a' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar b' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Excluir' }));
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Ações em lote' })).getByRole('button', { name: 'Excluir' }),
+    );
     await screen.findByText('Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.');
     expect(post).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));

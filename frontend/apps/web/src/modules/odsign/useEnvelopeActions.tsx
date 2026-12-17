@@ -165,23 +165,6 @@ export function useEnvelopeActions({
       name: `${e.subject.replace(/\.pdf$/i, '')}${kind === 'signed' ? '' : kind === 'original' ? ' (original)' : ' (relatório)'}.pdf`,
     });
 
-  const archive = async (e: EnvelopeItem) => {
-    const id = toast.loading('Guardando o documento assinado no Orvya…');
-    try {
-      const data = await api.post<{
-        document: { id: string; description: string };
-        envelope: EnvelopeDetail;
-      }>(`/odsign/envelopes/${e.id}/archive`, {});
-      toast.success('Documento assinado guardado nos documentos do Orvya.', {
-        id,
-        description: data.document.description,
-      });
-      refresh(data.envelope);
-    } catch (error) {
-      toast.error(errorMessage(error), { id });
-    }
-  };
-
   const openLink = async (e: EnvelopeItem) => {
     if ((e as Partial<EnvelopeDetail>).actions) return setLinking(e as EnvelopeDetail);
     try {
@@ -291,12 +274,6 @@ export function useEnvelopeActions({
       },
       downloadItem,
       {
-        label: 'Salvar nos documentos do Orvya',
-        icon: <Icon name="archive" />,
-        onClick: () => void archive(e),
-        hidden: !writable || e.status !== 'completed' || !!e.signedDocumentId,
-      },
-      {
         label: 'Copiar',
         icon: <Icon name="copy" />,
         onClick: () => copy(e),
@@ -348,11 +325,6 @@ export function useEnvelopeActions({
       when: (e) => connected && e.status === 'completed',
       concurrency: 1,
       run: (e) => downloadEnvelopeFile(e.id, 'signed'),
-    },
-    {
-      label: 'Salvar nos documentos do Orvya',
-      when: (e) => writable && active(e) && e.status === 'completed' && !e.signedDocumentId,
-      run: (e) => api.post(`/odsign/envelopes/${e.id}/archive`, {}),
     },
     {
       label: 'Vincular contato ou processo',
@@ -413,7 +385,6 @@ export function useEnvelopeActions({
     resend,
     send,
     download,
-    archive,
     copy,
     openLink,
     remove,

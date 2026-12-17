@@ -61,6 +61,8 @@ class TenantChargeWrites
             'after' => ['accountId' => $account->id, 'contactId' => $contact->id, 'billingType' => $input['billingType'], 'value' => $value, 'dueDate' => $input['dueDate'], 'installmentCount' => $input['installmentCount'], 'externalReference' => $externalReference],
         ]);
         $cus = [$customer => ['name' => $contact->name, 'email' => $contact->emails[0]['address'] ?? null, 'contactId' => $contact->id]];
+        // O boleto (ou cada parcela do carnê) vai sozinho para os documentos do cliente.
+        app(ChargeSlipArchive::class)->schedule($account, $payment + ['billingType' => $input['billingType'], 'externalReference' => $externalReference], $contact->id, null, (string) ($input['description'] ?? $contact->name));
 
         return $this->views->view($payment, $cus, []);
     }

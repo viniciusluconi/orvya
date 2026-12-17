@@ -1,10 +1,12 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { FileDrop, Spinner, useConfirm, useToast } from '@orvya/ui';
+import { Button, FileDrop, Spinner, useConfirm, useToast } from '@orvya/ui';
 import { UPLOAD_LIMITS } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { AttachmentList } from '@/components/AttachmentList';
 import { canViewDocument, viewApiFile } from '@/components/document-viewer';
+import { OrvyaDocumentPicker, type OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
+import { LinkedDocumentList } from './ActivityDocuments';
 import type { ActivityAttachment, ActivityDetail } from './api';
 import { tabAction, tabStack } from './tabStyles';
 
@@ -16,6 +18,7 @@ import { tabAction, tabStack } from './tabStyles';
 export function ActivityAttachments({
   activityId,
   attachments,
+  documents = [],
   canEdit,
   onUpdated,
   disabled = false,
@@ -23,6 +26,8 @@ export function ActivityAttachments({
 }: {
   activityId: string;
   attachments: ActivityAttachment[];
+  /** Documentos do Orvya anexados sem novo envio (17/12/2026); entram e saem na hora, como os arquivos. */
+  documents?: OrvyaDocumentRef[];
   canEdit: boolean;
   onUpdated: () => void;
   disabled?: boolean;
@@ -51,6 +56,56 @@ export function ActivityAttachments({
     onSettled: finish,
   });
   const confirm = useConfirm();
+  const setDocuments = (docs: OrvyaDocumentRef[]) =>
+    queryClient.setQueryData<ActivityDetail>(['activity', activityId], (current) =>
+      current ? { ...current, documents: docs } : current,
+    );
+  const [picking, setPicking] = useState(false);
+  const link = useMutation({
+    mutationFn: (docs: OrvyaDocumentRef[]) =>
+      api.post<OrvyaDocumentRef[]>(`/activities/${activityId}/documents`, { documentIds: docs.map((d) => d.id) }),
+    onMutate: (docs) => toast.loading(docs.length > 1 ? 'Anexando documentos…' : 'Anexando documento…'),
+    onSuccess: (docs, picked, id) => {
+      setDocuments(docs);
+      onUpdated();
+      toast.success(picked.length > 1 ? 'Documentos anexados.' : 'Documento anexado.', { id });
+    },
+    onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
+    onSettled: finish,
+  });
+  const unlink = useMutation({
+    mutationFn: (doc: OrvyaDocumentRef) => api.del<OrvyaDocumentRef[]>(`/activities/${activityId}/documents/${doc.id}`),
+    onMutate: () => toast.loading('Removendo documento…'),
+    onSuccess: (docs, _v, id) => {
+      setDocuments(docs);
+      onUpdated();
+      toast.success('Documento removido da atividade.', { id });
+    },
+    onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
+    onSettled: finish,
+  });
+  const pickDocuments = (docs: OrvyaDocumentRef[]) => {
+    const fresh = docs.filter((d) => !documents.some((x) => x.id === d.id));
+    if (!fresh.length || disabled || busy.current) return;
+    busy.current = true;
+    onPendingChange?.(true);
+    link.mutate(fresh);
+  };
+  const askUnlink = async (doc: OrvyaDocumentRef) => {
+    if (disabled || busy.current) return;
+    if (
+      !(await confirm({
+        title: 'Remover documento?',
+        message: `"${doc.description}" sai desta atividade e continua em Documentos.`,
+        confirmLabel: 'Remover',
+      }))
+    )
+      return;
+    if (disabled || busy.current) return;
+    busy.current = true;
+    onPendingChange?.(true);
+    unlink.mutate(doc);
+  };
   const remove = useMutation({
     mutationFn: (file: ActivityAttachment) =>
       api.del<ActivityAttachment[]>(`/activities/${activityId}/attachments/${file.id}`),
@@ -96,7 +151,8 @@ export function ActivityAttachments({
     onPendingChange?.(true);
     upload.mutate(form);
   };
-  const locked = disabled || remove.isPending;
+  const linking = link.isPending || unlink.isPending;
+  const locked = disabled || remove.isPending || linking;
   // A escolha de arquivos é o `FileDrop` em texto (o mesmo das demais telas): mesmos limites (quantidade, tamanho de cada
   // arquivo e do envio), as mesmas mensagens de recusa e o soltar arquivos sobre o texto.
   const addButton =
@@ -118,13 +174,26 @@ export function ActivityAttachments({
     ));
   return (
     <section aria-label="Anexos da atividade" className={tabStack}>
-      {/* "Adicionar anexo" fica entre as abas e a lista, à esquerda, em 14 px (desde 29/11/2026). */}
-      {addButton}
+      {/* "Adicionar anexo" fica entre as abas e a lista, à esquerda, em 14 px (desde 29/11/2026); ao lado, a escolha
+          entre os documentos do Orvya (17/12/2026). */}
+      {canEdit ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {addButton}
+          <Button
+            variant="link"
+            className={tabAction}
+            disabled={locked || upload.isPending}
+            onClick={() => setPicking(true)}
+          >
+            Escolher dos documentos do Orvya
+          </Button>
+        </div>
+      ) : null}
       {/* Sem seleção em lote nos documentos da atividade (desde 29/11/2026): cada arquivo é baixado ou excluído na linha. */}
       <AttachmentList
         plain
         files={attachments.map((file) => ({ ...file, name: file.fileName }))}
-        disabled={disabled || upload.isPending || remove.isPending}
+        disabled={disabled || upload.isPending || remove.isPending || linking}
         onDownload={(file) => void download(file)}
         onOpen={(file) =>
           canViewDocument(file.fileName)
@@ -141,6 +210,19 @@ export function ActivityAttachments({
         }
         onRemove={canEdit ? (file) => void askRemove(file) : undefined}
       />
+      <LinkedDocumentList
+        documents={documents}
+        disabled={disabled || upload.isPending || remove.isPending || linking}
+        onRemove={canEdit ? (doc) => void askUnlink(doc) : undefined}
+      />
+      {canEdit && (
+        <OrvyaDocumentPicker
+          open={picking}
+          onClose={() => setPicking(false)}
+          excludeIds={documents.map((d) => d.id)}
+          onPick={pickDocuments}
+        />
+      )}
     </section>
   );
 }

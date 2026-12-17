@@ -9,7 +9,6 @@ import {
   Icon,
   Modal,
   RadioGroup,
-  Switch,
   Textarea,
   useToast,
   type AcOption,
@@ -219,19 +218,16 @@ export function LinkModal({
   const qc = useQueryClient();
   const [contact, setContact] = useState<AcOption | null>(null);
   const [matter, setMatter] = useState<AcOption | null>(null);
-  const [autoArchive, setAutoArchive] = useState(true);
   useEffect(() => {
     if (!envelope) return;
     setContact(envelope.contact ? { id: envelope.contact.id, label: envelope.contact.name } : null);
     setMatter(envelope.matter ? { id: envelope.matter.id, label: envelope.matter.title } : null);
-    setAutoArchive(envelope.autoArchive);
   }, [envelope]);
   const mutation = useMutation({
     mutationFn: () =>
       api.patch<EnvelopeDetail>(`/odsign/envelopes/${envelope!.id}`, {
         contactId: contact?.id ?? null,
         matterId: envelope!.matterRestricted && !matter ? undefined : (matter?.id ?? null),
-        autoArchive,
       }),
     onSuccess: (data) => {
       toast.success('Vínculos do envelope atualizados.');
@@ -283,11 +279,6 @@ export function LinkModal({
             placeholder="Buscar processo"
           />
         </Field>
-        <Switch
-          checked={autoArchive}
-          onChange={setAutoArchive}
-          label="Ao concluir, guardar o documento assinado no contato ou no processo"
-        />
         {envelope?.signedDocument && (
           <Banner tone="success" title="Documento assinado já guardado">
             {envelope.signedDocument.description}
