@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [2.10.2] — 16/12/2026
+
+- O Captain agora se chama Assistente (mesmo emblema)
+- Assistente na barra lateral, em janela flutuante ou em tela cheia, com a mesma conversa nos três modos
+- "Pergunte ao Assistente..." no rodapé de todas as páginas, com sugestões conforme a página aberta
+- Caixa de mensagem nova, com o processo ou cliente escolhido na barra acima dela
+- Documentos do tribunal nas movimentações e ajustes de listas e fichas
+
 ## [2.10.1] — 16/12/2026
 
 - Etiquetas padrão em todos os escritórios: Urgente, Importante, Resolvido e Em análise (os novos já começam com elas)
