@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [2.13.0] — 17/12/2026
+
+- Assistente com acesso completo à Assinatura digital: criar, enviar, editar, reenviar e cancelar envelopes
+- Documentos do Orvya anexados às atividades e registros, sem precisar enviar o arquivo de novo
+- Boletos das Cobranças (Asaas e Efí) e documentos assinados no ODSign vão sozinhos para os Documentos do Orvya
+- Marca do Assistente com brilho, barra do Assistente mais compacta e menu lateral com cantos arredondados
+
 ## [2.12.1] — 17/12/2026
 
 - Confirmação de humano do Cloudflare (Turnstile) na última etapa do cadastro
