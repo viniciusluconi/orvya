@@ -35,10 +35,14 @@ describe('nginx do app', () => {
   it('nada do app é indexável', () => {
     expect(read('security-headers.conf')).toContain('add_header X-Robots-Tag "noindex, nofollow" always;');
     expect(nginx).toMatch(/location = \/robots\.txt \{[^}]*Disallow: \/\\n/);
-    // Os blocos com add_header próprio repetem o security-headers.conf, que leva o X-Robots-Tag.
+    // Os blocos com add_header próprio repetem o security-headers.conf, que leva o X-Robots-Tag. O do editor de
+    // .docx (/office/) não pode levar a CSP do app, que quebra os scripts do ONLYOFFICE: repete só o X-Robots-Tag.
     for (const block of nginx.split(/\n {2}location /).slice(1)) {
-      if (/add_header/.test(block.split(/\n {2}\}/)[0]))
-        expect(block, block.split('\n')[0]).toContain('include /etc/nginx/orvya/security-headers.conf;');
+      const body = block.split(/\n {2}\}/)[0];
+      if (!/add_header/.test(body)) continue;
+      if (block.startsWith('^~ /office/ {'))
+        expect(body, block.split('\n')[0]).toContain('add_header X-Robots-Tag "noindex, nofollow" always;');
+      else expect(block, block.split('\n')[0]).toContain('include /etc/nginx/orvya/security-headers.conf;');
     }
   });
 
