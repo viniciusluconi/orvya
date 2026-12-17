@@ -86,12 +86,12 @@ export default function TaskListsPage() {
         title="Gerenciar listas"
         actions={
           <>
+            <AddButton label="Adicionar lista" onClick={() => setAdding(true)} />
             {canCreateQueue && (
               <Button variant="outline" icon={<Icon name="users" />} onClick={() => setAddingQueue(true)}>
                 Nova fila da equipe
               </Button>
             )}
-            <AddButton label="Adicionar lista" onClick={() => setAdding(true)} />
           </>
         }
       />

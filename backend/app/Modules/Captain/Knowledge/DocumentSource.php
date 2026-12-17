@@ -19,7 +19,7 @@ use Throwable;
  *
  * O Chatwoot roda um crawler próprio (`SinglePageFetcher` com Firecrawl ou o rastreador simples) e espera texto para
  * gerar as FAQs. Aqui o equivalente da stack é mais curto: página da web vira texto com o DOM que já vem no PHP, e
- * **PDF vai direto ao Claude como anexo**, do mesmo jeito que o chat do Captain já manda PDF (
+ * **PDF vai direto ao Claude como anexo**, do mesmo jeito que o chat do Assistente já manda PDF (
  * {@see OfficeChatAttachments}). Isso evita um extrator de PDF só para esta etapa e lê
  * também o PDF digitalizado, que extrator de texto não lê.
  */

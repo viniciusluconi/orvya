@@ -99,7 +99,7 @@ class MatterOverviewService
             'honoraryBanner' => $canBill && $showBanner,
             'movements' => [
                 'total' => $movementCount,
-                'items' => $this->matters->withLinkedHearings($id, $movements->map(static fn (Movement $m) => $m->toArray() + ['responsibleName' => Js::truthy($m->responsibleId) ? ($names[$m->responsibleId] ?? null) : null])->all()),
+                'items' => $this->matters->withLinkedHearings($id, $movements->map(static fn (Movement $m) => $m->toArray() + ['responsibleName' => Js::truthy($m->responsibleId) ? ($names[$m->responsibleId] ?? null) : null, 'courtDocuments' => CourtDocuments::supports($m)])->all()),
             ],
             'instances' => $instances,
             'demands' => ['count' => count($demandList['items']), 'totals' => $demandList['totals'], 'items' => array_slice($demandList['items'], 0, 10), 'lastCorrectedAt' => $demandList['lastCorrectedAt']],

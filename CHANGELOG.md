@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [2.10.1] — 16/12/2026
+
+- Etiquetas padrão em todos os escritórios: Urgente, Importante, Resolvido e Em análise (os novos já começam com elas)
+- Etiquetas: nova cor amarela
+- Listas: visões numa lista suspensa na linha da pesquisa, com o "+" e os botões só com ícone à direita
+- Fichas: Seguir com o sino ligado/desligado, Etiquetar só com ícone nas ações e "+" sempre primeiro
+- Linhas expandidas com fundo em degradê, sem a divisória
+
 ## [2.10.0] — 16/12/2026
 
 - CRM: visões salvas nas listas (Todos, Meus, Sem responsável e as visões de cada um)

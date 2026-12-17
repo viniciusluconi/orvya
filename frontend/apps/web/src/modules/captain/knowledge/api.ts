@@ -1,5 +1,5 @@
-// Base de conhecimento do Captain e as ferramentas do escritório: tipos e chaves de cache das telas de
-// Configurações › Captain. Tudo aqui é de administrador do escritório.
+// Base de conhecimento do Assistente e as ferramentas do escritório: tipos e chaves de cache das telas de
+// Configurações › Assistente. Tudo aqui é de administrador do escritório.
 
 import { api } from '@/lib/api';
 

@@ -10,7 +10,7 @@ use App\Modules\Documents\TemplatesService;
 
 /**
  * Os dados do escritório que a base jurídica usa (bloco 0.1 da base), lidos do cadastro do escritório de quem
- * pergunta. Nunca de outro escritório, nunca de exemplo: campo vazio fica vazio, e o Captain pergunta.
+ * pergunta. Nunca de outro escritório, nunca de exemplo: campo vazio fica vazio, e o Assistente pergunta.
  *
  * - Já existiam no Orvya: nome, CNPJ (`document`), OAB da sociedade, endereço, telefone, e-mail, site e áreas.
  * - Novos (11/12/2026): razão social, cidade das peças e `legalProfile`, com os signatários, a regra de assinatura,
@@ -132,7 +132,7 @@ final class OfficeProfile
     }
 
     /**
-     * Troca os campos do escritório num texto da base. Campo vazio fica como está (o Captain pergunta).
+     * Troca os campos do escritório num texto da base. Campo vazio fica como está (o Assistente pergunta).
      *
      * @param  array<string, string>  $values
      */

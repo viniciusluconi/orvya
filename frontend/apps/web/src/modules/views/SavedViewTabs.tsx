@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Icon, IconButton, RowMenu, Tabs, useConfirm, useToast, type MenuItem } from '@orvya/ui';
+import { Button, Dropdown, Icon, IconButton, RowMenu, useConfirm, useToast, type MenuItem } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { savedViewsKey, VISIBILITY_LABEL, type SavedView, type ViewModule } from './api';
@@ -9,8 +10,9 @@ import { SavedViewModal } from './SavedViewModal';
 import { useListViews, type DefaultView } from './useListViews';
 
 /**
- * Abas de visões acima da tabela: as padrão ("Todos", "Meus", "Sem responsável"), as visões salvas e o "+" para criar
- * outra com os filtros atuais. Com a visão alterada, "Salvar" grava os filtros nela (ou numa nova, se não for sua).
+ * Visões acima da tabela numa lista suspensa, no formato dos filtros com lista (como o "Ativos" dos Processos; desde
+ * 16/12/2026, antes em abas): as padrão ("Todos", "Meus", "Sem responsável"), as visões salvas e o "+" para criar outra
+ * com os filtros atuais. Com a visão alterada, "Salvar" grava os filtros nela (ou numa nova, se não for sua).
  */
 export function SavedViewTabs({
   module,
@@ -18,7 +20,16 @@ export function SavedViewTabs({
   defaults,
   pageKey,
   columns,
+  inline,
+  extraActions,
+  primaryAction,
 }: {
+  /** Ação principal da página (o "+" de adicionar), sempre o primeiro botão do grupo da direita. */
+  primaryAction?: ReactNode;
+  /** Botões da página ao lado do "Colunas" (ex.: o "Mais ações" dos Contatos). */
+  extraActions?: ReactNode;
+  /** Dentro da barra da pesquisa (`display: contents`): a lista entra depois dos filtros e os botões vão para a direita. */
+  inline?: boolean;
   module: ViewModule;
   keys: string[];
   defaults: DefaultView[];
@@ -95,6 +106,14 @@ export function SavedViewTabs({
       busy: 'Salvando visão…',
       done: 'Visão salva.',
     });
+  const activeLabel =
+    active?.name ?? defaults.find((view) => view.id === lv.activeId)?.label ?? defaults[0]?.label ?? 'Visão';
+  // Opção da lista com a marca na visão aberta, como as opções do "Ativos" dos Processos.
+  const choice = (id: string, label: MenuItem['label'], onClick: () => void): MenuItem => ({
+    label,
+    icon: <Icon name="check" className={id === lv.activeId ? undefined : 'invisible'} />,
+    onClick,
+  });
   const index = active ? ids.indexOf(active.id) : -1;
   const menu: MenuItem[] = active
     ? [
@@ -133,49 +152,66 @@ export function SavedViewTabs({
       ]
     : [];
   return (
-    <div className="mb-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-saved-views="">
-      <div className="min-w-0 flex-1">
-        <Tabs
-          ariaLabel="Visões da lista"
-          value={lv.activeId}
-          onChange={(id) => {
-            const saved = lv.views.find((view) => view.id === id);
-            lv.open(id, saved ? saved.config.params : (defaults.find((d) => d.id === id)?.params ?? {}));
-          }}
+    <div
+      className={inline ? 'contents' : 'mb-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'}
+      data-saved-views=""
+    >
+      <div className={inline ? 'flex min-w-0' : 'min-w-0 flex-1'}>
+        <Dropdown
+          trigger={(p) => (
+            <Button
+              variant="outline"
+              iconRight={<Icon name="angle-down" />}
+              aria-label={`Visão da lista: ${activeLabel}`}
+              className="max-w-full"
+              {...p}
+            >
+              <span className="truncate">{activeLabel}</span>
+            </Button>
+          )}
           items={[
-            ...defaults.map((view) => ({ key: view.id as string, label: view.label })),
-            ...lv.views.map((view) => ({
-              key: view.id,
-              label: view.name,
-              icon:
-                view.visibility === 'PERSONAL' ? undefined : (
-                  <Icon
-                    name={view.visibility === 'TEAM' ? 'users' : 'building'}
-                    size="sm"
-                    aria-label={view.visibility === 'TEAM' ? `Equipe ${view.teamName ?? ''}` : 'Escritório'}
-                  />
-                ),
-            })),
+            ...defaults.map((view) => choice(view.id, view.label, () => lv.open(view.id, view.params))),
+            ...(lv.views.length ? [{ group: 'Visões salvas' } as MenuItem] : []),
+            ...lv.views.map((view) =>
+              choice(
+                view.id,
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <span className="truncate">{view.name}</span>
+                  {view.visibility !== 'PERSONAL' && (
+                    <Icon
+                      name={view.visibility === 'TEAM' ? 'users' : 'building'}
+                      size="sm"
+                      className="text-muted-foreground"
+                      aria-label={view.visibility === 'TEAM' ? `Equipe ${view.teamName ?? ''}` : 'Escritório'}
+                    />
+                  )}
+                </span>,
+                () => lv.open(view.id, view.config.params),
+              ),
+            ),
           ]}
         />
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      {/* Botões só com ícone (16/12/2026; antes, "Salvar visão" e "Colunas" com texto); o nome fica na dica. */}
+      <div className={cn('flex shrink-0 items-center gap-1', inline && 'ml-auto')}>
+        {primaryAction}
         {lv.dirty && !perms.readOnly && (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<Icon name="check" />}
+          <IconButton
+            label={active?.canEdit ? 'Salvar visão' : 'Salvar como visão'}
+            title={active?.canEdit ? 'Salvar visão' : 'Salvar como visão'}
             disabled={run.isPending}
             onClick={() => (active?.canEdit ? saveChanges(active) : setModal({}))}
           >
-            {active?.canEdit ? 'Salvar visão' : 'Salvar como visão'}
-          </Button>
+            <Icon name="check" />
+          </IconButton>
         )}
         {columns && <ColumnsMenu columns={columns} />}
+        {extraActions}
         {active && <RowMenu label={`Mais ações da visão ${active.name}`} items={menu} />}
+        {/* Lista com "+" (16/12/2026; antes, o "+" sozinho, que se confundia com o Adicionar da página). */}
         {!perms.readOnly && (
-          <IconButton label="Nova visão" onClick={() => setModal({})}>
-            <Icon name="plus" />
+          <IconButton label="Nova visão" title="Nova visão" onClick={() => setModal({})}>
+            <Icon name="list-plus" />
           </IconButton>
         )}
       </div>

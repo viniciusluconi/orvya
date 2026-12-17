@@ -19,7 +19,7 @@ import { CaptainChatLink } from './CaptainChatButton';
 function CaptainTitle({ children }: { children?: ReactNode }) {
   return (
     <span className="flex items-center gap-2">
-      <CaptainMark size={18} /> <span className="captain-text">Captain</span>
+      <CaptainMark size={18} /> <span className="captain-text">Assistente</span>
       {children}
     </span>
   );
@@ -51,16 +51,16 @@ function Footer({ data }: { data: CaptainTaskResponse<unknown> }) {
       )}
       <p className="m-0 text-xs text-muted-foreground">
         {data.automatic
-          ? `Triagem automática do Captain${data.at ? `, ${dateTime(data.at)}` : ''}. Confira antes de usar.`
-          : 'Gerado pelo Captain. Confira antes de usar.'}
+          ? `Triagem automática do Assistente${data.at ? `, ${dateTime(data.at)}` : ''}. Confira antes de usar.`
+          : 'Gerado pelo Assistente. Confira antes de usar.'}
       </p>
     </>
   );
 }
 
 /**
- * Pedido de uma tarefa do Captain (publicação ou processo): o resultado fica na sessão (cache do React Query) e só
- * é pedido pelo botão de analisar (o "Refazer" saiu em 11/12/2026). Cada pedido conta uma ação do Captain. Com
+ * Pedido de uma tarefa do Assistente (publicação ou processo): o resultado fica na sessão (cache do React Query) e só
+ * é pedido pelo botão de analisar (o "Refazer" saiu em 11/12/2026). Cada pedido conta uma ação do Assistente. Com
  * `storedPath` (a publicação), a análise já guardada — automática ou de um pedido anterior — é lida ao abrir, sem gastar
  * resposta.
  */
@@ -100,7 +100,7 @@ function useCaptainTask<T>(
 }
 
 /**
- * Captain na página da publicação: resumo, ato, providência, prazo e audiência sugeridos (o vencimento vem calculado
+ * Assistente na página da publicação: resumo, ato, providência, prazo e audiência sugeridos (o vencimento vem calculado
  * pelo servidor, com os feriados do escritório) e pontos de atenção. "Adicionar atividades" abre o formulário de
  * sempre com as sugestões preenchidas; nada é criado sem salvar.
  */
@@ -206,7 +206,7 @@ export function PublicationCaptainCard({
   );
 }
 
-/** Captain na visão geral do processo: resumo, situação atual, linha do tempo, próximos passos e pontos de atenção. */
+/** Assistente na visão geral do processo: resumo, situação atual, linha do tempo, próximos passos e pontos de atenção. */
 export function MatterCaptainCard({
   matterId,
   title,
@@ -229,7 +229,7 @@ export function MatterCaptainCard({
         {t.error && <Banner tone="danger">{t.error}</Banner>}
         {secret ? (
           <p className="m-0 text-sm text-muted-foreground">
-            Processo em segredo de justiça: o Captain fica desligado para ele.
+            Processo em segredo de justiça: o Assistente fica desligado para ele.
           </p>
         ) : !r ? (
           <div className="flex flex-wrap items-center gap-3">
@@ -293,8 +293,8 @@ export function MatterCaptainCard({
 }
 
 /**
- * Captain na ficha do contato: de 3 a 6 tópicos para falar com o cliente, cada um com a ação sugerida e as fontes
- * (processo, atendimento ou atividade). Gerado sob demanda (uma ação do Captain) e guardado por pessoa; "Refazer" gera
+ * Assistente na ficha do contato: de 3 a 6 tópicos para falar com o cliente, cada um com a ação sugerida e as fontes
+ * (processo, atendimento ou atividade). Gerado sob demanda (uma ação do Assistente) e guardado por pessoa; "Refazer" gera
  * de novo. Pendências e cobranças vencidas vêm da leitura, sem gastar resposta.
  */
 export function ContactCaptainCard({ contactId }: { contactId: string }) {
@@ -385,7 +385,7 @@ export function ContactCaptainCard({ contactId }: { contactId: string }) {
             )}
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span>
-                Gerado pelo Captain{insight.at ? ` em ${dateTime(insight.at)}` : ''}. Confira antes de usar.
+                Gerado pelo Assistente{insight.at ? ` em ${dateTime(insight.at)}` : ''}. Confira antes de usar.
               </span>
               {button('Refazer', 'link')}
             </div>

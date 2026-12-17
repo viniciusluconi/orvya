@@ -44,7 +44,7 @@ interface Row {
 /**
  * "Adicionar atividade" da publicação: no processo vinculado (automaticamente pelo CNJ ou escolhido
  * aqui), cria as atividades sugeridas pelo texto (revisáveis) e, opcionalmente, um workflow; ao salvar,
- * a publicação fica concluída. Vindo do Captain, as sugestões dele entram primeiro (as das regras que repetem o mesmo
+ * a publicação fica concluída. Vindo do Assistente, as sugestões dele entram primeiro (as das regras que repetem o mesmo
  * tipo e data ficam de fora), sempre para revisão.
  */
 export function AssignModal({

@@ -160,7 +160,7 @@ export default function ContactDetailPage() {
               {c.createdByName ? ` por ${c.createdByName}` : ''}
             </span>
             <span>{c.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'}</span>
-            <TagPicker entity="CONTACT" id={c.id} tags={c.tags} />
+            <TagPicker part="chips" entity="CONTACT" id={c.id} tags={c.tags} />
           </div>
         }
         actions={
@@ -183,6 +183,7 @@ export default function ContactDetailPage() {
                 { label: 'Despesa', onClick: () => quickAdd('EXPENSE', ctx), hidden: !canMoney },
               ]}
             />
+            <TagPicker part="button" entity="CONTACT" id={c.id} tags={c.tags} />
             {!perms.readOnly && (
               <IconButton label="Enviar mensagem" onClick={() => setSending(true)}>
                 <Icon name="paper-plane" />
@@ -271,7 +272,7 @@ export default function ContactDetailPage() {
       />
       <div className="flex flex-col gap-5 pt-6">
         {tab === 'data' && <DataTab c={c} />}
-        {tab === 'documents' && <DocumentsTab id={id} onAdd={() => quickAdd('DOCUMENT_FILE', ctx)} />}
+        {tab === 'documents' && <DocumentsTab id={id} />}
         {tab === 'consultations' && <ConsultationsTab id={id} onAdd={() => quickAdd('CONSULTATION', ctx)} />}
         {tab === 'matters' && <MattersTab id={id} onAdd={() => quickAdd('MATTER', ctx)} />}
         {tab === 'expenses' && canMoney && (
@@ -447,7 +448,7 @@ function DataTab({ c }: { c: Contact }) {
     { title: 'Outros documentos', items: pf ? filled(otherDocs) : [] },
     { title: 'Conta bancária', items: filled(bank) },
   ].filter((s) => s.items.length > 0);
-  // Seções lado a lado a partir de 1280 px; abaixo disso, uma embaixo da outra. O Captain vem antes, na largura toda.
+  // Seções lado a lado a partir de 1280 px; abaixo disso, uma embaixo da outra. O Assistente vem antes, na largura toda.
   return (
     <>
       <ContactCaptainCard contactId={c.id} />
@@ -490,7 +491,8 @@ interface DocRow {
   createdAt: string;
   responsibleName: string | null;
 }
-function DocumentsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
+// Sem o "Adicionar documento" (16/12/2026): o "+" do cabeçalho da ficha já adiciona documento.
+function DocumentsTab({ id }: { id: string }) {
   const q = useRelated<DocRow>(id, 'documents');
   const toast = useToast();
   // Mesmo comportamento da aba Documentos do processo: PDF abre em nova aba; os demais arquivos são baixados.
@@ -506,7 +508,6 @@ function DocumentsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
       .catch(() => undefined);
   return (
     <>
-      <AddBar onAdd={onAdd} label="Adicionar documento" />
       <Table<DocRow>
         rows={q.data ?? []}
         loading={q.isLoading}

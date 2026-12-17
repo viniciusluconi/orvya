@@ -57,7 +57,7 @@ function setup(props: Partial<Parameters<typeof Composer>[0]> = {}) {
       />
     </FeedbackProvider>,
   );
-  const box = screen.getByLabelText('Mensagem para o Captain') as HTMLTextAreaElement;
+  const box = screen.getByLabelText('Mensagem para o Assistente') as HTMLTextAreaElement;
   const type = (value: string) => {
     fireEvent.change(box, { target: { value } });
     box.setSelectionRange(value.length, value.length);
@@ -104,7 +104,7 @@ it('com / lista as habilidades; a que pede um processo abre a busca de processos
     .mockResolvedValue([{ type: 'matter', id: 'm1', label: 'Silva x Banco', sublabel: null }] as never);
   const { box, type } = setup();
   type('/res');
-  const list = await screen.findByRole('listbox', { name: 'Habilidades do Captain' });
+  const list = await screen.findByRole('listbox', { name: 'Habilidades do Assistente' });
   expect(
     within(list)
       .getAllByRole('option')
@@ -159,7 +159,7 @@ it('Análise profunda pelo botão ou por /analisar vai junto do envio e desliga 
 
   // Na lista do "/", a opção liga o mesmo botão e sai do texto.
   type('/anali');
-  const list = await screen.findByRole('listbox', { name: 'Habilidades do Captain' });
+  const list = await screen.findByRole('listbox', { name: 'Habilidades do Assistente' });
   expect(
     within(list)
       .getAllByRole('option')
@@ -235,7 +235,7 @@ it('colar um print ou arquivo vira anexo, texto colado continua texto e tipos n�
       getData: () => '',
     },
   });
-  expect(await screen.findByText(/o Captain lê imagens/)).toBeTruthy();
+  expect(await screen.findByText(/o Assistente lê imagens/)).toBeTruthy();
 
   // Só com anexo já dá para enviar.
   fireEvent.keyDown(box, { key: 'Enter' });

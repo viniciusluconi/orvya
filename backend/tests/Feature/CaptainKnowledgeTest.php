@@ -24,7 +24,7 @@ use Tests\TestCase;
 require_once __DIR__.'/PlanosFixtures.php';
 
 /**
- * A base de conhecimento do Captain: assistentes e cenários, os documentos que entram (texto, endereço, arquivo), as
+ * A base de conhecimento do Assistente: assistentes e cenários, os documentos que entram (texto, endereço, arquivo), as
  * perguntas e respostas geradas e aprovadas, a busca por semelhança, os tetos do plano e quem pode mexer.
  *
  * O motor do modelo e o serviço de embeddings são falsos: nenhum teste chama serviço pago.

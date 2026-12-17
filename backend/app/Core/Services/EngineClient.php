@@ -35,6 +35,12 @@ class EngineClient
         return $this->send($path, $payload, $timeout)->body();
     }
 
+    /** Resposta inteira (corpo e cabeçalhos), para arquivos com nome e tipo informados pelo engine. @param array<string, mixed> $payload */
+    public function response(string $path, array $payload = [], int $timeout = 120): Response
+    {
+        return $this->send($path, $payload, $timeout);
+    }
+
     /** @param array<string, mixed> $payload */
     private function send(string $path, array $payload, int $timeout): Response
     {

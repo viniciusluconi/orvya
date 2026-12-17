@@ -41,7 +41,7 @@ const size = (bytes: number | null) => {
 };
 
 /**
- * Documentos da base: o escritório manda um arquivo, um endereço ou um texto, e o Captain tira dali as perguntas e
+ * Documentos da base: o escritório manda um arquivo, um endereço ou um texto, e o Assistente tira dali as perguntas e
  * respostas que a equipe revisa. É de propósito que nada entra na base sem passar por essa revisão.
  */
 export default function DocumentsPanel({ assistantId }: { assistantId: string }) {
@@ -133,7 +133,7 @@ export default function DocumentsPanel({ assistantId }: { assistantId: string })
                 compact
                 illustration="documents"
                 title="Nenhum documento na base"
-                description="Adicione um arquivo, um endereço ou um texto para o Captain aprender com ele."
+                description="Adicione um arquivo, um endereço ou um texto para o Assistente aprender com ele."
               />
             }
           >
@@ -199,7 +199,7 @@ export default function DocumentsPanel({ assistantId }: { assistantId: string })
           reset();
         }}
         title="Adicionar documento"
-        description="O Captain lê o documento e propõe perguntas e respostas. Nada vai ao ar antes de a equipe aprovar."
+        description="O Assistente lê o documento e propõe perguntas e respostas. Nada vai ao ar antes de a equipe aprovar."
         confirmLabel="Adicionar"
         loading={saving}
         disabled={!ready}
@@ -260,7 +260,7 @@ export default function DocumentsPanel({ assistantId }: { assistantId: string })
             </>
           )}
           {kind === 'TEXT' && (
-            <Field label="Texto" htmlFor="document-content" hint="Cole o texto que o Captain deve conhecer.">
+            <Field label="Texto" htmlFor="document-content" hint="Cole o texto que o Assistente deve conhecer.">
               <Textarea
                 id="document-content"
                 rows={10}

@@ -40,6 +40,7 @@ import { usePerms } from '@/lib/auth';
 import { HearingSuggestionBadges } from '../alerts/HearingSuggestions';
 import { instanceLabel, plural } from './types';
 import { MovementModal } from './MatterSubFormModal';
+import { MovementCourtDocuments } from './MovementCourtDocuments';
 import type { MatterDetail, Movement } from './types';
 import { SectionAction } from '@/components/SectionAction';
 
@@ -434,6 +435,7 @@ export function MovementList({
                       {by && <span className="@2xl:hidden">Movimentado por: {by}</span>}
                     </div>
                   )}
+                  {mv.courtDocuments && <MovementCourtDocuments movement={mv} />}
                   {rowExtra?.(mv)}
                 </TableCell>
                 <TableCell className="hidden align-top whitespace-normal text-muted-foreground [overflow-wrap:anywhere] @2xl:table-cell">

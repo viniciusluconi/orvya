@@ -50,7 +50,7 @@ const draftOf = (a: Assistant): Draft => ({
 });
 
 /**
- * Assistentes do escritório: quem o Captain é, como ele responde e o que ele não faz. O assistente padrão é o que
+ * Assistentes do escritório: quem o Assistente é, como ele responde e o que ele não faz. O assistente padrão é o que
  * atende quando ninguém escolhe outro.
  */
 export default function AssistantsPanel({ items, limit }: { items: Assistant[]; limit: number }) {
@@ -163,7 +163,7 @@ export default function AssistantsPanel({ items, limit }: { items: Assistant[]; 
         placement="drawer"
         onClose={() => setDraft(null)}
         title={draft?.id ? 'Editar assistente' : 'Novo assistente'}
-        description="Quem o Captain é para a sua equipe e para quem pergunta a ele."
+        description="Quem o Assistente é para a sua equipe e para quem pergunta a ele."
         confirmLabel={draft?.id ? 'Salvar' : 'Criar assistente'}
         loading={saving}
         disabled={(draft?.name.trim().length ?? 0) < 2}
@@ -214,7 +214,7 @@ export default function AssistantsPanel({ items, limit }: { items: Assistant[]; 
           <Field
             label="O que não fazer"
             htmlFor="assistant-guardrails"
-            hint="Uma por linha. O Captain recusa esses assuntos e orienta procurar a equipe."
+            hint="Uma por linha. O Assistente recusa esses assuntos e orienta procurar a equipe."
           >
             <Textarea
               id="assistant-guardrails"

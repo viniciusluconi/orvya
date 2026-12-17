@@ -9,7 +9,7 @@ use App\Core\Http\Controller;
 use App\Core\Services\AuditService;
 
 /**
- * Super Admin › Captain: a política (liga, rotas de modelo, preços, créditos por plano e como o custo vira crédito), o
+ * Super Admin › Assistente: a política (liga, rotas de modelo, preços, créditos por plano e como o custo vira crédito), o
  * consumo de créditos por escritório e o gasto por rota.
  */
 #[RequirePlatformAreas('CLIENTS')]

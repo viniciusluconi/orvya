@@ -138,6 +138,8 @@ export interface Movement {
   shareWithClient: boolean;
   matter?: { id: string; title: string; type: MatterType; cnjNumber: string | null };
   permissions: { canEdit: boolean; canDelete: boolean };
+  /** Andamento do TJPR (Projudi/eproc) com documentos que o Orvya abre no tribunal (`MovementCourtDocuments`). */
+  courtDocuments?: boolean;
   /** Audiências criadas a partir do andamento (só nas listas do próprio processo). */
   linkedActivities?: { id: string; title: string; status: ActivityStatus; startAt: string | null }[];
 }

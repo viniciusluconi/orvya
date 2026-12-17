@@ -13,7 +13,7 @@ use App\Modules\Captain\Office\OfficeTriage;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * Captain, a IA do Orvya no app dos escritórios (`Office/`): o motor é `OfficeLlm`, a Messages API da Anthropic com a
+ * Assistente, a IA do Orvya no app dos escritórios (`Office/`): o motor é `OfficeLlm`, a Messages API da Anthropic com a
  * chave de API única da plataforma. A base de conhecimento (`Knowledge/`) usa `Embeddings`, o modelo que roda no
  * próprio servidor. Os testes trocam os dois por `FakeOfficeLlm` e `FakeEmbeddings`.
  *

@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Log;
  * cosseno do pgvector (operador `<=>`, índice HNSW), como o `nearest_neighbors` do Captain do Chatwoot.
  *
  * `MAX_DISTANCE` corta o que não tem a ver com a pergunta: sem ele a busca sempre devolve as cinco FAQs menos
- * distantes, por distantes que sejam, e o Captain responde com o assunto errado.
+ * distantes, por distantes que sejam, e o Assistente responde com o assunto errado.
  */
 class KnowledgeSearch
 {
@@ -35,8 +35,8 @@ class KnowledgeSearch
         try {
             $vector = $this->embeddings->embedQuery($question);
         } catch (EmbeddingException $e) {
-            // Sem embeddings a busca não acontece; o Captain responde sem a base em vez de falhar o pedido todo.
-            Log::warning('Captain: busca na base sem embeddings', ['mensagem' => $e->getMessage()]);
+            // Sem embeddings a busca não acontece; o Assistente responde sem a base em vez de falhar o pedido todo.
+            Log::warning('Assistente: busca na base sem embeddings', ['mensagem' => $e->getMessage()]);
 
             return [];
         }
@@ -62,7 +62,7 @@ class KnowledgeSearch
         return $out;
     }
 
-    /** Texto das FAQs encontradas, do jeito que vai para a ferramenta do Captain. */
+    /** Texto das FAQs encontradas, do jeito que vai para a ferramenta do Assistente. */
     public function formatted(string $assistantId, string $question, int $limit = self::LIMIT): array
     {
         $found = $this->search($assistantId, $question, $limit);

@@ -5,7 +5,7 @@ namespace App\Modules\Captain;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
 
-/** Validação das configurações do Captain (Super Admin › Captain). */
+/** Validação das configurações do Assistente (Super Admin › Assistente). */
 final class Schemas
 {
     public static function settings(): Schema

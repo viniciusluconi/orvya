@@ -20,7 +20,7 @@ use Tests\TestCase;
 require_once __DIR__.'/PlanosFixtures.php';
 
 /**
- * As ferramentas do Captain que vêm de fora do Orvya (as próprias do escritório e as dos servidores MCP), o Playground
+ * As ferramentas do Assistente que vêm de fora do Orvya (as próprias do escritório e as dos servidores MCP), o Playground
  * e — o que mais importa — a regra de que nada que altera dados roda sem a pessoa confirmar na tela.
  *
  * O motor do modelo, o serviço de embeddings e o HTTP de saída são falsos: nenhum teste chama serviço pago nem sai

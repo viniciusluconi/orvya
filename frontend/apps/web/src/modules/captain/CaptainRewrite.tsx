@@ -63,7 +63,7 @@ export function CaptainRewriteButton({
   if (!feature.visible) return null;
   const plain = format === 'html' ? htmlToText(value) : value.trim();
   const run = async (op: RewriteOperation) => {
-    if (!plain) return toast.error('Escreva o texto antes de usar o Captain.');
+    if (!plain) return toast.error('Escreva o texto antes de usar o Assistente.');
     setBusy(true);
     try {
       const r = await api.post<{ text: string }>('/captain/tasks/rewrite', { operation: op, text: plain });
@@ -74,7 +74,7 @@ export function CaptainRewriteButton({
       setBusy(false);
     }
   };
-  const label = OPERATIONS.find((o) => o.key === preview?.op)?.label ?? 'Captain';
+  const label = OPERATIONS.find((o) => o.key === preview?.op)?.label ?? 'Assistente';
   return (
     <>
       <Dropdown
@@ -93,7 +93,7 @@ export function CaptainRewriteButton({
             className="captain-link"
             loading={busy}
             disabled={disabled || busy}
-            title={feature.usable ? 'Reescrever com o Captain' : (feature.reason ?? undefined)}
+            title={feature.usable ? 'Reescrever com o Assistente' : (feature.reason ?? undefined)}
           >
             {busy ? (
               <Shimmer as="span" className="text-sm">
@@ -101,7 +101,7 @@ export function CaptainRewriteButton({
               </Shimmer>
             ) : (
               <>
-                <CaptainMark size={14} /> <span className="captain-text">Captain</span>
+                <CaptainMark size={14} /> <span className="captain-text">Assistente</span>
               </>
             )}
           </Button>
@@ -132,13 +132,13 @@ export function CaptainRewriteButton({
         }
       >
         <Textarea
-          aria-label="Texto sugerido pelo Captain"
+          aria-label="Texto sugerido pelo Assistente"
           rows={10}
           value={preview?.text ?? ''}
           onChange={(e) => setPreview((p) => (p ? { ...p, text: e.target.value } : p))}
         />
         <p className="mt-2 text-xs text-muted-foreground">
-          Gerado pelo Captain. Confira e ajuste antes de usar.
+          Gerado pelo Assistente. Confira e ajuste antes de usar.
         </p>
       </Modal>
     </>

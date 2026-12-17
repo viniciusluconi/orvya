@@ -1,5 +1,5 @@
 /**
- * Tipos do AI SDK (pacote `ai`) que os componentes do AI Elements usam, definidos aqui: o Captain não usa o SDK — a
+ * Tipos do AI SDK (pacote `ai`) que os componentes do AI Elements usam, definidos aqui: o Assistente não usa o SDK — a
  * conversa vem do servidor do Orvya (SSE próprio) —, então o app não precisa do pacote só pelos tipos. Mesmos nomes e
  * formatos do AI SDK 6/7, para os componentes continuarem iguais aos do registro (registry.ai-sdk.dev).
  */

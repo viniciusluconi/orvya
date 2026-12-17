@@ -21,7 +21,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
- * Chat do Captain (página "Perguntar ao Captain") com o motor falso: a conversa guardada só para a pessoa, a resposta em
+ * Chat do Assistente (página "Perguntar ao Assistente") com o motor falso: a conversa guardada só para a pessoa, a resposta em
  * eventos (texto, consultas às ferramentas, propostas), os itens citados com @ lidos com as permissões de quem pergunta
  * e sem os processos em segredo de justiça, as habilidades, a falha, o refazer e a interrupção.
  */

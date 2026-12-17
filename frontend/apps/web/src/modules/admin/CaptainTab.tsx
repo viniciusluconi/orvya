@@ -43,7 +43,7 @@ const KEY = ['captain', 'account'] as const;
 const FEATURES: { key: CaptainFeature; label: string; hint: string }[] = [
   {
     key: 'editor',
-    label: 'Botão Captain nos textos',
+    label: 'Botão Assistente nos textos',
     hint: 'Linguagem simples, mais formal, mais curto, corrigir e traduzir.',
   },
   {
@@ -59,18 +59,18 @@ const FEATURES: { key: CaptainFeature; label: string; hint: string }[] = [
   { key: 'matters', label: 'Processos', hint: 'Resumo, situação atual, linha do tempo e próximos passos.' },
   {
     key: 'copilot',
-    label: 'Captain',
-    hint: 'Perguntar ao Captain sobre prazos, processos, publicações, clientes e financeiro.',
+    label: 'Assistente',
+    hint: 'Perguntar ao Assistente sobre prazos, processos, publicações, clientes e financeiro.',
   },
   {
     key: 'research',
     label: 'Pesquisa em fontes oficiais',
-    hint: 'No chat, o Captain pesquisa jurisprudência e leis em sites de tribunais, do governo e do Legislativo, com o link de cada fonte.',
+    hint: 'No chat, o Assistente pesquisa jurisprudência e leis em sites de tribunais, do governo e do Legislativo, com o link de cada fonte.',
   },
   {
     key: 'knowledge',
     label: 'Base de conhecimento',
-    hint: 'O Captain aprende com os documentos do escritório e responde pelas perguntas que a equipe aprovou.',
+    hint: 'O Assistente aprende com os documentos do escritório e responde pelas perguntas que a equipe aprovou.',
   },
 ];
 
@@ -87,12 +87,12 @@ const NAV_ITEM = cn(
   sidebarNavigationItemClass,
   'h-9.5 cursor-pointer border-0 bg-transparent px-3 no-underline',
 );
-// Subitens: menores, com a linha vertical à esquerda (o desenho próprio do menu do Captain, mantido a pedido do dono).
+// Subitens: menores, com a linha vertical à esquerda (o desenho próprio do menu do Assistente, mantido a pedido do dono).
 const NAV_SUB_ITEM =
   'flex h-7 w-full items-center rounded-lg px-2.5 text-left text-[13px] text-muted-foreground no-underline transition-colors outline-none hover:bg-action-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 aria-[current=page]:bg-action-hover aria-[current=page]:font-medium aria-[current=page]:text-foreground';
 
 /**
- * Menu lateral do Captain: Funcionalidades, Utilização, Uso e consumo e Assistente do escritório, que abre os subitens
+ * Menu lateral do Assistente: Funcionalidades, Utilização, Uso e consumo e Assistente do escritório, que abre os subitens
  * da base de conhecimento (assistentes, documentos, perguntas, cenários e ferramentas).
  */
 function CaptainNav({ section, sub }: { section: CaptainConfigSection; sub: KnowledgeSection | null }) {
@@ -104,7 +104,7 @@ function CaptainNav({ section, sub }: { section: CaptainConfigSection; sub: Know
   return (
     // A coluna da navegação secundária (SecondarySidebar): fundo e divisória do menu principal, na largura dele.
     <nav
-      aria-label="Configurações do Captain"
+      aria-label="Configurações do Assistente"
       className="min-w-0 shrink-0 bg-sidebar px-2 pt-1 pb-1 text-sidebar-foreground lg:w-(--size-sidebar-w) lg:self-stretch lg:border-r lg:border-sidebar-border lg:pb-4"
     >
       <ul className="m-0 flex list-none flex-col gap-px p-0">
@@ -183,7 +183,7 @@ function LegalBaseCard() {
   return (
     <Card className="mt-5" title="Base jurídica do assistente" icon={<Icon name="book-open" />}>
       <p className="m-0 text-sm">
-        O Captain redige e analisa peças seguindo a base jurídica do assistente, versão {b.version}, de{' '}
+        O Assistente redige e analisa peças seguindo a base jurídica do assistente, versão {b.version}, de{' '}
         {b.baseDate}. As instruções, diretrizes e limites do assistente do escritório valem mais que ela.
       </p>
       <p className="mb-0 text-xs text-muted-foreground">
@@ -195,7 +195,7 @@ function LegalBaseCard() {
 }
 
 /**
- * Configurações › Captain: um menu lateral com uma página para cada parte — o que o Captain faz no escritório, quem pode
+ * Configurações › Assistente: um menu lateral com uma página para cada parte — o que o Assistente faz no escritório, quem pode
  * usar e o teto de créditos, os créditos do mês e o assistente do escritório (a base de conhecimento). É tela de
  * administrador.
  */
@@ -241,7 +241,7 @@ export default function CaptainTab() {
   if (q.isError || !a)
     return (
       <ErrorCard
-        title="Não foi possível carregar o Captain."
+        title="Não foi possível carregar o Assistente."
         error={q.error}
         onRetry={() => void q.refetch()}
       />
@@ -249,7 +249,7 @@ export default function CaptainTab() {
   if (!a.available)
     return (
       <Banner tone="info">
-        O Captain não está disponível no plano do escritório. Fale com o suporte do Orvya para saber como
+        O Assistente não está disponível no plano do escritório. Fale com o suporte do Orvya para saber como
         incluir.
       </Banner>
     );
@@ -261,7 +261,7 @@ export default function CaptainTab() {
       <div className="flex min-w-0 flex-1 flex-col gap-5 lg:pl-6">
         {!a.ready && (
           <Banner tone="warning">
-            O Captain está indisponível no momento. A equipe do Orvya já foi avisada.
+            O Assistente está indisponível no momento. A equipe do Orvya já foi avisada.
           </Banner>
         )}
         {section === 'features' && (
@@ -296,12 +296,12 @@ export default function CaptainTab() {
             <Card title="Utilização" icon={<Icon name="users" />}>
               <FormStack>
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium">Quem pode usar o Captain</span>
+                  <span className="text-sm font-medium">Quem pode usar o Assistente</span>
                   {/* Dois checkboxes que se excluem: um dos dois fica sempre marcado. */}
                   <div
                     className="flex flex-wrap gap-x-6 gap-y-2"
                     role="group"
-                    aria-label="Quem pode usar o Captain"
+                    aria-label="Quem pode usar o Assistente"
                   >
                     <Checkbox
                       id="captain-members-all"
@@ -309,7 +309,7 @@ export default function CaptainTab() {
                       checked={a.members === 'ALL'}
                       onCheckedChange={(v) => {
                         if (v === true && a.members !== 'ALL')
-                          void save({ members: 'ALL' }, 'Toda a equipe pode usar o Captain.');
+                          void save({ members: 'ALL' }, 'Toda a equipe pode usar o Assistente.');
                       }}
                     />
                     <Checkbox
@@ -318,7 +318,7 @@ export default function CaptainTab() {
                       checked={a.members === 'ADMINS'}
                       onCheckedChange={(v) => {
                         if (v === true && a.members !== 'ADMINS')
-                          void save({ members: 'ADMINS' }, 'Só os administradores usam o Captain.');
+                          void save({ members: 'ADMINS' }, 'Só os administradores usam o Assistente.');
                       }}
                     />
                   </div>
@@ -352,7 +352,7 @@ export default function CaptainTab() {
                 </Field>
                 <p className="mb-0 -mt-2 text-[12px] text-muted-foreground">
                   Em branco: valem só os créditos do plano. Cada pergunta gasta créditos conforme o tamanho do
-                  trabalho; acabados os do mês, o Captain para até o dia 1º.
+                  trabalho; acabados os do mês, o Assistente para até o dia 1º.
                 </p>
               </FormStack>
             </Card>
@@ -389,7 +389,7 @@ export default function CaptainTab() {
                   </p>
                   {u.blocked ? (
                     <Banner tone="danger">
-                      Os créditos deste mês acabaram. O Captain volta a responder no dia 1º.
+                      Os créditos deste mês acabaram. O Assistente volta a responder no dia 1º.
                     </Banner>
                   ) : u.low ? (
                     <Banner tone="warning">Restam menos de 20% dos créditos do mês.</Banner>
@@ -428,7 +428,7 @@ export default function CaptainTab() {
                           ))}
                         </ul>
                       ) : (
-                        <p className="m-0 text-muted-foreground">Ninguém usou o Captain neste mês.</p>
+                        <p className="m-0 text-muted-foreground">Ninguém usou o Assistente neste mês.</p>
                       )}
                       {usage.data.failed > 0 && (
                         <p className="m-0 mt-2 text-xs text-muted-foreground">

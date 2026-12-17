@@ -84,7 +84,7 @@ const PATH = '/superadmin/captain/legal-base';
 const num = (n: number) => n.toLocaleString('pt-BR');
 
 /**
- * Super Admin › Captain › Base jurídica: a base comum a todos os escritórios. Versão ativa, envio de uma versão nova
+ * Super Admin › Assistente › Base jurídica: a base comum a todos os escritórios. Versão ativa, envio de uma versão nova
  * (.md, com pré-visualização antes de salvar), ativação, volta para a anterior e quanto da base vai em cada pergunta.
  * Para o escritório, aparece só como "base jurídica do assistente", com a versão e a data.
  */
@@ -157,7 +157,7 @@ function ActiveCard({
     >
       <FormStack>
         <p className="m-0 text-sm text-muted-foreground">
-          Conhecimento jurídico comum a todos os escritórios: o Captain segue esta base ao redigir e analisar
+          Conhecimento jurídico comum a todos os escritórios: o Assistente segue esta base ao redigir e analisar
           peças. As orientações que cada escritório escreve no assistente valem mais que ela.
         </p>
         {active ? (
@@ -172,7 +172,7 @@ function ActiveCard({
             ]}
           />
         ) : (
-          <Banner tone="warning">Sem versão ativa, o Captain responde sem a base jurídica.</Banner>
+          <Banner tone="warning">Sem versão ativa, o Assistente responde sem a base jurídica.</Banner>
         )}
         <div className="flex flex-wrap gap-2">
           {active && (

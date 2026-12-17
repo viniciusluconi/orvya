@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
- * Embeddings da base de conhecimento do Captain: os prefixos que o modelo e5 espera, o envio em lotes, a conferência
+ * Embeddings da base de conhecimento do Assistente: os prefixos que o modelo e5 espera, o envio em lotes, a conferência
  * da dimensão (que é a da coluna `vector`) e as falhas do serviço. Nenhum teste chama o serviço de verdade.
  */
 class CaptainEmbeddingsTest extends TestCase

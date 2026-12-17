@@ -34,7 +34,12 @@ export type PageResponse = {
   contentType?: string | null;
   /** Cabeçalhos da resposta (o PJe-JT devolve o `captchaToken` reaproveitável). */
   headers?: Headers;
+  /** Corpo binário de `file()` (documento do processo): presente quando o tribunal não devolveu HTML. */
+  bytes?: Buffer;
 };
+
+/** Teto de um documento do processo aberto por `file()` (passa só pela memória até o navegador). */
+export const MAX_FILE_BYTES = 40 * 1024 * 1024;
 
 export type FetchLike = ((input: URL, init: RequestInit) => Promise<Response>) & {
   /** Tempo-limite de cada pedido que este `fetch` pede à sessão (o navegador do tribunal é lento). */
@@ -143,6 +148,18 @@ export class CourtSession {
     });
   }
 
+  /**
+   * Documento do processo (PDF, imagem, áudio…): o corpo vem em `bytes`, até `MAX_FILE_BYTES`. Resposta em
+   * HTML (página de erro, login, documento em HTML do eproc) volta em `text`, como em `get`.
+   */
+  file(url: string | URL, headers: Record<string, string> = {}): Promise<PageResponse> {
+    return this.request(new URL(url, this.origin), {
+      method: 'GET',
+      headers: { Accept: '*/*', ...headers },
+      binary: 'file',
+    });
+  }
+
   /** POST de formulário (`application/x-www-form-urlencoded`); o 302/303 seguinte vira GET. */
   post(
     url: string | URL,
@@ -200,7 +217,7 @@ export class CourtSession {
       body?: string;
       notFoundOn404?: boolean;
       clientErrors?: boolean;
-      binary?: boolean;
+      binary?: boolean | 'file';
     },
   ): Promise<PageResponse> {
     let current = url;
@@ -304,7 +321,29 @@ export class CourtSession {
         );
       }
       if (
-        init.binary &&
+        init.binary === 'file' &&
+        response.status === 200 &&
+        !/^text\/html|^application\/xhtml/i.test(response.headers.get('content-type') ?? '')
+      ) {
+        let bytes: Buffer;
+        try {
+          bytes = await readLimitedBytes(response, MAX_FILE_BYTES);
+        } catch (error) {
+          if (error instanceof OutboundError)
+            throw new PublicCourtError('INVALID_RESPONSE', 'O documento do tribunal é grande demais para abrir pelo Orvya.');
+          throw new PublicCourtError(timeout.aborted ? 'TIMEOUT' : 'UNAVAILABLE');
+        }
+        return {
+          status: 200,
+          url: current.toString(),
+          text: '',
+          contentType: response.headers.get('content-type'),
+          headers: response.headers,
+          bytes,
+        };
+      }
+      if (
+        init.binary === true &&
         response.status === 200 &&
         /^image\//i.test(response.headers.get('content-type') ?? '')
       ) {

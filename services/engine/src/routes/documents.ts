@@ -53,7 +53,7 @@ export const dispatch = table({
       throw error;
     }
   },
-  // Peça do Captain na marcação da base jurídica (11.3), no timbrado do escritório (11.7).
+  // Peça do Assistente na marcação da base jurídica (11.3), no timbrado do escritório (11.7).
   '/v1/documents/piece': async ({ body }) => {
     const input = piece.parse(body);
     try {

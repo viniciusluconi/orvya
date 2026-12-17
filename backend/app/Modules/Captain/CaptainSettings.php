@@ -7,11 +7,11 @@ use App\Core\Support\Crypto;
 use Illuminate\Support\Carbon;
 
 /**
- * Configurações do Captain em GlobalSetting (`captain`): a chave de API única do Claude, cifrada, da qual a tela só vê
+ * Configurações do Assistente em GlobalSetting (`captain`): a chave de API única do Claude, cifrada, da qual a tela só vê
  * os 4 últimos caracteres. Sem ela, vale `ANTHROPIC_API_KEY` do ambiente (config `orvya.captain.anthropic_key`).
  *
  * Quando a Anthropic recusa a chave, o erro fica guardado aqui ({@see recordFailure()}) e aparece em
- * Super Admin › Captain › Configurações, que é onde alguém pode trocá-la.
+ * Super Admin › Assistente › Configurações, que é onde alguém pode trocá-la.
  *
  * Também guarda, cifrado, o token da assinatura do Claude (`claude setup-token`) e o escritório que responde por ela
  * (ou todos os escritórios, com {@see ALL_TENANTS}), pelo Claude Code CLI ({@see Office\OfficeLlmCli}). Os termos da
@@ -75,7 +75,7 @@ class CaptainSettings
         return $tenantId !== null && $scope !== null && ($scope === self::ALL_TENANTS || $scope === $tenantId);
     }
 
-    /** O Captain pode responder neste escritório (pela assinatura ou pela chave de API)? */
+    /** O Assistente pode responder neste escritório (pela assinatura ou pela chave de API)? */
     public function readyFor(?string $tenantId): bool
     {
         return $this->usesSubscription($tenantId) || $this->ready();

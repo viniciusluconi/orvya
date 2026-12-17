@@ -91,7 +91,7 @@ class FieldHistoryTest extends TestCase
         $tenantId = $t['tenant']->id;
         $contact = $this->contact($t);
         $membership = Membership::admin()->where('tenantId', $tenantId)->where('userId', $t['user']->id)->firstOrFail();
-        // Captain: a gravação confirmada sai com a origem "Captain", em nome de quem confirmou.
+        // Assistente: a gravação confirmada sai com a origem "Assistente", em nome de quem confirmou.
         Ctx::runAsTenant($tenantId, function () use ($contact) {
             $out = app(OfficeWrites::class)->apply('editar_contato', ['id' => $contact->id, 'patch' => ['nickname' => 'Aninha'], 'updatedAt' => $contact->updatedAt?->toIso8601String()]);
             $this->assertArrayNotHasKey('erro', $out, json_encode($out));

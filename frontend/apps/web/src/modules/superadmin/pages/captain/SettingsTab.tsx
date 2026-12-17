@@ -48,8 +48,8 @@ interface TestResponse extends SettingsResponse {
 }
 
 /**
- * Super Admin › Captain › Configurações: a chave de API do Claude que o Captain usa, a assinatura do Claude (um
- * escritório ou todos), se o Captain está ligado no
+ * Super Admin › Assistente › Configurações: a chave de API do Claude que o Assistente usa, a assinatura do Claude (um
+ * escritório ou todos), se o Assistente está ligado no
  * app dos escritórios, as rotas de modelo (Padrão, Forte, Leve e Reserva, cada uma com modelo e inteligência), como o
  * custo real vira crédito e os preços dos modelos.
  */
@@ -83,7 +83,7 @@ function KeyCard() {
   if (q.isError || !s)
     return (
       <ErrorCard
-        title="Não foi possível carregar as configurações do Captain."
+        title="Não foi possível carregar as configurações do Assistente."
         error={q.error}
         onRetry={() => void q.refetch()}
       />
@@ -123,7 +123,7 @@ function KeyCard() {
     if (
       !(await confirm({
         title: 'Remover a chave?',
-        message: 'Sem a chave, o Captain para de responder nos escritórios que não usam a assinatura.',
+        message: 'Sem a chave, o Assistente para de responder nos escritórios que não usam a assinatura.',
         confirmLabel: 'Remover',
         danger: true,
       }))
@@ -160,7 +160,7 @@ function KeyCard() {
               no lugar dela.
             </>
           )}
-          {!s.keySource && <>O Captain só responde depois que a chave for salva aqui.</>}
+          {!s.keySource && <>O Assistente só responde depois que a chave for salva aqui.</>}
         </p>
         {s.lastError && (
           <Banner tone="danger">
@@ -257,7 +257,7 @@ function SubscriptionCard() {
     if (
       !(await confirm({
         title: 'Remover a assinatura?',
-        message: 'O Captain volta a responder pela chave de API.',
+        message: 'O Assistente volta a responder pela chave de API.',
         confirmLabel: 'Remover',
         danger: true,
       }))
@@ -476,7 +476,7 @@ function AnswersCard() {
   if (q.isError || !draft)
     return (
       <ErrorCard
-        title="Não foi possível carregar as opções do Captain."
+        title="Não foi possível carregar as opções do Assistente."
         error={q.error}
         onRetry={() => void q.refetch()}
       />
@@ -503,7 +503,7 @@ function AnswersCard() {
       });
       qc.setQueryData(POLICY_KEY, r);
       void qc.invalidateQueries({ queryKey: ['sa', 'captain', 'offices', 'list'] });
-      toast.success('Opções do Captain salvas.');
+      toast.success('Opções do Assistente salvas.');
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -531,7 +531,7 @@ function AnswersCard() {
             checked={draft.enabled}
             disabled={!canWrite}
             onChange={(v) => set({ enabled: v })}
-            label="Captain ligado no app dos escritórios"
+            label="Assistente ligado no app dos escritórios"
           />
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {/* A rota Publicações só aparece quando o servidor a conhece (versões anteriores não a devolvem). */}
@@ -607,7 +607,7 @@ function AnswersCard() {
               })}
           </div>
           <p className="m-0 text-xs text-muted-foreground">
-            Inteligência: quanto o Captain pensa antes de responder. Mais inteligência, respostas mais
+            Inteligência: quanto o Assistente pensa antes de responder. Mais inteligência, respostas mais
             cuidadosas, mais lentas e mais caras.
           </p>
         </FormStack>
@@ -700,7 +700,7 @@ function AnswersCard() {
               </MiniField>
             </div>
             <p className="m-0 rounded-md bg-muted px-2.5 py-1.5 text-xs text-muted-foreground">
-              Aviso ao escritório quando restam 20%; acabados os créditos, o Captain para até o dia 1º.
+              Aviso ao escritório quando restam 20%; acabados os créditos, o Assistente para até o dia 1º.
             </p>
           </section>
         </div>

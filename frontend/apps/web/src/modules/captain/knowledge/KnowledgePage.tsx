@@ -14,7 +14,7 @@ const ScenariosPanel = lazy(() => import('./ScenariosPanel'));
 const ToolsPanel = lazy(() => import('./ToolsPanel'));
 
 /**
- * Configurações › Captain › Assistente do escritório: os assistentes e tudo o que eles sabem — documentos, perguntas
+ * Configurações › Assistente › Assistente do escritório: os assistentes e tudo o que eles sabem — documentos, perguntas
  * revisadas, cenários e ferramentas. Cada parte é um subitem do menu lateral (`section` vem da rota).
  */
 export default function KnowledgePage({ section }: { section: KnowledgeSection }) {

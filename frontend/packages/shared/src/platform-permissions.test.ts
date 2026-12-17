@@ -33,7 +33,7 @@ describe('permissões por área do Super Admin', () => {
     ).toBe(false);
   });
 
-  it('aquisição e Captain: áreas da página e das subpáginas', () => {
+  it('aquisição e Assistente: áreas da página e das subpáginas', () => {
     expect(platformAreasAnyForPage('/superadmin/acquisition')).toEqual(['CLIENTS', 'PLATFORM']);
     expect(platformAreasForPage('/superadmin/acquisition/conversions')).toEqual(['PLATFORM']);
     expect(platformAreasForPage('/superadmin/captain')).toEqual(['CLIENTS']);

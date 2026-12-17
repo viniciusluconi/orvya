@@ -34,8 +34,8 @@ const draftOf = (s: Scenario): Draft => ({
 });
 
 /**
- * Cenários: situações que se repetem e o que o Captain deve fazer em cada uma. Diferente de uma pergunta da base, que
- * é uma resposta pronta, um cenário é uma orientação — o Captain reconhece a situação e segue o passo a passo.
+ * Cenários: situações que se repetem e o que o Assistente deve fazer em cada uma. Diferente de uma pergunta da base, que
+ * é uma resposta pronta, um cenário é uma orientação — o Assistente reconhece a situação e segue o passo a passo.
  */
 export default function ScenariosPanel({ assistantId }: { assistantId: string }) {
   const { save, saving } = useSave();
@@ -139,7 +139,7 @@ export default function ScenariosPanel({ assistantId }: { assistantId: string })
         placement="drawer"
         onClose={() => setDraft(null)}
         title={draft?.id ? 'Editar cenário' : 'Novo cenário'}
-        description="Quando esta situação aparecer, o Captain segue a orientação que você escrever."
+        description="Quando esta situação aparecer, o Assistente segue a orientação que você escrever."
         confirmLabel={draft?.id ? 'Salvar' : 'Criar cenário'}
         loading={saving}
         disabled={(draft?.title.trim().length ?? 0) < 3 || (draft?.instruction.trim().length ?? 0) < 10}
@@ -166,7 +166,7 @@ export default function ScenariosPanel({ assistantId }: { assistantId: string })
             />
           </Field>
           <Field
-            label="O que o Captain deve fazer"
+            label="O que o Assistente deve fazer"
             htmlFor="scenario-instruction"
             hint="Escreva o passo a passo, como orientaria alguém da equipe."
           >
@@ -185,7 +185,7 @@ export default function ScenariosPanel({ assistantId }: { assistantId: string })
         open={removing !== null}
         onClose={() => setRemoving(null)}
         title="Excluir cenário"
-        description={removing ? `«${removing.title}» deixa de orientar o Captain.` : ''}
+        description={removing ? `«${removing.title}» deixa de orientar o Assistente.` : ''}
         confirmLabel="Excluir"
         danger
         loading={saving}

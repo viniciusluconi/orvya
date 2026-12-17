@@ -31,7 +31,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
- * Documentos do Captain entregues como arquivo no chat (base jurídica, Parte 11).
+ * Documentos do Assistente entregues como arquivo no chat (base jurídica, Parte 11).
  *
  * - Peça redigida: a marcação da 11.3 vira o .docx no timbrado do escritório (o modelo Word de timbrado; sem ele, um
  *   timbrado com o logotipo e os dados do cadastro), pelo serviço de documentos (`/v1/documents/piece`). O PDF sai do
@@ -300,7 +300,7 @@ final class OfficeDocuments
         try {
             $bytes = Crypto::decryptBuffer($this->storage->getBuffer($f['key']));
         } catch (Throwable) {
-            throw Errors::notFound('O arquivo não está mais disponível. Peça ao Captain para gerar de novo.');
+            throw Errors::notFound('O arquivo não está mais disponível. Peça ao Assistente para gerar de novo.');
         }
 
         return Http::sendFile($bytes, $f['name'], self::mime($f['name']));
@@ -338,7 +338,7 @@ final class OfficeDocuments
         try {
             $bytes = Crypto::decryptBuffer($this->storage->getBuffer($f['key']));
         } catch (Throwable) {
-            throw Errors::notFound('O arquivo não está mais disponível. Peça ao Captain para gerar de novo.');
+            throw Errors::notFound('O arquivo não está mais disponível. Peça ao Assistente para gerar de novo.');
         }
         $title = trim((string) ($in['title'] ?? $file['title'] ?? '')) ?: (string) preg_replace('/\.(docx|pdf)$/iu', '', $f['name']);
         $id = $this->createDocument($bytes, $f['name'], self::mime($f['name']), $title, $matterId, $contactId);

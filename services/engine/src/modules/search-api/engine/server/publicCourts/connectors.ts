@@ -179,6 +179,19 @@ async function eprocAccountSearch(
   deps: ConnectorDeps,
 ): Promise<PublicProcess> {
   const def = deps.definition ?? PUBLIC_COURT_DEFS[deps.court];
+  const detail = await eprocAccountDetailPage(session, digits, def);
+  return parseEprocDetail(detail.text, deps.court, digits);
+}
+
+/**
+ * Capa do processo no eproc com conta (consulta pelo número na sessão autenticada). Usada pela coleta e
+ * pela abertura dos documentos dos eventos (`courtDocuments.ts`), que lê os links desta mesma página.
+ */
+export async function eprocAccountDetailPage(
+  session: CourtSession,
+  digits: string,
+  def: PublicCourtDef,
+): Promise<PageResponse> {
   const signedIn = (page: PageResponse) => {
     if (!eprocLoggedIn(page.text)) throw new PublicCourtError('LOGIN_REQUIRED');
     return page;
@@ -204,7 +217,7 @@ async function eprocAccountSearch(
   );
   const isDetail = (page: PageResponse) =>
     /Capa do Processo|fldCapa/i.test(page.text) && htmlText(page.text).includes(formatCnjNumber(digits));
-  if (isDetail(result)) return parseEprocDetail(result.text, deps.court, digits);
+  if (isDetail(result)) return result;
   const outcome = classifyEprocResult(result.text, digits);
   if (outcome.kind === 'NOT_FOUND') throw new PublicCourtError('NOT_FOUND');
   if (outcome.kind === 'REFUSED')
@@ -215,7 +228,7 @@ async function eprocAccountSearch(
   if (!link) throw new PublicCourtError('NOT_FOUND');
   const detail = signedIn(await session.get(new URL(link, result.url), { Referer: result.url }));
   if (!isDetail(detail)) throw new PublicCourtError('INVALID_RESPONSE');
-  return parseEprocDetail(detail.text, deps.court, digits);
+  return detail;
 }
 
 export async function runEproc(digits: string, deps: ConnectorDeps): Promise<PublicProcess> {
@@ -576,61 +589,7 @@ export async function runProjudi(digits: string, deps: ConnectorDeps): Promise<P
  * incompletos); com a página de andamentos cheia (`movimentacoesPageSize`), a coleta fica parcial.
  */
 async function projudiAccountSearch(session: CourtSession, digits: string): Promise<PublicProcess> {
-  const signedIn = (html: string) => {
-    if (!projudiLoggedIn(html)) throw new PublicCourtError('LOGIN_REQUIRED');
-    if (projudiPageFailed(html))
-      throw new PublicCourtError('INVALID_RESPONSE', 'O Projudi falhou ao abrir a página do processo.');
-  };
-  const page = await session.get(PROJUDI_ACCOUNT_SEARCH_URL);
-  signedIn(page.text);
-  const form = parseProjudiAccountForm(page.text);
-  if (form.captcha)
-    throw new PublicCourtError('INVALID_RESPONSE', 'O Projudi passou a pedir CAPTCHA na busca da conta.');
-  const own = new Set(['filtroAdvogado', 'flagNumeroProcessoUnico', 'numeroProcesso']);
-  const fields = form.fields.filter(([name]) => !own.has(name));
-  fields.push(
-    ['filtroAdvogado', 'qualquerAdvogado'],
-    ['flagNumeroProcessoUnico', 'true'],
-    ['numeroProcesso', formatCnjNumber(digits)],
-  );
-  let result = await session.post(new URL(form.action || PROJUDI_ACCOUNT_SEARCH_URL, page.url), fields, {
-    Referer: page.url,
-  });
-  signedIn(result.text);
-  let outcome = classifyProjudiResult(result.text, digits);
-  // Recurso com número próprio (agravo, originária do 2º grau, turma recursal): a busca de processos só
-  // vê o 1º grau; o recurso está na "Buscar Recursos" da mesma página.
-  let appeal = false;
-  if (outcome.kind === 'NOT_FOUND') {
-    const found = await projudiAppealSearch(session, page.url, digits, signedIn);
-    if (found) {
-      result = found;
-      outcome = classifyProjudiResult(result.text, digits);
-      appeal = true;
-    }
-  }
-  if (outcome.kind === 'REFUSED')
-    throw new PublicCourtError('INVALID_RESPONSE', `O tribunal recusou a consulta: ${outcome.message}`);
-  if (outcome.kind === 'SEALED') throw new PublicCourtError('NOT_FOUND', PUBLIC_SEALED_MESSAGE);
-  if (outcome.kind !== 'LIST' && outcome.kind !== 'DETAIL') throw new PublicCourtError('NOT_FOUND');
-  let detail = result;
-  if (outcome.kind === 'LIST') {
-    const link =
-      outcome.links.find((target) => (appeal ? /\/recurso\.do\?/ : /\/processo\.do\?/).test(target)) ??
-      outcome.links[0];
-    detail = await session.get(new URL(link, result.url), { Referer: result.url });
-    signedIn(detail.text);
-    if (classifyProjudiResult(detail.text, digits).kind !== 'DETAIL')
-      throw new PublicCourtError('INVALID_RESPONSE');
-  }
-  // Recurso: `recursoForm` em `recurso.do`, com as abas e a paginação próprias do 2º grau.
-  const view = appeal ? PROJUDI_APPEAL_VIEW : PROJUDI_PROCESS_VIEW;
-  const processoForm = detail.text.match(
-    new RegExp(`<form\\b[^>]*id\\s*=\\s*["']${view.form}["'][^>]*>([\\s\\S]*?)<\\/form>`, 'i'),
-  );
-  const tabFields = processoForm
-    ? formFields(processoForm[1]).filter(([name]) => name !== 'selectedIcon')
-    : null;
+  const { detail, view, tabFields, signedIn } = await projudiAccountDetail(session, digits);
   const tab = async (name: string): Promise<string | null> => {
     if (!tabFields) return null;
     try {
@@ -661,8 +620,93 @@ async function projudiAccountSearch(session: CourtSession, digits: string): Prom
   return process;
 }
 
+/** Página do processo (ou do recurso) aberta na conta do Projudi, com o formulário das abas. */
+export type ProjudiAccountDetail = {
+  detail: PageResponse;
+  view: ProjudiView;
+  /** Campos do formulário das abas, sem `selectedIcon`; ausentes se a página não trouxe o formulário. */
+  tabFields: [string, string][] | null;
+  /** Confere a sessão e a falha do Projudi em cada página lida. */
+  signedIn: (html: string) => void;
+};
+
+/**
+ * Busca pelo número na conta do Projudi até a página do processo (1º grau) ou do recurso (2º grau e
+ * turmas recursais, pela "Buscar Recursos"). Usada pela coleta e pela abertura dos documentos dos
+ * andamentos (`courtDocuments.ts`).
+ */
+export async function projudiAccountDetail(
+  session: CourtSession,
+  digits: string,
+  options: {
+    /** Instância exigida (documentos de um andamento): `G1` só a busca de processos; `G2` só a de recursos. */
+    grade?: 'G1' | 'G2';
+  } = {},
+): Promise<ProjudiAccountDetail> {
+  const signedIn = (html: string) => {
+    if (!projudiLoggedIn(html)) throw new PublicCourtError('LOGIN_REQUIRED');
+    if (projudiPageFailed(html))
+      throw new PublicCourtError('INVALID_RESPONSE', 'O Projudi falhou ao abrir a página do processo.');
+  };
+  const page = await session.get(PROJUDI_ACCOUNT_SEARCH_URL);
+  signedIn(page.text);
+  const form = parseProjudiAccountForm(page.text);
+  if (form.captcha)
+    throw new PublicCourtError('INVALID_RESPONSE', 'O Projudi passou a pedir CAPTCHA na busca da conta.');
+  const own = new Set(['filtroAdvogado', 'flagNumeroProcessoUnico', 'numeroProcesso']);
+  const fields = form.fields.filter(([name]) => !own.has(name));
+  fields.push(
+    ['filtroAdvogado', 'qualquerAdvogado'],
+    ['flagNumeroProcessoUnico', 'true'],
+    ['numeroProcesso', formatCnjNumber(digits)],
+  );
+  let result: PageResponse | null = null;
+  let outcome: ReturnType<typeof classifyProjudiResult> = { kind: 'NOT_FOUND' };
+  if (options.grade !== 'G2') {
+    result = await session.post(new URL(form.action || PROJUDI_ACCOUNT_SEARCH_URL, page.url), fields, {
+      Referer: page.url,
+    });
+    signedIn(result.text);
+    outcome = classifyProjudiResult(result.text, digits);
+  }
+  // Recurso com número próprio (agravo, originária do 2º grau, turma recursal): a busca de processos só
+  // vê o 1º grau; o recurso está na "Buscar Recursos" da mesma página.
+  let appeal = false;
+  if (outcome.kind === 'NOT_FOUND' && options.grade !== 'G1') {
+    const found = await projudiAppealSearch(session, page.url, digits, signedIn);
+    if (found) {
+      result = found;
+      outcome = classifyProjudiResult(result.text, digits);
+      appeal = true;
+    }
+  }
+  if (outcome.kind === 'REFUSED')
+    throw new PublicCourtError('INVALID_RESPONSE', `O tribunal recusou a consulta: ${outcome.message}`);
+  if (outcome.kind === 'SEALED') throw new PublicCourtError('NOT_FOUND', PUBLIC_SEALED_MESSAGE);
+  if (!result || (outcome.kind !== 'LIST' && outcome.kind !== 'DETAIL')) throw new PublicCourtError('NOT_FOUND');
+  let detail: PageResponse = result;
+  if (outcome.kind === 'LIST') {
+    const link =
+      outcome.links.find((target) => (appeal ? /\/recurso\.do\?/ : /\/processo\.do\?/).test(target)) ??
+      outcome.links[0];
+    detail = await session.get(new URL(link, result.url), { Referer: result.url });
+    signedIn(detail.text);
+    if (classifyProjudiResult(detail.text, digits).kind !== 'DETAIL')
+      throw new PublicCourtError('INVALID_RESPONSE');
+  }
+  // Recurso: `recursoForm` em `recurso.do`, com as abas e a paginação próprias do 2º grau.
+  const view = appeal ? PROJUDI_APPEAL_VIEW : PROJUDI_PROCESS_VIEW;
+  const processoForm = detail.text.match(
+    new RegExp(`<form\\b[^>]*id\\s*=\\s*["']${view.form}["'][^>]*>([\\s\\S]*?)<\\/form>`, 'i'),
+  );
+  const tabFields = processoForm
+    ? formFields(processoForm[1]).filter(([name]) => name !== 'selectedIcon')
+    : null;
+  return { detail, view, tabFields, signedIn };
+}
+
 /** Página do processo (1º grau) e do recurso no Projudi com conta: formulário, abas e paginação dos andamentos. */
-type ProjudiView = { form: string; action: string; infoTab: string; movementsTab: string; pages: string };
+export type ProjudiView = { form: string; action: string; infoTab: string; movementsTab: string; pages: string };
 const PROJUDI_PROCESS_VIEW: ProjudiView = {
   form: 'processoForm',
   action: '/projudi/visualizacaoProcesso.do?actionType=visualizar',

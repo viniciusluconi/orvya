@@ -23,7 +23,7 @@ export interface AppIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'chi
 }
 
 /**
- * Outro desenho para parte dos ícones, numa área da tela (ex.: o chat do Captain, no Material Symbols): `paths` traz o
+ * Outro desenho para parte dos ícones, numa área da tela (ex.: o chat do Assistente, no Material Symbols): `paths` traz o
  * `d` de cada nome trocado, preenchido, na moldura `viewBox`; os nomes que faltam seguem o catálogo. Menus e modais
  * abertos de dentro da área também recebem a troca (o portal mantém o contexto do React).
  */

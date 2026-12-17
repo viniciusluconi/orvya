@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB as Database;
 use Tests\TestCase;
 
 /**
- * Insights do cliente pelo Captain (motor falso): tópicos com fontes clicáveis, guardados por pessoa, crédito por
+ * Insights do cliente pelo Assistente (motor falso): tópicos com fontes clicáveis, guardados por pessoa, crédito por
  * pedido, pendências e cobranças vencidas lidas na hora, e o que cada um vê (processo restrito, segredo, financeiro).
  */
 class CaptainContactInsightsTest extends TestCase

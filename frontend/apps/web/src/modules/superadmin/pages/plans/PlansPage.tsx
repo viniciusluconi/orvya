@@ -58,20 +58,6 @@ export default function PlansPage() {
         title="Planos"
         actions={
           <>
-            {/* Botões com texto não levam ícone; a ação principal é o `AddButton`, como nas páginas do aplicativo. */}
-            {tab === 'plans' && (
-              <Button variant="outline" onClick={() => setPreview(true)}>
-                Ver página de planos
-              </Button>
-            )}
-            {/* A página Planos e preços do site lê o mesmo catálogo (planos ativos e públicos, na ordem desta lista). */}
-            {tab === 'plans' && (
-              <Button variant="outline" asChild>
-                <a href={siteUrl('/planos')} target="_blank" rel="noopener noreferrer">
-                  Abrir no site
-                </a>
-              </Button>
-            )}
             {perms.canBilling && tab !== 'coupons' && tab !== 'functions' && tab !== 'partners' && (
               <AddButton label="Adicionar plano" onClick={() => setEditing('new')} />
             )}
@@ -104,6 +90,20 @@ export default function PlansPage() {
                   )
                 }
               />
+            )}
+            {/* Botões com texto não levam ícone; a ação principal é o `AddButton`, como nas páginas do aplicativo. */}
+            {tab === 'plans' && (
+              <Button variant="outline" onClick={() => setPreview(true)}>
+                Ver página de planos
+              </Button>
+            )}
+            {/* A página Planos e preços do site lê o mesmo catálogo (planos ativos e públicos, na ordem desta lista). */}
+            {tab === 'plans' && (
+              <Button variant="outline" asChild>
+                <a href={siteUrl('/planos')} target="_blank" rel="noopener noreferrer">
+                  Abrir no site
+                </a>
+              </Button>
             )}
           </>
         }

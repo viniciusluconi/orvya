@@ -32,7 +32,7 @@ use Tests\TestCase;
 require_once __DIR__.'/PlanosFixtures.php';
 
 /**
- * O Captain no app dos escritórios com o motor falso: a política do Super Admin, a chave de API única da plataforma,
+ * O Assistente no app dos escritórios com o motor falso: a política do Super Admin, a chave de API única da plataforma,
  * as preferências do escritório (funcionalidades, quem usa, teto), as tarefas (editor, publicação com prazo calculado,
  * processo), o Copilot com as permissões de quem pergunta, as rotas de modelo, os créditos e a chave recusada.
  * Os dados de cada cenário são únicos; as configurações globais são apagadas ao fim de cada teste.
@@ -54,7 +54,7 @@ class CaptainOfficeTest extends TestCase
     protected function tearDown(): void
     {
         app(SettingsService::class)->remove(OfficePolicy::KEY);
-        // A chave de API do Captain também é global.
+        // A chave de API do Assistente também é global.
         app(SettingsService::class)->remove(CaptainSettings::KEY);
         parent::tearDown();
     }
@@ -81,7 +81,7 @@ class CaptainOfficeTest extends TestCase
         $this->assertTrue($status->json('canUse'));
         $this->assertNull($status->json('reason'));
 
-        // Plano sem o Captain.
+        // Plano sem o Assistente.
         $plan = $this->setPlanFunctions($t['tenant']->id, []);
         $sa['client']->put('/superadmin/captain/offices/policy', ['plans' => [['id' => $plan->id, 'enabled' => false, 'credits' => 0]]])->assertOk();
         $t['client']->get('/captain/status')->assertOk()->assertJsonPath('available', false);
@@ -202,7 +202,7 @@ class CaptainOfficeTest extends TestCase
         $this->assertTrue($r->json('ok'));
         $this->assertNull($r->json('settings.lastError'));
 
-        // Removida a chave salva, volta a do ambiente; sem ela, o Captain fica sem chave.
+        // Removida a chave salva, volta a do ambiente; sem ela, o Assistente fica sem chave.
         $sa['client']->put('/superadmin/captain/settings', ['removeKey' => true])->assertOk()->assertJsonPath('settings.keySource', 'env');
         config(['orvya.captain.anthropic_key' => null]);
         $sa['client']->get('/superadmin/captain/settings')->assertOk()->assertJsonPath('settings.keySource', null)->assertJsonPath('settings.ready', false);
@@ -373,12 +373,12 @@ class CaptainOfficeTest extends TestCase
         $this->assertEquals([3, 3, false, false], [$status->json('credits.total'), $status->json('credits.left'), $status->json('credits.low'), $status->json('credits.blocked')]);
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->assertOk();
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'b'])->assertOk();
-        // Sobrou 1 de 3: abaixo de 20%? Não (33%). Gastos os 3, o Captain para.
+        // Sobrou 1 de 3: abaixo de 20%? Não (33%). Gastos os 3, o Assistente para.
         $this->assertFalse($t['client']->get('/captain/status')->json('credits.low'));
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'c'])->assertOk();
         $status = $t['client']->get('/captain/status')->assertOk();
         $this->assertEquals([0, true, true, false], [$status->json('credits.left'), $status->json('credits.low'), $status->json('credits.blocked'), $status->json('canUse')]);
-        $this->assertStringContainsString('créditos do Captain deste mês acabaram', (string) $status->json('reason'));
+        $this->assertStringContainsString('créditos do Assistente deste mês acabaram', (string) $status->json('reason'));
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'd'])->assertStatus(402);
 
         // O custo real vira crédito pelo câmbio, com a margem, dividido pelo valor do crédito.
@@ -407,10 +407,10 @@ class CaptainOfficeTest extends TestCase
 
         // O escritório recebe um texto genérico, sem falar de chave, de provedor nem de tecnologia.
         $r = $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->assertStatus(502);
-        $this->assertSame('O Captain está indisponível no momento. Tente mais tarde.', $r->json('error.message'));
+        $this->assertSame('O Assistente está indisponível no momento. Tente mais tarde.', $r->json('error.message'));
         $this->assertStringNotContainsStringIgnoringCase('chave', (string) $r->json('error.message'));
 
-        // Quem cuida da plataforma vê o motivo em Super Admin › Captain › Configurações.
+        // Quem cuida da plataforma vê o motivo em Super Admin › Assistente › Configurações.
         $settings = $sa['client']->get('/superadmin/captain/settings')->assertOk();
         $this->assertSame('authentication_error: invalid x-api-key', $settings->json('settings.lastError'));
         $this->assertNotNull($settings->json('settings.lastErrorAt'));
@@ -448,7 +448,7 @@ class CaptainOfficeTest extends TestCase
         $this->assertSame([3, 1, 3300], [$routes['strong']['answers'], $routes['strong']['failed'], $routes['strong']['inputTokens'] + $routes['strong']['outputTokens']]);
         $this->assertSame(1, $routes['light']['answers']);
         $this->assertSame(0, $routes['standard']['answers']);
-        // A cobrança de respostas extras saiu: o Captain para quando os créditos acabam.
+        // A cobrança de respostas extras saiu: o Assistente para quando os créditos acabam.
         $sa['client']->post("/superadmin/captain/offices/{$t['tenant']->id}/invoice", ['month' => $month])->assertStatus(404);
     }
 

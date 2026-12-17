@@ -8,7 +8,7 @@ use App\Models\CaptainMcpTool;
 use App\Modules\Captain\Office\OfficeCopilot;
 
 /**
- * Tudo o que o Captain pode chamar numa execução, reunido num lugar: as ferramentas do Orvya (processos, prazos,
+ * Tudo o que o Assistente pode chamar numa execução, reunido num lugar: as ferramentas do Orvya (processos, prazos,
  * publicações, contatos, documentos, financeiro, cálculo de prazo, propostas e a base de conhecimento), as ferramentas
  * próprias do escritório e as ferramentas aprovadas dos servidores MCP.
  *

@@ -1,4 +1,4 @@
-// Tipos do Captain no Super Admin (respostas de /superadmin/captain/*).
+// Tipos do Assistente no Super Admin (respostas de /superadmin/captain/*).
 
 export interface CaptainSettingsView {
   /** De onde vem a chave em uso: salva no painel, do servidor (ANTHROPIC_API_KEY) ou nenhuma. */

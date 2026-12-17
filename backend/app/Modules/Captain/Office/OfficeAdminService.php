@@ -9,9 +9,9 @@ use App\Models\Tenant;
 use Illuminate\Support\Carbon;
 
 /**
- * Super Admin › Captain: os créditos do mês por escritório (gastos contra os do plano ou o teto do escritório) e o
+ * Super Admin › Assistente: os créditos do mês por escritório (gastos contra os do plano ou o teto do escritório) e o
  * gasto por rota de modelo (respostas, tokens, custo real em dólares e em reais, e créditos cobrados). Desde
- * 10/12/2026 o Captain para quando os créditos do mês acabam: não há resposta extra a cobrar.
+ * 10/12/2026 o Assistente para quando os créditos do mês acabam: não há resposta extra a cobrar.
  */
 class OfficeAdminService
 {

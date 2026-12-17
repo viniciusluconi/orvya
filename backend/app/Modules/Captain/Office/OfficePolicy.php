@@ -7,9 +7,9 @@ use App\Models\Plan;
 use App\Models\Subscription;
 
 /**
- * Política do Captain nos escritórios (Super Admin › Captain), em GlobalSetting `captain.office`:
+ * Política do Assistente nos escritórios (Super Admin › Assistente), em GlobalSetting `captain.office`:
  *
- * - `enabled`: o Captain aparece no app dos escritórios (desligado por padrão).
+ * - `enabled`: o Assistente aparece no app dos escritórios (desligado por padrão).
  * - `routes`: as rotas de modelo, cada uma com o modelo do Claude e quanto ele raciocina (effort; vazio = o padrão do
  *   modelo). **Padrão** responde o dia a dia; **Forte** responde a análise profunda, minutas, audiências, resumos de
  *   processo e peças; **Leve** faz as tarefas curtas (o título da conversa e a checagem que escolhe entre Padrão e
@@ -20,9 +20,9 @@ use App\Models\Subscription;
  *   `marginPct` (a margem de segurança sobre o custo), `usdBrl` (o câmbio) e `minPerQuestion` (o mínimo cobrado por
  *   pergunta).
  * - `legalBase`: quanto da base jurídica do assistente vai em cada pergunta, em tokens ({@see legalBase()}).
- * - `plans`: por plano, se libera o Captain, quantos créditos dá por mês e quantos documentos e assistentes a base de
+ * - `plans`: por plano, se libera o Assistente, quantos créditos dá por mês e quantos documentos e assistentes a base de
  *   conhecimento aceita. Plano sem entrada usa os padrões (`defaultCredits`, `defaultDocuments`, `defaultAssistants`) e
- *   fica liberado. Acabados os créditos, o Captain para até o mês seguinte.
+ *   fica liberado. Acabados os créditos, o Assistente para até o mês seguinte.
  */
 class OfficePolicy
 {
@@ -93,7 +93,7 @@ class OfficePolicy
     /** Documentos na base de conhecimento de todo o escritório, quando o plano não diz outro número. */
     public const DEFAULT_DOCUMENTS = 50;
 
-    /** Assistentes do Captain por escritório, quando o plano não diz outro número. */
+    /** Assistentes do Assistente por escritório, quando o plano não diz outro número. */
     public const DEFAULT_ASSISTANTS = 3;
 
     /** Inteligência (effort) do modelo: quanto ele raciocina antes de responder. */
@@ -255,7 +255,7 @@ class OfficePolicy
         return Subscription::admin()->where('tenantId', $tenantId)->value('planId');
     }
 
-    /** O Captain está disponível para o escritório (ligado na plataforma e no plano)? */
+    /** O Assistente está disponível para o escritório (ligado na plataforma e no plano)? */
     public function availableFor(string $tenantId): bool
     {
         return $this->enabled() && $this->forPlan(self::planOf($tenantId))['enabled'];

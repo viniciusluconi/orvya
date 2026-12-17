@@ -5,7 +5,7 @@ export type AccessShowcaseKind = 'login' | 'signup';
 
 /**
  * Painel à direita das telas de acesso no computador (some abaixo de 1024 px). Em vez de telas de mentira, tipografia,
- * dados reais e a marca: no login e na senha, um fundo azul-tinta com degradê em malha, a marca do Captain recortada,
+ * dados reais e a marca: no login e na senha, um fundo azul-tinta com degradê em malha, a marca do Assistente recortada,
  * e os 100 créditos gratuitos (15/12/2026); no cadastro, um fundo claro de pedra
  * com um horizonte azul e o teste grátis em destaque. Os dois têm grão leve, para o degradê não parecer chapado.
  */
@@ -26,15 +26,15 @@ function CaptainShowcase() {
       <div className="access-showcase-copy">
         <span className="access-showcase-badge">
           <CaptainEmblem size={22} />
-          Captain · assistente jurídico
+          Assistente · assistente jurídico
           <span className="access-showcase-beta">Beta</span>
         </span>
         <h2>
           100 créditos gratuitos.
-          <span>Para conhecer o Captain.</span>
+          <span>Para conhecer o Assistente.</span>
         </h2>
         <p>
-          O Captain lê as suas publicações, PDFs e documentos do Word, calcula prazos e pesquisa em fontes oficiais,
+          O Assistente lê as suas publicações, PDFs e documentos do Word, calcula prazos e pesquisa em fontes oficiais,
           sempre com os seus processos à vista.
         </p>
         <p className="access-showcase-note">Créditos gratuitos por tempo limitado durante o Beta.</p>
@@ -80,7 +80,7 @@ function TrialShowcase() {
   );
 }
 
-/** Marca do Captain grande e recortada no canto, no degradê azul → roxo dele (definido no SVG oculto ao lado). */
+/** Marca do Assistente grande e recortada no canto, no degradê azul → roxo dele (definido no SVG oculto ao lado). */
 function ShowcaseMark() {
   return (
     <div className="access-showcase-mark" aria-hidden>

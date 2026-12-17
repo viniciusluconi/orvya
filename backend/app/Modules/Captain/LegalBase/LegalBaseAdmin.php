@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Super Admin › Captain › Base jurídica: as versões da base comum a todos os escritórios, o envio de um .md novo
+ * Super Admin › Assistente › Base jurídica: as versões da base comum a todos os escritórios, o envio de um .md novo
  * (pré-visualização antes de salvar), a ativação, a volta para a versão anterior e quanto da base vai em cada pergunta.
  *
  * Grava pelo orvya_admin. Uma versão enviada não muda: para corrigir, envia-se outra.

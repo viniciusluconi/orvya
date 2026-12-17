@@ -1,5 +1,5 @@
 /**
- * Blocos de item nas respostas do Captain (10/12/2026). Cada processo, atividade, contato, documento, assinatura,
+ * Blocos de item nas respostas do Assistente (10/12/2026). Cada processo, atividade, contato, documento, assinatura,
  * publicação, cálculo ou lançamento de que a resposta dá detalhes vem num bloco de código ```orvya, que o chat mostra
  * como cartão (ItemCard), no estilo dos cartões de confirmação. O formato é ensinado no prompt do chat
  * (OfficeChat::SYSTEM, no backend):

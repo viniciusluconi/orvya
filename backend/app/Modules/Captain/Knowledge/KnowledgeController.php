@@ -7,9 +7,9 @@ use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
 
 /**
- * Base de conhecimento do Captain no app do escritório: assistentes, documentos, perguntas e cenários.
+ * Base de conhecimento do Assistente no app do escritório: assistentes, documentos, perguntas e cenários.
  *
- * Quem cadastra é administrador do escritório (`admin.access`); a consulta pelo Captain acontece pela ferramenta
+ * Quem cadastra é administrador do escritório (`admin.access`); a consulta pelo Assistente acontece pela ferramenta
  * `buscar_na_base`, com as permissões de quem pergunta.
  */
 #[RequireOffice('admin.access')]

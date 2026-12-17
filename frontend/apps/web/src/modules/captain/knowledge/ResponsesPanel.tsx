@@ -27,7 +27,7 @@ interface Draft {
 }
 
 /**
- * Perguntas e respostas da base: o que o Captain realmente usa para responder. O que o Orvya tirou de um documento
+ * Perguntas e respostas da base: o que o Assistente realmente usa para responder. O que o Orvya tirou de um documento
  * entra como «esperando revisão» e só vai ao ar depois que alguém da equipe aprova — a base é da equipe, não da
  * máquina.
  */

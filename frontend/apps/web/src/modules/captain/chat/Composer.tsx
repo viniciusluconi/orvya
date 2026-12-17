@@ -128,6 +128,8 @@ export interface ComposerHandle {
   /** Escolhe a habilidade; se ela pede um item (@processo, @contato), abre a busca filtrada nesse tipo. */
   applySkill: (skill: ChatSkill) => void;
   addMention: (mention: ChatMention) => void;
+  /** Tira um item citado (o × da barra de cima, no assistente). */
+  removeMention: (mention: ChatMention) => void;
   setText: (text: string) => void;
   /** Abre a lista de "@" (ou "/") como se a pessoa tivesse digitado. */
   openPicker: (kind: 'mention' | 'skill') => void;
@@ -140,20 +142,33 @@ export interface ComposerHandle {
 interface ComposerProps {
   skills: ChatSkill[];
   mentionTypes: MentionType[];
-  /** O Captain pode responder agora (configurado, permissão e teto do mês). */
+  /** O Assistente pode responder agora (configurado, permissão e teto do mês). */
   usable: boolean;
   unusableReason?: string | null;
   busy: boolean;
   autoFocus?: boolean;
   /** Maior e no meio da tela, na conversa vazia. */
   hero?: boolean;
+  /**
+   * No formato do Breeze do HubSpot (assistente do Assistente): o campo sempre na largura toda, em cima, e a fileira do +,
+   * da Análise profunda e do enviar embaixo.
+   */
+  stacked?: boolean;
+  /** Texto fixo do campo vazio, no lugar das dicas que se alternam. */
+  placeholder?: string;
+  /**
+   * Itens citados mostrados fora da caixa (a barra cinza "Escolher processo ou cliente" do assistente): sem os selos
+   * dentro dela; `onMentionsChange` avisa a cada mudança.
+   */
+  mentionsOutside?: boolean;
+  onMentionsChange?: (mentions: ChatMention[]) => void;
   onSubmit: (value: ComposerSubmit) => void;
   onStop: () => void;
   onNewChat?: () => void;
 }
 
 /**
- * Caixa de mensagem do chat do Captain, no Prompt Input do AI Elements (components/ai-elements/prompt-input.tsx): o texto
+ * Caixa de mensagem do chat do Assistente, no Prompt Input do AI Elements (components/ai-elements/prompt-input.tsx): o texto
  * cresce com o conteúdo; "@" cita um item do escritório (processo, contato, atividade, documento ou publicação, buscados
  * no servidor com as permissões de quem pergunta) e "/" escolhe uma habilidade (instruções prontas para uma tarefa do dia
  * a dia). Os itens e a habilidade viram selos acima do texto e seguem para o servidor como ids, conferidos lá; os anexos
@@ -180,7 +195,22 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 });
 
 const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerBox(
-  { skills, mentionTypes, usable, unusableReason, busy, autoFocus, hero, onSubmit, onStop, onNewChat },
+  {
+    skills,
+    mentionTypes,
+    usable,
+    unusableReason,
+    busy,
+    autoFocus,
+    hero,
+    stacked = false,
+    placeholder: fixedPlaceholder,
+    mentionsOutside = false,
+    onMentionsChange,
+    onSubmit,
+    onStop,
+    onNewChat,
+  },
   ref,
 ) {
   const { textInput, attachments } = usePromptInputController();
@@ -188,12 +218,21 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
   const setText = textInput.setInput;
   const files = attachments.files;
   const [mentions, setMentions] = useState<ChatMention[]>([]);
+  const mentionsListener = useRef(onMentionsChange);
+  mentionsListener.current = onMentionsChange;
+  useEffect(() => {
+    mentionsListener.current?.(mentions);
+  }, [mentions]);
+  /** Selos dos itens citados dentro da caixa (fora dela quando `mentionsOutside`). */
+  const chips = mentionsOutside ? [] : mentions;
   const [skill, setSkill] = useState<ChatSkill | null>(null);
   /** Análise profunda ligada para a próxima mensagem; desliga sozinha depois do envio. */
   const [deep, setDeep] = useState(false);
   const [dragging, setDragging] = useState(false);
   /** Texto que não cabe na linha única: a caixa abre, com o campo na largura toda e os botões embaixo. */
-  const [expanded, setExpanded] = useState(false);
+  const [opened, setExpanded] = useState(false);
+  /** Caixa aberta (campo em cima, botões embaixo): sempre no formato do Breeze, ou quando o texto não cabe na linha. */
+  const expanded = stacked || opened;
   /** Largura da caixa: ao mudar (janela, painel), o texto pode passar a caber ou não na linha. */
   const [boxWidth, setBoxWidth] = useState(0);
   const [picker, setPicker] = useState<Picker | null>(null);
@@ -239,7 +278,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
     const oneLine = Math.max(line + px(style.paddingTop) + px(style.paddingBottom), px(style.minHeight));
     if (!text) {
       el.style.height = `${oneLine}px`;
-      if (expanded) setExpanded(false);
+      if (opened) setExpanded(false);
       return;
     }
     el.style.height = 'auto';
@@ -249,14 +288,14 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
       return;
     }
     el.style.height = `${el.scrollHeight}px`;
-  }, [text, hero, expanded, boxWidth]);
+  }, [text, hero, expanded, opened, boxWidth]);
 
   useEffect(() => {
     if (autoFocus) input.current?.focus({ preventScroll: true });
   }, [autoFocus]);
 
   // Dicas do campo vazio: a cada 5 s a atual esmaece, troca e volta.
-  const rotating = usable && !skill && !text;
+  const rotating = usable && !skill && !text && !fixedPlaceholder;
   const hintsId = useId();
   const [hint, setHint] = useState(0);
   const [hintShown, setHintShown] = useState(true);
@@ -469,7 +508,9 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
 
   const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
 
-  const canSend = usable && !busy && (!!text.trim() || !!skill || files.length > 0);
+  /** Só o "@" ou o "/" no campo (a lista fechou sem escolher): nunca vira mensagem (17/12/2026). */
+  const onlyTrigger = /^[@/]$/.test(text.trim()) && !skill && files.length === 0;
+  const canSend = usable && !busy && !onlyTrigger && (!!text.trim() || !!skill || files.length > 0);
   /** O envio do Prompt Input (Enter ou o botão): devolve `false` quando não envia, e a caixa fica como está. */
   const submit = (message: PromptInputMessage) => {
     if (!canSend) return false;
@@ -500,6 +541,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
       setMentions((list) =>
         list.some((x) => x.type === m.type && x.id === m.id) ? list : [...list, m].slice(0, MAX_MENTIONS),
       ),
+    removeMention: (m) => setMentions((list) => list.filter((x) => !(x.type === m.type && x.id === m.id))),
     setText: (value) => {
       setText(value);
       requestAnimationFrame(() => {
@@ -571,6 +613,13 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
         return;
       }
     }
+    // Enter com só o "@" ou o "/" e a lista fechada: reabre a lista em vez de enviar.
+    if (e.key === 'Enter' && !e.shiftKey && onlyTrigger) {
+      e.preventDefault();
+      if (text.trim() === '@') openMentionFor(null, '', 0);
+      else void insertTrigger('skill', '', 0);
+      return;
+    }
     if (e.key === 'Backspace' && !text && input.current?.selectionStart === 0 && (mentions.length || skill)) {
       // Campo vazio: o Backspace tira o último selo (o item citado e, depois, a habilidade); os anexos, só depois.
       e.preventDefault();
@@ -579,15 +628,15 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
     }
   };
 
-  // Sem habilidade e com o Captain disponível, o campo vazio mostra as dicas que se alternam (o placeholder nativo não
+  // Sem habilidade e com o Assistente disponível, o campo vazio mostra as dicas que se alternam (o placeholder nativo não
   // tem transição, então elas ficam num texto sobreposto ao campo). Com habilidade, vale a pergunta dela; indisponível, o
   // motivo.
   const placeholder = !usable
-    ? (unusableReason ?? 'O Captain não está disponível agora.')
+    ? (unusableReason ?? 'O Assistente não está disponível agora.')
     : skill
       ? skill.placeholder
       : // Vazio, não `undefined`: sem placeholder o Prompt Input poria o dele por baixo das dicas.
-        '';
+        (fixedPlaceholder ?? '');
 
   let optionIndex = -1;
   const option = (content: ReactNode, value: ChatMention | ChatSkill, key: string) => {
@@ -670,7 +719,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
           <ul
             id={listId}
             role="listbox"
-            aria-label={picker.kind === 'mention' ? 'Itens do Orvya' : 'Habilidades do Captain'}
+            aria-label={picker.kind === 'mention' ? 'Itens do Orvya' : 'Habilidades do Assistente'}
             className="m-0 max-h-72 list-none overflow-y-auto p-1"
           >
             {picker.kind === 'skill' &&
@@ -755,7 +804,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
         </div>
       )}
 
-      {/* A moldura (o InputGroup do Prompt Input) leva o foco e o arrastar na cor do Captain, e a grade da linha única
+      {/* A moldura (o InputGroup do Prompt Input) leva o foco e o arrastar na cor do Assistente, e a grade da linha única
           (data-composer-area) vem de captain.css. */}
       <PromptInput
         accept={ATTACHMENT_ACCEPT}
@@ -765,14 +814,14 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
         data-dragging={dragging || undefined}
         data-expanded={expanded || undefined}
       >
-        {(files.length > 0 || skill || mentions.length > 0) && (
+        {(files.length > 0 || skill || chips.length > 0) && (
           <PromptInputHeader data-composer-area="header" className="gap-1.5 px-3 pt-2.5 pb-0">
             <PromptInputAttachments role="list" aria-label="Arquivos anexados" className="gap-1.5 p-0">
               {(file) => (
                 <PromptInputAttachment role="listitem" data={file} icon={attachmentIcon(file.mediaType)} />
               )}
             </PromptInputAttachments>
-            {(skill || mentions.length > 0) && (
+            {(skill || chips.length > 0) && (
               <div className="flex flex-wrap gap-1.5" aria-label="Itens da mensagem">
                 {skill && (
                   <Chip
@@ -783,7 +832,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
                     removeLabel={`Tirar a habilidade ${skill.label}`}
                   />
                 )}
-                {mentions.map((m) => (
+                {chips.map((m) => (
                   <Chip
                     key={`${m.type}:${m.id}`}
                     icon={mentionIcon(m.type)}
@@ -801,7 +850,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
           <PromptInputTextarea
             ref={input}
             rows={1}
-            aria-label="Mensagem para o Captain"
+            aria-label="Mensagem para o Assistente"
             aria-autocomplete="list"
             aria-controls={picker ? listId : undefined}
             aria-activedescendant={picker && options.length ? optionId(activeIndex) : undefined}

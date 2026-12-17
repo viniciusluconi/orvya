@@ -202,7 +202,7 @@ class OfficeLlmClient implements OfficeLlm
         return false;
     }
 
-    /** Erro da Messages API (no pedido ou no meio do stream) como falha do Captain. */
+    /** Erro da Messages API (no pedido ou no meio do stream) como falha do Assistente. */
     private static function error(Throwable $e): OfficeLlmException
     {
         return match (true) {
@@ -321,7 +321,7 @@ class OfficeLlmClient implements OfficeLlm
             $calls = array_values(array_filter($content, static fn ($b) => is_array($b) && ($b['type'] ?? null) === 'tool_use'));
             if (($res['stop_reason'] ?? null) !== 'tool_use' || $calls === [] || $execute === null) {
                 if (($res['stop_reason'] ?? null) === 'refusal' && trim($text) === '') {
-                    $text = 'O Captain não pode ajudar com este pedido.';
+                    $text = 'O Assistente não pode ajudar com este pedido.';
                     if ($onEvent !== null) {
                         $onEvent('text', ['text' => ($shown !== '' ? "\n\n" : '').$text]);
                         $shown .= ($shown !== '' ? "\n\n" : '').$text;
@@ -356,7 +356,7 @@ class OfficeLlmClient implements OfficeLlm
             $msgs[] = ['role' => 'user', 'content' => $results];
         }
 
-        throw new OfficeLlmException('UPSTREAM', 'O Captain usou ferramentas demais nesta pergunta. Reformule de forma mais específica.');
+        throw new OfficeLlmException('UPSTREAM', 'O Assistente usou ferramentas demais nesta pergunta. Reformule de forma mais específica.');
     }
 
     /**

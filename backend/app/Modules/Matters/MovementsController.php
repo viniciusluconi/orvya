@@ -8,7 +8,19 @@ use App\Core\Http\Controller;
 /** Históricos do processo e Histórico global (movements.controller.ts). */
 class MovementsController extends Controller
 {
-    public function __construct(private MovementsService $svc) {}
+    public function __construct(private MovementsService $svc, private CourtDocuments $documents) {}
+
+    /** Documentos do andamento no tribunal (TJPR), lidos agora; `?fresh=1` ignora a lista em cache. */
+    public function courtDocuments(string $id, string $mid)
+    {
+        return $this->documents->list($id, $mid, request()->boolean('fresh'));
+    }
+
+    /** Um documento do andamento, aberto no tribunal e devolvido sem gravar. */
+    public function courtDocument(string $id, string $mid, string $did)
+    {
+        return $this->documents->open($id, $mid, $did);
+    }
 
     public function global()
     {

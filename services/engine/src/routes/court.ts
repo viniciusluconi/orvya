@@ -16,11 +16,13 @@ import { Errors } from '../core/errors';
 import { courtRuntime } from '../court/runtime';
 import { HttpError, toErrorResponse } from '../http/errors';
 import { nullableDate, nullableString, optionalBoolean, optionalObject, optionalString, record } from '../http/schema';
-import { STREAMED, type Dispatch, type EngineRequest } from '../http/types';
+import { Binary, STREAMED, type Dispatch, type EngineRequest } from '../http/types';
 import { collectAlerts } from '../modules/alerts/alerts.service';
 import { withCourtName, type CourtCollectionOptions, type CourtLawsuit, type CourtSearchOptions } from '../modules/matters/court-data.provider';
 import type { PublicationSearchRef } from '../modules/publications/publication.provider';
 import { oabPreview } from '../modules/search-api/oab-preview';
+import { listCourtDocuments, openCourtDocument, type CourtDocumentRef } from '../modules/search-api/engine/server/publicCourts/courtDocuments';
+import { PublicCourtError } from '../modules/search-api/engine/server/publicCourts/types';
 
 const context = optionalObject(
   z.object({
@@ -222,6 +224,43 @@ async function admin(method: string, request: EngineRequest): Promise<unknown> {
   return inContext(input.context, async () => ({ result: (await adminMethods[method](input.args)) ?? null }));
 }
 
+// ---------- /v1/court/documents/<método> ----------
+
+const documentRef = z.object({
+  system: z.enum(['PROJUDI', 'EPROC']),
+  grade: z.enum(['G1', 'G2']),
+  digits: z.string().regex(/^\d{20}$/),
+  sequence: z.number().int().positive(),
+});
+
+/** Erro do tribunal na abertura de documento: a mensagem do conector chega à tela do usuário. */
+function documentError(error: unknown): never {
+  if (!(error instanceof PublicCourtError)) throw error;
+  const status = error.code === 'NOT_FOUND' ? 404 : error.code === 'DISABLED' || error.code === 'NOT_SUPPORTED' ? 422 : 503;
+  throw new HttpError(status, `COURT_${error.code}`, error.message);
+}
+
+async function documents(name: string, request: EngineRequest): Promise<unknown> {
+  if (name === 'list') {
+    const input = z.object({ ref: documentRef }).parse(request.body);
+    try {
+      return { items: await listCourtDocuments(input.ref as CourtDocumentRef) };
+    } catch (error) {
+      documentError(error);
+    }
+  }
+  if (name === 'open') {
+    const input = z.object({ ref: documentRef, id: z.string().min(1).max(200) }).parse(request.body);
+    try {
+      const file = await openCourtDocument(input.ref as CourtDocumentRef, input.id);
+      return new Binary(file.bytes, file.contentType, { 'X-Document-Name': encodeURIComponent(file.filename) });
+    } catch (error) {
+      documentError(error);
+    }
+  }
+  throw new HttpError(404, 'NOT_FOUND', 'Método não encontrado.');
+}
+
 // ---------- /v1/court/jobs/<nome> ----------
 
 async function jobs(name: string, request: EngineRequest): Promise<unknown> {
@@ -242,6 +281,8 @@ export const dispatch: Dispatch = (request) => {
       return admin(name, request);
     case 'jobs':
       return jobs(name, request);
+    case 'documents':
+      return documents(name, request);
     default:
       throw new HttpError(404, 'NOT_FOUND', 'Rota não encontrada.');
   }

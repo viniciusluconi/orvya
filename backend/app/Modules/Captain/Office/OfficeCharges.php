@@ -23,7 +23,7 @@ use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
- * Cobranças no Captain (Cobranças, /app/charges): consultar, emitir (boleto, Pix, cartão, link e carnê), alterar,
+ * Cobranças no Assistente (Cobranças, /app/charges): consultar, emitir (boleto, Pix, cartão, link e carnê), alterar,
  * remover, cancelar carnê, dar baixa, reenviar, anotar, vincular a contato ou lançamento, emitir NFS-e e entregar no chat
  * o PDF dos boletos ou do carnê.
  *
@@ -65,7 +65,7 @@ final class OfficeCharges
 
     private const LINK = '/app/charges';
 
-    /** Itens por consulta: a lista traz o total para o Captain refinar. */
+    /** Itens por consulta: a lista traz o total para o Assistente refinar. */
     private const PAGE = 30;
 
     private const MIN_VALUE = 5.0;
@@ -966,7 +966,7 @@ final class OfficeCharges
     }
 
     /**
-     * A linha da cobrança para o Captain, com os nomes em português.
+     * A linha da cobrança para o Assistente, com os nomes em português.
      *
      * @param  array<string, mixed>  $r
      * @return array<string, mixed>
@@ -1082,7 +1082,7 @@ final class OfficeCharges
         return new AppError(422, 'CAPTAIN_CHARGES', $message);
     }
 
-    /** Motivo da falha, para o Captain e para o cartão. */
+    /** Motivo da falha, para o Assistente e para o cartão. */
     private static function failure(Throwable $e): string
     {
         if ($e instanceof AppError) {

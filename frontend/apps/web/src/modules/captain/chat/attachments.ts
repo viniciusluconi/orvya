@@ -1,7 +1,7 @@
 import type { IconName } from '@orvya/ui/icons';
 
 /**
- * Anexos do chat do Captain (colados, arrastados ou escolhidos no "+"): os mesmos tipos e limites do servidor
+ * Anexos do chat do Assistente (colados, arrastados ou escolhidos no "+"): os mesmos tipos e limites do servidor
  * (OfficeChatAttachments), conferidos antes de entrarem na caixa para a pessoa saber na hora o que não vai.
  */
 export const MAX_ATTACHMENTS = 4;
@@ -53,7 +53,7 @@ export interface AttachmentBody {
   data: string;
 }
 
-/** Tipo aceito do arquivo, ou null quando o Captain não lê esse tipo. */
+/** Tipo aceito do arquivo, ou null quando o Assistente não lê esse tipo. */
 export function attachmentType(file: File): string | null {
   const type = file.type.toLowerCase();
   if (IMAGE_TYPES.includes(type) || type === PDF_TYPE || TEXT_TYPES.includes(type)) return type;
@@ -90,7 +90,7 @@ export function checkAttachments(
   for (const file of files) {
     const type = attachmentType(file);
     if (!type) {
-      error ??= `«${file.name || 'arquivo'}»: o Captain lê imagens (PNG, JPEG, WebP, GIF), PDF e arquivos de texto.`;
+      error ??= `«${file.name || 'arquivo'}»: o Assistente lê imagens (PNG, JPEG, WebP, GIF), PDF e arquivos de texto.`;
       continue;
     }
     if (count >= MAX_ATTACHMENTS) {

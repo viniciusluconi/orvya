@@ -158,7 +158,7 @@ class FaqGenerator
     {
         $json = json_decode(self::unfence($raw), true);
         if (! is_array($json) || ! is_array($json['faqs'] ?? null)) {
-            Log::warning('Captain: resposta da geração de FAQs fora do formato', ['trecho' => mb_substr($raw, 0, 300)]);
+            Log::warning('Assistente: resposta da geração de FAQs fora do formato', ['trecho' => mb_substr($raw, 0, 300)]);
 
             return ['faqs' => [], 'hasMore' => false];
         }

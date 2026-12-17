@@ -69,10 +69,10 @@ function open(account: Partial<CaptainAccountView> = {}, path = '/app/config/cap
 
 it('abre nas funcionalidades, com o menu lateral, sem falar de chave nem de provedor', async () => {
   open();
-  expect(await screen.findByText('Botão Captain nos textos')).toBeTruthy();
-  expect(screen.getByText('Captain')).toBeTruthy();
-  expect(screen.getByText(/O Captain aprende com os documentos do escritório/)).toBeTruthy();
-  const nav = screen.getByRole('navigation', { name: 'Configurações do Captain' });
+  expect(await screen.findByText('Botão Assistente nos textos')).toBeTruthy();
+  expect(screen.getByText('Assistente')).toBeTruthy();
+  expect(screen.getByText(/O Assistente aprende com os documentos do escritório/)).toBeTruthy();
+  const nav = screen.getByRole('navigation', { name: 'Configurações do Assistente' });
   for (const label of ['Funcionalidades', 'Utilização', 'Uso e consumo', 'Assistente do escritório'])
     expect(nav.textContent).toContain(label);
   expect(screen.queryByText('Toda a equipe')).toBeNull();
@@ -95,7 +95,7 @@ it('liga uma funcionalidade desligada', async () => {
   const put = vi
     .spyOn(api, 'put')
     .mockResolvedValue({ ...ACCOUNT, features: { ...ACCOUNT.features, copilot: true } } as never);
-  fireEvent.click(await screen.findByLabelText('Captain'));
+  fireEvent.click(await screen.findByLabelText('Assistente'));
   await waitFor(() => expect(put).toHaveBeenCalledWith('/captain/account', { features: { copilot: true } }));
 });
 
@@ -107,7 +107,7 @@ it('restringe o uso aos administradores', async () => {
 });
 
 it('salva e limpa o teto de créditos do mês', async () => {
-  // O teto fica em Acesso desde que as configurações do Captain ganharam o menu lateral (10/12/2026).
+  // O teto fica em Acesso desde que as configurações do Assistente ganharam o menu lateral (10/12/2026).
   open({}, '/app/config/captain/access');
   const field = await screen.findByLabelText('Teto de créditos por mês');
   const put = vi.spyOn(api, 'put').mockResolvedValue({ ...ACCOUNT, monthlyCreditLimit: 300 } as never);
@@ -116,14 +116,14 @@ it('salva e limpa o teto de créditos do mês', async () => {
   await waitFor(() => expect(put).toHaveBeenCalledWith('/captain/account', { monthlyCreditLimit: 300 }));
 });
 
-it('fora do plano, explica que o Captain não está disponível', async () => {
+it('fora do plano, explica que o Assistente não está disponível', async () => {
   open({ available: false });
   expect(await screen.findByText(/não está disponível no plano do escritório/)).toBeTruthy();
 });
 
-it('com o Captain indisponível, avisa sem detalhe técnico', async () => {
+it('com o Assistente indisponível, avisa sem detalhe técnico', async () => {
   open({ ready: false });
   expect(
-    await screen.findByText('O Captain está indisponível no momento. A equipe do Orvya já foi avisada.'),
+    await screen.findByText('O Assistente está indisponível no momento. A equipe do Orvya já foi avisada.'),
   ).toBeTruthy();
 });

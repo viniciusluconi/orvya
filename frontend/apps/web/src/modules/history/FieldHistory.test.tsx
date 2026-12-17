@@ -64,9 +64,9 @@ it('mostra antes, depois, quem e por onde; filtra por campo', async () => {
   expect(rows[0].textContent).toContain('Ana');
   expect(rows[0].textContent).toContain('Ana Lima');
   expect(rows[0].textContent).toContain('Bruno');
-  // Captain em nome de quem confirmou; importação sem pessoa mostra a origem.
+  // Assistente em nome de quem confirmou; importação sem pessoa mostra a origem.
   expect(rows[1].textContent).toContain('(vazio)');
-  expect(rows[1].textContent).toContain('Bruno · Captain');
+  expect(rows[1].textContent).toContain('Bruno · Assistente');
   expect(rows[2].textContent).toContain('Importação');
   expect(within(rows[2]).queryByRole('button', { name: /Restaurar/ })).toBeNull();
   fireEvent.change(screen.getByLabelText('Campo'), { target: { value: 'nickname' } });

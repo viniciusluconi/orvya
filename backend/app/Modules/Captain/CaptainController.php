@@ -17,7 +17,7 @@ use App\Modules\Captain\Office\OfficeLlmCli;
 use App\Modules\Captain\Office\OfficeLlmException;
 
 /**
- * Super Admin › Captain › Configurações: a chave de API do Claude que todo o Captain usa. Área Clientes.
+ * Super Admin › Assistente › Configurações: a chave de API do Claude que todo o Assistente usa. Área Clientes.
  * Ler: `platform.read`. Alterar: `platform.write`.
  */
 #[RequirePlatformAreas('CLIENTS')]
@@ -87,7 +87,7 @@ class CaptainController extends Controller
         }
         $this->settings->clearFailure();
 
-        return ['ok' => true, 'message' => 'A chave está válida: o Captain pode responder.', ...$this->settingsPayload()];
+        return ['ok' => true, 'message' => 'A chave está válida: o Assistente pode responder.', ...$this->settingsPayload()];
     }
 
     /** POST /superadmin/captain/settings/subscription/test: confere o token da assinatura com uma pergunta curta pelo Claude Code. */

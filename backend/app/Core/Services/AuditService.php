@@ -21,7 +21,7 @@ class AuditService
     private static ?string $source = null;
 
     /**
-     * Executa `$fn` com a origem marcada (Captain, monitoramento, importação): o que for auditado lá dentro sai com ela.
+     * Executa `$fn` com a origem marcada (Assistente, monitoramento, importação): o que for auditado lá dentro sai com ela.
      * Sem marcação, a origem é a pessoa (com usuário no contexto) ou o sistema (rotinas).
      *
      * @template T

@@ -3,7 +3,7 @@
 import type { IconName } from '@orvya/ui/icons';
 
 /**
- * Desenhos do chat do Captain (Material Symbols Rounded, peso 600), na grade de 960 com a origem em y = -960. A moldura
+ * Desenhos do chat do Assistente (Material Symbols Rounded, peso 600), na grade de 960 com a origem em y = -960. A moldura
  * recorta 40 unidades de cada lado, como o `1 1 22 22` dos desenhos do catálogo, para os dois terem o mesmo tamanho.
  */
 export const CAPTAIN_SYMBOL_VIEWBOX = '40 -920 880 880';

@@ -465,7 +465,7 @@ export default function MatterDetailPage() {
                 <span>Ficha {m.recordNumber}</span>
               </span>
               <span className="mt-1 flex">
-                <TagPicker entity="MATTER" id={m.id} tags={m.tags} />
+                <TagPicker part="chips" entity="MATTER" id={m.id} tags={m.tags} />
               </span>
             </>
           }
@@ -473,7 +473,6 @@ export default function MatterDetailPage() {
             <>
               {/* As ações do cabeçalho são botões só de ícone, no mesmo desenho do "Mais ações"; o Adicionar vem
                   primeiro e mantém o azul, por ser a ação principal da página. */}
-              <FollowButton entity="MATTER" id={m.id} />
               {!perms.readOnly && (
                 <Dropdown
                   align="end"
@@ -485,6 +484,8 @@ export default function MatterDetailPage() {
                   items={plus}
                 />
               )}
+              <FollowButton entity="MATTER" id={m.id} />
+              <TagPicker part="button" entity="MATTER" id={m.id} tags={m.tags} />
               {!perms.readOnly && (
                 <IconButton label="Gerar documento" onClick={() => add('DOCUMENT_STANDARD')}>
                   <Icon name="file-edit" />

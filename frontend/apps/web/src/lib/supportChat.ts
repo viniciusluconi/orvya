@@ -21,9 +21,10 @@ function onUnread(count: number) {
 async function start(chat: LibredeskIdentity, key: string, isCancelled: () => boolean) {
   if (active === key) return;
   if (active) resetActive();
-  await libredeskChat.load(chat, onUnread);
+  const instance = await libredeskChat.load(chat, onUnread);
   if (isCancelled()) {
-    libredeskChat.reset();
+    // Só desfaz o carregamento: o reset (logout) é para quem sai do app ou troca de conta.
+    libredeskChat.dispose(instance);
     return;
   }
   active = key;

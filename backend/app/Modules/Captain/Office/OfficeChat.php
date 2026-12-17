@@ -30,15 +30,15 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
- * Chat do Captain (página "Perguntar ao Captain"): conversas guardadas por pessoa, itens do escritório citados com @
+ * Chat do Assistente (página "Perguntar ao Assistente"): conversas guardadas por pessoa, itens do escritório citados com @
  * (processo, contato, atividade, documento, publicação), habilidades escolhidas com / e a resposta em tempo real.
  *
- * O Captain responde com as ferramentas do {@see OfficeCopilot} (as permissões de quem pergunta, sem os processos em
+ * O Assistente responde com as ferramentas do {@see OfficeCopilot} (as permissões de quem pergunta, sem os processos em
  * segredo de justiça): consulta, propõe atividades e minutas como cartões que a pessoa confere e salva e, quando ela pede,
  * cria, edita e exclui atividades, processos e contatos ({@see OfficeWrites}). Cada alteração para a resposta num cartão
  * de confirmação, com o que muda; a execução fica guardada (CaptainRun, uma CaptainToolCall por alteração) e só segue,
  * gravando o que a pessoa autorizou, quando ela responde (`decide`). Seguir a conversa sem responder, ou deixar passar
- * 24 horas, descarta o pedido sem gravar nada. Cada volta ao modelo é uma ação do Captain (funcionalidade Copilot),
+ * 24 horas, descarta o pedido sem gravar nada. Cada volta ao modelo é uma ação do Assistente (funcionalidade Copilot),
  * contada e cobrada como as demais.
  *
  * A resposta vai por eventos (SSE) no corpo do POST: `start` (mensagem da pessoa e a conversa), `text` (trecho),
@@ -62,7 +62,7 @@ class OfficeChat
      * frontend; o formato está em modules/captain/chat/itemBlock.ts).
      */
     private const SYSTEM = <<<'TXT'
-        Você está no chat do Captain, numa página inteira do Orvya. Escreva em Markdown, em parágrafos curtos, começando pela resposta direta. Não mostre ids internos no texto.
+        Você está no chat do Assistente, numa página inteira do Orvya. Escreva em Markdown, em parágrafos curtos, começando pela resposta direta. Não mostre ids internos no texto.
         Use poucos marcadores: nada de lista dentro de lista nem de lista com os dados de um item. Lista simples só para passos em ordem ou opções; para comparar vários itens lado a lado, tabela; título curto (###) só em resposta longa, com mais de um assunto.
         Destaque sempre o que importa: **negrito** em datas, horários, prazos, valores e decisões; !!assim!! (vermelho) em problema ou pendência, como atraso, vencimento, falta de responsável ou de dado; ++assim++ (verde) no que está resolvido, como concluída, paga ou assinado.
         Todo processo, atividade (prazo, tarefa, audiência ou evento), contato, documento, assinatura, publicação, cálculo ou lançamento financeiro de que a resposta der detalhes vai num bloco orvya, que o chat mostra como cartão:
@@ -84,10 +84,10 @@ class OfficeChat
     /** Horas para a pessoa responder a um cartão de confirmação; depois, nada é gravado. */
     private const APPROVAL_HOURS = 24;
 
-    /** Resultado para o Captain quando a pessoa recusa uma alteração. */
+    /** Resultado para o Assistente quando a pessoa recusa uma alteração. */
     private const DENIED = 'A pessoa não autorizou esta alteração. Nada foi gravado. Siga sem ela, diga isso na resposta e não insista.';
 
-    /** Rótulo da consulta mostrada enquanto o Captain usa cada ferramenta. */
+    /** Rótulo da consulta mostrada enquanto o Assistente usa cada ferramenta. */
     public const TOOL_LABELS = [
         'buscar_processos' => 'Buscando processos', 'panorama_processos' => 'Contando os processos', 'ver_processo' => 'Lendo o processo', 'listar_prazos' => 'Consultando prazos e audiências',
         'buscar_contatos' => 'Buscando contatos', 'ver_contato' => 'Lendo a ficha do contato', 'buscar_atividades' => 'Buscando atividades',
@@ -234,7 +234,7 @@ class OfficeChat
         };
     }
 
-    /** Habilidades e tipos de @ que a pessoa pode usar, com a situação do Captain. */
+    /** Habilidades e tipos de @ que a pessoa pode usar, com a situação do Assistente. */
     public function config(): array
     {
         $skills = [];
@@ -312,7 +312,7 @@ class OfficeChat
     {
         $chat = self::find($id);
         $files = CaptainChatMessage::query()->where('chatId', $chat->id)->where('role', 'USER')->pluck('parts')->all();
-        // Arquivos gerados pelo Captain na conversa (os salvos nos documentos têm cópia própria e ficam).
+        // Arquivos gerados pelo Assistente na conversa (os salvos nos documentos têm cópia própria e ficam).
         $generated = CaptainChatMessage::query()->where('chatId', $chat->id)->where('role', 'ASSISTANT')->pluck('proposals')
             ->flatMap(static fn ($p) => array_map(static fn (string $key) => [['type' => 'attachment', 'key' => $key, 'name' => '', 'mime' => '']], OfficeDocuments::keys($p)))->all();
         $chat->delete();
@@ -561,7 +561,7 @@ class OfficeChat
     }
 
     /**
-     * Prompt do chat: as instruções fixas do Captain, as regras do chat e, por último, o que o assistente do escritório
+     * Prompt do chat: as instruções fixas do Assistente, as regras do chat e, por último, o que o assistente do escritório
      * acrescenta (instruções, diretrizes, limites e situações). No fim, as especificidades de cada escritório valem sobre
      * as regras gerais quando conflitarem (antes de 10/12/2026, vinham antes das regras do chat).
      */
@@ -634,7 +634,7 @@ class OfficeChat
 
     /**
      * Envia a mensagem (ou refaz a última resposta) e devolve a resposta em eventos. O que pode falhar antes de responder
-     * (conversa de outra pessoa, Captain indisponível, sem permissão, teto do mês) vira o erro de sempre, sem stream.
+     * (conversa de outra pessoa, Assistente indisponível, sem permissão, teto do mês) vira o erro de sempre, sem stream.
      *
      * @param  array{chatId?: string|null, content?: string, mentions?: list<array{type: string, id: string}>, skill?: string|null, regenerate?: bool}  $in
      */
@@ -791,7 +791,7 @@ class OfficeChat
     }
 
     /**
-     * Roda o Captain sobre o estado da mensagem (partes, texto e propostas: vazio numa resposta nova; o já guardado quando
+     * Roda o Assistente sobre o estado da mensagem (partes, texto e propostas: vazio numa resposta nova; o já guardado quando
      * a pessoa responde a um cartão de confirmação) e vai mandando a resposta em eventos. Uma ferramenta de alteração
      * não grava: monta o cartão e a resposta para ali (`paused`), até a pessoa decidir.
      *
@@ -902,7 +902,7 @@ class OfficeChat
         } catch (Throwable $e) {
             report($e);
             $status = 'FAILED';
-            $error = 'O Captain não conseguiu responder agora. Tente de novo.';
+            $error = 'O Assistente não conseguiu responder agora. Tente de novo.';
         }
         // Cartão pedido numa resposta que não parou à espera (interrompida ou com erro): fica sem confirmação e nada é gravado.
         if ($paused === null) {
@@ -984,7 +984,7 @@ class OfficeChat
 
     /**
      * A pessoa respondeu aos cartões de confirmação de uma resposta. O que ela autorizou é gravado (pelos serviços da
-     * tela), o Captain recebe o resultado de cada alteração e a mesma resposta continua em eventos, como em `send`.
+     * tela), o Assistente recebe o resultado de cada alteração e a mesma resposta continua em eventos, como em `send`.
      * Alteração sem decisão conta como recusada.
      *
      * @param  array{decisions?: list<array{callId: string, approved: bool}>}  $in
@@ -1009,7 +1009,7 @@ class OfficeChat
         if ($run->updatedAt !== null && $run->updatedAt->lt(Carbon::now()->subHours(self::APPROVAL_HOURS))) {
             $this->closeRun($run, 'expired');
 
-            throw Errors::rule('CAPTAIN_APPROVAL_EXPIRED', 'A confirmação expirou e nada foi gravado. Peça de novo ao Captain.');
+            throw Errors::rule('CAPTAIN_APPROVAL_EXPIRED', 'A confirmação expirou e nada foi gravado. Peça de novo ao Assistente.');
         }
         // Só um pedido segue: um segundo clique (ou outra aba) não grava duas vezes.
         if (CaptainRun::query()->where('id', $run->id)->where('status', 'AWAITING_APPROVAL')->update(['status' => 'RUNNING']) === 0) {
@@ -1083,7 +1083,7 @@ class OfficeChat
     }
 
     /**
-     * Grava (ou recusa) uma alteração pendente. Devolve o resultado para o Captain e o cartão atualizado.
+     * Grava (ou recusa) uma alteração pendente. Devolve o resultado para o Assistente e o cartão atualizado.
      *
      * @param  array<string, mixed>  $approval
      * @return array{0: array<string, mixed>, 1: array<string, mixed>}

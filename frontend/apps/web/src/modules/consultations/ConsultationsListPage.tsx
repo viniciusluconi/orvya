@@ -303,31 +303,6 @@ export default function ConsultationsListPage() {
     <>
       <PageHeader
         title="Atendimentos"
-        actions={
-          <>
-            <AddButton label="Adicionar atendimento" onClick={add} />
-            <RowMenu
-              label="Mais ações dos atendimentos"
-              items={[
-                {
-                  label: 'Lixeira',
-                  icon: <Icon name="trash-alt" />,
-                  onClick: () => navigate('/app/trash?type=CONSULTATION'),
-                },
-              ]}
-            />
-          </>
-        }
-      />
-      <SavedViewTabs
-        module="CONSULTATIONS"
-        keys={CONSULTATION_VIEW_KEYS}
-        pageKey="consultations.page"
-        columns={CONSULTATION_COLUMNS}
-        defaults={[
-          { id: 'all', label: 'Todos', params: {} },
-          { id: 'mine', label: 'Meus', params: { mine: 'true' } },
-        ]}
       />
       <SearchField
         inputLabel="Pesquisar atendimentos"
@@ -370,6 +345,33 @@ export default function ConsultationsListPage() {
                 Limpar filtros
               </Button>
             )}
+            <SavedViewTabs
+              inline
+              // "+" primeiro no grupo da direita, na linha da pesquisa (16/12/2026; antes, no cabeçalho da página).
+              primaryAction={
+                <AddButton label="Adicionar atendimento" onClick={add} />
+              }
+              extraActions={
+                <RowMenu
+                  label="Mais ações dos atendimentos"
+                  items={[
+                    {
+                      label: 'Lixeira',
+                      icon: <Icon name="trash-alt" />,
+                      onClick: () => navigate('/app/trash?type=CONSULTATION'),
+                    },
+                  ]}
+                />
+              }
+              module="CONSULTATIONS"
+              keys={CONSULTATION_VIEW_KEYS}
+              pageKey="consultations.page"
+              columns={CONSULTATION_COLUMNS}
+              defaults={[
+                { id: 'all', label: 'Todos', params: {} },
+                { id: 'mine', label: 'Meus', params: { mine: 'true' } },
+              ]}
+            />
           </>
         }
       />

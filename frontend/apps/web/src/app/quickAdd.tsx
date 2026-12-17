@@ -60,13 +60,13 @@ export interface QuickAddContext {
   /** Observações iniciais da atividade nova (ex.: a publicação de onde ela foi criada), editáveis no formulário. */
   description?: string;
   /**
-   * Título inicial da atividade nova (ex.: o prazo proposto pelo Captain), editável no formulário. O formulário já abre
+   * Título inicial da atividade nova (ex.: o prazo proposto pelo Assistente), editável no formulário. O formulário já abre
    * com o item da tabela de títulos selecionado: o `titleItemId`, quando vier, ou o título de mesmo nome.
    */
   title?: string;
   titleItemId?: string;
   /**
-   * Responsável inicial da atividade nova (ex.: a pessoa ou a equipe proposta pelo Captain), editável no formulário.
+   * Responsável inicial da atividade nova (ex.: a pessoa ou a equipe proposta pelo Assistente), editável no formulário.
    * `name` é o nome da pessoa ou da equipe; `label`, como aparece fora do formulário ("Equipe Trabalhista").
    */
   responsible?: { id: string; name?: string; label: string; kind: 'USER' | 'TEAM' };

@@ -10,7 +10,7 @@ use App\Core\Services\RateLimitService;
 use App\Modules\Captain\LegalBase\LegalBaseService;
 
 /**
- * Captain no app do escritório. A situação e as ações (editor, publicação, processo, Copilot e o chat) valem para a
+ * Assistente no app do escritório. A situação e as ações (editor, publicação, processo, Copilot e o chat) valem para a
  * equipe, conforme as preferências do escritório; as preferências (funcionalidades, quem usa, teto do mês) e o uso são
  * dos administradores.
  */
@@ -108,7 +108,7 @@ class OfficeController extends Controller
         return $this->insights->stored($id);
     }
 
-    /** Gera ou refaz os insights do cliente: uma resposta do Captain. */
+    /** Gera ou refaz os insights do cliente: uma resposta do Assistente. */
     #[HttpCode(200)]
     public function contact(string $id)
     {
@@ -126,7 +126,7 @@ class OfficeController extends Controller
         return $this->copilot->ask($b['message'], $b['history'] ?? []);
     }
 
-    /** Chat do Captain: habilidades e tipos de @ liberados para a pessoa. */
+    /** Chat do Assistente: habilidades e tipos de @ liberados para a pessoa. */
     public function chatConfig()
     {
         return $this->chat->config();
@@ -169,7 +169,7 @@ class OfficeController extends Controller
         return $this->chat->send($this->body(Schemas::chatMessage()));
     }
 
-    /** Resposta da pessoa aos cartões de confirmação de uma mensagem do Captain; a resposta continua em eventos (SSE). */
+    /** Resposta da pessoa aos cartões de confirmação de uma mensagem do Assistente; a resposta continua em eventos (SSE). */
     #[HttpCode(200)]
     public function decideChat(string $id)
     {
@@ -178,7 +178,7 @@ class OfficeController extends Controller
         return $this->chat->decide($id, $this->body(Schemas::chatDecision()));
     }
 
-    /** Arquivo gerado pelo Captain no chat (PDF ou Word), para quem o pediu. */
+    /** Arquivo gerado pelo Assistente no chat (PDF ou Word), para quem o pediu. */
     public function chatFile(string $token)
     {
         return $this->documents->download($token);

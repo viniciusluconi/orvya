@@ -70,7 +70,7 @@ class Office
         ]);
     }
 
-    /** Configurações › Escritório › Peças e assinaturas: os dados que a base jurídica do Captain usa nas peças. */
+    /** Configurações › Escritório › Peças e assinaturas: os dados que a base jurídica do Assistente usa nas peças. */
     public static function officeLegal(): Schema
     {
         return Z::object([
@@ -80,7 +80,7 @@ class Office
         ]);
     }
 
-    /** Signatários, regra de assinatura, preposto padrão e conta para alvará (bloco 0.1 da base jurídica do Captain). */
+    /** Signatários, regra de assinatura, preposto padrão e conta para alvará (bloco 0.1 da base jurídica do Assistente). */
     public static function legalProfile(): Schema
     {
         $text = static fn (int $max) => Z::string()->trim()->max($max, 'Texto muito longo')->default('');

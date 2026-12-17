@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Preferências do Captain no escritório (Configurações › Captain): as funcionalidades ligadas, quem pode usar e o teto
+ * Preferências do Assistente no escritório (Configurações › Assistente): as funcionalidades ligadas, quem pode usar e o teto
  * mensal de créditos. A credencial é uma só, da plataforma, e nunca passa por aqui.
  *
  * Toda ação passa por {@see run()}: confere a disponibilidade, a permissão e o saldo de créditos (os do plano, ou o
@@ -132,10 +132,10 @@ class OfficeAccountService
 
     private static function blockedMessage(): string
     {
-        return 'Os créditos do Captain deste mês acabaram. Eles voltam no dia 1º do próximo mês.';
+        return 'Os créditos do Assistente deste mês acabaram. Eles voltam no dia 1º do próximo mês.';
     }
 
-    /** O que a tela do usuário precisa saber para mostrar os botões do Captain e o saldo. */
+    /** O que a tela do usuário precisa saber para mostrar os botões do Assistente e o saldo. */
     public function status(): array
     {
         $tenantId = Ctx::tenantId();
@@ -154,8 +154,8 @@ class OfficeAccountService
             'features' => self::features($a),
             'credits' => $credits,
             'reason' => ! $ready
-                ? 'O Captain está indisponível no momento. Tente mais tarde.'
-                : (! $allowed ? 'Só os administradores do escritório usam o Captain.' : ($credits['blocked'] ? self::blockedMessage() : null)),
+                ? 'O Assistente está indisponível no momento. Tente mais tarde.'
+                : (! $allowed ? 'Só os administradores do escritório usam o Assistente.' : ($credits['blocked'] ? self::blockedMessage() : null)),
         ];
     }
 
@@ -228,21 +228,21 @@ class OfficeAccountService
 
     /**
      * Pode usar a funcionalidade agora? Lança o motivo quando não. `$credits = false` deixa passar sem saldo: a
-     * continuação depois de "Pode fazer" não cobra de novo. `$system`: o Captain trabalhando sozinho (a triagem
+     * continuação depois de "Pode fazer" não cobra de novo. `$system`: o Assistente trabalhando sozinho (a triagem
      * automática), sem pessoa: não confere quem usa e fica dentro de {@see triageRoom()}.
      */
     public function assertCanUse(string $feature, bool $credits = true, bool $system = false): CaptainAccount
     {
         $tenantId = Ctx::tenantId();
         if (! $this->policy->availableFor($tenantId)) {
-            throw Errors::rule('CAPTAIN_UNAVAILABLE', 'O Captain não está disponível no plano do escritório.');
+            throw Errors::rule('CAPTAIN_UNAVAILABLE', 'O Assistente não está disponível no plano do escritório.');
         }
         $a = $this->account();
         if (! $system && $a->members === 'ADMINS' && ! Ctx::member()->isAdmin) {
-            throw Errors::forbidden('Só os administradores do escritório usam o Captain.');
+            throw Errors::forbidden('Só os administradores do escritório usam o Assistente.');
         }
         if (! self::features($a)[$feature] || ($system && ! self::features($a)['triage'])) {
-            throw Errors::rule('CAPTAIN_FEATURE_OFF', 'Esta funcionalidade do Captain está desligada em Configurações › Captain.');
+            throw Errors::rule('CAPTAIN_FEATURE_OFF', 'Esta funcionalidade do Assistente está desligada em Configurações › Assistente.');
         }
         if ($system) {
             if ($this->triageRoom($a) < 1) {
@@ -260,7 +260,7 @@ class OfficeAccountService
 
     /**
      * O motor e a credencial do escritório do contexto: a assinatura do Claude pelo Claude Code CLI, se ele for o
-     * escolhido (ou todos os escritórios) em Super Admin › Captain, ou a Messages API com a chave da plataforma.
+     * escolhido (ou todos os escritórios) em Super Admin › Assistente, ou a Messages API com a chave da plataforma.
      *
      * @return array{0: OfficeLlm, 1: string|null, 2: bool} motor, credencial e se é a assinatura
      */
@@ -274,7 +274,7 @@ class OfficeAccountService
     }
 
     /**
-     * Executa uma ação do Captain: saldo, chave da plataforma, motor na rota pedida e registro do uso com o custo real e
+     * Executa uma ação do Assistente: saldo, chave da plataforma, motor na rota pedida e registro do uso com o custo real e
      * os créditos ({@see CHARGE_QUESTION}, {@see CHARGE_EXACT} ou {@see CHARGE_NONE}).
      *
      * Na rota Forte, uma falha do motor antes de qualquer texto chegar à pessoa passa a resposta para a Reserva (se
@@ -294,7 +294,7 @@ class OfficeAccountService
     {
         $a = $this->assertCanUse($feature, $charge !== self::CHARGE_NONE, $automatic);
         [$llm, $key, $subscription] = $this->engine();
-        $key ??= throw Errors::rule('CAPTAIN_NOT_READY', 'O Captain está indisponível no momento. Tente mais tarde.');
+        $key ??= throw Errors::rule('CAPTAIN_NOT_READY', 'O Assistente está indisponível no momento. Tente mais tarde.');
         $emitted = false;
         $listener = $onEvent === null ? null : static function (string $type, array $data) use ($onEvent, &$emitted) {
             if ($type === 'text') {
@@ -312,7 +312,7 @@ class OfficeAccountService
             $apiKey = $subscription && ! $emitted ? $this->platform->apiKey() : null;
             if ($apiKey !== null) {
                 $this->subscriptionFailed($e);
-                Log::warning('Captain: a assinatura do Claude falhou e a chave de API respondeu', ['mensagem' => $e->getMessage()]);
+                Log::warning('Assistente: a assinatura do Claude falhou e a chave de API respondeu', ['mensagem' => $e->getMessage()]);
                 try {
                     $r = $this->llm->run($apiKey, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
                     $subscription = false;
@@ -328,7 +328,7 @@ class OfficeAccountService
             if ($fallback === null || $emitted || ! in_array($e->kind, ['UPSTREAM', 'LIMIT'], true)) {
                 $this->fail($e, $subscription);
             }
-            Log::warning('Captain: a rota Forte falhou e a Reserva respondeu', ['mensagem' => $e->getMessage()]);
+            Log::warning('Assistente: a rota Forte falhou e a Reserva respondeu', ['mensagem' => $e->getMessage()]);
             $route = OfficePolicy::FALLBACK;
             $target = $fallback;
             try {
@@ -340,7 +340,7 @@ class OfficeAccountService
         }
         if (! isset($r)) {
             // Sem resposta e sem erro guardado não acontece: cada falha acima termina em fail().
-            throw new \LogicException('Captain: chamada ao modelo terminou sem resposta.');
+            throw new \LogicException('Assistente: chamada ao modelo terminou sem resposta.');
         }
         $in = (int) $r['inputTokens'];
         $out = (int) $r['outputTokens'];
@@ -397,11 +397,11 @@ class OfficeAccountService
         }
     }
 
-    /** Token da assinatura recusado: fica registrado em Super Admin › Captain › Configurações. */
+    /** Token da assinatura recusado: fica registrado em Super Admin › Assistente › Configurações. */
     private function subscriptionFailed(OfficeLlmException $e): void
     {
         if ($e->kind === 'AUTH') {
-            Log::error('Captain: a Anthropic recusou o token da assinatura do Claude', ['mensagem' => $e->getMessage()]);
+            Log::error('Assistente: a Anthropic recusou o token da assinatura do Claude', ['mensagem' => $e->getMessage()]);
             $this->platform->recordFailure($e->getMessage(), true);
         }
     }
@@ -411,12 +411,12 @@ class OfficeAccountService
     {
         if ($subscription && $e->kind === 'AUTH') {
             $this->subscriptionFailed($e);
-            throw Errors::upstream('O token da assinatura do Claude foi recusado. Gere outro com claude setup-token em Super Admin › Captain.');
+            throw Errors::upstream('O token da assinatura do Claude foi recusado. Gere outro com claude setup-token em Super Admin › Assistente.');
         }
         if ($e->kind === 'AUTH') {
-            Log::error('Captain: a Anthropic recusou a chave de API da plataforma', ['mensagem' => $e->getMessage()]);
+            Log::error('Assistente: a Anthropic recusou a chave de API da plataforma', ['mensagem' => $e->getMessage()]);
             $this->platform->recordFailure($e->getMessage());
-            throw Errors::upstream('O Captain está indisponível no momento. Tente mais tarde.');
+            throw Errors::upstream('O Assistente está indisponível no momento. Tente mais tarde.');
         }
         throw $e->kind === 'LIMIT' ? Errors::rateLimited($e->getMessage()) : Errors::upstream($e->getMessage());
     }

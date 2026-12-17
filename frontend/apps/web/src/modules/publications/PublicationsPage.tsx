@@ -115,7 +115,7 @@ export default function PublicationsPage() {
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [activitiesQueue, setActivitiesQueue] = useState<string[]>([]);
-  // "Atividade sugerida": a publicação aberta no Adicionar atividades com o prazo sugerido pelo Captain.
+  // "Atividade sugerida": a publicação aberta no Adicionar atividades com o prazo sugerido pelo Assistente.
   const [suggestedFor, setSuggestedFor] = useState<{
     publication: Publication;
     deadline: { title: string; dueDate: string };
@@ -310,7 +310,7 @@ export default function PublicationsPage() {
   const pageIds = items.map((p) => p.id);
   const pageChecked = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
   const triage = usePublicationTriage(pageIds);
-  // "Atividade sugerida" só nas recebidas com prazo sugerido pelo Captain e para quem pode tratar.
+  // "Atividade sugerida" só nas recebidas com prazo sugerido pelo Assistente e para quem pode tratar.
   const suggestionFor = (p: Publication) => {
     const deadline = triage[p.id]?.deadline;
     return !perms.readOnly && p.status === 'RECEIVED' && deadline
@@ -502,7 +502,7 @@ export default function PublicationsPage() {
               type: 'DEADLINE',
               title: suggestedFor.deadline.title,
               dueDate: suggestedFor.deadline.dueDate,
-              reason: 'Sugerida pelo Captain.',
+              reason: 'Sugerida pelo Assistente.',
             },
           ]}
           onClose={() => setSuggestedFor(null)}
@@ -549,7 +549,7 @@ function PublicationListItem({
   findBusy,
 }: {
   p: Publication;
-  /** Triagem do Captain (automática ou do botão), quando houver. */
+  /** Triagem do Assistente (automática ou do botão), quando houver. */
   triage?: PublicationTriageItem;
   selection?: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void };
   /** Página da publicação, com a aba, a busca e o período da lista para a navegação entre publicações. */
@@ -560,7 +560,7 @@ function PublicationListItem({
   onAction?: (action: Action) => Promise<void>;
   /** Busca o processo nos tribunais pelo número, cadastra e vincula (sem processo vinculado nem sugerido). */
   onFindMatter?: () => void;
-  /** Abre o Adicionar atividades com o prazo sugerido pelo Captain (só quando há sugestão). */
+  /** Abre o Adicionar atividades com o prazo sugerido pelo Assistente (só quando há sugestão). */
   onSuggested?: () => void;
   findingMatter: boolean;
   findBusy: boolean;
@@ -670,7 +670,7 @@ function PublicationListItem({
               : `${content.slice(0, 420)}…`
             : 'Conteúdo da publicação não informado.'}
         </p>
-        {/* Leitura do Captain: no roxo claro do Captain (o fundo e a borda do .captain-chip), destacada da publicação e
+        {/* Leitura do Assistente: no roxo claro do Assistente (o fundo e a borda do .captain-chip), destacada da publicação e
             logo abaixo da prévia do texto dela (11/12/2026). */}
         {triage && (triage.actDescription || triage.actLabel || triage.summary) && (
           <p className="m-0 flex min-w-0 items-start gap-1.5 rounded-lg border border-(--captain-line) bg-(--captain-soft) px-2.5 py-1.5 text-sm leading-[1.5]">
@@ -711,8 +711,8 @@ function PublicationListItem({
             buscar e vincular o processo pelo número. O bloco não muda de fundo no hover (11/12/2026). */}
         {((onAction && actions.length > 0) || (unlinked && onFindMatter) || onSuggested) && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            {/* Com sugestão do Captain: o botão no roxo do Captain (o .captain-chip), com a marca dele, primeiro. No hover, o
-                mesmo roxo um pouco mais escuro (8% do roxo do Captain); ao clicar, encolhe a 97% como os demais botões.
+            {/* Com sugestão do Assistente: o botão no roxo do Assistente (o .captain-chip), com a marca dele, primeiro. No hover, o
+                mesmo roxo um pouco mais escuro (8% do roxo do Assistente); ao clicar, encolhe a 97% como os demais botões.
                 O `!` vence o fundo do .captain-chip, que fica fora das camadas. */}
             {onSuggested && (
               <button

@@ -10,7 +10,7 @@ vi.mock('./pages/DashboardPage', () => ({ default: () => 'Página: Painel' }));
 vi.mock('./pages/accounts/AccountsPage', () => ({ default: () => 'Página: Contas e usuários' }));
 vi.mock('./pages/accounts/OfficeDetailPage', () => ({ default: () => 'Página: Escritório' }));
 vi.mock('./pages/UserDetailPage', () => ({ default: () => 'Página: Usuário' }));
-vi.mock('./pages/captain/CaptainPage', () => ({ default: () => 'Página: Captain' }));
+vi.mock('./pages/captain/CaptainPage', () => ({ default: () => 'Página: Assistente' }));
 vi.mock('./pages/plans/PlansPage', () => ({ default: () => 'Página: Planos' }));
 vi.mock('./pages/billing/BillingPage', () => ({ default: () => 'Página: Cobranças' }));
 vi.mock('./pages/InvoiceDetailPage', () => ({ default: () => 'Página: Fatura' }));
@@ -71,7 +71,7 @@ describe('rotas do Super Admin', () => {
       Painel: 'Página: Painel',
       'Contas e usuários': 'Página: Contas e usuários',
       Aquisição: 'Página: Aquisição',
-      Captain: 'Página: Captain',
+      Assistente: 'Página: Assistente',
       Planos: 'Página: Planos',
       Cobranças: 'Página: Cobranças',
       Integrações: 'Página: Integrações',

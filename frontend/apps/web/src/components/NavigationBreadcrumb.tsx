@@ -153,7 +153,7 @@ export function NavigationBreadcrumb() {
     .split('/')
     .filter(Boolean);
   const section = parts[0];
-  // O chat do Captain ocupa a tela inteira, com o próprio cabeçalho (título da conversa).
+  // O chat do Assistente ocupa a tela inteira, com o próprio cabeçalho (título da conversa).
   if (!section || section === 'captain') return null;
   // Nas páginas abertas pelo menu ou por abas, a trilha só repetiria o título; ela aparece a partir do registro aberto.
   const place = parts.join('/');

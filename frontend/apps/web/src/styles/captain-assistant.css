@@ -1,0 +1,823 @@
+/*
+ * Assistente do Assistente no formato do Breeze do HubSpot (16/12/2026; modules/captain/assistant): barra lateral, janela
+ * flutuante e tela cheia, a pílula da Área de trabalho e o botão ao lado da pesquisa. Medidas tiradas do Breeze: cartão
+ * com raio de 16 px, título serifado leve de 28/34, cartão "Sugerido" e blocos com borda clara, aba "Escolher" acima da
+ * caixa, caixa com raio de 20 px e botão de enviar redondo e escuro. Cores só dos tokens (o lint-hex barra hex aqui).
+ */
+:root {
+  --captain-breeze-line: color-mix(in srgb, var(--foreground) 16%, transparent);
+  --captain-breeze-soft-line: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --captain-breeze-canvas: var(--muted);
+  --captain-breeze-gap: 12px;
+  --captain-breeze-radius: 16px;
+  --captain-breeze-ring: 0 0 0 1px var(--captain-breeze-soft-line),
+    0 1px 4px color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+
+.captain-breeze-stop-a {
+  stop-color: var(--identity-primary);
+}
+.captain-breeze-stop-b {
+  stop-color: var(--identity-captain-600);
+}
+.captain-breeze-stop-c {
+  stop-color: var(--identity-captain-violet);
+}
+:root.dark .captain-breeze-stop-b {
+  stop-color: var(--identity-captain-400);
+}
+:root.dark .captain-breeze-stop-c {
+  stop-color: var(--identity-captain-violet-dark);
+}
+
+/* ---------- molduras ---------- */
+
+.captain-breeze-dock {
+  background: var(--captain-breeze-canvas);
+}
+.captain-breeze-host,
+.captain-breeze-node {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+}
+.captain-breeze-node {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+}
+.captain-breeze-card {
+  overflow: hidden;
+  border-radius: var(--captain-breeze-radius);
+  background: var(--background);
+  box-shadow: var(--captain-breeze-ring);
+}
+.captain-breeze-floating > .captain-breeze-card {
+  box-shadow:
+    0 0 0 1px var(--captain-breeze-soft-line),
+    0 12px 32px color-mix(in srgb, var(--foreground) 16%, transparent),
+    0 2px 6px color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+/* Chat acoplado (barra lateral): a página segue ao lado sem margem nem cartão (17/12/2026, a pedido do dono). */
+
+/* ---------- conteúdo do painel ---------- */
+
+.captain-breeze {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--foreground);
+}
+.captain-breeze button {
+  font: inherit;
+}
+.captain-breeze-head {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 14px 6px 16px;
+}
+[data-floating] .captain-breeze-head {
+  cursor: grab;
+  touch-action: none;
+}
+[data-floating] .captain-breeze-head:active {
+  cursor: grabbing;
+}
+.captain-breeze[data-mode='full'] .captain-breeze-head {
+  padding: 14px 16px 6px;
+}
+.captain-breeze-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  padding: 0;
+}
+/* Sem fundo no hover nem com o menu aberto (17/12/2026, a pedido do dono): só o tom do ícone escurece. */
+.captain-breeze-icon {
+  transition: color 0.15s ease;
+}
+.captain-breeze-icon:hover,
+.captain-breeze-icon[aria-expanded='true'] {
+  background: transparent;
+  color: var(--foreground);
+}
+.captain-breeze-icon:focus-visible,
+.captain-breeze-brand:focus-visible,
+.captain-breeze-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.captain-breeze-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  flex: none;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--foreground);
+  font-weight: 500;
+  cursor: pointer;
+}
+.captain-breeze-brand {
+  transition: color 0.15s ease;
+}
+.captain-breeze-brand:hover,
+.captain-breeze-brand[aria-expanded='true'] {
+  background: transparent;
+  color: var(--captain-ink);
+}
+
+/* Conversa nova */
+.captain-breeze-hello {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 4px 16px;
+}
+.captain-breeze[data-mode='full'] .captain-breeze-hello {
+  padding-top: 32px;
+}
+.captain-breeze-title {
+  margin: 0;
+  font-family: var(--identity-font-family);
+  font-optical-sizing: auto;
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 34px;
+  letter-spacing: -0.005em;
+  color: var(--foreground);
+}
+.captain-breeze-suggested {
+  padding: 8px;
+  border: 1px solid var(--captain-breeze-line);
+  border-radius: 16px;
+  background: var(--background);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.captain-breeze-suggested-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 10px 8px;
+  color: var(--foreground);
+}
+.captain-breeze-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+}
+.captain-breeze-suggestion:hover {
+  background: var(--captain-soft);
+}
+.captain-breeze-suggestion svg,
+.captain-breeze-tile svg,
+.captain-breeze-suggested-title svg {
+  color: var(--captain-accent);
+}
+.captain-breeze-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.captain-breeze[data-mode='full'] .captain-breeze-tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.captain-breeze-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 60px;
+  padding: 10px 12px;
+  border: 1px solid var(--captain-breeze-line);
+  border-radius: 20px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+.captain-breeze[data-mode='full'] .captain-breeze-tile {
+  align-items: center;
+  text-align: center;
+}
+.captain-breeze-tile:hover {
+  border-color: var(--captain-line);
+  background: color-mix(in srgb, var(--captain-soft) 50%, var(--background));
+}
+
+/* Aba "Escolher processo ou cliente" acima da caixa */
+.captain-breeze-scope {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: calc(100% - 16px);
+  margin: 0 8px;
+  padding: 4px 12px 8px;
+  border: 0;
+  border-radius: 10px 10px 0 0;
+  /* Sólida (o cinza já misturado ao fundo): o que está atrás da caixa compacta não aparece por ela. */
+  background: color-mix(in srgb, var(--foreground) 6%, var(--background));
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.captain-breeze-scope:hover:not(:disabled) {
+  color: var(--foreground);
+}
+.captain-breeze-scope:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+/* Barra cinza do painel (div): o botão de escolher ocupa a barra toda; escolhido o item, ele fica aqui com o ×. */
+div.captain-breeze-scope {
+  cursor: default;
+  min-width: 0;
+}
+.captain-breeze-scope-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.captain-breeze-scope-pick:hover:not(:disabled) {
+  color: var(--foreground);
+}
+.captain-breeze-scope-pick:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.captain-breeze-scope[data-filled] {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--foreground);
+}
+.captain-breeze-scope-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 500;
+}
+.captain-breeze-scope-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.captain-breeze-scope-remove:hover {
+  color: var(--foreground);
+}
+.captain-breeze-scope + * {
+  position: relative;
+  margin-top: -4px;
+}
+
+/* A caixa do chat (Composer) no desenho do Breeze: branca, raio de 20 px, sombra leve e o enviar redondo escuro. */
+.captain-breeze .captain-composer > [data-slot='input-group'] {
+  border-color: color-mix(in srgb, var(--foreground) 14%, transparent);
+  border-radius: 20px;
+  background-color: var(--background);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.captain-breeze .captain-composer > [data-slot='input-group']:focus-within {
+  border-color: var(--captain-line);
+  box-shadow: 0 2px 10px var(--captain-glow);
+}
+/* Dentro de @layer base: o `[data-field-frame] [data-size^=icon]` da camada components zera o fundo dos botões só de
+   ícone com !important, e um !important em camada só perde para outro de camada anterior. */
+@layer base {
+  .captain-breeze .captain-composer [data-slot='input-group'] button[data-slot='button'][aria-label='Enviar'],
+  .captain-breeze .captain-composer [data-slot='input-group'] button[data-slot='button'][aria-label='Parar a resposta'] {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 999px !important;
+    background-color: var(--foreground) !important;
+    color: var(--background) !important;
+  }
+  .captain-breeze .captain-composer [data-slot='input-group'] button[data-slot='button'][aria-label='Enviar']:hover:not(:disabled),
+  .captain-breeze .captain-composer [data-slot='input-group'] button[data-slot='button'][aria-label='Parar a resposta']:hover {
+    background-color: color-mix(in srgb, var(--foreground) 85%, var(--background)) !important;
+  }
+  .captain-breeze .captain-composer [data-slot='input-group'] button[data-slot='button'][aria-label='Enviar']:disabled {
+    background-color: color-mix(in srgb, var(--foreground) 15%, transparent) !important;
+    opacity: 1;
+  }
+}
+
+/* Formato do Breeze: o campo em cima (14 px, 14 px de respiro) e, embaixo, o + num círculo com borda à esquerda e a
+   Análise profunda e o enviar à direita. Sem o anel azul de foco: a borda só escurece um pouco. */
+.captain-breeze .captain-composer[data-expanded] > [data-slot='input-group'] {
+  grid-template-areas:
+    'header header header'
+    'input input input'
+    'tools . submit';
+  padding: 2px 0 0;
+}
+.captain-breeze .captain-composer textarea {
+  font-size: 14px !important;
+  line-height: 20px !important;
+}
+.captain-breeze .captain-composer[data-expanded] textarea {
+  min-height: 44px !important;
+  padding: 12px 14px 4px !important;
+}
+.captain-breeze .captain-composer textarea::placeholder {
+  color: var(--muted-foreground);
+}
+.captain-breeze .captain-composer[data-expanded] [data-composer-area='tools'],
+.captain-breeze .captain-composer[data-expanded] [data-composer-area='submit'] {
+  height: auto !important;
+  padding: 4px 8px 8px !important;
+}
+.captain-breeze .captain-composer [data-slot='input-group'] [data-composer-area='tools'] :is(button, [data-slot='dropdown-menu-trigger'])[data-slot] {
+  width: 28px;
+  height: 28px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 18%, transparent) !important;
+  border-radius: 999px !important;
+  background-color: transparent !important;
+  color: var(--muted-foreground);
+}
+.captain-breeze .captain-composer [data-slot='input-group'] [data-composer-area='tools'] :is(button, [data-slot='dropdown-menu-trigger'])[data-slot]:hover {
+  background-color: var(--action-hover, var(--muted)) !important;
+  color: var(--foreground);
+}
+.captain-breeze .captain-composer > [data-slot='input-group']:focus-within {
+  border-color: color-mix(in srgb, var(--foreground) 24%, transparent) !important;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--foreground) 10%, transparent) !important;
+}
+.captain-breeze-mini-box textarea:focus,
+.captain-breeze-mini-box textarea:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+.captain-breeze-mini-box:focus-within {
+  border-color: color-mix(in srgb, var(--foreground) 24%, transparent) !important;
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--foreground) 14%, transparent) !important;
+}
+
+/* Habilidades */
+.captain-breeze-skill {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--captain-accent);
+  text-align: left;
+  cursor: pointer;
+}
+.captain-breeze-skill:hover:not(:disabled) {
+  background: var(--captain-soft);
+}
+.captain-breeze-skill:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Moldura do menu da tela cheia: recolhe e expande animando a largura, com o menu deslizando e esmaecendo junto. */
+.captain-breeze-nav-slot {
+  display: flex;
+  width: 0;
+  min-width: 0;
+  flex: none;
+  overflow: hidden;
+  transition: width 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.captain-breeze-nav-slot[data-open] {
+  width: 280px;
+}
+.captain-breeze-nav-slot > .captain-breeze-nav {
+  opacity: 0;
+  transform: translateX(-16px);
+  transition:
+    opacity 0.2s ease,
+    transform 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.captain-breeze-nav-slot[data-open] > .captain-breeze-nav {
+  opacity: 1;
+  transform: none;
+}
+@media (max-width: 767px) {
+  .captain-breeze-nav-slot {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .captain-breeze-nav-slot,
+  .captain-breeze-nav-slot > .captain-breeze-nav {
+    transition: none;
+  }
+}
+
+/* Menu da tela cheia */
+.captain-breeze-nav {
+  display: flex;
+  width: 280px;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  padding: 16px 12px;
+  border-right: 1px solid var(--border);
+}
+@media (max-width: 767px) {
+  .captain-breeze-nav {
+    display: none;
+  }
+}
+.captain-breeze-nav-item,
+.captain-breeze-recent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+}
+.captain-breeze-nav-item svg {
+  color: var(--muted-foreground);
+}
+.captain-breeze-recent {
+  padding-right: 32px;
+  color: color-mix(in srgb, var(--foreground) 85%, transparent);
+}
+.captain-breeze-nav-item:hover,
+.captain-breeze-recent:hover {
+  background: var(--action-hover, var(--muted));
+}
+.captain-breeze-nav-item[aria-current='page'],
+.captain-breeze-recent[aria-current='page'] {
+  background: var(--captain-soft);
+  color: var(--captain-ink);
+}
+.captain-breeze-nav-item[aria-current='page'] svg {
+  color: var(--captain-ink);
+}
+
+/* ---------- pílula da Área de trabalho ---------- */
+
+.captain-breeze-pill {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  /* Tamanho e transparência pelo hover (17/12/2026): sem o ponteiro em cima, compacta (do tamanho do texto × 40);
+     inteira (300 × 48) e sólida no hover, no foco e ao clicar. */
+  --captain-pill-size: 0;
+  /* Compacta: só a largura que a marca e o texto pedem; no hover, 300 px. `interpolate-size` anima entre as duas no
+     Chrome e no Edge (nos outros, a troca é direta). */
+  interpolate-size: allow-keywords;
+  width: fit-content;
+  max-width: calc(100vw - 32px);
+  height: calc(40px + 8px * var(--captain-pill-size));
+  padding: 0 calc(12px + 4px * var(--captain-pill-size)) 0 calc(12px + 2px * var(--captain-pill-size));
+  border-radius: 999px;
+  /* Vidro líquido (17/12/2026, parecido com o Liquid Glass da Apple): quase transparente, com a camada de trás
+     (.captain-breeze-liquid) dobrando e realçando o que passa por baixo, o brilho no canto de cima e os reflexos claros
+     nas bordas. Meio transparente fora do hover; sólida no hover, no foco e ao clicar. */
+  isolation: isolate;
+  z-index: 44;
+  /* Nitidez da pílula inteira (borda, marca, texto, sombra e vidro): quase transparente longe do ponteiro (50%), inteira
+     encostando nele e no hover. Sem `opacity` na pílula, que cortaria o vidro da camada de trás. */
+  /* Fora do hover: o resto (borda, marca, texto, sombra, lente) em 80% de nitidez. */
+  --captain-pill-alpha: 0.2;
+  --captain-pill-fade: 0.8;
+  /* Vidro fosco do iOS sobre fundo claro (referência do dono, 17/12/2026): cinza claro translúcido, o brilho de cima, a
+     luz branca concentrada no centro de baixo e o aro branco (::before). Aparece mesmo sem nada atrás. */
+  background:
+    radial-gradient(
+      ellipse 42% 75% at 50% 112%,
+      color-mix(in srgb, white 95%, transparent) 0%,
+      color-mix(in srgb, white 45%, transparent) 35%,
+      transparent 70%
+    ),
+    linear-gradient(180deg, color-mix(in srgb, white 50%, transparent) 0%, transparent 42%),
+    color-mix(in srgb, color-mix(in srgb, var(--foreground) 11%, var(--background)) 78%, transparent);
+  transition:
+    background-color 0.22s ease,
+    width 0.22s cubic-bezier(0.2, 0.9, 0.25, 1),
+    height 0.22s cubic-bezier(0.2, 0.9, 0.25, 1),
+    padding 0.22s cubic-bezier(0.2, 0.9, 0.25, 1),
+    box-shadow 0.2s ease;
+  box-shadow:
+    inset 0 1px 1px color-mix(in srgb, white 90%, transparent),
+    inset 0 -1px 2px color-mix(in srgb, white 70%, transparent),
+    inset 0 0 8px color-mix(in srgb, var(--foreground) calc(7% * var(--captain-pill-fade)), transparent),
+    0 0 0 1px color-mix(in srgb, var(--foreground) calc(10% * var(--captain-pill-fade)), transparent),
+    0 6px 18px color-mix(in srgb, var(--foreground) calc(12% * var(--captain-pill-fade)), transparent),
+    0 1px 3px color-mix(in srgb, var(--foreground) calc(8% * var(--captain-pill-fade)), transparent);
+}
+.captain-breeze-pill::before,
+.captain-breeze-pill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(black 0 0) content-box,
+    linear-gradient(black 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: opacity 0.25s;
+}
+.captain-breeze-pill::before {
+  /* Aro do vidro: branco forte em cima e embaixo, mais fraco no meio das laterais. */
+  padding: 1.5px;
+  background: linear-gradient(
+    180deg,
+    white 0%,
+    color-mix(in srgb, white 35%, transparent) 45%,
+    color-mix(in srgb, white 35%, transparent) 60%,
+    white 100%
+  );
+}
+.captain-breeze-pill::after {
+  background: conic-gradient(
+    from 225deg,
+    var(--identity-primary) 0%,
+    var(--identity-captain-violet) 33%,
+    var(--identity-captain-200) 66%,
+    var(--identity-primary) 100%
+  );
+  opacity: 0;
+}
+/* No hover a borda continua o aro branco do vidro (sem a troca para o degradê). */
+.captain-breeze-pill:hover::after {
+  opacity: 0;
+}
+/* A lente do vidro líquido: atrás do conteúdo da pílula, com a refração do filtro SVG, pouco desfoque e a cor realçada. */
+.captain-breeze-liquid {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(3px) saturate(180%) brightness(1.06);
+  backdrop-filter: url(#captain-liquid-glass) blur(3px) saturate(180%) brightness(1.06);
+}
+@supports not (backdrop-filter: url(#a)) {
+  .captain-breeze-liquid {
+    backdrop-filter: blur(6px) saturate(180%) brightness(1.06);
+  }
+}
+.captain-breeze-pill-mark {
+  color: color-mix(in srgb, var(--foreground) 88%, var(--background));
+}
+.captain-breeze-pill-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0 0 6px;
+  overflow: hidden;
+  font-size: 13px;
+  border: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--foreground) 88%, var(--background));
+  font-weight: 400;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+.captain-breeze-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 400px;
+  max-width: calc(100vw - 32px);
+}
+.captain-breeze-mini .captain-breeze-suggested {
+  /* Caixa compacta aberta: tudo sólido (17/12/2026). */
+  background: var(--background);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.captain-breeze-mini-box {
+  position: relative;
+  margin-top: -4px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
+  border-radius: 20px;
+  background: var(--background);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+.captain-breeze-mini-box:focus-within {
+  border-color: var(--captain-line);
+}
+.captain-breeze-mini-box textarea {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  max-height: 160px;
+  padding: 14px 14px 6px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+}
+.captain-breeze-mini-box textarea::placeholder {
+  color: var(--muted-foreground);
+}
+.captain-breeze-mini-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 8px;
+}
+.captain-breeze-send {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+  cursor: pointer;
+}
+.captain-breeze-send:disabled {
+  background: color-mix(in srgb, var(--foreground) 15%, transparent);
+  cursor: default;
+}
+
+/* Páginas de altura total (o chat, listas que rolam por dentro) não precisam do espaço reservado no fim. */
+#conteudo:has([data-full-bleed]) .captain-breeze-pill-spacer {
+  display: none;
+}
+
+/* Transição da pílula para a caixa maior (17/12/2026): a caixa cresce a partir do rodapé, da largura da pílula até a
+   sua, e o cartão das sugestões entra logo depois; ao fechar, encolhe de volta antes de a pílula reaparecer. */
+.captain-breeze-pill:is(:hover, :focus-within, :active) {
+  /* Expandida no hover: cresce e fica nítida, mantendo o mesmo vidro (17/12/2026, a pedido do dono). */
+  --captain-pill-size: 1;
+  width: 300px;
+  --captain-pill-alpha: 1;
+  --captain-pill-fade: 1;
+}
+/* O aro e a lente esmaecem com a pílula; a marca e o texto ficam sempre em cinza bem escuro, nítidos. */
+.captain-breeze-pill::before,
+.captain-breeze-liquid {
+  opacity: var(--captain-pill-fade);
+  transition: opacity 0.22s ease;
+}
+.captain-breeze-pill:hover {
+  box-shadow:
+    inset 0 1px 1px color-mix(in srgb, white 90%, transparent),
+    inset 0 -1px 2px color-mix(in srgb, white 70%, transparent),
+    inset 0 0 8px color-mix(in srgb, var(--foreground) 7%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
+    0 8px 24px color-mix(in srgb, var(--foreground) 16%, transparent),
+    0 2px 6px color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+.captain-breeze-mini {
+  transform-origin: 50% 100%;
+}
+.captain-breeze-mini[data-state='open'] {
+  animation: captain-breeze-grow 280ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.captain-breeze-mini[data-state='open'] .captain-breeze-suggested {
+  animation: captain-breeze-rise 320ms cubic-bezier(0.2, 0.9, 0.25, 1) 60ms both;
+}
+.captain-breeze-mini[data-state='closing'] {
+  animation: captain-breeze-shrink 180ms ease-in both;
+  pointer-events: none;
+}
+@keyframes captain-breeze-grow {
+  from {
+    opacity: 0.4;
+    transform: scale(0.9, 0.55);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes captain-breeze-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes captain-breeze-shrink {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.92, 0.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .captain-breeze-mini,
+  .captain-breeze-mini .captain-breeze-suggested {
+    animation: none !important;
+  }
+}
+
+/* ---------- botão ao lado da pesquisa ---------- */
+
+/* Quadrado, com a mesma altura (38 px) e o raio da caixa de pesquisa ao lado. */
+.captain-breeze-toggle {
+  /* O mesmo vidro fosco da pílula (17/12/2026): cinza claro translúcido, brilho de cima, luz no centro de baixo, aro
+     branco e o fio cinza por fora, com a marca lisa em cinza bem escuro. */
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border: 0;
+  border-radius: var(--radius-control-md, 8px);
+  background:
+    radial-gradient(
+      ellipse 60% 70% at 50% 115%,
+      color-mix(in srgb, white 95%, transparent) 0%,
+      color-mix(in srgb, white 45%, transparent) 35%,
+      transparent 70%
+    ),
+    linear-gradient(180deg, color-mix(in srgb, white 50%, transparent) 0%, transparent 45%),
+    color-mix(in srgb, color-mix(in srgb, var(--foreground) 11%, var(--background)) 78%, transparent);
+  -webkit-backdrop-filter: blur(6px) saturate(180%);
+  backdrop-filter: blur(6px) saturate(180%);
+  box-shadow:
+    inset 0 1.5px 0 white,
+    inset 0 -1.5px 1px color-mix(in srgb, white 85%, transparent),
+    inset 0 0 6px color-mix(in srgb, var(--foreground) 7%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
+    0 2px 6px color-mix(in srgb, var(--foreground) 10%, transparent);
+  cursor: pointer;
+  transition:
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+.captain-breeze-toggle:hover,
+.captain-breeze-toggle[aria-pressed='true'] {
+  box-shadow:
+    inset 0 1.5px 0 white,
+    inset 0 -1.5px 1px white,
+    inset 0 0 6px color-mix(in srgb, var(--foreground) 9%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent),
+    0 4px 12px color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+.captain-breeze-toggle:active {
+  transform: scale(0.96);
+}

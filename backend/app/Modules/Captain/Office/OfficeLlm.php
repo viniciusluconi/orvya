@@ -5,8 +5,8 @@ namespace App\Modules\Captain\Office;
 use App\Modules\Captain\Tools\ToolApprovalRequired;
 
 /**
- * Motor do Captain: o Claude pela Messages API da Anthropic, com a chave de API única da plataforma
- * (Super Admin › Captain › Configurações).
+ * Motor do Assistente: o Claude pela Messages API da Anthropic, com a chave de API única da plataforma
+ * (Super Admin › Assistente › Configurações).
  *
  * O Orvya conduz o ciclo de ferramentas: o modelo pede a ferramenta, o servidor executa sob o RLS do escritório e as
  * permissões de quem pediu, e devolve o resultado.

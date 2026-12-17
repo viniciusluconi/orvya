@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Button, FilterCheckboxGroup, Icon, Popover } from '@orvya/ui';
+import { FilterCheckboxGroup, Icon, IconButton, Popover } from '@orvya/ui';
 import { useHiddenColumns } from './useListViews';
 
 /**
@@ -13,17 +13,17 @@ export function ColumnsMenu({ columns }: { columns: { key: string; label: string
   const visible = columns.filter((column) => !hidden.includes(column.key)).map((column) => column.key);
   return (
     <>
-      <Button
+      {/* Só o ícone (16/12/2026; antes, "Colunas" com texto); o nome, com a contagem, fica na dica e no leitor de tela. */}
+      <IconButton
         ref={anchor}
-        variant="ghost"
-        size="sm"
-        icon={<Icon name="table" />}
+        label={hidden.length ? `Colunas (${visible.length} visíveis)` : 'Colunas'}
+        title={hidden.length ? `Colunas (${visible.length} visíveis)` : 'Colunas'}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((value) => !value)}
       >
-        {hidden.length ? `Colunas (${visible.length})` : 'Colunas'}
-      </Button>
+        <Icon name="table" />
+      </IconButton>
       <Popover
         anchor={anchor}
         open={open}
@@ -34,14 +34,17 @@ export function ColumnsMenu({ columns }: { columns: { key: string; label: string
         label="Colunas"
         trapFocus
       >
-        <FilterCheckboxGroup
-          title="Colunas visíveis"
-          options={columns.map((column) => ({ value: column.key, label: column.label }))}
-          selected={visible}
-          onChange={(next) =>
-            setHidden(next.length ? columns.map((c) => c.key).filter((key) => !next.includes(key)) : [])
-          }
-        />
+        {/* O respiro de 16 px e a largura dos painéis de filtro (FilterPanel); sem ele, título e caixas colavam na borda. */}
+        <div data-filter-panel="" className="flex min-w-56 flex-col gap-4 p-4">
+          <FilterCheckboxGroup
+            title="Colunas visíveis"
+            options={columns.map((column) => ({ value: column.key, label: column.label }))}
+            selected={visible}
+            onChange={(next) =>
+              setHidden(next.length ? columns.map((c) => c.key).filter((key) => !next.includes(key)) : [])
+            }
+          />
+        </div>
       </Popover>
     </>
   );

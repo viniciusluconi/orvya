@@ -150,7 +150,7 @@ class OfficeService
 
     /**
      * Peças e assinaturas: razão social, cidade das peças, signatários, regra de assinatura, preposto padrão e conta
-     * para alvará, que a base jurídica do Captain usa (bloco 0.1). Só deste escritório.
+     * para alvará, que a base jurídica do Assistente usa (bloco 0.1). Só deste escritório.
      *
      * @param  array{legalName?: string|null, piecesCity?: string|null, legalProfile: array<string, mixed>}  $input
      */

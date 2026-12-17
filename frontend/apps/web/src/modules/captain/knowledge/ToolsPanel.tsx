@@ -104,7 +104,7 @@ const EMPTY_SERVER: ServerDraft = {
 };
 
 /**
- * Ferramentas de fora do Orvya que o Captain pode usar: um endereço do próprio escritório, ou um servidor que oferece
+ * Ferramentas de fora do Orvya que o Assistente pode usar: um endereço do próprio escritório, ou um servidor que oferece
  * várias ferramentas de uma vez. Ferramenta que só consulta roda direto; ferramenta que altera dados sempre para e
  * espera a confirmação de quem perguntou, na tela.
  */
@@ -190,14 +190,14 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
   return (
     <div className="flex flex-col gap-5">
       <Banner tone="info">
-        Ferramenta que só consulta o Captain usa na hora. Ferramenta que altera dados sempre para e pede a
+        Ferramenta que só consulta o Assistente usa na hora. Ferramenta que altera dados sempre para e pede a
         confirmação de quem perguntou, antes de qualquer alteração.
       </Banner>
 
       <Card
         flush
         title="Ferramentas do escritório"
-        meta="Um endereço do sistema do escritório que o Captain pode chamar"
+        meta="Um endereço do sistema do escritório que o Assistente pode chamar"
         action={<Button onClick={() => setTool({ ...EMPTY_TOOL })}>Nova ferramenta</Button>}
       >
         <div className="px-4 pb-4">
@@ -208,7 +208,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
                 compact
                 illustration="integrations"
                 title="Nenhuma ferramenta própria"
-                description="Use uma ferramenta própria para o Captain consultar um sistema que só o escritório tem."
+                description="Use uma ferramenta própria para o Assistente consultar um sistema que só o escritório tem."
               />
             }
           >
@@ -282,7 +282,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
                 compact
                 illustration="server"
                 title="Nenhum servidor conectado"
-                description="Conecte um servidor para o Captain usar as ferramentas que ele oferece, uma a uma, depois de você aprovar."
+                description="Conecte um servidor para o Assistente usar as ferramentas que ele oferece, uma a uma, depois de você aprovar."
               />
             }
           >
@@ -359,7 +359,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
         placement="drawer"
         onClose={() => setTool(null)}
         title={tool?.id ? 'Editar ferramenta' : 'Nova ferramenta'}
-        description="O Captain chama este endereço quando a pergunta pedir. Descreva bem para que serve: é por essa descrição que ele decide usar."
+        description="O Assistente chama este endereço quando a pergunta pedir. Descreva bem para que serve: é por essa descrição que ele decide usar."
         confirmLabel={tool?.id ? 'Salvar' : 'Criar ferramenta'}
         loading={saving}
         disabled={(tool?.title.trim().length ?? 0) < 2 || !(tool?.endpointUrl ?? '').startsWith('https://')}
@@ -377,7 +377,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
           <Field
             label="Para que serve"
             htmlFor="tool-description"
-            hint="O Captain lê isto para decidir quando usar a ferramenta."
+            hint="O Assistente lê isto para decidir quando usar a ferramenta."
           >
             <TextInput
               id="tool-description"
@@ -448,7 +448,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
           )}
           <Field
             label="Parâmetros"
-            hint="O que o Captain precisa descobrir para chamar a ferramenta. Use {{ nome }} no endereço."
+            hint="O que o Assistente precisa descobrir para chamar a ferramenta. Use {{ nome }} no endereço."
           >
             <div className="flex flex-col gap-2">
               {(tool?.params ?? []).map((p, i) => (
@@ -525,7 +525,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
         placement="drawer"
         onClose={() => setServer(null)}
         title={server?.id ? 'Editar servidor' : 'Conectar servidor'}
-        description="Depois de conectar, você escolhe uma a uma quais ferramentas do servidor o Captain pode usar."
+        description="Depois de conectar, você escolhe uma a uma quais ferramentas do servidor o Assistente pode usar."
         confirmLabel={server?.id ? 'Salvar' : 'Conectar'}
         loading={saving}
         disabled={(server?.name.trim().length ?? 0) < 2 || !(server?.url ?? '').startsWith('https://')}
@@ -597,7 +597,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
         open={removing !== null}
         onClose={() => setRemoving(null)}
         title={removing?.kind === 'tool' ? 'Excluir ferramenta' : 'Excluir servidor'}
-        description={removing ? `«${removing.name}» deixa de estar à disposição do Captain.` : ''}
+        description={removing ? `«${removing.name}» deixa de estar à disposição do Assistente.` : ''}
         confirmLabel="Excluir"
         danger
         loading={saving}
@@ -616,7 +616,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
   );
 }
 
-/** As ferramentas de um servidor, uma a uma: só o que a pessoa aprovar fica à disposição do Captain. */
+/** As ferramentas de um servidor, uma a uma: só o que a pessoa aprovar fica à disposição do Assistente. */
 function ServerToolsModal({ server, onClose }: { server: McpServer; onClose: () => void }) {
   const { save, saving } = useSave();
   const q = useQuery({
@@ -631,7 +631,7 @@ function ServerToolsModal({ server, onClose }: { server: McpServer; onClose: () 
       placement="drawer"
       onClose={onClose}
       title={`Ferramentas de ${server.name}`}
-      description="Aprove só o que o escritório quer que o Captain use. O que altera dados ainda vai pedir confirmação de quem perguntou."
+      description="Aprove só o que o escritório quer que o Assistente use. O que altera dados ainda vai pedir confirmação de quem perguntou."
       confirmLabel="Fechar"
       onConfirm={onClose}
       footerStart={

@@ -9,7 +9,7 @@ use App\Core\Http\Controller;
 use App\Core\Services\RateLimitService;
 
 /**
- * Ferramentas do Captain e o Playground, no app do escritório.
+ * Ferramentas do Assistente e o Playground, no app do escritório.
  *
  * Cadastrar ferramenta própria, ligar servidor MCP e aprovar o que ele oferece é de administrador (`admin.access`):
  * é configuração que vale para o escritório todo e leva segredos. O Playground também, porque é onde se experimenta

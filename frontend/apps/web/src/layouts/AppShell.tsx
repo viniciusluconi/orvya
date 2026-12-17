@@ -1,14 +1,14 @@
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { HEADER_ICON_BUTTON, HEADER_ICON_GLYPH, HEADER_ICON_LOOK } from './headerIconButton';
-import { CAPTAIN_CHAT_PATH } from '@/modules/captain/CaptainChatButton';
-import { useCaptainFeature } from '@/modules/captain/api';
+import { CaptainAssistantProvider, CaptainSideDock } from '@/modules/captain/assistant/CaptainAssistant';
+import { CaptainHomePill } from '@/modules/captain/assistant/CaptainHomePill';
 import { AddActionButton } from '@/components/AddButton';
 import { sessionContext } from '@/lib/sessionContext';
 import { siteUrl } from '@/lib/siteLinks';
 import { supportChat, useSupportChat, useSupportChatState } from '@/lib/supportChat';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellIcon,
@@ -69,7 +69,6 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
-  SidebarSeparator,
 } from '@orvya/ui/shadcn/sidebar';
 import { HeaderSearch, useMobileHeaderSearch } from '@/components/HeaderSearch';
 import { useAlertCounts } from '@/modules/alerts/useAlertCounts';
@@ -112,10 +111,12 @@ interface NavItem {
   exclude?: string;
   /** Caminho que destaca o item (padrão: o de `to`, sem a consulta). */
   match?: string | string[];
-  /** Classes somadas às do rótulo (ex.: o degradê do Captain). */
+  /** Classes somadas às do rótulo (ex.: o degradê do Assistente). */
   labelClassName?: string;
   /** Classes somadas às do botão (ex.: as cores da marca no item do ODSign). */
   className?: string;
+  /** Clique no item (ex.: o Assistente abre no modo escolhido em vez de ir para a tela cheia). */
+  onClick?: (e: MouseEvent<HTMLAnchorElement>) => void;
 }
 
 /**
@@ -201,7 +202,6 @@ function MainNavigation() {
   });
   const odsignEnabled = useOdsignEnabled();
   const odsignCounts = useFolderCounts(odsignEnabled);
-  const captainChat = useCaptainFeature('copilot');
   // Assinatura digital (pela conta ODSign do escritório), logo abaixo da Área de trabalho, com o ícone e as cores dos
   // demais itens. O contador são os envelopes concluídos, recusados, anulados ou expirados que a pessoa ainda não abriu
   // (some ao abrir cada um); uma API anterior não envia `unseen`, e então segue "Ação necessária" (à espera do usuário do
@@ -343,7 +343,7 @@ function MainNavigation() {
           className={cn(navItemClass, i.className)}
           isActive={isActive(i)}
         >
-          <NavLink to={i.to} aria-current={isActive(i) ? 'page' : 'false'}>
+          <NavLink to={i.to} aria-current={isActive(i) ? 'page' : 'false'} onClick={i.onClick}>
             {i.icon}
             {/* Sem flex-1: o sinal das buscas fica logo depois do rótulo; o contador vai para a direita do item (ml-auto). */}
             <span className={cn('min-w-0 truncate text-sm', i.labelClassName)}>{i.label}</span>
@@ -357,22 +357,8 @@ function MainNavigation() {
       <SidebarGroup className="px-2 py-0">
         {/* 1 px entre os itens (desde 09/12/2026; antes, 2 px). */}
         <SidebarMenu className="gap-px">{[...items, ...secondary].map(render)}</SidebarMenu>
-        {/* Captain, o chat de IA, depois de uma divisória abaixo de Configurações (10/12/2026; antes, um botão no
-            cabeçalho). Some quando o Captain não está disponível ou o chat está desligado no escritório. */}
-        {captainChat.visible && (
-          <>
-            <SidebarSeparator className="mx-3 my-2 data-horizontal:w-auto" />
-            <SidebarMenu className="gap-px">
-              {render({
-                to: CAPTAIN_CHAT_PATH,
-                label: 'Experimente o Captain',
-                icon: <Icon name="captain" className="captain-mark" />,
-                labelClassName: 'captain-text captain-shine',
-                className: 'captain-nav-item',
-              })}
-            </SidebarMenu>
-          </>
-        )}
+        {/* "Experimente o Assistente" saiu do menu em 17/12/2026, a pedido do dono: o Assistente abre pelo botão ao lado da
+            pesquisa e pela pílula no rodapé das páginas. */}
       </SidebarGroup>
     </ShellSidebar>
   );
@@ -536,6 +522,7 @@ function Header() {
                 38 px, azul, texto de 12 px em caixa alta), a 8 px do sino e a 12 px da pessoa (desde 25/11/2026). Some no celular,
                 onde as ações ficam no menu. */}
             <AddActionButton
+              withText
               text="Adicionar"
               className="mr-3 ml-2 max-md:hidden"
               title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined}
@@ -722,14 +709,18 @@ export function AppShell() {
   return (
     <ShellProvider headerHeight="var(--size-header-h)" topOffset={notice.height}>
       <CompletionPromptProvider>
+        <CaptainAssistantProvider>
         <a className="skip-link" href="#conteudo">
           Pular para o conteúdo
         </a>
         {notice.banner}
         <Header />
-        <div className="flex flex-1 pt-[calc(var(--shell-header-h)+var(--shell-top-offset))]">
+        {/* `data-shell-row`: com o Assistente acoplado (CaptainSideDock), a página vira um cartão com a mesma margem do chat
+            (styles/captain-assistant.css). */}
+        <div data-shell-row="" className="flex flex-1 pt-[calc(var(--shell-header-h)+var(--shell-top-offset))]">
           <MainNavigation />
-          {/* Página de altura total (`data-full-bleed`, ex.: o chat do Captain): sem o espaçamento das demais. */}
+          <CaptainSideDock />
+          {/* Página de altura total (`data-full-bleed`, ex.: o chat do Assistente): sem o espaçamento das demais. */}
           <SidebarInset id="conteudo" className="min-w-0 p-4 md:p-6 has-[[data-full-bleed]]:p-0">
             <div className="flex min-w-0 flex-1 flex-col">
               <TopBanners />
@@ -744,6 +735,7 @@ export function AppShell() {
                   </Suspense>
                 </RecoveryBoundary>
               </div>
+              <CaptainHomePill />
             </div>
           </SidebarInset>
         </div>
@@ -754,6 +746,7 @@ export function AppShell() {
           <WelcomeOabHost />
           <PhoneHost />
         </Suspense>
+        </CaptainAssistantProvider>
       </CompletionPromptProvider>
     </ShellProvider>
   );

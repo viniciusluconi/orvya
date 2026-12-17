@@ -1,5 +1,5 @@
 /**
- * Progresso de uma resposta do Captain, montado na tela a partir dos eventos que chegam: a etapa inicial, uma etapa por
+ * Progresso de uma resposta do Assistente, montado na tela a partir dos eventos que chegam: a etapa inicial, uma etapa por
  * tipo de consulta (consultas seguidas do mesmo tipo viram uma etapa só) e "Escrevendo" quando o texto começa. Só existe
  * enquanto a resposta chega; o tempo de cada etapa é o do relógio de quem pergunta.
  */

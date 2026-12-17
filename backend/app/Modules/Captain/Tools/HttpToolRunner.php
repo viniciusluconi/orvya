@@ -49,7 +49,7 @@ class HttpToolRunner
         try {
             $response = $this->send($tool, $url, $values);
         } catch (Throwable $e) {
-            Log::warning('Captain: ferramenta do escritório falhou', ['ferramenta' => $tool->slug, 'mensagem' => $e->getMessage()]);
+            Log::warning('Assistente: ferramenta do escritório falhou', ['ferramenta' => $tool->slug, 'mensagem' => $e->getMessage()]);
 
             return ['erro' => 'Não foi possível concluir esta ação agora.'];
         }

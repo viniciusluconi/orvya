@@ -6,8 +6,8 @@ export type CaptainFeature =
   'editor' | 'publications' | 'matters' | 'copilot' | 'knowledge' | 'research' | 'triage';
 
 /**
- * Créditos do Captain no mês: os do plano (ou o teto do escritório, se for menor), os gastos e o que sobra. `low` a
- * partir de 20% do total; `blocked` quando zerou e o Captain para até o mês seguinte.
+ * Créditos do Assistente no mês: os do plano (ou o teto do escritório, se for menor), os gastos e o que sobra. `low` a
+ * partir de 20% do total; `blocked` quando zerou e o Assistente para até o mês seguinte.
  */
 export interface CaptainCredits {
   total: number;
@@ -119,7 +119,7 @@ export interface PublicationTriageItem {
 
 export const STATUS_KEY = ['captain', 'status'] as const;
 
-/** Situação do Captain para quem está no app (botões e o chat do Captain). */
+/** Situação do Assistente para quem está no app (botões e o chat do Assistente). */
 export function useCaptainStatus(enabled = true) {
   return useQuery({
     queryKey: STATUS_KEY,
@@ -140,7 +140,7 @@ export function useCaptainFeature(feature: CaptainFeature) {
 
 /**
  * Triagem guardada das publicações de uma página da lista (automática ou do botão), sem gastar resposta. Volta vazia
- * quando o Captain não está ligado para publicações.
+ * quando o Assistente não está ligado para publicações.
  */
 export function usePublicationTriage(ids: string[]) {
   const f = useCaptainFeature('publications');

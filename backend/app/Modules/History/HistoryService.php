@@ -27,7 +27,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * Histórico de cada campo de uma ficha, lido da auditoria: quem mudou, quando, o valor anterior e o novo, e por onde
- * (pessoa, Captain, monitoramento, importação ou sistema). "Restaurar" volta o valor anterior de um campo e também
+ * (pessoa, Assistente, monitoramento, importação ou sistema). "Restaurar" volta o valor anterior de um campo e também
  * fica registrado. Ver o histórico exige ver a ficha; restaurar, poder editá-la.
  */
 class HistoryService

@@ -1,6 +1,6 @@
 import type { IconName } from '@orvya/ui/icons';
 
-/** Itens do menu lateral de Configurações › Captain, cada um com a sua página. */
+/** Itens do menu lateral de Configurações › Assistente, cada um com a sua página. */
 export const CAPTAIN_CONFIG_SECTIONS = [
   { key: 'features', label: 'Funcionalidades', icon: 'sliders-h' },
   { key: 'access', label: 'Utilização', icon: 'users' },

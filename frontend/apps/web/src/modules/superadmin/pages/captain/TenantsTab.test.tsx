@@ -122,6 +122,6 @@ it('mostra o gasto do mês por rota e os créditos de cada escritório', async (
   expect(within(routes).getByText('Forte')).toBeTruthy();
   expect(within(routes).getByText('212,5')).toBeTruthy();
   expect(within(routes).getAllByText('1,3 mi / 42 mil')).toHaveLength(4);
-  // A cobrança de respostas extras saiu: o Captain para quando os créditos acabam.
+  // A cobrança de respostas extras saiu: o Assistente para quando os créditos acabam.
   expect(screen.queryByRole('button', { name: 'Emitir cobrança' })).toBeNull();
 });

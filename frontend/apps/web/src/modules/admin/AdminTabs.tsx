@@ -46,7 +46,7 @@ export function useAdminTabItems() {
     },
     { key: 'templates', label: 'Modelos de documento', icon: <Icon name="file-alt" /> },
     { key: 'integrations', label: 'Integrações', icon: <Icon name="plugs" /> },
-    { key: 'captain', label: 'Captain', icon: <Icon name="captain" />, hidden: !captain.data?.available },
+    { key: 'captain', label: 'Assistente', icon: <Icon name="captain" />, hidden: !captain.data?.available },
     {
       key: 'workflows',
       label: 'Workflows',

@@ -92,7 +92,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const result = await dispatch({ path, body, signal: client.signal, res });
   if (result === STREAMED) return;
   if (result instanceof Binary) {
-    res.writeHead(200, { 'Content-Type': result.contentType, 'Content-Length': result.data.length });
+    res.writeHead(200, { ...result.headers, 'Content-Type': result.contentType, 'Content-Length': result.data.length });
     res.end(result.data);
     return;
   }

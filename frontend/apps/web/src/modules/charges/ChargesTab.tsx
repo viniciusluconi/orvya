@@ -9,8 +9,8 @@ import { ChargesList, EMPTY_LIST_FILTERS, type ListFilters } from './ChargesList
 import { ChargesSummary, SummaryControls, type SummaryFilters } from './ChargesSummary';
 
 /**
- * Cobranças: conta, exibição e período à esquerda e a ação principal (`action`, "Adicionar cobrança") à direita numa linha
- * só (desde 28/11/2026), a situação das cobranças (bloco 1) e a listagem com ações (bloco 2) da conta credenciada.
+ * Cobranças: conta, exibição e período numa linha; a ação principal (`action`, "Adicionar cobrança") vai para a linha da
+ * pesquisa da listagem, primeira do grupo da direita (16/12/2026; antes, à direita da linha do período), a situação das cobranças (bloco 1) e a listagem com ações (bloco 2) da conta credenciada.
  */
 export default function ChargesTab({
   accounts,
@@ -71,7 +71,6 @@ export default function ChargesTab({
             </Badge>
           )}
           <SummaryControls filters={summary} onFilters={setSummary} />
-          {action && <div className="ml-auto">{action}</div>}
         </div>
         <ChargesSummary
           accountId={account.id}
@@ -88,6 +87,7 @@ export default function ChargesTab({
           onFilters={setList}
           creating={creating}
           setCreating={onCreatingChange}
+          action={action}
         />
       </section>
     </div>

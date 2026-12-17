@@ -471,6 +471,9 @@ export function Table<T>({
                         'group/row',
                         onRowClick && 'cursor-pointer',
                         muted?.(r) && 'opacity-60',
+                        // Aberta, a linha (já no cinza do hover pelo `has-aria-expanded`) emenda no degradê da expansão,
+                        // sem a divisória entre as duas (o `!` vence a cor da borda do chatwoot.css, fora das camadas).
+                        open && 'border-b-transparent!',
                         cardRow,
                       )}
                       tabIndex={onRowClick && !rowHref ? 0 : undefined}
@@ -587,8 +590,16 @@ export function Table<T>({
                       )}
                       {expandable && expandAt === 'end' && expandCell(r, id, open)}
                     </TableRow>
+                    {/* Expansão num degradê do cinza do hover (o da linha aberta) até o fundo da página, sem divisória em
+                        cima (16/12/2026; antes, bg-muted/40 com a borda). O hover não muda o fundo. */}
                     {open && (
-                      <TableRow data-row-expanded className={cn('bg-muted/40 hover:bg-muted/40', cardRow)}>
+                      <TableRow
+                        data-row-expanded
+                        className={cn(
+                          'bg-transparent bg-linear-to-b from-list-hover to-background hover:bg-transparent focus-within:bg-transparent',
+                          cardRow,
+                        )}
+                      >
                         <TableCell colSpan={span} className="whitespace-normal max-lg:block">
                           {renderExpanded!(r)}
                         </TableCell>

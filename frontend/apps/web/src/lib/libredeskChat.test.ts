@@ -54,4 +54,17 @@ describe('libredeskChat', () => {
     expect(instances).toHaveLength(2);
     expect(instances[1].config).toEqual({ baseURL: BASE_URL, inboxID: 'caixa-1' });
   });
+
+  it('carregamento cancelado só tira a própria instância, sem logout (a chave do navegador fica)', async () => {
+    const chat = await loadedChat();
+    const first = instances[0];
+    const second = await chat.load(identity, vi.fn());
+    // A segunda instância já destruiu a primeira; cancelar a primeira não mexe na segunda.
+    chat.dispose(first as never);
+    expect(instances[1].destroy).not.toHaveBeenCalled();
+    chat.dispose(second);
+    expect(instances[1].destroy).toHaveBeenCalled();
+    expect(instances.some((w) => w.logout.mock.calls.length > 0)).toBe(false);
+    expect(window.Libredesk).toBe(FakeWidget);
+  });
 });

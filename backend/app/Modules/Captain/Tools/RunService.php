@@ -13,7 +13,7 @@ use App\Modules\Captain\Office\OfficeCopilot;
 use Illuminate\Support\Carbon;
 
 /**
- * Uma execução do Captain que pode parar no meio.
+ * Uma execução do Assistente que pode parar no meio.
  *
  * O ciclo: a pergunta vai ao modelo com todas as ferramentas; se ele pedir uma que altera dados, a execução é gravada
  * em `AWAITING_APPROVAL` com a chamada pendente e volta para a tela, que mostra o que vai acontecer; a pessoa confirma
@@ -78,7 +78,7 @@ class RunService
         if ($run->updatedAt !== null && $run->updatedAt->lt(Carbon::now()->subHours(self::EXPIRE_HOURS))) {
             $run->update(['status' => 'STOPPED', 'error' => 'A confirmação expirou.', 'finishedAt' => Carbon::now()]);
 
-            throw Errors::rule('CAPTAIN_RUN_EXPIRED', 'Esta ação esperou demais pela confirmação. Peça de novo ao Captain.');
+            throw Errors::rule('CAPTAIN_RUN_EXPIRED', 'Esta ação esperou demais pela confirmação. Peça de novo ao Assistente.');
         }
         if ((int) $run->modelCalls > self::MAX_RESUMES) {
             $run->update(['status' => 'STOPPED', 'error' => 'Confirmações demais numa execução.', 'finishedAt' => Carbon::now()]);

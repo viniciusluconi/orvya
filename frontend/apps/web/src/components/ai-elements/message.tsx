@@ -315,7 +315,7 @@ export function responseHref(href: string | undefined): string | null {
   const value = href?.trim() ?? '';
   if (/^https?:\/\/\S+$/i.test(value) || /^mailto:\S+$/i.test(value)) return value;
   if (/^\/app(?:\/\S*)?$/.test(value)) return value;
-  // Atividade citada pelo Captain: abre por cima da página atual, como as menções (`mentionHref`).
+  // Atividade citada pelo Assistente: abre por cima da página atual, como as menções (`mentionHref`).
   if (/^\?activity=[\w-]+$/.test(value)) return value;
   return null;
 }

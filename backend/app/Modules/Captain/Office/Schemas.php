@@ -5,7 +5,7 @@ namespace App\Modules\Captain\Office;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
 
-/** Validação do Captain no app dos escritórios e da política no Super Admin. */
+/** Validação do Assistente no app dos escritórios e da política no Super Admin. */
 final class Schemas
 {
     public static function account(): Schema
@@ -71,7 +71,7 @@ final class Schemas
         ]);
     }
 
-    /** Decisão sobre cada alteração pedida pelo Captain numa resposta (o cartão de confirmação). */
+    /** Decisão sobre cada alteração pedida pelo Assistente numa resposta (o cartão de confirmação). */
     public static function chatDecision(): Schema
     {
         return Z::object([

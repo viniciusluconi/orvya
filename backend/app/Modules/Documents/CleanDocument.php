@@ -8,8 +8,8 @@ use Illuminate\Support\Str;
 use ZipArchive;
 
 /**
- * Documento limpo, pronto para protocolo (Partes 1.2 e 11.4 da base jurídica do Captain): antes de gerar DOCX ou PDF
- * de uma minuta do Captain ou de um modelo, o texto não pode ter pendências.
+ * Documento limpo, pronto para protocolo (Partes 1.2 e 11.4 da base jurídica do Assistente): antes de gerar DOCX ou PDF
+ * de uma minuta do Assistente ou de um modelo, o texto não pode ter pendências.
  *
  * Bloqueiam: colchetes de pendência ([A CONFIRMAR], [PREENCHER], [CONFERIR]...), campos entre colchetes ([NOME],
  * [CPF], [DATA], [●], [ ], [COMARCA]...), variáveis `${...}` e `{{...}}`, marcadores "XX" ("mov. XX", "evento XX",
@@ -179,7 +179,7 @@ final class CleanDocument
     {
         $lines = array_map(static fn (array $p) => '• '.$p['motivo'].': '.$p['trecho'], $problems);
 
-        return Errors::rule('DOCUMENT_NOT_CLEAN', $what.' tem pendências e não foi gerado. Corrija o texto (ou peça os dados ao Captain) e gere de novo:'."\n".implode("\n", $lines), ['problems' => $problems]);
+        return Errors::rule('DOCUMENT_NOT_CLEAN', $what.' tem pendências e não foi gerado. Corrija o texto (ou peça os dados ao Assistente) e gere de novo:'."\n".implode("\n", $lines), ['problems' => $problems]);
     }
 
     /**

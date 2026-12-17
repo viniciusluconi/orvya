@@ -766,25 +766,6 @@ export default function MattersListPage() {
     <>
       <PageHeader
         title="Processos"
-        actions={
-          <>
-            <Dropdown
-              align="end"
-              trigger={(p) => <AddActionButton text="Adicionar" label="Adicionar processo" {...p} />}
-              items={addMenu}
-            />
-            <RowMenu
-              label="Mais ações dos processos"
-              items={[
-                {
-                  label: 'Lixeira',
-                  icon: <Icon name="trash-alt" />,
-                  onClick: () => navigate('/app/trash?type=MATTER'),
-                },
-              ]}
-            />
-          </>
-        }
       />
 
       {moduleEmpty && !filtering ? (
@@ -806,27 +787,6 @@ export default function MattersListPage() {
         />
       ) : (
         <>
-          <SavedViewTabs
-            module="MATTERS"
-            keys={MATTER_VIEW_KEYS}
-            pageKey="matters.page"
-            columns={MATTER_COLUMNS}
-            defaults={[
-              { id: 'all', label: 'Todos', params: {} },
-              {
-                id: 'mine',
-                label: 'Meus',
-                params: {
-                  filters: JSON.stringify({ ...DEFAULT_FILTERS, responsibleIds: [me.user?.id ?? ''] }),
-                },
-              },
-              {
-                id: 'unassigned',
-                label: 'Sem responsável',
-                params: { filters: JSON.stringify({ ...DEFAULT_FILTERS, unassigned: true }) },
-              },
-            ]}
-          />
           <SearchField
             inputLabel="Pesquisar processos"
             onClear={() => updateQ('')}
@@ -880,6 +840,48 @@ export default function MattersListPage() {
                       setSelected([]);
                     },
                   }))}
+                />
+                <SavedViewTabs
+                  inline
+                  // "+" primeiro no grupo da direita, na linha da pesquisa (16/12/2026; antes, no cabeçalho da página).
+                  primaryAction={
+                    <Dropdown
+                      align="end"
+                      trigger={(p) => <AddActionButton text="Adicionar" label="Adicionar processo" {...p} />}
+                      items={addMenu}
+                    />
+                  }
+                  extraActions={
+                    <RowMenu
+                      label="Mais ações dos processos"
+                      items={[
+                        {
+                          label: 'Lixeira',
+                          icon: <Icon name="trash-alt" />,
+                          onClick: () => navigate('/app/trash?type=MATTER'),
+                        },
+                      ]}
+                    />
+                  }
+                  module="MATTERS"
+                  keys={MATTER_VIEW_KEYS}
+                  pageKey="matters.page"
+                  columns={MATTER_COLUMNS}
+                  defaults={[
+                    { id: 'all', label: 'Todos', params: {} },
+                    {
+                      id: 'mine',
+                      label: 'Meus',
+                      params: {
+                        filters: JSON.stringify({ ...DEFAULT_FILTERS, responsibleIds: [me.user?.id ?? ''] }),
+                      },
+                    },
+                    {
+                      id: 'unassigned',
+                      label: 'Sem responsável',
+                      params: { filters: JSON.stringify({ ...DEFAULT_FILTERS, unassigned: true }) },
+                    },
+                  ]}
                 />
               </>
             }

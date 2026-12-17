@@ -16,7 +16,7 @@ const TABS: { key: CaptainTab; label: string; icon: ReactNode }[] = [
   { key: 'tenants', label: 'App dos escritórios', icon: <Icon name="building" /> },
 ];
 
-/** Super Admin › Captain: a configuração do Captain, a base jurídica comum e o que cada plano e escritório podem usar. */
+/** Super Admin › Assistente: a configuração do Assistente, a base jurídica comum e o que cada plano e escritório podem usar. */
 export default function CaptainPage() {
   const { canClients } = useSaPerms();
   const [params, setParams] = useSearchParams();
@@ -29,12 +29,12 @@ export default function CaptainPage() {
       <PageHeader
         title={
           <span className="inline-flex items-center gap-2">
-            <CaptainMark size={26} /> <span className="captain-text">Captain</span>
+            <CaptainMark size={26} /> <span className="captain-text">Assistente</span>
           </span>
         }
         subtitle="O assistente de IA do app dos escritórios: como ele responde e o que cada plano pode usar."
       />
-      <Tabs items={TABS} value={tab} onChange={setTab} ariaLabel="Seções do Captain" className="mb-4" />
+      <Tabs items={TABS} value={tab} onChange={setTab} ariaLabel="Seções do Assistente" className="mb-4" />
       {tab === 'settings' ? <SettingsTab /> : tab === 'legal' ? <LegalBaseTab /> : <TenantsTab />}
     </>
   );

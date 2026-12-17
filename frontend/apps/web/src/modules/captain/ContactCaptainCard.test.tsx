@@ -77,7 +77,7 @@ it('mostra pendências e cobranças antes de gerar e gera os tópicos com fonte 
   expect(screen.getByRole('button', { name: 'Refazer' })).toBeTruthy();
 });
 
-it('fica escondido quando o Captain não tem a funcionalidade', async () => {
+it('fica escondido quando o Assistente não tem a funcionalidade', async () => {
   mount(EMPTY, { ...STATUS, features: { matters: false } });
   await waitFor(() => expect(api.get).toHaveBeenCalled());
   expect(screen.queryByText('Réplica')).toBeNull();

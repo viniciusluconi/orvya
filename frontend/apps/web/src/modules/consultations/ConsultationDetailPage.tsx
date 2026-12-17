@@ -295,7 +295,7 @@ export default function ConsultationDetailPage() {
                 }))}
               />
             )}
-            <TagPicker entity="CONSULTATION" id={c.id} tags={c.tags} />
+            <TagPicker part="chips" entity="CONSULTATION" id={c.id} tags={c.tags} />
           </span>
         }
         actions={
@@ -312,6 +312,7 @@ export default function ConsultationDetailPage() {
               items={plus}
             />
             <FollowButton entity="CONSULTATION" id={c.id} />
+            <TagPicker part="button" entity="CONSULTATION" id={c.id} tags={c.tags} />
             <RowMenu label="Mais ações" items={menu} />
           </>
         }

@@ -4,7 +4,7 @@ import { collectNumberedResults, runIdBatches } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useDebounced } from '@/lib/useDebounced';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BulkBar,
@@ -141,12 +141,15 @@ export function ChargesList({
   onFilters,
   creating,
   setCreating,
+  action,
 }: {
   accountId: string;
   filters: ListFilters;
   onFilters: (f: ListFilters) => void;
   creating: boolean;
   setCreating: (creating: boolean) => void;
+  /** Ação principal ("+" de adicionar cobrança), primeira do grupo da direita na linha da pesquisa. */
+  action?: ReactNode;
 }) {
   const toast = useToast();
   const perms = usePerms();
@@ -619,25 +622,17 @@ export function ChargesList({
   return (
     // Sem o quadro (Card) em volta: busca, filtros e lista ficam soltos na página, como nas outras listas.
     <>
-      <SavedViewTabs
-        module="CHARGES"
-        keys={CHARGE_VIEW_KEYS}
-        columns={efi ? EFI_VIEW_COLUMNS : ASAAS_VIEW_COLUMNS}
-        defaults={[
-          { id: 'all', label: 'Todos', params: {} },
-          { id: 'mine', label: 'Meus', params: { mine: 'true' } },
-        ]}
-      />
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <SearchBox inputLabel="Buscar cobranças" value={q} onChange={(value) => setQ(value)} />
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            {/* Filtros antes da pesquisa, como nas outras listas (16/12/2026). */}
             <ListFiltersButton
               value={filters}
               onChange={onFilters}
               billingTypes={billingTypes}
               sources={efi}
             />
+            <SearchBox inputLabel="Buscar cobranças" value={q} onChange={(value) => setQ(value)} />
             {efi ? (
               // A última sincronização fica na dica do botão; o andamento e o resultado vêm no aviso (toast).
               <IconButton
@@ -666,6 +661,17 @@ export function ChargesList({
                 <Icon name="sync-alt" />
               </IconButton>
             )}
+            <SavedViewTabs
+              inline
+              primaryAction={action}
+              module="CHARGES"
+              keys={CHARGE_VIEW_KEYS}
+              columns={efi ? EFI_VIEW_COLUMNS : ASAAS_VIEW_COLUMNS}
+              defaults={[
+                { id: 'all', label: 'Todos', params: {} },
+                { id: 'mine', label: 'Meus', params: { mine: 'true' } },
+              ]}
+            />
           </div>
         </div>
 

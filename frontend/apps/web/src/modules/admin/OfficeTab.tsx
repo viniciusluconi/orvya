@@ -58,7 +58,7 @@ interface Office {
   deadlineRecessSuspension?: boolean;
   /** Dias "Aguardando o cliente" no atendimento até avisar o responsável. Uma API anterior não envia o campo. */
   consultationWaitDays?: number;
-  /** Peças e assinaturas (base jurídica do Captain). Uma API anterior não envia os campos. */
+  /** Peças e assinaturas (base jurídica do Assistente). Uma API anterior não envia os campos. */
   legalName?: string | null;
   piecesCity?: string | null;
   legalProfile?: Partial<LegalProfile> | null;

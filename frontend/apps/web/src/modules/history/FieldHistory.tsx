@@ -35,7 +35,7 @@ function Value({ text }: { text: string | null }) {
 }
 
 /**
- * Histórico de cada campo da ficha: quem mudou, quando, o valor anterior e o novo, e por onde (pessoa, Captain,
+ * Histórico de cada campo da ficha: quem mudou, quando, o valor anterior e o novo, e por onde (pessoa, Assistente,
  * monitoramento, importação ou sistema). "Restaurar" volta o valor anterior e também fica no histórico.
  */
 export function FieldHistory({ entity, id }: { entity: HistoryEntity; id: string }) {

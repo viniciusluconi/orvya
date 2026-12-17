@@ -119,7 +119,7 @@ class Documents
     /** Documento HTML em revisão; não compartilha automaticamente com clientes. */
     public static function documentDraft(): Schema
     {
-        // `origin` = CAPTAIN quando a minuta vem do Captain; `blankTemplate` só quando a pessoa pediu um modelo em branco.
+        // `origin` = CAPTAIN quando a minuta vem do Assistente; `blankTemplate` só quando a pessoa pediu um modelo em branco.
         return self::documentFileFields()->extend([
             'contentHtml' => Z::string()->min(1, 'Informe o conteúdo')->max(2000000),
             'origin' => Z::enum(['CAPTAIN'])->optional()->nullable(),

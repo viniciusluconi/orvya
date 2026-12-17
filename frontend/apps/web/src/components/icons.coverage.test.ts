@@ -136,7 +136,7 @@ function collect() {
   };
   for (const [file, text] of Object.entries(sources)) {
     // Os catálogos gerados são definições, não consumidores: os valores dos mapas são traçados SVG (o do app e o
-    // dos desenhos do chat do Captain, de apps/web/scripts/captain-symbols.mjs).
+    // dos desenhos do chat do Assistente, de apps/web/scripts/captain-symbols.mjs).
     if (file.endsWith('/packages/ui/src/icon-paths.ts') || file.endsWith('/modules/captain/chat/symbols.ts'))
       continue;
     if (!/\bIcon\b|\bIconName\b/.test(text)) continue;
@@ -229,7 +229,7 @@ describe('catálogo de ícones do app', () => {
     expect(missing).toEqual([]);
   });
 
-  it('usa só desenhos de traço do Lucide, na grade de 24 sem a margem (o WhatsApp segue o logo do FA 4.7 e o ícone captain a marca do Captain, preenchidos)', () => {
+  it('usa só desenhos de traço do Lucide, na grade de 24 sem a margem (o WhatsApp segue o logo do FA 4.7 e o ícone captain a marca do Assistente, preenchidos)', () => {
     for (const [name, entry] of Object.entries(ICON_PATHS)) {
       const { viewBox, d } = entry;
       const stroke = 'stroke' in entry && entry.stroke;

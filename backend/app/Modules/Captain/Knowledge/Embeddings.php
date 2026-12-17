@@ -3,7 +3,7 @@
 namespace App\Modules\Captain\Knowledge;
 
 /**
- * Embeddings da base de conhecimento do Captain: transforma texto no vetor que a coluna `vector` guarda e que o
+ * Embeddings da base de conhecimento do Assistente: transforma texto no vetor que a coluna `vector` guarda e que o
  * Postgres compara por distância de cosseno.
  *
  * Indexar e perguntar usam prefixos diferentes (é o que o modelo e5 espera), então são dois métodos e não um.

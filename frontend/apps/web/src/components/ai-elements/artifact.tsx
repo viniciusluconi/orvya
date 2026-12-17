@@ -1,7 +1,7 @@
 'use client';
 
 /*
- * AI Elements › Artifact (registry.ai-sdk.dev/artifact.json): o que a IA produziu (no Captain, a minuta), num cartão
+ * AI Elements › Artifact (registry.ai-sdk.dev/artifact.json): o que a IA produziu (no Assistente, a minuta), num cartão
  * com título, descrição, ações e o conteúdo.
  */
 import type { ComponentProps, HTMLAttributes } from 'react';

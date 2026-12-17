@@ -241,62 +241,7 @@ export default function ContactsListPage() {
 
   return (
     <>
-      <PageHeader
-        title="Contatos"
-        actions={
-          <>
-            <Dropdown
-              align="end"
-              trigger={(p) => (
-                <AddActionButton
-                  text="Adicionar"
-                  label="Adicionar contato"
-                  disabled={perms.readOnly}
-                  title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined}
-                  {...p}
-                />
-              )}
-              items={[
-                {
-                  label: 'Adicionar contato',
-                  icon: <Icon name="user-plus" />,
-                  onClick: () => navigate('/app/contacts/new'),
-                },
-                {
-                  label: 'Importar planilha',
-                  icon: <Icon name="file-upload" />,
-                  onClick: () => setImportOpen(true),
-                },
-              ]}
-            />
-            <RowMenu
-              label="Mais ações dos contatos"
-              items={[
-                {
-                  label: 'Possíveis duplicados',
-                  icon: <Icon name="clone" />,
-                  onClick: () => navigate('/app/contacts/duplicates'),
-                },
-                {
-                  label: 'Lixeira',
-                  icon: <Icon name="trash-alt" />,
-                  onClick: () => navigate('/app/trash?type=CONTACT'),
-                },
-              ]}
-            />
-          </>
-        }
-      />
-      <SavedViewTabs
-        module="CONTACTS"
-        keys={CONTACT_VIEW_KEYS}
-        pageKey="contacts.page"
-        columns={CONTACT_COLUMNS}
-        defaults={[
-          { id: 'all', label: 'Todos', params: {} },
-          { id: 'mine', label: 'Meus', params: { mine: 'true' } },
-        ]}
-      />
+      <PageHeader title="Contatos" />
       <div className="page-toolbar mb-4">
         <FilterButton
           title="Filtros dos contatos"
@@ -324,6 +269,62 @@ export default function ContactsListPage() {
             Limpar filtros
           </Button>
         )}
+        <SavedViewTabs
+          inline
+          // "+" primeiro no grupo da direita, na linha da pesquisa (16/12/2026; antes, no cabeçalho da página).
+          primaryAction={
+            <Dropdown
+              align="end"
+              trigger={(p) => (
+                <AddActionButton
+                  text="Adicionar"
+                  label="Adicionar contato"
+                  disabled={perms.readOnly}
+                  title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined}
+                  {...p}
+                />
+              )}
+              items={[
+                {
+                  label: 'Adicionar contato',
+                  icon: <Icon name="user-plus" />,
+                  onClick: () => navigate('/app/contacts/new'),
+                },
+                {
+                  label: 'Importar planilha',
+                  icon: <Icon name="file-upload" />,
+                  onClick: () => setImportOpen(true),
+                },
+              ]}
+            />
+          }
+          // "Mais ações" ao lado do "Colunas" (16/12/2026; antes, no cabeçalho e, depois, logo após a pesquisa).
+          extraActions={
+            <RowMenu
+              label="Mais ações dos contatos"
+              items={[
+                {
+                  label: 'Possíveis duplicados',
+                  icon: <Icon name="clone" />,
+                  onClick: () => navigate('/app/contacts/duplicates'),
+                },
+                {
+                  label: 'Lixeira',
+                  icon: <Icon name="trash-alt" />,
+                  onClick: () => navigate('/app/trash?type=CONTACT'),
+                },
+              ]}
+            />
+          }
+          module="CONTACTS"
+          keys={CONTACT_VIEW_KEYS}
+          pageKey="contacts.page"
+          columns={CONTACT_COLUMNS}
+          defaults={[
+            { id: 'all', label: 'Todos', params: {} },
+            { id: 'mine', label: 'Meus', params: { mine: 'true' } },
+          ]}
+        />
       </div>
       <FilterChips
         className="-mt-2 mb-4"

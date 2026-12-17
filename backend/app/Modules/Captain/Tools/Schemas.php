@@ -5,7 +5,7 @@ namespace App\Modules\Captain\Tools;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
 
-/** Validação das ferramentas do Captain, dos servidores MCP e do Playground. */
+/** Validação das ferramentas do Assistente, dos servidores MCP e do Playground. */
 final class Schemas
 {
     public static function customTool(bool $creating): Schema

@@ -22,6 +22,8 @@ export class Binary {
   constructor(
     readonly data: Uint8Array,
     readonly contentType: string,
+    /** Cabeçalhos extras da resposta (ex.: nome do documento do tribunal). */
+    readonly headers: Record<string, string> = {},
   ) {}
 }
 

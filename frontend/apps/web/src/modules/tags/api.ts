@@ -13,6 +13,7 @@ export const TAG_COLORS = [
   { value: 'gray', label: 'Cinza' },
   { value: 'red', label: 'Vermelho' },
   { value: 'amber', label: 'Laranja' },
+  { value: 'yellow', label: 'Amarelo' },
   { value: 'green', label: 'Verde' },
   { value: 'blue', label: 'Azul' },
 ] as const;
@@ -38,6 +39,8 @@ const TAG_STYLE: Record<TagColor, { bg: string; text: string }> = {
   gray: { bg: 'bg-slate-600', text: 'text-white' },
   red: { bg: 'bg-red-600', text: 'text-white' },
   amber: { bg: 'bg-amber-400', text: 'text-black' },
+  // O amarelo do Tailwind está preso ao âmbar no tema (shadcn.css): o dourado da identidade (16/12/2026, "Em análise").
+  yellow: { bg: 'bg-[color:var(--identity-priority-gold)]', text: 'text-black' },
   green: { bg: 'bg-green-600', text: 'text-white' },
   blue: { bg: 'bg-blue-700', text: 'text-white' },
 };

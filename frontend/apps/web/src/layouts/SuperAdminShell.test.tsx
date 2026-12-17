@@ -75,7 +75,7 @@ const DESTINATIONS = [
   'Painel',
   'Contas e usuários',
   'Aquisição',
-  'Captain',
+  'Assistente',
   'Planos',
   'Cobranças',
   'Integrações',

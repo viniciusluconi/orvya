@@ -25,7 +25,7 @@ export interface HistoryItem {
 
 export const SOURCE_LABEL: Record<HistorySource, string> = {
   PERSON: 'Pessoa',
-  CAPTAIN: 'Captain',
+  CAPTAIN: 'Assistente',
   MONITOR: 'Monitoramento',
   IMPORT: 'Importação',
   SYSTEM: 'Sistema',

@@ -19,14 +19,14 @@ use App\Modules\Activities\ActivityUtils;
 use Illuminate\Support\Collection;
 
 /**
- * Insights do cliente pelo Captain (card na ficha do contato, irmão do "Resumir processo"): de 3 a 6 tópicos, cada um
+ * Insights do cliente pelo Assistente (card na ficha do contato, irmão do "Resumir processo"): de 3 a 6 tópicos, cada um
  * com a ação sugerida e as fontes clicáveis (processo, atendimento ou atividade), a partir do que a pessoa vê.
  *
- * - Sob demanda: o botão gera e desconta os créditos do Captain (funcionalidade "Processos"); o resultado fica guardado
+ * - Sob demanda: o botão gera e desconta os créditos do Assistente (funcionalidade "Processos"); o resultado fica guardado
  *   por pessoa, porque depende do que cada um vê, e "Refazer" gera de novo.
  * - Pendências (atividades em aberto) e cobranças vencidas (só para quem acessa o financeiro) são lidas na hora, sem
  *   gastar crédito, e acompanham o card mesmo antes de gerar.
- * - Processo em segredo de justiça fica de fora do que vai para o modelo, como no resto do Captain.
+ * - Processo em segredo de justiça fica de fora do que vai para o modelo, como no resto do Assistente.
  */
 class ContactInsights
 {
@@ -83,7 +83,7 @@ class ContactInsights
         ];
     }
 
-    /** Gera (ou refaz) os tópicos: uma resposta do Captain. @return array<string, mixed> */
+    /** Gera (ou refaz) os tópicos: uma resposta do Assistente. @return array<string, mixed> */
     public function generate(string $contactId): array
     {
         $contact = $this->contact($contactId);

@@ -5,7 +5,7 @@ namespace App\Modules\Captain\Knowledge;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
 
-/** Validação da base de conhecimento do Captain: assistentes, documentos, FAQs e cenários. */
+/** Validação da base de conhecimento do Assistente: assistentes, documentos, FAQs e cenários. */
 final class Schemas
 {
     private const MAX_TITLE = 200;
@@ -28,7 +28,7 @@ final class Schemas
     public static function scenario(bool $creating): Schema
     {
         $title = Z::string()->trim()->min(2, 'Dê um título ao cenário.')->max(self::MAX_TITLE);
-        $instruction = Z::string()->trim()->min(5, 'Escreva o que o Captain deve fazer neste cenário.')->max(5_000);
+        $instruction = Z::string()->trim()->min(5, 'Escreva o que o Assistente deve fazer neste cenário.')->max(5_000);
 
         return Z::object([
             'title' => $creating ? $title : $title->optional(),

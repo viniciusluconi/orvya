@@ -199,16 +199,16 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
     ]);
   });
 
-  expect(await screen.findByRole('heading', { name: 'Comece a usar o Captain, Ana' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Comece a usar o Assistente, Ana' })).toBeTruthy();
   const suggestions = screen.getByRole('list', { name: 'Sugestões' });
   expect(within(suggestions).getByText('Minha semana')).toBeTruthy();
   // As conversas guardadas não ficam à vista: abrem na lista suspensa do botão flutuante abaixo do logo.
-  expect(screen.queryByText('Suas conversas com o Captain aparecem aqui. Só você as vê.')).toBeNull();
+  expect(screen.queryByText('Suas conversas com o Assistente aparecem aqui. Só você as vê.')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
-  expect(screen.getByText('Suas conversas com o Captain aparecem aqui. Só você as vê.')).toBeTruthy();
+  expect(screen.getByText('Suas conversas com o Assistente aparecem aqui. Só você as vê.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
 
-  const box = screen.getByLabelText('Mensagem para o Captain');
+  const box = screen.getByLabelText('Mensagem para o Assistente');
   fireEvent.change(box, { target: { value: 'Quais prazos vencem nesta semana?' } });
   fireEvent.keyDown(box, { key: 'Enter' });
 
@@ -225,7 +225,7 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
   );
   // As sugestões se recolhem (saem da leitura de tela) e o composer é o mesmo: não perde o foco nem o que estiver nele.
   expect(screen.queryByRole('list', { name: 'Sugestões' })).toBeNull();
-  expect(screen.getByLabelText('Mensagem para o Captain')).toBe(box);
+  expect(screen.getByLabelText('Mensagem para o Assistente')).toBe(box);
   await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain/c9'));
   expect(screen.getByText(/^Quais prazos vencem nesta semana\?$/, { selector: 'header p' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Histórico de conversas' }));
@@ -411,16 +411,16 @@ it('a pergunta recusada antes de começar volta para a caixa; parar guarda a res
     .mockRejectedValueOnce(
       new ApiError(422, 'CAPTAIN_LIMIT', 'O escritório chegou ao teto de ações do mês.'),
     );
-  const box = (await screen.findByLabelText('Mensagem para o Captain')) as HTMLTextAreaElement;
+  const box = (await screen.findByLabelText('Mensagem para o Assistente')) as HTMLTextAreaElement;
   fireEvent.change(box, { target: { value: 'Resuma o processo' } });
   fireEvent.keyDown(box, { key: 'Enter' });
   expect(await screen.findByText('O escritório chegou ao teto de ações do mês.')).toBeTruthy();
   await waitFor(() =>
-    expect((screen.getByLabelText('Mensagem para o Captain') as HTMLTextAreaElement).value).toBe(
+    expect((screen.getByLabelText('Mensagem para o Assistente') as HTMLTextAreaElement).value).toBe(
       'Resuma o processo',
     ),
   );
-  expect(screen.getByRole('heading', { name: 'Comece a usar o Captain, Ana' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Comece a usar o Assistente, Ana' })).toBeTruthy();
 
   response.mockImplementationOnce(async (_m, _p, _b, options) => {
     const encoder = new TextEncoder();
@@ -442,7 +442,7 @@ it('a pergunta recusada antes de começar volta para a caixa; parar guarda a res
       }),
     );
   });
-  const again = screen.getByLabelText('Mensagem para o Captain');
+  const again = screen.getByLabelText('Mensagem para o Assistente');
   fireEvent.keyDown(again, { key: 'Enter' });
   expect(await screen.findByText('Começando o resumo')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Parar a resposta' }));
@@ -451,7 +451,7 @@ it('a pergunta recusada antes de começar volta para a caixa; parar guarda a res
   expect(screen.getByRole('button', { name: 'Enviar' })).toBeTruthy();
 });
 
-it('sem o Captain ligado no escritório, explica e leva às configurações', async () => {
+it('sem o Assistente ligado no escritório, explica e leva às configurações', async () => {
   vi.spyOn(api, 'get').mockImplementation(
     async (p: string) =>
       (p === '/captain/status' ? { available: true, features: { copilot: false } } : []) as never,
@@ -469,8 +469,8 @@ it('sem o Captain ligado no escritório, explica e leva às configurações', as
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('O Captain não está ativo neste escritório')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Abrir as configurações do Captain' }).getAttribute('href')).toBe(
+  expect(await screen.findByText('O Assistente não está ativo neste escritório')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Abrir as configurações do Assistente' }).getAttribute('href')).toBe(
     '/app/config/captain',
   );
 });

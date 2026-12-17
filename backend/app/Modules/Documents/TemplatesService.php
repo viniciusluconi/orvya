@@ -316,7 +316,7 @@ class TemplatesService
         }
         $pdf = $input['format'] === 'PDF';
         // O modelo é do escritório: os campos que ele deixa para completar no Word ("[informar]", "mov. XX") vão como
-        // estão. A trava de documento limpo (CleanDocument) vale só para a peça que o Captain escreve. Metadados do
+        // estão. A trava de documento limpo (CleanDocument) vale só para a peça que o Assistente escreve. Metadados do
         // arquivo limpos, com o escritório como autor.
         $author = DocumentsService::officeName();
         if (Js::truthy($template->storageKey)) {

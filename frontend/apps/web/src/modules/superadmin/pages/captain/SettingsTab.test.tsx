@@ -107,14 +107,14 @@ it('o botão Testar confere a chave guardada', async () => {
   await screen.findByText('Configurado');
   const post = vi.spyOn(api, 'post').mockResolvedValue({
     ok: true,
-    message: 'A chave está válida: o Captain pode responder.',
+    message: 'A chave está válida: o Assistente pode responder.',
     settings: SETTINGS,
   } as never);
   fireEvent.click(screen.getByRole('button', { name: 'Testar' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/captain/settings/test', {}));
 });
 
-it('sem chave, avisa que o Captain não responde e não deixa testar', async () => {
+it('sem chave, avisa que o Assistente não responde e não deixa testar', async () => {
   open({ keySource: null, keyLast4: null, ready: false });
   expect(await screen.findByText('Sem chave')).toBeTruthy();
   expect(screen.getByText(/só responde depois que a chave for salva/)).toBeTruthy();

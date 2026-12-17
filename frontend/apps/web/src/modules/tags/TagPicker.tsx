@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Checkbox, Icon, Popover, useToast } from '@orvya/ui';
+import { Checkbox, Icon, IconButton, Popover, useToast } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { api, errorMessage } from '@/lib/api';
 import { invalidateTagged, useTags, type TagEntity, type TagRef } from './api';
@@ -10,17 +10,21 @@ import { TagChips, TagDot } from './TagChips';
 /**
  * Etiquetas na ficha (contato, processo, atendimento): os chips e o botão que abre a lista do escritório. Cada marcação
  * grava na hora; quem não pode alterar (escritório somente leitura) só vê os chips.
+ * `part` separa as duas metades (16/12/2026): os chips ficam sob o título (`chips`) e o botão, só com o ícone, vai para as
+ * ações do cabeçalho (`button`). Sem `part`, as duas juntas.
  */
 export function TagPicker({
   entity,
   id,
   tags,
   disabled,
+  part,
 }: {
   entity: TagEntity;
   id: string;
   tags?: TagRef[] | null;
   disabled?: boolean;
+  part?: 'chips' | 'button';
 }) {
   const perms = usePerms();
   const toast = useToast();
@@ -59,25 +63,27 @@ export function TagPicker({
         .map((tagId) => all.data?.find((tag) => tag.id === tagId) ?? tags?.find((tag) => tag.id === tagId))
         .filter((tag): tag is TagRef => !!tag)
     : (tags ?? []);
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <TagChips tags={shown} />
-      {!readOnly && (
+  if (part === 'chips') return shown.length ? <TagChips tags={shown} /> : null;
+  if (part === 'button' && readOnly) return null;
+  const label = shown.length ? `Etiquetas (${shown.length})` : 'Etiquetar';
+  const picker = !readOnly && (
         <>
-          <Button
+          {/* Só o ícone (16/12/2026; antes, "Etiquetar"/"Etiquetas" com texto); o nome fica na dica. */}
+          <IconButton
             ref={anchor}
-            variant="ghost"
-            size="sm"
-            icon={<Icon name="tag" />}
+            label={label}
+            title={label}
             aria-expanded={open}
+            aria-haspopup="dialog"
             onClick={() => setOpen((value) => !value)}
           >
-            {shown.length ? 'Etiquetas' : 'Etiquetar'}
-          </Button>
+            <Icon name="tag" />
+          </IconButton>
           <Popover
             anchor={anchor}
             open={open}
             onClose={() => setOpen(false)}
+            align={part === 'button' ? 'end' : 'start'}
             label="Etiquetas"
             className="w-64 p-3"
           >
@@ -122,7 +128,12 @@ export function TagPicker({
             )}
           </Popover>
         </>
-      )}
+  );
+  if (part === 'button') return picker;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <TagChips tags={shown} />
+      {picker}
     </div>
   );
 }

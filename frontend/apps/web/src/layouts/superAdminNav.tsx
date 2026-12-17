@@ -85,7 +85,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   },
   {
     to: `${SA}/captain`,
-    label: 'Captain',
+    label: 'Assistente',
     group: 'Clientes',
     areasAny: ['CLIENTS'],
     icon: <Icon name="captain" className="captain-mark" />,

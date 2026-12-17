@@ -70,7 +70,7 @@ const ACTIVITY_ICON: Record<ActivityKind, IconName> = {
   EVENT: 'calendar-alt',
 };
 
-/** Caixa do ícone dos cartões do que o Captain propõe (atividade e minuta), na cor do Captain. */
+/** Caixa do ícone dos cartões do que o Assistente propõe (atividade e minuta), na cor do Assistente. */
 const CARD_ICON =
   'flex size-8 shrink-0 items-center justify-center rounded-lg border border-(--captain-line) bg-card captain-mark';
 
@@ -340,7 +340,7 @@ function ChangeValue({ before, after }: { before: string | null; after: string |
 }
 
 /**
- * Alteração que o Captain quer fazer (Confirmation do AI Elements): cada campo com o valor novo e o que mudou em
+ * Alteração que o Assistente quer fazer (Confirmation do AI Elements): cada campo com o valor novo e o que mudou em
  * destaque (ChangeValue), o aviso e os botões. Nada é gravado sem o "Pode fazer"; depois da decisão, o cartão mostra
  * como terminou, com o link do item.
  */
@@ -462,7 +462,7 @@ function ApprovalCard({
       {waiting && sending && (
         <p className="m-0 flex items-center gap-1.5 text-xs text-muted-foreground">
           <Icon name="spinner-third" aria-hidden className="size-3! animate-spin" />
-          {choice ? 'Gravando…' : 'Avisando o Captain…'}
+          {choice ? 'Gravando…' : 'Avisando o Assistente…'}
         </p>
       )}
       <ConfirmationAccepted>
@@ -492,7 +492,7 @@ function ApprovalCard({
 }
 
 /**
- * Resposta do Captain (Message do AI Elements): o texto em Markdown pelo Streamdown (MessageResponse), as consultas
+ * Resposta do Assistente (Message do AI Elements): o texto em Markdown pelo Streamdown (MessageResponse), as consultas
  * feitas ao Orvya (recolhidas), os cartões do que ele propõe criar (a pessoa confere e salva), os cartões de confirmação
  * das alterações que a pessoa pediu (só gravadas com o OK) e as ações de copiar e refazer.
  */
@@ -558,7 +558,7 @@ export function AssistantMessage({
       {/* Resposta larga, com a marca e o horário em cima. */}
       <p className="m-0 flex items-center gap-1.5 text-xs text-muted-foreground">
         <CaptainMark size={14} />
-        <span className="font-medium text-foreground">Captain</span>
+        <span className="font-medium text-foreground">Assistente</span>
         {time && (
           <time dateTime={message.createdAt ?? undefined} className="tabular-nums">
             {time}
@@ -611,7 +611,7 @@ export function AssistantMessage({
         {message.status === 'FAILED' && (
           <Banner
             tone="danger"
-            title={message.error ?? 'O Captain não conseguiu responder agora.'}
+            title={message.error ?? 'O Assistente não conseguiu responder agora.'}
             action={
               last && regenerate ? (
                 <Button size="sm" variant="outline" onClick={regenerate}>
@@ -753,7 +753,7 @@ function ProposalCard({ proposal }: { proposal: ChatProposal }) {
 const FILE_LABEL: Record<ChatFile['format'], string> = { PDF: 'PDF', DOCX: 'Word' };
 
 /**
- * Documento gerado pelo Captain no timbrado do escritório (Parte 11 da base jurídica): os arquivos pedidos (PDF e/ou
+ * Documento gerado pelo Assistente no timbrado do escritório (Parte 11 da base jurídica): os arquivos pedidos (PDF e/ou
  * Word) para abrir e baixar. Só vai para os documentos do Orvya quando a pessoa pede: no chat ou pelo botão daqui.
  */
 function FileCard({ proposal: p }: { proposal: FileProposal }) {
@@ -952,7 +952,7 @@ function ActivityCard({ proposal: p }: { proposal: ActivityProposal }) {
 }
 
 /**
- * Minuta redigida pelo Captain (Artifact do AI Elements): prévia, copiar e salvar como documento do Orvya (vinculado ao
+ * Minuta redigida pelo Assistente (Artifact do AI Elements): prévia, copiar e salvar como documento do Orvya (vinculado ao
  * processo/contato).
  */
 function DocumentCard({ proposal: p }: { proposal: DocumentProposal }) {
@@ -971,7 +971,7 @@ function DocumentCard({ proposal: p }: { proposal: DocumentProposal }) {
         contentHtml: markdownToHtml(p.content),
         matterId: p.matterId ?? undefined,
         contactId: p.contactId ?? undefined,
-        // A minuta do Captain só sai em DOCX/PDF limpa, salvo o modelo em branco pedido expressamente.
+        // A minuta do Assistente só sai em DOCX/PDF limpa, salvo o modelo em branco pedido expressamente.
         origin: 'CAPTAIN',
         blankTemplate: p.blankTemplate === true,
       });

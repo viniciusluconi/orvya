@@ -14,7 +14,7 @@ use Closure;
 use Illuminate\Support\Str;
 
 /**
- * Pessoas e equipes do escritório para o Captain, lidas uma vez por pedido.
+ * Pessoas e equipes do escritório para o Assistente, lidas uma vez por pedido.
  *
  * Responde por três coisas:
  * - quem pode ser responsável por uma atividade ou por um processo: um membro ativo (fora do portal) ou uma equipe com

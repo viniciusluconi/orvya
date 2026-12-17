@@ -44,6 +44,8 @@ Route::delete('matters/{id}/attach', [M::class, 'detach']);
 Route::get('movements', [H::class, 'global']);
 Route::get('matters/{id}/movements', [H::class, 'list']);
 Route::get('matters/{id}/movements/{mid}/position', [H::class, 'position']);
+Route::get('matters/{id}/movements/{mid}/court-documents', [H::class, 'courtDocuments']);
+Route::get('matters/{id}/movements/{mid}/court-documents/{did}', [H::class, 'courtDocument']);
 Route::post('matters/{id}/movements', [H::class, 'create']);
 Route::put('matters/{id}/movements/{mid}', [H::class, 'update']);
 Route::delete('matters/{id}/movements/{mid}', [H::class, 'remove']);

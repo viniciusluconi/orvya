@@ -3,7 +3,7 @@ import PizZip from 'pizzip';
 import { DocxReadError, fillDocx, imageSize, type DocxImage } from './docx';
 
 /**
- * Peça do Captain no padrão da base jurídica (Parte 11): a marcação da 11.3 vira o corpo de um .docx escrito dentro do
+ * Peça do Assistente no padrão da base jurídica (Parte 11): a marcação da 11.3 vira o corpo de um .docx escrito dentro do
  * timbrado do escritório (11.7), com o padrão visual da 11.2.
  *
  * - Com o modelo Word do timbrado: as variáveis do modelo são preenchidas (cabeçalho, rodapé, logotipo) e o corpo dele

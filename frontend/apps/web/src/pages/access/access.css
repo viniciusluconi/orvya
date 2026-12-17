@@ -832,7 +832,7 @@
   fill: url(#access-mark-gradient) !important;
 }
 
-/* Selo do Captain acima do título e a nota do Beta abaixo do texto. */
+/* Selo do Assistente acima do título e a nota do Beta abaixo do texto. */
 .access-showcase-badge {
   display: inline-flex;
   align-self: flex-start;

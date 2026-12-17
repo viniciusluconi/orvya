@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * A base jurídica do assistente no prompt do Captain: o núcleo fixo, os trechos de cada pergunta e a hierarquia.
+ * A base jurídica do assistente no prompt do Assistente: o núcleo fixo, os trechos de cada pergunta e a hierarquia.
  *
  * Como o prompt fica ({@see compose()}):
  *

@@ -595,7 +595,7 @@ Levantamento feito no código em 14/12/2026. Hoje o fluxo funciona com uma pesso
 | 5 | A IA do LibreDesk **só age quando o devedor escreve**: não há rotina agendada | Lembretes de assinatura e de parcela não saem sozinhos | Rotina diária no Orvya que lista as tarefas da Agenda de Acordos do dia e aciona o LibreDesk (modelo aprovado da Meta) |
 | 6 | **Listas de tarefas são pessoais**: não existe uma "agenda" do escritório | A Agenda de Acordos fica na conta de uma pessoa | Lista compartilhada do escritório, ou filtro salvo por título |
 | 7 | Não há **busca de processo direto por CPF** | Duas consultas (contato e processos) | Resolver dentro da ferramenta `buscar_devedor` |
-| 8 | Não há **leitura estruturada de penhora ou bloqueio** | Busca por palavras nos andamentos | Usar a triagem de publicações do Captain para marcar "bloqueio/penhora" |
+| 8 | Não há **leitura estruturada de penhora ou bloqueio** | Busca por palavras nos andamentos | Usar a triagem de publicações do Assistente para marcar "bloqueio/penhora" |
 | 9 | A cobrança **não tem vínculo direto com o processo** (só pelo lançamento) | Relatórios de acordos por processo ficam incompletos | Vincular a cobrança ao processo |
 | 10 | A **edição de contato substitui o cadastro inteiro**, e a auditoria só guarda nome, tipo e marcação de cliente | Uma gravação mal feita pode apagar dados, e não fica registro do que a IA mudou | `atualizar_contato` que só completa campos; auditoria com antes e depois de documentos, telefones, e-mails e endereços |
 | 11 | Não há busca de contato **pelo telefone** com e sem DDI, nem pelo nome das partes sem CPF | Devedores sem CPF demoram a ser achados | Resolver dentro de `buscar_devedor`, normalizando o telefone |

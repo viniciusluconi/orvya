@@ -12,7 +12,7 @@ final class Schemas
      * Paleta fixa: as famílias de cor da marca (o tema do app prende as demais paletas do Tailwind a elas), para cada
      * cor sair diferente das outras. A interface converte a chave em cor, nos temas claro e escuro.
      */
-    public const COLORS = ['gray', 'red', 'amber', 'green', 'blue'];
+    public const COLORS = ['gray', 'red', 'amber', 'yellow', 'green', 'blue'];
 
     /** Registros que recebem etiquetas. */
     public const ENTITIES = ['CONTACT', 'MATTER', 'CONSULTATION'];

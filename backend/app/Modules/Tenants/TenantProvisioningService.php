@@ -8,6 +8,7 @@ use App\Models\CostCenter;
 use App\Models\FinancialAccount;
 use App\Models\FinancialCategory;
 use App\Models\OfficeBillingSettings;
+use App\Models\Tag;
 use App\Models\TaskList;
 
 /**
@@ -44,6 +45,18 @@ class TenantProvisioningService
         ],
     ];
 
+    /**
+     * Etiquetas com que todo escritório começa (16/12/2026, pedido do dono). Depois de criadas, pertencem ao escritório:
+     * podem ser renomeadas, recoloridas ou excluídas. Os escritórios anteriores receberam as mesmas pela migração
+     * 20261217160000_default_tags, sem repetir nome que já tinham.
+     */
+    public const DEFAULT_TAGS = [
+        ['name' => 'Urgente', 'color' => 'red'],
+        ['name' => 'Importante', 'color' => 'amber'],
+        ['name' => 'Resolvido', 'color' => 'green'],
+        ['name' => 'Em análise', 'color' => 'yellow'],
+    ];
+
     public function provision(string $tenantId, string $ownerUserId): void
     {
         $titles = [];
@@ -66,6 +79,9 @@ class TenantProvisioningService
         FinancialAccount::admin()->create(['tenantId' => $tenantId, 'name' => 'Conta padrão', 'kind' => 'OTHER', 'isDefault' => true]);
         $this->ensureUserDefaults($tenantId, $ownerUserId);
         OfficeBillingSettings::admin()->create(['tenantId' => $tenantId, 'nextInvoiceNumber' => 1, 'taxes' => Money::DEFAULT_TAX_RULES]);
+        foreach (self::DEFAULT_TAGS as $tag) {
+            Tag::admin()->create(['tenantId' => $tenantId, 'name' => $tag['name'], 'color' => $tag['color']]);
+        }
     }
 
     /** Lista de tarefas padrão do usuário no escritório (criada ao entrar/ser convidado). */

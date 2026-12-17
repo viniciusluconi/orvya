@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, EmptyState, Icon, PageHeader, Skeleton, Tabs, useToast } from '@orvya/ui';
+import { Button, Dropdown, EmptyState, Icon, PageHeader, Skeleton, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -65,11 +65,23 @@ export default function TrashPage() {
         title="Lixeira"
         subtitle="Contatos, processos e atendimentos excluídos ficam aqui por 30 dias. Depois, são apagados de vez."
       />
-      <Tabs<TrashType>
-        ariaLabel="Tipo de registro"
-        value={type}
-        onChange={(key) => setSp({ type: key }, { replace: true })}
-        items={TABS}
+      {/* Tipo de registro numa lista suspensa, no formato dos filtros com lista (desde 16/12/2026; antes, abas). */}
+      <Dropdown
+        trigger={(p) => (
+          <Button
+            variant="outline"
+            iconRight={<Icon name="angle-down" />}
+            aria-label={`Tipo de registro: ${TABS.find((t) => t.key === type)?.label ?? ''}`}
+            {...p}
+          >
+            {TABS.find((t) => t.key === type)?.label}
+          </Button>
+        )}
+        items={TABS.map((t) => ({
+          label: t.label,
+          icon: <Icon name="check" className={t.key === type ? undefined : 'invisible'} />,
+          onClick: () => setSp({ type: t.key }, { replace: true }),
+        }))}
       />
       <div className="pt-4">
         {q.isLoading ? (

@@ -1,5 +1,5 @@
 /**
- * Markdown das respostas do Captain, sem HTML cru: o texto vira uma árvore (blocos e trechos) convertida em HTML escapado
+ * Markdown das respostas do Assistente, sem HTML cru: o texto vira uma árvore (blocos e trechos) convertida em HTML escapado
  * para salvar a minuta nos documentos (o servidor ainda sanitiza) e em texto corrido para copiar. Na tela, as respostas
  * são desenhadas pelo Streamdown (MessageResponse, em components/ai-elements/message.tsx), com a mesma regra de links.
  * Cobre o que os modelos escrevem: títulos, parágrafos, listas (com níveis), citação, código, linha, tabela, negrito,
@@ -426,7 +426,7 @@ export function markdownToText(text: string): string {
       case 'quote':
         return b.c.map((child) => block(child, depth)).join('\n\n');
       case 'code':
-        // Bloco de item das respostas do Captain: "Tipo: nome" e as linhas "Rótulo: valor", sem marcação.
+        // Bloco de item das respostas do Assistente: "Tipo: nome" e as linhas "Rótulo: valor", sem marcação.
         return b.lang === ITEM_LANGUAGE ? itemBlockText(b.v) : b.v;
       case 'hr':
         return '———';

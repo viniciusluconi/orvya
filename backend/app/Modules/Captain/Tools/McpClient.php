@@ -17,7 +17,7 @@ use Throwable;
  * `App\Modules\SupportMcp`.
  *
  * Fora desta primeira entrega: OAuth. Um servidor com OAuth precisa do fluxo de autorização e da rota de retorno, e a
- * Etapa 2 tirou os fluxos OAuth do Captain de propósito. Servidor com token ou sem autenticação funciona.
+ * Etapa 2 tirou os fluxos OAuth do Assistente de propósito. Servidor com token ou sem autenticação funciona.
  */
 class McpClient
 {
@@ -93,7 +93,7 @@ class McpClient
             'params' => [
                 'protocolVersion' => self::PROTOCOL,
                 'capabilities' => new \stdClass,
-                'clientInfo' => ['name' => 'Orvya-Captain', 'version' => '1.0'],
+                'clientInfo' => ['name' => 'Orvya-Assistente', 'version' => '1.0'],
             ],
         ], null);
 
