@@ -813,11 +813,24 @@ function FileCard({ proposal: p }: { proposal: FileProposal }) {
       <ArtifactHeader className="px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className={CARD_ICON} aria-hidden>
-            <Icon name={p.source?.kind === 'CHARGES' ? 'hand-holding-usd' : 'file-signature'} size="sm" />
+            <Icon
+              name={
+                p.source?.kind === 'CHARGES'
+                  ? 'hand-holding-usd'
+                  : p.source?.kind === 'SIGNATURES'
+                    ? 'odsign'
+                    : 'file-signature'
+              }
+              size="sm"
+            />
           </span>
           <div className="min-w-0">
             <ArtifactDescription className="text-[11px] font-medium tracking-wide uppercase">
-              {p.source?.kind === 'CHARGES' ? 'Boletos da cobrança' : 'Documento gerado'}
+              {p.source?.kind === 'CHARGES'
+                ? 'Boletos da cobrança'
+                : p.source?.kind === 'SIGNATURES'
+                  ? 'Assinatura digital'
+                  : 'Documento gerado'}
             </ArtifactDescription>
             <ArtifactTitle className="truncate text-[13px]" title={p.title}>
               {p.title}
@@ -856,19 +869,22 @@ function FileCard({ proposal: p }: { proposal: FileProposal }) {
           </div>
         ))}
       </ArtifactContent>
-      <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2.5">
-        <span className="ml-auto flex flex-wrap items-center gap-2">
-          {allSaved && firstSaved ? (
-            <Button size="sm" variant="outline" onClick={() => navigate(`/app/documents/${firstSaved}/edit`)}>
-              <Icon name="check-circle" size="sm" aria-hidden className="text-success" /> Abrir nos documentos
-            </Button>
-          ) : (
-            <Button size="sm" variant="outline" loading={busy === 'save'} onClick={() => void save()}>
-              Salvar nos documentos
-            </Button>
-          )}
-        </span>
-      </div>
+      {/* Boletos e assinados já vão sozinhos para os documentos do Orvya (17/12/2026): sem o "Salvar nos documentos". */}
+      {((allSaved && firstSaved) || !(p.source?.kind === 'CHARGES' || p.source?.kind === 'SIGNATURES')) && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2.5">
+          <span className="ml-auto flex flex-wrap items-center gap-2">
+            {allSaved && firstSaved ? (
+              <Button size="sm" variant="outline" onClick={() => navigate(`/app/documents/${firstSaved}/edit`)}>
+                <Icon name="check-circle" size="sm" aria-hidden className="text-success" /> Abrir nos documentos
+              </Button>
+            ) : (
+              <Button size="sm" variant="outline" loading={busy === 'save'} onClick={() => void save()}>
+                Salvar nos documentos
+              </Button>
+            )}
+          </span>
+        </div>
+      )}
     </Artifact>
   );
 }

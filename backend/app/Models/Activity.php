@@ -123,6 +123,11 @@ class Activity extends Model
         return $this->hasMany(ActivityAttachment::class, 'activityId', 'id');
     }
 
+    public function documents(): HasMany
+    {
+        return $this->hasMany(ActivityDocument::class, 'activityId', 'id');
+    }
+
     public function comments(): HasMany
     {
         return $this->hasMany(Comment::class, 'activityId', 'id');

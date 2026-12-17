@@ -146,7 +146,9 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
                 Concluir edição
               </Button>
             ) : (
-              <Button variant="secondary" size="sm" icon={<Icon name="edit" />} onClick={() => setEditing(true)}>
+              <Button variant="secondary" size="sm" data-with-icon onClick={() => setEditing(true)}>
+                {/* Ícone como filho (o `icon` do Button some quando há texto) e `data-with-icon` para o global.css mostrá-lo. */}
+                <Icon name="edit" />
                 Editar
               </Button>
             ))}
@@ -202,6 +204,7 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
             finishing={finishing}
             onFinish={() => void finishEditing()}
             onClose={close}
+            title={name}
           />
         ) : loaded.kind === 'docx' ? (
           <DocxDocument blob={loaded.blob} label={name} onFailed={() => setUnreadable(true)} onEscape={close} />

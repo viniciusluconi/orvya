@@ -21,6 +21,8 @@ class AsaasModule extends ServiceProvider
 
         $webhooks()->registerHandler('TENANT', static fn ($evt) => $tenantAsaas()->handleEvent($evt));
         $jobs->register('asaas.webhook.process', static fn (array $d) => $webhooks()->process($d['id']));
+        // Boleto de cada cobrança emitida nos documentos do Orvya (Asaas e Efí).
+        $jobs->register(ChargeSlipArchive::JOB, fn (array $d) => $this->app->make(ChargeSlipArchive::class)->run($d));
         $jobs->cron('asaas.webhook.sweep', '*/5 * * * *', static fn () => $webhooks()->sweep());
         $jobs->cron('asaas.keepalive', '0 6 * * 1', static fn () => $tenantAsaas()->keepalive());
     }

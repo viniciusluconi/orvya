@@ -17,7 +17,8 @@ import {
 import type { QuickAddProps } from '@/app/quickAdd';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { PendingAttachmentsField, uploadPendingAttachments } from './PendingAttachments';
+import { PendingAttachmentsField, linkPendingDocuments, uploadPendingAttachments } from './PendingAttachments';
+import type { OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
 import { useMe } from '@/lib/auth';
 import { applyApiErrors } from '@/lib/forms';
 import { isCivilDate, splitDateTime, todayIso } from '@/lib/format';
@@ -78,10 +79,11 @@ function RecordForm({
   const [time, setTime] = useState(existing?.allDay ? '' : initial.time);
 
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [pendingDocs, setPendingDocs] = useState<OrvyaDocumentRef[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
-  const editor = useEditorGuard({ matter, html, responsibleId, day, time, files: pendingFiles.length }, busy);
+  const editor = useEditorGuard({ matter, html, responsibleId, day, time, files: pendingFiles.length, docs: pendingDocs.length }, busy);
   const requestClose = () => editor.close(onClose);
   const flight = useSingleFlight();
   const save = () =>
@@ -123,6 +125,14 @@ function RecordForm({
               `O registro foi adicionado, mas os anexos não foram enviados: ${errorMessage(error)}`,
               { id: filesToastId },
             );
+          }
+        }
+        if (!existing && pendingDocs.length) {
+          try {
+            await linkPendingDocuments(saved.id, pendingDocs);
+          } catch (error) {
+            // O registro já existe: avisa e segue; os documentos podem ser escolhidos de novo ao editar.
+            toast.error(`O registro foi adicionado, mas os documentos do Orvya não foram anexados: ${errorMessage(error)}`);
           }
         }
         qc.setQueryData(['activity', saved.id], saved);
@@ -188,7 +198,13 @@ function RecordForm({
           </Field>
         </FormRow>
         {!existing && (
-          <PendingAttachmentsField files={pendingFiles} onChange={setPendingFiles} disabled={busy} />
+          <PendingAttachmentsField
+            files={pendingFiles}
+            onChange={setPendingFiles}
+            documents={pendingDocs}
+            onDocumentsChange={setPendingDocs}
+            disabled={busy}
+          />
         )}
       </FormStack>
     </Modal>

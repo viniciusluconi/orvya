@@ -680,7 +680,6 @@ class OdsignTest extends TestCase
         // Downloads e histórico do envelope excluído continuam, como os do envelope eliminado no ODSign.
         $o['client']->get("/odsign/envelopes/$doneId/documents/signed")->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $o['client']->get("/odsign/envelopes/$doneId/events")->assertOk()->assertJsonCount(2, 'items');
-        $o['client']->post("/odsign/envelopes/$doneId/archive", [])->assertNotFound();
 
         // Rascunho excluído e depois enviado pelo app do ODSign: volta para as pastas, porque alguém voltou a usá-lo.
         $o['client']->del("/odsign/envelopes/$draftId")->assertOk();
@@ -711,16 +710,19 @@ class OdsignTest extends TestCase
             ->assertJsonPath('contact.id', $contact->id)->assertJsonPath('matter.id', $matterId);
         $o['client']->get('/odsign/envelopes?contactId='.$contact->id)->assertOk()->assertJsonPath('total', 1);
         $o['client']->get('/odsign/envelopes?matterId='.$matterId)->assertOk()->assertJsonPath('total', 1);
-        $o['client']->post("/odsign/envelopes/$id/archive")->assertStatus(409)->assertJsonPath('error.code', 'ODSIGN_NOT_COMPLETED');
+        $this->assertNull(OdsignEnvelope::admin()->findOrFail($id)->signedDocumentId);
 
+        // Concluído: o PDF assinado vai sozinho para os documentos, sem opção de desligar nem de salvar à mão.
         $this->fake->complete($res->json('odsignId'));
         $o['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('status', 'completed');
-        $archived = $o['client']->post("/odsign/envelopes/$id/archive")->assertCreated();
-        $doc = Document::admin()->findOrFail($archived->json('document.id'));
+        $doc = Document::admin()->findOrFail(OdsignEnvelope::admin()->findOrFail($id)->signedDocumentId);
         $this->assertSame([$contact->id, $matterId, 'FILE', 'application/pdf'], [$doc->contactId, $doc->matterId, $doc->kind, $doc->mimeType]);
         $this->assertStringStartsWith('Assinado: Contrato', $doc->description);
         $o['client']->get('/documents/'.$doc->id)->assertOk();
-        $o['client']->post("/odsign/envelopes/$id/archive")->assertStatus(409)->assertJsonPath('error.code', 'ODSIGN_ALREADY_ARCHIVED');
+        // Abrir de novo não grava outra cópia.
+        $o['client']->get("/odsign/envelopes/$id")->assertOk();
+        $this->assertSame($doc->id, OdsignEnvelope::admin()->findOrFail($id)->signedDocumentId);
+        $this->assertSame(1, Document::admin()->where('tenantId', $o['tenant']->id)->where('description', $doc->description)->count());
         $o['client']->patch("/odsign/envelopes/$id", ['contactId' => null])->assertOk()->assertJsonPath('contact', null);
     }
 

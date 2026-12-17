@@ -457,6 +457,52 @@ class DocumentsService
     }
 
     /**
+     * Grava como documento um arquivo gerado pelo sistema (o boleto de uma cobrança), sem requisição nem vínculo de
+     * membro no contexto: roda em fila e em webhook. `sourceKey` identifica o arquivo e evita gravar o mesmo duas vezes
+     * no escritório (índice único): com a mesma chave, devolve o documento que já existe. Conta no espaço usado, como
+     * os demais documentos, e fica na auditoria.
+     *
+     * @param  array{contactId?: ?string, matterId?: ?string}  $links
+     */
+    public function storeGenerated(string $bytes, string $fileName, string $description, array $links, string $userId, string $sourceKey): Document
+    {
+        $existing = Document::query()->where('sourceKey', $sourceKey)->first();
+        if ($existing) {
+            return $existing;
+        }
+        $tenantId = Ctx::tenantId();
+        $size = strlen($bytes);
+        $name = Files::fixFileName($fileName);
+        $mime = Files::detectContentType($bytes, null, $name);
+        $this->limits->reserveStorage($size);
+        $key = $this->storage->key($tenantId, 'documents', $name);
+        try {
+            $this->storage->put($key, $bytes, $mime);
+            $document = Db::tx(fn () => Document::query()->create([
+                'tenantId' => $tenantId, 'kind' => 'FILE', 'description' => mb_substr($description, 0, 200),
+                'storageKey' => $key, 'fileName' => $name, 'mimeType' => $mime, 'sizeBytes' => $size,
+                'contactId' => $links['contactId'] ?? null, 'matterId' => $links['matterId'] ?? null,
+                'responsibleId' => $userId, 'createdById' => $userId, 'shareWithClient' => false, 'sourceKey' => $sourceKey,
+            ]));
+        } catch (Throwable $error) {
+            try {
+                $this->storage->remove($key);
+            } catch (Throwable) {
+            }
+            $this->limits->addStorage(-$size);
+            // Outra tentativa gravou o mesmo arquivo no meio do caminho: vale o que já está lá.
+            $existing = Document::query()->where('sourceKey', $sourceKey)->first();
+            if ($existing) {
+                return $existing;
+            }
+            throw $error;
+        }
+        $this->audit->log(['action' => 'document.create', 'entity' => 'Document', 'entityId' => $document->id, 'after' => ['kind' => 'FILE', 'description' => $document->description, 'fileName' => $name, 'sourceKey' => $sourceKey]]);
+
+        return $document;
+    }
+
+    /**
      * Arquivo que o editor de .docx (DocEditor) abre: chave atual no armazenamento, nome e se quem pede pode gravar.
      *
      * @return array{key: string, name: string, canEdit: bool}

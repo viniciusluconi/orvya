@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { CAPTAIN_SPARK_MAIN, CAPTAIN_SPARK_SMALL, CAPTAIN_VIEWBOX } from '../icons';
 import { cn } from '@orvya/ui/lib/utils';
 
 // Ícones do assistente do Assistente no formato do Breeze do HubSpot (16/12/2026): os traços do Lucide, que é o desenho do
@@ -80,10 +81,19 @@ const EYES =
 
 /** A marca do Assistente no degradê azul primário → laranja forte (17/12/2026). */
 /** Marca do Assistente numa cor só (`currentColor`), para usar sobre o degradê (selo da barra do rodapé). */
-export function SolidMark({ size = 16, className }: { size?: number; className?: string }) {
+export function SolidMark({
+  size = 16,
+  className,
+  spark = true,
+}: {
+  size?: number;
+  className?: string;
+  /** Brilho no canto (padrão); o selo da barra do rodapé desenha o dele por fora. */
+  spark?: boolean;
+}) {
   return (
     <svg
-      viewBox="0 0 556 556"
+      viewBox={spark ? CAPTAIN_VIEWBOX : '0 0 556 556'}
       width={size}
       height={size}
       aria-hidden
@@ -92,6 +102,8 @@ export function SolidMark({ size = 16, className }: { size?: number; className?:
     >
       <path d={EYES} />
       <path fillRule="evenodd" clipRule="evenodd" d={HEAD} />
+      {spark && <path d={CAPTAIN_SPARK_MAIN} />}
+      {spark && <path d={CAPTAIN_SPARK_SMALL} />}
     </svg>
   );
 }
@@ -100,7 +112,7 @@ export function GradientMark({ size = 16, className }: { size?: number; classNam
   const id = `captain-grad-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   return (
     <svg
-      viewBox="0 0 556 556"
+      viewBox={CAPTAIN_VIEWBOX}
       width={size}
       height={size}
       aria-hidden
@@ -115,6 +127,8 @@ export function GradientMark({ size = 16, className }: { size?: number; classNam
       <g fill={`url(#${id})`}>
         <path d={EYES} />
         <path fillRule="evenodd" clipRule="evenodd" d={HEAD} />
+        <path d={CAPTAIN_SPARK_MAIN} />
+        <path d={CAPTAIN_SPARK_SMALL} />
       </g>
     </svg>
   );

@@ -30,7 +30,6 @@ Route::delete('odsign/envelopes/{id}', [O::class, 'remove']);
 Route::post('odsign/envelopes/{id}/restore', [O::class, 'restore']);
 Route::get('odsign/envelopes/{id}/events', [O::class, 'events']);
 Route::get('odsign/envelopes/{id}/documents/{kind}', [O::class, 'download']);
-Route::post('odsign/envelopes/{id}/archive', [O::class, 'archive']);
 
 // Eventos do aplicativo (todos os escritórios na mesma URL, cadastrada com o aplicativo Orvya no ODSign).
 Route::post('webhooks/odsign', [W::class, 'receive']);

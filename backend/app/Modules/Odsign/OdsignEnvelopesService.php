@@ -272,6 +272,7 @@ class OdsignEnvelopesService
             // Mudança vista só pela conferência (webhook perdido ou não configurado): avisa como o webhook avisaria.
             if (($columns['status'] ?? null) !== $existing->status && ($fresh = OdsignEnvelope::query()->find($existing->id))) {
                 $this->noticeStatusChange($fresh, $existing->status);
+                $this->ensureArchived($fresh);
             }
 
             return 'updated';
@@ -525,7 +526,6 @@ class OdsignEnvelopesService
             'resend' => $active && $connected && $inProgress,
             'void' => $active && $connected && $voidable,
             'download' => $connected && $e->status === 'completed',
-            'archive' => $active && $connected && $e->status === 'completed',
             'sign' => $active && $inProgress && $e->waitingFor === 'me',
             'delete' => $active && ($connected || ! $voidable),
             'restore' => ! $active,
@@ -644,6 +644,9 @@ class OdsignEnvelopesService
             $detail = $this->connections->call($connection, static fn (OdsignClient $c) => $c->getEnvelope($e->odsignId));
             $e = $this->upsertDetail($detail);
             $this->noticeStatusChange($e, $before);
+            if ($this->ensureArchived($e, $connection) === 'stored') {
+                $e->refresh();
+            }
         } catch (AppError $error) {
             $missing = $error->errorCode === 'ODSIGN_NOT_FOUND';
             $reason = $missing ? 'O envelope não foi encontrado na conta ODSign conectada.' : $error->getMessage();
@@ -1109,6 +1112,20 @@ class OdsignEnvelopesService
         return Http::sendFile($file['body'], $file['name'], $file['mime']);
     }
 
+    /**
+     * O mesmo arquivo de {@see download()}, em bytes, para o Assistente entregar no chat (com a mesma auditoria).
+     *
+     * @return array{body: string, name: string, mime: string, subject: string, contactId: ?string}
+     */
+    public function file(string $id, string $kind): array
+    {
+        $e = $this->findAny($id);
+        $file = $this->fetchFile($e, $kind);
+        $this->audit->log(['action' => 'odsign.envelope.download', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'after' => ['kind' => $kind]]);
+
+        return $file + ['subject' => (string) $e->subject, 'contactId' => $e->contactId];
+    }
+
     /** @param array{contactId?: ?string, matterId?: ?string, autoArchive?: ?bool} $input */
     public function link(string $id, array $input): array
     {
@@ -1122,28 +1139,6 @@ class OdsignEnvelopesService
         }
 
         return $this->view($e);
-    }
-
-    /**
-     * Guarda o documento assinado (ou a trilha completa) nos documentos do Orvya, vinculado ao contato e ao processo do
-     * envelope. O registro entra como os demais documentos: conta no espaço usado pelo escritório e respeita os vínculos.
-     *
-     * @param  array{kind?: string, description?: ?string}  $input
-     */
-    public function archive(string $id, array $input = []): array
-    {
-        $e = $this->find($id);
-        if ($e->status !== 'completed') {
-            throw Errors::conflict('ODSIGN_NOT_COMPLETED', 'O documento assinado fica disponível quando todos concluírem o envelope.');
-        }
-        $existing = $e->signedDocumentId ? Document::query()->where('id', $e->signedDocumentId)->whereNull('deletedAt')->first(['id']) : null;
-        if ($existing) {
-            throw Errors::conflict('ODSIGN_ALREADY_ARCHIVED', 'O documento assinado deste envelope já está nos documentos do Orvya.', ['documentId' => $existing->id]);
-        }
-        $document = $this->storeSigned($e, $input['kind'] ?? 'signed', $input['description'] ?? null, Ctx::userId());
-        $this->audit->log(['action' => 'odsign.envelope.archive', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'after' => ['documentId' => $document->id, 'kind' => $input['kind'] ?? 'signed']]);
-
-        return ['document' => ['id' => $document->id, 'description' => $document->description, 'fileName' => $document->fileName], 'envelope' => $this->view($e->refresh())];
     }
 
     /** Baixa do ODSign e grava como documento do Orvya (o mesmo caminho dos arquivos enviados em Documentos). */
@@ -1235,19 +1230,38 @@ class OdsignEnvelopesService
         if ($e->deletedAt !== null) {
             return;
         }
-        $archive = $e->autoArchive ?? $connection->autoArchive;
-        $body = 'O documento assinado está pronto para baixar.';
-        $owner = $e->createdById ?? $connection->createdById;
-        if ($archive && ($e->contactId || $e->matterId) && ! $e->signedDocumentId && $owner) {
-            try {
-                $this->storeSigned($e, 'signed', null, $owner);
-                $body = 'O documento assinado foi guardado nos documentos do Orvya'.($e->matterId ? ', no processo vinculado.' : ', no contato vinculado.');
-            } catch (Throwable $error) {
-                Log::warning("[ODSign] Arquivamento automático do envelope {$e->id} falhou: {$error->getMessage()}");
-                $body = 'Não foi possível guardar o documento assinado nos documentos do Orvya ('.($error instanceof AppError ? $error->getMessage() : 'falha temporária').'). Use "Salvar nos documentos" no envelope.';
-            }
-        }
+        $body = match ($this->ensureArchived($e, $connection)) {
+            'stored' => 'O documento assinado foi guardado nos documentos do Orvya'.($e->matterId ? ', no processo vinculado.' : ($e->contactId ? ', no contato vinculado.' : '.')),
+            'failed' => 'O documento assinado está pronto para baixar. Ele vai para os documentos do Orvya na próxima conferência com o ODSign.',
+            default => 'O documento assinado está pronto para baixar.',
+        };
         $this->notifyAll($e, 'completed', $body);
+    }
+
+    /**
+     * Todo envelope concluído tem o PDF assinado nos documentos do Orvya (17/12/2026, pedido do dono: sem opção de ligar
+     * ou desligar e sem o "Salvar nos documentos" manual), vinculado ao contato e ao processo quando houver. Roda na
+     * conclusão (webhook) e de novo ao abrir o envelope e na conferência, até dar certo. `signedDocumentId` evita
+     * duplicar. Devolve 'stored', 'failed' ou 'skipped' (já arquivado, excluído do Orvya, não concluído ou sem dono).
+     */
+    private function ensureArchived(OdsignEnvelope $e, ?OdsignConnection $connection = null): string
+    {
+        if ($e->status !== 'completed' || $e->deletedAt !== null || $e->signedDocumentId) {
+            return 'skipped';
+        }
+        $owner = $e->createdById ?? ($connection ?? $this->connections->connection())?->createdById;
+        if (! $owner) {
+            return 'skipped';
+        }
+        try {
+            $this->storeSigned($e, 'signed', null, $owner);
+
+            return 'stored';
+        } catch (Throwable $error) {
+            Log::warning("[ODSign] Arquivamento automático do envelope {$e->id} falhou: {$error->getMessage()}");
+
+            return 'failed';
+        }
     }
 
     /** Mudança de situação vista pela conferência ou pela abertura dos detalhes: avisa as situações finais (não a importação). */

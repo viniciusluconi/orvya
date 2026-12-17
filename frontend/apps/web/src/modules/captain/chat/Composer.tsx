@@ -61,6 +61,7 @@ export const SKILL_ICON: Record<string, IconName> = {
   tarefas: 'tasks',
   financeiro: APP_NAV_ICONS.financial,
   cobranca: APP_NAV_ICONS.charges,
+  assinatura: APP_NAV_ICONS.signatures,
   analisar: 'layer-group',
 };
 

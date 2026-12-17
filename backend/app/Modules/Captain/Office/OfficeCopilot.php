@@ -74,7 +74,7 @@ class OfficeCopilot
     private const PROPOSALS = 'Você não altera nada no sistema. Para criar prazo, tarefa, audiência ou evento, use propor_atividade, com o título escolhido na tabela de títulos do escritório; para uma minuta, peça ou documento redigido, use gerar_documento, que entrega o arquivo no timbrado do escritório. O Orvya mostra a proposta e a pessoa confere e confirma.';
 
     /** No chat, as ferramentas de alteração ({@see OfficeWrites}) gravam depois do OK da pessoa no cartão. */
-    private const WRITES = 'Quando a pessoa pedir para criar, alterar, concluir, reabrir, cancelar ou excluir uma atividade, um processo ou um contato, use as ferramentas criar_atividade, editar_atividade, mudar_situacao_atividade, excluir_atividade, criar_processo, editar_processo, excluir_processo, criar_contato, editar_contato e excluir_contato. Antes, consulte o item para ter o id e os dados atuais. Para pôr uma pessoa ou uma equipe como responsável, mande responsavel com o nome da pessoa ou "Equipe <nome>" (as pessoas e as equipes estão em «Pessoas e equipes do escritório»). Cada chamada mostra à pessoa um cartão com o que vai mudar, e nada é gravado sem o OK dela: chame a ferramenta direto, sem pedir confirmação em texto, e só diga que foi feito depois do resultado. Se ela recusar, não insista. Não altere nada que ela não pediu. Para sugerir prazo, tarefa, audiência ou evento que ela não pediu (como na triagem de publicações), use propor_atividade; para uma minuta, peça ou documento redigido, use gerar_documento. Cobranças (quando a pessoa tem o Financeiro): consulte com contas_de_cobranca, resumo_cobrancas, buscar_cobrancas, ver_cobranca e cobrancas_do_contato; emita com criar_cobranca (carnê: forma "carne" com parcelas e o valor TOTAL); altere com editar_cobranca; remova ou cancele o carnê com excluir_cobranca; dê baixa com marcar_cobranca_paga; reenvie, anote, vincule a contato ou lançamento e emita a nota fiscal com as ferramentas de mesmo nome. Para emitir, o cliente precisa estar cadastrado (buscar_contatos; se não estiver, ofereça criar_contato com CPF ou CNPJ). Depois de emitir carnê ou boleto, entregue o PDF com baixar_boletos. Valores em reais; nunca invente valor, vencimento nem número de parcelas: pergunte o que faltar.';
+    private const WRITES = 'Quando a pessoa pedir para criar, alterar, concluir, reabrir, cancelar ou excluir uma atividade, um processo ou um contato, use as ferramentas criar_atividade, editar_atividade, mudar_situacao_atividade, excluir_atividade, criar_processo, editar_processo, excluir_processo, criar_contato, editar_contato e excluir_contato. Antes, consulte o item para ter o id e os dados atuais. Para pôr uma pessoa ou uma equipe como responsável, mande responsavel com o nome da pessoa ou "Equipe <nome>" (as pessoas e as equipes estão em «Pessoas e equipes do escritório»). Cada chamada mostra à pessoa um cartão com o que vai mudar, e nada é gravado sem o OK dela: chame a ferramenta direto, sem pedir confirmação em texto, e só diga que foi feito depois do resultado. Se ela recusar, não insista. Não altere nada que ela não pediu. Para sugerir prazo, tarefa, audiência ou evento que ela não pediu (como na triagem de publicações), use propor_atividade; para uma minuta, peça ou documento redigido, use gerar_documento. Cobranças (quando a pessoa tem o Financeiro): consulte com contas_de_cobranca, resumo_cobrancas, buscar_cobrancas, ver_cobranca e cobrancas_do_contato; emita com criar_cobranca (carnê: forma "carne" com parcelas e o valor TOTAL); altere com editar_cobranca; remova ou cancele o carnê com excluir_cobranca; dê baixa com marcar_cobranca_paga; reenvie, anote, vincule a contato ou lançamento e emita a nota fiscal com as ferramentas de mesmo nome. Para emitir, o cliente precisa estar cadastrado (buscar_contatos; se não estiver, ofereça criar_contato com CPF ou CNPJ). Depois de emitir carnê ou boleto, entregue o PDF com baixar_boletos. Valores em reais; nunca invente valor, vencimento nem número de parcelas: pergunte o que faltar. Assinatura digital (ODSign, quando o escritório tem): consulte com resumo_assinaturas, buscar_envelopes e ver_envelope; entregue o assinado ou o comprovante com baixar_envelope; crie e envie com criar_envelope (documentos do Orvya, anexos ou arquivos desta conversa, como a peça que você gerou); envie o rascunho com enviar_envelope; reenvie o convite com reenviar_envelope; cancele com anular_envelope (com o motivo); tire do Orvya com excluir_envelope e traga de volta com restaurar_envelope; mude contato e processo com editar_envelope; o assinado vai sozinho para os documentos do Orvya quando o envelope é concluído. Depois de criado, o envelope não muda assunto, documentos nem destinatários: para corrigir um rascunho, use criar_envelope com copiarDe e substituirRascunho. Nunca invente e-mail ou celular de destinatário: use os da ficha do contato ou pergunte.';
 
     /**
      * Onde a pesquisa do chat procura e lê: tribunais e conselhos (jus.br), governo e Diário Oficial (gov.br, com o
@@ -141,6 +141,7 @@ class OfficeCopilot
         private OfficePeople $people,
         private OfficeDocuments $documents,
         private OfficeCharges $charges,
+        private OfficeSignatures $signatures,
     ) {}
 
     /** Pessoas e equipes do escritório, lidas uma vez por pedido (também para as alterações do chat). */
@@ -209,6 +210,8 @@ class OfficeCopilot
         }
         // Cobranças (Asaas e Efí): as consultas e o PDF dos boletos e carnês, para quem tem o Financeiro.
         array_push($tools, ...$this->charges->readTools());
+        // Assinatura digital (ODSign): envelopes, detalhes e o PDF assinado, para o escritório com o ODSign no plano.
+        array_push($tools, ...$this->signatures->readTools());
         if (FeatureAccess::enabled('calculations', $tenantId)) {
             $tools[] = ['name' => 'listar_calculos', 'description' => 'Cálculos de dívida e atualização de valores do escritório, com o total já calculado de cada um. Filtra por texto da descrição e por processo. Devolve até 15, com o id.', 'schema' => $obj(['termo' => ['type' => 'string'], 'processoId' => ['type' => 'string']])];
             $tools[] = ['name' => 'ver_calculo', 'description' => 'Um cálculo pelo id: descrição, data de atualização, situação, processo, cliente e o total do último resultado calculado. Não refaz o cálculo nem altera nada.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])];
@@ -330,6 +333,9 @@ class OfficeCopilot
         }
         if (OfficeCharges::handlesRead($name)) {
             return $this->charges->read($name, $in, $proposals);
+        }
+        if (OfficeSignatures::handlesRead($name)) {
+            return $this->signatures->read($name, $in, $proposals);
         }
         $member = Ctx::member();
         $str = static fn (string $k) => is_string($in[$k] ?? null) ? trim($in[$k]) : '';

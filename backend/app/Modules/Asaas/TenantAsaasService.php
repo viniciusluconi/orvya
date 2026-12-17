@@ -669,6 +669,8 @@ class TenantAsaasService
             }
             $this->audit->log(['action' => 'financial.charge.create', 'entity' => $kind === 'bill' ? 'Bill' : 'FinancialEntry', 'entityId' => $id, 'after' => ['chargeExternalId' => $payment['id'], 'billingType' => $input['billingType'], 'value' => $value, 'dueDate' => $dueDate] + ($orphan ? ['adoptedOrphan' => true] : [])], 'pgsql');
         });
+        // O boleto vai sozinho para os documentos do cliente (e do processo do lançamento).
+        app(ChargeSlipArchive::class)->schedule($account, $payment + ['billingType' => $input['billingType'], 'externalReference' => $externalReference], $contact->id, $t['entry']?->matterId, $kind === 'bill' ? "Fatura nº {$t['bill']->number}" : (string) $t['entry']->description);
 
         return $this->chargeView($this->target($kind, $id));
     }

@@ -283,8 +283,11 @@ function PillBody({ pathname }: { pathname: string }) {
             {/* Selo do Assistente: a marca em branco num círculo com o degradê dele e um brilho (sparkles) no canto. */}
             <span className="captain-bar-lead-mark">
               <span className="captain-bar-avatar">
-                <SolidMark size={16} />
-                <Icon name="sparkles" className="captain-bar-avatar-spark" aria-hidden />
+                <SolidMark size={20} spark={false} />
+                <svg viewBox="0 0 24 24" aria-hidden className="captain-bar-avatar-spark">
+                  <path d="M10 2.5c.4 0 .7.3.8.7l.9 4.1a3 3 0 0 0 2.3 2.3l4.1.9c.4.1.7.4.7.8s-.3.7-.7.8l-4.1.9a3 3 0 0 0-2.3 2.3l-.9 4.1c-.1.4-.4.7-.8.7s-.7-.3-.8-.7l-.9-4.1a3 3 0 0 0-2.3-2.3l-4.1-.9c-.4-.1-.7-.4-.7-.8s.3-.7.7-.8l4.1-.9a3 3 0 0 0 2.3-2.3l.9-4.1c.1-.4.4-.7.8-.7Z" />
+                  <path d="M19 1.5c.2 0 .4.1.4.3l.4 1.6c.1.4.4.7.8.8l1.6.4c.2 0 .3.2.3.4s-.1.4-.3.4l-1.6.4c-.4.1-.7.4-.8.8l-.4 1.6c0 .2-.2.3-.4.3s-.4-.1-.4-.3l-.4-1.6c-.1-.4-.4-.7-.8-.8l-1.6-.4c-.2 0-.3-.2-.3-.4s.1-.4.3-.4l1.6-.4c.4-.1.7-.4.8-.8l.4-1.6c0-.2.2-.3.4-.3Z" />
+                </svg>
               </span>
             </span>
             <span className="captain-bar-lead-expand">

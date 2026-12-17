@@ -33,7 +33,8 @@ use Throwable;
 /**
  * Alterações que o Assistente faz no chat quando a pessoa pede: criar, editar, concluir, reabrir, cancelar e excluir
  * atividades, e criar, editar e excluir processos e contatos. As cobranças (emitir, carnê, alterar, remover, baixa,
- * reenvio, anotação, vínculos e NFS-e) vêm de {@see OfficeCharges}, pelo mesmo fluxo de cartão.
+ * reenvio, anotação, vínculos e NFS-e) vêm de {@see OfficeCharges} e os envelopes da Assinatura digital (criar, enviar,
+ * reenviar, anular, excluir, restaurar, vínculos e arquivar) de {@see OfficeSignatures}, pelo mesmo fluxo de cartão.
  *
  * Cada ferramenta tem duas etapas. `prepare` confere o pedido (dados, permissão, segredo de justiça) sem gravar nada e
  * monta o cartão de confirmação com o que muda; o chat para a resposta ali, até a pessoa decidir. `apply` grava depois
@@ -94,17 +95,18 @@ class OfficeWrites
         private ContactsService $contacts,
         private OfficeCopilot $copilot,
         private OfficeCharges $charges,
+        private OfficeSignatures $signatures,
     ) {}
 
     public static function handles(string $name): bool
     {
-        return in_array($name, self::TOOLS, true) || OfficeCharges::handlesWrite($name);
+        return in_array($name, self::TOOLS, true) || OfficeCharges::handlesWrite($name) || OfficeSignatures::handlesWrite($name);
     }
 
-    /** Rótulo da etapa: atividades, processos e contatos daqui; cobranças de {@see OfficeCharges}. */
+    /** Rótulo da etapa: atividades, processos e contatos daqui; cobranças de {@see OfficeCharges}; envelopes de {@see OfficeSignatures}. */
     public static function label(string $name): ?string
     {
-        return self::LABELS[$name] ?? OfficeCharges::WRITE_LABELS[$name] ?? null;
+        return self::LABELS[$name] ?? OfficeCharges::WRITE_LABELS[$name] ?? OfficeSignatures::WRITE_LABELS[$name] ?? null;
     }
 
     /** @return list<array{name: string, description: string, schema: array<string, mixed>}> */
@@ -164,6 +166,7 @@ class OfficeWrites
             ['name' => 'editar_contato', 'description' => 'Altera a ficha de um contato pelo id: mande só o que muda. Telefones e e-mails entram e saem pelas listas de adicionar e remover; acrescentarObservacao junta um parágrafo ao fim das observações.'.$confirm, 'schema' => $obj(['id' => $s(), ...$contact, 'adicionarTelefones' => $list, 'removerTelefones' => $list, 'adicionarEmails' => $list, 'removerEmails' => $list, 'acrescentarObservacao' => $s()], ['id'])],
             ['name' => 'excluir_contato', 'description' => 'Exclui um contato pelo id. Quem é parte de processo ativo não pode ser excluído.'.$confirm, 'schema' => $obj(['id' => $s()], ['id'])],
             ...$this->charges->writeTools(),
+            ...$this->signatures->writeTools(),
         ];
     }
 
@@ -178,6 +181,9 @@ class OfficeWrites
     {
         if (OfficeCharges::handlesWrite($name)) {
             return $this->charges->prepare($name, $in);
+        }
+        if (OfficeSignatures::handlesWrite($name)) {
+            return $this->signatures->prepare($name, $in);
         }
         try {
             return match ($name) {
@@ -215,6 +221,9 @@ class OfficeWrites
     {
         if (OfficeCharges::handlesWrite($name)) {
             return $this->charges->apply($name, $input);
+        }
+        if (OfficeSignatures::handlesWrite($name)) {
+            return $this->signatures->apply($name, $input);
         }
         try {
             return match ($name) {

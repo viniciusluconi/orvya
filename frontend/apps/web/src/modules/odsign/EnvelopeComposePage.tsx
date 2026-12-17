@@ -21,7 +21,6 @@ import {
   Select,
   PageLoading,
   Spinner,
-  Switch,
   TextInput,
   Textarea,
   useDraftGuard,
@@ -418,7 +417,6 @@ export default function EnvelopeComposePage() {
   const [message, setMessage] = useState('');
   const [contact, setContact] = useState<AcOption | null>(null);
   const [matter, setMatter] = useState<AcOption | null>(null);
-  const [autoArchive, setAutoArchive] = useState<boolean | null>(null);
   const [fields, setFields] = useState<FieldDraft[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState<'send' | 'draft' | null>(null);
@@ -551,10 +549,6 @@ export default function EnvelopeComposePage() {
   useEffect(() => {
     if (!subjectTouched) setSubject(docs[0] ? `Assine: ${docs[0].name}`.slice(0, 100) : '');
   }, [docs, subjectTouched]);
-
-  useEffect(() => {
-    if (autoArchive === null && connection.data) setAutoArchive(connection.data.autoArchive);
-  }, [connection.data, autoArchive]);
 
   if (connection.isLoading || prefill.loading) return <PageLoading />;
   if (connection.isError) return <ErrorCard error={connection.error} onRetry={() => connection.refetch()} />;
@@ -740,7 +734,6 @@ export default function EnvelopeComposePage() {
       fields: fields.map(({ key: _key, ...f }) => f),
       contactId: contact?.id ?? null,
       matterId: matter?.id ?? null,
-      autoArchive,
     };
     const form = new FormData();
     form.append('payload', JSON.stringify(payload));
@@ -1031,16 +1024,6 @@ export default function EnvelopeComposePage() {
                 placeholder="Buscar processo"
               />
             </Field>
-          </div>
-          <div className="mt-4">
-            <Switch
-              checked={autoArchive ?? true}
-              onChange={(v) => {
-                touch();
-                setAutoArchive(v);
-              }}
-              label="Ao concluir, guardar o documento assinado no contato ou no processo"
-            />
           </div>
         </FormSection>
 

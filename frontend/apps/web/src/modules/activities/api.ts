@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type { OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
 import type { ActivityStatus, ActivityType } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { combineDateTime, date, splitDateTime, time } from '@/lib/format';
@@ -81,6 +82,8 @@ export interface ActivityDetail extends Activity {
     | (NonNullable<Activity['matter']> & { parties: { contactName: string; roleName: string | null }[] })
     | null;
   attachments: ActivityAttachment[];
+  /** Documentos do Orvya anexados sem novo envio (só os que quem pede vê). */
+  documents?: OrvyaDocumentRef[];
   breadcrumbs: { id: string; title: string; type: string }[];
   permissions: Perms;
   seriesId: string | null;

@@ -109,7 +109,7 @@ export interface FileProposal {
   type: 'FILE';
   title: string;
   /** De onde saiu: a peça no timbrado (PIECE) ou um modelo do escritório (TEMPLATE). */
-  source: { kind?: 'PIECE' | 'TEMPLATE' | 'CHARGES'; letterhead?: string | null; template?: string | null };
+  source: { kind?: 'PIECE' | 'TEMPLATE' | 'CHARGES' | 'SIGNATURES'; letterhead?: string | null; template?: string | null };
   matterId: string | null;
   matterTitle: string | null;
   contactId: string | null;

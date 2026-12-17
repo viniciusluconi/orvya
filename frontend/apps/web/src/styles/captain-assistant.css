@@ -1147,3 +1147,37 @@ div.captain-breeze-scope {
 :root.dark .captain-bar-avatar .captain-bar-avatar-spark {
   color: var(--identity-captain-400);
 }
+
+/* Selo maior (17/12/2026, segundo ajuste do dono): círculo de 34 px, com ~3 px de folga das bordas da barra compacta,
+   marca de 20 px e o brilho preenchido (duas estrelas) saindo um pouco para fora da barra, por cima, com contorno branco. */
+.captain-bar-lead {
+  width: 36px;
+  height: 36px;
+  overflow: visible;
+}
+.captain-bar-avatar {
+  width: 34px;
+  height: 34px;
+}
+.captain-bar-avatar .captain-bar-avatar-spark {
+  top: -11px;
+  right: -9px;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  fill: var(--identity-captain-600);
+  filter: drop-shadow(0 0 1.5px var(--background)) drop-shadow(0 0 1px var(--background))
+    drop-shadow(0 1px 2px color-mix(in srgb, var(--foreground) 18%, transparent));
+}
+:root.dark .captain-bar-avatar .captain-bar-avatar-spark {
+  fill: var(--identity-captain-400);
+}
+.captain-bar.captain-breeze,
+.captain-bar-lead-mark {
+  overflow: visible;
+}
+
+/* Menos espaço à esquerda do selo (~4 px, como em cima e embaixo na barra compacta). */
+.captain-bar.captain-breeze {
+  padding-left: 3px;
+}

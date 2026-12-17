@@ -76,4 +76,9 @@ class Document extends Model
     {
         return $this->hasMany(OdsignEnvelope::class, 'signedDocumentId', 'id');
     }
+
+    public function activities(): HasMany
+    {
+        return $this->hasMany(ActivityDocument::class, 'documentId', 'id');
+    }
 }

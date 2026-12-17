@@ -372,6 +372,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
           <ActivityAttachments
             activityId={a.id}
             attachments={a.attachments ?? []}
+            documents={a.documents ?? []}
             canEdit={p.canEdit}
             onUpdated={refresh}
           />
