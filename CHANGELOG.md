@@ -1,5 +1,17 @@
 # Histórico de versões
 
+## [2.12.1] — 17/12/2026
+
+- Confirmação de humano do Cloudflare (Turnstile) na última etapa do cadastro
+- Telas de login, cadastro e senha no novo layout: coluna única, Google e Apple no topo, campos obrigatórios marcados
+- Editor de documentos com a faixa de opções no estilo do Word, exportar em PDF e tabelas sem linhas de grade
+
+## [2.12.0] — 17/12/2026
+
+- Editar documentos do Word (.docx) direto no visualizador, com o editor ONLYOFFICE: formatação, fontes, cores, tabelas e alterações controladas
+- A edição salva por cima do arquivo original em Documentos e nos anexos de atividades, lançamentos financeiros e despesas
+- Ajustes no visualizador de documentos, nas telas da assinatura digital e nas listagens
+
 ## [2.11.0] — 17/12/2026
 
 - Visualizador de PDF e DOCX em tela cheia nos documentos, documentos do tribunal, Assistente, anexos e cobranças, com páginas, zoom, imprimir e baixar

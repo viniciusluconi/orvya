@@ -11,7 +11,17 @@ export interface DocumentViewerSource {
    * blob: abriria em branco, barrado pela CSP herdada). Sem ele, o botão "Abrir em nova aba" não aparece.
    */
   tabUrl?: string;
+  /** Liga o botão Editar nos .docx: o arquivo que o editor (ONLYOFFICE) abre e grava por cima. */
+  edit?: DocEditTarget;
+  /** Depois de gravar a edição: a tela de origem atualiza a lista (tamanho, data). */
+  onSaved?: () => void;
 }
+
+/** Arquivo editável: documento (Documentos) ou anexo de atividade, de lançamento financeiro ou de despesa. */
+export type DocEditTarget =
+  | { type: 'document'; id: string }
+  | { type: 'activityAttachment'; id: string; attachmentId: string }
+  | { type: 'entryAttachment' | 'expenseAttachment'; id: string; index: number };
 
 export type Kind = 'pdf' | 'docx' | 'image' | 'other';
 
@@ -83,14 +93,25 @@ export function closeDocumentViewer() {
 
 /**
  * Abre no visualizador um arquivo servido pela API (caminho sem o /api/v1, como em `api.download`). `tab` liga o botão
- * "Abrir em nova aba" pelo mesmo endereço, para imprimir.
+ * "Abrir em nova aba" pelo mesmo endereço, para imprimir; `edit` liga o botão Editar nos .docx.
  */
-export function viewApiFile(path: string, options: { name: string; query?: Record<string, string>; tab?: boolean }) {
+export function viewApiFile(
+  path: string,
+  options: {
+    name: string;
+    query?: Record<string, string>;
+    tab?: boolean;
+    edit?: DocEditTarget;
+    onSaved?: () => void;
+  },
+) {
   const qs = options.query ? `?${new URLSearchParams(options.query)}` : '';
   openDocumentViewer({
     name: options.name,
     load: (signal) => api.file(path, options.query, options.name, signal),
     tabUrl: options.tab ? `/api/v1${path}${qs}` : undefined,
+    edit: options.edit,
+    onSaved: options.onSaved,
   });
 }
 

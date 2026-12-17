@@ -9,7 +9,7 @@ import { captureOrigin } from '@/lib/origin';
 import { siteUrl } from '@/lib/siteLinks';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { AppleSignInButton } from '@/components/AppleSignInButton';
-import { AccessCard, AccessHeading, AccessOr, AccessPage, AccessTrust } from './AccessFrame';
+import { AccessCard, AccessHeaderLink, AccessHeading, AccessOr, AccessPage } from './AccessFrame';
 import { forgetLastEmail, readLastLogin, rememberLastLogin } from './lastLogin';
 import { useAccessPreview } from './accessPreview';
 import { carriedEmail, freeTrial, safeNext, useAccessSettings } from './accessData';
@@ -95,11 +95,18 @@ export default function LoginPage() {
   ) : undefined;
 
   return (
-    <AccessPage aside={signupLink} showcase="login">
+    <AccessPage
+      showcase="login"
+      headerEnd={
+        settings.data?.signupEnabled ? (
+          <AccessHeaderLink to="/signup" onClick={() => preview?.go('signup-identity')}>
+            Criar conta
+          </AccessHeaderLink>
+        ) : undefined
+      }
+    >
       <AccessCard labelledBy="login-title">
-        <AccessHeading id="login-title" title="Entrar no Orvya">
-          {greeting()}! Que bom ter você de volta.
-        </AccessHeading>
+        <AccessHeading id="login-title" title="Entrar no Orvya" center />
         {params.get('expired') && (
           <Banner tone="warning">Sua sessão terminou. Entre de novo para continuar de onde parou.</Banner>
         )}
@@ -107,6 +114,37 @@ export default function LoginPage() {
           <Banner tone="success">Cadastro confirmado. Agora é só entrar.</Banner>
         )}
         <GoogleErrorBanner />
+        {(settings.data?.googleLoginEnabled || settings.data?.appleLoginEnabled) && (
+          <>
+            {/* Google e Apple lado a lado antes do e-mail, como no login do Cloudflare (17/12/2026). */}
+            <div className="access-social">
+              {settings.data?.googleLoginEnabled && (
+                <LastUsed when={last?.method === 'google'}>
+                  <GoogleButton
+                    tile
+                    label="Entrar com o Google"
+                    next={params.get('next') || '/app'}
+                    remember={remember}
+                    onStart={() => rememberLastLogin('google')}
+                  />
+                </LastUsed>
+              )}
+              {settings.data?.appleLoginEnabled && (
+                <LastUsed when={last?.method === 'apple'}>
+                  <AppleSignInButton
+                    tile
+                    remember={remember}
+                    onSignedIn={(redirectTo) => {
+                      rememberLastLogin('apple');
+                      navigate(safeNext(params.get('next'), redirectTo), { replace: true });
+                    }}
+                  />
+                </LastUsed>
+              )}
+            </div>
+            <AccessOr />
+          </>
+        )}
         <form noValidate onSubmit={submit} aria-labelledby="login-title" className="flex flex-col gap-5">
           {asKnown ? (
             <div className="access-account">
@@ -132,7 +170,7 @@ export default function LoginPage() {
               </Button>
             </div>
           ) : (
-            <Field htmlFor="email" label="E-mail" error={problems.email}>
+            <Field htmlFor="email" label="E-mail" required error={problems.email}>
               <TextInput
                 ref={emailInput}
                 id="email"
@@ -148,21 +186,7 @@ export default function LoginPage() {
               />
             </Field>
           )}
-          <Field
-            htmlFor="password"
-            label="Senha"
-            error={problems.password}
-            labelExtra={
-              <Link
-                className="access-label-link"
-                to="/forgot-password"
-                state={{ email }}
-                onClick={() => preview?.go('forgot-email')}
-              >
-                Esqueceu a senha?
-              </Link>
-            }
-          >
+          <Field htmlFor="password" label="Senha" required error={problems.password}>
             <PasswordInput
               ref={passwordInput}
               id="password"
@@ -194,38 +218,15 @@ export default function LoginPage() {
             Entrar
           </Button>
         </form>
-        {(settings.data?.googleLoginEnabled || settings.data?.appleLoginEnabled) && (
-          <>
-            <AccessOr label="ou continuar com" />
-            {/* Google e Apple em quadrados só com o logo (17/12/2026; antes, botões largos e o do Google oficial). */}
-            <div className="access-social">
-              {settings.data?.googleLoginEnabled && (
-                <LastUsed when={last?.method === 'google'}>
-                  <GoogleButton
-                    tile
-                    label="Entrar com o Google"
-                    next={params.get('next') || '/app'}
-                    remember={remember}
-                    onStart={() => rememberLastLogin('google')}
-                  />
-                </LastUsed>
-              )}
-              {settings.data?.appleLoginEnabled && (
-                <LastUsed when={last?.method === 'apple'}>
-                  <AppleSignInButton
-                    tile
-                    remember={remember}
-                    onSignedIn={(redirectTo) => {
-                      rememberLastLogin('apple');
-                      navigate(safeNext(params.get('next'), redirectTo), { replace: true });
-                    }}
-                  />
-                </LastUsed>
-              )}
-            </div>
-          </>
-        )}
-        <AccessTrust />
+        {/* "Ainda não usa o Orvya?" e "Esqueceu a senha?" centralizados embaixo, como no Cloudflare. */}
+        <div className="access-links">
+          {signupLink && <p className="access-aside">{signupLink}</p>}
+          <p className="access-help">
+            <Link to="/forgot-password" state={{ email }} onClick={() => preview?.go('forgot-email')}>
+              Esqueceu a senha?
+            </Link>
+          </p>
+        </div>
         <p className="access-legal text-center">
           Ao acessar, você aceita os{' '}
           <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">
@@ -240,13 +241,6 @@ export default function LoginPage() {
       </AccessCard>
     </AccessPage>
   );
-}
-
-/** Saudação pela hora do aparelho, no título do login. */
-function greeting(hour = new Date().getHours()) {
-  if (hour >= 5 && hour < 12) return 'Bom dia';
-  if (hour >= 12 && hour < 18) return 'Boa tarde';
-  return 'Boa noite';
 }
 
 /** Selo "Usado da última vez" no canto do botão do jeito de entrar usado antes neste aparelho. */

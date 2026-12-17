@@ -1083,3 +1083,67 @@ div.captain-breeze-scope {
 .captain-breeze-pill-mark {
   color: color-mix(in srgb, var(--foreground) 88%, var(--background));
 }
+
+/* Barra compacta em repouso (17/12/2026, pedido do dono): 240 × 40 só com a marca do Assistente (24 px) e a frase; com o
+   ponteiro, o foco, um menu aberto ou durante o arraste, volta a 336 × 48 com as ferramentas da direita. */
+.captain-bar.captain-breeze {
+  transition:
+    box-shadow 0.2s ease,
+    width 0.2s ease,
+    height 0.2s ease;
+}
+.captain-bar.captain-breeze:not(:hover, :focus-within, [data-dragging]) {
+  width: 240px;
+  height: 40px;
+}
+.captain-bar:not(:hover, :focus-within, [data-dragging]) .captain-bar-tool {
+  width: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.captain-bar-tool {
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    width 0.2s ease,
+    opacity 0.15s ease;
+}
+.captain-bar-lead {
+  width: 34px;
+  height: 34px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .captain-bar.captain-breeze,
+  .captain-bar-tool {
+    transition: none;
+  }
+}
+
+/* Selo do Assistente na barra (17/12/2026, pedido do dono): círculo de 28 px com o degradê do Assistente, a marca em
+   branco e um brilho (sparkles) de 14 px no canto superior direito, no azul do Assistente. */
+.captain-bar-avatar {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--identity-captain-600), var(--identity-captain-glow));
+  color: #ffffff;
+}
+:root.dark .captain-bar-avatar {
+  background: linear-gradient(135deg, var(--identity-captain-400), var(--identity-captain-glow-dark));
+}
+.captain-bar-avatar .captain-bar-avatar-spark {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  width: 14px;
+  height: 14px;
+  color: var(--identity-captain-600);
+  filter: drop-shadow(0 0 1px var(--background)) drop-shadow(0 0 1px var(--background));
+}
+:root.dark .captain-bar-avatar .captain-bar-avatar-spark {
+  color: var(--identity-captain-400);
+}

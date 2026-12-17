@@ -7,6 +7,7 @@ import {
   Banner,
   BulkBar,
   Button,
+  Card,
   COLUMN_WIDTH,
   CopyButton,
   copyText,
@@ -16,11 +17,13 @@ import {
   PageHeader,
   RowMenu,
   PageLoading,
+  ProgressBar,
   Table,
   TabPanel,
   Tabs,
   useToast,
   type BadgeTone,
+  type Column,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
@@ -39,7 +42,6 @@ import {
   authMethod,
   CHANNEL_ICON,
   channel,
-  DOWNLOADS,
   formatPhone,
   SOURCE_LABEL,
   STATUS_LABEL,
@@ -79,107 +81,206 @@ function recipientStatus(r: EnvelopeRecipient): { text: string; tone: BadgeTone 
   }
 }
 
-/**
- * Destinatário com o contato vinculado e, na linha do contato do envelope (ou na primeira, sem ele entre os
- * destinatários), o processo vinculado e o documento assinado guardado no Orvya.
- */
-function RecipientRow({ r, e, links }: { r: EnvelopeRecipient; e: EnvelopeDetail; links: boolean }) {
-  const status = recipientStatus(r);
-  const method = authMethod(r.authMethod);
+/** Como recebe: o WhatsApp/SMS com o telefone ou o e-mail, com o canal embaixo. */
+function DeliveryCell({ r }: { r: EnvelopeRecipient }) {
   const via = channel(r.channel);
-  return (
-    <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start">
-      <Avatar name={r.name} decorative />
-      <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="text-base">{r.name}</span>
-          {e.signingOrder && <Badge tone="neutral">Ordem {r.routingOrder}</Badge>}
-          {r.current && <Badge tone="primary">Atual</Badge>}
-          {r.type !== 'signer' && <span className="text-muted-foreground">{r.typeLabel}</span>}
+  if (r.phone && r.channel !== 'email')
+    return (
+      <span className="flex min-w-0 flex-col">
+        <span className="flex items-center gap-1.5 whitespace-nowrap tabular-nums">
+          <Icon name={r.channel ? CHANNEL_ICON[r.channel] : 'sms'} size="xs" aria-hidden />
+          {formatPhone(r.phone)}
         </span>
-        {r.phone && r.channel !== 'email' ? (
-          <span className="flex items-center gap-1.5">
-            <Icon name={r.channel ? CHANNEL_ICON[r.channel] : 'sms'} size="xs" aria-hidden />
-            {formatPhone(r.phone)}
-            <span className="text-xs text-muted-foreground">{via?.label}</span>
-          </span>
-        ) : r.email ? (
-          <span className="flex min-w-0 items-center gap-1.5">
-            <Icon name="envelope" size="xs" aria-hidden />
-            <span className="min-w-0 [overflow-wrap:anywhere]">{r.email}</span>
-          </span>
-        ) : null}
-        {r.authMethod && (
-          <span className="flex flex-wrap items-center gap-1.5">
-            <Icon
-              name={r.authMethod ? AUTH_METHOD_ICON[r.authMethod] : 'shield-check'}
-              size="xs"
-              aria-hidden
-            />
-            {r.authLabel ?? method?.label}
-            {r.authMethod &&
-              r.phone &&
-              r.channel === 'email' &&
-              (r.authMethod === 'sms' || r.authMethod === 'whatsapp') && (
-                <span className="text-muted-foreground">· {formatPhone(r.phone)}</span>
+        {via?.label && <span className="text-xs text-muted-foreground">{via.label}</span>}
+      </span>
+    );
+  if (r.email)
+    return (
+      <span className="flex min-w-0 flex-col">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Icon name="envelope" size="xs" aria-hidden />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{r.email}</span>
+        </span>
+        <span className="text-xs text-muted-foreground">E-mail</span>
+      </span>
+    );
+  return <span className="text-muted-foreground">—</span>;
+}
+
+/** Como se identifica: o método, os códigos para abrir e o CPF/CNPJ (informado ou a informar). */
+function IdentityCell({ r }: { r: EnvelopeRecipient }) {
+  const method = authMethod(r.authMethod);
+  const extras = [
+    r.hasAccessCode && 'Código de acesso para abrir',
+    r.smsAuth && 'Código por SMS para abrir',
+    r.whatsappAuth && 'Código pelo WhatsApp para abrir',
+    r.taxId && `CPF/CNPJ informado: ${r.taxId}`,
+    r.requireTaxId && !r.taxId && r.status !== 'signed' && 'Informa o CPF ou o CNPJ ao assinar',
+  ].filter(Boolean) as string[];
+  if (!r.authMethod && extras.length === 0) return <span className="text-muted-foreground">—</span>;
+  return (
+    <span className="flex min-w-0 flex-col">
+      {r.authMethod && (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Icon name={AUTH_METHOD_ICON[r.authMethod] ?? 'shield-check'} size="xs" aria-hidden />
+          {r.authLabel ?? method?.label}
+          {r.phone && r.channel === 'email' && (r.authMethod === 'sms' || r.authMethod === 'whatsapp') && (
+            <span className="text-muted-foreground tabular-nums">· {formatPhone(r.phone)}</span>
+          )}
+        </span>
+      )}
+      {extras.map((text) => (
+        <span key={text} className="text-xs text-muted-foreground">
+          {text}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Destinatários no padrão das listas do app: nome (com o contato no Orvya), como recebe, identificação e situação. */
+function RecipientsTable({ e }: { e: EnvelopeDetail }) {
+  const columns: Column<EnvelopeRecipient>[] = [];
+  if (e.signingOrder)
+    columns.push({
+      key: 'order',
+      header: 'Ordem',
+      width: 72,
+      render: (r) => <span className="tabular-nums">{r.routingOrder}</span>,
+    });
+  columns.push(
+    {
+      key: 'name',
+      header: 'Destinatário',
+      width: COLUMN_WIDTH.primary,
+      render: (r) => (
+        <span className="flex min-w-0 items-center gap-3">
+          <Avatar name={r.name} size="sm" decorative />
+          <span className="flex min-w-0 flex-col">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+              {r.contact ? (
+                <Link
+                  to={`/app/contacts/${r.contact.id}/data`}
+                  className="min-w-0 text-primary-text [overflow-wrap:anywhere] hover:underline"
+                >
+                  {r.name}
+                </Link>
+              ) : (
+                <span className="min-w-0 [overflow-wrap:anywhere]">{r.name}</span>
               )}
+              {r.current && <Badge tone="primary">Na vez</Badge>}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {[r.typeLabel, r.roleName].filter(Boolean).join(' · ')}
+            </span>
           </span>
-        )}
-        {(r.smsAuth || r.whatsappAuth || r.hasAccessCode) && (
-          <span className="text-xs text-muted-foreground">
-            {[
-              r.hasAccessCode && 'Código de acesso para abrir',
-              r.smsAuth && 'código por SMS para abrir',
-              r.whatsappAuth && 'código pelo WhatsApp para abrir',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-        )}
-        {r.taxId && <span className="text-xs text-muted-foreground">CPF/CNPJ informado: {r.taxId}</span>}
-        {r.requireTaxId && !r.taxId && r.status !== 'signed' && (
-          <span className="text-xs text-muted-foreground">Vai informar o CPF ou o CNPJ antes de assinar</span>
-        )}
-        {r.declineReason && <span className="text-destructive">Motivo da recusa: {r.declineReason}</span>}
-        {r.privateMessage && (
-          <span className="text-xs text-muted-foreground">Mensagem privada: {r.privateMessage}</span>
-        )}
-        {r.contact && (
-          <span className="flex items-center gap-1.5 text-xs">
-            <Icon name="user" size="xs" aria-hidden />
-            <Link to={`/app/contacts/${r.contact.id}/data`} className="text-primary-text hover:underline">
-              {r.contact.name}
-            </Link>
-          </span>
-        )}
-        {links && (e.matter || e.matterRestricted) && (
-          <span className="flex items-center gap-1.5 text-xs">
-            <Icon name="folder" size="xs" aria-hidden />
-            {e.matter ? (
-              <Link to={`/app/matters/${e.matter.id}`} className="text-primary-text hover:underline">
-                {e.matter.title}
-              </Link>
-            ) : (
-              <span className="text-muted-foreground">Processo restrito</span>
+        </span>
+      ),
+    },
+    {
+      key: 'delivery',
+      header: 'Envio',
+      width: 200,
+      hideBelow: 'md',
+      render: (r) => <DeliveryCell r={r} />,
+    },
+    { key: 'identity', header: 'Identificação', hideBelow: 'lg', render: (r) => <IdentityCell r={r} /> },
+    {
+      key: 'status',
+      header: 'Situação',
+      width: 200,
+      render: (r) => {
+        const status = recipientStatus(r);
+        return (
+          <span className="flex min-w-0 flex-col items-start gap-1">
+            <Badge tone={status.tone}>{status.text}</Badge>
+            {r.declineReason && (
+              <span className="text-xs text-destructive [overflow-wrap:anywhere]">
+                Motivo: {r.declineReason}
+              </span>
             )}
           </span>
-        )}
-        {links && e.signedDocument && (
-          <span className="flex items-center gap-1.5 text-xs">
-            <Icon name="file-alt" size="xs" aria-hidden />
-            <Link
-              to={`/app/documents/${e.signedDocument.id}/edit`}
-              className="text-primary-text hover:underline"
-            >
-              {e.signedDocument.description}
-            </Link>
-          </span>
-        )}
-      </div>
-      <span className="shrink-0">
-        <Badge tone={status.tone}>{status.text}</Badge>
-      </span>
+        );
+      },
+    },
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      <Table<EnvelopeRecipient>
+        caption="Destinatários do envelope"
+        rows={e.recipients}
+        rowKey={(r) => String(r.id ?? `${r.routingOrder}-${r.name}`)}
+        getRowLabel={(r) => r.name}
+        columns={columns}
+        empty={<EmptyState compact illustration="empty" title="Nenhum destinatário" />}
+      />
+      {e.recipients
+        .filter((r) => r.privateMessage)
+        .map((r) => (
+          <Banner
+            key={`msg-${r.id ?? r.name}`}
+            tone="gray"
+            icon={<Icon name="comment-alt" size="md" />}
+            title={`Mensagem privada para ${r.name}`}
+          >
+            <span className="whitespace-pre-line">{r.privateMessage}</span>
+          </Banner>
+        ))}
+    </div>
+  );
+}
+
+/** Linha clicável de um arquivo no cartão Documentos: abre no visualizador (ou baixa, no .zip). */
+function FileRow({
+  label,
+  detail,
+  fileName,
+  action,
+  onClick,
+}: {
+  label: string;
+  detail?: ReactNode;
+  fileName: string;
+  action: 'view' | 'download';
+  onClick: () => void;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        className="group flex w-full items-center gap-3 px-4 py-3 text-left outline-none hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      >
+        <span className="flex shrink-0">
+          <FileTypeIcon fileName={fileName} size="lg" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-sm font-medium text-foreground group-hover:text-primary-text">{label}</span>
+          {detail && <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{detail}</span>}
+        </span>
+        <Icon
+          name={action === 'view' ? 'eye' : 'download'}
+          size="sm"
+          className="shrink-0 text-muted-foreground group-hover:text-foreground"
+          aria-hidden
+        />
+        <span className="sr-only">{action === 'view' ? '(abre no visualizador)' : '(baixa o arquivo)'}</span>
+      </button>
     </li>
+  );
+}
+
+/** Rótulo em cima e o valor embaixo, à esquerda, com divisória: nomes de processo, documento e remetente são longos. */
+function StackedList({ items }: { items: [ReactNode, ReactNode][] }) {
+  return (
+    <dl className="m-0 flex flex-col divide-y divide-border">
+      {items.map(([label, value], i) => (
+        <div key={i} className="flex flex-col gap-0.5 px-4 py-2.5 text-sm">
+          <dt className="text-xs text-muted-foreground">{label}</dt>
+          <dd className="m-0 min-w-0 [overflow-wrap:anywhere]">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -447,10 +548,67 @@ export default function EnvelopeDetailPage() {
   const e = query.data;
   const head = headline(e);
   const main = actions.primary(e);
+  const completed = e.status === 'completed' && connected;
   const declined = e.recipients.find((r) => r.status === 'declined');
+  const signers = e.recipients.filter((r) => r.type !== 'cc').length;
+  const done = e.recipients.filter(
+    (r) => r.type !== 'cc' && (r.status === 'signed' || r.status === 'completed'),
+  ).length;
+  // Faltando 3 dias ou menos (ou o aviso configurado no envelope), o aviso do andamento fica amarelo.
+  const daysLeft = e.expiresAt ? (new Date(e.expiresAt).getTime() - Date.now()) / 86_400_000 : null;
+  const expiringSoon = daysLeft != null && daysLeft <= Math.max(3, e.expiration.warnDays ?? 0);
   const docName = e.documents[0]?.name ?? e.subject;
-  // Processo e documento assinado aparecem junto do contato vinculado ao envelope; sem ele entre os destinatários, no primeiro.
-  const linksAt = Math.max(0, e.contact ? e.recipients.findIndex((r) => r.contact?.id === e.contact?.id) : 0);
+  const baseName = docName.replace(/\.[a-z0-9]{1,5}$/i, '');
+  const downloadPackage = () =>
+    void toast
+      .promise(downloadEnvelopeFile(e.id, 'package', `${e.subject}-trilha-completa.zip`), {
+        loading: 'Baixando do ODSign…',
+        success: 'Trilha completa baixada.',
+      })
+      .catch(() => undefined);
+  const showCertificate = e.hasCertificate || !!e.proofs.package;
+  const links: [ReactNode, ReactNode][] = [];
+  if (e.matter || e.matterRestricted)
+    links.push([
+      'Processo',
+      e.matter ? (
+        <Link key="m" to={`/app/matters/${e.matter.id}`} className="text-primary-text hover:underline">
+          {e.matter.title}
+        </Link>
+      ) : (
+        <span key="m" className="text-muted-foreground">
+          Processo restrito
+        </span>
+      ),
+    ]);
+  if (e.contact)
+    links.push([
+      'Contato',
+      <Link key="c" to={`/app/contacts/${e.contact.id}/data`} className="text-primary-text hover:underline">
+        {e.contact.name}
+      </Link>,
+    ]);
+  if (e.signedDocument)
+    links.push([
+      'No Orvya',
+      <Link
+        key="d"
+        to={`/app/documents/${e.signedDocument.id}/edit`}
+        className="text-primary-text [overflow-wrap:anywhere] hover:underline"
+      >
+        {e.signedDocument.description}
+      </Link>,
+    ]);
+  const summary: [ReactNode, ReactNode][] = [
+    [
+      'Origem',
+      e.origin === 'ORVYA' ? `Orvya${e.createdBy?.name ? ` · ${e.createdBy.name}` : ''}` : 'Conta ODSign',
+    ],
+    ['Enviado em', e.sentAt ? dateTime(e.sentAt) : '—'],
+  ];
+  if (e.completedAt) summary.push(['Concluído em', dateTime(e.completedAt)]);
+  if (inProgress(e.status) && e.expiresAt) summary.push(['Expira em', dateTime(e.expiresAt)]);
+  if (signers > 0) summary.push(['Assinaturas', `${done} de ${signers}`]);
 
   return (
     <>
@@ -492,7 +650,11 @@ export default function EnvelopeDetailPage() {
         actions={
           <>
             {main && (
-              <Button variant="outline" icon={<Icon name={main.icon} />} onClick={main.run}>
+              <Button
+                variant={completed ? 'default' : 'outline'}
+                icon={<Icon name={main.icon} />}
+                onClick={main.run}
+              >
                 {main.label}
               </Button>
             )}
@@ -523,8 +685,49 @@ export default function EnvelopeDetailPage() {
             {e.lastSyncedAt ? ` Sincronizado em ${dateTime(e.lastSyncedAt)}.` : ''}
           </Banner>
         )}
+        {inProgress(e.status) && (
+          <Banner
+            tone={expiringSoon ? 'warning' : 'info'}
+            icon={expiringSoon ? undefined : <Icon name="clock" size="md" className="text-primary-text" />}
+            title={e.waitingFor ? waitingText(e) : 'Aguardando os destinatários'}
+          >
+            <div className="flex w-full flex-col gap-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <span>
+                  {plural(done, 'assinatura concluída', 'assinaturas concluídas')} de {signers}
+                  {expiringSoon && e.expiresAt ? ` · expira em ${dateTime(e.expiresAt)}` : ''}
+                </span>
+                <span className="text-muted-foreground tabular-nums">{e.progress}%</span>
+              </div>
+              <ProgressBar
+                value={e.progress}
+                label="Andamento das assinaturas"
+                tone={expiringSoon ? 'warning' : 'primary'}
+                className="w-full flex-none bg-(--alert-border)"
+              />
+            </div>
+          </Banner>
+        )}
+        {e.status === 'completed' && (
+          <Banner tone="success" title="Assinado por todos">
+            {e.completedAt
+              ? `Concluído em ${dateTime(e.completedAt)}.`
+              : 'Todos os destinatários concluíram.'}
+            {connected
+              ? ' O documento assinado e as provas estão em Documentos.'
+              : ' Reconecte a conta ODSign para abrir os documentos.'}
+          </Banner>
+        )}
+        {e.status === 'expired' && (
+          <Banner tone="warning" title="Envelope expirado">
+            {e.expiresAt
+              ? `Venceu em ${dateTime(e.expiresAt)} sem todas as assinaturas.`
+              : 'Venceu sem todas as assinaturas.'}{' '}
+            Para enviar de novo, use Copiar.
+          </Banner>
+        )}
         {e.status === 'voided' && (
-          <Banner tone="gray" title="Envelope anulado">
+          <Banner tone="warning" title="Envelope anulado">
             {e.voidReason ?? 'Os links de assinatura deixaram de funcionar.'} Para enviar de novo, use Copiar
             {actions.canDelete(e) ? '; para tirar da lista, Excluir em Mais ações.' : '.'}
           </Banner>
@@ -557,13 +760,7 @@ export default function EnvelopeDetailPage() {
             Ainda não saiu para ninguém. Use Enviar para mandá-lo aos destinatários.
           </Banner>
         )}
-        {inProgress(e.status) && e.waitingFor && (
-          <p className="m-0 text-sm text-muted-foreground">
-            {waitingText(e)} · {e.progress}% concluído
-          </p>
-        )}
-
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="flex min-w-0 flex-col gap-4">
             <Tabs<Tab>
               idPrefix="odsign-envelope"
@@ -581,13 +778,7 @@ export default function EnvelopeDetailPage() {
               ]}
             />
             <TabPanel idPrefix="odsign-envelope" value={tab}>
-              {tab === 'destinatarios' && (
-                <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
-                  {e.recipients.map((r, i) => (
-                    <RecipientRow key={r.id ?? i} r={r} e={e} links={i === linksAt} />
-                  ))}
-                </ul>
-              )}
+              {tab === 'destinatarios' && <RecipientsTable e={e} />}
               {tab === 'detalhes' && <DetailsTab e={e} />}
               {tab === 'historico' &&
                 (connected ? (
@@ -603,64 +794,80 @@ export default function EnvelopeDetailPage() {
             </TabPanel>
           </div>
 
-          <aside className="flex flex-col gap-6" aria-label="Documentos">
-            <section aria-label="Documentos" className="flex flex-col gap-3">
-              <h2 className="m-0 text-lg">Documentos</h2>
-              {e.status === 'completed' && connected ? (
-                <ul className="m-0 flex list-none flex-col divide-y divide-border rounded-lg border border-border p-0">
-                  {DOWNLOADS.filter(
-                    (d) => d.kind !== 'certificate' || e.hasCertificate || e.proofs.package,
-                  ).map((d) => (
-                    <li key={d.kind} className="flex gap-3 p-3">
-                      <Icon name="download" size="md" className="mt-0.5 text-muted-foreground" aria-hidden />
-                      <span className="flex min-w-0 flex-col gap-0.5 text-sm">
-                        <Button
-                          variant="link"
-                          size="inline"
-                          className="self-start"
-                          onClick={() =>
-                            void toast
-                              .promise(downloadEnvelopeFile(e.id, d.kind, `${e.subject}${d.suffix}`), {
-                                loading: 'Baixando do ODSign…',
-                                success: `${d.label} baixado.`,
-                              })
-                              .catch(() => undefined)
-                          }
-                        >
-                          {d.label}
-                        </Button>
-                        {(d.kind === 'signed' || d.kind === 'original') && (
-                          <span className="flex min-w-0 items-center gap-1 text-xs [overflow-wrap:anywhere]">
-                            <FileTypeIcon fileName={docName} size="xs" />
-                            {docName}
-                          </span>
-                        )}
-                        {d.hint && <span className="text-xs text-muted-foreground">{d.hint}</span>}
-                      </span>
-                    </li>
-                  ))}
+          <aside className="flex min-w-0 flex-col gap-4" aria-label="Documentos e resumo do envelope">
+            <Card title="Documentos" icon={<Icon name="file-alt" />} flush>
+              {completed ? (
+                <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
+                  <FileRow
+                    label="Documento assinado"
+                    detail={baseName}
+                    fileName={docName}
+                    action="view"
+                    onClick={() => actions.view(e, 'signed')}
+                  />
+                  <FileRow
+                    label="Documento original"
+                    detail={baseName}
+                    fileName={docName}
+                    action="view"
+                    onClick={() => actions.view(e, 'original')}
+                  />
+                  {showCertificate && (
+                    <FileRow
+                      label="Relatório"
+                      detail="Provas de integridade"
+                      fileName="relatorio.pdf"
+                      action="view"
+                      onClick={() => actions.view(e, 'certificate')}
+                    />
+                  )}
+                  <FileRow
+                    label="Trilha completa (.zip)"
+                    detail="Assinado, original, comprovante e carimbo do tempo"
+                    fileName="trilha.zip"
+                    action="download"
+                    onClick={downloadPackage}
+                  />
                 </ul>
               ) : (
-                <div className="flex flex-col gap-2 rounded-lg border border-border p-3 text-sm">
-                  {e.documents.map((d, i) => (
-                    <span key={d.id ?? i} className="flex items-center gap-2">
-                      <FileTypeIcon fileName={d.name} size="sm" />
-                      <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {[d.pages ? `${d.pages} pág.` : null, d.size ? bytes(d.size) : null]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    </span>
-                  ))}
-                  <span className="text-xs text-muted-foreground">
+                <>
+                  <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
+                    {e.documents.map((d, i) => (
+                      <li key={d.id ?? i} className="flex items-center gap-3 px-4 py-3">
+                        <span className="flex shrink-0">
+                          <FileTypeIcon fileName={d.name} size="lg" />
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="text-sm font-medium [overflow-wrap:anywhere]">
+                            {d.name.replace(/\.[a-z0-9]{1,5}$/i, '')}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {[d.pages ? `${d.pages} pág.` : null, d.size ? bytes(d.size) : null]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="m-0 border-t border-border px-4 py-3 text-xs text-muted-foreground">
                     {['declined', 'voided', 'expired'].includes(e.status)
                       ? 'Este envelope não terá documento assinado.'
-                      : 'O documento assinado fica disponível quando todos concluírem.'}
-                  </span>
-                </div>
+                      : e.status === 'completed'
+                        ? 'Reconecte a conta ODSign para abrir os documentos.'
+                        : 'O documento assinado fica disponível aqui quando todos concluírem.'}
+                  </p>
+                </>
               )}
-            </section>
+            </Card>
+            {links.length > 0 && (
+              <Card title="Vínculos" icon={<Icon name="link" />} flush>
+                <StackedList items={links} />
+              </Card>
+            )}
+            <Card title="Resumo" icon={<Icon name="info-circle" />} flush>
+              <StackedList items={summary} />
+            </Card>
           </aside>
         </div>
       </div>

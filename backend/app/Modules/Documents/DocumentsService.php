@@ -456,6 +456,33 @@ class DocumentsService
         return $this->decorate([$before], true)[0];
     }
 
+    /**
+     * Arquivo que o editor de .docx (DocEditor) abre: chave atual no armazenamento, nome e se quem pede pode gravar.
+     *
+     * @return array{key: string, name: string, canEdit: bool}
+     */
+    public function editorFile(string $id): array
+    {
+        $document = $this->find($id);
+        if ($document->kind === 'LINK' || ! Js::truthy($document->storageKey)) {
+            throw Errors::notFound('Arquivo não encontrado.');
+        }
+
+        return [
+            'key' => (string) $document->storageKey,
+            'name' => (string) ($document->fileName ?: $document->description),
+            'canEdit' => $this->canEdit($document) && ! self::isSignedCopy($document),
+        ];
+    }
+
+    /** Grava por cima do documento o .docx salvo no editor, pelo mesmo caminho do "Substituir arquivo". */
+    public function replaceFromEditor(string $id, string $bytes): void
+    {
+        $document = $this->find($id);
+        $name = (string) ($document->fileName ?: self::fileBase($document->description).'.docx');
+        $this->replaceFile($id, new UploadFile($bytes, $name, Http::DOCX, strlen($bytes)), []);
+    }
+
     public function update(string $id, array $input): array
     {
         $document = $this->find($id);

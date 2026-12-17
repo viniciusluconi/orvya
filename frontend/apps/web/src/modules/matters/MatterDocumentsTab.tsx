@@ -55,7 +55,7 @@ export function MatterDocumentsTab({
   const rows = list.data?.items ?? [];
   // PDF, Word e imagens abrem no visualizador em tela cheia (17/12/2026); links, na hora; os demais arquivos são baixados.
   const open = (d: DocumentItem) => {
-    if (viewDocument(d)) return;
+    if (viewDocument(d, () => void qc.invalidateQueries({ queryKey: ['documents'] }))) return;
     if (d.kind === 'LINK' && d.url) return void openDocument(d).catch((e) => toast.error(errorMessage(e)));
     void toast
       .promise(openDocument(d), { loading: 'Baixando documento…', success: 'Documento baixado.' })

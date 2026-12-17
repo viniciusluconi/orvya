@@ -7,12 +7,14 @@ import { Check, ChevronRight } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { api } from '@/lib/api';
 import { siteUrl } from '@/lib/siteLinks';
-import { AccessShowcase, type AccessShowcaseKind } from './AccessShowcase';
+import type { AccessShowcaseKind } from './AccessShowcase';
 import './access.css';
 
 /**
- * Página de acesso no modelo minimalista dos SaaS de referência (Vercel, Linear, Clerk, Stripe): fundo liso, a marca
- * pequena no topo à esquerda, uma coluna estreita centralizada sem cartão e um rodapé discreto com os links legais.
+ * Página de acesso no modelo do login do Cloudflare (17/12/2026, pedido do dono): fundo cinza bem claro, a marca pequena
+ * no topo à esquerda e, à direita, o atalho para criar a conta ou entrar (`headerEnd`, com `AccessHeaderLink`); uma
+ * coluna estreita centralizada sem cartão e um rodapé discreto com os links legais. O painel do produto à direita
+ * (`showcase`) saiu do layout; a propriedade fica aceita para não mexer nas telas.
  * `aside` é a frase logo abaixo do formulário ("Ainda não usa o Orvya? Teste grátis"). `brand` diz para onde a marca
  * leva: o login (telas públicas), o app (configuração inicial) ou lugar nenhum; sem ele, o site.
  */
@@ -34,7 +36,7 @@ export function AccessPage({
   showcase?: AccessShowcaseKind;
 }) {
   return (
-    <div className="access-page" data-showcase={showcase ? '' : undefined}>
+    <div className="access-page" data-variant={showcase ?? undefined}>
       <div className="access-shell">
         <a className="skip-link" href="#conteudo">
           Pular para o conteúdo
@@ -48,7 +50,6 @@ export function AccessPage({
         </main>
         <AccessFooter />
       </div>
-      {showcase && <AccessShowcase kind={showcase} />}
     </div>
   );
 }
@@ -62,6 +63,15 @@ export function AccessHeader({ brand, end }: { brand: AccessBrandTarget; end?: R
       <AccessBrand to={brand} />
       {end && <div className="access-header-end">{end}</div>}
     </header>
+  );
+}
+
+/** Atalho no canto direito do topo ("Criar conta" no login, "Entrar" no cadastro), em botão de contorno fino. */
+export function AccessHeaderLink({ to, children, onClick }: { to: string; children: ReactNode; onClick?: () => void }) {
+  return (
+    <Link className="access-header-link" to={to} onClick={onClick}>
+      {children}
+    </Link>
   );
 }
 
@@ -283,9 +293,13 @@ export function AccessActions({
   );
 }
 
-/** Separador antes do Google e da Apple: "ou" ou, sobre a fileira de quadrados, "ou continuar com" (17/12/2026). */
+/** Separador entre o Google/Apple e o e-mail: uma linha com "ou" no meio; sem texto, só a linha (cadastro). */
 export function AccessOr({ label = 'ou' }: { label?: string }) {
-  return <p className="access-or">{label}</p>;
+  return (
+    <p className="access-or" data-empty={label ? undefined : ''} role={label ? undefined : 'separator'}>
+      {label}
+    </p>
+  );
 }
 
 /** Respostas de um clique: escolher uma já leva à etapa seguinte. */

@@ -13,6 +13,7 @@ use App\Core\Services\AppleIdService;
 use App\Core\Services\GoogleOidcService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
+use App\Core\Services\TurnstileService;
 use App\Modules\Plans\CommercialOffer;
 use Illuminate\Support\Facades\Redis;
 use Throwable;
@@ -72,6 +73,8 @@ class HealthController extends Controller
             'googleLoginEnabled' => $this->google->enabled(),
             'appleLoginEnabled' => app(AppleIdService::class)->webClientId() !== null,
             'support' => $this->settings->get('support.links', []) ?: new \stdClass,
+            // Confirmação de humano do Cloudflare no cadastro; null quando desligada.
+            'turnstileSiteKey' => app(TurnstileService::class)->siteKey(),
         ];
     }
 

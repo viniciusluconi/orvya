@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Button, Icon, IconButton, Modal, Spinner, useToast } from '@orvya/ui';
+import { Button, Icon, IconButton, Logo, Modal, Spinner, useToast } from '@orvya/ui';
+import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { errorMessage } from '@/lib/api';
 import { DocxDocument } from './DocxDocument';
+import { DocxEditor, docEditorEnabled, finishDocEditing } from './DocxEditor';
 import { PdfDocument } from './PdfDocument';
 import { printPdf } from './pdf';
+import './document-viewer.css';
 import {
   closeDocumentViewer,
   getCurrentDocument,
@@ -29,8 +32,23 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
   const [unreadable, setUnreadable] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [printing, setPrinting] = useState(false);
+  // Edição do .docx (ONLYOFFICE): o botão só aparece com o editor ligado no servidor e um alvo editável.
+  const [editable, setEditable] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editKey, setEditKey] = useState<string | null>(null);
+  const [finishing, setFinishing] = useState(false);
+  // Com o editor pronto, Concluir edição, Baixar e Fechar vão para a linha das abas dele, no desenho do Office.
+  const [editorReady, setEditorReady] = useState(false);
   const toast = useToast();
-  const { load, name: fallbackName } = source;
+  const { load, name: fallbackName, edit, onSaved } = source;
+
+  useEffect(() => {
+    let active = true;
+    if (edit) void docEditorEnabled().then((on) => active && setEditable(on));
+    return () => {
+      active = false;
+    };
+  }, [edit]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -50,6 +68,41 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
   }, [load, fallbackName, attempt]);
 
   const name = loaded?.name ?? source.name;
+  const canEdit = editable && !!edit && loaded?.kind === 'docx' && !unreadable;
+
+  /** Concluir edição: salva agora, espera a gravação e volta para a prévia do arquivo novo. */
+  const finishEditing = async () => {
+    if (finishing) return;
+    setFinishing(true);
+    try {
+      const { saved } = editKey ? await finishDocEditing(editKey) : { saved: true };
+      if (!saved) {
+        toast.error('As alterações ainda estão sendo salvas.', {
+          description: 'Elas ficam gravadas em alguns segundos. Abra o arquivo de novo para ver a versão final.',
+        });
+      }
+      setEditing(false);
+      setEditorReady(false);
+      setEditKey(null);
+      setAttempt((n) => n + 1);
+      onSaved?.();
+    } catch (e) {
+      toast.error('Não foi possível concluir a edição.', { description: errorMessage(e) });
+    } finally {
+      setFinishing(false);
+    }
+  };
+
+  /** Fechar no meio da edição também salva (o ONLYOFFICE grava sozinho ao fechar; aqui só se adianta). */
+  const close = () => {
+    if (editing && editKey) {
+      void finishDocEditing(editKey).then(
+        () => onSaved?.(),
+        () => undefined,
+      );
+    }
+    onClose();
+  };
   const download = () => loaded && saveBlob(loaded.blob, loaded.name);
   const print = async () => {
     if (!loaded || printing) return;
@@ -72,14 +125,32 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
     <Modal
       open
       placement="screen"
-      onClose={onClose}
-      title={name}
+      onClose={close}
+      title={<ViewerTitle name={name} />}
+      className={editing && editorReady ? 'document-viewer-editing' : undefined}
       smallTitle
       dividers
       unpadded
       headerActions={
+        editing && editorReady ? null : (
         <>
-          {source.tabUrl && (
+          {canEdit &&
+            (editing ? (
+              <Button
+                variant="default"
+                size="sm"
+                icon={<Icon name="check" />}
+                loading={finishing}
+                onClick={() => void finishEditing()}
+              >
+                Concluir edição
+              </Button>
+            ) : (
+              <Button variant="secondary" size="sm" icon={<Icon name="edit" />} onClick={() => setEditing(true)}>
+                Editar
+              </Button>
+            ))}
+          {source.tabUrl && !editing && (
             <IconButton
               label="Abrir em nova aba (para imprimir)"
               onClick={() => window.open(source.tabUrl, '_blank', 'noopener')}
@@ -92,13 +163,14 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
               <Icon name="print" />
             </IconButton>
           )}
-          <IconButton label="Baixar" disabled={!loaded} onClick={download}>
+          <IconButton label="Baixar" disabled={!loaded || editing} onClick={download}>
             <Icon name="download" />
           </IconButton>
         </>
+        )
       }
     >
-      <div className="relative h-full min-h-0 bg-muted">
+      <div data-document-viewer className="relative h-full min-h-0 bg-muted">
         {error ? (
           <Message title="Não foi possível abrir o arquivo." detail={errorMessage(error)}>
             <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
@@ -122,13 +194,50 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
           </Message>
         ) : loaded.kind === 'pdf' ? (
           <PdfDocument blob={loaded.blob} label={name} onFailed={() => setUnreadable(true)} />
+        ) : loaded.kind === 'docx' && editing && edit ? (
+          <DocxEditor
+            target={edit}
+            onSession={setEditKey}
+            onReady={setEditorReady}
+            finishing={finishing}
+            onFinish={() => void finishEditing()}
+            onClose={close}
+          />
         ) : loaded.kind === 'docx' ? (
-          <DocxDocument blob={loaded.blob} label={name} onFailed={() => setUnreadable(true)} onEscape={onClose} />
+          <DocxDocument blob={loaded.blob} label={name} onFailed={() => setUnreadable(true)} onEscape={close} />
         ) : (
           <ImageDocument blob={loaded.blob} label={name} onFailed={() => setUnreadable(true)} />
         )}
       </div>
     </Modal>
+  );
+}
+
+/** Nome do arquivo sem a extensão ("Contrato.pdf" → "Contrato"); sem extensão, o nome inteiro. */
+function baseName(name: string): string {
+  return name.replace(/\.[a-z0-9]{1,5}$/i, '') || name;
+}
+
+/**
+ * Cabeçalho: logo do Orvya à esquerda e, no centro da tela, o ícone do tipo do arquivo (PDF, Word…) com o nome sem a
+ * extensão. O centro é absoluto (a superfície do modal é a referência), sem altura própria: fica na linha do logo e não
+ * passa por cima dos botões, com o nome cortado em reticências.
+ */
+function ViewerTitle({ name }: { name: string }) {
+  return (
+    <span className="flex min-w-0 items-center">
+      <span className="flex shrink-0" aria-hidden>
+        <Logo height={30} />
+      </span>
+      <span className="absolute left-1/2 flex max-w-[min(56vw,720px)] -translate-x-1/2 items-center gap-2">
+        <span className="flex shrink-0">
+          <FileTypeIcon fileName={name} size="md" />
+        </span>
+        <span className="min-w-0 truncate" title={name}>
+          {baseName(name)}
+        </span>
+      </span>
+    </span>
   );
 }
 

@@ -257,6 +257,34 @@
 .access-social-tile:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--identity-gray-light);
 }
+/* Google em branco, com o texto escuro e contorno fino, e Apple em preto, com o texto branco (17/12/2026, pedido do
+   dono; de tarde o Google foi laranja). */
+.access-social-tile--google {
+  background: #ffffff;
+  color: #171717;
+}
+.access-social-tile--google:hover:not(:disabled, [aria-disabled='true']) {
+  background: #f5f5f5;
+}
+.access-social-tile-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+.access-social-tile--apple {
+  border-color: #000000;
+  background: #000000;
+  color: #ffffff;
+}
+.access-social-tile--apple:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: #262626;
+  background: #262626;
+}
 .access-social-tile:focus-visible {
   outline: 1px solid var(--focus-outline);
   box-shadow: 0 0 0 3px var(--focus-ring);
@@ -1133,4 +1161,232 @@
 .access-status[data-ok] .access-status-dot {
   background: var(--success);
   box-shadow: 0 0 0 3px var(--success-soft);
+}
+
+/* ==========================================================================================================================
+   Modelo do login e do cadastro do Cloudflare (17/12/2026, pedido do dono), medido no próprio dash.cloudflare.com:
+   fundo #fafafa, coluna de 352 px (login) e 448 px (cadastro), título de 24/32 px (login, centralizado) e 30/36 px
+   (cadastro, à esquerda), controles de 40 px com cantos de 8 px e contorno de 1 px em sombra, rótulos de 14 px em 500,
+   "OU" em 12 px maiúsculo entre linhas e os links centralizados embaixo. Fica no fim do arquivo para prevalecer.
+   ========================================================================================================================== */
+:root:not(.dark) .access-page {
+  background: #fafafa;
+}
+.access-page {
+  letter-spacing: -0.01em;
+}
+.access-header {
+  align-items: center;
+  min-height: 5.75rem;
+  padding: 0.75rem 1rem 0 1.5rem;
+}
+.access-header-link {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 1px 2px rgb(0 0 0 / 0.05);
+}
+.access-header-link:hover {
+  background: var(--identity-gray-light);
+}
+.access-header-link:focus-visible {
+  outline: 1px solid var(--focus-outline);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.access-main {
+  place-items: start center;
+  padding: 1.75rem 1rem 4rem;
+}
+.access-column {
+  gap: 1.5rem;
+  max-width: 22rem;
+}
+.access-column[data-size='wide'] {
+  max-width: 28rem;
+}
+.access-card {
+  gap: 1.5rem;
+}
+.access-title {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.access-column[data-size='wide'] .access-title {
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+}
+
+/* Campos: 40 px, cantos de 8 px, fundo branco e contorno de 1 px em sombra; rótulo em 14 px, 500, no tom do texto. */
+.access-card [data-slot='field-label'] {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.access-card [data-slot='input']:not([data-slot='input-group'] *),
+.access-card [data-slot='input-group'] {
+  height: 40px;
+  border-color: transparent;
+  border-radius: 8px;
+  background: var(--background);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.access-page .access-card [data-slot='input']:not([data-slot='input-group'] *):focus,
+.access-page .access-card [data-slot='input-group']:focus-within {
+  box-shadow:
+    0 0 0 1px var(--primary-action),
+    0 0 0 3px var(--focus-ring);
+}
+.access-card [data-slot='input-group'] [data-slot='input'] {
+  height: 38px;
+}
+
+/* Botões: 40 px, cantos de 8 px, 14 px em 500 (no lugar das pílulas de 44 px). */
+.access-card
+  [data-slot='button']:not([data-size^='icon'], [data-size='inline'], [data-variant='ghost'], [data-variant='link']) {
+  height: 40px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.access-card [data-slot='button']:is([data-variant='outline'], [data-variant='secondary']) {
+  border: 0;
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 1px 2px rgb(0 0 0 / 0.05);
+}
+
+/* Google e Apple: lado a lado no login; empilhados e na largura toda no cadastro (`data-stack`). */
+.access-social {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.access-social[data-stack] {
+  flex-direction: column;
+}
+.access-social[data-stack] > *,
+.access-social[data-stack] > .contents > * {
+  flex: none;
+  width: 100%;
+}
+.access-social-tile {
+  height: 40px;
+  gap: 8px;
+  padding: 0 16px 0 14px;
+  border-width: 0;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 1px 2px rgb(0 0 0 / 0.05);
+}
+.access-social-tile--apple {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+.access-social-tile-badge {
+  width: 20px;
+  height: 20px;
+}
+
+/* "OU" entre linhas, em 12 px maiúsculo; sem texto, só a linha (cadastro). */
+.access-or {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.access-or::before,
+.access-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.access-or[data-empty] {
+  gap: 0;
+}
+
+/* Links embaixo, centralizados: "Ainda não usa o Orvya? Teste grátis" e "Esqueceu a senha?". */
+.access-links {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.access-aside {
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.access-aside a {
+  font-weight: 500;
+  text-decoration: none;
+}
+.access-aside a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.access-help {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+}
+.access-help a {
+  color: var(--primary-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.access-help a:hover {
+  color: var(--primary-text-hover);
+}
+
+/* Aviso legal em 14 px, no tom do texto, com os links em cinza sublinhados. */
+.access-legal {
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--foreground);
+}
+.access-legal a {
+  color: var(--muted-foreground);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.access-legal a:hover {
+  color: var(--foreground);
+}
+
+/* Confirmação de humano do Cloudflare (Turnstile) antes de criar a conta, como no cadastro do Cloudflare. */
+.access-human {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.access-human-label {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.access-turnstile {
+  min-height: 65px;
+}
+.access-human-error {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--destructive);
 }

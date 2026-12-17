@@ -68,9 +68,12 @@ function matterField(draft: Record<string, string>, set: (patch: Record<string, 
   );
 }
 
-/** Vínculo abaixo do assunto: o ícone fica na primeira linha quando o nome quebra (no celular, por exemplo). */
+/**
+ * Vínculo abaixo do assunto, em 12 px: o ícone fica numa caixa da altura da linha (16 px), centrado no texto, e continua
+ * na primeira linha quando o nome quebra (no celular, por exemplo).
+ */
 const LINK_ITEM = 'inline-flex min-w-0 items-start gap-1';
-const LINK_ICON = 'mt-0.5 shrink-0';
+const LINK_ICON = 'flex h-4 shrink-0 items-center [&_svg]:size-3';
 
 /**
  * Assunto, destinatários e os vínculos do Orvya. O contato vinculado só aparece quando não é um dos destinatários (o
@@ -91,10 +94,12 @@ function EnvelopeName({ e }: { e: EnvelopeItem }) {
       </Link>
       <Sub>{e.recipientsText ? `Para: ${e.recipientsText}` : 'Sem destinatários'}</Sub>
       {(contact || e.matter || e.deletedBy?.name) && (
-        <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+        <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs leading-4 text-muted-foreground">
           {contact && (
             <span className={LINK_ITEM}>
-              <Icon name="user" size="xs" aria-hidden className={LINK_ICON} />
+              <span aria-hidden className={LINK_ICON}>
+                <Icon name="user" size="xs" />
+              </span>
               <span>
                 <span className="sr-only">Contato: </span>
                 {contact.name}
@@ -103,7 +108,9 @@ function EnvelopeName({ e }: { e: EnvelopeItem }) {
           )}
           {e.matter && (
             <span className={LINK_ITEM}>
-              <Icon name="folder" size="xs" aria-hidden className={LINK_ICON} />
+              <span aria-hidden className={LINK_ICON}>
+                <Icon name="folder" size="xs" />
+              </span>
               <span>
                 <span className="sr-only">Processo: </span>
                 {e.matter.title}
@@ -112,7 +119,9 @@ function EnvelopeName({ e }: { e: EnvelopeItem }) {
           )}
           {e.deletedBy?.name && (
             <span className={LINK_ITEM}>
-              <Icon name="trash-alt" size="xs" aria-hidden className={LINK_ICON} />
+              <span aria-hidden className={LINK_ICON}>
+                <Icon name="trash-alt" size="xs" />
+              </span>
               <span>{`Excluído por ${e.deletedBy.name}`}</span>
             </span>
           )}
@@ -413,7 +422,9 @@ export default function EnvelopesPage() {
               key: 'status',
               header: 'Estado',
               sortable: true,
-              width: COLUMN_WIDTH.status,
+              // Mais larga que o selo padrão: embaixo vem "Aguardando" com o nome de quem está na vez, que cabe numa
+              // linha nos nomes de até ~4 palavras (nomes maiores quebram).
+              width: 296,
               render: (e) => <StatusCell e={e} />,
             },
             // Nos excluídos, a data (e a ordem) é a da exclusão.

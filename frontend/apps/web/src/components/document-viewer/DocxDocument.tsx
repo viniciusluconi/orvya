@@ -63,6 +63,70 @@ function addFontFallbacks(doc: Document, root: HTMLElement) {
 }
 
 /**
+ * Faixas do timbrado (imagem com a largura da página no cabeçalho ou no rodapé): no Word ficam presas à borda da folha;
+ * o docx-preview as põe no fluxo do rodapé (dentro de uma âncora com posição própria), e sobrava papel em branco
+ * embaixo. Passam a ser filhas da própria página, presas à borda de cima (cabeçalho) ou de baixo (rodapé), e marcadas
+ * para irem junto nas páginas que a paginação cria.
+ */
+function pinPageBands(section: HTMLElement) {
+  const width = section.getBoundingClientRect().width;
+  if (getComputedStyle(section).position === 'static') section.style.position = 'relative';
+  for (const [part, edge] of [
+    ['header', 'top'],
+    ['footer', 'bottom'],
+  ] as const) {
+    for (const img of section.querySelectorAll<HTMLElement>(`:scope > ${part} img, :scope > ${part} svg`)) {
+      if (img.getBoundingClientRect().width < width * 0.9) continue;
+      Object.assign(img.style, { position: 'absolute', left: '0', right: 'auto', top: 'auto', bottom: 'auto', zIndex: '0' });
+      img.style[edge] = '0';
+      img.setAttribute('data-page-band', edge);
+      section.appendChild(img);
+    }
+  }
+}
+
+/**
+ * Páginas em A4 (ou no tamanho do arquivo), como no PDF: o docx-preview só abre página nova nas quebras do arquivo, e o
+ * texto corrido crescia numa folha só. O que passa da área do texto vai para uma página nova, com o mesmo cabeçalho e
+ * rodapé, bloco a bloco (parágrafo, tabela): um bloco maior que a página fica inteiro.
+ */
+function paginate(body: HTMLElement) {
+  let section = body.querySelector<HTMLElement>('section.docx');
+  for (let guard = 0; section && guard < 500; guard++) {
+    const style = getComputedStyle(section);
+    const height = parseFloat(style.minHeight);
+    const article = section.querySelector<HTMLElement>(':scope > article');
+    if (article && height > 0 && section.getBoundingClientRect().height > height + 1) {
+      const top = section.getBoundingClientRect().top;
+      const footer = section.querySelector<HTMLElement>(':scope > footer');
+      const footerSpace = footer
+        ? Math.max(0, footer.getBoundingClientRect().height + parseFloat(getComputedStyle(footer).marginBottom || '0'))
+        : 0;
+      // O texto termina acima da faixa do rodapé (presa à borda), com uma folga para a curva do desenho.
+      const band = section.querySelector<HTMLElement>(':scope > [data-page-band="bottom"]');
+      const bandTop = band ? top + height - band.getBoundingClientRect().height - 16 : Infinity;
+      const limit = Math.min(top + height - parseFloat(style.paddingBottom) - footerSpace, bandTop);
+      const blocks = Array.from(article.children) as HTMLElement[];
+      const first = blocks.findIndex((block) => block.getBoundingClientRect().bottom > limit + 0.5);
+      if (first > 0) {
+        const next = section.cloneNode(false) as HTMLElement;
+        const header = section.querySelector(':scope > header');
+        if (header) next.appendChild(header.cloneNode(true));
+        const nextArticle = article.cloneNode(false) as HTMLElement;
+        for (const block of blocks.slice(first)) nextArticle.appendChild(block);
+        next.appendChild(nextArticle);
+        if (footer) next.appendChild(footer.cloneNode(true));
+        section.querySelectorAll(':scope > [data-page-band]').forEach((band) => next.appendChild(band.cloneNode(true)));
+        section.after(next);
+      }
+    }
+    // Elementos do quadro são de outra janela: `instanceof HTMLElement` daqui não vale para eles.
+    const sibling = section.nextElementSibling as HTMLElement | null;
+    section = sibling?.matches('section.docx') ? sibling : null;
+  }
+}
+
+/**
  * Páginas de um arquivo do Word, desenhadas pelo docx-preview num quadro próprio (como no LibreDesk). O quadro não roda
  * script nem carrega nada de fora, para um arquivo recebido de qualquer pessoa não agir sobre o app.
  */
@@ -118,6 +182,11 @@ export function DocxDocument({
         if (closed) return;
         cleanLinks(body);
         addFontFallbacks(doc, body);
+        // Medidas com as fontes do arquivo já carregadas.
+        await doc.fonts.ready;
+        if (closed) return;
+        body.querySelectorAll<HTMLElement>('section.docx').forEach(pinPageBands);
+        paginate(body);
         setState('ready');
       } catch {
         if (closed) return;

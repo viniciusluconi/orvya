@@ -31,6 +31,7 @@ export function AppleButtonBase({
   onClick,
   className,
   tile,
+  tileText = 'Apple',
 }: {
   label?: string;
   busy?: boolean;
@@ -39,6 +40,8 @@ export function AppleButtonBase({
   className?: string;
   /** Botão com o logo e "Apple", na fileira "ou continuar com" das telas de acesso (17/12/2026). */
   tile?: boolean;
+  /** Texto do botão em bloco ("Apple" na fileira do login; "Continuar com a Apple" no cadastro). */
+  tileText?: string;
 }) {
   if (tile)
     return (
@@ -49,10 +52,10 @@ export function AppleButtonBase({
         aria-busy={busy || undefined}
         aria-label={label}
         title={busy ? 'Aguardando a Apple…' : label}
-        className={cn('access-social-tile', className)}
+        className={cn('access-social-tile access-social-tile--apple', className)}
       >
-        <AppleLogo size={22} />
-        <span>Apple</span>
+        <AppleLogo size={18} />
+        <span>{tileText}</span>
       </button>
     );
   return (
@@ -170,7 +173,15 @@ export function AppleSignInButton({
  * "Cadastrar com a Apple": pede nome e e-mail. Conta já ligada ao ID Apple entra direto; sem conta, a API guarda a
  * identidade e a tela segue para `/signup?apple=1` (nome, carteira e celular, sem senha nem código).
  */
-export function AppleSignupButton({ onDone, tile }: { onDone: (redirectTo: string) => void; tile?: boolean }) {
+export function AppleSignupButton({
+  onDone,
+  tile,
+  tileText,
+}: {
+  onDone: (redirectTo: string) => void;
+  tile?: boolean;
+  tileText?: string;
+}) {
   const refresh = useRefreshMe();
   const preview = useAccessPreview();
   const { sdk, start, ready, error: loadError } = useAppleWebStart();
@@ -219,6 +230,7 @@ export function AppleSignupButton({ onDone, tile }: { onDone: (redirectTo: strin
       {ready || tile ? (
         <AppleButtonBase
           tile={tile}
+          tileText={tileText}
           label="Cadastrar com a Apple"
           busy={busy}
           disabled={!ready}

@@ -136,6 +136,20 @@ return [
         'token' => env('ENGINE_TOKEN', ''),
     ],
 
+    // Confirmação de humano do Cloudflare (Turnstile) no cadastro: sem as duas chaves, fica desligada.
+    'turnstile' => [
+        'site_key' => (string) env('TURNSTILE_SITE_KEY', ''),
+        'secret' => (string) env('TURNSTILE_SECRET_KEY', ''),
+    ],
+
+    // Editor de .docx no visualizador (ONLYOFFICE, serviço onlyoffice): sem o segredo, a edição fica desligada.
+    // `app_url` é o endereço do nginx que o ONLYOFFICE usa para baixar o arquivo e devolver a edição.
+    'doc_editor' => [
+        'secret' => (string) env('ONLYOFFICE_JWT_SECRET', ''),
+        'internal_url' => rtrim((string) env('ONLYOFFICE_INTERNAL_URL', 'http://onlyoffice'), '/'),
+        'app_url' => rtrim((string) env('ONLYOFFICE_APP_INTERNAL_URL', 'http://nginx'), '/'),
+    ],
+
     // Serviço de tempo real (services/realtime): token das rotas internas de autorização do stream.
     'realtime_token' => (string) env('REALTIME_TOKEN', ''),
 

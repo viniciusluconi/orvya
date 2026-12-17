@@ -5,6 +5,7 @@ import { Icon, useConfirm, useToast, type IconName, type MenuItem } from '@orvya
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import type { RecordBulkAction } from '@/components/BulkTable';
+import { viewApiFile } from '@/components/document-viewer';
 import {
   downloadEnvelopeFile,
   envelopePath,
@@ -158,6 +159,12 @@ export function useEnvelopeActions({
       })
       .catch(() => undefined);
 
+  /** Abre o arquivo do envelope no visualizador do app; o download fica lá dentro (botão Baixar). */
+  const view = (e: EnvelopeItem, kind: 'signed' | 'original' | 'certificate' = 'signed') =>
+    viewApiFile(`/odsign/envelopes/${e.id}/documents/${kind}`, {
+      name: `${e.subject.replace(/\.pdf$/i, '')}${kind === 'signed' ? '' : kind === 'original' ? ' (original)' : ' (relatório)'}.pdf`,
+    });
+
   const archive = async (e: EnvelopeItem) => {
     const id = toast.loading('Guardando o documento assinado no Orvya…');
     try {
@@ -226,7 +233,7 @@ export function useEnvelopeActions({
         : null;
     if (e.status === 'completed')
       return connected
-        ? { key: 'download', label: 'Baixar', icon: 'download', run: () => void download(e) }
+        ? { key: 'download', label: 'Visualizar', icon: 'eye', run: () => view(e) }
         : null;
     return perms.readOnly ? null : { key: 'copy', label: 'Copiar', icon: 'copy', run: () => copy(e) };
   };
@@ -244,9 +251,9 @@ export function useEnvelopeActions({
       hidden: opts.details,
     };
     const downloadItem: MenuItem = {
-      label: 'Baixar documento',
-      icon: <Icon name="download" />,
-      onClick: () => void download(e),
+      label: 'Visualizar documento',
+      icon: <Icon name="eye" />,
+      onClick: () => view(e),
       hidden: !connected || e.status !== 'completed' || shown === 'download',
     };
     const history: MenuItem = {
@@ -399,6 +406,7 @@ export function useEnvelopeActions({
 
   return {
     primary,
+    view,
     menu,
     bulk,
     dialogs,

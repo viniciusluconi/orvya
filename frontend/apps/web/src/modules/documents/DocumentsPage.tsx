@@ -315,7 +315,8 @@ export default function DocumentsPage() {
             () => false,
           );
   // Clique na linha: PDF, Word e imagens abrem no visualizador em tela cheia (17/12/2026); o botão da linha segue baixando.
-  const view = (d: DocumentItem) => (viewDocument(d) ? undefined : open(d));
+  const view = (d: DocumentItem) =>
+    viewDocument(d, () => void qc.invalidateQueries({ queryKey: ['documents'] })) ? undefined : open(d);
   const downloadSelected = async () => {
     if (
       downloading ||

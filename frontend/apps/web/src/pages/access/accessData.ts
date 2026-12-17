@@ -9,6 +9,8 @@ export type AccessSettings = {
   /** Iniciar sessão com a Apple no web (Services ID configurado na API). */
   appleLoginEnabled?: boolean;
   offer?: { trialEnabled: boolean; trialDays: number; cardRequiredForTrial?: boolean };
+  /** Chave do widget do Cloudflare Turnstile (confirmação de humano no cadastro); null quando desligada. */
+  turnstileSiteKey?: string | null;
 };
 
 export const useAccessSettings = () =>

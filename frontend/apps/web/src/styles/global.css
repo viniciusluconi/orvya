@@ -1105,13 +1105,13 @@ button[aria-current='date']:hover {
 :is(a, button):is(:hover, :focus-visible) .activity-title {
   text-decoration-line: underline;
 }
-/* Cabeçalhos de listas e tabelas, no app e no Super Admin: 12 px (desde 07/12/2026; antes 11) no Regular (400, como o
-   HubSpot, desde 17/12/2026; antes 600), com 0,04em de espaçamento em todas as colunas, inclusive nas ordenáveis
+/* Cabeçalhos de listas e tabelas, no app e no Super Admin: 12 px (desde 07/12/2026; antes 11) no Semibold (600; de 17/12/2026 até
+   o mesmo dia à tarde, 400 como o HubSpot), com 0,04em de espaçamento em todas as colunas, inclusive nas ordenáveis
    (botões fantasma, que sem esta regra herdariam os 14 px e o Light dos botões). */
 :is([data-slot='table-head'], [data-slot='table-head'] :is([data-slot='button'], button)) {
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: 600;
   letter-spacing: 0.04em;
 }
 /* Nomes clicáveis nas linhas das tabelas no Semibold (600), como os links das tabelas do HubSpot (desde 17/12/2026). */

@@ -4,5 +4,6 @@ export {
   closeDocumentViewer,
   openDocumentViewer,
   viewApiFile,
+  type DocEditTarget,
   type DocumentViewerSource,
 } from './viewerStore';

@@ -309,7 +309,12 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
   // PDF, Word e imagens abrem no visualizador em tela cheia (17/12/2026); o botão "Baixar" da linha baixa.
   const openAttachment = (index: number, name: string) =>
     canViewDocument(name)
-      ? viewApiFile(`/expenses/${editId}/attachments/${index}`, { name })
+      ? viewApiFile(`/expenses/${editId}/attachments/${index}`, {
+          name,
+          // Word (.docx): botão Editar no visualizador (desde 17/12/2026).
+          edit: editId && /\.docx$/i.test(name) ? { type: 'expenseAttachment', id: editId, index } : undefined,
+          onSaved: () => void qc.invalidateQueries({ queryKey: ['billing'] }),
+        })
       : downloadAttachment(index, name);
 
   const rowErr = (i: number, k: string) => errors[`items.${i}.${k}`] ?? (editId ? errors[k] : undefined);

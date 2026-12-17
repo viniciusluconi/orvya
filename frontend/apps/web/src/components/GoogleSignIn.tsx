@@ -54,6 +54,7 @@ export function GoogleButton({
   disabled,
   className,
   tile,
+  tileText = 'Google',
   onStart,
 }: {
   purpose?: 'LOGIN' | 'SIGNUP' | 'INVITE';
@@ -65,6 +66,8 @@ export function GoogleButton({
   className?: string;
   /** Botão com o logo e "Google", na fileira "ou continuar com" das telas de acesso (17/12/2026). */
   tile?: boolean;
+  /** Texto do botão em bloco ("Google" na fileira do login; "Continuar com o Google" no cadastro). */
+  tileText?: string;
   /** Chamado antes de sair para o Google (ex.: guardar o "usado da última vez"). */
   onStart?: () => void;
 }) {
@@ -107,10 +110,12 @@ export function GoogleButton({
         aria-label={label}
         aria-busy={busy || undefined}
         title={label}
-        className={cn('access-social-tile', className)}
+        className={cn('access-social-tile access-social-tile--google', className)}
       >
-        <GoogleLogo size={22} />
-        <span>Google</span>
+        <span className="access-social-tile-badge" aria-hidden>
+          <GoogleLogo size={14} />
+        </span>
+        <span>{tileText}</span>
       </a>
     );
   // Todos os propósitos usam o mesmo botão no padrão do Google (GoogleSignIn.css).

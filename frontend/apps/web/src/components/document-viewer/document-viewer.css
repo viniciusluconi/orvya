@@ -1,4 +1,13 @@
 /*
+ * Uma barra de rolagem só: com o visualizador aberto (a página por trás fica travada), a faixa que o app reserva sempre
+ * para a barra da página (`scrollbar-gutter: stable` no html, global.css) sai, e fica só a barra do documento, sem a
+ * faixa vazia ao lado e sem o deslocamento da tela cheia.
+ */
+html:has([data-document-viewer]) {
+  scrollbar-gutter: auto;
+}
+
+/*
  * Camada de texto que o PDF.js põe sobre cada página (a mesma do pdf_viewer.css da biblioteca, como no LibreDesk): texto
  * transparente onde a página desenha o texto, para selecionar, copiar e achar com a busca do navegador.
  */
@@ -71,4 +80,9 @@
 
 .document-viewer-page .textLayer.selecting .endOfContent {
   top: 0;
+}
+
+/* Editor de .docx aberto: Concluir edição, Baixar e Fechar ficam na linha das abas do editor (DocxEditor). */
+.document-viewer-editing [data-modal-close] {
+  display: none;
 }

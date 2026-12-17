@@ -10,12 +10,17 @@ use App\Core\Http\Attributes\NoTenant;
 use App\Core\Http\Attributes\PublicRoute;
 use App\Core\Http\Controller;
 use App\Core\Services\SessionService;
+use App\Core\Services\TurnstileService;
 use Illuminate\Http\Request;
 
 /** Autenticação e sessão (auth.controller.ts). */
 class AuthController extends Controller
 {
-    public function __construct(private AuthService $auth, private SessionService $sessions) {}
+    public function __construct(
+        private AuthService $auth,
+        private SessionService $sessions,
+        private TurnstileService $turnstile,
+    ) {}
 
     /** A tela /install também precisa do token CSRF (double-submit) antes de a instalação existir. */
     #[PublicRoute]
@@ -110,7 +115,11 @@ class AuthController extends Controller
     #[HttpCode(201)]
     public function signup(Request $request)
     {
-        return $this->auth->signup($request, $this->body(Schemas::signup()));
+        $body = $this->body(Schemas::signup());
+        // Confirmação de humano (Turnstile), depois da validação dos campos: erro de campo aparece antes do desafio.
+        $this->turnstile->assert($request);
+
+        return $this->auth->signup($request, $body);
     }
 
     #[PublicRoute]

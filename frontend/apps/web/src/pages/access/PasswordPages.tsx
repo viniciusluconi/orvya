@@ -4,7 +4,7 @@ import { email as emailSchema, type PasswordResetChallenge } from '@orvya/shared
 import { Banner, Button, CodeInput, Field, PasswordInput, TextInput, useToast } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useCodeTimer } from '@/lib/useCodeTimer';
-import { AccessActions, AccessCard, AccessHeading, AccessPage, PasswordTips } from './AccessFrame';
+import { AccessActions, AccessCard, AccessHeaderLink, AccessHeading, AccessPage, PasswordTips } from './AccessFrame';
 import { carriedEmail } from './accessData';
 import { useAccessPreview, type AccessPreviewScreen } from './accessPreview';
 
@@ -24,6 +24,8 @@ function LoginAside() {
   );
 }
 const loginAside = <LoginAside />;
+/** "Entrar" no canto direito do topo (modelo do Cloudflare, 17/12/2026). */
+const loginHeader = <AccessHeaderLink to="/login">Entrar</AccessHeaderLink>;
 
 async function requestReset(email: string): Promise<ResetRequest> {
   return { ...(await api.post<PasswordResetChallenge>('/auth/forgot-password', { email })), email };
@@ -163,7 +165,7 @@ function EmailStep({ initial, onReceived }: { initial: string; onReceived: (valu
     }
   };
   return (
-    <AccessPage brand="login" showcase="login" aside={loginAside}>
+    <AccessPage brand="login" showcase="login" headerEnd={loginHeader} aside={loginAside}>
       <AccessCard
         progress={{ step: 1, total: 3, label: 'Andamento da recuperação' }}
         labelledBy="reset-title"
@@ -172,7 +174,7 @@ function EmailStep({ initial, onReceived }: { initial: string; onReceived: (valu
           Informe o e-mail da conta. Enviamos para ele um código e um link para criar uma nova senha.
         </AccessHeading>
         <form noValidate className="flex flex-col gap-5" aria-labelledby="reset-title" onSubmit={submit}>
-          <Field htmlFor="email" label="E-mail" error={problem}>
+          <Field htmlFor="email" label="E-mail" required error={problem}>
             <TextInput
               ref={input}
               id="email"
@@ -242,7 +244,7 @@ function CodeStep({
     }
   };
   return (
-    <AccessPage brand="login" showcase="login" aside={loginAside}>
+    <AccessPage brand="login" showcase="login" headerEnd={loginHeader} aside={loginAside}>
       <AccessCard
         progress={{ step: 2, total: 3, label: 'Andamento da recuperação' }}
         labelledBy="reset-title"
@@ -352,7 +354,7 @@ function NewPasswordStep({
     }
   };
   return (
-    <AccessPage brand="login" showcase="login" aside={loginAside}>
+    <AccessPage brand="login" showcase="login" headerEnd={loginHeader} aside={loginAside}>
       <AccessCard
         progress={{ step: 3, total: 3, label: 'Andamento da recuperação' }}
         labelledBy="reset-title"
@@ -417,7 +419,7 @@ export function ResetPasswordPage() {
     }
   };
   return (
-    <AccessPage brand="login" showcase="login" aside={loginAside}>
+    <AccessPage brand="login" showcase="login" headerEnd={loginHeader} aside={loginAside}>
       <AccessCard labelledBy="reset-title">
         <AccessHeading id="reset-title" title="Criar nova senha">
           Depois de salvar, você entra com a senha nova em qualquer aparelho.

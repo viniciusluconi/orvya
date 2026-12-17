@@ -51,6 +51,8 @@ services:
     logging: *bounded-logging
   realtime:
     logging: *bounded-logging
+  onlyoffice:
+    logging: *bounded-logging
   engine:
     logging: *bounded-logging
   court-browser:

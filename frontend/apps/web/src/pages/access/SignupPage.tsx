@@ -26,9 +26,11 @@ import { useCodeTimer } from '@/lib/useCodeTimer';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { AppleSignupButton } from '@/components/AppleSignInButton';
 import { ErrorCard } from '@/components/ErrorCard';
+import { Turnstile } from '@/components/Turnstile';
 import {
   AccessActions,
   AccessCard,
+  AccessHeaderLink,
   AccessHeading,
   AccessOr,
   AccessPage,
@@ -57,7 +59,7 @@ type Draft = {
   phone: string;
   password: string;
 };
-type Problems = Partial<Record<'name' | 'email' | 'phone' | 'password' | 'form', string>>;
+type Problems = Partial<Record<'name' | 'email' | 'phone' | 'password' | 'turnstile' | 'form', string>>;
 
 const EMPTY_DRAFT: Draft = {
   name: '',
@@ -86,6 +88,9 @@ const phoneProblem = (phone: string) => {
   const parsed = mobilePhoneSchema.safeParse(phone);
   return parsed.success ? undefined : (parsed.error.issues[0]?.message ?? 'Informe um celular válido.');
 };
+
+/** "Entrar" no canto direito do topo, em todas as etapas do cadastro (modelo do Cloudflare, 17/12/2026). */
+const signInHeader = <AccessHeaderLink to="/login">Entrar</AccessHeaderLink>;
 
 const signInAside = (
   <>
@@ -196,8 +201,12 @@ function EmailSignup({
   const [existing, setExisting] = useState(false);
   const [problems, setProblems] = useState<Problems>({});
   const [sending, setSending] = useState(false);
+  // Confirmação de humano (Turnstile) na última etapa, quando ligada no servidor.
+  const [humanToken, setHumanToken] = useState<string | null>(null);
+  const [humanReset, setHumanReset] = useState(0);
   const lock = useRef(false);
   const offer = settings?.offer;
+  const turnstileSiteKey = settings?.turnstileSiteKey || undefined;
   const patch = (value: Partial<Draft>) => setDraft((current) => ({ ...current, ...value }));
   const go = (next: typeof step) => {
     setProblems({});
@@ -211,18 +220,26 @@ function EmailSignup({
     setProblems({});
     try {
       const origin = currentOrigin();
-      const challenge = await api.post<PendingSignup>('/auth/signup', {
-        name: draft.name.trim(),
-        email: draft.email,
-        password: draft.password,
-        ...phonePayload(draft.phone),
-        ...(draft.volume ? { processVolume: draft.volume } : {}),
-        ...(hasOrigin(origin) ? { origin } : {}),
-      });
+      const challenge = await api.post<PendingSignup>(
+        '/auth/signup',
+        {
+          name: draft.name.trim(),
+          email: draft.email,
+          password: draft.password,
+          ...phonePayload(draft.phone),
+          ...(draft.volume ? { processVolume: draft.volume } : {}),
+          ...(hasOrigin(origin) ? { origin } : {}),
+        },
+        undefined,
+        humanToken ? { headers: { 'X-Turnstile-Token': humanToken } } : {},
+      );
       onPending(challenge);
     } catch (error) {
       const fields = error instanceof ApiError && error.code === 'VALIDATION_ERROR' ? error.fieldErrors : {};
+      // O token do Turnstile vale uma vez: qualquer falha pede um novo.
+      if (turnstileSiteKey) setHumanReset((n) => n + 1);
       if (existingAccount(fields.email)) setExisting(true);
+      else if (fields.turnstile) setProblems({ turnstile: fields.turnstile });
       else if (fields.email || fields.name || fields.phone) {
         setStep('identity');
         setProblems({ email: fields.email, name: fields.name, phone: fields.phone });
@@ -290,6 +307,11 @@ function EmailSignup({
       onChange={(password) => patch({ password })}
       onBack={() => go('volume')}
       onSend={() => void send()}
+      human={
+        turnstileSiteKey
+          ? { siteKey: turnstileSiteKey, token: humanToken, onToken: setHumanToken, resetKey: humanReset }
+          : undefined
+      }
     />
   );
 }
@@ -305,6 +327,7 @@ function PasswordStep({
   onChange,
   onBack,
   onSend,
+  human,
 }: {
   offer: Offer;
   progress: StepProgress;
@@ -315,9 +338,11 @@ function PasswordStep({
   onChange: (password: string) => void;
   onBack: () => void;
   onSend: () => void;
+  /** Confirmação de humano do Cloudflare (Turnstile), antes do botão de criar a conta. */
+  human?: { siteKey: string; token: string | null; onToken: (token: string | null) => void; resetKey: number };
 }) {
   return (
-    <AccessPage brand="login" showcase="signup" size="wide" aside={signInAside}>
+    <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Última etapa: a sua senha">
           Escolha a senha que você vai usar para entrar no Orvya.
@@ -330,6 +355,10 @@ function PasswordStep({
             event.preventDefault();
             if ([...password].length < 6) {
               setProblems({ password: 'Use pelo menos 6 caracteres.' });
+              return;
+            }
+            if (human && !human.token) {
+              setProblems({ turnstile: 'Aguarde a confirmação de que você é humano.' });
               return;
             }
             onSend();
@@ -356,6 +385,20 @@ function PasswordStep({
             />
           </Field>
           <PasswordTips value={password} />
+          {human && (
+            <div className="access-human">
+              <p className="access-human-label">Confirme que você é humano</p>
+              <Turnstile
+                siteKey={human.siteKey}
+                resetKey={human.resetKey}
+                onToken={(token) => {
+                  human.onToken(token);
+                  if (token) setProblems((current) => ({ ...current, turnstile: undefined }));
+                }}
+              />
+              {problems.turnstile && <p className="access-human-error">{problems.turnstile}</p>}
+            </div>
+          )}
           {problems.form && <Banner tone="danger">{problems.form}</Banner>}
           <AccessActions onBack={onBack} backDisabled={sending}>
             <Button type="submit" size="lg" loading={sending}>
@@ -429,14 +472,38 @@ function IdentityStep({
     onNext();
   };
   return (
-    <AccessPage brand="login" showcase="signup" size="wide" aside={signInAside}>
+    <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Comece a usar o Orvya">
           {offerLine(offer)}
         </AccessHeading>
         <GoogleErrorBanner />
+        {(google || apple) && (
+          <>
+            {/* Google e Apple empilhados antes do e-mail, em botões largos, como no cadastro do Cloudflare (17/12/2026). */}
+            <div className="access-social" data-stack="">
+              {google && (
+                <GoogleButton
+                  tile
+                  tileText="Continuar com o Google"
+                  purpose="SIGNUP"
+                  label="Cadastrar com o Google"
+                  next="/app"
+                />
+              )}
+              {apple && (
+                <AppleSignupButton
+                  tile
+                  tileText="Continuar com a Apple"
+                  onDone={(redirectTo) => navigate(redirectTo, { replace: true })}
+                />
+              )}
+            </div>
+            <AccessOr label="" />
+          </>
+        )}
         <form noValidate className="flex flex-col gap-5" aria-labelledby="signup-title" onSubmit={submit}>
-          <Field htmlFor="signup-name" label="Como você se chama?" error={problems.name}>
+          <Field htmlFor="signup-name" label="Como você se chama?" required error={problems.name}>
             <TextInput
               ref={nameInput}
               id="signup-name"
@@ -451,7 +518,7 @@ function IdentityStep({
               }}
             />
           </Field>
-          <Field htmlFor="signup-email" label="Qual é o seu melhor e-mail?" error={problems.email}>
+          <Field htmlFor="signup-email" label="Qual é o seu melhor e-mail?" required error={problems.email}>
             <TextInput
               ref={emailInput}
               id="signup-email"
@@ -478,18 +545,6 @@ function IdentityStep({
             Continuar
           </Button>
         </form>
-        {(google || apple) && (
-          <>
-            <AccessOr label="ou continuar com" />
-            {/* Google e Apple em quadrados só com o logo (17/12/2026; antes, botões largos). */}
-            <div className="access-social">
-              {google && <GoogleButton tile purpose="SIGNUP" label="Cadastrar com o Google" next="/app" />}
-              {apple && (
-                <AppleSignupButton tile onDone={(redirectTo) => navigate(redirectTo, { replace: true })} />
-              )}
-            </div>
-          </>
-        )}
         <div className="flex flex-col gap-2">
           <TrialNote offer={offer} />
           <p className="access-legal">
@@ -534,7 +589,7 @@ function VolumeStep({
   problem?: string;
 }) {
   return (
-    <AccessPage brand="login" showcase="signup" size="wide" aside={signInAside}>
+    <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Qual é o tamanho da sua carteira de processos?">
           Com essa resposta, conhecemos melhor o seu escritório.
@@ -572,7 +627,6 @@ const PhoneField = forwardRef<
     <Field
       htmlFor="signup-phone"
       label="Celular com DDD"
-      hint="Opcional. Para falar com você sobre a sua conta; você pode informar depois."
       error={error}
     >
       <MaskedInput
@@ -593,7 +647,7 @@ const PhoneField = forwardRef<
 /** E-mail de uma conta que já existe: entrar, recuperar a senha ou usar outro e-mail. */
 function ExistingAccount({ email, onOtherEmail }: { email: string; onOtherEmail: () => void }) {
   return (
-    <AccessPage brand="login" showcase="signup" size="wide">
+    <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} size="wide">
       <AccessCard labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Esse e-mail já tem conta no Orvya">
           Encontramos uma conta com <strong className="text-foreground">{email}</strong>. Entre para continuar
@@ -712,7 +766,7 @@ function ConfirmEmailStep({
   };
 
   return (
-    <AccessPage brand="login" showcase="signup" size="wide">
+    <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} size="wide">
       <AccessCard progress={{ step: 5, total: 5, label: 'Andamento do cadastro' }} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Confirme o seu e-mail">
           Mandamos um código de 6 dígitos para <strong className="text-foreground">{pending.email}</strong>.
@@ -846,7 +900,7 @@ function ProviderSignup({
 
   if (info.isPending)
     return (
-      <AccessPage brand="login" showcase="signup">
+      <AccessPage brand="login" showcase="signup" headerEnd={signInHeader}>
         <AccessCard>
           <Spinner label={texts.loading} />
         </AccessCard>
@@ -854,7 +908,7 @@ function ProviderSignup({
     );
   if (info.isError) {
     return (
-      <AccessPage brand="login" showcase="signup" aside={signInAside}>
+      <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} aside={signInAside}>
         <AccessCard>
           <ErrorCard title={texts.failed} error={info.error} onRetry={() => void info.refetch()} />
           <Button asChild size="lg" variant="outline" block>
@@ -956,7 +1010,7 @@ function ProviderIdentityStep({
   const texts = PROVIDERS[provider];
   const phoneInput = useRef<HTMLInputElement>(null);
   return (
-    <AccessPage brand="login" showcase="signup" size="wide" aside={signInAside}>
+    <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Comece a usar o Orvya">
           Você está usando a {texts.account} <strong className="text-foreground">{email}</strong>.
@@ -985,7 +1039,7 @@ function ProviderIdentityStep({
             onNext();
           }}
         >
-          <Field htmlFor="signup-name" label="Como você se chama?" error={problems.name}>
+          <Field htmlFor="signup-name" label="Como você se chama?" required error={problems.name}>
             <TextInput
               id="signup-name"
               autoComplete="name"
@@ -1023,7 +1077,7 @@ function ProviderIdentityStep({
 /** Cadastro desligado no Super Admin. */
 function SignupClosed() {
   return (
-    <AccessPage brand="login" showcase="signup" aside={signInAside}>
+    <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} aside={signInAside}>
       <AccessCard labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Cadastro indisponível no momento" />
         <Banner tone="warning">

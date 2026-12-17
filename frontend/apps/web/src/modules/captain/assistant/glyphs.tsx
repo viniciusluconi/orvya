@@ -79,6 +79,23 @@ const EYES =
   'M150.485 213.282C150.485 200.856 160.559 190.782 172.985 190.782C185.411 190.782 195.485 200.856 195.485 213.282V265.282C195.485 277.709 185.411 287.782 172.985 287.782C160.559 287.782 150.485 277.709 150.485 265.282V213.282ZM222.485 213.282C222.485 200.856 232.559 190.782 244.985 190.782C257.411 190.782 267.485 200.856 267.485 213.282V265.282C267.485 277.709 257.411 287.782 244.985 287.782C232.559 287.782 222.485 277.709 222.485 265.282V213.282Z';
 
 /** A marca do Assistente no degradê azul primário → laranja forte (17/12/2026). */
+/** Marca do Assistente numa cor só (`currentColor`), para usar sobre o degradê (selo da barra do rodapé). */
+export function SolidMark({ size = 16, className }: { size?: number; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 556 556"
+      width={size}
+      height={size}
+      aria-hidden
+      fill="currentColor"
+      className={cn('inline-block shrink-0', className)}
+    >
+      <path d={EYES} />
+      <path fillRule="evenodd" clipRule="evenodd" d={HEAD} />
+    </svg>
+  );
+}
+
 export function GradientMark({ size = 16, className }: { size?: number; className?: string }) {
   const id = `captain-grad-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   return (

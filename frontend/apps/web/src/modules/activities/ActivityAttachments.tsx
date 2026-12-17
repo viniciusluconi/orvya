@@ -128,7 +128,15 @@ export function ActivityAttachments({
         onDownload={(file) => void download(file)}
         onOpen={(file) =>
           canViewDocument(file.fileName)
-            ? viewApiFile(`/activities/${activityId}/attachments/${file.id}`, { name: file.fileName })
+            ? viewApiFile(`/activities/${activityId}/attachments/${file.id}`, {
+                name: file.fileName,
+                // Word (.docx): botão Editar no visualizador, para quem pode alterar a atividade (desde 17/12/2026).
+                edit:
+                  canEdit && /\.docx$/i.test(file.fileName)
+                    ? { type: 'activityAttachment', id: activityId, attachmentId: file.id }
+                    : undefined,
+                onSaved: onUpdated,
+              })
             : void download(file)
         }
         onRemove={canEdit ? (file) => void askRemove(file) : undefined}

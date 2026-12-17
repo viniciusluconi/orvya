@@ -562,7 +562,7 @@ function TeamStep({ onDone }: { onDone: () => void }) {
         </>
       ) : (
         <form noValidate className="flex flex-col gap-4" onSubmit={submit}>
-          <Field htmlFor="team-name" label="Nome" error={problems.name}>
+          <Field htmlFor="team-name" label="Nome" required error={problems.name}>
             <TextInput
               id="team-name"
               autoComplete="off"
@@ -577,7 +577,7 @@ function TeamStep({ onDone }: { onDone: () => void }) {
               }}
             />
           </Field>
-          <Field htmlFor="team-email" label="E-mail" error={problems.email}>
+          <Field htmlFor="team-email" label="E-mail" required error={problems.email}>
             <TextInput
               id="team-email"
               type="email"

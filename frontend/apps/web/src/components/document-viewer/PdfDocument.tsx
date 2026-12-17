@@ -36,7 +36,8 @@ export function PdfDocument({ blob, label, onFailed }: { blob: Blob; label: stri
   // Tamanho de cada página na escala 1, em pontos do PDF.
   const [sizes, setSizes] = useState<{ width: number; height: number }[]>([]);
   const [fitWidth, setFitWidth] = useState(0);
-  const [zoom, setZoom] = useState(1);
+  // Abre em 75% da largura ajustada (pedido do dono, 17/12/2026); o botão da porcentagem volta aos 100% (largura).
+  const [zoom, setZoom] = useState(0.75);
   const [current, setCurrent] = useState(1);
   const widest = Math.max(...sizes.map((size) => size.width), 1);
   const scale = fitWidth > 0 ? (fitWidth * zoom) / widest : 1;
@@ -99,11 +100,16 @@ export function PdfDocument({ blob, label, onFailed }: { blob: Blob; label: stri
     try {
       const TextLayer = await loadTextLayer();
       if (drawn.current.get(index) !== state) return;
-      const container = el.querySelector<HTMLDivElement>('.textLayer');
-      if (!container) return;
+      // A camada é montada fora do documento e entra de uma vez: o PDF.js mede cada trecho num canvas preso ao `body`, e
+      // cada trecho inserido na página já montada fazia o navegador recalcular o estilo do app inteiro (com as regras
+      // `:has()` do CSS, segundos por página e a rolagem travada).
+      const container = document.createElement('div');
+      container.className = 'textLayer';
       const layer = new TextLayer({ textContentSource: page.streamTextContent(), container, viewport });
       state.text = layer;
       await layer.render();
+      if (drawn.current.get(index) !== state) return;
+      el.querySelector('.textLayer')?.replaceWith(container);
     } catch {
       // Sem a camada de texto a página aparece igual; só o texto não pode ser selecionado.
     }

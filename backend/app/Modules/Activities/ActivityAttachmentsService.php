@@ -211,6 +211,86 @@ class ActivityAttachmentsService
         return $files;
     }
 
+    /**
+     * Anexo que o editor de .docx (DocEditor) abre: chave atual, nome e se quem pede pode gravar (mesma regra de remover).
+     *
+     * @return array{key: string, name: string, canEdit: bool}
+     */
+    public function editorFile(string $activityId, string $attachmentId): array
+    {
+        $activity = $this->activities->findVisible($activityId);
+        $attachment = ActivityAttachment::query()->where('id', $attachmentId)->where('activityId', $activityId)->first();
+        if (! $attachment) {
+            throw Errors::notFound('Anexo não encontrado.');
+        }
+
+        return [
+            'key' => (string) $attachment->storageKey,
+            'name' => (string) $attachment->fileName,
+            'canEdit' => Permissions::canEditActivity(Ctx::member(), $this->activities->ref($activity)),
+        ];
+    }
+
+    /**
+     * Grava por cima do anexo o .docx salvo no editor: chave nova no armazenamento, registro atualizado e a chave antiga
+     * apagada depois do commit. Fica um comentário automático na atividade, como no envio e na exclusão.
+     */
+    public function replaceFromEditor(string $activityId, string $attachmentId, string $bytes): void
+    {
+        $this->activities->findVisible($activityId);
+        $member = Ctx::member();
+        $tenantId = Ctx::tenantId();
+        $attachment = ActivityAttachment::query()->where('id', $attachmentId)->where('activityId', $activityId)->first();
+        if (! $attachment) {
+            throw Errors::notFound('Anexo não encontrado.');
+        }
+        $size = strlen($bytes);
+        $growth = $size - (int) $attachment->sizeBytes;
+        $this->limits->reserveStorage($growth);
+        $key = $this->storage->key($tenantId, 'activity-attachments', $attachment->fileName);
+        try {
+            $this->storage->put($key, $bytes, $attachment->mimeType ?: 'application/octet-stream');
+            $previous = Db::tx(function () use ($activityId, $attachmentId, $tenantId, $member, $key, $size) {
+                $current = Activity::query()->where('id', $activityId)->where('tenantId', $tenantId)->whereNull('deletedAt')->with('participants')->first();
+                if (! $current) {
+                    throw Errors::notFound('Atividade não encontrada.');
+                }
+                if (! Permissions::canEditActivity($member, $this->activities->ref($current))) {
+                    throw Errors::forbidden();
+                }
+                $row = ActivityAttachment::query()->where('id', $attachmentId)->where('tenantId', $tenantId)->where('activityId', $activityId)->lockForUpdate()->first();
+                if (! $row) {
+                    throw Errors::notFound('Anexo não encontrado.');
+                }
+                $before = ['storageKey' => $row->storageKey, 'sizeBytes' => (int) $row->sizeBytes];
+                ActivityAttachment::query()->where('id', $attachmentId)->where('tenantId', $tenantId)->update(['storageKey' => $key, 'sizeBytes' => $size]);
+                Comment::query()->create([
+                    'tenantId' => $tenantId, 'activityId' => $activityId, 'authorId' => $member->userId, 'kind' => 'AUTOMATIC', 'mentions' => [],
+                    'text' => (Ctx::get()->userName ?? 'Usuário')." editou o arquivo {$row->fileName}.",
+                ]);
+                $this->audit->log([
+                    'action' => 'activity.attachments.replace', 'entity' => 'Activity', 'entityId' => $activityId,
+                    'before' => ['id' => $attachmentId, 'fileName' => $row->fileName, 'sizeBytes' => $before['sizeBytes']],
+                    'after' => ['id' => $attachmentId, 'fileName' => $row->fileName, 'sizeBytes' => $size],
+                ], 'pgsql');
+
+                return $before;
+            });
+        } catch (Throwable $error) {
+            $this->cleanup([$key]);
+            if ($growth > 0) {
+                $this->limits->addStorage(-$growth);
+            }
+            throw $error;
+        }
+        // Outro salvamento pode ter trocado o arquivo entre a leitura e a gravação: a cota segue o tamanho que saiu.
+        $correction = (int) $attachment->sizeBytes - $previous['sizeBytes'] + min($growth, 0);
+        if ($correction !== 0) {
+            $this->limits->addStorage($correction);
+        }
+        $this->cleanup([$previous['storageKey']]);
+    }
+
     public function download(string $activityId, string $attachmentId): Response
     {
         $this->activities->findVisible($activityId);

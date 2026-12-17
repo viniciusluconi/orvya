@@ -252,14 +252,14 @@
   padding-bottom: 0;
   background: var(--card);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
   color: var(--muted-foreground);
 }
 :root[data-shell='superadmin'] [data-slot='table-head'] [data-table-sort] {
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
   color: var(--muted-foreground);

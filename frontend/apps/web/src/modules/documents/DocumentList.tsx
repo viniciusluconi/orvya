@@ -68,7 +68,8 @@ export function DocumentList({
           header: 'Descrição',
           render: (d) => (
             <>
-              <span className="font-medium">{d.description}</span>
+              {/* Título em azul, como os nomes clicáveis das listas (a linha abre o documento). */}
+              <span className="font-medium text-primary">{d.description}</span>
               <Sub>
                 {d.kind === 'FILE'
                   ? `${d.fileName ?? ''}${d.sizeBytes ? ` · ${bytes(d.sizeBytes)}` : ''}`
@@ -88,7 +89,12 @@ export function DocumentList({
           render: (d) => (
             <>
               {d.matter ? (
-                <Link to={`/app/matters/${d.matter.id}`} className="text-primary-text hover:underline">
+                // Processo no cinza escuro do texto e sem negrito: o destaque azul fica no título do documento (a regra geral
+                // das células pinta os links de azul em 600, por isso o `!`).
+                <Link
+                  to={`/app/matters/${d.matter.id}`}
+                  className="font-normal! text-foreground! hover:underline"
+                >
                   {d.matter.title}
                 </Link>
               ) : (

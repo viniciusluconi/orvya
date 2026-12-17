@@ -89,6 +89,13 @@ x-php-env: &php-env
   ENGINE_URL: http://engine:3300
   ENGINE_TOKEN: ${ENGINE_TOKEN}
   REALTIME_TOKEN: ${REALTIME_TOKEN}
+  # Confirmação de humano do Cloudflare (Turnstile) no cadastro: sem as duas chaves, fica desligada.
+  TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+  TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+  # Editor de .docx (serviço onlyoffice): sem o segredo, o botão Editar não aparece.
+  ONLYOFFICE_JWT_SECRET: ${ONLYOFFICE_JWT_SECRET:-}
+  ONLYOFFICE_INTERNAL_URL: ${ONLYOFFICE_INTERNAL_URL:-http://onlyoffice}
+  ONLYOFFICE_APP_INTERNAL_URL: ${ONLYOFFICE_APP_INTERNAL_URL:-http://nginx}
   RATE_LIMIT_EXEMPT_IPS: ${RATE_LIMIT_EXEMPT_IPS:-127.0.0.1,::1}
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
   COMMERCIAL_TIMEZONE: ${COMMERCIAL_TIMEZONE:-America/Sao_Paulo}
@@ -301,6 +308,35 @@ services:
       timeout: 5s
       retries: 20
       start_period: 300s
+    networks: [internal]
+
+  # Editor de .docx dentro do visualizador (ONLYOFFICE Docs Community, AGPL, serviço à parte): o nginx o serve em
+  # /office/ na mesma origem do app. Ele baixa o arquivo e devolve a edição pelas rotas /api/v1/doc-editor/* do nginx
+  # interno, todas com JWT (ONLYOFFICE_JWT_SECRET). Sem porta publicada.
+  onlyoffice:
+    image: onlyoffice/documentserver:10.0.0.1@sha256:ca17889f10b11141cc6441836aebdd2835cf3e1b49681b2fd6e155c94b7850b3
+    restart: unless-stopped
+    mem_limit: ${ONLYOFFICE_MEM_LIMIT:-3g}
+    environment:
+      JWT_ENABLED: 'true'
+      JWT_SECRET: ${ONLYOFFICE_JWT_SECRET:-}
+      JWT_HEADER: AuthorizationJwt
+      JWT_IN_BODY: 'true'
+      # O arquivo vem do nginx desta rede (endereço privado).
+      ALLOW_PRIVATE_IP_ADDRESS: 'true'
+      ALLOW_META_IP_ADDRESS: 'false'
+      WOPI_ENABLED: 'false'
+      PLUGINS_ENABLED: 'false'
+      GENERATE_FONTS: 'false'
+    volumes:
+      - onlyofficedata:/var/www/onlyoffice/Data
+      - onlyofficecache:/var/lib/onlyoffice
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/healthcheck | grep -q true"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 120s
     networks: [internal]
 
   # Tempo real (SSE de alertas): relay em Node que assina o Redis e repassa os eventos às abas abertas,
@@ -572,4 +608,6 @@ volumes:
   redisdata:
   embeddingsdata:
   miniodata:
+  onlyofficedata:
+  onlyofficecache:
   database-control:

@@ -12,7 +12,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import { date } from '@/lib/format';
 import { usePageSuggestions } from './suggestions';
 import { useCaptainAssistant } from './CaptainAssistant';
-import { GradientMark, Glyph } from './glyphs';
+import { Glyph, SolidMark } from './glyphs';
 import { setPillDock, setPillHidden, usePillDock, usePillHidden, type PillDock } from './pillPrefs';
 import { useChats } from '../chat/api';
 
@@ -280,8 +280,12 @@ function PillBody({ pathname }: { pathname: string }) {
             title="Abrir no painel"
             onClick={() => openCaptain()}
           >
+            {/* Selo do Assistente: a marca em branco num círculo com o degradê dele e um brilho (sparkles) no canto. */}
             <span className="captain-bar-lead-mark">
-              <GradientMark size={18} />
+              <span className="captain-bar-avatar">
+                <SolidMark size={16} />
+                <Icon name="sparkles" className="captain-bar-avatar-spark" aria-hidden />
+              </span>
             </span>
             <span className="captain-bar-lead-expand">
               <Glyph name="expand" size={16} />

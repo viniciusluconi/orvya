@@ -114,7 +114,15 @@ export function EntryAttachments({
         onRemove={canEdit ? (file) => void askRemove(file) : undefined}
         onOpen={(file) =>
           canViewDocument(file.name)
-            ? viewApiFile(`/financial/entries/${entryId}/attachments/${file.index}`, { name: file.name })
+            ? viewApiFile(`/financial/entries/${entryId}/attachments/${file.index}`, {
+                name: file.name,
+                // Word (.docx): botão Editar no visualizador (desde 17/12/2026).
+                edit:
+                  canEdit && /\.docx$/i.test(file.name)
+                    ? { type: 'entryAttachment', id: entryId, index: file.index }
+                    : undefined,
+                onSaved: () => void qc.invalidateQueries({ queryKey: key }),
+              })
             : void toast
                 .promise(
                   api.download(`/financial/entries/${entryId}/attachments/${file.index}`, undefined, file.name),

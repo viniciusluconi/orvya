@@ -5,6 +5,7 @@ namespace App\Modules\Financial;
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
+use App\Core\Http\Http;
 use App\Core\Http\UploadFile;
 use App\Core\Services\AuditService;
 use App\Core\Services\FieldHistory;
@@ -546,6 +547,67 @@ class EntriesService
         }
 
         return $this->get($id);
+    }
+
+    /**
+     * Anexo que o editor de .docx (DocEditor) abre, pela posição na lista. Quem vê o financeiro pode editar, como no envio.
+     *
+     * @return array{key: string, name: string, canEdit: bool}
+     */
+    public function editorFile(string $id, int $index): array
+    {
+        $key = $this->find($id)->attachmentKeys[$index] ?? null;
+        if (! Js::truthy($key)) {
+            throw Errors::notFound('Anexo não encontrado.');
+        }
+
+        return ['key' => (string) $key, 'name' => BillingUtil::attachmentName($key), 'canEdit' => true];
+    }
+
+    /**
+     * Grava por cima do anexo `$key` o .docx salvo no editor: chave nova com o mesmo nome, trocada na lista só se a chave
+     * antiga ainda está nela (sem sobrescrever envio ou exclusão concorrente), e a antiga apagada depois.
+     */
+    public function replaceAttachmentFromEditor(string $id, string $key, string $bytes): string
+    {
+        $this->find($id);
+        $tenantId = Ctx::tenantId();
+        $oldSize = (int) ($this->storage->size($key) ?? 0);
+        $growth = strlen($bytes) - $oldSize;
+        $this->limits->reserveStorage($growth);
+        $newKey = $this->storage->key($tenantId, 'financial-entries').'/'.rawurlencode(Files::safeName(BillingUtil::attachmentName($key)));
+        try {
+            $this->storage->put($newKey, $bytes, Http::DOCX);
+            Db::tx(function () use ($id, $key, $newKey, $tenantId, $oldSize, $bytes) {
+                $updated = Db::app()->update(
+                    'UPDATE "FinancialEntry" SET "attachmentKeys" = array_replace("attachmentKeys", ?, ?) WHERE id = ? AND "tenantId" = ? AND "deletedAt" IS NULL AND ? = ANY("attachmentKeys")',
+                    [$key, $newKey, $id, $tenantId, $key],
+                );
+                if (! $updated) {
+                    throw Errors::conflict('ATTACHMENTS_CHANGED', 'O anexo foi alterado ou excluído enquanto era editado.');
+                }
+                $this->audit->log(['action' => 'financial.entry.attachment.replace', 'entity' => 'FinancialEntry', 'entityId' => $id, 'before' => ['name' => BillingUtil::attachmentName($key), 'sizeBytes' => $oldSize], 'after' => ['name' => BillingUtil::attachmentName($newKey), 'sizeBytes' => strlen($bytes)]], 'pgsql');
+            });
+        } catch (Throwable $error) {
+            try {
+                $this->storage->remove($newKey);
+            } catch (Throwable) {
+            }
+            if ($growth > 0) {
+                $this->limits->addStorage(-$growth);
+            }
+            throw $error;
+        }
+        if ($growth < 0) {
+            $this->limits->addStorage($growth);
+        }
+        try {
+            $this->storage->remove($key);
+        } catch (Throwable $error) {
+            Log::error('Não foi possível apagar o arquivo anterior de um anexo financeiro editado.', ['exception' => $error]);
+        }
+
+        return $newKey;
     }
 
     public function downloadAttachment(string $id, int $index): Response
