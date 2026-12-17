@@ -5,7 +5,7 @@
  *
  * - .captain-mark: a marca (CaptainMark e o ícone `captain`) em azul;
  * - .captain-text: o nome "Assistente" com o texto em degradê;
- * - .captain-card: cartão com anel azul e a faixa no topo, que se dissolve para baixo;
+ * - .captain-card: cartão com anel azul, sem faixa nem grade no topo (17/12/2026);
  * - .captain-link: ação em texto (Usar o Assistente) em azul;
  * - .captain-chip: selo suave (Em uso, Assistente incluído);
  * - .captain-composer: a moldura e a linha única da caixa de mensagem do chat (PromptInput do AI Elements).
@@ -30,25 +30,10 @@
   color: var(--captain-accent);
 }
 
+/* O nome "Assistente" sempre na cor do texto (preto no claro), sem degradê, a pedido do dono (17/12/2026). */
 .captain-text {
-  background-image: linear-gradient(
-    100deg,
-    var(--identity-captain-700),
-    var(--identity-captain-500) 60%,
-    var(--identity-captain-400)
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--foreground);
   font-weight: var(--font-weight-semibold, 600);
-}
-:root.dark .captain-text {
-  background-image: linear-gradient(
-    100deg,
-    var(--identity-captain-200),
-    var(--identity-captain-300) 60%,
-    var(--identity-captain-400)
-  );
 }
 
 /* Nome do Assistente nos atalhos (item do menu lateral, botão do chat), 10/12/2026: mais apagado em repouso; no hover, no
@@ -69,75 +54,21 @@
 .captain-nav-item.captain-nav-item.captain-nav-item {
   background-color: transparent;
 }
-/* Rastro fino (1 px) no degradê do Assistente que dá uma volta completa pelas bordas do item a cada hover e termina sem
-   borda (10/12/2026). O rastro é um conic-gradient girando (`--captain-trace`), recortado para a moldura pela máscara. */
-@property --captain-trace {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-.captain-nav-item.captain-nav-item::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  padding: 1px;
-  border-radius: inherit;
-  background: conic-gradient(
-    from var(--captain-trace),
-    transparent 0turn 0.72turn,
-    var(--identity-captain-400) 0.86turn,
-    var(--identity-captain-600) 0.98turn,
-    transparent 1turn
-  );
-  /* Máscara do anel de 1 px: só a opacidade conta, a cor não aparece. */
-  -webkit-mask:
-    linear-gradient(black 0 0) content-box,
-    linear-gradient(black 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(black 0 0) content-box exclude,
-    linear-gradient(black 0 0);
-  opacity: 0;
-  pointer-events: none;
-}
-.captain-nav-item.captain-nav-item:hover::after {
-  animation: captain-trace 1.4s linear both;
-}
-@keyframes captain-trace {
-  0% {
-    --captain-trace: 0deg;
-    opacity: 0;
-  }
-  8%,
-  82% {
-    opacity: 1;
-  }
-  100% {
-    --captain-trace: 360deg;
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .captain-nav-item.captain-nav-item:hover::after {
-    animation: none;
-  }
-}
 
-/* Emblema do Assistente no centro da conversa vazia (CaptainEmblem, 10/12/2026): a marca em degradê azul → roxo e, a cada
+/* Emblema do Assistente no centro da conversa vazia (CaptainEmblem, 10/12/2026): a marca em degradê azul → laranja e, a cada
    5 s, o efeito do Assistente, com tudo começando junto:
-   - 0–44%: o rastro dá duas voltas por fora da cabeça (1,1 s cada, com a aceleração nos lados do item do menu);
-   - 0–50%: o emblema pulsa (cresce 7% enquanto o rastro circula e volta);
+   - 0–50%: o emblema pulsa (cresce 7% e volta);
    - 28–46%: uma faixa de luz atravessa a marca;
    - nos intervalos, os olhos piscam: num ciclo de 15 s (três efeitos), uma piscada, uma piscada dupla e outra piscada,
-     sempre com o rastro parado, para não ficar mecânico;
+     sempre com o emblema parado, para não ficar mecânico;
    - sem brilho em volta (retirado a pedido do dono). Para quem prefere menos movimento, só o degradê, parado. */
 :root {
   --captain-grad-from: var(--identity-captain-600);
-  --captain-grad-to: var(--identity-captain-violet);
+  --captain-grad-to: var(--identity-captain-glow);
 }
 :root.dark {
   --captain-grad-from: var(--identity-captain-400);
-  --captain-grad-to: var(--identity-captain-violet-dark);
+  --captain-grad-to: var(--identity-captain-glow-dark);
 }
 .captain-emblem {
   position: relative;
@@ -163,48 +94,11 @@
 .captain-emblem-sheen {
   animation: captain-emblem-sheen 5s linear infinite;
 }
-/* O rastro acompanha a cabeça (no glifo de 556, de x 12 a 544 e de y 55 a 498), com 3 px de folga e os cantos dela. */
-.captain-emblem::after {
-  content: '';
-  position: absolute;
-  inset: calc(9.9% - 3px) calc(2.2% - 3px) calc(10.4% - 3px);
-  padding: 1.5px;
-  border-radius: 30% / 34%;
-  background: conic-gradient(
-    from var(--captain-trace),
-    transparent 0turn 0.62turn,
-    var(--captain-grad-from) 0.8turn,
-    var(--captain-grad-to) 0.97turn,
-    transparent 1turn
-  );
-  /* Máscara do anel de 1 px: só a opacidade conta, a cor não aparece. */
-  -webkit-mask:
-    linear-gradient(black 0 0) content-box,
-    linear-gradient(black 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(black 0 0) content-box exclude,
-    linear-gradient(black 0 0);
-  opacity: 0;
-  pointer-events: none;
-  animation: captain-trace-loop 5s linear infinite;
-}
-@keyframes captain-trace-loop {
-  0% {
-    --captain-trace: 0deg;
-    opacity: 0;
-  }
-  2%,
-  40% {
-    opacity: 1;
-  }
-  44% {
-    --captain-trace: 720deg;
-    opacity: 0;
-  }
-  100% {
-    --captain-trace: 720deg;
-    opacity: 0;
+/* Safari/WebKit (iPhone, iPad, Mac): a faixa animada sai do recorte e vira um quadrado claro atrás do emblema; lá ela não
+   aparece. O rastro em moldura em volta do emblema e do item do menu saiu a pedido do dono (17/12/2026). */
+@supports (font: -apple-system-body) {
+  .captain-emblem-sheen {
+    display: none;
   }
 }
 @keyframes captain-emblem-pulse {
@@ -262,8 +156,7 @@
 @media (prefers-reduced-motion: reduce) {
   .captain-emblem-mark,
   .captain-emblem-eye,
-  .captain-emblem-sheen,
-  .captain-emblem::after {
+  .captain-emblem-sheen {
     animation: none;
   }
 }
@@ -288,63 +181,6 @@
   position: relative;
   isolation: isolate;
 }
-.captain-card::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 5.5rem;
-  z-index: -1;
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    var(--foreground) 0%,
-    color-mix(in srgb, var(--foreground) 55%, transparent) 45%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    var(--foreground) 0%,
-    color-mix(in srgb, var(--foreground) 55%, transparent) 45%,
-    transparent 100%
-  );
-  background-image:
-    linear-gradient(to right, var(--card) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--card) 1px, transparent 1px),
-    radial-gradient(
-      circle at 92% 0%,
-      color-mix(in srgb, var(--identity-captain-500) 55%, transparent),
-      transparent 42%
-    ),
-    radial-gradient(
-      circle at 60% 0%,
-      color-mix(in srgb, var(--identity-captain-300) 40%, transparent),
-      transparent 45%
-    ),
-    linear-gradient(to right, var(--identity-captain-50), var(--identity-captain-100));
-  background-size:
-    0.5rem 0.5rem,
-    0.5rem 0.5rem,
-    100% 100%,
-    100% 100%,
-    100% 100%;
-}
-:root.dark .captain-card::before {
-  background-image:
-    linear-gradient(to right, var(--card) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--card) 1px, transparent 1px),
-    radial-gradient(
-      circle at 92% 0%,
-      color-mix(in srgb, var(--identity-captain-500) 45%, transparent),
-      transparent 42%
-    ),
-    radial-gradient(
-      circle at 60% 0%,
-      color-mix(in srgb, var(--identity-captain-700) 40%, transparent),
-      transparent 45%
-    ),
-    linear-gradient(to right, var(--identity-captain-950), var(--identity-captain-900));
-}
-
 /* Composer do chat (PromptInput do AI Elements, em components/ai-elements/prompt-input.tsx): a moldura é o InputGroup.
    Fundo suave, borda fina e canto médio, sem sombra, como o `CopilotInput.vue` do Chatwoot; no foco, a moldura fica na
    cor de destaque com um anel de 2 px (`focus:ring-2 focus:ring-n-blue-11 focus:border-n-blue-11`), e ao arrastar um
@@ -493,7 +329,7 @@
   font-family: var(--identity-font-family);
 }
 .captain-response :is([data-streamdown^='heading-'], h1, h2, h3, h4, h5, h6) {
-  /* Inter também nos títulos desde 17/12/2026 (a Inter em todo o app); antes, a Source Serif 4. */
+  /* A letra do app também nos títulos (hoje a Inter, 17/12/2026); antes, a Source Serif 4. */
   font-family: var(--identity-font-family);
   font-optical-sizing: auto;
 }
@@ -621,13 +457,10 @@
   font-variant-numeric: tabular-nums;
   color: var(--muted-foreground);
 }
-/* Emblema trabalhando: o efeito do Assistente sem a pausa de 5 s (rastro, pulso e faixa de luz a cada 2 s). */
+/* Emblema trabalhando: o efeito do Assistente sem a pausa de 5 s (pulso e faixa de luz a cada 2 s). */
 .captain-emblem[data-working] .captain-emblem-mark {
   animation-duration: 2s;
 }
 .captain-emblem[data-working] .captain-emblem-sheen {
-  animation-duration: 2s;
-}
-.captain-emblem[data-working]::after {
   animation-duration: 2s;
 }

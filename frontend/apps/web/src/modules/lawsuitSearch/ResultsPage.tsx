@@ -300,9 +300,8 @@ export default function ResultsPage() {
                         size="inline"
                         // O número do processo não quebra no meio (a célula da tabela quebra em qualquer
                         // ponto): conferir e copiar um CNJ partido em duas linhas é o erro que esta coluna
-                        // mais provocava. O número inteiro também vai na dica do botão.
+                        // mais provocava.
                         className="h-auto justify-start text-left whitespace-nowrap [overflow-wrap:normal]"
-                        title={searchTitle(search)}
                         onClick={() => open(search.id)}
                       >
                         {searchTitle(search)}

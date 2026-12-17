@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Dropdown, Icon, IconButton, RowMenu, useConfirm, useToast, type MenuItem } from '@orvya/ui';
-import { cn } from '@orvya/ui/lib/utils';
+import { Icon, IconButton, RowMenu, useConfirm, useToast, type MenuItem } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { savedViewsKey, VISIBILITY_LABEL, type SavedView, type ViewModule } from './api';
@@ -10,9 +10,13 @@ import { SavedViewModal } from './SavedViewModal';
 import { useListViews, type DefaultView } from './useListViews';
 
 /**
- * Visões acima da tabela numa lista suspensa, no formato dos filtros com lista (como o "Ativos" dos Processos; desde
- * 16/12/2026, antes em abas): as padrão ("Todos", "Meus", "Sem responsável"), as visões salvas e o "+" para criar outra
- * com os filtros atuais. Com a visão alterada, "Salvar" grava os filtros nela (ou numa nova, se não for sua).
+ * Visões da lista em abas, como as do HubSpot (17/12/2026; de 16/12 a 17/12, numa lista suspensa): as padrão ("Todos os
+ * contatos", "Meus contatos"…), as visões salvas e o "+" para criar outra com os filtros atuais, numa linha logo abaixo do
+ * cabeçalho da página. Com a visão alterada, "Salvar" grava os filtros nela (ou numa nova, se não for sua).
+ *
+ * `inline` (na barra da pesquisa): as abas vão para o lugar delas abaixo do cabeçalho (`page-header-views`), a ação
+ * principal e o ⋮ da página (`extraActions`) para as ações do cabeçalho (`page-header-actions`), por portal, e na barra fica
+ * só o "Colunas", à direita. Sem o cabeçalho na página, tudo fica no lugar.
  */
 export function SavedViewTabs({
   module,
@@ -106,14 +110,20 @@ export function SavedViewTabs({
       busy: 'Salvando visão…',
       done: 'Visão salva.',
     });
-  const activeLabel =
-    active?.name ?? defaults.find((view) => view.id === lv.activeId)?.label ?? defaults[0]?.label ?? 'Visão';
-  // Opção da lista com a marca na visão aberta, como as opções do "Ativos" dos Processos.
-  const choice = (id: string, label: MenuItem['label'], onClick: () => void): MenuItem => ({
-    label,
-    icon: <Icon name="check" className={id === lv.activeId ? undefined : 'invisible'} />,
-    onClick,
-  });
+  // Aba de cada visão, com o ícone de tabela e o traço escuro embaixo na aberta.
+  const tab = (id: string, label: ReactNode, onClick: () => void) => (
+    <button
+      key={id}
+      type="button"
+      role="tab"
+      aria-selected={id === lv.activeId}
+      className="orvya-tab"
+      onClick={onClick}
+    >
+      <Icon name="table" size="sm" aria-hidden />
+      {label}
+    </button>
+  );
   const index = active ? ids.indexOf(active.id) : -1;
   const menu: MenuItem[] = active
     ? [
@@ -151,82 +161,104 @@ export function SavedViewTabs({
         },
       ]
     : [];
-  return (
-    <div
-      className={inline ? 'contents' : 'mb-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'}
-      data-saved-views=""
-    >
-      <div className={inline ? 'flex min-w-0' : 'min-w-0 flex-1'}>
-        <Dropdown
-          trigger={(p) => (
-            <Button
-              variant="outline"
-              iconRight={<Icon name="angle-down" />}
-              aria-label={`Visão da lista: ${activeLabel}`}
-              className="max-w-full"
-              {...p}
-            >
-              <span className="truncate">{activeLabel}</span>
-            </Button>
-          )}
-          items={[
-            ...defaults.map((view) => choice(view.id, view.label, () => lv.open(view.id, view.params))),
-            ...(lv.views.length ? [{ group: 'Visões salvas' } as MenuItem] : []),
-            ...lv.views.map((view) =>
-              choice(
-                view.id,
-                <span className="inline-flex min-w-0 items-center gap-1.5">
-                  <span className="truncate">{view.name}</span>
-                  {view.visibility !== 'PERSONAL' && (
-                    <Icon
-                      name={view.visibility === 'TEAM' ? 'users' : 'building'}
-                      size="sm"
-                      className="text-muted-foreground"
-                      aria-label={view.visibility === 'TEAM' ? `Equipe ${view.teamName ?? ''}` : 'Escritório'}
-                    />
-                  )}
-                </span>,
-                () => lv.open(view.id, view.config.params),
-              ),
-            ),
-          ]}
-        />
-      </div>
-      {/* Botões só com ícone (16/12/2026; antes, "Salvar visão" e "Colunas" com texto); o nome fica na dica. */}
-      <div className={cn('flex shrink-0 items-center gap-1', inline && 'ml-auto')}>
-        {primaryAction}
-        {lv.dirty && !perms.readOnly && (
-          <IconButton
-            label={active?.canEdit ? 'Salvar visão' : 'Salvar como visão'}
-            title={active?.canEdit ? 'Salvar visão' : 'Salvar como visão'}
-            disabled={run.isPending}
-            onClick={() => (active?.canEdit ? saveChanges(active) : setModal({}))}
-          >
-            <Icon name="check" />
-          </IconButton>
-        )}
-        {columns && <ColumnsMenu columns={columns} />}
-        {extraActions}
-        {active && <RowMenu label={`Mais ações da visão ${active.name}`} items={menu} />}
-        {/* Lista com "+" (16/12/2026; antes, o "+" sozinho, que se confundia com o Adicionar da página). */}
-        {!perms.readOnly && (
-          <IconButton label="Nova visão" title="Nova visão" onClick={() => setModal({})}>
-            <Icon name="list-plus" />
-          </IconButton>
+  // Lugares no cabeçalho da página (PageHeader) para as abas e para as ações da página, achados depois de montar.
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [slots, setSlots] = useState<{ actions: Element | null; views: Element | null }>({
+    actions: null,
+    views: null,
+  });
+  useLayoutEffect(() => {
+    if (!inline) return;
+    const page = anchor.current?.closest('[data-page-content]') ?? document;
+    setSlots({
+      actions: page.querySelector('[data-slot=page-header] [data-slot=page-header-actions]'),
+      views: page.querySelector('[data-slot=page-header-views]'),
+    });
+  }, [inline]);
+  const tabRow = (
+    <div className="orvya-tab-bar saved-view-tabs" data-saved-views="">
+      <div role="tablist" aria-label="Visões da lista" className="saved-view-tabs-list">
+        {defaults.map((view) => tab(view.id, view.label, () => lv.open(view.id, view.params)))}
+        {lv.views.map((view) =>
+          tab(
+            view.id,
+            <>
+              <span className="truncate">{view.name}</span>
+              {view.visibility !== 'PERSONAL' && (
+                <Icon
+                  name={view.visibility === 'TEAM' ? 'users' : 'building'}
+                  size="sm"
+                  className="text-muted-foreground"
+                  aria-label={view.visibility === 'TEAM' ? `Equipe ${view.teamName ?? ''}` : 'Escritório'}
+                />
+              )}
+            </>,
+            () => lv.open(view.id, view.config.params),
+          ),
         )}
       </div>
-      {modal && (
-        <SavedViewModal
-          module={module}
-          view={modal.view}
-          params={lv.current}
-          onClose={() => setModal(null)}
-          onSaved={(saved) => {
-            setModal(null);
-            if (!modal.view) lv.open(saved.id, saved.config.params);
-          }}
-        />
+      {lv.dirty && !perms.readOnly && (
+        <IconButton
+          variant="ghost"
+          size="icon-xs"
+          className="no-fill"
+          label={active?.canEdit ? 'Salvar visão' : 'Salvar como visão'}
+          disabled={run.isPending}
+          onClick={() => (active?.canEdit ? saveChanges(active) : setModal({}))}
+        >
+          <Icon name="check" />
+        </IconButton>
+      )}
+      {active && <RowMenu label={`Mais ações da visão ${active.name}`} items={menu} />}
+      {!perms.readOnly && (
+        <IconButton variant="ghost" size="icon-xs" className="no-fill" label="Nova visão" onClick={() => setModal({})}>
+          <Icon name="plus" />
+        </IconButton>
       )}
     </div>
+  );
+  const pageActions = (extraActions || primaryAction) && (
+    <>
+      {extraActions}
+      {primaryAction}
+    </>
+  );
+  const modalView = modal && (
+    <SavedViewModal
+      module={module}
+      view={modal.view}
+      params={lv.current}
+      onClose={() => setModal(null)}
+      onSaved={(saved) => {
+        setModal(null);
+        if (!modal.view) lv.open(saved.id, saved.config.params);
+      }}
+    />
+  );
+  if (!inline)
+    return (
+      <div className="mb-3 flex min-w-0 flex-wrap items-center gap-2">
+        <div className="min-w-0 flex-1">{tabRow}</div>
+        {(pageActions || columns) && (
+          <div className="flex shrink-0 items-center gap-2">
+            {pageActions}
+            {columns && <ColumnsMenu columns={columns} />}
+          </div>
+        )}
+        {modalView}
+      </div>
+    );
+  return (
+    <>
+      <span ref={anchor} hidden />
+      {slots.views && createPortal(tabRow, slots.views)}
+      {slots.actions && pageActions && createPortal(pageActions, slots.actions)}
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        {!slots.views && tabRow}
+        {!slots.actions && pageActions}
+        {columns && <ColumnsMenu columns={columns} />}
+      </div>
+      {modalView}
+    </>
   );
 }

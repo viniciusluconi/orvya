@@ -14,6 +14,15 @@ final class Schemas
         return Z::string()->trim()->min(1, 'Obrigatório');
     }
 
+    /** Lista de processos: sem `limit` devolve tudo (clientes antigos); com ele, página `{ items, nextCursor, total }`. */
+    public static function matters(): Schema
+    {
+        return Z::object([
+            'limit' => Z::coerceNumber()->int()->min(1)->max(100)->optional(),
+            'cursor' => Z::string()->optional(),
+        ]);
+    }
+
     public static function profile(): Schema
     {
         $str = Common::optStr();

@@ -56,7 +56,7 @@ import { FieldHistory } from '@/modules/history/FieldHistory';
 import { useOdsignEnabled } from '@/modules/odsign/api';
 import { ContactChargesTab } from '@/modules/charges/ContactChargesTab';
 import { useContactChargesEnabled } from '@/modules/charges/api';
-import { previewDocument } from '@/modules/documents/openDocument';
+import { openDocument, viewDocument } from '@/modules/documents/openDocument';
 import { MessagesTab } from '@/modules/messages/MessagesTab';
 import { SendMessageModal } from '@/modules/messages/SendMessageModal';
 import { CommentsPanel } from '@/modules/comments/CommentsPanel';
@@ -495,17 +495,15 @@ interface DocRow {
 function DocumentsTab({ id }: { id: string }) {
   const q = useRelated<DocRow>(id, 'documents');
   const toast = useToast();
-  // Mesmo comportamento da aba Documentos do processo: PDF abre em nova aba; os demais arquivos são baixados.
-  const open = (r: DocRow) =>
+  // Mesmo comportamento da aba Documentos do processo: PDF, Word e imagens abrem no visualizador em tela cheia; os demais
+  // arquivos são baixados.
+  const download = (r: DocRow) =>
     void toast
-      .promise(previewDocument(r), {
-        loading: 'Abrindo documento…',
-        success: (result) =>
-          (result as { status?: string } | undefined)?.status === 'opened'
-            ? 'Documento aberto em uma nova aba.'
-            : 'Documento baixado.',
-      })
+      .promise(openDocument(r), { loading: 'Baixando documento…', success: 'Documento baixado.' })
       .catch(() => undefined);
+  const open = (r: DocRow) => {
+    if (!viewDocument(r)) download(r);
+  };
   return (
     <>
       <Table<DocRow>
@@ -549,9 +547,14 @@ function DocumentsTab({ id }: { id: string }) {
               <Icon name="external-link" />
             </IconButton>
           ) : (
-            <IconButton label="Abrir documento" variant="ghost" onClick={() => open(r)} size="icon-sm">
-              <Icon name="external-link" />
-            </IconButton>
+            <>
+              <IconButton label="Abrir documento" variant="ghost" onClick={() => open(r)} size="icon-sm">
+                <Icon name="eye" />
+              </IconButton>
+              <IconButton label="Baixar" variant="ghost" onClick={() => download(r)} size="icon-sm">
+                <Icon name="download" />
+              </IconButton>
+            </>
           )
         }
         empty={<EmptyState compact illustration="documents" title="Nenhum documento encontrado" />}

@@ -26,7 +26,7 @@ final class FieldHistory
         ],
         'Matter' => [
             'title' => 'Título', 'type' => 'Tipo', 'status' => 'Situação', 'cnjNumber' => 'Número CNJ', 'instance' => 'Instância',
-            'courtDivision' => 'Juízo', 'actionType' => 'Classe', 'subject' => 'Assunto', 'notes' => 'Observações',
+            'courtDivision' => 'Juízo', 'actionType' => 'Classe', 'subject' => 'Assunto', 'claimValue' => 'Valor da causa', 'notes' => 'Observações',
             'distributedAt' => 'Distribuição', 'responsibleId' => 'Responsável', 'responsibleTeamId' => 'Equipe responsável',
             'visibility' => 'Visibilidade', 'teamId' => 'Equipe', 'courtId' => 'Tribunal',
         ],
@@ -121,8 +121,8 @@ final class FieldHistory
 
     public static function same(mixed $a, mixed $b, ?string $field = null): bool
     {
-        // Só o valor do lançamento compara como número ("100" = "100.00"); nos demais, "001" e "1" são diferentes.
-        if ($field === 'value' && is_numeric($a) && is_numeric($b)) {
+        // Só os valores em reais (lançamento e valor da causa) comparam como número ("100" = "100.00"); nos demais, "001" e "1" são diferentes.
+        if (in_array($field, ['value', 'claimValue'], true) && is_numeric($a) && is_numeric($b)) {
             return abs((float) $a - (float) $b) < 0.000001;
         }
 

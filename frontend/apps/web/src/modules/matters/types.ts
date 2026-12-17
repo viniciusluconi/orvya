@@ -129,7 +129,7 @@ export interface Movement {
   id: string;
   matterId: string;
   instanceId: string | null;
-  source: 'MANUAL' | 'AUTOMATIC';
+  source: 'MANUAL' | 'AUTOMATIC' | 'PUBLICATION';
   occurredAt: string;
   contentHtml: string;
   responsibleId: string | null;
@@ -186,6 +186,8 @@ export interface Overview {
   matter: MatterDetail;
   honoraryBanner: boolean;
   movements: { total: number; items: Movement[] };
+  /** Publicações vinculadas ao processo (andamentos de origem PUBLICATION), na aba Publicações. */
+  publications?: { total: number };
   instances: {
     root: {
       instance: Instance | null;

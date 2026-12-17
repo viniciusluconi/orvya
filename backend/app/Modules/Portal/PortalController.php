@@ -20,7 +20,7 @@ class PortalController extends Controller
 
     public function matters()
     {
-        return $this->svc->matters();
+        return $this->svc->matters($this->query(Schemas::matters()));
     }
 
     public function matter(string $id)

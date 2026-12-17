@@ -5,12 +5,17 @@ namespace App\Modules\Matters;
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
+use App\Core\Jobs\JobsService;
+use App\Core\Services\FeatureAccess;
 use App\Core\Services\AuditService;
 use App\Core\Support\Js;
 use App\Models\Matter;
 use App\Models\MatterInstance;
+use App\Models\MonitoringTarget;
 use App\Models\Movement;
+use App\Models\ProcessMonitoring;
 use App\Modules\Tenants\PlanLimitsService;
+use Illuminate\Support\Carbon;
 
 /** Vínculo do processo com o tribunal: liga e desliga o monitoramento e sincroniza os andamentos. */
 class MatterMonitoring
@@ -21,6 +26,7 @@ class MatterMonitoring
         private CourtDataProvider $court,
         private MatterAccess $access,
         private MatterDetail $details,
+        private JobsService $jobs,
     ) {}
 
     public function monitorInstance(string $id, string $instanceId, bool $enabled): array
@@ -66,6 +72,55 @@ class MatterMonitoring
         });
 
         return $this->details->get($id) + ['quota' => $this->limits->monitoringQuota()];
+    }
+
+    /**
+     * Sincroniza agora com o tribunal: antecipa a coleta do monitoramento (andamentos, partes com CPF/CNPJ e
+     * valor da causa) do processo e das instâncias monitoradas. A coleta roda no worker, com os mesmos limites
+     * diários de tribunal e processo da rodada normal.
+     */
+    public function syncCourt(string $id): array
+    {
+        $matter = $this->access->getEditable($id);
+        if ($matter->type !== 'LAWSUIT' || ! Js::truthy($matter->cnjNumber)) {
+            throw Errors::rule('MATTER_WITHOUT_CNJ', 'Informe o número CNJ para sincronizar com o tribunal.');
+        }
+        if ($matter->status !== 'ACTIVE') {
+            throw Errors::rule('MONITORING_INELIGIBLE', 'Reabra o processo antes de sincronizar com o tribunal.');
+        }
+        $tenantId = Ctx::tenantId();
+        if (! FeatureAccess::enabled('lawsuitSearch', $tenantId)) {
+            throw Errors::rule('MONITORING_INELIGIBLE', 'O monitoramento de processos não está disponível neste escritório.');
+        }
+        $ids = MonitoringTarget::query()->where('tenantId', $tenantId)->where('matterId', $id)->distinct()->pluck('monitoringId')->all();
+        $rows = $ids === [] ? collect() : ProcessMonitoring::query()->whereIn('id', $ids)->where('requested', true)->where('suspended', false)->get(['id']);
+        if ($rows->isEmpty()) {
+            throw Errors::rule('MONITORING_REQUIRED', 'Ative o monitoramento do processo para sincronizar com o tribunal.');
+        }
+        $active = [];
+        foreach ($this->jobs->records('active') as $job) {
+            if (($job['name'] ?? null) === 'monitors.collect') {
+                $active[$job['data']['id'] ?? ''] = true;
+            }
+        }
+        $queued = 0;
+        $running = 0;
+        foreach ($rows as $row) {
+            if (isset($active[$row->id])) {
+                // Coleta em andamento: ela mesma traz o que houver de novo; antecipar aqui só seria descartado.
+                $running++;
+
+                continue;
+            }
+            $now = Carbon::now();
+            ProcessMonitoring::query()->where('id', $row->id)->where('tenantId', $tenantId)->where('requested', true)->where('suspended', false)
+                ->update(['signalAt' => $now, 'nextAttemptAt' => $now]);
+            $this->jobs->enqueue('monitors.collect', ['id' => $row->id], ['jobId' => "monitor-collect-{$row->id}", 'attempts' => 1, 'removeOnComplete' => true, 'removeOnFail' => true]);
+            $queued++;
+        }
+        $this->audit->log(['action' => 'matter.sync_court', 'entity' => 'Matter', 'entityId' => $id, 'after' => ['queued' => $queued, 'running' => $running]], 'pgsql');
+
+        return ['queued' => $queued, 'running' => $running];
     }
 
     public function unlinkCourt(string $id): array

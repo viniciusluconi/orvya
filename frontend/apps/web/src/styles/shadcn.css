@@ -1,4 +1,5 @@
-/* Preset shadcn com a tipografia Inter em todo o app (desde 17/12/2026; antes, Lexend Deca e HubSpot Sans) e os ícones Lucide. */
+/* Preset shadcn com a tipografia Inter em todo o app (desde 17/12/2026 ~15:23 UTC, a pedido do dono; antes, a Lexend,
+   cujos arquivos ficam sem uso) e os ícones Lucide. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);

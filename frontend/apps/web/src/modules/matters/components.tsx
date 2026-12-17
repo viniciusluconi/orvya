@@ -53,7 +53,7 @@ export function MonitorIcon({
 /** Partes abaixo do número do processo, no formato "Autor x Réu", com quebra conforme a largura disponível. */
 export function MatterSides({ title }: { title: string }) {
   return (
-    <span className="block min-w-0 [contain:inline-size]" title={title}>
+    <span className="block min-w-0 [contain:inline-size]">
       {title}
     </span>
   );

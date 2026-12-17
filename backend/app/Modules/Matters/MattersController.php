@@ -244,6 +244,12 @@ class MattersController extends Controller
         return $this->svc->linkCourt($id);
     }
 
+    #[HttpCode(202)]
+    public function sync(string $id)
+    {
+        return $this->svc->syncCourt($id);
+    }
+
     public function unlink(string $id)
     {
         return $this->svc->unlinkCourt($id);

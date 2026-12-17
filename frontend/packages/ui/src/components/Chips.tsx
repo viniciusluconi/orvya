@@ -291,7 +291,7 @@ export function ActionChip({
       role={actions ? 'group' : undefined}
       aria-label={actions ? groupLabel : undefined}
       className={cn(
-        'inline-flex min-h-6 max-w-full shrink-0 items-stretch overflow-hidden rounded-xs text-[11px] leading-[normal] font-medium uppercase',
+        'inline-flex min-h-6 max-w-full shrink-0 items-stretch overflow-hidden rounded-xs text-[11px] leading-[normal] font-normal uppercase',
         ACTION_CHIP_TONE[tone],
         dashed && 'outline-dashed',
         className,
@@ -339,7 +339,8 @@ export function ActionChipButton({
 /**
  * Avatar único do aplicativo, do Super Admin e do site: a foto (`src`) ou as iniciais brancas sobre o azul do botão primário.
  * `icon` troca as iniciais por um ícone (ex.: equipe). Sem `decorative`, é uma imagem com o nome; com `decorative`, o
- * nome já está no texto ao lado. `tooltip={false}` dispensa a dica com o nome (cabeçalho e menus, onde o nome aparece).
+ * nome já está no texto ao lado e a dica com o nome não aparece. `tooltip={false}` dispensa a dica também nos demais casos
+ * (cabeçalho e menus, onde o nome aparece).
  */
 export function Avatar({
   name,
@@ -366,7 +367,7 @@ export function Avatar({
   fallbackClassName?: string;
 }) {
   return (
-    <Tooltip content={tooltip ? (name ?? undefined) : undefined}>
+    <Tooltip content={tooltip && !decorative ? (name ?? undefined) : undefined}>
       <ShadAvatar
         size={size === 'xl' ? 'lg' : size}
         className={cn(

@@ -39,8 +39,8 @@ export function CaptainMark({
 }
 
 /**
- * Emblema do Assistente no centro da conversa vazia (10/12/2026): a marca em degradê azul → roxo e, a cada 5 s, o efeito do
- * Assistente, com o rastro que dá duas voltas por fora da cabeça, um pulso e uma faixa de luz que atravessa a marca; nos
+ * Emblema do Assistente no centro da conversa vazia (10/12/2026): a marca em degradê azul → laranja e, a cada 5 s, o efeito do
+ * Assistente, com um pulso e uma faixa de luz que atravessa a marca; nos
  * intervalos, os olhos piscam. Tudo em CSS (`.captain-emblem*`, styles/captain.css), começando junto, e parado para quem
  * prefere menos movimento. `working`: enquanto o Assistente responde, o efeito se repete a cada 2 s, sem a pausa.
  */

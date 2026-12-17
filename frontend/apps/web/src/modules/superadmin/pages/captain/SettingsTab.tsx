@@ -562,10 +562,7 @@ function AnswersCard() {
                       ) : (
                         example !== null &&
                         name !== 'light' && (
-                          <span
-                            className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
-                            title="Custo de uma pergunta típica"
-                          >
+                          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
                             ~{formatCredits(example)} {example === 1 ? 'crédito' : 'créditos'}
                           </span>
                         )

@@ -8,7 +8,6 @@ import { useRefreshMe } from '@/lib/auth';
 import { captureOrigin } from '@/lib/origin';
 import { siteUrl } from '@/lib/siteLinks';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
-import { GoogleIdentityButton } from '@/components/GoogleIdentityButton';
 import { AppleSignInButton } from '@/components/AppleSignInButton';
 import { AccessCard, AccessHeading, AccessOr, AccessPage, AccessTrust } from './AccessFrame';
 import { forgetLastEmail, readLastLogin, rememberLastLogin } from './lastLogin';
@@ -197,20 +196,24 @@ export default function LoginPage() {
         </form>
         {(settings.data?.googleLoginEnabled || settings.data?.appleLoginEnabled) && (
           <>
-            <AccessOr />
-            <div className="flex flex-col gap-3">
+            <AccessOr label="ou continuar com" />
+            {/* Google e Apple em quadrados só com o logo (17/12/2026; antes, botões largos e o do Google oficial). */}
+            <div className="access-social">
               {settings.data?.googleLoginEnabled && (
                 <LastUsed when={last?.method === 'google'}>
-                  {preview ? (
-                    <GoogleButton label="Fazer login com o Google" />
-                  ) : (
-                    <GoogleIdentityButton next={params.get('next') || '/app'} remember={remember} />
-                  )}
+                  <GoogleButton
+                    tile
+                    label="Entrar com o Google"
+                    next={params.get('next') || '/app'}
+                    remember={remember}
+                    onStart={() => rememberLastLogin('google')}
+                  />
                 </LastUsed>
               )}
               {settings.data?.appleLoginEnabled && (
                 <LastUsed when={last?.method === 'apple'}>
                   <AppleSignInButton
+                    tile
                     remember={remember}
                     onSignedIn={(redirectTo) => {
                       rememberLastLogin('apple');

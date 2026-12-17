@@ -71,7 +71,8 @@
   border-color: transparent;
   background-color: var(--secondary);
   color: var(--foreground);
-  border-radius: var(--radius-control-md);
+  /* Pílula, como os botões do HubSpot (17/12/2026). */
+  border-radius: 999px;
 }
 :is([data-slot='button'], .group\/button)[data-variant='filter']:is(:hover, [aria-expanded='true']):not(
     :disabled,
@@ -86,7 +87,8 @@
   border-color: transparent;
   background-color: var(--secondary);
   color: var(--foreground);
-  border-radius: var(--radius-control-md);
+  /* Pílula, como os botões do HubSpot (17/12/2026). */
+  border-radius: 999px;
 }
 :is([data-slot='button'], .group\/button):is([data-variant='outline'], [data-variant='secondary']):is(
     :hover,
@@ -177,14 +179,12 @@
   background-color: var(--cw-alpha-2);
   color: var(--foreground);
 }
-[data-slot='search-box'][data-appearance='filled'] [data-field-frame]:hover {
-  border-color: transparent;
-  background-color: var(--cw-alpha-2);
-}
+/* No hover e no foco, sem borda azul: o fundo escurece para o mesmo tom do hover dos filtros (pedido do responsável em
+   17/12/2026; antes, borda azul no foco). */
 [data-slot='search-box'][data-appearance='filled']
-  [data-field-frame]:is(:focus-within, :has([aria-expanded='true'])) {
-  border-color: var(--primary);
-  background-color: var(--cw-alpha-2);
+  [data-field-frame]:is(:hover, :focus-within, :has([aria-expanded='true'])) {
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--muted-foreground) 22%, transparent);
   box-shadow: none;
 }
 [data-slot='search-box'][data-appearance='filled'] [data-slot='input-group-control']::placeholder {
@@ -208,7 +208,8 @@
   [data-slot='select-item'],
   [data-slot='command-item']
 ) {
-  border-radius: 8px;
+  /* Itens com 8 px (de volta em 17/12/2026, pedido do dono; por algumas horas no mesmo dia, em pílula). */
+  border-radius: var(--radius-md);
 }
 :is(
     [data-slot='dropdown-menu-item'],
@@ -232,11 +233,12 @@
   [data-slot='table-head'],
   [data-slot='table-head'] :is(:is([data-slot='button'], .group\/button), button)
 ) {
-  text-transform: uppercase;
+  /* Sem caixa alta desde 17/12/2026, como os cabeçalhos das tabelas do HubSpot (styles/listing.css). */
+  text-transform: none;
   color: var(--muted-foreground);
 }
 [data-slot='table-row'] {
-  border-color: var(--cw-weak);
+  border-color: var(--border);
 }
 
 /* ---- Selos (etiquetas): a etiqueta do Chatwoot (Label) — texto sem caixa alta, cantos de 6 px, fundo levemente tingido e contorno fino no tom do selo. A cor vem do próprio selo
@@ -271,12 +273,13 @@
   text-transform: none;
 }
 
-/* ---- Abas sublinhadas (desde 08/12/2026; antes, a pílula cinza do Chatwoot): linha de 1 px na largura toda e, na aba
-   atual, o texto e o ícone em azul primário com a barra de 3 px de cantos redondos sobre a linha, da largura do conteúdo.
-   Abas de 44 px com 16 px de respiro de cada lado, texto de 14 px no peso 500, ícone, contador e situação. Numa linha só:
-   as que não cabem vão para o menu "Mais" (Layout.tsx › Tabs). O espaço entre as abas é o respiro delas, sem `gap`: o
-   medidor soma só as larguras. Vale para as abas comuns (tabs-list) e as de rota (navigation-menu), no app e no Super
-   Admin: o `:is(:root, :root[data-shell])` vence o tabs.css, carregado depois. ---- */
+/* ---- Abas no formato das do HubSpot (17/12/2026; de 08/12 a 17/12, sublinhadas em azul): abas de seção e de visões
+   (SavedViewTabs) com o mesmo desenho. Aba de 40 px com 14 px de respiro de cada lado, texto de 14 px no peso 500 na cor
+   do texto, ícone no cinza; o fundo é uma caixa de 32 px de raio 6, cinza leve no hover e um pouco mais forte na aba
+   atual, que ganha o traço escuro de 2 px sobre a linha de 1 px da barra. Numa linha só: as que não cabem vão para o
+   menu "Mais" (Layout.tsx › Tabs). O espaço entre as abas é o respiro delas, sem `gap`: o medidor soma só as larguras.
+   Vale no app e no Super Admin: o `:is(:root, :root[data-shell])` vence o tabs.css, carregado depois (que repete o
+   mesmo desenho). ---- */
 :is(:root, :root[data-shell]) .orvya-tab-bar:not([data-orientation='vertical']) {
   flex-wrap: nowrap;
   gap: 0;
@@ -288,38 +291,118 @@
 }
 :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab {
   position: relative;
-  height: 2.75rem;
+  isolation: isolate;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  cursor: pointer;
+  height: 2.5rem;
   margin-bottom: -1px;
-  padding: 0 1rem;
+  padding: 0 0.875rem;
   gap: 0.5rem;
   border: 0;
   border-radius: 0;
   background: none;
-  color: var(--muted-foreground);
+  color: var(--foreground);
+  font-size: 0.875rem;
   font-weight: 500;
-  transition: color 0.2s ease-out;
+}
+/* O fundo da aba é uma caixa de 32 px (4 px de folga em cima e embaixo, 2 px dos lados), de raio 6. */
+:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab::before {
+  content: '';
+  position: absolute;
+  inset: 4px 2px;
+  z-index: -1;
+  border-radius: 6px;
+  background: transparent;
+  transition: background-color 0.15s ease-out;
 }
 :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab :is(svg, [data-symbol]) {
-  color: inherit;
+  color: var(--muted-foreground);
 }
-:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is(:hover, [aria-expanded='true']) {
-  color: var(--foreground);
+:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab [data-slot='icon'] svg[stroke] {
+  stroke-width: 1.5;
 }
-:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is([aria-selected='true'], [aria-current='page']) {
-  color: var(--primary);
+/* Com a lista das seções aberta (TabSectionMenu), a aba fica com o fundo do hover. */
+:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is(:hover, [aria-expanded='true'], :has([data-tab-sections][data-state='open']))::before {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
-:is(:root, :root[data-shell])
-  .orvya-tab-bar
+:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is([aria-selected='true'], [aria-current='page'])::before {
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+/* Traço escuro de 2 px da aba atual, sobre a linha da barra. */
+:is(:root, :root[data-shell]) .orvya-tab-bar:not([data-orientation='vertical'])
   .orvya-tab:is([aria-selected='true'], [aria-current='page'])::after {
   content: '';
   position: absolute;
-  inset: auto 0.875rem 0;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
-  background: var(--primary);
+  inset: auto 2px 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--foreground);
 }
 :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:focus-visible {
-  outline-offset: -2px;
+  outline: 2px solid var(--focus-outline);
+  outline-offset: -4px;
+}
+/* Barra compacta (sem espaço para todas as abas, Layout.tsx › Tabs): abas recolhidas de ~42 px com o ícone de 18 px (e a
+   seta pequena das que têm seções); a aba com o ponteiro, com foco, a aberta e a com a lista das seções aberta se
+   expandem no lugar, com o ícone padrão (14 px), o nome, o contador e a seta. A expansão é suave e começa com um leve
+   atraso (passar o ponteiro por cima da barra não abre as abas no caminho); recolher é imediato. */
+:is(:root, :root[data-shell]) .orvya-tab-bar[data-compact] .orvya-tab:not(.orvya-tab-ruler *) {
+  gap: 0;
+  padding-inline: 0.75rem;
+  --tab-icon: 1.125rem;
+}
+:is(:root, :root[data-shell]) .orvya-tab-bar[data-compact] .orvya-tab:not(.orvya-tab-ruler *):is(:hover, :focus-visible, [aria-selected='true'], [aria-current='page'], :has([data-tab-sections][data-state='open'])) {
+  --tab-icon: 0.875rem;
+}
+.orvya-tab-label {
+  display: inline-block;
+  white-space: nowrap;
+}
+/* O medidor (.orvya-tab-ruler) fica dentro da barra e mede sempre as abas inteiras. */
+.orvya-tab-bar[data-compact] .orvya-tab:not(.orvya-tab-ruler *) :is(.orvya-tab-label, [data-slot='tab-count']) {
+  max-width: 0;
+  margin-left: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    max-width 0.18s ease-in,
+    margin 0.18s ease-in,
+    opacity 0.12s ease-in;
+}
+/* Recolhida, a aba com lista de seções mantém uma seta pequena (12 px) ao lado do ícone. */
+.orvya-tab-bar[data-compact] .orvya-tab:not(.orvya-tab-ruler *) .section-menu-trigger {
+  width: 12px;
+  margin-left: 2px;
+  transition: margin 0.18s ease-in;
+}
+.orvya-tab-bar[data-compact] .orvya-tab:not(.orvya-tab-ruler *) .section-menu-trigger :is(svg, [data-symbol], .app-icon) {
+  width: 12px !important;
+  height: 12px !important;
+}
+.orvya-tab-bar[data-compact] .orvya-tab:not(.orvya-tab-ruler *):is(:hover, :focus-visible, [aria-selected='true'], [aria-current='page'], :has([data-tab-sections][data-state='open'])) :is(.orvya-tab-label, [data-slot='tab-count']) {
+  max-width: 16rem;
+  margin-left: 0.5rem;
+  opacity: 1;
+  transition:
+    max-width 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) 0.08s,
+    margin 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) 0.08s,
+    opacity 0.24s ease-out 0.12s;
+}
+.orvya-tab-bar[data-compact] .orvya-tab:not(.orvya-tab-ruler *):is(:hover, :focus-visible, [aria-selected='true'], [aria-current='page'], :has([data-tab-sections][data-state='open'])) .section-menu-trigger {
+  width: 16px;
+  margin-left: 0.375rem;
+  transition: margin 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) 0.08s;
+}
+.orvya-tab-bar[data-compact] .orvya-tab:not(.orvya-tab-ruler *):is(:hover, :focus-visible, [aria-selected='true'], [aria-current='page'], :has([data-tab-sections][data-state='open'])) .section-menu-trigger :is(svg, [data-symbol], .app-icon) {
+  width: 14px !important;
+  height: 14px !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orvya-tab-bar[data-compact] .orvya-tab:not(.orvya-tab-ruler *) :is(.orvya-tab-label, [data-slot='tab-count'], .section-menu-trigger) {
+    transition: none !important;
+  }
 }
 .orvya-tab-count {
   display: inline-flex;
@@ -336,11 +419,11 @@
   line-height: 1;
 }
 .orvya-tab:is([aria-selected='true'], [aria-current='page']) .orvya-tab-count {
-  background: var(--primary-soft-border);
-  color: var(--primary-soft-foreground);
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
+  color: var(--foreground);
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab {
+  :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab::before {
     transition: none;
   }
 }

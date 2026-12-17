@@ -3,14 +3,64 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const publicDevUrl = process.env.DEV_APP_URL ? new URL(process.env.DEV_APP_URL) : undefined;
+
+/**
+ * Arquivos que o PDF.js busca pelo nome, de uma pasta, quando um PDF precisa (visualizador de documentos): as fontes que
+ * o PDF não traz, os decodificadores de JPEG 2000 e JBIG2 das digitalizações, perfis de cor e os mapas de caracteres
+ * CJK. No build são copiados para junto dos assets; no desenvolvimento (e no HMR), servidos do pacote. O QuickJS só roda
+ * scripts de formulários de PDF, que o app nunca executa. Mesmo arranjo do LibreDesk.
+ */
+const PDFJS_ASSETS_URL = '/assets/pdfjs/';
+const PDFJS_ASSET_DIRS = ['cmaps', 'standard_fonts', 'wasm', 'iccs'];
+const PDFJS_TYPES: Record<string, string> = {
+  '.wasm': 'application/wasm',
+  '.js': 'text/javascript',
+  '.ttf': 'font/ttf',
+};
+
+function pdfjsAssets() {
+  const source = path.dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
+  const wanted = (file: string) => !path.basename(file).startsWith('quickjs');
+  return {
+    name: 'orvya-pdfjs-assets',
+    configureServer(server: import('vite').ViteDevServer) {
+      server.middlewares.use(PDFJS_ASSETS_URL, (req, res, next) => {
+        let name: string;
+        try {
+          name = decodeURIComponent((req.url || '').split('?')[0]).replace(/^\/+/, '');
+        } catch {
+          return next();
+        }
+        const file = path.join(source, name);
+        const inside = PDFJS_ASSET_DIRS.some((dir) => file.startsWith(path.join(source, dir) + path.sep));
+        if (!inside || !wanted(file) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return next();
+        res.setHeader('Content-Type', PDFJS_TYPES[path.extname(file)] || 'application/octet-stream');
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        fs.createReadStream(file).pipe(res);
+      });
+    },
+    writeBundle(options: { dir?: string }) {
+      if (!options.dir) return;
+      for (const dir of PDFJS_ASSET_DIRS)
+        fs.cpSync(path.join(source, dir), path.join(options.dir, PDFJS_ASSETS_URL, dir), {
+          recursive: true,
+          filter: wanted,
+        });
+    },
+  };
+}
 
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    pdfjsAssets(),
     ...(process.env.ORVYA_WEB_HMR === '1'
       ? [
           {
@@ -37,6 +87,9 @@ export default defineConfig({
         ]
       : []),
   ],
+  // O PDF.js vai como ESM puro (sem dependências), sem pré-empacotar; o docx-preview leva o JSZip (CommonJS) e é
+  // pré-empacotado já na subida: descobrir os dois só no primeiro documento aberto recarregaria a página de todos.
+  optimizeDeps: { include: ['docx-preview'], exclude: ['pdfjs-dist'] },
   html: process.env.DEV_CSP_NONCE ? { cspNonce: process.env.DEV_CSP_NONCE } : undefined,
   resolve: {
     alias: {

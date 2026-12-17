@@ -7,8 +7,9 @@ import type { IconName } from '@orvya/ui';
  * antes o `file-signature`).
  */
 export const APP_NAV_ICONS = {
-  // Área de trabalho: o `layout-dashboard` (desde 15/12/2026; antes o `computer`, o monitor do Lucide).
-  workspace: 'layout-dashboard',
+  // Início (antiga Área de trabalho): a casa, `home` (desde 17/12/2026; de 15/12 a 17/12 o `layout-dashboard`, antes o
+  // `computer`, o monitor do Lucide).
+  workspace: 'home',
   calendar: 'calendar-alt',
   contacts: 'user',
   consultations: 'user-sound',

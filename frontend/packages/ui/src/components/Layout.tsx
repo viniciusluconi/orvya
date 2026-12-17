@@ -63,6 +63,7 @@ import {
   DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
 import { Illustration, type IllustrationName } from './Illustration';
+import { TabSectionMenu, type TabSection } from './TabSectionMenu';
 
 export interface TabItem<K extends string = string> {
   key: K;
@@ -81,6 +82,8 @@ export interface TabItem<K extends string = string> {
   group?: string;
   /** Linha divisória antes do item, no menu secundário (ex.: análises abaixo dos relatórios). */
   divider?: boolean;
+  /** Seções da aba: a aba ganha a seta ▾ e o menu delas, que abre com o ponteiro sobre a aba (TabSectionMenu). */
+  sectionMenu?: TabSection[];
 }
 
 /**
@@ -100,14 +103,22 @@ export function TabContent<K extends string>({
       {item.icon && (
         <span
           aria-hidden
-          // 16 px nas abas e no menu secundário, o mesmo tamanho dos ícones do menu lateral (12/12/2026; antes, 18 px
-          // nas abas).
-          className="flex shrink-0 [&_:is(svg,[data-symbol])]:size-4!"
+          // 16 px no menu secundário, o mesmo tamanho dos ícones do menu lateral (12/12/2026); 14 px nas abas, com o
+          // traço mais fino do chatwoot.css (17/12/2026; antes, 16 px).
+          className={cn(
+            'flex shrink-0',
+            // Nas abas, `--tab-icon` deixa a barra compacta aumentar o ícone das abas recolhidas (chatwoot.css).
+            sidebar ? '[&_:is(svg,[data-symbol])]:size-4!' : '[&_:is(svg,[data-symbol])]:size-(--tab-icon,0.875rem)!',
+          )}
         >
           {item.icon}
         </span>
       )}
-      {sidebar ? <span className="min-w-0 flex-1 truncate">{item.label}</span> : item.label}
+      {sidebar ? (
+        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      ) : (
+        <span className="orvya-tab-label">{item.label}</span>
+      )}
       {/* No menu secundário, o mesmo contador do menu principal (ShellNavCount): o Counter neutro, até "99+" e sem o
           zero (11/12/2026; antes, o Badge com o número inteiro, inclusive o zero). */}
       {sidebar && !!item.count && (
@@ -212,6 +223,9 @@ function useTabOverflow<K extends string>(keys: K[], active: K) {
 }
 
 /** Medidor invisível das abas (largura de cada uma e do "Mais"), fora da leitura e do foco. */
+const tabHasSections = (item: TabItem<string>) => !!item.sectionMenu?.some((section) => !section.hidden);
+const tabLabel = (item: TabItem<string>) => (typeof item.label === 'string' ? item.label : item.key);
+
 function TabRuler<K extends string>({
   items,
   rulerRef,
@@ -225,6 +239,7 @@ function TabRuler<K extends string>({
         {items.map((item) => (
           <span key={item.key} className="orvya-tab inline-flex items-center gap-1.5">
             <TabContent item={item} />
+            {tabHasSections(item) && <span className="section-menu-trigger" />}
           </span>
         ))}
         <span className="orvya-tab inline-flex items-center gap-1.5">
@@ -301,8 +316,11 @@ export function Tabs<K extends string>({
     visible.map((item) => item.key),
     value,
   );
-  const inBar = shown ? visible.filter((item) => shown.includes(item.key)) : visible;
-  const extra = shown ? visible.filter((item) => !shown.includes(item.key)) : [];
+  // Sem espaço para todas as abas: com ícone em todas, a barra fica compacta (só os ícones; a aba com o ponteiro, a com
+  // foco e a aberta mostram o nome), no lugar do "Mais" (17/12/2026, pedido do dono). Sem ícone em alguma, o "Mais".
+  const compact = !!shown && visible.every((item) => !!item.icon);
+  const inBar = shown && !compact ? visible.filter((item) => shown.includes(item.key)) : visible;
+  const extra = shown && !compact ? visible.filter((item) => !shown.includes(item.key)) : [];
   const renderLink: TabLinkRenderer<K> | undefined =
     customLink ??
     (visible.some((item) => item.to)
@@ -321,6 +339,7 @@ export function Tabs<K extends string>({
           frame.current = node?.parentElement ?? null;
         }}
         aria-label={ariaLabel}
+        data-compact={compact || undefined}
         className={cn('orvya-tab-bar', className)}
       >
         <NavigationMenuList>
@@ -330,7 +349,10 @@ export function Tabs<K extends string>({
                 {renderLink(
                   item,
                   { className: '', 'aria-current': value === item.key ? 'page' : undefined },
-                  <TabContent item={item} />,
+                  <>
+                    <TabContent item={item} />
+                    {tabHasSections(item) && <TabSectionMenu sections={item.sectionMenu!} label={tabLabel(item)} />}
+                  </>,
                 )}
               </NavigationMenuLink>
             </NavigationMenuItem>
@@ -357,7 +379,7 @@ export function Tabs<K extends string>({
       activationMode="manual"
       className={cn('relative max-w-full min-w-0 self-stretch', className)}
     >
-      <div data-tab-frame="" className="orvya-tab-bar">
+      <div data-tab-frame="" data-compact={compact || undefined} className="orvya-tab-bar">
         <TabsList aria-label={ariaLabel}>
           {inBar.map((item) => (
             <TabsTrigger
@@ -368,6 +390,7 @@ export function Tabs<K extends string>({
               onClick={() => onChange?.(item.key)}
             >
               <TabContent item={item} />
+              {tabHasSections(item) && <TabSectionMenu sections={item.sectionMenu!} label={tabLabel(item)} />}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -833,7 +856,7 @@ export function PageTitle({
       data-slot="page-header-title"
       {...props}
       className={cn(
-        'm-0 font-heading font-semibold text-foreground [overflow-wrap:anywhere]',
+        'm-0 font-heading font-medium text-foreground [overflow-wrap:anywhere]',
         display ? 'text-2xl tracking-tight text-balance sm:text-3xl' : 'text-2xl leading-8',
         className,
       )}
@@ -871,6 +894,7 @@ export function PageHeader({
   const actionBar = (className?: string) =>
     actions && (
       <div
+        data-slot="page-header-actions"
         className={cn(
           'ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 [&>.row]:contents icon-actions',
           className,
@@ -907,29 +931,41 @@ export function PageHeader({
       </div>
     );
   }
+  // Cabeçalho das páginas no formato do HubSpot (17/12/2026): título de 24 px no peso normal e as ações à direita (o ⋮ e a
+  // ação principal em pílula). O grupo das ações existe mesmo vazio e, logo abaixo do cabeçalho, fica o lugar das abas de
+  // visões (`page-header-views`): as abas das listas (SavedViewTabs) entram nos dois por portal.
+  const listHeading = <PageTitle className="font-normal">{title}</PageTitle>;
   return (
-    <div
-      data-slot="page-header"
-      className={cn(
-        'mb-6 flex min-h-9.5 flex-wrap items-center justify-between gap-4 max-md:items-start',
-        className,
-      )}
-    >
-      <div className="min-w-0 [overflow-wrap:anywhere]">
-        {back && <div>{back}</div>}
-        {badges ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {heading}
-            {badges}
-          </div>
-        ) : (
-          heading
+    <>
+      <div
+        data-slot="page-header"
+        className={cn(
+          'mb-6 flex min-h-9.5 flex-wrap items-center justify-between gap-4 max-md:items-start',
+          className,
         )}
-        {subtitle && <div className="mt-1 text-sm text-muted-foreground">{subtitle}</div>}
-        {alert && <p className="mt-1 mb-0 text-sm text-destructive">{alert}</p>}
+      >
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          {back && <div>{back}</div>}
+          {badges ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {listHeading}
+              {badges}
+            </div>
+          ) : (
+            listHeading
+          )}
+          {subtitle && <div className="mt-1 text-sm text-muted-foreground">{subtitle}</div>}
+          {alert && <p className="mt-1 mb-0 text-sm text-destructive">{alert}</p>}
+        </div>
+        {actionBar() || (
+          <div
+            data-slot="page-header-actions"
+            className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 empty:hidden icon-actions"
+          />
+        )}
       </div>
-      {actionBar()}
-    </div>
+      <div data-slot="page-header-views" className="empty:hidden" />
+    </>
   );
 }
 

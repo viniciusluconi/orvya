@@ -125,7 +125,7 @@ function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
           Sem logotipo, a caixa é o botão "Enviar logotipo" (o campo de arquivo fica oculto e não recebe foco). */}
       <div className="group relative">
         {hasLogo ? (
-          <label htmlFor={inputId} title="Trocar logotipo" aria-describedby={hintId} className={LOGO_BOX}>
+          <label htmlFor={inputId} aria-describedby={hintId} className={LOGO_BOX}>
             <img
               src={`/api/v1/office/logo?v=${version}`}
               alt="Logotipo do escritório"

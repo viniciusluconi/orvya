@@ -98,7 +98,7 @@ class MonitoringCollector
                 $grade = $record->instance === 'SECOND' ? 'G2' : (in_array($record->instance ?? '', ['SUPERIOR', 'SUPREME'], true) ? 'SUP' : null);
                 $courtCode = $link->instanceId || $grade ? ($record->courtId ? ($byCourt[$record->courtId] ?? null) : null) : null;
                 $key = ($courtCode ?? '').':'.($grade ?? 'AUTO');
-                $routes[$key] ??= (object) ['courtCode' => $courtCode, 'grade' => $grade, 'targets' => [], 'moves' => [], 'snapshot' => null, 'snapshotCourtId' => null, 'parties' => []];
+                $routes[$key] ??= (object) ['courtCode' => $courtCode, 'grade' => $grade, 'targets' => [], 'moves' => [], 'snapshot' => null, 'snapshotCourtId' => null, 'parties' => [], 'claimValue' => null];
                 $routes[$key]->targets[] = $link;
             }
             if ($routes === []) {
@@ -112,9 +112,10 @@ class MonitoringCollector
                     $options['grade'] = $route->grade;
                 }
                 // A capa do processo (`snapshot`) só completa o cadastro na primeira coleta; as partes, com o CPF/CNPJ
-                // que o tribunal mostrar, vêm em toda coleta para completar os contatos (`PartyDocuments`).
+                // que o tribunal mostrar, e o valor da causa vêm em toda coleta para completar o processo.
                 $options['onSnapshot'] = static function (array $value) use ($route, $initial) {
                     $route->parties = is_array($value['parties'] ?? null) ? $value['parties'] : [];
+                    $route->claimValue = is_numeric($value['claimValue'] ?? null) && (float) $value['claimValue'] > 0 ? number_format((float) $value['claimValue'], 2, '.', '') : null;
                     if ($initial) {
                         $route->snapshot = $value;
                     }
@@ -170,14 +171,17 @@ class MonitoringCollector
                     if (! $matter) {
                         continue;
                     }
-                    // CPF/CNPJ das partes nos contatos do processo, uma vez por processo; num ponto de salvamento, para
-                    // uma falha aqui não desfazer os andamentos.
+                    // Partes do tribunal no processo (CPF/CNPJ nos contatos e as que faltam, pelo vínculo do próprio processo;
+                    // no do recurso, só o documento), uma vez por processo; num ponto de salvamento, para uma falha aqui
+                    // não desfazer os andamentos.
                     if ($route->parties !== [] && ! isset($documented[$matter->id])) {
                         $documented[$matter->id] = true;
                         try {
-                            Db::admin()->transaction(static fn () => PartyDocuments::fillMatterParties($tenantId, $matter->id, $route->parties));
+                            Db::admin()->transaction(fn () => $target->instanceId
+                                ? PartyDocuments::fillMatterParties($tenantId, $matter->id, $route->parties)
+                                : PartyDocuments::syncMatterParties($tenantId, $matter->id, $route->parties, $matter->createdById ?? $matter->responsibleId));
                         } catch (Throwable $error) {
-                            Log::warning('Monitoramento: documento das partes não gravado.', ['matterId' => $matter->id, 'error' => $error->getMessage()]);
+                            Log::warning('Monitoramento: partes do tribunal não gravadas.', ['matterId' => $matter->id, 'error' => $error->getMessage()]);
                         }
                     }
                     // Só o que é anterior ao último andamento conhecido é carga histórica.
@@ -212,6 +216,10 @@ class MonitoringCollector
                             if ($court !== null) {
                                 $update['courtDivision'] = $court;
                             }
+                        }
+                        // Valor da causa do tribunal em processo sem valor (vazio ou zero), em toda coleta.
+                        if ($route->claimValue !== null && (float) (string) ($matter->claimValue ?? 0) <= 0) {
+                            $update['claimValue'] = $route->claimValue;
                         }
                         if (! $matter->distributedAt && Js::truthy($snapshot['distributedAt'] ?? null)) {
                             $update['distributedAt'] = Carbon::parse($snapshot['distributedAt'].'T00:00:00Z')->utc();

@@ -178,25 +178,101 @@
   color: var(--secondary-foreground);
 }
 
-/* O botão do Google de página inteira (cadastro) ocupa a largura dos campos, sem o limite de 400 px do padrão. */
+/* Botões das telas de acesso (17/12/2026, pedido do dono, no desenho das telas de login de referência e na paleta do
+   app): pílulas de 44 px com o texto em negrito; a ação principal no azul primário, as outras brancas com borda fina e
+   fundo cinza claro no hover. O botão largo do Google (convite) segue o mesmo desenho das secundárias. */
+.access-card
+  [data-slot='button']:not([data-size^='icon'], [data-size='inline'], [data-variant='ghost'], [data-variant='link']) {
+  height: 44px;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  gap: 8px;
+}
+.access-card [data-slot='button']:is([data-variant='outline'], [data-variant='secondary']) {
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+}
+.access-card [data-slot='button']:is([data-variant='outline'], [data-variant='secondary']):hover {
+  background: var(--identity-gray-light);
+}
 .access-card .gsi-material-button {
   max-width: none;
+  height: 44px;
+  border-color: var(--border);
+  border-radius: 999px;
+  font-weight: 600;
 }
 
-/* Separador "ou" entre o acesso por e-mail e o Google: o texto entre duas linhas na cor das bordas. */
+/* Separador entre o acesso por e-mail e o Google/Apple: só o texto, centralizado, sem as linhas (17/12/2026). */
 .access-or {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
   margin: 0;
   color: var(--muted-foreground);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
+  text-align: center;
 }
-.access-or::before,
-.access-or::after {
-  content: "";
-  flex: 1;
-  border-top: 1px solid var(--border);
+
+/* "ou continuar com": Google e Apple lado a lado, cada um com metade da linha, o logo e o nome em negrito, 52 px de
+   altura, borda fina e cantos de 16 px (17/12/2026; de manhã, quadrados de 56 px só com o logo). Avisos (erro da
+   Apple, também dentro do invólucro `contents` dela) descem para a linha de baixo, na largura toda. */
+.access-social {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.access-social > :not(.access-social-tile, .access-last-used, .contents),
+.access-social > .contents > :not(.access-social-tile) {
+  flex-basis: 100%;
+  order: 1;
+}
+.access-social > .access-last-used {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.access-social-tile {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  height: 52px;
+  padding: 0 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.access-social-tile > svg {
+  flex: none;
+}
+.access-social-tile:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--identity-gray-light);
+}
+.access-social-tile:focus-visible {
+  outline: 1px solid var(--focus-outline);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.access-social-tile:is(:disabled, [aria-disabled='true'], [aria-busy='true']) {
+  cursor: default;
+  opacity: 0.6;
+}
+/* "Usado da última vez" embaixo do botão, centralizado. */
+.access-social .access-last-used-badge {
+  top: auto;
+  right: auto;
+  bottom: 0;
+  left: 50%;
+  transform: translate(-50%, 60%);
+  white-space: nowrap;
 }
 
 /* "Voltar" à esquerda e a ação principal à direita, como nas etapas do Astrea. */
@@ -856,13 +932,13 @@
     transparent
   );
 }
-/* Selo "Beta" no estilo do site (orvya.net, .cpt-plan-beta, o menor): degradê azul → roxo, branco, maiúsculas. */
+/* Selo "Beta" no estilo do site (orvya.net, .cpt-plan-beta, o menor): degradê azul → laranja do Assistente, branco, maiúsculas. */
 .access-showcase-beta {
   display: inline-flex;
   align-items: center;
   padding: 0 5px;
   border-radius: 999px;
-  background: linear-gradient(100deg, #2781f6, #8b5cf6); /* lint-allow-hex: cores do selo do site */
+  background: linear-gradient(100deg, var(--identity-captain-600), var(--identity-captain-glow));
   color: #fff; /* lint-allow-hex */
   font-size: 8.5px;
   font-weight: 700;

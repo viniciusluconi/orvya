@@ -104,10 +104,7 @@ export function MailOutbox() {
       header: 'Detalhe',
       render: (row) =>
         row.error ? (
-          <span
-            className="small text-destructive max-lg:min-w-0 max-lg:[overflow-wrap:anywhere]"
-            title={row.error}
-          >
+          <span className="small text-destructive max-lg:min-w-0 max-lg:[overflow-wrap:anywhere]">
             {row.error}
           </span>
         ) : row.sentAt ? (

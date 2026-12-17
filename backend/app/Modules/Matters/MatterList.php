@@ -203,6 +203,7 @@ class MatterList
             'folder' => $m->folder?->toArray(),
             'actionType' => $m->actionType,
             'forum' => $forum !== '' ? $forum : null,
+            'claimValue' => $m->claimValue,
             'lastMovementAt' => $m->lastMovementAt,
             'isImportant' => $m->isImportant,
             'isMonitored' => $m->isMonitored,

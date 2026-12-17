@@ -111,7 +111,6 @@ export default function BoardPage() {
       render: (r) => (
         <Link
           to={`${BASE}/${r.path}`}
-          title={r.message}
           className="font-medium text-foreground no-underline hover:underline"
         >
           {r.name}

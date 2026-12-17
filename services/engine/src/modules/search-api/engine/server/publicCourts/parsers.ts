@@ -492,6 +492,27 @@ export function parseEprocDetail(html: string, court: PublicCourt, digits: strin
   };
 }
 
+/**
+ * eproc com a conta: o bloco "Informações Adicionais" (com o valor da causa) vem vazio na capa e é
+ * carregado por um POST à parte, `carregarInformacoesAdicionais('controlador.php?acao=processo_montar_
+ * informacoes_adicionais…&hash=…', { 'id_pessoa_entidade': '…', … })`. Devolve o endereço e os campos.
+ */
+export function eprocAdditionalInfoRequest(html: string): { url: string; fields: [string, string][] } | null {
+  const call = html.match(/carregarInformacoesAdicionais\(\s*'([^']*acao=processo_montar_informacoes_adicionais[^']*)'\s*,\s*\{([\s\S]*?)\}\s*\)/);
+  if (!call) return null;
+  const fields = [...call[2].matchAll(/'([^']+)'\s*:\s*(?:'([^']*)'|(\w+))/g)].map(
+    (field): [string, string] => [field[1], field[2] ?? field[3] ?? ''],
+  );
+  return { url: decodeEntities(call[1]), fields };
+}
+
+/** Valor da causa no bloco "Informações Adicionais" do eproc com a conta ("Valor da Causa:" … "R$ 711,78"). */
+export function eprocAdditionalClaim(html: string): number | null {
+  const value = html.match(/Valor da Causa:\s*<\/span>\s*<span[^>]*>([\s\S]*?)<\/span>/i);
+  const amount = value ? htmlText(value[1]).match(/R\$\s*([\d.]+,\d{2})/) : null;
+  return amount ? brMoney(amount[1]) : null;
+}
+
 // ---------- e-SAJ ----------
 
 export type EsajResult =

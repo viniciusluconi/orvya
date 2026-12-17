@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
-import { Search, X } from '@orvya/ui/icons';
+import { SearchFieldIcon, X } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@orvya/ui/shadcn/input-group';
 
@@ -125,7 +125,7 @@ export function SearchBox({
         {/* Espaços iguais em todas as buscas (páginas, cabeçalho e Área de trabalho, desde 28/11/2026): 12 px da borda até
             a lupa e 10 px (o padding do campo) da lupa até o texto. */}
         <InputGroupAddon className={appearance === 'outline' ? 'pl-3 text-(--identity-search-icon)' : 'pl-3'}>
-          <Search className="size-(--icon-md)!" aria-hidden />
+          <SearchFieldIcon className="size-(--icon-md)!" aria-hidden />
         </InputGroupAddon>
         <InputGroupInput
           {...inputProps}

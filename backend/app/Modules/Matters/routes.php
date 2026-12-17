@@ -37,6 +37,7 @@ Route::delete('matters/{id}/instances/{instanceId}/monitor', [M::class, 'monitor
 Route::patch('matters/{id}/current-instance', [M::class, 'currentInstance']);
 Route::post('matters/{id}/monitor', [M::class, 'link']);
 Route::delete('matters/{id}/monitor', [M::class, 'unlink']);
+Route::post('matters/{id}/sync', [M::class, 'sync']);
 Route::post('matters/{id}/attach', [M::class, 'attach']);
 Route::post('matters/{id}/attach-to', [M::class, 'attachTo']);
 Route::delete('matters/{id}/attach', [M::class, 'detach']);
@@ -44,6 +45,7 @@ Route::delete('matters/{id}/attach', [M::class, 'detach']);
 Route::get('movements', [H::class, 'global']);
 Route::get('matters/{id}/movements', [H::class, 'list']);
 Route::get('matters/{id}/movements/{mid}/position', [H::class, 'position']);
+Route::get('matters/{id}/court-documents', [H::class, 'courtDocumentsMany']);
 Route::get('matters/{id}/movements/{mid}/court-documents', [H::class, 'courtDocuments']);
 Route::get('matters/{id}/movements/{mid}/court-documents/{did}', [H::class, 'courtDocument']);
 Route::post('matters/{id}/movements', [H::class, 'create']);

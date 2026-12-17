@@ -480,11 +480,12 @@ function IdentityStep({
         </form>
         {(google || apple) && (
           <>
-            <AccessOr />
-            <div className="flex flex-col gap-3">
-              {google && <GoogleButton purpose="SIGNUP" label="Cadastrar com o Google" next="/app" />}
+            <AccessOr label="ou continuar com" />
+            {/* Google e Apple em quadrados só com o logo (17/12/2026; antes, botões largos). */}
+            <div className="access-social">
+              {google && <GoogleButton tile purpose="SIGNUP" label="Cadastrar com o Google" next="/app" />}
               {apple && (
-                <AppleSignupButton onDone={(redirectTo) => navigate(redirectTo, { replace: true })} />
+                <AppleSignupButton tile onDone={(redirectTo) => navigate(redirectTo, { replace: true })} />
               )}
             </div>
           </>

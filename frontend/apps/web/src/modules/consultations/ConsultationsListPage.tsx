@@ -368,8 +368,8 @@ export default function ConsultationsListPage() {
               pageKey="consultations.page"
               columns={CONSULTATION_COLUMNS}
               defaults={[
-                { id: 'all', label: 'Todos', params: {} },
-                { id: 'mine', label: 'Meus', params: { mine: 'true' } },
+                { id: 'all', label: 'Todos os atendimentos', params: {} },
+                { id: 'mine', label: 'Meus atendimentos', params: { mine: 'true' } },
               ]}
             />
           </>

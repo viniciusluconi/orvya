@@ -1,7 +1,7 @@
 import { useMatterSectionScroll } from './useMatterSectionScroll';
 import { FieldHistoryModal } from '@/modules/history/FieldHistory';
 import { MonitorIcon } from './components';
-import { Badge, Tabs, Skeleton, ModalActions, type IconName } from '@orvya/ui';
+import { Badge, Tabs, Skeleton, ModalActions, type IconName, type TabSection } from '@orvya/ui';
 import { TagPicker } from '../tags/TagPicker';
 import { Link } from 'react-router-dom';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -62,6 +62,8 @@ const SECTIONS: { key: string; label: string; icon: IconName }[] = [
   { key: 'data', label: 'Visão geral', icon: 'th-large' },
   { key: 'events', label: 'Andamentos', icon: 'history' },
   { key: 'activities', label: 'Atividades', icon: 'tasks' },
+  // Publicações vinculadas: saíram dos Andamentos (17/12/2026) e ficam na mesma listagem, numa aba própria, com o ícone do menu.
+  { key: 'publications', label: 'Publicações', icon: 'bullhorn' },
   { key: 'documents', label: 'Documentos', icon: 'file-alt' },
   { key: 'financial', label: 'Financeiro', icon: 'dollar-sign' },
   { key: 'messages', label: 'Mensagens', icon: 'comments' },
@@ -409,10 +411,33 @@ export default function MatterDetailPage() {
   ]);
   const counts: Record<string, number> = {
     events: data.movements.total,
+    publications: data.publications?.total ?? 0,
     activities: data.nextActivities.open + data.nextActivities.done + data.nextActivities.canceled,
     documents: data.documents.total,
   };
   const count = (key: string) => (counts[key] ? counts[key].toLocaleString('pt-BR') : null);
+  // Seções do Financeiro no menu da aba (abre com o ponteiro sobre ela, mesmo com a aba fechada); as mesmas da aba.
+  const financialSectionList = [
+    { key: 'registered', label: 'Valores cadastrais', icon: <Icon name="file-alt" />, hidden: m.type !== 'LAWSUIT' },
+    { key: 'values', label: 'Valores do processo', icon: <Icon name="chart-line" /> },
+    {
+      key: 'records',
+      label: 'Lançamentos do escritório',
+      icon: <Icon name="receipt" />,
+      hidden: !perms.can('honoraries.access'),
+    },
+  ];
+  const financialVisible = financialSectionList.filter((item) => !item.hidden);
+  const financialOpen =
+    tab === 'financial'
+      ? (financialVisible.find((item) => item.key === sp.get('financialSection'))?.key ?? financialVisible[0]?.key)
+      : null;
+  const financialSections: TabSection[] = financialSectionList.map((item) => {
+    const next = new URLSearchParams(sp);
+    next.set('tab', 'financial');
+    next.set('financialSection', item.key);
+    return { ...item, to: `?${next}`, active: financialOpen === item.key };
+  });
 
   return (
     <>
@@ -519,6 +544,7 @@ export default function MatterDetailPage() {
                 label: section.label,
                 icon: <Icon name={section.icon} />,
                 count: counts[section.key] || undefined,
+                sectionMenu: section.key === 'financial' ? financialSections : undefined,
               }))}
               value={tab}
               renderLink={(item, props, content) => {
@@ -545,12 +571,19 @@ export default function MatterDetailPage() {
           {tab === 'events' && (
             <MatterEvents
               matter={m}
-              onAdd={() => add('MOVEMENT')}
               onCreateActivity={(movement, kind) => add(kind, { movementId: movement.id })}
               onChanged={refresh}
             />
           )}
           {tab === 'activities' && <MatterActivitiesTab matterId={m.id} />}
+          {tab === 'publications' && (
+            <MatterEvents
+              matter={m}
+              kind="publications"
+              onCreateActivity={(movement, kind) => add(kind, { movementId: movement.id })}
+              onChanged={refresh}
+            />
+          )}
           {tab === 'documents' && <MatterDocumentsTab matterId={m.id} onAdd={add} canAdd={!perms.readOnly} />}
           {tab === 'financial' && <MatterFinancialTab data={data} onEdit={beginEdit} onAdd={add} />}
           {tab === 'messages' && (

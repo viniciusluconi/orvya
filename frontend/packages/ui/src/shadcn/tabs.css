@@ -1,72 +1,78 @@
 .orvya-tab-bar {
   /*
-   * Abas do Astrea, em texto de 14 px (desde 26/11/2026), sem contorno e sem fundo: Grafite em repouso e a cor do texto no hover e na aba
-   * atual, que ganha a borda inferior de 2 px (desde 26/11/2026) no azul 400 da paleta, logo acima da linha de 1 px da barra, na cor das
-   * bordas. Texto e linha seguem os tokens semânticos, que já trocam de tom no escuro.
+   * Abas no formato das do HubSpot (17/12/2026; antes, as do Astrea): o mesmo desenho do chatwoot.css, que vale no app e
+   * no Super Admin (aba de 40 px com fundo de 32 px de raio 6, texto de 14 px no peso 500, traço escuro de 2 px na aba
+   * atual sobre a linha de 1 px da barra).
    */
-  --tab-text: var(--muted-foreground);
-  --tab-hover: var(--foreground);
-  --tab-indicator: var(--identity-primary-400);
-  /* Texto da aba atual na cor do texto, como no Astrea; só a borda inferior fica no azul, nos dois temas. */
-  --tab-active: var(--foreground);
   display: flex;
   width: 100%;
   max-width: 100%;
   min-width: 0;
   align-items: center;
   justify-content: flex-start;
-  /* A linha é a borda da própria barra: a borda da aba atual fica acima dela, dentro da área que rola, e nada é cortado. */
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
   scrollbar-width: none;
-  /* 24 px entre as abas, que não têm respiro lateral (pedido do responsável em 04/12/2026). */
-  gap: 24px;
 }
 
-/* Nas abas em rota a barra é o NavigationMenu e a lista fica dentro dela: o espaço entre as abas vai na lista. */
+.orvya-tab-bar:not([data-orientation='vertical']) {
+  flex-wrap: nowrap;
+  gap: 0;
+  overflow: visible;
+}
 .orvya-tab-bar [data-slot='navigation-menu-list'] {
-  gap: 24px;
-  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: 0;
 }
-
-/* No escuro, a borda inferior da aba atual fica em Céu. */
-.dark .orvya-tab-bar {
-  --tab-indicator: var(--identity-sky);
-}
-
-.orvya-tab {
-  flex: none;
-  /*
-   * 40 px de aba e os 2 px da borda inferior, transparente fora da aba atual, sem padding lateral (a borda azul fica do
-   * tamanho do texto): o texto de 14 px, no peso 500 dos controles (o mesmo na aba atual, que se marca pela cor e pela
-   * borda).
-   */
-  height: 42px;
-  padding: 0;
+.orvya-tab-bar .orvya-tab {
+  position: relative;
+  isolation: isolate;
+  height: 2.5rem;
+  margin-bottom: -1px;
+  padding: 0 0.875rem;
+  gap: 0.5rem;
   border: 0;
-  border-bottom: 2px solid transparent;
   border-radius: 0;
-  background: transparent;
-  color: var(--tab-text);
+  background: none;
+  color: var(--foreground);
   font-size: 0.875rem;
   font-weight: 500;
-  text-decoration: none;
-  white-space: nowrap;
 }
-
-.orvya-tab:hover {
-  color: var(--tab-hover);
+/* O fundo da aba é uma caixa de 32 px (4 px de folga em cima e embaixo, 2 px dos lados), de raio 6. */
+.orvya-tab-bar .orvya-tab::before {
+  content: '';
+  position: absolute;
+  inset: 4px 2px;
+  z-index: -1;
+  border-radius: 6px;
+  background: transparent;
+  transition: background-color 0.15s ease-out;
 }
-
-/* Depois do hover, para a aba atual manter a borda azul sob o ponteiro. */
-.orvya-tab:is([aria-selected='true'], [aria-current='page']) {
-  border-bottom-color: var(--tab-indicator);
-  color: var(--tab-active);
+.orvya-tab-bar .orvya-tab :is(svg, [data-symbol]) {
+  color: var(--muted-foreground);
 }
-
+.orvya-tab-bar .orvya-tab [data-slot='icon'] svg[stroke] {
+  stroke-width: 1.5;
+}
+.orvya-tab-bar .orvya-tab:is(:hover, [aria-expanded='true'])::before {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.orvya-tab-bar .orvya-tab:is([aria-selected='true'], [aria-current='page'])::before {
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+/* Traço escuro de 2 px da aba atual, sobre a linha da barra. */
+.orvya-tab-bar:not([data-orientation='vertical'])
+  .orvya-tab:is([aria-selected='true'], [aria-current='page'])::after {
+  content: '';
+  position: absolute;
+  inset: auto 2px 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--foreground);
+}
 .orvya-tab-bar .orvya-tab:focus-visible {
   outline: 2px solid var(--focus-outline);
-  outline-offset: -3px;
+  outline-offset: -4px;
 }
 
 .orvya-tab-bar[data-orientation='vertical'] {

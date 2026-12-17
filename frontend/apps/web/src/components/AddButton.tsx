@@ -25,9 +25,10 @@ export const AddButton = forwardRef<
 });
 
 /**
- * Ação principal do cabeçalho das páginas: o "+" no fundo primário, só com o ícone (16/12/2026; antes, o texto e, com
- * menu, a seta), sempre o primeiro botão das ações. O nome vai para a dica e para o leitor de tela (`label` ou `text`).
- * `withText` mantém o texto e a seta (o "Adicionar" do cabeçalho do app, que não é de uma página).
+ * Ação principal do cabeçalho das páginas, como o "Adicionar contatos" do HubSpot: pílula no fundo primário com o nome da
+ * ação (`label` ou `text`, ex.: "Adicionar contato"), sem o "+" e, quando abre um menu, com a seta para baixo depois do
+ * texto (17/12/2026, pedido do dono; antes, "+" na frente em todas). `withText` mostra só o texto e a seta (o
+ * "Adicionar" do cabeçalho do app, que não é de uma página).
  */
 export const AddActionButton = forwardRef<
   HTMLButtonElement,
@@ -38,12 +39,16 @@ export const AddActionButton = forwardRef<
     return (
       <Button
         ref={ref}
-        aria-label={name}
         title={title ?? name}
-        size={size === 'xs' ? 'icon-xs' : size === 'lg' ? 'icon-lg' : 'icon-sm'}
+        size={size === 'xs' || size === 'icon-xs' ? 'xs' : size === 'lg' || size === 'icon-lg' ? 'lg' : 'sm'}
+        data-add-action=""
+        // Seta de 16 px só quando o botão abre um menu; as ações diretas (formulário, cadastro) ficam só com o texto.
+        iconRight={
+          props['aria-haspopup'] ? <Icon name="angle-down" aria-hidden className="size-4!" /> : undefined
+        }
         {...props}
       >
-        <Icon name="plus" aria-hidden />
+        {name}
       </Button>
     );
   }

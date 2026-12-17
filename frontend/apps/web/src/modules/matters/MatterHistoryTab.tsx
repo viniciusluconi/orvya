@@ -40,7 +40,7 @@ import { usePerms } from '@/lib/auth';
 import { HearingSuggestionBadges } from '../alerts/HearingSuggestions';
 import { instanceLabel, plural } from './types';
 import { MovementModal } from './MatterSubFormModal';
-import { MovementCourtDocuments } from './MovementCourtDocuments';
+import { CourtDocumentLinks, CourtDocumentsList, CourtDocumentsToggle, useCourtDocumentsOf } from './MovementCourtDocuments';
 import type { MatterDetail, Movement } from './types';
 import { SectionAction } from '@/components/SectionAction';
 
@@ -174,10 +174,13 @@ function MovementText({
   movement,
   parsed,
   query = '',
+  lead,
 }: {
   movement: Movement;
   parsed: ReturnType<typeof parseMovement>;
   query?: string;
+  /** Antes do título, no fluxo do texto (o "+" dos documentos do tribunal). */
+  lead?: ReactNode;
 }) {
   const term = query.trim();
   // Registro manual sem pesquisa: mantém a formatação do editor.
@@ -190,10 +193,16 @@ function MovementText({
   const kind = movementKind(parsed.title);
   return (
     <>
+      {!parsed.title && lead}
       {parsed.title && (
         // O selo do tipo (prazo, intimação…) vem no fim do título, no fluxo do texto: acompanha a última linha quando o
         // título quebra (desde 28/11/2026; antes ficava antes do título).
         <p className="m-0 text-sm font-normal [overflow-wrap:anywhere]">
+          {lead && (
+            // Caixa da altura de uma linha do título, com o "+" no centro dela, subida 1 px: o centro da linha inclui o
+            // espaço das descendentes, e o "+" fica no meio das letras (maiúsculas, como vêm os títulos dos tribunais).
+            <span className="mr-1 inline-flex h-[1lh] -translate-y-px items-center align-top">{lead}</span>
+          )}
           <Highlight text={parsed.title} term={term} />
           {kind && (
             <Badge tone={kind.tone} className="ml-2 align-middle">
@@ -207,7 +216,8 @@ function MovementText({
           contentKey={parsed.body}
           clamp="line-clamp-4"
           open={!!term}
-          className={cn('text-sm whitespace-pre-line', parsed.title && 'mt-0.5 text-muted-foreground')}
+          // Com o "+" antes do título (12 px + 4 px), a descrição recua o mesmo tanto e começa alinhada ao título.
+          className={cn('text-sm whitespace-pre-line', parsed.title && 'mt-0.5 text-muted-foreground', parsed.title && lead && 'pl-4')}
         >
           <Highlight text={parsed.body} term={term} />
         </Expandable>
@@ -293,9 +303,15 @@ export function MovementList({
   selectable = true,
   focusedId,
   rowExtra,
+  matterId,
 }: {
   items: Movement[];
   caption: string;
+  /**
+   * Processo dos andamentos (aba Andamentos e Visão geral): com ele, os documentos do tribunal já vêm listados, sem o
+   * "+". Sem ele (Histórico geral, vários processos), cada andamento abre a sua lista pelo "+".
+   */
+  matterId?: string;
   focusedId?: string;
   rowExtra?: (m: Movement) => ReactNode;
   onBulkComplete?: () => unknown;
@@ -329,6 +345,15 @@ export function MovementList({
       : [],
   });
   const focusedRow = useRef<HTMLTableRowElement>(null);
+  // Andamentos com a lista de documentos do tribunal aberta pelo "+" antes do título.
+  const [docsOpen, setDocsOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const courtDocs = useCourtDocumentsOf(matterId, items);
+  const toggleDocs = (id: string) =>
+    setDocsOpen((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   useEffect(() => {
     if (!focusedId) return;
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -422,7 +447,21 @@ export function MovementList({
                       {mv.matter.title}
                     </Link>
                   )}
-                  <MovementText movement={mv} parsed={parsed} query={query} />
+                  <MovementText
+                    movement={mv}
+                    parsed={parsed}
+                    query={query}
+                    lead={
+                      !matterId &&
+                      mv.courtDocuments && (
+                        <CourtDocumentsToggle
+                          movement={mv}
+                          open={docsOpen.has(mv.id)}
+                          onToggle={() => toggleDocs(mv.id)}
+                        />
+                      )
+                    }
+                  />
                   {(mv.source === 'MANUAL' || mv.shareWithClient || instance || by) && (
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                       {mv.source === 'MANUAL' && <Badge wrap>Registro manual</Badge>}
@@ -435,7 +474,12 @@ export function MovementList({
                       {by && <span className="@2xl:hidden">Movimentado por: {by}</span>}
                     </div>
                   )}
-                  {mv.courtDocuments && <MovementCourtDocuments movement={mv} />}
+                  {mv.courtDocuments &&
+                    (matterId ? (
+                      <CourtDocumentLinks movement={mv} items={courtDocs.get(mv.id)} />
+                    ) : (
+                      <CourtDocumentsList movement={mv} open={docsOpen.has(mv.id)} />
+                    ))}
                   {rowExtra?.(mv)}
                 </TableCell>
                 <TableCell className="hidden align-top whitespace-normal text-muted-foreground [overflow-wrap:anywhere] @2xl:table-cell">
@@ -550,15 +594,18 @@ export function useMovementHearings(matter: { id: string; title: string; cnjNumb
   );
 }
 
-/** Andamentos do processo, com pesquisa e filtros de origem e instância (como os eventos da consulta processual dos tribunais). */
+/**
+ * Andamentos do processo, com filtro de instância (como os eventos da consulta processual dos tribunais). A mesma
+ * listagem serve à aba Publicações (`kind="publications"`): só as publicações vinculadas, que ficam fora dos Andamentos.
+ */
 export function MatterEvents({
   matter,
-  onAdd,
+  kind = 'movements',
   onCreateActivity,
   onChanged,
 }: {
   matter: MatterDetail;
-  onAdd: () => void;
+  kind?: 'movements' | 'publications';
   onCreateActivity?: (m: Movement, kind: MovementActivityKind) => void;
   onChanged: () => void;
 }) {
@@ -579,7 +626,11 @@ export function MatterEvents({
   const instanceId = params.get('movementInstance') ?? '';
   // Vem do link da notificação: mostra a lista completa, na página do andamento, e o realça.
   const movementId = params.get('movementId') ?? '';
-  const filters = { instanceId: instanceId || undefined };
+  const publications = kind === 'publications';
+  const filters = {
+    instanceId: instanceId || undefined,
+    source: publications ? 'PUBLICATION' : 'NOT_PUBLICATION',
+  };
   const located = useQuery({
     queryKey: ['matters', matter.id, 'movements', 'position', movementId, filters],
     queryFn: ({ signal }) =>
@@ -601,6 +652,35 @@ export function MatterEvents({
     onChanged();
   };
   const actions = useMovementActions(refresh);
+  // Sincronizar com o tribunal (17/12/2026, no lugar do "+"): antecipa a coleta do monitoramento, que traz
+  // andamentos, documentos, partes com CPF/CNPJ e valor da causa. A coleta roda no worker; a lista recarrega
+  // algumas vezes nos minutos seguintes para mostrar o que chegar.
+  const [syncing, setSyncing] = useState(false);
+  const [syncedAt, setSyncedAt] = useState(0);
+  const canSync = !publications && !perms.readOnly && matter.type === 'LAWSUIT' && !!matter.cnjNumber;
+  const sync = async () => {
+    setSyncing(true);
+    const id = toast.loading('Sincronizando com o tribunal…');
+    try {
+      const r = await api.post<{ queued: number; running: number }>(`/matters/${matter.id}/sync`);
+      toast.success(
+        r.queued
+          ? 'Sincronização iniciada. Os andamentos, documentos e partes chegam em alguns minutos.'
+          : 'O processo já está sendo sincronizado com o tribunal.',
+        { id },
+      );
+      setSyncedAt(Date.now());
+    } catch (e) {
+      toast.error(errorMessage(e), { id });
+    } finally {
+      setSyncing(false);
+    }
+  };
+  useEffect(() => {
+    if (!syncedAt) return;
+    const timers = [30_000, 90_000, 180_000].map((ms) => window.setTimeout(refresh, ms));
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [syncedAt]);
   const items = query.data?.items ?? [];
   const focusPage = located.data && Math.floor(located.data.position / pagination.pageSize) + 1;
   const locating = !!movementId && !located.isError && focusPage !== pagination.page;
@@ -636,7 +716,7 @@ export function MatterEvents({
       <div className="page-toolbar mb-3">
         {matter.instances.length > 0 && (
           <Select
-            aria-label="Instância dos andamentos"
+            aria-label={publications ? 'Instância das publicações' : 'Instância dos andamentos'}
             value={instanceId}
             onChange={(e) => set('movementInstance', e.target.value)}
             options={[
@@ -648,13 +728,21 @@ export function MatterEvents({
         )}
         {!query.isLoading && !locating && items.length > 0 && (
           <span className="text-sm text-muted-foreground">
-            {plural(query.data?.total ?? items.length, 'andamento', 'andamentos')}
+            {publications
+              ? plural(query.data?.total ?? items.length, 'publicação', 'publicações')
+              : plural(query.data?.total ?? items.length, 'andamento', 'andamentos')}
           </span>
         )}
-        {!perms.readOnly && (
+        {canSync && (
           <div className="ml-auto flex">
             {/* `icon-xs`: fora da altura de 38 px dos controles da barra; a linha fica na altura do texto sem o seletor. */}
-            <SectionAction icon="plus" label="Adicionar andamento" onClick={onAdd} />
+            <SectionAction
+              icon="sync-alt"
+              label="Sincronizar com o tribunal"
+              onClick={sync}
+              disabled={syncing}
+              spinning={syncing}
+            />
           </div>
         )}
       </div>
@@ -665,11 +753,16 @@ export function MatterEvents({
       ) : (
         <>
           {!items.length ? (
-            <EmptyState compact illustration="history" title="Nenhum andamento encontrado" />
+            <EmptyState
+              compact
+              illustration="history"
+              title={publications ? 'Nenhuma publicação vinculada' : 'Nenhum andamento encontrado'}
+            />
           ) : (
             <MovementList
               items={items}
-              caption="Andamentos do processo"
+              caption={publications ? 'Publicações do processo' : 'Andamentos do processo'}
+              matterId={matter.id}
               selectable={false}
               instanceOf={(mv) => (mv.instanceId ? (instances.get(mv.instanceId) ?? null) : null)}
               onEdit={actions.edit}

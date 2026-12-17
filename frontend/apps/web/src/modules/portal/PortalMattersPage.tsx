@@ -2,10 +2,11 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { formatMatterCourt, MATTER_STATUS_LABEL, MATTER_TYPE_LABEL } from '@orvya/shared';
-import { Icon, Badge, Card, EmptyState, PageHeader, Skeleton } from '@orvya/ui';
+import { Icon, Badge, Card, EmptyState, PageHeader, Pagination, Skeleton } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { date, plural } from '@/lib/format';
 import { useBackendSince } from '@/lib/lookups';
+import { offsetCursor, usePagedQuery, type CursorPage } from '@/lib/usePagedQuery';
 
 interface PortalMatter {
   id: string;
@@ -72,13 +73,38 @@ function OtherDocuments() {
   );
 }
 
-/** Portal: Meus processos, com os documentos compartilhados fora dos processos. */
+/**
+ * Página da lista. A API pagina a partir da versão com `limit` em /portal/matters; antes dela devolve a lista toda,
+ * que é fatiada aqui com o mesmo formato.
+ */
+async function fetchMatters(
+  page: { limit: number; cursor: string | undefined },
+  signal: AbortSignal,
+  offset: number,
+): Promise<CursorPage<PortalMatter>> {
+  const res = await api.get<PortalMatter[] | CursorPage<PortalMatter>>('/portal/matters', page, { signal });
+  if (!Array.isArray(res)) return res;
+  const end = offset + page.limit;
+  return {
+    items: res.slice(offset, end),
+    total: res.length,
+    nextCursor: end < res.length ? offsetCursor(end) : null,
+  };
+}
+
+/** Portal: Meus processos (30 por página, página na URL), com os documentos compartilhados fora dos processos. */
 export default function PortalMattersPage() {
-  const q = useQuery({
+  const {
+    query: q,
+    rows,
+    pagination,
+  } = usePagedQuery({
     queryKey: ['portal', 'matters'],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<PortalMatter[]>('/portal/matters', undefined, { signal }),
+    paginationKey: 'matters',
+    queryFn: fetchMatters,
   });
+  // Sempre 30 por página: o portal não oferece a escolha de linhas.
+  const pager = { ...pagination, onPageSize: undefined };
   return (
     <>
       <PageHeader title="Meus processos" />
@@ -90,47 +116,50 @@ export default function PortalMattersPage() {
           error={q.error}
           onRetry={() => q.refetch()}
         />
-      ) : !q.data?.length ? (
+      ) : !rows.length ? (
         <EmptyState
           illustration="matters"
           title="Nenhum processo disponível"
           description="Aparecem aqui quando o escritório vinculá-los ao seu cadastro."
         />
       ) : (
-        <div className="flex flex-col gap-3">
-          {q.data.map((m) => (
-            <Card key={m.id} compact>
-              <Link
-                to={`/portal/matters/${m.id}`}
-                data-slot="link"
-                className="flex flex-wrap items-center justify-between gap-3"
-              >
-                <div className="min-w-0 [overflow-wrap:anywhere]">
-                  <div className="text-sm font-medium text-primary-text">{m.title}</div>
-                  <div className="text-sm text-muted-foreground">
-                    Ficha {m.recordNumber} · {MATTER_TYPE_LABEL[m.type]}
-                    {m.cnjFormatted ? ` · ${m.cnjFormatted}` : ''}
-                    {m.actionType ? ` · ${m.actionType}` : ''}
-                    {formatMatterCourt(m) ? ` · ${formatMatterCourt(m)}` : ''}
+        <div>
+          <div className="flex flex-col gap-3">
+            {rows.map((m) => (
+              <Card key={m.id} compact>
+                <Link
+                  to={`/portal/matters/${m.id}`}
+                  data-slot="link"
+                  className="flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 [overflow-wrap:anywhere]">
+                    <div className="text-sm font-medium text-primary-text">{m.title}</div>
+                    <div className="text-sm text-muted-foreground">
+                      Ficha {m.recordNumber} · {MATTER_TYPE_LABEL[m.type]}
+                      {m.cnjFormatted ? ` · ${m.cnjFormatted}` : ''}
+                      {m.actionType ? ` · ${m.actionType}` : ''}
+                      {formatMatterCourt(m) ? ` · ${formatMatterCourt(m)}` : ''}
+                    </div>
+                    <div className="text-sm text-muted-foreground">
+                      {m.lastMovementAt
+                        ? `Último andamento em ${date(m.lastMovementAt)}`
+                        : 'Sem movimentações registradas'}
+                      {m.sharedMovements
+                        ? ` · ${plural(m.sharedMovements, 'andamento compartilhado', 'andamentos compartilhados')}`
+                        : ''}
+                    </div>
                   </div>
-                  <div className="text-sm text-muted-foreground">
-                    {m.lastMovementAt
-                      ? `Último andamento em ${date(m.lastMovementAt)}`
-                      : 'Sem movimentações registradas'}
-                    {m.sharedMovements
-                      ? ` · ${plural(m.sharedMovements, 'andamento compartilhado', 'andamentos compartilhados')}`
-                      : ''}
+                  <div className="row">
+                    <Badge tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>
+                      {MATTER_STATUS_LABEL[m.status]}
+                    </Badge>
+                    <Icon name="angle-right" size="sm" className="text-muted-foreground" aria-hidden />
                   </div>
-                </div>
-                <div className="row">
-                  <Badge tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>
-                    {MATTER_STATUS_LABEL[m.status]}
-                  </Badge>
-                  <Icon name="angle-right" size="sm" className="text-muted-foreground" aria-hidden />
-                </div>
-              </Link>
-            </Card>
-          ))}
+                </Link>
+              </Card>
+            ))}
+          </div>
+          <Pagination {...pager} />
         </div>
       )}
       <OtherDocuments />

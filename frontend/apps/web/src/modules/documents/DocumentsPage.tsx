@@ -1,4 +1,4 @@
-import { openDocument } from './openDocument';
+import { openDocument, viewDocument } from './openDocument';
 import { collectCursorResults, runBulkItems, runIdBatches } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -314,6 +314,8 @@ export default function DocumentsPage() {
             () => true,
             () => false,
           );
+  // Clique na linha: PDF, Word e imagens abrem no visualizador em tela cheia (17/12/2026); o botão da linha segue baixando.
+  const view = (d: DocumentItem) => (viewDocument(d) ? undefined : open(d));
   const downloadSelected = async () => {
     if (
       downloading ||
@@ -576,7 +578,8 @@ export default function DocumentsPage() {
             loading={list.isLoading}
             error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
             memberName={members.name}
-            onOpen={open}
+            onOpen={view}
+            onDownload={open}
             onEdit={edit}
             onDelete={async (d) => {
               if (

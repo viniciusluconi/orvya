@@ -20,6 +20,7 @@ export * from './components/Tooltip';
 export * from './components/Layout';
 export * from './components/Panel';
 export * from './components/SecondarySidebar';
+export * from './components/TabSectionMenu';
 export * from './components/Illustration';
 export * from './components/Table';
 export * from './components/RichText';

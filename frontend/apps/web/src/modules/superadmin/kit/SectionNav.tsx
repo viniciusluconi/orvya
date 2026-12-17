@@ -71,7 +71,7 @@ export function SectionLayout<K extends string>({
                   onClick={() => onChange(item.key)}
                   // Item do menu do console do Chatwoot: 32 px, fundo translúcido no hover e no atual, ícone azul no atual.
                   className={cn(
-                    'group flex min-h-8 w-full cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-lg border-0 bg-transparent px-2.5 text-left text-sm transition-colors outline-none hover:bg-(--sa-alpha-2) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-lg:border max-lg:border-solid max-lg:border-border max-lg:h-9 [&_:is(svg,[data-symbol])]:size-4 [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol])]:text-(--sa-faint) aria-[current=page]:[&_:is(svg,[data-symbol])]:text-primary',
+                    'group flex min-h-8 w-full cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border-0 bg-transparent px-3 text-left text-sm transition-colors outline-none hover:bg-(--sa-alpha-2) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-lg:border max-lg:border-solid max-lg:border-border max-lg:h-9 [&_:is(svg,[data-symbol])]:size-4 [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol])]:text-(--sa-faint) aria-[current=page]:[&_:is(svg,[data-symbol])]:text-primary',
                     active
                       ? 'bg-(--sa-alpha-2) font-medium text-foreground max-lg:border-primary-soft-border max-lg:bg-primary-soft max-lg:text-primary-soft-foreground'
                       : 'text-muted-foreground',
@@ -133,12 +133,11 @@ export function FilterSectionLayout({
             type="button"
             aria-pressed={chip.key === current}
             onClick={() => onChange(chip.key === ALL_KEY ? null : chip.key)}
-            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-solid border-(--sa-slate-6) bg-card px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none hover:bg-(--sa-alpha-2) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-(--identity-primary-300) aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground"
+            // Pílula no padrão das listagens (styles/listing.css, 17/12/2026; antes, caixa de raio 8 com o azul suave).
+            className="filter-section-chip"
           >
             {chip.label}
-            {chip.count !== undefined && (
-              <span className="text-xs tabular-nums opacity-75">{chip.count.toLocaleString('pt-BR')}</span>
-            )}
+            {chip.count !== undefined && <span data-chip-count="">{chip.count.toLocaleString('pt-BR')}</span>}
           </button>
         ))}
       </div>

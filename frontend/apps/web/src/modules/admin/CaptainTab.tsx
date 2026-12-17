@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
@@ -13,11 +13,9 @@ import {
   Skeleton,
   Switch,
   TextInput,
+  SecondarySidebar,
   useToast,
 } from '@orvya/ui';
-import { ChevronDownIcon } from '@orvya/ui/icons';
-import { cn } from '@orvya/ui/lib/utils';
-import { sidebarNavigationItemClass } from '@orvya/ui/shadcn/sidebar';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import {
@@ -31,8 +29,6 @@ import {
   CAPTAIN_CONFIG_SECTIONS,
   KNOWLEDGE_SECTIONS,
   captainConfigHref,
-  type CaptainConfigSection,
-  type KnowledgeSection,
 } from '@/modules/captain/configLinks';
 
 // A base de conhecimento é uma área por si: carrega só quando o escritório a tem ligada.
@@ -81,91 +77,6 @@ const FEATURE_USAGE: Record<string, string> = {
   COPILOT: 'Perguntas',
   KNOWLEDGE: 'Base de conhecimento',
 };
-
-// O mesmo item do menu principal (AppShell): 38 px de altura, ícone de 16 px, fundo cinza no hover e na página atual.
-const NAV_ITEM = cn(
-  sidebarNavigationItemClass,
-  'h-9.5 cursor-pointer border-0 bg-transparent px-3 no-underline',
-);
-// Subitens: menores, com a linha vertical à esquerda (o desenho próprio do menu do Assistente, mantido a pedido do dono).
-const NAV_SUB_ITEM =
-  'flex h-7 w-full items-center rounded-lg px-2.5 text-left text-[13px] text-muted-foreground no-underline transition-colors outline-none hover:bg-action-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 aria-[current=page]:bg-action-hover aria-[current=page]:font-medium aria-[current=page]:text-foreground';
-
-/**
- * Menu lateral do Assistente: Funcionalidades, Utilização, Uso e consumo e Assistente do escritório, que abre os subitens
- * da base de conhecimento (assistentes, documentos, perguntas, cenários e ferramentas).
- */
-function CaptainNav({ section, sub }: { section: CaptainConfigSection; sub: KnowledgeSection | null }) {
-  const navigate = useNavigate();
-  const [open, setOpen] = useState(section === 'assistant');
-  useEffect(() => {
-    if (section === 'assistant') setOpen(true);
-  }, [section]);
-  return (
-    // A coluna da navegação secundária (SecondarySidebar): fundo e divisória do menu principal, na largura dele.
-    <nav
-      aria-label="Configurações do Assistente"
-      className="min-w-0 shrink-0 bg-sidebar px-2 pt-1 pb-1 text-sidebar-foreground lg:w-(--size-sidebar-w) lg:self-stretch lg:border-r lg:border-sidebar-border lg:pb-4"
-    >
-      <ul className="m-0 flex list-none flex-col gap-px p-0">
-        {CAPTAIN_CONFIG_SECTIONS.map((item) =>
-          item.key === 'assistant' ? (
-            <li key={item.key}>
-              <button
-                type="button"
-                aria-expanded={open}
-                aria-controls="captain-nav-assistant"
-                className={NAV_ITEM}
-                onClick={() => {
-                  if (section !== 'assistant') {
-                    setOpen(true);
-                    navigate(captainConfigHref('assistant', 'assistants'));
-                  } else setOpen((v) => !v);
-                }}
-              >
-                <Icon name={item.icon} aria-hidden />
-                <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
-                <ChevronDownIcon
-                  aria-hidden
-                  className={cn('ml-auto size-4! shrink-0 transition-transform', !open && '-rotate-90')}
-                />
-              </button>
-              {open && (
-                <ul
-                  id="captain-nav-assistant"
-                  className="m-0 mt-0.5 ml-[1.1rem] flex list-none flex-col gap-0.5 border-0 border-l border-solid border-border p-0 pl-2"
-                >
-                  {KNOWLEDGE_SECTIONS.map((s) => (
-                    <li key={s.key}>
-                      <Link
-                        to={captainConfigHref('assistant', s.key)}
-                        aria-current={section === 'assistant' && sub === s.key ? 'page' : undefined}
-                        className={NAV_SUB_ITEM}
-                      >
-                        <span className="min-w-0 truncate">{s.label}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ) : (
-            <li key={item.key}>
-              <Link
-                to={captainConfigHref(item.key)}
-                aria-current={section === item.key ? 'page' : undefined}
-                className={NAV_ITEM}
-              >
-                <Icon name={item.icon} aria-hidden />
-                <span className="min-w-0 truncate text-sm">{item.label}</span>
-              </Link>
-            </li>
-          ),
-        )}
-      </ul>
-    </nav>
-  );
-}
 
 /** A base jurídica do assistente, comum a todos os escritórios: só a versão e a data. */
 function LegalBaseCard() {
@@ -256,9 +167,31 @@ export default function CaptainTab() {
 
   const u = a.usage;
   return (
-    <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:gap-0">
-      <CaptainNav section={section} sub={sub} />
-      <div className="flex min-w-0 flex-1 flex-col gap-5 lg:pl-6">
+    // Seções no menu da aba Assistente (SecondarySidebar, 17/12/2026; antes, um menu lateral próprio com subitens): as
+    // partes da configuração e, no grupo «Assistente do escritório», os subitens da base de conhecimento.
+    <SecondarySidebar<string>
+      ariaLabel="Configurações do Assistente"
+      value={section === 'assistant' ? `assistant/${sub}` : section}
+      items={[
+        ...CAPTAIN_CONFIG_SECTIONS.filter((item) => item.key !== 'assistant').map((item) => ({
+          key: item.key as string,
+          label: item.label,
+          icon: <Icon name={item.icon} />,
+        })),
+        ...KNOWLEDGE_SECTIONS.map((item, index) => ({
+          key: `assistant/${item.key}`,
+          label: item.label,
+          group: 'Assistente do escritório',
+          divider: index === 0,
+        })),
+      ]}
+      renderLink={(item, props, content) => (
+        <Link to={`/app/config/captain/${item.key}`} {...props}>
+          {content}
+        </Link>
+      )}
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-5">
         {!a.ready && (
           <Banner tone="warning">
             O Assistente está indisponível no momento. A equipe do Orvya já foi avisada.
@@ -454,6 +387,6 @@ export default function CaptainTab() {
             </Banner>
           ))}
       </div>
-    </div>
+    </SecondarySidebar>
   );
 }

@@ -193,7 +193,7 @@ export default function WorkspacePage() {
                         navigate('/app/support');
                       }}
                     >
-                      Saiba mais sobre a Área de trabalho
+                      Saiba mais sobre o Início
                     </a>
                   </Button>
                   <Button

@@ -19,7 +19,7 @@ import { CaptainChatLink } from './CaptainChatButton';
 function CaptainTitle({ children }: { children?: ReactNode }) {
   return (
     <span className="flex items-center gap-2">
-      <CaptainMark size={18} /> <span className="captain-text">Assistente</span>
+      <CaptainMark size={16} /> <span className="captain-text">Assistente</span>
       {children}
     </span>
   );
@@ -126,10 +126,11 @@ export function PublicationCaptainCard({
   return (
     <Card
       className="captain-card"
+      compact
       // Sem os selos de urgência e confiança (removidos em 11/12/2026).
       title={<CaptainTitle />}
     >
-      <div className="flex flex-col gap-3 [overflow-wrap:anywhere]">
+      <div className="flex flex-col gap-2 [overflow-wrap:anywhere]">
         {t.error && <Banner tone="danger">{t.error}</Banner>}
         {!r && t.loading && (
           <Shimmer as="p" className="text-sm">
@@ -137,8 +138,9 @@ export function PublicationCaptainCard({
           </Shimmer>
         )}
         {!r && !t.loading && (
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <Button
+              size="sm"
               loading={t.busy}
               disabled={!t.feature.usable}
               title={t.feature.usable ? undefined : (t.feature.reason ?? undefined)}
@@ -224,16 +226,17 @@ export function MatterCaptainCard({
   if (!t.feature.visible) return null;
   const r = t.data?.result;
   return (
-    <Card className="captain-card" title={<CaptainTitle />}>
-      <div className="flex flex-col gap-3 [overflow-wrap:anywhere]">
+    <Card className="captain-card" compact title={<CaptainTitle />}>
+      <div className="flex flex-col gap-2 [overflow-wrap:anywhere]">
         {t.error && <Banner tone="danger">{t.error}</Banner>}
         {secret ? (
           <p className="m-0 text-sm text-muted-foreground">
             Processo em segredo de justiça: o Assistente fica desligado para ele.
           </p>
         ) : !r ? (
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <Button
+              size="sm"
               loading={t.busy}
               disabled={!t.feature.usable}
               title={t.feature.usable ? undefined : (t.feature.reason ?? undefined)}
@@ -320,7 +323,7 @@ export function ContactCaptainCard({ contactId }: { contactId: string }) {
   const button = (label: string, variant?: 'link') => (
     <Button
       variant={variant}
-      size={variant ? 'sm' : undefined}
+      size="sm"
       loading={run.isPending}
       disabled={!f.usable}
       title={f.usable ? undefined : (f.reason ?? undefined)}
@@ -330,12 +333,12 @@ export function ContactCaptainCard({ contactId }: { contactId: string }) {
     </Button>
   );
   return (
-    <Card className="captain-card" title={<CaptainTitle />}>
-      <div className="flex flex-col gap-3 [overflow-wrap:anywhere]">
+    <Card className="captain-card" compact title={<CaptainTitle />}>
+      <div className="flex flex-col gap-2 [overflow-wrap:anywhere]">
         {run.isError && <Banner tone="danger">{errorMessage(run.error)}</Banner>}
         {stored.isError && <Banner tone="danger">{errorMessage(stored.error)}</Banner>}
         {!insight ? (
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {button('Gerar insights do cliente')}
             {run.isPending ? (
               <Shimmer as="span" className="text-sm">
@@ -353,7 +356,7 @@ export function ContactCaptainCard({ contactId }: { contactId: string }) {
           </div>
         ) : (
           <>
-            <ol className="m-0 flex list-none flex-col gap-3 p-0">
+            <ol className="m-0 flex list-none flex-col gap-2 p-0">
               {insight.topics.map((t, i) => (
                 <li key={i} className="text-sm">
                   <strong>{t.title}</strong>

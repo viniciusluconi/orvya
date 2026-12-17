@@ -82,15 +82,22 @@ function WhenCell({ label }: { label: string }) {
   );
 }
 
+/** Colunas das linhas (e da linha de títulos): o círculo de concluir, a atividade, a data e os responsáveis. */
+const ROW_GRID =
+  'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 px-[var(--space-4)] md:grid-cols-[auto_minmax(0,1fr)_180px_11rem] md:gap-2 min-[1101px]:grid-cols-[auto_minmax(0,1fr)_190px_11rem]';
+
 export function ActivityList({
   items,
   onOpen,
   plain,
   embedded,
+  header,
 }: {
   items: Activity[];
   onOpen: (id: string) => void;
   plain?: boolean;
+  /** Linha de títulos das colunas, no padrão dos cabeçalhos das tabelas (Agenda em lista, 17/12/2026). */
+  header?: boolean;
   /** `embedded`: sem o quadro externo da lista, só divisórias, quando a seção da página já delimita a lista. */
   embedded?: boolean;
 }) {
@@ -202,7 +209,9 @@ export function ActivityList({
           completion ? ({ '--completion-row-height': `${completion.height}px` } as CSSProperties) : undefined
         }
         className={cn(
-          'group/row grid min-h-[var(--size-table-row-h)] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-b border-border px-[var(--space-4)] py-3 focus-within:bg-list-hover hover:bg-list-hover md:grid-cols-[auto_minmax(0,1fr)_180px_11rem] md:gap-2 md:py-2 min-[1101px]:grid-cols-[auto_minmax(0,1fr)_190px_11rem]',
+          'group/row',
+          ROW_GRID,
+          'min-h-[var(--size-table-row-h)] border-b border-border py-3 focus-within:bg-list-hover hover:bg-list-hover md:py-2',
           completion && 'activity-completing',
           reopening && 'activity-reopening',
           completion?.phase === 'leaving' && 'activity-leaving',
@@ -330,6 +339,14 @@ export function ActivityList({
   // Quadro das listas (`.list-frame`), com as linhas no recuo da tabela.
   return (
     <ul className={cn('list-frame m-0 list-none p-0', embedded && 'list-frame--embedded')}>
+      {header && (
+        <li aria-hidden className={cn(ROW_GRID, 'activity-list-head max-md:hidden')}>
+          <span className="w-5" />
+          <span>Atividade</span>
+          <span>Data</span>
+          <span className="text-right">Responsáveis</span>
+        </li>
+      )}
       {items.map(row)}
     </ul>
   );

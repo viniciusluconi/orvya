@@ -30,13 +30,31 @@ export function AppleButtonBase({
   disabled,
   onClick,
   className,
+  tile,
 }: {
   label?: string;
   busy?: boolean;
   disabled?: boolean;
   onClick: () => void;
   className?: string;
+  /** Botão com o logo e "Apple", na fileira "ou continuar com" das telas de acesso (17/12/2026). */
+  tile?: boolean;
 }) {
+  if (tile)
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled || busy}
+        aria-busy={busy || undefined}
+        aria-label={label}
+        title={busy ? 'Aguardando a Apple…' : label}
+        className={cn('access-social-tile', className)}
+      >
+        <AppleLogo size={22} />
+        <span>Apple</span>
+      </button>
+    );
   return (
     <button
       type="button"
@@ -85,8 +103,11 @@ export function useAppleWebStart(enabled = true) {
 export function AppleSignInButton({
   remember = false,
   onSignedIn,
+  tile,
 }: {
   remember?: boolean;
+  /** Quadrado só com o logo (fileira "ou continuar com"). */
+  tile?: boolean;
   /** Destino sugerido pela API (escritório, Portal ou painel); a tela aplica o `next` por cima. */
   onSignedIn: (redirectTo: string) => void;
 }) {
@@ -128,9 +149,9 @@ export function AppleSignInButton({
   };
 
   return (
-    <div className="flex w-full flex-col gap-2">
-      {ready ? (
-        <AppleButtonBase busy={busy} onClick={() => void click()} />
+    <div className={tile ? 'contents' : 'flex w-full flex-col gap-2'}>
+      {ready || tile ? (
+        <AppleButtonBase tile={tile} busy={busy} disabled={!ready} onClick={() => void click()} />
       ) : (
         !loadError && <Spinner compact label="Carregando Apple…" />
       )}
@@ -149,7 +170,7 @@ export function AppleSignInButton({
  * "Cadastrar com a Apple": pede nome e e-mail. Conta já ligada ao ID Apple entra direto; sem conta, a API guarda a
  * identidade e a tela segue para `/signup?apple=1` (nome, carteira e celular, sem senha nem código).
  */
-export function AppleSignupButton({ onDone }: { onDone: (redirectTo: string) => void }) {
+export function AppleSignupButton({ onDone, tile }: { onDone: (redirectTo: string) => void; tile?: boolean }) {
   const refresh = useRefreshMe();
   const preview = useAccessPreview();
   const { sdk, start, ready, error: loadError } = useAppleWebStart();
@@ -194,9 +215,15 @@ export function AppleSignupButton({ onDone }: { onDone: (redirectTo: string) => 
   };
 
   return (
-    <div className="flex w-full flex-col gap-2">
-      {ready ? (
-        <AppleButtonBase label="Cadastrar com a Apple" busy={busy} onClick={() => void click()} />
+    <div className={tile ? 'contents' : 'flex w-full flex-col gap-2'}>
+      {ready || tile ? (
+        <AppleButtonBase
+          tile={tile}
+          label="Cadastrar com a Apple"
+          busy={busy}
+          disabled={!ready}
+          onClick={() => void click()}
+        />
       ) : (
         !loadError && <Spinner compact label="Carregando Apple…" />
       )}

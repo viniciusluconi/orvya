@@ -1,21 +1,18 @@
-import { Icon, Tooltip } from '@orvya/ui';
-import { closeButtonClass, cn } from '@orvya/ui/lib/utils';
-import { buttonVariants } from '@orvya/ui/shadcn/button';
+import { Icon, IconButton } from '@orvya/ui';
 import type { ActivityDetail } from './api';
 import { activityReminderUrl } from './reminder';
 
-/** Abre direto a página do WhatsApp com o lembrete; a escolha entre o app e o WhatsApp Web fica com o próprio WhatsApp. */
+/**
+ * Abre direto a página do WhatsApp com o lembrete; a escolha entre o app e o WhatsApp Web fica com o próprio WhatsApp. No
+ * botão só de ícone do app (redondo e cinza), como o X do modal ao lado (desde 17/12/2026).
+ */
 export function ActivityReminderButton({ activity }: { activity: ActivityDetail }) {
   return (
-    <Tooltip content="Lembrar pelo WhatsApp">
-      <button
-        type="button"
-        aria-label="Lembrar"
-        className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), closeButtonClass)}
-        onClick={() => window.open(activityReminderUrl(activity), '_blank', 'noopener,noreferrer')}
-      >
-        <Icon name="whatsapp" size="md" />
-      </button>
-    </Tooltip>
+    <IconButton
+      label="Lembrar pelo WhatsApp"
+      onClick={() => window.open(activityReminderUrl(activity), '_blank', 'noopener,noreferrer')}
+    >
+      <Icon name="whatsapp" />
+    </IconButton>
   );
 }

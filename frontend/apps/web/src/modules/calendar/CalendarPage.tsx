@@ -348,7 +348,8 @@ export default function CalendarPage() {
           atividade); ao lado, o período entre as setas; abaixo, os selos dos filtros ativos e as atividades. */}
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex min-w-0 flex-col gap-3" role="group" aria-label="Controles da agenda">
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Na barra das listagens (page-toolbar): controles de 32 px e 8 px entre eles (17/12/2026). */}
+          <div className="page-toolbar">
             <Segmented<View>
               ariaLabel="Visualização da agenda"
               value={view}
@@ -887,100 +888,99 @@ function TimeGrid({
               ))}
             </div>
             {days.map((d) => (
-              <Tooltip key={d} content="Clique duas vezes para adicionar um evento">
-                <div
-                  className="relative min-w-0 flex-1 border-l border-border"
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => dropOnColumn(e, d)}
-                  onDoubleClick={(e) => {
-                    if (e.target !== e.currentTarget) return;
-                    const minutes = Math.max(
-                      0,
-                      Math.min(
-                        1425,
-                        Math.round(
-                          ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR_PX) * 4,
-                        ) * 15,
-                      ),
-                    );
-                    onCreate(
-                      d,
-                      `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`,
-                    );
-                  }}
-                >
-                  {Array.from({ length: 24 }, (_, h) => (
-                    <div
-                      key={h}
-                      className="pointer-events-none absolute inset-x-0 border-t border-border"
-                      style={{ top: h * HOUR_PX }}
-                    />
-                  ))}
-                  {d === today && (
-                    <div
-                      className="pointer-events-none absolute inset-x-0 z-[2] border-t border-foreground"
-                      style={{ top: (nowMin / 60) * HOUR_PX }}
-                      aria-hidden
+              <div
+                key={d}
+                className="relative min-w-0 flex-1 border-l border-border"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => dropOnColumn(e, d)}
+                onDoubleClick={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  const minutes = Math.max(
+                    0,
+                    Math.min(
+                      1425,
+                      Math.round(
+                        ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR_PX) * 4,
+                      ) * 15,
+                    ),
+                  );
+                  onCreate(
+                    d,
+                    `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`,
+                  );
+                }}
+              >
+                {Array.from({ length: 24 }, (_, h) => (
+                  <div
+                    key={h}
+                    className="pointer-events-none absolute inset-x-0 border-t border-border"
+                    style={{ top: h * HOUR_PX }}
+                  />
+                ))}
+                {d === today && (
+                  <div
+                    className="pointer-events-none absolute inset-x-0 z-[2] border-t border-foreground"
+                    style={{ top: (nowMin / 60) * HOUR_PX }}
+                    aria-hidden
+                  >
+                    <span className="absolute -top-1 -left-1 size-[7px] rounded-full bg-foreground" />
+                  </div>
+                )}
+                {layoutDay(hourlyByDay.get(d)!.visible).map((p) => (
+                  <Tooltip
+                    key={p.a.id}
+                    content={`${ACTIVITY_TYPE_LABEL[p.a.type]}: ${p.a.title} — ${whenLabel(p.a)}`}
+                  >
+                    <ShadButton
+                      variant={null}
+                      draggable={canMove(p.a)}
+                      onDragStart={(e) => {
+                        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                        drag.current = { a: p.a, offsetMin: ((e.clientY - rect.top) / HOUR_PX) * 60 };
+                      }}
+                      onClick={() => onOpen(p.a.id)}
+                      className={cn(
+                        'absolute z-[1] flex flex-col items-stretch justify-start overflow-hidden text-left whitespace-normal hover:z-[3] focus-visible:z-[3]',
+                        chipHover,
+                        typeTint,
+                        'rounded-md border-l-0 px-2 py-1 text-xs text-foreground',
+                        p.a.status !== 'OPEN' && strike,
+                      )}
+                      style={
+                        {
+                          top: p.top,
+                          height: p.height,
+                          left: `calc(${(p.col / p.cols) * 100}% + 2px)`,
+                          width: `calc(${100 / p.cols}% - 4px)`,
+                          ['--type-color' as string]: TYPE_COLOR[p.a.type],
+                        } as CSSProperties
+                      }
                     >
-                      <span className="absolute -top-1 -left-1 size-[7px] rounded-full bg-foreground" />
-                    </div>
-                  )}
-                  {layoutDay(hourlyByDay.get(d)!.visible).map((p) => (
-                    <Tooltip
-                      key={p.a.id}
-                      content={`${ACTIVITY_TYPE_LABEL[p.a.type]}: ${p.a.title} — ${whenLabel(p.a)}`}
-                    >
-                      <ShadButton
-                        variant={null}
-                        draggable={canMove(p.a)}
-                        onDragStart={(e) => {
-                          const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                          drag.current = { a: p.a, offsetMin: ((e.clientY - rect.top) / HOUR_PX) * 60 };
-                        }}
-                        onClick={() => onOpen(p.a.id)}
+                      {/* Com altura para duas linhas, o título que não cabe ao lado da hora desce e usa a largura toda. */}
+                      <span
                         className={cn(
-                          'absolute z-[1] flex flex-col items-stretch justify-start overflow-hidden text-left whitespace-normal hover:z-[3] focus-visible:z-[3]',
-                          chipHover,
-                          typeTint,
-                          'rounded-md border-l-0 px-2 py-1 text-xs text-foreground',
-                          p.a.status !== 'OPEN' && strike,
+                          'flex w-full min-w-0 items-center gap-1 whitespace-nowrap',
+                          p.height >= 40 && 'flex-wrap gap-y-0.5',
                         )}
-                        style={
-                          {
-                            top: p.top,
-                            height: p.height,
-                            left: `calc(${(p.col / p.cols) * 100}% + 2px)`,
-                            width: `calc(${100 / p.cols}% - 4px)`,
-                            ['--type-color' as string]: TYPE_COLOR[p.a.type],
-                          } as CSSProperties
-                        }
                       >
-                        {/* Com altura para duas linhas, o título que não cabe ao lado da hora desce e usa a largura toda. */}
-                        <span
-                          className={cn(
-                            'flex w-full min-w-0 items-center gap-1 whitespace-nowrap',
-                            p.height >= 40 && 'flex-wrap gap-y-0.5',
-                          )}
-                        >
-                          <ActivityTime a={p.a} /> <span className={activityTitle}>{p.a.title}</span>
-                        </span>
-                        {statusNote(p.a)}
-                      </ShadButton>
-                    </Tooltip>
-                  ))}
-                  {hourlyByDay.get(d)!.overflow.map(({ hour, count }) => (
-                    <Link
-                      key={hour}
-                      to={dayListHref(d)}
-                      className="absolute inset-x-1 z-[4] truncate bg-background px-1 text-xs text-primary-action hover:underline"
-                      style={{ top: (hour + 1) * HOUR_PX - 20 }}
-                      aria-label={`Ver mais ${count} ${count === 1 ? 'atividade' : 'atividades'} de ${longDate(d)}, às ${hour}:00`}
-                    >
-                      + {count} {count === 1 ? 'atividade' : 'atividades'}
-                    </Link>
-                  ))}
-                </div>
-              </Tooltip>
+                        <ActivityTime a={p.a} /> <span className={activityTitle}>{p.a.title}</span>
+                      </span>
+                      {statusNote(p.a)}
+                    </ShadButton>
+                  </Tooltip>
+                ))}
+                {hourlyByDay.get(d)!.overflow.map(({ hour, count }) => (
+                  <Link
+                    key={hour}
+                    to={dayListHref(d)}
+                    className="absolute inset-x-1 z-[4] truncate bg-background px-1 text-xs text-primary-action hover:underline"
+                    style={{ top: (hour + 1) * HOUR_PX - 20 }}
+                    aria-label={`Ver mais ${count} ${count === 1 ? 'atividade' : 'atividades'} de ${longDate(d)}, às ${hour}:00`}
+                  >
+                    + {count} {count === 1 ? 'atividade' : 'atividades'}
+                  </Link>
+                ))}
+              </div>
             ))}
           </div>
         </div>
@@ -1150,7 +1150,7 @@ function ListView({ items, onOpen }: { items: Activity[]; onOpen: (id: string) =
   return (
     <div className="flex flex-col [&_.transition-opacity_[class~='group/avatar']]:border-2 [&_.transition-opacity_[class~='group/avatar']]:border-background [&_.transition-opacity_[class~='group/avatar']]:font-normal [&_.size-8_[data-slot=avatar-fallback]]:text-xs!">
       {/* Uma lista só, sem os separadores de dia (10/12/2026): a data já aparece em cada linha. */}
-      <ActivityList plain embedded items={pageItems} onOpen={onOpen} />
+      <ActivityList plain embedded header items={pageItems} onOpen={onOpen} />
       <Pagination
         page={page}
         pageSize={pageSize}

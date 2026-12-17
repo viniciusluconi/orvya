@@ -670,7 +670,7 @@ function PublicationListItem({
               : `${content.slice(0, 420)}…`
             : 'Conteúdo da publicação não informado.'}
         </p>
-        {/* Leitura do Assistente: no roxo claro do Assistente (o fundo e a borda do .captain-chip), destacada da publicação e
+        {/* Leitura do Assistente: no tom claro do Assistente (o fundo e a borda do .captain-chip), destacada da publicação e
             logo abaixo da prévia do texto dela (11/12/2026). */}
         {triage && (triage.actDescription || triage.actLabel || triage.summary) && (
           <p className="m-0 flex min-w-0 items-start gap-1.5 rounded-lg border border-(--captain-line) bg-(--captain-soft) px-2.5 py-1.5 text-sm leading-[1.5]">
@@ -711,7 +711,7 @@ function PublicationListItem({
             buscar e vincular o processo pelo número. O bloco não muda de fundo no hover (11/12/2026). */}
         {((onAction && actions.length > 0) || (unlinked && onFindMatter) || onSuggested) && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            {/* Com sugestão do Assistente: o botão no roxo do Assistente (o .captain-chip), com a marca dele, primeiro. No hover, o
+            {/* Com sugestão do Assistente: o botão na cor do Assistente (o .captain-chip), com a marca dele, primeiro. No hover, o
                 mesmo roxo um pouco mais escuro (8% do roxo do Assistente); ao clicar, encolhe a 97% como os demais botões.
                 O `!` vence o fundo do .captain-chip, que fica fora das camadas. */}
             {onSuggested && (

@@ -83,9 +83,9 @@ export const WELCOME_GOALS: Record<SignupGoal, WelcomeGoal> = {
       'Workflows que criam as tarefas repetidas com as datas calculadas',
       'Seus compromissos no Google Agenda, no Outlook ou no Apple Calendar',
     ],
-    tip: 'Na Área de trabalho e na Agenda, você vê o que vence hoje e o que está atrasado.',
+    tip: 'No Início e na Agenda, você vê o que vence hoje e o que está atrasado.',
     to: '/app/workspace',
-    cta: 'Abrir a Área de trabalho',
+    cta: 'Abrir o Início',
   },
 };
 

@@ -51,7 +51,6 @@ function open(search: string) {
         <MemoryRouter initialEntries={[`/app/matters/matter${search}`]}>
           <MatterEvents
             matter={{ id: 'matter', instances: [] } as unknown as MatterDetail}
-            onAdd={() => {}}
             onChanged={() => {}}
           />
           <Url />
@@ -145,7 +144,6 @@ it('limpar o parâmetro da notificação não devolve a tela ao topo, o que inte
             element: (
               <MatterEvents
                 matter={{ id: 'matter', instances: [] } as unknown as MatterDetail}
-                onAdd={() => {}}
                 onChanged={() => {}}
               />
             ),

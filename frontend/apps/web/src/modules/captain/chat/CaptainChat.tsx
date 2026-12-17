@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -42,6 +43,8 @@ import { STATUS_KEY, formatCredits, useCaptainFeature, useCaptainStatus, type Ca
 import type { CaptainMode, CaptainRequest, CaptainRequestEnvelope } from '../assistant/CaptainAssistant';
 import { usePageSuggestions } from '../assistant/suggestions';
 import { Glyph, GradientMark, type BreezeGlyphName } from '../assistant/glyphs';
+import { setPillHidden, usePillHidden } from '../assistant/pillPrefs';
+import { NavResizer, readNavWidth } from './NavResizer';
 import {
   CHAT_KEYS,
   MENTION_META,
@@ -175,6 +178,8 @@ export default function CaptainChat({
   const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
+  /** A barra do rodapé foi ocultada pelo ⋮ dela: o menu "Assistente ▾" a mostra de novo. */
+  const pillHidden = usePillHidden();
   const confirm = useConfirm();
   const me = useMe();
   const perms = usePerms();
@@ -221,6 +226,9 @@ export default function CaptainChat({
   const [pane, setPane] = useState<'chat' | 'history' | 'skills'>('chat');
   /** Menu de conversas da tela cheia, aberto ou recolhido pelo botão do topo. */
   const [navOpen, setNavOpen] = useState(true);
+  /** Largura do menu da tela cheia, ajustada arrastando a linha da direita dele. */
+  const [navWidth, setNavWidth] = useState(readNavWidth);
+  const [navResizing, setNavResizing] = useState(false);
   /** Itens citados na caixa, mostrados na barra cinza de cima dela. */
   const [scope, setScope] = useState<ChatMention[]>([]);
   /** Termo da busca nas conversas guardadas; o campo mora dentro do histórico. */
@@ -889,6 +897,12 @@ export default function CaptainChat({
     { label: 'Novo chat', icon: <Glyph name="newChat" />, onClick: newChat },
     { label: 'Conversas', icon: <Glyph name="chats" />, onClick: () => setPane('history') },
     { label: 'Habilidades', icon: <Glyph name="skills" />, onClick: () => setPane('skills') },
+    {
+      label: 'Mostrar barra inferior',
+      icon: <Glyph name="eye" />,
+      hidden: !pillHidden,
+      onClick: () => setPillHidden(false),
+    },
     { separator: true, hidden: !admin },
     {
       label: 'Base de conhecimento',
@@ -987,7 +1001,6 @@ export default function CaptainChat({
               <div key={item.key} role="listitem">
                 <button
                   type="button"
-                  title={item.hint}
                   className="captain-breeze-suggestion"
                   onClick={() => handleRequest(item.request)}
                 >
@@ -1001,12 +1014,15 @@ export default function CaptainChat({
         {feature.usable && tiles.length > 0 && (
           <div className="captain-breeze-tiles">
             {tiles.map((tile) => (
-              <Tooltip key={tile.id} content={tile.skill.description}>
-                <button type="button" className="captain-breeze-tile" onClick={() => pick(tile.skill)}>
-                  <Glyph name={tile.glyph} />
-                  <span>{tile.label}</span>
-                </button>
-              </Tooltip>
+              <button
+                key={tile.id}
+                type="button"
+                className="captain-breeze-tile"
+                onClick={() => pick(tile.skill)}
+              >
+                <Glyph name={tile.glyph} />
+                <span>{tile.label}</span>
+              </button>
             ))}
           </div>
         )}
@@ -1108,6 +1124,8 @@ export default function CaptainChat({
           <div
             className="captain-breeze-nav-slot"
             data-open={navOpen || undefined}
+            data-resizing={navResizing || undefined}
+            style={{ '--captain-nav-w': `${navWidth}px` } as CSSProperties}
             inert={!navOpen}
             aria-hidden={!navOpen || undefined}
           >
@@ -1134,6 +1152,14 @@ export default function CaptainChat({
             onConfig={(href) => navigate(href)}
           />
           </div>
+        )}
+        {isFull && navOpen && (
+          <NavResizer
+            width={navWidth}
+            resizing={navResizing}
+            onWidth={setNavWidth}
+            onResizing={setNavResizing}
+          />
         )}
         <section className="relative flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Conversa com o Assistente">
           {/* Topo: na tela cheia, o botão do menu e o título da conversa; no painel, o "Assistente ▾" (que arrasta a janela
@@ -1354,7 +1380,7 @@ function FullNav({
           <p className="m-0 px-2 pt-4 pb-1 text-xs text-muted-foreground">Recentes</p>
           <ul className="m-0 flex list-none flex-col gap-px p-0">
             {list.map((chat) => (
-              <li key={chat.id} className="group/chat relative">
+              <li key={chat.id} className="captain-breeze-recent-row group/chat relative">
                 {renaming?.at === 'list' && renaming.id === chat.id ? (
                   <RenameInput
                     initial={chat.title}
@@ -1384,7 +1410,13 @@ function FullNav({
                       <Dropdown
                         align="end"
                         trigger={(p) => (
-                          <IconButton {...p} size="icon-xs" variant="ghost" label={`Opções da conversa ${chat.title}`}>
+                          <IconButton
+                            {...p}
+                            size="icon-xs"
+                            variant="ghost"
+                            label={`Opções da conversa ${chat.title}`}
+                            className={TOOL}
+                          >
                             <Icon name="ellipsis-h" size="sm" aria-hidden />
                           </IconButton>
                         )}
@@ -1403,7 +1435,7 @@ function FullNav({
 }
 
 /**
- * Saldo de créditos do mês no cabeçalho do chat: no roxo do Assistente (o mesmo selo do botão Análise profunda ligado), em
+ * Saldo de créditos do mês no cabeçalho do chat: na cor do Assistente (o mesmo selo do botão Análise profunda ligado), em
  * amarelo a partir de 20% e em vermelho quando acabou. A dica
  * mostra o total e quanto já foi usado, no Tooltip do app.
  */

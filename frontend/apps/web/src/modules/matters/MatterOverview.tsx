@@ -144,6 +144,7 @@ export function RecentMovements({
         <MovementList
           items={items}
           caption="Últimos andamentos"
+          matterId={data.matter.id}
           instanceOf={(mv) => (mv.instanceId ? (instances.get(mv.instanceId) ?? null) : null)}
           // O resumo não traz as permissões de cada andamento: editar e excluir ficam na aba Andamentos.
           onCreateActivity={(mv, kind) => onAdd(kind, { movementId: mv.id })}

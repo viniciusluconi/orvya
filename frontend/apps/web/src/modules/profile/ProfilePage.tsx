@@ -26,7 +26,6 @@ import {
   Skeleton,
   Tabs,
   TextInput,
-  Tooltip,
   masks,
   useConfirm,
   useToast,
@@ -198,38 +197,35 @@ function IdentificationTab() {
         >
           <div className="flex flex-col gap-5">
             <div className="flex items-center gap-4">
-              {/* O avatar também envia a foto (a câmera aparece no hover e no foco); os botões ao lado deixam as ações
-                  visíveis sem depender do hover. */}
-              <Tooltip content={photoLabel}>
-                {/* Atalho só do mouse: fora do teclado e dos leitores de tela, que usam o botão ao lado. */}
-                <button
-                  type="button"
-                  tabIndex={-1}
+              {/* O avatar também envia a foto (a câmera aparece no hover): atalho só do mouse, fora do teclado e dos
+                  leitores de tela, que usam o botão ao lado. Sem dica, porque o botão ao lado já mostra a mesma ação. */}
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden
+                aria-busy={upload.isPending || undefined}
+                disabled={upload.isPending}
+                onClick={() => fileRef.current?.click()}
+                className="group/photo relative block size-18 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-progress"
+              >
+                <Avatar
+                  name={me.user.name}
+                  src={me.user.hasPhoto ? `/api/v1/me/photo?v=${photoV}` : undefined}
+                  decorative
+                  tooltip={false}
+                  className="size-18"
+                  fallbackClassName="text-[26px]"
+                />
+                <span
                   aria-hidden
-                  aria-busy={upload.isPending || undefined}
-                  disabled={upload.isPending}
-                  onClick={() => fileRef.current?.click()}
-                  className="group/photo relative block size-18 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-progress"
+                  className={cn(
+                    'absolute inset-0 flex items-center justify-center rounded-full bg-black/55 text-white opacity-0 transition-opacity group-hover/photo:opacity-100 group-focus-visible/photo:opacity-100 motion-reduce:transition-none',
+                    upload.isPending && 'opacity-100',
+                  )}
                 >
-                  <Avatar
-                    name={me.user.name}
-                    src={me.user.hasPhoto ? `/api/v1/me/photo?v=${photoV}` : undefined}
-                    decorative
-                    tooltip={false}
-                    className="size-18"
-                    fallbackClassName="text-[26px]"
-                  />
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'absolute inset-0 flex items-center justify-center rounded-full bg-black/55 text-white opacity-0 transition-opacity group-hover/photo:opacity-100 group-focus-visible/photo:opacity-100 motion-reduce:transition-none',
-                      upload.isPending && 'opacity-100',
-                    )}
-                  >
-                    {upload.isPending ? <Spinner className="size-5" /> : <Icon name="camera" size="md" />}
-                  </span>
-                </button>
-              </Tooltip>
+                  {upload.isPending ? <Spinner className="size-5" /> : <Icon name="camera" size="md" />}
+                </span>
+              </button>
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div className="min-w-0">
                   <div className="truncate font-medium text-foreground">{me.user.name}</div>
@@ -641,19 +637,15 @@ function NotificationsTab() {
             className="h-full"
             action={
               p.push && (
-                <Tooltip content="Receber também no app do celular">
-                  <span>
-                    <Checkbox
-                      aria-label={`${p.label}: receber no celular`}
-                      label="Celular"
-                      checked={pushOn(draft, p.push)}
-                      disabled={pushOff(draft, p.push)}
-                      onCheckedChange={(checked) =>
-                        set({ push: Object.fromEntries(p.push!.map((k) => [k, checked === true])) })
-                      }
-                    />
-                  </span>
-                </Tooltip>
+                <Checkbox
+                  aria-label={`${p.label}: receber no celular`}
+                  label="Celular"
+                  checked={pushOn(draft, p.push)}
+                  disabled={pushOff(draft, p.push)}
+                  onCheckedChange={(checked) =>
+                    set({ push: Object.fromEntries(p.push!.map((k) => [k, checked === true])) })
+                  }
+                />
               )
             }
           >

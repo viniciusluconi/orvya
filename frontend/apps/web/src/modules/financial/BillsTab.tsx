@@ -37,6 +37,7 @@ import { BILL_STATUS_LABEL, formatBRL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date, todayIso, plural } from '@/lib/format';
+import { viewApiFile } from '@/components/document-viewer';
 import { STATUS_TONE, type Expense, type Honorary } from '../billing/shared';
 import type { Bill, BillDetail, BillTaxes, ChargeResult, ToBillRow } from './api';
 import { ChargeInfo, ChargeResultModal, chargeFromRecord, chargeStatusLabel } from './ChargeResult';
@@ -690,13 +691,10 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
     },
     onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
   });
+  // A fatura abre no visualizador em tela cheia, sem sair da tela, com Imprimir e Baixar no cabeçalho (17/12/2026; antes,
+  // numa nova aba).
   const print = (layout: 'grouped' | 'separated') =>
-    toast
-      .promise(api.openPdf(`/financial/bills/${id}/pdf`, { layout }), {
-        loading: 'Gerando PDF da fatura…',
-        success: (r) => (r.status === 'opened' ? 'Fatura aberta em uma nova aba.' : 'Fatura baixada.'),
-      })
-      .catch(() => undefined);
+    viewApiFile(`/financial/bills/${id}/pdf`, { name: 'fatura.pdf', query: { layout } });
   const b = bill.data;
   const open = b && (b.status === 'OPEN' || b.status === 'OVERDUE');
   const existingCharge = b ? chargeFromRecord(b) : null;

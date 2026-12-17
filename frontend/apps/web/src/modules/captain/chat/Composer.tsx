@@ -11,7 +11,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { Icon, Tooltip, useToast } from '@orvya/ui';
+import { Icon, useToast } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { DropdownMenuSeparator } from '@orvya/ui/shadcn/dropdown-menu';
 import { cn } from '@orvya/ui/lib/utils';
@@ -666,7 +666,6 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
     );
   };
 
-  const typeTabs: (MentionType | null)[] = [null, ...mentionTypes];
   const menuItem = (run: () => void) => () => {
     menuChose.current = true;
     run();
@@ -686,36 +685,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
     >
       {picker && (
         <div className="absolute inset-x-0 bottom-full z-30 mb-2 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg">
-          {picker.kind === 'mention' && (
-            <div
-              className="flex items-center gap-1 overflow-x-auto border-b border-border px-1.5 py-1"
-              role="group"
-              aria-label="Tipo de item"
-            >
-              {typeTabs.map((type) => (
-                <button
-                  key={type ?? 'all'}
-                  type="button"
-                  aria-pressed={mentionType === type}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    setMentionType(type);
-                    setActive(0);
-                    input.current?.focus({ preventScroll: true });
-                  }}
-                  className={cn(
-                    'flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px]',
-                    mentionType === type
-                      ? 'captain-chip border font-medium'
-                      : 'border border-transparent text-muted-foreground hover:bg-action-hover',
-                  )}
-                >
-                  {type && <Icon name={mentionIcon(type)} size="xs" aria-hidden />}
-                  {type ? MENTION_META[type].plural : 'Tudo'}
-                </button>
-              ))}
-            </div>
-          )}
+          {/* Sem a faixa de tipos (Tudo, Processos, Contatos…) desde 17/12/2026, a pedido do dono: a lista mostra todos. */}
           <ul
             id={listId}
             role="listbox"
@@ -943,34 +913,26 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
           className={cn('flex items-center gap-1 px-1.5', expanded ? 'h-9' : hero ? 'h-11' : 'h-10')}
         >
           {/* Análise profunda: liga para a próxima mensagem e desliga depois do envio. Fica à direita, logo antes do
-              enviar (11/12/2026). Botão próprio (não o Button do app, que tira o ícone dos botões com texto); a dica vai no Tooltip do app,
-              não no title nativo do navegador. */}
-          <Tooltip
-            content={
+              enviar (11/12/2026). Botão próprio (não o Button do app, que tira o ícone dos botões com texto); sem dica, porque
+              o rótulo já diz o que faz (17/12/2026). */}
+          <button
+            type="button"
+            aria-pressed={deep}
+            disabled={!usable}
+            onClick={() => {
+              setDeep((v) => !v);
+              input.current?.focus({ preventScroll: true });
+            }}
+            className={cn(
+              'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-xs whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50',
               deep
-                ? 'A próxima resposta vai ser mais cuidadosa. Clique para desligar.'
-                : 'Resposta mais cuidadosa, para casos que pedem análise detalhada.'
-            }
+                ? 'captain-chip font-medium'
+                : 'border-transparent bg-transparent text-muted-foreground enabled:hover:bg-secondary enabled:hover:text-foreground',
+            )}
           >
-            <button
-              type="button"
-              aria-pressed={deep}
-              disabled={!usable}
-              onClick={() => {
-                setDeep((v) => !v);
-                input.current?.focus({ preventScroll: true });
-              }}
-              className={cn(
-                'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-xs whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-                deep
-                  ? 'captain-chip font-medium'
-                  : 'border-transparent bg-transparent text-muted-foreground enabled:hover:bg-secondary enabled:hover:text-foreground',
-              )}
-            >
-              <Icon name="layer-group" className="size-3.5" aria-hidden />
-              Análise profunda
-            </button>
-          </Tooltip>
+            <Icon name="layer-group" className="size-3.5" aria-hidden />
+            Análise profunda
+          </button>
           {/* Neutro, com o ícone no cinza escuro do texto (o tamanho de ícone do InputGroup o deixaria no cinza claro). */}
           <PromptInputSubmit
             status={busy ? 'streaming' : 'ready'}

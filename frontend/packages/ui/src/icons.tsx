@@ -4,14 +4,15 @@ import { ICON_PATHS, type IconName } from './icon-paths';
 export type { IconName } from './icon-paths';
 /**
  * Escala única dos ícones, pelos tokens `--icon-*` (packages/tokens), escolhida pelo papel do ícone:
- * - `xs` 16 px: junto de texto de 12–13 px (badges, legendas, metadados, ordenação de tabela, botões xs);
- * - `sm` 18 px: junto de texto de 14 px (botões com texto, menus, campos, abas, linhas de lista); é o padrão;
- * - `md` 20 px: ícone sozinho (botões só de ícone, menu lateral, cabeçalho), a lupa que identifica os campos de busca e
+ * Escala menor desde 17/12/2026, como os ícones do HubSpot (antes 16/18/20/24 px):
+ * - `xs` 12 px: junto de texto de 12–13 px (badges, legendas, metadados, ordenação de tabela, botões xs);
+ * - `sm` 16 px: junto de texto de 14 px (botões com texto, menus, campos, abas, linhas de lista); é o padrão;
+ * - `md` 16 px: ícone sozinho (botões só de ícone, menu lateral, cabeçalho), a lupa que identifica os campos de busca e
  *   o status de avisos e toasts;
- * - `lg` 24 px: destaque (blocos de recurso de 40 px, botões icon-lg, menu lateral recuado);
+ * - `lg` 20 px: destaque (blocos de recurso de 40 px, botões icon-lg, menu lateral recuado);
  * - `xl` 32 px e `2xl` 40 px: ilustrações mínimas e estados vazios compactos.
  */
-export const ICON_SIZES = { xs: 16, sm: 18, md: 20, lg: 24, xl: 32, '2xl': 40 } as const;
+export const ICON_SIZES = { xs: 12, sm: 16, md: 16, lg: 20, xl: 32, '2xl': 40 } as const;
 export type IconSize = keyof typeof ICON_SIZES;
 // Sem `color`: o atributo HTML não pinta o SVG (a cor vem de currentColor, por classe como text-muted-foreground).
 export interface AppIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children' | 'color'> {
@@ -56,12 +57,13 @@ export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: Ico
   const entry: { viewBox: string; d: string; stroke?: true } =
     set && swapped ? { viewBox: set.viewBox, d: swapped } : ICON_PATHS[symbol];
   const { viewBox, d } = entry;
-  // Lucide: traço de 2 na grade de 24, pontas e junções redondas; marcas (WhatsApp) seguem preenchidas.
+  // Lucide: traço de 1,6 (desde 17/12/2026; antes 2), a proporção do traço dos ícones do HubSpot (2,28 na grade de 32),
+  // com pontas e junções redondas; marcas (WhatsApp) seguem preenchidas.
   const drawing = entry.stroke
     ? {
         fill: 'none',
         stroke: 'currentColor',
-        strokeWidth: 2,
+        strokeWidth: 1.6,
         strokeLinecap: 'round' as const,
         strokeLinejoin: 'round' as const,
       }
@@ -184,6 +186,8 @@ export const RefreshCwIcon = icon('sync-alt');
 export const Repeat = icon('repeat');
 export const Search = icon('search');
 export const SearchIcon = icon('search');
+/** Lupa dos campos de busca: cabo mais longo e traço mais forte (global.css), desde 17/12/2026. */
+export const SearchFieldIcon = icon('search-field');
 export const Server = icon('server');
 export const Settings = icon('cog');
 export const SettingsIcon = icon('cog');

@@ -8,6 +8,7 @@ import { FileTypeIcon } from './FileTypeIcon';
 export function AttachmentList<T extends { id: string; name: string }>({
   files,
   onDownload,
+  onOpen,
   onRemove,
   disabled,
   bulkActions,
@@ -18,6 +19,11 @@ export function AttachmentList<T extends { id: string; name: string }>({
 }: {
   files: T[];
   onDownload: (file: T) => void;
+  /**
+   * Abre o arquivo (no visualizador de documentos em tela cheia): com ele, o clique no nome abre e o download vai para o
+   * botão "Baixar" da linha; sem ele, o clique no nome baixa, como antes.
+   */
+  onOpen?: (file: T) => void;
   onRemove?: (file: T) => void;
   disabled?: boolean;
   bulkActions?: RecordBulkAction<T>[];
@@ -76,19 +82,32 @@ export function AttachmentList<T extends { id: string; name: string }>({
                 'h-auto min-h-8 min-w-0 flex-1 justify-start py-1 text-left font-normal whitespace-normal hover:bg-transparent',
                 plain ? 'gap-2! px-0 text-muted-foreground!' : 'px-2',
               )}
-              onClick={() => onDownload(file)}
+              onClick={() => (onOpen ? onOpen(file) : onDownload(file))}
             >
               <FileTypeIcon fileName={file.name} size={plain ? 'xs' : 'md'} />
               <span className="min-w-0 [overflow-wrap:anywhere]">{file.name}</span>
             </Button>
             {/* Na lista `plain`, a lixeira fica sempre visível, em vermelho (o hover num vermelho um pouco mais claro, sem fundo). */}
-            {onRemove && (
+            {(onRemove || onOpen) && (
               <div
                 className={cn(
-                  'flex w-10 shrink-0 justify-end',
+                  'flex shrink-0 justify-end',
+                  onRemove && onOpen ? 'w-20' : 'w-10',
                   plain ? 'list-actions' : cn(rowActionsClass, 'pr-1'),
                 )}
               >
+                {onOpen && (
+                  <RowActionButton
+                    label={`Baixar ${file.name}`}
+                    size="icon-sm"
+                    disabled={disabled || selection.busy}
+                    className={plain ? 'hover:bg-transparent! hover:text-foreground!' : undefined}
+                    onClick={() => onDownload(file)}
+                  >
+                    <Icon name="download" />
+                  </RowActionButton>
+                )}
+                {onRemove && (
                 <RowActionButton
                   label={`Excluir ${file.name}`}
                   size="icon-sm"
@@ -100,6 +119,7 @@ export function AttachmentList<T extends { id: string; name: string }>({
                 >
                   <Icon name="trash-alt" />
                 </RowActionButton>
+                )}
               </div>
             )}
           </li>

@@ -221,6 +221,11 @@ class MattersService
         return $this->monitoring->linkCourt($id);
     }
 
+    public function syncCourt(string $id): array
+    {
+        return $this->monitoring->syncCourt($id);
+    }
+
     public function unlinkCourt(string $id): array
     {
         return $this->monitoring->unlinkCourt($id);

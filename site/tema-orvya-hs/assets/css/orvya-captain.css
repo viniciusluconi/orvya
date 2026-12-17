@@ -7,11 +7,13 @@
   --cpt-200:#B9D6FC;
   --cpt-soft:#EEF4FD;
   --cpt-line:#D5E5FB;
-  /* Chat do Captain no app: índigo */
-  --cpt-ind:#4F46E5;
-  --cpt-ind-700:#4338CA;
-  --cpt-ind-soft:#EEEDFE;
-  --cpt-ind-line:#CFCBF7;
+  /* Assistente (17/12/2026): só o azul primário do app e o laranja forte */
+  --cpt-orange:#7FD4FF;
+  --cpt-grad:linear-gradient(100deg,#2781F6,#7FD4FF);
+  --cpt-ind:#2781F6;
+  --cpt-ind-700:#206ACA;
+  --cpt-ind-soft:#EEF4FD;
+  --cpt-ind-line:#D5E5FB;
   --cpt-ink:#1F2330;
   --cpt-muted:#6B7080;
   --cpt-gray:#F1F1F4;
@@ -20,7 +22,7 @@
   --cpt-green:#15803D;
 }
 .cpt-mark{display:inline-block;flex:none;width:1em;height:1em;color:var(--cpt-ind)}
-.cpt-name{background:linear-gradient(100deg,var(--cpt-700),var(--cpt-500) 60%,var(--cpt-300));-webkit-background-clip:text;background-clip:text;color:transparent}
+.cpt-name{color:var(--hs-ink,#1F1F1F)} /* nome do Assistente sempre em preto (17/12/2026) */
 
 /* ---------- Anúncio acima do título do hero ---------- */
 .cpt-announce{display:inline-flex;align-items:center;gap:10px;margin:0 auto 22px;padding:5px 14px 5px 5px;border-radius:999px;background:#fff;box-shadow:0 10px 28px -16px rgba(10,26,51,.35),0 0 0 1px var(--cpt-line);color:var(--tr-navy,#0A1A33);font-size:15px;font-weight:500;line-height:1.3;text-decoration:none;transition:transform .3s cubic-bezier(.16,1,.3,1),box-shadow .3s}
@@ -245,7 +247,7 @@ html.tr-js .tr-hero .cpt-panel--dock.tr-reveal.is-visible{transform:none}
 .cpt-emblem__sheen{animation:cpt-emblem-sheen 5s linear infinite}
 .cpt-emblem__eye{transform-box:fill-box;transform-origin:50% 60%;animation:cpt-emblem-blink 15s ease-in-out infinite}
 .cpt-emblem::after{content:"";position:absolute;inset:calc(9.9% - 3px) calc(2.2% - 3px) calc(10.4% - 3px);padding:1.5px;border-radius:30%/34%;
-  background:conic-gradient(from var(--cpt-trace),transparent 0turn .62turn,#2781F6 .8turn,#8B5CF6 .97turn,transparent 1turn);
+  background:conic-gradient(from var(--cpt-trace),transparent 0turn .62turn,#2781F6 .8turn,#7FD4FF .97turn,transparent 1turn);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
   mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);opacity:0;pointer-events:none;animation:cpt-trace-loop 5s linear infinite}
 .cpt-emblem--xl::after{padding:3px;inset:calc(9.9% - 7px) calc(2.2% - 7px) calc(10.4% - 7px)}
@@ -260,16 +262,16 @@ html.tr-js .tr-hero .cpt-panel--dock.tr-reveal.is-visible{transform:none}
 /* Destaque do Captain no topo do hero da home */
 .cpt-spot{display:flex;flex-direction:column;align-items:center;gap:14px;margin:0 auto 26px}
 .cpt-spot .cpt-announce{margin:0}
-.cpt-name--violet{background-image:linear-gradient(100deg,#2781F6,#5B6FF2 55%,#8B5CF6)}
+.cpt-name--violet{color:var(--hs-ink,#1F1F1F)}
 .cpt-beta-note{margin:14px auto 0;color:var(--tr-muted,#56647C);font-size:14px}
 .cpt-beta-note b{color:var(--tr-navy,#0A1A33)}
-.cpt-announce__tag--beta{background:linear-gradient(100deg,#2781F6,#8B5CF6)}
+.cpt-announce__tag--beta{background:var(--cpt-grad)}
 @media (max-width:560px){.cpt-spot{gap:10px;margin-bottom:18px}.cpt-spot .cpt-emblem--xl{width:64px!important;height:64px!important}.cpt-spot .cpt-emblem--xl svg{width:64px;height:64px}}
 
 /* Captain nos cartões de planos (home e /planos/) */
 .cpt-plan-item{display:flex!important;align-items:flex-start;gap:5px;font-weight:500}
 .cpt-plan-item>svg{flex:none;margin-top:.2em}
-.cpt-plan-item a{color:inherit;text-decoration:underline;text-decoration-color:#C9C3F5;text-underline-offset:3px}
+.cpt-plan-item a{color:inherit;text-decoration:underline;text-decoration-color:#FFC59E;text-underline-offset:3px}
 .cpt-plan-item a:hover{text-decoration-color:var(--cpt-ind)}
 .cpt-plan-item .cpt-plan-mark,.cpt-plan-item>svg.icon{color:var(--cpt-ind)!important}
-.cpt-plan-beta{display:inline-block;margin-left:4px;padding:0 7px;border-radius:999px;background:linear-gradient(100deg,#2781F6,#8B5CF6);color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.04em;line-height:1.7;text-transform:uppercase;vertical-align:1px}
+.cpt-plan-beta{display:inline-block;margin-left:4px;padding:0 7px;border-radius:999px;background:var(--cpt-grad);color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.04em;line-height:1.7;text-transform:uppercase;vertical-align:1px}

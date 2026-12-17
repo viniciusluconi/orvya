@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileDrop, Spinner, useConfirm, useToast } from '@orvya/ui';
 import { UPLOAD_LIMITS } from '@orvya/shared';
 import { AttachmentList } from '@/components/AttachmentList';
+import { canViewDocument, viewApiFile } from '@/components/document-viewer';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import type { Entry } from './api';
@@ -111,6 +112,16 @@ export function EntryAttachments({
         files={entry.data?.attachments ?? []}
         disabled={disabled || pending}
         onRemove={canEdit ? (file) => void askRemove(file) : undefined}
+        onOpen={(file) =>
+          canViewDocument(file.name)
+            ? viewApiFile(`/financial/entries/${entryId}/attachments/${file.index}`, { name: file.name })
+            : void toast
+                .promise(
+                  api.download(`/financial/entries/${entryId}/attachments/${file.index}`, undefined, file.name),
+                  { loading: 'Baixando arquivo…', success: 'Arquivo baixado.' },
+                )
+                .catch(() => undefined)
+        }
         onDownload={(file) => {
           void toast
             .promise(

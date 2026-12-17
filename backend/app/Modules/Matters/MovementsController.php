@@ -16,6 +16,14 @@ class MovementsController extends Controller
         return $this->documents->list($id, $mid, request()->boolean('fresh'));
     }
 
+    /** Documentos de vários andamentos do processo (`?movements=id1,id2`), numa abertura do tribunal por processo. */
+    public function courtDocumentsMany(string $id)
+    {
+        $ids = array_values(array_filter(explode(',', (string) request()->query('movements', '')), static fn (string $v) => $v !== '' && strlen($v) <= 64));
+
+        return $this->documents->listMany($id, $ids);
+    }
+
     /** Um documento do andamento, aberto no tribunal e devolvido sem gravar. */
     public function courtDocument(string $id, string $mid, string $did)
     {

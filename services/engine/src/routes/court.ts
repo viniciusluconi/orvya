@@ -21,7 +21,13 @@ import { collectAlerts } from '../modules/alerts/alerts.service';
 import { withCourtName, type CourtCollectionOptions, type CourtLawsuit, type CourtSearchOptions } from '../modules/matters/court-data.provider';
 import type { PublicationSearchRef } from '../modules/publications/publication.provider';
 import { oabPreview } from '../modules/search-api/oab-preview';
-import { listCourtDocuments, openCourtDocument, type CourtDocumentRef } from '../modules/search-api/engine/server/publicCourts/courtDocuments';
+import {
+  listCourtDocuments,
+  listCourtDocumentsBatch,
+  openCourtDocument,
+  type CourtDocumentBatch,
+  type CourtDocumentRef,
+} from '../modules/search-api/engine/server/publicCourts/courtDocuments';
 import { PublicCourtError } from '../modules/search-api/engine/server/publicCourts/types';
 
 const context = optionalObject(
@@ -245,6 +251,17 @@ async function documents(name: string, request: EngineRequest): Promise<unknown>
     const input = z.object({ ref: documentRef }).parse(request.body);
     try {
       return { items: await listCourtDocuments(input.ref as CourtDocumentRef) };
+    } catch (error) {
+      documentError(error);
+    }
+  }
+  // Vários andamentos do mesmo processo numa abertura só (a lista da aba Andamentos, já aberta ao entrar).
+  if (name === 'list-many') {
+    const input = z
+      .object({ batch: documentRef.omit({ sequence: true }).extend({ sequences: z.array(z.number().int().positive()).min(1).max(100) }) })
+      .parse(request.body);
+    try {
+      return { items: await listCourtDocumentsBatch(input.batch as CourtDocumentBatch) };
     } catch (error) {
       documentError(error);
     }

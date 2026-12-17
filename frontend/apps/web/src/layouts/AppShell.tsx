@@ -1,6 +1,11 @@
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { HEADER_ICON_BUTTON, HEADER_ICON_GLYPH, HEADER_ICON_LOOK } from './headerIconButton';
-import { CaptainAssistantProvider, CaptainSideDock } from '@/modules/captain/assistant/CaptainAssistant';
+import {
+  CaptainAssistantProvider,
+  CaptainSideDock,
+  useCaptainAssistant,
+} from '@/modules/captain/assistant/CaptainAssistant';
+import { setPillHidden, usePillHidden } from '@/modules/captain/assistant/pillPrefs';
 import { CaptainHomePill } from '@/modules/captain/assistant/CaptainHomePill';
 import { AddActionButton } from '@/components/AddButton';
 import { sessionContext } from '@/lib/sessionContext';
@@ -17,6 +22,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   CreditCardIcon,
+  EyeIcon,
   Inbox,
   SearchIcon,
   SupportIcon,
@@ -220,7 +226,7 @@ function MainNavigation() {
         }),
   };
   const items: NavItem[] = [
-    { to: '/app/workspace', label: 'Área de trabalho', icon: <Icon name={APP_NAV_ICONS.workspace} /> },
+    { to: '/app/workspace', label: 'Início', icon: <Icon name={APP_NAV_ICONS.workspace} /> },
     odsign,
     // Item simples: abre a agenda em lista e fica ativo em qualquer visão da agenda.
     { to: '/app/calendar?view=list', label: 'Agenda', icon: <Icon name={APP_NAV_ICONS.calendar} /> },
@@ -285,7 +291,8 @@ function MainNavigation() {
   // Itens do menu principal com 38 px de altura (desde 09/12/2026; antes, 40 px), abertos ou recuados (o menu secundário
   // usa o mesmo item, sem ícone), e os rótulos em 15 px (desde 26/11/2026; os subitens seguem em 14 px), com 20 px de
   // espaço lateral (16 px até 29/11/2026; no menu recuado o botão centraliza o ícone, sem espaço lateral).
-  const navItemClass = cn(sidebarNavigationItemClass, 'h-9.5 px-3');
+  // Itens de 36 px (17/12/2026, pedido do dono; no mesmo dia, 32 e depois 38 px; antes, 38 px).
+  const navItemClass = cn(sidebarNavigationItemClass, 'h-9 px-3');
   const renderGroup = (i: NavItem) => {
     const children = i.children!.filter((child) => !child.hidden);
     if (!children.length) return null;
@@ -313,7 +320,7 @@ function MainNavigation() {
                 <SidebarMenuSubItem key={child.to}>
                   <SidebarMenuSubButton
                     asChild
-                    className="h-9.5 translate-x-0 rounded-sm py-0 pl-10.5 text-sm hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground"
+                    className="h-8 translate-x-0 rounded-full py-0 pl-10.5 text-sm hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground"
                     isActive={isActive(child, true)}
                   >
                     <NavLink
@@ -354,7 +361,8 @@ function MainNavigation() {
     );
   return (
     <ShellSidebar id="main-navigation" label="Menu principal" className="px-1.5" notice={<OfficeNotices />}>
-      <SidebarGroup className="px-2 py-0">
+      {/* Itens a 8 px das bordas do menu (6 px da navegação + 2 px do grupo; 17/12/2026, antes 14 px). */}
+      <SidebarGroup className="px-0.5 py-0">
         {/* 1 px entre os itens (desde 09/12/2026; antes, 2 px). */}
         <SidebarMenu className="gap-px">{[...items, ...secondary].map(render)}</SidebarMenu>
         {/* "Experimente o Assistente" saiu do menu em 17/12/2026, a pedido do dono: o Assistente abre pelo botão ao lado da
@@ -374,6 +382,8 @@ function Header() {
   const ambient = useAmbientQuickAdd().context;
   const pageContext = ambient?.matterId ? ambient : undefined;
   const toast = useToast();
+  const assistant = useCaptainAssistant();
+  const pillHidden = usePillHidden();
   const refresh = useRefreshMe();
   const unread = useAlertCounts().data?.unread ?? 0;
   useSupportChat(me.supportChat, me.user);
@@ -461,7 +471,7 @@ function Header() {
             'flex h-9 w-9 shrink-0 items-center justify-center md:w-24',
             !isMobile && HEADER_LOGO_OFFSET,
           )}
-          aria-label="Orvya — Área de trabalho"
+          aria-label="Orvya — Início"
         >
           {isMobile ? <LogoSymbol size={28} /> : <Logo width={COMPACT_HEADER_LOGO_WIDTH} />}
         </NavLink>
@@ -580,6 +590,13 @@ function Header() {
               <BookOpen />
               Central de ajuda
             </DropdownMenuItem>
+            {/* A barra do Assistente no rodapé foi ocultada pelo ⋮ dela: daqui ela volta. */}
+            {assistant.available && pillHidden && (
+              <DropdownMenuItem onSelect={() => setPillHidden(false)}>
+                <EyeIcon />
+                Mostrar barra do Assistente
+              </DropdownMenuItem>
+            )}
             {me.user.platformRole !== 'NONE' && !me.impersonation && (
               <DropdownMenuItem onSelect={() => navigate('/superadmin')}>
                 <ShieldIcon />

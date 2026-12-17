@@ -93,7 +93,7 @@ export function CaptainRewriteButton({
             className="captain-link"
             loading={busy}
             disabled={disabled || busy}
-            title={feature.usable ? 'Reescrever com o Assistente' : (feature.reason ?? undefined)}
+            title={feature.usable ? undefined : (feature.reason ?? undefined)}
           >
             {busy ? (
               <Shimmer as="span" className="text-sm">

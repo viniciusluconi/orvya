@@ -35,6 +35,7 @@ import { useMembers } from '@/lib/lookups';
 import { todayIso } from '@/lib/format';
 import { LinkFields, linkIds, linkOption, useContextLinks, type Expense, type Ref } from './shared';
 import { useFormErrors } from '@/lib/forms';
+import { canViewDocument, viewApiFile } from '@/components/document-viewer';
 
 interface EditRow {
   client: Ref | null;
@@ -305,6 +306,11 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
         success: 'Anexo baixado.',
       })
       .catch(() => undefined);
+  // PDF, Word e imagens abrem no visualizador em tela cheia (17/12/2026); o botão "Baixar" da linha baixa.
+  const openAttachment = (index: number, name: string) =>
+    canViewDocument(name)
+      ? viewApiFile(`/expenses/${editId}/attachments/${index}`, { name })
+      : downloadAttachment(index, name);
 
   const rowErr = (i: number, k: string) => errors[`items.${i}.${k}`] ?? (editId ? errors[k] : undefined);
   const title = TITLES[kind]?.[editId ? 1 : 0] ?? 'Contratos';
@@ -576,10 +582,18 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                             variant="link"
                             size="sm"
                             className="max-md:h-auto max-md:min-w-0 max-md:text-left max-md:whitespace-normal max-md:[overflow-wrap:anywhere]"
-                            onClick={() => downloadAttachment(a.index, a.name)}
+                            onClick={() => void openAttachment(a.index, a.name)}
                           >
                             {a.name}
                           </Button>
+                          <IconButton
+                            label={`Baixar ${a.name}`}
+                            variant="ghost"
+                            onClick={() => void downloadAttachment(a.index, a.name)}
+                            size="icon-sm"
+                          >
+                            <Icon name="download" />
+                          </IconButton>
                           <IconButton
                             label={`Remover ${a.name}`}
                             variant="ghost"

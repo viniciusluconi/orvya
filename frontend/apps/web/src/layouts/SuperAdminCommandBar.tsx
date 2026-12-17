@@ -258,7 +258,7 @@ export function SuperAdminCommandBar({
                   data-command-index={index}
                   onMouseMove={() => setActive(index)}
                   onClick={() => choose(item)}
-                  className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-3 text-sm text-foreground aria-selected:bg-(--sa-alpha-2) [&_:is(svg,[data-symbol])]:size-4 [&_:is(svg,[data-symbol])]:shrink-0"
+                  className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-full px-3 text-sm text-foreground aria-selected:bg-(--sa-alpha-2) [&_:is(svg,[data-symbol])]:size-4 [&_:is(svg,[data-symbol])]:shrink-0"
                 >
                   <span className="flex text-(--sa-faint)">{item.icon}</span>
                   <span className="min-w-0 truncate">{item.label}</span>

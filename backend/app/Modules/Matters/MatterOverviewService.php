@@ -54,8 +54,10 @@ class MatterOverviewService
         $docWhere = static fn ($q) => $q->where('matterId', $id)->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere($member));
         $billingWhere = static fn ($q) => $q->where('matterId', $id)->whereNull('deletedAt')->where(ActivityUtils::visibleBillingWhere($member));
 
-        $movements = Movement::query()->where('matterId', $id)->orderByDesc('occurredAt')->orderByDesc('createdAt')->limit(5)->get();
-        $movementCount = Movement::query()->where('matterId', $id)->count();
+        // Publicações vinculadas ficam na aba Publicações: fora dos andamentos e do contador deles.
+        $movements = Movement::query()->where('matterId', $id)->where('source', '!=', 'PUBLICATION')->orderByDesc('occurredAt')->orderByDesc('createdAt')->limit(5)->get();
+        $movementCount = Movement::query()->where('matterId', $id)->where('source', '!=', 'PUBLICATION')->count();
+        $publicationCount = Movement::query()->where('matterId', $id)->where('source', 'PUBLICATION')->count();
         $instances = $this->matters->listInstances($id);
         $demandList = $this->demands->list($id);
         $acts = Activity::query()->where($activityWhere)->where('status', 'OPEN')->whereNotNull('dueDate')
@@ -101,6 +103,7 @@ class MatterOverviewService
                 'total' => $movementCount,
                 'items' => $this->matters->withLinkedHearings($id, $movements->map(static fn (Movement $m) => $m->toArray() + ['responsibleName' => Js::truthy($m->responsibleId) ? ($names[$m->responsibleId] ?? null) : null, 'courtDocuments' => CourtDocuments::supports($m)])->all()),
             ],
+            'publications' => ['total' => $publicationCount],
             'instances' => $instances,
             'demands' => ['count' => count($demandList['items']), 'totals' => $demandList['totals'], 'items' => array_slice($demandList['items'], 0, 10), 'lastCorrectedAt' => $demandList['lastCorrectedAt']],
             'attachments' => ['parent' => $matter['parentMatter'], 'children' => $matter['attached']],
@@ -203,7 +206,10 @@ class MatterOverviewService
     /** Impressões da lista (Ficha | Lista de processos | Resumo). @return array{buf: string, name: string} */
     public function print(string $kind, array $filters, ?string $sort = null): array
     {
-        $items = $this->matters->listAll($filters, $sort, $kind === 'FICHA' ? 200 : 2000);
+        // O relatório sai pela distribuição, da mais antiga para a mais nova (sem data no fim), qualquer que seja a ordem da
+        // lista (17/12/2026, pedido do dono); ficha e resumo seguem a ordem da lista.
+        $order = in_array($kind, ['FICHA', 'RESUMO'], true) ? $sort : 'distributedAt:asc';
+        $items = $this->matters->listAll($filters, $order, $kind === 'FICHA' ? 200 : 2000);
         $names = $this->matters->userNames(array_column($items, 'responsibleId'));
         $blocks = [];
         if ($kind === 'FICHA') {
@@ -246,11 +252,13 @@ class MatterOverviewService
         } else {
             $title = 'Relatório de processos';
             foreach ($items as $i) {
+                // Sem situação, instância, clientes, último andamento e data de cadastro; com o valor da causa (17/12/2026, pedido
+                // do dono).
                 $blocks[] = ['kind' => 'record', 'items' => [
                     ['Processo', $i['title']], ['Ficha', $i['recordNumber']], ['Número', Js::truthy($i['cnjNumber']) ? Validators::formatCnj($i['cnjNumber']) : null],
-                    ['Tipo', Enums::MATTER_TYPE_LABEL[$i['type']]], ['Situação', Enums::MATTER_STATUS_LABEL[$i['status']]], ['Instância', self::instLabel($i['instance'])],
-                    ['Clientes', implode(', ', $i['clientNames'])], ['Classe', $i['actionType']], ['Juízo', $i['forum']], ['Responsável', $names[$i['responsibleId']] ?? null],
-                    ['Último andamento', Reports::fmtDateTime($i['lastMovementAt'])], ['Distribuído em', Reports::fmtDate($i['distributedAt'])], ['Criado em', Reports::fmtDateTime($i['createdAt'])],
+                    ['Tipo', Enums::MATTER_TYPE_LABEL[$i['type']]], ['Classe', $i['actionType']], ['Juízo', $i['forum']],
+                    ['Valor da causa', $i['claimValue'] !== null ? Reports::fmtMoney($i['claimValue']) : null],
+                    ['Responsável', $names[$i['responsibleId']] ?? null], ['Distribuído em', Reports::fmtDate($i['distributedAt'])],
                 ]];
             }
         }

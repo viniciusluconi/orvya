@@ -24,7 +24,7 @@ function InputGroup({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 const inputGroupAddonVariants = cva(
-  "flex h-auto cursor-text items-center justify-center gap-1 py-2 text-sm font-normal text-muted-foreground select-none [&_[data-slot=icon][data-symbol=search]]:size-4! group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:rounded-[calc(var(--radius-sm)-2px)] **:data-[slot=kbd]:bg-muted-foreground/10 **:data-[slot=kbd]:px-1 **:data-[slot=kbd]:text-xs [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-5",
+  "flex h-auto cursor-text items-center justify-center gap-1 py-2 text-sm font-normal text-muted-foreground select-none [&_[data-slot=icon]:is([data-symbol=search],[data-symbol=search-field])]:size-4! group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:rounded-[calc(var(--radius-sm)-2px)] **:data-[slot=kbd]:bg-muted-foreground/10 **:data-[slot=kbd]:px-1 **:data-[slot=kbd]:text-xs [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-5",
   {
     variants: {
       align: {

@@ -79,7 +79,7 @@ export function AccessBrand({ to }: { to: AccessBrandTarget }) {
     <Link
       className="access-brand"
       to={to === 'login' ? '/login' : '/app/workspace'}
-      aria-label={to === 'login' ? 'Orvya, ir para o login' : 'Orvya, ir para a Área de trabalho'}
+      aria-label={to === 'login' ? 'Orvya, ir para o login' : 'Orvya, ir para o Início'}
     >
       {logo}
     </Link>
@@ -283,9 +283,9 @@ export function AccessActions({
   );
 }
 
-/** Separador "ou" antes do Google. */
-export function AccessOr() {
-  return <p className="access-or">ou</p>;
+/** Separador antes do Google e da Apple: "ou" ou, sobre a fileira de quadrados, "ou continuar com" (17/12/2026). */
+export function AccessOr({ label = 'ou' }: { label?: string }) {
+  return <p className="access-or">{label}</p>;
 }
 
 /** Respostas de um clique: escolher uma já leva à etapa seguinte. */

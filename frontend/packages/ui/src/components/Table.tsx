@@ -191,7 +191,7 @@ const cardCell =
   'max-lg:flex max-lg:h-auto max-lg:justify-between max-lg:gap-4 max-lg:px-[var(--size-list-inset)] max-lg:py-2';
 /* O rótulo fica sempre à esquerda: nas colunas numéricas (`align: 'right'`) o `text-right` da célula vale só para o valor. */
 const cardLabel =
-  'max-lg:before:shrink-0 max-lg:before:grow-0 max-lg:before:basis-[35%] max-lg:before:text-left max-lg:before:text-xs max-lg:before:font-semibold max-lg:before:text-muted-foreground max-lg:before:content-[attr(data-label)] max-lg:before:[overflow-wrap:anywhere]';
+  'max-lg:before:shrink-0 max-lg:before:grow-0 max-lg:before:basis-[35%] max-lg:before:text-left max-lg:before:text-xs max-lg:before:font-normal max-lg:before:text-muted-foreground max-lg:before:content-[attr(data-label)] max-lg:before:[overflow-wrap:anywhere]';
 
 /**
  * Ações da linha que surgem no hover ou no foco da linha (`group/row`), com o mesmo fade e leve deslize em todas as
@@ -416,7 +416,7 @@ export function Table<T>({
                       size="sm"
                       data-table-sort
                       className={cn(
-                        'cursor-pointer text-xs font-semibold uppercase text-muted-foreground hover:bg-transparent hover:text-foreground hover:no-underline dark:hover:bg-transparent max-lg:hidden',
+                        'cursor-pointer text-xs font-normal uppercase text-muted-foreground hover:bg-transparent hover:text-foreground hover:no-underline dark:hover:bg-transparent max-lg:hidden',
                         c.align === 'right' ? '-mr-3' : '-ml-3',
                       )}
                       onClick={() => onSort({ key, dir: current && sort!.dir === 'asc' ? 'desc' : 'asc' })}
@@ -625,9 +625,10 @@ export const TableCount = ({ children }: { children: ReactNode }) => (
 );
 
 /**
- * Barra das ações em lote, no formato da lista de Processos: quantidade selecionada, "Selecionar
- * todos os N resultados" (todas as páginas dos filtros atuais), menu "Ações" e "Limpar seleção".
- * `children` fica entre o menu e o "Limpar seleção" (avisos ou botões próprios da tela).
+ * Barra das ações em lote no formato do HubSpot (17/12/2026; antes, cinza com o menu "Ações"): branca, com contorno fino,
+ * a quantidade selecionada, "Selecionar todos os N resultados" (todas as páginas dos filtros atuais), as ações em linha
+ * (ícone e nome, até cinco; as demais no "Mais") e o X de limpar a seleção à direita. `children` fica depois das ações
+ * (avisos ou botões próprios da tela).
  */
 export function BulkBar({
   count,
@@ -652,14 +653,14 @@ export function BulkBar({
   disabled?: boolean;
 }) {
   if (!count) return null;
+  // Até seis ações cabem na barra; com mais, as cinco primeiras ficam nela e o resto vai para o "Mais".
+  const items = (actions ?? []).filter((item) => !item.hidden && !item.separator && !item.group && item.label);
+  const inlineActions = items.length <= 6 ? items : items.slice(0, 5);
+  const moreActions = items.length <= 6 ? [] : items.slice(5);
   return (
     <div className="bulk-bar-reveal">
       <div className="min-h-0 overflow-hidden">
-        <div
-          className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-list-selected px-4 py-1 text-sm text-foreground"
-          role="region"
-          aria-label="Ações em lote"
-        >
+        <div className="bulk-bar" role="region" aria-label="Ações em lote">
           <strong className="font-semibold">
             {count} {count === 1 ? 'selecionado' : 'selecionados'}
           </strong>
@@ -674,30 +675,36 @@ export function BulkBar({
               Selecionar todos os {total} resultados
             </Button>
           )}
-          {actions && (
+          {inlineActions.map((item, i) => (
+            <button
+              key={i}
+              type="button"
+              className="bulk-bar-action"
+              data-danger={item.danger || undefined}
+              disabled={disabled || selectingAll || item.disabled}
+              onClick={item.onClick}
+            >
+              {item.icon}
+              {item.label}
+            </button>
+          ))}
+          {moreActions.length > 0 && (
             <Dropdown
               trigger={(p) => (
-                // Menu "Ações" no botão primário azul (desde 16/12/2026; antes, no cinza das linhas, `--border`). A seta e o
-                // X da barra ficam com 16 px (`xs`, desde 26/11/2026), em vez dos 25 px das setas de menu e dos 20 px dos
-                // botões só de ícone.
-                <Button
-                  variant="default"
-                  size="sm"
-                  className="[&_:is(svg,[data-symbol])]:size-(--icon-xs)!"
-                  iconRight={<Icon name="angle-down" />}
-                  disabled={disabled || selectingAll}
-                  {...p}
-                >
-                  Ações
-                </Button>
+                <button type="button" className="bulk-bar-action" disabled={disabled || selectingAll} {...p}>
+                  Mais
+                  <Icon name="angle-down" />
+                </button>
               )}
-              items={actions}
+              items={moreActions}
             />
           )}
           {children}
           <IconButton
             label="Limpar seleção"
-            className="ml-auto [&_:is(svg,[data-symbol])]:size-(--icon-xs)!"
+            variant="ghost"
+            size="icon-xs"
+            className="no-fill bulk-bar-clear ml-auto"
             disabled={disabled || selectingAll}
             onClick={onClear}
           >

@@ -50,7 +50,7 @@ import { COMMAND_SHORTCUT, Kbd, SuperAdminCommandBar, type CommandItem } from '.
 
 /** Item do menu lateral: 32 px, ícone de 16 px em cinza (azul na página atual) e fundo translúcido no hover e na atual. */
 const NAV_ITEM =
-  'group flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm text-(--sa-sidebar-foreground) no-underline transition-colors hover:bg-(--sa-alpha-2) hover:text-foreground aria-[current=page]:bg-(--sa-alpha-2) aria-[current=page]:font-medium aria-[current=page]:text-foreground pointer-coarse:min-h-11 [&_:is(svg,[data-symbol])]:size-4 [&_:is(svg,[data-symbol])]:shrink-0';
+  'group flex min-h-8 items-center gap-2.5 rounded-full px-3 text-sm text-(--sa-sidebar-foreground) no-underline transition-colors hover:bg-(--sa-alpha-2) hover:text-foreground aria-[current=page]:bg-(--sa-alpha-2) aria-[current=page]:font-medium aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_12%,transparent)] pointer-coarse:min-h-11 [&_:is(svg,[data-symbol])]:size-4 [&_:is(svg,[data-symbol])]:shrink-0';
 const NAV_ICON =
   'flex text-(--sa-faint) transition-colors group-hover:text-foreground group-aria-[current=page]:text-primary';
 const GROUP_LABEL = 'm-0 mb-1.5 px-2.5 text-xs font-medium tracking-wider text-(--sa-faint) uppercase';
@@ -415,7 +415,7 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
 
   // Abas do tablet e do celular: 56 px com ícone e nome curto embaixo; a partir de 768 px, pílulas de 36 px só com o nome.
   const tab =
-    'flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 border-0 border-b-2 border-solid border-transparent bg-transparent text-[0.6875rem] font-medium text-muted-foreground no-underline transition-colors hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground md:h-9 md:shrink-0 md:flex-row md:rounded-lg md:border-b-0 md:px-2.5 md:text-sm md:font-normal md:hover:bg-(--sa-alpha-2) md:aria-[current=page]:bg-(--sa-alpha-2) md:aria-[current=page]:font-medium [&_:is(svg,[data-symbol])]:size-5';
+    'flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 border-0 border-b-2 border-solid border-transparent bg-transparent text-[0.6875rem] font-medium text-muted-foreground no-underline transition-colors hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground md:h-9 md:shrink-0 md:flex-row md:rounded-full md:border-b-0 md:px-2.5 md:text-sm md:font-normal md:hover:bg-(--sa-alpha-2) md:aria-[current=page]:bg-(--sa-alpha-2) md:aria-[current=page]:font-medium [&_:is(svg,[data-symbol])]:size-5';
 
   return (
     <div
@@ -438,7 +438,7 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
         <div className="shrink-0 px-3 pt-1">{searchButton}</div>
         <nav
           aria-label={section ? section.label : 'Destinos do painel'}
-          className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-4"
+          className="min-h-0 flex-1 overflow-y-auto px-2 pt-3 pb-4"
         >
           {section ? (
             <>

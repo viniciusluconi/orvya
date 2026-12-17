@@ -221,6 +221,29 @@ export const api = {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   },
+  /**
+   * Lê um arquivo da API sem baixá-lo, para o visualizador de documentos: o conteúdo, o nome (do Content-Disposition,
+   * senão `fallbackName`) e o tipo informado pelo servidor.
+   */
+  async file(path: string, query?: Query, fallbackName = 'arquivo', signal?: AbortSignal) {
+    const { response: res, assertCurrent } = await request<DownloadResponse>('GET', path, undefined, {
+      query,
+      raw: true,
+      signal,
+    });
+    const cd = res.headers.get('Content-Disposition') ?? '';
+    const m = /filename\*=UTF-8''([^;]+)/i.exec(cd) ?? /filename="?([^";]+)"?/i.exec(cd);
+    let name = fallbackName;
+    if (m)
+      try {
+        name = decodeURIComponent(m[1]);
+      } catch {
+        name = m[1];
+      }
+    const blob = await res.blob();
+    assertCurrent();
+    return { blob, name, type: res.headers.get('Content-Type') };
+  },
   async downloadPost(path: string, body: unknown, fileName = 'calculo.pdf') {
     const { response, assertCurrent } = await request<DownloadResponse>('POST', path, body, { raw: true });
     const blob = await response.blob();

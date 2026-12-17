@@ -1,5 +1,29 @@
 # Histórico de versões
 
+## [2.10.6] — 17/12/2026
+
+- Andamentos do processo: botão "Sincronizar com o tribunal" no lugar do "+", que antecipa a coleta de andamentos, documentos e partes com CPF/CNPJ
+
+## [2.10.5] — 17/12/2026
+
+- Relatório de processos em PDF: sem situação, instância, clientes, último andamento e data de cadastro; com o valor da causa
+- Listagens no formato do HubSpot no app e no Super Admin: visões em abas, "Filtrar" e botões em pílula, tabela sem moldura e ações em lote na própria barra
+- Abas com seções abrem um menu ao passar o ponteiro; sem espaço, a barra fica só com ícones e a aba se expande no hover
+- Barra do Assistente no rodapé no formato do HubSpot (arrastável, chats recentes, ocultar), "Início" no lugar de "Área de trabalho" e fonte Lexend
+
+## [2.10.4] — 17/12/2026
+
+- Documentos do tribunal já listados nos andamentos do processo, sem o botão de expandir
+- Uma só leitura do tribunal por processo para listar os documentos de todos os andamentos da tela
+- Abas mais leves (14 px, peso 400, ícones menores e borda ativa de 1 px), botão Ações compacto e busca sem borda azul
+
+## [2.10.3] — 17/12/2026
+
+- Publicações vinculadas saem dos Andamentos do processo e ganham a aba Publicações, na mesma listagem
+- Play no lugar do "Começar" nas atividades da Área de trabalho
+- Menu de menções do Assistente sem a faixa de tipos
+- Menos dicas repetidas ou desnecessárias ao passar o mouse
+
 ## [2.10.2] — 16/12/2026
 
 - O Captain agora se chama Assistente (mesmo emblema)

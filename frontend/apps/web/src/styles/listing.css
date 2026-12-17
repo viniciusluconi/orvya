@@ -1,0 +1,336 @@
+/*
+ * Listagens no formato do HubSpot (17/12/2026, aprovado pelo dono numa prévia em Contatos), no app e no Super Admin:
+ * cabeçalho com o título leve e as ações à direita, visões em abas, barra com a pesquisa e o "Filtrar" em pílula, tabela
+ * sem moldura com cabeçalhos em letra normal e linhas de 40 px, nomes clicáveis em azul e a barra das ações em lote com as
+ * ações em linha. Medidas tiradas da lista de contatos do HubSpot. Fora das camadas e carregado por último (main.tsx),
+ * para valer sobre as regras de mesma especificidade de global.css, chatwoot.css e dos utilitários.
+ */
+
+/* ---------- cabeçalho e abas de visões ---------- */
+
+[data-slot='page-header']:has(+ [data-slot='page-header-views']:not(:empty)) {
+  margin-bottom: 6px;
+}
+[data-slot='page-header-views'] > .saved-view-tabs {
+  margin-bottom: 16px;
+}
+/* As abas de visões são as abas do app (.orvya-tab-bar/.orvya-tab, chatwoot.css e tabs.css); a fileira também leva o "+"
+   e o salvar. */
+.saved-view-tabs {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.saved-view-tabs-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+
+/* ---------- seções no menu da aba (SecondarySidebar) ---------- */
+
+/* Seta ▾ dentro da aba ativa, que abre as seções da aba; sem barra de abas, um botão em pílula com a seção aberta. */
+.section-menu-trigger {
+  /* Parte da aba (sem fundo próprio): o menu abre com o ponteiro sobre a aba inteira. */
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-left: -2px;
+  color: inherit;
+  cursor: pointer;
+}
+.section-menu-trigger:focus-visible {
+  outline: 2px solid var(--focus-outline);
+  outline-offset: 0;
+}
+.section-menu-trigger :is(svg, [data-symbol], .app-icon) {
+  width: 14px !important;
+  height: 14px !important;
+}
+.section-menu-host {
+  display: inline-flex;
+}
+.section-page-title {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 28px;
+  color: var(--foreground);
+}
+/* Ações da seção (a linha de botões no topo do conteúdo, ex.: "Cadastrar item") na mesma linha do título, à direita. */
+.section-page-title + .section-page-body > .row:first-child {
+  align-self: flex-end;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: calc(-38px - 1rem);
+}
+.section-menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 0 -10px;
+  padding: 2px 8px 2px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.section-menu-button :is(svg, [data-symbol], .app-icon) {
+  width: 18px !important;
+  height: 18px !important;
+  color: var(--muted-foreground);
+}
+.section-menu-button:is(:hover, [data-state='open']) {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+
+/* ---------- chips de situação (Super Admin › FilterSectionLayout) ---------- */
+
+/* Pílulas de 32 px com contorno fino, como os botões da barra; a escolhida no cinza da aba atual. */
+.filter-section-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.filter-section-chip:hover {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.filter-section-chip[aria-pressed='true'] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+  font-weight: 500;
+}
+.filter-section-chip:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.filter-section-chip > [data-chip-count] {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- barra da pesquisa e dos filtros ---------- */
+
+.page-toolbar {
+  gap: 8px;
+}
+.page-toolbar
+  :is(
+    button[data-size]:not([data-size='icon-xs'], [data-size='xs'], [data-size='inline']),
+    [data-slot='native-select'],
+    [data-slot='input-group']
+  ) {
+  height: 32px;
+}
+.page-toolbar button[data-size='icon-sm'] {
+  width: 32px;
+}
+/* Pesquisa primeiro, em pílula de 224 px com o contorno cinza, como a do HubSpot. */
+.page-toolbar > [data-slot='search-box'] {
+  order: -1;
+}
+.page-toolbar [data-slot='search-box'] {
+  width: 224px;
+  height: 32px;
+}
+.page-toolbar [data-slot='search-box'] [data-slot='input-group'] {
+  border-radius: 999px;
+  border-color: color-mix(in srgb, var(--foreground) 40%, transparent);
+}
+/* Seletor segmentado (ex.: Lista/Semana/Mês da Agenda) na altura da barra. */
+.page-toolbar .segmented {
+  height: 32px;
+  padding: 3px;
+}
+/* "Filtrar" com o funil e o texto; com filtros aplicados, a quantidade numa bolinha azul. */
+[data-filter-trigger] {
+  gap: 8px;
+  padding-inline: 12px 16px;
+  font-size: 14px;
+}
+[data-filter-count] {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+/* Ação principal da página em pílula com o nome ("Adicionar contato"), sem o "+"; quando abre um menu, a seta para baixo
+   vem depois do texto e o lado dela fica mais curto (17/12/2026; antes, "+" na frente e 14 px à esquerda). */
+[data-add-action] {
+  gap: 6px;
+  padding-inline: 18px;
+}
+[data-add-action][aria-haspopup]:not([aria-haspopup='false']) {
+  padding-inline: 18px 14px;
+}
+
+/* ---------- tabela ---------- */
+
+/* Sem moldura em volta: só o cabeçalho com a linha embaixo e as divisórias entre as linhas. */
+@media (min-width: 1024px) {
+  [data-slot='data-table'] > [data-slot='table-container'],
+  [data-slot='table-surface'],
+  .movement-list > [data-slot='table-container'] {
+    border: 0;
+    border-radius: 0;
+  }
+  [data-slot='data-table'] [data-slot='table-head'] {
+    height: 40px;
+    border-bottom: 1px solid var(--border);
+  }
+  [data-slot='data-table'] [data-slot='table-cell'] {
+    height: 40px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+}
+.list-frame {
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+.list-frame--embedded {
+  border-width: 0;
+}
+.list-frame > li:last-child {
+  border-bottom-width: 1px;
+}
+/* Cabeçalhos em letra normal de 14 px, no cinza do texto secundário (antes, 12 px em caixa alta). */
+:is([data-slot='table-head'], [data-slot='table-head'] :is([data-slot='button'], button)) {
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted-foreground);
+}
+/* Tudo dentro do cabeçalho segue a mesma letra: os cabeçalhos ordenáveis são botões, cujo texto ficava no peso 300 dos
+   botões, mais claro que os demais (400). */
+/* O botão de ordenar vence o peso 300 dos botões fantasma ([data-slot=button][data-variant=ghost]). */
+[data-slot='table-head'] [data-slot='button'][data-variant],
+[data-slot='table-head'] button[data-table-sort] {
+  font-weight: 400;
+}
+[data-slot='table-head'] :is([data-slot='button'], button) *,
+[data-slot='table-head'] > :not(button, [data-slot='button']) {
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+}
+[data-slot='table-row'] {
+  border-color: var(--border);
+}
+/* Nomes clicáveis em azul, no Semibold (600). */
+[data-slot='table-cell'] a:not([data-slot='button']) {
+  color: var(--primary);
+}
+[data-slot='table-cell'] a:not([data-slot='button']) .text-foreground {
+  color: inherit;
+}
+[data-slot='table-cell'] a:not([data-slot='button']):hover {
+  text-decoration: underline;
+}
+
+/* Lista de atividades com a linha de títulos (Agenda em lista): os títulos no formato dos cabeçalhos das tabelas. Em todas
+   as listas de atividades (Agenda, Área de trabalho, aba Atividades do processo), o nome da atividade como os nomes
+   clicáveis das tabelas (azul, Semibold). */
+.activity-list-head {
+  min-height: 40px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 400;
+}
+.list-frame .activity-title {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* ---------- ações em lote ---------- */
+
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 2px;
+  row-gap: 4px;
+  min-height: 40px;
+  margin-bottom: 8px;
+  padding: 0 4px 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+}
+.bulk-bar > strong {
+  margin-right: 10px;
+}
+.bulk-bar-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bulk-bar-action :is(svg, [data-symbol], .app-icon) {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+.bulk-bar-action:is(:hover, [aria-expanded='true']):not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.bulk-bar-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.bulk-bar-action:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.bulk-bar .bulk-bar-clear {
+  margin-left: auto;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.bulk-bar .bulk-bar-clear:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  color: var(--foreground);
+}

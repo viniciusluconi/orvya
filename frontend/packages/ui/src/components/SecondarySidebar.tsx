@@ -1,16 +1,26 @@
-import { Fragment, useRef, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from '@orvya/ui/lib/utils';
-import { sidebarNavigationItemClass, SidebarGroupLabel } from '@orvya/ui/shadcn/sidebar';
-import { TabContent, useActiveItemInView, type TabItem, type TabLinkRenderer } from './Layout';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@orvya/ui/shadcn/dropdown-menu';
+import { Icon } from './Icon';
+import { TabContent, type TabItem, type TabLinkRenderer } from './Layout';
+
+const ACTIVE_TAB = '.orvya-tab-bar .orvya-tab:is([aria-selected="true"], [aria-current="page"])';
 
 /**
- * Navegação secundária: coluna de seções à esquerda do conteúdo, separada por um divisor vertical.
- * Abaixo de `lg` (1024 px: celular e tablet) vira uma faixa horizontal rolável acima do conteúdo, para a coluna de 255 px
- * não apertar o conteúdo no tablet. Com `renderLink`, os itens são links de rota.
- * Itens com `group` ganham o rótulo do grupo antes do primeiro deles (só na coluna). Cada item tem o desenho do item do
- * menu principal (40 px de altura, mesmo padding, fundo e barra azul do item atual), com o ícone de 16 px do menu
- * principal (de volta em 10/12/2026), rótulo, contador e situação, também quando é link (`content`). Na faixa do
- * celular, o item atual fica à vista.
+ * Seções de uma página ou aba (17/12/2026, pedido do dono; antes, uma coluna de navegação à esquerda do conteúdo): em
+ * todo o app, a aba ativa da barra de abas acima ganha a seta ▾, que abre as seções num menu suspenso (o item aberto
+ * marcado), logo abaixo da aba e alinhado à esquerda dela; abre também com o ponteiro sobre a aba. O conteúdo começa com
+ * o título da seção aberta; sem uma barra de abas acima, o próprio título (com a seta) abre o menu. Com
+ * `renderLink`, os itens são links de rota. Itens com `group` ganham o rótulo do grupo antes do primeiro deles e os com
+ * `divider` uma linha antes.
  */
 export function SecondarySidebar<K extends string>({
   items,
@@ -29,58 +39,169 @@ export function SecondarySidebar<K extends string>({
   children: ReactNode;
   className?: string;
 }) {
-  const nav = useRef<HTMLElement>(null);
-  useActiveItemInView(nav, value);
-  return (
-    <div className={cn('flex min-w-0 flex-col gap-3 lg:flex-row lg:gap-0', className)}>
-      <nav
-        ref={nav}
+  const root = useRef<HTMLDivElement>(null);
+  // Lugar da seta dentro da aba ativa da barra de abas mais próxima acima (fora deste conteúdo).
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  const tabRef = useRef<HTMLElement | null>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [offsets, setOffsets] = useState({ side: 4, align: 0 });
+  const place = () => {
+    const tab = tabRef.current?.getBoundingClientRect();
+    const trigger = triggerRef.current?.getBoundingClientRect();
+    if (tab && trigger) setOffsets({ side: tab.bottom - trigger.bottom + 4, align: tab.left - trigger.left });
+  };
+  const show = () => {
+    clearTimeout(closeTimer.current);
+    place();
+    setOpen(true);
+  };
+  const hideSoon = () => {
+    clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => setOpen(false), 180);
+  };
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
+  useLayoutEffect(() => {
+    const own = root.current;
+    if (!own) return;
+    let tab: HTMLElement | undefined;
+    for (let parent = own.parentElement; parent && !tab; parent = parent.parentElement) {
+      tab = [...parent.querySelectorAll<HTMLElement>(ACTIVE_TAB)].find(
+        (el) => !own.contains(el) && !el.closest('.orvya-tab-ruler'),
+      );
+    }
+    if (!tab) return;
+    // A aba já declara as seções dela (TabItem.sectionMenu): a seta e o menu são os da aba; aqui fica só o título.
+    if (tab.querySelector('[data-tab-sections]')) {
+      setHost(tab);
+      return () => setHost(null);
+    }
+    const span = document.createElement('span');
+    span.className = 'section-menu-host';
+    tab.appendChild(span);
+    tabRef.current = tab;
+    setHost(span);
+    // Com o ponteiro sobre a aba, o menu abre; saindo da aba e do menu, fecha.
+    const enter = () => show();
+    const leave = () => hideSoon();
+    tab.addEventListener('pointerenter', enter);
+    tab.addEventListener('pointerleave', leave);
+    return () => {
+      tab.removeEventListener('pointerenter', enter);
+      tab.removeEventListener('pointerleave', leave);
+      span.remove();
+      tabRef.current = null;
+      setHost(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const visible = items.filter((item) => !item.hidden);
+  const current = visible.find((item) => item.key === value);
+  const inTab = !!host;
+  const menu = (trigger: ReactNode) => (
+    <DropdownMenu
+      modal={false}
+      open={open}
+      onOpenChange={(next) => (next ? show() : setOpen(false))}
+    >
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        sideOffset={inTab ? offsets.side : 4}
+        alignOffset={inTab ? offsets.align : 0}
+        collisionPadding={8}
         aria-label={ariaLabel}
-        className="flex min-w-0 shrink-0 gap-0.5 overflow-x-auto bg-sidebar px-2 pt-1 pb-1 text-sidebar-foreground [scrollbar-width:none] lg:w-(--size-sidebar-w) lg:flex-col lg:self-stretch lg:overflow-visible lg:border-r lg:border-sidebar-border lg:pb-4 [&::-webkit-scrollbar]:hidden"
+        className="z-50 min-w-56 max-w-[calc(100vw-var(--space-5))]"
+        onPointerEnter={() => clearTimeout(closeTimer.current)}
+        onPointerLeave={() => {
+          if (inTab) hideSoon();
+        }}
       >
-        {items
-          .filter((item) => !item.hidden)
-          .map((item, index, visible) => {
-            const active = item.key === value;
-            const itemClass = cn(sidebarNavigationItemClass, 'h-10 shrink-0 no-underline max-lg:w-auto');
-            const content = <TabContent item={item} sidebar />;
-            const group =
-              item.group && item.group !== visible[index - 1]?.group ? (
-                <SidebarGroupLabel className="hidden px-3 text-muted-foreground lg:flex">
-                  {item.group}
-                </SidebarGroupLabel>
-              ) : null;
-            return (
-              <Fragment key={item.key}>
-                {item.divider && index > 0 && (
-                  <hr
-                    data-slot="secondary-sidebar-divider"
-                    aria-hidden
-                    className="mx-3 my-2 hidden border-0 border-t border-sidebar-border lg:block"
-                  />
-                )}
-                {group}
-                {renderLink ? (
-                  renderLink(
+        {visible.map((item, index) => {
+          const active = item.key === value;
+          const content = (
+            <>
+              <TabContent item={item} sidebar />
+              <Icon name="check" className={cn('ml-1 shrink-0', !active && 'invisible')} aria-hidden />
+            </>
+          );
+          return (
+            <Fragment key={item.key}>
+              {item.divider && index > 0 && <DropdownMenuSeparator />}
+              {item.group && item.group !== visible[index - 1]?.group && (
+                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{item.group}</DropdownMenuLabel>
+              )}
+              {renderLink ? (
+                <DropdownMenuItem asChild>
+                  {renderLink(
                     item,
-                    { className: itemClass, 'aria-current': active ? 'page' : undefined },
+                    { className: 'no-underline', 'aria-current': active ? 'page' : undefined },
                     content,
-                  )
-                ) : (
-                  <button
-                    type="button"
-                    className={itemClass}
-                    aria-current={active || undefined}
-                    onClick={() => onChange?.(item.key)}
-                  >
-                    {content}
-                  </button>
-                )}
-              </Fragment>
-            );
-          })}
-      </nav>
-      <div className="flex min-w-0 flex-1 flex-col gap-4 lg:pl-6">{children}</div>
+                  )}
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem aria-current={active || undefined} onSelect={() => onChange?.(item.key)}>
+                  {content}
+                </DropdownMenuItem>
+              )}
+            </Fragment>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
+  // A aba tem o menu dela (seções declaradas): só o título aqui.
+  const tabOwnsMenu = !!host && host.classList.contains('orvya-tab');
+  return (
+    <div ref={root} className={cn('flex min-w-0 flex-col gap-4', className)}>
+      {host &&
+        !tabOwnsMenu &&
+        createPortal(
+          menu(
+            <span
+              ref={(el) => {
+                triggerRef.current = el;
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label={`${ariaLabel}${current ? `: ${current.label}` : ''}`}
+              className="section-menu-trigger"
+              // A seta fica dentro da aba: o clique não troca de aba nem segue o link dela.
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+              }}
+            >
+              <Icon name="angle-down" aria-hidden />
+            </span>,
+          ),
+          host,
+        )}
+      {/* Título da seção aberta; sem barra de abas acima, ele mesmo abre o menu das seções. */}
+      {host ? (
+        current && <h2 className="section-page-title">{current.label}</h2>
+      ) : (
+        <h2 className="section-page-title">
+          {menu(
+            <button
+              ref={(el) => {
+                triggerRef.current = el;
+              }}
+              type="button"
+              className="section-menu-button"
+              aria-label={`${ariaLabel}${current ? `: ${current.label}` : ''}`}
+            >
+              {current ? current.label : ariaLabel}
+              <Icon name="angle-down" aria-hidden />
+            </button>,
+          )}
+        </h2>
+      )}
+      <div className="section-page-body flex min-w-0 flex-1 flex-col gap-4">{children}</div>
     </div>
   );
 }

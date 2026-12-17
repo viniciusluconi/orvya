@@ -1,0 +1,37 @@
+/* Lexend 5.3.1 (Google Fonts, pelo @fontsource-variable/lexend; SIL Open Font License 1.1, OFL.txt na pasta): a letra do
+ * texto e dos títulos do app, do Super Admin e do chat do Assistente desde 17/12/2026, no lugar da Lexend Deca (que segue
+ * como arquivo, sem uso). Variável de 100 a 900: os pesos do app (300 a 600) saem de verdade, sem negrito sintético. Sem
+ * itálico: o navegador inclina o normal. A versão vai no nome do arquivo porque /assets/fonts é servido com cache imutável
+ * de um ano. O latim estendido só baixa quando a página usa um caractere dele.
+ *
+ * r2 (17/12/2026, pedido do dono): o "I" maiúsculo sem as barras de cima e de baixo, só a haste, em todos os pesos; o
+ * avanço da letra caiu de 478 para 252 (mesmo espaço dos lados) e os acentos das variantes (Í, Ì, Î, Ï, Ĩ, Ī, Į, İ…)
+ * foram recentrados. Feito com o fontTools (script em docs/identidade-visual/fontes/lexend-i-sem-barras.py); sem o
+ * HVAR, os avanços vêm do gvar. Os arquivos sem o "r2" são os originais.
+ *
+ * Centro vertical: os mesmos overrides da Lexend Deca (100% e 28,57%), que dão 14/4 px no texto de 14 px e mantêm o centro
+ * das maiúsculas no centro da caixa. */
+@font-face {
+  font-family: 'Lexend';
+  src: url('/assets/fonts/lexend/lexend-5.3.1-r2-latin-wght.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  ascent-override: 100%;
+  descent-override: 28.57%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Lexend';
+  src: url('/assets/fonts/lexend/lexend-5.3.1-r2-latin-ext-wght.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  ascent-override: 100%;
+  descent-override: 28.57%;
+  line-gap-override: 0%;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}

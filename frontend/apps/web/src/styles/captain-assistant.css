@@ -14,26 +14,47 @@
     0 1px 4px color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 
+/* Degradê do Assistente (17/12/2026): só o azul primário do app e o laranja forte, sem tom no meio. */
 .captain-breeze-stop-a {
-  stop-color: var(--identity-captain-500);
-}
-.captain-breeze-stop-b {
   stop-color: var(--identity-captain-600);
 }
 .captain-breeze-stop-c {
-  stop-color: var(--identity-captain-violet);
+  stop-color: var(--identity-captain-glow);
 }
-:root.dark .captain-breeze-stop-b {
+:root.dark .captain-breeze-stop-a {
   stop-color: var(--identity-captain-400);
 }
 :root.dark .captain-breeze-stop-c {
-  stop-color: var(--identity-captain-violet-dark);
+  stop-color: var(--identity-captain-glow-dark);
 }
 
 /* ---------- molduras ---------- */
 
 .captain-breeze-dock {
   background: var(--captain-breeze-canvas);
+}
+/* Alça da largura da barra lateral (17/12/2026, pedido do dono): o mesmo desenho da alça do menu da tela cheia
+   (.captain-breeze-nav-grip), presa à borda direita e visível com o ponteiro sobre o Assistente. */
+.captain-breeze-dock-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  width: 0;
+}
+.captain-breeze-dock:hover .captain-breeze-dock-resizer .captain-breeze-nav-grip::after {
+  opacity: 1;
+}
+/* Arrastando: sem seleção de texto na conversa nem na página. */
+.captain-breeze-dock[data-resizing],
+.captain-breeze-dock[data-resizing] ~ * {
+  user-select: none;
+}
+@media (max-width: 767px) {
+  .captain-breeze-dock-resizer {
+    display: none;
+  }
 }
 .captain-breeze-host,
 .captain-breeze-node {
@@ -431,7 +452,61 @@ div.captain-breeze-scope {
   transition: width 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 .captain-breeze-nav-slot[data-open] {
-  width: 280px;
+  width: var(--captain-nav-w, 280px);
+}
+/* Arrastando a linha: a largura segue o ponteiro, sem a animação de recolher. */
+.captain-breeze-nav-slot[data-resizing] {
+  transition: none;
+}
+
+/* Largura do menu da tela cheia (17/12/2026): ajustada arrastando
+   pela alça vertical (só por ela), que aparece à meia altura, 6 px à direita da borda, sem mudar a cor dela (pedidos do
+   dono). */
+.captain-breeze-nav-resizer {
+  position: relative;
+  z-index: 6;
+  flex: none;
+  align-self: stretch;
+  width: 0;
+}
+/* Área de toque de 12 × 32 em volta da alça desenhada (4 × 22), a 6 px da borda. */
+.captain-breeze-nav-grip {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 12px;
+  height: 32px;
+  translate: 0 -50%;
+  border-radius: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: 0;
+}
+.captain-breeze-nav-grip::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 4px;
+  height: 22px;
+  translate: 0 -50%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 26%, var(--background));
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.captain-breeze-nav-grip:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+/* A alça aparece com o ponteiro em qualquer lugar do menu ou sobre ela (pedido do dono). */
+.captain-breeze-nav-grip:is(:hover, :focus-visible, [data-resizing])::after,
+.captain-breeze-nav-slot:hover + .captain-breeze-nav-resizer .captain-breeze-nav-grip::after {
+  opacity: 1;
+}
+@media (max-width: 767px) {
+  .captain-breeze-nav-resizer {
+    display: none;
+  }
 }
 .captain-breeze-nav-slot > .captain-breeze-nav {
   opacity: 0;
@@ -459,7 +534,7 @@ div.captain-breeze-scope {
 /* Menu da tela cheia */
 .captain-breeze-nav {
   display: flex;
-  width: 280px;
+  width: var(--captain-nav-w, 280px);
   flex: none;
   flex-direction: column;
   gap: 2px;
@@ -497,6 +572,11 @@ div.captain-breeze-scope {
 .captain-breeze-recent:hover {
   background: var(--action-hover, var(--muted));
 }
+/* Recentes (17/12/2026, pedido do dono): o ⋯ faz parte da linha; o fundo do hover é da linha inteira (também com o ponteiro
+   no ⋯ ou com o menu dele aberto) e o botão não ganha fundo próprio. */
+.captain-breeze-recent-row:is(:hover, :has([aria-expanded='true'])) > .captain-breeze-recent:not([aria-current='page']) {
+  background: var(--action-hover, var(--muted));
+}
 .captain-breeze-nav-item[aria-current='page'],
 .captain-breeze-recent[aria-current='page'] {
   background: var(--captain-soft);
@@ -506,131 +586,322 @@ div.captain-breeze-scope {
   color: var(--captain-ink);
 }
 
-/* ---------- pílula da Área de trabalho ---------- */
+/* ---------- barra do rodapé ---------- */
 
-.captain-breeze-pill {
+/* Barra do Assistente no formato da "Faça qualquer pergunta" do HubSpot (17/12/2026): branca, 336 × 48, borda de 1 px em
+   degradê (azul primário → laranja do Assistente; altura de 48 px a pedido do dono), abrir no painel à esquerda, novo chat / histórico / ⋮ à direita, alça
+   em cima para arrastar até a esquerda, o centro ou a direita da página. */
+.captain-pill-pos {
+  position: fixed;
+  bottom: 16px;
+  z-index: 44;
+  --captain-pill-area: 0px;
+  --captain-pill-gutter: 16px;
+}
+@media (min-width: 768px) {
+  .captain-pill-pos {
+    --captain-pill-gutter: 24px;
+  }
+}
+@media (min-width: 1024px) {
+  .captain-pill-pos {
+    --captain-pill-area: var(--shell-sidebar-width, 0px);
+  }
+}
+.captain-pill-pos[data-dock='center'] {
+  left: calc(50% + var(--captain-pill-area) / 2);
+  translate: -50% 0;
+}
+.captain-pill-pos[data-dock='left'] {
+  left: calc(var(--captain-pill-area) + var(--captain-pill-gutter));
+}
+.captain-pill-pos[data-dock='right'] {
+  right: var(--captain-pill-gutter);
+}
+/* À direita, a barra para antes do botão redondo do chat de suporte (48 px no canto de baixo). */
+@media (min-width: 768px) {
+  .captain-pill-pos[data-dock='right'] {
+    right: calc(var(--captain-pill-gutter) + 64px);
+  }
+}
+/* Em telas estreitas não cabem três vagas: a barra fica sempre no centro e a alça some. */
+@media (max-width: 767px) {
+  .captain-pill-pos[data-dock] {
+    left: 50%;
+    right: auto;
+    translate: -50% 0;
+  }
+  .captain-bar-grip {
+    display: none;
+  }
+}
+
+/* Seletores com duas classes onde há sombra: a regra global `:focus-within { box-shadow: none }` (global.css) apagava a
+   sombra e o contorno da barra e dos menus assim que um botão de dentro recebia o foco, e o menu ficava branco no branco. */
+.captain-bar.captain-breeze {
   display: flex;
   align-items: center;
   gap: 2px;
-  /* Tamanho e transparência pelo hover (17/12/2026): sem o ponteiro em cima, compacta (do tamanho do texto × 40);
-     inteira (300 × 48) e sólida no hover, no foco e ao clicar. */
-  --captain-pill-size: 0;
-  /* Compacta: só a largura que a marca e o texto pedem; no hover, 300 px. `interpolate-size` anima entre as duas no
-     Chrome e no Edge (nos outros, a troca é direta). */
-  interpolate-size: allow-keywords;
-  width: fit-content;
+  width: 336px;
   max-width: calc(100vw - 32px);
-  height: calc(40px + 8px * var(--captain-pill-size));
-  padding: 0 calc(12px + 4px * var(--captain-pill-size)) 0 calc(12px + 2px * var(--captain-pill-size));
+  height: 48px;
+  padding: 0 6px;
   border-radius: 999px;
-  /* Vidro líquido (17/12/2026, parecido com o Liquid Glass da Apple): quase transparente, com a camada de trás
-     (.captain-breeze-liquid) dobrando e realçando o que passa por baixo, o brilho no canto de cima e os reflexos claros
-     nas bordas. Meio transparente fora do hover; sólida no hover, no foco e ao clicar. */
   isolation: isolate;
-  z-index: 44;
-  /* Nitidez da pílula inteira (borda, marca, texto, sombra e vidro): quase transparente longe do ponteiro (50%), inteira
-     encostando nele e no hover. Sem `opacity` na pílula, que cortaria o vidro da camada de trás. */
-  /* Fora do hover: o resto (borda, marca, texto, sombra, lente) em 80% de nitidez. */
-  --captain-pill-alpha: 0.2;
-  --captain-pill-fade: 0.8;
-  /* Vidro fosco do iOS sobre fundo claro (referência do dono, 17/12/2026): cinza claro translúcido, o brilho de cima, a
-     luz branca concentrada no centro de baixo e o aro branco (::before). Aparece mesmo sem nada atrás. */
-  background:
-    radial-gradient(
-      ellipse 42% 75% at 50% 112%,
-      color-mix(in srgb, white 95%, transparent) 0%,
-      color-mix(in srgb, white 45%, transparent) 35%,
-      transparent 70%
-    ),
-    linear-gradient(180deg, color-mix(in srgb, white 50%, transparent) 0%, transparent 42%),
-    color-mix(in srgb, color-mix(in srgb, var(--foreground) 11%, var(--background)) 78%, transparent);
-  transition:
-    background-color 0.22s ease,
-    width 0.22s cubic-bezier(0.2, 0.9, 0.25, 1),
-    height 0.22s cubic-bezier(0.2, 0.9, 0.25, 1),
-    padding 0.22s cubic-bezier(0.2, 0.9, 0.25, 1),
-    box-shadow 0.2s ease;
+  background: var(--background);
   box-shadow:
-    inset 0 1px 1px color-mix(in srgb, white 90%, transparent),
-    inset 0 -1px 2px color-mix(in srgb, white 70%, transparent),
-    inset 0 0 8px color-mix(in srgb, var(--foreground) calc(7% * var(--captain-pill-fade)), transparent),
-    0 0 0 1px color-mix(in srgb, var(--foreground) calc(10% * var(--captain-pill-fade)), transparent),
-    0 6px 18px color-mix(in srgb, var(--foreground) calc(12% * var(--captain-pill-fade)), transparent),
-    0 1px 3px color-mix(in srgb, var(--foreground) calc(8% * var(--captain-pill-fade)), transparent);
+    0 4px 14px color-mix(in srgb, var(--foreground) 10%, transparent),
+    0 1px 3px color-mix(in srgb, var(--foreground) 6%, transparent);
+  transition: box-shadow 0.2s ease;
 }
-.captain-breeze-pill::before,
-.captain-breeze-pill::after {
+.captain-bar::before {
   content: '';
   position: absolute;
   inset: 0;
+  z-index: -1;
   padding: 1px;
   border-radius: inherit;
   pointer-events: none;
+  background: linear-gradient(90deg, var(--identity-captain-600), var(--identity-captain-glow));
   -webkit-mask:
     linear-gradient(black 0 0) content-box,
     linear-gradient(black 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  transition: opacity 0.25s;
 }
-.captain-breeze-pill::before {
-  /* Aro do vidro: branco forte em cima e embaixo, mais fraco no meio das laterais. */
-  padding: 1.5px;
-  background: linear-gradient(
-    180deg,
-    white 0%,
-    color-mix(in srgb, white 35%, transparent) 45%,
-    color-mix(in srgb, white 35%, transparent) 60%,
-    white 100%
-  );
+:root.dark .captain-bar::before {
+  background: linear-gradient(90deg, var(--identity-captain-400), var(--identity-captain-glow-dark));
 }
-.captain-breeze-pill::after {
-  background: conic-gradient(
-    from 225deg,
-    var(--identity-primary) 0%,
-    var(--identity-captain-violet) 33%,
-    var(--identity-captain-200) 66%,
-    var(--identity-primary) 100%
-  );
-  opacity: 0;
+.captain-bar.captain-breeze[data-dragging] {
+  right: auto;
+  bottom: auto;
+  translate: none;
+  z-index: 46;
+  cursor: grabbing;
+  box-shadow:
+    0 14px 32px color-mix(in srgb, var(--foreground) 18%, transparent),
+    0 3px 8px color-mix(in srgb, var(--foreground) 10%, transparent);
 }
-/* No hover a borda continua o aro branco do vidro (sem a troca para o degradê). */
-.captain-breeze-pill:hover::after {
-  opacity: 0;
-}
-/* A lente do vidro líquido: atrás do conteúdo da pílula, com a refração do filtro SVG, pouco desfoque e a cor realçada. */
-.captain-breeze-liquid {
+
+/* Alça de arrastar: um traço cinza logo acima da borda, que aparece com o ponteiro sobre a barra. */
+.captain-bar-grip {
   position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  -webkit-backdrop-filter: blur(3px) saturate(180%) brightness(1.06);
-  backdrop-filter: url(#captain-liquid-glass) blur(3px) saturate(180%) brightness(1.06);
-}
-@supports not (backdrop-filter: url(#a)) {
-  .captain-breeze-liquid {
-    backdrop-filter: blur(6px) saturate(180%) brightness(1.06);
-  }
-}
-.captain-breeze-pill-mark {
-  color: color-mix(in srgb, var(--foreground) 88%, var(--background));
-}
-.captain-breeze-pill-input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  padding: 0 0 0 6px;
-  overflow: hidden;
-  font-size: 13px;
+  top: -11px;
+  left: 50%;
+  translate: -50% 0;
+  width: 40px;
+  height: 14px;
+  padding: 0;
   border: 0;
   background: transparent;
-  color: color-mix(in srgb, var(--foreground) 88%, var(--background));
+  cursor: grab;
+  opacity: 0;
+  touch-action: none;
+  transition: opacity 0.15s ease;
+}
+.captain-bar-grip::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 8px;
+  right: 8px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 26%, transparent);
+}
+.captain-bar:hover .captain-bar-grip,
+.captain-bar:focus-within .captain-bar-grip,
+.captain-bar[data-dragging] .captain-bar-grip {
+  opacity: 1;
+}
+.captain-bar[data-dragging] .captain-bar-grip {
+  cursor: grabbing;
+}
+.captain-bar-grip:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+  border-radius: 6px;
+}
+
+/* Vagas que aparecem enquanto a barra é arrastada; a mais próxima fica escura, com contorno. */
+.captain-bar-zone {
+  width: 336px;
+  max-width: calc(100vw - 32px);
+  height: 48px;
+  z-index: 43;
+  border-radius: 999px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+  animation: captain-bar-zone-in 0.15s ease-out both;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.captain-bar-zone[data-active] {
+  background: color-mix(in srgb, var(--foreground) 34%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--foreground) 72%, transparent);
+}
+@keyframes captain-bar-zone-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.captain-bar-tool,
+.captain-bar-lead {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: color-mix(in srgb, var(--foreground) 72%, var(--background));
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.captain-bar-tool:hover,
+.captain-bar-tool[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+.captain-bar-lead:hover {
+  color: var(--foreground);
+}
+.captain-bar-tool:focus-visible,
+.captain-bar-lead:focus-visible,
+.captain-bar-text:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+/* O botão da esquerda mostra a marca do Assistente; com o ponteiro sobre a barra (ou ela em foco), o ícone de abrir no
+   painel (pedido do dono, 17/12/2026). */
+.captain-bar-lead > span {
+  grid-area: 1 / 1;
+  display: inline-grid;
+  place-items: center;
+  transition: opacity 0.15s ease;
+}
+.captain-bar-lead .captain-bar-lead-expand,
+.captain-bar:is(:hover, :focus-within, [data-dragging]) .captain-bar-lead-mark {
+  opacity: 0;
+}
+.captain-bar:is(:hover, :focus-within, [data-dragging]) .captain-bar-lead-expand {
+  opacity: 1;
+}
+.captain-bar-text {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 14px;
   font-weight: 400;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: text;
+}
+.captain-bar-text[data-continue] {
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+/* Menus acima da barra: "Chats recentes" e o ⋮. */
+.captain-bar .captain-bar-pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 1;
+  max-width: calc(100vw - 32px);
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--background);
+  box-shadow:
+    0 0 0 1px var(--captain-breeze-soft-line),
+    0 10px 28px color-mix(in srgb, var(--foreground) 12%, transparent),
+    0 2px 6px color-mix(in srgb, var(--foreground) 6%, transparent);
+  transform-origin: 100% 100%;
+  animation: captain-bar-pop-in 0.14s ease-out both;
+}
+.captain-bar .captain-bar-pop-history {
+  width: 300px;
+  padding: 10px 8px 8px;
+}
+.captain-bar-pop h3 {
+  margin: 0;
+  padding: 2px 8px 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.captain-bar-pop ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.captain-bar-pop-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.captain-bar-pop-item svg {
+  color: var(--muted-foreground);
+}
+.captain-bar-pop-item:hover,
+.captain-bar-pop-item:focus-visible,
+.captain-bar-pop-item[aria-current='true'] {
+  outline: 0;
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.captain-bar-pop-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.captain-bar-pop-time {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.captain-bar-pop-empty {
+  margin: 0;
+  padding: 4px 8px 8px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+@keyframes captain-bar-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .captain-bar-pop,
+  .captain-bar-zone {
+    animation: none;
+  }
 }
 .captain-breeze-mini {
   display: flex;
@@ -644,7 +915,7 @@ div.captain-breeze-scope {
   background: var(--background);
   box-shadow: 0 4px 16px color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.captain-breeze-mini-box {
+.captain-breeze-mini .captain-breeze-mini-box {
   position: relative;
   margin-top: -4px;
   border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
@@ -684,8 +955,12 @@ div.captain-breeze-scope {
   height: 32px;
   border: 0;
   border-radius: 999px;
-  background: var(--foreground);
-  color: var(--background);
+  background: linear-gradient(
+    135deg,
+    var(--identity-captain-600),
+    var(--identity-captain-glow)
+  );
+  color: var(--color-white);
   cursor: pointer;
 }
 .captain-breeze-send:disabled {
@@ -698,32 +973,16 @@ div.captain-breeze-scope {
   display: none;
 }
 
-/* Transição da pílula para a caixa maior (17/12/2026): a caixa cresce a partir do rodapé, da largura da pílula até a
-   sua, e o cartão das sugestões entra logo depois; ao fechar, encolhe de volta antes de a pílula reaparecer. */
-.captain-breeze-pill:is(:hover, :focus-within, :active) {
-  /* Expandida no hover: cresce e fica nítida, mantendo o mesmo vidro (17/12/2026, a pedido do dono). */
-  --captain-pill-size: 1;
-  width: 300px;
-  --captain-pill-alpha: 1;
-  --captain-pill-fade: 1;
-}
-/* O aro e a lente esmaecem com a pílula; a marca e o texto ficam sempre em cinza bem escuro, nítidos. */
-.captain-breeze-pill::before,
-.captain-breeze-liquid {
-  opacity: var(--captain-pill-fade);
-  transition: opacity 0.22s ease;
-}
-.captain-breeze-pill:hover {
-  box-shadow:
-    inset 0 1px 1px color-mix(in srgb, white 90%, transparent),
-    inset 0 -1px 2px color-mix(in srgb, white 70%, transparent),
-    inset 0 0 8px color-mix(in srgb, var(--foreground) 7%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
-    0 8px 24px color-mix(in srgb, var(--foreground) 16%, transparent),
-    0 2px 6px color-mix(in srgb, var(--foreground) 9%, transparent);
-}
+/* Transição da barra para a caixa maior (17/12/2026): a caixa cresce a partir do rodapé, do lado da vaga em que a barra
+   está, e o cartão das sugestões entra logo depois; ao fechar, encolhe de volta antes de a barra reaparecer. */
 .captain-breeze-mini {
   transform-origin: 50% 100%;
+}
+.captain-breeze-mini[data-dock='left'] {
+  transform-origin: 0 100%;
+}
+.captain-breeze-mini[data-dock='right'] {
+  transform-origin: 100% 100%;
 }
 .captain-breeze-mini[data-state='open'] {
   animation: captain-breeze-grow 280ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
@@ -820,4 +1079,7 @@ div.captain-breeze-scope {
 }
 .captain-breeze-toggle:active {
   transform: scale(0.96);
+}
+.captain-breeze-pill-mark {
+  color: color-mix(in srgb, var(--foreground) 88%, var(--background));
 }

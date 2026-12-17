@@ -73,6 +73,7 @@ import { SavedViewTabs } from '@/modules/views/SavedViewTabs';
 import { hideColumns } from '@/modules/views/ColumnsMenu';
 import { useHiddenColumns } from '@/modules/views/useListViews';
 import { useUrlFilters } from '@/modules/views/useUrlFilters';
+import { viewApiFile } from '@/components/document-viewer';
 import { LinkContactModal } from './LinkContactModal';
 import { LinkEntryModal } from './LinkEntryModal';
 
@@ -400,31 +401,21 @@ export function ChargesList({
     const printable = items.filter((r) => r.printable);
     if (!printable.length) return toast.error('Nenhuma das cobranças selecionadas possui boleto em aberto.');
     const params = { accountId, ids: printable.map((r) => r.id).join(',') };
-    if (mode === 'print') {
-      // O PDF abre direto do endereço da API (mesma origem, `inline`): o visualizador do navegador não depende de blob:,
-      // que o CSP da página herdado pelo documento bloqueava (aba em branco). Sem nova aba, cai no fluxo padrão.
-      // Sem a flag "noopener" (com ela o navegador devolve null): o opener é removido logo depois.
-      const tab = window.open(`/api/v1/financial/charges/boletos?${new URLSearchParams(params)}`, '_blank');
-      if (tab) {
-        tab.opener = null;
-        return;
-      }
-    }
-    const loading = printable.length === 1 ? 'Gerando o boleto…' : 'Gerando os boletos…';
+    // Os boletos abrem no visualizador em tela cheia, sem sair da tela, com Imprimir, Baixar e "Abrir em nova aba" (o PDF
+    // `inline` da própria API, que o leitor do navegador mostra) no cabeçalho (17/12/2026; antes, direto numa nova aba).
     if (mode === 'print')
-      toast
-        .promise(api.openPdf('/financial/charges/boletos', params), {
-          loading,
-          success: (r) => (r.status === 'opened' ? 'Boletos abertos em uma nova aba.' : 'Boletos baixados.'),
-        })
-        .catch(() => undefined);
-    else
-      toast
-        .promise(api.download('/financial/charges/boletos', params, 'boletos.pdf'), {
-          loading,
-          success: 'Boletos baixados.',
-        })
-        .catch(() => undefined);
+      return viewApiFile('/financial/charges/boletos', {
+        name: printable.length === 1 ? 'boleto.pdf' : 'boletos.pdf',
+        query: params,
+        tab: true,
+      });
+    const loading = printable.length === 1 ? 'Gerando o boleto…' : 'Gerando os boletos…';
+    toast
+      .promise(api.download('/financial/charges/boletos', params, 'boletos.pdf'), {
+        loading,
+        success: 'Boletos baixados.',
+      })
+      .catch(() => undefined);
   };
 
   const runSync = () => {
@@ -668,8 +659,8 @@ export function ChargesList({
               keys={CHARGE_VIEW_KEYS}
               columns={efi ? EFI_VIEW_COLUMNS : ASAAS_VIEW_COLUMNS}
               defaults={[
-                { id: 'all', label: 'Todos', params: {} },
-                { id: 'mine', label: 'Meus', params: { mine: 'true' } },
+                { id: 'all', label: 'Todas as cobranças', params: {} },
+                { id: 'mine', label: 'Minhas cobranças', params: { mine: 'true' } },
               ]}
             />
           </div>

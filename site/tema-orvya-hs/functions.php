@@ -10,7 +10,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('ORVYA_TR_VERSION', '2.3.1');
+define('ORVYA_TR_VERSION', '2.3.5');
 define('ORVYA_TR_DIR', __DIR__);
 
 require_once ORVYA_TR_DIR . '/inc/helpers.php';

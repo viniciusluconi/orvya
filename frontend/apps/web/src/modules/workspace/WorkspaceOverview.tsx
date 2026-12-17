@@ -16,21 +16,18 @@ import { useCompletedEnvelopes } from './useCompletedEnvelopes';
 
 interface Metric {
   label: string;
-  /** Explicação da métrica, mostrada como dica ao passar o mouse. */
-  description: string;
   value?: number;
   to?: string;
   /** Número em vermelho quando há algo a resolver (valor > 0). */
   alert?: boolean;
   dangerHover?: boolean;
-  /** Ação ao lado do número (ex.: "Começar" o modo prazo), fora do link da linha. */
+  /** Ação antes do número (ex.: o play que começa o modo prazo), fora do link da linha. */
   action?: ReactNode;
 }
 
-/** Linha de uma métrica: rótulo à esquerda e o número de 14 px à direita, sem seta; a descrição fica na dica. */
+/** Linha de uma métrica: rótulo à esquerda e o número de 14 px à direita, sem seta e sem dica. */
 function MetricCard({
   label,
-  description,
   value,
   to,
   alert,
@@ -42,60 +39,70 @@ function MetricCard({
   const hoverColor = dangerHover
     ? 'group-hover/metric:text-destructive'
     : 'group-hover/metric:text-foreground';
-  const body = (
-    <>
-      <span className="flex min-w-0 flex-1 items-baseline gap-2">
-        <span className={cn('min-w-0 flex-1 truncate text-sm text-foreground', hoverColor)}>{label}</span>
-        {loading ? (
-          <Skeleton height={16} width={24} />
-        ) : (
-          <strong
-            className={cn(
-              'shrink-0 text-sm font-normal tabular-nums',
-              alert && value ? 'text-destructive' : 'text-foreground',
-              hoverColor,
-            )}
-          >
-            {value?.toLocaleString('pt-BR') ?? '—'}
-          </strong>
-        )}
-      </span>
-    </>
+  // Número de 14 px; com ação (o play do modo prazo), ela fica logo antes dele.
+  const number = loading ? (
+    <Skeleton height={16} width={24} />
+  ) : (
+    <strong
+      className={cn(
+        'shrink-0 text-sm font-normal tabular-nums',
+        alert && value ? 'text-destructive' : 'text-foreground',
+        hoverColor,
+      )}
+    >
+      {value?.toLocaleString('pt-BR') ?? '—'}
+    </strong>
+  );
+  const labelText = (
+    <span className={cn('min-w-0 flex-1 truncate text-sm text-foreground', hoverColor)}>{label}</span>
   );
   // Linhas de 24 px, sem divisórias, para o card ficar com a altura dos cards do Financeiro; o hover destaca o número e o texto.
   const className =
     'group/metric flex h-6 min-w-0 items-center gap-3 rounded-control-md pr-1 text-left no-underline pointer-coarse:h-8';
-  const row =
-    to && !loading ? (
-      <Link
-        to={to}
-        title={description}
-        className={cn(
-          className,
-          rowLink,
-          action && 'flex-1',
-          dangerHover ? 'hover:text-destructive' : 'hover:text-foreground',
+  const linkHover = dangerHover ? 'hover:text-destructive' : 'hover:text-foreground';
+  if (action) {
+    // Com ação: o link cobre a linha inteira (::after) e o botão fica acima dele, entre o rótulo e o número, sem
+    // botão dentro de link.
+    const linked = to && !loading;
+    return (
+      <div className={cn(className, 'relative gap-2')}>
+        {linked ? (
+          <Link
+            to={to}
+            className={cn(
+              'min-w-0 flex-1 truncate no-underline outline-none after:absolute after:inset-0 after:rounded-control-md focus-visible:after:ring-2 focus-visible:after:ring-ring',
+              linkHover,
+            )}
+          >
+            {labelText}
+          </Link>
+        ) : (
+          labelText
         )}
-      >
-        {body}
-      </Link>
-    ) : (
-      <div className={cn(className, action && 'flex-1')} title={description}>
-        {body}
+        <span className="relative z-10 flex shrink-0 items-center">{action}</span>
+        {number}
       </div>
     );
-  return action ? (
-    <div className="flex min-w-0 items-center gap-2">
-      {row}
-      {action}
-    </div>
+  }
+  const body = (
+    <span className="flex min-w-0 flex-1 items-baseline gap-2">
+      {labelText}
+      {number}
+    </span>
+  );
+  return to && !loading ? (
+    <Link to={to} className={cn(className, rowLink, linkHover)}>
+      {body}
+    </Link>
   ) : (
-    row
+    <div className={className}>
+      {body}
+    </div>
   );
 }
 
 /**
- * "Começar": percorre as atividades do cartão uma a uma (modo prazo), com a ficha do processo ou do atendimento atrás
+ * Play ("Começar"): percorre as atividades do cartão uma a uma (modo prazo), com a ficha do processo ou do atendimento atrás
  * e a barra no topo do painel da atividade.
  */
 function StartRun({ scope, count }: { scope: RunScope; count?: number }) {
@@ -105,10 +112,12 @@ function StartRun({ scope, count }: { scope: RunScope; count?: number }) {
   if (!count) return null;
   return (
     <Button
-      variant="link"
-      size="xs"
-      className="h-6 shrink-0 px-0"
+      variant="icon-link"
+      size="icon-xs"
+      className="size-6 shrink-0 [&_:is(svg,[data-symbol])]:size-4"
       loading={busy}
+      icon={<Icon name="play" aria-hidden />}
+      title={scope === 'today' ? 'Começar as atividades de hoje' : 'Começar as atividades atrasadas'}
       aria-label={scope === 'today' ? 'Começar as atividades de hoje' : 'Começar as atividades atrasadas'}
       onClick={async () => {
         setBusy(true);
@@ -123,9 +132,7 @@ function StartRun({ scope, count }: { scope: RunScope; count?: number }) {
           setBusy(false);
         }
       }}
-    >
-      Começar
-    </Button>
+    />
   );
 }
 
@@ -205,7 +212,6 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
               <MetricCard
                 loading={loading}
                 label="Hoje"
-                description="Compromissos marcados para hoje"
                 value={s?.commitments.today}
                 to={`/app/calendar?view=list&date=${today}&from=${today}&to=${today}`}
                 action={<StartRun scope="today" count={s?.commitments.today} />}
@@ -215,7 +221,6 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
                 alert
                 dangerHover
                 label="Atrasados"
-                description="Prazos e atividades que já venceram"
                 value={s?.commitments.overdue}
                 to="/app/calendar?view=list&status=OVERDUE"
                 action={<StartRun scope="overdue" count={s?.commitments.overdue} />}
@@ -223,7 +228,6 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
               <MetricCard
                 loading={loading}
                 label="Próximos 7 dias"
-                description="Agenda da próxima semana"
                 value={s?.commitments.next7Days}
                 to={`/app/calendar?view=list&date=${addDaysIso(today, 1)}&from=${addDaysIso(today, 1)}&to=${addDaysIso(today, 7)}`}
               />
@@ -232,21 +236,18 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
               <MetricCard
                 loading={loading}
                 label="Andamentos hoje"
-                description="Processos com novos andamentos hoje"
                 value={s?.matters.newMovementsToday}
                 to={matters('ALL', { kind: 'LAST_MOVEMENT', from: today, to: today })}
               />
               <MetricCard
                 loading={loading}
                 label="Parados há 30 dias"
-                description="Ativos sem novos andamentos em 30 dias"
                 value={s?.matters.withoutMovements30dActive}
                 to={matters('ACTIVE', { kind: 'NO_MOVEMENT', from: addDaysIso(today, -30), to: today })}
               />
               <MetricCard
                 loading={loading}
                 label="Parados há 60 dias"
-                description="Ativos sem novos andamentos em 60 dias"
                 value={s?.matters.withoutMovements60dActive}
                 to={matters('ACTIVE', { kind: 'NO_MOVEMENT', from: addDaysIso(today, -60), to: today })}
               />
@@ -257,21 +258,18 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
                 <MetricCard
                   loading={envelopeCounts.isLoading}
                   label="Em curso"
-                  description="Enviados e aguardando a assinatura dos destinatários"
                   value={envelopeCounts.data?.progress}
                   to="/app/odsign?situacao=progress"
                 />
                 <MetricCard
                   loading={completed.isLoading}
                   label="Concluídos hoje"
-                  description="Envelopes concluídos hoje, com todas as assinaturas"
                   value={completed.data?.today}
                   to="/app/odsign?situacao=completed"
                 />
                 <MetricCard
                   loading={completed.isLoading}
                   label="Concluídos na semana"
-                  description="Concluídos desde domingo"
                   value={completed.data?.week}
                   to="/app/odsign?situacao=completed"
                 />

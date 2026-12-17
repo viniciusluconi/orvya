@@ -4,6 +4,7 @@ import { FileDrop, Spinner, useConfirm, useToast } from '@orvya/ui';
 import { UPLOAD_LIMITS } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { AttachmentList } from '@/components/AttachmentList';
+import { canViewDocument, viewApiFile } from '@/components/document-viewer';
 import type { ActivityAttachment, ActivityDetail } from './api';
 import { tabAction, tabStack } from './tabStyles';
 
@@ -125,6 +126,11 @@ export function ActivityAttachments({
         files={attachments.map((file) => ({ ...file, name: file.fileName }))}
         disabled={disabled || upload.isPending || remove.isPending}
         onDownload={(file) => void download(file)}
+        onOpen={(file) =>
+          canViewDocument(file.fileName)
+            ? viewApiFile(`/activities/${activityId}/attachments/${file.id}`, { name: file.fileName })
+            : void download(file)
+        }
         onRemove={canEdit ? (file) => void askRemove(file) : undefined}
       />
     </section>

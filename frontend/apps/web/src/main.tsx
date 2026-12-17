@@ -6,6 +6,8 @@ import './styles/shadcn.css';
 import './styles/global.css';
 // Componentes no desenho do Chatwoot, depois do global.css para vencer as regras de mesma especificidade.
 import './styles/chatwoot.css';
+// Listagens no formato do HubSpot (cabeçalho, abas, barra, tabela e ações em lote), por último para valer sobre as demais.
+import './styles/listing.css';
 import { installTransientScrollbars } from './lib/transientScrollbars';
 import { FeedbackProvider, LinkProvider, draftRegistry } from '@orvya/ui';
 import { errorMessage, setApiHandlers } from './lib/api';
@@ -15,6 +17,7 @@ import { clearSessionData, sessionExpired } from './lib/auth';
 import { sessionContext } from './lib/sessionContext';
 import { initializeAppTheme, syncAppThemeRoute } from './lib/theme';
 import { installFocusIntent } from './lib/focusIntent';
+import { DocumentViewerHost } from './components/document-viewer';
 
 // Barra de rolagem dos painéis suspensos só enquanto rola.
 installTransientScrollbars();
@@ -61,6 +64,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         {/* Links do design system (voltar, indicadores, abas) navegam pelo roteador, sem recarregar a página. */}
         <LinkProvider component={Link}>
           <RouterProvider router={router} useTransitions={false} />
+          {/* Visualizador de PDF e Word em tela cheia, aberto por openDocumentViewer de qualquer tela. */}
+          <DocumentViewerHost />
         </LinkProvider>
       </FeedbackProvider>
     </QueryClientProvider>

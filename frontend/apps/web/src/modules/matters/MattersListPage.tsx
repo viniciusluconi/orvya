@@ -63,7 +63,6 @@ import { filterChips, titleCell } from './styles';
 
 import { AddActionButton } from '@/components/AddButton';
 import { useTags } from '../tags/api';
-import { MatterPeek } from '@/components/RowPeek';
 import { TagChips, TagDot } from '../tags/TagChips';
 import { BulkTagModal } from '../tags/BulkTagModal';
 /** Atalhos de período no filtro: pílulas que ficam destacadas quando selecionadas. */
@@ -868,10 +867,10 @@ export default function MattersListPage() {
                   pageKey="matters.page"
                   columns={MATTER_COLUMNS}
                   defaults={[
-                    { id: 'all', label: 'Todos', params: {} },
+                    { id: 'all', label: 'Todos os processos', params: {} },
                     {
                       id: 'mine',
-                      label: 'Meus',
+                      label: 'Meus processos',
                       params: {
                         filters: JSON.stringify({ ...DEFAULT_FILTERS, responsibleIds: [me.user?.id ?? ''] }),
                       },
@@ -1008,8 +1007,6 @@ export default function MattersListPage() {
               sort={sort}
               onSort={setSort}
               getRowLabel={(m) => m.title}
-              renderExpanded={(m) => <MatterPeek id={m.id} />}
-              expandLabel={(m) => `Resumo de ${m.title}`}
               empty={<EmptyState compact filtered title="Nenhum processo encontrado" />}
             />
           </div>

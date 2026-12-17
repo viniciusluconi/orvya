@@ -21,8 +21,10 @@ const neutralVariant =
 /** Variantes com a tipografia e o padding dos botões do Astrea (as com fundo e o "Cancelar" dos modais, só texto). */
 const filledVariants = ['default', 'outline', 'secondary', 'filter', 'destructive', 'cancel'] as const;
 
+// Botões em pílula (raio cheio) em todo o app e no Super Admin, como os do HubSpot (17/12/2026; antes, o raio dos
+// controles, --radius-control-md/sm, que segue nos campos).
 const buttonVariants = cva(
-  'group/button inline-flex shrink-0 items-center justify-center rounded-control-md border border-transparent bg-clip-padding text-sm font-normal whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0',
+  'group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-normal whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0',
   {
     variants: {
       variant: {
@@ -42,7 +44,7 @@ const buttonVariants = cva(
         'icon-link': 'rounded-full text-primary hover:text-blue-500 dark:hover:text-blue-200',
       },
       size: {
-        xs: "h-(--control-h-sm) gap-1 rounded-control-sm px-2.5 text-xs [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-(--icon-xs)",
+        xs: "h-(--control-h-sm) gap-1 rounded-full px-2.5 text-xs [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-(--icon-xs)",
         sm: "h-(--control-h-md) gap-1 px-3.5 text-sm [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-(--icon-sm)",
         lg: "h-(--control-h-lg) gap-1 px-4 text-sm has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-(--icon-sm)",
         // Ação em texto, na linha do conteúdo (ao lado do rótulo de um campo, numa frase, num cartão): sem a altura dos
@@ -50,7 +52,7 @@ const buttonVariants = cva(
         inline:
           "h-auto gap-1 rounded-sm p-0 text-left whitespace-normal [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-(--icon-sm)",
         // Botões só com ícone: o glifo acompanha o botão (≈55–60%), mesmo quando o ícone traz size próprio.
-        'icon-xs': 'size-(--control-h-sm) rounded-control-sm [&_:is(svg,[data-symbol])]:size-(--icon-sm)',
+        'icon-xs': 'size-(--control-h-sm) rounded-full [&_:is(svg,[data-symbol])]:size-(--icon-sm)',
         'icon-sm': 'size-(--control-h-md) [&_:is(svg,[data-symbol])]:size-(--icon-md)',
         'icon-lg': 'size-(--control-h-lg) [&_:is(svg,[data-symbol])]:size-(--icon-lg)',
       },

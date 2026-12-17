@@ -37,12 +37,12 @@ import {
 import { Shimmer } from '@/components/ai-elements/shimmer';
 import { useQuickAdd } from '@/app/quickAdd';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
+import { viewApiFile } from '@/components/document-viewer';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
 import {
   ACTIVITY_COPY,
-  MENTION_META,
   mentionHref,
   type ActivityKind,
   type ActivityProposal,
@@ -133,7 +133,6 @@ export function UserMessage({ message, skills }: { message: ChatMessage; skills:
                 <Link
                   key={`${m.type}:${m.id}`}
                   to={mentionHref(m)}
-                  title={`Abrir ${MENTION_META[m.type].label.toLowerCase()}`}
                   className="inline-flex max-w-64 items-center gap-1.5 rounded-full border border-border bg-card px-2 py-0.5 text-xs text-foreground no-underline hover:bg-action-hover"
                 >
                   <Icon name={mentionIcon(m.type)} size="xs" aria-hidden />
@@ -764,14 +763,9 @@ function FileCard({ proposal: p }: { proposal: FileProposal }) {
     Object.fromEntries(p.files.flatMap((f) => (f.documentId ? [[f.id, f.documentId]] : []))),
   );
   const url = (f: ChatFile) => `/captain/chat/files/${encodeURIComponent(f.id)}`;
-  const open = async (f: ChatFile) => {
-    try {
-      if (f.format === 'PDF') await api.openPdf(url(f));
-      else await api.download(url(f), undefined, f.name);
-    } catch (e) {
-      toast.error(errorMessage(e));
-    }
-  };
+  // PDF e Word abrem no visualizador em tela cheia, sem sair do chat (17/12/2026; antes o PDF ia para uma nova aba e o
+  // Word era baixado).
+  const open = (f: ChatFile) => viewApiFile(url(f), { name: f.name });
   const download = async (f: ChatFile) => {
     try {
       await api.download(url(f), undefined, f.name);
@@ -846,10 +840,11 @@ function FileCard({ proposal: p }: { proposal: FileProposal }) {
             <button
               type="button"
               className="min-w-0 flex-1 cursor-pointer text-left"
-              onClick={() => void open(f)}
-              title={f.format === 'PDF' ? 'Abrir o PDF' : 'Baixar o Word'}
+              onClick={() => open(f)}
             >
-              <span className="block truncate text-[13px] font-medium text-foreground">{f.name}</span>
+              <span className="block truncate text-[13px] font-medium text-foreground" title={f.name}>
+                {f.name}
+              </span>
               <span className="block text-xs text-muted-foreground">
                 {FILE_LABEL[f.format]} · {formatSize(f.size)}
                 {saved[f.id] ? ' · salvo nos documentos' : ''}

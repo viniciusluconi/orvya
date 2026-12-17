@@ -10,6 +10,7 @@ use App\Core\Errors\Errors;
 use App\Core\Jobs\JobHandle;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
+use App\Core\Shared\Matters;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Js;
 use App\Models\Contact;
@@ -188,10 +189,28 @@ class MatterBulk
             case 'CHANGE_CLIENT':
                 $this->access->getEditable($id);
                 Db::tx(function () use ($id, $p) {
+                    // O contato que já é parte continua na mesma linha, com a qualificação e o polo dele; antes ela era
+                    // apagada e recriada sem polo e com o papel do cliente anterior (nulo em processo sem cliente).
                     $main = MatterParty::query()->where('matterId', $id)->where('isClient', true)->orderByDesc('isMainClient')->first();
-                    MatterParty::query()->where('matterId', $id)->where('isClient', true)->delete();
-                    MatterParty::query()->where('matterId', $id)->where('contactId', $p['clientId'])->delete();
-                    MatterParty::query()->create(['tenantId' => Ctx::tenantId(), 'matterId' => $id, 'contactId' => $p['clientId'], 'roleId' => $p['roleId'] ?? $main?->roleId, 'isClient' => true, 'isMainClient' => true]);
+                    $own = MatterParty::query()->where('matterId', $id)->where('contactId', $p['clientId'])->orderByDesc('isClient')->orderByRaw('"roleId" IS NULL')->first();
+                    $roleId = $p['roleId'] ?? $own?->roleId ?? $main?->roleId;
+                    $pole = match (true) {
+                        Js::truthy($p['roleId'] ?? null) => null,
+                        (bool) $own?->roleId => $own->pole,
+                        (bool) $main?->roleId => $main->pole,
+                        default => $own?->pole ?? $main?->pole,
+                    };
+                    if (! $pole && $roleId) {
+                        $pole = Matters::matterPartyPole(StakeholderRole::query()->where('id', $roleId)->value('name'));
+                    }
+                    MatterParty::query()->where('matterId', $id)->where('isClient', true)->when($own, static fn ($q) => $q->where('id', '!=', $own->id))->delete();
+                    MatterParty::query()->where('matterId', $id)->where('contactId', $p['clientId'])->when($own, static fn ($q) => $q->where('id', '!=', $own->id))->delete();
+                    $fields = ['roleId' => $roleId, 'pole' => $pole, 'isClient' => true, 'isMainClient' => true];
+                    if ($own) {
+                        MatterParty::query()->where('id', $own->id)->update($fields);
+                    } else {
+                        MatterParty::query()->create(['tenantId' => Ctx::tenantId(), 'matterId' => $id, 'contactId' => $p['clientId']] + $fields);
+                    }
                     Contact::query()->where('id', $p['clientId'])->where('isClient', false)->update(['isClient' => true]);
                     MatterRows::updateMatter($id, ['version' => MatterRows::bumpVersion()]);
                 });

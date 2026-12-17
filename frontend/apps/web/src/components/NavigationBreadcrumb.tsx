@@ -10,7 +10,7 @@ import {
 } from '@orvya/ui/shadcn/breadcrumb';
 
 const SECTIONS: Record<string, string> = {
-  workspace: 'Área de trabalho',
+  workspace: 'Início',
   calendar: 'Agenda',
   contacts: 'Contatos',
   consultations: 'Atendimentos',
@@ -166,7 +166,7 @@ export function NavigationBreadcrumb() {
   const currentTitle = heading?.path === pathname ? heading.title : '';
   const sectionTitle =
     SECTIONS[section] ?? (section === 'lawsuit-search' ? 'Consultas judiciais' : currentTitle || 'Página');
-  const items: Crumb[] = [{ path: '/app/workspace', title: 'Área de trabalho' }];
+  const items: Crumb[] = [{ path: '/app/workspace', title: 'Início' }];
   const add = (path: string, title: string) => {
     if (!items.some((item) => item.path === path)) items.push({ path, title: normalize(title) });
   };

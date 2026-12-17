@@ -359,6 +359,8 @@ export const FilterTrigger = forwardRef<
   HTMLButtonElement,
   Omit<ComponentProps<typeof Button>, 'children'> & { count?: number; label?: string }
 >(function FilterTrigger({ count = 0, label = 'Filtrar', className, ...props }, ref) {
+  // "Filtrar" em pílula com o funil e o texto, como o do HubSpot (17/12/2026; antes, só o funil); com filtros aplicados,
+  // a quantidade ao lado.
   if (label === 'Filtrar') {
     const name = count > 0 ? `${label} (${count})` : label;
     return (
@@ -366,14 +368,17 @@ export const FilterTrigger = forwardRef<
         ref={ref}
         type="button"
         variant="filter"
-        size="icon-sm"
+        size="sm"
         aria-haspopup="dialog"
         aria-label={name}
         title={name}
+        data-filter-trigger=""
         className={className}
         {...props}
       >
         <Funnel aria-hidden />
+        {label}
+        {count > 0 ? <span data-filter-count="">{count}</span> : null}
       </Button>
     );
   }

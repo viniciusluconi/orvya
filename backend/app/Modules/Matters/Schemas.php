@@ -276,7 +276,8 @@ final class Schemas
             'limit' => Z::coerceNumber()->int()->min(1)->max(200)->default(25),
             'cursor' => Z::string()->optional(),
             'q' => Z::string()->optional(),
-            'source' => Z::enum(['MANUAL', 'AUTOMATIC', 'ALL'])->default('ALL'),
+            // PUBLICATION: só as publicações vinculadas (aba Publicações do processo); NOT_PUBLICATION: os andamentos sem elas.
+            'source' => Z::enum(['MANUAL', 'AUTOMATIC', 'PUBLICATION', 'NOT_PUBLICATION', 'ALL'])->default('ALL'),
             'instanceId' => Z::string()->optional(),
             'matterId' => Z::string()->optional(),
         ]);

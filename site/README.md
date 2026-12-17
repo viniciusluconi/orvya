@@ -11,7 +11,8 @@ permissão do titular; os arquivos `assets/fonts/HubSpot*.woff2` ficam só no se
 repositório público), com Onest e Literata (OFL) como alternativas, ícones Lucide (ISC) em
 `assets/img/hs-icons.svg` com os mesmos ids `oi-*` do conjunto anterior,
 fundo creme, cartões com borda fina, faixa final escura e rodapé em colunas. Mantém a cor primária (`#2781F6`)
-e os logotipos do Orvya.
+e os logotipos do Orvya. O Assistente usa o azul primário com degradê até o azul bebê `#7FD4FF` (`orvya-captain.css`, variável
+`--cpt-grad`; ver `docs/identidade-visual/assistente-cores.md`).
 
 - `tema-orvya-hs/inc/hs-nav.php`: estrutura do menu (Recursos, Soluções, Planos, Conteúdos), barra utilitária e rodapé.
 - `tema-orvya-hs/header.php`, `footer.php`: cabeçalho e rodapé novos.

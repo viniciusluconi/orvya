@@ -9,7 +9,7 @@ import { DOCUMENT_KIND_LABEL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { useDebounced } from '@/lib/useDebounced';
 import { ErrorCard } from '@/components/ErrorCard';
-import { openDocument, previewDocument } from '../documents/openDocument';
+import { openDocument, viewDocument } from '../documents/openDocument';
 import { useQuickAdd } from '@/app/quickAdd';
 import type { DocumentItem } from '../documents/types';
 import type { QuickAddKind } from '@/app/quickAdd';
@@ -53,19 +53,14 @@ export function MatterDocumentsTab({
       ),
   });
   const rows = list.data?.items ?? [];
-  // Links abrem na hora; arquivos e PDFs aguardam a API no mesmo aviso.
-  const open = (d: DocumentItem) =>
-    d.kind === 'LINK' && d.url
-      ? openDocument(d).catch((e) => toast.error(errorMessage(e)))
-      : toast
-          .promise(previewDocument(d), {
-            loading: 'Abrindo documento…',
-            success: (r) =>
-              (r as { status?: string } | undefined)?.status === 'opened'
-                ? 'Documento aberto em uma nova aba.'
-                : 'Documento baixado.',
-          })
-          .catch(() => undefined);
+  // PDF, Word e imagens abrem no visualizador em tela cheia (17/12/2026); links, na hora; os demais arquivos são baixados.
+  const open = (d: DocumentItem) => {
+    if (viewDocument(d)) return;
+    if (d.kind === 'LINK' && d.url) return void openDocument(d).catch((e) => toast.error(errorMessage(e)));
+    void toast
+      .promise(openDocument(d), { loading: 'Baixando documento…', success: 'Documento baixado.' })
+      .catch(() => undefined);
+  };
   const download = (d: DocumentItem) =>
     d.kind === 'LINK' && d.url
       ? openDocument(d).catch((e) => toast.error(errorMessage(e)))

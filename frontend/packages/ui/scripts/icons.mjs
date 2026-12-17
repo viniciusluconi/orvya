@@ -254,6 +254,19 @@ const BRANDS = {
     d: 'M2 2h10a10 10 0 1 1-10 10zM7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0',
     stroke: true,
   },
+  // Lupa dos campos de busca: a do Lucide com o cabo mais longo, até a borda da grade (17/12/2026, pedido do dono).
+  'search-field': {
+    viewBox: '1 1 22 22',
+    d: 'M21.8 21.8l-5.14-5.14M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0',
+    stroke: true,
+  },
+  // Documento riscado (andamento sem documentos no tribunal): o Lucide não tem; o arquivo dele cortado pela diagonal dos
+  // ícones "-off".
+  'file-slash': {
+    viewBox: '1 1 22 22',
+    d: 'M7 2h7a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v10M17 22H6a2 2 0 0 1-2-2V7M14 2v5a1 1 0 0 0 1 1h5M2 2l20 20',
+    stroke: true,
+  },
   whatsapp: {
     viewBox: '0 128 1536 1536',
     d: 'M985 974q13 0 97.5 44t89.5 53q2 5 2 15q0 33-17 76q-16 39-71 65.5t-102 26.5q-57 0-190-62q-98-45-170-118t-148-185q-72-107-71-194v-8q3-91 74-158q24-22 52-22q6 0 18 1.5t19 1.5q19 0 26.5 6.5t15.5 27.5q8 20 33 88t25 75q0 21-34.5 57.5t-34.5 46.5q0 7 5 15q34 73 102 137q56 53 151 101q12 7 22 7q15 0 54-48.5t52-48.5zM782 1504q127 0 243.5-50t200.5-134t134-200.5t50-243.5t-50-243.5t-134-200.5t-200.5-134t-243.5-50t-243.5 50t-200.5 134t-134 200.5t-50 243.5q0 203 120 368l-79 233l242-77q158 104 345 104zM782 122q153 0 292.5 60t240.5 161t161 240.5t60 292.5t-60 292.5t-161 240.5t-240.5 161t-292.5 60q-195 0-365-94l-417 134l136-405q-108-178-108-389q0-153 60-292.5t161-240.5t240.5-161t292.5-60z',

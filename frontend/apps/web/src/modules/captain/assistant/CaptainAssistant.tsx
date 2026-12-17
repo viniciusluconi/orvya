@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
@@ -58,7 +59,10 @@ interface PublicContext {
   mode: CaptainMode;
   /** Painel à vista (barra lateral ou flutuante) ou a tela cheia aberta. */
   open: boolean;
-  openCaptain: (request?: CaptainRequest & { mode?: CaptainMode }) => void;
+  /** Conversa em andamento (a barra do rodapé mostra "Continuar o chat"); null numa conversa nova. */
+  chatId: string | null;
+  /** `chat` abre aquela conversa (null: uma nova) antes de mostrar o painel (o histórico da barra do rodapé). */
+  openCaptain: (request?: CaptainRequest & { mode?: CaptainMode; chat?: string | null }) => void;
   close: () => void;
   toggle: () => void;
   setMode: (mode: CaptainMode) => void;
@@ -69,7 +73,6 @@ interface InternalContext extends PublicContext {
   shownMode: CaptainMode;
   panelOpen: boolean;
   onFullRoute: boolean;
-  chatId: string | null;
   setChatId: (id: string | null, opts?: { replace?: boolean }) => void;
   syncFromRoute: (id: string | null) => void;
   request: CaptainRequestEnvelope | null;
@@ -197,9 +200,14 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
   );
 
   const openCaptain = useCallback(
-    (opts: CaptainRequest & { mode?: CaptainMode } = {}) => {
-      const { mode: wanted, ...req } = opts;
+    (opts: CaptainRequest & { mode?: CaptainMode; chat?: string | null } = {}) => {
+      const { mode: wanted, chat, ...req } = opts;
       if (wanted) persistMode(wanted);
+      if (chat !== undefined && chat !== chatIdRef.current) {
+        chatIdRef.current = chat;
+        setChatIdState(chat);
+        persistChat(chat);
+      }
       const target = wanted ?? modeRef.current;
       const asks = Object.keys(req).length > 0;
       const fresh = !!(req.prefill || req.send !== undefined || req.skill || req.picker);
@@ -334,18 +342,121 @@ function Host({ className }: { className?: string }) {
 }
 
 /**
- * Barra lateral: 400 px entre o menu e a página, colada às bordas (sem margem, a pedido do dono em 17/12/2026), com uma
- * linha separando da página. Fica presa abaixo do cabeçalho enquanto a página rola; no celular cobre a tela.
+ * Largura da barra lateral, ajustável arrastando a alça da borda direita, como o menu da tela cheia (17/12/2026, pedido
+ * do dono): entre 360 e 720 px, 400 px de partida. Fica no navegador; duplo clique na alça volta ao padrão.
+ */
+const SIDE_MIN = 360;
+const SIDE_MAX = 720;
+const SIDE_DEFAULT = 400;
+const SIDE_KEY = 'orvya.captain.side.width';
+
+const clampSide = (w: number) => Math.min(SIDE_MAX, Math.max(SIDE_MIN, Math.round(w)));
+
+function readSideWidth(): number {
+  try {
+    const v = Number(localStorage.getItem(SIDE_KEY));
+    return v ? clampSide(v) : SIDE_DEFAULT;
+  } catch {
+    return SIDE_DEFAULT;
+  }
+}
+
+function saveSideWidth(w: number) {
+  try {
+    if (w === SIDE_DEFAULT) localStorage.removeItem(SIDE_KEY);
+    else localStorage.setItem(SIDE_KEY, String(w));
+  } catch {
+    /* navegação privada */
+  }
+}
+
+/**
+ * Alça vertical à direita da borda da barra lateral, no mesmo desenho da alça do menu da tela cheia: aparece com o
+ * ponteiro sobre o Assistente e só ela arrasta. Pelo teclado, as setas para os lados mudam de 16 em 16 px.
+ */
+function SideResizer({
+  width,
+  onWidth,
+  onResizing,
+}: {
+  width: number;
+  onWidth: (width: number) => void;
+  onResizing: (resizing: boolean) => void;
+}) {
+  const start = useRef<{ x: number; w: number } | null>(null);
+  const last = useRef(width);
+  last.current = width;
+  const finish = () => {
+    if (!start.current) return;
+    start.current = null;
+    onResizing(false);
+    saveSideWidth(last.current);
+  };
+  return (
+    <div className="captain-breeze-dock-resizer">
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Largura do Assistente"
+        aria-valuemin={SIDE_MIN}
+        aria-valuemax={SIDE_MAX}
+        aria-valuenow={width}
+        tabIndex={0}
+        title="Arraste para ajustar a largura (duplo clique volta ao padrão)"
+        className="captain-breeze-nav-grip"
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          start.current = { x: e.clientX, w: width };
+          onResizing(true);
+        }}
+        onPointerMove={(e) => {
+          if (!start.current) return;
+          // Guarda já a largura nova: o soltar pode chegar antes de a barra redesenhar com ela.
+          const next = clampSide(start.current.w + e.clientX - start.current.x);
+          last.current = next;
+          onWidth(next);
+        }}
+        onPointerUp={finish}
+        onPointerCancel={finish}
+        onLostPointerCapture={finish}
+        onDoubleClick={() => {
+          onWidth(SIDE_DEFAULT);
+          saveSideWidth(SIDE_DEFAULT);
+        }}
+        onKeyDown={(e) => {
+          const step = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0;
+          if (!step) return;
+          e.preventDefault();
+          const next = clampSide(width + step);
+          onWidth(next);
+          saveSideWidth(next);
+        }}
+      />
+    </div>
+  );
+}
+
+/**
+ * Barra lateral: 400 px (ajustáveis pela alça, de 360 a 720 px) entre o menu e a página, colada às bordas (sem margem, a
+ * pedido do dono em 17/12/2026), com uma linha separando da página. Fica presa abaixo do cabeçalho enquanto a página
+ * rola; no celular cobre a tela.
  */
 export function CaptainSideDock() {
   const { panelOpen, mode, available } = useInternal();
+  const [width, setWidth] = useState(readSideWidth);
+  const [resizing, setResizing] = useState(false);
   if (!available || !panelOpen || mode !== 'side') return null;
   return (
     <aside
       aria-label="Assistente"
-      className="captain-breeze-dock sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] z-30 h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset))] w-[400px] shrink-0 self-start border-r border-border max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:w-auto max-md:border-r-0"
+      data-resizing={resizing ? '' : undefined}
+      style={{ '--captain-side-w': `${width}px` } as CSSProperties}
+      className="captain-breeze-dock sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] z-30 h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset))] w-(--captain-side-w) shrink-0 self-start border-r border-border max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:w-auto max-md:border-r-0"
     >
       <Host className="h-full bg-background" />
+      <SideResizer width={width} onWidth={setWidth} onResizing={setResizing} />
     </aside>
   );
 }

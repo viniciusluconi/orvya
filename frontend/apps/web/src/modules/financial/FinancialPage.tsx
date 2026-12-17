@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
-import { useParams } from 'react-router-dom';
-import { Dropdown, EmptyState, Icon, PageHeader, PageLoading, Tabs } from '@orvya/ui';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { Dropdown, EmptyState, Icon, PageHeader, PageLoading, Tabs, type TabSection } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { usePerms } from '@/lib/auth';
 
@@ -69,10 +69,23 @@ export default function FinancialPage() {
   const perms = usePerms();
   const included = (key: Tab) =>
     key === 'entries' || perms.feature(key === 'honoraries' ? 'billing' : 'financial');
+  const [sp] = useSearchParams();
+  // Seções de Configurações no menu da aba (abre com o ponteiro sobre ela, mesmo com a aba fechada).
+  const settingsSection = tab === 'settings' ? (sp.get('section') ?? 'accounts') : null;
+  const settingsSections: TabSection[] = [
+    { key: 'accounts', label: 'Contas', icon: <Icon name="money-bill" /> },
+    { key: 'categories', label: 'Categorias', icon: <Icon name="tag" /> },
+    { key: 'cost-centers', label: 'Centros de custo', icon: <Icon name="sitemap" /> },
+    { key: 'billing', label: 'Faturamento', icon: <Icon name="receipt" />, hidden: !perms.can('admin.access') },
+  ].map((item) => ({
+    ...item,
+    to: item.key === 'accounts' ? '/app/financial/settings' : `/app/financial/settings?section=${item.key}`,
+    active: settingsSection === item.key,
+  }));
   const tabs = TABS.filter(
     (item) =>
       included(item.key) && perms.can(item.key === 'honoraries' ? 'honoraries.access' : 'financial.access'),
-  );
+  ).map((item) => (item.key === 'settings' ? { ...item, sectionMenu: settingsSections } : item));
   if (!included(tab))
     return (
       <EmptyState

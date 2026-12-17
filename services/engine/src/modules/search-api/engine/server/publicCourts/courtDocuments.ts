@@ -139,12 +139,25 @@ export function projudiFileLinks(html: string): { name: string; href: string; ty
   return files;
 }
 
-async function projudiFind(session: CourtSession, ref: CourtDocumentRef): Promise<Located[]> {
+/**
+ * Abre o processo no Projudi uma vez e acha as linhas das sequências pedidas, percorrendo as páginas de andamentos
+ * só enquanto faltar alguma (uma leitura serve para todos os andamentos da tela).
+ */
+async function projudiRows(
+  session: CourtSession,
+  ref: Pick<CourtDocumentRef, 'digits' | 'grade'>,
+  sequences: readonly number[],
+): Promise<{ detail: PageResponse; found: Map<number, ProjudiRow> }> {
   const opened: ProjudiAccountDetail = await projudiAccountDetail(session, ref.digits, { grade: ref.grade });
   const { detail, view, tabFields, signedIn } = opened;
+  const wanted = new Set(sequences);
+  const found = new Map<number, ProjudiRow>();
+  const collect = (page: string) => {
+    for (const row of projudiMovementRows(page)) if (wanted.has(row.sequence) && !found.has(row.sequence)) found.set(row.sequence, row);
+  };
   let html = detail.text;
-  let row = projudiMovementRows(html).find((item) => item.sequence === ref.sequence);
-  for (let number = 2; !row && tabFields && number <= PROJUDI_PAGES && /arrowNextOn/.test(html); number++) {
+  collect(html);
+  for (let number = 2; found.size < wanted.size && tabFields && number <= PROJUDI_PAGES && /arrowNextOn/.test(html); number++) {
     const page = await session.post(
       new URL(view.action, detail.url),
       [
@@ -156,9 +169,13 @@ async function projudiFind(session: CourtSession, ref: CourtDocumentRef): Promis
     );
     signedIn(page.text);
     html = page.text;
-    row = projudiMovementRows(html).find((item) => item.sequence === ref.sequence);
+    collect(html);
   }
-  if (!row) throw new PublicCourtError('NOT_FOUND', 'O andamento não foi encontrado no Projudi.');
+  return { detail, found };
+}
+
+/** Arquivos de uma linha do Projudi: a chamada da própria linha, na mesma sessão que abriu a página. */
+async function projudiFiles(session: CourtSession, detail: PageResponse, row: ProjudiRow): Promise<Located[]> {
   if (!row.hasFiles || !row.ajax) return [];
   const fields = new URLSearchParams(row.ajax.parameters);
   const list = await session.post(new URL(row.ajax.url, detail.url), [...fields.entries()], {
@@ -180,6 +197,13 @@ async function projudiFind(session: CourtSession, ref: CourtDocumentRef): Promis
       return fileOf(page, file.name, file.type, false);
     },
   }));
+}
+
+async function projudiFind(session: CourtSession, ref: CourtDocumentRef): Promise<Located[]> {
+  const { detail, found } = await projudiRows(session, ref, [ref.sequence]);
+  const row = found.get(ref.sequence);
+  if (!row) throw new PublicCourtError('NOT_FOUND', 'O andamento não foi encontrado no Projudi.');
+  return projudiFiles(session, detail, row);
 }
 
 // ---------- eproc ----------
@@ -207,12 +231,14 @@ export function eprocEventDocuments(html: string, sequence: number): EprocLink[]
   return links;
 }
 
-async function eprocFind(session: CourtSession, ref: CourtDocumentRef): Promise<Located[]> {
+/** Capa do processo no eproc, com a tabela de eventos e os links dos documentos de cada um. */
+async function eprocDetail(session: CourtSession, ref: Pick<CourtDocumentRef, 'digits' | 'grade'>): Promise<PageResponse> {
   const def = gradeProfiles('TJPR', ref.grade, ref.digits, { useAccount: true })[0];
   if (!def) throw new PublicCourtError('NOT_SUPPORTED');
-  const detail = await eprocAccountDetailPage(session, ref.digits, def);
-  const links = eprocEventDocuments(detail.text, ref.sequence);
-  if (links === null) throw new PublicCourtError('NOT_FOUND', 'O evento não foi encontrado no eproc.');
+  return eprocAccountDetailPage(session, ref.digits, def);
+}
+
+function eprocLocated(detail: PageResponse, links: EprocLink[]): Located[] {
   return links.map((link) => ({
     id: link.doc,
     name: link.name,
@@ -227,6 +253,13 @@ async function eprocFind(session: CourtSession, ref: CourtDocumentRef): Promise<
       return fileOf(page, link.name, link.type, link.type === 'html');
     },
   }));
+}
+
+async function eprocFind(session: CourtSession, ref: CourtDocumentRef): Promise<Located[]> {
+  const detail = await eprocDetail(session, ref);
+  const links = eprocEventDocuments(detail.text, ref.sequence);
+  if (links === null) throw new PublicCourtError('NOT_FOUND', 'O evento não foi encontrado no eproc.');
+  return eprocLocated(detail, links);
 }
 
 // ---------- Entrada ----------
@@ -281,5 +314,48 @@ export async function openCourtDocument(ref: CourtDocumentRef, id: string): Prom
     const item = (await find(session, ref)).find((entry) => entry.id === id);
     if (!item) throw new PublicCourtError('NOT_FOUND', 'O documento não está mais no andamento.');
     return item.open(session);
+  });
+}
+
+/** Andamentos de um mesmo processo (sistema, instância e número), para listar numa só abertura. */
+export type CourtDocumentBatch = Omit<CourtDocumentRef, 'sequence'> & { sequences: number[] };
+
+/** `items` nulo: o andamento não foi achado ou a lista dele falhou (o backend não guarda em cache). */
+export type CourtDocumentBatchItem = { sequence: number; items: CourtDocumentItem[] | null };
+
+const plain = ({ id, name, type }: Located): CourtDocumentItem => ({ id, name, type });
+
+/**
+ * Documentos de vários andamentos do mesmo processo, numa só vez no tribunal: a página do processo é aberta uma
+ * vez (no Projudi, mais uma chamada por andamento com arquivos; no eproc, a capa já traz todos os links). A falha de
+ * um andamento não derruba os outros; a perda do login, sim.
+ */
+export async function listCourtDocumentsBatch(batch: CourtDocumentBatch): Promise<CourtDocumentBatchItem[]> {
+  const sequences = [...new Set(batch.sequences)];
+  const ref: CourtDocumentRef = { ...batch, sequence: sequences[0] };
+  return inCourt(ref, async (session) => {
+    if (batch.system === 'EPROC') {
+      const detail = await eprocDetail(session, ref);
+      return sequences.map((sequence) => {
+        const links = eprocEventDocuments(detail.text, sequence);
+        return { sequence, items: links === null ? null : eprocLocated(detail, links).map(plain) };
+      });
+    }
+    const { detail, found } = await projudiRows(session, ref, sequences);
+    const result: CourtDocumentBatchItem[] = [];
+    for (const sequence of sequences) {
+      const row = found.get(sequence);
+      if (!row) {
+        result.push({ sequence, items: null });
+        continue;
+      }
+      try {
+        result.push({ sequence, items: (await projudiFiles(session, detail, row)).map(plain) });
+      } catch (error) {
+        if (error instanceof PublicCourtError && error.code === 'LOGIN_REQUIRED') throw error;
+        result.push({ sequence, items: null });
+      }
+    }
+    return result;
   });
 }

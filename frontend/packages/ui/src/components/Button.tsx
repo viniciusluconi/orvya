@@ -118,10 +118,11 @@ export const BoxIconButton = forwardRef<
   HTMLButtonElement,
   Omit<ButtonProps, 'children' | 'icon' | 'variant' | 'size'> & {
     label: string;
-    icon?: 'plus' | 'edit';
+    icon?: 'plus' | 'edit' | 'sync-alt';
     /** Sem fundo em repouso; a caixa aparece no hover e com o menu aberto. */ quiet?: boolean;
+    /** Gira o ícone (ação em andamento, como a sincronização com o tribunal). */ spinning?: boolean;
   }
->(function BoxIconButton({ icon = 'plus', quiet, className, ...props }, ref) {
+>(function BoxIconButton({ icon = 'plus', quiet, spinning, className, ...props }, ref) {
   // O desenho do `edit` ocupa mais da caixa do ícone que o do `plus`: com 17 px, os dois parecem do mesmo tamanho.
   return (
     <IconButton
@@ -131,11 +132,15 @@ export const BoxIconButton = forwardRef<
       size="icon-sm"
       className={cn(
         'text-primary!',
-        quiet && 'no-fill rounded-control-md! hover:bg-secondary aria-expanded:bg-secondary',
+        quiet && 'no-fill rounded-full! hover:bg-secondary aria-expanded:bg-secondary',
         className,
       )}
     >
-      <Icon name={icon} aria-hidden className={icon === 'edit' ? 'size-[17px]!' : undefined} />
+      <Icon
+        name={icon}
+        aria-hidden
+        className={cn(icon === 'edit' && 'size-[17px]!', spinning && 'animate-spin motion-reduce:animate-none')}
+      />
     </IconButton>
   );
 });

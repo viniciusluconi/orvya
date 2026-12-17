@@ -53,6 +53,8 @@ export function GoogleButton({
   invite,
   disabled,
   className,
+  tile,
+  onStart,
 }: {
   purpose?: 'LOGIN' | 'SIGNUP' | 'INVITE';
   label?: string;
@@ -61,6 +63,10 @@ export function GoogleButton({
   invite?: string;
   disabled?: boolean;
   className?: string;
+  /** Botão com o logo e "Google", na fileira "ou continuar com" das telas de acesso (17/12/2026). */
+  tile?: boolean;
+  /** Chamado antes de sair para o Google (ex.: guardar o "usado da última vez"). */
+  onStart?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -90,9 +96,23 @@ export function GoogleButton({
       lock.current = true;
       event.preventDefault();
       setBusy(true);
+      onStart?.();
       window.location.assign(`/api/v1/auth/google/start?${q}`);
     },
   };
+  if (tile)
+    return (
+      <a
+        {...linkProps}
+        aria-label={label}
+        aria-busy={busy || undefined}
+        title={label}
+        className={cn('access-social-tile', className)}
+      >
+        <GoogleLogo size={22} />
+        <span>Google</span>
+      </a>
+    );
   // Todos os propósitos usam o mesmo botão no padrão do Google (GoogleSignIn.css).
   return (
     <a {...linkProps} className={cn('gsi-material-button w-full', className)}>

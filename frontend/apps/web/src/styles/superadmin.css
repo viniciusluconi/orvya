@@ -201,7 +201,8 @@
   padding: 4px;
 }
 :root[data-shell='superadmin'] [data-slot='dropdown-menu-item'] {
-  border-radius: 8px;
+  /* Pílula, como no app (17/12/2026; antes, 8 px). */
+  border-radius: 999px;
   min-height: 32px;
   padding-inline: 10px;
 }
@@ -243,22 +244,25 @@
 }
 
 /* Fora da camada: ganha da tipografia dos cabeçalhos de tabela em global.css. */
-/* Tabelas: cabeçalho em faixa Slate 2, caixa alta de 12 px com espaçamento, sobre uma moldura de 12 px no desktop. */
+/* Tabelas: o mesmo cabeçalho das listas do app, no formato do HubSpot (17/12/2026; antes, faixa Slate 2 em caixa alta de
+   12 px): branco, 14 px no peso normal, cinza do texto secundário, sem espaçamento extra (styles/listing.css). */
 :root[data-shell='superadmin'] [data-slot='table-head'] {
-  height: auto;
-  padding-top: 0.625rem;
-  padding-bottom: 0.625rem;
-  background: var(--sa-th);
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.05em;
-  color: var(--sa-faint);
+  height: 40px;
+  padding-top: 0;
+  padding-bottom: 0;
+  background: var(--card);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted-foreground);
 }
 :root[data-shell='superadmin'] [data-slot='table-head'] [data-table-sort] {
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.05em;
-  color: var(--sa-faint);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted-foreground);
 }
 /* O botão de ordenar não estica a linha: o cabeçalho fica com ~36 px, como o do Chatwoot. */
 :root[data-shell='superadmin'] [data-slot='table-head'] [data-table-sort] {
@@ -494,11 +498,12 @@
 
   /* As células seguem o respiro compacto da célula compartilhada (8 px), como no resto do app (desde 12/12/2026). */
   @media (min-width: 1024px) {
+    /* Sem a moldura, como as listas do app (17/12/2026). */
     :root[data-shell='superadmin'] [data-slot='data-table'] > [data-slot='table-container'] {
       overflow-x: auto;
       overflow-y: hidden;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
+      border: 0;
+      border-radius: 0;
       background: var(--card);
     }
     :root[data-shell='superadmin']

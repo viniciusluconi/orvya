@@ -249,7 +249,7 @@ class HistoryService
         if (is_string($v) && preg_match('/^(\d{4})-(\d{2})-(\d{2})(T|$)/', $v, $m)) {
             return "$m[3]/$m[2]/$m[1]";
         }
-        if ($field === 'value' && is_numeric($v)) {
+        if (in_array($field, ['value', 'claimValue'], true) && is_numeric($v)) {
             return 'R$ '.number_format((float) $v, 2, ',', '.');
         }
         if (is_array($v)) {

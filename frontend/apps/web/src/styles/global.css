@@ -76,29 +76,33 @@
   /*
    * Botões com texto (tamanhos xs, sm e lg) não levam ícone: só os botões só de ícone (icon-*) mostram o glifo. Ficam as
    * setas de menu e de direção (angle-*), indicadores de ordenação e de carregamento (spinner-third). Exceção: os nomes
-   * de arquivo das listas de anexos (`data-file-link`), com o ícone do tipo do arquivo (desde 29/11/2026).
+   * de arquivo das listas de anexos (`data-file-link`), com o ícone do tipo do arquivo (desde 29/11/2026), o "Filtrar" e
+   * a ação principal das páginas ("+ Adicionar contato"), com o funil e o "+" como no HubSpot (desde 17/12/2026).
    */
   [data-slot='button']:is([data-size='xs'], [data-size='sm'], [data-size='lg']):not(
       [data-table-sort],
-      [data-file-link]
+      [data-file-link],
+      [data-filter-trigger],
+      [data-add-action]
     )
     > .app-icon:not([data-symbol^='angle-'], [data-symbol='spinner-third']) {
     display: none;
   }
-  /* Setas de listas: 18 px nos controles de 38 px e 16 px nos controles xs; para baixo fechadas e para cima abertas. O
+  /* Setas de listas: 16 px nos controles de 38 px e 14 px nos controles xs (desde 17/12/2026, na escala menor dos ícones
+     do HubSpot; antes 18 e 16 px); para baixo fechadas e para cima abertas. O
      chevron do Lucide ocupa cerca de 64% da caixa, como o do Material (60%): as caixas voltaram às de antes do SF
      Symbols (29/11/2026). */
   :is(button, [role='button'], [role='combobox'], summary, [data-slot='dropdown-menu-sub-trigger'])
     .app-icon:is([data-symbol='angle-down'], [data-symbol='angle-up']),
   .app-icon[data-slot='native-select-icon'] {
-    width: 18px !important;
-    height: 18px !important;
+    width: 16px !important;
+    height: 16px !important;
     flex-shrink: 0;
   }
   :is([data-size='xs'], [data-size='icon-xs'])
     .app-icon:is([data-symbol='angle-down'], [data-symbol='angle-up']) {
-    width: 16px !important;
-    height: 16px !important;
+    width: 14px !important;
+    height: 14px !important;
   }
 
   /* Filtros antes da pesquisa, com quebra somente quando faltar espaço. */
@@ -184,11 +188,12 @@
        não sobe o próprio botão (28/11/2026). */
     vertical-align: middle;
   }
-  /* Ícones das ações de linha com 17 px, todos iguais (14 px desde 28/11/2026; 17 px desde 29/11/2026), no mesmo botão. */
+  /* Ícones das ações de linha com 16 px, todos iguais (14 px desde 28/11/2026; 17 px desde 29/11/2026; 16 px desde
+     17/12/2026, como os ícones dos botões do HubSpot), no mesmo botão. */
   :is([data-row-action], .list-actions [data-size^='icon']):not([data-more-actions]) > .app-icon {
-    --icon-size: 17px;
-    width: 17px;
-    height: 17px;
+    --icon-size: 16px;
+    width: 16px;
+    height: 16px;
   }
   /* Os botões de ação ficam encostados também no toque (27/11/2026): a área de 38 px já separa os toques. */
   @media (pointer: coarse) {
@@ -664,8 +669,9 @@
   justify-content: flex-start;
   gap: 8px;
   width: 100%;
-  padding: 6px 8px;
+  padding: 6px 12px;
   border: 0;
+  /* Opções dos campos com 6 px (de volta em 17/12/2026, pedido do dono; por algumas horas no mesmo dia, em pílula). */
   border-radius: 6px;
   font-size: var(--text-sm);
   line-height: 20px;
@@ -881,6 +887,39 @@ button[aria-current='date']:hover {
 .header-search-no-active [data-slot='command-item'][data-selected='true']:not(:hover) {
   background: transparent;
 }
+/* Busca do cabeçalho em pílula, com o texto à esquerda e a lupa no canto direito; ativa, borda externa de 1,5 px no azul
+   primário sólido (17/12/2026, pedido do dono). */
+.header-search [data-slot='input-group'],
+.header-search [data-slot='input-group-control'] {
+  border-radius: 999px;
+}
+.header-search [data-slot='input-group-control'] {
+  padding-left: 16px;
+  padding-right: 4px;
+}
+.header-search [data-slot='input-group-addon'][data-align='inline-start'] {
+  order: 2;
+  padding: 8px 14px 8px 4px;
+}
+/* Parada e no hover, sem sombra e com a borda no cinza das demais bordas do app (17/12/2026). Seletores reforçados para
+   vencer o `box-shadow` e as bordas dos campos do chatwoot.css. */
+.header-search.header-search [data-slot='input-group'][data-field-frame] {
+  border-color: var(--border);
+  box-shadow: none;
+}
+.header-search.header-search [data-slot='input-group'][data-field-frame]:hover:not(:focus-within) {
+  border-color: var(--border);
+}
+.header-search.header-search [data-slot='input-group'][data-field-frame]:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1.5px var(--primary);
+  outline: none;
+}
+/* Lupa dos campos de busca (SearchBox, cabeçalho e seletores com busca) no peso 600: traço 2,4, mais forte que o 1,6 dos
+   demais ícones (17/12/2026, pedido do dono). */
+.app-icon[data-symbol='search-field'] > svg {
+  stroke-width: 2.4;
+}
 
 /* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app, e todos ficam com texto de 14 px no peso 400, sem
    caixa alta e sem espaçamento extra entre as letras (desde 29/11/2026; antes, 12 px no peso 600, em caixa alta e com
@@ -897,6 +936,10 @@ button[aria-current='date']:hover {
 :is([data-slot='button'], .group\/button)[data-size='inline'] {
   font-size: inherit;
   font-weight: inherit;
+}
+/* Botões só de texto (ghost e "Cancelar") no Light (300), como os botões de texto do HubSpot (desde 17/12/2026). */
+[data-slot='button']:is([data-variant='ghost'], [data-variant='cancel']):not([data-size='inline']) {
+  font-weight: 300;
 }
 /* Botões com fundo (primário, outline, secundário, filtro e destrutivo) e o "Cancelar" dos modais: a tipografia da regra
    acima com a linha na altura do texto, em todos os tamanhos com texto. */
@@ -931,7 +974,7 @@ button[aria-current='date']:hover {
 ):not([data-size^='icon'], [data-size='inline']) {
   height: var(--control-h-sm);
   padding-inline: 0.75rem;
-  border-radius: var(--radius-control-sm);
+  border-radius: 999px;
   font-weight: 400;
 }
 :is(
@@ -1008,10 +1051,15 @@ button[aria-current='date']:hover {
   background: var(--identity-danger);
   color: var(--identity-primary-foreground);
 }
-/* A navegação lateral usa o peso 400 (Book da HubSpot Sans) em todos os itens, inclusive no ativo e durante o hover
-   (desde 16/12/2026; de 29/11/2026 até então, 500). */
+/* A navegação lateral usa o peso 400 em todos os itens, inclusive no ativo e durante o hover (de volta em 17/12/2026,
+   pedido do dono; por algumas horas no mesmo dia, 300; desde 16/12/2026, 400; de 29/11/2026 até 16/12, 500). */
 :is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) {
   font-weight: 400;
+}
+/* Itens do menu lateral principal em pílula (raio cheio), como os botões (17/12/2026). Os itens dos menus secundários
+   (SecondarySidebar e o menu que ela vira nas abas) voltaram a ser retos, como antes (pedido do dono, 17/12/2026). */
+.sidebar-nav-item {
+  border-radius: 999px;
 }
 /* Item ativo: sem barra azul na borda esquerda (removida em 05/12/2026; antes, 5 × 20 px). */
 /* Item ativo: igual ao hover, no fundo, no texto e no ícone (desde 08/12/2026; antes, texto e ícone em azul). */
@@ -1022,6 +1070,7 @@ button[aria-current='date']:hover {
 ) {
   background-color: var(--sidebar-accent);
   color: var(--sidebar-accent-foreground);
+  /* Sem contorno: só o fundo (17/12/2026, pedido do dono; por algumas horas no mesmo dia, contorno fino de 1 px). */
 }
 
 /* Ícones do menu lateral (escritório, Super Admin e menu secundário): todos com 17 px (15 px até 05/12/2026; 14 px até 29/11/2026), expandido ou
@@ -1056,14 +1105,18 @@ button[aria-current='date']:hover {
 :is(a, button):is(:hover, :focus-visible) .activity-title {
   text-decoration-line: underline;
 }
-/* Cabeçalhos de listas e tabelas, no app e no Super Admin: 12 px (desde 07/12/2026; antes 11) no Semibold (600), com
-   0,04em de espaçamento em todas as colunas, inclusive nas ordenáveis (botões fantasma, que sem esta regra herdariam os
-   14 px dos botões). */
+/* Cabeçalhos de listas e tabelas, no app e no Super Admin: 12 px (desde 07/12/2026; antes 11) no Regular (400, como o
+   HubSpot, desde 17/12/2026; antes 600), com 0,04em de espaçamento em todas as colunas, inclusive nas ordenáveis
+   (botões fantasma, que sem esta regra herdariam os 14 px e o Light dos botões). */
 :is([data-slot='table-head'], [data-slot='table-head'] :is([data-slot='button'], button)) {
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: 0.04em;
+}
+/* Nomes clicáveis nas linhas das tabelas no Semibold (600), como os links das tabelas do HubSpot (desde 17/12/2026). */
+[data-slot='table-cell'] :is(a, .font-medium) {
+  font-weight: 600;
 }
 /* Cabeçalho das listas sem faixa: o branco da superfície (desde 09/12/2026; antes, o cinza `--muted`). Abaixo de
    1024 px as linhas da Table viram cartões e o cabeçalho, quando aparece, é só a caixa "Selecionar todos". O Super
@@ -1322,7 +1375,8 @@ body:has(
   ) {
   background-color: var(--secondary) !important;
   color: var(--secondary-foreground);
-  border-radius: var(--radius-control-md) !important;
+  /* Redondos, como os botões só de ícone do HubSpot (17/12/2026; antes, o raio dos controles). */
+  border-radius: 999px !important;
 }
 :is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is(
     [data-size='icon-xs'],

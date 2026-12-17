@@ -161,7 +161,7 @@ export function ShellSidebar({
   id,
   label,
   home = '/app/workspace',
-  homeLabel = 'Orvya — Área de trabalho',
+  homeLabel = 'Orvya — Início',
   className,
   footer,
   notice,

@@ -260,10 +260,11 @@ export function Modal({
           </div>
           <div
             data-slot="modal-header-actions"
-            className="ml-auto flex min-h-7 max-w-full shrink-0 items-center justify-end gap-2 [&_:is(svg,[data-symbol]):not([data-modal-close]_*)]:size-5!"
+            className="ml-auto flex min-h-7 max-w-full shrink-0 items-center justify-end gap-2"
           >
             {headerActions}
-            {/* O X fica no cabeçalho, no canto superior direito, depois das ações, na cor dos ícones, em todos os formatos. */}
+            {/* O X fica no cabeçalho, no canto superior direito, depois das ações, no botão só de ícone do app (redondo e
+                cinza, como as ações ao lado), em todos os formatos. */}
             {dismissible && !headless && (
               <Button
                 type="button"
@@ -274,7 +275,7 @@ export function Modal({
                 aria-label="Fechar"
                 onClick={() => void close('close-button')}
               >
-                <XIcon className="size-[22px]!" />
+                <XIcon />
               </Button>
             )}
           </div>

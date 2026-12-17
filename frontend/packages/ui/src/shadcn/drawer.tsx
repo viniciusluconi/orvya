@@ -121,7 +121,7 @@ export function DrawerDescription({ className, ...props }: ComponentProps<typeof
   return (
     <Primitive.Description
       data-slot="drawer-description"
-      className={cn('text-sm text-muted-foreground', className)}
+      className={cn('text-sm font-light text-muted-foreground', className)}
       {...props}
     />
   );

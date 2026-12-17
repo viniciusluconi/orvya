@@ -7,6 +7,8 @@ import {
   classifyEprocResult,
   classifyEsajResult,
   classifyProjudiResult,
+  eprocAdditionalClaim,
+  eprocAdditionalInfoRequest,
   keyEsajMovements,
   parseEprocDetail,
   parseEprocForm,
@@ -180,7 +182,29 @@ async function eprocAccountSearch(
 ): Promise<PublicProcess> {
   const def = deps.definition ?? PUBLIC_COURT_DEFS[deps.court];
   const detail = await eprocAccountDetailPage(session, digits, def);
-  return parseEprocDetail(detail.text, deps.court, digits);
+  const found = parseEprocDetail(detail.text, deps.court, digits);
+  if (found.claimAmount === null) found.claimAmount = await eprocAccountClaim(session, detail);
+  return found;
+}
+
+/**
+ * Valor da causa do eproc com a conta: fica nas "Informações Adicionais", que a capa carrega num POST
+ * à parte. Sem o bloco ou com falha nele, a coleta segue sem o valor (nunca falha por isso).
+ */
+async function eprocAccountClaim(session: CourtSession, detail: PageResponse): Promise<number | null> {
+  const request = eprocAdditionalInfoRequest(detail.text);
+  if (!request) return null;
+  try {
+    const info = await session.post(new URL(request.url, detail.url), request.fields, {
+      Referer: detail.url,
+      'X-Requested-With': 'XMLHttpRequest',
+    });
+    return eprocAdditionalClaim(info.text);
+  } catch (error) {
+    // Cancelamento da coleta sobe como veio; recusa ou página fora do ar no bloco fica sem o valor.
+    if (!(error instanceof PublicCourtError)) throw error;
+    return null;
+  }
 }
 
 /**

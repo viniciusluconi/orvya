@@ -29,7 +29,9 @@ class MovementsService
                     $w->where('instanceId', $q['instanceId']);
                 }
             }
-            if ($q['source'] !== 'ALL') {
+            if ($q['source'] === 'NOT_PUBLICATION') {
+                $w->where('source', '!=', 'PUBLICATION');
+            } elseif ($q['source'] !== 'ALL') {
                 $w->where('source', $q['source']);
             }
             $term = Js::trim((string) ($q['q'] ?? ''));

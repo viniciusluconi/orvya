@@ -10,6 +10,7 @@ use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Matters;
 use App\Core\Shared\Validators;
+use App\Core\Support\Pagination;
 use App\Models\Activity;
 use App\Models\Bill;
 use App\Models\Contact;
@@ -50,11 +51,23 @@ class PortalService
         return $id;
     }
 
+    /**
+     * Processos do contato no portal: aqueles em que ele é parte marcada como cliente e, se o próprio cadastro é de
+     * cliente, também aqueles em que é parte e nenhuma parte está marcada como cliente (processos importados ou vindos
+     * da busca por OAB sem o cliente marcado, que o app já mostra no contato). Processo com outro cliente marcado não entra.
+     */
     private function clientMatter(): \Closure
     {
         $contactId = $this->contactId();
+        $isClient = (bool) Contact::query()->where('id', $contactId)->whereNull('deletedAt')->value('isClient');
 
-        return static fn ($q) => $q->whereNull('deletedAt')->whereHas('parties', static fn ($p) => $p->where('contactId', $contactId)->where('isClient', true));
+        return static fn ($q) => $q->whereNull('deletedAt')->where(static function ($w) use ($contactId, $isClient) {
+            $w->whereHas('parties', static fn ($p) => $p->where('contactId', $contactId)->where('isClient', true));
+            if ($isClient) {
+                $w->orWhere(static fn ($o) => $o->whereHas('parties', static fn ($p) => $p->where('contactId', $contactId))
+                    ->whereDoesntHave('parties', static fn ($p) => $p->where('isClient', true)));
+            }
+        });
     }
 
     public function me(): array
@@ -70,21 +83,30 @@ class PortalService
         return ['contact' => $contact, 'office' => $tenant, 'user' => $user];
     }
 
-    public function matters(): array
+    /** @param array{limit?: int, cursor?: string} $q */
+    public function matters(array $q = []): array
     {
-        $rows = Matter::query()->where($this->clientMatter())
-            ->orderBy('status')->orderByRaw('"lastMovementAt" DESC NULLS LAST')->orderByDesc('createdAt')
-            ->get(['id', 'recordNumber', 'title', 'type', 'status', 'cnjNumber', 'actionType', 'courtDivision', 'courtForum', 'courtBranch', 'lastMovementAt', 'createdAt']);
+        $base = Matter::query()->where($this->clientMatter());
+        $limit = $q['limit'] ?? null;
+        $offset = $limit ? Pagination::decodeCursor($q['cursor'] ?? null) : 0;
+        $total = $limit ? (clone $base)->count() : null;
+        $query = (clone $base)->orderBy('status')->orderByRaw('"lastMovementAt" DESC NULLS LAST')->orderByDesc('createdAt')->orderBy('id');
+        if ($limit) {
+            $query->offset($offset)->limit($limit + 1);
+        }
+        $rows = $query->get(['id', 'recordNumber', 'title', 'type', 'status', 'cnjNumber', 'actionType', 'courtDivision', 'courtForum', 'courtBranch', 'lastMovementAt', 'createdAt']);
         $sharedBy = $rows->isNotEmpty()
             ? Movement::query()->whereIn('matterId', $rows->pluck('id')->all())->where('shareWithClient', true)->select('matterId', Database::raw('count(*) as n'))->groupBy('matterId')->pluck('n', 'matterId')
             : collect();
 
-        return $rows->map(static fn (Matter $r) => [
+        $items = $rows->map(static fn (Matter $r) => [
             ...$r->toArray(),
             'recordNumber' => Matters::formatMatterRecordNumber($r->recordNumber),
             'cnjFormatted' => $r->cnjNumber ? Validators::formatCnj($r->cnjNumber) : null,
             'sharedMovements' => (int) ($sharedBy[$r->id] ?? 0),
         ])->all();
+
+        return $limit ? Pagination::toPage($items, $offset, $limit, $total) : $items;
     }
 
     public function matter(string $id): array
@@ -197,8 +219,9 @@ class PortalService
     public function download(string $id): mixed
     {
         $contactId = $this->contactId();
+        $clientMatter = $this->clientMatter();
         $d = Document::query()->where('id', $id)->whereNull('deletedAt')->where('shareWithClient', true)
-            ->where(static fn ($q) => $q->where('contactId', $contactId)->orWhereHas('matter', static fn ($m) => $m->whereNull('deletedAt')->whereHas('parties', static fn ($p) => $p->where('contactId', $contactId)->where('isClient', true))))
+            ->where(static fn ($q) => $q->where('contactId', $contactId)->orWhereHas('matter', $clientMatter))
             ->first();
         if (! $d) {
             throw Errors::notFound('Documento não encontrado.');
