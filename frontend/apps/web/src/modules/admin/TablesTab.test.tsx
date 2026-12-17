@@ -34,25 +34,34 @@ it('separa Eventos, Prazos e Audiências e mostra o catálogo vazio sem criar it
   const post = vi.spyOn(api, 'post');
   open();
   await screen.findByText('Nenhum item cadastrado');
-  expect(screen.getAllByRole('link').map((tab) => tab.textContent)).toEqual([
+  // As subdivisões ficam no menu suspenso do título da aberta (SecondarySidebar, 17/12/2026), como links de rota.
+  const choose = async (label: string) => {
+    fireEvent.keyDown(screen.getByRole('button', { name: /^Tabelas de títulos/ }), { key: 'Enter' });
+    // O Radix nomeia o menu pelo botão que o abre (aria-labelledby).
+    const menu = await screen.findByRole('menu', { name: /^Tabelas de títulos/ });
+    return { menu, item: within(menu).getByRole('menuitem', { name: label }) };
+  };
+  const { menu } = await choose('Eventos');
+  expect(within(menu).getAllByRole('menuitem').map((tab) => tab.textContent)).toEqual([
     'Tarefas',
     'Eventos',
     'Prazos',
     'Audiências',
   ]);
-  fireEvent.click(screen.getByRole('link', { name: 'Tarefas' }));
+  expect(within(menu).getByRole('menuitem', { name: 'Eventos' }).getAttribute('aria-current')).toBe('page');
+  fireEvent.click(within(menu).getByRole('menuitem', { name: 'Tarefas' }));
   await waitFor(() =>
     expect(get).toHaveBeenCalledWith('/activity-title-items/TASK', undefined, {
       signal: expect.any(AbortSignal),
     }),
   );
-  fireEvent.click(screen.getByRole('link', { name: 'Prazos' }));
+  fireEvent.click((await choose('Prazos')).item);
   await waitFor(() =>
     expect(get).toHaveBeenCalledWith('/activity-title-items/DEADLINE', undefined, {
       signal: expect.any(AbortSignal),
     }),
   );
-  fireEvent.click(screen.getByRole('link', { name: 'Audiências' }));
+  fireEvent.click((await choose('Audiências')).item);
   await waitFor(() =>
     expect(get).toHaveBeenCalledWith('/activity-title-items/HEARING', undefined, {
       signal: expect.any(AbortSignal),

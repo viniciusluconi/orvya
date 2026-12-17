@@ -281,7 +281,8 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
   return (
     <Ctx.Provider value={value}>
       {children}
-      {feature.visible && started && node && (
+      {/* Na página do Assistente desenha mesmo desligado: o chat mostra o aviso e o caminho para as configurações. */}
+      {(feature.visible || onFullRoute) && started && node && (
         <>
           {createPortal(
             <Suspense fallback={null}>
@@ -298,7 +299,7 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
             </Suspense>,
             node,
           )}
-          {panelOpen && mode === 'floating' && <FloatingHost />}
+          {feature.visible && panelOpen && mode === 'floating' && <FloatingHost />}
         </>
       )}
     </Ctx.Provider>

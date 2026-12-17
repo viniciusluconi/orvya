@@ -72,7 +72,12 @@ it('abre nas funcionalidades, com o menu lateral, sem falar de chave nem de prov
   expect(await screen.findByText('Botão Assistente nos textos')).toBeTruthy();
   expect(screen.getByText('Assistente')).toBeTruthy();
   expect(screen.getByText(/O Assistente aprende com os documentos do escritório/)).toBeTruthy();
-  const nav = screen.getByRole('navigation', { name: 'Configurações do Assistente' });
+  // As seções ficam no menu suspenso do título da seção aberta (SecondarySidebar, 17/12/2026).
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Configurações do Assistente: Funcionalidades' }), {
+    key: 'Enter',
+  });
+  // O Radix nomeia o menu pelo botão que o abre (aria-labelledby).
+  const nav = await screen.findByRole('menu', { name: /^Configurações do Assistente/ });
   for (const label of ['Funcionalidades', 'Utilização', 'Uso e consumo', 'Assistente do escritório'])
     expect(nav.textContent).toContain(label);
   expect(screen.queryByText('Toda a equipe')).toBeNull();

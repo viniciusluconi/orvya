@@ -63,7 +63,7 @@ it('o acesso direto sem permissão administrativa não consulta o faturamento', 
   // As seções ficam num menu suspenso aberto pelo título da seção: sem permissão, abre em Contas e não lista Faturamento.
   const sections = await screen.findByRole('button', { name: 'Configurações do financeiro: Contas' });
   fireEvent.keyDown(sections, { key: 'Enter' });
-  const menu = await screen.findByRole('menu', { name: 'Configurações do financeiro' });
+  const menu = await screen.findByRole('menu');
   expect(within(menu).getByRole('menuitem', { name: /Contas/ })).toBeTruthy();
   expect(within(menu).queryByRole('menuitem', { name: /Faturamento/ })).toBeNull();
   expect(screen.queryByText('Próxima fatura')).toBeNull();

@@ -195,6 +195,13 @@ it('mostra quantos créditos gasta uma pergunta típica em cada rota', async () 
   // Padrão (Sonnet 5.5): 20 mil lidos do cache, 3 mil de entrada e 1.500 de saída = US$ 0,023 → 1,64 crédito.
   // Padrão, Publicações e Reserva no Sonnet; o Forte, no Opus 5.5, fica em 3,2.
   // Etiquetas na ordem das rotas: Padrão, Forte e Publicações (a Reserva mostra a chave de ligar no lugar).
-  const chips = await screen.findAllByTitle('Custo de uma pergunta típica');
-  expect(chips.map((c) => c.textContent)).toEqual(['~1,6 créditos', '~3,2 créditos', '~1,6 créditos']);
+  // A etiqueta fica ao lado do nome da rota, no topo do cartão dela.
+  await screen.findByText('Forte', { selector: 'p' });
+  const chip = (route: string) =>
+    screen.getByText(route, { selector: 'p' }).parentElement?.querySelector('span')?.textContent;
+  expect(['Padrão', 'Forte', 'Publicações'].map(chip)).toEqual([
+    '~1,6 créditos',
+    '~3,2 créditos',
+    '~1,6 créditos',
+  ]);
 });
