@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [2.11.0] — 17/12/2026
+
+- Visualizador de PDF e DOCX em tela cheia nos documentos, documentos do tribunal, Assistente, anexos e cobranças, com páginas, zoom, imprimir e baixar
+- Monitoramento: valor da causa lido no eproc do TJPR e gravado nos processos sem valor; partes do tribunal que faltam no processo incluídas com CPF/CNPJ
+- Valor da causa no histórico da ficha do processo
+- Relatório de processos em PDF pela data de distribuição, da mais antiga para a mais nova
+- Fonte Inter em todo o app
+
 ## [2.10.6] — 17/12/2026
 
 - Andamentos do processo: botão "Sincronizar com o tribunal" no lugar do "+", que antecipa a coleta de andamentos, documentos e partes com CPF/CNPJ
