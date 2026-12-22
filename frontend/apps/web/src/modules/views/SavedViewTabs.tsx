@@ -1,13 +1,33 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Icon, IconButton, RowMenu, useConfirm, useToast, type MenuItem } from '@orvya/ui';
+import { Icon, IconButton, RowMenu, useConfirm, useToast, type IconName, type MenuItem } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { savedViewsKey, VISIBILITY_LABEL, type SavedView, type ViewModule } from './api';
+import { savedViewsKey, VISIBILITY_LABEL, type SavedView, type ViewModule, type ViewVisibility } from './api';
 import { ColumnsMenu } from './ColumnsMenu';
 import { SavedViewModal } from './SavedViewModal';
 import { useListViews, type DefaultView } from './useListViews';
+
+/**
+ * Ícone de cada aba (22/12/2026; antes, o de tabela em todas): "Todos" leva o do assunto da lista, "Meus" a pessoa
+ * marcada e "Sem responsável" a pessoa com o x. Nas visões salvas, o ícone diz quem a vê: só a pessoa (os filtros
+ * dela), a equipe ou o escritório.
+ */
+const ALL_ICON: Record<ViewModule, IconName> = {
+  CONTACTS: 'address-book',
+  MATTERS: 'folder',
+  CONSULTATIONS: 'user-sound',
+  TASKS: 'tasks',
+  CHARGES: 'hand-holding-usd',
+};
+const VISIBILITY_ICON: Record<ViewVisibility, IconName> = {
+  PERSONAL: 'filter',
+  TEAM: 'users',
+  OFFICE: 'building',
+};
+const defaultIcon = (module: ViewModule, id: DefaultView['id']): IconName =>
+  id === 'mine' ? 'user-check' : id === 'unassigned' ? 'user-slash' : ALL_ICON[module];
 
 /**
  * Visões da lista em abas, como as do HubSpot (17/12/2026; de 16/12 a 17/12, numa lista suspensa): as padrão ("Todos os
@@ -110,8 +130,8 @@ export function SavedViewTabs({
       busy: 'Salvando visão…',
       done: 'Visão salva.',
     });
-  // Aba de cada visão, com o ícone de tabela e o traço escuro embaixo na aberta.
-  const tab = (id: string, label: ReactNode, onClick: () => void) => (
+  // Aba de cada visão, com o ícone dela e o traço embaixo na aberta.
+  const tab = (id: string, icon: ReactNode, label: ReactNode, onClick: () => void) => (
     <button
       key={id}
       type="button"
@@ -120,7 +140,7 @@ export function SavedViewTabs({
       className="orvya-tab"
       onClick={onClick}
     >
-      <Icon name="table" size="sm" aria-hidden />
+      {icon}
       {label}
     </button>
   );
@@ -178,21 +198,24 @@ export function SavedViewTabs({
   const tabRow = (
     <div className="orvya-tab-bar saved-view-tabs" data-saved-views="">
       <div role="tablist" aria-label="Visões da lista" className="saved-view-tabs-list">
-        {defaults.map((view) => tab(view.id, view.label, () => lv.open(view.id, view.params)))}
+        {defaults.map((view) =>
+          tab(view.id, <Icon name={defaultIcon(module, view.id)} size="sm" aria-hidden />, view.label, () =>
+            lv.open(view.id, view.params),
+          ),
+        )}
         {lv.views.map((view) =>
           tab(
             view.id,
-            <>
-              <span className="truncate">{view.name}</span>
-              {view.visibility !== 'PERSONAL' && (
-                <Icon
-                  name={view.visibility === 'TEAM' ? 'users' : 'building'}
-                  size="sm"
-                  className="text-muted-foreground"
-                  aria-label={view.visibility === 'TEAM' ? `Equipe ${view.teamName ?? ''}` : 'Escritório'}
-                />
-              )}
-            </>,
+            view.visibility === 'PERSONAL' ? (
+              <Icon name={VISIBILITY_ICON.PERSONAL} size="sm" aria-hidden />
+            ) : (
+              <Icon
+                name={VISIBILITY_ICON[view.visibility]}
+                size="sm"
+                aria-label={view.visibility === 'TEAM' ? `Equipe ${view.teamName ?? ''}` : 'Escritório'}
+              />
+            ),
+            <span className="truncate">{view.name}</span>,
             () => lv.open(view.id, view.config.params),
           ),
         )}
