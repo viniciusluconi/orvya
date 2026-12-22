@@ -31,7 +31,9 @@ export function createToken({ keyId, issuerId, privateKey, now = Date.now() }) {
 /** A chave .p8 pode estar em base64 (como no segredo do repositório) ou no próprio texto PEM. */
 export function readPrivateKey(value) {
   const text = value.trim();
-  return text.includes('-----BEGIN') ? text.replaceAll('\\n', '\n') : Buffer.from(text, 'base64').toString('utf8');
+  return text.includes('-----BEGIN')
+    ? text.replaceAll('\\n', '\n')
+    : Buffer.from(text, 'base64').toString('utf8');
 }
 
 /** Compara versões "1.2.3" número a número (partes ausentes valem zero). */
@@ -45,7 +47,8 @@ export function compareVersions(a, b) {
   return 0;
 }
 
-const maxVersion = (versions) => versions.reduce((max, v) => (compareVersions(v, max) > 0 ? v : max), '0.0.0');
+const maxVersion = (versions) =>
+  versions.reduce((max, v) => (compareVersions(v, max) > 0 ? v : max), '0.0.0');
 
 /**
  * Próximo envio: a versão pedida, se for maior que tudo o que já foi enviado ou publicado; senão, a maior já enviada
@@ -74,15 +77,18 @@ function client() {
     const response = await fetch(url, { headers: { Authorization: `Bearer ${createToken(credentials)}` } });
     if (!response.ok) {
       const body = await response.json().catch(() => null);
-      const reason = body?.errors?.map((e) => `${e.code}: ${e.detail ?? e.title}`).join('; ') ?? response.statusText;
-      throw new Error(`App Store Connect respondeu ${response.status} em ${new URL(url).pathname}: ${reason}`);
+      const reason =
+        body?.errors?.map((e) => `${e.code}: ${e.detail ?? e.title}`).join('; ') ?? response.statusText;
+      throw new Error(
+        `App Store Connect respondeu ${response.status} em ${new URL(url).pathname}: ${reason}`,
+      );
     }
     return response.json();
   };
   const all = async (path) => {
     const data = [];
     const included = [];
-    for (let next = path; next; ) {
+    for (let next = path; next;) {
       const page = await get(next);
       data.push(...page.data);
       included.push(...(page.included ?? []));
@@ -123,8 +129,12 @@ async function loadBuilds({ all }, appId) {
 }
 
 async function loadVersions({ all }, appId) {
-  const pre = await all(`/v1/preReleaseVersions?filter[app]=${appId}&limit=200&fields[preReleaseVersions]=version,platform`);
-  const store = await all(`/v1/apps/${appId}/appStoreVersions?limit=50&fields[appStoreVersions]=versionString,appStoreState,platform`);
+  const pre = await all(
+    `/v1/preReleaseVersions?filter[app]=${appId}&limit=200&fields[preReleaseVersions]=version,platform`,
+  );
+  const store = await all(
+    `/v1/apps/${appId}/appStoreVersions?limit=50&fields[appStoreVersions]=versionString,appStoreState,platform`,
+  );
   return {
     testflight: pre.data.filter((v) => v.attributes.platform === 'IOS').map((v) => v.attributes.version),
     store: store.data
@@ -135,7 +145,12 @@ async function loadVersions({ all }, appId) {
 
 const output = (values) => {
   if (!process.env.GITHUB_OUTPUT) return;
-  appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(values).map(([k, v]) => `${k}=${v}\n`).join(''));
+  appendFileSync(
+    process.env.GITHUB_OUTPUT,
+    Object.entries(values)
+      .map(([k, v]) => `${k}=${v}\n`)
+      .join(''),
+  );
 };
 
 async function situacao() {
@@ -143,17 +158,23 @@ async function situacao() {
   const app = await loadApp(api);
   const [builds, versions] = [await loadBuilds(api, app.id), await loadVersions(api, app.id)];
   console.log(`App: ${app.attributes.name} (${BUNDLE_ID})`);
-  console.log(`Versões na loja: ${versions.store.map((v) => `${v.version} [${v.state}]`).join(', ') || 'nenhuma'}`);
+  console.log(
+    `Versões na loja: ${versions.store.map((v) => `${v.version} [${v.state}]`).join(', ') || 'nenhuma'}`,
+  );
   console.log(`Versões no TestFlight: ${versions.testflight.join(', ') || 'nenhuma'}`);
   for (const b of builds.slice(0, 15))
-    console.log(`Build ${b.version} (${b.build}) · ${b.state}${b.expired ? ' · expirado' : ''} · ${b.uploadedAt}`);
+    console.log(
+      `Build ${b.version} (${b.build}) · ${b.state}${b.expired ? ' · expirado' : ''} · ${b.uploadedAt}`,
+    );
   const groups = await api.all(
     `/v1/betaGroups?filter[app]=${app.id}&limit=50&fields[betaGroups]=name,isInternalGroup,hasAccessToAllBuilds`,
   );
   for (const g of groups.data)
     console.log(
       `Grupo ${g.attributes.isInternalGroup ? 'interno' : 'externo'}: ${g.attributes.name}` +
-        (g.attributes.isInternalGroup ? ` · recebe todos os builds: ${g.attributes.hasAccessToAllBuilds ? 'sim' : 'não'}` : ''),
+        (g.attributes.isInternalGroup
+          ? ` · recebe todos os builds: ${g.attributes.hasAccessToAllBuilds ? 'sim' : 'não'}`
+          : ''),
     );
 }
 
@@ -163,11 +184,17 @@ async function proxima(wanted) {
   const builds = await loadBuilds(api, app.id);
   const versions = await loadVersions(api, app.id);
   const next = nextRelease({
-    versions: [...versions.testflight, ...versions.store.map((v) => v.version), ...builds.map((b) => b.version)],
+    versions: [
+      ...versions.testflight,
+      ...versions.store.map((v) => v.version),
+      ...builds.map((b) => b.version),
+    ],
     builds: builds.map((b) => b.build),
     wanted,
   });
-  console.log(`Maior versão já enviada: ${next.highestVersion}. Próximo envio: ${next.version} (${next.build}).`);
+  console.log(
+    `Maior versão já enviada: ${next.highestVersion}. Próximo envio: ${next.version} (${next.build}).`,
+  );
   output({ version: next.version, build: next.build });
 }
 
@@ -186,15 +213,20 @@ async function aguardar(version, build, { minutes = 45, interval = 30_000 } = {}
       output({ processed: 'true' });
       return;
     }
-    if (state === 'INVALID' || state === 'FAILED') throw new Error(`O build ${version} (${build}) foi recusado: ${state}.`);
+    if (state === 'INVALID' || state === 'FAILED')
+      throw new Error(`O build ${version} (${build}) foi recusado: ${state}.`);
     await sleep(interval);
   }
-  throw new Error(`O build ${version} (${build}) ainda não terminou de processar depois de ${minutes} minutos.`);
+  throw new Error(
+    `O build ${version} (${build}) ainda não terminou de processar depois de ${minutes} minutos.`,
+  );
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [command, ...args] = process.argv.slice(2);
-  const run = { situacao, proxima: () => proxima(args[0]), aguardar: () => aguardar(args[0], args[1]) }[command];
+  const run = { situacao, proxima: () => proxima(args[0]), aguardar: () => aguardar(args[0], args[1]) }[
+    command
+  ];
   if (!run) {
     console.error('Uso: situacao | proxima [versão] | aguardar <versão> <build>');
     process.exit(2);
