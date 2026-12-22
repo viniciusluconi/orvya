@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## [2.15.0] — 22/12/2026
+
+- Assistente com conversa em novo layout: etapas com tempo, sugestões de continuação e documentos e fontes abertos ao lado do chat
+- A resposta do Assistente continua mesmo com o chat fechado, e um trabalho interrompido é retomado do ponto em que parou
+- Saldo de créditos do Assistente no cabeçalho do app
+- Conversas do Assistente com menu no clique direito e fixação sempre à vista
+- Andamentos do processo com a coluna Evento antes da Data
+- Ícone próprio em cada aba de visão das listagens
+
 ## [2.14.0] — 22/12/2026
 
 - Andamentos do processo com a coluna Evento: o número do evento no tribunal (Projudi e eproc), também nos andamentos já gravados
