@@ -39,8 +39,11 @@ import {
 } from './api';
 import { SearchControls } from './SearchControls';
 
-/** Nome das fontes como aparecem para o escritório. */
-const SOURCE_LABEL: Record<string, string> = { JUSBR: 'JUS.BR', DJEN: 'DJEN (Comunica CNJ)' };
+/**
+ * Nome da fonte como aparece para o escritório: genérico, sem dizer por qual caminho o dado chegou (tribunal ou base
+ * nacional). Só as publicações do DJEN são nomeadas, porque o escritório as reconhece pelo diário.
+ */
+const sourceLabel = (source: string) => (source === 'DJEN' ? 'DJEN' : 'Poder Judiciário');
 
 const IMPORT_JOB_KEY = 'lawsuit-search.import';
 const OAB_RERUN_FAILED = 'OAB_RERUN_FAILED';
@@ -617,7 +620,7 @@ function SearchDetail({
                 <strong>{formatNameCase(result.title)}</strong>
                 {result.provenance && (
                   <div className="text-xs text-muted-foreground">
-                    Fonte: {SOURCE_LABEL[result.provenance.source] ?? result.provenance.source}
+                    Fonte: {sourceLabel(result.provenance.source)}
                     {result.provenance.system ? ` · ${result.provenance.system}` : ''}
                     {!result.provenance.complete && ' · dados parciais'}
                     {result.lastMovementAt

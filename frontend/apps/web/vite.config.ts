@@ -168,6 +168,23 @@ export default defineConfig({
       output: {
         // Mantém dependências compartilhadas fora de chunks de módulos opcionais (como gráficos).
         onlyExplicitManualChunks: true,
+        // Console Admin em assets/sa/: o nginx só entrega essa pasta a superadministradores (src/modules/superadmin/Area.tsx).
+        // Vai para lá o pedaço carregado só pelo Console (a entrada `Area.tsx`, que leva junto o que só ela usa, e a tela de
+        // índices, aberta só por ele) ou feito só de módulos dele. O esquema `search-api` do pacote compartilhado só é usado
+        // em execução pelo Console (o app importa só os tipos).
+        chunkFileNames(chunk: { moduleIds: string[] }) {
+          const admin = (id: string) =>
+            id.includes('/src/modules/superadmin/') ||
+            /\/src\/layouts\/(SuperAdmin|superAdminNav)/.test(id) ||
+            id.includes('/packages/shared/src/schemas/search-api.');
+          const own = chunk.moduleIds.filter((id) => !id.includes('/node_modules/'));
+          const entry = (file: string) => chunk.moduleIds.some((id) => id.endsWith(file));
+          const onlyAdmin =
+            entry('/src/modules/superadmin/Area.tsx') ||
+            entry('/src/modules/calculations/IndicesPage.tsx') ||
+            (own.length && own.every(admin));
+          return onlyAdmin ? 'assets/sa/[name]-[hash].js' : 'assets/[name]-[hash].js';
+        },
         manualChunks(id: string) {
           if (/\/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(id))
             return 'react';

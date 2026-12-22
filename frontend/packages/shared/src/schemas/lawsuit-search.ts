@@ -62,7 +62,7 @@ export const LAWSUIT_SEARCH_KIND: Record<LawsuitSearchKind, LawsuitSearchKindInf
   CNJ: {
     label: 'Pelo número CNJ',
     description:
-      'Identifica o tribunal pelo número e consulta automaticamente as fontes disponíveis: Diário de Justiça Eletrônico Nacional, sistema do tribunal e JUS.BR.',
+      'Identifica o tribunal pelo número e consulta automaticamente as fontes disponíveis.',
     mode: 'CNJ',
     modes: ['CNJ'],
     group: 'INDIVIDUAL',
@@ -80,7 +80,7 @@ export const LAWSUIT_SEARCH_KIND: Record<LawsuitSearchKind, LawsuitSearchKindInf
   SOURCE: {
     label: 'Por tribunal ou fonte',
     description:
-      'Consulta somente a fonte escolhida: o sistema de um tribunal em uma instância, o JUS.BR ou o STF. Se a fonte não responder, a busca não usa alternativas.',
+      'Consulta somente a fonte escolhida no tribunal e na instância indicados. Se a fonte não responder, a busca não usa alternativas.',
     mode: 'MODALITY',
     modes: ['MODALITY', 'COURT_SELECTION'],
     group: 'INDIVIDUAL',

@@ -12,7 +12,6 @@ import {
   type FilterGroup,
   COLUMN_WIDTH,
 } from '@orvya/ui';
-import { ExternalLink } from '@orvya/ui/icons';
 import { useQueryFilters } from '../ui';
 import {
   BASE,
@@ -157,12 +156,6 @@ export default function BoardPage() {
             meta={`Atualizado em ${when(d.at)}`}
             action={
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="outline" size="sm" asChild>
-                  <a href="https://status.orvya.net/" target="_blank" rel="noreferrer">
-                    Página pública
-                    <ExternalLink aria-hidden />
-                  </a>
-                </Button>
                 <PeriodSelect value={period} onChange={(value) => f.set({ period: value })} />
               </div>
             }

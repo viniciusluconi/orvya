@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\SearchApi\CourtStatusController;
 use App\Modules\SearchApi\SearchApiController as C;
 use App\Modules\SearchApi\SearchCatalogController;
 use App\Modules\SearchApi\StatusController;
@@ -10,7 +11,8 @@ Route::get('superadmin/api-buscas', [C::class, 'overview']);
 Route::get('superadmin/api-buscas/board', [C::class, 'board']);
 Route::get('superadmin/api-buscas/egress', [C::class, 'egress']);
 Route::get('public/status', [StatusController::class, 'status']);
-Route::get('public/coverage', [StatusController::class, 'coverage']);
+Route::get('court-status', [CourtStatusController::class, 'status']);
+Route::get('court-status/coverage', [CourtStatusController::class, 'coverage']);
 Route::get('superadmin/api-buscas/jobs/{id}', [C::class, 'jobStatus']);
 Route::get('superadmin/api-buscas/coverage', [C::class, 'coverage']);
 Route::get('superadmin/api-buscas/credentials', [C::class, 'credentials']);

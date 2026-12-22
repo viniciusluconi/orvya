@@ -8,7 +8,6 @@ import { hasPlatformArea, platformAreasAnyForPage, platformAreasForPage, platfor
 import { AuthProvider, sessionExpired, useMe, useSignOut } from '@/lib/auth';
 import { AccessCard, AccessHeading, AccessPage } from '@/pages/access/AccessFrame';
 import { AppShell } from '@/layouts/AppShell';
-import { SuperAdminShell } from '@/layouts/SuperAdminShell';
 import { PortalShell } from '@/layouts/PortalShell';
 import { siteOnThisHost, siteUrl } from '@/lib/siteLinks';
 import { QuickAddProvider } from './quickAdd';
@@ -34,7 +33,6 @@ import { routes as plan } from '@/modules/plan/routes';
 import { routes as search } from '@/modules/search/routes';
 import { routes as integrations } from '@/modules/integrations/routes';
 import { returnRoute as odsignReturn, routes as odsign } from '@/modules/odsign/routes';
-import { routes as superadmin } from '@/modules/superadmin/routes';
 import { routes as portal } from '@/modules/portal/routes';
 
 import { routes as calculations } from '@/modules/calculations/routes';
@@ -47,6 +45,8 @@ const InstallPage = lazy(() => import('@/pages/access/InstallPage'));
 const WelcomePage = lazy(() => import('@/pages/access/WelcomePage'));
 const AccessPreviewPage = lazy(() => import('@/pages/access/AccessPreviewPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
+// Console Admin fora do pacote principal (arquivos em assets/sa/, entregues só a superadministradores).
+const SuperadminArea = lazy(() => import('@/modules/superadmin/Area'));
 const StyleguidePage = lazy(() => import('@/pages/StyleguidePage'));
 const Pw = {
   Forgot: lazy(() => import('@/pages/access/PasswordPages').then((m) => ({ default: m.ForgotPasswordPage }))),
@@ -183,7 +183,11 @@ function RequirePlatform() {
       return <Navigate to={platformHome(me.user)} replace />;
     return <NotFoundPage />;
   }
-  return <SuperAdminShell />;
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <SuperadminArea />
+    </Suspense>
+  );
 }
 
 function PlanModule({ name }: { name: string }) {
@@ -273,8 +277,8 @@ export const router = createBrowserRouter([
           { path: '/invite/:token', element: <Pw.Invite /> },
           { path: '/signup', element: <Pw.Signup /> },
           { path: '/install', element: <InstallPage /> },
-          // A página pública de status mudou para a hospedagem do site (status.orvya.net, 03/12/2026).
-          { path: '/status', element: <ExternalRedirect to="https://status.orvya.net/" /> },
+          // Não há mais página pública de status (18/12/2026): o endereço antigo leva ao site.
+          { path: '/status', element: <ExternalRedirect to="https://orvya.net/" /> },
           { path: '*', element: <OutsideApp /> },
         ],
       },
@@ -304,7 +308,7 @@ export const router = createBrowserRouter([
           // Prévia das telas do cadastro e da configuração inicial, aberta no iframe do Super Admin.
           { path: '/previa-do-cadastro', element: <AccessPreviewPage /> },
           { path: '/app', element: <RequireTenant />, children: appRoutes },
-          { path: '/superadmin', element: <RequirePlatform />, children: superadmin },
+          { path: '/superadmin/*', element: <RequirePlatform /> },
           { path: '/portal', element: <PortalShell />, children: portal },
         ],
       },

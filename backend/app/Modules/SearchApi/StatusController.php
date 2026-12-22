@@ -6,10 +6,9 @@ use App\Core\Http\Attributes\PublicRoute;
 use App\Core\Http\Controller;
 
 /**
- * Dados públicos das consultas judiciais, lidos pelas páginas estáticas da Hostinger
- * (status.orvya.net e "Cobertura dos tribunais" em orvya.net): só o estado de cada tribunal e a
- * cobertura, sem contagens nem mensagens internas. Leitura aberta a qualquer origem (CORS `*`,
- * sem cookies) e guardada em cache.
+ * Estado geral das consultas judiciais para a tela de acesso do app: só se todos os tribunais têm por onde ser
+ * consultados, sem nomes de tribunais, sistemas ou fontes (18/12/2026: sem página pública de status nem lista de
+ * cobertura). O detalhe fica em CourtStatusController, com login. Guardado em cache por 60 s.
  */
 #[PublicRoute]
 class StatusController extends Controller
@@ -18,19 +17,7 @@ class StatusController extends Controller
 
     public function status()
     {
-        return $this->publicJson($this->service->publicStatus(), 60);
-    }
-
-    public function coverage()
-    {
-        return $this->publicJson($this->service->publicCoverage(), 600);
-    }
-
-    private function publicJson(mixed $body, int $maxAge)
-    {
-        return response()->json($body)
-            ->header('Cache-Control', "public, max-age={$maxAge}")
-            ->header('Access-Control-Allow-Origin', '*')
-            ->header('Vary', 'Origin');
+        return response()->json($this->service->publicOverall())
+            ->header('Cache-Control', 'public, max-age=60');
     }
 }

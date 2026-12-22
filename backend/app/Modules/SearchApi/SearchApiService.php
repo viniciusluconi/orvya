@@ -119,6 +119,77 @@ class SearchApiService
         return Cache::remember('searchApi:publicCoverage', 600, fn () => $this->call('publicCoverage', [], true));
     }
 
+    /**
+     * Estado geral para a API pública, sem nomes de tribunais nem fontes: `DOWN` só quando algum tribunal ficou sem
+     * nenhum caminho de consulta. Um tribunal fora do ar na consulta direta continua coberto pela reserva da base
+     * nacional enquanto ela responde (algum tribunal lido só por ela não está fora). Instabilidade não tira a
+     * cobertura. Sem a lista das fontes, vale o estado geral.
+     *
+     * @return array{at: mixed, overall: string}
+     */
+    public function publicOverall(): array
+    {
+        $status = self::asArray($this->publicStatus());
+        $at = $status['at'] ?? null;
+        if (($status['overall'] ?? null) !== 'DOWN') {
+            return ['at' => $at, 'overall' => 'OPERATIONAL'];
+        }
+        try {
+            $coverage = self::asArray($this->publicCoverage());
+        } catch (\Throwable) {
+            return ['at' => $at, 'overall' => 'DOWN'];
+        }
+        $source = [];
+        foreach ($coverage['groups'] ?? [] as $group) {
+            foreach ($group['courts'] ?? [] as $court) {
+                $source[$court['acronym'] ?? ''] = $court['source'] ?? null;
+            }
+        }
+        $items = [];
+        foreach ($status['groups'] ?? [] as $group) {
+            foreach ($group['items'] ?? [] as $item) {
+                $items[] = $item;
+            }
+        }
+        if (! $source || ! $items) {
+            return ['at' => $at, 'overall' => 'DOWN'];
+        }
+        $nationalUp = false;
+        foreach ($items as $item) {
+            if (($source[$item['name'] ?? ''] ?? null) === 'JUSBR' && ($item['state'] ?? null) !== 'DOWN') {
+                $nationalUp = true;
+            }
+        }
+        foreach ($items as $item) {
+            if (($item['state'] ?? null) === 'DOWN' && (! $nationalUp || ($source[$item['name'] ?? ''] ?? null) === 'JUSBR')) {
+                return ['at' => $at, 'overall' => 'DOWN'];
+            }
+        }
+
+        return ['at' => $at, 'overall' => 'OPERATIONAL'];
+    }
+
+    private static function asArray(mixed $value): array
+    {
+        return is_array($value) ? $value : json_decode(json_encode($value), true) ?? [];
+    }
+
+    /** Cobertura para quem está logado (IA de suporte): tribunais e sistemas, sem dizer por qual caminho cada um é lido. */
+    public function courtCoverage(): array
+    {
+        $coverage = self::asArray($this->publicCoverage());
+        foreach ($coverage['groups'] ?? [] as $g => $group) {
+            foreach ($group['courts'] ?? [] as $c => $court) {
+                unset($coverage['groups'][$g]['courts'][$c]['source']);
+            }
+        }
+        if (isset($coverage['summary'])) {
+            $coverage['summary'] = ['courts' => $coverage['summary']['courts'] ?? null];
+        }
+
+        return $coverage;
+    }
+
     public function detail(string $slug, string $period): mixed
     {
         return $this->call('detail', [$slug, $period]);
