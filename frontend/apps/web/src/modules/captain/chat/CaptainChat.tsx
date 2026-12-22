@@ -46,6 +46,7 @@ import type { PageContext } from '../assistant/pageContext';
 import { Glyph, GradientMark, type BreezeGlyphName } from '../assistant/glyphs';
 import { setPillHidden, usePillHidden } from '../assistant/pillPrefs';
 import { NavResizer, readNavWidth } from './NavResizer';
+import { ConversationItem, PinnedMark, TitleTip } from './ConversationRow';
 import {
   CHAT_KEYS,
   MENTION_META,
@@ -1392,7 +1393,7 @@ function FullNav({
           <p className="m-0 px-2 pt-4 pb-1 text-xs text-muted-foreground">Recentes</p>
           <ul className="m-0 flex list-none flex-col gap-px p-0">
             {list.map((chat) => (
-              <li key={chat.id} className="captain-breeze-recent-row group/chat relative">
+              <ConversationItem key={chat.id} className="captain-breeze-recent-row group/chat relative">
                 {renaming?.at === 'list' && renaming.id === chat.id ? (
                   <RenameInput
                     initial={chat.title}
@@ -1401,23 +1402,21 @@ function FullNav({
                   />
                 ) : (
                   <>
-                    <button
-                      type="button"
-                      title={chat.title}
-                      aria-current={chat.id === chatId && pane === 'chat' ? 'page' : undefined}
-                      onClick={() => onOpen(chat.id)}
-                      className="captain-breeze-recent"
-                    >
-                      <span className="min-w-0 flex-1 truncate">{chat.title}</span>
-                      {chat.pinned && (
-                        <Icon
-                          name="pin"
-                          size="xs"
-                          aria-label="Fixada"
-                          className="shrink-0 text-muted-foreground transition-opacity group-hover/chat:opacity-0"
-                        />
+                    <TitleTip title={chat.title}>
+                      {(titleRef) => (
+                        <button
+                          type="button"
+                          aria-current={chat.id === chatId && pane === 'chat' ? 'page' : undefined}
+                          onClick={() => onOpen(chat.id)}
+                          className="captain-breeze-recent"
+                        >
+                          <span ref={titleRef} className="min-w-0 flex-1 truncate">
+                            {chat.title}
+                          </span>
+                          {chat.pinned && <PinnedMark />}
+                        </button>
                       )}
-                    </button>
+                    </TitleTip>
                     <span className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/chat:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
                       <Dropdown
                         align="end"
@@ -1427,6 +1426,7 @@ function FullNav({
                             size="icon-xs"
                             variant="ghost"
                             label={`Opções da conversa ${chat.title}`}
+                            title="Opções da conversa"
                             className={TOOL}
                           >
                             <Icon name="ellipsis-h" size="sm" aria-hidden />
@@ -1437,7 +1437,7 @@ function FullNav({
                     </span>
                   </>
                 )}
-              </li>
+              </ConversationItem>
             ))}
           </ul>
         </>
@@ -1582,7 +1582,7 @@ function HistoryView({
             <h3 className="m-0 px-3 pb-1.5 text-sm font-normal text-muted-foreground">{group.label}</h3>
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
               {group.chats.map((chat) => (
-                <li key={chat.id} className="group/chat relative">
+                <ConversationItem key={chat.id} className="group/chat relative">
                   {renaming?.at === 'list' && renaming.id === chat.id ? (
                     <RenameInput
                       initial={chat.title}
@@ -1591,24 +1591,23 @@ function HistoryView({
                     />
                   ) : (
                     <>
-                      <button
-                        type="button"
-                        onClick={() => onOpen(chat.id)}
-                        className={cn(
-                          'flex w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent py-2 pr-9 pl-3 text-left text-sm text-foreground transition-colors hover:bg-action-hover',
-                          chat.id === chatId && 'bg-accent font-medium text-accent-foreground',
+                      <TitleTip title={chat.title}>
+                        {(titleRef) => (
+                          <button
+                            type="button"
+                            onClick={() => onOpen(chat.id)}
+                            className={cn(
+                              'flex w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent py-2 pr-9 pl-3 text-left text-sm text-foreground transition-colors hover:bg-action-hover',
+                              chat.id === chatId && 'bg-accent font-medium text-accent-foreground',
+                            )}
+                          >
+                            <span ref={titleRef} className="min-w-0 flex-1 truncate">
+                              {chat.title}
+                            </span>
+                            {chat.pinned && <PinnedMark />}
+                          </button>
                         )}
-                      >
-                        <span className="min-w-0 flex-1 truncate">{chat.title}</span>
-                        {chat.pinned && (
-                          <Icon
-                            name="pin"
-                            size="xs"
-                            aria-label="Fixada"
-                            className="shrink-0 text-muted-foreground transition-opacity group-hover/chat:opacity-0"
-                          />
-                        )}
-                      </button>
+                      </TitleTip>
                       <span className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/chat:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 max-md:opacity-100">
                         <Dropdown
                           align="end"
@@ -1618,6 +1617,7 @@ function HistoryView({
                               size="icon-xs"
                               variant="ghost"
                               label={`Opções da conversa ${chat.title}`}
+                              title="Opções da conversa"
                             >
                               <Icon name="ellipsis-h" size="sm" aria-hidden />
                             </IconButton>
@@ -1627,7 +1627,7 @@ function HistoryView({
                       </span>
                     </>
                   )}
-                </li>
+                </ConversationItem>
               ))}
             </ul>
           </section>

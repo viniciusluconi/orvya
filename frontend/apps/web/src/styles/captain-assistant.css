@@ -565,7 +565,7 @@ div.captain-breeze-scope {
   color: var(--muted-foreground);
 }
 .captain-breeze-recent {
-  padding-right: 32px;
+  padding-right: 36px;
   color: color-mix(in srgb, var(--foreground) 85%, transparent);
 }
 .captain-breeze-nav-item:hover,
