@@ -72,8 +72,8 @@ workflows:
         submit_to_testflight: false
         submit_to_app_store: false
 
-  # Só quando o app passa a usar um recurso novo da Apple: liga o recurso no identificador do app. O perfil da App Store é
-  # refeito sozinho no envio seguinte. Rodar de novo não muda nada.
+  # Só quando o app passa a usar um recurso novo da Apple: liga o recurso no identificador do app, se ainda não estiver, e
+  # mostra o que os perfis da App Store permitem. Rodar de novo não muda nada.
   ios-recursos-da-apple:
     name: iOS – Recursos do app na Apple
     instance_type: mac_mini_m2
@@ -81,6 +81,8 @@ workflows:
     integrations:
       app_store_connect: Orvya ASC
     environment:
+      groups:
+        - orvya_ios
       vars:
         BUNDLE_ID: net.orvya.ios
     scripts:
@@ -89,11 +91,20 @@ workflows:
           set -euo pipefail
           id=$(app-store-connect bundle-ids list --bundle-id-identifier "$BUNDLE_ID" --strict-match-identifier --platform IOS --json 2> /dev/null \
             | python3 -c 'import json, sys; print(json.load(sys.stdin)[0]["id"])')
-          echo '== Antes'
-          app-store-connect bundle-ids capabilities "$id"
-          app-store-connect bundle-ids enable-capabilities "$id" --capability 'Sign In with Apple'
-          echo '== Depois'
-          app-store-connect bundle-ids capabilities "$id"
+          if app-store-connect bundle-ids capabilities "$id" --json 2> /dev/null | grep -q APPLE_ID_AUTH; then
+            echo 'Entrar com a Apple já está ligado no identificador.'
+          else
+            app-store-connect bundle-ids enable-capabilities "$id" --capability 'Sign In with Apple'
+          fi
+      - name: Perfis da App Store
+        script: |
+          set -euo pipefail
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE 2> /dev/null
+          find "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" -name '*.mobileprovision' | while IFS= read -r file; do
+            security cms -D -i "$file" > /tmp/perfil.plist
+            /usr/libexec/PlistBuddy -c 'Print Name' -c 'Print ExpirationDate' /tmp/perfil.plist
+            plutil -extract Entitlements xml1 -o - /tmp/perfil.plist | sed -n 's/.*<key>\(.*\)<.*/   \1/p'
+          done
 
   # App no simulador, com o servidor de mentira e dados fictícios: percorre os roteiros e guarda as capturas.
   ios-simulador:

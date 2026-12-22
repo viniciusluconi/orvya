@@ -14,6 +14,8 @@ mkdir -p "$output"
 
 node "$here/servidor.mjs" > "$output/servidor.log" 2>&1 &
 server=$!
+# O teclado do iPhone precisa aparecer nas capturas dos formulários.
+defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
 id=$(xcrun simctl create "Orvya $model" "$model")
 clean() {
   kill "$server" 2> /dev/null || true
@@ -29,9 +31,11 @@ xcrun simctl spawn "$id" defaults write -g AppleLocale -string pt_BR
 xcrun simctl shutdown "$id"
 xcrun simctl boot "$id"
 xcrun simctl bootstatus "$id" -b > /dev/null
+open -a Simulator --args -CurrentDeviceUDID "$id" || true
 xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
 xcrun simctl install "$id" "$app"
 
-export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
+export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true MAESTRO_DISABLE_UPDATE_CHECK=true
+export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 maestro --device "$id" test --format junit --output "$output/resultado.xml" --test-output-dir "$output" \
   --debug-output "$output/detalhes" "$here/roteiros"

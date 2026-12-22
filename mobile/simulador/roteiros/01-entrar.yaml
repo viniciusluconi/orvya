@@ -18,6 +18,14 @@ name: Entrada
 - takeScreenshot: 02-entrada-preenchida
 - tapOn:
     id: entrar
+# O iPhone oferece guardar a senha no app Senhas.
+- extendedWaitUntil:
+    visible: Agora Não
+    timeout: 20000
+    optional: true
+- tapOn:
+    text: Agora Não
+    optional: true
 - extendedWaitUntil:
     visible: Mais
     timeout: 30000

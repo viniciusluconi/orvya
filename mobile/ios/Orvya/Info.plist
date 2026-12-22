@@ -61,7 +61,7 @@
       <true/>
     </dict>
     <key>NSCameraUsageDescription</key>
-    <string>O Orvya usa a câmera para fotografar documentos e anexá-los a processos e atividades.</string>
+    <string>O Orvya usa a câmera para fotografar documentos dos processos e das atividades e a foto do seu perfil.</string>
     <key>NSFaceIDUsageDescription</key>
     <string>O Orvya usa o Face ID para proteger o acesso aos dados do escritório.</string>
     <key>NSPhotoLibraryUsageDescription</key>

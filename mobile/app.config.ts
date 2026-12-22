@@ -21,7 +21,8 @@ const ALL_ORIENTATIONS = [
 const FACE_ID = 'O Orvya usa o Face ID para proteger o acesso aos dados do escritório.';
 const PHOTOS =
   'O Orvya usa suas fotos para anexar imagens a processos e atividades e para a foto do seu perfil.';
-const CAMERA = 'O Orvya usa a câmera para fotografar documentos e anexá-los a processos e atividades.';
+const CAMERA =
+  'O Orvya usa a câmera para fotografar documentos dos processos e das atividades e a foto do seu perfil.';
 
 const config: ExpoConfig = {
   name: 'Orvya',
