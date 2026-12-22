@@ -3,6 +3,7 @@
 namespace App\Modules\Matters;
 
 use App\Core\Errors\Errors;
+use App\Core\Http\Attributes\AllowReadOnly;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
@@ -55,6 +56,8 @@ class MattersController extends Controller
         return $result['data'];
     }
 
+    /** Leitura por POST (os filtros vão no corpo): vale também com o escritório em modo somente leitura. */
+    #[AllowReadOnly]
     #[HttpCode(200)]
     public function search()
     {

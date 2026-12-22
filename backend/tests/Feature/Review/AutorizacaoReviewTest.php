@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Context\RequestCtx;
 use App\Core\Database\Db;
 use App\Models\Contact;
+use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Tenant;
 use Illuminate\Database\QueryException;
@@ -59,6 +60,24 @@ class AutorizacaoReviewTest extends TestCase
         $member->get('/contacts')->assertStatus(403)->assertJsonPath('error.code', 'TENANT_BLOCKED');
         $member->post('/contacts', ['kind' => 'PERSON', 'name' => 'REV-aut ro'])->assertStatus(403)->assertJsonPath('error.code', 'TENANT_READ_ONLY');
         $member->get('/me/profile')->assertOk();
+    }
+
+    /** A lista de processos é uma leitura por POST: não pode cair no bloqueio de escrita. */
+    #[DataProvider('readOnlyStates')]
+    public function test_escritorio_somente_leitura_lista_processos_e_nao_grava(array $changes): void
+    {
+        [$admin, $member, $tenant] = $this->office($changes);
+        $matter = Matter::admin()->create(['tenantId' => $tenant->id, 'title' => 'Processo '.self::uid(), 'type' => 'CASE', 'status' => 'ACTIVE', 'visibility' => 'PUBLIC', 'createdById' => $admin->userId, 'responsibleId' => $admin->userId]);
+
+        $admin->post('/matters/search', ['q' => $matter->title])->assertOk()->assertJsonPath('total', 1)->assertJsonPath('items.0.id', $matter->id);
+        $writes = [['post', '/matters'], ['put', "/matters/{$matter->id}"], ['patch', "/matters/{$matter->id}/important"], ['post', "/matters/{$matter->id}/close"], ['del', "/matters/{$matter->id}"], ['post', '/matters/bulk']];
+        foreach ($writes as [$method, $path]) {
+            $admin->{$method}($path)->assertStatus(403)->assertJsonPath('error.code', 'TENANT_READ_ONLY');
+        }
+        $this->assertSame($matter->getAttributes(), $matter->fresh()->getAttributes());
+
+        // Quem não administra continua sem acesso, como nas leituras por GET.
+        $member->post('/matters/search')->assertStatus(403)->assertJsonPath('error.code', 'TENANT_BLOCKED');
     }
 
     public function test_trial_em_dia_permite_escrita(): void
