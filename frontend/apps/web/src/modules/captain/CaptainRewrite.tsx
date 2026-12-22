@@ -1,9 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button, Dropdown, Modal, Textarea, useToast } from '@orvya/ui';
 import { CaptainMark } from '@/modules/captain/icons';
 import { Shimmer } from '@/components/ai-elements/shimmer';
 import { api, errorMessage } from '@/lib/api';
-import { useCaptainFeature } from './api';
+import { STATUS_KEY, useCaptainFeature } from './api';
 
 export type RewriteOperation =
   'fix' | 'improve' | 'formal' | 'simple' | 'shorter' | 'friendly' | 'translate_en' | 'translate_es';
@@ -58,6 +59,7 @@ export function CaptainRewriteButton({
 }) {
   const feature = useCaptainFeature('editor');
   const toast = useToast();
+  const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{ op: RewriteOperation; text: string } | null>(null);
   if (!feature.visible) return null;
@@ -72,6 +74,7 @@ export function CaptainRewriteButton({
       toast.error(errorMessage(e));
     } finally {
       setBusy(false);
+      void qc.invalidateQueries({ queryKey: STATUS_KEY });
     }
   };
   const label = OPERATIONS.find((o) => o.key === preview?.op)?.label ?? 'Assistente';

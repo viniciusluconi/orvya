@@ -7,6 +7,7 @@ import { CaptainMark } from '@/modules/captain/icons';
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime, money } from '@/lib/format';
 import {
+  STATUS_KEY,
   useCaptainFeature,
   type CaptainFeature,
   type CaptainTaskResponse,
@@ -94,6 +95,8 @@ function useCaptainTask<T>(
       setError(errorMessage(e));
     } finally {
       setBusy(false);
+      // O saldo de créditos do cabeçalho principal muda a cada análise.
+      void qc.invalidateQueries({ queryKey: STATUS_KEY });
     }
   };
   return { feature: f, data: cached.data ?? null, loading: cached.isLoading, busy, error, run };
@@ -314,6 +317,7 @@ export function ContactCaptainCard({ contactId }: { contactId: string }) {
   const run = useMutation({
     mutationFn: () => api.post<ContactInsights>(`/captain/tasks/contacts/${contactId}`, {}),
     onSuccess: (data) => qc.setQueryData(key, data),
+    onSettled: () => void qc.invalidateQueries({ queryKey: STATUS_KEY }),
   });
   if (!f.visible) return null;
   const data = stored.data;

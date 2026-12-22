@@ -7,6 +7,7 @@ import {
 } from '@/modules/captain/assistant/CaptainAssistant';
 import { setPillHidden, usePillHidden } from '@/modules/captain/assistant/pillPrefs';
 import { CaptainHomePill } from '@/modules/captain/assistant/CaptainHomePill';
+import { CaptainCreditsBadge } from '@/modules/captain/CaptainCreditsBadge';
 import { AddActionButton } from '@/components/AddButton';
 import { sessionContext } from '@/lib/sessionContext';
 import { siteUrl } from '@/lib/siteLinks';
@@ -475,13 +476,20 @@ function Header() {
           {isMobile ? <LogoSymbol size={28} /> : <Logo width={COMPACT_HEADER_LOGO_WIDTH} />}
         </NavLink>
       </div>
-      {/* A pesquisa e, ao lado dela, o teste grátis (a partir de 1280 px; abaixo disso ele volta ao card do menu). */}
+      {/* A pesquisa e, ao lado dela, os créditos do Assistente e o teste grátis (a partir de 1280 px; abaixo disso ele volta ao card do menu). */}
       <div className="hidden min-w-0 flex-1 items-center justify-start gap-4 md:flex">
         <HeaderSearch key={me.tenant?.id} className="relative" />
+        <div className="-ml-2 flex shrink-0 items-center">
+          <CaptainCreditsBadge />
+        </div>
         <TrialHeaderNotice className="max-xl:hidden" />
       </div>
       {/* Dias do teste grátis e o Contratar (ou a assinatura que pede ação) ficam no card do fim do menu (OfficeNotices), com o lembrete da OAB por cima. */}
       <div className="ml-auto flex shrink-0 items-center gap-x-0">
+        {/* No celular a pesquisa é só um botão: os créditos ficam antes dele. */}
+        <div className="flex md:hidden">
+          <CaptainCreditsBadge />
+        </div>
         <IconButton
           label="Pesquisar no escritório"
           className="md:hidden"

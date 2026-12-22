@@ -120,11 +120,12 @@ export interface PublicationTriageItem {
 export const STATUS_KEY = ['captain', 'status'] as const;
 
 /** Situação do Assistente para quem está no app (botões e o chat do Assistente). */
-export function useCaptainStatus(enabled = true) {
+export function useCaptainStatus(enabled = true, refetchInterval: number | false = false) {
   return useQuery({
     queryKey: STATUS_KEY,
     queryFn: ({ signal }) => api.get<CaptainStatus>('/captain/status', undefined, { signal }),
     staleTime: 60_000,
+    refetchInterval,
     retry: false,
     enabled,
   });
