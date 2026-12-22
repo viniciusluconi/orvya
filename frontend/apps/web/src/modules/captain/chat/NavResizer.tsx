@@ -2,11 +2,11 @@ import { useRef } from 'react';
 
 /**
  * Largura do menu da tela cheia do Assistente, ajustável arrastando a linha da direita (17/12/2026, pedido do dono): entre
- * 220 e 440 px, 280 px de partida (a do Breeze). Fica no navegador; duplo clique na linha volta ao padrão.
+ * 220 e 440 px, 260 px de partida (a do Jus IA, 22/12/2026; antes, 280). Fica no navegador; duplo clique na linha volta ao padrão.
  */
 export const NAV_MIN = 220;
 export const NAV_MAX = 440;
-export const NAV_DEFAULT = 280;
+export const NAV_DEFAULT = 260;
 
 const KEY = 'orvya.captain.nav.width';
 

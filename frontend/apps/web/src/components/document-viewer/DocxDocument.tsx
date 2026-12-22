@@ -133,11 +133,14 @@ function paginate(body: HTMLElement) {
 export function DocxDocument({
   blob,
   label,
+  fit = false,
   onFailed,
   onEscape,
 }: {
   blob: Blob;
   label: string;
+  /** Encolhe as páginas para caberem na largura (painel ao lado do chat do Assistente); 100% passa a ser essa largura. */
+  fit?: boolean;
   onFailed: () => void;
   onEscape: () => void;
 }) {
@@ -145,6 +148,7 @@ export function DocxDocument({
   const frame = useRef<HTMLIFrameElement>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [zoom, setZoom] = useState(1);
+  const [base, setBase] = useState(1);
   const handlers = useRef({ onFailed, onEscape });
   handlers.current = { onFailed, onEscape };
 
@@ -209,8 +213,22 @@ export function DocxDocument({
   // Zoom pelo `zoom` do CSS no corpo do quadro: as páginas do Word não têm desenho próprio para redesenhar.
   useEffect(() => {
     const body = frame.current?.contentDocument?.body;
-    if (body && state === 'ready') body.style.setProperty('zoom', String(zoom));
-  }, [zoom, state]);
+    if (body && state === 'ready') body.style.setProperty('zoom', String(zoom * base));
+  }, [zoom, base, state]);
+
+  // Largura natural da página (sem o zoom) contra a do quadro, acompanhando o redimensionar do painel.
+  useEffect(() => {
+    const el = frame.current;
+    if (!fit || state !== 'ready' || !el || typeof ResizeObserver === 'undefined') return;
+    const page = el.contentDocument?.querySelector<HTMLElement>('section.docx');
+    const natural = page?.offsetWidth ?? 0;
+    if (!natural) return;
+    const measure = () => setBase(Math.min(1, Math.max(0.3, (el.clientWidth - 48) / natural)));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [fit, state]);
 
   return (
     <div ref={root} className="relative size-full">

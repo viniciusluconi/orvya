@@ -11,20 +11,16 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { Icon, useToast } from '@orvya/ui';
+import { Dropdown, Icon, useToast, type MenuItem } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
-import { DropdownMenuSeparator } from '@orvya/ui/shadcn/dropdown-menu';
 import { cn } from '@orvya/ui/lib/utils';
 import {
   PromptInput,
-  PromptInputActionAddAttachments,
-  PromptInputActionMenu,
-  PromptInputActionMenuContent,
-  PromptInputActionMenuItem,
-  PromptInputActionMenuTrigger,
   PromptInputAttachment,
   PromptInputAttachments,
   PromptInputBody,
+  PromptInputButton,
+  usePromptInputAttachments,
   PromptInputHeader,
   PromptInputProvider,
   PromptInputSubmit,
@@ -66,8 +62,8 @@ export const SKILL_ICON: Record<string, IconName> = {
 };
 
 /**
- * "/analisar" na lista do "/": não é uma habilidade do servidor, é o mesmo que o botão Análise profunda (a resposta
- * vai para a rota Forte). Escolhida, liga o botão e sai do texto.
+ * "/analisar" na lista do "/": não é uma habilidade do servidor, é o mesmo que a Análise profunda do menu "+" (a resposta
+ * vai para a rota Forte). Escolhida, liga o modo e sai do texto.
  */
 const DEEP_SKILL: ChatSkill = {
   id: 'analisar',
@@ -89,7 +85,7 @@ const MENTION_ICON: Record<MentionType, IconName> = {
 };
 export const skillIcon = (id: string | null | undefined): IconName => (id && SKILL_ICON[id]) || 'sparkles';
 
-/** Glifo das listas do @ e do /: 14 px no cinza claro, sem caixa nem cor de módulo (09/12/2026). */
+/** Glifo da lista do @: 14 px no cinza claro, sem caixa nem cor de módulo (09/12/2026). */
 const PICKER_ICON = 'mt-0.5 size-3.5! shrink-0 text-muted-foreground/70';
 export const mentionIcon = (type: MentionType): IconName => MENTION_ICON[type] ?? 'file-alt';
 
@@ -120,7 +116,7 @@ export interface ComposerSubmit {
   skill: ChatSkill | null;
   /** Arquivos colados (Ctrl+V), arrastados ou escolhidos no "+". */
   attachments: ComposerAttachment[];
-  /** Análise profunda (o botão ao lado do + ou /analisar): a resposta vai para a rota Forte. */
+  /** Análise profunda (no menu + ou /analisar): a resposta vai para a rota Forte. */
   deep?: boolean;
 }
 
@@ -129,8 +125,6 @@ export interface ComposerHandle {
   /** Escolhe a habilidade; se ela pede um item (@processo, @contato), abre a busca filtrada nesse tipo. */
   applySkill: (skill: ChatSkill) => void;
   addMention: (mention: ChatMention) => void;
-  /** Tira um item citado (o × da barra de cima, no assistente). */
-  removeMention: (mention: ChatMention) => void;
   setText: (text: string) => void;
   /** Abre a lista de "@" (ou "/") como se a pessoa tivesse digitado. */
   openPicker: (kind: 'mention' | 'skill') => void;
@@ -150,19 +144,12 @@ interface ComposerProps {
   autoFocus?: boolean;
   /** Maior e no meio da tela, na conversa vazia. */
   hero?: boolean;
-  /**
-   * No formato do Breeze do HubSpot (assistente do Assistente): o campo sempre na largura toda, em cima, e a fileira do +,
-   * da Análise profunda e do enviar embaixo.
-   */
+  /** O campo sempre na largura toda, em cima, e a fileira dos botões e do enviar embaixo (as molduras do Assistente). */
   stacked?: boolean;
+  /** Lado em que as listas do "@" e do "/" abrem: para baixo na conversa nova, com a caixa no meio da tela. */
+  listSide?: 'top' | 'bottom';
   /** Texto fixo do campo vazio, no lugar das dicas que se alternam. */
   placeholder?: string;
-  /**
-   * Itens citados mostrados fora da caixa (a barra cinza "Escolher processo ou cliente" do assistente): sem os selos
-   * dentro dela; `onMentionsChange` avisa a cada mudança.
-   */
-  mentionsOutside?: boolean;
-  onMentionsChange?: (mentions: ChatMention[]) => void;
   onSubmit: (value: ComposerSubmit) => void;
   onStop: () => void;
   onNewChat?: () => void;
@@ -205,9 +192,8 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
     autoFocus,
     hero,
     stacked = false,
+    listSide = 'top',
     placeholder: fixedPlaceholder,
-    mentionsOutside = false,
-    onMentionsChange,
     onSubmit,
     onStop,
     onNewChat,
@@ -219,20 +205,13 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
   const setText = textInput.setInput;
   const files = attachments.files;
   const [mentions, setMentions] = useState<ChatMention[]>([]);
-  const mentionsListener = useRef(onMentionsChange);
-  mentionsListener.current = onMentionsChange;
-  useEffect(() => {
-    mentionsListener.current?.(mentions);
-  }, [mentions]);
-  /** Selos dos itens citados dentro da caixa (fora dela quando `mentionsOutside`). */
-  const chips = mentionsOutside ? [] : mentions;
   const [skill, setSkill] = useState<ChatSkill | null>(null);
   /** Análise profunda ligada para a próxima mensagem; desliga sozinha depois do envio. */
   const [deep, setDeep] = useState(false);
   const [dragging, setDragging] = useState(false);
   /** Texto que não cabe na linha única: a caixa abre, com o campo na largura toda e os botões embaixo. */
   const [opened, setExpanded] = useState(false);
-  /** Caixa aberta (campo em cima, botões embaixo): sempre no formato do Breeze, ou quando o texto não cabe na linha. */
+  /** Caixa aberta (campo em cima, botões embaixo): sempre nas molduras do Assistente, ou quando o texto não cabe na linha. */
   const expanded = stacked || opened;
   /** Largura da caixa: ao mudar (janela, painel), o texto pode passar a caber ou não na linha. */
   const [boxWidth, setBoxWidth] = useState(0);
@@ -252,8 +231,6 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
   const dismissed = useRef<number | null>(null);
   /** "@" posto pelo próprio composer (habilidade que pede um item): o Escape com a busca vazia o retira. */
   const autoAt = useRef<number | null>(null);
-  /** Escolha feita no menu "+": ao fechar, o foco vai para o campo (e não volta ao botão). */
-  const menuChose = useRef(false);
   const listId = useId();
   const optionId = (n: number) => `${listId}-o${n}`;
 
@@ -391,11 +368,6 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
       ...skills.filter((s) => !q || fold(`${s.id} ${s.label} ${s.description}`).includes(q)),
     ];
   }, [picker, skills]);
-  const groups = useMemo(() => {
-    const map = new Map<string, ChatSkill[]>();
-    skillOptions.forEach((s) => map.set(s.group, [...(map.get(s.group) ?? []), s]));
-    return [...map];
-  }, [skillOptions]);
 
   const mentionOptions = useMemo(
     () => (picker?.kind === 'mention' && results && results.type === mentionType ? results.items : []),
@@ -410,7 +382,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
 
   // Na ordem em que aparecem na lista (agrupadas), para as setas seguirem o desenho.
   const options: (ChatMention | ChatSkill)[] =
-    picker?.kind === 'skill' ? groups.flatMap(([, list]) => list) : mentionGroups.flatMap(([, list]) => list);
+    picker?.kind === 'skill' ? skillOptions : mentionGroups.flatMap(([, list]) => list);
   const activeIndex = Math.min(active, Math.max(options.length - 1, 0));
   const searching =
     picker?.kind === 'mention' &&
@@ -497,8 +469,8 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
 
   const closePicker = () => {
     if (!picker) return;
-    if (picker.kind === 'mention' && !picker.query && autoAt.current === picker.start) {
-      // "@" que o próprio composer pôs: sai junto com a lista.
+    if (!picker.query && autoAt.current === picker.start) {
+      // "@" ou "/" que o próprio composer pôs: sai junto com a lista.
       replaceRange(picker.start, picker.end, '');
     } else {
       dismissed.current = picker.start;
@@ -507,10 +479,26 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
     setPicker(null);
   };
 
-  const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
-
   /** Só o "@" ou o "/" no campo (a lista fechou sem escolher): nunca vira mensagem (17/12/2026). */
   const onlyTrigger = /^[@/]$/.test(text.trim()) && !skill && files.length === 0;
+
+  /** O botão Habilidades: abre a lista ou fecha a que já está aberta, tirando o "/" que ele pôs. */
+  const toggleSkills = () => {
+    if (picker?.kind === 'skill') {
+      if (!picker.query) {
+        replaceRange(picker.start, picker.end, '');
+        autoAt.current = null;
+        setPicker(null);
+      } else closePicker();
+      return;
+    }
+    // Um "@" ou "/" que ficou sozinho no campo dá lugar ao novo.
+    const [base, caret] = onlyTrigger ? ['', 0] : [text, undefined];
+    autoAt.current = insertTrigger('skill', base, caret);
+  };
+
+  const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+
   const canSend = usable && !busy && !onlyTrigger && (!!text.trim() || !!skill || files.length > 0);
   /** O envio do Prompt Input (Enter ou o botão): devolve `false` quando não envia, e a caixa fica como está. */
   const submit = (message: PromptInputMessage) => {
@@ -542,7 +530,6 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
       setMentions((list) =>
         list.some((x) => x.type === m.type && x.id === m.id) ? list : [...list, m].slice(0, MAX_MENTIONS),
       ),
-    removeMention: (m) => setMentions((list) => list.filter((x) => !(x.type === m.type && x.id === m.id))),
     setText: (value) => {
       setText(value);
       requestAnimationFrame(() => {
@@ -652,7 +639,8 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
         aria-selected={selected}
         tabIndex={-1}
         className={cn(
-          'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs',
+          'flex cursor-pointer items-center gap-2 rounded-lg text-xs',
+          picker?.kind === 'skill' ? 'px-3 py-2' : 'px-2 py-1.5',
           selected ? 'bg-accent text-accent-foreground' : 'hover:bg-action-hover',
         )}
         // O foco fica no campo de texto: o clique escolhe sem tirá-lo de lá.
@@ -665,11 +653,6 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
         {content}
       </li>
     );
-  };
-
-  const menuItem = (run: () => void) => () => {
-    menuChose.current = true;
-    run();
   };
 
   return (
@@ -685,45 +668,31 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
       onDrop={() => setDragging(false)}
     >
       {picker && (
-        <div className="absolute inset-x-0 bottom-full z-30 mb-2 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg">
+        <div
+          className={cn(
+            'absolute inset-x-0 z-30 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-md',
+            listSide === 'bottom' ? 'top-full mt-2' : 'bottom-full mb-2',
+          )}
+        >
           {/* Sem a faixa de tipos (Tudo, Processos, Contatos…) desde 17/12/2026, a pedido do dono: a lista mostra todos. */}
           <ul
             id={listId}
             role="listbox"
             aria-label={picker.kind === 'mention' ? 'Itens do Orvya' : 'Habilidades do Assistente'}
-            className="m-0 max-h-72 list-none overflow-y-auto p-1"
+            className="m-0 max-h-[min(20rem,42dvh)] list-none overflow-y-auto p-2"
           >
+            {/* Nome e descrição, sem ícone nem grupos, como a lista de habilidades do Jus IA (22/12/2026). */}
             {picker.kind === 'skill' &&
-              groups.map(([group, list]) => (
-                <li key={group} role="presentation">
-                  <p className="m-0 px-2 pt-1.5 pb-0.5 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
-                    {group}
-                  </p>
-                  <ul role="group" aria-label={group} className="m-0 list-none p-0">
-                    {list.map((s) =>
-                      option(
-                        <>
-                          {/* Só o glifo, pequeno e em cinza claro: a lista fica leve (09/12/2026; antes, uma caixa de 24 px com borda). */}
-                          <Icon name={skillIcon(s.id)} aria-hidden className={PICKER_ICON} />
-                          <span className="min-w-0 flex-1">
-                            <span className="block font-medium">{s.label}</span>
-                            <span className="block truncate text-[11px] leading-tight text-muted-foreground">
-                              {s.description}
-                            </span>
-                          </span>
-                          {s.mention && (
-                            <span className="shrink-0 text-[11px] text-muted-foreground">
-                              @{MENTION_META[s.mention].label.toLowerCase()}
-                            </span>
-                          )}
-                        </>,
-                        s,
-                        s.id,
-                      ),
-                    )}
-                  </ul>
-                </li>
-              ))}
+              skillOptions.map((s) =>
+                option(
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">{s.label}</span>
+                    <span className="block text-xs text-muted-foreground">{s.description}</span>
+                  </span>,
+                  s,
+                  s.id,
+                ),
+              )}
             {picker.kind === 'skill' && !skillOptions.length && (
               <li role="presentation" className="px-2 py-2 text-xs text-muted-foreground">
                 Nenhuma habilidade com “{picker.query}”.
@@ -785,14 +754,14 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
         data-dragging={dragging || undefined}
         data-expanded={expanded || undefined}
       >
-        {(files.length > 0 || skill || chips.length > 0) && (
+        {(files.length > 0 || skill || mentions.length > 0) && (
           <PromptInputHeader data-composer-area="header" className="gap-1.5 px-3 pt-2.5 pb-0">
             <PromptInputAttachments role="list" aria-label="Arquivos anexados" className="gap-1.5 p-0">
               {(file) => (
                 <PromptInputAttachment role="listitem" data={file} icon={attachmentIcon(file.mediaType)} />
               )}
             </PromptInputAttachments>
-            {(skill || chips.length > 0) && (
+            {(skill || mentions.length > 0) && (
               <div className="flex flex-wrap gap-1.5" aria-label="Itens da mensagem">
                 {skill && (
                   <Chip
@@ -803,7 +772,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
                     removeLabel={`Tirar a habilidade ${skill.label}`}
                   />
                 )}
-                {chips.map((m) => (
+                {mentions.map((m) => (
                   <Chip
                     key={`${m.type}:${m.id}`}
                     icon={mentionIcon(m.type)}
@@ -869,85 +838,103 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
           data-composer-area="tools"
           className={cn('px-1.5', expanded ? 'h-9' : hero ? 'h-11' : 'h-10')}
         >
-          <PromptInputActionMenu>
-            <PromptInputActionMenuTrigger
-              aria-label="Mais opções"
-              title="Mais opções"
-              size="icon-xs"
-              disabled={!usable}
-              className="aria-expanded:bg-secondary enabled:hover:bg-secondary"
-            />
-            <PromptInputActionMenuContent
-              onCloseAutoFocus={(e) => {
-                if (!menuChose.current) return;
-                menuChose.current = false;
-                e.preventDefault();
+          <MoreOptions
+            disabled={!usable}
+            canAttach={files.length < MAX_ATTACHMENTS}
+            items={[
+              {
+                label: 'Escolher processo ou cliente',
+                icon: <Icon name={APP_NAV_ICONS.matters} size="sm" aria-hidden />,
+                disabled: mentions.length >= MAX_MENTIONS,
+                onClick: () => openMentionFor(null),
+              },
+              {
+                label: 'Análise profunda',
+                icon: <Icon name={deep ? 'check' : 'layer-group'} size="sm" aria-hidden />,
+                onClick: () => {
+                  setDeep((v) => !v);
+                  input.current?.focus({ preventScroll: true });
+                },
+              },
+              { separator: true, hidden: !onNewChat },
+              {
+                label: 'Nova conversa',
+                icon: <Icon name="pen-to-square" size="sm" aria-hidden />,
+                hidden: !onNewChat,
+                onClick: onNewChat,
+              },
+            ]}
+          />
+          {/* Habilidades: abre a mesma lista do "/". Processo ou cliente, pelo "@" ou pelo "+" (22/12/2026, a pedido do dono). */}
+          <PromptInputButton
+            aria-label="Habilidades"
+            title="Habilidades"
+            size="icon-xs"
+            aria-expanded={picker?.kind === 'skill'}
+            disabled={!usable || !!skill}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={toggleSkills}
+          >
+            {/* A classe `size-*` tira o ícone da regra do InputGroup que o prende em 14 px. */}
+            <Icon name="briefcase" className="size-5.5" aria-hidden />
+          </PromptInputButton>
+          {/* Análise profunda: ligada no "+" ou por /analisar, vale para a próxima mensagem; o clique desliga. */}
+          {deep && (
+            <button
+              type="button"
+              aria-pressed
+              title="Desligar a análise profunda"
+              onClick={() => {
+                setDeep(false);
                 input.current?.focus({ preventScroll: true });
               }}
+              className="captain-chip captain-deep"
             >
-              <PromptInputActionAddAttachments
-                disabled={files.length >= MAX_ATTACHMENTS}
-                onSelect={() => (menuChose.current = true)}
-              />
-              <PromptInputActionMenuItem disabled={!!skill} onSelect={menuItem(() => insertTrigger('skill'))}>
-                <Icon name="sparkles" className="size-4" aria-hidden /> Usar uma habilidade
-              </PromptInputActionMenuItem>
-              <PromptInputActionMenuItem
-                disabled={mentions.length >= MAX_MENTIONS}
-                onSelect={menuItem(() => openMentionFor(null))}
-              >
-                <Icon name={APP_NAV_ICONS.matters} className="size-4" aria-hidden /> Citar um item do Orvya
-              </PromptInputActionMenuItem>
-              {onNewChat && (
-                <>
-                  <DropdownMenuSeparator />
-                  <PromptInputActionMenuItem onSelect={onNewChat}>
-                    <Icon name="pen-to-square" className="size-4" aria-hidden /> Nova conversa
-                  </PromptInputActionMenuItem>
-                </>
-              )}
-            </PromptInputActionMenuContent>
-          </PromptInputActionMenu>
+              <Icon name="layer-group" className="size-3.5" aria-hidden />
+              Análise profunda
+              <Icon name="times" className="size-3" aria-hidden />
+            </button>
+          )}
         </PromptInputTools>
         <div
           data-composer-area="submit"
           className={cn('flex items-center gap-1 px-1.5', expanded ? 'h-9' : hero ? 'h-11' : 'h-10')}
         >
-          {/* Análise profunda: liga para a próxima mensagem e desliga depois do envio. Fica à direita, logo antes do
-              enviar (11/12/2026). Botão próprio (não o Button do app, que tira o ícone dos botões com texto); sem dica, porque
-              o rótulo já diz o que faz (17/12/2026). */}
-          <button
-            type="button"
-            aria-pressed={deep}
-            disabled={!usable}
-            onClick={() => {
-              setDeep((v) => !v);
-              input.current?.focus({ preventScroll: true });
-            }}
-            className={cn(
-              'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-xs whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-              deep
-                ? 'captain-chip font-medium'
-                : 'border-transparent bg-transparent text-muted-foreground enabled:hover:bg-secondary enabled:hover:text-foreground',
-            )}
-          >
-            <Icon name="layer-group" className="size-3.5" aria-hidden />
-            Análise profunda
-          </button>
-          {/* Neutro, com o ícone no cinza escuro do texto (o tamanho de ícone do InputGroup o deixaria no cinza claro). */}
           <PromptInputSubmit
             status={busy ? 'streaming' : 'ready'}
             onStop={onStop}
             disabled={!canSend}
             size="icon-xs"
-            variant="secondary"
-            className="rounded-full text-foreground hover:text-foreground"
+            variant="default"
           />
         </div>
       </PromptInput>
     </div>
   );
 });
+
+/** O "+": anexar e as outras opções, no menu suspenso padrão do app (Dropdown, 22/12/2026). */
+function MoreOptions({ disabled, canAttach, items }: { disabled: boolean; canAttach: boolean; items: MenuItem[] }) {
+  const attachments = usePromptInputAttachments();
+  return (
+    <Dropdown
+      trigger={(p) => (
+        <PromptInputButton {...p} aria-label="Mais opções" title="Mais opções" size="icon-xs" disabled={disabled}>
+          <Icon name="plus" className="size-5.5" aria-hidden />
+        </PromptInputButton>
+      )}
+      items={[
+        {
+          label: 'Anexar imagem ou arquivo',
+          icon: <Icon name="paperclip" size="sm" aria-hidden />,
+          disabled: !canAttach,
+          onClick: attachments.openFileDialog,
+        },
+        ...items,
+      ]}
+    />
+  );
+}
 
 function Chip({
   icon,

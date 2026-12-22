@@ -30,14 +30,28 @@ const release = (canvas: HTMLCanvasElement | null) => {
  * direito. Cada página é desenhada quando entra na tela e liberada longe dela; o texto pode ser selecionado e achado
  * pela busca do navegador (camada de texto do PDF.js).
  */
-export function PdfDocument({ blob, label, onFailed }: { blob: Blob; label: string; onFailed: () => void }) {
+export function PdfDocument({
+  blob,
+  label,
+  startZoom = 0.75,
+  takeFocus = true,
+  onFailed,
+}: {
+  blob: Blob;
+  label: string;
+  /** Zoom ao abrir (1 = a largura que cabe na tela). */
+  startZoom?: number;
+  /** Leva o foco às páginas ao abrir (para rolar pelo teclado). */
+  takeFocus?: boolean;
+  onFailed: () => void;
+}) {
   const scroller = useRef<HTMLDivElement>(null);
   const pageEls = useRef<(HTMLDivElement | null)[]>([]);
   // Tamanho de cada página na escala 1, em pontos do PDF.
   const [sizes, setSizes] = useState<{ width: number; height: number }[]>([]);
   const [fitWidth, setFitWidth] = useState(0);
   // Abre em 75% da largura ajustada (pedido do dono, 17/12/2026); o botão da porcentagem volta aos 100% (largura).
-  const [zoom, setZoom] = useState(0.75);
+  const [zoom, setZoom] = useState(startZoom);
   const [current, setCurrent] = useState(1);
   const widest = Math.max(...sizes.map((size) => size.width), 1);
   const scale = fitWidth > 0 ? (fitWidth * zoom) / widest : 1;
@@ -45,6 +59,7 @@ export function PdfDocument({ blob, label, onFailed }: { blob: Blob; label: stri
   scaleRef.current = scale;
   const failed = useRef(onFailed);
   failed.current = onFailed;
+  const focusOnOpen = useRef(takeFocus);
   const pages = useRef<PDFPageProxy[]>([]);
   const drawn = useRef(new Map<number, PageState>());
   const visible = useRef(new Set<number>());
@@ -140,7 +155,7 @@ export function PdfDocument({ blob, label, onFailed }: { blob: Blob; label: stri
             return { width, height };
           }),
         );
-        scroller.current?.focus({ preventScroll: true });
+        if (focusOnOpen.current) scroller.current?.focus({ preventScroll: true });
       } catch {
         if (!closed) failed.current();
       }

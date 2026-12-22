@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Badge,
@@ -23,7 +23,6 @@ import {
   type IconSet,
   SearchBox,
   Skeleton,
-  Tooltip,
   isAbortError,
   useConfirm,
   useToast,
@@ -38,9 +37,8 @@ import {
   ConversationScrollButton,
   type ConversationContext,
 } from '@/components/ai-elements/conversation';
-import { CaptainMark } from '@/modules/captain/icons';
 import { CAPTAIN_CONFIG_SECTIONS, captainConfigHref } from '@/modules/captain/configLinks';
-import { STATUS_KEY, formatCredits, useCaptainFeature, useCaptainStatus, type CaptainCredits } from '../api';
+import { STATUS_KEY, formatCredits, useCaptainFeature, useCaptainStatus } from '../api';
 import type { CaptainMode, CaptainRequest, CaptainRequestEnvelope } from '../assistant/CaptainAssistant';
 import { usePageSuggestions } from '../assistant/suggestions';
 import type { PageContext } from '../assistant/pageContext';
@@ -52,11 +50,11 @@ import {
   CHAT_KEYS,
   MENTION_META,
   streamChat,
+  stopChat,
   streamDecision,
   useChat,
   useChatConfig,
   useChats,
-  type ChatMention,
   type ChatMessage,
   type ChatSkill,
   type ChatSummary,
@@ -64,10 +62,12 @@ import {
   type SendBody,
   type StreamHandlers,
 } from './api';
-import { Composer, mentionIcon, skillIcon, type ComposerHandle, type ComposerSubmit } from './Composer';
+import { Composer, skillIcon, type ComposerHandle, type ComposerSubmit } from './Composer';
 import { attachmentBody } from './attachments';
+import { DocumentPanel } from './DocumentPanel';
 import { AssistantMessage, UserMessage } from './MessageView';
-import { WRITING, advance, dayLabel, phaseOf, startProgress, type Progress } from './progress';
+import { PanelContext, documentContent, documentKey, type DocumentLike, type PanelContent } from './panel';
+import { WRITING, advance, dayLabel, followProgress, phaseOf, startProgress, type Progress } from './progress';
 import { CAPTAIN_SYMBOLS, CAPTAIN_SYMBOL_VIEWBOX } from './symbols';
 
 /** Os ícones do chat no Material Symbols, peso 600 (symbols.ts); os que faltam lá seguem o catálogo do app. */
@@ -77,10 +77,10 @@ const CHAT_ICONS: IconSet = { viewBox: CAPTAIN_SYMBOL_VIEWBOX, paths: CAPTAIN_SY
 const LOCAL_ASSISTANT = 'captain-local-';
 /**
  * Coluna do chat: avisos, conversa e caixa com a mesma largura. No painel, a largura toda com 16 px de respiro; na tela
- * cheia, até 768 px no meio da área, como no Breeze.
+ * cheia, até 752 px no meio da área, como no Jus IA.
  */
 const PANEL_COLUMN = 'w-full px-4';
-const FULL_COLUMN = 'mx-auto w-full max-w-[816px] px-6 max-md:px-4';
+const FULL_COLUMN = 'mx-auto w-full max-w-[800px] px-6 max-md:px-4';
 
 type RunRequest =
   | { kind: 'send'; body: SendBody }
@@ -103,16 +103,17 @@ function skipApprovals(m: ChatMessage): ChatMessage {
  * hover e com o menu aberto (`no-fill`, como o copiar e refazer das respostas): o hover só escurece o ícone.
  */
 const TOOL = 'no-fill text-muted-foreground hover:bg-transparent! hover:text-foreground aria-expanded:bg-transparent! aria-expanded:text-foreground';
-/** Ícone de cada layout do painel, no catálogo do app. */
-const LAYOUT_ICON = { side: 'sidebar', floating: 'compress', full: 'expand' } as const;
 
-/** Blocos de ação da conversa vazia (os quatro do Breeze), com o rótulo curto e o ícone. */
-const TILES: { id: string; label: string; glyph: BreezeGlyphName }[] = [
-  { id: 'resumo', label: 'Resumir', glyph: 'doc' },
-  { id: 'minuta', label: 'Redigir', glyph: 'write' },
-  { id: 'prazo', label: 'Calcular prazo', glyph: 'calc' },
-  { id: 'cliente', label: 'Panorama do cliente', glyph: 'user' },
+/** Habilidades que completam as sugestões da conversa nova, com o texto da linha. */
+const STARTERS: { id: string; label: string }[] = [
+  { id: 'resumo', label: 'Resumir um processo' },
+  { id: 'minuta', label: 'Redigir uma petição, notificação ou contrato' },
+  { id: 'prazo', label: 'Calcular um prazo' },
+  { id: 'cliente', label: 'Ver o panorama de um cliente' },
+  { id: 'pesquisa', label: 'Pesquisar jurisprudência e lei em sites oficiais' },
 ];
+/** Sugestões à vista na conversa nova; as outras aparecem em "Mostrar mais sugestões". */
+const STARTERS_SHOWN = 4;
 /** Habilidades que funcionam sem texto nem item: a sugestão já envia. */
 const INSTANT = new Set(['agenda', 'publicacoes', 'financeiro']);
 
@@ -151,6 +152,8 @@ function groupChats(chats: ChatSummary[]) {
 
 export interface CaptainChatProps {
   mode: CaptainMode;
+  /** O chat está à vista (o painel fechado mantém a conversa montada, fora da tela). */
+  shown: boolean;
   chatId: string | null;
   onChatId: (id: string | null, opts?: { replace?: boolean }) => void;
   request: CaptainRequestEnvelope | null;
@@ -163,7 +166,8 @@ export interface CaptainChatProps {
 }
 
 /**
- * Chat do Assistente no formato do Breeze do HubSpot (16/12/2026): a mesma conversa na barra lateral, na janela flutuante e
+ * Chat do Assistente no formato do Jus IA (22/12/2026; antes, o do Breeze do HubSpot), nas cores do Orvya: a mesma
+ * conversa na barra lateral, na janela flutuante e
  * na tela cheia (assistant/CaptainAssistant.tsx escolhe a moldura). O Assistente consulta o escritório com as permissões de
  * quem pergunta (processos, contatos, atividades, documentos, publicações e financeiro), calcula prazos no servidor e
  * propõe o que criar — prazo, tarefa, audiência, evento ou minuta —, sempre para a pessoa conferir e salvar. "@" cita um
@@ -171,6 +175,7 @@ export interface CaptainChatProps {
  */
 export default function CaptainChat({
   mode,
+  shown,
   chatId: currentChat,
   onChatId,
   request,
@@ -192,7 +197,6 @@ export default function CaptainChat({
   const status = useCaptainStatus();
   const feature = useCaptainFeature('copilot');
   const config = useChatConfig();
-  const detail = useChat(chatId);
   const composer = useRef<ComposerHandle>(null);
 
   const threadRef = useRef<Thread>({ id: chatId ?? null, chat: null, messages: [] });
@@ -203,9 +207,17 @@ export default function CaptainChat({
   }, []);
 
   const [busy, setBusy] = useState(false);
+  const detail = useChat(chatId, !busy);
+  /** Resposta em curso só no servidor: a pessoa fechou ou trocou de conversa no meio e voltou. */
+  const following = !busy && thread.messages.some((m) => m.status === 'STREAMING');
+  const answering = busy || following;
   const [announce, setAnnounce] = useState('');
   const [restoreValue, setRestoreValue] = useState<ComposerSubmit | null>(null);
   const stream = useRef<AbortController | null>(null);
+  /** A leitura cuja resposta o servidor já começou: antes disso não há o que parar lá. */
+  const begun = useRef<AbortController | null>(null);
+  /** Parar pedido antes de o servidor começar: vale assim que ele começar. */
+  const stopWanted = useRef<AbortController | null>(null);
   const streamingId = useRef('');
   const pendingText = useRef('');
   const frame = useRef(0);
@@ -235,8 +247,42 @@ export default function CaptainChat({
   /** Largura do menu da tela cheia, ajustada arrastando a linha da direita dele. */
   const [navWidth, setNavWidth] = useState(readNavWidth);
   const [navResizing, setNavResizing] = useState(false);
-  /** Itens citados na caixa, mostrados na barra cinza de cima dela. */
-  const [scope, setScope] = useState<ChatMention[]>([]);
+  const { pathname } = useLocation();
+  const root = useRef<HTMLDivElement>(null);
+  /** Documento pronto ou fontes abertos ao lado do chat (DocumentPanel). */
+  const [panel, setPanel] = useState<{ content: PanelContent; clicked: boolean } | null>(null);
+  /** Documentos salvos nesta tela, pelo arquivo ou pela minuta. */
+  const [savedDocs, setSavedDocs] = useState<Record<string, string>>({});
+  /** Como estava o menu da tela cheia antes de o documento abrir: volta assim ao fechar. */
+  const navBefore = useRef<boolean | null>(null);
+  const latest = useRef({ mode, navOpen });
+  latest.current = { mode, navOpen };
+  const openPanel = useCallback((content: PanelContent, clicked = true) => {
+    // Na tela cheia, o menu recolhe para dar lugar ao documento.
+    if (latest.current.mode === 'full' && navBefore.current === null) {
+      navBefore.current = latest.current.navOpen;
+      setNavOpen(false);
+    }
+    setPanel({ content, clicked });
+  }, []);
+  const closePanel = useCallback(() => {
+    if (navBefore.current !== null) setNavOpen(navBefore.current);
+    navBefore.current = null;
+    setPanel(null);
+  }, []);
+  // Na barra lateral e na flutuante, o documento cobre a página: mudar de página o fecha (trocar de moldura, não).
+  const place = useRef({ mode, pathname });
+  useEffect(() => {
+    const before = place.current;
+    place.current = { mode, pathname };
+    if (before.mode === mode && mode !== 'full' && before.pathname !== pathname) closePanel();
+  }, [mode, pathname, closePanel]);
+  const openKey = panel?.content.key ?? null;
+  const panelApi = useMemo(
+    () => ({ openKey, open: (content: PanelContent) => openPanel(content), saved: savedDocs }),
+    [openKey, openPanel, savedDocs],
+  );
+  const [moreStarters, setMoreStarters] = useState(false);
   /** Termo da busca nas conversas guardadas; o campo mora dentro do histórico. */
   const [search, setSearch] = useState('');
   /** Conversa sendo renomeada e onde (na lista ou no cabeçalho): um campo só, para o foco não pular entre dois. */
@@ -292,11 +338,6 @@ export default function CaptainChat({
     });
   }, [patchAssistant]);
 
-  const stop = useCallback(() => {
-    stream.current?.abort();
-    stream.current = null;
-  }, []);
-
   /** Depois de parar ou cair, relê a conversa gravada (o servidor guarda a resposta até onde chegou). */
   const scheduleSync = useCallback(
     (delay = 1200) => {
@@ -310,26 +351,99 @@ export default function CaptainChat({
     [qc],
   );
 
-  useEffect(
-    () => () => {
-      stream.current?.abort();
-      clearTimeout(syncTimer.current);
-      cancelAnimationFrame(frame.current);
+  /** Tira da tela a resposta em curso, sem falar com o servidor. */
+  const release = useCallback(() => {
+    stream.current = null;
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+    pendingText.current = '';
+    setBusy(false);
+    setProgress(null);
+    setAnnounce('');
+  }, [setProgress]);
+
+  /** Encerra a resposta: pede ao servidor para parar (ele guarda até onde chegou) e fecha a leitura. */
+  const halt = useCallback(
+    (controller: AbortController) => {
+      const id = threadRef.current.id;
+      const answer = streamingId.current;
+      flushText();
+      release();
+      // A API 2.14.0 e anteriores param quando a leitura fecha; o pedido de parar lá não existe.
+      if (id && begun.current === controller) void stopChat(id).catch(() => undefined);
+      controller.abort();
+      setThread((t) => ({
+        ...t,
+        messages: t.messages.map((m) =>
+          m.id === answer && m.status === 'STREAMING' ? { ...m, status: 'STOPPED' as const } : m,
+        ),
+      }));
+      scheduleSync();
     },
-    [],
+    [flushText, release, scheduleSync, setThread],
   );
 
-  /** Recomeça a tela em outra conversa (ou numa nova): a resposta em curso para. */
+  /** O botão Parar (e o Escape). */
+  const stop = useCallback(() => {
+    const controller = stream.current;
+    if (controller) {
+      if (begun.current === controller) return halt(controller);
+      stopWanted.current = controller;
+      // Sem começo em 3 s (servidor fora do ar), só fecha a leitura.
+      setTimeout(() => {
+        if (stream.current === controller) halt(controller);
+      }, 3000);
+      return;
+    }
+    const id = threadRef.current.id;
+    if (!id || !threadRef.current.messages.some((m) => m.status === 'STREAMING')) return;
+    setThread((t) => ({
+      ...t,
+      messages: t.messages.map((m) => (m.status === 'STREAMING' ? { ...m, status: 'STOPPED' as const } : m)),
+    }));
+    void stopChat(id)
+      .catch((e) => toast.error(errorMessage(e)))
+      .finally(() => scheduleSync(0));
+  }, [halt, scheduleSync, setThread, toast]);
+
+  /** Deixa a resposta em curso seguir em segundo plano: a tela larga dela, e o servidor vai até o fim e a guarda. */
+  const detach = useCallback(() => {
+    if (!stream.current) return;
+    const id = threadRef.current.id;
+    release();
+    if (id) void qc.invalidateQueries({ queryKey: CHAT_KEYS.detail(id) });
+  }, [qc, release]);
+
+  useEffect(
+    () => () => {
+      detach();
+      clearTimeout(syncTimer.current);
+    },
+    [detach],
+  );
+
+  // A resposta acompanhada pelo servidor terminou: a lista e o saldo de créditos mudaram.
+  const wasFollowing = useRef(false);
+  useEffect(() => {
+    if (wasFollowing.current && !following && !busy) {
+      setAnnounce('Resposta do Assistente pronta.');
+      void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
+      void qc.invalidateQueries({ queryKey: STATUS_KEY });
+    }
+    wasFollowing.current = following;
+  }, [following, busy, qc]);
+
+  /** Recomeça a tela em outra conversa (ou numa nova): a resposta em curso segue em segundo plano. */
   const resetThread = useCallback(
     (id: string | null) => {
-      stop();
-      pendingText.current = '';
+      detach();
       setConvKey((v) => v + 1);
       setRenaming(null);
       setThread(() => ({ id, chat: null, messages: [] }));
       setPane('chat');
+      closePanel();
     },
-    [setThread, stop],
+    [closePanel, detach, setThread],
   );
 
   // Trocou de conversa (histórico, recentes, voltar do navegador, nova conversa): a tela recomeça.
@@ -367,9 +481,17 @@ export default function CaptainChat({
    * o Assistente responde. Na decisão, a mesma resposta continua: as partes já na tela mantêm a posição.
    */
   const run = async (request: RunRequest, optimistic: ChatMessage | null, restore?: ComposerSubmit) => {
-    stop();
+    detach();
     const controller = new AbortController();
     stream.current = controller;
+    /** Esta tela ainda acompanha a resposta (a pessoa não parou, não trocou de conversa nem saiu). */
+    const attached = () => stream.current === controller;
+    const begin = () => {
+      begun.current = controller;
+      if (stopWanted.current === controller) halt(controller);
+    };
+    /** Conversa da resposta, para reler ao terminar mesmo que a tela já esteja em outra. */
+    let answered = threadRef.current.id;
     toolIndex.current = new Map();
     pendingText.current = '';
     void conversation.current?.scrollToBottom();
@@ -425,6 +547,11 @@ export default function CaptainChat({
       const handlers: StreamHandlers = {
         onStart: ({ chat, message }) => {
           started = true;
+          answered = chat?.id ?? answered;
+          if (!attached()) {
+            void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
+            return;
+          }
           setThread((t) => ({
             ...t,
             id: chat?.id ?? t.id,
@@ -450,13 +577,16 @@ export default function CaptainChat({
           }));
           if (chat && body && !body.chatId) onChatId(chat.id, { replace: true });
           void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
+          begin();
         },
         onText: (text) => {
+          if (!attached()) return;
           step(WRITING);
           pendingText.current += text;
           if (!frame.current) frame.current = requestAnimationFrame(flushText);
         },
         onTool: (e) => {
+          if (!attached()) return;
           flushText();
           step(phaseOf(e.name, e.label));
           patchAssistant((m) => {
@@ -469,6 +599,7 @@ export default function CaptainChat({
           });
         },
         onToolDone: (e) => {
+          if (!attached()) return;
           flushText();
           patchAssistant((m) => {
             const at = toolIndex.current.get(e.index);
@@ -479,8 +610,20 @@ export default function CaptainChat({
             return { ...m, parts };
           });
         },
-        onProposal: (proposal) => patchAssistant((m) => ({ ...m, proposals: [...m.proposals, proposal] })),
+        onProposal: (proposal) => {
+          if (!attached()) return;
+          patchAssistant((m) => ({ ...m, proposals: [...m.proposals, proposal] }));
+          // Documento pronto na tela cheia: já abre ao lado da conversa, sem tirar o foco da caixa. Nas outras molduras ele
+          // cobriria a página em uso: abre no clique.
+          if (
+            (proposal.type === 'FILE' || proposal.type === 'DOCUMENT') &&
+            latest.current.mode === 'full' &&
+            window.innerWidth >= 1200
+          )
+            openPanel(documentContent(proposal), false);
+        },
         onApproval: (e) => {
+          if (!attached()) return;
           flushText();
           patchAssistant((m) => {
             const at = toolIndex.current.get(e.index);
@@ -490,9 +633,12 @@ export default function CaptainChat({
             parts[at] = { ...part, summary: e.summary, approval: e.approval };
             return { ...m, parts };
           });
+          // Na decisão não há `start`: o primeiro cartão gravado marca o começo.
+          if (begun.current !== controller) begin();
         },
         onDone: ({ message, chat }) => {
           finished = true;
+          if (!attached()) return;
           flushText();
           replaceAssistant(message);
           if (chat) setThread((t) => ({ ...t, chat }));
@@ -503,6 +649,7 @@ export default function CaptainChat({
         },
         onError: ({ message, assistant: saved }) => {
           finished = true;
+          if (!attached()) return;
           flushText();
           if (saved) replaceAssistant(saved);
           else patchAssistant((m) => ({ ...m, status: 'FAILED', error: message }));
@@ -510,7 +657,7 @@ export default function CaptainChat({
       };
       if (request.kind === 'send') await streamChat(request.body, handlers, controller.signal);
       else await streamDecision(request.messageId, request.decisions, handlers, controller.signal);
-      if (!finished) {
+      if (!finished && attached()) {
         flushText();
         patchAssistant((m) => ({
           ...m,
@@ -520,10 +667,11 @@ export default function CaptainChat({
         scheduleSync();
       }
     } catch (e) {
-      flushText();
-      if (isAbortError(e)) {
-        patchAssistant((m) => ({ ...m, status: 'STOPPED' }));
-        scheduleSync();
+      if (attached()) flushText();
+      if (!attached() || isAbortError(e)) {
+        // Parada pela pessoa (`halt` já mostrou) ou em segundo plano: o servidor guarda a resposta.
+        // Em segundo plano e recusada antes de começar (teto do mês, Assistente indisponível): ninguém mais avisaria.
+        if (!started && e instanceof ApiError) toast.error(errorMessage(e));
       } else if (previous && e instanceof ApiError) {
         // A decisão não foi aceita (já respondida, expirada, Assistente indisponível): a resposta volta como estava e a
         // conversa é relida, para os cartões mostrarem a situação gravada.
@@ -545,18 +693,20 @@ export default function CaptainChat({
           status: 'FAILED',
           error: 'A conexão caiu antes do fim da resposta. Tente de novo.',
         }));
-        scheduleSync();
+        // A resposta segue no servidor: relida em seguida, a conversa volta a acompanhá-la.
+        scheduleSync(300);
       }
     } finally {
-      if (stream.current === controller) stream.current = null;
-      setBusy(!!stream.current);
-      if (!stream.current) setProgress(null);
-      if (!stream.current) setAnnounce(finished ? 'Resposta do Assistente pronta.' : '');
+      const mine = attached();
+      if (mine) {
+        release();
+        if (finished) setAnnounce('Resposta do Assistente pronta.');
+      } else if (answered) void qc.invalidateQueries({ queryKey: CHAT_KEYS.detail(answered) });
       void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
-      // O saldo de créditos do cabeçalho muda a cada resposta.
+      // O saldo de créditos do cabeçalho principal muda a cada resposta.
       void qc.invalidateQueries({ queryKey: STATUS_KEY });
       const id = threadRef.current.id;
-      if (finished && id) {
+      if (mine && finished && id) {
         // A tela já tem a conversa gravada: vai para o cache sem reler do servidor. Antes, cancela uma leitura em curso
         // (o cancelamento devolve o estado anterior e apagaria o que for gravado antes de ele terminar).
         await qc.cancelQueries({ queryKey: CHAT_KEYS.detail(id) });
@@ -576,6 +726,7 @@ export default function CaptainChat({
     // `stream.current`, e não `busy`: um pedido vindo de fora (a pílula da Área de trabalho) envia logo depois de parar a
     // resposta anterior, antes de o estado `busy` da tela ser atualizado.
     if (stream.current || preparing.current) return;
+    if (threadRef.current.messages.some((m) => m.status === 'STREAMING')) return;
     preparing.current = true;
     // Lida já no envio: a pessoa pode mudar de página enquanto os anexos são preparados.
     const page = getPage();
@@ -629,13 +780,13 @@ export default function CaptainChat({
 
   /** A pessoa respondeu aos cartões de confirmação de uma resposta: grava o que ela autorizou e a resposta continua. */
   const decide = (messageId: string, decisions: { callId: string; approved: boolean }[]) => {
-    if (busy || !decisions.length) return;
+    if (answering || !decisions.length) return;
     void run({ kind: 'decide', messageId, decisions }, null);
   };
 
   const regenerate = () => {
     const id = threadRef.current.id;
-    if (busy || !id) return;
+    if (answering || !id) return;
     setThread((t) => ({
       ...t,
       messages: t.messages.at(-1)?.role === 'ASSISTANT' ? t.messages.slice(0, -1) : t.messages,
@@ -657,7 +808,9 @@ export default function CaptainChat({
   // Pedido vindo de fora do chat (a pílula da Área de trabalho, "Conversar sobre este processo", o histórico): o que traz
   // um item, uma habilidade ou uma pergunta começa uma conversa nova.
   useEffect(() => {
-    if (!request || !config.data || !composer.current) return;
+    if (!request || !config.data) return;
+    // Nas listas de conversas e de habilidades a caixa não existe: volta ao chat e trata o pedido em seguida.
+    if (!composer.current) return setPane('chat');
     if (handledRequest.current === request.id) return;
     handledRequest.current = request.id;
     onRequestDone();
@@ -667,7 +820,7 @@ export default function CaptainChat({
     }
     handleRequest(request);
     // `handleRequest` muda a cada render; o pedido é tratado uma vez só (handledRequest e onRequestDone).
-  }, [request, config.data, skills, status.isPending, feature.visible]);
+  }, [request, config.data, skills, status.isPending, feature.visible, pane]);
 
   /**
    * Trata um pedido (de fora do chat ou de uma sugestão da página): o que traz um item, uma habilidade ou uma pergunta
@@ -809,23 +962,23 @@ export default function CaptainChat({
       align="end"
       trigger={(p) => (
         <IconButton {...p} size="icon-sm" variant="ghost" label="Alterar layout" className={TOOL}>
-          <Icon name={LAYOUT_ICON[mode]} size="md" aria-hidden />
+          <Glyph name={mode} size={16} />
         </IconButton>
       )}
       items={[
         {
           label: layoutLabel('side', 'Barra lateral'),
-          icon: <Icon name={LAYOUT_ICON.side} size="sm" aria-hidden />,
+          icon: <Glyph name="side" size={14} />,
           onClick: () => onMode('side'),
         },
         {
           label: layoutLabel('floating', 'Flutuante'),
-          icon: <Icon name={LAYOUT_ICON.floating} size="sm" aria-hidden />,
+          icon: <Glyph name="floating" size={14} />,
           onClick: () => onMode('floating'),
         },
         {
           label: layoutLabel('full', 'Tela cheia'),
-          icon: <Icon name={LAYOUT_ICON.full} size="sm" aria-hidden />,
+          icon: <Glyph name="full" size={14} />,
           onClick: () => onMode('full'),
         },
       ]}
@@ -886,16 +1039,43 @@ export default function CaptainChat({
   const title = thread.chat?.title ?? (chatId ? (chats.data?.find((c) => c.id === chatId)?.title ?? '') : '');
   const lastIndex = thread.messages.length - 1;
 
-  const tiles = TILES.map((t) => ({ ...t, skill: skills.find((s) => s.id === t.id) })).filter(
-    (t): t is (typeof TILES)[number] & { skill: ChatSkill } => !!t.skill,
-  );
+  // Conversa nova: as sugestões da página aberta e, depois, as habilidades mais usadas.
+  const starters = [
+    ...pageSuggestions.map((item) => ({ key: item.key, label: item.label, run: () => handleRequest(item.request) })),
+    ...STARTERS.flatMap(({ id, label }) => {
+      const skill = skills.find((s) => s.id === id);
+      const repeated = pageSuggestions.some((item) => item.request.skill === id);
+      return skill && !repeated ? [{ key: `skill-${id}`, label, run: () => pick(skill) }] : [];
+    }),
+  ];
+  const visibleStarters = moreStarters ? starters : starters.slice(0, STARTERS_SHOWN);
+
+  // Documentos prontos desta conversa, do mais novo ao mais antigo (o botão do cabeçalho).
+  const documents = [
+    ...new Map(
+      thread.messages
+        .flatMap((m) => m.proposals)
+        .filter((p): p is DocumentLike => p.type === 'FILE' || p.type === 'DOCUMENT')
+        .map((p) => [documentKey(p), p] as const),
+    ).values(),
+  ].reverse();
+  /** Mais de um dia na conversa: só aí o separador de dia aparece. */
+  const manyDays = new Set(thread.messages.map((m) => dayLabel(m.createdAt)).filter(Boolean)).size > 1;
+
+  /** Continuação sugerida no fim da resposta: vira a próxima pergunta. */
+  const ask = (content: string) => void send({ content, mentions: [], skill: null, attachments: [] });
+  /** Habilidade da pergunta que a resposta `n` atende. */
+  const skillOf = (n: number) => {
+    const question = thread.messages.slice(0, n).filter((m) => m.role === 'USER').at(-1);
+    return question?.skill ? (skills.find((s) => s.id === question.skill)?.label ?? null) : null;
+  };
 
   const composerProps = {
     skills,
     mentionTypes,
     usable: feature.usable,
     unusableReason: feature.reason,
-    busy,
+    busy: answering,
     onSubmit: send,
     onStop: stop,
     onNewChat: thread.messages.length ? newChat : undefined,
@@ -903,7 +1083,7 @@ export default function CaptainChat({
   const onPageKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     if (pane !== 'chat') setPane('chat');
-    else if (busy) stop();
+    else if (answering) stop();
   };
   const pick = (skill: ChatSkill) => {
     setPane('chat');
@@ -1003,48 +1183,12 @@ export default function CaptainChat({
         </ul>
       </div>
     ) : empty ? (
-      // Conversa nova, como a do Breeze: a marca e "Como posso ajudar?" no alto, as sugestões e os blocos junto da caixa.
-      <div className={cn(col, 'flex min-h-0 flex-1 flex-col overflow-y-auto pb-3')}>
-        <div className="captain-breeze-hello motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
-          <GradientMark size={30} />
-          <h2 className="captain-breeze-title">Como posso ajudar{first ? `, ${first}` : ''}?</h2>
+      // Conversa nova, como a do Jus IA: a saudação no meio da tela, logo acima da caixa; as sugestões vêm embaixo dela.
+      <div className={cn(col, 'captain-start')}>
+        <div className="captain-start-hello motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
+          <GradientMark size={28} />
+          <h2 className="captain-start-title">Como posso ajudar{first ? `, ${first}` : ''}?</h2>
         </div>
-        <div className="min-h-4 flex-1" />
-        {feature.usable && pageSuggestions.length > 0 && (
-          <div className="captain-breeze-suggested" role="list" aria-label="Sugerido">
-            <p className="captain-breeze-suggested-title">
-              <Glyph name="bulb" size={15} />
-              Sugerido
-            </p>
-            {pageSuggestions.map((item) => (
-              <div key={item.key} role="listitem">
-                <button
-                  type="button"
-                  className="captain-breeze-suggestion"
-                  onClick={() => handleRequest(item.request)}
-                >
-                  <Glyph name="forward" size={15} />
-                  <span>{item.label}</span>
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-        {feature.usable && tiles.length > 0 && (
-          <div className="captain-breeze-tiles">
-            {tiles.map((tile) => (
-              <button
-                key={tile.id}
-                type="button"
-                className="captain-breeze-tile"
-                onClick={() => pick(tile.skill)}
-              >
-                <Glyph name={tile.glyph} />
-                <span>{tile.label}</span>
-              </button>
-            ))}
-          </div>
-        )}
       </div>
     ) : (
       <Conversation
@@ -1054,7 +1198,7 @@ export default function CaptainChat({
         className="min-h-0"
       >
         <ConversationContent
-          className={cn(col, 'gap-6 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300')}
+          className={cn(col, 'gap-8 pt-6 pb-8 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300')}
         >
           {loadingChat &&
             [0, 1].map((n) => (
@@ -1090,13 +1234,13 @@ export default function CaptainChat({
               </Banner>
             )}
           {thread.messages.map((message, n) => {
-            // Separador de dia (Hoje, Ontem, 8 de dezembro) antes da primeira fala de cada dia.
+            // Separador de dia (Hoje, Ontem, 8 de dezembro), só nas conversas de mais de um dia.
             const day = dayLabel(message.createdAt);
             const previousDay = n > 0 ? dayLabel(thread.messages[n - 1].createdAt) : null;
             const live = message.status === 'STREAMING';
             return (
               <Fragment key={message.id}>
-                {day && day !== previousDay && (
+                {manyDays && day && day !== previousDay && (
                   <div role="separator" aria-label={day} className="captain-day">
                     {day}
                   </div>
@@ -1107,22 +1251,20 @@ export default function CaptainChat({
                   <AssistantMessage
                     message={message}
                     last={n === lastIndex}
-                    progress={live ? progress : null}
-                    onStop={live ? stop : undefined}
-                    onRegenerate={!busy && feature.usable ? regenerate : undefined}
-                    onDecide={!busy && feature.usable ? (d) => decide(message.id, d) : undefined}
+                    progress={live ? (progress ?? followProgress(message)) : null}
+                    skill={skillOf(n)}
+                    onAsk={!answering && feature.usable ? ask : undefined}
+                    onRegenerate={!answering && feature.usable ? regenerate : undefined}
+                    onDecide={!answering && feature.usable ? (d) => decide(message.id, d) : undefined}
                   />
                 )}
               </Fragment>
             );
           })}
         </ConversationContent>
-        {/* Só a seta, sem fundo, borda nem sombra; `no-fill` tira o cinza que o global.css dá a todo botão só de ícone. */}
-        <ConversationScrollButton
-          variant="ghost"
-          className="no-fill z-10 border-0 bg-transparent text-muted-foreground/60 shadow-none hover:bg-transparent hover:text-foreground/80 dark:hover:bg-transparent"
-        >
-          <Icon name="arrow-down" className="size-5" />
+        {/* Ir para o fim: a seta num círculo branco com borda, como o "Mais recente" do Jus IA. */}
+        <ConversationScrollButton variant="outline" className="no-fill captain-latest">
+          <Icon name="arrow-down" className="size-4" />
         </ConversationScrollButton>
       </Conversation>
     );
@@ -1130,8 +1272,11 @@ export default function CaptainChat({
   return (
     // Escape fecha o histórico ou as habilidades, ou para a resposta (o composer, os menus e o renomear tratam o deles antes).
     <IconSetProvider value={CHAT_ICONS}>
+      <PanelContext.Provider value={panelApi}>
       <div
+        ref={root}
         data-mode={mode}
+        data-panel={panel ? '' : undefined}
         onKeyDown={onPageKeyDown}
         className="captain-chat captain-breeze relative flex h-full min-h-0 w-full overflow-hidden"
       >
@@ -1183,7 +1328,7 @@ export default function CaptainChat({
         )}
         <section className="relative flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Conversa com o Assistente">
           {/* Topo: na tela cheia, o botão do menu e o título da conversa; no painel, o "Assistente ▾" (que arrasta a janela
-              flutuante). À direita, os créditos, as opções da conversa, o layout (na tela cheia, no menu) e fechar. */}
+              flutuante). À direita, as opções da conversa, o layout (na tela cheia, no menu) e fechar. */}
           <header data-captain-drag="" className="captain-breeze-head">
             {isFull ? (
               <IconButton
@@ -1200,7 +1345,7 @@ export default function CaptainChat({
               <Dropdown
                 align="start"
                 trigger={(p) => (
-                  <button {...p} type="button" className="captain-breeze-brand">
+                  <button {...p} type="button" aria-label="Assistente" className="captain-breeze-brand">
                     <GradientMark size={16} />
                     <span>Assistente</span>
                     <Glyph name="chevron" size={14} className="text-muted-foreground" />
@@ -1210,7 +1355,42 @@ export default function CaptainChat({
               />
             )}
             {headerTitle}
-            {status.data?.credits && <CreditsBadge credits={status.data.credits} compact={!isFull} />}
+            {documents.length === 1 && pane === 'chat' && (
+              <button
+                type="button"
+                className="captain-docs-button"
+                aria-label="Documento desta conversa"
+                title="Documento desta conversa"
+                aria-pressed={openKey === documentKey(documents[0])}
+                onClick={() =>
+                  openKey === documentKey(documents[0]) ? closePanel() : openPanel(documentContent(documents[0]))
+                }
+              >
+                <Icon name="file-alt" className="size-4" aria-hidden />1
+              </button>
+            )}
+            {documents.length > 1 && pane === 'chat' && (
+              <Dropdown
+                align="end"
+                trigger={(p) => (
+                  <button
+                    {...p}
+                    type="button"
+                    className="captain-docs-button"
+                    aria-label={`${documents.length} documentos desta conversa`}
+                    title="Documentos desta conversa"
+                  >
+                    <Icon name="file-alt" className="size-4" aria-hidden />
+                    {documents.length}
+                  </button>
+                )}
+                items={documents.map((doc) => ({
+                  label: doc.title,
+                  icon: <Icon name="file-alt" size="sm" aria-hidden />,
+                  onClick: () => openPanel(documentContent(doc)),
+                }))}
+              />
+            )}
             {thread.chat && pane === 'chat' && (
               <Dropdown
                 align="end"
@@ -1245,61 +1425,71 @@ export default function CaptainChat({
 
           {/* A caixa fica montada também no histórico e nas habilidades (escondida), para não perder o texto. */}
           {!missing && (
-            <div className={cn(col, 'relative shrink-0 pb-2', pane !== 'chat' && 'hidden')}>
-              {/* Barra cinza de cima da caixa: escolhe o processo ou cliente e, escolhido, mostra o item aqui (com o × para
-                  tirar), no lugar do selo dentro da caixa (17/12/2026). */}
-              <div className="captain-breeze-scope" data-filled={scope.length > 0 || undefined}>
-                {scope.length === 0 ? (
-                  <button
-                    type="button"
-                    className="captain-breeze-scope-pick"
-                    disabled={!feature.usable}
-                    onClick={() => composer.current?.openPicker('mention')}
-                  >
-                    <Glyph name="folder" size={14} />
-                    <span>Escolher processo ou cliente</span>
-                  </button>
-                ) : (
-                  scope.map((m) => (
-                    <span
-                      key={`${m.type}:${m.id}`}
-                      className="captain-breeze-scope-item"
-                      title={`${MENTION_META[m.type].label}${m.sublabel ? ` · ${m.sublabel}` : ''}`}
-                    >
-                      <Icon name={mentionIcon(m.type)} className="size-3.5 shrink-0" aria-hidden />
-                      <span className="min-w-0 truncate">{m.label}</span>
-                      <button
-                        type="button"
-                        className="captain-breeze-scope-remove"
-                        aria-label={`Tirar ${m.label}`}
-                        title={`Tirar ${m.label}`}
-                        onClick={() => {
-                          composer.current?.removeMention(m);
-                          composer.current?.focus();
-                        }}
-                      >
-                        <Icon name="times" className="size-3" aria-hidden />
-                      </button>
-                    </span>
-                  ))
-                )}
-              </div>
+            <div
+              data-start={empty || undefined}
+              className={cn(col, 'captain-dock relative shrink-0 pb-2', pane !== 'chat' && 'hidden')}
+            >
               <Composer
                 ref={composer}
                 autoFocus
                 stacked
-                placeholder="Pergunte ao Assistente ou @mencione"
-                mentionsOutside
-                onMentionsChange={setScope}
+                listSide={empty ? 'bottom' : 'top'}
+                placeholder="Digite sua mensagem ou use / para habilidades"
                 {...composerProps}
               />
-              <p className="m-0 pt-1.5 text-center text-[11px] leading-4 text-muted-foreground">
-                O conteúdo gerado por IA pode ser impreciso. Confira prazos e dados importantes.
+              {!empty && (
+                <p className="m-0 pt-2 text-center text-xs text-muted-foreground">
+                  O Assistente pode cometer erros. Confira prazos e informações importantes.
+                </p>
+              )}
+            </div>
+          )}
+          {empty && pane === 'chat' && (
+            <div className={cn(col, 'captain-start-below')}>
+              {feature.usable && starters.length > 0 && (
+                <>
+                  <div role="list" aria-label="Sugerido" className="captain-starters">
+                    {visibleStarters.map((item) => (
+                      <div key={item.key} role="listitem">
+                        <button type="button" className="captain-starter" onClick={item.run}>
+                          <Glyph name="message" size={16} />
+                          <span className="min-w-0 truncate">{item.label}</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  {starters.length > STARTERS_SHOWN && (
+                    <button
+                      type="button"
+                      className="captain-starters-more"
+                      aria-expanded={moreStarters}
+                      onClick={() => setMoreStarters((v) => !v)}
+                    >
+                      {moreStarters ? 'Mostrar menos' : 'Mostrar mais sugestões'}
+                    </button>
+                  )}
+                </>
+              )}
+              <p className="m-0 mt-auto pt-4 pb-2 text-center text-xs text-muted-foreground">
+                O Assistente pode cometer erros. Confira prazos e informações importantes.
               </p>
             </div>
           )}
         </section>
+        {/* Na tela cheia, o documento entra aqui, ao lado da conversa; nas outras molduras, num portal junto da janela. */}
+        {panel && shown && (
+          <DocumentPanel
+            content={panel.content}
+            takeFocus={panel.clicked}
+            mode={mode}
+            root={root}
+            saved={savedDocs}
+            onSaved={(key, id) => setSavedDocs((now) => ({ ...now, [key]: id }))}
+            onClose={closePanel}
+          />
+        )}
       </div>
+      </PanelContext.Provider>
     </IconSetProvider>
   );
 }
@@ -1317,7 +1507,7 @@ function PaneTitle({ title, onBack }: { title: string; onBack: () => void }) {
 }
 
 /**
- * Menu da tela cheia (280 px, como o do Breeze): a marca, a busca nas conversas, Novo chat, Conversas, Habilidades, a
+ * Menu da tela cheia (260 px, como o do Jus IA): a marca, a busca nas conversas, Novo chat, Conversas, Habilidades, a
  * base de conhecimento (para quem administra) e as conversas recentes, com as fixadas primeiro.
  */
 function FullNav({
@@ -1401,7 +1591,7 @@ function FullNav({
       )}
       {list.length > 0 && (
         <>
-          <p className="m-0 px-2 pt-4 pb-1 text-xs text-muted-foreground">Recentes</p>
+          <p className="m-0 px-2 pt-5 pb-1 text-xs font-semibold text-muted-foreground">Últimas conversas</p>
           <ul className="m-0 flex list-none flex-col gap-px p-0">
             {list.map((chat) => (
               <ConversationItem key={chat.id} className="captain-breeze-recent-row group/chat relative">
@@ -1454,40 +1644,6 @@ function FullNav({
         </>
       )}
     </nav>
-  );
-}
-
-/**
- * Saldo de créditos do mês no cabeçalho do chat: na cor do Assistente (o mesmo selo do botão Análise profunda ligado), em
- * amarelo a partir de 20% e em vermelho quando acabou. A dica
- * mostra o total e quanto já foi usado, no Tooltip do app.
- */
-function CreditsBadge({ credits, compact = false }: { credits: CaptainCredits; compact?: boolean }) {
-  const left = formatCredits(credits.left);
-  return (
-    <Tooltip
-      content={`Créditos do Assistente neste mês: ${formatCredits(credits.used)} usados de ${formatCredits(credits.total)}.`}
-      side="bottom"
-    >
-      <span
-        className={cn(
-          'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap tabular-nums',
-          credits.blocked
-            ? 'border-danger/40 bg-danger/10 text-danger'
-            : credits.low
-              ? 'border-warning/30 bg-warning/10 text-warning-soft-foreground dark:text-warning'
-              : 'captain-chip',
-        )}
-      >
-        {/* A marca do Assistente na cor do texto do selo, como o ícone do botão Análise profunda. */}
-        <CaptainMark size={14} className="" />
-        {credits.blocked
-          ? 'Sem créditos'
-          : compact
-            ? left
-            : `${left} ${left === '1' ? 'crédito restante' : 'créditos restantes'}`}
-      </span>
-    </Tooltip>
   );
 }
 

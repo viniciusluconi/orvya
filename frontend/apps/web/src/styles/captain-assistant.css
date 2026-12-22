@@ -163,26 +163,7 @@
   color: var(--captain-ink);
 }
 
-/* Conversa nova */
-.captain-breeze-hello {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 8px 4px 16px;
-}
-.captain-breeze[data-mode='full'] .captain-breeze-hello {
-  padding-top: 32px;
-}
-.captain-breeze-title {
-  margin: 0;
-  font-family: var(--identity-font-family);
-  font-optical-sizing: auto;
-  font-size: 28px;
-  font-weight: 300;
-  line-height: 34px;
-  letter-spacing: -0.005em;
-  color: var(--foreground);
-}
+/* Sugestões da caixa compacta da barra do rodapé */
 .captain-breeze-suggested {
   padding: 8px;
   border: 1px solid var(--captain-breeze-line);
@@ -215,44 +196,11 @@
   background: var(--captain-soft);
 }
 .captain-breeze-suggestion svg,
-.captain-breeze-tile svg,
 .captain-breeze-suggested-title svg {
   color: var(--captain-accent);
 }
-.captain-breeze-tiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 10px;
-}
-.captain-breeze[data-mode='full'] .captain-breeze-tiles {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.captain-breeze-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-height: 60px;
-  padding: 10px 12px;
-  border: 1px solid var(--captain-breeze-line);
-  border-radius: 20px;
-  background: var(--background);
-  color: var(--foreground);
-  font-size: 12px;
-  line-height: 16px;
-  text-align: left;
-  cursor: pointer;
-}
-.captain-breeze[data-mode='full'] .captain-breeze-tile {
-  align-items: center;
-  text-align: center;
-}
-.captain-breeze-tile:hover {
-  border-color: var(--captain-line);
-  background: color-mix(in srgb, var(--captain-soft) 50%, var(--background));
-}
 
-/* Aba "Escolher processo ou cliente" acima da caixa */
+/* Aba "Escolher processo ou cliente" acima da caixa compacta da barra do rodapé */
 .captain-breeze-scope {
   display: flex;
   align-items: center;
@@ -276,115 +224,65 @@
   cursor: not-allowed;
   opacity: 0.6;
 }
-/* Barra cinza do painel (div): o botão de escolher ocupa a barra toda; escolhido o item, ele fica aqui com o ×. */
-div.captain-breeze-scope {
-  cursor: default;
-  min-width: 0;
-}
-.captain-breeze-scope-pick {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.captain-breeze-scope-pick:hover:not(:disabled) {
-  color: var(--foreground);
-}
-.captain-breeze-scope-pick:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-.captain-breeze-scope[data-filled] {
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  color: var(--foreground);
-}
-.captain-breeze-scope-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
-  font-weight: 500;
-}
-.captain-breeze-scope-remove {
-  display: inline-grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted-foreground);
-  cursor: pointer;
-  transition: color 0.15s ease;
-}
-.captain-breeze-scope-remove:hover {
-  color: var(--foreground);
-}
 .captain-breeze-scope + * {
   position: relative;
   margin-top: -4px;
 }
 
-/* A caixa do chat (Composer) no desenho do Breeze: branca, raio de 20 px, sombra leve e o enviar redondo escuro. */
+/* A caixa do chat (Composer) no desenho do Jus IA (22/12/2026), nas cores do Orvya: branca, borda clara de 1 px, raio de
+   16 px, sem sombra; o campo em cima (14 px) e, embaixo, botões quadrados de 36 px (raio de 8 px). O enviar é o azul
+   primário e fica cinza claro enquanto não há o que enviar. */
 .captain-breeze .captain-composer > [data-slot='input-group'] {
-  border-color: color-mix(in srgb, var(--foreground) 14%, transparent);
-  border-radius: 20px;
+  border-color: var(--border);
+  border-radius: 16px;
   background-color: var(--background);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 8%, transparent);
+  box-shadow: none;
 }
 .captain-breeze .captain-composer > [data-slot='input-group']:focus-within {
-  border-color: var(--captain-line);
-  box-shadow: 0 2px 10px var(--captain-glow);
+  border-color: color-mix(in srgb, var(--foreground) 28%, transparent) !important;
+  box-shadow: none !important;
+}
+/* Conversa nova: um brilho suave na cor do Assistente em volta da caixa. */
+.captain-breeze .captain-dock[data-start] .captain-composer > [data-slot='input-group'],
+.captain-breeze .captain-dock[data-start] .captain-composer > [data-slot='input-group']:focus-within {
+  border-color: var(--captain-line) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--captain-glow) 45%, transparent) !important;
 }
 /* Dentro de @layer base: o `[data-field-frame] [data-size^=icon]` da camada components zera o fundo dos botões só de
    ícone com !important, e um !important em camada só perde para outro de camada anterior. */
 @layer base {
   .captain-breeze .captain-composer [data-slot='input-group'] button[data-slot='button'][aria-label='Enviar'],
   .captain-breeze .captain-composer [data-slot='input-group'] button[data-slot='button'][aria-label='Parar a resposta'] {
-    width: 32px !important;
-    height: 32px !important;
-    border-radius: 999px !important;
-    background-color: var(--foreground) !important;
-    color: var(--background) !important;
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 8px !important;
+    background-color: var(--button-primary) !important;
+    color: var(--captain-on) !important;
   }
   .captain-breeze .captain-composer [data-slot='input-group'] button[data-slot='button'][aria-label='Enviar']:hover:not(:disabled),
   .captain-breeze .captain-composer [data-slot='input-group'] button[data-slot='button'][aria-label='Parar a resposta']:hover {
-    background-color: color-mix(in srgb, var(--foreground) 85%, var(--background)) !important;
+    background-color: var(--button-primary-hover) !important;
   }
   .captain-breeze .captain-composer [data-slot='input-group'] button[data-slot='button'][aria-label='Enviar']:disabled {
-    background-color: color-mix(in srgb, var(--foreground) 15%, transparent) !important;
+    background-color: var(--secondary) !important;
+    color: var(--muted-foreground) !important;
     opacity: 1;
   }
 }
-
-/* Formato do Breeze: o campo em cima (14 px, 14 px de respiro) e, embaixo, o + num círculo com borda à esquerda e a
-   Análise profunda e o enviar à direita. Sem o anel azul de foco: a borda só escurece um pouco. */
 .captain-breeze .captain-composer[data-expanded] > [data-slot='input-group'] {
   grid-template-areas:
     'header header header'
     'input input input'
     'tools . submit';
-  padding: 2px 0 0;
+  padding: 0;
 }
 .captain-breeze .captain-composer textarea {
   font-size: 14px !important;
   line-height: 20px !important;
 }
 .captain-breeze .captain-composer[data-expanded] textarea {
-  min-height: 44px !important;
-  padding: 12px 14px 4px !important;
+  min-height: 48px !important;
+  padding: 16px 16px 8px !important;
 }
 .captain-breeze .captain-composer textarea::placeholder {
   color: var(--muted-foreground);
@@ -392,23 +290,29 @@ div.captain-breeze-scope {
 .captain-breeze .captain-composer[data-expanded] [data-composer-area='tools'],
 .captain-breeze .captain-composer[data-expanded] [data-composer-area='submit'] {
   height: auto !important;
+  min-width: 0;
   padding: 4px 8px 8px !important;
 }
 .captain-breeze .captain-composer [data-slot='input-group'] [data-composer-area='tools'] :is(button, [data-slot='dropdown-menu-trigger'])[data-slot] {
-  width: 28px;
-  height: 28px;
-  border: 1px solid color-mix(in srgb, var(--foreground) 18%, transparent) !important;
-  border-radius: 999px !important;
+  width: 36px;
+  height: 36px;
+  border: 0 !important;
+  border-radius: 8px !important;
   background-color: transparent !important;
-  color: var(--muted-foreground);
-}
-.captain-breeze .captain-composer [data-slot='input-group'] [data-composer-area='tools'] :is(button, [data-slot='dropdown-menu-trigger'])[data-slot]:hover {
-  background-color: var(--action-hover, var(--muted)) !important;
   color: var(--foreground);
 }
-.captain-breeze .captain-composer > [data-slot='input-group']:focus-within {
-  border-color: color-mix(in srgb, var(--foreground) 24%, transparent) !important;
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--foreground) 10%, transparent) !important;
+.captain-breeze .captain-composer [data-slot='input-group'] [data-composer-area='tools'] :is(button, [data-slot='dropdown-menu-trigger'])[data-slot]:is(:hover:not(:disabled), [aria-expanded='true']) {
+  background-color: var(--secondary) !important;
+}
+/* O "+" e a maleta no mesmo tamanho e no mesmo peso: o traço de 2 na maleta acompanha o do "+".
+   Caixa de 22 px, com 4 px de respiro: desenho de 18 px (22/12/2026, a pedido do dono; antes 14 e 22). */
+.captain-breeze .captain-composer [data-slot='input-group'] [data-composer-area='tools'] [data-slot] > .app-icon {
+  --icon-size: 22px !important;
+  width: 22px !important;
+  height: 22px !important;
+}
+.captain-breeze .captain-composer [data-composer-area='tools'] [aria-label='Habilidades'] > .app-icon path {
+  stroke-width: 2;
 }
 .captain-breeze-mini-box textarea:focus,
 .captain-breeze-mini-box textarea:focus-visible {
@@ -452,7 +356,7 @@ div.captain-breeze-scope {
   transition: width 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 .captain-breeze-nav-slot[data-open] {
-  width: var(--captain-nav-w, 280px);
+  width: var(--captain-nav-w, 260px);
 }
 /* Arrastando a linha: a largura segue o ponteiro, sem a animação de recolher. */
 .captain-breeze-nav-slot[data-resizing] {
@@ -534,7 +438,7 @@ div.captain-breeze-scope {
 /* Menu da tela cheia */
 .captain-breeze-nav {
   display: flex;
-  width: var(--captain-nav-w, 280px);
+  width: var(--captain-nav-w, 260px);
   flex: none;
   flex-direction: column;
   gap: 2px;
@@ -553,18 +457,22 @@ div.captain-breeze-scope {
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 6px 8px;
+  padding: 9px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
   color: var(--foreground);
   text-align: left;
   cursor: pointer;
 }
+.captain-breeze-nav-item {
+  font-weight: 600 !important;
+}
 .captain-breeze-nav-item svg {
   color: var(--muted-foreground);
 }
 .captain-breeze-recent {
+  padding-block: 7px;
   padding-right: 36px;
   color: color-mix(in srgb, var(--foreground) 85%, transparent);
 }

@@ -1,0 +1,681 @@
+/*
+ * Conversa do Assistente no formato do Jus IA (22/12/2026, a pedido do dono), nas cores do Orvya: a pergunta com os
+ * anexos em cartões, as etapas da análise uma embaixo da outra, a resposta em 14/24, os cartões de documento com "Abrir",
+ * as sugestões de continuação, a conversa nova e o painel ao lado (modules/captain/chat/DocumentPanel.tsx) com o PDF, o
+ * Word, a minuta ou as fontes. Só tokens de cor (o lint-hex barra hex aqui).
+ */
+
+/* ---------- pergunta ---------- */
+
+.captain-chat :is(.captain-response, [data-slot='user-bubble']) {
+  font-size: 14px;
+  line-height: 24px;
+}
+.captain-files {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.captain-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 234px;
+  max-width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+}
+
+/* ---------- etapas ---------- */
+
+.captain-acts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.captain-act {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 24px;
+  color: color-mix(in srgb, var(--foreground) 82%, var(--background));
+  animation: captain-act-in 0.25s ease-out both;
+}
+.captain-act > .app-icon {
+  color: var(--foreground);
+}
+.captain-act[data-state='active'] > .app-icon {
+  color: var(--captain-accent);
+}
+.captain-act-note {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+@keyframes captain-act-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.captain-label,
+.captain-thinking {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--muted-foreground);
+}
+.captain-thinking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.captain-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.captain-dots > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--captain-accent);
+  animation: captain-dot 1.2s ease-in-out infinite;
+}
+.captain-dots > i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.captain-dots > i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes captain-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .captain-act,
+  .captain-dots > i {
+    animation: none;
+  }
+}
+
+/* ---------- resposta ---------- */
+
+/* Listas com recuo: o marcador fora do texto e 8 px entre os itens. */
+.captain-chat .captain-response :is([data-streamdown='unordered-list'], [data-streamdown='ordered-list']) {
+  padding-left: 28px;
+  list-style-position: outside;
+}
+.captain-chat .captain-response [data-streamdown='list-item'] {
+  padding-block: 4px;
+}
+
+/* Molduras estreitas (barra lateral e flutuante): títulos um degrau menores. */
+.captain-breeze[data-mode]:not([data-mode='full']) .captain-response [data-streamdown='heading-1'] {
+  font-size: 19px;
+}
+.captain-breeze[data-mode]:not([data-mode='full'])
+  .captain-response
+  :is([data-streamdown='heading-2'], [data-streamdown='heading-3']) {
+  font-size: 17px;
+}
+
+/* Cartão do documento pronto: ícone numa caixa de 40 px, título, data e o "Abrir". */
+.captain-doc-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 74px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--background);
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+.captain-doc-card:hover {
+  border-color: color-mix(in srgb, var(--foreground) 22%, transparent);
+}
+.captain-doc-card[aria-pressed='true'] {
+  border-color: var(--captain-line);
+  background: var(--captain-soft);
+}
+.captain-doc-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+/* Botão com borda de 36 px: "Abrir", "Ver fontes" e as ações do painel. */
+.captain-panel-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  flex: none;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+:is(button.captain-panel-button:hover:not(:disabled), .captain-doc-card:hover .captain-panel-button) {
+  background: var(--secondary);
+}
+.captain-panel-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.captain-panel-button[data-icon-only] {
+  width: 36px;
+  padding: 0;
+}
+.captain-panel-button[data-plain] {
+  border-color: transparent;
+}
+:is(
+    .captain-panel-button,
+    .captain-doc-card,
+    .captain-next-item,
+    .captain-starter,
+    .captain-starters-more,
+    .captain-docs-button,
+    .captain-panel-filter,
+    .captain-panel-formats > button
+  ):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+/* Sugestões de continuação */
+.captain-next {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+}
+.captain-next-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+.captain-next-item:hover {
+  border-color: var(--captain-line);
+  background: color-mix(in srgb, var(--captain-soft) 50%, var(--background));
+}
+.captain-next-arrow {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 6px;
+  background: var(--captain-soft);
+  color: var(--captain-ink);
+}
+
+/* Ir para o fim da conversa: círculo branco com borda, sobre o esmaecer do fim da conversa. */
+.captain-chat .captain-latest {
+  z-index: 10;
+  bottom: 12px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+}
+.captain-chat .captain-latest:hover {
+  background: var(--secondary);
+}
+.captain-dock:not([data-start])::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 100%;
+  height: 24px;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--background), transparent);
+}
+
+/* ---------- topo ---------- */
+
+/* Créditos, no cabeçalho principal (CaptainCreditsBadge): ícone e número, sem borda nem fundo; o ponteiro só escurece os dois. */
+.captain-credits {
+  --credits: var(--captain-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  flex: none;
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--credits);
+  transition: color 0.15s ease;
+}
+.captain-credits[data-state='low'] {
+  --credits: var(--warning-soft-foreground);
+}
+.captain-credits[data-state='blocked'] {
+  --credits: var(--destructive);
+}
+.captain-credits:hover {
+  color: color-mix(in srgb, var(--credits) 45%, var(--foreground));
+}
+
+.captain-docs-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  flex: none;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.captain-docs-button:is(:hover, [aria-expanded='true']) {
+  background: var(--secondary);
+}
+.captain-docs-button[aria-pressed='true'] {
+  border-color: var(--captain-line);
+  background: var(--captain-soft);
+  color: var(--captain-ink);
+}
+
+/* Cabeçalho estreito (flutuante perto da largura mínima): o nome sai e fica o emblema, para os botões e o fechar caberem. */
+.captain-breeze-head {
+  container: captain-head / inline-size;
+}
+@container captain-head (max-width: 400px) {
+  .captain-breeze-brand > span {
+    display: none;
+  }
+}
+
+/* ---------- conversa nova ---------- */
+
+.captain-start {
+  display: flex;
+  min-height: 0;
+  flex: 2 1 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+.captain-start-hello {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0 24px;
+  text-align: center;
+}
+.captain-start-title {
+  margin: 0;
+  font-family: var(--identity-font-family);
+  font-size: 28px;
+  line-height: 36px;
+  color: var(--foreground);
+}
+.captain-breeze:not([data-mode='full']) .captain-start-title {
+  font-size: 22px;
+  line-height: 28px;
+}
+.captain-start-below {
+  display: flex;
+  min-height: 0;
+  flex: 3 1 0;
+  flex-direction: column;
+  overflow-y: auto;
+  padding-top: 16px;
+}
+.captain-starters > * + * {
+  border-top: 1px solid var(--border);
+}
+.captain-starter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+}
+.captain-starter > svg {
+  color: var(--muted-foreground);
+}
+.captain-starter:hover {
+  background: var(--action-hover, var(--muted));
+}
+.captain-starters-more {
+  align-self: center;
+  height: 36px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+.captain-starters-more:hover {
+  color: var(--foreground);
+}
+
+/* ---------- caixa ---------- */
+
+.captain-deep {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin-left: 4px;
+  padding: 0 10px;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 999px;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* ---------- painel ao lado do chat ---------- */
+
+.captain-panel.captain-panel {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  background: var(--background);
+  outline: 0;
+  container: captain-panel / inline-size;
+  animation: captain-panel-in 0.2s ease-out both;
+}
+@keyframes captain-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .captain-panel.captain-panel {
+    animation: none;
+  }
+}
+/* Tela cheia: divide a área com a conversa. */
+.captain-panel.captain-panel[data-placement='inline'] {
+  flex: 0 0 var(--captain-panel-share, 60%);
+  border-left: 1px solid var(--border);
+}
+/* Tela cheia numa janela estreita: por cima da conversa. */
+.captain-panel.captain-panel[data-placement='cover'] {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+/* Barra lateral: sobre a página, à direita do chat e abaixo do cabeçalho do app (z 40). */
+.captain-panel.captain-panel[data-placement='beside'] {
+  position: fixed;
+  z-index: 39;
+  border-left: 1px solid var(--border);
+}
+/* Flutuante: outra janela, ao lado da do chat, com o mesmo raio e a mesma sombra. */
+.captain-panel.captain-panel[data-floating-panel] {
+  z-index: 50;
+  overflow: hidden;
+  border-left: 0;
+  border-radius: var(--captain-breeze-radius);
+  box-shadow:
+    0 0 0 1px var(--captain-breeze-soft-line),
+    0 12px 32px color-mix(in srgb, var(--foreground) 16%, transparent),
+    0 2px 6px color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+/* Celular: a tela toda. */
+.captain-panel.captain-panel[data-placement='screen'] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+.captain-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-width: 0;
+  padding: 12px 16px 12px 8px;
+}
+.captain-panel-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Painel estreito: os botões do cabeçalho ficam só com o ícone. */
+@container captain-panel (max-width: 640px) {
+  .captain-panel-head .captain-panel-button {
+    width: 36px;
+    padding: 0;
+  }
+  .captain-panel-head .captain-panel-button > span:not(.app-icon) {
+    display: none;
+  }
+}
+.captain-panel-formats {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--secondary);
+}
+.captain-panel-formats > button {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.captain-panel-formats > button[aria-pressed='true'] {
+  background: var(--background);
+  color: var(--foreground);
+}
+.captain-panel-pages {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  background: var(--muted);
+}
+.captain-panel-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* A minuta em texto: coluna de 760 px, justificada e com hifenização, como na peça do Jus IA. */
+.captain-panel-text {
+  max-width: 808px;
+  margin: 0 auto;
+  padding: 24px 24px 64px;
+  font-size: 14px;
+  line-height: 24px;
+}
+.captain-panel-text :is(p, li) {
+  text-align: justify;
+  hyphens: auto;
+}
+.captain-panel-text blockquote {
+  margin-inline: 64px 0;
+}
+@container captain-panel (max-width: 640px) {
+  .captain-panel-text blockquote {
+    margin-inline: 24px 0;
+  }
+}
+/* Tabela da minuta (a das assinaturas, por exemplo): parte do documento, sem a moldura nem os botões das do chat. */
+.captain-chat .captain-panel-text [data-streamdown='table-wrapper'] {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.captain-chat .captain-panel-text [data-streamdown='table-wrapper'] > div:has(> button),
+.captain-chat .captain-panel-text [data-streamdown='table-wrapper'] > div:has(> div > button) {
+  display: none;
+}
+.captain-chat .captain-panel-text :is([data-streamdown='table-header-cell'], [data-streamdown='table-cell']) {
+  padding: 6px 8px;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: normal;
+}
+.captain-panel-sources {
+  max-width: 808px;
+  margin: 0 auto;
+  padding: 8px 24px 48px;
+}
+.captain-panel-filter {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 12px;
+  cursor: pointer;
+}
+.captain-panel-filter[aria-pressed='true'] {
+  border-color: var(--captain-line);
+  background: var(--captain-soft);
+  color: var(--captain-ink);
+}
+.captain-panel-source {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--border);
+}
+.captain-panel-source:last-child {
+  border-bottom: 0;
+}
+.captain-panel-source-title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--primary-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.captain-panel-source-title:hover {
+  text-decoration: underline;
+}
+/* Linha de dividir a tela cheia: 8 px de alcance sobre a borda; aparece com o ponteiro, o foco e o arrastar. */
+.captain-panel-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  z-index: 6;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: 0;
+}
+.captain-panel-resizer::after {
+  content: '';
+  position: absolute;
+  inset: 0 2px;
+  background: var(--captain-accent);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.captain-panel-resizer:is(:hover, :focus-visible, [data-dragging])::after {
+  opacity: 0.5;
+}
+/* Com o documento aberto, a conversa não encolhe além do que dá para ler. */
+.captain-breeze[data-mode='full'][data-panel] > section {
+  min-width: 340px;
+}
+
+/* O balão do suporte (Libredesk) cobria o botão de enviar: sai no celular com o Assistente aberto e na flutuante parada
+   sobre o canto dele. O suporte continua no menu do perfil. */
+body:has([data-over-support]) > div:has(+ iframe[id^='libredesk-widget-']) {
+  display: none !important;
+}
+@media (max-width: 767px) {
+  body:has(:is([data-full-bleed] .captain-breeze, .captain-breeze-dock, .captain-breeze-floating))
+    > div:has(+ iframe[id^='libredesk-widget-']) {
+    display: none !important;
+  }
+}

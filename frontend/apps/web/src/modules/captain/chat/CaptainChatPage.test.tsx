@@ -243,7 +243,8 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
 
-  fireEvent.click(screen.getByRole('button', { name: 'Consultando os prazos' }));
+  // As etapas ficam à vista, no passado, com o que cada consulta encontrou.
+  expect(screen.getByText('Consultou prazos e audiências')).toBeTruthy();
   expect(screen.getByText(/2 resultados/)).toBeTruthy();
 
   expect(screen.getByText('Contestação')).toBeTruthy();
@@ -318,7 +319,9 @@ it('abre a conversa guardada, salva a minuta nos documentos, refaz a última res
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
 
-  fireEvent.click(screen.getByRole('button', { name: 'Salvar nos documentos' }));
+  // A minuta abre no painel ao lado do chat; de lá ela é salva.
+  fireEvent.click(screen.getByRole('button', { name: 'Abrir documento Notificação extrajudicial' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Salvar nos documentos' }));
   await waitFor(() =>
     expect(post).toHaveBeenCalledWith('/documents/draft', {
       description: 'Notificação extrajudicial',
@@ -329,7 +332,7 @@ it('abre a conversa guardada, salva a minuta nos documentos, refaz a última res
       blankTemplate: false,
     }),
   );
-  expect(await screen.findByRole('button', { name: /Abrir documento/ })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Abrir documento' })).toBeTruthy();
 
   const response = vi.spyOn(api, 'response').mockImplementation(async () =>
     sse([
@@ -470,6 +473,70 @@ it('a pergunta recusada antes de começar volta para a caixa; parar guarda a res
   expect(screen.getByRole('button', { name: 'Enviar' })).toBeTruthy();
 });
 
+it('ao trocar de conversa, a resposta segue em segundo plano sem fechar a leitura', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
+  let signal: AbortSignal | undefined;
+  let finish = () => {};
+  vi.spyOn(api, 'response').mockImplementation(async (_m, _p, _b, options) => {
+    signal = options?.signal;
+    const encoder = new TextEncoder();
+    const frame = (event: string, data: unknown) =>
+      encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            frame('start', { chat: chat(), message: msg({ id: 'u5', role: 'USER', content: 'Resuma' }) }),
+          );
+          controller.enqueue(frame('text', { text: 'Começando' }));
+          finish = () => {
+            controller.enqueue(frame('done', { message: msg({ id: 'a5', content: 'Pronto' }), chat: chat() }));
+            controller.close();
+          };
+        },
+      }),
+    );
+  });
+  let saved: ChatMessage[] = [];
+  open('/app/captain/c1', (p) =>
+    p === '/captain/chats/c1' ? { chat: chat(), messages: saved } : p === '/captain/chats' ? [chat()] : [],
+  );
+  const box = await screen.findByLabelText('Mensagem para o Assistente');
+  fireEvent.change(box, { target: { value: 'Resuma' } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(await screen.findByText('Começando')).toBeTruthy();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Novo chat' })[0]);
+  await waitFor(() => expect(screen.queryByText('Começando')).toBeNull());
+  expect(signal?.aborted).toBe(false);
+  expect(post).not.toHaveBeenCalledWith('/captain/chats/c1/stop');
+  saved = [
+    msg({ id: 'u5', role: 'USER', content: 'Resuma' }),
+    msg({ id: 'a5', content: 'Pronto', parts: [{ type: 'text', text: 'Pronto' }] }),
+  ];
+  finish();
+  // A resposta que terminou não invade a conversa nova, e está na conversa dela quando a pessoa volta.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.queryByText('Pronto')).toBeNull();
+  fireEvent.click(screen.getAllByText('Contrato de honorários')[0]);
+  expect(await screen.findByText('Pronto')).toBeTruthy();
+});
+
+it('de volta à conversa, acompanha a resposta que segue no servidor até o fim e pode parar', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
+  const question = msg({ id: 'u1', role: 'USER', content: 'Analise' });
+  const live = msg({ id: 'a1', status: 'STREAMING', live: true, startedAt: NOW, parts: [{ type: 'text', text: 'Até aqui' }] });
+  let answer = live;
+  open('/app/captain/c1', (p) =>
+    p === '/captain/chats/c1' ? { chat: chat(), messages: [question, answer] } : p === '/captain/chats' ? [chat()] : [],
+  );
+  expect(await screen.findByText('Até aqui')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Parar a resposta' }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/captain/chats/c1/stop'));
+  answer = msg({ id: 'a1', parts: [{ type: 'text', text: 'Até aqui e o fim' }] });
+  expect(await screen.findByText('Até aqui e o fim', {}, { timeout: 4000 })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Enviar' })).toBeTruthy();
+});
+
 it('sem o Assistente ligado no escritório, explica e leva às configurações', async () => {
   vi.spyOn(api, 'get').mockImplementation(
     async (p: string) =>
@@ -531,7 +598,7 @@ it('vindo de um processo, a caixa já chega com o processo citado (pelo estado d
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  // O item citado vai para a barra de cima da caixa, com o × para tirá-lo.
+  // O item citado vira um selo na caixa, com o × para tirá-lo.
   expect(await screen.findByRole('button', { name: 'Tirar Silva x Banco' })).toBeTruthy();
   expect(screen.getByText('Silva x Banco')).toBeTruthy();
   expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain');

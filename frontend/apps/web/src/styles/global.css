@@ -2,6 +2,7 @@
 @import './superadmin.css';
 @import './captain.css';
 @import './captain-assistant.css';
+@import './captain-conversation.css';
 @import './planCards.css';
 
 /* Altura do aviso da plataforma no topo do app: uma linha no computador, duas no celular (GlobalNoticeBanner). */

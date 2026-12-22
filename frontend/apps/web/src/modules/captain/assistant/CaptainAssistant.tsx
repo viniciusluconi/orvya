@@ -91,6 +91,7 @@ const CAPTAIN_CHAT_PATH = '/app/captain';
 const MODE_KEY = 'orvya.captain.mode';
 const CHAT_KEY = 'orvya.captain.chat';
 const FLOAT_KEY = 'orvya.captain.floating';
+const OPEN_KEY = 'orvya.captain.open';
 
 const CaptainChat = lazy(() => import('../chat/CaptainChat'));
 
@@ -111,6 +112,15 @@ function readChat(): string | null {
   }
 }
 
+/** O painel estava aberto nesta aba: atualizar a página volta a ele, com a conversa e a resposta em curso. */
+function readOpen(): boolean {
+  try {
+    return sessionStorage.getItem(OPEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 const isFullPath = (pathname: string) =>
   pathname === CAPTAIN_CHAT_PATH || pathname.startsWith(`${CAPTAIN_CHAT_PATH}/`);
 
@@ -121,8 +131,16 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
   const onFullRoute = isFullPath(pathname);
 
   const [mode, setModeState] = useState<CaptainMode>(readMode);
-  const [open, setOpen] = useState(false);
-  const [started, setStarted] = useState(false);
+  const [open, setOpen] = useState(readOpen);
+  const [started, setStarted] = useState(open);
+  useEffect(() => {
+    try {
+      if (open) sessionStorage.setItem(OPEN_KEY, '1');
+      else sessionStorage.removeItem(OPEN_KEY);
+    } catch {
+      /* navegação privada */
+    }
+  }, [open]);
   const [chatId, setChatIdState] = useState<string | null>(readChat);
   const [request, setRequest] = useState<CaptainRequestEnvelope | null>(null);
   const [focusKey, setFocusKey] = useState(0);
@@ -308,6 +326,7 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
             <Suspense fallback={null}>
               <CaptainChat
                 mode={value.shownMode}
+                shown={value.open}
                 chatId={chatId}
                 onChatId={setChatId}
                 request={request}
@@ -581,6 +600,8 @@ function FloatingHost() {
       role="dialog"
       aria-label="Assistente"
       data-floating=""
+      // Sobre o canto do balão do suporte: ele sai enquanto a janela estiver ali (captain-conversation.css).
+      data-over-support={left + w > vw - 84 && top + h > vh - 84 ? '' : undefined}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

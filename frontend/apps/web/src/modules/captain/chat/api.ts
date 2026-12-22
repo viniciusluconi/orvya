@@ -128,10 +128,14 @@ export interface ChatMessage {
   mentions: ChatMention[];
   skill: string | null;
   proposals: ChatProposal[];
-  /** STREAMING só existe na tela, enquanto a resposta chega. */
+  /** STREAMING só existe enquanto a resposta chega; nunca é gravado. */
   status: 'OK' | 'FAILED' | 'STOPPED' | 'STREAMING';
   error: string | null;
   createdAt: string | null;
+  /** Resposta que o servidor ainda está escrevendo (a pessoa voltou à conversa): a tela a relê até terminar. */
+  live?: boolean;
+  /** Quando a resposta em curso começou (só com `live`). */
+  startedAt?: string | null;
 }
 
 export const CHAT_KEYS = {
@@ -159,14 +163,24 @@ export function useChats(q: string) {
   });
 }
 
-export function useChat(id: string | undefined) {
+/** Intervalo entre as leituras de uma resposta em curso no servidor. */
+export const LIVE_POLL_MS = 1_500;
+
+/** `follow`: relê a conversa enquanto o servidor escreve uma resposta que esta tela não está recebendo. */
+export function useChat(id: string | undefined, follow = true) {
   return useQuery({
     queryKey: CHAT_KEYS.detail(id ?? ''),
     queryFn: ({ signal }) =>
       api.get<{ chat: ChatSummary; messages: ChatMessage[] }>(`/captain/chats/${id}`, undefined, { signal }),
     enabled: !!id,
     retry: false,
+    refetchInterval: (q) => (follow && q.state.data?.messages.some((m) => m.live) ? LIVE_POLL_MS : false),
   });
+}
+
+/** Para a resposta em curso na conversa (fechar o chat ou a página não para: ela segue no servidor). */
+export function stopChat(id: string) {
+  return api.post(`/captain/chats/${id}/stop`);
 }
 
 export function searchMentions(q: string, type: MentionType | null, signal?: AbortSignal) {
@@ -253,7 +267,7 @@ export function dispatchFrame(frame: string, h: StreamHandlers) {
 
 /**
  * Envia a mensagem e lê a resposta em eventos (SSE no corpo do POST). Erros antes do stream (Assistente indisponível, teto
- * do mês, conversa de outra pessoa) chegam como ApiError; `signal` interrompe a resposta (o servidor guarda até ali).
+ * do mês, conversa de outra pessoa) chegam como ApiError. `signal` só fecha a leitura: quem para a resposta é `stopChat`.
  */
 export async function streamChat(
   body: SendBody,

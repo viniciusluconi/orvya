@@ -1,23 +1,8 @@
-import { Fragment, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { Banner, Button, COPY_DONE_MS, Icon, copyText, useToast } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
-import {
-  Artifact,
-  ArtifactAction,
-  ArtifactActions,
-  ArtifactContent,
-  ArtifactDescription,
-  ArtifactHeader,
-  ArtifactTitle,
-} from '@/components/ai-elements/artifact';
-import {
-  ChainOfThought,
-  ChainOfThoughtContent,
-  ChainOfThoughtHeader,
-  ChainOfThoughtStep,
-} from '@/components/ai-elements/chain-of-thought';
 import {
   Confirmation,
   ConfirmationAccepted,
@@ -29,16 +14,11 @@ import {
   Message,
   MessageAction,
   MessageActions,
-  MessageAttachment,
-  MessageAttachments,
   MessageContent,
   MessageResponse,
 } from '@/components/ai-elements/message';
-import { Shimmer } from '@/components/ai-elements/shimmer';
 import { useQuickAdd } from '@/app/quickAdd';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
-import { viewApiFile } from '@/components/document-viewer';
-import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
 import {
@@ -52,16 +32,16 @@ import {
   type ChatProposal,
   type ChatSkill,
   type ChatFile,
-  type DocumentProposal,
-  type FileProposal,
 } from './api';
 import { attachmentIcon, formatSize } from './attachments';
 import { mentionIcon, skillIcon } from './Composer';
-import { markdownToHtml, markdownToText } from './markdown';
+import { markdownToText } from './markdown';
 import { CAPTAIN_PLUGINS, CAPTAIN_REHYPE, CARD_ROWS } from './ItemCard';
 import { TONE } from './itemBlock';
-import { CaptainEmblem, CaptainMark } from '../icons';
-import { SLOW_AFTER_MS, formatElapsed, timeOf, type Progress } from './progress';
+import { documentContent, documentKey, usePanel, type DocumentLike } from './panel';
+import { formatElapsed, timeOf, type Progress } from './progress';
+import { messageSources, splitSources, type Source } from './sources';
+import { isInternal, toSteps, type Step, type ToolPart } from './steps';
 
 const ACTIVITY_ICON: Record<ActivityKind, IconName> = {
   DEADLINE: 'calendar-check',
@@ -70,9 +50,8 @@ const ACTIVITY_ICON: Record<ActivityKind, IconName> = {
   EVENT: 'calendar-alt',
 };
 
-/** Caixa do ícone dos cartões do que o Assistente propõe (atividade e minuta), na cor do Assistente. */
-const CARD_ICON =
-  'flex size-8 shrink-0 items-center justify-center rounded-lg border border-(--captain-line) bg-card captain-mark';
+/** Caixa do ícone dos cartões (documento e atividade): 40 px, no cinza claro, como a do Jus IA. */
+const CARD_ICON = 'captain-doc-icon';
 
 /** Copia com o aviso de sempre (copyText) e mostra o ✓ por um instante. */
 function useCopy(text: string, message: string) {
@@ -89,9 +68,17 @@ function useCopy(text: string, message: string) {
   return [done, copy] as const;
 }
 
+/** Tipo do arquivo anexado, na linha de baixo do cartão dele ("PDF", "Word", "Imagem"). */
+function fileKind(name: string, mime: string): string {
+  if (mime.startsWith('image/')) return 'Imagem';
+  if (mime === 'application/pdf') return 'PDF';
+  if (/\.docx?$/i.test(name)) return 'Word';
+  return /\.([a-z0-9]{1,5})$/i.exec(name)?.[1].toUpperCase() ?? 'Arquivo';
+}
+
 /**
- * Mensagem de quem pergunta (Message do AI Elements): balão cinza à direita, com até 80% da largura, com a habilidade,
- * os itens citados (que abrem a página do item) e o texto; os anexos ficam acima do balão.
+ * Pergunta, no formato do Jus IA (22/12/2026): os anexos em cartões com o ícone do tipo e, embaixo, o balão cinza à
+ * direita, com o canto de cima reto, a habilidade, os itens citados (que abrem a página do item) e o texto.
  */
 export function UserMessage({ message, skills }: { message: ChatMessage; skills: ChatSkill[] }) {
   const skill = message.skill ? skills.find((s) => s.id === message.skill) : null;
@@ -102,24 +89,29 @@ export function UserMessage({ message, skills }: { message: ChatMessage; skills:
   return (
     <Message from="user" data-role="user" className="max-w-full">
       {files.length > 0 && (
-        <MessageAttachments role="list" aria-label="Arquivos anexados">
+        <ul aria-label="Arquivos anexados" className="captain-files">
           {files.map((f, n) => (
-            <MessageAttachment
-              key={`${f.name}-${n}`}
-              role="listitem"
-              data={{ type: 'file', url: f.preview ?? '', mediaType: f.mime, filename: f.name }}
-              icon={attachmentIcon(f.mime)}
-              meta={formatSize(f.size)}
-              title={`${f.name} · ${formatSize(f.size)}`}
-            />
+            <li key={`${f.name}-${n}`} className="captain-file" title={`${f.name} · ${formatSize(f.size)}`}>
+              {f.preview ? (
+                <img src={f.preview} alt="" className="size-8 shrink-0 rounded-sm object-cover" />
+              ) : /\.(pdf|docx?)$/i.test(f.name) ? (
+                <FileTypeIcon fileName={f.name} size="lg" />
+              ) : (
+                <Icon name={attachmentIcon(f.mime)} size="lg" className="shrink-0 text-muted-foreground" aria-hidden />
+              )}
+              <span className="min-w-0">
+                <span className="block truncate text-sm text-foreground">{f.name}</span>
+                <span className="block text-xs text-muted-foreground">{fileKind(f.name, f.mime)}</span>
+              </span>
+            </li>
           ))}
-        </MessageAttachments>
+        </ul>
       )}
       {(hasChips || message.content) && (
         <MessageContent
           data-slot="user-bubble"
           title={timeOf(message.createdAt) || undefined}
-          className="max-w-[min(80%,42rem)] text-[13.5px] leading-relaxed group-[.is-user]:px-3.5 group-[.is-user]:py-2.5"
+          className="max-w-[min(85%,42rem)] group-[.is-user]:p-4"
         >
           {hasChips && (
             <div className="flex flex-wrap gap-1.5">
@@ -150,8 +142,6 @@ export function UserMessage({ message, skills }: { message: ChatMessage; skills:
   );
 }
 
-type ToolPart = Extract<ChatPart, { type: 'tool' }>;
-
 type Segment =
   | { kind: 'text'; text: string }
   | { kind: 'tools'; tools: ToolPart[] }
@@ -180,50 +170,107 @@ function segments(parts: ChatPart[]): Segment[] {
   return out;
 }
 
-/**
- * As consultas ao Orvya (Chain of Thought do AI Elements): recolhidas num cabeçalho com a consulta em curso (com o
- * brilho) ou o resumo; abertas, cada consulta com o que encontrou.
- */
-function ToolSteps({ tools, live }: { tools: ToolPart[]; live: boolean }) {
-  const running = live && tools.some((t) => t.summary === null);
-  const current = running ? tools.find((t) => t.summary === null) : null;
-  const label = current
-    ? `${current.label}…`
-    : tools.length === 1
-      ? tools[0].label
-      : `${tools.length} consultas ao Orvya`;
+/** Uma etapa da resposta: o ícone, o que foi feito e, em cinza, o contador ou o que a consulta encontrou. */
+function StepRow({ icon, active, note, title, children }: {
+  icon: IconName;
+  active?: boolean;
+  note?: ReactNode;
+  title?: string;
+  children: ReactNode;
+}) {
   return (
-    <ChainOfThought className="max-w-full">
-      <ChainOfThoughtHeader
-        className="w-auto max-w-full text-xs"
-        icon={
-          <Icon
-            name={running ? 'spinner-third' : 'check-circle'}
-            aria-hidden
-            className={cn('size-3.5! shrink-0 captain-mark', running && 'animate-spin')}
-          />
-        }
-      >
-        {current ? (
-          <Shimmer as="span" className="text-xs">
-            {label}
-          </Shimmer>
+    <li className="captain-act" data-state={active ? 'active' : 'done'} aria-current={active ? 'step' : undefined} title={title}>
+      <Icon name={icon} className={cn('size-4! shrink-0', icon === 'spinner-third' && 'animate-spin')} aria-hidden />
+      <span className="min-w-0 truncate">
+        {children}
+        {note && <span className="captain-act-note"> · {note}</span>}
+      </span>
+    </li>
+  );
+}
+
+/** Tempo desde que esta linha apareceu, a partir de 3 s ("7 s"). */
+function useElapsed(): string | null {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return seconds >= 3 ? formatElapsed(seconds * 1000) : null;
+}
+
+/** Etapa em curso: a roda girando, o que está sendo feito e o tempo. */
+function RunningStep({ label }: { label: string }) {
+  const elapsed = useElapsed();
+  return (
+    <StepRow icon="spinner-third" active note={elapsed}>
+      {label}
+    </StepRow>
+  );
+}
+
+const STEP_ICON: Record<Exclude<Step['state'], 'running'>, IconName> = {
+  done: 'check-circle',
+  unanswered: 'times-circle',
+};
+
+/**
+ * Etapas da análise, uma embaixo da outra e sempre à vista, como no Jus IA (22/12/2026; antes, recolhidas em "N consultas
+ * ao Orvya"): "Ativou habilidade: Redigir minuta", "Leu processos · 3 leituras", "Pesquisou em fontes oficiais".
+ */
+function Steps({ steps, skill, status }: { steps: Step[]; skill?: string | null; status?: string | null }) {
+  if (!steps.length && !skill && !status) return null;
+  return (
+    <ol className="captain-acts" aria-label="Etapas da resposta">
+      {skill && (
+        <StepRow icon="check-circle">
+          Ativou habilidade: <strong>{skill}</strong>
+        </StepRow>
+      )}
+      {steps.map((step, n) =>
+        step.state === 'running' ? (
+          <RunningStep key={n} label={step.label} />
         ) : (
-          label
-        )}
-      </ChainOfThoughtHeader>
-      <ChainOfThoughtContent className="space-y-2 pl-0.5">
-        {tools.map((t, n) => (
-          <ChainOfThoughtStep
+          <StepRow
             key={n}
-            className="text-xs"
-            label={<span className="font-medium text-foreground">{t.label}</span>}
-            description={t.summary ?? (live ? 'consultando…' : 'sem resposta')}
-            status={t.summary !== null ? 'complete' : live ? 'active' : 'pending'}
-          />
-        ))}
-      </ChainOfThoughtContent>
-    </ChainOfThought>
+            icon={STEP_ICON[step.state]}
+            note={step.state === 'unanswered' ? 'sem resposta' : step.note}
+            title={step.details.length ? step.details.join('\n') : undefined}
+          >
+            {step.label}
+          </StepRow>
+        ),
+      )}
+      {status && <RunningStep key={`status-${steps.length}`} label={status} />}
+    </ol>
+  );
+}
+
+/** Antes da primeira etapa: três pontos e "Pensando…". */
+function Thinking() {
+  return (
+    <p className="captain-thinking">
+      <span aria-hidden className="captain-dots">
+        <i />
+        <i />
+        <i />
+      </span>
+      Pensando…
+    </p>
+  );
+}
+
+/** O texto parou de chegar no meio da resposta (o Assistente prepara a próxima consulta ou o documento): mostra que segue. */
+function StillWorking() {
+  const elapsed = useElapsed();
+  if (!elapsed) return null;
+  return (
+    <ol className="captain-acts" aria-label="Etapas da resposta">
+      <StepRow icon="spinner-third" active note={elapsed}>
+        Trabalhando na resposta
+      </StepRow>
+    </ol>
   );
 }
 
@@ -243,8 +290,8 @@ const APPROVAL_END: Record<Exclude<ChatApproval['state'], 'requested' | 'done' |
 };
 
 /**
- * Copiar e refazer, abaixo das respostas (10/12/2026): ícones de 12 px em botões de 24 px colados, sem fundo em repouso
- * nem no hover (`no-fill` tira o cinza dos botões só de ícone); o hover só escurece o ícone.
+ * Copiar e refazer, abaixo das respostas: ícones de 16 px em botões de 24 px, como no Jus IA (22/12/2026), sem fundo em
+ * repouso nem no hover (`no-fill` tira o cinza dos botões só de ícone); o hover só escurece o ícone.
  */
 const MESSAGE_ACTION =
   'no-fill size-6! text-muted-foreground hover:bg-transparent! hover:text-foreground aria-expanded:bg-transparent!';
@@ -377,11 +424,10 @@ function ApprovalCard({
       state={state}
       role="group"
       aria-label={`${a.title}${a.item ? `: ${a.item}` : ''}`}
-      // Cartão compacto (10/12/2026): fundo do cartão e borda cinza no lugar do azul do alerta, cabeçalho numa linha,
-      // só o valor novo de cada campo e botões pequenos à esquerda. Fundo no cinza bem fraco do app (bg-muted/50) desde
-      // 16/12/2026; antes, bg-card.
+      // Borda cinza no lugar do azul do alerta, cabeçalho numa linha, só o valor novo de cada campo e botões pequenos à
+      // esquerda; fundo branco e cantos de 16 px, como os outros cartões da resposta (22/12/2026).
       className={cn(
-        'gap-1.5 rounded-xl bg-muted/50 px-3 py-2 text-[13px] [--alert-border:var(--border)]',
+        'gap-2 rounded-2xl bg-background p-4 text-[13px] [--alert-border:var(--border)]',
         a.state === 'requested' &&
           a.danger &&
           '[--alert-border:color-mix(in_srgb,var(--identity-danger)_40%,transparent)]',
@@ -490,29 +536,68 @@ function ApprovalCard({
   );
 }
 
+/** Continuações sugeridas ao fim da última resposta, pelo que ela trouxe; clicar envia a pergunta. */
+function followUps(message: ChatMessage, sources: Source[]): string[] {
+  const has = (type: string) => message.proposals.some((p) => p.type === type);
+  const used = (pattern: RegExp) => message.parts.some((p) => p.type === 'tool' && pattern.test(p.name));
+  // Carnê e documento assinado não são peça: sem sugestões sobre o conteúdo.
+  if (message.proposals.some((p) => p.type === 'FILE' && p.source)) return [];
+  if (has('DOCUMENT') || has('FILE'))
+    return [
+      'Apresente os principais pontos do documento',
+      'Recomende os próximos passos práticos',
+      'Verifique os possíveis riscos e prazos',
+    ];
+  // Fonte de tribunal: a resposta trata de precedentes; com a lei ou outro site oficial, a continuação é a prática.
+  if (sources.some((s) => s.host.endsWith('.jus.br')))
+    return [
+      'Resuma os entendimentos mais favoráveis',
+      'Aponte os entendimentos contrários',
+      'Redija um parágrafo com essas citações',
+    ];
+  if (sources.length)
+    return [
+      'Explique como isso se aplica na prática',
+      'Recomende os próximos passos práticos',
+      'Verifique os possíveis riscos e prazos',
+    ];
+  if (used(/processo|andamento|arquivo|documento|publicac/))
+    return [
+      'Apresente os principais pontos em tópicos',
+      'Recomende os próximos passos práticos',
+      'Verifique os possíveis riscos e prazos',
+    ];
+  return [];
+}
+
 /**
- * Resposta do Assistente (Message do AI Elements): o texto em Markdown pelo Streamdown (MessageResponse), as consultas
- * feitas ao Orvya (recolhidas), os cartões do que ele propõe criar (a pessoa confere e salva), os cartões de confirmação
- * das alterações que a pessoa pediu (só gravadas com o OK) e as ações de copiar e refazer.
+ * Resposta do Assistente no formato do Jus IA (22/12/2026): as etapas da análise uma embaixo da outra, a "Resposta" em
+ * Markdown pelo Streamdown (MessageResponse), os documentos prontos (que abrem no painel ao lado), os cartões do que ele
+ * propõe criar e das alterações pedidas (só gravadas com o OK), as fontes, copiar e refazer e, na última, as sugestões de
+ * continuação.
  */
 export function AssistantMessage({
   message,
   last,
   progress,
-  onStop,
+  skill,
   onRegenerate,
   onDecide,
+  onAsk,
 }: {
   message: ChatMessage;
   last: boolean;
   /** Etapas da resposta em curso (só enquanto ela chega). */
   progress?: Progress | null;
-  /** Para a resposta em curso (o botão Parar do progresso). */
-  onStop?: () => void;
+  /** Habilidade pedida na pergunta: a primeira etapa. */
+  skill?: string | null;
   onRegenerate?: () => void;
   /** Resposta aos cartões de confirmação; ausente enquanto outra resposta está em curso. */
   onDecide?: (decisions: { callId: string; approved: boolean }[]) => void;
+  /** Envia uma das sugestões de continuação; ausente quando não dá para perguntar agora. */
+  onAsk?: (text: string) => void;
 }) {
+  const panel = usePanel();
   const live = message.status === 'STREAMING';
   const parts = segments(message.parts);
   const approvals = message.parts.flatMap((p) => (p.type === 'tool' && p.approval ? [p.approval] : []));
@@ -535,9 +620,19 @@ export function AssistantMessage({
   };
   // Resposta que já gravou alguma coisa não é refeita: refazer repetiria a alteração.
   const regenerate = approvals.some((a) => a.state === 'done') ? undefined : onRegenerate;
-  // Enquanto a resposta chega, as consultas aparecem como etapas do progresso; terminada, voltam a ser o bloco recolhido.
-  const shown = live && progress ? parts.filter((p) => p.kind !== 'tools') : parts;
-  const thinking = live && !progress && parts.length === 0;
+  // O que o Assistente faz agora: pensa (nada chegou), consulta (a própria etapa mostra) ou analisa o que encontrou.
+  const lastPart = message.parts.at(-1);
+  const thinking = live && message.parts.every((p) => p.type === 'tool' && isInternal(p));
+  const analysing =
+    live && !thinking && lastPart?.type === 'tool' && (lastPart.summary !== null || !!lastPart.approval || isInternal(lastPart))
+      ? lastPart.approval
+        ? (progress?.steps.at(-1)?.label ?? 'Retomando a resposta')
+        : 'Analisando os resultados'
+      : null;
+  const firstTools = parts[0]?.kind === 'tools' ? 0 : -1;
+  // "Resposta" só no texto que fecha a mensagem: antes de uma consulta, o texto é um comentário do meio do caminho.
+  const answer = parts.at(-1)?.kind === 'text' ? parts.length - 1 : -1;
+  const sources = messageSources(message);
   const time = timeOf(message.createdAt);
   const text =
     message.content ||
@@ -547,41 +642,37 @@ export function AssistantMessage({
       .join('\n\n');
   const [copied, copy] = useCopy(markdownToText(text), 'Resposta copiada.');
   const actions = !live && message.status !== 'FAILED' && (!!text || (last && !!regenerate));
+  const suggestions =
+    last && onAsk && message.status === 'OK' && !requested.length ? followUps(message, sources) : [];
   return (
     <Message
       from="assistant"
       data-role="assistant"
+      aria-label={`Resposta do Assistente${time ? `, ${time}` : ''}`}
+      role="group"
       aria-busy={live || undefined}
-      className="max-w-full gap-1.5"
+      className="max-w-full gap-3"
     >
-      {/* Resposta larga, com a marca e o horário em cima. */}
-      <p className="m-0 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <CaptainMark size={14} />
-        <span className="font-medium text-foreground">Assistente</span>
-        {time && (
-          <time dateTime={message.createdAt ?? undefined} className="tabular-nums">
-            {time}
-          </time>
-        )}
-      </p>
-      <MessageContent className="captain-response w-full overflow-visible text-[13.5px] leading-normal">
-        {thinking && (
-          <Shimmer as="p" className="text-sm">
-            Pensando…
-          </Shimmer>
-        )}
-        {shown.map((segment, n) =>
+      <MessageContent className="captain-response w-full gap-3 overflow-visible">
+        {skill && firstTools < 0 && <Steps steps={[]} skill={skill} />}
+        {parts.map((segment, n) =>
           segment.kind === 'text' ? (
-            <MessageResponse
-              key={n}
-              mode={live ? 'streaming' : 'static'}
-              isAnimating={live && n === shown.length - 1}
-              caret="block"
-              plugins={CAPTAIN_PLUGINS}
-              rehypePlugins={CAPTAIN_REHYPE}
-            >
-              {segment.text}
-            </MessageResponse>
+            <Fragment key={n}>
+              {n === answer && (
+                <p className="captain-label" title={time || undefined}>
+                  Resposta
+                </p>
+              )}
+              <MessageResponse
+                mode={live ? 'streaming' : 'static'}
+                isAnimating={live && n === parts.length - 1}
+                caret="block"
+                plugins={CAPTAIN_PLUGINS}
+                rehypePlugins={CAPTAIN_REHYPE}
+              >
+                {splitSources(segment.text).text}
+              </MessageResponse>
+            </Fragment>
           ) : segment.kind === 'approval' ? (
             <ApprovalCard
               key={n}
@@ -593,17 +684,24 @@ export function AssistantMessage({
               onChoose={(approved) => segment.approval.callId && choose(segment.approval.callId, approved)}
             />
           ) : (
-            <ToolSteps key={n} tools={segment.tools} live={live} />
+            <Steps
+              key={n}
+              steps={toSteps(segment.tools, live)}
+              skill={n === firstTools ? skill : null}
+              status={n === parts.length - 1 ? analysing : null}
+            />
           ),
         )}
+        {analysing && parts.at(-1)?.kind !== 'tools' && <Steps steps={[]} status={analysing} />}
+        {thinking && <Thinking />}
+        {live && lastPart?.type === 'text' && <StillWorking key={text.length} />}
         {message.proposals.length > 0 && (
-          <div className="mt-0.5 flex flex-col gap-2">
+          <div className="flex flex-col gap-3">
             {message.proposals.map((p, n) => (
-              <ProposalCard key={n} proposal={p} />
+              <ProposalCard key={n} proposal={p} createdAt={message.createdAt} />
             ))}
           </div>
         )}
-        {live && progress && <CaptainProgress progress={progress} onStop={onStop} />}
         {message.status === 'STOPPED' && (
           <p className="m-0 text-xs text-muted-foreground">Resposta interrompida.</p>
         )}
@@ -621,10 +719,19 @@ export function AssistantMessage({
           />
         )}
       </MessageContent>
+      {!live && sources.length > 0 && (
+        <button
+          type="button"
+          className="captain-panel-button self-start"
+          onClick={() => panel.open({ kind: 'sources', key: `sources:${message.id}`, sources })}
+        >
+          Ver fontes
+        </button>
+      )}
       {actions && (
         <MessageActions
           className={cn(
-            '-ml-1.5 gap-0 transition-opacity',
+            '-ml-1 gap-1 transition-opacity',
             // Nas respostas anteriores, as ações aparecem ao passar o mouse ou com o foco (no toque, sempre).
             !last &&
               'opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100',
@@ -637,7 +744,7 @@ export function AssistantMessage({
               className={MESSAGE_ACTION}
               onClick={() => void copy()}
             >
-              <Icon name={copied ? 'copy-check' : 'copy'} className="size-3!" aria-hidden />
+              <Icon name={copied ? 'copy-check' : 'copy'} className="size-4!" aria-hidden />
             </MessageAction>
           )}
           {last && regenerate && (
@@ -647,103 +754,32 @@ export function AssistantMessage({
               className={MESSAGE_ACTION}
               onClick={regenerate}
             >
-              <Icon name="sync-alt" className="size-3!" aria-hidden />
+              <Icon name="sync-alt" className="size-4!" aria-hidden />
             </MessageAction>
           )}
         </MessageActions>
+      )}
+      {suggestions.length > 0 && (
+        <section className="captain-next" aria-label="Sugestões">
+          <p className="captain-label">Sugestões</p>
+          <p className="m-0 text-sm">Quer continuar com alguma dessas sugestões?</p>
+          {suggestions.map((label) => (
+            <button key={label} type="button" className="captain-next-item" onClick={() => onAsk?.(label)}>
+              <span className="min-w-0 flex-1">{label}</span>
+              <span aria-hidden className="captain-next-arrow">
+                <Icon name="arrow-up" className="size-4" />
+              </span>
+            </button>
+          ))}
+        </section>
       )}
     </Message>
   );
 }
 
-/**
- * Progresso da resposta em curso: o emblema trabalhando, as etapas com o tempo de cada uma ("Lendo o processo 2 s →
- * Conferindo prazos 3 s → Escrevendo", até três; as anteriores viram "…"), o tempo total e o botão Parar sempre à
- * vista. Passados 15 s, avisa que está demorando e lembra que dá para parar.
- */
-function CaptainProgress({ progress, onStop }: { progress: Progress; onStop?: () => void }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const elapsed = Math.max(0, now - progress.startedAt);
-  const slow = elapsed >= SLOW_AFTER_MS;
-  // As três últimas etapas; as anteriores viram "…" (o nome delas fica na dica).
-  const visible = progress.steps.slice(-3);
-  const hidden = progress.steps.slice(0, -3);
-  return (
-    <div
-      data-captain-progress=""
-      className="flex flex-col gap-2 rounded-xl border border-(--captain-line) bg-card px-3 py-2"
-    >
-      <div className="flex min-w-0 items-center gap-2.5">
-        <CaptainEmblem size={22} working />
-        <ol className="captain-steps flex-1" aria-label="Etapas da resposta">
-          {hidden.length > 0 && (
-            <li className="captain-step" title={hidden.map((step) => step.label).join(' → ')}>
-              …
-            </li>
-          )}
-          {visible.map((step, n) => {
-            const active = step.endedAt === null;
-            const spent = (step.endedAt ?? now) - step.startedAt;
-            return (
-              <Fragment key={`${step.label}-${hidden.length + n}`}>
-                {(n > 0 || hidden.length > 0) && (
-                  <li aria-hidden className="inline-flex">
-                    <Icon name="arrow-right" className="size-3! opacity-60" />
-                  </li>
-                )}
-                <li
-                  className="captain-step"
-                  data-state={active ? 'active' : 'done'}
-                  aria-current={active ? 'step' : undefined}
-                >
-                  {active ? (
-                    <Shimmer as="span" className="text-[12.5px]">
-                      {step.label}
-                    </Shimmer>
-                  ) : (
-                    <span>{step.label}</span>
-                  )}
-                  {spent >= 1000 && <span className="captain-step-time">{formatElapsed(spent)}</span>}
-                </li>
-              </Fragment>
-            );
-          })}
-        </ol>
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums" aria-label="Tempo da resposta">
-          {formatElapsed(elapsed)}
-        </span>
-        {/* Só o ícone de pause, sem texto nem fundo (10/12/2026, a pedido do dono); o nome fica no aria-label e na dica. */}
-        {onStop && (
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            className="no-fill shrink-0 rounded-full bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground"
-            onClick={onStop}
-            aria-label="Parar"
-            title="Parar"
-          >
-            <Icon name="pause" className="size-4" />
-          </Button>
-        )}
-      </div>
-      {slow && (
-        <p className="m-0 flex items-start gap-1.5 text-xs text-muted-foreground" role="status">
-          <Icon name="clock" aria-hidden className="mt-px size-3.5! shrink-0" />
-          Está levando um pouco mais que o normal. Você pode esperar ou parar e pedir de outro jeito.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function ProposalCard({ proposal }: { proposal: ChatProposal }) {
-  if (proposal.type === 'FILE') return <FileCard proposal={proposal} />;
-  return proposal.type === 'DOCUMENT' ? (
-    <DocumentCard proposal={proposal} />
+function ProposalCard({ proposal, createdAt }: { proposal: ChatProposal; createdAt: string | null }) {
+  return proposal.type === 'FILE' || proposal.type === 'DOCUMENT' ? (
+    <ReadyDocument proposal={proposal} createdAt={createdAt} />
   ) : (
     <ActivityCard proposal={proposal} />
   );
@@ -752,140 +788,65 @@ function ProposalCard({ proposal }: { proposal: ChatProposal }) {
 const FILE_LABEL: Record<ChatFile['format'], string> = { PDF: 'PDF', DOCX: 'Word' };
 
 /**
- * Documento gerado pelo Assistente no timbrado do escritório (Parte 11 da base jurídica): os arquivos pedidos (PDF e/ou
- * Word) para abrir e baixar. Só vai para os documentos do Orvya quando a pessoa pede: no chat ou pelo botão daqui.
+ * Documento pronto, como no Jus IA (22/12/2026): o ícone do tipo, o título, quando foi gerado e "Abrir", que mostra o
+ * documento no painel ao lado do chat. Lá ficam baixar, copiar e salvar nos documentos do Orvya. Com o documento aberto,
+ * o "Abrir" some do cartão.
  */
-function FileCard({ proposal: p }: { proposal: FileProposal }) {
-  const toast = useToast();
-  const navigate = useNavigate();
-  const [busy, setBusy] = useState<string | null>(null);
-  const [saved, setSaved] = useState<Record<string, string>>(() =>
-    Object.fromEntries(p.files.flatMap((f) => (f.documentId ? [[f.id, f.documentId]] : []))),
-  );
-  const url = (f: ChatFile) => `/captain/chat/files/${encodeURIComponent(f.id)}`;
-  // PDF e Word abrem no visualizador em tela cheia, sem sair do chat (17/12/2026; antes o PDF ia para uma nova aba e o
-  // Word era baixado).
-  const open = (f: ChatFile) => viewApiFile(url(f), { name: f.name });
-  const download = async (f: ChatFile) => {
-    try {
-      await api.download(url(f), undefined, f.name);
-    } catch (e) {
-      toast.error(errorMessage(e));
-    }
-  };
-  const save = async () => {
-    setBusy('save');
-    try {
-      let last: string | null = null;
-      for (const f of p.files) {
-        if (saved[f.id]) continue;
-        const doc = await api.post<{ id: string }>(`${url(f)}/save`, {
-          matterId: p.matterId ?? undefined,
-          contactId: p.contactId ?? undefined,
-          title: p.title.slice(0, 190),
-        });
-        last = doc.id;
-        setSaved((s) => ({ ...s, [f.id]: doc.id }));
-      }
-      const id = last;
-      toast.success(
-        p.files.length > 1 ? 'Arquivos salvos nos documentos.' : 'Arquivo salvo nos documentos.',
-        {
-          action: id ? { label: 'Abrir', onClick: () => navigate(`/app/documents/${id}/edit`) } : undefined,
-        },
-      );
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setBusy(null);
-    }
-  };
-  const allSaved = p.files.every((f) => saved[f.id]);
-  const firstSaved = p.files.map((f) => saved[f.id]).find(Boolean);
-  const origin =
-    p.source?.kind === 'TEMPLATE'
-      ? `Modelo «${p.source.template}»`
-      : p.source?.letterhead
-        ? `Timbrado: ${p.source.letterhead}`
-        : null;
+function ReadyDocument({ proposal: p, createdAt }: { proposal: DocumentLike; createdAt: string | null }) {
+  const panel = usePanel();
+  const key = documentKey(p);
+  const open = panel.openKey === key;
+  const saved =
+    p.type === 'FILE' ? p.files.some((f) => f.documentId ?? panel.saved[f.id]) : !!panel.saved[key];
+  const kind =
+    p.type === 'DOCUMENT'
+      ? 'Minuta'
+      : p.source?.kind === 'CHARGES'
+        ? 'Boletos da cobrança'
+        : p.source?.kind === 'SIGNATURES'
+          ? 'Assinatura digital'
+          : null;
+  const formats = p.type === 'FILE' ? p.files.map((f) => FILE_LABEL[f.format]).join(' e ') : null;
+  const review = p.type === 'DOCUMENT' || !(p.source?.kind === 'CHARGES' || p.source?.kind === 'SIGNATURES');
+  const main = p.type === 'FILE' ? (p.files.find((f) => f.format === 'PDF') ?? p.files[0]) : null;
   return (
-    <Artifact className="border-(--captain-line)">
-      <ArtifactHeader className="px-3 py-2.5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className={CARD_ICON} aria-hidden>
-            <Icon
-              name={
-                p.source?.kind === 'CHARGES'
-                  ? 'hand-holding-usd'
-                  : p.source?.kind === 'SIGNATURES'
-                    ? 'odsign'
-                    : 'file-signature'
-              }
-              size="sm"
-            />
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        className="captain-doc-card"
+        aria-label={`Abrir documento ${p.title}`}
+        aria-pressed={open}
+        onClick={() => panel.open(documentContent(p))}
+      >
+        <span className={CARD_ICON} aria-hidden>
+          {main ? <FileTypeIcon fileName={main.name} size="lg" /> : <Icon name="file-alt" size="lg" />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm text-foreground" title={p.title}>
+            {p.title}
           </span>
-          <div className="min-w-0">
-            <ArtifactDescription className="text-[11px] font-medium tracking-wide uppercase">
-              {p.source?.kind === 'CHARGES'
-                ? 'Boletos da cobrança'
-                : p.source?.kind === 'SIGNATURES'
-                  ? 'Assinatura digital'
-                  : 'Documento gerado'}
-            </ArtifactDescription>
-            <ArtifactTitle className="truncate text-[13px]" title={p.title}>
-              {p.title}
-            </ArtifactTitle>
-            {(p.matterTitle || p.contactName || origin) && (
-              <ArtifactDescription className="truncate text-xs">
-                {[p.matterTitle, p.contactName, origin].filter(Boolean).join(' · ')}
-              </ArtifactDescription>
-            )}
-          </div>
-        </div>
-      </ArtifactHeader>
-      <ArtifactContent className="flex flex-col gap-1.5 px-3 py-2.5">
-        {p.files.map((f) => (
-          <div
-            key={f.id}
-            className="flex min-w-0 items-center gap-2.5 rounded-md border border-border px-2.5 py-2"
-          >
-            <FileTypeIcon fileName={f.name} />
-            <button
-              type="button"
-              className="min-w-0 flex-1 cursor-pointer text-left"
-              onClick={() => open(f)}
-            >
-              <span className="block truncate text-[13px] font-medium text-foreground" title={f.name}>
-                {f.name}
-              </span>
-              <span className="block text-xs text-muted-foreground">
-                {FILE_LABEL[f.format]} · {formatSize(f.size)}
-                {saved[f.id] ? ' · salvo nos documentos' : ''}
-              </span>
-            </button>
-            <ArtifactAction tooltip={`Baixar ${FILE_LABEL[f.format]}`} onClick={() => void download(f)}>
-              <Icon name="download" className="size-3.5" aria-hidden />
-            </ArtifactAction>
-          </div>
-        ))}
-      </ArtifactContent>
-      {/* Boletos e assinados já vão sozinhos para os documentos do Orvya (17/12/2026): sem o "Salvar nos documentos". */}
-      {((allSaved && firstSaved) || !(p.source?.kind === 'CHARGES' || p.source?.kind === 'SIGNATURES')) && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2.5">
-          <span className="ml-auto flex flex-wrap items-center gap-2">
-            {allSaved && firstSaved ? (
-              <Button size="sm" variant="outline" onClick={() => navigate(`/app/documents/${firstSaved}/edit`)}>
-                <Icon name="check-circle" size="sm" aria-hidden className="text-success" /> Abrir nos documentos
-              </Button>
-            ) : (
-              <Button size="sm" variant="outline" loading={busy === 'save'} onClick={() => void save()}>
-                Salvar nos documentos
-              </Button>
-            )}
+          <span className="block truncate text-xs text-muted-foreground">
+            {[
+              createdAt ? `Gerado em ${date(createdAt)}` : null,
+              kind ?? formats,
+              kind && formats,
+              saved ? 'Salvo nos documentos' : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </span>
-        </div>
+        </span>
+        {!open && (
+          <span className="captain-panel-button" aria-hidden>
+            <span>Abrir</span>
+            <Icon name="external-link" className="size-4" />
+          </span>
+        )}
+      </button>
+      {review && (
+        <p className="m-0 text-sm">Revise e valide o conteúdo antes de qualquer uso processual.</p>
       )}
-    </Artifact>
+    </div>
   );
 }
 
@@ -906,20 +867,17 @@ function ActivityCard({ proposal: p }: { proposal: ActivityProposal }) {
       state={created ? 'output-available' : 'approval-requested'}
       role="group"
       aria-label={copy.proposed}
-      className="gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-2.5"
+      className="gap-3 rounded-2xl bg-background p-4 [--alert-border:var(--border)] sm:flex-row sm:items-center"
     >
       <span className={CARD_ICON} aria-hidden>
-        <Icon name={ACTIVITY_ICON[p.type]} size="sm" />
+        <Icon name={ACTIVITY_ICON[p.type]} size="lg" />
       </span>
       <ConfirmationTitle className="block min-w-0 flex-1 text-left">
-        <span className="block text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-          {copy.proposed}
-        </span>
-        <span className="block truncate text-[13px] font-medium text-foreground" title={p.title}>
+        <span className="block truncate text-sm font-normal text-foreground" title={p.title}>
           {p.title}
         </span>
-        <span className="block truncate text-xs text-muted-foreground">
-          {date(p.date)}
+        <span className="block truncate text-xs font-normal text-muted-foreground">
+          {copy.proposed} · {date(p.date)}
           {p.time ? ` às ${p.time}` : ''}
           {p.matterTitle ? ` · ${p.matterTitle}` : ''}
           {p.responsible ? ` · ${p.responsible.label}` : ''}
@@ -959,99 +917,5 @@ function ActivityCard({ proposal: p }: { proposal: ActivityProposal }) {
         </span>
       </ConfirmationAccepted>
     </Confirmation>
-  );
-}
-
-/**
- * Minuta redigida pelo Assistente (Artifact do AI Elements): prévia, copiar e salvar como documento do Orvya (vinculado ao
- * processo/contato).
- */
-function DocumentCard({ proposal: p }: { proposal: DocumentProposal }) {
-  const toast = useToast();
-  const navigate = useNavigate();
-  const [expanded, setExpanded] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<string | null>(null);
-  const [copied, copy] = useCopy(markdownToText(p.content), 'Minuta copiada.');
-  const long = p.content.length > 700 || p.content.split('\n').length > 14;
-  const save = async () => {
-    setSaving(true);
-    try {
-      const doc = await api.post<{ id: string }>('/documents/draft', {
-        description: p.title.slice(0, 190),
-        contentHtml: markdownToHtml(p.content),
-        matterId: p.matterId ?? undefined,
-        contactId: p.contactId ?? undefined,
-        // A minuta do Assistente só sai em DOCX/PDF limpa, salvo o modelo em branco pedido expressamente.
-        origin: 'CAPTAIN',
-        blankTemplate: p.blankTemplate === true,
-      });
-      setSaved(doc.id);
-      toast.success('Minuta salva nos documentos.', {
-        action: { label: 'Abrir', onClick: () => navigate(`/app/documents/${doc.id}/edit`) },
-      });
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setSaving(false);
-    }
-  };
-  return (
-    <Artifact className="border-(--captain-line)">
-      <ArtifactHeader className="px-3 py-2.5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className={CARD_ICON} aria-hidden>
-            <Icon name="file-signature" size="sm" />
-          </span>
-          <div className="min-w-0">
-            <ArtifactDescription className="text-[11px] font-medium tracking-wide uppercase">
-              Minuta para revisar
-            </ArtifactDescription>
-            <ArtifactTitle className="truncate text-[13px]" title={p.title}>
-              {p.title}
-            </ArtifactTitle>
-            {(p.matterTitle || p.contactName) && (
-              <ArtifactDescription className="truncate text-xs">
-                {[p.matterTitle, p.contactName].filter(Boolean).join(' · ')}
-              </ArtifactDescription>
-            )}
-          </div>
-        </div>
-        <ArtifactActions>
-          <ArtifactAction tooltip="Copiar texto" onClick={() => void copy()}>
-            <Icon name={copied ? 'copy-check' : 'copy'} className="size-3.5" aria-hidden />
-          </ArtifactAction>
-        </ArtifactActions>
-      </ArtifactHeader>
-      <ArtifactContent
-        className={cn('relative px-3.5 py-2.5', !expanded && long && 'max-h-60 overflow-hidden')}
-      >
-        <MessageResponse mode="static">{p.content}</MessageResponse>
-        {!expanded && long && (
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-background to-transparent"
-            aria-hidden
-          />
-        )}
-      </ArtifactContent>
-      <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2.5">
-        {long && (
-          <Button size="sm" variant="ghost" className="captain-link" onClick={() => setExpanded((v) => !v)}>
-            {expanded ? 'Recolher' : 'Ver a minuta inteira'}
-          </Button>
-        )}
-        <span className="ml-auto flex flex-wrap items-center gap-2">
-          {saved ? (
-            <Button size="sm" variant="outline" onClick={() => navigate(`/app/documents/${saved}/edit`)}>
-              <Icon name="check-circle" size="sm" aria-hidden className="text-success" /> Abrir documento
-            </Button>
-          ) : (
-            <Button size="sm" loading={saving} onClick={() => void save()}>
-              Salvar nos documentos
-            </Button>
-          )}
-        </span>
-      </div>
-    </Artifact>
   );
 }

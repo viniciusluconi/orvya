@@ -1,3 +1,5 @@
+import type { ChatMessage } from './api';
+
 /**
  * Progresso de uma resposta do Assistente, montado na tela a partir dos eventos que chegam: a etapa inicial, uma etapa por
  * tipo de consulta (consultas seguidas do mesmo tipo viram uma etapa só) e "Escrevendo" quando o texto começa. Só existe
@@ -56,6 +58,15 @@ export function phaseOf(tool: string, label: string): string {
 
 export function startProgress(label: string, now = Date.now()): Progress {
   return { startedAt: now, steps: [{ label, startedAt: now, endedAt: null }] };
+}
+
+/** Progresso de uma resposta que segue no servidor e esta tela só acompanha: a etapa em que ela está, desde o começo. */
+export function followProgress(message: ChatMessage): Progress {
+  const at = Date.parse(message.startedAt ?? message.createdAt ?? '');
+  const last = message.parts.at(-1);
+  const label =
+    last?.type === 'text' ? WRITING : last?.type === 'tool' ? phaseOf(last.name, last.label) : 'Entendendo o pedido';
+  return startProgress(label, Number.isNaN(at) ? Date.now() : at);
 }
 
 /** Passa para a etapa `label`, fechando a atual; na mesma etapa, nada muda (devolve o mesmo objeto). */
