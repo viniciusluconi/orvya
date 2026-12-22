@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [2.14.0] — 22/12/2026
+
+- Andamentos do processo com a coluna Evento: o número do evento no tribunal (Projudi e eproc), também nos andamentos já gravados
+- Assistente reconhece o processo e a página abertos na tela e lê os documentos do tribunal
+- Meu perfil: contas Google e Apple e a medição de anúncios em Identificação, sem as abas Segurança e Privacidade
+- Abas com a ativa em traço azul, item "Mais" quando falta espaço e listas suspensas sem títulos de grupo
+- Botão "Sincronizar com o tribunal" logo após a contagem de andamentos
+
 ## [2.13.0] — 17/12/2026
 
 - Assistente com acesso completo à Assinatura digital: criar, enviar, editar, reenviar e cancelar envelopes
