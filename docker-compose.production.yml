@@ -3,6 +3,7 @@
 # - Logs com rotação (o Docker deste servidor não tem rotação global).
 # - Postgres com os parâmetros da produção anterior (infra/docker-compose.local.yml do Orvya original).
 # - Limites de memória que protegem o banco, como na produção anterior.
+# - Nomes de contêiner explícitos de produção (orvya-prod-<serviço>), sem mudar o projeto (os volumes seguem orvya_*).
 # - Mailpit desligado (o SMTP real vem do painel, com SMTP_HOST= vazio no .env) e console do MinIO não publicado.
 x-logging: &bounded-logging
   driver: json-file
@@ -12,6 +13,7 @@ x-logging: &bounded-logging
 
 services:
   postgres:
+    container_name: orvya-prod-postgres
     logging: *bounded-logging
     # Sem mem_limit de propósito: conter os demais serviços protege o banco, e matá-lo por OOM é pior.
     stop_grace_period: 60s
@@ -29,31 +31,46 @@ services:
       - -c
       - max_connections=200
   redis:
+    container_name: orvya-prod-redis
     logging: *bounded-logging
   minio:
+    container_name: orvya-prod-minio
     logging: *bounded-logging
     ports: !reset []
   mailpit:
     profiles: [mailpit]
     logging: *bounded-logging
   setup:
+    container_name: orvya-prod-setup
     logging: *bounded-logging
   app:
+    container_name: orvya-prod-app
     logging: *bounded-logging
     mem_limit: 4g
   horizon:
+    container_name: orvya-prod-horizon
     logging: *bounded-logging
     mem_limit: 3g
   scheduler:
+    container_name: orvya-prod-scheduler
     logging: *bounded-logging
     mem_limit: 1g
   nginx:
+    container_name: orvya-prod-nginx
     logging: *bounded-logging
   realtime:
+    container_name: orvya-prod-realtime
     logging: *bounded-logging
   onlyoffice:
+    container_name: orvya-prod-onlyoffice
     logging: *bounded-logging
   engine:
+    container_name: orvya-prod-engine
     logging: *bounded-logging
   court-browser:
+    container_name: orvya-prod-court-browser
     logging: *bounded-logging
+  reviewer:
+    container_name: orvya-prod-reviewer
+  embeddings:
+    container_name: orvya-prod-embeddings

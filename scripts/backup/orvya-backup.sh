@@ -10,7 +10,7 @@ set -euo pipefail
 umask 077
 ROOT=${ORVYA_PHP_ROOT:-/opt/orvya}
 PROJECT=${ORVYA_PHP_PROJECT:-orvya}
-PG=${PROJECT}-postgres-1
+PG=${ORVYA_PHP_PG_CONTAINER:-${PROJECT}-prod-postgres}
 WORK=${ORVYA_BACKUP_WORKDIR:-/var/tmp}
 TARGET=${ORVYA_OFFSITE_TARGET:-}
 KMS_KEY=${ORVYA_OFFSITE_KMS_KEY_ID:-}
