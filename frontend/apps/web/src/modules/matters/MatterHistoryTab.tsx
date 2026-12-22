@@ -286,8 +286,9 @@ function MovementActions({
 
 /**
  * Única visualização de andamentos do app, no formato das consultas processuais dos tribunais
- * (e-SAJ, eproc, Projudi): tabela do mais recente para o mais antigo com Data | Movimento |
- * Movimentado por. Em espaços estreitos a data sobe para a célula do movimento.
+ * (e-SAJ, eproc, Projudi): tabela do mais recente para o mais antigo com Data | Evento | Movimento |
+ * Movimentado por. Em espaços estreitos a data e o evento sobem para a célula do movimento. A coluna
+ * Evento só aparece quando algum andamento da lista tem número (PJe e e-SAJ não numeram os eventos).
  */
 export function MovementList({
   items,
@@ -344,6 +345,7 @@ export function MovementList({
         ]
       : [],
   });
+  const hasEvents = items.some((mv) => mv.eventNumber != null);
   const focusedRow = useRef<HTMLTableRowElement>(null);
   // Andamentos com a lista de documentos do tribunal aberta pelo "+" antes do título.
   const [docsOpen, setDocsOpen] = useState<ReadonlySet<string>>(() => new Set());
@@ -383,6 +385,7 @@ export function MovementList({
             >
               Data
             </TableHead>
+            {hasEvents && <TableHead className="hidden w-20 @md:table-cell">Evento</TableHead>}
             <TableHead className={cn(!canBulkDelete && '@max-md:pl-(--movement-inset)')}>Movimento</TableHead>
             <TableHead className="hidden w-48 @2xl:table-cell">Movimentado por</TableHead>
             {hasActions && (
@@ -429,6 +432,11 @@ export function MovementList({
                   <span className="block font-normal">{day}</span>
                   {hour && <span className="block text-muted-foreground">{hour}</span>}
                 </TableCell>
+                {hasEvents && (
+                  <TableCell className="hidden align-top font-normal tabular-nums @md:table-cell">
+                    {mv.eventNumber ?? '—'}
+                  </TableCell>
+                )}
                 <TableCell
                   className={cn(
                     'align-top whitespace-normal [overflow-wrap:anywhere]',
@@ -438,6 +446,7 @@ export function MovementList({
                   <span className="mb-1 block text-xs font-normal text-muted-foreground tabular-nums @md:hidden">
                     {day}
                     {hour && ` · ${hour}`}
+                    {mv.eventNumber != null && ` · Evento ${mv.eventNumber}`}
                   </span>
                   {showMatter && mv.matter && (
                     <Link
@@ -712,7 +721,7 @@ export function MatterEvents({
   );
   return (
     <div className="min-w-0">
-      {/* Uma linha só (27/11/2026): instância e contagem à esquerda, o + à direita, sem a barra vazia acima da lista. */}
+      {/* Uma linha só: instância, contagem e, logo depois dela, o botão de sincronizar (22/12/2026; antes, à direita). */}
       <div className="page-toolbar mb-3">
         {matter.instances.length > 0 && (
           <Select
@@ -734,7 +743,7 @@ export function MatterEvents({
           </span>
         )}
         {canSync && (
-          <div className="ml-auto flex">
+          <div className="flex">
             {/* `icon-xs`: fora da altura de 38 px dos controles da barra; a linha fica na altura do texto sem o seletor. */}
             <SectionAction
               icon="sync-alt"

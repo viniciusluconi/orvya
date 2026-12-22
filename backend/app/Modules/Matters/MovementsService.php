@@ -56,6 +56,7 @@ class MovementsService
                 'responsibleName' => Js::truthy($r->responsibleId) ? ($names[$r->responsibleId] ?? null) : null,
                 'createdByName' => Js::truthy($r->createdById) ? ($names[$r->createdById] ?? null) : null,
                 'courtDocuments' => CourtDocuments::supports($r),
+                'eventNumber' => AutomaticMovements::eventNumberOf($r),
                 'permissions' => ['canEdit' => $editable, 'canDelete' => $r->source === 'MANUAL' && ($editable || Permissions::canDeleteRecord($member, ['createdById' => $r->createdById ?? '']))],
             ];
         })->all();

@@ -101,7 +101,7 @@ class MatterOverviewService
             'honoraryBanner' => $canBill && $showBanner,
             'movements' => [
                 'total' => $movementCount,
-                'items' => $this->matters->withLinkedHearings($id, $movements->map(static fn (Movement $m) => $m->toArray() + ['responsibleName' => Js::truthy($m->responsibleId) ? ($names[$m->responsibleId] ?? null) : null, 'courtDocuments' => CourtDocuments::supports($m)])->all()),
+                'items' => $this->matters->withLinkedHearings($id, $movements->map(static fn (Movement $m) => $m->toArray() + ['responsibleName' => Js::truthy($m->responsibleId) ? ($names[$m->responsibleId] ?? null) : null, 'courtDocuments' => CourtDocuments::supports($m), 'eventNumber' => AutomaticMovements::eventNumberOf($m)])->all()),
             ],
             'publications' => ['total' => $publicationCount],
             'instances' => $instances,

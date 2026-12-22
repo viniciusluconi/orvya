@@ -116,6 +116,20 @@ class MattersRulesTest extends TestCase
         $this->assertSame(1, Movement::admin()->where('matterId', $f['matter']->id)->count());
     }
 
+    public function test_numero_do_evento_vem_da_chave_do_tribunal(): void
+    {
+        $number = static fn (?string $key, array $aliases = [], string $source = 'AUTOMATIC') => AutomaticMovements::eventNumberOf(new Movement(['source' => $source, 'sourceKey' => $key, 'provenance' => ['sourceKeys' => $aliases]]));
+        $this->assertSame(10, $number('TJPR:PROJUDI:10'));
+        $this->assertSame(64, $number(AutomaticMovements::LEGACY_KEY_PREFIX.'TJPR:PROJUDI:G2:64'));
+        $this->assertSame(7, $number('TJSC:EPROC:7'));
+        $this->assertSame(9, $number('TJRR:PROJUDI:9:2'));
+        $this->assertSame(2, $number('legacy:PDPJ:TJPR:G1:411784822520172898:2026-07-23T14:31:bceda7c61d57', ['TJPR:EPROC:2']));
+        $this->assertNull($number('TRT9:PJE:2026-08-11T06:49:0ea9c74d0731da57'));
+        $this->assertNull($number('TJPR:PROJUDI:2020-01-02T10:00:12345678'));
+        $this->assertNull($number('PDPJ:TJPR:G1:1000:2022-08-19T10:40:123456789012:2'));
+        $this->assertNull($number(null, [], 'MANUAL'));
+    }
+
     public function test_confirma_legado_com_outra_chave_uma_unica_vez(): void
     {
         $f = $this->fixture();

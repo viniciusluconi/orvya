@@ -86,6 +86,26 @@ final class AutomaticMovements
         return [...$keys, ...self::aliasesOf($row)];
     }
 
+    /**
+     * Número do evento no tribunal, lido da chave do próprio andamento ("TJPR:PROJUDI:12", "TJSC:EPROC:7",
+     * "TJPR:PROJUDI:G2:4", "TJRR:PROJUDI:9:2" quando a sequência se repete, "PDPJ:TJPR:G1:<origem>:3"). Toda coleta
+     * grava essa chave (cadastro, busca, monitoramento e sincronização). Nulo nas fontes sem numeração (PJe, e-SAJ,
+     * tribunais superiores), cuja chave é data e resumo do texto, nos manuais e nas publicações.
+     */
+    public static function eventNumberOf(Movement $movement): ?int
+    {
+        if ($movement->source !== 'AUTOMATIC') {
+            return null;
+        }
+        foreach (self::keysOf($movement) as $key) {
+            if (preg_match('/^(?:[A-Z0-9_]+:(?:PROJUDI|EPROC):(?:(?:G2|TR|SUP):)?|PDPJ:[^:]*:[^:]*:[^:]*:)(\d{1,9})(?::\d{1,4})?$/D', $key, $m)) {
+                return (int) $m[1];
+            }
+        }
+
+        return null;
+    }
+
     private static function parseInstant(mixed $value): Carbon
     {
         // `Carbon::parse('')` e termos relativos valeriam como agora; em `new Date()` são inválidos.
