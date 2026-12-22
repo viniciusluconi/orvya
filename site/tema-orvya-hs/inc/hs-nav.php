@@ -41,7 +41,6 @@ function orvya_hs_menu(): array
             'bottom' => [
                 ['oi-inteligencia', 'Captain, a IA do Orvya', 'Pergunte, resuma e organize com a IA que conhece o seu escritório (Beta)', '/recursos/captain/'],
                 ['oi-calculos', 'Cálculos jurídicos', 'Atualização monetária e cálculos previdenciários', '/recursos/calculos/'],
-                ['oi-api', 'API Jurídica', 'Processos e publicações para integrar ao seu sistema', '/api/'],
             ],
         ],
         [
@@ -80,7 +79,6 @@ function orvya_hs_menu(): array
                 ['oi-modelo', 'Guias de gestão', 'Percursos de leitura para decisões do escritório', '/guias/'],
                 ['oi-prazo', 'Calculadora de prazos', 'Calcule prazos processuais em dias úteis, grátis', '/ferramentas/calculadora-de-prazos/'],
                 ['oi-busca-automatica', 'Processos pela OAB', 'Consulte publicações do DJEN no seu nome', '/ferramentas/processos-pela-oab/'],
-                ['oi-tribunal', 'Cobertura dos tribunais', 'Fontes consultadas pelo Orvya em cada tribunal', '/cobertura-dos-tribunais/'],
                 ['oi-ajuda', 'Perguntas frequentes', 'Teste gratuito, migração, permissões e contratação', '/perguntas-frequentes/'],
                 ['oi-migracao', 'Migração para o Orvya', 'Como trazer os dados de outro sistema', '/migracao/'],
                 ['oi-atendimento', 'Fale com a equipe', 'Planos, dúvidas sobre recursos e suporte', '/contato/'],
@@ -96,7 +94,6 @@ function orvya_hs_utility(): array
     return [
         'left'  => [
             ['Central de ajuda', ORVYA_HS_HELP, 'oi-ajuda', true],
-            ['API Jurídica', '/api/', 'oi-api', false],
             ['Fale com a equipe', '/contato/', 'oi-atendimento', false],
         ],
         'right' => [
@@ -212,8 +209,6 @@ function orvya_hs_footer_cols(): array
         ['Ferramentas gratuitas', [
             ['Calculadora de prazos', '/ferramentas/calculadora-de-prazos/'],
             ['Processos pela OAB', '/ferramentas/processos-pela-oab/'],
-            ['Cobertura dos tribunais', '/cobertura-dos-tribunais/'],
-            ['API Jurídica', '/api/'],
             ['Todas as ferramentas', '/ferramentas/'],
         ], 1],
         ['Empresa', [
@@ -230,7 +225,6 @@ function orvya_hs_footer_cols(): array
             ['Perguntas frequentes', '/perguntas-frequentes/'],
             ['Planos e preços', '/planos/'],
             ['Fazer login', ORVYA_HS_LOGIN],
-            ['Status do sistema', 'https://status.orvya.net/'],
         ], 1, ['Soluções', [
             ['Advogados autônomos', '/solucoes/advogados-autonomos/'],
             ['Pequenos escritórios', '/solucoes/pequenos-escritorios/'],

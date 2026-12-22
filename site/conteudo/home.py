@@ -109,13 +109,13 @@ def ai():
 </section>'''
 
 def integrations():
-    tiles = [('oi-publicacoes', 'DJEN'), ('oi-busca-automatica', 'Tribunais'), ('oi-assinatura', 'ODSign'), ('oi-agenda', 'Agenda'), ('oi-cobrancas', 'Pix e boleto'), ('oi-portal-do-cliente', 'Portal'), ('oi-inteligencia', 'Captain'), ('oi-escritorio', 'API'), ('oi-usuario', 'iPhone e Android')]
+    tiles = [('oi-publicacoes', 'DJEN'), ('oi-busca-automatica', 'Tribunais'), ('oi-assinatura', 'ODSign'), ('oi-agenda', 'Agenda'), ('oi-cobrancas', 'Pix e boleto'), ('oi-portal-do-cliente', 'Portal'), ('oi-inteligencia', 'Captain'), (('oi-escritorio', 'Workflows')), ('oi-usuario', 'iPhone e Android')]
     t = ''.join(f'<span class="hs-tile">{icon(i, 26)}<small>{n}</small></span>' for i, n in tiles)
     return f'''<section class="hs-section hs-section--tight">
 <div class="hs-container">
 <div class="hs-integr">
-<div class="hs-integr__text"><h2 class="hs-h3">Conectado ao que o seu escritório já usa: DJEN, tribunais, ODSign, apps e API.</h2>
-{tlink('Ver a cobertura dos tribunais', '/cobertura-dos-tribunais/', 'hs-tlink hs-tlink--underline')}</div>
+<div class="hs-integr__text"><h2 class="hs-h3">Conectado ao que o seu escritório já usa: DJEN, tribunais, ODSign e apps.</h2>
+{tlink('Conhecer a busca de processos', '/recursos/busca-de-processos/', 'hs-tlink hs-tlink--underline')}</div>
 <div class="hs-integr__art" aria-hidden="true">{t}</div>
 </div>
 </div>
