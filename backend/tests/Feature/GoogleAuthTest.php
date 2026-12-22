@@ -323,6 +323,28 @@ class GoogleAuthTest extends TestCase
             ->assertStatus(422)->assertJsonPath('error.code', 'GOOGLE_LOGIN_FAILED')->assertJsonPath('error.details.reason', 'sessao-expirada');
     }
 
+    /** O app novo se identifica (`X-Orvya-App`): a sessão vale até o limite absoluto. No antigo, termina em 12 h sem uso. */
+    public function test_entrada_com_o_google_pelo_app_novo_vale_ate_o_limite_absoluto(): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $sub = 'g-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub, 'googleEmail' => $user->email]);
+        $this->simularGoogle($this->baseClaims($sub, $user->email));
+        $enter = function (array $headers) use ($sub, $user): Session {
+            $app = AcessoAgent::guest($this);
+            $token = $this->assinar($this->claimsIos($app->post('/auth/google/app/start')->assertOk()->json('nonce'), $sub, $user->email));
+            $app->post('/auth/google/app/token', ['idToken' => $token], $headers)->assertOk();
+
+            return Session::admin()->findOrFail(Crypto::sha256($app->cookies['orvya_sid']));
+        };
+
+        $new = $enter(['X-Orvya-App' => 'ios/2.0.0']);
+        $this->assertTrue($new->expiresAt->eq($new->absoluteExpiresAt));
+        $this->assertEqualsWithDelta(30 * 86400, $new->createdAt->diffInSeconds($new->expiresAt), 5);
+        $old = $enter(['User-Agent' => 'Orvya/1.0.14 (iPhone; iOS 18.2)']);
+        $this->assertEqualsWithDelta(12 * 3600, $old->createdAt->diffInSeconds($old->expiresAt), 5);
+    }
+
     public function test_app_do_iphone_recusa_outro_cliente_conta_sem_vinculo_e_nao_cadastra(): void
     {
         ['user' => $user] = $this->escritorio();
@@ -683,6 +705,23 @@ class GoogleAuthTest extends TestCase
         $owner->get('/auth/me')->assertJsonPath('tenant.id', $b['tenant']->id);
         $owner->post('/auth/switch-tenant', ['tenantId' => $meBefore['tenant']['id']])->assertStatus(204);
         $owner->get('/auth/me')->assertJsonPath('tenant.id', $meBefore['tenant']['id']);
+    }
+
+    /** Aceitar o convite pelo Google não comprova uma senha que a pessoa, cadastrada só com a Apple, nunca teve. */
+    public function test_convite_aceito_pelo_google_nao_da_senha_a_conta_criada_com_a_apple(): void
+    {
+        ['user' => $user, 'email' => $email] = $this->escritorio();
+        User::admin()->where('id', $user->id)->update(['appleSub' => 'apple-'.self::uid(), 'appleLinkedAt' => $user->createdAt, 'passwordChangedAt' => null]);
+        ['token' => $token] = $this->conviteDe($this->escritorio()['tenant']->id, $user->id);
+        $sub = 'g-'.self::uid();
+        $this->simularGoogle($this->baseClaims($sub, $email));
+        $agent = AcessoAgent::guest($this);
+        [$location] = $this->concluir($agent, $this->iniciar($agent, "purpose=INVITE&invite=$token"));
+        $this->assertSame('/app/workspace', parse_url($location, PHP_URL_PATH));
+
+        $fresh = User::admin()->find($user->id);
+        $this->assertSame([$sub, null], [$fresh->googleSub, $fresh->passwordChangedAt]);
+        $agent->get('/auth/me')->assertOk()->assertJsonPath('user.hasPassword', false);
     }
 
     /** O gênero do usuário foi removido; a tela antiga ainda o envia no início do convite e no cadastro com Google. */

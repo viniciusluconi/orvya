@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Core\Services\AppleIdService;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
+use App\Models\Membership;
 use App\Models\Session;
 use App\Models\TenantAttribution;
 use App\Models\User;
 use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Http;
@@ -291,5 +293,107 @@ class AppleAuthTest extends TestCase
             Database::connection('admin')->rollBack();
             $settings->invalidate('signup.enabled');
         }
+    }
+
+    /** O app novo se identifica (`X-Orvya-App`): a sessão vale até o limite absoluto. No antigo, termina em 12 h sem uso. */
+    public function test_entrada_com_a_apple_pelo_app_novo_vale_ate_o_limite_absoluto(): void
+    {
+        ['agent' => $web] = $this->escritorio();
+        $sub = 'apple-'.self::uid();
+        $web->post('/auth/apple/link', ['identityToken' => $this->token($this->nonce($web), $sub), 'password' => self::PASSWORD])->assertOk();
+        $enter = function (array $headers) use ($sub): Session {
+            $app = AcessoAgent::guest($this);
+            $app->post('/auth/apple/app/token', ['identityToken' => $this->token($this->nonce($app), $sub)], $headers)->assertOk();
+
+            return Session::admin()->findOrFail(Crypto::sha256($app->cookies['orvya_sid']));
+        };
+
+        $new = $enter(['X-Orvya-App' => 'ios/2.0.0']);
+        $this->assertTrue($new->expiresAt->eq($new->absoluteExpiresAt));
+        $this->assertEqualsWithDelta(30 * 86400, $new->createdAt->diffInSeconds($new->expiresAt), 5);
+        $old = $enter(['User-Agent' => 'Orvya/1.0.14 (iPhone; iOS 18.2)']);
+        $this->assertEqualsWithDelta(12 * 3600, $old->createdAt->diffInSeconds($old->expiresAt), 5);
+        $this->assertEqualsWithDelta(30 * 86400, $old->createdAt->diffInSeconds($old->absoluteExpiresAt), 5);
+    }
+
+    /**
+     * Conta criada pela Apple no app do iPhone: o hash da senha é aleatório e a pessoa nunca a conheceu.
+     *
+     * @return array{user: User, agent: AcessoAgent}
+     */
+    private function contaCriadaComApple(): array
+    {
+        $email = 'so-apple-'.self::uid().'@privaterelay.appleid.com';
+        $app = AcessoAgent::guest($this);
+        $signupToken = (string) $app->post('/auth/apple/app/signup/start', ['identityToken' => $this->token($this->nonce($app), 'apple-'.self::uid(), $email), 'name' => 'Pessoa Apple'])
+            ->assertOk()->json('signup.token');
+        $app->post('/auth/apple/app/signup', ['signupToken' => $signupToken, 'name' => 'Pessoa Apple'])->assertSuccessful();
+
+        return ['user' => User::admin()->where('email', $email)->firstOrFail(), 'agent' => $app];
+    }
+
+    public function test_conta_criada_com_a_apple_pede_a_exclusao_sem_definir_senha(): void
+    {
+        ['user' => $user, 'agent' => $app] = $this->contaCriadaComApple();
+        $app->get('/auth/me')->assertOk()->assertJsonPath('user.hasPassword', false);
+        $app->get('/me/account-deletion')->assertOk()->assertJson(['mode' => 'REQUEST', 'requiresPassword' => false]);
+        $app->post('/me/account-deletion', ['password' => 'qualquer-senha-123'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'confirmEmail');
+        $app->post('/me/account-deletion', ['confirmEmail' => $user->email])->assertOk()->assertJson(['status' => 'REQUESTED']);
+    }
+
+    /** Desconectar a Apple sem ter senha deixaria a pessoa sem nenhum meio de entrar. */
+    public function test_conta_criada_com_a_apple_so_a_desconecta_depois_de_definir_a_senha(): void
+    {
+        ['user' => $user, 'agent' => $app] = $this->contaCriadaComApple();
+        $refused = $app->del('/auth/apple/link', ['password' => 'qualquer-senha-123'])->assertStatus(422);
+        $this->assertStringContainsString('ainda não tem senha', $refused->json('error.details.fieldErrors.0.message'));
+        $this->assertNotNull(User::admin()->find($user->id)->appleSub);
+
+        $password = 'Primeira-Senha-2026!';
+        AcessoAgent::guest($this)->post('/auth/reset-password', ['token' => $this->tokenDeReset($user->id), 'password' => $password])->assertSuccessful();
+        $web = AcessoAgent::guest($this);
+        $web->login($user->email, $password)->assertOk();
+        // Com senha própria, a exclusão volta a pedi-la.
+        $web->get('/auth/me')->assertOk()->assertJsonPath('user.hasPassword', true);
+        $web->get('/me/account-deletion')->assertOk()->assertJsonPath('requiresPassword', true);
+        $web->post('/me/account-deletion', ['confirmEmail' => $user->email])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'password');
+        $web->del('/auth/apple/link', ['password' => $password])->assertNoContent();
+        $this->assertNull(User::admin()->find($user->id)->appleSub);
+    }
+
+    /** Como na conta só com Google: ter o convite não basta para definir a senha e ficar com a conta. */
+    public function test_convite_de_outro_escritorio_nao_define_a_senha_da_conta_criada_com_a_apple(): void
+    {
+        ['user' => $user] = $this->contaCriadaComApple();
+        ['tenant' => $other] = $this->escritorio();
+        ['token' => $token, 'membership' => $membership] = $this->conviteDe($other->id, $user->id);
+        $guest = AcessoAgent::guest($this);
+        $guest->get("/auth/invite/$token")->assertOk()->assertJson(['hasPassword' => true, 'requiresGoogle' => false]);
+        $guest->post('/auth/accept-invite', ['token' => $token, 'name' => 'Intruso', 'password' => 'Outra-Senha-Segura-2026!'])
+            ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Senha incorreta. Use a senha da sua conta Orvya existente.');
+        $guest->get('/auth/me')->assertStatus(401);
+        $this->assertSame($user->passwordHash, User::admin()->find($user->id)->passwordHash);
+        $this->assertSame('INVITED', Membership::admin()->find($membership->id)->status);
+    }
+
+    /** Conta migrada, com senha e sem a data dela: ligar a Apple em Meu perfil não a torna uma conta sem senha. */
+    public function test_conta_migrada_que_liga_a_apple_continua_com_senha_propria(): void
+    {
+        ['tenant' => $tenant] = $this->escritorio();
+        ['user' => $user, 'agent' => $agent] = $this->membro($tenant->id, 'AUTONOMOUS_LAWYER');
+        User::admin()->where('id', $user->id)->update(['passwordChangedAt' => null, 'createdAt' => Carbon::now()->subYear()]);
+        $agent->post('/auth/apple/link', ['identityToken' => $this->token($this->nonce($agent), 'apple-'.self::uid()), 'password' => self::PASSWORD])->assertOk();
+        $this->assertNotNull(User::admin()->find($user->id)->passwordChangedAt);
+
+        // Vínculo feito antes de a data passar a ser gravada com ele.
+        User::admin()->where('id', $user->id)->update(['passwordChangedAt' => null]);
+        $agent->get('/auth/me')->assertOk()->assertJsonPath('user.hasPassword', true);
+        $agent->get('/me/account-deletion')->assertOk()->assertJsonPath('requiresPassword', true);
+        $agent->post('/me/account-deletion', ['confirmEmail' => $user->email])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'password');
+        ['tenant' => $other] = $this->escritorio();
+        ['token' => $token] = $this->conviteDe($other->id, $user->id);
+        $guest = AcessoAgent::guest($this);
+        $guest->post('/auth/accept-invite', ['token' => $token, 'name' => 'Pessoa', 'password' => self::PASSWORD])->assertOk();
+        $this->assertSame($other->id, $guest->get('/auth/me')->assertOk()->json('tenant.id'));
     }
 }

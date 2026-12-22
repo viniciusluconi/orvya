@@ -8,6 +8,7 @@ use App\Models\Membership;
 use App\Models\OutboundMessage;
 use App\Models\Session;
 use App\Models\User;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** Exclusão da própria conta (Meu perfil e app do iPhone, App Review 5.1.1(v)). */
@@ -80,6 +81,45 @@ class AccountDeletionTest extends TestCase
         $admin->get('/me/account-deletion')->assertOk()->assertJsonPath('mode', 'BLOCKED')->assertJsonPath('reasons.0.code', 'PLATFORM_ACCOUNT');
         $admin->post('/me/account-deletion', ['password' => self::PASSWORD])->assertStatus(422)->assertJsonPath('error.code', 'PLATFORM_ACCOUNT');
         $this->assertNotNull(User::admin()->find($user->id));
+    }
+
+    public static function acessoPorProvedor(): array
+    {
+        return ['Google' => ['googleSub'], 'Apple' => ['appleSub']];
+    }
+
+    /** Cadastro só com Google ou só com a Apple: a senha é aleatória e a pessoa não a conhece, então confirma com o e-mail. */
+    #[DataProvider('acessoPorProvedor')]
+    public function test_conta_sem_senha_propria_confirma_com_o_email(string $provider): void
+    {
+        ['tenant' => $tenant] = $this->createTenantWithOwner();
+        ['client' => $member, 'user' => $user] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        User::admin()->where('id', $user->id)->update([$provider => 'sub-'.self::uid(), 'passwordChangedAt' => null]);
+
+        $member->get('/me/account-deletion')->assertOk()->assertJson(['mode' => 'IMMEDIATE', 'requiresPassword' => false]);
+        foreach ([[], ['password' => self::PASSWORD], ['confirmEmail' => 'outra-'.$user->email]] as $body) {
+            $member->post('/me/account-deletion', $body)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'confirmEmail');
+        }
+        $this->assertNotNull(User::admin()->find($user->id));
+
+        $member->post('/me/account-deletion', ['confirmEmail' => $user->email])->assertOk()->assertJson(['status' => 'DELETED']);
+        $this->assertNull(User::admin()->find($user->id));
+        $member->get('/auth/me')->assertStatus(401);
+    }
+
+    /** Ligar o Google ou a Apple não dispensa a senha de quem tem uma. */
+    #[DataProvider('acessoPorProvedor')]
+    public function test_conta_com_senha_propria_confirma_com_a_senha_mesmo_com_provedor_ligado(string $provider): void
+    {
+        ['tenant' => $tenant] = $this->createTenantWithOwner();
+        ['client' => $member, 'user' => $user] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        User::admin()->where('id', $user->id)->update([$provider => 'sub-'.self::uid()]);
+
+        $member->get('/me/account-deletion')->assertOk()->assertJsonPath('requiresPassword', true);
+        $member->post('/me/account-deletion', ['confirmEmail' => $user->email])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'password');
+        $this->assertNotNull(User::admin()->find($user->id));
+
+        $member->post('/me/account-deletion', ['password' => self::PASSWORD])->assertOk()->assertJson(['status' => 'DELETED']);
     }
 
     public function test_exige_csrf_e_sessao(): void

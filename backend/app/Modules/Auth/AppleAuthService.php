@@ -336,6 +336,8 @@ class AppleAuthService
                 'appleEmail' => $identity['email'] ?? ($sameApple ? $current->appleEmail : null),
                 'appleLinkedAt' => $sameApple ? ($current->appleLinkedAt ?? $now) : $now,
                 'appleRefreshTokenEnc' => $refresh !== null ? $this->apple->sealRefreshToken($refresh, $identity['aud']) : ($sameApple ? $current->appleRefreshTokenEnc : null),
+                // Como no Google: a senha acabou de ser conferida, e a data distingue esta conta do cadastro só com a Apple.
+                'passwordChangedAt' => $current->passwordChangedAt ?? $now,
             ]);
             // Como no Google: as outras sessões não sobrevivem a um novo meio de entrar na conta.
             Session::admin()->where('userId', $user->id)->whereNull('revokedAt')->where('id', '!=', $session->id)->update(['revokedAt' => $now]);
