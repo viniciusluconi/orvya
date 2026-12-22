@@ -7,6 +7,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -803,33 +804,38 @@ export default function CaptainChat({
       {mode === value && <Glyph name="check" size={15} className="ml-auto" />}
     </span>
   );
+  const layoutMenu = (
+    <Dropdown
+      align="end"
+      trigger={(p) => (
+        <IconButton {...p} size="icon-sm" variant="ghost" label="Alterar layout" className={TOOL}>
+          <Icon name={LAYOUT_ICON[mode]} size="md" aria-hidden />
+        </IconButton>
+      )}
+      items={[
+        {
+          label: layoutLabel('side', 'Barra lateral'),
+          icon: <Icon name={LAYOUT_ICON.side} size="sm" aria-hidden />,
+          onClick: () => onMode('side'),
+        },
+        {
+          label: layoutLabel('floating', 'Flutuante'),
+          icon: <Icon name={LAYOUT_ICON.floating} size="sm" aria-hidden />,
+          onClick: () => onMode('floating'),
+        },
+        {
+          label: layoutLabel('full', 'Tela cheia'),
+          icon: <Icon name={LAYOUT_ICON.full} size="sm" aria-hidden />,
+          onClick: () => onMode('full'),
+        },
+      ]}
+    />
+  );
+  // Na tela cheia, o layout fica no topo do menu, ao lado de "Assistente" (22/12/2026); com o
+  // menu recolhido, ou escondido no celular, fica aqui.
   const headTools = (
     <>
-      <Dropdown
-        align="end"
-        trigger={(p) => (
-          <IconButton {...p} size="icon-sm" variant="ghost" label="Alterar layout" className={TOOL}>
-            <Icon name={LAYOUT_ICON[mode]} size="md" aria-hidden />
-          </IconButton>
-        )}
-        items={[
-          {
-            label: layoutLabel('side', 'Barra lateral'),
-            icon: <Icon name={LAYOUT_ICON.side} size="sm" aria-hidden />,
-            onClick: () => onMode('side'),
-          },
-          {
-            label: layoutLabel('floating', 'Flutuante'),
-            icon: <Icon name={LAYOUT_ICON.floating} size="sm" aria-hidden />,
-            onClick: () => onMode('floating'),
-          },
-          {
-            label: layoutLabel('full', 'Tela cheia'),
-            icon: <Icon name={LAYOUT_ICON.full} size="sm" aria-hidden />,
-            onClick: () => onMode('full'),
-          },
-        ]}
-      />
+      {isFull && navOpen && feature.visible ? <span className="flex md:hidden">{layoutMenu}</span> : layoutMenu}
       <IconButton size="icon-sm" variant="ghost" label="Fechar o Assistente" className={TOOL} onClick={onClose}>
         <Icon name="times" size="md" aria-hidden />
       </IconButton>
@@ -1163,6 +1169,7 @@ export default function CaptainChat({
             }}
             menu={(chat) => chatMenu(chat, 'list')}
             onConfig={(href) => navigate(href)}
+            tools={layoutMenu}
           />
           </div>
         )}
@@ -1176,7 +1183,7 @@ export default function CaptainChat({
         )}
         <section className="relative flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Conversa com o Assistente">
           {/* Topo: na tela cheia, o botão do menu e o título da conversa; no painel, o "Assistente ▾" (que arrasta a janela
-              flutuante). À direita, os créditos, as opções da conversa, o layout e fechar. */}
+              flutuante). À direita, os créditos, as opções da conversa, o layout (na tela cheia, no menu) e fechar. */}
           <header data-captain-drag="" className="captain-breeze-head">
             {isFull ? (
               <IconButton
@@ -1328,6 +1335,7 @@ function FullNav({
   onSaveTitle,
   menu,
   onConfig,
+  tools,
 }: {
   admin: boolean;
   pane: 'chat' | 'history' | 'skills';
@@ -1343,6 +1351,8 @@ function FullNav({
   onSaveTitle: (chat: ChatSummary, value: string) => void;
   menu: (chat: ChatSummary) => MenuItem[];
   onConfig: (href: string) => void;
+  /** Botões à direita do "Assistente", no topo do menu. */
+  tools: ReactNode;
 }) {
   const item = (current: boolean, glyph: BreezeGlyphName, label: string, onClick: () => void) => (
     <button
@@ -1358,7 +1368,7 @@ function FullNav({
   const list = recent.slice(0, 20);
   return (
     <nav aria-label="Menu do Assistente" className="captain-breeze-nav">
-      <div className="flex items-center gap-2 px-2 pt-1 pb-3">
+      <div className="-mt-0.5 mb-1.5 flex h-8 items-center gap-2 pl-2">
         <GradientMark size={16} />
         <span className="text-sm font-medium text-foreground">Assistente</span>
         <Badge
@@ -1367,6 +1377,7 @@ function FullNav({
         >
           Beta
         </Badge>
+        <span className="ml-auto flex">{tools}</span>
       </div>
       <SearchBox
         value=""
