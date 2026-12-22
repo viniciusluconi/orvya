@@ -19,6 +19,11 @@ module.exports = defineConfig([
           selector: 'Literal[value=/^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/]',
           message: 'Use as cores de @/theme (packages/tokens).',
         },
+        {
+          selector:
+            'MemberExpression[property.name=/^(?:toReversed|toSorted|toSpliced|ListFormat|RelativeTimeFormat|PluralRules|Segmenter)$/], CallExpression[callee.name="structuredClone"], MemberExpression[object.name=/^(?:Object|Map)$/][property.name="groupBy"]',
+          message: 'O motor de JavaScript do iPhone pode não ter este recurso: use o equivalente antigo.',
+        },
       ],
       'no-console': 'error',
     },

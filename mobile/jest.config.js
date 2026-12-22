@@ -6,7 +6,7 @@ const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 module.exports = {
   preset: 'jest-expo/ios',
   resolver: 'react-native-reanimated/jest/resolver.js',
-  roots: ['<rootDir>/src', '<rootDir>/test', '<rootDir>/scripts'],
+  roots: ['<rootDir>/src', '<rootDir>/test'],
   setupFilesAfterEnv: ['<rootDir>/test/preparo.ts'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',

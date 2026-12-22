@@ -72,7 +72,7 @@ jobs:
       - name: Lint
         run: npm run lint
       - name: Testes
-        run: npm test -- --ci
+        run: npm test -- --ci && npm run test:scripts
       - name: Versões compatíveis com o SDK do Expo
         run: npm run doctor
 

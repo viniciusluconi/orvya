@@ -153,6 +153,13 @@ const output = (values) => {
   );
 };
 
+const loadGroups = async ({ all }, appId) =>
+  (
+    await all(
+      `/v1/betaGroups?filter[app]=${appId}&limit=50&fields[betaGroups]=name,isInternalGroup,hasAccessToAllBuilds`,
+    )
+  ).data.map((group) => group.attributes);
+
 async function situacao() {
   const api = client();
   const app = await loadApp(api);
@@ -166,15 +173,10 @@ async function situacao() {
     console.log(
       `Build ${b.version} (${b.build}) · ${b.state}${b.expired ? ' · expirado' : ''} · ${b.uploadedAt}`,
     );
-  const groups = await api.all(
-    `/v1/betaGroups?filter[app]=${app.id}&limit=50&fields[betaGroups]=name,isInternalGroup,hasAccessToAllBuilds`,
-  );
-  for (const g of groups.data)
+  for (const g of await loadGroups(api, app.id))
     console.log(
-      `Grupo ${g.attributes.isInternalGroup ? 'interno' : 'externo'}: ${g.attributes.name}` +
-        (g.attributes.isInternalGroup
-          ? ` · recebe todos os builds: ${g.attributes.hasAccessToAllBuilds ? 'sim' : 'não'}`
-          : ''),
+      `Grupo ${g.isInternalGroup ? 'interno' : 'externo'}: ${g.name}` +
+        (g.isInternalGroup ? ` · recebe todos os builds: ${g.hasAccessToAllBuilds ? 'sim' : 'não'}` : ''),
     );
 }
 
@@ -211,6 +213,13 @@ async function aguardar(version, build, { minutes = 45, interval = 30_000 } = {}
     last = state;
     if (state === 'VALID') {
       output({ processed: 'true' });
+      const internal = (await loadGroups(api, app.id)).filter((group) => group.isInternalGroup);
+      const automatic = internal.filter((group) => group.hasAccessToAllBuilds).map((group) => group.name);
+      if (automatic.length) console.log(`Disponível para o teste interno: ${automatic.join(', ')}.`);
+      else
+        console.log(
+          '::warning::Nenhum grupo interno recebe os builds sozinho: em App Store Connect › TestFlight, adicione este build ao grupo de teste interno.',
+        );
       return;
     }
     if (state === 'INVALID' || state === 'FAILED')

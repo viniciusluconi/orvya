@@ -1,0 +1,78 @@
+# App do Orvya
+
+App do escritório em React Native (Expo SDK 58, TypeScript). Nesta etapa, só iPhone e iPad. As telas, as regras e o
+visual seguem o app web deste repositório; o levantamento e as decisões estão em [PLANO.md](PLANO.md).
+
+## Pastas
+
+| Pasta                         | O que tem                                                                        |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| `src/app`                     | Endereços das telas (Expo Router). Arquivos curtos, que só apontam para a tela   |
+| `src/features`                | Telas, consultas e regras de cada área                                           |
+| `src/components`, `src/theme` | Componentes visuais e tema, com as cores e medidas de `frontend/packages/tokens` |
+| `src/lib`                     | Cliente da API, sessão, erros, datas, arquivos e navegação                       |
+| `ios`                         | Projeto nativo do iPhone, gerado de `app.config.ts`                              |
+| `android`                     | Reservada para a próxima etapa                                                   |
+| `simulador`                   | Servidor de mentira, dados fictícios e roteiros do app no simulador              |
+| `test`                        | Servidor de mentira e testes das telas                                           |
+
+Tipos, validações, permissões, datas e ícones vêm de `frontend/packages` (nomes em `aliases.json`), sem cópia: mudou lá,
+mudou aqui.
+
+## Desenvolver
+
+```bash
+cd mobile
+npm ci
+npm run typecheck && npm run lint && npm test && npm run test:scripts
+npx expo run:ios            # Mac com Xcode 26; EXPO_PUBLIC_ORVYA_URL troca o servidor
+```
+
+Sem Mac, a prévia no navegador mostra as telas com o servidor local do `docker compose`. Alertas, menus e gestos do iPhone
+são imitados:
+
+```bash
+npx expo start --web --port 8081
+node scripts/previa.mjs     # http://localhost:8090
+```
+
+### Endereços das telas
+
+Uma tela na pasta `(folha)` abre como folha do iPhone, e na `(cheia)`, na tela inteira; o nome da pasta não aparece no
+endereço. Avisos e links do servidor chegam com os endereços do web (`/app/...`), e `src/lib/links.ts` traduz cada um.
+
+### Projeto nativo
+
+Mudou `app.config.ts`, um ícone, uma fonte ou uma biblioteca nativa: rode
+`npx expo prebuild --platform ios --no-install --clean`, confira a diferença em `ios/` e versione.
+
+## Simulador e capturas
+
+O workflow **App móvel** abre o app no simulador, percorre `simulador/roteiros` e guarda as capturas no resultado da
+execução (`capturas`). As respostas são de `simulador/dados.json`, gravadas da base de demonstração, que é fictícia:
+
+```bash
+GRAVAR=simulador/dados.json node scripts/previa.mjs   # percorra as telas do roteiro em http://localhost:8090
+```
+
+## Enviar ao TestFlight
+
+O envio é do workflow **App móvel** e vale só para teste interno: o build sai marcado para não poder ir à revisão nem à App
+Store. Dois caminhos:
+
+- criar a tag `ios-v<versão>` (ex.: `ios-v2.0.0`);
+- em **Actions › App móvel › Run workflow**, marcar "Enviar ao TestFlight" (disponível com o arquivo na `main`).
+
+A versão e o build são sempre maiores que os últimos do App Store Connect. A etiqueta `ensaio-testflight` num PR monta e
+assina o app do mesmo jeito, sem enviar.
+
+Segredos do repositório, em **Settings › Secrets and variables › Actions**:
+
+| Segredo                                              | O que é                                                              |
+| ---------------------------------------------------- | -------------------------------------------------------------------- |
+| `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD` | Certificado de distribuição (`.p12` em base64) e a senha dele        |
+| `IOS_APPSTORE_PROFILE_BASE64`                        | Perfil de provisionamento da App Store de `net.orvya.ios`, em base64 |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`   | Chave da API do App Store Connect: ID, emissor e o `.p8` em base64   |
+
+O perfil precisa ter **Push Notifications**. Com **Sign in with Apple** no perfil, o botão "Continuar com a Apple" aparece
+sozinho no envio seguinte; sem ela, o app sai sem o botão.
