@@ -3,3 +3,4 @@ ios/
 android/
 dist/
 package-lock.json
+simulador/dados.json

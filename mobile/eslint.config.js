@@ -5,7 +5,7 @@ module.exports = defineConfig([
   expo,
   { ignores: ['ios/*', 'android/*', 'dist/*', 'build/*', '.expo/*', 'expo-env.d.ts'] },
   {
-    files: ['scripts/**', '*.config.js'],
+    files: ['scripts/**', 'simulador/**', '*.config.js'],
     languageOptions: { globals: { Buffer: 'readonly', process: 'readonly' } },
   },
   {

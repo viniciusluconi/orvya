@@ -1,0 +1,169 @@
+{
+ "recordedOn": "2026-12-22",
+ "answers": {
+  "GET /public/settings": {
+   "offer": {
+    "signupEnabled": false,
+    "trialEnabled": false,
+    "trialDays": 7,
+    "trialPlanCode": "PROFISSIONAL",
+    "cardRequiredForTrial": false,
+    "automaticPaidTrialConversion": false,
+    "renewal": "AUTOMATIC",
+    "paymentMethods": [
+     "PIX",
+     "BOLETO",
+     "CREDIT_CARD"
+    ],
+    "timezone": "America/Sao_Paulo",
+    "billingExplanation": "Sem cartão no cadastro. A contratação é feita em Plano de uso. Planos pagos têm renovação automática mensal ou anual, conforme o ciclo escolhido; o anual é cobrado pelo total anual. Cancele a renovação na assinatura. Os dados de cartão são informados no Asaas."
+   },
+   "signupEnabled": false,
+   "googleLoginEnabled": false,
+   "appleLoginEnabled": false,
+   "support": {
+    "videos": [],
+    "helpCenter": "https://orvya.net/ajuda"
+   },
+   "turnstileSiteKey": null
+  },
+  "GET /auth/me": {
+   "sessionKind": "APP",
+   "user": {
+    "id": "cmxz7b3lsao2s08mw3bay9juz",
+    "name": "Carla Mendes",
+    "nickname": null,
+    "email": "coordenador@silva.demo",
+    "welcomeOabPending": false,
+    "platformRole": "NONE",
+    "platformAreas": [
+     "CLIENTS",
+     "BILLING",
+     "PLATFORM",
+     "OPERATIONS"
+    ],
+    "isPrimarySuperAdmin": false,
+    "hasPhoto": false,
+    "hasPassword": "removido",
+    "phone": null,
+    "phoneVerifiedAt": null,
+    "google": null,
+    "apple": null
+   },
+   "tenant": {
+    "id": "cmxz7b3m2ao2t08mwqjqjsmrc",
+    "name": "Silva & Associados",
+    "status": "ACTIVE",
+    "trialEndsAt": null,
+    "trialDaysLeft": null,
+    "readOnly": false,
+    "subscriptionStatus": "ACTIVE"
+   },
+   "membership": {
+    "userId": "cmxz7b3lsao2s08mw3bay9juz",
+    "profile": "COORDINATOR",
+    "isAdmin": true,
+    "canAccessFinancial": true,
+    "canAccessHonoraries": true,
+    "teamIds": [
+     "cmxz7b3zvaoa808mwepx7sakd",
+     "cmxz7b400aoa908mwhas6ay5g"
+    ]
+   },
+   "memberships": [
+    {
+     "tenantId": "cmxz7b3m2ao2t08mwqjqjsmrc",
+     "tenantName": "Silva & Associados",
+     "tenantStatus": "ACTIVE"
+    }
+   ],
+   "impersonation": null,
+   "plan": {
+    "limits": {
+     "planCode": "INTERNO",
+     "planName": "Interno",
+     "features": {
+      "billing": true,
+      "financial": true,
+      "workflows": true,
+      "publications": true,
+      "customerPortal": true
+     },
+     "maxUsers": 30,
+     "monitoredLawsuits": 3000,
+     "publicationNames": 15
+    },
+    "usage": {
+     "users": 6,
+     "monitoredLawsuits": 21,
+     "suspendedMonitorings": 0,
+     "publicationNames": 2
+    }
+   },
+   "features": {
+    "lawsuitSearch": true,
+    "publications": true,
+    "customerPortal": true,
+    "reports": true,
+    "workflows": true,
+    "calculations": true,
+    "rgpsCalculations": true,
+    "documents": true,
+    "billing": true,
+    "financial": true,
+    "odsign": true
+   },
+   "preferences": {
+    "userId": "cmxz7b3lsao2s08mw3bay9juz",
+    "timezone": "America/Sao_Paulo",
+    "notificationPrefs": {
+     "email": {
+      "tasks": true,
+      "events": true,
+      "hearings": true,
+      "deadlines": true,
+      "financial": true,
+      "movements": false,
+      "publications": true
+     },
+     "inApp": {
+      "tasks": true,
+      "events": true,
+      "hearings": true,
+      "deadlines": true,
+      "financial": true,
+      "movements": true,
+      "publications": true
+     },
+     "dailyDigest": "BUSINESS_DAYS",
+     "dailyReport": "BUSINESS_DAYS"
+    },
+    "widgetsConfig": {
+     "showNumbersWidget": true,
+     "showLawsuitsWidget": true,
+     "showRemindersWidget": true,
+     "showActivitiesWidget": true,
+     "showLawsuitDetailsAtOpen": true
+    },
+    "icalToken": "removido"
+   },
+   "appVersion": "2.0.0",
+   "supportChat": null
+  },
+  "GET /alerts/counts": {
+   "unread": 22,
+   "important": 5,
+   "byCategory": {
+    "PUBLICATION": 2,
+    "MOVEMENT": 3,
+    "LAWSUIT": 0,
+    "TASK": 3,
+    "CALENDAR": 3,
+    "FINANCIAL": 3,
+    "CUSTOMER_PORTAL": 3,
+    "INTEGRATION": 2,
+    "OTHER": 3
+   }
+  }
+ }
+}

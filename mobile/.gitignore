@@ -5,6 +5,8 @@ dist/
 web-build/
 expo-env.d.ts
 coverage/
+build/
+*.log
 
 # Xcode e CocoaPods (o projeto nativo em ios/ é versionado; as dependências, não)
 ios/Pods/

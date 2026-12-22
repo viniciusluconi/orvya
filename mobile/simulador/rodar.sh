@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Abre o app no simulador do iPhone com o servidor de mentira, percorre os roteiros e guarda as capturas.
+#
+# Uso: simulador/rodar.sh <Orvya.app> [aparelho] [pasta das capturas]
+# Precisa do Xcode e do Maestro (https://maestro.dev). O app tem de ter sido montado com
+# EXPO_PUBLIC_ORVYA_URL=http://localhost:8099.
+set -euo pipefail
+
+app=$1
+model=${2:-iPhone 17 Pro}
+output=${3:-build/capturas}
+here=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$output"
+
+node "$here/servidor.mjs" > "$output/servidor.log" 2>&1 &
+server=$!
+id=$(xcrun simctl create "Orvya $model" "$model")
+clean() {
+  kill "$server" 2> /dev/null || true
+  xcrun simctl delete "$id" 2> /dev/null || true
+}
+trap clean EXIT
+
+xcrun simctl boot "$id"
+xcrun simctl bootstatus "$id" -b > /dev/null
+# Aparelho em português, como o do escritório; o idioma vale depois de reiniciar.
+xcrun simctl spawn "$id" defaults write -g AppleLanguages -array pt-BR
+xcrun simctl spawn "$id" defaults write -g AppleLocale -string pt_BR
+xcrun simctl shutdown "$id"
+xcrun simctl boot "$id"
+xcrun simctl bootstatus "$id" -b > /dev/null
+xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+xcrun simctl install "$id" "$app"
+
+export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
+maestro --device "$id" test --format junit --output "$output/resultado.xml" --test-output-dir "$output" \
+  --debug-output "$output/detalhes" "$here/roteiros"
