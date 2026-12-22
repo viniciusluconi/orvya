@@ -324,6 +324,9 @@ class OfficeLlmCli implements OfficeLlm
         /** @var array<string, bool> $handled pedidos de ferramenta da volta atual já atendidos */
         $handled = [];
         $currentCalls = [];
+        $inputs = new ToolInputStream;
+        /** @var array<string, array{name: string, input: array<string, mixed>}> $web pesquisas e leituras na web, que o CLI faz sozinho */
+        $web = [];
         $buffer = '';
         $errTail = '';
         $deadline = time() + self::TIMEOUT;
@@ -362,6 +365,7 @@ class OfficeLlmCli implements OfficeLlm
                         if (($e['type'] ?? null) === 'message_start') {
                             $turnStarted = true;
                             $emittedThisTurn = false;
+                            $inputs = new ToolInputStream;
                         } elseif ($onEvent !== null && ($e['type'] ?? null) === 'content_block_delta' && ($e['delta']['type'] ?? null) === 'text_delta' && ($e['delta']['text'] ?? '') !== '') {
                             $chunk = (string) $e['delta']['text'];
                             if (! $emittedThisTurn && $shown !== '') {
@@ -372,8 +376,14 @@ class OfficeLlmCli implements OfficeLlm
                             if ($onEvent('text', ['text' => $chunk]) === false) {
                                 $stopped = true;
                             }
+                        } elseif ($onEvent !== null && ($e['type'] ?? null) === 'content_block_delta' && ($e['delta']['type'] ?? null) === 'input_json_delta') {
+                            $draft = $inputs->delta((int) ($e['index'] ?? 0), (string) ($e['delta']['partial_json'] ?? ''));
+                            if ($draft !== null && $onEvent('tool_input', $draft) === false) {
+                                $stopped = true;
+                            }
                         } elseif ($onEvent !== null && ($e['type'] ?? null) === 'content_block_start' && in_array($e['content_block']['type'] ?? null, ['tool_use', 'server_tool_use'], true)) {
                             $name = (string) ($e['content_block']['name'] ?? '');
+                            $inputs->start((int) ($e['index'] ?? 0), (string) ($e['content_block']['id'] ?? ''), self::bare($name), ! str_starts_with($name, self::PREFIX));
                             $signal = str_starts_with($name, self::PREFIX)
                                 ? $onEvent('tool', ['name' => self::bare($name)])
                                 : $onEvent('tool', ['name' => match ($name) {
@@ -404,6 +414,8 @@ class OfficeLlmCli implements OfficeLlm
                                 $assistant[$id]['content'][] = ['type' => 'tool_use', 'id' => (string) $b['id'], 'name' => self::bare((string) $b['name']), 'input' => is_array($b['input'] ?? null) && $b['input'] !== [] ? $b['input'] : new \stdClass];
                                 if (str_starts_with((string) $b['name'], self::PREFIX)) {
                                     $currentCalls[] = (string) $b['id'];
+                                } elseif (in_array($b['name'], ['WebSearch', 'WebFetch'], true)) {
+                                    $web[(string) $b['id']] = ['name' => $b['name'] === 'WebSearch' ? 'web_search' : 'web_fetch', 'input' => is_array($b['input'] ?? null) ? $b['input'] : []];
                                 }
                             }
                         }
@@ -415,6 +427,12 @@ class OfficeLlmCli implements OfficeLlm
                         if ($blocks !== []) {
                             $msgs[] = ['role' => 'user', 'content' => array_map(static fn ($b) => ['type' => 'tool_result', 'tool_use_id' => $b['tool_use_id'], 'content' => is_string($b['content'] ?? null) ? $b['content'] : self::flatten(is_array($b['content'] ?? null) ? $b['content'] : []), ...(($b['is_error'] ?? false) ? ['is_error' => true] : [])], $blocks)];
                             $order[] = ['user', array_key_last($msgs)];
+                            foreach ($msgs[array_key_last($msgs)]['content'] as $b) {
+                                $call = $web[(string) $b['tool_use_id']] ?? null;
+                                if ($onEvent !== null && $call !== null && ! isset($b['is_error']) && $onEvent('found', $call + ['result' => (string) $b['content']]) === false) {
+                                    $stopped = true;
+                                }
+                            }
                         }
                     } elseif ($type === 'control_request' && ($o['request']['subtype'] ?? null) === 'mcp_message') {
                         $rpc = $o['request']['message'] ?? [];

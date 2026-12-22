@@ -3,6 +3,7 @@
 namespace App\Modules\Captain\Office;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Cuid;
 use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
@@ -206,7 +207,7 @@ class OfficeChat
         'resumo' => ['2.3', 'Anexo A'],
     ];
 
-    /** Para os testes: diz se a pessoa fechou a conexão (padrão: connection_aborted). */
+    /** Para os testes: diz se a pessoa pediu para parar (padrão: OfficeChatLive::stopReason). */
     public static ?Closure $aborted = null;
 
     public function __construct(
@@ -304,9 +305,48 @@ class OfficeChat
     public function get(string $id): array
     {
         $c = self::find($id);
-        $messages = CaptainChatMessage::query()->where('chatId', $c->id)->orderBy('createdAt')->orderBy('id')->get();
+        $load = static fn () => CaptainChatMessage::query()->where('chatId', $c->id)->orderBy('createdAt')->orderBy('id')->get();
+        $live = OfficeChatLive::current($c->id);
+        $messages = $load();
+        // A resposta terminou enquanto a conversa era lida: o que foi lido pode ser só o ponto guardado no meio dela.
+        if ($live !== null && ($live = OfficeChatLive::current($c->id)) === null) {
+            $messages = $load();
+        }
 
-        return ['chat' => self::chatView($c), 'messages' => $messages->map(self::messageView(...))->all()];
+        return ['chat' => self::chatView($c), 'messages' => self::withLive($messages->map(self::messageView(...))->all(), $live)];
+    }
+
+    /**
+     * As mensagens com a resposta em curso até onde ela chegou: no lugar do ponto já guardado dela ({@see self::store}) ou,
+     * sem nenhum, no fim. `live` diz à tela que ainda há o que buscar, também enquanto uma resposta parada termina.
+     *
+     * @param  list<array<string, mixed>>  $messages
+     * @param  array{messageId: string, startedAt: string, stopping: bool, state: array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>, memory?: list<array<string, mixed>>, drafts?: array<string, array{name: string, json: string}>}}|null  $live
+     * @return list<array<string, mixed>>
+     */
+    private static function withLive(array $messages, ?array $live): array
+    {
+        if ($live === null) {
+            return $messages;
+        }
+        $columns = self::columns($live['state'], ['status' => $live['stopping'] ? 'STOPPED' : 'STREAMING', 'error' => null, 'model' => null]);
+        $view = [
+            'content' => $columns['content'], 'parts' => OfficeChatAttachments::view($columns['parts']), 'proposals' => array_map(OfficeDocuments::view(...), $columns['proposals']),
+            'status' => $columns['status'], 'error' => null, 'live' => true, 'startedAt' => $live['startedAt'],
+        ];
+        $at = array_search($live['messageId'], array_column($messages, 'id'), true);
+        if ($at === false) {
+            return [...$messages, ['id' => $live['messageId'], 'role' => 'ASSISTANT', 'mentions' => [], 'skill' => null, 'createdAt' => $live['startedAt']] + $view];
+        }
+        $messages[$at] = $view + $messages[$at];
+
+        return $messages;
+    }
+
+    /** A pessoa clicou em Parar: a resposta em curso na conversa termina ali e fica guardada até onde chegou. */
+    public function stop(string $id): void
+    {
+        OfficeChatLive::stop(self::find($id)->id);
     }
 
     /** @param array{title?: string, pinned?: bool} $in */
@@ -328,6 +368,7 @@ class OfficeChat
         // Arquivos gerados pelo Assistente na conversa (os salvos nos documentos têm cópia própria e ficam).
         $generated = CaptainChatMessage::query()->where('chatId', $chat->id)->where('role', 'ASSISTANT')->pluck('proposals')
             ->flatMap(static fn ($p) => array_map(static fn (string $key) => [['type' => 'attachment', 'key' => $key, 'name' => '', 'mime' => '']], OfficeDocuments::keys($p)))->all();
+        OfficeChatLive::stop($chat->id, OfficeChatLive::DISCARD);
         $chat->delete();
         $this->attachments->remove([...$files, ...$generated]);
     }
@@ -538,10 +579,11 @@ class OfficeChat
         $out = [];
         foreach ($rows as $m) {
             $changes = $m->role === 'ASSISTANT' ? self::changes($m->parts) : [];
-            if ($m->role === 'ASSISTANT' && $changes === [] && ($m->status === 'FAILED' || trim($m->content) === '')) {
+            $steps = $m->role === 'ASSISTANT' ? OfficeChatMemory::line(OfficeChatMemory::of($m->parts)) : '';
+            if ($m->role === 'ASSISTANT' && $changes === [] && $steps === '' && trim($m->content) === '') {
                 continue;
             }
-            $content = $m->content;
+            $content = $m->role === 'ASSISTANT' ? mb_substr($m->content, 0, 12000) : $m->content;
             if ($m->role === 'USER') {
                 $refs = array_map(static fn ($x) => (self::MENTION_LABEL[$x['type'] ?? ''] ?? 'Item').' «'.($x['label'] ?? '').'» (id '.($x['id'] ?? '').')', is_array($m->mentions) ? $m->mentions : []);
                 if ($refs !== []) {
@@ -568,11 +610,43 @@ class OfficeChat
                 if ($changes !== []) {
                     $content .= "\n\n[Alterações pedidas nesta resposta: ".implode('; ', $changes).']';
                 }
+                if ($steps !== '') {
+                    $content .= "\n\n".$steps;
+                }
+                if ($m->status !== 'OK') {
+                    $content .= "\n\n[Esta resposta foi interrompida antes do fim.]";
+                }
             }
-            $out[] = ['role' => $m->role === 'USER' ? 'user' : 'assistant', 'content' => mb_substr($content, 0, 12000)];
+            $out[] = ['role' => $m->role === 'USER' ? 'user' : 'assistant', 'content' => trim(mb_substr($content, 0, $m->role === 'USER' ? 12000 : 20000))];
         }
 
         return $out;
+    }
+
+    /** A resposta não chegou ao fim: parou, falhou ou ficou esperando uma confirmação que não veio. */
+    private static function unfinished(CaptainChatMessage $m): bool
+    {
+        return $m->status !== 'OK' || array_filter(is_array($m->parts) ? $m->parts : [], static fn ($p) => is_array($p) && in_array($p['approval']['state'] ?? null, ['skipped', 'expired'], true)) !== [];
+    }
+
+    /**
+     * O que já foi feito nas respostas que não chegaram ao fim, desde a última que terminou: a pergunta seguinte retoma
+     * daí ({@see OfficeChatMemory::prompt}).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function pendingWork(string $chatId): array
+    {
+        $rows = CaptainChatMessage::query()->where('chatId', $chatId)->where('role', 'ASSISTANT')->orderByDesc('createdAt')->orderByDesc('id')->limit(self::HISTORY)->get();
+        $memory = [];
+        foreach ($rows as $m) {
+            if (! self::unfinished($m)) {
+                break;
+            }
+            $memory = [...OfficeChatMemory::of($m->parts), ...$memory];
+        }
+
+        return $memory;
     }
 
     /**
@@ -706,6 +780,7 @@ class OfficeChat
             $this->skipPending($chat->id);
         }
         $regenerate = ($in['regenerate'] ?? false) === true;
+        $carried = ['proposals' => [], 'memory' => []];
         if ($regenerate) {
             if ($chat === null) {
                 throw Errors::field('chatId', 'Escolha a conversa.');
@@ -722,7 +797,17 @@ class OfficeChat
             // Refazer vale para a página em que a pergunta foi feita; as mensagens antigas não a guardaram: vale a de agora.
             $stored = self::pagePart($user->parts)['in'] ?? null;
             $page = $this->page->resolve(is_array($stored) ? $stored : ($in['page'] ?? null));
+            // A resposta que ainda estiver em curso é a que será refeita: para e não é guardada.
+            OfficeChatLive::stop($chat->id, OfficeChatLive::DISCARD);
             if ($last !== null && $last->role === 'ASSISTANT') {
+                // A que parou no meio é retomada: o que ela já fez e entregou passa para a nova.
+                if (self::unfinished($last)) {
+                    $changes = self::changes($last->parts);
+                    $carried = [
+                        'proposals' => is_array($last->proposals) ? $last->proposals : [],
+                        'memory' => OfficeChatMemory::withText(OfficeChatMemory::of($last->parts), $last->content.($changes !== [] ? "\n\n[Alterações pedidas: ".implode('; ', $changes).']' : '')),
+                    ];
+                }
                 $last->delete();
             }
             $skill = $user->skill;
@@ -733,6 +818,10 @@ class OfficeChat
             }
             $resolved = $this->resolveMentions($in['mentions'] ?? []);
             $page = $this->page->resolve($in['page'] ?? null);
+            // Seguir a conversa com uma resposta em curso para essa resposta, que fica guardada até onde chegou.
+            if ($chat !== null) {
+                OfficeChatLive::stop($chat->id);
+            }
             if ($chat === null) {
                 $chat = CaptainChat::query()->create(['tenantId' => Ctx::tenantId(), 'userId' => Ctx::userId(), 'title' => self::titleFrom($content !== '' || $skill !== null ? $content : 'Arquivo: '.$files[0]['name'], $skill), 'lastMessageAt' => Carbon::now()]);
             }
@@ -759,6 +848,10 @@ class OfficeChat
         }
         $model = OfficeChatAttachments::forModel($files);
         $question .= $model['text'];
+        $work = OfficeChatMemory::prompt($regenerate ? $carried['memory'] : self::pendingWork($chat->id));
+        if ($work !== '') {
+            $question .= "\n\n".$work;
+        }
         $last = ['role' => 'user', 'content' => $question];
         $blocks = [...$model['blocks'], ...$resolved['files']];
         if ($blocks !== []) {
@@ -775,18 +868,16 @@ class OfficeChat
             'contextChars' => array_sum(array_map(static fn (array $m) => is_string($m['content']) ? mb_strlen($m['content']) : 0, $messages)),
         ];
 
-        return new StreamedResponse(function () use ($ctx, $system, $messages, $userView, $chatId, $skill, $routing) {
-            Ctx::run($ctx, fn () => $this->stream($chatId, $system, $messages, $userView, $skill, $routing));
+        return new StreamedResponse(function () use ($ctx, $system, $messages, $userView, $chatId, $skill, $routing, $carried) {
+            Ctx::run($ctx, fn () => $this->stream($chatId, $system, $messages, $userView, $skill, $routing, $carried));
         }, 200, self::HEADERS);
     }
 
     /**
-     * Prepara a saída de eventos: sem buffer e sem limite de tempo, até o fim mesmo se a pessoa fechar a página (a
-     * resposta fica guardada). Devolve quem emite cada evento e quem diz se a conexão caiu.
-     *
-     * @return array{0: Closure, 1: Closure}
+     * Prepara a saída de eventos: sem buffer e sem limite de tempo, até o fim mesmo se a pessoa fechar o chat, trocar de
+     * página ou perder a conexão. Devolve quem emite cada evento.
      */
-    private function open(): array
+    private function open(): Closure
     {
         $live = ! app()->runningUnitTests();
         if ($live) {
@@ -796,34 +887,137 @@ class OfficeChat
                 ob_end_flush();
             }
         }
-        $emit = static function (string $event, array $data) use ($live): void {
+
+        return static function (string $event, array $data) use ($live): void {
             echo self::frame($event, $data);
             if ($live) {
                 flush();
             }
         };
+    }
 
-        return [$emit, self::$aborted ?? static fn () => connection_aborted() === 1];
+    /**
+     * O emissor que também guarda até onde a resposta chegou. No cache, para quem voltar à conversa: na hora em cada
+     * consulta, proposta ou cartão; o texto, de tempos em tempos. No banco, com a memória do trabalho, para nada se perder
+     * se o servidor parar no meio: a cada passo terminado e a cada poucos segundos. O evento `draft` (a peça que ainda está
+     * sendo escrita) só guarda, sem ir à tela.
+     *
+     * @param  array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>, memory?: list<array<string, mixed>>, drafts?: array<string, array{name: string, json: string}>}  $state
+     */
+    private function tracked(Closure $emit, OfficeChatLive $live, array &$state): Closure
+    {
+        return function (string $event, array $data) use ($emit, $live, &$state): void {
+            if ($event !== 'draft') {
+                $emit($event, $data);
+                $live->save(['parts' => $state['parts'], 'text' => $state['text'], 'proposals' => $state['proposals']], $event !== 'text');
+            }
+            if ($state['parts'] !== [] && $live->due(in_array($event, ['tool_done', 'proposal', 'approval'], true))) {
+                $this->checkpoint($live, $state);
+            }
+        };
+    }
+
+    /**
+     * Guarda a resposta no meio, como interrompida: é assim que ela fica se o processo morrer. Terminada, é regravada.
+     *
+     * @param  array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>, memory?: list<array<string, mixed>>, drafts?: array<string, array{name: string, json: string}>}  $state
+     */
+    private function checkpoint(OfficeChatLive $live, array $state): void
+    {
+        if ($live->stopReason() === OfficeChatLive::DISCARD) {
+            return;
+        }
+        // Os cartões só valem com a resposta parada à espera deles.
+        foreach ($state['parts'] as $i => $p) {
+            if (($p['approval']['state'] ?? null) === 'requested') {
+                $state['parts'][$i]['approval']['state'] = 'skipped';
+                $state['parts'][$i]['summary'] = self::decided($state['parts'][$i]['approval']);
+            }
+        }
+        try {
+            $this->store($live, array_diff_key(self::columns($state, ['status' => 'STOPPED', 'error' => null, 'model' => null]), ['model' => 1]));
+        } catch (Throwable $e) {
+            // Sem o ponto guardado, a resposta segue e é gravada no fim.
+            report($e);
+        }
+    }
+
+    /**
+     * Grava a resposta em curso: cria a mensagem na primeira vez, no lugar dela na conversa, e atualiza nas outras. Nula se
+     * a mensagem ou a conversa foi excluída no meio.
+     *
+     * @param  array<string, mixed>  $columns
+     */
+    private function store(OfficeChatLive $live, array $columns): ?CaptainChatMessage
+    {
+        $message = CaptainChatMessage::query()->find($live->messageId);
+        if ($message !== null) {
+            $message->update($columns);
+
+            return $message;
+        }
+        if ($live->stored || ! CaptainChat::query()->where('id', $live->chatId)->exists()) {
+            return null;
+        }
+        $live->stored = true;
+
+        return CaptainChatMessage::query()->create(['id' => $live->messageId, 'tenantId' => Ctx::tenantId(), 'chatId' => $live->chatId, 'role' => 'ASSISTANT', 'createdAt' => $live->startedAt, ...$columns]);
+    }
+
+    /** Diz se a pessoa pediu para parar. A conexão caída não conta: a resposta segue em segundo plano. */
+    private static function stopCheck(OfficeChatLive $live): Closure
+    {
+        return self::$aborted ?? static fn () => $live->stopReason() !== null;
     }
 
     /**
      * @param  list<array<string, mixed>>  $messages
      * @param  array{question: string, skill: ?string, deep: bool, files: list<array{mime: string}>, mentionTypes: list<string>, contextChars: int}  $routing
+     * @param  array{proposals: list<array<string, mixed>>, memory: list<array<string, mixed>>}  $carried  o que passa da resposta interrompida que está sendo refeita
      */
-    private function stream(string $chatId, string $system, array $messages, array $userView, ?string $skill, array $routing): void
+    private function stream(string $chatId, string $system, array $messages, array $userView, ?string $skill, array $routing, array $carried): void
     {
-        [$emit, $aborted] = $this->open();
+        $emit = $this->open();
         $chat = CaptainChat::query()->find($chatId);
-        $emit('start', ['chat' => $chat ? self::chatView($chat) : null, 'message' => $userView]);
+        $state = ['parts' => [], 'text' => '', 'proposals' => $carried['proposals'], 'memory' => $carried['memory'], 'drafts' => []];
+        // Antes do `start`: a partir dele a tela pode pedir para parar.
+        $live = OfficeChatLive::start($chatId, Cuid::generate(), ['parts' => [], 'text' => '', 'proposals' => $carried['proposals']]);
+        try {
+            $emit('start', ['chat' => $chat ? self::chatView($chat) : null, 'message' => $userView]);
+            $this->answer($chatId, $chat, $state, $system, $messages, $skill, $routing, $emit, $live);
+        } finally {
+            $live->end();
+        }
+    }
+
+    /**
+     * @param  array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>, memory?: list<array<string, mixed>>, drafts?: array<string, array{name: string, json: string}>}  $state
+     * @param  list<array<string, mixed>>  $messages
+     * @param  array{question: string, skill: ?string, deep: bool, files: list<array{mime: string}>, mentionTypes: list<string>, contextChars: int}  $routing
+     */
+    private function answer(string $chatId, ?CaptainChat $chat, array $state, string $system, array $messages, ?string $skill, array $routing, Closure $emit, OfficeChatLive $live): void
+    {
         $route = $this->router->chatRoute($routing['question'], $routing['skill'], $routing['deep'], $routing['files'], $routing['mentionTypes'], $routing['contextChars']);
-        $state = ['parts' => [], 'text' => '', 'proposals' => []];
         // As ferramentas que usam os arquivos da conversa (o envelope de assinatura com um anexo) sabem em qual estão.
         OfficeChatScope::enter($chatId, $state['proposals']);
-        $out = $this->respond($state, $system, $messages, $skill, $emit, $aborted, $route, OfficeAccountService::CHARGE_QUESTION);
+        $out = $this->respond($state, $system, $messages, $skill, $this->tracked($emit, $live, $state), self::stopCheck($live), $route, OfficeAccountService::CHARGE_QUESTION);
+        // A pergunta foi refeita ou a conversa, excluída enquanto a resposta chegava: não há onde guardar.
+        if ($live->stopReason(true) === OfficeChatLive::DISCARD || ! CaptainChat::query()->where('id', $chatId)->exists()) {
+            CaptainChatMessage::query()->where('id', $live->messageId)->delete();
+            if (! CaptainChat::query()->where('id', $chatId)->exists()) {
+                $this->attachments->remove(array_map(static fn (string $key) => [['type' => 'attachment', 'key' => $key, 'name' => '', 'mime' => '']], OfficeDocuments::keys($state['proposals'])));
+            }
+
+            return;
+        }
         $run = $out['paused'] !== null ? $this->pause($state, $chatId, $system, $skill, $out['paused'] + ['route' => $out['route'] ?? $route]) : null;
-        $message = CaptainChatMessage::query()->create(['tenantId' => Ctx::tenantId(), 'chatId' => $chatId, 'role' => 'ASSISTANT', ...self::columns($state, $out)]);
+        $message = $this->store($live, self::columns($state, $out));
+        if ($message === null) {
+            return;
+        }
         $run?->update(['context' => ['messageId' => $message->id] + (is_array($run->context) ? $run->context : [])]);
         $chat?->update(['lastMessageAt' => Carbon::now()]);
+        $live->end();
         $this->finish($emit, $message, $chat, $out);
         if ($chat !== null && $out['status'] === 'OK') {
             $this->retitle($emit, $chat, $routing['question'], $state['text']);
@@ -857,7 +1051,7 @@ class OfficeChat
      * a pessoa responde a um cartão de confirmação) e vai mandando a resposta em eventos. Uma ferramenta de alteração
      * não grava: monta o cartão e a resposta para ali (`paused`), até a pessoa decidir.
      *
-     * @param  array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>}  $state
+     * @param  array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>, memory?: list<array<string, mixed>>, drafts?: array<string, array{name: string, json: string}>}  $state
      * @param  list<array<string, mixed>>  $messages
      * @return array{status: string, error: ?string, code: ?string, model: ?string, route: ?string, paused: ?array<string, mixed>}
      */
@@ -891,6 +1085,12 @@ class OfficeChat
                 } else {
                     $queue[] = $index;
                 }
+            } elseif ($type === 'tool_input') {
+                $state['drafts'][(string) $data['id']] = ['name' => (string) $data['name'], 'json' => (string) $data['json']];
+                $emit('draft', []);
+            } elseif ($type === 'found') {
+                self::remember($state, (string) $data['name'], $data['input'], $data['result']);
+                $emit('draft', []);
             }
             if ($aborted()) {
                 $stopped = true;
@@ -906,6 +1106,13 @@ class OfficeChat
                 $state['parts'][] = ['type' => 'tool', 'name' => $name, 'label' => self::label($name), 'summary' => null];
                 $index = array_key_last($state['parts']);
                 $emit('tool', ['index' => $index, 'name' => $name, 'label' => $state['parts'][$index]['label']]);
+            }
+            // O pedido chegou inteiro: o rascunho dele não vale mais.
+            foreach ($state['drafts'] ?? [] as $id => $d) {
+                if ($d['name'] === $name) {
+                    unset($state['drafts'][$id]);
+                    break;
+                }
             }
             if (OfficeWrites::handles($name)) {
                 $prepared = $this->writes->prepare($name, $input);
@@ -924,6 +1131,7 @@ class OfficeChat
             }
             $before = count($state['proposals']);
             $result = $this->copilot->execute($name, $input, $state['proposals']);
+            self::remember($state, $name, $input, $result);
             $state['parts'][$index]['summary'] = mb_substr(self::summary($name, $result), 0, 160);
             $emit('tool_done', ['index' => $index, 'summary' => $state['parts'][$index]['summary']]);
             foreach (array_slice($state['proposals'], $before) as $p) {
@@ -945,6 +1153,11 @@ class OfficeChat
             $used = $r['route'];
             if ($r['stopped'] || $stopped) {
                 $status = 'STOPPED';
+            } else {
+                $state['drafts'] = [];
+            }
+            if ($status === 'STOPPED') {
+                // Fica até onde chegou, com o rascunho do que era escrito.
             } elseif (($r['paused'] ?? false) === true) {
                 $paused = [
                     'transcript' => $r['transcript'] ?? [], 'results' => $r['results'] ?? [], 'pending' => $r['pending'] ?? [], 'asked' => $asked,
@@ -978,10 +1191,23 @@ class OfficeChat
     }
 
     /**
+     * Guarda um passo na memória da resposta, para retomar o trabalho se ela parar no meio.
+     *
+     * @param  array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>, memory?: list<array<string, mixed>>, drafts?: array<string, array{name: string, json: string}>}  $state
+     * @param  array<string, mixed>  $input
+     */
+    private static function remember(array &$state, string $name, array $input, mixed $result): void
+    {
+        $memory = $state['memory'] ?? [];
+        OfficeChatMemory::add($memory, $name, $input, $result);
+        $state['memory'] = $memory;
+    }
+
+    /**
      * Guarda a resposta parada à espera da pessoa: a conversa com o modelo até ali (para seguir de onde parou), os
      * resultados que já saíram e uma chamada por alteração pedida. Cada cartão ganha a execução e a chamada dele.
      *
-     * @param  array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>}  $state
+     * @param  array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>, memory?: list<array<string, mixed>>, drafts?: array<string, array{name: string, json: string}>}  $state
      * @param  array<string, mixed>  $paused
      */
     private function pause(array &$state, string $chatId, string $system, ?string $skill, array $paused, ?CaptainRun $run = null): CaptainRun
@@ -1018,15 +1244,17 @@ class OfficeChat
     /**
      * Colunas da resposta guardada.
      *
-     * @param  array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>}  $state
+     * @param  array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>, memory?: list<array<string, mixed>>, drafts?: array<string, array{name: string, json: string}>}  $state
      * @param  array{status: string, error: ?string, model: ?string}  $out
      * @return array<string, mixed>
      */
     private static function columns(array $state, array $out): array
     {
+        $memory = OfficeChatMemory::part($state['memory'] ?? [], $state['drafts'] ?? []);
+
         return [
             'content' => trim($state['text']),
-            'parts' => array_values(array_filter($state['parts'], static fn ($p) => $p['type'] !== 'text' || trim($p['text']) !== '')),
+            'parts' => [...array_values(array_filter($state['parts'], static fn ($p) => $p['type'] !== 'text' || trim($p['text']) !== '')), ...($memory !== null ? [$memory] : [])],
             'proposals' => $state['proposals'],
             'status' => $out['status'],
             'error' => $out['error'] !== null ? mb_substr($out['error'], 0, 500) : null,
@@ -1092,13 +1320,29 @@ class OfficeChat
     /** @param array<string, bool> $decisions */
     private function resume(CaptainRun $run, CaptainChatMessage $message, array $decisions): void
     {
-        [$emit, $aborted] = $this->open();
-        $context = is_array($run->context) ? $run->context : [];
+        $emit = $this->open();
         $state = [
-            'parts' => is_array($message->parts) ? array_values($message->parts) : [],
+            'parts' => OfficeChatMemory::without($message->parts),
             'text' => (string) $message->content,
             'proposals' => is_array($message->proposals) ? $message->proposals : [],
         ];
+        $live = OfficeChatLive::start($message->chatId, $message->id, $state);
+        $live->stored = true;
+        $state += ['memory' => OfficeChatMemory::of($message->parts), 'drafts' => []];
+        try {
+            $this->proceed($run, $message, $decisions, $state, $this->tracked($emit, $live, $state), $live);
+        } finally {
+            $live->end();
+        }
+    }
+
+    /**
+     * @param  array<string, bool>  $decisions
+     * @param  array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>, memory?: list<array<string, mixed>>, drafts?: array<string, array{name: string, json: string}>}  $state
+     */
+    private function proceed(CaptainRun $run, CaptainChatMessage $message, array $decisions, array &$state, Closure $emit, OfficeChatLive $live): void
+    {
+        $context = is_array($run->context) ? $run->context : [];
         OfficeChatScope::enter($message->chatId, $state['proposals']);
         $calls = CaptainToolCall::query()->where('runId', $run->id)->where('status', 'PENDING_APPROVAL')->get()->keyBy('callId');
         $results = [];
@@ -1126,7 +1370,11 @@ class OfficeChat
         $earlier = is_array($context['results'] ?? null) ? $context['results'] : [];
         $messages = [...(is_array($run->transcript) ? $run->transcript : []), ['role' => 'user', 'content' => [...$earlier, ...$results]]];
         $route = is_string($context['route'] ?? null) && in_array($context['route'], OfficePolicy::ROUTES, true) ? $context['route'] : OfficePolicy::STANDARD;
-        $out = $this->respond($state, $system, $messages, $skill, $emit, $aborted, $route, OfficeAccountService::CHARGE_NONE);
+        $out = $this->respond($state, $system, $messages, $skill, $emit, self::stopCheck($live), $route, OfficeAccountService::CHARGE_NONE);
+        // A conversa foi excluída enquanto a resposta continuava: não há onde guardar.
+        if (! CaptainChatMessage::query()->where('id', $message->id)->exists()) {
+            return;
+        }
         if ($out['paused'] !== null) {
             $this->pause($state, $message->chatId, $system, $skill, $out['paused'] + ['route' => $route], $run);
         } else {
@@ -1139,9 +1387,10 @@ class OfficeChat
         if ($columns['model'] === null) {
             unset($columns['model']);
         }
-        $message->update($columns);
+        $message = $this->store($live, $columns) ?? $message;
         $chat = CaptainChat::query()->find($message->chatId);
         $chat?->update(['lastMessageAt' => Carbon::now()]);
+        $live->end();
         $this->finish($emit, $message, $chat, $out);
     }
 

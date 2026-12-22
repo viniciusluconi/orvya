@@ -109,7 +109,7 @@ class CaptainChatTest extends TestCase
         self::events($t['client']->post('/captain/chat/messages', ['chatId' => $chatId, 'content' => 'E está ativo?']));
         $sent = $this->llm->calls[1]['messages'];
         $this->assertSame(['user', 'assistant', 'user'], array_column($sent, 'role'));
-        $this->assertSame('Encontrei **1 processo**: Revisional Silva.', $sent[1]['content']);
+        $this->assertStringStartsWith("Encontrei **1 processo**: Revisional Silva.\n\n[Consultas feitas nesta resposta: buscar_processos ", $sent[1]['content']);
 
         // Outra pessoa do escritório não vê nem altera a conversa.
         $other = $this->addMember($t['tenant']->id, 'COORDINATOR');
@@ -314,6 +314,95 @@ class CaptainChatTest extends TestCase
         $this->assertSame('STOPPED', $done['message']['status']);
         $this->assertSame('Uma resposta', $done['message']['content']);
         $this->assertSame(2, CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->where('task', 'chat')->where('status', 'OK')->count());
+    }
+
+    public function test_resposta_segue_em_segundo_plano_e_so_para_a_pedido(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $chat = CaptainChat::admin()->create(['tenantId' => $t['tenant']->id, 'userId' => $t['user']->id, 'title' => 'Conversa', 'lastMessageAt' => now()]);
+        $send = fn (string $text) => self::last(self::events($t['client']->post('/captain/chat/messages', ['chatId' => $chat->id, 'content' => $text])), 'done');
+
+        // Quem abre a conversa com a resposta em curso vê até onde ela chegou; sem pedido de parar, ela vai até o fim.
+        $seen = [];
+        OfficeChat::$aborted = static function () use (&$seen, $chat) {
+            $seen[] = app(OfficeChat::class)->get($chat->id)['messages'];
+
+            return false;
+        };
+        $this->llm->script = [['text' => 'Resposta completa.']];
+        $done = $send('Explique');
+        $this->assertSame('OK', $done['message']['status']);
+        $this->assertSame('Resposta completa.', $done['message']['content']);
+        $this->assertSame(['USER', 'ASSISTANT'], array_column($seen[0], 'role'));
+        $this->assertSame(['STREAMING', true, $done['message']['id']], [$seen[0][1]['status'], $seen[0][1]['live'], $seen[0][1]['id']]);
+        $messages = $t['client']->get("/captain/chats/{$chat->id}")->json('messages');
+        $this->assertSame(['OK', 'OK'], array_column($messages, 'status'));
+        $this->assertArrayNotHasKey('live', $messages[1]);
+
+        // O pedido de parar interrompe e guarda até onde chegou; o de outra pessoa não acha a conversa.
+        OfficeChat::$aborted = static function () use ($chat) {
+            app(OfficeChat::class)->stop($chat->id);
+
+            return app(OfficeChat::class)->get($chat->id)['messages'][3]['status'] === 'STOPPED';
+        };
+        $this->llm->script = [['text' => 'Uma resposta bem longa.']];
+        $this->assertSame('STOPPED', $send('Explique mais')['message']['status']);
+        OfficeChat::$aborted = null;
+        $this->createTenantWithOwner()['client']->post("/captain/chats/{$chat->id}/stop")->assertNotFound();
+        $t['client']->post("/captain/chats/{$chat->id}/stop")->assertNoContent();
+
+        // Excluída no meio, a resposta não tem onde ficar e nada quebra.
+        OfficeChat::$aborted = static function () use ($chat) {
+            app(OfficeChat::class)->remove($chat->id);
+
+            return true;
+        };
+        $this->llm->script = [['text' => 'Não será guardada.']];
+        $this->assertNull($send('E agora?'));
+        $this->assertSame(0, CaptainChatMessage::admin()->where('chatId', $chat->id)->count());
+    }
+
+    public function test_a_resposta_interrompida_guarda_o_que_fez_e_a_seguinte_retoma_dali(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Ação de cobrança', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $post = fn (array $body) => self::events($t['client']->post('/captain/chat/messages', $body));
+        $sent = fn () => (string) end($this->llm->calls[array_key_last($this->llm->calls)]['messages'])['content'];
+
+        // Durante a resposta, o ponto já fica no banco, com o que foi consultado: é o que resta se o servidor parar.
+        $kept = null;
+        $calls = 0;
+        OfficeChat::$aborted = static function () use (&$kept, &$calls, $t) {
+            $kept = CaptainChatMessage::admin()->where('tenantId', $t['tenant']->id)->where('role', 'ASSISTANT')->first();
+
+            return ++$calls >= 2;
+        };
+        $this->llm->script = [['tools' => [['buscar_processos', ['termo' => 'cobrança']]], 'text' => 'Achei o processo e vou redigir.']];
+        $events = $post(['content' => 'Analise e gere a petição']);
+        $chatId = self::last($events, 'start')['chat']['id'];
+        $this->assertSame('STOPPED', $kept?->status);
+        $this->assertSame('STOPPED', self::last($events, 'done')['message']['status']);
+        $this->assertStringNotContainsString('"memory"', (string) json_encode($events), 'a memória não vai à tela');
+        $this->assertSame(1, CaptainChatMessage::admin()->where('chatId', $chatId)->where('role', 'ASSISTANT')->count());
+        OfficeChat::$aborted = null;
+
+        // Refazer a interrompida leva o que ela já fez; e, se a nova também parar, nada se perde.
+        $this->llm->script = [['throw' => ['UPSTREAM', 'Sobrecarga.']]];
+        $post(['chatId' => $chatId, 'regenerate' => true]);
+        $this->assertStringContainsString('<trabalho_interrompido>', $sent());
+        $this->assertStringContainsString('Ação de cobrança', $sent());
+
+        // Seguir a conversa também retoma; terminada a resposta, o bloco não volta e o histórico cita só as consultas.
+        $this->llm->script = [['text' => 'Pronto, terminei.']];
+        $post(['chatId' => $chatId, 'content' => 'continue']);
+        $this->assertStringStartsWith('continue', $sent());
+        $this->assertStringContainsString('<passo ferramenta="buscar_processos"', $sent());
+        $this->assertStringContainsString('Rascunho incompleto: Achei', $sent());
+        $this->llm->script = [['text' => 'De nada.']];
+        $post(['chatId' => $chatId, 'content' => 'obrigada']);
+        $this->assertSame('obrigada', $sent());
     }
 
     public function test_rotas_do_chat_titulo_pelo_leve_e_continuacao_sem_cobranca(): void

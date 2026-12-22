@@ -63,6 +63,7 @@ Route::prefix('captain')->group(function () {
     Route::get('chats/{id}', [O::class, 'chat']);
     Route::patch('chats/{id}', [O::class, 'updateChat']);
     Route::delete('chats/{id}', [O::class, 'removeChat']);
+    Route::post('chats/{id}/stop', [O::class, 'stopChat']);
 });
 
 // Base de conhecimento do Assistente (administradores do escritório): assistentes, cenários, documentos e as perguntas e

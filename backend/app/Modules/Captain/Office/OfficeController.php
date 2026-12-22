@@ -160,6 +160,13 @@ class OfficeController extends Controller
         $this->chat->remove($id);
     }
 
+    /** Para a resposta em curso na conversa. Fechar o chat não para: a resposta segue em segundo plano. */
+    #[HttpCode(204)]
+    public function stopChat(string $id): void
+    {
+        $this->chat->stop($id);
+    }
+
     /** Mensagem nova (ou refazer a última resposta), com a resposta em eventos (SSE) no corpo. */
     #[HttpCode(200)]
     public function sendChat()

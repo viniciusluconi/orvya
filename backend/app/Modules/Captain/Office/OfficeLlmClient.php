@@ -10,12 +10,15 @@ use Anthropic\Core\Exceptions\PermissionDeniedException;
 use Anthropic\Core\Exceptions\RateLimitException;
 use Anthropic\Lib\Streaming\MessageAccumulator;
 use Anthropic\Messages\CacheControlEphemeral;
+use Anthropic\Messages\InputJSONDelta;
 use Anthropic\Messages\RawContentBlockDeltaEvent;
 use Anthropic\Messages\RawContentBlockStartEvent;
 use Anthropic\Messages\ServerToolUseBlock;
 use Anthropic\Messages\TextBlockParam;
 use Anthropic\Messages\TextDelta;
 use Anthropic\Messages\ToolUseBlock;
+use Anthropic\Messages\WebFetchToolResultBlock;
+use Anthropic\Messages\WebSearchToolResultBlock;
 use App\Modules\Captain\Tools\ToolApprovalRequired;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -156,6 +159,28 @@ class OfficeLlmClient implements OfficeLlm
                 }
             }
         }
+    }
+
+    /** O que uma pesquisa (título e endereço das páginas) ou uma leitura na web (o texto) trouxe; vazio se falhou. */
+    private static function webResult(mixed $content): string
+    {
+        if (! is_array($content)) {
+            return '';
+        }
+        if (is_array($content['content'] ?? null)) {
+            $source = $content['content']['source'] ?? null;
+            $text = is_array($source) && ($source['type'] ?? null) === 'text' ? (string) ($source['data'] ?? '') : 'Arquivo lido; leia de novo se precisar do conteúdo.';
+
+            return trim(($content['content']['title'] ?? '').' '.($content['url'] ?? '')."\n".$text);
+        }
+        $lines = [];
+        foreach ($content as $page) {
+            if (is_array($page) && is_string($page['url'] ?? null)) {
+                $lines[] = trim(($page['title'] ?? '').' '.$page['url']);
+            }
+        }
+
+        return implode("\n", $lines);
     }
 
     /** @param array<string, string> $sources */
@@ -378,6 +403,7 @@ class OfficeLlmClient implements OfficeLlm
     {
         $acc = MessageAccumulator::forMessages();
         $started = false;
+        $inputs = new ToolInputStream;
         try {
             $stream = $client->messages->createStream(...$args);
             foreach ($stream as $event) {
@@ -391,10 +417,21 @@ class OfficeLlmClient implements OfficeLlm
                     }
                     $emitted = true;
                     $signal = $onEvent('text', ['text' => $chunk]);
+                } elseif ($event instanceof RawContentBlockDeltaEvent && $event->delta instanceof InputJSONDelta) {
+                    $draft = $inputs->delta($event->index, $event->delta->partialJSON);
+                    $signal = $draft !== null ? $onEvent('tool_input', $draft) : null;
+                } elseif ($event instanceof RawContentBlockStartEvent && ($event->contentBlock instanceof WebSearchToolResultBlock || $event->contentBlock instanceof WebFetchToolResultBlock)) {
+                    $block = self::decode($event->contentBlock);
+                    $found = self::webResult($block['content'] ?? null);
+                    if ($found !== '') {
+                        $signal = $onEvent('found', ['name' => $event->contentBlock instanceof WebSearchToolResultBlock ? 'web_search' : 'web_fetch', 'input' => $inputs->input((string) ($block['tool_use_id'] ?? '')), 'result' => $found]);
+                    }
                 } elseif ($event instanceof RawContentBlockStartEvent && $event->contentBlock instanceof ToolUseBlock) {
+                    $inputs->start($event->index, $event->contentBlock->id, $event->contentBlock->name, false);
                     $signal = $onEvent('tool', ['name' => $event->contentBlock->name]);
                 } elseif ($event instanceof RawContentBlockStartEvent && $event->contentBlock instanceof ServerToolUseBlock) {
                     // Roda na Anthropic: não haverá chamada a `$execute` para fechar a etapa.
+                    $inputs->start($event->index, $event->contentBlock->id, (string) $event->contentBlock->name, true);
                     $signal = $onEvent('tool', ['name' => (string) $event->contentBlock->name, 'server' => true]);
                 }
                 if ($signal === false) {
