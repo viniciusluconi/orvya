@@ -4,7 +4,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
@@ -20,8 +19,6 @@ export interface TabSection {
   to: string;
   /** Seção aberta agora (marcada no menu). */
   active?: boolean;
-  /** Rótulo do grupo, antes do primeiro item dele. */
-  group?: string;
   /** Linha antes do item. */
   divider?: boolean;
   hidden?: boolean;
@@ -65,8 +62,7 @@ export function TabSectionMenu({ sections, label }: { sections: TabSection[]; la
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // Aberto, o menu acompanha a aba: na barra compacta ela se expande depois do hover (a seta anda para a direita), e o
-  // menu fica sempre alinhado à esquerda da aba expandida, logo abaixo dela.
+  // Aberto, o menu acompanha a aba se a largura dela mudar (ex.: o contador chega depois), sempre alinhado à esquerda.
   useEffect(() => {
     const el = tab.current;
     if (!open || !el || typeof ResizeObserver === 'undefined') return;
@@ -109,9 +105,6 @@ export function TabSectionMenu({ sections, label }: { sections: TabSection[]; la
         {visible.map((section, index) => (
           <Fragment key={section.key}>
             {section.divider && index > 0 && <DropdownMenuSeparator />}
-            {section.group && section.group !== visible[index - 1]?.group && (
-              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{section.group}</DropdownMenuLabel>
-            )}
             <DropdownMenuItem asChild>
               <RouteLink
                 to={section.to}

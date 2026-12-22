@@ -5,7 +5,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
@@ -19,8 +18,8 @@ const ACTIVE_TAB = '.orvya-tab-bar .orvya-tab:is([aria-selected="true"], [aria-c
  * todo o app, a aba ativa da barra de abas acima ganha a seta ▾, que abre as seções num menu suspenso (o item aberto
  * marcado), logo abaixo da aba e alinhado à esquerda dela; abre também com o ponteiro sobre a aba. O conteúdo começa com
  * o título da seção aberta; sem uma barra de abas acima, o próprio título (com a seta) abre o menu. Com
- * `renderLink`, os itens são links de rota. Itens com `group` ganham o rótulo do grupo antes do primeiro deles e os com
- * `divider` uma linha antes.
+ * `renderLink`, os itens são links de rota. Itens com `divider` ganham uma linha antes; o menu não tem títulos de grupo
+ * (22/12/2026, pedido do dono).
  */
 export function SecondarySidebar<K extends string>({
   items,
@@ -130,9 +129,6 @@ export function SecondarySidebar<K extends string>({
           return (
             <Fragment key={item.key}>
               {item.divider && index > 0 && <DropdownMenuSeparator />}
-              {item.group && item.group !== visible[index - 1]?.group && (
-                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{item.group}</DropdownMenuLabel>
-              )}
               {renderLink ? (
                 <DropdownMenuItem asChild>
                   {renderLink(

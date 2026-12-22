@@ -1,8 +1,8 @@
 .orvya-tab-bar {
   /*
    * Abas no formato das do HubSpot (17/12/2026; antes, as do Astrea): o mesmo desenho do chatwoot.css, que vale no app e
-   * no Super Admin (aba de 40 px com fundo de 32 px de raio 6, texto de 14 px no peso 500, traço escuro de 2 px na aba
-   * atual sobre a linha de 1 px da barra).
+   * no Super Admin (aba de 40 px com fundo de 32 px de raio 6, texto de 14 px no peso 500, traço azul primário de 2 px na
+   * aba atual, sem fundo, sobre a linha de 1 px da barra).
    */
   display: flex;
   width: 100%;
@@ -29,14 +29,18 @@
   isolation: isolate;
   height: 2.5rem;
   margin-bottom: -1px;
-  padding: 0 0.875rem;
+  padding: 0 0.625rem;
   gap: 0.5rem;
   border: 0;
   border-radius: 0;
   background: none;
-  color: var(--foreground);
+  color: var(--muted-foreground);
   font-size: 0.875rem;
   font-weight: 500;
+}
+/* O texto das abas normais tem a cor do ícone (22/12/2026); no hover, com o menu aberto e na aba atual, a cor do texto. */
+.orvya-tab-bar .orvya-tab:is(:hover, [aria-expanded='true'], [aria-selected='true'], [aria-current='page']) {
+  color: var(--foreground);
 }
 /* O fundo da aba é uma caixa de 32 px (4 px de folga em cima e embaixo, 2 px dos lados), de raio 6. */
 .orvya-tab-bar .orvya-tab::before {
@@ -58,9 +62,9 @@
   background: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 .orvya-tab-bar .orvya-tab:is([aria-selected='true'], [aria-current='page'])::before {
-  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+  background: transparent;
 }
-/* Traço escuro de 2 px da aba atual, sobre a linha da barra. */
+/* A aba atual não tem fundo, nem no hover: só o traço de 2 px no azul primário, sobre a linha da barra. */
 .orvya-tab-bar:not([data-orientation='vertical'])
   .orvya-tab:is([aria-selected='true'], [aria-current='page'])::after {
   content: '';
@@ -68,7 +72,7 @@
   inset: auto 2px 0;
   height: 2px;
   border-radius: 2px;
-  background: var(--foreground);
+  background: var(--primary);
 }
 .orvya-tab-bar .orvya-tab:focus-visible {
   outline: 2px solid var(--focus-outline);

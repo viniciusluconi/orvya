@@ -27,8 +27,6 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
   const portal = me.features?.customerPortal !== false;
   const clients = new URLSearchParams(search).get('section') === 'clients';
   const at = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
-  const OFFICE = 'Do escritório';
-  const PERSONAL = 'Pessoal';
   return {
     access: [
       {
@@ -53,7 +51,6 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
         label: 'ODSign',
         icon: <Icon name="file-signature" />,
         to: '/app/integrations/odsign',
-        group: OFFICE,
         hidden: !odsign,
         active: at('/app/integrations/odsign'),
       },
@@ -62,7 +59,6 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
         label: 'Cobranças',
         icon: <Icon name="hand-holding-usd" />,
         to: '/app/integrations/cobrancas',
-        group: OFFICE,
         hidden: !perms.can('financial.access'),
         active: at('/app/integrations/cobrancas'),
       },
@@ -71,17 +67,7 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
         label: 'Agenda no calendário',
         icon: <Icon name="calendar-alt" />,
         to: '/app/integrations/agenda',
-        group: PERSONAL,
         active: at('/app/integrations/agenda'),
-      },
-      {
-        key: 'google',
-        label: 'Conta Google',
-        icon: <Icon name="user" />,
-        to: '/app/integrations/google',
-        group: PERSONAL,
-        hidden: !me.user.google,
-        active: at('/app/integrations/google'),
       },
     ],
     captain: [
@@ -96,7 +82,6 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
         key: `assistant/${item.key}`,
         label: item.label,
         to: `/app/config/captain/assistant/${item.key}`,
-        group: 'Assistente do escritório',
         divider: index === 0,
         active: at(`/app/config/captain/assistant/${item.key}`),
       })),

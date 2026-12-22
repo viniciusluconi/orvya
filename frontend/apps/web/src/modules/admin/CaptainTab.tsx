@@ -168,7 +168,7 @@ export default function CaptainTab() {
   const u = a.usage;
   return (
     // Seções no menu da aba Assistente (SecondarySidebar, 17/12/2026; antes, um menu lateral próprio com subitens): as
-    // partes da configuração e, no grupo «Assistente do escritório», os subitens da base de conhecimento.
+    // partes da configuração e, depois de uma linha, os subitens da base de conhecimento.
     <SecondarySidebar<string>
       ariaLabel="Configurações do Assistente"
       value={section === 'assistant' ? `assistant/${sub}` : section}
@@ -181,7 +181,6 @@ export default function CaptainTab() {
         ...KNOWLEDGE_SECTIONS.map((item, index) => ({
           key: `assistant/${item.key}`,
           label: item.label,
-          group: 'Assistente do escritório',
           divider: index === 0,
         })),
       ]}

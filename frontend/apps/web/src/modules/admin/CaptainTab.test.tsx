@@ -78,7 +78,7 @@ it('abre nas funcionalidades, com o menu lateral, sem falar de chave nem de prov
   });
   // O Radix nomeia o menu pelo botão que o abre (aria-labelledby).
   const nav = await screen.findByRole('menu', { name: /^Configurações do Assistente/ });
-  for (const label of ['Funcionalidades', 'Utilização', 'Uso e consumo', 'Assistente do escritório'])
+  for (const label of ['Funcionalidades', 'Utilização', 'Uso e consumo', 'Assistentes', 'Cenários'])
     expect(nav.textContent).toContain(label);
   expect(screen.queryByText('Toda a equipe')).toBeNull();
   expect(screen.queryByText(/chave/i)).toBeNull();

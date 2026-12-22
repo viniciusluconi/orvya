@@ -78,8 +78,6 @@ export interface TabItem<K extends string = string> {
   /** Com `to`, a aba é um link de rota própria (as abas da barra viram uma navegação). */
   to?: string;
   hidden?: boolean;
-  /** Grupo do item no menu secundário (`SecondarySidebar`): o rótulo aparece antes do primeiro item do grupo. */
-  group?: string;
   /** Linha divisória antes do item, no menu secundário (ex.: análises abaixo dos relatórios). */
   divider?: boolean;
   /** Seções da aba: a aba ganha a seta ▾ e o menu delas, que abre com o ponteiro sobre a aba (TabSectionMenu). */
@@ -107,8 +105,7 @@ export function TabContent<K extends string>({
           // traço mais fino do chatwoot.css (17/12/2026; antes, 16 px).
           className={cn(
             'flex shrink-0',
-            // Nas abas, `--tab-icon` deixa a barra compacta aumentar o ícone das abas recolhidas (chatwoot.css).
-            sidebar ? '[&_:is(svg,[data-symbol])]:size-4!' : '[&_:is(svg,[data-symbol])]:size-(--tab-icon,0.875rem)!',
+            sidebar ? '[&_:is(svg,[data-symbol])]:size-4!' : '[&_:is(svg,[data-symbol])]:size-3.5!',
           )}
         >
           {item.icon}
@@ -316,11 +313,10 @@ export function Tabs<K extends string>({
     visible.map((item) => item.key),
     value,
   );
-  // Sem espaço para todas as abas: com ícone em todas, a barra fica compacta (só os ícones; a aba com o ponteiro, a com
-  // foco e a aberta mostram o nome), no lugar do "Mais" (17/12/2026, pedido do dono). Sem ícone em alguma, o "Mais".
-  const compact = !!shown && visible.every((item) => !!item.icon);
-  const inBar = shown && !compact ? visible.filter((item) => shown.includes(item.key)) : visible;
-  const extra = shown && !compact ? visible.filter((item) => !shown.includes(item.key)) : [];
+  // Sem espaço para todas as abas, as que sobram vão para o "Mais" e as da barra ficam inteiras (22/12/2026, pedido do
+  // dono; de 17/12 a 22/12, a barra ficava compacta, só com os ícones).
+  const inBar = shown ? visible.filter((item) => shown.includes(item.key)) : visible;
+  const extra = shown ? visible.filter((item) => !shown.includes(item.key)) : [];
   const renderLink: TabLinkRenderer<K> | undefined =
     customLink ??
     (visible.some((item) => item.to)
@@ -339,7 +335,6 @@ export function Tabs<K extends string>({
           frame.current = node?.parentElement ?? null;
         }}
         aria-label={ariaLabel}
-        data-compact={compact || undefined}
         className={cn('orvya-tab-bar', className)}
       >
         <NavigationMenuList>
@@ -379,7 +374,7 @@ export function Tabs<K extends string>({
       activationMode="manual"
       className={cn('relative max-w-full min-w-0 self-stretch', className)}
     >
-      <div data-tab-frame="" data-compact={compact || undefined} className="orvya-tab-bar">
+      <div data-tab-frame="" className="orvya-tab-bar">
         <TabsList aria-label={ariaLabel}>
           {inBar.map((item) => (
             <TabsTrigger
