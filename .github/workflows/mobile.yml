@@ -34,5 +34,6 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
         run: |
+          node mobile/scripts/diagnostico-temporario.mjs
           node mobile/scripts/app-store-connect.mjs situacao
           node mobile/scripts/app-store-connect.mjs proxima
