@@ -49,13 +49,8 @@ cp "$work/app.mobileprovision" "$installed"
 echo "== Versão $version ($build)"
 $plist -c "Set :CFBundleShortVersionString $version" -c "Set :CFBundleVersion $build" ios/Orvya/Info.plist
 
-# "Entrar com a Apple" só funciona se o perfil tiver a capacidade; sem ela, o app sai sem o botão.
-if profile Entitlements:com.apple.developer.applesignin > /dev/null 2>&1; then
-  export EXPO_PUBLIC_APPLE_SIGN_IN=1
-else
-  echo "::warning::O perfil não tem \"Sign in with Apple\": este build sai sem \"Continuar com a Apple\"."
-  $plist -c 'Delete :com.apple.developer.applesignin' ios/Orvya/Orvya.entitlements 2> /dev/null || true
-fi
+EXPO_PUBLIC_APPLE_SIGN_IN=$(scripts/entrar-com-apple.sh "$work/app.mobileprovision")
+export EXPO_PUBLIC_APPLE_SIGN_IN
 scripts/conferir-assinatura.sh ios/Orvya/Orvya.entitlements
 
 # A assinatura manual vale só para o app: as bibliotecas do CocoaPods não aceitam perfil.
