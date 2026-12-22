@@ -1,0 +1,206 @@
+// Consultas ao App Store Connect usadas pelo workflow do app móvel. Só lê; o envio do build é do xcodebuild.
+//
+// Uso (com ASC_KEY_ID, ASC_ISSUER_ID e ASC_KEY_P8_BASE64 no ambiente):
+//   node scripts/app-store-connect.mjs situacao               resumo do app: versões, últimos builds e grupos internos
+//   node scripts/app-store-connect.mjs proxima [versão]       versão e build do próximo envio (também em GITHUB_OUTPUT)
+//   node scripts/app-store-connect.mjs aguardar <versão> <build>   espera o processamento do build no TestFlight
+import { createPrivateKey, sign } from 'node:crypto';
+import { appendFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
+
+export const BUNDLE_ID = 'net.orvya.ios';
+const API = 'https://api.appstoreconnect.apple.com';
+
+const base64url = (value) => Buffer.from(value).toString('base64url');
+
+/** Token de acesso (ES256) válido por 15 minutos; a Apple recusa os de mais de 20. */
+export function createToken({ keyId, issuerId, privateKey, now = Date.now() }) {
+  const issuedAt = Math.floor(now / 1000);
+  const header = base64url(JSON.stringify({ alg: 'ES256', kid: keyId, typ: 'JWT' }));
+  const payload = base64url(
+    JSON.stringify({ iss: issuerId, iat: issuedAt, exp: issuedAt + 15 * 60, aud: 'appstoreconnect-v1' }),
+  );
+  const signature = sign('sha256', Buffer.from(`${header}.${payload}`), {
+    key: createPrivateKey(privateKey),
+    dsaEncoding: 'ieee-p1363',
+  });
+  return `${header}.${payload}.${signature.toString('base64url')}`;
+}
+
+/** A chave .p8 pode estar em base64 (como no segredo do repositório) ou no próprio texto PEM. */
+export function readPrivateKey(value) {
+  const text = value.trim();
+  return text.includes('-----BEGIN') ? text.replaceAll('\\n', '\n') : Buffer.from(text, 'base64').toString('utf8');
+}
+
+/** Compara versões "1.2.3" número a número (partes ausentes valem zero). */
+export function compareVersions(a, b) {
+  const left = a.split('.').map(Number);
+  const right = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    const diff = (left[i] ?? 0) - (right[i] ?? 0);
+    if (diff) return Math.sign(diff);
+  }
+  return 0;
+}
+
+const maxVersion = (versions) => versions.reduce((max, v) => (compareVersions(v, max) > 0 ? v : max), '0.0.0');
+
+/**
+ * Próximo envio: a versão pedida, se for maior que tudo o que já foi enviado ou publicado; senão, a maior já enviada
+ * com o último número somado de um. O build é sempre maior que o maior já enviado em qualquer versão.
+ */
+export function nextRelease({ versions, builds, wanted }) {
+  const highest = maxVersion(versions.filter((v) => /^\d+(\.\d+){0,2}$/.test(v)));
+  const bumped = highest.split('.').map(Number);
+  while (bumped.length < 3) bumped.push(0);
+  bumped[2] += 1;
+  const version = wanted && compareVersions(wanted, highest) > 0 ? wanted : bumped.join('.');
+  const highestBuild = builds.map((b) => Number.parseInt(b, 10)).filter(Number.isFinite);
+  return { version, build: String(Math.max(0, ...highestBuild) + 1), highestVersion: highest };
+}
+
+function client() {
+  const missing = ['ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_KEY_P8_BASE64'].filter((name) => !process.env[name]);
+  if (missing.length) throw new Error(`Segredos ausentes: ${missing.join(', ')}`);
+  const credentials = {
+    keyId: process.env.ASC_KEY_ID.trim(),
+    issuerId: process.env.ASC_ISSUER_ID.trim(),
+    privateKey: readPrivateKey(process.env.ASC_KEY_P8_BASE64),
+  };
+  const get = async (path) => {
+    const url = path.startsWith('http') ? path : `${API}${path}`;
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${createToken(credentials)}` } });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      const reason = body?.errors?.map((e) => `${e.code}: ${e.detail ?? e.title}`).join('; ') ?? response.statusText;
+      throw new Error(`App Store Connect respondeu ${response.status} em ${new URL(url).pathname}: ${reason}`);
+    }
+    return response.json();
+  };
+  const all = async (path) => {
+    const data = [];
+    const included = [];
+    for (let next = path; next; ) {
+      const page = await get(next);
+      data.push(...page.data);
+      included.push(...(page.included ?? []));
+      next = page.links?.next ?? null;
+    }
+    return { data, included };
+  };
+  return { get, all };
+}
+
+async function loadApp({ get }) {
+  const { data } = await get(`/v1/apps?filter[bundleId]=${BUNDLE_ID}&fields[apps]=name,bundleId`);
+  const app = data.find((item) => item.attributes.bundleId === BUNDLE_ID);
+  if (!app) throw new Error(`App ${BUNDLE_ID} não encontrado com esta chave.`);
+  return app;
+}
+
+async function loadBuilds({ all }, appId) {
+  const { data, included } = await all(
+    `/v1/builds?filter[app]=${appId}&sort=-uploadedDate&limit=200&include=preReleaseVersion` +
+      '&fields[builds]=version,uploadedDate,processingState,expired,preReleaseVersion&fields[preReleaseVersions]=version,platform',
+  );
+  const versions = new Map(included.map((item) => [item.id, item.attributes]));
+  return data
+    .map((item) => {
+      const release = versions.get(item.relationships?.preReleaseVersion?.data?.id);
+      return {
+        id: item.id,
+        version: release?.version ?? '0',
+        platform: release?.platform ?? 'IOS',
+        build: item.attributes.version,
+        state: item.attributes.processingState,
+        expired: item.attributes.expired,
+        uploadedAt: item.attributes.uploadedDate,
+      };
+    })
+    .filter((item) => item.platform === 'IOS');
+}
+
+async function loadVersions({ all }, appId) {
+  const pre = await all(`/v1/preReleaseVersions?filter[app]=${appId}&limit=200&fields[preReleaseVersions]=version,platform`);
+  const store = await all(`/v1/apps/${appId}/appStoreVersions?limit=50&fields[appStoreVersions]=versionString,appStoreState,platform`);
+  return {
+    testflight: pre.data.filter((v) => v.attributes.platform === 'IOS').map((v) => v.attributes.version),
+    store: store.data
+      .filter((v) => v.attributes.platform === 'IOS')
+      .map((v) => ({ version: v.attributes.versionString, state: v.attributes.appStoreState })),
+  };
+}
+
+const output = (values) => {
+  if (!process.env.GITHUB_OUTPUT) return;
+  appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(values).map(([k, v]) => `${k}=${v}\n`).join(''));
+};
+
+async function situacao() {
+  const api = client();
+  const app = await loadApp(api);
+  const [builds, versions] = [await loadBuilds(api, app.id), await loadVersions(api, app.id)];
+  console.log(`App: ${app.attributes.name} (${BUNDLE_ID})`);
+  console.log(`Versões na loja: ${versions.store.map((v) => `${v.version} [${v.state}]`).join(', ') || 'nenhuma'}`);
+  console.log(`Versões no TestFlight: ${versions.testflight.join(', ') || 'nenhuma'}`);
+  for (const b of builds.slice(0, 15))
+    console.log(`Build ${b.version} (${b.build}) · ${b.state}${b.expired ? ' · expirado' : ''} · ${b.uploadedAt}`);
+  const groups = await api.all(
+    `/v1/betaGroups?filter[app]=${app.id}&limit=50&fields[betaGroups]=name,isInternalGroup,hasAccessToAllBuilds`,
+  );
+  for (const g of groups.data)
+    console.log(
+      `Grupo ${g.attributes.isInternalGroup ? 'interno' : 'externo'}: ${g.attributes.name}` +
+        (g.attributes.isInternalGroup ? ` · recebe todos os builds: ${g.attributes.hasAccessToAllBuilds ? 'sim' : 'não'}` : ''),
+    );
+}
+
+async function proxima(wanted) {
+  const api = client();
+  const app = await loadApp(api);
+  const builds = await loadBuilds(api, app.id);
+  const versions = await loadVersions(api, app.id);
+  const next = nextRelease({
+    versions: [...versions.testflight, ...versions.store.map((v) => v.version), ...builds.map((b) => b.version)],
+    builds: builds.map((b) => b.build),
+    wanted,
+  });
+  console.log(`Maior versão já enviada: ${next.highestVersion}. Próximo envio: ${next.version} (${next.build}).`);
+  output({ version: next.version, build: next.build });
+}
+
+/** Espera o App Store Connect terminar de processar o build; falha se ele for recusado ou se passar do prazo. */
+async function aguardar(version, build, { minutes = 45, interval = 30_000 } = {}) {
+  const api = client();
+  const app = await loadApp(api);
+  const deadline = Date.now() + minutes * 60_000;
+  let last = '';
+  while (Date.now() < deadline) {
+    const found = (await loadBuilds(api, app.id)).find((b) => b.version === version && b.build === build);
+    const state = found?.state ?? 'AGUARDANDO';
+    if (state !== last) console.log(`${new Date().toISOString()} · ${version} (${build}): ${state}`);
+    last = state;
+    if (state === 'VALID') {
+      output({ processed: 'true' });
+      return;
+    }
+    if (state === 'INVALID' || state === 'FAILED') throw new Error(`O build ${version} (${build}) foi recusado: ${state}.`);
+    await sleep(interval);
+  }
+  throw new Error(`O build ${version} (${build}) ainda não terminou de processar depois de ${minutes} minutos.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [command, ...args] = process.argv.slice(2);
+  const run = { situacao, proxima: () => proxima(args[0]), aguardar: () => aguardar(args[0], args[1]) }[command];
+  if (!run) {
+    console.error('Uso: situacao | proxima [versão] | aguardar <versão> <build>');
+    process.exit(2);
+  }
+  await run().catch((error) => {
+    console.error(`::error::${error.message}`);
+    process.exit(1);
+  });
+}

@@ -1,40 +1,38 @@
-# App móvel do Orvya (mobile/): por enquanto, só a conferência dos segredos de assinatura e do App Store Connect.
-# O passo recebe apenas "true" ou "false" para cada nome; nenhum valor de segredo chega à máquina nem ao registro.
+# App móvel do Orvya (mobile/): por enquanto, só a conferência da assinatura e do App Store Connect. O repositório é
+# público: os passos escrevem nomes, datas e versões, nunca o conteúdo de um segredo.
 name: App móvel
 
 on:
   push:
     branches: ['claude/modest-darwin-p3jhab']
-    paths: ['.github/workflows/mobile.yml']
+    paths: ['.github/workflows/mobile.yml', 'mobile/scripts/**']
 
 permissions:
   contents: read
 
 jobs:
-  segredos:
-    name: Segredos de assinatura e do App Store Connect
+  assinatura:
+    name: Assinatura e App Store Connect
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      - name: Nomes cadastrados no repositório
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Certificado e perfil
+        if: always()
         env:
-          CERT__IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 != '' }}
-          CERT__IOS_DIST_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_DIST_CERTIFICATE_P12_BASE64 != '' }}
-          CERT__IOS_DIST_CERTIFICATE_BASE64: ${{ secrets.IOS_DIST_CERTIFICATE_BASE64 != '' }}
-          CERT__IOS_DIST_CERTIFICATE_P12: ${{ secrets.IOS_DIST_CERTIFICATE_P12 != '' }}
-          CERT__IOS_DIST_CERTIFICATE: ${{ secrets.IOS_DIST_CERTIFICATE != '' }}
-          CERT__IOS_DISTRIBUTION_CERT_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERT_BASE64 != '' }}
-          CERT__IOS_DISTRIBUTION_CERT_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERT_P12_BASE64 != '' }}
-          CERT__IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64 != '' }}
-          CERT__IOS_DIST_CERT_PKCS12_BASE64: ${{ secrets.IOS_DIST_CERT_PKCS12_BASE64 != '' }}
-          CERT__IOS_DIST_CERT_PFX_BASE64: ${{ secrets.IOS_DIST_CERT_PFX_BASE64 != '' }}
-          SENHA__IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD != '' }}
-          PERFIL__IOS_APPSTORE_PROFILE_BASE64: ${{ secrets.IOS_APPSTORE_PROFILE_BASE64 != '' }}
-          ASC_ID__ASC_KEY_ID: ${{ secrets.ASC_KEY_ID != '' }}
-          ASC_EMISSOR__ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID != '' }}
-          ASC_CHAVE__ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 != '' }}
+          IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          IOS_APPSTORE_PROFILE_BASE64: ${{ secrets.IOS_APPSTORE_PROFILE_BASE64 }}
+        run: bash mobile/scripts/conferir-assinatura.sh
+      - name: Versões e builds enviados
+        if: always()
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
         run: |
-          for grupo in CERT SENHA PERFIL ASC_ID ASC_EMISSOR ASC_CHAVE; do
-            achados=$(env | sed -n "s/^${grupo}__\([A-Z0-9_]*\)=true$/\1/p" | sort | tr '\n' ' ')
-            echo "$grupo: ${achados:-nenhum dos nomes conferidos}"
-          done
+          node mobile/scripts/app-store-connect.mjs situacao
+          node mobile/scripts/app-store-connect.mjs proxima
