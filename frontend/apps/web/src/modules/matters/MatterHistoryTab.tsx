@@ -286,7 +286,7 @@ function MovementActions({
 
 /**
  * Única visualização de andamentos do app, no formato das consultas processuais dos tribunais
- * (e-SAJ, eproc, Projudi): tabela do mais recente para o mais antigo com Data | Evento | Movimento |
+ * (e-SAJ, eproc, Projudi): tabela do mais recente para o mais antigo com Evento | Data | Movimento |
  * Movimentado por. Em espaços estreitos a data e o evento sobem para a célula do movimento. A coluna
  * Evento só aparece quando algum andamento da lista tem número (PJe e e-SAJ não numeram os eventos).
  */
@@ -346,6 +346,8 @@ export function MovementList({
       : [],
   });
   const hasEvents = items.some((mv) => mv.eventNumber != null);
+  // Recuo da primeira coluna de texto: Evento ou, sem ela, Data.
+  const firstInset = canBulkDelete ? 'pl-0' : 'pl-(--movement-inset)';
   const focusedRow = useRef<HTMLTableRowElement>(null);
   // Andamentos com a lista de documentos do tribunal aberta pelo "+" antes do título.
   const [docsOpen, setDocsOpen] = useState<ReadonlySet<string>>(() => new Set());
@@ -380,12 +382,12 @@ export function MovementList({
                 <span className="sr-only">Seleção</span>
               </TableHead>
             )}
-            <TableHead
-              className={cn('hidden w-28 @md:table-cell', canBulkDelete ? 'pl-0' : 'pl-(--movement-inset)')}
-            >
+            {hasEvents && (
+              <TableHead className={cn('hidden w-24 @md:table-cell', firstInset)}>Evento</TableHead>
+            )}
+            <TableHead className={cn('hidden w-28 @md:table-cell', !hasEvents && firstInset)}>
               Data
             </TableHead>
-            {hasEvents && <TableHead className="hidden w-20 @md:table-cell">Evento</TableHead>}
             <TableHead className={cn(!canBulkDelete && '@max-md:pl-(--movement-inset)')}>Movimento</TableHead>
             <TableHead className="hidden w-48 @2xl:table-cell">Movimentado por</TableHead>
             {hasActions && (
@@ -423,20 +425,19 @@ export function MovementList({
                     />
                   </TableCell>
                 )}
+                {hasEvents && (
+                  <TableCell
+                    className={cn('hidden align-top font-normal tabular-nums @md:table-cell', firstInset)}
+                  >
+                    {mv.eventNumber ?? '—'}
+                  </TableCell>
+                )}
                 <TableCell
-                  className={cn(
-                    'hidden align-top tabular-nums @md:table-cell',
-                    canBulkDelete ? 'pl-0' : 'pl-(--movement-inset)',
-                  )}
+                  className={cn('hidden align-top tabular-nums @md:table-cell', !hasEvents && firstInset)}
                 >
                   <span className="block font-normal">{day}</span>
                   {hour && <span className="block text-muted-foreground">{hour}</span>}
                 </TableCell>
-                {hasEvents && (
-                  <TableCell className="hidden align-top font-normal tabular-nums @md:table-cell">
-                    {mv.eventNumber ?? '—'}
-                  </TableCell>
-                )}
                 <TableCell
                   className={cn(
                     'align-top whitespace-normal [overflow-wrap:anywhere]',
@@ -444,9 +445,9 @@ export function MovementList({
                   )}
                 >
                   <span className="mb-1 block text-xs font-normal text-muted-foreground tabular-nums @md:hidden">
+                    {mv.eventNumber != null && `Evento ${mv.eventNumber} · `}
                     {day}
                     {hour && ` · ${hour}`}
-                    {mv.eventNumber != null && ` · Evento ${mv.eventNumber}`}
                   </span>
                   {showMatter && mv.matter && (
                     <Link
