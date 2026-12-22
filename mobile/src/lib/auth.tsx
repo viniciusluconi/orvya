@@ -14,6 +14,7 @@ import { Permissions, type ActivityType, type OfficeAction } from '@orvya/shared
 import { api, ApiError, setApiHandlers } from './api';
 import { biometricLock } from './biometrics';
 import { isStale } from './errors';
+import { clearOpenedFiles } from './files';
 import { setTimeZone } from './format';
 import type { Feature, Me } from './me';
 import { createQueryClient } from './query';
@@ -31,6 +32,18 @@ export type AuthState =
   | { status: 'signedOut'; expired: boolean }
   | { status: 'unavailable'; error: unknown }
   | { status: 'signedIn'; me: Me };
+
+/**
+ * O que a pessoa pode ver em cada situação: a abertura, a entrada, o app ou a tela de acesso restrito (escritório
+ * suspenso para quem não administra, conta sem escritório e conta do Portal do Cliente, que é só do navegador).
+ */
+export function viewOf(state: AuthState): 'opening' | 'signedOut' | 'app' | 'restricted' {
+  if (state.status === 'signedOut') return 'signedOut';
+  if (state.status !== 'signedIn') return 'opening';
+  const { me } = state;
+  if (me.sessionKind === 'PORTAL' || !me.tenant) return 'restricted';
+  return me.tenant.readOnly && !me.impersonation && !me.membership?.isAdmin ? 'restricted' : 'app';
+}
 
 interface AuthActions {
   /** Executa uma entrada (senha, Apple ou Google) e carrega a pessoa. `false` quando ela desistiu. */
@@ -172,7 +185,11 @@ function SessionQueries({ identity, children }: { identity: string; children: Re
   // A identidade é a chave do conjunto: mudou, começa outro do zero.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const client = useMemo(() => createQueryClient(), [identity]);
-  useEffect(() => () => client.clear(), [client]);
+  useEffect(() => {
+    // Arquivos abertos não ficam no aparelho: saem ao abrir o app, ao sair e ao trocar de escritório.
+    clearOpenedFiles();
+    return () => client.clear();
+  }, [client]);
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 

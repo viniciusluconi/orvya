@@ -10,6 +10,7 @@ module.exports = defineConfig([
   },
   {
     files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/theme/**'],
     rules: {
       // Cores, fontes e medidas saem do tema (src/theme), que lê packages/tokens.
       'no-restricted-syntax': [

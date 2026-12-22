@@ -62,7 +62,7 @@ const config: ExpoConfig = {
     [
       'expo-font',
       {
-        fonts: ['Regular', 'Medium', 'SemiBold', 'Bold', 'Italic'].map(
+        fonts: ['Light', 'Regular', 'Medium', 'SemiBold', 'Italic'].map(
           (style) => `./assets/fontes/Inter-${style}.ttf`,
         ),
       },

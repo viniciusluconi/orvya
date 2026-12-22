@@ -1,0 +1,181 @@
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { alpha, colors, radius } from '@/theme';
+import { Icon, type IconName } from './Icon';
+import { Text } from './Text';
+
+/** Tons das etiquetas do web. */
+export type BadgeTone = 'success' | 'danger' | 'warning' | 'caution' | 'info' | 'neutral' | 'primary';
+
+const soft = (color: string) => ({
+  text: color,
+  background: alpha(color, 0.08),
+  outline: alpha(color, 0.18),
+});
+// No web em uso, atenção e cautela saem em cinza, como o neutro. O tom segue separado para a cor poder mudar aqui.
+const gray = { text: colors.text, background: colors.field, outline: alpha(colors.text, 0.08) };
+
+const TONES: Record<BadgeTone, { text: string; background: string; outline: string; solid: string }> = {
+  success: {
+    text: colors.successText,
+    background: colors.successSoft,
+    outline: alpha(colors.successText, 0.6),
+    solid: colors.success,
+  },
+  danger: { ...soft(colors.dangerText), solid: colors.danger },
+  info: { ...soft(colors.primary), solid: colors.primary },
+  primary: { ...soft(colors.primary), solid: colors.primary },
+  warning: { ...gray, solid: colors.warning },
+  caution: { ...gray, solid: colors.warning },
+  neutral: { ...gray, solid: colors.muted },
+};
+
+export function Badge({
+  children,
+  tone = 'neutral',
+  solid,
+  icon,
+  strike,
+  style,
+}: {
+  children: string;
+  tone?: BadgeTone;
+  /** Fundo na cor do tom, com texto branco. */
+  solid?: boolean;
+  icon?: IconName;
+  strike?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const look = TONES[tone];
+  const color = solid ? colors.inverse : look.text;
+  return (
+    <View
+      style={[
+        styles.badge,
+        {
+          backgroundColor: solid ? look.solid : look.background,
+          borderColor: solid ? look.solid : look.outline,
+          borderRadius: solid || tone === 'success' ? radius.badge : radius.chip,
+        },
+        style,
+      ]}
+    >
+      {icon && <Icon name={icon} size={12} color={color} />}
+      <Text
+        variant="tiny"
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.2}
+        style={[{ color, flexShrink: 1 }, strike && styles.strike]}
+      >
+        {children}
+      </Text>
+    </View>
+  );
+}
+
+/** Quantidade num selo: branco com contorno, ou vermelho cheio para o que pede atenção. */
+export function Counter({
+  value,
+  tone = 'neutral',
+  label,
+}: {
+  value: number;
+  tone?: 'neutral' | 'danger';
+  label?: string;
+}) {
+  const alert = tone === 'danger';
+  return (
+    <View
+      accessible
+      accessibilityLabel={label ?? String(value)}
+      style={[
+        styles.counter,
+        alert
+          ? { backgroundColor: colors.danger, borderColor: colors.danger }
+          : { backgroundColor: colors.background, borderColor: colors.border },
+      ]}
+    >
+      <Text
+        variant="tiny"
+        maxFontSizeMultiplier={1.1}
+        style={{ color: alert ? colors.inverse : colors.icon }}
+      >
+        {value > 99 ? '99+' : String(value)}
+      </Text>
+    </View>
+  );
+}
+
+/** Etiqueta de filtro aplicado ou de seleção, com o X para remover. */
+export function Chip({
+  children,
+  onRemove,
+  icon,
+}: {
+  children: string;
+  onRemove?: () => void;
+  icon?: IconName;
+}) {
+  return (
+    <View style={styles.chip}>
+      {icon && <Icon name={icon} size={12} color={colors.muted} />}
+      <Text variant="small" numberOfLines={1} style={styles.chipText}>
+        {children}
+      </Text>
+      {onRemove && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Remover ${children}`}
+          hitSlop={{ top: 12, bottom: 12, left: 6, right: 12 }}
+          onPress={onRemove}
+        >
+          <Icon name="times" size={12} color={colors.muted} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** Bolinha de situação, sempre ao lado do texto que a explica. */
+export function StatusDot({ tone }: { tone: BadgeTone | 'off' }) {
+  return (
+    <View style={[styles.dot, { backgroundColor: tone === 'off' ? colors.border : TONES[tone].solid }]} />
+  );
+}
+
+const styles = StyleSheet.create({
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    minHeight: 20,
+    maxWidth: '100%',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderWidth: 1,
+  },
+  strike: { textDecorationLine: 'line-through' },
+  counter: {
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: radius.control,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    maxWidth: 260,
+    height: 28,
+    paddingHorizontal: 10,
+    borderRadius: radius.chip,
+    borderWidth: 1,
+    borderColor: alpha(colors.text, 0.08),
+    backgroundColor: colors.field,
+  },
+  chipText: { flexShrink: 1 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+});

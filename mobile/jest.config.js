@@ -5,6 +5,7 @@ const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Testes do app na variante de iOS. Os pacotes do web entram pela fonte, como no Metro. */
 module.exports = {
   preset: 'jest-expo/ios',
+  resolver: 'react-native-reanimated/jest/resolver.js',
   roots: ['<rootDir>/src', '<rootDir>/test', '<rootDir>/scripts'],
   setupFilesAfterEnv: ['<rootDir>/test/preparo.ts'],
   moduleNameMapper: {

@@ -1,4 +1,18 @@
-// Preparo comum dos testes: substitui o que só existe no aparelho.
+import 'react-native-gesture-handler/jestSetup';
+import { server } from './servidor';
+
+// Preparo comum dos testes: substitui o que só existe no aparelho e a ida à internet.
+jest.mock('@/lib/transport', () => jest.requireActual('./servidor'));
+
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('react-native-keyboard-controller', () =>
+  jest.requireActual('react-native-keyboard-controller/jest'),
+);
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+
 jest.mock('expo-secure-store', () => {
   const values = new Map<string, string>();
   return {
@@ -29,3 +43,5 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Soft: 'soft' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
+
+beforeEach(() => server.reset());
