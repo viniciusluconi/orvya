@@ -499,7 +499,7 @@ class GoogleAdsConversions
         $owner = Tenant::admin()->where('id', $tenantId)->value('ownerUserId');
         $ids = array_values(array_filter([$userId, $owner]));
         if ($ids !== [] && User::admin()->whereIn('id', $ids)->whereNotNull('adMeasurementOptOutAt')->exists()) {
-            return 'Fora do envio: a pessoa se opôs à medição de anúncios (Meu perfil › Privacidade).';
+            return 'Fora do envio: a pessoa se opôs à medição de anúncios (Meu perfil › Identificação).';
         }
 
         return null;

@@ -62,7 +62,6 @@ const PAGES: Record<string, string> = {
   'config/templates': 'Modelos de documento',
   'config/workflows': 'Workflows',
   'profile/identification': 'Identificação',
-  'profile/security': 'Segurança',
   'profile/preferences': 'Preferências',
   'profile/notifications': 'Notificações',
   'profile/calendar': 'Agenda',
@@ -77,7 +76,6 @@ const PAGES: Record<string, string> = {
   'integrations/odsign': 'ODSign',
   'integrations/cobrancas': 'Cobranças',
   'integrations/agenda': 'Agenda no calendário',
-  'integrations/google': 'Conta Google',
 };
 // Abas no caminho (ficha do contato, financeiro): o nome é o da aba, para não repetir o h1 (o nome do contato).
 const TABS: Record<string, string> = {

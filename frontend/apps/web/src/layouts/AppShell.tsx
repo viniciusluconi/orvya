@@ -26,7 +26,6 @@ import {
   Inbox,
   SearchIcon,
   SupportIcon,
-  LockIcon,
   LogOutIcon,
   MessagesSquare,
   ShieldIcon,
@@ -563,10 +562,6 @@ function Header() {
             <DropdownMenuItem onSelect={() => navigate('/app/profile')}>
               <UserIcon />
               Meu perfil
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => navigate('/app/profile/security')}>
-              <LockIcon />
-              Segurança
             </DropdownMenuItem>
             {perms.can('plan.manage') && (
               <DropdownMenuItem onSelect={() => navigate('/app/plan')}>

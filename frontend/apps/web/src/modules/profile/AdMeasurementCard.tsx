@@ -36,12 +36,11 @@ const HOW_IT_WORKS: { icon: IconName; title: string; text: string }[] = [
 ];
 
 /**
- * Meu perfil › Privacidade: a oposição ao uso dos próprios dados na medição de anúncios. Com a marca, nenhum evento
- * de conversão com os seus dados (ou do escritório que você cadastrou) vai para Google, Meta ou Microsoft. Desde
- * 12/12/2026, no mesmo padrão das outras abas: blocos lado a lado, ícone no título e a explicação num modal aberto
- * pelo "Como funciona", na linha do título.
+ * Meu perfil › Identificação: a oposição ao uso dos próprios dados na medição de anúncios (22/12/2026; antes, na aba
+ * Privacidade, que saiu). Com a marca, nenhum evento de conversão com os seus dados (ou do escritório que você cadastrou)
+ * vai para Google, Meta ou Microsoft. A Política de Privacidade cita este lugar: ao mudar, atualize a Política.
  */
-export default function PrivacyTab() {
+export function AdMeasurementCard({ wrapperClassName }: { wrapperClassName?: string }) {
   const toast = useToast();
   const qc = useQueryClient();
   const [about, setAbout] = useState(false);
@@ -62,7 +61,7 @@ export default function PrivacyTab() {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <div className="grid gap-6 md:grid-cols-2">
+    <>
       <Card
         title="Medição de anúncios"
         icon={<Icon name="chart-line" />}
@@ -72,7 +71,7 @@ export default function PrivacyTab() {
             Como funciona
           </Button>
         }
-        className="h-full"
+        wrapperClassName={wrapperClassName}
       >
         {q.isError ? (
           <ErrorCard error={q.error} onRetry={() => q.refetch()} />
@@ -94,28 +93,22 @@ export default function PrivacyTab() {
           </div>
         )}
       </Card>
-      <Card
-        title="Política de Privacidade"
-        icon={<Icon name="file-alt" />}
-        meta="Como o Orvya coleta, usa e protege os seus dados."
-        className="h-full"
-      >
-        <div>
-          <Button
-            variant="outline"
-            onClick={() => window.open(siteUrl('/privacidade'), '_blank', 'noopener,noreferrer')}
-          >
-            Ler a Política de Privacidade
-          </Button>
-        </div>
-      </Card>
       <Modal
         open={about}
         onClose={() => setAbout(false)}
         size="narrow"
         title="Medição de anúncios"
         description="Como o Orvya mede as campanhas e o que acontece com os seus dados."
-        footer={<Button onClick={() => setAbout(false)}>Entendi</Button>}
+        footer={
+          <>
+            <Button variant="outline" asChild>
+              <a href={siteUrl('/privacidade')} target="_blank" rel="noopener noreferrer">
+                Política de Privacidade
+              </a>
+            </Button>
+            <Button onClick={() => setAbout(false)}>Entendi</Button>
+          </>
+        }
       >
         <ul className="m-0 flex list-none flex-col gap-4 p-0">
           {HOW_IT_WORKS.map((item) => (
@@ -134,6 +127,6 @@ export default function PrivacyTab() {
           ))}
         </ul>
       </Modal>
-    </div>
+    </>
   );
 }

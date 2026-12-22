@@ -18,7 +18,7 @@ vi.mock('@/lib/auth', async (original) => ({
     readOnly: false,
   }),
   useMe: () => ({
-    user: { id: 'u1', name: 'Pessoa', google: null, platformRole: 'NONE' },
+    user: { id: 'u1', name: 'Pessoa', platformRole: 'NONE' },
     tenant: { id: 't1', name: 'Escritório' },
     membership: { profile: 'COLLABORATOR' },
     features: { odsign: access.odsign },
@@ -36,7 +36,6 @@ const account = {
 
 function renderPage(path = '/app/integrations', accounts: unknown[] = []) {
   const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
-    if (url === '/public/settings') return { googleLoginEnabled: false } as never;
     if (url === '/financial/accounts') return accounts as never;
     if (url === '/odsign/connection') return { connected: true, status: 'ACTIVE', canManage: false } as never;
     if (url === '/me/preferences') return { timezone: 'America/Sao_Paulo' } as never;
@@ -95,7 +94,6 @@ describe('integrações do escritório', () => {
       'page',
     );
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(get.mock.calls.map(([path]) => path)).toContain('/public/settings');
     expect(get.mock.calls.map(([path]) => path)).not.toContain('/financial/accounts');
   });
 
@@ -109,7 +107,7 @@ describe('integrações do escritório', () => {
     );
   });
 
-  it('separa as do escritório das pessoais e o endereço de cada item abre as configurações dele', async () => {
+  it('lista as integrações sem títulos de grupo e o endereço de cada item abre as configurações dele', async () => {
     access.financial = true;
     access.odsign = true;
     access.admin = false;
@@ -117,8 +115,8 @@ describe('integrações do escritório', () => {
     expect(await screen.findByRole('heading', { name: 'ODSign (assinatura eletrônica)' })).toBeTruthy();
     expect(await screen.findByText('Só administradores do escritório configuram a integração')).toBeTruthy();
     const nav = await openMenu('ODSign');
-    expect(within(nav).getByText('Do escritório')).toBeTruthy();
-    expect(within(nav).getByText('Pessoais')).toBeTruthy();
+    expect(within(nav).queryByText('Do escritório')).toBeNull();
+    expect(within(nav).queryByText('Pessoais')).toBeNull();
     const items = within(nav).getAllByRole('menuitem');
     expect(items.map((link) => link.textContent)).toEqual(['ODSign', 'Cobranças', 'Agenda no calendário']);
     expect(items.map((link) => link.getAttribute('href'))).toEqual([

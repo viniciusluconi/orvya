@@ -27,7 +27,7 @@ use Throwable;
 
 /**
  * Iniciar sessão com a Apple no app do iPhone e no aplicativo web (popup do Apple JS, Services ID), no mesmo modelo do
- * Google: entra só a conta já ligada ao ID Apple (`appleSub`), e o vínculo é feito em Meu perfil › Segurança com a senha
+ * Google: entra só a conta já ligada ao ID Apple (`appleSub`), e o vínculo é feito em Meu perfil › Identificação com a senha
  * atual. Um e-mail igual nunca liga as contas sozinho. O nonce é emitido pelo servidor (Redis, 10 minutos, uso único).
  * O Services ID é agrupado ao App ID do iPhone, então o mesmo ID Apple tem o mesmo `sub` nos dois.
  */
@@ -49,8 +49,8 @@ class AppleAuthService
     private const MESSAGES = [
         'indisponivel' => 'O login com a Apple não está disponível no momento.',
         'sessao-expirada' => 'A tentativa de login com a Apple expirou. Tente novamente.',
-        'vinculo-necessario' => 'Já existe uma conta Orvya com este e-mail. Entre com e-mail e senha e conecte a Apple em Meu perfil › Segurança.',
-        'sem-conta' => 'Não há conta Orvya ligada a este ID Apple. Entre com e-mail e senha e conecte a Apple em Meu perfil › Segurança.',
+        'vinculo-necessario' => 'Já existe uma conta Orvya com este e-mail. Entre com e-mail e senha e conecte a Apple em Meu perfil › Identificação.',
+        'sem-conta' => 'Não há conta Orvya ligada a este ID Apple. Entre com e-mail e senha e conecte a Apple em Meu perfil › Identificação.',
         'desativado' => 'Sua conta está desativada. Procure o administrador do escritório.',
         'cadastro-desativado' => 'O cadastro de novos escritórios está desativado.',
         'sem-email' => 'A Apple não informou o e-mail desta conta. Cadastre-se com e-mail e senha.',
@@ -297,7 +297,7 @@ class AppleAuthService
     }
 
     /**
-     * Meu perfil › Segurança › Conectar ID Apple: exige a senha atual (como o Google) e encerra as outras sessões. Com a
+     * Meu perfil › Identificação › Conectar ID Apple: exige a senha atual (como o Google) e encerra as outras sessões. Com a
      * chave configurada, guarda o refresh token cifrado para revogar o acesso na desconexão e na exclusão da conta.
      */
     public function link(string $identityToken, ?string $authorizationCode, string $password): array

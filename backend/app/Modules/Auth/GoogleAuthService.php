@@ -68,7 +68,7 @@ class GoogleAuthService
         'indisponivel' => 'O login com Google não está disponível no momento.',
         'sessao-expirada' => 'A tentativa de login com Google expirou. Tente novamente.',
         'email-nao-verificado' => 'O e-mail da sua conta Google não está verificado.',
-        'vinculo-necessario' => 'Já existe uma conta Orvya com este e-mail. Entre com e-mail e senha e conecte o Google em Meu perfil › Segurança.',
+        'vinculo-necessario' => 'Já existe uma conta Orvya com este e-mail. Entre com e-mail e senha e conecte o Google em Meu perfil › Identificação.',
         'sem-conta' => 'Não há conta Orvya ligada a esta conta Google. Peça um convite ao administrador do seu escritório.',
         'desativado' => 'Sua conta está desativada. Procure o administrador do escritório.',
         'falhou' => 'Não foi possível entrar com o Google. Tente novamente.',
@@ -459,7 +459,7 @@ class GoogleAuthService
         return $this->auth->startSession($req, $user, true, 'GOOGLE');
     }
 
-    /** Meu perfil › Segurança: conectar a conta Google exige a senha atual (confirmação de identidade). */
+    /** Meu perfil › Identificação: conectar a conta Google exige a senha atual (confirmação de identidade). */
     public function startLink(Request $req, string $password): array
     {
         $c = Ctx::get();

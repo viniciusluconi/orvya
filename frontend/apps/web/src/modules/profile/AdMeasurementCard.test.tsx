@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
-import PrivacyTab from './PrivacyTab';
+import { AdMeasurementCard } from './AdMeasurementCard';
 
 const clients: QueryClient[] = [];
 afterEach(() => {
@@ -22,7 +22,7 @@ it('registra a oposição à medição de anúncios', async () => {
   render(
     <QueryClientProvider client={client}>
       <FeedbackProvider>
-        <PrivacyTab />
+        <AdMeasurementCard />
       </FeedbackProvider>
     </QueryClientProvider>,
   );

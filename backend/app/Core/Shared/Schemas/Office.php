@@ -210,7 +210,7 @@ class Office
         return isset($names[strtolower($tz)]);
     }
 
-    /** Meu perfil › Privacidade: oposição ao uso dos próprios dados na medição de anúncios. */
+    /** Meu perfil › Identificação: oposição ao uso dos próprios dados na medição de anúncios. */
     public static function privacy(): Schema
     {
         return Z::object(['adMeasurementOptOut' => Z::boolean()]);

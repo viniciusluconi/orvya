@@ -1,18 +1,20 @@
 import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, Card, Field, Modal, ModalActions, PasswordInput, useToast } from '@orvya/ui';
+import { Button, Field, Modal, ModalActions, PasswordInput, useToast } from '@orvya/ui';
 import { AppleLogo, useAppleWebStart } from '@/components/AppleSignInButton';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { appleSignIn } from '@/lib/appleId';
 import { useMe, useRefreshMe } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
+import { AccessRow } from './AccessRow';
 
 /**
- * Meu perfil › Segurança: conectar/desconectar o ID Apple usado no "Continuar com a Apple" (web e iPhone). Como no
- * Google, exige a senha atual e encerra as outras sessões. Aparece quando o login da Apple no web está ligado ou quando
- * a conta já tem um ID Apple (ligado pelo iPhone), para poder desconectar.
+ * Meu perfil › Identificação › Contato e acesso: conectar/desconectar o ID Apple usado no "Continuar com a Apple" (web e
+ * iPhone), numa linha abaixo da Conta Google (22/12/2026; antes, na aba Segurança). Como no Google, exige a senha atual e
+ * encerra as outras sessões. Aparece quando o login da Apple no web está ligado ou quando a conta já tem um ID Apple
+ * (ligado pelo iPhone), para poder desconectar.
  */
-export function AppleLinkCard({ className }: { className?: string }) {
+export function AppleLinkRow() {
   const me = useMe();
   const refresh = useRefreshMe();
   const [modal, setModal] = useState<'link' | 'unlink' | null>(null);
@@ -23,46 +25,34 @@ export function AppleLinkCard({ className }: { className?: string }) {
     retry: false,
   });
   const linked = me.user.apple;
-  const enabled = !!pub.data?.appleLoginEnabled;
-
-  if (!linked && !enabled) return null;
+  if (!linked && !pub.data?.appleLoginEnabled) return null;
   return (
-    <Card
-      className={className}
-      title="ID Apple"
-      icon={<AppleLogo />}
-      meta="Entre no Orvya com a Apple, no navegador e no iPhone."
-      action={linked ? <Badge tone="success">Conectado</Badge> : undefined}
-    >
-      <div className="stack-sm">
-        {linked ? (
-          <>
-            {/* O logo fica no título (12/12/2026). */}
-            <div className="row">
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                {linked.email ?? 'ID Apple'}
-                {linked.linkedAt && (
-                  <span className="muted"> · conectado em {dateTime(linked.linkedAt)}</span>
-                )}
-              </span>
-            </div>
-            <div>
-              <Button variant="outline" onClick={() => setModal('unlink')}>
-                Desconectar
-              </Button>
-            </div>
-          </>
-        ) : (
-          <div>
-            <Button variant="outline" icon={<AppleLogo size={16} />} onClick={() => setModal('link')}>
-              Conectar ID Apple
-            </Button>
-          </div>
-        )}
-      </div>
+    <>
+      <AccessRow
+        logo={<AppleLogo className="text-foreground" />}
+        label="ID Apple"
+        value={linked ? (linked.email ?? 'Conectado') : <span className="text-muted-foreground">Não conectado</span>}
+        hint={
+          linked
+            ? linked.linkedAt
+              ? `Conectado em ${dateTime(linked.linkedAt)}`
+              : undefined
+            : 'Entre no Orvya com a Apple, no navegador e no iPhone.'
+        }
+        action={
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={linked ? 'Desconectar ID Apple' : 'Conectar ID Apple'}
+            onClick={() => setModal(linked ? 'unlink' : 'link')}
+          >
+            {linked ? 'Desconectar' : 'Conectar'}
+          </Button>
+        }
+      />
       {modal === 'link' && <LinkModal onClose={() => setModal(null)} onDone={() => void refresh()} />}
       {modal === 'unlink' && <UnlinkModal onClose={() => setModal(null)} onDone={() => void refresh()} />}
-    </Card>
+    </>
   );
 }
 

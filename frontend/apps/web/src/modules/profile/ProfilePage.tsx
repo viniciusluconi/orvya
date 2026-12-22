@@ -3,9 +3,9 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useDraftGuard } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import type { z } from 'zod';
-import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { RemoteUpdateNotice } from '@/components/RemoteUpdateNotice';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -35,7 +35,6 @@ import { cn } from '@orvya/ui/lib/utils';
 import {
   emailPrefEnabled,
   profileSchema,
-  pushPrefEnabled,
   TIMEZONE_OPTIONS,
   type ProfileInput,
 } from '@orvya/shared';
@@ -44,25 +43,27 @@ import { ME_KEY, useMe, useRefreshMe } from '@/lib/auth';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
 import { useOdsignEnabled } from '@/modules/odsign/api';
 import { AppleCalendarIcon, GoogleCalendarIcon, OutlookIcon } from '@/components/CalendarBrandIcons';
-import { GoogleLinkCard } from './GoogleLinkCard';
-import { AppleLinkCard } from './AppleLinkCard';
+import { AccessRow } from './AccessRow';
+import { AdMeasurementCard } from './AdMeasurementCard';
+import { GoogleLinkRow } from './GoogleLinkCard';
+import { AppleLinkRow } from './AppleLinkCard';
 import { PasswordModal } from './PasswordModal';
 import { PhoneModal } from './PhoneModal';
 
-type TabKey = 'identification' | 'notifications' | 'calendar' | 'security' | 'privacy';
+type TabKey = 'identification' | 'notifications' | 'calendar';
 const TABS: { key: TabKey; label: string; icon: ReactNode }[] = [
   { key: 'identification', label: 'Identificação', icon: <Icon name="circle-user" /> },
   { key: 'notifications', label: 'Notificações', icon: <Icon name="bell" /> },
   { key: 'calendar', label: 'Agenda', icon: <Icon name="calendar-alt" /> },
-  { key: 'security', label: 'Segurança', icon: <Icon name="lock" /> },
-  { key: 'privacy', label: 'Privacidade', icon: <Icon name="shield-check" /> },
 ];
-const PrivacyTab = lazy(() => import('./PrivacyTab'));
 
-/** Meu perfil (doc 01 §3.20): Identificação | Notificações | Agenda | Segurança | Privacidade. */
+/** Meu perfil (doc 01 §3.20): Identificação | Notificações | Agenda (as abas Segurança e Privacidade saíram em 22/12/2026). */
 export default function ProfilePage() {
   const { tab = 'identification' } = useParams();
-  if (!TABS.some((t) => t.key === tab)) return <Navigate to="/app/profile/identification" replace />;
+  const [params] = useSearchParams();
+  // Os parâmetros seguem junto: o retorno da conexão com o Google ainda chega por /app/profile/security.
+  if (!TABS.some((t) => t.key === tab))
+    return <Navigate to={{ pathname: '/app/profile/identification', search: params.toString() }} replace />;
   return (
     <>
       <PageHeader title="Meu perfil" />
@@ -81,12 +82,6 @@ export default function ProfilePage() {
         {tab === 'identification' && <IdentificationTab />}
         {tab === 'notifications' && <NotificationsTab />}
         {tab === 'calendar' && <CalendarTab />}
-        {tab === 'security' && <SecurityTab />}
-        {tab === 'privacy' && (
-          <Suspense fallback={<Skeleton count={2} />}>
-            <PrivacyTab />
-          </Suspense>
-        )}
       </div>
     </>
   );
@@ -169,8 +164,8 @@ function IdentificationTab() {
       removePhoto.mutate();
   };
   return (
-    // Dois cartões lado a lado (12/12/2026), como na Segurança: o perfil (foto e nome, com Salvar no rodapé) e os dados
-    // de contato e acesso, cada um numa linha com a ação à direita. No celular, um embaixo do outro.
+    // Dois cartões lado a lado (12/12/2026): o perfil (foto e nome, com Salvar no rodapé) e os dados de contato e
+    // acesso, cada um numa linha com a ação à direita; embaixo, a medição de anúncios. No celular, um embaixo do outro.
     <div className="grid gap-6 md:grid-cols-2">
       <form className="min-w-0" onSubmit={handleSubmit((v) => save.mutate(v), onInvalid(toast))}>
         <Card
@@ -306,47 +301,22 @@ function IdentificationTab() {
             icon="key"
             label="Senha"
             value={<span aria-label="Senha definida">••••••••</span>}
+            hint="Ao alterar, as demais sessões são encerradas."
             action={
               <Button variant="outline" size="sm" aria-label="Alterar senha" onClick={() => setPw(true)}>
                 Alterar
               </Button>
             }
           />
+          <GoogleLinkRow />
+          <AppleLinkRow />
         </ul>
       </Card>
+      <AdMeasurementCard wrapperClassName="md:col-span-2" />
       {/* Fora do formulário do perfil: o envio dos modais (portal) não pode subir até o "Salvar" do perfil. */}
       {pw && <PasswordModal onClose={() => setPw(false)} />}
       {phoneOpen && <PhoneModal onClose={() => setPhoneOpen(false)} />}
     </div>
-  );
-}
-
-/** Linha de Contato e acesso: ícone, rótulo e valor (com observação opcional) à esquerda; a ação à direita. */
-function AccessRow({
-  icon,
-  label,
-  value,
-  hint,
-  action,
-}: {
-  icon: IconName;
-  label: string;
-  value: ReactNode;
-  hint?: string;
-  action?: ReactNode;
-}) {
-  return (
-    <li className="flex items-center gap-3 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <Icon name={icon} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="text-xs text-muted-foreground">{label}</div>
-        <div className="text-sm text-foreground [overflow-wrap:anywhere]">{value}</div>
-        {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
-      </div>
-      {action}
-    </li>
   );
 }
 
@@ -362,16 +332,13 @@ interface Pref {
   read: (p: Prefs) => string;
   write: (v: string) => Prefs;
   extra?: (p: Prefs, set: (patch: Prefs) => void) => ReactNode;
-  /** Chaves do push no app do iPhone (coluna Celular). Sem elas, o aviso não vai ao celular (os e-mails diários). */
-  push?: string[];
 }
 const BOTH = { value: 'EMAIL_AND_ALERTS', label: 'Receber por email e na área de notificações' };
 const ALERTS = { value: 'ALERTS_ONLY', label: 'Receber apenas na área de notificações' };
 const NONE = { value: 'NONE', label: 'Não receber nem por email nem na área de notificações' };
 const RECEIVE = { value: 'ON', label: 'Receber na área de notificações' };
 const NOT_RECEIVE = { value: 'OFF', label: 'Não receber' };
-const channel = (keys: string[], withNone = false): Pick<Pref, 'options' | 'read' | 'write' | 'push'> => ({
-  push: keys,
+const channel = (keys: string[], withNone = false): Pick<Pref, 'options' | 'read' | 'write'> => ({
   options: withNone ? [BOTH, ALERTS, NONE] : [BOTH, ALERTS],
   read: (p) =>
     keys.every((k) => emailPrefEnabled(p.email, k))
@@ -384,8 +351,7 @@ const channel = (keys: string[], withNone = false): Pick<Pref, 'options' | 'read
     inApp: Object.fromEntries(keys.map((k) => [k, v !== 'NONE'])),
   }),
 });
-const toggle = (key: string, onLabel = RECEIVE.label): Pick<Pref, 'options' | 'read' | 'write' | 'push'> => ({
-  push: [key],
+const toggle = (key: string, onLabel = RECEIVE.label): Pick<Pref, 'options' | 'read' | 'write'> => ({
   options: [{ value: 'ON', label: onLabel }, NOT_RECEIVE],
   read: (p) => (p.inApp?.[key] === false ? 'OFF' : 'ON'),
   write: (v) => ({ inApp: { [key]: v === 'ON' } }),
@@ -520,10 +486,9 @@ const PREFS: Pref[] = [
   },
 ];
 
-// O push só sai do aviso gravado na área de notificações: desligada ali, a opção do celular fica indisponível.
-const pushOff = (p: Prefs, keys: string[]) => keys.every((k) => p.inApp?.[k] === false);
-const pushOn = (p: Prefs, keys: string[]) =>
-  !pushOff(p, keys) && keys.every((k) => pushPrefEnabled(p.push, k));
+// O push no celular (`push.<chave>`) é configurado só nos apps de iPhone e Android (22/12/2026). A tela não o mostra nem o
+// envia: o backend mescla o que recebe e mantém o que foi escolhido no aparelho.
+const withoutPush = ({ push: _push, ...rest }: Prefs): Prefs => rest;
 
 const deepMerge = (a: Prefs, b: Prefs): Prefs => {
   const out: Prefs = { ...a };
@@ -602,7 +567,7 @@ function NotificationsTab() {
     }
   }, [q.data]);
   const save = useMutation({
-    mutationFn: () => api.put<PreferencesDto>('/me/preferences', { notificationPrefs: draft }),
+    mutationFn: () => api.put<PreferencesDto>('/me/preferences', { notificationPrefs: withoutPush(draft ?? {}) }),
     onMutate: () => toast.loading('Salvando preferências de notificação…'),
     onSuccess: (d, _v, id) => {
       qc.setQueryData(['me', 'preferences'], d);
@@ -622,8 +587,8 @@ function NotificationsTab() {
       setDraft(q.data?.notificationPrefs ?? {});
     });
   return (
-    // Um bloco por aviso (12/12/2026), como nas outras abas: ícone e nome no título, o "Celular" (push no app do
-    // iPhone) à direita na mesma linha e as opções de recebimento no corpo. Salvar e Cancelar valem para todos.
+    // Um bloco por aviso (12/12/2026), como nas outras abas: ícone e nome no título e as opções de
+    // recebimento no corpo. Salvar e Cancelar valem para todos.
     <>
       <EmailBounceNotice />
       <RemoteUpdateNotice visible={editor.remoteChanged} onReview={() => void discard()} />
@@ -635,19 +600,6 @@ function NotificationsTab() {
             icon={<Icon name={p.icon} />}
             meta={p.hint}
             className="h-full"
-            action={
-              p.push && (
-                <Checkbox
-                  aria-label={`${p.label}: receber no celular`}
-                  label="Celular"
-                  checked={pushOn(draft, p.push)}
-                  disabled={pushOff(draft, p.push)}
-                  onCheckedChange={(checked) =>
-                    set({ push: Object.fromEntries(p.push!.map((k) => [k, checked === true])) })
-                  }
-                />
-              )
-            }
           >
             <RadioGroup
               vertical
@@ -989,29 +941,5 @@ function StepsModalButton({
         </div>
       </Modal>
     </>
-  );
-}
-
-// ---------------- Segurança ----------------
-// Sem o bloco "Sessões ativas" desde 12/12/2026, a pedido do dono.
-function SecurityTab() {
-  const [pw, setPw] = useState(false);
-  return (
-    // Dois blocos por linha (12/12/2026), com a mesma altura na linha; no celular, um embaixo do outro.
-    <div className="grid gap-6 md:grid-cols-2">
-      <Card
-        title="Senha"
-        icon={<Icon name="key" />}
-        meta="Ao alterar a senha, as demais sessões são encerradas."
-        className="h-full"
-      >
-        <Button variant="outline" onClick={() => setPw(true)}>
-          Alterar senha atual
-        </Button>
-      </Card>
-      <GoogleLinkCard className="h-full" />
-      <AppleLinkCard className="h-full" />
-      {pw && <PasswordModal onClose={() => setPw(false)} />}
-    </div>
   );
 }

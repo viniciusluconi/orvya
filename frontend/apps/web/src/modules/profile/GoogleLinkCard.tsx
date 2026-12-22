@@ -1,17 +1,15 @@
 import { useEffect, useId, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Badge, Button, Card, Field, Modal, PasswordInput, useToast, ModalActions } from '@orvya/ui';
+import { Button, Field, Modal, PasswordInput, useToast, ModalActions } from '@orvya/ui';
 import { GoogleLogo, googleErrorMessage } from '@/components/GoogleSignIn';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe, useRefreshMe } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
+import { AccessRow } from './AccessRow';
 
-/**
- * Meu perfil › Segurança: conectar/desconectar a conta Google usada no "Entrar com Google". `embedded`: dentro do painel
- * de Configurações › Integrações, que já tem o título e mostra a situação no menu; o cartão fica só com a conta e a ação.
- */
-export function GoogleLinkCard({ embedded = false, className }: { embedded?: boolean; className?: string }) {
+/** Conta Google usada no "Entrar com Google": a conta conectada, se dá para conectar e o modal de conectar/desconectar. */
+function useGoogleLink() {
   const me = useMe();
   const toast = useToast();
   const refresh = useRefreshMe();
@@ -45,50 +43,46 @@ export function GoogleLinkCard({ embedded = false, className }: { embedded?: boo
     );
   }, [params, setParams, toast]);
 
-  if (!linked && !pub.data?.googleLoginEnabled) return null;
+  return {
+    linked,
+    available: !!linked || !!pub.data?.googleLoginEnabled,
+    open: setModal,
+    dialog: modal && (
+      <ConfirmPasswordModal mode={modal} onClose={() => setModal(null)} onUnlinked={() => void refresh()} />
+    ),
+  };
+}
+
+/** Meu perfil › Identificação › Contato e acesso: a conta Google como mais uma linha (22/12/2026; antes, em Segurança). */
+export function GoogleLinkRow() {
+  const { linked, available, open, dialog } = useGoogleLink();
+  if (!available) return null;
   return (
-    <Card
-      className={className}
-      {...(embedded
-        ? {}
-        : {
-            title: 'Conta Google',
-            icon: <GoogleLogo />,
-            meta: 'Entre no Orvya com um clique.',
-            action: linked ? <Badge tone="success">Conectada</Badge> : undefined,
-          })}
-    >
-      <div className="stack-sm">
-        {linked ? (
-          <>
-            {/* O logo fica no título (12/12/2026); embutido em Integrações, que não tem o título, ele segue ao lado do e-mail. */}
-            <div className="row">
-              {embedded && <GoogleLogo />}
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                {linked.email ?? 'Conta Google'}
-                {linked.linkedAt && (
-                  <span className="muted"> · conectada em {dateTime(linked.linkedAt)}</span>
-                )}
-              </span>
-            </div>
-            <div>
-              <Button variant="outline" onClick={() => setModal('unlink')}>
-                Desconectar
-              </Button>
-            </div>
-          </>
-        ) : (
-          <div>
-            <Button variant="outline" icon={<GoogleLogo size={16} />} onClick={() => setModal('link')}>
-              Conectar conta Google
-            </Button>
-          </div>
-        )}
-      </div>
-      {modal && (
-        <ConfirmPasswordModal mode={modal} onClose={() => setModal(null)} onUnlinked={() => void refresh()} />
-      )}
-    </Card>
+    <>
+      <AccessRow
+        logo={<GoogleLogo />}
+        label="Conta Google"
+        value={linked ? (linked.email ?? 'Conectada') : <span className="text-muted-foreground">Não conectada</span>}
+        hint={
+          linked
+            ? linked.linkedAt
+              ? `Conectada em ${dateTime(linked.linkedAt)}`
+              : undefined
+            : 'Entre no Orvya com um clique.'
+        }
+        action={
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={linked ? 'Desconectar conta Google' : 'Conectar conta Google'}
+            onClick={() => open(linked ? 'unlink' : 'link')}
+          >
+            {linked ? 'Desconectar' : 'Conectar'}
+          </Button>
+        }
+      />
+      {dialog}
+    </>
   );
 }
 

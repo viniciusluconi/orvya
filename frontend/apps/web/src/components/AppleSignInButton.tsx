@@ -100,7 +100,7 @@ export function useAppleWebStart(enabled = true) {
 }
 
 /**
- * Entrar com a Apple na tela de login: só contas já ligadas ao ID Apple (em Meu perfil › Segurança, no web ou no
+ * Entrar com a Apple na tela de login: só contas já ligadas ao ID Apple (em Meu perfil › Identificação, no web ou no
  * iPhone). O identity token vai para a API, que abre a sessão com os mesmos cookies do login com senha.
  */
 export function AppleSignInButton({

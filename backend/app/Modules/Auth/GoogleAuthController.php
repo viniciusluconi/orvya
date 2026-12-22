@@ -111,7 +111,7 @@ class GoogleAuthController extends Controller
         return $this->google->signup($request, $this->body(Schemas::googleSignup()));
     }
 
-    /** Meu perfil › Segurança: devolve o endereço do Google para conectar a conta. */
+    /** Meu perfil › Identificação: devolve o endereço do Google para conectar a conta. */
     #[NoTenant]
     #[AllowReadOnly]
     #[HttpCode(200)]

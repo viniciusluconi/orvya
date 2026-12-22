@@ -646,7 +646,7 @@ describe('estruturas de lista e navegação secundária', () => {
     expect(within(region).getByRole('table', { name: 'Fluxo de caixa de 2026' })).toBeTruthy();
   });
 
-  it('o menu secundário marca a seção atual, mostra o grupo e troca pelo clique', async () => {
+  it('o menu secundário marca a seção atual e troca pelo clique', async () => {
     function View() {
       const [value, setValue] = useState<'office' | 'team' | 'security'>('office');
       return (
@@ -655,9 +655,9 @@ describe('estruturas de lista e navegação secundária', () => {
           value={value}
           onChange={setValue}
           items={[
-            { key: 'office', label: 'Escritório', group: 'Geral', icon: <Icon name="building" /> },
-            { key: 'team', label: 'Equipe', count: 4, group: 'Geral' },
-            { key: 'security', label: 'Segurança', group: 'Acesso' },
+            { key: 'office', label: 'Escritório', icon: <Icon name="building" /> },
+            { key: 'team', label: 'Equipe', count: 4 },
+            { key: 'security', label: 'Segurança' },
           ]}
         >
           <p>Conteúdo de {value}</p>
@@ -686,7 +686,6 @@ describe('estruturas de lista e navegação secundária', () => {
     // A seção atual não muda o peso do rótulo.
     expect(office.classList.contains('font-medium')).toBe(false);
     expect(security.getAttribute('aria-current')).toBeNull();
-    expect(menu.getByText('Acesso')).toBeTruthy();
     // Ao contrário das abas, o menu secundário mantém o contador.
     expect(
       menu.getByRole('menuitem', { name: /^Equipe/ }).querySelector('[data-slot="tab-count"]')!.textContent,

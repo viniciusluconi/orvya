@@ -129,7 +129,7 @@ it('o relatório do dia grava a frequência própria, sem mudar a dos compromiss
   client.clear();
 });
 
-it('a coluna Celular liga e desliga o push de cada aviso e fica indisponível sem a área de notificações', async () => {
+it('o push no celular não aparece na tela nem é regravado ao salvar', async () => {
   vi.spyOn(api, 'get').mockImplementation(
     async (path) =>
       (path === '/me/preferences'
@@ -158,28 +158,38 @@ it('a coluna Celular liga e desliga o push de cada aviso e fica indisponível se
       </FeedbackProvider>
     </QueryClientProvider>,
   );
-  const tasks = await screen.findByRole('checkbox', { name: 'Tarefas delegadas: receber no celular' });
-  expect(tasks.getAttribute('aria-checked')).toBe('true');
-  expect(
-    screen.queryByRole('checkbox', { name: 'Comentários nas atividades: receber no celular' }),
-  ).toBeNull();
-  // Sem aviso na área de notificações não há push: a opção fica desligada e indisponível.
-  const publications = screen.getByRole('checkbox', { name: 'Publicações: receber no celular' });
-  expect(publications.getAttribute('aria-checked')).toBe('false');
-  expect(publications.hasAttribute('disabled')).toBe(true);
-  // Os e-mails diários da agenda não vão ao celular.
-  expect(
-    screen.queryByRole('checkbox', { name: 'Compromissos do dia (agenda): receber no celular' }),
-  ).toBeNull();
-  fireEvent.click(tasks);
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Eventos da agenda: receber no celular' }));
+  const publications = await screen.findByRole('radiogroup', { name: 'Publicações' });
+  expect(screen.queryByRole('checkbox', { name: /celular/i })).toBeNull();
+  fireEvent.click(within(publications).getByRole('radio', { name: 'Receber apenas na área de notificações' }));
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await vi.waitFor(() => expect(put).toHaveBeenCalled());
   expect(put.mock.calls[0][1]).toEqual({
-    notificationPrefs: {
-      inApp: { publications: false },
-      push: { comments: false, tasks: false, events: false, hearings: false, deadlines: false },
-    },
+    notificationPrefs: { inApp: { publications: true }, email: { publications: false } },
   });
   client.clear();
+});
+
+it('Google e Apple ficam em Contato e acesso, inclusive no retorno do Google pelo endereço da antiga aba Segurança', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({ googleLoginEnabled: true, appleLoginEnabled: true } as never);
+  const open = (path: string) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <FeedbackProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route path="/app/profile/:tab" element={<ProfilePage />} />
+            </Routes>
+          </MemoryRouter>
+        </FeedbackProvider>
+      </QueryClientProvider>,
+    );
+  };
+  open('/app/profile/security?google=conectada');
+  expect(await screen.findByText('Contato e acesso')).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Conectar conta Google' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Conectar ID Apple' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Alterar senha' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Segurança' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Privacidade' })).toBeNull();
 });

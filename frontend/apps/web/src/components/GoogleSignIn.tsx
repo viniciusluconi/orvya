@@ -13,7 +13,7 @@ const GOOGLE_ERRORS: Record<string, string> = {
   'sessao-expirada': 'A tentativa de login com Google expirou. Tente novamente.',
   'email-nao-verificado': 'O e-mail da sua conta Google não está verificado.',
   'vinculo-necessario':
-    'Já existe uma conta Orvya com este e-mail. Entre com e-mail e senha e conecte o Google em Meu perfil › Segurança.',
+    'Já existe uma conta Orvya com este e-mail. Entre com e-mail e senha e conecte o Google em Meu perfil › Identificação.',
   'sem-conta':
     'Não há conta Orvya ligada a esta conta Google. Peça um convite ao administrador do seu escritório.',
   'sem-acesso': 'Seu acesso está desativado. Procure o administrador do escritório.',

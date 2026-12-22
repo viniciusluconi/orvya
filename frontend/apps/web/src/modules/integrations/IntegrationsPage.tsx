@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Button,
   EmptyState,
@@ -14,21 +13,16 @@ import {
   type TabItem,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { api } from '@/lib/api';
-import { useMe, usePerms } from '@/lib/auth';
+import { usePerms } from '@/lib/auth';
 import { useAccounts, type Account } from '@/modules/financial/api';
 import { ChargeProviderSettings } from '@/modules/financial/charge-provider/ChargeProviderPage';
 import { AdminTabs } from '@/modules/admin/AdminTabs';
 import { OdsignSettings } from '@/modules/odsign/OdsignSettingsPage';
 import { useOdsignConnection, useOdsignEnabled } from '@/modules/odsign/api';
 import { CalendarTab } from '@/modules/profile/ProfilePage';
-import { GoogleLinkCard } from '@/modules/profile/GoogleLinkCard';
 
-type Item = 'odsign' | 'cobrancas' | 'agenda' | 'google';
+type Item = 'odsign' | 'cobrancas' | 'agenda';
 type Status = { tone: StatusTone; label: string } | null;
-
-const OFFICE = 'Do escritório';
-const PERSONAL = 'Pessoais';
 
 /** Título da integração escolhida (e uma frase, quando ajuda), acima das configurações dela. */
 function Panel({
@@ -126,22 +120,13 @@ function ChargesPanel() {
 export default function IntegrationsPage() {
   const { item } = useParams();
   const perms = usePerms();
-  const me = useMe();
   const canFinance = perms.can('financial.access');
 
   // Sem acesso ao financeiro o item de cobranças não aparece e a API recusaria (403): nem consulta as contas.
   const accounts = useAccounts(canFinance);
-  const pub = useQuery({
-    queryKey: ['public', 'settings'],
-    queryFn: ({ signal }) =>
-      api.get<{ googleLoginEnabled?: boolean }>('/public/settings', undefined, { signal }),
-    staleTime: 300_000,
-  });
   // ODSign: conta de assinatura eletrônica do escritório (o módulo só existe com a funcionalidade ligada pela API).
   const odsignEnabled = useOdsignEnabled();
   const odsign = useOdsignConnection(odsignEnabled);
-  const google = me.user.google;
-  const showGoogle = !!google || !!pub.data?.googleLoginEnabled || (pub.isLoading && item === 'google');
 
   const credentialed = (accounts.data ?? []).some((a) => a.chargeEnabled);
   const pending = (accounts.data ?? []).some((a) => !a.chargeEnabled && a.chargeStatus === 'WEBHOOK_PENDING');
@@ -159,7 +144,6 @@ export default function IntegrationsPage() {
         ? { tone: 'warning', label: 'Credenciamento pendente' }
         : null,
     agenda: null,
-    google: google ? { tone: 'success', label: 'Conectada' } : null,
   };
   // A situação de cada conexão ao lado do nome: a mesma bolinha das abas (`status`), com o texto para leitores de tela.
   const items: TabItem<Item>[] = [
@@ -167,7 +151,6 @@ export default function IntegrationsPage() {
       key: 'odsign',
       label: 'ODSign',
       icon: <Icon name="file-signature" />,
-      group: OFFICE,
       hidden: !odsignEnabled,
       status: status.odsign,
     },
@@ -175,22 +158,15 @@ export default function IntegrationsPage() {
       key: 'cobrancas',
       label: 'Cobranças',
       icon: <Icon name="hand-holding-usd" />,
-      group: OFFICE,
       hidden: !canFinance,
       status: status.cobrancas,
     },
-    { key: 'agenda', label: 'Agenda no calendário', icon: <Icon name="calendar-alt" />, group: PERSONAL },
-    {
-      key: 'google',
-      label: 'Conta Google',
-      icon: <Icon name="user" />,
-      group: PERSONAL,
-      hidden: !showGoogle,
-      status: status.google,
-    },
+    { key: 'agenda', label: 'Agenda no calendário', icon: <Icon name="calendar-alt" /> },
   ];
   const visible = items.filter((entry) => !entry.hidden);
   const active = visible.find((entry) => entry.key === item)?.key ?? visible[0].key;
+  // A Conta Google fica só em Meu perfil › Identificação (22/12/2026): o endereço antigo leva para lá.
+  if (item === 'google') return <Navigate to="/app/profile/identification" replace />;
 
   return (
     <>
@@ -207,7 +183,6 @@ export default function IntegrationsPage() {
           </Link>
         )}
       >
-        {/* O menu já separa as do escritório das pessoais: os painéis não repetem "vale para toda a equipe". */}
         {active === 'odsign' && (
           <Panel title="ODSign (assinatura eletrônica)">
             <OdsignSettings />
@@ -224,11 +199,6 @@ export default function IntegrationsPage() {
             description="Eventos, audiências e prazos. As tarefas não entram."
           >
             <CalendarTab />
-          </Panel>
-        )}
-        {active === 'google' && (
-          <Panel title="Conta Google" description="Entre no Orvya com um clique.">
-            <GoogleLinkCard embedded />
           </Panel>
         )}
         <p className="m-0 flex items-center gap-2 text-sm text-muted-foreground">

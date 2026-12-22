@@ -98,7 +98,7 @@ class AppleAuthController extends Controller
         return $this->noStore($this->apple->signup($request, $body, $body['signupToken']));
     }
 
-    /** Meu perfil › Segurança: conectar o ID Apple exige a senha atual. */
+    /** Meu perfil › Identificação: conectar o ID Apple exige a senha atual. */
     #[NoTenant]
     #[AllowReadOnly]
     #[HttpCode(200)]
