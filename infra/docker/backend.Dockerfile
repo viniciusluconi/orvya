@@ -32,6 +32,8 @@ RUN curl -fsSL https://claude.ai/install.sh | bash -s "$CLAUDE_CODE_VERSION" \
  && install -m 0755 "$(readlink -f /root/.local/bin/claude)" /usr/local/bin/claude \
  && rm -rf /root/.local/share/claude /root/.local/bin/claude /root/.claude /root/.claude.json \
  && DISABLE_AUTOUPDATER=1 HOME=/tmp claude --version
+# pdftoppm: o Read do CLI só abre PDF com mais de 10 páginas com ele (documentos do processo lidos pelo Assistente).
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils && rm -rf /var/lib/apt/lists/*
 ENV COMPOSER_ALLOW_SUPERUSER=1
 WORKDIR /var/www/html
 # 1 instala as dependências de desenvolvimento (PHPUnit, Pint, Larastan); use 0 fora do ambiente local.

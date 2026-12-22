@@ -23,6 +23,7 @@ import {
 import { formatBRL, formatCpfCnpj } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date, todayIso } from '@/lib/format';
+import { useOpenRecord } from '@/modules/captain/assistant/pageContext';
 import type { ChargeRow } from '../api';
 import {
   efiDateTime,
@@ -507,6 +508,8 @@ export function EfiDetailModal({
   onReplicate: (t: ReplicateTemplate) => void;
 }) {
   const [view, setView] = useState<EfiView>(initial);
+  // A janela não muda o endereço da página: o Assistente sabe por aqui qual cobrança está aberta.
+  useOpenRecord({ type: 'charge', id: view.type === 'carnet' ? `carnet:${view.id}` : view.id, accountId });
   const carnet = useCarnet(accountId, view.type === 'carnet' ? view.id : null);
   const charge = useChargeDetail(accountId, view.type === 'charge' ? view.id : null);
   const actions = useChargeActions(accountId);

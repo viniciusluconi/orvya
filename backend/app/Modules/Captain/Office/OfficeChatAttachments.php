@@ -171,7 +171,7 @@ final class OfficeChatAttachments
         return array_values(array_filter(is_array($parts) ? $parts : [], static fn ($p) => is_array($p) && ($p['type'] ?? null) === 'attachment' && isset($p['key'], $p['name'], $p['mime'])));
     }
 
-    /** `parts` para a tela: sem a chave do armazenamento. */
+    /** `parts` para a tela: sem a chave do armazenamento e sem a página aberta (`page`), que é só do servidor. */
     public static function view(mixed $parts): array
     {
         return array_map(static function ($p) {
@@ -180,7 +180,7 @@ final class OfficeChatAttachments
             }
 
             return $p;
-        }, is_array($parts) ? array_values($parts) : []);
+        }, array_values(array_filter(is_array($parts) ? $parts : [], static fn ($p) => ! is_array($p) || ($p['type'] ?? null) !== 'page')));
     }
 
     private static function cleanName(string $name): string

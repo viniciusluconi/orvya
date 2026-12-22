@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type { CaptainStatus } from '../api';
+import type { PageContext } from '../assistant/pageContext';
 
 /** Itens do escritório que a pessoa cita com @ no chat do Assistente. */
 export type MentionType = 'matter' | 'contact' | 'activity' | 'document' | 'publication';
@@ -185,6 +186,8 @@ export interface SendBody {
   regenerate?: boolean;
   /** Análise profunda: a resposta vai para a rota Forte. */
   deep?: boolean;
+  /** Página aberta na tela ao enviar: o registro dela é o assunto padrão do pedido. */
+  page?: PageContext;
 }
 
 export interface StreamHandlers {

@@ -42,6 +42,7 @@ import { CAPTAIN_CONFIG_SECTIONS, captainConfigHref } from '@/modules/captain/co
 import { STATUS_KEY, formatCredits, useCaptainFeature, useCaptainStatus, type CaptainCredits } from '../api';
 import type { CaptainMode, CaptainRequest, CaptainRequestEnvelope } from '../assistant/CaptainAssistant';
 import { usePageSuggestions } from '../assistant/suggestions';
+import type { PageContext } from '../assistant/pageContext';
 import { Glyph, GradientMark, type BreezeGlyphName } from '../assistant/glyphs';
 import { setPillHidden, usePillHidden } from '../assistant/pillPrefs';
 import { NavResizer, readNavWidth } from './NavResizer';
@@ -152,6 +153,8 @@ export interface CaptainChatProps {
   onChatId: (id: string | null, opts?: { replace?: boolean }) => void;
   request: CaptainRequestEnvelope | null;
   onRequestDone: () => void;
+  /** A página aberta na tela agora, mandada com cada mensagem; nula quando não há. */
+  getPage: () => PageContext | null;
   focusKey: number;
   onMode: (mode: CaptainMode) => void;
   onClose: () => void;
@@ -170,6 +173,7 @@ export default function CaptainChat({
   onChatId,
   request,
   onRequestDone,
+  getPage,
   focusKey,
   onMode,
   onClose,
@@ -571,6 +575,8 @@ export default function CaptainChat({
     // resposta anterior, antes de o estado `busy` da tela ser atualizado.
     if (stream.current || preparing.current) return;
     preparing.current = true;
+    // Lida já no envio: a pessoa pode mudar de página enquanto os anexos são preparados.
+    const page = getPage();
     const files = value.attachments ?? [];
     const optimistic: ChatMessage = {
       id: `local-${Date.now()}`,
@@ -611,6 +617,7 @@ export default function CaptainChat({
           skill: value.skill?.id ?? null,
           ...(attachments.length ? { attachments } : {}),
           ...(value.deep ? { deep: true } : {}),
+          ...(page ? { page } : {}),
         },
       },
       optimistic,
@@ -631,7 +638,12 @@ export default function CaptainChat({
       ...t,
       messages: t.messages.at(-1)?.role === 'ASSISTANT' ? t.messages.slice(0, -1) : t.messages,
     }));
-    void run({ kind: 'send', body: { chatId: id, regenerate: true } }, null);
+    // O servidor usa a página em que a pergunta foi feita; esta só vale para as mensagens antigas, que não a guardaram.
+    const page = getPage();
+    void run(
+      { kind: 'send', body: { chatId: id, regenerate: true, ...(page ? { page } : {}) } },
+      null,
+    );
   };
 
   const suggest = (skill: ChatSkill) => {

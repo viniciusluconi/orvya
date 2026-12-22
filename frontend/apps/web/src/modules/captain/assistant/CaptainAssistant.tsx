@@ -20,6 +20,7 @@ import { useCaptainFeature } from '../api';
 import type { CaptainChatPrefill } from '../CaptainChatButton';
 import type { ChatMention } from '../chat/api';
 import { CaptainMark } from '../icons';
+import { pageContext, type PageContext } from './pageContext';
 
 /**
  * Assistente do Assistente no formato do Breeze do HubSpot (16/12/2026, a pedido do dono): o mesmo chat em três modos, que a
@@ -134,9 +135,28 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
 
   // Página de onde a pessoa veio, para onde a tela cheia volta ao fechar ou ao trocar para a barra lateral.
   const lastPath = useRef('/app/workspace');
+  /** A mesma página, para o contexto das mensagens; nula quando a pessoa entrou no app direto pela tela cheia. */
+  const lastPage = useRef<{ pathname: string; search: string } | null>(null);
   useEffect(() => {
-    if (!onFullRoute) lastPath.current = `${pathname}${search}`;
+    if (onFullRoute) return;
+    lastPath.current = `${pathname}${search}`;
+    lastPage.current = { pathname, search };
   }, [onFullRoute, pathname, search]);
+
+  // A página na hora de cada envio (e não a de quando a conversa começou): a aberta ao lado do chat ou, na tela cheia, a
+  // de onde a pessoa veio, com a atividade que ela tiver aberto por cima do chat.
+  const location = useRef({ pathname, search, onFullRoute });
+  location.current = { pathname, search, onFullRoute };
+  const getPage = useCallback((): PageContext | null => {
+    const now = location.current;
+    if (!now.onFullRoute) return pageContext(now.pathname, now.search);
+    const activity = new URLSearchParams(now.search).get('activity');
+    const from = lastPage.current ?? (activity ? { pathname: '/app', search: '' } : null);
+    if (!from) return null;
+    const params = new URLSearchParams(from.search);
+    if (activity) params.set('activity', activity);
+    return pageContext(from.pathname, params.toString(), true);
+  }, []);
 
   const onFullRef = useRef(onFullRoute);
   onFullRef.current = onFullRoute;
@@ -292,6 +312,7 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
                 onChatId={setChatId}
                 request={request}
                 onRequestDone={clearRequest}
+                getPage={getPage}
                 focusKey={focusKey}
                 onMode={setMode}
                 onClose={close}

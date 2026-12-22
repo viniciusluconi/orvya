@@ -52,7 +52,8 @@ class OfficeLlmClient implements OfficeLlm
     /** Separa as partes do prompt do sistema; as anteriores à última ganham cache de 1 hora. */
     public const CACHE_BREAK = "\n\n<!-- captain:cache -->\n\n";
 
-    private const MAX_TURNS = 10;
+    /** Voltas ao modelo por resposta: analisar um processo e redigir a peça passa por andamentos, documentos, base e modelo. */
+    private const MAX_TURNS = 16;
 
     /** Páginas citadas listadas no fim da resposta. */
     private const MAX_SOURCES = 8;
@@ -110,7 +111,7 @@ class OfficeLlmClient implements OfficeLlm
     }
 
     /**
-     * Conteúdo do `tool_result`: o texto, ou os dados em texto e o arquivo (`__anexo`) como bloco de documento.
+     * Conteúdo do `tool_result`: o texto, ou os dados em texto e o arquivo (`__anexo`) como bloco de documento ou de imagem.
      *
      * @return string|list<array<string, mixed>>
      */
@@ -121,6 +122,13 @@ class OfficeLlmClient implements OfficeLlm
             return self::encodeResult($result);
         }
         unset($result['__anexo']);
+
+        if (str_starts_with((string) $file['mime'], 'image/')) {
+            return [
+                ['type' => 'text', 'text' => self::encodeResult($result)],
+                ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => (string) $file['mime'], 'data' => (string) $file['data']]],
+            ];
+        }
 
         return [
             ['type' => 'text', 'text' => self::encodeResult($result)],

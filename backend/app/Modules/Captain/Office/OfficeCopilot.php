@@ -31,10 +31,12 @@ use App\Modules\Activities\ActivityUtils;
 use App\Modules\Captain\Knowledge\AssistantService;
 use App\Modules\Captain\Knowledge\KnowledgeSearch;
 use App\Modules\Captain\LegalBase\LegalBaseService;
+use App\Modules\Matters\CourtDocuments;
 use App\Modules\Matters\MattersService;
 use App\Modules\Publications\PublicationRules;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Throwable;
 use ZipArchive;
@@ -94,6 +96,29 @@ class OfficeCopilot
 
     private const PDF_MAX_PAGES = 100;
 
+    /** Imagens que o modelo lê (documento do tribunal digitalizado como foto), até 5 MB. */
+    private const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
+    private const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+
+    /** PDFs e imagens entregues ao modelo numa mesma resposta: o pedido à Anthropic tem teto de 32 MB, já em base64. */
+    private const ANSWER_MAX_BYTES = 15 * 1024 * 1024;
+
+    /** Andamentos listados por vez no tribunal, e quantos dos mais recentes o Assistente percorre para achá-los. */
+    private const COURT_LIST_LIMIT = 20;
+
+    private const COURT_SCAN = 200;
+
+    /**
+     * Segundos numa mesma resposta à espera do tribunal: passado isso, não se abre mais nada e o Assistente responde com
+     * o que leu. A resposta inteira tem 310 segundos (PHP-FPM), e a peça ainda precisa ser escrita.
+     */
+    private const COURT_BUDGET = 90;
+
+    private const COURT_LIST_TIMEOUT = 75;
+
+    private const COURT_OPEN_TIMEOUT = 60;
+
     private const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
     private const TEXT_TYPES = ['text/plain', 'text/markdown', 'text/csv', 'text/html', 'application/json', 'application/xml', 'text/xml', 'application/rtf', 'text/rtf'];
@@ -131,6 +156,12 @@ class OfficeCopilot
     /** O assistente da base com FAQ aprovada, lido uma vez por pedido; `false` enquanto não foi lido. */
     private CaptainAssistant|false|null $knowledgeAssistant = false;
 
+    /** Bytes de PDFs e imagens já entregues ao modelo nesta resposta. */
+    private int $answerBytes = 0;
+
+    /** Segundos já gastos à espera do tribunal nesta resposta. */
+    private float $courtSeconds = 0.0;
+
     public function __construct(
         private OfficeAccountService $account,
         private MattersService $matters,
@@ -142,6 +173,7 @@ class OfficeCopilot
         private OfficeDocuments $documents,
         private OfficeCharges $charges,
         private OfficeSignatures $signatures,
+        private CourtDocuments $court,
     ) {}
 
     /** Pessoas e equipes do escritório, lidas uma vez por pedido (também para as alterações do chat). */
@@ -162,7 +194,7 @@ class OfficeCopilot
                 'meus' => ['type' => 'boolean'], 'responsavel' => ['type' => 'string', 'description' => 'Nome de uma pessoa do escritório ou "Equipe <nome>"'],
                 'situacao' => ['type' => 'string', 'enum' => ['ativo', 'encerrado', 'todos']], 'tipo' => ['type' => 'string', 'enum' => ['processo', 'caso']],
             ])],
-            ['name' => 'ver_processo', 'description' => 'Cadastro, ficha, responsável (pessoa ou equipe), partes, últimos andamentos e próximas atividades de um processo, pelo id devolvido em buscar_processos.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
+            ['name' => 'ver_processo', 'description' => 'Cadastro, ficha, responsável (pessoa ou equipe), partes, últimos andamentos (e quais deles têm documentos no tribunal) e próximas atividades de um processo, pelo id devolvido em buscar_processos ou pelo do processo aberto na tela.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
             ['name' => 'listar_prazos', 'description' => 'Prazos e audiências em aberto num período (padrão: hoje até 15 dias), com o responsável de cada um e o total. Quando o período começa hoje, traz também os atrasados: prazos vencidos e audiências passadas que continuam abertos. Datas em AAAA-MM-DD. minhas=true traz só os de quem pergunta e das equipes dela; responsavel, os de outra pessoa (direto ou pelas equipes dela) ou de uma equipe ("Equipe <nome>").', 'schema' => $obj([
                 'de' => ['type' => 'string'], 'ate' => ['type' => 'string'], 'processoId' => ['type' => 'string'], 'minhas' => ['type' => 'boolean'],
                 'responsavel' => ['type' => 'string', 'description' => 'Nome de uma pessoa do escritório ou "Equipe <nome>"'],
@@ -176,10 +208,16 @@ class OfficeCopilot
             ])],
             ['name' => 'ver_atividade', 'description' => 'Detalhes de uma atividade (prazo, tarefa, audiência ou evento) pelo id: data, situação, descrição, local ou link, processo, responsável (pessoa ou equipe, com os membros), envolvidos, prioridade e quem criou.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
             ['name' => 'buscar_documentos', 'description' => 'Busca documentos do escritório pelo título, opcionalmente de um processo. Devolve até 15, com o id.', 'schema' => $obj(['termo' => ['type' => 'string'], 'processoId' => ['type' => 'string']])],
-            ['name' => 'ver_documento', 'description' => 'Conteúdo de um documento do escritório pelo id: o texto do documento redigido no Orvya ou o arquivo enviado (PDF, inclusive digitalizado, Word .docx ou texto), para ler, resumir ou usar como base. Arquivo acima de 10 MB, PDF com mais de 100 páginas e Word antigo (.doc) voltam só com os dados do arquivo.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
-            ['name' => 'buscar_andamentos', 'description' => 'Busca os andamentos (movimentações) dos processos que a pessoa vê, pelo texto do andamento, por processo e por período (AAAA-MM-DD). Use para "o que andou no processo X", "teve despacho esta semana" ou para achar o andamento que originou um prazo. Devolve até 30, do mais recente para o mais antigo.', 'schema' => $obj([
+            ['name' => 'ver_documento', 'description' => 'Conteúdo de um documento do escritório pelo id: o texto do documento redigido no Orvya ou o arquivo enviado (PDF, inclusive digitalizado, Word .docx, imagem ou texto), para ler, resumir ou usar como base. Arquivo acima de 10 MB, PDF com mais de 100 páginas e Word antigo (.doc) voltam só com os dados do arquivo.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
+            ['name' => 'buscar_andamentos', 'description' => 'Busca os andamentos (movimentações) dos processos que a pessoa vê, pelo texto do andamento, por processo e por período (AAAA-MM-DD). Use para "o que andou no processo X", "teve despacho esta semana" ou para achar o andamento que originou um prazo. Devolve até 30, do mais recente para o mais antigo; documentosNoTribunal=true marca os que podem ter arquivos para ler (listar_documentos_dos_andamentos).', 'schema' => $obj([
                 'termo' => ['type' => 'string', 'description' => 'Texto a procurar no andamento'], 'processoId' => ['type' => 'string'], 'de' => ['type' => 'string'], 'ate' => ['type' => 'string'],
             ])],
+            ['name' => 'listar_documentos_dos_andamentos', 'description' => 'Documentos juntados aos andamentos de um processo no tribunal (certidão, mandado, despacho, decisão, petição, comprovante), os mesmos links que aparecem abaixo de cada andamento na tela. Não estão em buscar_documentos, que só traz os arquivos guardados no Orvya. Sem andamentoIds, traz os dos 20 andamentos mais recentes que podem ter arquivo; para os mais antigos, mande os ids vindos de buscar_andamentos. Funciona nos processos do TJPR (Projudi e eproc). Devolve andamentoId e o id de cada documento, para ler_documento_do_andamento.', 'schema' => $obj([
+                'processoId' => ['type' => 'string'], 'andamentoIds' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Até 20 andamentos'],
+            ], ['processoId'])],
+            ['name' => 'ler_documento_do_andamento', 'description' => 'Abre no tribunal um documento de um andamento e entrega o conteúdo para leitura (PDF, inclusive digitalizado, HTML, Word ou imagem). Use os ids de listar_documentos_dos_andamentos. Cada leitura leva alguns segundos: leia primeiro o último ato e os documentos de que o pedido depende.', 'schema' => $obj([
+                'processoId' => ['type' => 'string'], 'andamentoId' => ['type' => 'string'], 'documentoId' => ['type' => 'string'],
+            ], ['processoId', 'andamentoId', 'documentoId'])],
             ['name' => 'calcular_prazo', 'description' => 'Calcula o vencimento de um prazo processual com os feriados nacionais e do escritório (CPC, arts. 219, 220 e 224). marco: "disponibilizacao" (data em que saiu no Diário, a publicação é o dia útil seguinte) ou "publicacao" (data da publicação, intimação ou ciência; padrão).', 'schema' => $obj([
                 'data' => ['type' => 'string', 'description' => 'AAAA-MM-DD'], 'dias' => ['type' => 'integer'], 'diasUteis' => ['type' => 'boolean', 'description' => 'Padrão: true'], 'marco' => ['type' => 'string', 'enum' => ['disponibilizacao', 'publicacao']],
             ], ['data', 'dias'])],
@@ -357,6 +395,8 @@ class OfficeCopilot
             'buscar_na_base' => $this->searchKnowledge($str('pergunta')),
             'buscar_base_juridica' => $this->legal->toolResult($str('consulta')),
             'buscar_andamentos' => $this->movements($str('termo'), $str('processoId'), $str('de'), $str('ate')),
+            'listar_documentos_dos_andamentos' => $this->courtDocuments($str('processoId'), is_array($in['andamentoIds'] ?? null) ? array_values(array_filter($in['andamentoIds'], 'is_string')) : []),
+            'ler_documento_do_andamento' => $this->courtDocument($str('processoId'), $str('andamentoId'), $str('documentoId')),
             'listar_calculos' => $this->calculations($str('termo'), $str('processoId')),
             'ver_calculo' => $this->calculation($str('id')),
             'calcular_prazo' => $this->deadline($str('data'), is_numeric($in['dias'] ?? null) ? (int) $in['dias'] : 0, ($in['diasUteis'] ?? true) !== false, $str('marco')),
@@ -391,7 +431,7 @@ class OfficeCopilot
         }
         $rows = $q->with('matter:id,title,cnjNumber')
             ->orderByDesc('occurredAt')->orderByDesc('createdAt')->orderByDesc('id')
-            ->limit(self::MOVEMENT_LIMIT)->get(['id', 'matterId', 'occurredAt', 'contentHtml', 'source']);
+            ->limit(self::MOVEMENT_LIMIT)->get(['id', 'matterId', 'occurredAt', 'contentHtml', 'source', 'sourceKey', 'provenance']);
 
         return $rows->map(static function (Movement $mv) {
             $text = PublicationRules::stripHtml((string) $mv->contentHtml);
@@ -403,8 +443,118 @@ class OfficeCopilot
                 'cnj' => Js::truthy($mv->matter?->cnjNumber) ? Validators::formatCnj((string) $mv->matter->cnjNumber) : null,
                 'origem' => $mv->source,
                 'texto' => mb_strlen($text) > self::MOVEMENT_CHARS ? mb_substr($text, 0, self::MOVEMENT_CHARS).' [cortado]' : $text,
+                ...(CourtDocuments::supports($mv) ? ['documentosNoTribunal' => true] : []),
             ];
         })->all();
+    }
+
+    /**
+     * Os andamentos mais recentes do processo que podem ter documentos no tribunal ({@see CourtDocuments}).
+     *
+     * @param  list<string>  $ids  só estes, quando informados
+     * @return Collection<int, Movement>
+     */
+    private static function courtMovements(string $matterId, array $ids, int $limit): Collection
+    {
+        return Movement::query()->where('matterId', $matterId)->where('source', 'AUTOMATIC')
+            ->when($ids !== [], static fn ($q) => $q->whereIn('id', array_slice($ids, 0, self::COURT_SCAN)))
+            ->orderByDesc('occurredAt')->orderByDesc('createdAt')->orderByDesc('id')->limit(self::COURT_SCAN)
+            ->get(['id', 'matterId', 'instanceId', 'occurredAt', 'contentHtml', 'source', 'sourceKey', 'provenance'])
+            ->filter(CourtDocuments::supports(...))->take($limit)->values()->toBase();
+    }
+
+    /** @return array{andamentoId: string, data: string, andamento: string} */
+    private static function courtMovement(Movement $mv): array
+    {
+        return ['andamentoId' => $mv->id, 'data' => OfficeContext::date($mv->occurredAt), 'andamento' => mb_substr(trim(PublicationRules::stripHtml((string) $mv->contentHtml)), 0, 160)];
+    }
+
+    /** Já se esperou demais pelo tribunal nesta resposta? */
+    private function courtBusy(): bool
+    {
+        return $this->courtSeconds >= self::COURT_BUDGET;
+    }
+
+    /**
+     * Uma ida ao tribunal, com o tempo dela somado ao da resposta.
+     *
+     * @template T
+     *
+     * @param  \Closure(): T  $call
+     * @return T
+     */
+    private function inCourt(\Closure $call): mixed
+    {
+        $start = microtime(true);
+        try {
+            return $call();
+        } finally {
+            $this->courtSeconds += microtime(true) - $start;
+        }
+    }
+
+    /**
+     * Os documentos juntados aos andamentos, como a aba Andamentos os lista (a lista em cache é a mesma da tela).
+     *
+     * @param  list<string>  $ids
+     * @return array<string, mixed>
+     */
+    private function courtDocuments(string $matterId, array $ids): array
+    {
+        $m = $this->visibleMatter($matterId);
+        if (is_array($m)) {
+            return $m;
+        }
+        $rows = self::courtMovements($m->id, $ids, self::COURT_LIST_LIMIT);
+        if ($rows->isEmpty()) {
+            return ['total' => 0, 'itens' => [], 'observacao' => 'Nenhum destes andamentos tem documento que o Orvya consiga abrir no tribunal: hoje isso vale para os andamentos do TJPR (Projudi e eproc). Os arquivos guardados no Orvya estão em buscar_documentos.'];
+        }
+        if ($this->courtBusy()) {
+            return ['erro' => 'O tribunal está demorando e o tempo desta resposta para ele acabou. Siga com o que já foi lido e diga o que ficou sem ler.'];
+        }
+        $listed = $this->inCourt(fn () => $this->court->listMany($m->id, $rows->pluck('id')->all(), self::COURT_LIST_TIMEOUT));
+        $byMovement = array_column($listed['items'], 'items', 'movementId');
+        $items = [];
+        $failed = [];
+        $total = 0;
+        foreach ($rows as $mv) {
+            $docs = $byMovement[$mv->id] ?? null;
+            if ($docs === null) {
+                $failed[] = self::courtMovement($mv);
+            } elseif ($docs !== []) {
+                $total += count($docs);
+                $items[] = self::courtMovement($mv) + ['documentos' => array_map(static fn (array $d) => array_filter(['documentoId' => $d['id'], 'nome' => $d['name'], 'tipo' => $d['type']]), $docs)];
+            }
+        }
+        $out = ['total' => $total, 'itens' => $items];
+        if ($failed !== []) {
+            $out['semResposta'] = $failed;
+            $out['observacao'] = 'O tribunal não respondeu sobre os andamentos em semResposta: eles podem ter documentos. Diga isso se fizer falta; não afirme que não há.';
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, mixed> */
+    private function courtDocument(string $matterId, string $movementId, string $documentId): array
+    {
+        $m = $this->visibleMatter($matterId);
+        if (is_array($m)) {
+            return $m;
+        }
+        if ($movementId === '' || $documentId === '') {
+            return ['erro' => 'Informe o andamentoId e o documentoId de listar_documentos_dos_andamentos.'];
+        }
+        if ($this->courtBusy()) {
+            return ['erro' => 'O tribunal está demorando e o tempo desta resposta para ele acabou. Siga com o que já foi lido e diga qual documento ficou sem ler.'];
+        }
+        try {
+            $file = $this->inCourt(fn () => $this->court->file($m->id, $movementId, $documentId, 'assistente', self::COURT_OPEN_TIMEOUT));
+        } catch (AppError $e) {
+            return ['erro' => 'O documento não abriu no tribunal: '.$e->getMessage()];
+        }
+
+        return ['titulo' => $file['name'], 'andamentoId' => $movementId] + $this->bytesContent($file['bytes'], strtolower(trim(explode(';', $file['type'])[0])), $file['name']);
     }
 
     /**
@@ -414,7 +564,7 @@ class OfficeCopilot
      */
     private function calculations(string $term, string $matterId): array
     {
-        $q = DebtCalculation::query()->where($this->matters->visibilityWhere());
+        $q = DebtCalculation::query()->where(static fn ($w) => $w->whereNull('matterId')->orWhereHas('matter', ActivityUtils::visibleMatterWhere(Ctx::member())));
         if ($term !== '') {
             $q->where('description', 'ilike', '%'.self::like($term).'%');
         }
@@ -439,7 +589,7 @@ class OfficeCopilot
     /** @return array<string, mixed> */
     private function calculation(string $id): array
     {
-        $c = DebtCalculation::query()->where('id', $id)->where($this->matters->visibilityWhere())
+        $c = DebtCalculation::query()->where('id', $id)->where(static fn ($w) => $w->whereNull('matterId')->orWhereHas('matter', ActivityUtils::visibleMatterWhere(Ctx::member())))
             ->with(['matter:id,title,cnjNumber', 'contact:id,name'])->first();
         if ($c === null) {
             return ['erro' => 'Cálculo não encontrado ou sem acesso.'];
@@ -672,6 +822,8 @@ class OfficeCopilot
             'responsavel' => $this->people->label($m->responsibleId, $m->responsibleTeamId),
             'observacoes' => Js::truthy($m->notes) ? mb_substr((string) $m->notes, 0, 3000) : null,
             'andamentos' => $movements,
+            // O ato do tribunal costuma estar no arquivo, e não no texto do andamento ("mandado devolvido").
+            ...(($court = self::courtMovements($m->id, [], 10))->isNotEmpty() ? ['andamentosQuePodemTerDocumentosNoTribunal' => $court->map(self::courtMovement(...))->all()] : []),
             'proximasAtividades' => $this->activityItems($next, false),
         ];
     }
@@ -1053,8 +1205,7 @@ class OfficeCopilot
     }
 
     /**
-     * O conteúdo de um arquivo enviado: PDF vai inteiro ao modelo (`__anexo`, lido como documento, inclusive o
-     * digitalizado), Word .docx e texto viram texto aqui. Fora disso, ou acima dos tetos, só os dados do arquivo.
+     * O conteúdo de um arquivo guardado no Orvya ({@see bytesContent()}); o que o Assistente não lê nem é baixado.
      *
      * @return array<string, mixed>
      */
@@ -1064,11 +1215,9 @@ class OfficeCopilot
         $size = (int) $d->sizeBytes;
         $mime = strtolower((string) $d->mimeType);
         $name = strtolower((string) $d->fileName);
-        $isPdf = $mime === 'application/pdf' || str_ends_with($name, '.pdf');
-        $isDocx = $mime === self::DOCX_TYPE || str_ends_with($name, '.docx');
-        $isText = in_array($mime, self::TEXT_TYPES, true) || (bool) preg_match('/\.(txt|md|csv|html?|json|xml|rtf)$/', $name);
-        if (! Js::truthy($d->storageKey) || (! $isPdf && ! $isDocx && ! $isText)) {
-            return $info + ['aviso' => 'O Assistente lê PDF, Word (.docx) e texto. Este tipo de arquivo ele não abre.'];
+        $readable = in_array($mime, ['application/pdf', self::DOCX_TYPE, ...self::IMAGE_TYPES, ...self::TEXT_TYPES], true) || (bool) preg_match('/\.(pdf|docx|txt|md|csv|html?|json|xml|rtf)$/', $name);
+        if (! Js::truthy($d->storageKey) || ! $readable) {
+            return $info + ['aviso' => 'O Assistente lê PDF, Word (.docx), imagem e texto. Este tipo de arquivo ele não abre.'];
         }
         if ($size > self::FILE_MAX_BYTES) {
             return $info + ['aviso' => 'Arquivo acima de 10 MB: o Assistente não o lê inteiro. Peça à pessoa o trecho que interessa.'];
@@ -1078,21 +1227,52 @@ class OfficeCopilot
         } catch (Throwable) {
             return $info + ['aviso' => 'Não foi possível abrir o arquivo agora.'];
         }
-        if (strlen($bytes) > self::FILE_MAX_BYTES) {
-            return $info + ['aviso' => 'Arquivo acima de 10 MB: o Assistente não o lê inteiro. Peça à pessoa o trecho que interessa.'];
+
+        return $this->bytesContent($bytes, $mime, (string) ($d->fileName ?: $d->description), $info);
+    }
+
+    /**
+     * O conteúdo de um arquivo já em memória (do Orvya ou do tribunal): PDF e imagem vão ao modelo como arquivo
+     * (`__anexo`), Word .docx, HTML e texto viram texto. Fora disso, ou acima dos tetos, só os dados, com o aviso.
+     *
+     * @param  array<string, mixed>  $info
+     * @return array<string, mixed>
+     */
+    private function bytesContent(string $bytes, string $mime, string $name, array $info = []): array
+    {
+        $info = $info !== [] ? $info : ['arquivo' => $name, 'tipoDoArquivo' => $mime];
+        $lower = strtolower($name);
+        $isImage = in_array($mime, self::IMAGE_TYPES, true);
+        if (strlen($bytes) > ($isImage ? self::IMAGE_MAX_BYTES : self::FILE_MAX_BYTES)) {
+            return $info + ['aviso' => 'Arquivo acima de '.($isImage ? 5 : 10).' MB: o Assistente não o lê inteiro. Peça à pessoa o trecho que interessa.'];
+        }
+        $isPdf = str_starts_with($bytes, '%PDF');
+        if (! $isPdf && ($mime === 'application/pdf' || str_ends_with($lower, '.pdf'))) {
+            return $info + ['aviso' => 'O arquivo não é um PDF válido.'];
         }
         if ($isPdf) {
-            if (! str_starts_with($bytes, '%PDF')) {
-                return $info + ['aviso' => 'O arquivo não é um PDF válido.'];
-            }
             $pages = (int) preg_match_all('#/Type\s*/Page(?![a-zA-Z])#', $bytes);
             if ($pages > self::PDF_MAX_PAGES) {
                 return $info + ['paginas' => $pages, 'aviso' => 'PDF com mais de 100 páginas: o Assistente não o lê inteiro. Peça à pessoa as páginas que interessam.'];
             }
-
-            return $info + ['conteudo' => 'O PDF segue anexo a este resultado.', '__anexo' => ['name' => (string) ($d->fileName ?: $d->description), 'mime' => 'application/pdf', 'data' => base64_encode($bytes)]];
         }
-        $text = $isDocx ? self::docxText($bytes) : self::plainText($bytes, $mime === 'text/html' || (bool) preg_match('/\.html?$/', $name));
+        if ($isPdf || $isImage) {
+            if ($this->answerBytes + strlen($bytes) > self::ANSWER_MAX_BYTES) {
+                return $info + ['aviso' => 'Os arquivos lidos nesta resposta já somam o máximo. Responda com o que leu, diga que este ficou de fora e ofereça lê-lo na próxima mensagem.'];
+            }
+            $this->answerBytes += strlen($bytes);
+
+            return $info + [
+                'conteudo' => $isPdf ? 'O PDF segue anexo a este resultado.' : 'A imagem segue anexa a este resultado.',
+                '__anexo' => ['name' => $name, 'mime' => $isPdf ? 'application/pdf' : $mime, 'data' => base64_encode($bytes)],
+            ];
+        }
+        $isDocx = $mime === self::DOCX_TYPE || str_ends_with($lower, '.docx');
+        $isHtml = str_contains($mime, 'html') || (bool) preg_match('/\.html?$/', $lower);
+        if (! $isDocx && ! $isHtml && ! in_array($mime, self::TEXT_TYPES, true) && ! preg_match('/\.(txt|md|csv|json|xml|rtf)$/', $lower)) {
+            return $info + ['aviso' => 'O Assistente lê PDF, Word (.docx), imagem e texto. Este tipo de arquivo ele não abre.'];
+        }
+        $text = $isDocx ? self::docxText($bytes) : self::plainText($bytes, $isHtml);
         if ($text === null || trim($text) === '') {
             return $info + ['aviso' => 'Não foi encontrado texto neste arquivo.'];
         }

@@ -133,9 +133,10 @@ final class CourtDocuments
      * por andamento. Andamento que falhou ou não foi achado fica de fora da resposta e não entra no cache.
      *
      * @param  list<string>  $movementIds
+     * @param  int  $timeout  espera máxima por processo no tribunal, em segundos
      * @return array{items: list<array{movementId: string, items: list<array{id: string, name: string, type: ?string}>}>}
      */
-    public function listMany(string $matterId, array $movementIds): array
+    public function listMany(string $matterId, array $movementIds, int $timeout = 150): array
     {
         $matter = $this->matters->getVisible($matterId);
         $movements = Movement::query()->where('matterId', $matterId)->whereIn('id', array_slice(array_values(array_unique($movementIds)), 0, 100))->get();
@@ -159,7 +160,7 @@ final class CourtDocuments
         }
         foreach ($groups as $group) {
             try {
-                $response = $this->engine->json('/v1/court/documents/list-many', ['batch' => $group['ref'] + ['sequences' => array_keys($group['sequences'])]], 150);
+                $response = $this->engine->json('/v1/court/documents/list-many', ['batch' => $group['ref'] + ['sequences' => array_keys($group['sequences'])]], $timeout);
             } catch (\Throwable $e) {
                 // O tribunal fora do ar ou a conta desligada não quebram a aba: os andamentos ficam sem a lista.
                 report($e);
@@ -181,18 +182,31 @@ final class CourtDocuments
         return ['items' => $result];
     }
 
-    public function open(string $matterId, string $movementId, string $documentId): Response
+    /**
+     * O arquivo de um documento, lido agora no tribunal, com a abertura na auditoria. `$via` diz quem abriu quando não
+     * foi a tela (o Assistente, a pedido da pessoa).
+     *
+     * @return array{bytes: string, type: string, name: string}
+     */
+    public function file(string $matterId, string $movementId, string $documentId, ?string $via = null, int $timeout = 120): array
     {
         [$movement, $ref] = $this->resolve($matterId, $movementId);
-        $response = $this->engine->response('/v1/court/documents/open', ['ref' => $ref, 'id' => $documentId], 120);
+        $response = $this->engine->response('/v1/court/documents/open', ['ref' => $ref, 'id' => $documentId], $timeout);
         $name = rawurldecode((string) $response->header('X-Document-Name')) ?: 'documento';
         $type = (string) ($response->header('Content-Type') ?: 'application/octet-stream');
         app(AuditService::class)->log([
             'action' => 'movement.court_document.open',
             'entity' => 'Movement',
             'entityId' => $movement->id,
-            'after' => ['matterId' => $matterId, 'system' => $ref['system'], 'grade' => $ref['grade'], 'sequence' => $ref['sequence'], 'document' => $name],
+            'after' => ['matterId' => $matterId, 'system' => $ref['system'], 'grade' => $ref['grade'], 'sequence' => $ref['sequence'], 'document' => $name] + ($via !== null ? ['via' => $via] : []),
         ]);
+
+        return ['bytes' => $response->body(), 'type' => $type, 'name' => $name];
+    }
+
+    public function open(string $matterId, string $movementId, string $documentId): Response
+    {
+        ['bytes' => $bytes, 'type' => $type, 'name' => $name] = $this->file($matterId, $movementId, $documentId);
         $ascii = preg_replace('/[^\x20-\x7E]|["\\\\]/', '_', $name);
 
         $headers = [
@@ -207,6 +221,6 @@ final class CourtDocuments
             $headers['Content-Security-Policy'] = 'sandbox';
         }
 
-        return response($response->body(), 200, $headers);
+        return response($bytes, 200, $headers);
     }
 }

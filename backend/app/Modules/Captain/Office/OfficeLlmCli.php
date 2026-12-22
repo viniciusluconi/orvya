@@ -17,6 +17,10 @@ use Throwable;
  * escritório, como na Messages API. A pesquisa em sites oficiais vira o WebSearch e o WebFetch do CLI, este restrito
  * aos mesmos domínios.
  *
+ * O PDF que uma ferramenta devolve (`__anexo`) é gravado no HOME temporário e o modelo o abre com o Read do CLI: no
+ * resultado do MCP, o CLI só guardaria o arquivo em disco, sem o conteúdo chegar ao modelo (conferido em 22/12/2026, na
+ * 2.1.345). Com `dontAsk` e sem regra de permissão, o Read só alcança essa pasta, apagada no fim.
+ *
  * O CLI não aceita o histórico com respostas do assistente: as mensagens anteriores vão em texto, antes da última.
  * Uma ferramenta que pede confirmação ({@see ToolApprovalRequired}) encerra o processo quando todos os pedidos
  * daquela volta foram vistos, e a resposta volta com `paused`, como no {@see OfficeLlmClient}.
@@ -29,6 +33,9 @@ class OfficeLlmCli implements OfficeLlm
 
     /** Tempo máximo de uma resposta, em segundos. */
     private const TIMEOUT = 280;
+
+    /** Ferramentas que devolvem arquivo para o modelo ler. */
+    private const FILE_TOOLS = ['ver_documento', 'ler_documento_do_andamento'];
 
     /** Tamanho máximo de cada resultado de ferramenta no histórico em texto. */
     private const HISTORY_RESULT_MAX = 20000;
@@ -203,19 +210,30 @@ class OfficeLlmCli implements OfficeLlm
         return [...$blocks, ['type' => 'text', 'text' => $text]];
     }
 
-    /** Resultado de uma ferramenta no formato do MCP (texto, e o arquivo `__anexo` como recurso embutido). */
-    private static function mcpResult(mixed $result, bool $isError = false): array
+    /**
+     * Resultado de uma ferramenta no formato do MCP: o texto e, com `__anexo`, a imagem junto ou o PDF gravado em `$home`,
+     * com o caminho para o modelo abrir com o Read.
+     */
+    private static function mcpResult(mixed $result, bool $isError = false, string $home = ''): array
     {
         $file = is_array($result) && is_array($result['__anexo'] ?? null) ? $result['__anexo'] : null;
+        $image = null;
         if ($file !== null) {
             unset($result['__anexo']);
+            $mime = (string) $file['mime'];
+            if (str_starts_with($mime, 'image/')) {
+                $image = ['type' => 'image', 'data' => (string) $file['data'], 'mimeType' => $mime];
+            } else {
+                $path = $home.'/documento-'.bin2hex(random_bytes(4)).'.pdf';
+                $saved = $home !== '' && file_put_contents($path, (string) base64_decode((string) $file['data'], true)) !== false;
+                $result['conteudo'] = $saved
+                    ? 'O PDF está em '.$path.': abra agora com a ferramenta Read (acima de 10 páginas, em partes de até 20, com pages). Não mostre esse caminho à pessoa.'
+                    : 'Não foi possível abrir o PDF agora.';
+            }
         }
         $content = [['type' => 'text', 'text' => is_string($result) ? $result : (string) json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]];
-        if ($file !== null) {
-            $mime = (string) $file['mime'];
-            $content[] = str_starts_with($mime, 'image/')
-                ? ['type' => 'image', 'data' => (string) $file['data'], 'mimeType' => $mime]
-                : ['type' => 'resource', 'resource' => ['uri' => 'file:///'.rawurlencode(mb_substr((string) $file['name'], 0, 200)), 'mimeType' => $mime, 'blob' => (string) $file['data']]];
+        if ($image !== null) {
+            $content[] = $image;
         }
 
         return ['content' => $content, 'isError' => $isError];
@@ -251,6 +269,9 @@ class OfficeLlmCli implements OfficeLlm
             $schema = $t['schema'] ?? [];
             $own[$t['name']] = ['name' => $t['name'], 'description' => $t['description'], 'inputSchema' => $schema !== [] ? $schema : ['type' => 'object', 'properties' => new \stdClass]];
             $allowed[] = self::PREFIX.$t['name'];
+        }
+        if (array_intersect(self::FILE_TOOLS, array_keys($own)) !== []) {
+            $builtin[] = 'Read';
         }
 
         $home = self::tempHome();
@@ -358,6 +379,7 @@ class OfficeLlmCli implements OfficeLlm
                                 : $onEvent('tool', ['name' => match ($name) {
                                     'WebSearch', 'web_search' => 'web_search',
                                     'WebFetch', 'web_fetch' => 'web_fetch',
+                                    'Read' => 'ler_arquivo',
                                     default => $name,
                                 }, 'server' => true]);
                             if ($signal === false) {
@@ -416,7 +438,7 @@ class OfficeLlmCli implements OfficeLlm
                             } else {
                                 try {
                                     $value = $execute($name, $input);
-                                    $answer = self::mcpResult($value);
+                                    $answer = self::mcpResult($value, false, $home);
                                     $results[] = ['type' => 'tool_result', 'tool_use_id' => $callId, 'content' => is_string($value) ? $value : (string) json_encode(is_array($value) ? array_diff_key($value, ['__anexo' => 1]) : $value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)];
                                 } catch (ToolApprovalRequired $needs) {
                                     $pending[] = ['id' => $callId, 'name' => $name, 'input' => $input, 'summary' => $needs->summary, 'detail' => $needs->detail];

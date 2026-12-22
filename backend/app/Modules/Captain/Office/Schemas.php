@@ -66,6 +66,17 @@ final class Schemas
                 'data' => Z::string()->min(1)->max(14_000_000, 'Arquivo grande demais.'),
             ]))->max(OfficeChatAttachments::MAX_FILES, 'Anexe até '.OfficeChatAttachments::MAX_FILES.' arquivos por mensagem.')->optional(),
             'regenerate' => Z::boolean()->optional(),
+            // A página aberta na tela ao enviar: o endereço (sem o domínio) e a cobrança aberta em janela, que não tem
+            // endereço. Vem do navegador: quem confere o registro e o acesso a ele é o OfficePage.
+            'page' => Z::object([
+                'path' => Z::string()->max(500),
+                'full' => Z::boolean()->optional(),
+                'record' => Z::object([
+                    'type' => Z::enum(['charge'], 'Registro inválido.'),
+                    'id' => Z::string()->min(1)->max(80),
+                    'accountId' => Z::string()->max(40)->optional()->nullable(),
+                ])->optional()->nullable(),
+            ])->optional()->nullable(),
             // Análise profunda (o botão ao lado do + ou /analisar): a resposta vai para a rota Forte.
             'deep' => Z::boolean()->optional(),
         ]);
