@@ -164,6 +164,11 @@ export function EfiCertificateCard({ accountId, canEdit }: { accountId: string; 
               vencimento.
             </Banner>
           ) : null}
+          {c.statementWarnings?.map((w) => (
+            <Banner key={w} tone="warning">
+              {w}
+            </Banner>
+          ))}
         </div>
       )}
       {probes && (

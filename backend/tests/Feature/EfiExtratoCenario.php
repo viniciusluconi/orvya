@@ -25,6 +25,9 @@ trait EfiExtratoCenario
     /** @var list<array{path: string, inicio: ?string, fim: ?string}> */
     private array $pixCalls = [];
 
+    /** Roda no meio de cada consulta, para simular concorrência. */
+    private ?\Closure $aoConsultar = null;
+
     private function fakePix(): void
     {
         EfiPixClient::reset();
@@ -40,6 +43,9 @@ trait EfiExtratoCenario
         }
         $q = EfiFake::queryOf($r->url());
         $this->pixCalls[] = ['path' => $path, 'inicio' => $q['inicio'] ?? null, 'fim' => $q['fim'] ?? null];
+        if ($this->aoConsultar !== null) {
+            ($this->aoConsultar)();
+        }
         if ($this->pix['fora']) {
             throw new ConnectionException('cURL error 28: Operation timed out');
         }

@@ -21,6 +21,8 @@ export interface EfiCertificate {
   /** Saldo e extrato disponíveis (certificado enviado ou conta simulada). */
   available: boolean;
   statementSyncedAt: string | null;
+  /** O que falta no extrato hoje, em frases prontas; ausente na API anterior. */
+  statementWarnings?: string[];
   probes?: CertificateProbe[];
 }
 

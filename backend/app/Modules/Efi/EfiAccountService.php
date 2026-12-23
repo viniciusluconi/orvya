@@ -3,6 +3,7 @@
 namespace App\Modules\Efi;
 
 use App\Core\Context\Ctx;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
@@ -36,6 +37,12 @@ class EfiAccountService
      * API Pix filtra pela data do Pix, e a devolução pode vir até 90 dias depois dele.
      */
     private const HISTORY_DAYS = 91;
+
+    /** A rotina roda a cada 30 min: acima disto, o extrato está parado e a pessoa precisa saber. */
+    private const STALE_MS = 2 * 3600000;
+
+    /** Consultas que formam o extrato, na ordem em que são lidas, e o nome de cada uma nos avisos. */
+    private const STATEMENT_SCOPES = ['pix.read' => 'Pix recebidos', 'gn.pix.send.read' => 'Pix enviados'];
 
     /** Intervalo de cada consulta à API Pix (a confirmar em homologação o máximo aceito pela Efí). */
     private const WINDOW_DAYS = 5;
@@ -199,6 +206,7 @@ class EfiAccountService
             'expired' => $expiresAt !== null && (int) $expiresAt->valueOf() < Js::now(),
             'available' => $this->available($a),
             'statementSyncedAt' => self::iso($a->statementSyncedAt),
+            'statementWarnings' => $this->available($a) ? $this->statementWarnings($a, self::todaySP()) : [],
         ];
     }
 
@@ -250,9 +258,16 @@ class EfiAccountService
     public function testCertificate(string $accountId): array
     {
         $a = $this->account($accountId);
-        $gw = $this->gatewayFor($a);
+        $probes = $this->gatewayFor($a)->probe();
+        // Permissão ativada na Efí depois da recusa: busca já o que ficou de fora do extrato.
+        $refused = $this->refusedScopes($a->id);
+        $still = array_values(array_intersect($refused, array_column(array_filter($probes, static fn ($p) => ! $p['ok']), 'scope')));
+        if ($still !== $refused) {
+            $this->rememberRefused($a->id, $still);
+            $this->enqueueSync(['id' => $a->id, 'tenantId' => $a->tenantId]);
+        }
 
-        return $this->certificateView($a) + ['probes' => $gw->probe()];
+        return $this->certificateView($a) + ['probes' => $probes];
     }
 
     public function removeCertificate(string $accountId): void
@@ -332,6 +347,57 @@ class EfiAccountService
         return "efi:statement:lock:$accountId";
     }
 
+    private function refusedKey(string $accountId): string
+    {
+        return "efi:statement:refused:$accountId";
+    }
+
+    /** @param list<string> $scopes consultas que a Efí recusou na última sincronização */
+    private function rememberRefused(string $accountId, array $scopes): void
+    {
+        if ($scopes === []) {
+            Redis::connection()->del($this->refusedKey($accountId));
+        } else {
+            Redis::connection()->set($this->refusedKey($accountId), json_encode($scopes), 'EX', 7 * 86400);
+        }
+    }
+
+    /** @return list<string> */
+    private function refusedScopes(string $accountId): array
+    {
+        $raw = Redis::connection()->get($this->refusedKey($accountId));
+        $scopes = is_string($raw) ? json_decode($raw, true) : null;
+
+        return is_array($scopes) ? array_values(array_intersect(array_keys(self::STATEMENT_SCOPES), $scopes)) : [];
+    }
+
+    /**
+     * O que pode faltar no extrato que termina em `$to`, em frases prontas para a tela e a planilha.
+     *
+     * @return list<string>
+     */
+    private function statementWarnings(FinancialAccount $a, string $to): array
+    {
+        if ($a->chargeEnvironment === 'SIMULATED') {
+            return [];
+        }
+        $out = [];
+        $synced = $a->statementSyncedAt;
+        $refused = $this->refusedScopes($a->id);
+        if ($synced === null && $refused === []) {
+            $out[] = 'O Pix desta conta ainda não foi sincronizado: por enquanto aparecem só os boletos e links pagos.';
+        } elseif ($synced !== null && strcmp($to, self::daySP($synced)) >= 0 && Js::now() - (int) $synced->valueOf() > self::STALE_MS) {
+            $at = $synced->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y \à\s H:i');
+            $out[] = "O Pix desta conta foi sincronizado pela última vez em $at. O que aconteceu depois não aparece.";
+        }
+        if ($refused !== []) {
+            $names = implode(' e ', array_map(static fn (string $s) => self::STATEMENT_SCOPES[$s], $refused));
+            $out[] = "A Efí recusou a consulta de $names, que não aparecem no extrato. Ative a permissão na Efí (API › Aplicações) e clique em Testar no certificado da conta.";
+        }
+
+        return $out;
+    }
+
     /**
      * Pix recebidos e enviados desde a última sincronização (−1 dia), em janelas de 5 dias. A primeira do dia e a pedida
      * pela pessoa (`$history`) releem o histórico, para trazer devoluções e mudanças de situação de Pix antigos.
@@ -362,13 +428,29 @@ class EfiAccountService
             }
             $lines = 0;
             $written = 0;
+            $refused = [];
             for ($from = (int) Carbon::parse("{$startDay}T00:00:00".self::SP_OFFSET)->valueOf(); $from < $nowMs; $from += self::WINDOW_DAYS * self::DAY_MS) {
                 $to = min($from + self::WINDOW_DAYS * self::DAY_MS - 1000, $nowMs);
                 $inicio = Carbon::createFromTimestampMsUTC($from);
                 $fim = Carbon::createFromTimestampMsUTC($to);
-                $batch = array_merge($gw->received($inicio, $fim), $gw->sent($inicio, $fim));
-                $lines += count($batch);
-                $written += $this->upsertLines($a, $batch);
+                foreach (array_keys(array_diff_key(self::STATEMENT_SCOPES, $refused)) as $scope) {
+                    try {
+                        $batch = $scope === 'pix.read' ? $gw->received($inicio, $fim) : $gw->sent($inicio, $fim);
+                    } catch (AppError $e) {
+                        if ($e->errorCode !== 'EFI_PIX_SCOPE') {
+                            throw $e;
+                        }
+                        $refused[$scope] = $e;
+
+                        continue;
+                    }
+                    $lines += count($batch);
+                    $written += $this->upsertLines($a, $batch);
+                }
+            }
+            $this->rememberRefused($a->id, array_keys($refused));
+            if (count($refused) === count(self::STATEMENT_SCOPES)) {
+                throw reset($refused);
             }
             FinancialAccount::admin()->where('id', $a->id)->where('tenantId', $a->tenantId)->update(['statementSyncedAt' => $now]);
             $redis->del($this->balanceKey($a->id));
@@ -559,6 +641,7 @@ class EfiAccountService
             'pageSize' => $pageSize,
             'totals' => ['in' => self::fixed2(self::cents($totalIn)), 'out' => self::fixed2(self::cents($totalOut)), 'net' => self::fixed2(self::cents($totalIn - $totalOut))],
             'syncedAt' => self::iso($a->statementSyncedAt),
+            'warnings' => $this->statementWarnings($a, $to),
         ];
     }
 
@@ -582,7 +665,7 @@ class EfiAccountService
     /** @param array<string, mixed> $q StatementQuery */
     public function exportCsv(string $accountId, array $q): string
     {
-        $items = $this->statement($accountId, array_merge($q, ['page' => 1, 'pageSize' => 1000000]))['items'];
+        ['items' => $items, 'warnings' => $warnings] = $this->statement($accountId, array_merge($q, ['page' => 1, 'pageSize' => 1000000]));
         $esc = static function (mixed $v): string {
             $s = $v === null ? '' : (string) $v;
             $safe = preg_match('/^[=+\-@\t\r]/', $s) === 1 ? "'$s" : $s;
@@ -591,7 +674,7 @@ class EfiAccountService
         };
         $br = static fn (string $iso) => substr($iso, 8, 2).'/'.substr($iso, 5, 2).'/'.substr($iso, 0, 4);
         $header = ['Data', 'Hora', 'Tipo', 'Situação', 'Contraparte', 'Documento', 'Instituição', 'Descrição', 'Entrada', 'Saída', 'Identificador'];
-        $lines = [];
+        $lines = array_map(static fn (string $w) => implode(';', array_map($esc, ['', '', 'Aviso', '', '', '', '', $w, '', '', ''])), $warnings);
         foreach ($items as $r) {
             $time = $r['dateOnly'] ? '' : substr(Js::isoFromMs((int) Carbon::parse($r['occurredAt'])->valueOf() - 3 * 3600000), 11, 5);
             $value = str_replace('.', ',', $r['amount']);
