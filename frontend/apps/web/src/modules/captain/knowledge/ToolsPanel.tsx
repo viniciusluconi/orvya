@@ -37,12 +37,16 @@ const AUTH = [
   { value: 'header', label: 'Cabeçalho próprio' },
 ];
 
-const SERVER_STATUS: Record<string, { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }> = {
+const SERVER_STATUS: Record<McpServer['status'], { label: string; tone: 'success' | 'warning' | 'danger' }> = {
   ACTIVE: { label: 'Conectado', tone: 'success' },
-  PENDING: { label: 'Nunca conectou', tone: 'neutral' },
-  ERROR: { label: 'Com erro', tone: 'danger' },
-  NEEDS_AUTH: { label: 'Credencial recusada', tone: 'warning' },
+  FAILED: { label: 'Não conectou', tone: 'danger' },
+  NEEDS_CREDENTIALS: { label: 'Credencial recusada', tone: 'warning' },
 };
+
+/** A API responde com a situação da conexão: a que falhou grava o servidor, mas não o deixa conectado. */
+const ifConnected = (ok: string, failed: string) => (srv: McpServer) =>
+  srv.status === 'ACTIVE' ? ok : { warning: `${failed} ${srv.lastError ?? ''}`.trim() };
+const reread = (ok: string) => ifConnected(ok, 'A lista não foi relida.');
 
 interface ToolDraft {
   id: string | null;
@@ -168,7 +172,10 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
         server.id
           ? knowledgeApi.updateMcpServer(server.id, body)
           : knowledgeApi.createMcpServer(assistantId, body),
-      server.id ? 'Servidor salvo.' : 'Servidor conectado. Confira as ferramentas que ele oferece.',
+      ifConnected(
+        server.id ? 'Servidor salvo.' : 'Servidor conectado. Confira as ferramentas que ele oferece.',
+        'O servidor foi salvo, mas a conexão falhou.',
+      ),
       serverKeys,
     );
     if (ok) setServer(null);
@@ -299,7 +306,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
                     onClick: () =>
                       void save(
                         () => knowledgeApi.refreshMcpServer(srv.id),
-                        'Lista de ferramentas atualizada.',
+                        reread('Lista de ferramentas atualizada.'),
                         [...serverKeys, mcpToolsKey(srv.id)],
                       ),
                   },
@@ -326,9 +333,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
                 }
                 meta={
                   <>
-                    <Badge tone={SERVER_STATUS[srv.status]?.tone ?? 'neutral'}>
-                      {SERVER_STATUS[srv.status]?.label ?? srv.status}
-                    </Badge>
+                    <Badge tone={SERVER_STATUS[srv.status].tone}>{SERVER_STATUS[srv.status].label}</Badge>
                     <CardMeta icon="link" title={srv.url}>
                       {srv.url}
                     </CardMeta>
@@ -638,7 +643,9 @@ function ServerToolsModal({ server, onClose }: { server: McpServer; onClose: () 
         <Button
           variant="outline"
           loading={saving}
-          onClick={() => void save(() => knowledgeApi.refreshMcpServer(server.id), 'Lista atualizada.', keys)}
+          onClick={() =>
+            void save(() => knowledgeApi.refreshMcpServer(server.id), reread('Lista atualizada.'), keys)
+          }
         >
           Reler do servidor
         </Button>

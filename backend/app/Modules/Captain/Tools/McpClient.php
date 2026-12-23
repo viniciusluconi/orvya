@@ -6,6 +6,7 @@ use App\Core\Support\Crypto;
 use App\Models\CaptainMcpServer;
 use App\Modules\Captain\Knowledge\DocumentSource;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -114,7 +115,7 @@ class McpClient
         ], $session);
         $body = $response['body'];
         if (is_array($body['error'] ?? null)) {
-            throw new McpException((string) ($body['error']['message'] ?? 'O servidor MCP respondeu com erro.'));
+            throw new McpException((string) ($body['error']['message'] ?? 'O servidor respondeu com erro.'));
         }
 
         return is_array($body['result'] ?? null) ? $body['result'] : [];
@@ -147,7 +148,8 @@ class McpClient
                 ->withBody((string) json_encode($payload, JSON_UNESCAPED_UNICODE), 'application/json')
                 ->post($server->url);
         } catch (Throwable $e) {
-            throw new McpException('Não foi possível falar com o servidor: '.$e->getMessage());
+            Log::warning('Assistente: o servidor de ferramentas não respondeu', ['servidor' => $server->id, 'mensagem' => $e->getMessage()]);
+            throw new McpException('Não foi possível falar com o servidor. Confira o endereço e se ele está no ar.');
         }
         if ($r->status() === 401 || $r->status() === 403) {
             throw new McpException('O servidor recusou as credenciais.', credentials: true);

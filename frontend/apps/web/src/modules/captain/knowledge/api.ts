@@ -91,7 +91,7 @@ export interface McpServer {
   authType: string;
   authHeader: string | null;
   hasToken: boolean;
-  status: string;
+  status: 'ACTIVE' | 'FAILED' | 'NEEDS_CREDENTIALS';
   lastError: string | null;
   lastCheckedAt: string | null;
   enabled: boolean;
