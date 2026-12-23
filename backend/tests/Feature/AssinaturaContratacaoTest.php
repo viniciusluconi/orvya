@@ -146,4 +146,21 @@ class AssinaturaContratacaoTest extends TestCase
         $this->assertSame(2 * $n, $avisos()->count());
         $this->assertSame($n, $avisos()->where('status', 'QUEUED')->count());
     }
+
+    /** O Super Admin cria o escritório já aguardando pagamento, sem contrato anterior: a fatura em aberto é da contratação. */
+    public function test_desistir_de_contratacao_criada_pelo_super_admin_em_outro_ambiente_encerra_a_fatura(): void
+    {
+        foreach (['desistir', 'cancelar'] as $como) {
+            $t = $this->trial();
+            $this->sub($t)->update(['status' => 'PENDING_PAYMENT', 'planId' => Plan::admin()->where('code', 'PROFISSIONAL')->value('id'), 'contractedPrice' => '219.00']);
+            $inv = PlatformInvoice::admin()->findOrFail($t['client']->post('/subscription/checkout', $this->corpo())->assertOk()->json('invoice.id'));
+            $avulsa = $this->avulsa($t, $this->createSuperAdmin()['client']);
+            $this->sub($t)->update(['asaasSubscriptionId' => 'sub_real'.self::uid()]);
+            $inv->update(['asaasPaymentId' => 'pay_real'.self::uid()]);
+
+            $r = $como === 'desistir' ? $t['client']->del('/subscription/checkout') : $t['client']->post('/subscription/cancel', ['reason' => 'x']);
+            $r->assertOk();
+            $this->assertSame(['CANCELED', 'PENDING'], [$inv->fresh()->status, $avulsa->fresh()->status], $como);
+        }
+    }
 }

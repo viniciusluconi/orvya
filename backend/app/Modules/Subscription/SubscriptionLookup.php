@@ -56,7 +56,8 @@ class SubscriptionLookup
 
     /**
      * Faturas em aberto da contratação aguardando pagamento. Dívida do contrato anterior, avulsa e ajuste têm outra
-     * origem e não acabam com ela.
+     * origem e não acabam com ela. Sem o registro do início, o escritório nasceu aguardando pagamento (criado pelo Super
+     * Admin): não há contrato anterior, e toda mensalidade em aberto é desta contratação.
      *
      * @param  list<string>  $remoteIds  cobranças da recorrência atual no provedor
      * @return Builder<PlatformInvoice>
@@ -66,7 +67,7 @@ class SubscriptionLookup
         $start = $this->checkoutStart($s);
 
         return PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('kind', 'SUBSCRIPTION')->whereIn('status', BillingUtil::OPEN_STATUSES)
-            ->where(static fn ($w) => $w->whereIn('asaasPaymentId', $remoteIds)->when($start, static fn ($x) => $x->orWhere('createdAt', '>=', $start->createdAt)));
+            ->when($start, static fn ($q) => $q->where(static fn ($w) => $w->whereIn('asaasPaymentId', $remoteIds)->orWhere('createdAt', '>=', $start->createdAt)));
     }
 
     /**
