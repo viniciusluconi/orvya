@@ -27,6 +27,7 @@ use App\Models\WebhookEvent;
 use App\Modules\Odsign\OdsignEnvelopesService;
 use App\Modules\Odsign\OdsignWebhooksService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Tests\ApiClient;
@@ -604,5 +605,46 @@ class Lote04D1EnvelopesTest extends TestCase
         $o['client']->get('/odsign/envelopes?period=all')->assertOk()->assertJsonPath('items.0.signedDocumentId', null);
         $o['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('signedDocumentId', null)->assertJsonPath('signedDocument', null);
         $this->assertSame($docId, self::envelope($id)->signedDocumentId);
+    }
+
+    public function test_evento_no_instante_da_criacao_nao_apaga_os_vinculos(): void
+    {
+        $o = $this->connected();
+        $matter = $this->matter($o);
+        $contact = $this->contact($o);
+        $tenantId = $o['tenant']->id;
+        // A fila grava o envelope do evento "enviado" entre a procura e a gravação da criação.
+        $raced = false;
+        DB::listen(function ($query) use (&$raced, $tenantId) {
+            if ($raced || ! str_starts_with($query->sql, 'select') || ! str_contains($query->sql, 'from "OdsignEnvelope"') || ! str_contains($query->sql, '"odsignId" = ?')) {
+                return;
+            }
+            $raced = true;
+            $odsignId = array_key_last($this->fake->envelopes);
+            OdsignEnvelope::admin()->create(['tenantId' => $tenantId, 'odsignId' => $odsignId, 'subject' => 'Do evento', 'status' => 'sent', 'origin' => 'ODSIGN', 'recipientsText' => '', 'recipients' => []]);
+        });
+        $id = $this->create($o['client'], ['matterId' => $matter->id, 'contactId' => $contact->id])->assertCreated()->json('id');
+        $this->assertTrue($raced);
+        $e = self::envelope($id);
+        $this->assertSame(['ORVYA', $matter->id, $contact->id, $o['user']->id], [$e->origin, $e->matterId, $e->contactId, $e->createdById]);
+    }
+
+    public function test_evento_que_perde_a_corrida_mantem_o_contato_de_cada_destinatario(): void
+    {
+        $o = $this->connected();
+        $contact = $this->contact($o);
+        $env = $this->fake->seed();
+        $recipient = $env['recipients'][0];
+        $raced = false;
+        DB::listen(function ($query) use (&$raced, $o, $env, $recipient, $contact) {
+            if ($raced || ! str_starts_with($query->sql, 'select') || ! str_contains($query->sql, 'from "OdsignEnvelope"') || ! str_contains($query->sql, '"odsignId" = ?')) {
+                return;
+            }
+            $raced = true;
+            OdsignEnvelope::admin()->create(['tenantId' => $o['tenant']->id, 'odsignId' => $env['id'], 'subject' => 'Da criação', 'status' => 'sent', 'origin' => 'ORVYA', 'recipientsText' => '', 'recipients' => [['id' => $recipient['id'], 'name' => 'Maria Souza', 'contactId' => $contact->id]]]);
+        });
+        Ctx::runAsTenant($o['tenant']->id, static fn () => app(OdsignEnvelopesService::class)->upsertDetail($env));
+        $this->assertTrue($raced);
+        $this->assertSame($contact->id, OdsignEnvelope::admin()->where('odsignId', $env['id'])->firstOrFail()->recipients[0]['contactId']);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Modules\Odsign;
 
 use App\Core\Context\Ctx;
 use App\Core\Context\MemberCtx;
+use App\Core\Database\Cuid;
 use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
@@ -249,14 +250,18 @@ class OdsignEnvelopesService
             return $existing;
         }
 
-        return OdsignEnvelope::upsertOne(
+        $id = Cuid::generate();
+        $envelope = OdsignEnvelope::upsertOne(
             ['tenantId' => Ctx::tenantId(), 'odsignId' => $odsignId],
             $columns + [
+                'id' => $id,
                 'origin' => $links['origin'] ?? 'ODSIGN', 'createdById' => $links['createdById'] ?? null, 'contactId' => $links['contactId'] ?? null,
                 'matterId' => $links['matterId'] ?? null, 'autoArchive' => $links['autoArchive'] ?? null,
             ],
-            $columns,
         );
+
+        // A criação e o evento do ODSign chegam juntos: quem perde a corrida atualiza a linha do outro, com os vínculos.
+        return $envelope->id === $id ? $envelope : $this->upsertDetail($detail, $links);
     }
 
     /**
