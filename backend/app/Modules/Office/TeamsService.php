@@ -12,6 +12,7 @@ use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Team;
 use App\Models\TeamMember;
+use App\Models\Tenant;
 use App\Models\User;
 use Closure;
 use Collator;
@@ -150,14 +151,17 @@ class TeamsService
             $matters = Matter::query()->where('tenantId', $tenantId)->where(static fn ($q) => $q->where('teamId', $id)->orWhere('responsibleTeamId', $id))
                 ->orderBy('id')->lockForUpdate()->get(['id', 'teamId', 'responsibleId', 'responsibleTeamId', 'createdById']);
             Matter::query()->where('tenantId', $tenantId)->where('teamId', $id)->update(['teamId' => null]);
-            // Processos encerrados e os da lixeira passam para quem os criou.
-            Db::app()->update('UPDATE "Matter" SET "responsibleId" = "createdById", "responsibleTeamId" = NULL WHERE "tenantId" = ? AND "responsibleTeamId" = ?', [$tenantId, $id]);
-            // Concluídas, canceladas e as da lixeira passam para quem as criou.
-            Db::app()->update('UPDATE "Activity" SET "responsibleId" = "createdById", "responsibleTeamId" = NULL WHERE "tenantId" = ? AND "responsibleTeamId" = ?', [$tenantId, $id]);
-            $this->audit->logMany($matters->map(static function (Matter $m) use ($id) {
+            // O que terminou ou está na lixeira passa para quem criou. O responsável precisa ter vínculo (desativado conta): sem
+            // ele, fica quem está excluindo a equipe.
+            $linked = Membership::query()->where('tenantId', $tenantId)->where('isCustomerPortal', false)->pluck('userId')->flip();
+            $heir = isset($linked[(string) Ctx::userId()]) ? Ctx::userId() : Tenant::query()->where('id', $tenantId)->value('ownerUserId');
+            foreach (['Matter', 'Activity'] as $table) {
+                Db::app()->update('UPDATE "'.$table.'" t SET "responsibleTeamId" = NULL, "responsibleId" = CASE WHEN EXISTS (SELECT 1 FROM "Membership" m WHERE m."tenantId" = t."tenantId" AND m."userId" = t."createdById" AND NOT m."isCustomerPortal") THEN t."createdById" ELSE ?::text END WHERE t."tenantId" = ? AND t."responsibleTeamId" = ?', [$heir, $tenantId, $id]);
+            }
+            $this->audit->logMany($matters->map(static function (Matter $m) use ($id, $linked, $heir) {
                 $old = ($m->teamId === $id ? ['teamId' => $id] : []) + ($m->responsibleTeamId === $id ? ['responsibleId' => $m->responsibleId, 'responsibleTeamId' => $id] : []);
 
-                return ['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $m->id, 'before' => $old, 'after' => array_intersect_key(['teamId' => null, 'responsibleId' => $m->createdById, 'responsibleTeamId' => null], $old)];
+                return ['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $m->id, 'before' => $old, 'after' => array_intersect_key(['teamId' => null, 'responsibleId' => isset($linked[$m->createdById]) ? $m->createdById : $heir, 'responsibleTeamId' => null], $old)];
             })->values()->all(), 'pgsql');
             Team::query()->where('id', $id)->delete();
             $this->audit->log(['action' => 'team.delete', 'entity' => 'Team', 'entityId' => $id, 'before' => $before], 'pgsql');
