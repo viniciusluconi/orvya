@@ -9,6 +9,7 @@ import SignInScreen from '@/app/entrar';
 import * as AppStack from '@/app/(app)/_layout';
 import * as AppTabs from '@/app/(app)/(abas)/_layout';
 import { TabHeader } from '@/components/Screen';
+import { useHiddenTabBar } from '@/components/TabBar';
 import { AssistantTab } from '@/features/assistente/AssistantScreen';
 import { api } from '@/lib/api';
 import { secureStore } from '@/lib/secure-store';
@@ -20,6 +21,13 @@ jest.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () 
 jest.mock('@/features/notificacoes/AppBackground', () => ({ AppBackground: () => null }));
 
 const Blank = () => null;
+
+/** Aba que troca a barra de abas pela própria enquanto a pessoa escolhe vários itens. */
+function Publications() {
+  const [selecting, setSelecting] = useState(false);
+  useHiddenTabBar(selecting);
+  return <Text onPress={() => setSelecting(!selecting)}>{selecting ? 'Cancelar' : 'Selecionar'}</Text>;
+}
 
 /** O cabeçalho de verdade, com o botão do menu. */
 const Home = () => <TabHeader title="Boa noite, Carla" />;
@@ -71,7 +79,7 @@ async function openTabs(received: number, me = ME, answers: Record<string, unkno
       '(app)/(abas)/agenda': Agenda,
       '(app)/(abas)/inicio': Home,
       '(app)/(abas)/processos': Blank,
-      '(app)/(abas)/publicacoes': Blank,
+      '(app)/(abas)/publicacoes': Publications,
       '(app)/(abas)/assistente': AssistantTab,
       '(app)/assistente/conversas': Blank,
       '(app)/(cheia)/prazos': Blank,
@@ -94,6 +102,16 @@ test('o app abre no Início, e as abas têm nome e posição em português', asy
   await fireEvent.press(screen.getByLabelText('Agenda, aba 2 de 4'));
   expect(screen).toHavePathname('/agenda');
   expect(server.missing).toEqual([]);
+});
+
+test('a barra de abas dá lugar à barra da seleção e volta depois', async () => {
+  await openTabs(0);
+  await testRouter.push('/publicacoes');
+  expect(await screen.findByLabelText('Início, aba 1 de 4')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Selecionar'));
+  expect(screen.queryByLabelText('Início, aba 1 de 4')).toBeNull();
+  await fireEvent.press(screen.getByText('Cancelar'));
+  expect(screen.getByLabelText('Início, aba 1 de 4')).toBeTruthy();
 });
 
 test('sem publicações no plano, a aba some e nada é pedido ao servidor', async () => {
