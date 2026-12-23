@@ -3,6 +3,7 @@
 namespace App\Modules\Publications;
 
 use App\Core\Context\Ctx;
+use App\Core\Shared\CourtNames;
 use App\Core\Shared\Dates;
 use App\Core\Support\Js;
 use App\Models\Matter;
@@ -31,7 +32,10 @@ final class PublicationRules
     private const CALENDAR_DAYS = 'corridos|continuos|consecutivos|ininterruptos';
 
     /** Indícios de matéria criminal, de outra matéria e da infância e juventude, no texto sem acentos e com espaços simples. */
-    private const CRIMINAL = '/\b(?:varas?|juizados?|juizos?|turmas?|camaras?|secao)(?: [a-z,]+){0,3} crimina(?:l|is)\b|\b(?:vara|juizo|secretaria)(?: [a-z]+){0,3} do crime\b|\b(?:varas?|juizados?)(?: [a-z,]+){0,3} (?:d[eo]s?|em) crimes\b|\b(?:apelac(?:ao|oes)|habeas corpus|revisao|mandado de seguranca|agravo(?: [a-z]+)?|embargos(?: de declaracao)?|cartas? precatorias?|classe|materia) crimina(?:l|is)\b|\brecurso em sentido estrito\b|\bexecucao da pena\b|\b(?:vara|tribunal) do juri\b|\bac(?:ao penal|oes penais)\b|\bexecuc(?:ao|oes) pena(?:l|is)\b|\b(?:processo|persecucao) penal\b|\bcpp\b|\binquerito policial\b|\btermo circunstanciado\b|\bresposta a acusacao\b|\bviolencia domestica\b/';
+    private const CRIMINAL = '/\b(?:varas?|juizados?|juizos?|turmas?|camaras?|secao)(?: [a-z,]+){0,3} crimina(?:l|is)\b|\b(?:vara|juizo|secretaria)(?: [a-z]+){0,3} do crime\b|\b(?:varas?|juizados?)(?: [a-z,]+){0,3} (?:d[eo]s?|em) crimes\b|\b(?:apelac(?:ao|oes)|execuc(?:ao|oes)|habeas corpus|revisao|mandado de seguranca|agravo(?: [a-z]+)?|embargos(?: de declaracao)?|cartas? precatorias?|classe|materia) crimina(?:l|is)\b|\brecurso em sentido estrito\b|\bexecucao da pena\b|\b(?:vara|tribunal) do juri\b|\bac(?:ao penal|oes penais)\b|\bexecuc(?:ao|oes) pena(?:l|is)\b|\b(?:processo|persecucao) penal\b|\bcpp\b|\binquerito policial\b|\btermo circunstanciado\b|\bresposta a acusacao\b|\bviolencia domestica\b/';
+
+    /** Classes criminais que CourtNames não separa, porque não mudam o nome do juízo. */
+    private const CRIMINAL_CLASS = '/\b(?:estabelecimentos? penais|indulto|(?:comutacao|remicao|detracao) d[ae]s? penas?|regressao de regime|saida temporaria|carta testemunhavel|excecao da verdade|bens do acusado|colaboracao premiada|interceptacao telefonica|quebra de sigilo)\b/';
 
     private const NOT_CRIMINAL = '/\bcive(?:l|is)\b|\bprocesso civil\b|\bcpc\b|\bvaras? d[ae]s? familia\b|\bfamilia e sucessoes\b|\b(?:vara|justica|juiz|juiza) do trabalho\b|\btrabalhista\b|\bclt\b|\bfazenda publica\b|\bexecuc(?:ao|oes) fisca(?:l|is)\b|\bprevidenciari[oa]\b/';
 
@@ -79,15 +83,22 @@ final class PublicationRules
     }
 
     /**
-     * Matéria criminal, em que o prazo corre em dias corridos (CPP, art. 798): true quando o juízo ou a classe do processo
-     * dizem, ou quando só há indício dela no texto; null quando os indícios se contradizem (vara cível e criminal, processo cível
-     * que cita uma ação penal), para avisar em vez de adivinhar.
+     * Matéria criminal, em que o prazo corre em dias corridos (CPP, art. 798): decide a classe do processo; sem ela, ou com uma
+     * que serve às duas matérias, o juízo e, por último, o texto. null quando os indícios se contradizem (vara cível e criminal,
+     * processo cível que cita uma ação penal), para avisar em vez de adivinhar.
      */
-    private static function criminal(string $text, string $court): ?bool
+    private static function criminal(string $text, string $court, string $class): ?bool
     {
         $signs = static fn (string $v) => [preg_match(self::CRIMINAL, $v) || preg_match(self::NO_SUSPENSION, $v), (bool) preg_match(self::NOT_CRIMINAL, $v)];
         [$courtCriminal, $courtOther] = $signs($court);
         [$textCriminal, $textOther] = $signs($text);
+        $criminalClass = preg_match(self::CRIMINAL_CLASS, $class) ? true : CourtNames::isCriminalClass($class);
+        if ($criminalClass !== null && $courtCriminal !== $courtOther && $courtCriminal !== $criminalClass) {
+            return null;
+        }
+        if ($criminalClass !== null) {
+            return $criminalClass ? true : ($textCriminal && ! $textOther ? null : false);
+        }
         if ($courtCriminal !== $courtOther) {
             return $courtCriminal ? true : ($textCriminal ? null : false);
         }
@@ -139,10 +150,10 @@ final class PublicationRules
         // Do ano da publicação em diante: 365 dias úteis cabem em menos de dois anos.
         $year = (int) $p->publishedAt->format('Y');
         $calendar = app(HolidaysService::class)->calendar([$year, $year + 1, $year + 2], HolidaysService::placeOf($matter, $p->cnjNumber, $p->courtUnit));
-        $court = implode(' ', array_filter([$p->courtUnit, $matter?->courtDivision, $matter?->courtBranch, $matter?->courtForum, $matter?->actionType], Js::truthy(...)));
+        $court = implode(' ', array_filter([$p->courtUnit, $matter?->courtDivision, $matter?->courtBranch, $matter?->courtForum], Js::truthy(...)));
 
         // Só a captura do DJEN traz a data de disponibilização; a importada é tratada como a data da publicação.
-        return self::suggestFromText($p->content, $p->publishedAt, $calendar['holidays'], null, $p->source !== 'DJEN', $suspension, $court, $calendar['uncertain']);
+        return self::suggestFromText($p->content, $p->publishedAt, $calendar['holidays'], null, $p->source !== 'DJEN', $suspension, $court, $calendar['uncertain'], (string) $matter?->actionType);
     }
 
     /** `str.slice(start, end)` com os índices do JavaScript (unidades UTF-16). */
@@ -234,13 +245,13 @@ final class PublicationRules
      * 1º dia útil depois dela ({@see Dates::deadline}). Com $fromPublication (publicação importada), a data recebida já é
      * tratada como a da publicação, o lado seguro quando não se sabe qual das duas veio. $suspension aplica a suspensão de
      * 20/12 a 20/01 (configurável pelo escritório, porque há ritos com regra própria). Matéria criminal segue o CPP (arts. 798
-     * e 798-A), reconhecida pelo texto e por $court, o juízo e a classe do processo da publicação ({@see criminal}).
+     * e 798-A), reconhecida por $class e $court, a classe e o juízo do processo da publicação, e pelo texto ({@see criminal}).
      *
      * @param  array<string, true>  $holidays
      * @param  array<string, string>  $uncertain  feriados fora da conta ({@see HolidaysService::calendar}): data → nome, data e local
      * @return list<array<string, mixed>>
      */
-    public static function suggestFromText(string $content, Carbon $publishedAt, array $holidays, ?Carbon $today = null, bool $fromPublication = false, bool $suspension = true, string $court = '', array $uncertain = []): array
+    public static function suggestFromText(string $content, Carbon $publishedAt, array $holidays, ?Carbon $today = null, bool $fromPublication = false, bool $suspension = true, string $court = '', array $uncertain = [], string $class = ''): array
     {
         $text = self::stripHtml($content);
         $n = self::norm($text);
@@ -252,8 +263,9 @@ final class PublicationRules
         $todayIso = Dates::toISODate(($today ?? Carbon::now())->copy()->utc()->subHours(3));
         $s = self::JS_SPACE;
         $plain = (string) preg_replace("/[$s]+/u", ' ', $n);
-        $court = (string) preg_replace("/[$s]+/u", ' ', self::norm($court));
-        $criminal = self::criminal($plain, $court);
+        [$court, $class] = array_map(static fn (string $v) => (string) preg_replace("/[$s]+/u", ' ', self::norm($v)), [$court, $class]);
+        $criminal = self::criminal($plain, $court, $class);
+        $court = "$court $class";
         $noSuspension = preg_match(self::NO_SUSPENSION, "$court $plain") === 1;
         $childhood = $criminal === false && preg_match(self::CHILDHOOD, "$court $plain") === 1;
 

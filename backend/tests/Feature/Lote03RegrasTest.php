@@ -193,6 +193,41 @@ class Lote03RegrasTest extends TestCase
         $this->assertStringStartsWith('Publicação menciona', $due('Manifeste-se no prazo de 10 dias.', '5ª Vara Cível de Cascavel/PR')['reason']);
     }
 
+    public function test_classe_do_processo_decide_antes_do_nome_do_juizo_e_do_texto(): void
+    {
+        $found = static fn (string $court, string $class, string $text = 'Apresente alegações finais no prazo de 15 dias.') => self::suggest($text, court: $court, class: $class)[0];
+        foreach (['Procedimento Especial da Lei Antitóxicos', 'Auto de Prisão em Flagrante', 'Crimes de Calúnia, Injúria e Difamação de Competência do Juiz Singular', 'Execução Criminal', 'Pedido de Prisão Preventiva', 'Ação Penal - Procedimento Ordinário', 'Termo Circunstanciado', 'Transferência entre Estabelecimentos Penais', 'Carta Testemunhável'] as $class) {
+            foreach (['Vara Única de Palotina/PR', 'Vara Cível e Criminal de Palotina/PR'] as $court) {
+                $criminal = $found($court, $class);
+                $this->assertSame('2026-11-05', $criminal['dueDate'], "$court $class");
+                $this->assertStringStartsWith('Publicação menciona "prazo de 15 dias", contados em dias corridos, porque há indicação de matéria criminal.', $criminal['reason'], "$court $class");
+            }
+        }
+        // Classe de outra matéria no juízo misto: conta em dias úteis, sem aviso, mesmo com o nome dele no texto.
+        $jec = 'Juizado Especial Cível e Criminal de Palotina/PR';
+        foreach (['Apresente réplica no prazo de 15 dias.', 'Juizado Especial Cível e Criminal de Palotina. Apresente réplica no prazo de 15 dias.'] as $text) {
+            $civil = $found($jec, 'Procedimento do Juizado Especial Cível', $text);
+            $this->assertSame('2026-11-12', $civil['dueDate'], $text);
+            $this->assertStringStartsWith('Publicação menciona', $civil['reason'], $text);
+        }
+        // Classe que serve às duas matérias não decide, e a que contradiz o juízo ou o texto avisa.
+        $this->assertStringStartsWith('Há indício de matéria criminal', $found($jec, 'Carta Precatória')['reason']);
+        $this->assertSame('2026-11-05', $found('2ª Câmara Criminal', 'Mandado de Segurança')['dueDate']);
+        $this->assertSame('2026-11-12', $found('12ª Câmara Cível', 'Habeas Corpus Cível')['dueDate']);
+        $this->assertStringStartsWith('Publicação menciona', $found('12ª Câmara Cível', 'Habeas Corpus Cível')['reason']);
+        foreach ([['5ª Vara Cível de Cascavel/PR', 'Ação Penal - Procedimento Ordinário'], ['1ª Vara Criminal de Cascavel/PR', 'Procedimento Comum Cível']] as [$court, $class]) {
+            $this->assertSame('2026-11-12', $found($court, $class)['dueDate']);
+            $this->assertStringStartsWith('Há indício de matéria criminal', $found($court, $class)['reason']);
+        }
+        $this->assertStringStartsWith('Há indício de matéria criminal', $found('Vara Única de Palotina/PR', 'Procedimento Comum Cível', 'Aguarde o desfecho da ação penal. Manifeste-se no prazo de 15 dias.')['reason']);
+        // Maria da Penha só na classe: não suspende no fim do ano.
+        $this->assertSame('2026-12-28', self::suggest('Manifeste-se no prazo de 10 dias.', '2026-12-15', '2026-12-23', court: 'Vara Única de Palotina/PR', class: 'Medidas Protetivas de Urgência (Lei Maria da Penha) Criminal')[0]['dueDate']);
+
+        $this->travelTo(Carbon::parse('2026-10-21T15:00:00Z'));
+        $owner = $this->createTenantWithOwner();
+        $this->assertSame('2026-11-05', $this->suggested($owner, 'Vara Única de Palotina/PR', self::cnj('16', '0126'), class: 'Procedimento Especial da Lei Antitóxicos')['dueDate']);
+    }
+
     public function test_suspensao_desligada_pelo_escritorio_continua_valendo(): void
     {
         $found = self::suggest('Vara Criminal. Prazo de 10 dias para alegações finais.', '2026-12-15', '2026-12-23', suspension: false)[0];
@@ -221,9 +256,9 @@ class Lote03RegrasTest extends TestCase
     }
 
     /** Sugestão do prazo de 15 dias de uma publicação do DJEN de 20/10/2026 (sem feriado do escritório, vence em 12/11/2026). */
-    private function suggested(array $owner, ?string $court, ?string $cnj, bool $linked = true, ?string $unit = null): array
+    private function suggested(array $owner, ?string $court, ?string $cnj, bool $linked = true, ?string $unit = null, ?string $class = null): array
     {
-        $matter = $court === null ? null : Matter::admin()->create(['tenantId' => $owner['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Processo '.self::uid(), 'responsibleId' => $owner['user']->id, 'createdById' => $owner['user']->id, 'cnjNumber' => $cnj, 'courtDivision' => $court]);
+        $matter = $court === null ? null : Matter::admin()->create(['tenantId' => $owner['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Processo '.self::uid(), 'responsibleId' => $owner['user']->id, 'createdById' => $owner['user']->id, 'cnjNumber' => $cnj, 'courtDivision' => $court, 'actionType' => $class]);
         $publication = Publication::admin()->create(['tenantId' => $owner['tenant']->id, 'source' => 'DJEN', 'content' => 'Manifeste-se no prazo de 15 (quinze) dias.', 'publishedAt' => Carbon::parse('2026-10-20T15:00:00Z'), 'status' => 'RECEIVED', 'cnjNumber' => $cnj, 'courtUnit' => $unit, 'matterId' => $linked ? $matter?->id : null]);
         $found = $owner['client']->get("/publications/{$publication->id}/suggestions");
         $found->assertOk();
