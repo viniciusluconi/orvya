@@ -21,12 +21,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const deadline = (dueDate: string, title = 'Prazo para manifestação'): PublicationSuggestion => ({
-  type: 'DEADLINE',
-  title,
-  dueDate,
-  reason: null,
-});
+const deadline = (
+  dueDate: string,
+  title = 'Prazo para manifestação',
+  reason: string | null = null,
+): PublicationSuggestion => ({ type: 'DEADLINE', title, dueDate, reason });
+// Os motivos como o servidor os escreve (OfficeTasks::suggestions e PublicationRules::deadlineReason).
+const byCaptain = (days: number) => `Sugerido pelo Assistente: prazo de ${days} dias úteis (CPC).`;
+const byRules = (days: number) =>
+  `Publicação menciona "prazo de ${days} dias", contados em dias corridos. Contagem a partir de 21/10/2026.`;
 const HEARING: PublicationSuggestion = {
   type: 'HEARING',
   title: 'Audiência',
@@ -121,6 +124,47 @@ it('o mesmo prazo com datas diferentes no Assistente e nas regras vem marcado um
   expect(
     screen.getAllByText(
       /O Assistente e as regras chegaram a datas diferentes para este prazo: 05\/11\/2026 e 03\/11\/2026/,
+    ),
+  ).toHaveLength(2);
+});
+
+it('o par é o prazo com o mesmo número de dias, não o primeiro da lista', async () => {
+  setup({
+    captain: [deadline('2026-10-27', 'Juntar custas', byCaptain(5))],
+    rules: [
+      deadline('2026-11-12', 'Prazo para contestação', byRules(15)),
+      deadline('2026-10-29', 'Prazo para pagamento', byRules(5)),
+    ],
+  });
+  await screen.findByRole('checkbox', { name: 'Criar atividade 3' });
+  expect(checked()).toEqual([true, true, false]);
+  expect(screen.getAllByText(/para este prazo: 27\/10\/2026 e 29\/10\/2026/)).toHaveLength(2);
+});
+
+it('sem o número de dias, o par é o prazo do mesmo ato', async () => {
+  setup({
+    captain: [deadline('2026-11-12', 'Contestação', 'Sugerida pelo Assistente.')],
+    rules: [
+      deadline('2026-11-10', 'Prazo para pagamento', byRules(13)),
+      deadline('2026-11-16', 'Prazo para contestação', byRules(15)),
+    ],
+  });
+  await screen.findByRole('checkbox', { name: 'Criar atividade 3' });
+  expect(checked()).toEqual([true, true, false]);
+});
+
+it.each([
+  ['atos sem relação', 'Interpor apelação', null, 'Prazo para juntada de documentos', null],
+  ['quantidades de dias diferentes', 'Contestação', byCaptain(15), 'Prazo para contestação', byRules(5)],
+  ['um ato que cita o outro', 'Réplica à contestação', null, 'Prazo para contestação', null],
+  ['mesmos dias para atos diferentes', 'Contestação', byCaptain(5), 'Prazo para pagamento', byRules(5)],
+])('na dúvida, os dois prazos ficam marcados, com o aviso: %s', async (_case, theirs, why, ours, rule) => {
+  setup({ captain: [deadline('2026-11-12', theirs, why)], rules: [deadline('2026-10-29', ours, rule)] });
+  await screen.findByRole('checkbox', { name: 'Criar atividade 2' });
+  expect(checked()).toEqual([true, true]);
+  expect(
+    screen.getAllByText(
+      /O Assistente indicou 12\/11\/2026 e as regras, 29\/10\/2026: podem ser prazos distintos/,
     ),
   ).toHaveLength(2);
 });
