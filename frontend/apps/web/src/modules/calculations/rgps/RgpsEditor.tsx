@@ -535,7 +535,11 @@ export function RgpsOutputs<I extends object>({ editor }: { editor: RgpsEditor<I
     >
       <div className="space-y-3">
         {d.pdfs.length === 0 && (
-          <p className="m-0 text-sm text-muted-foreground">Este cálculo não gera demonstrativo em PDF.</p>
+          <p className="m-0 text-sm text-muted-foreground">
+            {d.kind === 'VALOR_CAUSA'
+              ? 'Este cálculo não gera demonstrativo em PDF.'
+              : `O demonstrativo em PDF não veio com o resultado. Calcule de novo para tentar recebê-lo${links.length ? ' ou reabra o cálculo na Fábrica pelo link abaixo' : ''}.`}
+          </p>
         )}
         {d.pdfs.map((pdf) => (
           <div key={pdf.part} className="flex flex-wrap items-center gap-2">

@@ -853,4 +853,19 @@ describe('textos do resultado', () => {
     expect(screen.getByText(/acumuladamente: 1 mês de exercícios anteriores/)).toBeTruthy();
     expect(screen.getByText('Tabela de atualização (1 competência)')).toBeTruthy();
   });
+
+  it('demonstrativo que não veio não é dito como cálculo sem demonstrativo', async () => {
+    server.rows.c1 = computed({ kind: 'ATRASADOS', input: {} });
+    show(`${ARREARS}/c1`);
+    expect(
+      await screen.findByText(/O demonstrativo em PDF não veio com o resultado\. Calcule de novo/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/não gera demonstrativo/)).toBeNull();
+  });
+
+  it('o valor da causa, que não gera PDF, continua dizendo isso', async () => {
+    server.rows.c1 = computed({ kind: 'VALOR_CAUSA', input: {} });
+    show(`${ARREARS}/c1`);
+    expect(await screen.findByText('Este cálculo não gera demonstrativo em PDF.')).toBeTruthy();
+  });
 });
