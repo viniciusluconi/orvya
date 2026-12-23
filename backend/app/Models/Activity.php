@@ -6,7 +6,6 @@ use App\Core\Database\Casts\PgArray;
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 
 /**
  * Tabela "Activity". Gerado por scripts/tools/generate-models.mjs a partir de schema.prisma; não editar.
@@ -19,17 +18,17 @@ use Illuminate\Support\Carbon;
  * @property string|null $description
  * @property string $status
  * @property int $priority
- * @property Carbon|null $startAt
- * @property Carbon|null $endAt
+ * @property \Illuminate\Support\Carbon|null $startAt
+ * @property \Illuminate\Support\Carbon|null $endAt
  * @property bool $allDay
- * @property Carbon|null $dueDate
+ * @property \Illuminate\Support\Carbon|null $dueDate
  * @property string|null $location
  * @property string|null $modality
  * @property string|null $meetingUrl
  * @property int|null $alertAmount
  * @property string|null $alertUnit
- * @property Carbon|null $alertAt
- * @property Carbon|null $alertSentAt
+ * @property \Illuminate\Support\Carbon|null $alertAt
+ * @property \Illuminate\Support\Carbon|null $alertSentAt
  * @property array $externalEmails
  * @property string|null $responsibleId
  * @property string|null $responsibleTeamId
@@ -39,19 +38,20 @@ use Illuminate\Support\Carbon;
  * @property string|null $restrictedMatterId
  * @property string|null $consultationId
  * @property string|null $recurrenceRule
- * @property Carbon|null $recurrenceUntil
+ * @property \Illuminate\Support\Carbon|null $recurrenceUntil
  * @property string|null $recurrenceParentId
+ * @property string|null $seriesId
  * @property string|null $sourcePublicationId
  * @property string|null $sourceMovementId
- * @property Carbon|null $completedAt
+ * @property \Illuminate\Support\Carbon|null $completedAt
  * @property string|null $completedById
- * @property Carbon|null $descriptionUpdatedAt
+ * @property \Illuminate\Support\Carbon|null $descriptionUpdatedAt
  * @property string|null $descriptionUpdatedById
  * @property string|null $completionResult
  * @property int $version
- * @property Carbon $createdAt
- * @property Carbon $updatedAt
- * @property Carbon|null $deletedAt
+ * @property \Illuminate\Support\Carbon $createdAt
+ * @property \Illuminate\Support\Carbon $updatedAt
+ * @property \Illuminate\Support\Carbon|null $deletedAt
  */
 class Activity extends Model
 {

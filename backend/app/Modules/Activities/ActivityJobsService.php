@@ -2,7 +2,6 @@
 
 namespace App\Modules\Activities;
 
-use App\Core\Context\Ctx;
 use App\Core\Context\MemberCtx;
 use App\Core\Database\Db;
 use App\Core\Services\AuditService;
@@ -15,6 +14,7 @@ use App\Core\Support\Js;
 use App\Core\Support\Reports;
 use App\Models\Activity;
 use App\Models\ActivityAttachment;
+use App\Models\ActivitySeries;
 use App\Models\Consultation;
 use App\Models\Matter;
 use App\Models\Membership;
@@ -124,11 +124,14 @@ class ActivityJobsService
         $today = ActivityUtils::spToday($now);
         $created = 0;
         $failed = $this->eachTenant('activities.recurrence', $onlyTenant, function (string $tenantId) use ($today, &$created) {
-            $roots = Activity::admin()->where('tenantId', $tenantId)->whereNull('deletedAt')->whereNull('recurrenceParentId')->whereNotNull('recurrenceRule')
-                ->where(static fn ($w) => $w->whereNull('recurrenceUntil')->orWhere('recurrenceUntil', '>=', ActivityUtils::pureDate($today)))
-                ->pluck('id');
+            $open = static fn ($w) => $w->whereNull('recurrenceUntil')->orWhere('recurrenceUntil', '>=', ActivityUtils::pureDate($today));
+            foreach (ActivitySeries::admin()->where('tenantId', $tenantId)->where($open)->pluck('id') as $id) {
+                $created += $this->activities->continueSeries($id, $tenantId);
+            }
+            // Série criada antes de ter modelo próprio: a primeira ocorrência ainda é o modelo.
+            $roots = Activity::admin()->where('tenantId', $tenantId)->whereNull('deletedAt')->whereNull('recurrenceParentId')->whereNull('seriesId')->whereNotNull('recurrenceRule')->where($open)->pluck('id');
             foreach ($roots as $id) {
-                $created += Ctx::runAsTenant($tenantId, fn () => $this->activities->materialize($id, $tenantId));
+                $created += $this->activities->materialize($id, $tenantId);
             }
         });
 
@@ -432,7 +435,7 @@ class ActivityJobsService
         ];
     }
 
-    /** Purga definitiva das atividades na lixeira há mais de 30 dias. */
+    /** Purga definitiva das atividades na lixeira há mais de 30 dias, e do modelo das séries que acabaram com elas. */
     public function purge(Carbon $now, ?string $onlyTenant = null): array
     {
         $limit = $now->copy()->subMilliseconds(30 * 86400000);
@@ -444,6 +447,9 @@ class ActivityJobsService
         };
         $attachments = ActivityAttachment::admin()->whereHas('activity', $where)->get();
         $count = Activity::admin()->where($where)->delete();
+        // O modelo da série guarda título, observações e e-mails: encerrada e sem nenhuma ocorrência, vai embora com a última.
+        ActivitySeries::admin()->when($onlyTenant, static fn ($q) => $q->where('tenantId', $onlyTenant))->where('recurrenceUntil', '<', ActivityUtils::pureDate(ActivityUtils::spToday($now)))
+            ->whereNotExists(static fn ($q) => $q->from('Activity')->whereColumn('Activity.tenantId', 'ActivitySeries.tenantId')->whereColumn('Activity.seriesId', 'ActivitySeries.id'))->delete();
         if ($count && $attachments->isNotEmpty()) {
             // Uma atividade restaurada concorrentemente não pode perder seus anexos.
             $retained = ActivityAttachment::admin()->whereIn('id', $attachments->pluck('id')->all())->pluck('id')->flip();

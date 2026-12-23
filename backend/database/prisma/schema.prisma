@@ -1290,6 +1290,8 @@ model Activity {
   recurrenceRule      String?
   recurrenceUntil     DateTime?
   recurrenceParentId  String?
+  /// Série recorrente (ActivitySeries.id): continua valendo quando a primeira ocorrência é excluída de vez.
+  seriesId            String?
   sourcePublicationId String?
   sourceMovementId    String?
   completedAt         DateTime?
@@ -1322,6 +1324,37 @@ model Activity {
   @@index([tenantId, responsibleTeamId, status])
   @@index([tenantId, matterId])
   @@index([tenantId, restrictedMatterId])
+  @@index([tenantId, seriesId])
+}
+
+/// Modelo da série recorrente, de onde a rotina tira as próximas ocorrências: não depende da primeira, que pode ser
+/// alterada sozinha, excluída ou expurgada. Sem chave estrangeira nos vínculos: cada criação confere o que ainda existe.
+model ActivitySeries {
+  id                 String    @id @default(cuid())
+  tenantId           String
+  recurrenceRule     String
+  recurrenceUntil    DateTime?
+  /// Primeira data do modelo, de onde a regra conta (startAt em eventos e audiências, dueDate nos demais).
+  startAt            DateTime?
+  endAt              DateTime?
+  dueDate            DateTime? @db.Date
+  /// Última data já criada: a ocorrência excluída ou mudada de dia não nasce de novo.
+  lastAt             DateTime
+  responsibleId      String?
+  responsibleTeamId  String?
+  matterId           String?
+  restrictedMatterId String?
+  consultationId     String?
+  /// Demais campos copiados para cada ocorrência (título, observações, local, aviso, envolvidos...).
+  template           Json
+  /// Exclusões "esta e as próximas" que a restauração ainda pode desfazer: a primeira que saiu (id), as que saíram junto
+  /// (ids) e o último dia da série por causa dela (day, nulo quando não a encerrou). E o fim que a série tinha antes.
+  endings            Json      @default("[]")
+  endedUntil         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([tenantId, recurrenceUntil])
 }
 
 model ActivityAttachment {

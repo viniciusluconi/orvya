@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Core\Database\Db;
 use App\Models\Activity;
+use App\Models\ActivitySeries;
 use App\Models\Alert;
 use App\Models\Comment;
 use App\Models\Matter;
@@ -220,6 +221,7 @@ class ActivitiesConcurrencyTest extends TestCase
         $this->assertSame(5, $occurrences);
         // Simula a série ainda sem ocorrências quando criação/edição e o cron a materializam juntos.
         Activity::admin()->where('recurrenceParentId', $rootId)->delete();
+        ActivitySeries::admin()->where('tenantId', $tenant->id)->update(['lastAt' => $created->json('startAt')]);
         $script = tempnam(sys_get_temp_dir(), 'mat').'.php';
         file_put_contents($script, '<?php
             require "'.base_path('vendor/autoload.php').'";
