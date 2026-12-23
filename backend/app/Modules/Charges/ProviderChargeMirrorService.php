@@ -39,6 +39,9 @@ class ProviderChargeMirrorService
 
     private const LOCK_TTL = 600;
 
+    /** A cobrança paga que nem o detalhe do provedor data só volta a ser consultada depois de 7 dias. */
+    private const UNDATED_TTL = 604800;
+
     private const PAID = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];
 
     /** Detalhes consultados por sincronização para completar a data de pagamento (a listagem da Efí não a traz). */
@@ -95,6 +98,11 @@ class ProviderChargeMirrorService
     private static function lockKey(string $accountId): string
     {
         return "efi:mirror:lock:$accountId";
+    }
+
+    private static function undatedKey(string $accountId, string $externalId): string
+    {
+        return "efi:mirror:undated:$accountId:$externalId";
     }
 
     private static function redisGet(string $key): ?string
@@ -250,7 +258,8 @@ class ProviderChargeMirrorService
 
     /**
      * Cobranças pagas sem data de pagamento (a listagem da Efí não informa): usa a data já gravada no espelho ou, para as
-     * que acabaram de ser pagas, consulta o detalhe da cobrança (no máximo 50 por sincronização).
+     * que acabaram de ser pagas, consulta o detalhe da cobrança (no máximo 50 por sincronização). A que nem o detalhe
+     * data dá a vez às seguintes.
      *
      * @param  list<array<string, mixed>>  $payments
      * @return list<array<string, mixed>>
@@ -265,6 +274,8 @@ class ProviderChargeMirrorService
         $paidAt = ProviderCharge::admin()->where('tenantId', $account->tenantId)->where('accountId', $account->id)
             ->whereIn('externalId', array_map(static fn (array $p) => (string) $p['id'], array_values($missing)))->whereNotNull('paidAt')
             ->pluck('paidAt', 'externalId')->all();
+        $unknown = array_values(array_diff(array_map(static fn (array $p) => (string) $p['id'], $missing), array_map('strval', array_keys($paidAt))));
+        $undated = $unknown === [] ? [] : array_flip(array_keys(array_filter(array_combine($unknown, Redis::connection()->mget(array_map(static fn (string $id) => self::undatedKey($account->id, $id), $unknown))), Js::truthy(...))));
         $fetched = 0;
         $out = [];
         foreach ($payments as $index => $p) {
@@ -273,11 +284,14 @@ class ProviderChargeMirrorService
                 $out[] = $p;
             } elseif (array_key_exists($id, $paidAt)) {
                 $out[] = array_merge($p, ['paymentDate' => $paidAt[$id], 'clientPaymentDate' => $paidAt[$id]]);
-            } elseif ($fetched < self::MAX_DETAIL_FETCH) {
+            } elseif ($fetched < self::MAX_DETAIL_FETCH && ! isset($undated[$id])) {
                 $fetched++;
                 try {
                     $full = $gw->getPayment($id);
                     $full = $full === null ? null : self::payment($full);
+                    if (! Js::truthy($full['paymentDate'] ?? null)) {
+                        Redis::connection()->set(self::undatedKey($account->id, $id), '1', 'EX', self::UNDATED_TTL);
+                    }
                 } catch (Throwable) {
                     $full = null;
                 }

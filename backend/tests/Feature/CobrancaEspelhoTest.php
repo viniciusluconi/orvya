@@ -19,6 +19,23 @@ class CobrancaEspelhoTest extends TestCase
         return array_values(array_filter(array_column($this->efi->requests, 'path'), static fn ($p) => (bool) preg_match($pattern, $p)));
     }
 
+    public function test_pagas_sem_data_nao_gastam_o_limite_de_consultas_para_sempre(): void
+    {
+        $t = $this->office();
+        for ($i = 0; $i < 60; $i++) {
+            $this->efi->addExternal(['total' => 5000, 'status' => 'settled', 'customer' => ['name' => 'Fora', 'cpf' => '52998224725']]);
+        }
+        $sync = function () use ($t): array {
+            $this->efi->requests = [];
+            $t['client']->post('/financial/charges/sync', ['accountId' => $t['id']])->assertStatus(200);
+
+            return $this->calls('#^/v1/charge/\d+$#');
+        };
+        $first = $sync();
+        $second = $sync();
+        $this->assertSame([50, 10, 60, 0], [count($first), count($second), count(array_unique([...$first, ...$second])), count($sync())]);
+    }
+
     public function test_so_o_dono_solta_a_trava_da_sincronizacao(): void
     {
         $t = $this->office();
