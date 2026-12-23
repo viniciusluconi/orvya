@@ -411,7 +411,7 @@ class OfficeWrites
         $clean = array_intersect_key(Controller::validated(ActivitySchemas::activityUpdate(), $patch), $patch);
         $seen = (int) ($input['version'] ?? 0);
         $out = $this->activities->update($a->id, $clean + ['version' => $this->ownWrite("activity:$a->id", $seen, (int) $a->version, $clean) ? (int) $a->version : $seen], 'this');
-        $this->wrote("activity:$a->id", $seen, (int) Activity::query()->where('id', $a->id)->value('version'), $clean);
+        $this->wrote("activity:$a->id", $seen, (int) $a->version, (int) Activity::query()->where('id', $a->id)->value('version'), $clean);
 
         return ['ok' => 'Alteração gravada.', 'id' => $out['id'], 'titulo' => $out['title'], 'link' => '?activity='.$out['id']];
     }
@@ -787,9 +787,9 @@ class OfficeWrites
         $m = $this->matterFor((string) ($input['id'] ?? ''));
         $patch = is_array($input['patch'] ?? null) ? $input['patch'] : [];
         $status = Js::truthy($input['status'] ?? null) ? (string) $input['status'] : null;
-        $seen = (int) ($input['version'] ?? 0);
+        [$seen, $before] = [(int) ($input['version'] ?? 0), (int) $m->version];
         $fields = $patch + ($status !== null ? ['status' => $status] : []);
-        if ($patch !== [] && $seen !== (int) $m->version && ! $this->ownWrite("matter:$m->id", $seen, (int) $m->version, $fields)) {
+        if ($patch !== [] && $seen !== $before && ! $this->ownWrite("matter:$m->id", $seen, $before, $fields)) {
             throw self::no('O processo foi alterado por outra pessoa depois do pedido. Consulte de novo e peça a alteração outra vez.');
         }
         // A situação vai antes: a troca de responsável pode tirar de quem pede o acesso ao processo.
@@ -810,7 +810,7 @@ class OfficeWrites
                 $notice = 'Só a situação mudou; os outros dados não foram gravados: '.self::failure($e);
             }
         }
-        $this->wrote("matter:$m->id", $seen, (int) Matter::query()->where('id', $m->id)->value('version'), $fields);
+        $this->wrote("matter:$m->id", $seen, $before, (int) Matter::query()->where('id', $m->id)->value('version'), $fields);
 
         return ['ok' => $notice === null ? 'Alteração gravada.' : 'Situação gravada.', 'id' => $m->id, 'titulo' => $this->matterTitle($m->id) ?? $m->title, 'link' => '/app/matters/'.$m->id, ...($notice !== null ? ['aviso' => $notice] : [])];
     }
@@ -827,9 +827,17 @@ class OfficeWrites
         return $own !== null && $own['to'] === $now && in_array($seen, $own['from'], true) && array_intersect_key($fields, $own['fields']) === [];
     }
 
-    /** @param array<string, mixed> $fields */
-    private function wrote(string $record, mixed $seen, mixed $now, array $fields): void
+    /**
+     * Anota o que este cartão gravou. Se outra pessoa mexeu no registro entre o cartão (`$seen`) e a gravação (`$before`),
+     * nada é anotado, e o cartão seguinte continua recusado.
+     *
+     * @param  array<string, mixed>  $fields
+     */
+    private function wrote(string $record, mixed $seen, mixed $before, mixed $now, array $fields): void
     {
+        if ($seen !== $before && ! $this->ownWrite($record, $seen, $before, [])) {
+            return;
+        }
         $own = $this->own[$record] ?? ['from' => [], 'to' => null, 'fields' => []];
         $this->own[$record] = ['from' => [...$own['from'], $seen], 'to' => $now, 'fields' => $own['fields'] + $fields];
     }
@@ -1204,7 +1212,7 @@ class OfficeWrites
         }
         // A edição do contato substitui a ficha inteira: vai a atual com o que mudou.
         $saved = $this->contacts->update($c->id, Controller::validated(ContactSchemas::contact(), array_merge(self::contactPayload($c), $patch)));
-        $this->wrote("contact:$c->id", $seen, Contact::query()->findOrFail($c->id)->updatedAt?->toIso8601String(), $patch);
+        $this->wrote("contact:$c->id", $seen, $now, Contact::query()->findOrFail($c->id)->updatedAt?->toIso8601String(), $patch);
 
         return ['ok' => 'Alteração gravada.', 'id' => $saved->id, 'titulo' => $saved->name, 'link' => '/app/contacts/'.$saved->id];
     }

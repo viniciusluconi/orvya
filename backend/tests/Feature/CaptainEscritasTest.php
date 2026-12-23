@@ -142,6 +142,25 @@ class CaptainEscritasTest extends TestCase
         $this->assertStringContainsString('alterado por outra pessoa', $end['error']);
     }
 
+    public function test_mudar_a_situacao_nao_encobre_a_alteracao_da_colega(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $m = self::matter($t, ['notes' => 'Base']);
+        $tools = [['editar_processo', ['id' => $m->id, 'situacao' => 'encerrado']], ['editar_processo', ['id' => $m->id, 'acrescentarObservacao' => 'Do Assistente']]];
+        $p = $this->propose($t['client'], $tools);
+        // Entre o cartão e o OK, uma colega anota no processo.
+        Matter::admin()->where('id', $m->id)->update(['notes' => "Base\nDa colega", 'version' => $m->fresh()->version + 1]);
+        $end = $this->answer($t['client'], $p);
+        $this->assertSame(['done', 'failed'], array_column($end, 'state'));
+        $this->assertStringContainsString('alterado por outra pessoa', $end[1]['error']);
+        $this->assertSame(['CLOSED', "Base\nDa colega"], [$m->fresh()->status, $m->fresh()->notes]);
+
+        // Sem ninguém no meio, os dois valem.
+        $tools[0][1]['situacao'] = 'ativo';
+        $this->assertSame(['done', 'done'], array_column($this->answer($t['client'], $this->propose($t['client'], $tools)), 'state'));
+        $this->assertSame(['ACTIVE', "Base\nDa colega\nDo Assistente"], [$m->fresh()->status, $m->fresh()->notes]);
+    }
+
     public function test_todas_as_partes_do_pedido_entram_no_processo(): void
     {
         $t = $this->createTenantWithOwner();
