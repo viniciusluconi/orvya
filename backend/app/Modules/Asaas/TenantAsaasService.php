@@ -19,6 +19,7 @@ use App\Models\FinancialCategory;
 use App\Models\FinancialEntry;
 use App\Models\Honorary;
 use App\Models\Membership;
+use App\Models\ProviderCharge;
 use App\Models\ProviderCustomerLink;
 use App\Models\ProviderStatementLine;
 use App\Models\WebhookEvent;
@@ -45,6 +46,9 @@ class TenantAsaasService
 
     /** Eventos que mudam o estado local da cobrança e por isso definem a ordem dos seguintes. */
     private const STATE_EVENTS = ['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED', 'PAYMENT_OVERDUE', 'PAYMENT_DELETED', 'PAYMENT_REFUNDED', 'PAYMENT_RECEIVED_IN_CASH_UNDONE'];
+
+    /** Certificado da API Pix da Efí e a marca do extrato, que saem com a credencial. */
+    private const NO_CERTIFICATE = ['chargeCertificateEnc' => null, 'chargeCertificateExpiresAt' => null, 'chargeCertificateFingerprint' => null, 'statementSyncedAt' => null];
 
     /** Formato de timestamp(3) ao gravar por query builder, sem perder os milissegundos. */
     private const STAMP = 'Y-m-d H:i:s.v';
@@ -208,7 +212,7 @@ class TenantAsaasService
             throw Errors::rule(self::codeOf($e) ?? "{$input['provider']}_TEST_FAILED", 'Não foi possível conectar ao '.Schemas::CHARGE_PROVIDER_LABEL[$input['provider']].': '.$e->getMessage());
         }
 
-        return $input['provider'] === 'EFI' ? $this->connectEfi($a, $input, $walletId) : $this->connectAsaas($a, $input, $gw0, $walletId);
+        return $input['provider'] === 'EFI' ? $this->connectEfi($a, $input, $gw0, $walletId) : $this->connectAsaas($a, $input, $gw0, $walletId);
     }
 
     /** @return array<string, mixed> */
@@ -306,23 +310,17 @@ class TenantAsaasService
 
     /**
      * Efí: não há webhook por conta; cada cobrança leva a URL de notificação com um token da conta. Recredenciar
-     * mantém o token, para que as notificações das cobranças já emitidas continuem chegando.
+     * mantém o token, inclusive depois de remover, para que as notificações das cobranças já emitidas continuem chegando.
      *
      * @return array<string, mixed>
      */
-    private function connectEfi(FinancialAccount $a, array $input, ?string $walletId): array
+    private function connectEfi(FinancialAccount $a, array $input, object $gw, ?string $walletId): array
     {
         $tenantId = Ctx::tenantId();
         $simulated = $input['environment'] === 'SIMULATED';
-        $token = null;
-        if ($a->chargeEnabled && ChargeProviderRegistry::providerOf($a) === 'EFI' && Js::truthy($a->chargeCredentialsEnc)) {
-            try {
-                $token = data_get($this->efi()->credentialsOf($a), 'notificationToken');
-            } catch (Throwable) {
-                $token = null;
-            }
-        }
-        $token ??= $this->asaas->newWebhookToken();
+        $previous = $this->storedEfiCredentials($a);
+        $token = $previous['notificationToken'] ?? $this->asaas->newWebhookToken();
+        $changed = $a->chargeEnabled && ! $this->sameEfiAccount($a, $previous, $input, $gw);
         $settings = self::settingsOf($a, $input['settings'] ?? null);
         $before = ['chargeProvider' => $a->chargeProvider, 'chargeEnabled' => $a->chargeEnabled, 'chargeEnvironment' => $a->chargeEnvironment, 'chargeKeyLast4' => $a->chargeKeyLast4];
         $credentials = $simulated ? ['notificationToken' => $token] : ['clientId' => $input['clientId'], 'clientSecret' => $input['clientSecret'], 'notificationToken' => $token];
@@ -339,7 +337,11 @@ class TenantAsaasService
             'chargeCredentialedAt' => Carbon::now(),
             'chargeLastCheckAt' => Carbon::now(),
             'chargeSettings' => $settings,
-        ]);
+        ] + ($changed ? self::NO_CERTIFICATE : []));
+        if ($changed) {
+            // Espelho, extrato e certificado são da conta ou do ambiente anterior: somados aos novos, dariam cobrança de teste como real.
+            $this->clearProviderCopies($a);
+        }
         $this->audit->log([
             'action' => 'financial.account.efi.credential',
             'entity' => 'FinancialAccount',
@@ -351,6 +353,50 @@ class TenantAsaasService
         $this->mirror->enqueueFull(['id' => $a->id, 'tenantId' => $tenantId]);
 
         return array_merge($this->view($a->id), ['webhook' => ['status' => 'ACTIVE']]);
+    }
+
+    /** @return array{clientId?: string, clientSecret?: string, notificationToken?: string} */
+    private function storedEfiCredentials(FinancialAccount $a): array
+    {
+        if (! Js::truthy($a->chargeCredentialsEnc)) {
+            return [];
+        }
+        try {
+            return $this->efi()->credentialsOf($a);
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * A credencial nova é da mesma conta Efí? O ambiente e o Client_Id respondem; com outro Client_Id (aplicação nova na
+     * mesma conta), vale a Efí reconhecer alguma das cobranças mais recentes do espelho.
+     *
+     * @param  array<string, mixed>  $previous
+     */
+    private function sameEfiAccount(FinancialAccount $a, array $previous, array $input, object $gw): bool
+    {
+        if ($a->chargeEnvironment !== $input['environment']) {
+            return false;
+        }
+        if (($previous['clientId'] ?? null) === ($input['clientId'] ?? null)) {
+            return true;
+        }
+        foreach (ProviderCharge::query()->where('accountId', $a->id)->orderByDesc('providerCreatedAt')->limit(3)->pluck('externalId') as $id) {
+            if ($gw->getPayment($id) !== null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Cópias locais do provedor (espelho, extrato e caches) não valem para a credencial de outra conta. */
+    private function clearProviderCopies(FinancialAccount $a): void
+    {
+        $this->mirror->clear($a);
+        ProviderStatementLine::query()->where('accountId', $a->id)->delete();
+        $this->clearProviderCache($a->id);
     }
 
     private function auditPrefix(FinancialAccount $a): string
@@ -404,14 +450,14 @@ class TenantAsaasService
                 // melhor esforço
             }
         }
+        // Da Efí fica só o token de notificação (cifrado): ele está nos boletos já emitidos, que voltam a avisar se a conta
+        // for credenciada de novo.
+        $token = ! $a->chargeEnabled || ChargeProviderRegistry::providerOf($a) === 'EFI' ? ($this->storedEfiCredentials($a)['notificationToken'] ?? null) : null;
         FinancialAccount::query()->where('id', $id)->update([
-            'chargeProvider' => null, 'chargeEnabled' => false, 'chargeCredentialsEnc' => null, 'chargeKeyLast4' => null, 'chargeWebhookId' => null, 'chargeWebhookTokenHash' => null, 'chargeStatus' => null, 'chargeWalletId' => null, 'chargeEnvironment' => null,
-            'chargeCertificateEnc' => null, 'chargeCertificateExpiresAt' => null, 'chargeCertificateFingerprint' => null, 'statementSyncedAt' => null,
-        ]);
-        // Cópias locais do provedor (espelho e extrato) não valem para um novo credenciamento.
-        $this->mirror->clear($a);
-        ProviderStatementLine::query()->where('accountId', $id)->delete();
-        $this->clearProviderCache($id);
+            'chargeProvider' => null, 'chargeEnabled' => false, 'chargeCredentialsEnc' => $token === null ? null : $this->efi()->seal($a->id, $a->tenantId, ['notificationToken' => $token]),
+            'chargeKeyLast4' => null, 'chargeWebhookId' => null, 'chargeWebhookTokenHash' => null, 'chargeStatus' => null, 'chargeWalletId' => null, 'chargeEnvironment' => null,
+        ] + self::NO_CERTIFICATE);
+        $this->clearProviderCopies($a);
         $this->audit->log(['action' => $this->auditPrefix($a).'.remove', 'entity' => 'FinancialAccount', 'entityId' => $id, 'before' => ['chargeProvider' => $a->chargeProvider, 'chargeEnabled' => $a->chargeEnabled, 'chargeEnvironment' => $a->chargeEnvironment]]);
     }
 
