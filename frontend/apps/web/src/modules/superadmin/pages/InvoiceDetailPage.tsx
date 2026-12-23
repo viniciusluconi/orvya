@@ -58,7 +58,8 @@ export default function InvoiceDetailPage() {
   });
   // O link de volta do design system, o mesmo das demais páginas de detalhe do painel.
   const back = <BackLink to={billingPath('invoices')} label="Cobranças" />;
-  if (q.isError)
+  // Só sem dados: uma releitura que falha não pode fechar a ação que a pessoa está preenchendo.
+  if (q.isError && !q.data)
     return (
       <>
         <PageHeader title="Fatura" back={back} />

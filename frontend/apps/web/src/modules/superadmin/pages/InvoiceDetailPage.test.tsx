@@ -80,6 +80,21 @@ it('mostra o valor recebido em dinheiro quando ele difere do valor da fatura', a
   expect(label.parentElement?.textContent).toMatch(/R\$\s100,00/);
 });
 
+it('mantém a fatura e a ação aberta na tela quando uma releitura falha', async () => {
+  const { get, client } = open(invoice());
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancelar cobrança' }));
+  const dialog = await screen.findByRole('dialog', { name: /Cancelar cobrança/ });
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Motivo' }), {
+    target: { value: 'Emitida por engano' },
+  });
+  get.mockRejectedValue(new Error('sem rede'));
+  await client.refetchQueries({ queryKey: ['sa', 'invoice', 'inv_1'], exact: true });
+  await waitFor(() => expect(client.getQueryState(['sa', 'invoice', 'inv_1'])?.status).toBe('error'));
+  expect((screen.getByRole('textbox', { name: 'Motivo' }) as HTMLTextAreaElement).value).toBe(
+    'Emitida por engano',
+  );
+});
+
 it('permite cancelar a cobrança que nunca foi emitida', async () => {
   open(invoice({ asaasPaymentId: null, issuanceStatus: 'VERIFYING' }));
   await screen.findByRole('button', { name: 'Verificar emissão' });
