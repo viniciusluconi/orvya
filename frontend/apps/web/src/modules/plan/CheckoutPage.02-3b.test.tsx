@@ -155,3 +155,61 @@ describe('02-3b-04: releitura periódica que falha', () => {
     expect(screen.queryByText('Serviço indisponível.')).toBeNull();
   }, 15_000);
 });
+
+describe('02-3b-05: contratação registrada cuja emissão falhou', () => {
+  it('relê a assinatura e mostra a contratação, com as saídas dela', async () => {
+    const { state } = fakeApi();
+    state.post = (path) => {
+      if (path !== '/subscription/checkout') return undefined;
+      state.subscription = subscriptionOf('PENDING_PAYMENT', { asaasSubscriptionId: null });
+      throw new ApiError(502, 'UPSTREAM_ERROR', 'Não foi possível falar com o provedor de pagamentos.');
+    };
+    renderPlan('/app/plan/checkout?plan=A&cycle=MONTHLY');
+    fireEvent.click(await screen.findByRole('radio', { name: 'Pix' }));
+    const button = await screen.findByRole('button', { name: /com Pix$/ });
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(button);
+    expect(await screen.findByText('Não foi possível falar com o provedor de pagamentos.')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Desistir da contratação' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Gerar fatura novamente' })).toBeTruthy();
+  });
+});
+
+describe('02-3b-14: gerar a fatura de novo', () => {
+  const start = async (sent: boolean) => {
+    const { state, post } = fakeApi({
+      subscription: subscriptionOf('PENDING_PAYMENT', { asaasSubscriptionId: null }),
+    });
+    state.post = (path) => {
+      if (path !== '/subscription/checkout') return undefined;
+      state.subscription = subscriptionOf('PENDING_PAYMENT');
+      if (sent) state.invoices = [invoiceOf()];
+      return { subscription: state.subscription, invoice: state.invoices[0] ?? null, simulated: false };
+    };
+    renderPlan('/app/plan/checkout');
+    fireEvent.click(await screen.findByRole('button', { name: 'Gerar fatura novamente' }));
+    return { state, post };
+  };
+
+  it('só diz que a fatura foi gerada quando ela voltou', async () => {
+    await start(true);
+    expect(await screen.findByText('Fatura gerada.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Fatura não gerada')).toBeNull());
+  });
+
+  it('sem fatura na resposta, avisa e deixa verificar de novo', async () => {
+    const { state, post } = await start(false);
+    expect(await screen.findByText(/A fatura ainda está sendo preparada/)).toBeTruthy();
+    expect(screen.queryByText('Fatura gerada.')).toBeNull();
+    const check = await screen.findByRole('button', { name: 'Verificar fatura' });
+    state.post = (path) => {
+      if (path !== '/subscription/checkout') return undefined;
+      state.invoices = [invoiceOf()];
+      return { subscription: state.subscription, invoice: state.invoices[0], simulated: false };
+    };
+    fireEvent.click(check);
+    await waitFor(() => expect(screen.queryByText('Fatura em preparação')).toBeNull());
+    expect(post.mock.calls.filter(([path]) => path === '/subscription/checkout')).toHaveLength(2);
+    expect((screen.getByRole('button', { name: /com Pix$/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});

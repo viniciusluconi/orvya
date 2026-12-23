@@ -40,6 +40,36 @@ describe('02-3b-04: releitura que falha', () => {
   });
 });
 
+describe('02-3b-05: mudança de plano que falha no provedor', () => {
+  it('relê a assinatura e as faturas: a diferença já pode ter sido registrada', async () => {
+    const { state } = fakeApi({ subscription: subscriptionOf('ACTIVE') });
+    state.post = (path) => {
+      if (path === '/subscription/change-plan/preview')
+        return {
+          when: 'IMMEDIATE',
+          effectiveAt: '2026-12-23',
+          renewalAt: null,
+          prorationAmount: '50.00',
+          quoteToken: 'q'.repeat(64),
+          current: { planName: 'PlanoA', price: '100.00', cycle: 'MONTHLY' },
+          next: { planName: 'PlanoB', price: '200.00', cycle: 'MONTHLY' },
+          excess: [],
+        };
+      state.invoices = [
+        invoiceOf({ kind: 'PRORATION', description: 'Diferença do período', value: '50.00' }),
+      ];
+      throw new ApiError(502, 'UPSTREAM_ERROR', 'Provedor indisponível.');
+    };
+    renderPlan('/app/plan?cycle=MONTHLY');
+    fireEvent.click(await screen.findByRole('button', { name: /PlanoB$/ }));
+    const confirm = await screen.findByRole('button', { name: 'Confirmar mudança' });
+    await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(confirm);
+    expect(await screen.findByText('Provedor indisponível.')).toBeTruthy();
+    expect(await screen.findByText('Diferença do período')).toBeTruthy();
+  });
+});
+
 describe('264.c: Pix da renovação', () => {
   it('a confirmação aparece sozinha na janela e na lista', async () => {
     const { state } = fakeApi({ subscription: subscriptionOf('ACTIVE'), invoices: [invoiceOf()] });

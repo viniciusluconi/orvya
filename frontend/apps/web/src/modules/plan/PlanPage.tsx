@@ -34,7 +34,7 @@ import {
 } from '@orvya/shared';
 import { ErrorCard } from '@/components/ErrorCard';
 import { StatusBadge } from '@/components/StatusBadge';
-import { api, ApiError, errorMessage } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
 import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
 import { date, money } from '@/lib/format';
 import { useEditorGuard } from '@/lib/useEditorGuard';
@@ -136,8 +136,8 @@ export default function PlanPage() {
     },
     onError: (error, _v, id) => {
       toast.error(errorMessage(error), { id });
-      if (error instanceof ApiError && error.code === 'PREVIEW_CHANGED')
-        void qc.invalidateQueries({ queryKey: ['subscription', 'preview'] });
+      // Relê também a prévia, a assinatura e as faturas: a cobrança da diferença é registrada antes da emissão.
+      invalidate();
     },
   });
   const reactivate = useMutation({
@@ -156,7 +156,10 @@ export default function PlanPage() {
       invalidate();
       toast.success('Mudança agendada cancelada.', { id });
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => {
+      toast.error(errorMessage(e), { id });
+      invalidate();
+    },
   });
   const view = sub.data;
   const current = view?.subscription;
@@ -686,6 +689,7 @@ export default function PlanPage() {
           cardInApp={!!view?.cardInApp}
           onClose={() => setPaymentOpen(false)}
           onDone={invalidate}
+          onFailed={invalidate}
         />
       )}
       {cancelOpen && current && (
@@ -696,6 +700,7 @@ export default function PlanPage() {
             setCancelOpen(false);
             invalidate();
           }}
+          onFailed={invalidate}
         />
       )}
       {pixFor && <PixModal invoiceId={pixFor} invoice={live(pixFor)} onClose={() => setPixFor(null)} />}
@@ -764,11 +769,13 @@ function PaymentMethodModal({
   cardInApp,
   onClose,
   onDone,
+  onFailed,
 }: {
   current: NonNullable<SubscriptionView['subscription']>;
   cardInApp: boolean;
   onClose: () => void;
   onDone: () => void;
+  onFailed: () => void;
 }) {
   const [value, setValue] = useState<BillingType>(planBillingType(current.billingType));
   const toast = useToast();
@@ -782,7 +789,10 @@ function PaymentMethodModal({
       onClose();
       toast.success('Forma de pagamento alterada. Válida para cobranças pendentes e próximas.', { id });
     },
-    onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
+    onError: (error, _v, id) => {
+      toast.error(errorMessage(error), { id });
+      onFailed();
+    },
   });
   const editor = useEditorGuard(value, mutation.isPending);
   return (
@@ -820,10 +830,12 @@ function CancelModal({
   periodEnd,
   onClose,
   onDone,
+  onFailed,
 }: {
   periodEnd: string | null;
   onClose: () => void;
   onDone: () => void;
+  onFailed: () => void;
 }) {
   const toast = useToast();
   const singleFlight = useSingleFlight();
@@ -846,7 +858,10 @@ function CancelModal({
       editor.commit();
       onDone();
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => {
+      toast.error(errorMessage(e), { id });
+      onFailed();
+    },
   });
   const editor = useEditorGuard({ reason, detail }, m.isPending);
   const requestClose = () => editor.close(onClose);

@@ -381,13 +381,11 @@ function Checkout({
   }, [confirmed, paid]);
   const refused = useReviewRefused(openInvoice?.status);
   const inAnalysis = !paid && ((analysis && !refused) || openInvoice?.status === 'AWAITING_RISK_ANALYSIS');
-  const stuck =
-    registered &&
-    !created &&
-    !openInvoice &&
-    !registeredSub?.asaasSubscriptionId &&
-    !invoices.isLoading &&
-    !invoices.isError;
+  const sawInvoice = useRef(false);
+  if (openInvoice) sawInvoice.current = true;
+  const stuck = registered && !openInvoice && !sawInvoice.current && !!invoices.data;
+  // Recorrência criada, mas o provedor ainda não listou a cobrança: verificar de novo traz a fatura.
+  const preparing = stuck && !!registeredSub?.asaasSubscriptionId;
 
   const free = !registered && quote.data?.value === '0.00';
   const payByCard = method === 'CREDIT_CARD' && cardInApp && !free;
@@ -442,6 +440,9 @@ function Checkout({
       void refreshMe();
       return result;
     } catch (error) {
+      // A contratação é gravada antes da emissão no provedor: ela pode existir mesmo com a resposta de erro.
+      void qc.invalidateQueries({ queryKey: ['subscription'], exact: true });
+      void refreshMe();
       if (error instanceof ApiError && error.code === 'PREVIEW_CHANGED') {
         setPriceChanged(true);
         void quote.refetch();
@@ -516,11 +517,12 @@ function Checkout({
       }
     });
 
-  // Contratação pendente sem recorrência no provedor (falha na criação): reenvia com os dados já gravados.
+  // Contratação pendente sem fatura: reenvia com os dados já gravados, o que emite a recorrência ou só busca a cobrança.
   const retry = () =>
     singleFlight(async () => {
       if (!registeredSub) return;
       setRetrying(true);
+      setStepError(null);
       try {
         const result = await api.post<CheckoutResult>('/subscription/checkout', {
           planCode: registeredSub.plan.code,
@@ -529,7 +531,8 @@ function Checkout({
           customer: registeredSub.billingCustomer ?? {},
         });
         setCreated(result);
-        toast.success('Fatura gerada.');
+        if (result.invoice) toast.success('Fatura gerada.');
+        else toast.info('A fatura ainda está sendo preparada. Aguarde alguns segundos e verifique de novo.');
         void qc.invalidateQueries({ queryKey: ['subscription'] });
       } catch (error) {
         toast.error(errorMessage(error));
@@ -871,7 +874,7 @@ function Checkout({
             {stuck && (
               <Banner
                 tone="warning"
-                title="Fatura não gerada"
+                title={preparing ? 'Fatura em preparação' : 'Fatura não gerada'}
                 action={
                   <Button
                     size="sm"
@@ -879,12 +882,13 @@ function Checkout({
                     loading={retrying}
                     onClick={() => void retry()}
                   >
-                    Gerar fatura novamente
+                    {preparing ? 'Verificar fatura' : 'Gerar fatura novamente'}
                   </Button>
                 }
               >
-                Não foi possível gerar a primeira fatura desta contratação. Gere novamente para concluir o
-                pagamento.
+                {preparing
+                  ? 'A fatura desta contratação ainda não ficou pronta. Aguarde alguns segundos e verifique de novo para concluir o pagamento.'
+                  : 'Não foi possível gerar a primeira fatura desta contratação. Gere novamente para concluir o pagamento.'}
               </Banner>
             )}
             <BillingDetails
