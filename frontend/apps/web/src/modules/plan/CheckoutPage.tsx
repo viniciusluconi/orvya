@@ -263,6 +263,8 @@ function Checkout({
   const [couponOpen, setCouponOpen] = useState(() => !!params.get('cupom'));
   // Último cupom pedido pelo usuário: recusado em um ciclo, volta a ser cotado ao trocar de ciclo.
   const requestedCoupon = useRef(coupon);
+  // Cupom aplicado por sugestão, sem a pessoa digitar.
+  const suggestedCoupon = useRef<string | null>(null);
   // Sem cupom no link: o do cadastro (`cupom` no link de chegada) ou o do convênio pelo qual o escritório chegou.
   const suggested = useQuery({
     queryKey: ['subscription', 'suggested-coupon'],
@@ -276,8 +278,8 @@ function Checkout({
     const parsed = couponCode.safeParse(suggested.data?.couponCode ?? '');
     if (!parsed.success || requestedCoupon.current !== null) return;
     requestedCoupon.current = parsed.data;
+    suggestedCoupon.current = parsed.data;
     setCoupon(parsed.data);
-    setCouponOpen(true);
   }, [suggested.data?.couponCode]);
   const snapshot = useRef<{ lines: [string, string, 'success'?][]; total: string | null } | null>(null);
   const priceVersion = usePlanPriceVersion(plan ? [plan] : []);
@@ -294,11 +296,14 @@ function Checkout({
   useEffect(() => {
     if (!refusedCoupon) return;
     setCoupon(null);
+    // Ninguém digitou este cupom: sem ele, o preço volta ao normal e não há erro a mostrar.
+    if (coupon === suggestedCoupon.current) return;
     setCouponError(refusedCoupon);
     setCouponOpen(true);
   }, [refusedCoupon]);
   const applyCoupon = (code: string | null) => {
     requestedCoupon.current = code;
+    suggestedCoupon.current = null;
     setCouponError(null);
     setPriceChanged(false);
     setCoupon(code);

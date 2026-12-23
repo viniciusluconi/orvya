@@ -213,3 +213,44 @@ describe('02-3b-14: gerar a fatura de novo', () => {
     expect((screen.getByRole('button', { name: /com Pix$/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
+
+describe('02-3b-17: cupom sugerido que a API recusa', () => {
+  const refuse = (path: string, body: Record<string, unknown>) => {
+    if (path === '/subscription/checkout/preview' && body.couponCode)
+      throw new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+        fieldErrors: [{ path: 'couponCode', message: 'Este cupom já foi usado por este escritório.' }],
+      });
+    return undefined;
+  };
+
+  /** A prévia já recusou a sugestão e a cotação sem cupom veio em seguida. */
+  const suggestionRefused = (post: ReturnType<typeof fakeApi>['post']) =>
+    waitFor(() => {
+      const codes = post.mock.calls.map(([, body]) => (body as { couponCode?: string | null }).couponCode);
+      expect(codes).toContain('BEMVINDO');
+      expect(codes.at(-1)).toBeNull();
+    });
+
+  it('não acusa erro de um cupom que a pessoa não digitou', async () => {
+    const { post } = fakeApi({ suggestedCoupon: 'BEMVINDO', post: refuse });
+    renderPlan('/app/plan/checkout?plan=A&cycle=MONTHLY');
+    const aside = await summary();
+    await suggestionRefused(post);
+    expect(await within(aside).findByRole('button', { name: 'Tem um cupom de desconto?' })).toBeTruthy();
+    expect(within(aside).queryByText('Este cupom já foi usado por este escritório.')).toBeNull();
+    expect(await within(aside).findByText('R$ 100,00', { exact: false, selector: 'strong' })).toBeTruthy();
+  });
+
+  it('digitado pela própria pessoa, o mesmo cupom mostra o motivo', async () => {
+    const { post } = fakeApi({ suggestedCoupon: 'BEMVINDO', post: refuse });
+    renderPlan('/app/plan/checkout?plan=A&cycle=MONTHLY');
+    const aside = await summary();
+    await suggestionRefused(post);
+    fireEvent.click(await within(aside).findByRole('button', { name: 'Tem um cupom de desconto?' }));
+    fireEvent.change(within(aside).getByRole('textbox', { name: 'Cupom de desconto' }), {
+      target: { value: 'bemvindo' },
+    });
+    fireEvent.click(within(aside).getByRole('button', { name: 'Aplicar' }));
+    expect(await within(aside).findByText('Este cupom já foi usado por este escritório.')).toBeTruthy();
+  });
+});
