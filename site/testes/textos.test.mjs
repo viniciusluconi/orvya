@@ -54,6 +54,12 @@ test('o site não promete o que o portal e o chat não fazem', () => {
   }
 });
 
+test('a minuta de cookies diz quando o chat carrega sozinho', () => {
+  const minuta = textos.find((p) => p.caminho === '/cookies/').pares.map((x) => x.depois).join('\n');
+  assert.match(ler('site/tema-orvya-hs/assets/js/orvya/chat.js'), /document\.cookie\)\) load\(false\)/);
+  assert.match(minuta, /quando você clica no botão dele ou, se você já usou o chat neste navegador, nas visitas seguintes/);
+});
+
 const temp = mkdtempSync(join(tmpdir(), 'orvya-textos-'));
 after(() => rmSync(temp, { recursive: true, force: true }));
 const lista = join(temp, 'lista.json');

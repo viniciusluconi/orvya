@@ -301,7 +301,7 @@
     "pares": [
       {
         "antes": "O site guarda sua escolha de privacidade no navegador para respeitá-la nas próximas visitas.",
-        "depois": "O site guarda sua escolha de privacidade no navegador para respeitá-la nas próximas visitas. O chat de atendimento só é carregado quando você clica no botão dele. A partir daí, o serviço de atendimento da Orvya (atende.orvya.net) guarda cookies neste navegador, por até um ano, para reconhecer você e retomar a conversa, e recebe o endereço da página em que você está.",
+        "depois": "O site guarda sua escolha de privacidade no navegador para respeitá-la nas próximas visitas. O chat de atendimento só é carregado quando você clica no botão dele ou, se você já usou o chat neste navegador, nas visitas seguintes, para retomar a conversa. Quando carregado, o serviço de atendimento da Orvya (atende.orvya.net) guarda cookies neste navegador, por até um ano, para reconhecer você, e recebe o endereço das páginas que você abre.",
         "conteudo": 1
       }
     ]
