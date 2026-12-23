@@ -30,6 +30,7 @@ use App\Models\User;
 use App\Models\UserPreference;
 use App\Modules\Auth\AuthService;
 use App\Modules\Subscription\TenantLifecycleService;
+use App\Modules\Email\Suppressions;
 use App\Modules\Superadmin\Libredesk\LibredeskSyncService;
 use Illuminate\Support\Carbon;
 use Throwable;
@@ -442,6 +443,7 @@ class UsersAdminService
             try {
                 UserPreference::admin()->create(AuthService::defaultPreferences($u->id));
             } catch (Throwable) {
+            Suppressions::assertDeliverable($input['email'], 'superadmin.invite');
                 // Preferências já existentes não impedem o convite.
             }
             $token = Crypto::token(32);

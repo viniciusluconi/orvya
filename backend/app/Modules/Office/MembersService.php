@@ -16,6 +16,7 @@ use App\Models\Contact;
 use App\Models\Membership;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Modules\Email\Suppressions;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
 use Collator;
@@ -250,6 +251,7 @@ class MembersService
                 throw Errors::field('email', 'Este e-mail já possui acesso ao escritório.');
             }
         }
+        Suppressions::assertDeliverable($input['email'], 'membership.invite', 'email');
         // Falha cedo, sem criar o usuário global; a verificação que vale é a repetida sob o bloqueio.
         $this->assertSeat();
         $user = $existingUser ?? $this->findOrCreateUser($input['email'], $input['name']);
@@ -288,6 +290,8 @@ class MembersService
         if (! MemberIdentity::isUnaccepted($m)) {
             throw Errors::rule('NOT_INVITED', 'Este usuário já aceitou o convite.');
         }
+        // Antes de trocar o token: o convite que a pessoa já tem continua valendo.
+        Suppressions::assertDeliverable($m->user->email, $m->isCustomerPortal ? 'portal.invite' : 'membership.invite');
         $inv = $this->newInvite();
         $this->withMembersLock(function () use ($id, $m, $inv) {
             $current = Membership::query()->where('id', $id)->where('tenantId', $m->tenantId)->first();
@@ -452,6 +456,7 @@ class MembersService
             }
         }
         $user = $existingUser ?? $this->findOrCreateUser($input['email'], $contact->name);
+        Suppressions::assertDeliverable($input['email'], 'portal.invite', 'email');
         $inv = $this->newInvite();
         $m = $this->withMembersLock(function () use ($tenantId, $user, $contact, $inv) {
             // Repetidas sob o bloqueio: o contato excluído ao mesmo tempo não recebe convite, e dois convites simultâneos

@@ -50,7 +50,7 @@ export function InviteColleaguesModal({ onClose }: { onClose: () => void }) {
         } catch (e) {
           setErrors((x) => ({
             ...x,
-            [`${r.i}.email`]: e instanceof ApiError ? e.message : 'Não foi possível convidar.',
+            [`${r.i}.email`]: e instanceof ApiError ? (e.fieldErrors.email ?? e.message) : 'Não foi possível convidar.',
           }));
         }
         if (index + 1 < n) toast.loading(label(index + 1), { id: toastId });

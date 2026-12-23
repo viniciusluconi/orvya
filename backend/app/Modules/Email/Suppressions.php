@@ -2,6 +2,7 @@
 
 namespace App\Modules\Email;
 
+use App\Core\Errors\Errors;
 use App\Models\EmailSuppression;
 use App\Models\OutboundMessage;
 use Illuminate\Support\Carbon;
@@ -58,6 +59,19 @@ final class Suppressions
         }
 
         return $row->reason === 'HARD_BOUNCE' && str_starts_with(ltrim((string) $row->detail), '5.1.') ? $row : null;
+    }
+
+    /**
+     * Antes de dizer "enviado" a quem está na tela: o envio a um endereço bloqueado é cancelado em silêncio. Com `$field`, a
+     * mensagem sai no campo do formulário.
+     */
+    public static function assertDeliverable(string $email, string $template, ?string $field = null): void
+    {
+        if (! self::blocking($email, $template)) {
+            return;
+        }
+        $message = 'Este e-mail não recebe mensagens do Orvya: os envios anteriores voltaram ou o endereço foi bloqueado. Confira o endereço com a pessoa.';
+        throw $field !== null ? Errors::field($field, $message) : Errors::rule('EMAIL_SUPPRESSED', $message);
     }
 
     /**

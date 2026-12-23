@@ -36,6 +36,7 @@ use App\Modules\Asaas\AsaasService;
 use App\Modules\Auth\AuthService;
 use App\Modules\Charges\ChargeProviderRegistry;
 use App\Modules\Subscription\BillingUtil;
+use App\Modules\Email\Suppressions;
 use App\Modules\Subscription\Schemas as SubscriptionSchemas;
 use App\Modules\Subscription\SubscriptionService;
 use App\Modules\Subscription\TenantLifecycleService;
@@ -415,6 +416,7 @@ class TenantsAdminService
         $invite = ! $ownerUser;
         if (! $ownerUser) {
             $ownerUser = $this->createInvitedUser($ownerInput['email'], $ownerInput['name']);
+            Suppressions::assertDeliverable($ownerInput['email'], 'membership.invite', 'owner.email');
         }
         $inv = $invite ? $this->newInvite() : null;
         $tenant = Db::adminTx(function () use ($input, $plan, $mode, $ownerUser, $inv, $slug, $document, $requestedDays, $actor) {
@@ -710,6 +712,7 @@ class TenantsAdminService
             $this->limits->assert('maxUsers', 1, $id);
         }
         if (! $user) {
+        Suppressions::assertDeliverable($input['email'], 'membership.invite');
             if (! Js::truthy($input['name'] ?? null)) {
                 throw Errors::field('name', 'Informe o nome do novo usuário.');
             }
@@ -778,6 +781,7 @@ class TenantsAdminService
         $m->update(['inviteTokenHash' => $inv['inviteTokenHash'], 'inviteExpiresAt' => $inv['inviteExpiresAt']]);
         $this->sendInvite($m->user->email, $m->user->name, $t->name, $inv['token']);
         $this->audit->log(['action' => 'tenant.member.invite.resend', 'entity' => 'Membership', 'entityId' => $m->id, 'tenantId' => $id]);
+        Suppressions::assertDeliverable($m->user->email, 'membership.invite');
     }
 
     private static function startsWith($query, string $column, string $prefix)
