@@ -1,0 +1,162 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Core\Context\Ctx;
+use App\Core\Services\SettingsService;
+use App\Models\Activity;
+use App\Models\CaptainPublicationTriage;
+use App\Models\Consultation;
+use App\Models\DebtCalculation;
+use App\Models\Document;
+use App\Models\FinancialAccount;
+use App\Models\FinancialCategory;
+use App\Models\FinancialEntry;
+use App\Models\Matter;
+use App\Models\Publication;
+use App\Modules\Captain\Office\FakeOfficeLlm;
+use App\Modules\Captain\Office\OfficeContext;
+use App\Modules\Captain\Office\OfficeLlm;
+use App\Modules\Captain\Office\OfficePolicy;
+use App\Modules\Captain\Office\OfficeTasks;
+use Illuminate\Support\Carbon;
+use Tests\ApiClient;
+use Tests\TestCase;
+
+/**
+ * O que o Assistente lê do escritório: nada de processo em segredo de justiça chega ao modelo, por nenhuma ferramenta
+ * nem pela página aberta, também com o processo na lixeira; processo restrito não aparece para quem não o vê.
+ */
+class CaptainSigiloTest extends TestCase
+{
+    use AsaasFixtures;
+
+    private const CNJ = '00012345620268160001';
+
+    private FakeOfficeLlm $llm;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->llm = new FakeOfficeLlm;
+        $this->app->instance(OfficeLlm::class, $this->llm);
+        config(['orvya.captain.anthropic_key' => 'sk-ant-plataforma-'.str_repeat('x', 20)]);
+        $sa = $this->createSuperAdmin();
+        $sa['client']->put('/superadmin/captain/offices/policy', ['enabled' => true])->assertOk();
+    }
+
+    protected function tearDown(): void
+    {
+        app(SettingsService::class)->remove(OfficePolicy::KEY);
+        parent::tearDown();
+    }
+
+    /** @param array<string, mixed> $t @param array<string, mixed> $data */
+    private static function matter(array $t, string $title, array $data = []): Matter
+    {
+        return Matter::admin()->create($data + ['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'title' => $title, 'visibility' => 'PUBLIC', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+    }
+
+    /** @param array<string, mixed> $t */
+    private static function calculation(array $t, string $description, ?string $matterId): DebtCalculation
+    {
+        return DebtCalculation::admin()->create(['tenantId' => $t['tenant']->id, 'matterId' => $matterId, 'description' => $description, 'createdById' => $t['user']->id, 'updateDate' => '2026-11-01',
+            'indexCode' => 'NONE', 'interestRule' => ['kind' => 'NONE'], 'penalty' => ['kind' => 'NONE'], 'attorneyFee' => ['kind' => 'NONE']]);
+    }
+
+    /** @param array<string, mixed> $t @param array<string, mixed> $data */
+    private static function entry(array $t, string $description, array $data = []): FinancialEntry
+    {
+        return FinancialEntry::admin()->create($data + ['tenantId' => $t['tenant']->id, 'direction' => 'IN', 'kind' => 'STANDALONE', 'dueDate' => self::todaySP(), 'description' => $description, 'value' => '900.00',
+            'categoryId' => FinancialCategory::admin()->where('tenantId', $t['tenant']->id)->where('allowsEntries', true)->firstOrFail()->id,
+            'accountId' => FinancialAccount::admin()->where('tenantId', $t['tenant']->id)->where('isDefault', true)->firstOrFail()->id, 'createdById' => $t['user']->id]);
+    }
+
+    /**
+     * Roda as ferramentas pelo Copilot e devolve o resultado de cada uma, como o modelo recebe.
+     *
+     * @param  list<array{0: string, 1: array<string, mixed>}>  $tools
+     * @return list<mixed>
+     */
+    private function ask(ApiClient $client, array $tools): array
+    {
+        $from = count($this->llm->toolResults);
+        $this->llm->script = [['tools' => $tools, 'text' => 'ok']];
+        $client->post('/captain/copilot', ['message' => 'Consulte'])->assertOk();
+
+        return array_column(array_slice($this->llm->toolResults, $from), 'result');
+    }
+
+    /** O que o modelo recebeu com a página aberta no chat. */
+    private function page(ApiClient $client, string $path): string
+    {
+        $this->llm->script = [['text' => 'ok']];
+        $client->post('/captain/chat/messages', ['content' => 'O que é isto?', 'page' => ['path' => $path]])->assertOk()->streamedContent();
+
+        return (string) json_encode(end($this->llm->calls)['messages'], JSON_UNESCAPED_UNICODE);
+    }
+
+    private static function text(mixed $data): string
+    {
+        return (string) json_encode($data, JSON_UNESCAPED_UNICODE);
+    }
+
+    public function test_calculos_de_processo_em_segredo_ficam_fora(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $this->setPlanFunctions($t['tenant']->id, []);
+        $secret = self::matter($t, 'Guarda reservada', ['judicialSecrecy' => true]);
+        $open = self::matter($t, 'Cobrança comum');
+        $hidden = self::calculation($t, 'Alimentos atrasados da guarda', $secret->id);
+        $shown = self::calculation($t, 'Dívida comum', $open->id);
+
+        [$list, $byMatter, $one, $ok] = $this->ask($t['client'], [['listar_calculos', []], ['listar_calculos', ['processoId' => $secret->id]], ['ver_calculo', ['id' => $hidden->id]], ['ver_calculo', ['id' => $shown->id]]]);
+
+        $this->assertStringContainsString('Dívida comum', self::text($list));
+        $this->assertStringNotContainsString('guarda', mb_strtolower(self::text([$list, $byMatter, $one])));
+        $this->assertSame(OfficeContext::SECRECY, $one['erro'] ?? null);
+        $this->assertSame('Cobrança comum', $ok['processo']);
+    }
+
+    public function test_item_do_atendimento_de_processo_em_segredo_fica_fora(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tid = $t['tenant']->id;
+        $u = $t['user']->id;
+        $secret = self::matter($t, 'Guarda reservada', ['judicialSecrecy' => true]);
+        $cons = Consultation::admin()->create(['tenantId' => $tid, 'subject' => 'Atendimento da guarda', 'clientIds' => [], 'matterId' => $secret->id, 'responsibleId' => $u, 'createdById' => $u]);
+        $deadline = Activity::admin()->create(['tenantId' => $tid, 'type' => 'DEADLINE', 'title' => 'Prazo da guarda', 'dueDate' => self::addDays(self::todaySP(), 2), 'consultationId' => $cons->id, 'responsibleId' => $u, 'createdById' => $u]);
+        $doc = Document::admin()->create(['tenantId' => $tid, 'kind' => 'STANDARD', 'description' => 'Relato da guarda', 'contentHtml' => '<p>Relato da guarda</p>', 'consultationId' => $cons->id, 'responsibleId' => $u, 'createdById' => $u]);
+
+        $r = $this->ask($t['client'], [['listar_prazos', []], ['buscar_atividades', []], ['ver_atividade', ['id' => $deadline->id]], ['buscar_documentos', []], ['ver_documento', ['id' => $doc->id]]]);
+
+        $this->assertStringNotContainsString('guarda', mb_strtolower(self::text($r)));
+        $this->assertSame([], $t['client']->get('/captain/chat/mentions?q=guarda')->assertOk()->json());
+        $this->assertStringNotContainsString('Prazo da guarda', $this->page($t['client'], "/app/calendar?activity={$deadline->id}"));
+    }
+
+    public function test_publicacao_de_processo_em_segredo_fica_fora_mesmo_com_ele_na_lixeira(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tid = $t['tenant']->id;
+        $secret = self::matter($t, 'Guarda reservada', ['judicialSecrecy' => true, 'cnjNumber' => self::CNJ]);
+        $make = static fn (array $data) => Publication::admin()->create($data + ['tenantId' => $tid, 'source' => 'DJEN', 'publishedAt' => Carbon::now()->subDay(), 'content' => 'Intimação sobre a guarda da menor.', 'cnjNumber' => self::CNJ, 'status' => 'RECEIVED']);
+        $linked = $make(['matterId' => $secret->id]);
+        $t['client']->del("/matters/{$secret->id}")->assertStatus(204);
+        // Chegou com o processo já na lixeira: não é vinculada, mas o número é o dele.
+        $loose = $make([]);
+
+        foreach ([$linked, $loose] as $p) {
+            [$list, $one] = $this->ask($t['client'], [['listar_publicacoes', []], ['ver_publicacao', ['id' => $p->id]]]);
+            $this->assertStringNotContainsString('guarda', mb_strtolower(self::text([$list, $one])));
+            $this->assertSame(OfficeContext::SECRECY, $one['erro'] ?? null);
+            $calls = count($this->llm->calls);
+            $t['client']->post("/captain/tasks/publications/{$p->id}", [])->assertStatus(422)->assertJsonPath('error.code', 'CAPTAIN_SECRECY');
+            $this->assertSame('SKIPPED', Ctx::runAsTenant($tid, static fn () => app(OfficeTasks::class)->autoTriage(Publication::query()->findOrFail($p->id))));
+            $this->assertCount($calls, $this->llm->calls, 'A triagem automática não pode mandar o texto ao modelo.');
+            $this->assertStringNotContainsString(Carbon::now()->subDay()->format('d/m/Y').'»', $this->page($t['client'], "/app/publications/{$p->id}"));
+        }
+        $this->assertSame(2, CaptainPublicationTriage::admin()->where('tenantId', $tid)->where('status', 'SKIPPED')->count());
+        $this->assertSame([], $t['client']->get('/captain/chat/mentions?q=guarda')->assertOk()->json());
+    }
+}

@@ -266,7 +266,7 @@ final class OfficePage
             return null;
         }
 
-        return self::secret($a->matterId) ? OfficeContext::SECRECY : ['label' => $a->title, 'details' => [
+        return OfficeSecrecy::covers($a) ? OfficeContext::SECRECY : ['label' => $a->title, 'details' => [
             OfficeCopilot::ACTIVITY_TYPES[$a->type] ?? null, OfficeContext::activityWhen($a), $this->linked($a->matterId),
         ]];
     }
@@ -279,7 +279,7 @@ final class OfficePage
             return null;
         }
 
-        return self::secret($d->matterId) ? OfficeContext::SECRECY : ['label' => $d->description, 'details' => [$d->fileName, $this->linked($d->matterId)]];
+        return OfficeSecrecy::covers($d) ? OfficeContext::SECRECY : ['label' => $d->description, 'details' => [$d->fileName, $this->linked($d->matterId)]];
     }
 
     /** @return array{label: string, details: list<string|null>}|string|null */
@@ -293,7 +293,7 @@ final class OfficePage
             return null;
         }
 
-        return self::secret($p->matterId) ? OfficeContext::SECRECY : ['label' => 'Publicação de '.OfficeContext::date($p->publishedAt), 'details' => [
+        return OfficeSecrecy::covers($p) ? OfficeContext::SECRECY : ['label' => 'Publicação de '.OfficeContext::date($p->publishedAt), 'details' => [
             $p->journal, Js::truthy($p->cnjNumber) ? 'processo nº '.Validators::formatCnj((string) $p->cnjNumber) : null, $this->linked($p->matterId),
         ]];
     }
@@ -366,7 +366,7 @@ final class OfficePage
         if ($c === null) {
             return null;
         }
-        if (self::secret($c->matterId)) {
+        if (OfficeSecrecy::covers($c)) {
             return OfficeContext::SECRECY;
         }
         $clients = Contact::query()->whereIn('id', $c->clientIds ?? [])->whereNull('deletedAt')->limit(5)->get(['id', 'name'])

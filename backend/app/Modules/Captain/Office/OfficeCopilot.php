@@ -354,11 +354,6 @@ class OfficeCopilot
         return ['text' => $r['text'], 'tools' => $r['tools'], 'proposals' => $proposals];
     }
 
-    private static function secretMatterIds(): \Closure
-    {
-        return static fn ($q) => $q->select('id')->from('Matter')->where('judicialSecrecy', true);
-    }
-
     /**
      * @param  array<string, mixed>  $in
      * @param  list<array<string, mixed>>  $proposals
@@ -564,7 +559,7 @@ class OfficeCopilot
      */
     private function calculations(string $term, string $matterId): array
     {
-        $q = DebtCalculation::query()->where(static fn ($w) => $w->whereNull('matterId')->orWhereHas('matter', ActivityUtils::visibleMatterWhere(Ctx::member())));
+        $q = DebtCalculation::query()->where(static fn ($w) => $w->whereNull('matterId')->orWhereHas('matter', ActivityUtils::visibleMatterWhere(Ctx::member())))->where(OfficeSecrecy::open());
         if ($term !== '') {
             $q->where('description', 'ilike', '%'.self::like($term).'%');
         }
@@ -590,9 +585,12 @@ class OfficeCopilot
     private function calculation(string $id): array
     {
         $c = DebtCalculation::query()->where('id', $id)->where(static fn ($w) => $w->whereNull('matterId')->orWhereHas('matter', ActivityUtils::visibleMatterWhere(Ctx::member())))
-            ->with(['matter:id,title,cnjNumber', 'contact:id,name'])->first();
+            ->with(['matter:id,title,cnjNumber,judicialSecrecy', 'contact:id,name'])->first();
         if ($c === null) {
             return ['erro' => 'Cálculo não encontrado ou sem acesso.'];
+        }
+        if ($c->matter?->judicialSecrecy) {
+            return ['erro' => OfficeContext::SECRECY];
         }
 
         return [
@@ -831,7 +829,7 @@ class OfficeCopilot
     /** Atividades abertas (prazo, tarefa, audiência e evento; os registros de andamento ficam de fora). */
     private static function openActivities(): Builder
     {
-        return Activity::query()->whereNull('deletedAt')->where('status', 'OPEN')->whereIn('type', array_keys(self::ACTIVITY_TYPES));
+        return Activity::query()->whereNull('deletedAt')->where('status', 'OPEN')->whereIn('type', array_keys(self::ACTIVITY_TYPES))->where(OfficeSecrecy::openItems());
     }
 
     /**
@@ -906,7 +904,7 @@ class OfficeCopilot
         $base = static function () use ($member, $matterId, $mine, $who) {
             $q = Activity::query()->whereNull('deletedAt')->where('status', 'OPEN')
                 ->where(ActivityUtils::visibleActivityWhere($member))
-                ->where(static fn ($w) => $w->whereNull('matterId')->orWhereNotIn('matterId', self::secretMatterIds()));
+                ->where(OfficeSecrecy::openItems());
             if ($matterId !== '') {
                 $q->where('matterId', $matterId);
             }
@@ -952,7 +950,7 @@ class OfficeCopilot
     {
         $days = max(1, min(60, $days));
         $q = Publication::query()->where('status', '!=', 'EXCLUDED')->where('publishedAt', '>=', Carbon::now()->subDays($days))
-            ->where(static fn ($w) => $w->whereNull('matterId')->orWhereNotIn('matterId', self::secretMatterIds()));
+            ->where(OfficeSecrecy::openPublications());
         if ($untreated) {
             $q->whereNull('treatedAt');
         }
@@ -1069,7 +1067,7 @@ class OfficeCopilot
     {
         $member = Ctx::member();
         $q = Activity::query()->whereNull('deletedAt')->whereIn('type', array_keys(self::ACTIVITY_TYPES))->where(ActivityUtils::visibleActivityWhere($member))
-            ->where(static fn ($w) => $w->whereNull('matterId')->orWhereNotIn('matterId', self::secretMatterIds()));
+            ->where(OfficeSecrecy::openItems());
         if ($term !== '') {
             $like = '%'.self::like($term).'%';
             $q->where(static fn ($w) => $w->whereRaw(self::unaccent('"title"'), [$like])->orWhereRaw(self::unaccent('"description"'), [$like])
@@ -1129,11 +1127,11 @@ class OfficeCopilot
     private function activity(string $id): array
     {
         $a = $id !== '' ? Activity::query()->whereNull('deletedAt')->where(ActivityUtils::visibleActivityWhere(Ctx::member()))
-            ->with(['matter:id,title,judicialSecrecy', 'participants:activityId,userId', 'consultation:id,subject'])->find($id) : null;
+            ->with(['matter:id,title', 'participants:activityId,userId', 'consultation:id,subject'])->find($id) : null;
         if (! $a) {
             return ['erro' => 'Atividade não encontrada ou sem acesso.'];
         }
-        if ($a->matter?->judicialSecrecy) {
+        if (OfficeSecrecy::covers($a)) {
             return ['erro' => OfficeContext::SECRECY];
         }
         $involved = array_values(array_map('strval', $a->participants->pluck('userId')->all()));
@@ -1162,7 +1160,7 @@ class OfficeCopilot
     private function documents(string $term, string $matterId): array
     {
         $q = Document::query()->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere(Ctx::member()))
-            ->where(static fn ($w) => $w->whereNull('matterId')->orWhereNotIn('matterId', self::secretMatterIds()));
+            ->where(OfficeSecrecy::openItems());
         if ($term !== '') {
             $like = '%'.self::like($term).'%';
             $q->where(static fn ($w) => $w->whereRaw(self::unaccent('"description"'), [$like])->orWhereRaw(self::unaccent('"fileName"'), [$like]));
@@ -1183,11 +1181,11 @@ class OfficeCopilot
     /** @return array<string, mixed> */
     private function document(string $id): array
     {
-        $d = $id !== '' ? Document::query()->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere(Ctx::member()))->with('matter:id,title,judicialSecrecy')->find($id) : null;
+        $d = $id !== '' ? Document::query()->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere(Ctx::member()))->with('matter:id,title')->find($id) : null;
         if (! $d) {
             return ['erro' => 'Documento não encontrado ou sem acesso.'];
         }
-        if ($d->matter?->judicialSecrecy) {
+        if (OfficeSecrecy::covers($d)) {
             return ['erro' => OfficeContext::SECRECY];
         }
         $base = ['id' => $d->id, 'titulo' => $d->description, 'processo' => $d->matter?->title, 'processoId' => $d->matter?->id, 'atualizado' => OfficeContext::date($d->updatedAt)];
@@ -1322,10 +1320,10 @@ class OfficeCopilot
         if (! $p) {
             return ['erro' => 'Publicação não encontrada.'];
         }
-        $matter = Js::truthy($p->matterId) ? Matter::query()->whereNull('deletedAt')->find($p->matterId, ['id', 'title', 'judicialSecrecy']) : null;
-        if ($matter?->judicialSecrecy) {
+        if (OfficeSecrecy::covers($p)) {
             return ['erro' => OfficeContext::SECRECY];
         }
+        $matter = Js::truthy($p->matterId) ? Matter::query()->whereNull('deletedAt')->find($p->matterId, ['id', 'title']) : null;
         $text = PublicationRules::stripHtml($p->content);
 
         return [

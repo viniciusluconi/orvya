@@ -470,7 +470,9 @@ class OfficeWrites
         if ($a->type === 'RECORD') {
             throw self::no('Registros de andamento não são alterados pelo Assistente.');
         }
-        OfficeContext::guard($a->matterId);
+        if (OfficeSecrecy::covers($a)) {
+            throw new AppError(422, 'CAPTAIN_SECRECY', OfficeContext::SECRECY);
+        }
 
         return $a;
     }

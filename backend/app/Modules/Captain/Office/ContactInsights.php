@@ -196,10 +196,8 @@ class ContactInsights
         }
 
         // Segredo de justiça: nem o processo, nem o atendimento ligado a ele, nem as atividades deles vão para o modelo.
-        $secret = static fn () => Matter::query()->select('id')->where('judicialSecrecy', true);
-        $notSecret = static fn (string $column) => static fn ($q) => $q->whereNull($column)->orWhereNotIn($column, $secret());
         $consultations = Consultation::query()->whereNull('deletedAt')->whereRaw('"clientIds" @> ARRAY[?]::text[]', [$contact->id])
-            ->where($notSecret('matterId'))->where($notSecret('restrictedMatterId'))
+            ->where(OfficeSecrecy::openConsultations())
             ->where(ActivityUtils::visibleConsultationWhere($member))->orderByRaw("status = 'ACTIVE' desc")->orderByDesc('updatedAt')->limit(self::MAX_CONSULTATIONS)->get();
         if ($consultations->isNotEmpty()) {
             $lines[] = '<atendimentos>';
@@ -222,7 +220,7 @@ class ContactInsights
         if ($matterIds !== [] || $consultationIds !== []) {
             $activities = Activity::query()->where(ActivityUtils::visibleActivityWhere($member))->whereNull('deletedAt')->where('status', 'OPEN')
                 ->where(static fn ($q) => $q->whereIn('matterId', $matterIds)->orWhereIn('consultationId', $consultationIds))
-                ->where($notSecret('matterId'))->where($notSecret('restrictedMatterId'))
+                ->where(OfficeSecrecy::openItems())
                 ->orderByRaw('coalesce("dueDate", "startAt"::date) asc nulls last')->limit(self::MAX_ACTIVITIES)->get(['id', 'type', 'title', 'dueDate', 'startAt', 'endAt', 'allDay', 'matterId', 'consultationId']);
             $today = ActivityUtils::spToday();
             if ($activities->isNotEmpty()) {

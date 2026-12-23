@@ -666,7 +666,7 @@ final class OfficeSignatures
         }
         if ($kind === 'documento' || $kind === 'document' || ($kind === '' && preg_match('/^[A-Za-z0-9_-]{20,64}$/D', $value))) {
             $doc = Document::query()->where('id', $value)->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere(Ctx::member()))->first(['id', 'description', 'kind', 'fileName', 'storageKey', 'matterId']);
-            if ($doc !== null && $doc->matterId !== null && isset(self::secretMatters([$doc->matterId])[$doc->matterId])) {
+            if ($doc !== null && OfficeSecrecy::covers($doc)) {
                 $doc = null;
             }
             if ($doc !== null) {
