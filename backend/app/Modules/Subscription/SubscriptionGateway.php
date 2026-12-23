@@ -209,6 +209,9 @@ class SubscriptionGateway
     public function assertChangeable(mixed $gw, Subscription $s, ?string $from = null): array
     {
         $from ??= B::isoOf($s->currentPeriodEnd) ?? B::todaySP();
+        if (! self::inEnvironment($gw, $s->asaasSubscriptionId)) {
+            throw Errors::conflict('BILLING_ENVIRONMENT_MISMATCH', 'Esta assinatura foi emitida em outro ambiente de cobrança. Fale com o suporte para regularizar a cobrança antes de alterar o plano.');
+        }
         $remote = B::arr($gw->getSubscription($s->asaasSubscriptionId));
         if (! $remote || ! empty($remote['deleted'])) {
             throw Errors::conflict('REMOTE_SUBSCRIPTION_MISSING', 'A assinatura não foi encontrada no provedor de pagamentos. Fale com o suporte para regularizar a cobrança antes de alterar o plano.');

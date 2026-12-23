@@ -42,7 +42,8 @@ class SubscriptionCancellation
                 ->where('dueDate', '>=', $s->pendingChangeAt ?? $s->currentPeriodEnd ?? Carbon::now())->count()) {
                 throw Errors::conflict('RENEWAL_PAID', 'A renovação desta mudança já foi paga. A mudança será aplicada na data informada.');
             }
-            if (Js::truthy($s->asaasSubscriptionId) && ! $s->isComplimentary) {
+            // Assinatura de outro ambiente não existe nesta conta: a mudança é desfeita só no Orvya.
+            if (Js::truthy($s->asaasSubscriptionId) && ! $s->isComplimentary && SubscriptionGateway::inEnvironment($this->gateway->asaas()->platform(), $s->asaasSubscriptionId)) {
                 $this->gateway->updateRemoteValue($this->gateway->asaas()->platform(), $s, B::subscriptionValue($s, $s->plan), $s->cycle, $s->plan, B::isoOf($s->pendingChangeAt ?? $s->currentPeriodEnd) ?? B::todaySP());
             }
             Db::adminTx(function () use ($s, $tenantId) {
@@ -203,8 +204,9 @@ class SubscriptionCancellation
             }
             $value = B::subscriptionValue($s, $s->plan);
             $recurring = Js::truthy($s->asaasSubscriptionId) && $value > 0;
-            if ($recurring) {
-                $gw = $this->gateway->asaas()->platform();
+            $gw = $recurring ? $this->gateway->asaas()->platform() : null;
+            // Assinatura de outro ambiente: o cancelamento valeu só no Orvya e é desfeito só nele.
+            if (SubscriptionGateway::inEnvironment($gw, $s->asaasSubscriptionId)) {
                 try {
                     // A mudança agendada já tinha levado ao provedor o valor e o ciclo novos, e o cancelamento a descartou:
                     // a recorrência volta com as condições do plano atual, não com as que estavam gravadas lá.
