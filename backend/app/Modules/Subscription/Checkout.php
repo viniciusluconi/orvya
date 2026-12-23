@@ -8,6 +8,7 @@ use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Shared\Origin;
 use App\Core\Support\Js;
+use App\Models\AuditLog;
 use App\Models\PlatformInvoice;
 use App\Models\Tenant;
 use App\Modules\Asaas\AsaasService;
@@ -186,16 +187,26 @@ class Checkout
         });
     }
 
-    /** @param array<string, mixed> $input */
-    public function adminCheckout(string $tenantId, array $input): array
+    /**
+     * Contratação enviada pelo Super Admin. Enviar de novo a mesma contratação manda o aviso outra vez; `resend` falso
+     * (retomar ou verificar a emissão) só avisa se o cliente ainda não recebeu a fatura.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public function adminCheckout(string $tenantId, array $input, bool $resend = true): array
     {
         $result = $this->checkout($input, $tenantId, 'ADMIN');
         $invoiceUrl = $result['invoice']['invoiceUrl'] ?? null;
-        if (! Js::truthy($invoiceUrl)) {
+        $invoiceId = $result['invoice']['id'] ?? null;
+        $sent = $invoiceId ? AuditLog::admin()->where('action', 'billing.invoice.resend')->where('entityId', $invoiceId)->count() : 0;
+        if (! Js::truthy($invoiceUrl) || (! $resend && $sent > 0)) {
             return $result + ['emailQueued' => false];
         }
         $afterCommit = new ArrayObject;
-        Db::adminTx(fn () => $this->lifecycle->notifyBillingCustomer($tenantId, $input['customer']['email'], $invoiceUrl, new NotificationTransaction($afterCommit, "admin-checkout:{$result['invoice']['id']}")));
+        Db::adminTx(function () use ($tenantId, $input, $invoiceUrl, $invoiceId, $afterCommit, $resend, $sent) {
+            $this->lifecycle->notifyBillingCustomer($tenantId, $input['customer']['email'], $invoiceUrl, new NotificationTransaction($afterCommit, "admin-checkout:$invoiceId".($resend ? ':'.($sent + 1) : '')));
+            $this->audit->log(['action' => 'billing.invoice.resend', 'entity' => 'PlatformInvoice', 'entityId' => $invoiceId, 'tenantId' => $tenantId, 'after' => ['to' => [$input['customer']['email']]]]);
+        });
         SubscriptionRows::flush($afterCommit, 'E-mail preservado na fila durável');
 
         return $result + ['emailQueued' => true];
@@ -214,6 +225,6 @@ class Checkout
             throw Errors::validation(array_map(static fn ($i) => ['path' => 'customer.'.$i['path'], 'message' => $i['message']], $parsed['error']->fieldErrors()));
         }
 
-        return $this->adminCheckout($tenantId, ['planCode' => $s->plan->code, 'cycle' => $s->cycle, 'billingType' => Schemas::planBillingType($s->billingType), 'customer' => $parsed['data']]);
+        return $this->adminCheckout($tenantId, ['planCode' => $s->plan->code, 'cycle' => $s->cycle, 'billingType' => Schemas::planBillingType($s->billingType), 'customer' => $parsed['data']], resend: false);
     }
 }

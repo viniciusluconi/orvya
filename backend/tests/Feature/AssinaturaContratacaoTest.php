@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Core\Errors\AppError;
+use App\Models\OutboundMessage;
 use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Modules\Subscription\BillingUtil as B;
@@ -81,5 +82,25 @@ class AssinaturaContratacaoTest extends TestCase
         $outro = $this->trial();
         $outro['client']->post('/subscription/checkout', $this->corpo($plano->code))->assertStatus(422);
         $outro['client']->post('/subscription/checkout/preview', ['planCode' => $plano->code, 'cycle' => 'MONTHLY'])->assertStatus(422);
+    }
+
+    /** A API só diz que o aviso foi para a fila quando ele foi. */
+    public function test_enviar_a_contratacao_de_novo_manda_o_email_e_verificar_a_emissao_nao(): void
+    {
+        $t = $this->trial();
+        $sa = $this->createSuperAdmin()['client'];
+        $id = $this->sub($t)->id;
+        $avisos = fn () => OutboundMessage::admin()->where('tenantId', $t['tenant']->id)->where('template', 'admin-checkout');
+        $this->assertTrue($sa->post("/superadmin/subscriptions/$id/checkout", $this->corpo())->assertOk()->json('emailQueued'));
+        $n = $avisos()->count();
+        $this->assertGreaterThan(0, $n);
+        $avisos()->update(['status' => 'SENT']);
+
+        $this->assertFalse($sa->post("/superadmin/subscriptions/$id/retry-checkout")->assertOk()->json('emailQueued'));
+        $this->assertSame($n, $avisos()->count());
+
+        $this->assertTrue($sa->post("/superadmin/subscriptions/$id/checkout", $this->corpo())->assertOk()->json('emailQueued'));
+        $this->assertSame(2 * $n, $avisos()->count());
+        $this->assertSame($n, $avisos()->where('status', 'QUEUED')->count());
     }
 }
