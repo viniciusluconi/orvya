@@ -294,8 +294,8 @@ class FinancialTest extends TestCase
         $count = static fn () => FinancialEntry::admin()->where('recurrenceGroupId', $june['recurrenceGroupId'])->whereNull('deletedAt')->count();
         $res = $entries->extendRecurring(Carbon::parse('2027-06-15T12:00:00Z'));
         $this->assertGreaterThan(0, $res['created']);
-        $this->assertSame(12 + 16, $count()); // 2027-01 .. 2028-04 (horizonte 2028-05-15)
-        $this->assertSame('2028-04-30', FinancialEntry::admin()->where('recurrenceGroupId', $june['recurrenceGroupId'])->max('dueDate'));
+        $this->assertSame(12 + 17, $count()); // 2027-01 .. 2028-05 (horizonte 2028-05-15), já no dia novo da série
+        $this->assertSame('2028-05-10', FinancialEntry::admin()->where('recurrenceGroupId', $june['recurrenceGroupId'])->max('dueDate'));
         $c->del("/financial/entries/{$june['id']}?scope=following")->assertStatus(204);
         $this->assertSame(5, $count());
         $entries->extendRecurring(Carbon::parse('2027-06-15T12:00:00Z'));

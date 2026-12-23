@@ -30,6 +30,7 @@ use App\Modules\Tenants\PlanLimitsService;
 use Closure;
 use DateTimeInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -361,6 +362,8 @@ class EntriesService
             }
             if ($series && $input['scope'] === 'following') {
                 $this->updateFollowing($e, $common, $changed['dueDate'] ?? null);
+            } elseif ($series && ($common !== [] || isset($changed['dueDate']))) {
+                $this->keepSeriesModel($e, $changed['dueDate'] ?? null);
             }
             if ($own !== []) {
                 FinancialEntry::query()->where('id', $id)->where('tenantId', $tenantId)->update($own);
@@ -748,7 +751,7 @@ class EntriesService
             }
             // Um grupo com erro persistente não bloqueia os seguintes todos os dias (REL-06).
             try {
-                $created += Ctx::runAsTenant($g->tenantId, fn () => $this->extendGroup($g->tenantId, $g->recurrenceGroupId, $horizon));
+                $created += Ctx::runAsTenant($g->tenantId, fn () => $this->extendGroup($g->recurrenceGroupId, $horizon));
             } catch (Throwable $e) {
                 $failed++;
                 Log::error("financial.recurring: falha no grupo {$g->recurrenceGroupId}: {$e->getMessage()}");
@@ -761,44 +764,13 @@ class EntriesService
         return ['created' => $created, 'failed' => $failed];
     }
 
-    private function extendGroup(string $tenantId, string $groupId, string $horizon): int
+    private function extendGroup(string $groupId, string $horizon): int
     {
-        $last = FinancialEntry::query()->where('recurrenceGroupId', $groupId)->whereNull('deletedAt')->orderBy('dueDate', 'desc')->first();
-        if (! $last) {
-            return 0;
-        }
-        $first = FinancialEntry::query()->where('recurrenceGroupId', $groupId)->orderBy('dueDate')->first(['dueDate']);
-        $anchor = BillingUtil::isoOf($first?->dueDate ?? $last->dueDate);
-        $data = [];
-        $k = self::monthsBetween($anchor, BillingUtil::isoOf($last->dueDate)) + 1;
-        $next = BillingUtil::addMonthsIso($anchor, $k);
-        while (strcmp($next, $horizon) <= 0 && count($data) < 120) {
-            $data[] = [
-                'tenantId' => $tenantId,
-                'direction' => $last->direction,
-                'kind' => $last->kind,
-                'settled' => false,
-                'dueDate' => BillingUtil::dateOf($next),
-                'counterpartId' => $last->counterpartId,
-                'description' => $last->description,
-                'value' => $last->value,
-                'documentNumber' => $last->documentNumber,
-                'categoryId' => $last->categoryId,
-                'costCenterId' => $last->costCenterId,
-                'accountId' => $last->accountId,
-                'matterId' => $last->matterId,
-                'recurringMonthly' => true,
-                'recurrenceGroupId' => $last->recurrenceGroupId,
-                'createdById' => $last->createdById,
-            ];
-            $k++;
-            $next = BillingUtil::addMonthsIso($anchor, $k);
-        }
-        if ($data !== []) {
-            FinancialEntry::insertRows($data);
-        }
+        return Db::tx(function () use ($groupId, $horizon) {
+            self::lockSeries($groupId);
 
-        return count($data);
+            return $this->appendOccurrences($groupId, $horizon);
+        });
     }
 
     // ------------------------------------------------------------------ série mensal
@@ -807,6 +779,17 @@ class EntriesService
     private static function lockSeries(string $groupId): void
     {
         Db::app()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["financial.recurring:$groupId"]);
+    }
+
+    /**
+     * Ocorrências da série, da última gerada para trás. A ordem é a de geração, e não só a do vencimento, porque um
+     * lançamento adiado sozinho pode passar da última. As excluídas entram: contam o mês delas como já gerado.
+     *
+     * @return Collection<int, FinancialEntry>
+     */
+    private static function seriesTail(string $groupId): Collection
+    {
+        return FinancialEntry::query()->where('recurrenceGroupId', $groupId)->orderBy('createdAt', 'desc')->orderBy('dueDate', 'desc')->limit(12)->get();
     }
 
     private static function lastDay(string $iso): int
@@ -836,11 +819,11 @@ class EntriesService
         return $best;
     }
 
-    /** Leva a alteração às ocorrências seguintes em aberto. */
+    /** Leva a alteração às ocorrências seguintes em aberto. As excluídas acompanham, porque são o modelo dos próximos meses. */
     private function updateFollowing(FinancialEntry $e, array $common, ?string $dueDate): void
     {
         $following = FinancialEntry::query()->where('recurrenceGroupId', $e->recurrenceGroupId)->where('settled', false)
-            ->whereNull('deletedAt')->where('dueDate', '>', $e->dueDate)->where('id', '<>', $e->id)->orderBy('dueDate')->get();
+            ->where('dueDate', '>', $e->dueDate)->where('id', '<>', $e->id)->orderBy('dueDate')->get();
         $from = BillingUtil::isoOf($e->dueDate);
         $day = $dueDate === null ? null : self::seriesDay([$from, ...$following->map(static fn (FinancialEntry $f) => BillingUtil::isoOf($f->dueDate))->all()], $from, false);
         foreach ($following as $f) {
@@ -859,11 +842,67 @@ class EntriesService
                 || (isset($data['dueDate']) && BillingUtil::isoOf($data['dueDate']) !== $current)
                 || (isset($data['accountId']) && $data['accountId'] !== $f->accountId)
                 || (isset($data['counterpartId']) && $data['counterpartId'] !== $f->counterpartId);
-            if ($moves && (self::activeCharge($f) || Js::truthy($f->billId))) {
+            if (! $f->deletedAt && $moves && (self::activeCharge($f) || Js::truthy($f->billId))) {
                 throw Errors::conflict('ENTRY_HAS_CHARGE', 'Há lançamentos futuros com cobrança ativa ou gerados por fatura. Cancele as cobranças ou altere somente este lançamento.');
             }
             FinancialEntry::query()->where('id', $f->id)->update($data);
-            $this->auditUpdate($f, 'following', 'pgsql');
+            if (! $f->deletedAt) {
+                $this->auditUpdate($f, 'following', 'pgsql');
+            }
         }
+    }
+
+    /**
+     * A última ocorrência gerada é o modelo dos próximos meses. Antes de mudar só ela (ou de adiar outra para depois
+     * dela), gera a seguinte com os dados da série: a alteração de um mês não se repete nos que ainda vão nascer.
+     */
+    private function keepSeriesModel(FinancialEntry $e, ?string $dueDate = null): void
+    {
+        $last = self::seriesTail($e->recurrenceGroupId)->first();
+        $passes = $dueDate !== null && $last && $e->createdAt->equalTo($last->createdAt) && strcmp($dueDate, BillingUtil::isoOf($last->dueDate)) >= 0;
+        if ($last?->id === $e->id || $passes) {
+            $this->appendOccurrences($e->recurrenceGroupId);
+        }
+    }
+
+    /** Gera as ocorrências seguintes à última: até `$horizon` ou, sem ele, só a próxima. Série encerrada não gera. */
+    private function appendOccurrences(string $groupId, ?string $horizon = null): int
+    {
+        $tail = self::seriesTail($groupId);
+        $last = $tail->first();
+        if (! $last || ! $last->recurringMonthly) {
+            return 0;
+        }
+        $lastDue = BillingUtil::isoOf($last->dueDate);
+        $day = self::seriesDay($tail->map(static fn (FinancialEntry $t) => BillingUtil::isoOf($t->dueDate))->all(), $lastDue, true);
+        $anchor = sprintf('%s-%02d', substr($lastDue, 0, 7), $day);
+        $data = [];
+        $next = BillingUtil::addMonthsIso($anchor, 1);
+        while ($horizon === null ? $data === [] : strcmp($next, $horizon) <= 0 && count($data) < 120) {
+            $data[] = [
+                'tenantId' => $last->tenantId,
+                'direction' => $last->direction,
+                'kind' => $last->kind,
+                'settled' => false,
+                'dueDate' => BillingUtil::dateOf($next),
+                'counterpartId' => $last->counterpartId,
+                'description' => $last->description,
+                'value' => $last->value,
+                'documentNumber' => $last->documentNumber,
+                'categoryId' => $last->categoryId,
+                'costCenterId' => $last->costCenterId,
+                'accountId' => $last->accountId,
+                'matterId' => $last->matterId,
+                'recurringMonthly' => true,
+                'recurrenceGroupId' => $groupId,
+                'createdById' => $last->createdById,
+            ];
+            $next = BillingUtil::addMonthsIso($anchor, count($data) + 1);
+        }
+        if ($data !== []) {
+            FinancialEntry::insertRows($data);
+        }
+
+        return count($data);
     }
 }

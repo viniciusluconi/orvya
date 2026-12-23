@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\FinancialEntry;
+use App\Modules\Financial\EntriesService;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /** Série "Repetir mensalmente": o que a edição arrasta, o que a rotina da 1h gera e o que ela não recria. */
@@ -61,5 +63,53 @@ class LancamentosSerieTest extends TestCase
         // Fevereiro é dia 28 só porque o mês é curto: março a dezembro (30 e 31) seguem a mudança.
         $o['client']->put("/financial/entries/{$rows[1]['id']}", ['dueDate' => '2027-02-20', 'scope' => 'following'])->assertOk();
         $this->assertSame(['2027-01-31', '2027-02-20', '2027-03-20', '2027-04-20', '2027-05-20', '2027-07-02', '2027-07-20', '2027-08-20', '2027-09-20', '2027-10-20', '2027-11-20', '2027-12-20'], array_map(static fn ($l) => substr($l, 0, 10), self::linhas($group, '2027-01-01')));
+    }
+
+    public function test_a_rotina_segue_o_dia_novo_da_serie(): void
+    {
+        [$o, $rows] = $this->serie('2026-01-31');
+        $group = $rows[0]['recurrenceGroupId'];
+        $o['client']->put("/financial/entries/{$rows[5]['id']}", ['dueDate' => '2026-06-10', 'scope' => 'following'])->assertOk();
+        app(EntriesService::class)->extendRecurring(Carbon::parse('2026-04-15T12:00:00Z'));
+        $this->assertSame(['2027-01-10=1000', '2027-02-10=1000', '2027-03-10=1000'], self::linhas($group, '2027-01-01'));
+    }
+
+    public function test_a_rotina_mantem_o_dia_31_depois_de_fevereiro(): void
+    {
+        [, $rows] = $this->serie('2026-03-31');
+        $group = $rows[0]['recurrenceGroupId'];
+        app(EntriesService::class)->extendRecurring(Carbon::parse('2026-07-31T12:00:00Z'));
+        $this->assertSame(['2027-02-28=1000', '2027-03-31=1000', '2027-04-30=1000', '2027-05-31=1000', '2027-06-30=1000'], self::linhas($group, '2027-02-01'));
+    }
+
+    public function test_ultimos_meses_excluidos_um_a_um_nao_voltam(): void
+    {
+        [$o, $rows] = $this->serie('2026-01-10');
+        $group = $rows[0]['recurrenceGroupId'];
+        foreach ([9, 10, 11] as $i) {
+            $o['client']->del("/financial/entries/{$rows[$i]['id']}?scope=this")->assertStatus(204);
+        }
+        app(EntriesService::class)->extendRecurring(Carbon::parse('2026-01-15T12:00:00Z'));
+        $this->assertCount(9, self::linhas($group, '2026-01-01'));
+        // Os meses seguintes continuam sendo gerados, sem recriar os excluídos.
+        app(EntriesService::class)->extendRecurring(Carbon::parse('2026-03-15T12:00:00Z'));
+        $this->assertSame(['2026-09-10=1000', '2027-01-10=1000', '2027-02-10=1000'], self::linhas($group, '2026-09-01'));
+    }
+
+    public function test_alterar_so_o_ultimo_lancamento_nao_vira_modelo_da_serie(): void
+    {
+        [$o, $rows] = $this->serie('2026-01-10');
+        $c = $o['client'];
+        $group = $rows[0]['recurrenceGroupId'];
+        $c->put("/financial/entries/{$rows[11]['id']}", ['value' => '2000', 'description' => 'Aluguel e reajuste', 'dueDate' => '2027-02-02', 'scope' => 'this'])->assertOk();
+        app(EntriesService::class)->extendRecurring(Carbon::parse('2026-04-15T12:00:00Z'));
+        $this->assertSame(['2027-01-10=1000', '2027-02-02=2000', '2027-02-10=1000', '2027-03-10=1000'], self::linhas($group, '2026-12-01'));
+        $this->assertSame(1, FinancialEntry::admin()->where('recurrenceGroupId', $group)->where('description', 'Aluguel e reajuste')->count());
+
+        // "Este e os próximos" a partir do último, ao contrário, vale para os meses que ainda vão nascer.
+        $last = FinancialEntry::admin()->where('recurrenceGroupId', $group)->orderByDesc('dueDate')->first();
+        $c->put("/financial/entries/{$last->id}", ['value' => '1500', 'scope' => 'following'])->assertOk();
+        app(EntriesService::class)->extendRecurring(Carbon::parse('2026-05-15T12:00:00Z'));
+        $this->assertSame(['2027-03-10=1500', '2027-04-10=1500'], self::linhas($group, '2027-03-01'));
     }
 }
