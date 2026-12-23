@@ -1325,12 +1325,14 @@ class OfficeCopilot
         if (OfficeSecrecy::covers($p)) {
             return ['erro' => OfficeContext::SECRECY];
         }
-        $matter = Js::truthy($p->matterId) ? Matter::query()->whereNull('deletedAt')->find($p->matterId, ['id', 'title']) : null;
+        // A publicação é de quem tem acesso às publicações; o processo dela, só de quem o vê.
+        $matter = Js::truthy($p->matterId) ? Matter::query()->where($this->visibleMatters())->find($p->matterId, ['id', 'title']) : null;
+        $restricted = $matter === null && Js::truthy($p->matterId) && Matter::query()->whereNull('deletedAt')->where('id', $p->matterId)->exists();
         $text = PublicationRules::stripHtml($p->content);
 
         return [
             'id' => $p->id, 'data' => OfficeContext::date($p->publishedAt), 'diario' => $p->journal, 'origem' => $p->source, 'situacao' => $p->treatedAt ? 'tratada' : 'não tratada',
-            'cnj' => Js::truthy($p->cnjNumber) ? Validators::formatCnj((string) $p->cnjNumber) : null, 'processo' => $matter?->title, 'processoId' => $matter?->id,
+            'cnj' => Js::truthy($p->cnjNumber) ? Validators::formatCnj((string) $p->cnjNumber) : null, 'processo' => $restricted ? 'processo sem acesso para quem pergunta' : $matter?->title, 'processoId' => $matter?->id,
             'texto' => mb_substr($text, 0, 15000), 'cortado' => mb_strlen($text) > 15000,
         ];
     }

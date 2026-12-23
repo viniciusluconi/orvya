@@ -302,4 +302,21 @@ class CaptainSigiloTest extends TestCase
         $this->assertSame(OfficeContext::SECRECY, $one['erro'] ?? null);
         $this->assertNull(Matter::admin()->find($alone->id));
     }
+
+    public function test_publicacao_de_processo_restrito_nao_mostra_titulo_nem_id_a_quem_nao_o_ve(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $member = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $private = self::matter($t, 'Societário reservado', ['visibility' => 'PRIVATE']);
+        $p = Publication::admin()->create(['tenantId' => $t['tenant']->id, 'source' => 'DJEN', 'publishedAt' => Carbon::now()->subDay(), 'content' => 'Vista às partes.', 'status' => 'RECEIVED', 'matterId' => $private->id]);
+
+        [$seen] = $this->ask($t['client'], [['ver_publicacao', ['id' => $p->id]]]);
+        $this->assertSame([$private->id, 'Societário reservado'], [$seen['processoId'], $seen['processo']]);
+
+        [$hidden] = $this->ask($member['client'], [['ver_publicacao', ['id' => $p->id]]]);
+        $this->assertSame('Vista às partes.', $hidden['texto']);
+        $this->assertStringNotContainsString($private->id, self::text($hidden));
+        $this->assertStringNotContainsString('Societário', self::text($hidden));
+        $this->assertStringContainsString('sem acesso', $hidden['processo']);
+    }
 }
