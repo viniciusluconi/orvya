@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Core\Context\Ctx;
 use App\Core\Services\SettingsService;
 use App\Models\Activity;
+use App\Models\CaptainChat;
 use App\Models\CaptainPublicationTriage;
 use App\Models\Comment;
 use App\Models\Consultation;
@@ -17,6 +18,7 @@ use App\Models\FinancialEntry;
 use App\Models\Folder;
 use App\Models\Matter;
 use App\Models\MatterInstance;
+use App\Models\Membership;
 use App\Models\OdsignConnection;
 use App\Models\OdsignEnvelope;
 use App\Models\Publication;
@@ -458,5 +460,74 @@ class CaptainSigiloTest extends TestCase
         $this->llm->script = [['text' => 'Pronto.'], ['text' => 'Pronto.']];
         $t['client']->post('/captain/tasks/rewrite', $body + ['matterId' => $open->id])->assertOk()->assertJsonPath('text', 'Pronto.');
         $t['client']->post('/captain/tasks/rewrite', $body)->assertOk()->assertJsonPath('text', 'Pronto.');
+    }
+
+    public function test_resposta_antiga_sobre_processo_que_entrou_em_segredo_nao_volta_ao_modelo(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $m = self::matter($t, 'Guarda de Ana', ['cnjNumber' => self::CNJ]);
+        $say = function (string $content, array $script, array $extra = []) use ($t): string {
+            $this->llm->script = [$script];
+            $body = (string) $t['client']->post('/captain/chat/messages', ['content' => $content, ...$extra])->assertOk()->streamedContent();
+            preg_match('/event: start\ndata: (.*)/', $body, $d);
+
+            return json_decode($d[1], true)['chat']['id'];
+        };
+        $chatId = $say('O que há neste processo?', ['tools' => [['ver_processo', ['id' => $m->id]]], 'text' => 'A guarda de Ana está com o pai.'], ['mentions' => [['type' => 'matter', 'id' => $m->id]]]);
+        $say('E o número?', ['text' => 'É o 0001234-56.2026.8.16.0001, da guarda.'], ['chatId' => $chatId]);
+        $say('Bom dia', ['text' => 'Bom dia! Como ajudo?'], ['chatId' => $chatId]);
+        $sent = fn () => self::text(end($this->llm->calls)['messages']);
+        $this->assertStringContainsString('está com o pai', $sent());
+
+        Matter::admin()->where('id', $m->id)->update(['judicialSecrecy' => true]);
+        $say('E agora?', ['text' => 'ok'], ['chatId' => $chatId]);
+        $this->assertStringNotContainsString('guarda', mb_strtolower($sent()));
+        $this->assertStringContainsString('segredo de justiça', $sent());
+        // O resto da conversa continua, com as perguntas e respostas alternadas.
+        $this->assertStringContainsString('Como ajudo?', $sent());
+        $this->assertSame(['user', 'assistant', 'user', 'assistant', 'user', 'assistant', 'user'], array_column(end($this->llm->calls)['messages'], 'role'));
+    }
+
+    public function test_quem_perde_o_acesso_nao_recebe_de_volta_o_que_o_assistente_ja_leu(): void
+    {
+        $t = $this->office();
+        $other = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER', ['canAccessFinancial' => true]);
+        $m = self::matter($t, 'Inventário de Rui');
+        self::entry($t, 'Consultoria mensal');
+        $this->llm->script = [['tools' => [['ver_processo', ['id' => $m->id]]], 'text' => 'O inventário corre.']];
+        $chat = CaptainChat::admin()->where('userId', $other['user']->id);
+        $other['client']->post('/captain/chat/messages', ['content' => 'Resuma'])->assertOk()->streamedContent();
+        $chatId = $chat->sole()->id;
+        $this->llm->script = [['tools' => [['resumo_financeiro', []]], 'text' => 'Há R$ 900,00 a receber.']];
+        $other['client']->post('/captain/chat/messages', ['content' => 'E o financeiro?', 'chatId' => $chatId])->assertOk()->streamedContent();
+
+        $m->update(['visibility' => 'PRIVATE']);
+        Membership::admin()->where('tenantId', $t['tenant']->id)->where('userId', $other['user']->id)->update(['canAccessFinancial' => false]);
+        $this->llm->script = [['text' => 'ok']];
+        $other['client']->post('/captain/chat/messages', ['content' => 'E agora?', 'chatId' => $chatId])->assertOk()->streamedContent();
+        $sent = self::text(end($this->llm->calls)['messages']);
+        $this->assertStringNotContainsString('inventário', mb_strtolower($sent));
+        $this->assertStringNotContainsString('900,00', $sent);
+    }
+
+    public function test_confirmar_depois_do_segredo_nao_leva_o_que_foi_lido_antes(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $m = self::matter($t, 'Guarda de Ana');
+        $c = Contact::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => 'Rui', 'createdById' => $t['user']->id]);
+        $this->llm->script = [['tools' => [['ver_processo', ['id' => $m->id]], ['editar_contato', ['id' => $c->id, 'apelido' => 'Ruizinho']]]]];
+        $body = (string) $t['client']->post('/captain/chat/messages', ['content' => 'Leia e ajuste o apelido'])->assertOk()->streamedContent();
+        preg_match('/event: done\ndata: (.*)/', $body, $d);
+        $message = json_decode($d[1], true)['message'];
+        $callId = array_values(array_filter(array_map(static fn ($p) => $p['approval']['callId'] ?? null, $message['parts'])))[0];
+
+        Matter::admin()->where('id', $m->id)->update(['judicialSecrecy' => true]);
+        $this->llm->script = [['text' => 'Feito.']];
+        $t['client']->post("/captain/chat/messages/{$message['id']}/decide", ['decisions' => [['callId' => $callId, 'approved' => true]]])->assertOk()->streamedContent();
+        $this->assertSame('Ruizinho', Contact::admin()->findOrFail($c->id)->nickname);
+        $sent = end($this->llm->calls)['messages'];
+        $this->assertStringNotContainsString('guarda', mb_strtolower(self::text($sent)));
+        // Cada pedido de ferramenta continua com o seu resultado.
+        $this->assertSame(array_column($sent[1]['content'], 'id'), array_column($sent[2]['content'], 'tool_use_id'));
     }
 }

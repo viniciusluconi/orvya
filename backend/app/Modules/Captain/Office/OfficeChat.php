@@ -566,13 +566,31 @@ class OfficeChat
         return null;
     }
 
-    /** Histórico para o modelo: as últimas mensagens que deram certo, com a referência dos itens citados. */
+    /** Consultas que esta pessoa não pode mais fazer: o que elas trouxeram antes também não volta ao modelo. @return list<string> */
+    private static function lostTools(): array
+    {
+        return [
+            ...(self::needs('financial') ? [] : ['resumo_financeiro', ...OfficeCharges::READ_TOOLS]),
+            ...(self::needs('publications') ? [] : ['listar_publicacoes', 'ver_publicacao']),
+        ];
+    }
+
+    /**
+     * Histórico para o modelo: as últimas mensagens que deram certo, com a referência dos itens citados. O sigilo e o
+     * acesso são os de agora: a resposta sobre um item que se fechou desde então vai sem o conteúdo.
+     */
     private static function history(CaptainChat $chat, ?string $exceptId): array
     {
         $rows = CaptainChatMessage::query()->where('chatId', $chat->id)->when($exceptId !== null, static fn ($q) => $q->where('id', '!=', $exceptId))
             ->orderByDesc('createdAt')->orderByDesc('id')->limit(self::HISTORY)->get()->reverse()->values();
+        $guard = new OfficeChatGuard($rows->map(static fn (CaptainChatMessage $m) => [$m->content, $m->mentions, $m->parts, $m->proposals])->all(), self::lostTools());
         $out = [];
         foreach ($rows as $m) {
+            if ($m->role === 'ASSISTANT' && $guard->blocks([$m->content, $m->parts, $m->proposals])) {
+                $out[] = ['role' => 'assistant', 'content' => OfficeChatGuard::OMITTED];
+
+                continue;
+            }
             $changes = $m->role === 'ASSISTANT' ? self::changes($m->parts) : [];
             $steps = $m->role === 'ASSISTANT' ? OfficeChatMemory::line(OfficeChatMemory::of($m->parts)) : '';
             if ($m->role === 'ASSISTANT' && $changes === [] && $steps === '' && trim($m->content) === '') {
@@ -580,12 +598,12 @@ class OfficeChat
             }
             $content = $m->role === 'ASSISTANT' ? mb_substr($m->content, 0, 12000) : $m->content;
             if ($m->role === 'USER') {
-                $refs = array_map(static fn ($x) => (self::MENTION_LABEL[$x['type'] ?? ''] ?? 'Item').' «'.($x['label'] ?? '').'» (id '.($x['id'] ?? '').')', is_array($m->mentions) ? $m->mentions : []);
+                $refs = array_map(static fn ($x) => (self::MENTION_LABEL[$x['type'] ?? ''] ?? 'Item').' «'.($x['label'] ?? '').'» (id '.($x['id'] ?? '').')', array_filter(is_array($m->mentions) ? $m->mentions : [], static fn ($x) => ! $guard->blocks($x)));
                 if ($refs !== []) {
                     $content .= "\n\n[Itens citados: ".implode('; ', $refs).']';
                 }
                 $page = OfficePage::historyLine(self::pagePart($m->parts));
-                if ($page !== '') {
+                if ($page !== '' && ! $guard->blocks($page)) {
                     $content .= "\n\n".$page;
                 }
                 $files = array_map(static fn ($p) => '«'.$p['name'].'»', OfficeChatAttachments::of($m->parts));
@@ -641,7 +659,7 @@ class OfficeChat
             $memory = [...OfficeChatMemory::of($m->parts), ...$memory];
         }
 
-        return $memory;
+        return (new OfficeChatGuard($memory, self::lostTools()))->steps($memory);
     }
 
     /**
@@ -848,6 +866,9 @@ class OfficeChat
         }
         $model = OfficeChatAttachments::forModel($files);
         $question .= $model['text'];
+        if ($regenerate) {
+            $carried['memory'] = (new OfficeChatGuard($carried['memory'], self::lostTools()))->steps($carried['memory']);
+        }
         $work = OfficeChatMemory::prompt($regenerate ? $carried['memory'] : self::pendingWork($chat->id));
         if ($work !== '') {
             $question .= "\n\n".$work;
@@ -1369,6 +1390,8 @@ class OfficeChat
         $skill = is_string($context['skill'] ?? null) ? $context['skill'] : null;
         $earlier = is_array($context['results'] ?? null) ? $context['results'] : [];
         $messages = [...(is_array($run->transcript) ? $run->transcript : []), ['role' => 'user', 'content' => [...$earlier, ...$results]]];
+        // A confirmação pode chegar horas depois do cartão.
+        $messages = (new OfficeChatGuard($messages, self::lostTools()))->transcript($messages);
         $route = is_string($context['route'] ?? null) && in_array($context['route'], OfficePolicy::ROUTES, true) ? $context['route'] : OfficePolicy::STANDARD;
         $out = $this->respond($state, $system, $messages, $skill, $emit, self::stopCheck($live), $route, OfficeAccountService::CHARGE_NONE);
         // A conversa foi excluída enquanto a resposta continuava: não há onde guardar.
