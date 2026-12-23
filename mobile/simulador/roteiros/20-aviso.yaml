@@ -25,16 +25,25 @@ name: Aviso no iPhone
     timeout: 20000
     optional: true
 - takeScreenshot: 47-aviso
-# O aviso some do alto da tela em poucos segundos: depois disso, ele está na Central de Notificações.
+# O aviso some do alto da tela em poucos segundos. Procurar o texto de novo levaria mais que isso, e o toque cairia no
+# ícone que está atrás: vai direto no lugar dele.
+- tapOn:
+    point: 50%, 12%
+- extendedWaitUntil:
+    visible: 'Andamentos, .*'
+    timeout: 60000
+    optional: true
+# Se ele sumiu antes do toque, continua na Central de Notificações.
 - runFlow:
     when:
-      notVisible: '.*Novo andamento em Letícia.*'
+      notVisible: 'Andamentos, .*'
     commands:
+      - pressKey: Home
       - swipe:
           start: 20%, 0%
           end: 20%, 80%
       - waitForAnimationToEnd
-- tapOn: '.*Novo andamento em Letícia.*'
+      - tapOn: '.*Novo andamento em Letícia.*'
 - extendedWaitUntil:
     visible: 'Andamentos, .*'
     timeout: 60000
