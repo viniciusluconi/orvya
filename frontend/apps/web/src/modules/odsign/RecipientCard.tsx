@@ -343,7 +343,8 @@ export function RecipientCard({
       if (code === ROLE_VIEWER) return onChange({ type: 'viewer', signAs: [], authMethods: [] });
       if (code === ROLE_IN_PERSON) return onChange({ ...asSigner('in_person_signer'), signAs: [] });
     }
-    const next = [...value.signAs];
+    // "Assinar", no primeiro campo, é ficar sem papel nenhum; nos outros, a opção vazia tira só aquele.
+    const next = at === 0 && !code ? [] : [...value.signAs];
     if (!code) next.splice(at, 1);
     else next[at] = code;
     // Uma ação (aprovar, homologar, acusar recebimento) fica sozinha.
@@ -491,7 +492,7 @@ export function RecipientCard({
                           { value: ROLE_VIEWER, label: 'Só visualiza' },
                         ]
                       : [
-                          { value: '', label: 'Tirar este papel' },
+                          { value: '', label: code ? 'Tirar este papel' : 'Escolha o papel' },
                           ...SIGN_AS.filter(
                             (r) => !r.action && (r.value === code || !value.signAs.includes(r.value)),
                           ).map((r) => ({ value: r.value, label: r.label })),

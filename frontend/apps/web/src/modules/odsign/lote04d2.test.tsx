@@ -423,3 +423,33 @@ describe('Configurar envelope › rascunho de um envio recusado', () => {
     ).toBeTruthy();
   });
 });
+
+describe('Configurar envelope › papel do destinatário', () => {
+  const role = (name: string) => screen.getByRole<HTMLSelectElement>('combobox', { name });
+
+  it('escolher "Assinar" tira todos os papéis', async () => {
+    const upload = uploads();
+    await compose('?copiar=e1', {
+      '/odsign/envelopes/e1': envelope({}, { signAs: ['contractor', 'witness'] }),
+    });
+    expect(role('Papel 2').value).toBe('witness');
+    fireEvent.change(role('Papel'), { target: { value: '' } });
+    expect(role('Papel').selectedOptions[0].text).toBe('Assinar');
+    expect(screen.queryByRole('combobox', { name: 'Papel 2' })).toBeNull();
+    send();
+    await waitFor(() => expect(upload).toHaveBeenCalled());
+    expect(payload(upload).recipients[0].signAs).toEqual([]);
+  });
+
+  it('"Adicionar papel" abre um campo que pede a escolha; tirar vale para o papel já escolhido', async () => {
+    await compose('?copiar=e1', { '/odsign/envelopes/e1': envelope({}, { signAs: ['contractor'] }) });
+    click('Adicionar papel');
+    expect(role('Papel 2').selectedOptions[0].text).toBe('Escolha o papel');
+    expect(within(role('Papel 2')).queryByRole('option', { name: 'Tirar este papel' })).toBeNull();
+    fireEvent.change(role('Papel 2'), { target: { value: 'surety' } });
+    expect(role('Papel 2').selectedOptions[0].text).toBe('Fiador');
+    fireEvent.change(role('Papel 2'), { target: { value: '' } });
+    expect(role('Papel').selectedOptions[0].text).toBe('Contratante');
+    expect(screen.queryByRole('combobox', { name: 'Papel 2' })).toBeNull();
+  });
+});
