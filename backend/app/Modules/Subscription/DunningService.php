@@ -40,9 +40,24 @@ class DunningService
         $raw = is_array($saved) ? $saved : [];
         // Compatibilidade com o seed inicial ({ reminderDays: [1,5] }).
         $merged = array_merge($raw, ['overdueNoticeDays' => $raw['overdueNoticeDays'] ?? $raw['reminderDays'] ?? [1, 5, 10]]);
-        $r = Schemas::dunningPolicy()->safeParse($merged);
+        $r = Schemas::dunningPolicy()->safeParse(self::withinReach($merged));
 
         return array_merge($r['success'] ? $r['data'] : Schemas::dunningPolicy()->parse([]), ['reminderBeforeDueDays' => []]);
+    }
+
+    /**
+     * Política gravada antes dos limites: ficam só os avisos que a régua envia (até três, antes da suspensão).
+     *
+     * @param  array<string, mixed>  $raw
+     * @return array<string, mixed>
+     */
+    private static function withinReach(array $raw): array
+    {
+        $suspend = $raw['suspendAfterDays'] ?? 15;
+        $days = array_values(array_unique(array_filter((array) $raw['overdueNoticeDays'], static fn ($d) => is_numeric($d) && $d < $suspend), SORT_NUMERIC));
+        sort($days);
+
+        return ['overdueNoticeDays' => array_slice($days, 0, Schemas::DUNNING_NOTICES)] + $raw;
     }
 
     /** @param array<string, mixed> $p */
@@ -61,7 +76,7 @@ class DunningService
         $stage = 0;
         $notices = $p['overdueNoticeDays'];
         sort($notices);
-        foreach (array_slice($notices, 0, 3) as $i => $d) {
+        foreach (array_slice($notices, 0, Schemas::DUNNING_NOTICES) as $i => $d) {
             if ($days >= $d) {
                 $stage = max($stage, $i + 1);
             }
