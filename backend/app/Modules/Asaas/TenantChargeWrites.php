@@ -166,6 +166,9 @@ class TenantChargeWrites
             'before' => ['value' => $p['value'] ?? null, 'dueDate' => $p['dueDate'] ?? null, 'billingType' => $p['billingType'] ?? null, 'description' => $p['description'] ?? null],
             'after' => ['value' => Js::number($input['value']), 'dueDate' => $input['dueDate'], 'billingType' => $input['billingType'], 'description' => $input['description'] ?? null],
         ]);
+        if ($fullUpdate || $input['dueDate'] !== ($p['dueDate'] ?? null)) {
+            app(ChargeSlipArchive::class)->replace($account->id, $updated);
+        }
         $cus = $this->data->customers($account, $gw, [$updated['customer'] ?? '']);
         $inv = $this->data->invoices($account, $gw, false);
 
@@ -195,7 +198,15 @@ class TenantChargeWrites
         } else {
             $gw->deletePayment($id);
         }
+        app(ChargeSlipArchive::class)->cancel([$id]);
         $this->audit->log(['action' => 'financial.charge.remove', 'entity' => 'Charge', 'entityId' => $id, 'before' => ['accountId' => $account->id, 'value' => $p['value'] ?? null, 'dueDate' => $p['dueDate'] ?? null, 'status' => $p['status'] ?? null, 'origin' => $origin['kind'] ?? null]]);
+    }
+
+    private function removeCarnet(FinancialAccount $account, object $gw, string $id): void
+    {
+        $open = $this->views->expandCarnets($gw, [$id]);
+        $this->carnets->cancelCarnetOf($account, $gw, substr($id, 7));
+        app(ChargeSlipArchive::class)->cancel($open);
     }
 
     public function remove(string $id, string $accountId): void
@@ -203,7 +214,7 @@ class TenantChargeWrites
         [$account, $gw] = $this->accounts->credentialed($accountId);
         try {
             if (str_starts_with($id, 'carnet:')) {
-                $this->carnets->cancelCarnetOf($account, $gw, substr($id, 7));
+                $this->removeCarnet($account, $gw, $id);
 
                 return;
             }
@@ -222,7 +233,7 @@ class TenantChargeWrites
         foreach (array_values(array_unique($ids)) as $id) {
             try {
                 if (str_starts_with($id, 'carnet:')) {
-                    $this->carnets->cancelCarnetOf($account, $gw, substr($id, 7));
+                    $this->removeCarnet($account, $gw, $id);
                 } else {
                     $this->removeOne($account, $gw, $id);
                 }
