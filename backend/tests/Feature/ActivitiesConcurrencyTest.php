@@ -11,6 +11,7 @@ use App\Models\Matter;
 use ReflectionProperty;
 use Symfony\Component\Process\Process;
 use Tests\ApiClient;
+use Tests\PortaLivre;
 use Tests\TestCase;
 
 /** Edições e conclusões simultâneas, com um servidor HTTP real e bloqueio de linha no Postgres (activities-concurrency.api.test.ts). */
@@ -27,7 +28,7 @@ class ActivitiesConcurrencyTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->port = 29000 + (getmypid() % 4000);
+        $this->port = PortaLivre::escolhe();
         $this->server = new Process(['php', '-S', "127.0.0.1:{$this->port}", '-t', 'public', 'public/index.php'], base_path(), self::serverEnv() + ['PHP_CLI_SERVER_WORKERS' => '3']);
         $this->server->setTimeout(null);
         $this->server->start();
