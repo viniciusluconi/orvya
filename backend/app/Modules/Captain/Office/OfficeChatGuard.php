@@ -68,7 +68,8 @@ final class OfficeChatGuard
 
     /**
      * A conversa com o modelo parada à espera da confirmação: os textos e resultados fechados saem; os pedidos de
-     * ferramenta ficam, porque cada um precisa do seu resultado.
+     * ferramenta ficam, porque cada um precisa do seu resultado. O que o Assistente escreveu depois de ler o item sai
+     * também, e o raciocínio sai inteiro: a assinatura dele só vale com a conversa sem mudança.
      *
      * @param  list<array<string, mixed>>  $messages
      * @return list<array<string, mixed>>
@@ -85,8 +86,10 @@ final class OfficeChatGuard
             }
         }
 
+        $omitted = false;
         foreach ($messages as &$m) {
             $shut = false;
+            $draft = $omitted && ($m['role'] ?? null) === 'assistant';
             if (is_string($m['content'] ?? null)) {
                 if ($this->blocks($m['content'])) {
                     [$m['content'], $shut] = [self::OMITTED, true];
@@ -95,10 +98,10 @@ final class OfficeChatGuard
                 $blocks = (array) ($m['content'] ?? []);
                 foreach ($blocks as &$b) {
                     $type = is_array($b) ? ($b['type'] ?? null) : null;
-                    if ($type === 'text' && $this->blocks($b)) {
+                    if ($type === 'text' && ($draft || $this->blocks($b))) {
                         [$b, $shut] = [['type' => 'text', 'text' => self::OMITTED], true];
-                    } elseif ($type === 'tool_result' && (isset($closed[$b['tool_use_id'] ?? '']) || $this->blocks($b))) {
-                        $b['content'] = self::OMITTED;
+                    } elseif ($type === 'tool_result' && ($b['content'] ?? null) !== self::OMITTED && (isset($closed[$b['tool_use_id'] ?? '']) || $this->blocks($b))) {
+                        [$b['content'], $omitted] = [self::OMITTED, true];
                     }
                 }
                 unset($b);
@@ -106,6 +109,7 @@ final class OfficeChatGuard
             }
             // O arquivo de um item citado vai ao lado do texto e não diz de quem é: sai junto com ele.
             if ($shut) {
+                $omitted = true;
                 unset($m['attachments']);
                 if (is_array($m['content'])) {
                     $m['content'] = array_values(array_filter($m['content'], static fn ($b) => ! is_array($b) || ! in_array($b['type'] ?? null, ['document', 'image'], true)));
@@ -113,6 +117,14 @@ final class OfficeChatGuard
             }
         }
         unset($m);
+        if ($omitted) {
+            foreach ($messages as &$m) {
+                if (is_array($m['content'])) {
+                    $m['content'] = array_values(array_filter($m['content'], static fn ($b) => ! is_array($b) || ! in_array($b['type'] ?? null, ['thinking', 'redacted_thinking'], true)));
+                }
+            }
+            unset($m);
+        }
 
         return $messages;
     }

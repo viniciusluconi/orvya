@@ -584,6 +584,54 @@ class CaptainSigiloTest extends TestCase
         return $out;
     }
 
+    public function test_confirmar_depois_do_segredo_nao_leva_o_que_o_assistente_pensou_e_escreveu_sobre_o_item(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $m = self::matter($t, 'Guarda de Ana');
+        $c = Contact::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => 'Rui', 'createdById' => $t['user']->id]);
+        $decide = function (string $body) use ($t): string {
+            preg_match('/event: done\ndata: (.*)/', $body, $d);
+            $message = json_decode($d[1], true)['message'];
+            $callId = array_values(array_filter(array_map(static fn ($p) => ($p['approval']['state'] ?? null) === 'requested' ? $p['approval']['callId'] : null, $message['parts'])))[0];
+
+            return (string) $t['client']->post("/captain/chat/messages/{$message['id']}/decide", ['decisions' => [['callId' => $callId, 'approved' => true]]])->assertOk()->streamedContent();
+        };
+        $run = static fn () => CaptainRun::admin()->where('tenantId', $t['tenant']->id)->sole();
+        $thinking = static fn (string $text) => ['type' => 'thinking', 'thinking' => $text, 'signature' => 'abc'];
+        $this->llm->script = [['tools' => [['ver_processo', ['id' => $m->id]], ['editar_contato', ['id' => $c->id, 'apelido' => 'Ruizinho']]]]];
+        $body = (string) $t['client']->post('/captain/chat/messages', ['content' => 'Leia e ajuste o apelido'])->assertOk()->streamedContent();
+        // Como no motor de verdade: leu numa volta e, na seguinte, pensou, escreveu e pediu a alteração.
+        [$question, $asked] = $run()->transcript;
+        [$read, $edit] = $asked['content'];
+        $run()->update(['context' => ['results' => []] + $run()->context, 'transcript' => [
+            $question,
+            ['role' => 'assistant', 'content' => [$thinking('Vou ler o processo.'), ['type' => 'text', 'text' => 'Vou ler.'], $read]],
+            ['role' => 'user', 'content' => $run()->context['results']],
+            ['role' => 'assistant', 'content' => [$thinking('A menor mora com o pai.'), ['type' => 'redacted_thinking', 'data' => 'xyz'], ['type' => 'text', 'text' => 'A menor mora com o pai.'], $edit]],
+        ]]);
+
+        Matter::admin()->where('id', $m->id)->update(['judicialSecrecy' => true]);
+        $this->llm->script = [['tools' => [['editar_contato', ['id' => $c->id, 'profissao' => 'Médico']]]]];
+        $body = $decide($body);
+        $sent = end($this->llm->calls)['messages'];
+        $this->assertStringNotContainsString('menor', self::text($sent));
+        $this->assertStringNotContainsString('thinking', self::text($sent));
+        $this->assertSame(['text', 'tool_use'], array_column($sent[1]['content'], 'type'));
+        $this->assertSame('Vou ler.', $sent[1]['content'][0]['text']);
+        $this->assertSame(['text', 'tool_use'], array_column($sent[3]['content'], 'type'));
+
+        // O que ele pensou depois, já sem o item, fica na confirmação seguinte.
+        $transcript = $run()->transcript;
+        array_unshift($transcript[array_key_last($transcript)]['content'], $thinking('Falta a profissão.'), ['type' => 'text', 'text' => 'Agora a profissão.']);
+        $run()->update(['transcript' => $transcript]);
+        $this->llm->script = [['text' => 'Feito.']];
+        $decide($body);
+        $sent = self::text(end($this->llm->calls)['messages']);
+        $this->assertStringContainsString('Falta a profissão.', $sent);
+        $this->assertStringContainsString('Agora a profissão.', $sent);
+        $this->assertStringNotContainsString('menor', $sent);
+    }
+
     public function test_arroba_de_atividade_comeca_no_dia_de_brasilia(): void
     {
         // 23h de 10/03 em Brasília: já é dia 11 em UTC, e a audiência das 9h ainda é de hoje.
