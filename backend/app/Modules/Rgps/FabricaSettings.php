@@ -16,12 +16,11 @@ use Throwable;
 
 /**
  * Super Admin › Integrações › Fábrica de Cálculos: a chave `x-api-key` concedida pela Fábrica (cifrada com Crypto). A
- * variável FABRICA_CALCULOS_API_KEY vale mais que o painel. Não há liga e desliga: salvar a chave ativa a integração na
- * hora para todos os escritórios, e removê-la desativa. Sem chave, as calculadoras que dependem da Fábrica ficam
+ * variável FABRICA_CALCULOS_API_KEY vale mais que o painel. Sem chave, as calculadoras que dependem da Fábrica ficam
  * indisponíveis e as utilidades do Orvya continuam funcionando.
  *
  * A chave é pessoal e intransferível nos Termos de Uso da Fábrica (item 3.2): quem a pede é o dono da plataforma, e o
- * uso dela pelos escritórios é decisão dele.
+ * uso dela pelos escritórios é decisão dele (docs/modulos/calculos-previdenciarios.md).
  */
 class FabricaSettings
 {

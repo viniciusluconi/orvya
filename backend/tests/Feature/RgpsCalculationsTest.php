@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /**
- * Cálculos previdenciários pela Fábrica de Cálculos. A Fábrica sempre com
+ * Cálculos previdenciários pela Fábrica de Cálculos (docs/modulos/calculos-previdenciarios.md). A Fábrica sempre com
  * Http::fake; o armazenamento é o MinIO do ambiente de testes.
  */
 class RgpsCalculationsTest extends TestCase
