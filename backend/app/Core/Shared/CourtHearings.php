@@ -48,6 +48,9 @@ final class CourtHearings
     /** Trecho que só repete outro evento do processo: "Referente ao evento (seq. 50) …", "Referente à Mov. …". */
     private const REFERENCE = 'referente (?:ao|a|a\s+o)\s+(?:evento|mov(?:imentacao|imento)?\.?|seq)[^\n]*';
 
+    /** Frase que nega o ato, até o fim ou até outro ato ("Deixo de designar audiência de conciliação"), e a hipótese ("sob pena de cancelamento"). */
+    private const NEGATED = '\b(?:nao|nao sera|nao foi|deixo de)\s+(?:realizar|designar|redesignar|cancelar|agendar|designada|redesignada|cancelada|agendada)\b(?:(?!\b(?:mas|porem|fica|designo|redesigno|remarco|agendo|cancelo|designa-se|redesigna-se|agende-se|cancela-se)\b)(?:\bart\.|\.(?=\d)|[^.;\n]))*+|\b(?:sob pena|em caso|na hipotese) de (?:cancelamento|redesignacao)\b';
+
     private const DATE_PATTERN = '\b(\d{1,2})(?:\s*\.?\s*[º°]|o)?[/.\-](\d{1,2})[/.\-](\d{4})\b|\b(\d{4})-(\d{2})-(\d{2})\b|\b(\d{1,2})(?:\s*\.?\s*[º°]|o)?\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+(\d{4})\b';
 
     private const ANCHORED_TIME = '^\s*(?:[,\-–]\s*)?(?:(?:as|a partir das|horario|hora|hs?)\s*:?\s*)?(\d{1,2})\s*(?::\s*(\d{2})(?::\d{2})?(?:\s*(?:h|horas))?|'.self::HOURS.'|(?='.self::RANGE_END.'))\b';
@@ -162,6 +165,12 @@ final class CourtHearings
         return null;
     }
 
+    /** Apaga os trechos sem mudar a posição do resto do texto. */
+    private static function blank(string $source, string $subject): string
+    {
+        return (string) preg_replace_callback(self::re($source), static fn (array $m): string => str_repeat(' ', mb_strlen($m[0], 'UTF-8')), $subject);
+    }
+
     private static function readTime(string $value, bool $anchored = false): ?string
     {
         $match = self::match($anchored ? self::ANCHORED_TIME : self::LOOSE_TIME, $value);
@@ -190,16 +199,14 @@ final class CourtHearings
     public static function detectCourtHearing(string $contentHtml): ?array
     {
         $text = self::courtMovementText($contentHtml);
-        $n = self::normalize(preg_split('~\n\s*Movimentado por:~iu', $text, 2)[0]);
+        // A frase que nega o ato não diz nada sobre a pauta, mas não anula outro ato do mesmo andamento.
+        $n = self::blank(self::NEGATED, self::normalize(preg_split('~\n\s*Movimentado por:~iu', $text, 2)[0]));
         if (! self::test('\baudiencia\b', $n)) {
             return null;
         }
         // Pedidos e hipóteses não confirmam uma alteração da pauta.
         if (self::test('\b(?:requer|requeiro|solicita|solicito|pedido de)\b[^.\n]{0,100}(?:cancel|redesign|agend|design)', $n)
             && ! self::test('(?:fica|foi|restou)\s+(?:a\s+audiencia\s+)?(?:cancelada|redesignada|designada|agendada)|\b(?:designo|redesigno|cancelo)\b', $n)) {
-            return null;
-        }
-        if (self::test('\b(?:nao|nao sera|nao foi|deixo de)\s+(?:realizar|designar|redesignar|cancelar|agendar|designada|redesignada|cancelada|agendada)\b', $n)) {
             return null;
         }
         $references = [];

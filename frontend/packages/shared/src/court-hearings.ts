@@ -164,6 +164,9 @@ const LOOSE_TIME = new RegExp(
 const STAMP_AFTER = /^\s*\)?\s*\d{1,2}:\d{2}:\d{2}/;
 /** Trecho que só repete outro evento do processo: "Referente ao evento (seq. 50) …", "Referente à Mov. …". */
 const REFERENCE = /referente (?:ao|a|a\s+o)\s+(?:evento|mov(?:imentacao|imento)?\.?|seq)[^\n]*/g;
+/** Frase que nega o ato, até o fim ou até outro ato ("Deixo de designar audiência de conciliação"), e a hipótese ("sob pena de cancelamento"). */
+const NEGATED =
+  /\b(?:nao|nao sera|nao foi|deixo de)\s+(?:realizar|designar|redesignar|cancelar|agendar|designada|redesignada|cancelada|agendada)\b(?:(?!\b(?:mas|porem|fica|designo|redesigno|remarco|agendo|cancelo|designa-se|redesigna-se|agende-se|cancela-se)\b)(?:\bart\.|\.(?=\d)|[^.;\n]))*|\b(?:sob pena|em caso|na hipotese) de (?:cancelamento|redesignacao)\b/g;
 
 type DateCandidate = {
   date: string;
@@ -210,7 +213,10 @@ function readTime(value: string, anchored = false): string | null {
  */
 export function detectCourtHearing(contentHtml: string): CourtHearingDetection | null {
   const text = courtMovementText(contentHtml);
-  const n = normalize(text.split(/\n\s*Movimentado por:/i)[0]);
+  // A frase que nega o ato não diz nada sobre a pauta, mas não anula outro ato do mesmo andamento.
+  const n = normalize(text.split(/\n\s*Movimentado por:/i)[0]).replace(NEGATED, (part) =>
+    ' '.repeat(part.length),
+  );
   if (!/\baudiencia\b/.test(n)) return null;
   // Pedidos e hipóteses não confirmam uma alteração da pauta.
   if (
@@ -218,12 +224,6 @@ export function detectCourtHearing(contentHtml: string): CourtHearingDetection |
       n,
     ) &&
     !/(?:fica|foi|restou)\s+(?:a\s+audiencia\s+)?(?:cancelada|redesignada|designada|agendada)|\b(?:designo|redesigno|cancelo)\b/.test(
-      n,
-    )
-  )
-    return null;
-  if (
-    /\b(?:nao|nao sera|nao foi|deixo de)\s+(?:realizar|designar|redesignar|cancelar|agendar|designada|redesignada|cancelada|agendada)\b/.test(
       n,
     )
   )

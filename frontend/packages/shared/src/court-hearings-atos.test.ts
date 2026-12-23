@@ -67,4 +67,42 @@ describe('audiências nos andamentos: horários, datas e atos', () => {
   ])('descarta a data da própria intimação ou do prazo: %s', (text) => {
     expect(detectCourtHearing(text)?.date).toBeNull();
   });
+
+  it.each<[string, object]>([
+    [
+      'Deixo de designar audiência de conciliação. Designo audiência de instrução e julgamento para o dia 10/02/2027, às 14h.',
+      { event: 'SCHEDULED', title: 'Audiência de instrução e julgamento', date: '2027-02-10', time: '14:00' },
+    ],
+    [
+      'Deixo de designar audiência de conciliação e designo audiência de instrução para o dia 10/02/2027, às 14h.',
+      { event: 'SCHEDULED', title: 'Audiência de instrução e julgamento', date: '2027-02-10' },
+    ],
+    [
+      'Deixo de designar a audiência do art. 334 do CPC. Designo audiência de instrução para 10/02/2027.',
+      { event: 'SCHEDULED', date: '2027-02-10' },
+    ],
+    [
+      'Audiência designada para 18/12/2026 às 14h. Não será redesignada.',
+      { event: 'SCHEDULED', date: '2026-12-18', time: '14:00' },
+    ],
+    [
+      'Audiência designada para 18/12/2026 às 14h. A audiência não será cancelada em caso de ausência.',
+      { event: 'SCHEDULED', date: '2026-12-18', time: '14:00' },
+    ],
+    [
+      'Audiência designada para 18/12/2026 às 14h, sob pena de cancelamento.',
+      { event: 'SCHEDULED', date: '2026-12-18' },
+    ],
+  ])('a frase negativa não esconde a audiência designada: %s', (text, expected) => {
+    expect(detectCourtHearing(text)).toMatchObject(expected);
+  });
+
+  it.each([
+    'Audiência não foi cancelada.',
+    'Deixo de designar audiência para 10/02/2027 às 14h.',
+    'A audiência não será cancelada em caso de ausência.',
+    'Não designada audiência de conciliação para 10.02.2027 às 14h.',
+  ])('a negativa sozinha não vira sugestão: %s', (text) => {
+    expect(detectCourtHearing(text)).toBeNull();
+  });
 });

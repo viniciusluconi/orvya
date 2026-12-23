@@ -89,4 +89,31 @@ class F1AudienciasDetectadasTest extends TestCase
         $this->assertDetected("AUDIÊNCIA DESIGNADA\nData da intimação: 03/11/2026", ['date' => null, 'time' => null]);
         $this->assertDetected('Audiência designada. Prazo transferido para 10/01/2027.', ['date' => null, 'time' => null]);
     }
+
+    /** @return list<array{string, array<string, mixed>}> */
+    public static function negativa(): array
+    {
+        return [
+            ['Deixo de designar audiência de conciliação. Designo audiência de instrução e julgamento para o dia 10/02/2027, às 14h.', ['event' => 'SCHEDULED', 'title' => 'Audiência de instrução e julgamento', 'date' => '2027-02-10', 'time' => '14:00']],
+            ['Deixo de designar audiência de conciliação e designo audiência de instrução para o dia 10/02/2027, às 14h.', ['event' => 'SCHEDULED', 'title' => 'Audiência de instrução e julgamento', 'date' => '2027-02-10']],
+            ['Deixo de designar a audiência do art. 334 do CPC. Designo audiência de instrução para 10/02/2027.', ['event' => 'SCHEDULED', 'date' => '2027-02-10']],
+            ['Audiência designada para 18/12/2026 às 14h. Não será redesignada.', ['event' => 'SCHEDULED', 'date' => '2026-12-18', 'time' => '14:00']],
+            ['Audiência designada para 18/12/2026 às 14h. A audiência não será cancelada em caso de ausência.', ['event' => 'SCHEDULED', 'date' => '2026-12-18', 'time' => '14:00']],
+            ['Audiência designada para 18/12/2026 às 14h, sob pena de cancelamento.', ['event' => 'SCHEDULED', 'date' => '2026-12-18']],
+        ];
+    }
+
+    /** @param array<string, mixed> $expected */
+    #[DataProvider('negativa')]
+    public function test_frase_negativa_nao_esconde_a_audiencia_designada(string $text, array $expected): void
+    {
+        $this->assertDetected($text, $expected);
+    }
+
+    public function test_negativa_sozinha_nao_vira_sugestao(): void
+    {
+        foreach (['Audiência não foi cancelada.', 'Deixo de designar audiência para 10/02/2027 às 14h.', 'A audiência não será cancelada em caso de ausência.', 'Não designada audiência de conciliação para 10.02.2027 às 14h.'] as $text) {
+            $this->assertNull(CourtHearings::detectCourtHearing($text), $text);
+        }
+    }
 }
