@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Core\Errors\AppError;
 use App\Core\Shared\Dates;
 use App\Core\Shared\Validators;
 use App\Models\Matter;
 use App\Models\Publication;
+use App\Modules\Publications\PublicationCsv;
 use App\Modules\Publications\PublicationRules;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -312,5 +314,34 @@ class Lote03RegrasTest extends TestCase
         $national = $post(['date' => '2027-12-25', 'name' => 'Natal']);
         $national->assertStatus(422);
         $this->assertSame('Esta data já é feriado nacional: Natal.', $national->json('error.details.fieldErrors.0.message'));
+    }
+
+    public function test_aspas_soltas_no_texto_nao_engolem_as_linhas_seguintes(): void
+    {
+        $contents = static fn (string $rows) => array_column(PublicationCsv::csvToItems("data;diario;conteudo;cnj\n$rows"), 'content');
+        // Aspas no meio do campo são texto.
+        $this->assertSame(['Monitor de 5" penhorado', 'Segunda publicação', 'Terceira'], $contents("20/10/2026;DJE;Monitor de 5\" penhorado;\n21/10/2026;DJE;Segunda publicação;\n22/10/2026;DJE;Terceira;\n"));
+        // Dentro do campo entre aspas, as que não foram dobradas também: só fecham as que vêm antes do separador ou do fim da linha.
+        $this->assertSame(['Intimação de "Fulano"; prazo de 15 dias', 'Segunda'], $contents("20/10/2026;DJE;\"Intimação de \"Fulano\"; prazo de 15 dias\";\n21/10/2026;DJE;\"Segunda\";\n"));
+        // O que já era lido certo continua: aspas dobradas, quebra de linha no campo, campo vazio e espaço em volta das aspas.
+        $this->assertSame([['a', "b;\n\"c\"", '', ' d;e ']], PublicationCsv::parseCsv("a;\"b;\n\"\"c\"\"\";\"\"; \"d;e\" "));
+    }
+
+    public function test_aspas_que_nao_fecham_recusam_o_arquivo_com_a_linha(): void
+    {
+        $message = static function (string $csv): ?string {
+            try {
+                PublicationCsv::csvToItems($csv);
+            } catch (AppError $e) {
+                return $e->details['fieldErrors'][0]['message'] ?? $e->getMessage();
+            }
+
+            return null;
+        };
+        $head = "data;diario;conteudo;cnj\n20/10/2026;DJE;Primeira publicação;\n";
+        // Sem fechar até o fim do arquivo, ou até o campo entre aspas de outra linha.
+        $this->assertSame('Campo entre aspas não foi fechado (linha 3).', $message("$head\"21/10/2026;DJE;Segunda;\n22/10/2026;DJE;Terceira;\n"));
+        $this->assertSame('Campo entre aspas não foi fechado (linha 3).', $message("{$head}21/10/2026;DJE;\"Segunda;\n22/10/2026;DJE;\"Terceira\";\n"));
+        $this->assertNull($message("{$head}21/10/2026;DJE;\"Segunda\";\n"));
     }
 }
