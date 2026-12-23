@@ -315,7 +315,7 @@ class DocumentacaoTest extends TestCase
                         $found[] = "$path:".($n + 1).' traz um IP público';
                     }
                 }
-                if (preg_match('~(?<![\w.])/(?:root|opt)/~', $line) === 1) {
+                if (preg_match('~(?<![\w.])/(?:root|opt|etc/nginx)/~', $line) === 1) {
                     $found[] = "$path:".($n + 1).' traz uma pasta do servidor';
                 }
             }
