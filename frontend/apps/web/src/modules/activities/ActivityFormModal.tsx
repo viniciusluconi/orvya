@@ -500,7 +500,9 @@ function ActivityForm({
           ? `Lista de ${memberName(ownerId)}`
           : lists.isPending
             ? 'Carregando…'
-            : 'Lista de outra pessoa',
+            : lists.isSuccess && !ownerId
+              ? 'Lista de outra pessoa'
+              : 'Lista atual',
     });
   }
 

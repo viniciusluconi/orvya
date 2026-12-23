@@ -273,6 +273,14 @@ it('lista escolhida continua escolhida quando as listas chegam depois do formul�
   expect(select.selectedOptions[0].label).toBe('Segunda lista');
 });
 
+it('tarefa na própria lista não vira a de outra pessoa quando a consulta das listas falha', async () => {
+  listsAnswer = Promise.reject(new Error('falhou'));
+  listsAnswer.catch(() => undefined);
+  edit({ ...task, taskList: { id: 'list', ownerId: 'owner', queueName: null } });
+  const select = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Lista de tarefas' });
+  await waitFor(() => expect(select.selectedOptions[0].label).toBe('Lista atual'));
+});
+
 // ---------------- O que o formulário não pode apagar ----------------
 
 it('tarefa antiga com lembrete mostra o lembrete e o mantém ao salvar', async () => {
