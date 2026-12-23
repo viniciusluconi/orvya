@@ -19,6 +19,19 @@ class CobrancaEspelhoTest extends TestCase
         return array_values(array_filter(array_column($this->efi->requests, 'path'), static fn ($p) => (bool) preg_match($pattern, $p)));
     }
 
+    public function test_periodo_absurdo_nao_percorre_mais_de_cinco_anos(): void
+    {
+        $t = $this->office();
+        $this->list($t);
+        $before = count($this->efi->requests);
+        $this->list($t, ['from' => '1900-01-01']);
+        $this->assertLessThan(60, count($this->efi->requests) - $before);
+        $this->assertSame(self::day(-ProviderChargeMirrorService::MAX_COVER_DAYS), FinancialAccount::admin()->findOrFail($t['id'])->chargeSyncFrom);
+        $before = count($this->efi->requests);
+        $this->list($t, ['from' => '1900-01-01']);
+        $this->assertCount($before, $this->efi->requests);
+    }
+
     public function test_pagas_sem_data_nao_gastam_o_limite_de_consultas_para_sempre(): void
     {
         $t = $this->office();

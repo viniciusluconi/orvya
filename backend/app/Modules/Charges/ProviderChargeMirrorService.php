@@ -34,6 +34,9 @@ class ProviderChargeMirrorService
     /** Sincronização rápida (a cada 30 min): cobranças criadas nos últimos 60 dias, inclusive as emitidas fora do Orvya. */
     public const QUICK_SYNC_DAYS = 60;
 
+    /** Até onde um período antigo leva a busca no provedor: 5 anos. */
+    public const MAX_COVER_DAYS = 1826;
+
     /** "Sincronizar" repetido em menos de 2 minutos só lê o espelho. */
     private const FRESH_THROTTLE_MS = 120000;
 
@@ -409,7 +412,7 @@ class ProviderChargeMirrorService
     {
         $today = self::todaySP();
         // A cobrança que vence no período pode ter sido criada até um ano antes.
-        $need = self::addDays($q['from'] ?? $today, -365);
+        $need = max(self::addDays($q['from'] ?? $today, -365), self::addDays($today, -self::MAX_COVER_DAYS));
         $cur = self::redisGet(self::versionKey($account->id));
         $synced = self::redisGet(self::mirrorVersionKey($account->id));
         $stale = ! $account->chargeSyncedAt || ($cur ?? '0') !== ($synced ?? '');
