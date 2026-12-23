@@ -512,6 +512,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
    * Prazos (`OAB_*_BUDGET_MS`) garantem que a busca termine com o que achou. Processos sem andamento
    * (JUS.BR ou tribunal) nem publicação há mais de dois anos saem marcados (`stale`), fora da
    * importação automática.
+   * O que ficou de fora (fonte que falhou, prazo ou processo sem as partes) sai em `onGaps`.
    * Na releitura semanal (`since`), o JUS.BR entra com a cota das rotinas e só traz processos com
    * andamento a partir de `since`.
    */
@@ -571,11 +572,13 @@ export class RealCourtDataProvider implements CourtDataProvider {
 
     // ---------- 1. Descoberta: JUS.BR e DJEN ao mesmo tempo ----------
     let jusbrUsable = true;
+    let jusbrRead = false;
     let jusbrPages = 0;
     const jusbrTask = (async () => {
       const cfg = await getJusbrConfig();
       if (!cfg.enabled || !cfg.account) {
         jusbrUsable = false;
+        jusbrRead = true;
         return;
       }
       const oab = `${uf}${oabNumber}`.toUpperCase().replace(/[^0-9A-Z]/g, '');
@@ -599,7 +602,10 @@ export class RealCourtDataProvider implements CourtDataProvider {
         }
         await publish(fresh);
         cursor = result.cursor;
-        if (!cursor || !result.pagination?.rawCount) break;
+        if (!cursor || !result.pagination?.rawCount) {
+          jusbrRead = !result.pagination?.invalidCursor;
+          break;
+        }
       }
     })().catch((error) => {
       if (isStop(error)) throw error;
@@ -719,6 +725,9 @@ export class RealCourtDataProvider implements CourtDataProvider {
       .map((digits) => view(digits))
       .filter((lawsuit): lawsuit is CourtLawsuit => !!lawsuit && hasRegistrablePoles(lawsuit.parties));
     await publish(registrable.map((lawsuit) => lawsuit.cnjNumber));
+    const incomplete = !jusbrRead || djenStopped || left > 0;
+    const withoutParties = residual.filter((digits) => !ready(digits));
+    if (incomplete || withoutParties.length) options?.onGaps?.({ incomplete, withoutParties });
     this.log.log({
       area: 'search/oab',
       rerun,
@@ -730,6 +739,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
       residual: residual.length,
       complemented,
       left,
+      jusbrRead,
       djenStopped,
       seconds: Math.round((Date.now() - started) / 1000),
     });

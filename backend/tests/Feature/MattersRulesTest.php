@@ -325,6 +325,25 @@ class MattersRulesTest extends TestCase
         Http::assertSent(static fn ($request) => str_ends_with($request->url(), '/v1/court/provider/fetchMovements') && $request->data()['cnj'] === '123' && $request->data()['options'] === ['grade' => 'G2', 'automatic' => true]);
     }
 
+    public function test_provedor_real_repassa_o_que_ficou_de_fora_da_busca_por_oab(): void
+    {
+        $gaps = ['incomplete' => true, 'withoutParties' => ['3']];
+        $event = json_encode(['event' => 'result', 'result' => [['cnjNumber' => '2']], 'gaps' => $gaps])."\n";
+        Http::fakeSequence('*/v1/court/provider/searchByOab')
+            ->push(['result' => [['cnjNumber' => '2']], 'gaps' => $gaps])
+            ->push(['result' => [], 'gaps' => null])
+            ->push($event, 200, ['Content-Type' => 'application/x-ndjson']);
+        $received = [];
+        $options = ['onGaps' => static function (array $value) use (&$received) {
+            $received[] = $value;
+        }];
+        $provider = $this->engineProvider();
+        $provider->searchByOab('12345', 'SP', null, null, $options);
+        $provider->searchByOab('12345', 'SP', null, null, $options);
+        $provider->searchByOab('12345', 'SP', null, null, $options + ['onResults' => static fn () => null]);
+        $this->assertSame([$gaps, $gaps], $received);
+    }
+
     public function test_provedor_real_entrega_lotes_ndjson_e_traduz_erros(): void
     {
         $ndjson = '{"event":"results","lawsuits":[{"cnjNumber":"2"}]}'."\n".'{"event":"results","lawsuits":[{"cnjNumber":"3"}]}'."\n".'{"event":"result","result":[{"cnjNumber":"2"},{"cnjNumber":"3"}]}'."\n";

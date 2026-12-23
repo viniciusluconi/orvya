@@ -289,6 +289,24 @@ it('mostra na busca OAB concluída a falha da última releitura semanal, mantend
   ).toBeTruthy();
 });
 
+it('avisa na busca OAB concluída que a lista pode estar incompleta', async () => {
+  const errorMessage = 'Uma das fontes não terminou a consulta, e a lista pode estar incompleta.';
+  monitor = {
+    ...monitor,
+    id: 'oab',
+    mode: 'OAB_BATCH',
+    status: 'FOUND',
+    monitoringStatus: undefined,
+    errorCode: 'SEARCH_PARTIAL',
+    errorMessage,
+    importableCount: 1,
+    result: (monitor.result as object[]).map((row) => ({ ...row, importedMatterId: null })),
+  };
+  const modal = await setup('/app/lawsuit-search/results?tab=batch&search=oab');
+  expect(within(modal).getByText(errorMessage)).toBeTruthy();
+  expect(within(modal).getByRole('button', { name: /^Importar processo/ })).toBeTruthy();
+});
+
 it('não mostra aviso de releitura em busca concluída sem falha', async () => {
   monitor = {
     ...monitor,

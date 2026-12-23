@@ -12,7 +12,8 @@ use Illuminate\Support\Carbon;
  * `CourtMovement`: array com sourceKey?, source?, provisional?, loadedAt?, occurredAt (ISO UTC) e text.
  *
  * Opções de busca (`CourtSearchOptions`): idempotencyKey, selectedSource, parameters, modalityId, resumeSearchId e os callbacks
- * onAccepted(searchId), onResults(lawsuits) e assertActive(). Opções de coleta (`CourtCollectionOptions`): selectedSource, modalityId,
+ * onAccepted(searchId), onResults(lawsuits), onGaps({ incomplete, withoutParties }: busca por OAB que terminou com algo de fora)
+ * e assertActive(). Opções de coleta (`CourtCollectionOptions`): selectedSource, modalityId,
  * parameters, grade (G1|G2|TR|SUP), automatic e onSnapshot(lawsuit).
  *
  * Produção: {@see EngineCourtDataProvider}. Testes e seed: {@see MockCourtDataProvider}.

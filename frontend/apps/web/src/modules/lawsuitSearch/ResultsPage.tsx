@@ -134,8 +134,8 @@ export default function ResultsPage() {
       else if (search.status === 'FAILED')
         toast.warning(`Busca ${title} não concluída: ${search.errorMessage ?? 'tente novamente.'}`, view);
       else
-        toast.success(
-          `Busca ${title} concluída: ${search.status === 'NOT_FOUND' ? 'nenhum processo encontrado' : `${plural(search.resultCount, 'processo encontrado', 'processos encontrados')}`}.`,
+        toast[search.errorCode === 'SEARCH_PARTIAL' ? 'warning' : 'success'](
+          `Busca ${title} concluída${search.errorCode === 'SEARCH_PARTIAL' ? ' em parte' : ''}: ${search.status === 'NOT_FOUND' ? 'nenhum processo encontrado' : `${plural(search.resultCount, 'processo encontrado', 'processos encontrados')}`}.`,
           view,
         );
     }

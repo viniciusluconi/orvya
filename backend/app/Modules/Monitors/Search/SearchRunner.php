@@ -43,9 +43,9 @@ class SearchRunner
     ) {}
 
     /** Mescla sob lock para preservar os IDs importados por outro worker e manter índices estáveis. */
-    private function persistSearchResults(string $id, int $attempt, array $incoming, bool $finished = false): ?LawsuitMonitor
+    private function persistSearchResults(string $id, int $attempt, array $incoming, bool $finished = false, ?OabGaps $gaps = null): ?LawsuitMonitor
     {
-        return Db::tx(function () use ($id, $attempt, $incoming, $finished) {
+        return Db::tx(function () use ($id, $attempt, $incoming, $finished, $gaps) {
             $tenantId = Ctx::tenantId();
             $this->locks->lockRow('LawsuitMonitor', $id, $tenantId);
             $row = LawsuitMonitor::query()->where('id', $id)->where('tenantId', $tenantId)->where('searchAttempt', $attempt)->whereNull('pausedAt')->where('status', 'RUNNING')->first();
@@ -88,7 +88,8 @@ class SearchRunner
             if ($finished) {
                 $data += [
                     'status' => $results !== [] ? ($row->autoImport && $allImported && $anyImported ? 'LINKED' : 'FOUND') : 'NOT_FOUND',
-                    'autoImportPending' => $row->autoImport && $remaining, 'lastSyncAt' => Carbon::now(), 'finishedAt' => Carbon::now(), 'errorCode' => null, 'errorMessage' => null,
+                    'autoImportPending' => $row->autoImport && $remaining, 'lastSyncAt' => Carbon::now(), 'finishedAt' => Carbon::now(),
+                    ...($gaps?->fields() ?? ['errorCode' => null, 'errorMessage' => null]),
                 ];
             }
             $row->update($data);
@@ -141,6 +142,7 @@ class SearchRunner
         if (! LawsuitMonitor::query()->where($active)->whereIn('status', SearchAttempt::PENDING)->update(['status' => 'RUNNING', 'startedAt' => $row->startedAt ?? Carbon::now()])) {
             return ['skipped' => true];
         }
+        $gaps = null;
         $stopped = static fn () => Errors::conflict('SEARCH_STOPPED', 'A execução desta busca foi pausada ou removida.');
         $options = [
             'selectedSource' => $row->mode === 'COURT_SELECTION',
@@ -158,6 +160,9 @@ class SearchRunner
                 if ($row->autoImport) {
                     $this->autoImport->enqueueAutoImports($saved, array_map(static fn ($item) => $item['cnjNumber'], $items));
                 }
+            },
+            'onGaps' => static function (array $found) use (&$gaps) {
+                $gaps = OabGaps::of($found);
             },
             'onAccepted' => function (string $searchId) use ($active, $stopped) {
                 if (! LawsuitMonitor::query()->where($active)->where('status', 'RUNNING')->update(['providerSearchId' => $searchId])) {
@@ -201,17 +206,18 @@ class SearchRunner
             return $failed ? ['status' => 'FAILED'] : ['skipped' => true];
         }
         $eligible = $row->autoImport ? array_values(array_filter($result, static fn ($item) => CourtDataUtils::hasRegistrablePoles($item['parties'] ?? []))) : $result;
-        $saved = $this->persistSearchResults($id, $attempt, $eligible, true);
+        $saved = $this->persistSearchResults($id, $attempt, $eligible, true, $gaps);
         if ($saved?->autoImport) {
             $this->autoImport->enqueueAutoImports($saved);
         }
         if ($saved) {
             $count = count(CourtLink::monitorResults($saved->result));
-            $this->notifyFinished($row, 'Busca de processos concluída', match (true) {
-                $saved->autoImport => self::AUTO_IMPORT_NOTICE,
+            $body = match (true) {
                 $count === 0 => 'Nenhum processo encontrado.',
+                (bool) $saved->autoImport => self::AUTO_IMPORT_NOTICE,
                 default => $count === 1 ? '1 processo encontrado.' : "$count processos encontrados.",
-            });
+            };
+            $this->notifyFinished($row, $gaps?->incomplete ? 'Busca de processos concluída em parte' : 'Busca de processos concluída', trim("$body {$saved->errorMessage}"));
 
             return ['status' => $saved->status, 'count' => $count];
         }

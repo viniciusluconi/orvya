@@ -94,6 +94,14 @@ export interface CourtMovement {
   text: string;
 }
 
+/** O que ficou de fora de uma busca por OAB que terminou. */
+export interface OabSearchGaps {
+  /** Uma fonte falhou ou o prazo acabou antes do fim da leitura: pode haver processo que a lista não tem. */
+  incomplete: boolean;
+  /** Processos achados sem dois polos identificados (`hasRegistrablePoles`), que não entram no resultado. */
+  withoutParties: string[];
+}
+
 /** Identidade durável da consulta para retomada pelo worker. */
 export interface CourtSearchOptions {
   idempotencyKey: string;
@@ -104,6 +112,8 @@ export interface CourtSearchOptions {
   onAccepted: (searchId: string) => Promise<void>;
   /** Lotes elegíveis persistidos assim que disponíveis, sem aguardar a pesquisa inteira. */
   onResults?: (lawsuits: CourtLawsuit[]) => Promise<void>;
+  /** Busca por OAB concluída com algo de fora; não é chamado quando a leitura foi inteira. */
+  onGaps?: (gaps: OabSearchGaps) => void;
   /** Revalida a execução antes de novas páginas/fontes, inclusive em outro processo worker. */
   assertActive?: () => Promise<void>;
 }

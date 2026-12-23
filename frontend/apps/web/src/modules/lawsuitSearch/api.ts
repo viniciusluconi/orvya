@@ -78,7 +78,11 @@ export interface LawsuitSearch {
   importableCount?: number;
   resultNextCursor?: string | null;
   errorMessage?: string | null;
-  /** `OAB_RERUN_FAILED`: a busca concluída teve a última releitura semanal por OAB interrompida pela fonte. */
+  /**
+   * Na busca por OAB concluída, o aviso que `errorMessage` traz: `SEARCH_PARTIAL` (a lista pode estar incompleta),
+   * `SEARCH_WITHOUT_PARTIES` (processos fora da lista por falta das partes) ou `OAB_RERUN_FAILED` (a última releitura
+   * semanal não terminou).
+   */
   errorCode?: string | null;
   createdAt: string;
   finishedAt?: string | null;

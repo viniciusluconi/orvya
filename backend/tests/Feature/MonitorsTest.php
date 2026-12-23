@@ -805,6 +805,74 @@ class MonitorsTest extends TestCase
         $this->assertSame([3, 0], [$client->get("/lawsuit-monitors/$id")->json('importedCount'), $client->get("/lawsuit-monitors/$id")->json('importFailedCount')]);
     }
 
+    public function test_busca_por_oab_incompleta_diz_o_que_ficou_de_fora(): void
+    {
+        ['client' => $client] = $this->createTenantWithOwner();
+        $found = $this->lawsuit(self::number());
+        $lost = array_map(static fn () => self::number(), range(1, 7));
+        $this->court->oab = static function ($n, $uf, $court, $since, $options) use ($found, $lost) {
+            ($options['onGaps'])(['incomplete' => true, 'withoutParties' => $lost]);
+
+            return [$found];
+        };
+        $item = $this->complete($client, ['mode' => 'OAB_BATCH', 'oabNumber' => '123456', 'oabUf' => 'SP'])['body']['items'][0];
+        $this->assertSame(['FOUND', 'SEARCH_PARTIAL'], [$item['status'], $item['errorCode']]);
+        $this->assertStringContainsString('a lista pode estar incompleta', $item['errorMessage']);
+        $this->assertStringContainsString('7 processos ficaram fora da lista', $item['errorMessage']);
+        $this->assertStringContainsString(Validators::formatCnj($lost[4]).' e mais 2.', $item['errorMessage']);
+        $alert = Alert::admin()->where('userId', $client->userId)->where('title', 'Busca de processos concluída em parte')->sole();
+        $this->assertSame('1 processo encontrado. '.$item['errorMessage'], $alert->body);
+
+        // Leitura inteira, só com um processo sem as duas partes.
+        $this->court->oab = static function ($n, $uf, $court, $since, $options) use ($found, $lost) {
+            ($options['onGaps'])(['incomplete' => false, 'withoutParties' => [$lost[0]]]);
+
+            return [$found];
+        };
+        $item = $this->complete($client, ['mode' => 'OAB_BATCH', 'oabNumber' => '123456', 'oabUf' => 'SP'])['body']['items'][0];
+        $this->assertSame('SEARCH_WITHOUT_PARTIES', $item['errorCode']);
+        $this->assertSame('1 processo ficou fora da lista porque as fontes não informaram as duas partes: '.Validators::formatCnj($lost[0]).'. Para incluí-lo, busque pelo número.', $item['errorMessage']);
+        $this->assertSame(1, Alert::admin()->where('userId', $client->userId)->where('title', 'Busca de processos concluída')->count());
+    }
+
+    public function test_releitura_oab_incompleta_guarda_o_achado_avisa_e_nao_avanca_a_data(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $oab = (string) random_int(10000000, 99999999);
+        $lastSync = Carbon::parse('2026-11-01T12:00:00Z');
+        $known = $this->lawsuit(self::number());
+        $id = $this->seedFound($tenant->id, $user->id, [$known], ['lastSyncAt' => $lastSync, 'oabNumber' => $oab]);
+        Http::swap(new Factory);
+        Http::fake(['*/v1/court/admin/weeklyOabRerun' => Http::response(['result' => true])]);
+        $fresh = $this->lawsuit(self::number());
+        $gaps = ['incomplete' => true, 'withoutParties' => []];
+        $this->court->oab = static function ($n, $uf, $court, $since, $options) use ($oab, $fresh, &$gaps) {
+            if ($n !== $oab) {
+                return [];
+            }
+            if ($gaps) {
+                ($options['onGaps'])($gaps);
+            }
+
+            return [$fresh];
+        };
+        $this->jobs()->runNow('monitors.oab.weekly');
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertCount(2, $saved->result);
+        $this->assertSame(MonitorsService::OAB_RERUN_FAILED, $saved->errorCode);
+        $this->assertEquals($lastSync, $saved->lastSyncAt);
+
+        // Leitura inteira: a data avança, e só o processo novo sem as partes é avisado (o já conhecido não).
+        $lost = self::number();
+        $gaps = ['incomplete' => false, 'withoutParties' => [$known['cnjNumber'], $lost]];
+        $this->jobs()->runNow('monitors.oab.weekly');
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertTrue($saved->lastSyncAt->gt($lastSync));
+        $this->assertSame('SEARCH_WITHOUT_PARTIES', $saved->errorCode);
+        $this->assertStringContainsString(Validators::formatCnj($lost), $saved->errorMessage);
+        $this->assertStringNotContainsString(Validators::formatCnj($known['cnjNumber']), $saved->errorMessage);
+    }
+
     /** `lastSyncAt` da busca por OAB é o ponto de partida da próxima releitura: importar não pode empurrá-lo. */
     public function test_importar_nao_encurta_o_periodo_da_proxima_releitura_oab(): void
     {
