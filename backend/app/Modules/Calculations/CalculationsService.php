@@ -369,7 +369,12 @@ class CalculationsService
     {
         $row = $this->find($id);
         $input = self::inputOf($row);
-        $input['description'] = mb_substr($input['description'], 0, 390).' (cópia)';
+        $description = $input['description'];
+        // O limite de 400 da descrição conta como o JavaScript: um emoji ocupa duas posições.
+        while (Js::length($description.' (cópia)') > 400) {
+            $description = mb_substr($description, 0, -1);
+        }
+        $input['description'] = $description.' (cópia)';
 
         return $this->create(['input' => $input, 'matterId' => $row->matterId, 'contactId' => $row->contactId], $row);
     }

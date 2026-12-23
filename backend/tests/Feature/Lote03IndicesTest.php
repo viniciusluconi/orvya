@@ -463,4 +463,13 @@ class Lote03IndicesTest extends TestCase
             IndexSyncJob::admin()->whereIn('id', $jobs)->delete();
         }
     }
+
+    public function test_duplica_calculo_com_descricao_cheia_de_emojis(): void
+    {
+        $c = $this->a['client'];
+        $id = $this->debtId([], ['description' => str_repeat('😀', 200)]);
+        $r = $c->post("/calculations/$id/duplicate");
+        $this->assertSame(201, $r->status(), $r->getContent());
+        $this->assertSame(str_repeat('😀', 196).' (cópia)', $c->get('/calculations/'.$r->json('id'))->json('input.description'));
+    }
 }
