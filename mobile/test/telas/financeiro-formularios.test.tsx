@@ -166,7 +166,9 @@ describe('nova entrada', () => {
     await fillIncome();
     await save();
     expect(
-      await screen.findByText('Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.'),
+      await screen.findByText(
+        'Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.',
+      ),
     ).toBeTruthy();
     expect(server.sent('POST /financial/entries')).toHaveLength(1);
   });

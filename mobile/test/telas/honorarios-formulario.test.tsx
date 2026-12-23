@@ -170,7 +170,9 @@ describe('novo honorário', () => {
     server.offline = true;
     await save();
     expect(
-      await screen.findByText('Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.'),
+      await screen.findByText(
+        'Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.',
+      ),
     ).toBeTruthy();
     expect(screen.getByLabelText('Descrição').props.value).toBe('Assessoria');
   });

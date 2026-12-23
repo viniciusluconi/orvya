@@ -222,7 +222,9 @@ describe('recusas', () => {
     server.offline = true;
     await submit();
     expect(
-      await screen.findByText('Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.'),
+      await screen.findByText(
+        'Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.',
+      ),
     ).toBeTruthy();
     expect(screen).toHavePathname('/cobrancas/nova');
   });
