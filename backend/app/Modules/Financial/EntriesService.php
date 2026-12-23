@@ -182,7 +182,7 @@ class EntriesService
         $groups = [];
         foreach (['settled', 'pending', 'overdue'] as $status) {
             $row = FinancialEntry::query()->where($this->buildWhere(array_merge($q, ['status' => $status])))->whereNull('transferId')
-                ->toBase()->selectRaw('count(*) as "n", sum("value") as "total"')->first();
+                ->toBase()->selectRaw('count(*) as "n", sum('.EntryValue::sql().') as "total"')->first();
             $groups[$status] = ['count' => (int) $row->n, 'value' => Money::fromCents(Money::toCents($row->total))];
         }
 
@@ -200,7 +200,7 @@ class EntriesService
         }
         $rows = FinancialEntry::query()->with(self::ENTRY_INCLUDE)->where($where)->orderBy('dueDate')->orderBy('createdAt')->orderBy('id')->offset($offset)->limit($q['limit'] + 1)->get();
         $total = FinancialEntry::query()->where($where)->count();
-        $sums = $totals->groupBy('direction', 'settled')->get(['direction', 'settled', Database::raw('sum("value") as "total"'), Database::raw('count(*) as "n"')]);
+        $sums = $totals->groupBy('direction', 'settled')->get(['direction', 'settled', Database::raw('sum('.EntryValue::sql().') as "total"'), Database::raw('count(*) as "n"')]);
         $t = ['in' => 0, 'out' => 0, 'inSettled' => 0, 'outSettled' => 0];
         $counts = ['settledCount' => 0, 'inPendingCount' => 0, 'outPendingCount' => 0];
         foreach ($sums as $s) {

@@ -58,4 +58,22 @@ class ValorPagoNoCaixaTest extends TestCase
         $this->assertSame('1495.00', $account()['balance']);
         $this->assertSame('1500.00', $flow()['inflowTotal'][$month]['realized']);
     }
+
+    /** Na mesma tela, Realizado (lista) e Saldo (contas) falam do mesmo dinheiro. */
+    public function test_totais_da_lista_somam_o_valor_que_entrou(): void
+    {
+        $t = $this->tenantWithCharge();
+        $this->connectSimulated($t);
+        $c = $t['client'];
+        $charge = ['dueDate' => self::todaySP(), 'chargeExternalId' => 'pay_'.self::uid(), 'chargeProvider' => 'ASAAS'];
+        FinancialEntry::admin()->where('id', $t['entry']->id)->update($charge + ['settled' => true, 'settledAt' => self::todaySP(), 'chargeStatus' => 'RECEIVED', 'chargePaidValue' => '1535.00']);
+        $totals = static fn () => $c->get('/financial/entries')->assertOk()->json('totals');
+        $this->assertSame(['1535.00', '1535.00', '1535.00', '0.00'], [$totals()['in'], $totals()['inSettled'], $totals()['settledBalance'], $totals()['inPending']]);
+        $this->assertSame($c->get('/financial/accounts')->json('0.balance'), $totals()['settledBalance']);
+        $this->assertSame(['count' => 1, 'value' => '1535.00'], $c->get('/financial/entries/summary')->assertOk()->json('groups.settled'));
+
+        // Em aberto de novo: vale o valor do lançamento.
+        FinancialEntry::admin()->where('id', $t['entry']->id)->update(['settled' => false, 'settledAt' => null, 'chargeStatus' => 'REFUNDED']);
+        $this->assertSame(['0.00', '1500.00'], [$totals()['settledBalance'], $totals()['inPending']]);
+    }
 }
