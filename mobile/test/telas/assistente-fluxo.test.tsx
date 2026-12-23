@@ -328,6 +328,58 @@ describe('quando a ligação cai', () => {
     expect(events.refused).not.toHaveBeenCalled();
   });
 
+  test('o espaço que o teclado deixa no fim não impede de reconhecê-la', async () => {
+    const { live, server, events, send } = open(null, [new TypeError('Network request failed')]);
+    server.list.mockResolvedValue([chat({ id: 'c7', createdAt: '2026-12-22T17:33:01+00:00' })]);
+    server.load.mockResolvedValue(conversation([ASKED, answer('Feito.')], { id: 'c7' }));
+    send(ask('Quais prazos vencem? '));
+    await settle();
+    expect(live.getState()).toMatchObject({ id: 'c7' });
+    expect(events.refused).not.toHaveBeenCalled();
+  });
+
+  test('sem internet nem para conferir, a mesma pergunta só sai de novo se o servidor não a tiver', async () => {
+    const failure = new TypeError('Network request failed');
+    const again = new LiveAnswer();
+    const { live, server, events, last, send } = open(null, [failure, again]);
+    server.list.mockRejectedValueOnce(failure);
+    const asked = ask();
+    send(asked);
+    await settle();
+    expect(events.refused).toHaveBeenCalledWith(failure, asked);
+
+    // A internet volta depois de um tempo. O servidor tinha recebido a pergunta, e a resposta já está lá.
+    await settle(10 * 60_000);
+    server.list.mockResolvedValue([chat({ id: 'c7', createdAt: '2026-12-22T17:33:01+00:00' })]);
+    server.load.mockResolvedValue(conversation([ASKED, answer('Dois prazos.')], { id: 'c7' }));
+    send(asked);
+    await settle();
+    expect(server.stream).toHaveBeenCalledTimes(1);
+    expect(live.getState()).toMatchObject({ id: 'c7', link: 'idle' });
+    expect(textOf(last())).toBe('Dois prazos.');
+
+    // Perguntar outra vez, agora de propósito, manda de novo.
+    send(asked);
+    await settle();
+    expect(server.stream).toHaveBeenCalledTimes(2);
+  });
+
+  test('conferida e não encontrada, a pergunta segue', async () => {
+    const failure = new TypeError('Network request failed');
+    const again = new LiveAnswer();
+    const { server, last, send } = open(null, [failure, again]);
+    server.list.mockRejectedValueOnce(failure);
+    const asked = ask();
+    send(asked);
+    await settle();
+    server.list.mockResolvedValue([]);
+    send(asked);
+    again.push(START, done(answer('Feito.')));
+    await settle();
+    expect(server.stream).toHaveBeenCalledTimes(2);
+    expect(textOf(last())).toBe('Feito.');
+  });
+
   test('uma conversa parecida, mas antiga, não é confundida com a nova', async () => {
     const { live, server, events, send } = open(null, [new TypeError('Network request failed')]);
     server.list.mockResolvedValue([chat({ createdAt: '2026-12-20T10:00:00+00:00' })]);

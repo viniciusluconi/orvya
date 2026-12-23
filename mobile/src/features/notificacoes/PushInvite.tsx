@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button, ButtonRow } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
+import { THIS_DEVICE } from '@/features/perfil/device';
 import { storage } from '@/lib/storage';
 import { colors, radius, space } from '@/theme';
 import { usePushPermission } from './push';
@@ -14,12 +15,12 @@ const KEY = 'convite-avisos';
 
 const TEXTS = {
   undetermined: {
-    title: 'Receba os avisos neste iPhone',
+    title: `Receba os avisos neste ${THIS_DEVICE}`,
     text: 'Prazos, audiências e andamentos chegam mesmo com o app fechado.',
     action: 'Ativar notificações',
   },
   denied: {
-    title: 'As notificações estão desligadas no iPhone.',
+    title: `As notificações estão desligadas no ${THIS_DEVICE}.`,
     text: 'Ligue nos Ajustes para ser avisado de prazos e andamentos com o app fechado.',
     action: 'Abrir Ajustes',
   },

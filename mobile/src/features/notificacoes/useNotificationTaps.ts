@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, usePathname, useRootNavigationState } from 'expo-router';
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { AppState } from 'react-native';
 import { releaseUnsaved } from '@/components/FormScreen';
 import { closeSheets } from '@/components/Sheet';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
-import { useAuth, useMe, usePerms } from '@/lib/auth';
+import { useAuth, useMe, usePerms, watchSession } from '@/lib/auth';
 import { openHref } from '@/lib/links';
 import { destinationOf } from './access';
 import { iphone } from './iphone';
@@ -16,19 +17,32 @@ interface NavigationTree {
   routes: { name: string; state?: unknown }[];
 }
 
+/** A pilha do app na árvore de navegação: o roteador põe outras rotas em volta dela. */
+function appStack(tree: NavigationTree | undefined): NavigationTree | undefined {
+  for (const { name, state } of tree?.routes ?? []) {
+    const inside = state as NavigationTree | undefined;
+    const found = name === '(app)' ? inside : appStack(inside);
+    if (found) return found;
+  }
+}
+
 /**
  * Quantas telas fechar para sair das folhas e telas cheias abertas na pilha do app: por cima delas, uma tela comum
  * abriria sem o botão de voltar.
  */
 export function screensOverSheets(root: NavigationTree | undefined): number {
-  const app = root?.routes.find((route) => route.name === '(app)')?.state as NavigationTree | undefined;
-  const names = app?.routes.map((route) => route.name) ?? [];
+  const names = appStack(root)?.routes.map((route) => route.name) ?? [];
   const first = names.findIndex((name) => /\((?:folha|cheia)\)/.test(name));
   return first < 0 ? 0 : names.length - first;
 }
 
 /** Aviso tocado que espera a troca de escritório para abrir. */
 let waiting: PushTarget | null = null;
+watchSession({
+  ended: () => {
+    waiting = null;
+  },
+});
 
 /** Avisos do iPhone com a sessão aberta: o que aparece com o app em uso e o que um toque abre. */
 export function useNotificationTaps() {
@@ -38,10 +52,12 @@ export function useNotificationTaps() {
   const client = useQueryClient();
   const pathname = usePathname();
   const navigation = useRootNavigationState();
-  const { switchOffice } = useAuth();
+  const { switchOffice, locked } = useAuth();
   const office = me.tenant?.id;
+  const [away, setAway] = useState(false);
+  const [taps, setTaps] = useState(0);
 
-  const follow = useEffectEvent(async (target: PushTarget) => {
+  const follow = useEffectEvent(async (target: PushTarget, switched: boolean) => {
     const plan = planTap(target, me, pushOwner());
     if (plan === 'ignore' || !(await releaseUnsaved())) return;
     closeSheets();
@@ -58,7 +74,8 @@ export function useNotificationTaps() {
       }
       return;
     }
-    const over = screensOverSheets(navigation);
+    // Depois da troca de escritório, a pilha já recomeçou no Início.
+    const over = switched ? 0 : screensOverSheets(navigation);
     if (over) router.dismiss(over);
     if (plan === 'list') {
       router.navigate('/notificacoes');
@@ -83,21 +100,28 @@ export function useNotificationTaps() {
     return pathname !== '/notificacoes' && pathname !== path;
   });
 
-  // Na abertura e depois da entrada, o aviso que trouxe a pessoa; depois da troca de escritório, o que a pediu.
+  // Na abertura, depois da entrada e com o app em uso, o aviso tocado; depois da troca de escritório, o que a pediu. O
+  // toque chega antes de o app voltar à frente e de se saber se ele volta bloqueado: aberta na hora, uma folha poderia
+  // ficar por cima do bloqueio.
+  const ready = !locked && !away;
   useEffect(() => {
-    const pending = waiting;
+    if (!ready) return;
+    // Se a troca levou a outro lugar (escritório suspenso), o aviso fica para trás: abri-lo depois trocaria de novo.
+    const pending = waiting?.tenantId === office ? waiting : null;
     waiting = null;
-    // As telas abertas são do escritório anterior.
-    if (pending) router.dismissTo('/inicio');
     const target = pending ?? iphone.takeTap();
-    if (target) void follow(target);
-  }, [office]);
+    if (target) void follow(target, !!pending);
+  }, [office, ready, taps]);
 
   useEffect(() => {
     iphone.whileOpen((target) => show(target));
-    return iphone.onTap(() => {
-      const target = iphone.takeTap();
-      if (target) void follow(target);
+    const stop = iphone.onTap(() => setTaps((count) => count + 1));
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'inactive') setAway(state === 'background');
     });
+    return () => {
+      stop();
+      subscription.remove();
+    };
   }, []);
 }

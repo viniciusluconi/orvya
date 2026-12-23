@@ -23,8 +23,8 @@ interface Run {
   answerId: string;
   /** Mensagens de antes do pedido: a tela volta a elas quando o servidor não o aceita. */
   before: Message[];
-  /** Só quando há uma pergunta nova: refazer e responder aos cartões não têm. */
-  asked?: { question: Question; id: string };
+  /** Só quando há uma pergunta nova: refazer e responder aos cartões não têm. `at` é a hora do envio, no aparelho. */
+  asked?: { question: Question; id: string; at: number };
   /** Posição das partes da resposta no servidor → na tela. */
   parts: Map<number, number>;
   stopWanted?: boolean;
@@ -38,6 +38,9 @@ const SETTLE_MS = 1200;
 const GIVE_UP_MS = 20_000;
 /** Diferença aceita entre o relógio do aparelho e o do servidor. */
 const CLOCK_SKEW_MS = 5 * 60_000;
+
+const isSameQuestion = (one: Question, other: Question | undefined) =>
+  JSON.stringify(one) === JSON.stringify(other);
 
 /**
  * Uma conversa aberta. Manda as perguntas, monta a resposta com o que chega e, quando a ligação cai ou a pessoa sai e
@@ -53,6 +56,8 @@ export class LiveConversation {
   private readonly keys = new Map<string, string>();
   private readonly written = new Set<string>();
   private lostAt = 0;
+  /** Pergunta que voltou para a caixa sem dar para saber se o servidor a recebeu. */
+  private unsure: Run | null = null;
 
   constructor(
     id: string | null,
@@ -117,7 +122,7 @@ export class LiveConversation {
     const answer = localMessage({ role: 'ASSISTANT', status: 'STREAMING' });
     this.set({ messages: [...before.map(skipApprovals), asked, answer], link: 'receiving', resuming: null });
     void this.start(
-      { answerId: answer.id, before, asked: { question, id: asked.id } },
+      { answerId: answer.id, before, asked: { question, id: asked.id, at: Date.now() } },
       '/captain/chat/messages',
       async () => ({ ...(await build()), chatId: id }),
     );
@@ -249,7 +254,16 @@ export class LiveConversation {
       ),
     };
     this.run = run;
+    const { unsure } = this;
+    this.unsure = null;
     try {
+      if (unsure?.asked && isSameQuestion(unsure.asked.question, run.asked?.question)) {
+        const found = await this.find(unsure, unsure.asked);
+        if (found) {
+          if (this.run === run) this.adopt(run, found);
+          return;
+        }
+      }
       await run.stream.read(async (signal) => this.server.stream(path, await build(), signal));
       // O corpo acabou sem o fim da resposta (tempo máximo do servidor): ela é relida.
       if (!run.stream.finished) await this.broken(run);
@@ -375,9 +389,16 @@ export class LiveConversation {
     }
     if (error instanceof ApiError) return this.refuse(run, error);
     if (stream.started || !asked) return this.lose(run);
-    const found = await this.find(run, asked.question).catch(() => null);
+    const found = await this.find(run, asked).catch(() => undefined);
     if (this.run !== run) return;
-    if (!found) return this.refuse(run, run.stopWanted ? undefined : error);
+    if (found) return this.adopt(run, found);
+    // Sem internet nem para conferir: se a pessoa mandar a mesma pergunta, a conferência vem antes.
+    if (found === undefined) this.unsure = run;
+    this.refuse(run, run.stopWanted ? undefined : error);
+  }
+
+  /** O servidor tem a pergunta: a tela passa a acompanhar a conversa guardada. */
+  private adopt(run: Run, found: Conversation) {
     this.set({ id: found.chat.id });
     this.lose(run);
     this.receive(found);
@@ -385,7 +406,7 @@ export class LiveConversation {
   }
 
   /** A ligação caiu antes de o servidor confirmar: a pergunta foi guardada? Ela nunca é mandada de novo sozinha. */
-  private async find(run: Run, question: Question): Promise<Conversation | null> {
+  private async find(run: Run, { question, at }: NonNullable<Run['asked']>): Promise<Conversation | null> {
     const { id } = this.state;
     if (id) {
       const conversation = await this.server.load(id);
@@ -393,10 +414,11 @@ export class LiveConversation {
     }
     const createdAt = (chat: Chat) => Date.parse(chat.createdAt ?? '') || 0;
     const [newest] = (await this.server.list()).sort((a, b) => createdAt(b) - createdAt(a));
-    if (!newest || Date.now() - createdAt(newest) > CLOCK_SKEW_MS) return null;
+    if (!newest || at - createdAt(newest) > CLOCK_SKEW_MS) return null;
     const conversation = await this.server.load(newest.id);
     const [first, ...others] = conversation.messages;
-    const same = first?.content === question.content && first.skill === (question.skill?.id ?? null);
+    const same =
+      first?.content.trim() === question.content.trim() && first.skill === (question.skill?.id ?? null);
     return same && !questionsIn(others) ? conversation : null;
   }
 

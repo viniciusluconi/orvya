@@ -1,4 +1,5 @@
-import { Share } from 'react-native';
+import { router, Stack } from 'expo-router';
+import { Share, Text } from 'react-native';
 import {
   answer,
   approval,
@@ -17,9 +18,13 @@ import {
   tool,
 } from '../dados/assistente';
 import { chooseFromMenus } from '../dados/processos';
-import { fireEvent, person, screen, server, waitFor } from '../telas';
+import { act, fireEvent, openScreen, person, screen, server, waitFor } from '../telas';
+import { AssistantScreen } from '@/features/assistente/AssistantScreen';
 import type { Mention } from '@/features/assistente/types';
+import { useActivityDraft } from '@/features/atividades/openActivityForm';
+import type { ActivityDetail } from '@/features/atividades/types';
 import { openFile, shareFile } from '@/lib/files';
+import { storage } from '@/lib/storage';
 
 jest.mock('@/lib/files', () => ({
   ...jest.requireActual('@/lib/files'),
@@ -27,7 +32,10 @@ jest.mock('@/lib/files', () => ({
   shareFile: jest.fn(async () => undefined),
 }));
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.restoreAllMocks();
+  storage.remove('assistente:propostas-criadas');
+});
 
 describe('o que a resposta traz', () => {
   test('dois cartões: a decisão só segue quando os dois têm resposta, e pode mudar antes', async () => {
@@ -161,6 +169,30 @@ describe('o que a resposta traz', () => {
         processo: 'm1',
       }),
     );
+  });
+
+  test('a proposta já criada fica marcada, e o aparelho não guarda nada do que ela diz', async () => {
+    const Form = () => {
+      const { saved } = useActivityDraft();
+      return <Text onPress={() => saved({ id: 'a9' } as ActivityDetail)}>Salvar</Text>;
+    };
+    await openScreen(
+      '/assistente/c1',
+      { _layout: Stack, 'assistente/[id]': AssistantScreen, 'atividades/nova': Form },
+      {
+        'GET /captain/status': CONFIG.status,
+        'GET /captain/chat/config': CONFIG,
+        'GET /captain/chats/c1': conversation([
+          ASKED,
+          answer('Confira.', { proposals: [{ ...DEADLINE, titleItemId: undefined }] }),
+        ]),
+      },
+    );
+    await press('Revisar e criar: Contestação');
+    await fireEvent.press(await screen.findByText('Salvar'));
+    await act(async () => router.back());
+    expect(await screen.findByText('Criado')).toBeTruthy();
+    expect(storage.get('assistente:propostas-criadas')).toEqual({ 'r1:0': 'a9' });
   });
 
   test('quem não pode criar prazos vê o motivo no lugar do botão', async () => {

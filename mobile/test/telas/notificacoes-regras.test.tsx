@@ -240,9 +240,10 @@ describe('aviso tocado', () => {
   });
 
   test('conta quantas telas fechar para sair das folhas', () => {
-    const tree = (...names: string[]) => ({
-      routes: [{ name: '(app)', state: { routes: names.map((name) => ({ name })) } }],
-    });
+    const tree = (...names: string[]) => {
+      const app = { name: '(app)', state: { routes: names.map((name) => ({ name })) } };
+      return { routes: [{ name: '__root', state: { routes: [app] } }] };
+    };
     expect(screensOverSheets(tree('(abas)', 'processos/[id]/index'))).toBe(0);
     expect(screensOverSheets(tree('(abas)', 'processos/[id]/index', 'atividades/(folha)/nova'))).toBe(1);
     expect(screensOverSheets(tree('(abas)', '(cheia)/prazos', 'atividades/[id]'))).toBe(2);

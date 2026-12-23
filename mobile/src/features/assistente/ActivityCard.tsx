@@ -36,17 +36,20 @@ function rememberCreated(key: string, activityId: string) {
 export function ActivityCard({
   proposal,
   messageId,
+  position,
   live,
 }: {
   proposal: ActivityProposal;
   messageId: string;
+  /** Lugar da proposta na mensagem, que não muda depois de a resposta terminar. */
+  position: number;
   /** A resposta ainda chega, e a mensagem não tem o endereço definitivo. */
   live: boolean;
 }) {
   const perms = usePerms();
   const { type, title, titleItemId, matterId, matterTitle, responsible } = proposal;
   const kind = KINDS[type];
-  const key = `${messageId}:${type}:${titleItemId ?? title}:${proposal.date}`;
+  const key = `${messageId}:${position}`;
   const [justCreated, setJustCreated] = useState<string | null>(null);
   const created = justCreated ?? createdFrom(key);
   const allowed = !perms.readOnly && perms.canCreateActivity(type);

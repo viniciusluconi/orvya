@@ -66,6 +66,7 @@ export function usePushPermission(): PushPermission {
 /** De quem são os avisos que chegam a este iPhone. Fica guardado: um aviso pode ser tocado depois de a sessão terminar. */
 const OWNER = 'avisos-de';
 export const pushOwner = () => storage.get<string>(OWNER);
+const ownedByOther = (userId: string) => (pushOwner() ?? userId) !== userId;
 
 const APP_VERSION =
   `${Application.nativeApplicationVersion ?? ''} (${Application.nativeBuildVersion ?? ''})`.slice(0, 40);
@@ -125,6 +126,8 @@ export function usePushDevice() {
   const active = permission === 'granted' && !me.impersonation;
   useEffect(() => {
     if (!active) return;
+    // A sessão de quem usou este iPhone antes venceu, e os avisos dela continuaram a chegar.
+    if (ownedByOther(userId)) void iphone.dismissAll();
     const stop = iphone.onToken((token) => void register(userId, token));
     const renew = () => {
       if (!registered)
@@ -148,6 +151,7 @@ export function usePushDevice() {
 export function useBadge() {
   const me = useMe();
   const { data, dataUpdatedAt } = useAlertCounts();
+  const userId = me.user.id;
   const office = me.tenant?.id;
   const offices = me.memberships.length;
   const unread = data?.unread;
@@ -156,7 +160,9 @@ export function useBadge() {
     if (unread === undefined) return;
     const previous = last.current?.office === office ? last.current?.unread : undefined;
     last.current = { office, unread };
-    void iphone.badge((current) => nextBadge({ current, previous, unread, offices }));
+    // O número que ficou de outra pessoa não entra na conta.
+    const mine = !ownedByOther(userId);
+    void iphone.badge((current) => nextBadge({ current: mine ? current : 0, previous, unread, offices }));
     if (!unread && offices <= 1) void iphone.dismissAll();
-  }, [office, offices, unread, dataUpdatedAt]);
+  }, [userId, office, offices, unread, dataUpdatedAt]);
 }

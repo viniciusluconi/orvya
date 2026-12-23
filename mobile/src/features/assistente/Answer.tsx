@@ -149,7 +149,7 @@ export const Answer = memo(function Answer({
         isDocument(proposal) ? (
           <DocumentCard key={index} document={proposal} createdAt={message.createdAt} chatId={chatId} />
         ) : isActivity(proposal) ? (
-          <ActivityCard key={index} proposal={proposal} messageId={message.id} live={live} />
+          <ActivityCard key={index} proposal={proposal} messageId={message.id} position={index} live={live} />
         ) : null,
       )}
       {message.status === 'STOPPED' && (

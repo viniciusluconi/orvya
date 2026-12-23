@@ -1,7 +1,7 @@
 import { router, Stack, type Href } from 'expo-router';
 import { Alert, Linking, Text, View, type AlertButton } from 'react-native';
+import AppLayout, { unstable_settings } from '@/app/(app)/_layout';
 import { useUnsavedGuard } from '@/components/FormScreen';
-import { AppBackground } from '@/features/notificacoes/AppBackground';
 import { NotificationsScreen } from '@/features/notificacoes/NotificationsScreen';
 import { useAuth } from '@/lib/auth';
 import type { Me } from '@/lib/me';
@@ -43,14 +43,14 @@ const DEVICE = {
 
 let app: ReturnType<typeof followAppState>;
 
-/** As camadas do app: a pilha de dentro, com o que roda por trás dela. */
+/** A pilha de dentro do app, com o que roda por trás dela. */
 function Layout() {
-  const { signOut } = useAuth();
+  const { signOut, unlock } = useAuth();
   return (
     <>
-      <Stack />
-      <AppBackground />
+      <AppLayout />
       <Text onPress={() => void signOut().catch(() => undefined)}>Sair</Text>
+      <Text onPress={unlock}>Desbloquear</Text>
     </>
   );
 }
@@ -67,8 +67,9 @@ function open(
   return openScreen(
     url,
     {
-      '(app)/_layout': Layout,
-      '(app)/inicio': Blank,
+      '(app)/_layout': { default: Layout, unstable_settings } as never,
+      '(app)/(abas)/_layout': Stack as never,
+      '(app)/(abas)/inicio': Blank,
       '(app)/notificacoes': NotificationsScreen,
       '(app)/atividades/[id]': Blank,
       '(app)/processos/[id]': Blank,
@@ -106,8 +107,7 @@ const scenario = (name: string, run: () => Promise<void>) =>
 beforeEach(() => {
   phone.reset();
   mockEnvironment.mockReset().mockResolvedValue(null);
-  storage.remove('avisos-de');
-  storage.remove('convite-avisos');
+  for (const key of ['avisos-de', 'convite-avisos', 'bloqueio-biometrico']) storage.remove(key);
   app = followAppState();
 });
 afterEach(() => jest.restoreAllMocks());
@@ -258,6 +258,13 @@ describe('saída', () => {
     await waitFor(() => expect(screen.queryByText('Sair')).toBeNull());
     expect(phone).toMatchObject({ badge: 0, registered: true });
     expect(storage.get('avisos-de')).toBe('u-carla');
+
+    // Se quem entrar depois for outra pessoa, o que chegou nesse meio-tempo sai do iPhone.
+    Object.assign(phone, { badge: 9, delivered: ['a-prazo'] });
+    await open('/inicio', { me: { ...TWO_OFFICES, user: { ...ME.user, id: 'u-paulo' } } });
+    await waitFor(() => expect(storage.get('avisos-de')).toBe('u-paulo'));
+    await settle(100);
+    expect(phone).toMatchObject({ badge: 2, delivered: [] });
   });
 });
 
@@ -312,6 +319,30 @@ describe('aviso tocado', () => {
     expect(order.indexOf('POST /alerts/a-prazo/read')).toBeGreaterThan(
       order.indexOf('POST /auth/switch-tenant'),
     );
+    // As telas do escritório anterior não ficam por baixo.
+    await act(async () => router.back());
+    expect(screen).toHavePathname('/inicio');
+  });
+
+  scenario('com o app bloqueado, espera o desbloqueio; uma folha não aparece por cima dele', async () => {
+    storage.set('bloqueio-biometrico', true);
+    phone.tap(pushPayload());
+    await open();
+    await settle(1_000);
+    expect(screen).toHavePathname('/inicio');
+    await fireEvent.press(screen.getByText('Desbloquear'));
+    await waitFor(() => expect(screen).toHavePathname('/atividades/t-contestacao'));
+
+    await act(async () => router.back());
+    await act(async () => app('background'));
+    await settle(61_000);
+    // O toque é entregue antes de o app voltar à frente.
+    await act(async () => phone.tap(pushPayload({ link: '/app/matters/p-souza' })));
+    await act(async () => app('active'));
+    await settle(1_000);
+    expect(screen).toHavePathname('/inicio');
+    await fireEvent.press(screen.getByText('Desbloquear'));
+    await waitFor(() => expect(screen).toHavePathname('/processos/p-souza'));
   });
 
   scenario('se a troca falhar, fica onde estava e diz o motivo', async () => {
@@ -356,6 +387,9 @@ describe('aviso tocado', () => {
     });
     await act(async () => phone.tap(pushPayload()));
     await waitFor(() => expect(screen).toHavePathname('/atividades/t-contestacao'));
+    // O formulário descartado não fica por baixo.
+    await act(async () => router.back());
+    expect(screen).toHavePathname('/inicio');
   });
 });
 
