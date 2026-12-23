@@ -79,6 +79,8 @@ export type PublicProcess = {
   movementsComplete: boolean;
   /** Por que a coleta ficou parcial, para o registro do conector. */
   partialReason?: string | null;
+  /** Falha do recurso em andamento: `movements` traz só o 1º grau (`service.ts`). */
+  appealError?: PublicCourtErrorCode | null;
   /** Instância da capa: ausente é o 1º grau (coletas gravadas antes do 2º grau). */
   grade?: PublicGrade;
   /** Recurso em andamento lido na mesma coleta: os andamentos dele entram em `movements` com `grade`. */

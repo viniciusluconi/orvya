@@ -87,3 +87,57 @@ describe('reserva da cota do JUS.BR para a busca manual', () => {
     await expect(run(() => provider.fetchMovements(CNJ, null, null))).rejects.toMatchObject({ code: 'JUSBR_QUOTA' });
   });
 });
+
+describe('coleta parcial do tribunal', () => {
+  const movement = (key: string, at: string, description = 'Conclusos') => ({ key, at, description, detail: null, sequence: null });
+  const partial = (extra: Record<string, unknown> = {}) => ({
+    ok: true, court: 'TJPR_PROJUDI', eventId: null, captcha: 'NONE', collectedAt: new Date('2026-12-20T12:00:00Z'),
+    process: {
+      court: 'TJPR_PROJUDI', system: 'PROJUDI', number: '', digits: CNJ, filedAt: null, status: null, division: null, judge: null, classe: null,
+      subjects: [], parties: [], claimAmount: null, movementsComplete: false,
+      movements: [movement('TJPR:PROJUDI:2', '2026-12-10T10:00'), movement('TJPR:PROJUDI:1', '2026-12-01T10:00')], ...extra,
+    },
+  });
+  const jusbrMovement = (key: string, degree: string) => ({ key, at: '2026-12-15T10:00', description: 'Acórdão', degree, tribunal: 'TJPR' });
+
+  it('grava o que o tribunal mostrou em vez de falhar, sem gastar a cota do JUS.BR', async () => {
+    queryPublicCourt.mockResolvedValue(partial({ partialReason: '1 andamento sem data ou texto' }));
+    const onSnapshot = vi.fn();
+    const moves = await run(() => provider.fetchMovements(CNJ, null, null, { automatic: true, onSnapshot }));
+    expect(moves.map((item) => item.sourceKey)).toEqual(['TJPR:PROJUDI:2', 'TJPR:PROJUDI:1']);
+    expect(onSnapshot).toHaveBeenCalledWith(expect.objectContaining({ provenance: expect.objectContaining({ complete: false }) }));
+    expect(fetchMovementPage).not.toHaveBeenCalled();
+  });
+
+  it('recurso ilegível: 1º grau do tribunal e 2º grau do JUS.BR', async () => {
+    queryPublicCourt.mockResolvedValue(partial({ appealError: 'INVALID_RESPONSE' }));
+    fetchMovementPage.mockResolvedValue({ movements: [jusbrMovement('PDPJ:2', 'G2'), jusbrMovement('PDPJ:1', 'G1')], complete: true, cursor: null, capa: null });
+    const onSnapshot = vi.fn();
+    const moves = await run(() => provider.fetchMovements(CNJ, null, null, { automatic: true, onSnapshot }));
+    expect(moves.map((item) => item.sourceKey)).toEqual(['PDPJ:2', 'TJPR:PROJUDI:2', 'TJPR:PROJUDI:1']);
+    expect(onSnapshot).toHaveBeenCalledOnce();
+  });
+
+  it('recurso ilegível e JUS.BR sem cota ou fora do ar: o 1º grau fica', async () => {
+    queryPublicCourt.mockResolvedValue(partial({ appealError: 'INVALID_RESPONSE' }));
+    used = 200;
+    expect(await run(() => provider.fetchMovements(CNJ, null, null, { automatic: true }))).toHaveLength(2);
+    used = 0;
+    fetchMovementPage.mockRejectedValue(new Error('fora do ar'));
+    expect(await run(() => provider.fetchMovements(CNJ, null, null, { automatic: true }))).toHaveLength(2);
+  });
+
+  it('recurso com falha passageira (ou fonte escolhida pela pessoa): só o tribunal', async () => {
+    queryPublicCourt.mockResolvedValue(partial({ appealError: 'TIMEOUT' }));
+    expect(await run(() => provider.fetchMovements(CNJ, null, null, { automatic: true }))).toHaveLength(2);
+    queryPublicCourt.mockResolvedValue(partial({ appealError: 'INVALID_RESPONSE' }));
+    expect(await run(() => provider.fetchMovements(CNJ, 'TJPR_PROJUDI', null, { selectedSource: true }))).toHaveLength(2);
+    expect(fetchMovementPage).not.toHaveBeenCalled();
+  });
+
+  it('nenhum andamento legível: vale o JUS.BR, como na falha do tribunal', async () => {
+    queryPublicCourt.mockResolvedValue(partial({ movements: [] }));
+    fetchMovementPage.mockResolvedValue({ movements: [jusbrMovement('PDPJ:1', 'G1')], complete: true, cursor: null, capa: null });
+    expect((await run(() => provider.fetchMovements(CNJ, null, null, { automatic: true }))).map((item) => item.sourceKey)).toEqual(['PDPJ:1']);
+  });
+});

@@ -304,7 +304,17 @@ async function externalPublicQuery(digits: string, context: PublicQueryContext):
     second.error.code === 'NOT_SUPPORTED'
   )
     return { ...first, captcha, shareable };
-  return { ...first, process: { ...first.process, movementsComplete: false }, captcha, shareable };
+  return {
+    ...first,
+    process: {
+      ...first.process,
+      movementsComplete: false,
+      partialReason: `o recurso não foi lido: ${second.error.message}`.slice(0, 300),
+      appealError: second.error.code,
+    },
+    captcha,
+    shareable,
+  };
 }
 
 /** Uma instância do número no conector: vaga, perfis, resolução de CAPTCHA, registro e circuito. */
@@ -491,7 +501,10 @@ async function gradeQuery(
         ...base,
         outcome: 'SUCCESS',
         movements: process.movements.length,
-        message: process.movementsComplete ? null : 'Coleta parcial dos andamentos públicos.',
+        // O começo da frase identifica a coleta parcial na situação do conector (`courtStatusFrom`).
+        message: process.movementsComplete
+          ? null
+          : `Coleta parcial dos andamentos públicos${process.partialReason ? `: ${process.partialReason}` : ''}.`,
       });
       return { ok: true, court, process, eventId, captcha: trace.captcha, shareable: !account };
     }

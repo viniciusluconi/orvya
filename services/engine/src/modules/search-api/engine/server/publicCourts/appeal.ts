@@ -92,5 +92,6 @@ export function mergeAppeal(first: PublicProcess, appeal: PublicProcess): Public
     },
     movements: [...movements.values()].sort((a, b) => b.at.localeCompare(a.at)),
     movementsComplete: first.movementsComplete && appeal.movementsComplete,
+    partialReason: first.partialReason ?? appeal.partialReason ?? null,
   };
 }
