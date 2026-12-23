@@ -31,6 +31,9 @@ final class CourtHearings
     /** "Ciência da audiência agendada para 18/12/2026": o texto diz que a data é a da audiência, não a da ciência. */
     private const HEARING_SCHEDULED_FOR = '\baudiencia\b[^.;\n\d]{0,80}\b(?:agendad|designad|marcad|redesignad|remarcad|reagendad|transferid|adiad)as?\s*(?:para|p\/)\s*:?\s*(?:o\s+)?(?:dia\s+)?$';
 
+    /** Data para a qual a audiência mudou: na redesignação, vale mais que a data que o texto só relembra. */
+    private const RESCHEDULED_FOR = '\b(?:(?:redesignad|remarcad|reagendad|transferid|adiad)[ao]s?\s*(?:para|p\/)|(?:redesigno|redesigna-se|remarco)\b[^\d\n]{0,80}\b(?:para|em|no dia|o dia))\s*:?\s*(?:o\s+)?(?:dia\s+)?$';
+
     /** Minutos depois do "h"; em "14 horas e 15 horas" o 15 é outra hora. */
     private const HOURS = 'h(?:oras)?(?:\s*(?:e\s+(?!\d{2}\s*h))?(\d{2})(?:\s*min(?:utos)?)?)?';
 
@@ -51,11 +54,36 @@ final class CourtHearings
     /** Frase que nega o ato, até o fim ou até outro ato ("Deixo de designar audiência de conciliação"), e a hipótese ("sob pena de cancelamento"). */
     private const NEGATED = '\b(?:nao|nao sera|nao foi|deixo de)\s+(?:realizar|designar|redesignar|cancelar|agendar|designada|redesignada|cancelada|agendada)\b(?:(?!\b(?:mas|porem|fica|designo|redesigno|remarco|agendo|cancelo|designa-se|redesigna-se|agende-se|cancela-se)\b)(?:\bart\.|\.(?=\d)|[^.;\n]))*+|\b(?:sob pena|em caso|na hipotese) de (?:cancelamento|redesignacao)\b';
 
+    private const RESCHEDULED = 'redesignad[ao]s?|redesignacao|redesigno|redesigna-se|remarcad[ao]s?|remarcacao|remarco|reagendad[ao]s?|adiad[ao]s?';
+
+    private const CANCELED = 'cancelad[ao]s?|cancelamento|cancelo|cancela-se|desmarcad[ao]s?|tornada sem efeito|torno sem efeito';
+
+    private const SCHEDULED = 'designad[ao]s?|designacao|designo|designa-se|agendad[ao]s?|agendamento|agendar|agende-se|marcad[ao]s?|sera realizada|realizar-se-a';
+
+    /** "Cancelada a audiência redesignada para…": o particípio só descreve a audiência cancelada. */
+    private const CANCELED_RESCHEDULED = '\b((?:'.self::CANCELED.') +a +audiencia(?: +(?:e +julgamento|(?!e\b)[a-z]+)){0,8}? +)(?:redesignad|remarcad|reagendad|adiad)(as?)\b';
+
+    /** "Cancelada a de conciliação": a audiência cancelada sem repetir o nome. */
+    private const CANCELED_OTHER = '\b(?:'.self::CANCELED.') +a +(?:de|do|da|anterior)\b';
+
+    /**
+     * Ato que marca outra audiência no andamento que cancela uma: a ordem expressa ("designo", "nova audiência"), o
+     * particípio antes do nome ("designada audiência") e, com menos certeza, depois dele ("audiência designada para").
+     */
+    private const NEW_HEARING = '\b(designo|designa-se|designe-se|designando(?:-se)?|agendo|agende-se|(?:nova|outra) (?:audiencia|data))\b|\b((?:designad|agendad|marcad)as? +(?:a +|nova +|outra +)?audiencia)\b|\baudiencia\b(?:(?!audiencia)[^.;\n\d]){0,80}\b(?:designad|agendad|marcad)as? +(?:para|p\/)';
+
+    /** Audiência que o andamento mantém ao cancelar outra. */
+    private const KEPT_BEFORE = '\b(?:mantida|mantenho) +a +(?:audiencia|de)\b(?:(?!cancel)[^.;\n]){0,100}$';
+
+    private const KEPT_AFTER = '^[^.;,\n]{0,60}\b(?:fica|foi|esta|permanece) +mantida\b';
+
     private const DATE_PATTERN = '\b(\d{1,2})(?:\s*\.?\s*[º°]|o)?[/.\-](\d{1,2})[/.\-](\d{4})\b|\b(\d{4})-(\d{2})-(\d{2})\b|\b(\d{1,2})(?:\s*\.?\s*[º°]|o)?\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+(\d{4})\b';
 
     private const ANCHORED_TIME = '^\s*(?:[,\-–]\s*)?(?:(?:as|a partir das|horario|hora|hs?)\s*:?\s*)?(\d{1,2})\s*(?::\s*(\d{2})(?::\d{2})?(?:\s*(?:h|horas))?|'.self::HOURS.'|(?='.self::RANGE_END.'))\b';
 
     private const LOOSE_TIME = '(?:(?:\bas|\bdas|\bhorario(?:\s+(?:de|das))?|\bhora|a partir das)\s*:?\s*|\b(?:de|entre(?:\s+as)?)\s+(?='.self::RANGE.'))(\d{1,2})\s*(?::\s*(\d{2})(?:\s*(?:h|horas))?|'.self::HOURS.'|(?='.self::RANGE_END.'))\b(?!\s*:\s*\d)';
+
+    private const HEARING_KINDS = ['conciliac', 'instruc', '\buna\b'];
 
     private const ENTITIES = [
         'nbsp' => ' ', 'amp' => '&', 'lt' => '<', 'gt' => '>', 'quot' => '"', 'apos' => "'",
@@ -147,28 +175,104 @@ final class CourtHearings
         return self::test("audiencia[^.;]{0,180}\\b(?:$signal)\\b|\\b(?:$signal)\\b[^.;]{0,180}audiencia", $n);
     }
 
-    private static function detectEvent(string $n): ?string
+    private static function detectEvent(string $text): ?string
     {
-        if (! self::test('\baudiencia\b', $n)) {
+        if (! self::test('\baudiencia\b', $text)) {
             return null;
         }
-        if (self::near($n, 'redesignad[ao]s?|redesignacao|redesigno|redesigna-se|remarcad[ao]s?|remarcacao|remarco|reagendad[ao]s?|adiad[ao]s?')) {
+        $n = self::replace(self::CANCELED_RESCHEDULED, '$1designad$2', $text);
+        if (self::near($n, self::RESCHEDULED)) {
             return 'RESCHEDULED';
         }
-        if (self::near($n, 'cancelad[ao]s?|cancelamento|cancelo|cancela-se|desmarcad[ao]s?|tornada sem efeito|torno sem efeito')) {
+        if (self::near($n, self::CANCELED)) {
             return 'CANCELED';
         }
-        if (self::near($n, 'designad[ao]s?|designacao|designo|designa-se|agendad[ao]s?|agendamento|agendar|agende-se|marcad[ao]s?|sera realizada|realizar-se-a')) {
-            return 'SCHEDULED';
-        }
 
-        return null;
+        return self::near($n, self::SCHEDULED) ? 'SCHEDULED' : null;
     }
 
     /** Apaga os trechos sem mudar a posição do resto do texto. */
     private static function blank(string $source, string $subject): string
     {
         return (string) preg_replace_callback(self::re($source), static fn (array $m): string => str_repeat(' ', mb_strlen($m[0], 'UTF-8')), $subject);
+    }
+
+    /**
+     * Sem contexto de agendamento (score < 10) a data é descartada: melhor sugerir sem data do que com a data errada.
+     *
+     * @param  array<int, array<string, mixed>>  $dates
+     * @return array<string, mixed>|null
+     */
+    private static function bestDate(array $dates): ?array
+    {
+        $eligible = array_values(array_filter($dates, static fn (array $date) => $date['score'] >= 10));
+        usort($eligible, static fn (array $a, array $b) => ($b['moved'] <=> $a['moved']) ?: ($b['score'] <=> $a['score']) ?: ($a['index'] <=> $b['index']));
+
+        return $eligible[0] ?? null;
+    }
+
+    /** @return list<string> */
+    private static function hearingKinds(string $n): array
+    {
+        return array_values(array_filter(self::HEARING_KINDS, static fn (string $kind) => self::test($kind, $n)));
+    }
+
+    /**
+     * Audiência que o andamento marca além da que cancela. `text` é o trecho da nova e `rest`, o da cancelada; sem data
+     * ("designo nova audiência em data oportuna"), só `rest` volta e o andamento continua um cancelamento.
+     *
+     * @param  array<int, array<string, mixed>>  $dates
+     * @return array{chosen: ?array<string, mixed>, previous: ?array<string, mixed>, replaces: bool, start: int, end: int, text: string, rest: string}|null
+     */
+    private static function findNewHearing(string $n, array $dates): ?array
+    {
+        $length = mb_strlen($n, 'UTF-8');
+        $cancels = array_column(self::matchAll('\b(?:'.self::CANCELED.')\b', $n), 'index');
+        $undated = null;
+        foreach (self::matchAll(self::NEW_HEARING, $n) as $act) {
+            $start = $act['index'];
+            // O trecho da nova termina na frase do cancelamento seguinte.
+            $next = array_find($cancels, static fn (int $index) => $index > $start) ?? $length;
+            $phrases = $next < $length ? self::matchAll('[.;\n](?!\d)', mb_substr($n, $start, $next - $start, 'UTF-8')) : [];
+            $end = $phrases !== [] ? $start + $phrases[count($phrases) - 1]['index'] : $next;
+            $text = mb_substr($n, $start, $end - $start, 'UTF-8');
+            $rest = mb_substr($n, 0, $start, 'UTF-8').' '.mb_substr($n, $end, null, 'UTF-8');
+            $chosen = self::bestDate(array_filter($dates, static fn (array $date) => $date['index'] >= $start && $date['index'] < $end && ! $date['kept']));
+            if ($chosen === null) {
+                if ($act[1] !== null) {
+                    $undated ??= $rest;
+                }
+
+                continue;
+            }
+            // A data da cancelada é a que o texto liga à audiência; "cancelada em" e "no dia" datam o próprio ato.
+            $older = array_values(array_filter($dates, static function (array $date) use ($n, $start, $end): bool {
+                $from = max(0, $date['index'] - 120);
+                $before = mb_substr($n, $from, $date['index'] - $from, 'UTF-8');
+
+                return ($date['index'] < $start || $date['index'] >= $end)
+                    && ! $date['kept']
+                    && $date['score'] > -30
+                    && ($date['strong'] || ! self::test('\b(?:em|no dia)\s*$', $before))
+                    && ($date['score'] >= 10 || self::test('(?:audiencia|'.self::CANCELED_OTHER.')[^.;\n]*$', $before));
+            }));
+            usort($older, static fn (array $a, array $b) => ($b['score'] <=> $a['score']) ?: ($a['index'] <=> $b['index']));
+            $previous = $older[0] ?? null;
+            $kinds = self::hearingKinds($text);
+            $oldKinds = self::hearingKinds($rest);
+            $other = $kinds !== [] && $oldKinds !== [] && array_intersect($kinds, $oldKinds) === [];
+            // Sem ordem expressa, "designada" pode ser só a história da audiência cancelada.
+            $certain = $act[1] !== null || ($act[2] !== null && $cancels !== [] && $cancels[0] < $start);
+            if (! $certain && ! $other && ($previous === null || $previous['date'] === $chosen['date'])) {
+                continue;
+            }
+            // De outro tipo, a nova não é a cancelada em outra data: alterar aquela na agenda deixaria o título errado.
+            $replaces = ! $other && self::test('\baudiencia\b|'.self::CANCELED_OTHER, $rest);
+
+            return ['chosen' => $chosen, 'previous' => $replaces ? $previous : null, 'replaces' => $replaces, 'start' => $start, 'end' => $end, 'text' => $text, 'rest' => $rest];
+        }
+
+        return $undated === null ? null : ['chosen' => null, 'previous' => null, 'replaces' => false, 'start' => 0, 'end' => $length, 'text' => '', 'rest' => $undated];
     }
 
     private static function readTime(string $value, bool $anchored = false): ?string
@@ -225,8 +329,8 @@ final class CourtHearings
         // O ato precisa estar no próprio andamento; um evento só referido é a repetição de outro andamento
         // e só conta quando traz explicitamente a data agendada.
         $ownEvent = self::detectEvent(self::replace(self::REFERENCE, ' ', $n));
-        $event = $ownEvent ?? self::detectEvent($n);
-        if ($event === null) {
+        $mainEvent = $ownEvent ?? self::detectEvent($n);
+        if ($mainEvent === null) {
             return null;
         }
 
@@ -273,16 +377,26 @@ final class CourtHearings
             if ($inReference($index)) {
                 $score -= 20;
             }
-            $dates[] = ['date' => $date, 'index' => $index, 'end' => $end, 'score' => $score, 'strong' => $strong, 'rule' => $context['rule'] ?? ($timed ? 'HORARIO' : 'SEM_CONTEXTO')];
+            $dates[] = [
+                'date' => $date, 'index' => $index, 'end' => $end, 'score' => $score, 'strong' => $strong, 'rule' => $context['rule'] ?? ($timed ? 'HORARIO' : 'SEM_CONTEXTO'),
+                // Nova data de uma redesignação ("redesignada para").
+                'moved' => $mainEvent === 'RESCHEDULED' && self::test(self::RESCHEDULED_FOR, $before),
+                'kept' => self::test(self::KEPT_BEFORE, $before) || self::test(self::KEPT_AFTER, mb_substr($n, $end, 90, 'UTF-8')),
+            ];
         }
 
-        // Sem contexto de agendamento (score < 10) a data é descartada: melhor sugerir sem data do que com a data errada.
-        $eligible = array_values(array_filter($dates, static fn (array $date) => $date['score'] >= 10));
-        usort($eligible, static fn (array $a, array $b) => ($b['score'] <=> $a['score']) ?: ($a['index'] <=> $b['index']));
-        $chosen = $eligible[0] ?? null;
+        $ownText = self::blank(self::REFERENCE, $n);
+        $renewed = $ownEvent !== null && self::near($ownText, self::CANCELED)
+            ? self::findNewHearing($ownText, array_filter($dates, static fn (array $date) => ! $inReference($date['index'])))
+            : null;
+        $isNew = $renewed !== null && $renewed['chosen'] !== null;
+        $event = ! $isNew ? $mainEvent : ($renewed['replaces'] ? 'RESCHEDULED' : 'SCHEDULED');
+        $chosen = $renewed['chosen'] ?? self::bestDate($event === 'CANCELED' ? array_filter($dates, static fn (array $date) => ! $date['kept']) : $dates);
         if ($ownEvent === null && ! ($chosen['strong'] ?? false)) {
             return null;
         }
+        // Tipo e modalidade são os da audiência sugerida, não os da outra citada no andamento.
+        $own = $isNew ? $renewed['text'] : ($renewed !== null && $event === 'CANCELED' ? $renewed['rest'] : $n);
         $nextDate = null;
         if ($chosen !== null) {
             foreach ($dates as $date) {
@@ -296,7 +410,7 @@ final class CourtHearings
         // O horário segue a data escolhida; sem data, só vale um horário apresentado como tal ("às 14h", "horário: 14:00").
         // Sem data, o horário que acompanha uma data descartada (registro, expedição) também é descartado.
         if ($chosen !== null) {
-            $limit = min($nextDate['index'] ?? mb_strlen($n, 'UTF-8'), $chosen['end'] + 140);
+            $limit = min($nextDate['index'] ?? mb_strlen($n, 'UTF-8'), $renewed['end'] ?? mb_strlen($n, 'UTF-8'), $chosen['end'] + 140);
             $timeText = mb_substr($n, $chosen['end'], max(0, $limit - $chosen['end']), 'UTF-8');
             $time = self::readTime($timeText, true) ?? self::readTime($timeText);
         } else {
@@ -308,8 +422,8 @@ final class CourtHearings
             $time = self::readTime(self::replace(self::REFERENCE, ' ', $value));
         }
 
-        $previous = null;
-        if ($event === 'RESCHEDULED' && $chosen !== null) {
+        $previous = $isNew ? $renewed['previous'] : null;
+        if (! $isNew && $event === 'RESCHEDULED' && $chosen !== null) {
             foreach ($dates as $date) {
                 if ($date['index'] < $chosen['index'] && $date['score'] > -30) {
                     $previous = $date;
@@ -318,17 +432,22 @@ final class CourtHearings
         }
         $previousTime = null;
         if ($previous !== null && $chosen !== null) {
-            $between = mb_substr($n, $previous['end'], max(0, $chosen['index'] - $previous['end']), 'UTF-8');
+            $until = $previous['end'] + 140;
+            if ($previous['index'] < $chosen['index']) {
+                $until = $isNew ? min($renewed['start'], $until) : $chosen['index'];
+            }
+            $between = mb_substr($n, $previous['end'], max(0, $until - $previous['end']), 'UTF-8');
             $previousTime = self::readTime($between, true) ?? self::readTime($between);
         }
 
-        $title = self::test('conciliac', $n) ? 'Audiência de conciliação'
-            : (self::test('instruc', $n) ? 'Audiência de instrução e julgamento'
-                : (self::test('\buna\b', $n) ? 'Audiência una' : 'Audiência'));
+        $kinds = $isNew && self::hearingKinds($own) === [] ? $renewed['rest'] : $own;
+        $title = self::test('conciliac', $kinds) ? 'Audiência de conciliação'
+            : (self::test('instruc', $kinds) ? 'Audiência de instrução e julgamento'
+                : (self::test('\buna\b', $kinds) ? 'Audiência una' : 'Audiência'));
         $meetingUrl = self::match('https?:\/\/[^\s<>"\']+', $text, 'i');
-        $modality = self::test('hibrid', $n) ? 'HIBRIDO'
-            : (self::test('videoconfer|telepresencial|\bvirtual\b|\bremota\b|\bonline\b', $n) ? 'VIRTUAL'
-                : (self::test('presencial', $n) ? 'PRESENCIAL' : null));
+        $modality = self::test('hibrid', $own) ? 'HIBRIDO'
+            : (self::test('videoconfer|telepresencial|\bvirtual\b|\bremota\b|\bonline\b', $own) ? 'VIRTUAL'
+                : (self::test('presencial', $own) ? 'PRESENCIAL' : null));
         $context = $chosen === null ? 'SEM_DATA' : ($ownEvent !== null ? $chosen['rule'] : 'REFERENCIA');
         if ($chosen === null) {
             $confidence = $event === 'CANCELED' ? 0.6 : 0.4;

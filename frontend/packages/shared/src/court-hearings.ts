@@ -145,6 +145,10 @@ const NOT_HEARING_DATE =
 /** "Ciência da audiência agendada para 18/12/2026": o texto diz que a data é a da audiência, não a da ciência. */
 const HEARING_SCHEDULED_FOR =
   /\baudiencia\b[^.;\n\d]{0,80}\b(?:agendad|designad|marcad|redesignad|remarcad|reagendad|transferid|adiad)as?\s*(?:para|p\/)\s*:?\s*(?:o\s+)?(?:dia\s+)?$/;
+/** Data para a qual a audiência mudou: na redesignação, vale mais que a data que o texto só relembra. */
+const RESCHEDULED_FOR =
+  /\b(?:(?:redesignad|remarcad|reagendad|transferid|adiad)[ao]s?\s*(?:para|p\/)|(?:redesigno|redesigna-se|remarco)\b[^\d\n]{0,80}\b(?:para|em|no dia|o dia))\s*:?\s*(?:o\s+)?(?:dia\s+)?$/;
+
 /** Minutos depois do "h"; em "14 horas e 15 horas" o 15 é outra hora. */
 const HOURS = String.raw`h(?:oras)?(?:\s*(?:e\s+(?!\d{2}\s*h))?(\d{2})(?:\s*min(?:utos)?)?)?`;
 /** Fim de um intervalo: "… às 15h", "… a 14:30", "… e 15h". */
@@ -168,6 +172,29 @@ const REFERENCE = /referente (?:ao|a|a\s+o)\s+(?:evento|mov(?:imentacao|imento)?
 const NEGATED =
   /\b(?:nao|nao sera|nao foi|deixo de)\s+(?:realizar|designar|redesignar|cancelar|agendar|designada|redesignada|cancelada|agendada)\b(?:(?!\b(?:mas|porem|fica|designo|redesigno|remarco|agendo|cancelo|designa-se|redesigna-se|agende-se|cancela-se)\b)(?:\bart\.|\.(?=\d)|[^.;\n]))*|\b(?:sob pena|em caso|na hipotese) de (?:cancelamento|redesignacao)\b/g;
 
+const RESCHEDULED =
+  'redesignad[ao]s?|redesignacao|redesigno|redesigna-se|remarcad[ao]s?|remarcacao|remarco|reagendad[ao]s?|adiad[ao]s?';
+const CANCELED =
+  'cancelad[ao]s?|cancelamento|cancelo|cancela-se|desmarcad[ao]s?|tornada sem efeito|torno sem efeito';
+const SCHEDULED =
+  'designad[ao]s?|designacao|designo|designa-se|agendad[ao]s?|agendamento|agendar|agende-se|marcad[ao]s?|sera realizada|realizar-se-a';
+/** "Cancelada a audiência redesignada para…": o particípio só descreve a audiência cancelada. */
+const CANCELED_RESCHEDULED = new RegExp(
+  String.raw`\b((?:${CANCELED}) +a +audiencia(?: +(?:e +julgamento|(?!e\b)[a-z]+)){0,8}? +)(?:redesignad|remarcad|reagendad|adiad)(as?)\b`,
+  'g',
+);
+/** "Cancelada a de conciliação": a audiência cancelada sem repetir o nome. */
+const CANCELED_OTHER = String.raw`\b(?:${CANCELED}) +a +(?:de|do|da|anterior)\b`;
+/**
+ * Ato que marca outra audiência no andamento que cancela uma: a ordem expressa ("designo", "nova audiência"), o
+ * particípio antes do nome ("designada audiência") e, com menos certeza, depois dele ("audiência designada para").
+ */
+const NEW_HEARING =
+  /\b(designo|designa-se|designe-se|designando(?:-se)?|agendo|agende-se|(?:nova|outra) (?:audiencia|data))\b|\b((?:designad|agendad|marcad)as? +(?:a +|nova +|outra +)?audiencia)\b|\baudiencia\b(?:(?!audiencia)[^.;\n\d]){0,80}\b(?:designad|agendad|marcad)as? +(?:para|p\/)/g;
+/** Audiência que o andamento mantém ao cancelar outra. */
+const KEPT_BEFORE = /\b(?:mantida|mantenho) +a +(?:audiencia|de)\b(?:(?!cancel)[^.;\n]){0,100}$/;
+const KEPT_AFTER = /^[^.;,\n]{0,60}\b(?:fica|foi|esta|permanece) +mantida\b/;
+
 type DateCandidate = {
   date: string;
   index: number;
@@ -175,25 +202,79 @@ type DateCandidate = {
   score: number;
   rule: string;
   strong: boolean;
+  /** Nova data de uma redesignação ("redesignada para"). */
+  moved: boolean;
+  kept: boolean;
 };
 
-function detectEvent(n: string): CourtHearingDetection['event'] | null {
-  if (!/\baudiencia\b/.test(n)) return null;
-  const near = (signal: string) =>
-    new RegExp(`audiencia[^.;]{0,180}\\b(?:${signal})\\b|\\b(?:${signal})\\b[^.;]{0,180}audiencia`).test(n);
-  return near(
-    'redesignad[ao]s?|redesignacao|redesigno|redesigna-se|remarcad[ao]s?|remarcacao|remarco|reagendad[ao]s?|adiad[ao]s?',
-  )
+const near = (n: string, signal: string) =>
+  new RegExp(`audiencia[^.;]{0,180}\\b(?:${signal})\\b|\\b(?:${signal})\\b[^.;]{0,180}audiencia`).test(n);
+
+function detectEvent(text: string): CourtHearingDetection['event'] | null {
+  if (!/\baudiencia\b/.test(text)) return null;
+  const n = text.replace(CANCELED_RESCHEDULED, '$1designad$2');
+  return near(n, RESCHEDULED)
     ? 'RESCHEDULED'
-    : near(
-          'cancelad[ao]s?|cancelamento|cancelo|cancela-se|desmarcad[ao]s?|tornada sem efeito|torno sem efeito',
-        )
+    : near(n, CANCELED)
       ? 'CANCELED'
-      : near(
-            'designad[ao]s?|designacao|designo|designa-se|agendad[ao]s?|agendamento|agendar|agende-se|marcad[ao]s?|sera realizada|realizar-se-a',
-          )
+      : near(n, SCHEDULED)
         ? 'SCHEDULED'
         : null;
+}
+
+/** Sem contexto de agendamento (score < 10) a data é descartada: melhor sugerir sem data do que com a data errada. */
+const bestDate = (dates: DateCandidate[]): DateCandidate | undefined =>
+  dates
+    .filter((date) => date.score >= 10)
+    .sort((a, b) => Number(b.moved) - Number(a.moved) || b.score - a.score || a.index - b.index)[0];
+
+const HEARING_KINDS = [/conciliac/, /instruc/, /\buna\b/];
+const hearingKinds = (n: string) => HEARING_KINDS.filter((kind) => kind.test(n));
+
+/**
+ * Audiência que o andamento marca além da que cancela. `text` é o trecho da nova e `rest`, o da cancelada; sem data
+ * ("designo nova audiência em data oportuna"), só `rest` volta e o andamento continua um cancelamento.
+ */
+function findNewHearing(n: string, dates: DateCandidate[]) {
+  const cancels = [...n.matchAll(new RegExp(`\\b(?:${CANCELED})\\b`, 'g'))].map((match) => match.index);
+  let undated: string | null = null;
+  for (const act of n.matchAll(NEW_HEARING)) {
+    const start = act.index;
+    // O trecho da nova termina na frase do cancelamento seguinte.
+    const next = cancels.find((index) => index > start) ?? n.length;
+    const phrases = next < n.length ? [...n.slice(start, next).matchAll(/[.;\n](?!\d)/g)] : [];
+    const end = phrases.length ? start + phrases[phrases.length - 1].index : next;
+    const text = n.slice(start, end);
+    const rest = `${n.slice(0, start)} ${n.slice(end)}`;
+    const chosen = bestDate(dates.filter((date) => date.index >= start && date.index < end && !date.kept));
+    if (!chosen) {
+      if (act[1]) undated ??= rest;
+      continue;
+    }
+    // A data da cancelada é a que o texto liga à audiência; "cancelada em" e "no dia" datam o próprio ato.
+    const previous = dates
+      .filter((date) => {
+        const before = n.slice(Math.max(0, date.index - 120), date.index);
+        return (
+          (date.index < start || date.index >= end) &&
+          !date.kept &&
+          date.score > -30 &&
+          (date.strong || !/\b(?:em|no dia)\s*$/.test(before)) &&
+          (date.score >= 10 || new RegExp(`(?:audiencia|${CANCELED_OTHER})[^.;\\n]*$`).test(before))
+        );
+      })
+      .sort((a, b) => b.score - a.score || a.index - b.index)[0];
+    const kinds = hearingKinds(text);
+    const oldKinds = hearingKinds(rest);
+    const other = kinds.length > 0 && oldKinds.length > 0 && !kinds.some((kind) => oldKinds.includes(kind));
+    // Sem ordem expressa, "designada" pode ser só a história da audiência cancelada.
+    const certain = act[1] || (act[2] && cancels.some((index) => index < start));
+    if (!certain && !other && !(previous && previous.date !== chosen.date)) continue;
+    // De outro tipo, a nova não é a cancelada em outra data: alterar aquela na agenda deixaria o título errado.
+    const replaces = !other && new RegExp(`\\baudiencia\\b|${CANCELED_OTHER}`).test(rest);
+    return { chosen, previous: replaces ? previous : undefined, replaces, start, end, text, rest };
+  }
+  return undated === null ? null : { chosen: undefined, rest: undated };
 }
 
 function readTime(value: string, anchored = false): string | null {
@@ -235,8 +316,8 @@ export function detectCourtHearing(contentHtml: string): CourtHearingDetection |
   // O ato precisa estar no próprio andamento; um evento só referido ("Referente ao evento … DESIGNADA(data do
   // registro)") é a repetição de outro andamento e só conta quando traz explicitamente a data agendada.
   const ownEvent = detectEvent(n.replace(REFERENCE, ' '));
-  const event = ownEvent ?? detectEvent(n);
-  if (!event) return null;
+  const mainEvent = ownEvent ?? detectEvent(n);
+  if (!mainEvent) return null;
 
   const dates: DateCandidate[] = [];
   const datePattern =
@@ -268,18 +349,29 @@ export function detectCourtHearing(contentHtml: string): CourtHearingDetection |
       score,
       strong,
       rule: context?.rule ?? (timed ? 'HORARIO' : 'SEM_CONTEXTO'),
+      moved: mainEvent === 'RESCHEDULED' && RESCHEDULED_FOR.test(before),
+      kept: KEPT_BEFORE.test(before) || KEPT_AFTER.test(n.slice(end, end + 90)),
     });
   }
-  // Sem contexto de agendamento (score < 10) a data é descartada: melhor sugerir sem data do que com a data errada.
-  const chosen = dates
-    .filter((date) => date.score >= 10)
-    .sort((a, b) => b.score - a.score || a.index - b.index)[0];
+  const ownText = n.replace(REFERENCE, (part) => ' '.repeat(part.length));
+  const renewed =
+    ownEvent && near(ownText, CANCELED)
+      ? findNewHearing(
+          ownText,
+          dates.filter((date) => !inReference(date.index)),
+        )
+      : null;
+  const event = !renewed?.chosen ? mainEvent : renewed.replaces ? 'RESCHEDULED' : 'SCHEDULED';
+  const chosen =
+    renewed?.chosen ?? bestDate(event === 'CANCELED' ? dates.filter((date) => !date.kept) : dates);
   if (!ownEvent && !chosen?.strong) return null;
+  // Tipo e modalidade são os da audiência sugerida, não os da outra citada no andamento.
+  const own = renewed?.chosen ? renewed.text : renewed && event === 'CANCELED' ? renewed.rest : n;
   const nextDate = dates.find((date) => chosen && date.index > chosen.index);
   // O horário segue a data escolhida; sem data, só vale um horário apresentado como tal ("às 14h", "horário: 14:00").
   // Sem data, o horário que acompanha uma data descartada (registro, expedição) também é descartado.
   const timeText = chosen
-    ? n.slice(chosen.end, Math.min(nextDate?.index ?? n.length, chosen.end + 140))
+    ? n.slice(chosen.end, Math.min(nextDate?.index ?? n.length, renewed?.end ?? n.length, chosen.end + 140))
     : dates
         .reduce(
           (value, date) =>
@@ -290,20 +382,33 @@ export function detectCourtHearing(contentHtml: string): CourtHearingDetection |
         )
         .replace(REFERENCE, ' ');
   const time = chosen ? (readTime(timeText, true) ?? readTime(timeText)) : readTime(timeText);
-  const previous =
-    event === 'RESCHEDULED' && chosen
+  const previous = renewed?.chosen
+    ? renewed.previous
+    : event === 'RESCHEDULED' && chosen
       ? dates.filter((date) => date.index < chosen.index && date.score > -30).at(-1)
       : undefined;
+  const previousText =
+    previous && chosen
+      ? n.slice(
+          previous.end,
+          previous.index < chosen.index
+            ? renewed?.chosen
+              ? Math.min(renewed.start, previous.end + 140)
+              : chosen.index
+            : previous.end + 140,
+        )
+      : '';
   const field = (label: string, max: number) =>
     text
       .match(new RegExp(`(?:^|[\\n.;])\\s*(?:${label})\\s*[:\\-]\\s*([^\\n;]+)`, 'i'))?.[1]
       .trim()
       .slice(0, max) ?? null;
-  const title = /conciliac/.test(n)
+  const kinds = renewed?.chosen && !hearingKinds(own).length ? renewed.rest : own;
+  const title = /conciliac/.test(kinds)
     ? 'Audiência de conciliação'
-    : /instruc/.test(n)
+    : /instruc/.test(kinds)
       ? 'Audiência de instrução e julgamento'
-      : /\buna\b/.test(n)
+      : /\buna\b/.test(kinds)
         ? 'Audiência una'
         : 'Audiência';
   const meetingUrl =
@@ -311,11 +416,11 @@ export function detectCourtHearing(contentHtml: string): CourtHearingDetection |
       .match(/https?:\/\/[^\s<>"']+/i)?.[0]
       .replace(/[.,;)]+$/, '')
       .slice(0, 2000) ?? null;
-  const modality = /hibrid/.test(n)
+  const modality = /hibrid/.test(own)
     ? 'HIBRIDO'
-    : /videoconfer|telepresencial|\bvirtual\b|\bremota\b|\bonline\b/.test(n)
+    : /videoconfer|telepresencial|\bvirtual\b|\bremota\b|\bonline\b/.test(own)
       ? 'VIRTUAL'
-      : /presencial/.test(n)
+      : /presencial/.test(own)
         ? 'PRESENCIAL'
         : null;
   const context = !chosen ? 'SEM_DATA' : ownEvent ? chosen.rule : 'REFERENCIA';
@@ -335,11 +440,7 @@ export function detectCourtHearing(contentHtml: string): CourtHearingDetection |
     date: chosen?.date ?? null,
     time,
     previousDate: previous?.date ?? null,
-    previousTime:
-      previous && chosen
-        ? (readTime(n.slice(previous.end, chosen.index), true) ??
-          readTime(n.slice(previous.end, chosen.index)))
-        : null,
+    previousTime: readTime(previousText, true) ?? readTime(previousText),
     modality,
     meetingUrl,
     location: field('local|endere[çc]o', 300),
