@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
 
 const ORVYA_HS_SIGNUP = 'https://app.orvya.net/signup';
 const ORVYA_HS_LOGIN  = 'https://app.orvya.net/login';
-const ORVYA_HS_HELP   = 'https://ajuda.orvya.net/hc/orvya/pt_BR';
+const ORVYA_HS_HELP   = 'https://ajuda.orvya.net/pt-BR';
 
 /** Itens do menu principal. Painéis: título, descrição, botões de destaque, grade e linha inferior. */
 function orvya_hs_menu(): array

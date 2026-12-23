@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Cuid;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
 use App\Models\Activity;
@@ -11,12 +12,14 @@ use App\Models\CaptainAccount;
 use App\Models\CaptainUsage;
 use App\Models\GlobalSetting;
 use App\Models\Matter;
+use App\Models\OutboundMessage;
 use App\Models\Publication;
 use App\Models\PublicationSearch;
 use App\Models\Subscription;
 use App\Modules\Captain\CaptainSettings;
 use App\Modules\Captain\Office\FakeOfficeLlm;
 use App\Modules\Captain\Office\OfficeLlm;
+use App\Modules\Captain\Office\OfficeLlmCli;
 use App\Modules\Captain\Office\OfficeLlmClient;
 use App\Modules\Captain\Office\OfficeLlmException;
 use App\Modules\Captain\Office\OfficePolicy;
@@ -322,6 +325,76 @@ class CaptainOfficeTest extends TestCase
         $this->assertSame(1, Alert::admin()->where('tenantId', $tenantId)->count());
     }
 
+    /** Uma publicação que chegou agora, ainda sem triagem. */
+    private function chegou(string $tenantId, string $content = 'Vista ao autor para manifestação em 15 dias.'): Publication
+    {
+        return Publication::admin()->create(['tenantId' => $tenantId, 'source' => 'IMPORT', 'publishedAt' => Carbon::now()->subHours(2), 'content' => $content, 'status' => 'RECEIVED']);
+    }
+
+    /** @return list<string> as publicações que a volta da triagem pôs na fila */
+    private static function naFila(): array
+    {
+        $ids = [];
+        foreach (app(JobsService::class)->records() as $job) {
+            if (($job['name'] ?? '') === OfficeTriage::JOB) {
+                $ids[] = (string) ($job['data']['publicationId'] ?? '');
+            }
+        }
+
+        return $ids;
+    }
+
+    public function test_triagem_automatica_que_para_aos_80_por_cento_avisa_na_tela_e_uma_vez_no_mes(): void
+    {
+        $this->enable(['defaultCredits' => 10, 'credit' => ['minPerQuestion' => 1]]);
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $lawyer = $this->addMember($tenantId, 'SUPERVISED_LAWYER');
+        PublicationSearch::admin()->create([
+            'tenantId' => $tenantId, 'personKind' => 'PF', 'name' => 'Ana Ribeiro Prado', 'homonymRisk' => false, 'oabNumber' => '123456', 'oabUf' => 'SP',
+            'scope' => 'ALL', 'states' => [], 'recipientIds' => [$lawyer['user']->id], 'isActive' => true, 'activeFrom' => Carbon::now()->subDay(),
+        ]);
+        $this->assertFalse($t['client']->get('/captain/status')->assertOk()->json('triagePaused'));
+
+        // O gasto do chat também conta: com 8 de 10 créditos usados, a triagem para, mas a equipe ainda pergunta.
+        CaptainUsage::admin()->create(['tenantId' => $tenantId, 'feature' => 'COPILOT', 'task' => 'chat', 'model' => 'claude-opus-5-5', 'route' => 'STANDARD', 'status' => 'OK', 'costUsd' => '0.1', 'credits' => '8']);
+        $p = $this->chegou($tenantId);
+        app(OfficeTriage::class)->due();
+        $this->assertNotContains($p->id, self::naFila());
+        $status = $t['client']->get('/captain/status')->assertOk();
+        $this->assertSame([true, true], [$status->json('triagePaused'), $status->json('canUse')]);
+        $this->assertTrue($t['client']->get('/captain/account')->assertOk()->json('triagePaused'));
+
+        // Quem recebe as publicações e quem administra o escritório ficam sabendo, uma vez no mês.
+        app(OfficeTriage::class)->due();
+        $alerts = Alert::admin()->where('tenantId', $tenantId)->get();
+        $this->assertEqualsCanonicalizing([$t['user']->id, $lawyer['user']->id], $alerts->pluck('userId')->all());
+        $this->assertSame(['Triagem automática das publicações parada'], $alerts->pluck('title')->unique()->values()->all());
+        $this->assertStringContainsString('80%', (string) $alerts[0]->body);
+
+        // Desligada pelo escritório, não está parada: ninguém é avisado de novo.
+        $t['client']->put('/captain/account', ['features' => ['triage' => false]])->assertOk()->assertJsonPath('triagePaused', false);
+    }
+
+    public function test_publicacoes_paradas_de_um_escritorio_nao_travam_a_triagem_dos_outros(): void
+    {
+        $this->enable();
+        $parado = $this->createTenantWithOwner();
+        $parado['client']->put('/captain/account', ['features' => ['triage' => false]])->assertOk();
+        $outro = $this->createTenantWithOwner();
+        $rows = [];
+        for ($i = 0; $i < 500; $i++) {
+            $rows[] = ['id' => Cuid::generate(), 'tenantId' => $parado['tenant']->id, 'source' => 'IMPORT', 'publishedAt' => Carbon::now()->subDay(), 'content' => 'Intimação.', 'status' => 'RECEIVED', 'createdAt' => Carbon::now()->subDays(2)];
+        }
+        Publication::insertRows($rows);
+        $p = $this->chegou($outro['tenant']->id);
+
+        app(OfficeTriage::class)->due();
+        // O banco de testes segue para outros cenários: as 500 saem antes da conferência.
+        Publication::admin()->where('tenantId', $parado['tenant']->id)->delete();
+        $this->assertContains($p->id, self::naFila());
+    }
+
     public function test_resumo_do_processo_e_resposta_fora_do_formato(): void
     {
         $this->enable();
@@ -423,6 +496,104 @@ class CaptainOfficeTest extends TestCase
         $usage = $t['client']->get('/captain/usage')->assertOk();
         $this->assertSame(2, $usage->json('failed'));
         $this->assertEquals(['EDITOR' => 1], $usage->json('byFeature'));
+    }
+
+    public function test_falha_do_motor_chega_ao_escritorio_sem_fornecedor_nem_codigo(): void
+    {
+        $sa = $this->enable(['routes' => ['fallback' => null]]);
+        $t = $this->createTenantWithOwner();
+        $ask = static fn () => (string) $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->json('error.message');
+        $this->llm->script = [
+            ['throw' => ['LIMIT', 'A conta da Anthropic atingiu o limite de uso. Tente mais tarde.']],
+            ['throw' => ['REQUEST', 'A Anthropic recusou o pedido (HTTP 400).']],
+            ['throw' => ['UPSTREAM', 'Falha no Claude Code: exit 1']],
+        ];
+        $messages = [$ask(), $ask(), $ask()];
+
+        // A assinatura recusada, sem chave de API para responder no lugar: o que fazer é da plataforma, não do escritório.
+        config(['orvya.captain.anthropic_key' => null]);
+        $sa['client']->put('/superadmin/captain/settings', ['subscriptionToken' => 'sk-ant-oat01-'.str_repeat('t', 20), 'subscriptionTenantId' => $t['tenant']->id])->assertOk();
+        $this->mock(OfficeLlmCli::class)->shouldReceive('run')->andThrow(new OfficeLlmException('AUTH', 'O token da assinatura do Claude foi recusado.'));
+        $messages[] = $ask();
+        $this->assertSame('O token da assinatura do Claude foi recusado.', $sa['client']->get('/superadmin/captain/settings')->json('settings.subscription.lastError'));
+
+        $this->assertCount(4, array_unique($messages));
+        foreach ($messages as $message) {
+            $this->assertStringStartsWith('O Assistente ', $message);
+            $this->assertDoesNotMatchRegularExpression('/Anthropic|Claude|HTTP|token|chave|Super Admin|exit/i', $message);
+        }
+        // O motivo de verdade fica no uso, para quem cuida da plataforma.
+        $this->assertTrue(CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->where('error', 'like', '%HTTP 400%')->exists());
+    }
+
+    /** Ninguém fica olhando a tela de configurações: a chave recusada para o Assistente de todos os escritórios, e a equipe precisa saber. */
+    public function test_chave_recusada_avisa_os_super_admins_por_email_uma_vez_por_ocorrencia(): void
+    {
+        $sa = $this->enable();
+        $t = $this->createTenantWithOwner();
+        $recusa = ['throw' => ['AUTH', 'authentication_error: invalid x-api-key']];
+        $this->llm->script = [$recusa, $recusa, ['text' => 'ok'], $recusa];
+        $pede = static fn () => $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a']);
+        $avisos = static fn () => OutboundMessage::admin()->where('to', $sa['email'])->where('template', 'ops.alert')->pluck('subject')->all();
+        $pede()->assertStatus(502);
+        $pede()->assertStatus(502);
+        $this->assertSame(['Assistente parado: chave recusada — Orvya'], $avisos());
+        $pede()->assertOk();
+        $pede()->assertStatus(502);
+        $this->assertCount(2, $avisos());
+    }
+
+    /** Assinatura para todos os escritórios, com o token recusado a cada pergunta. */
+    private function assinaturaRecusada(array $sa): void
+    {
+        $sa['client']->put('/superadmin/captain/settings', ['subscriptionToken' => 'sk-ant-oat01-'.str_repeat('t', 24), 'subscriptionTenantId' => CaptainSettings::ALL_TENANTS])->assertOk();
+        $this->app->instance(OfficeLlmCli::class, new class extends OfficeLlmCli
+        {
+            public function run(string $apiKey, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, ?string $effort = null): array
+            {
+                throw new OfficeLlmException('AUTH', 'token recusado');
+            }
+        });
+    }
+
+    /** @return list<array{0: string, 1: string}> assunto e texto dos alertas deste administrador */
+    private static function alertas(string $email): array
+    {
+        return OutboundMessage::admin()->where('to', $email)->where('template', 'ops.alert')->orderBy('createdAt')->get()
+            ->map(static fn (OutboundMessage $m) => [$m->subject, (string) $m->payload['text']])->all();
+    }
+
+    public function test_token_da_assinatura_recusado_com_a_chave_respondendo_nao_diz_que_o_assistente_parou(): void
+    {
+        $sa = $this->enable();
+        $t = $this->createTenantWithOwner();
+        $this->assinaturaRecusada($sa);
+        $this->llm->script = [['text' => 'respondeu pela chave'], ['text' => 'de novo']];
+        $pede = static fn () => $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a']);
+        $pede()->assertOk()->assertJsonPath('text', 'respondeu pela chave');
+        $pede()->assertOk();
+        $alertas = self::alertas($sa['email']);
+        $this->assertSame(['Assistente: token da assinatura recusado — Orvya'], array_column($alertas, 0));
+        $this->assertStringContainsString('continuam atendidos pela chave de API, com custo por uso', $alertas[0][1]);
+        $this->assertStringNotContainsString('indisponível', $alertas[0][1]);
+    }
+
+    public function test_token_da_assinatura_recusado_sem_chave_que_responda_diz_que_o_assistente_parou(): void
+    {
+        $sa = $this->enable();
+        $t = $this->createTenantWithOwner();
+        $this->assinaturaRecusada($sa);
+        $pede = static fn () => $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->assertStatus(502);
+        // A chave de API também é recusada: ninguém responde no lugar da assinatura.
+        $this->llm->script = [['throw' => ['AUTH', 'authentication_error: invalid x-api-key']]];
+        $pede();
+        $this->assertEqualsCanonicalizing(['Assistente parado: token recusado — Orvya', 'Assistente parado: chave recusada — Orvya'], array_column(self::alertas($sa['email']), 0));
+
+        // Sem chave de API nenhuma.
+        app(CaptainSettings::class)->clearFailure(true);
+        config(['orvya.captain.anthropic_key' => null]);
+        $pede();
+        $this->assertSame(2, array_count_values(array_column(self::alertas($sa['email']), 0))['Assistente parado: token recusado — Orvya']);
     }
 
     public function test_super_admin_ve_os_creditos_por_escritorio_e_o_gasto_por_rota(): void

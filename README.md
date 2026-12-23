@@ -58,6 +58,8 @@ Existem só no computador de quem desenvolve: o seed de demonstração roda com 
 
 O volume de dados vem de `DEV_DATA_PROFILE`: `rich` (padrão), `standard` ou `empty`. Com `empty`, só os catálogos globais são criados e a instalação fica pendente em `/install`; o token aparece no log do serviço `setup`.
 
+Escolha o perfil antes do primeiro `up`. Num ambiente já criado, mudar o `DEV_DATA_PROFILE` ou a `DEV_SEED_VERSION` faz o `setup` parar com erro, e o aplicativo não sobe. Volte ao valor anterior ou recrie o banco de desenvolvimento, **o que apaga os dados dele**: `bash scripts/orvya.sh down`, `docker volume rm orvya-php_pgdata` e `bash scripts/orvya.sh up`.
+
 ## Comandos
 
 | Comando (`bash scripts/orvya.sh <comando>` ou `scripts\orvya.ps1 <comando>`) | Efeito |
@@ -123,6 +125,8 @@ bash scripts/orvya.sh test --filter=ContactsTest
 
 Defina no `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.production.yml`, `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PHP_OPCACHE_VALIDATE=0`, `DEMO_SEED=false`, `APP_URL` em HTTPS, credenciais próprias, `ASAAS_SIMULATION_ENABLED=false` e `SMTP_HOST=` vazio, para configurar o provedor pelo painel. Em produção não há seed de demonstração, o Git pelo painel fica desligado e a área Operação do Super Admin só abre com a lista de IPs do painel preenchida (Configurações › Segurança).
 
+**Primeiro acesso.** O servidor novo nasce sem nenhuma conta. Na primeira subida, o `setup` gera o token de instalação e o mostra uma única vez no log (`docker compose logs setup`); para escolher o token, preencha `INSTALL_TOKEN` no `.env` antes, com 32 caracteres ou mais. Abra `/install` no endereço do aplicativo e informe o token para criar o Super Admin e o primeiro escritório. Se o token se perder, `bash scripts/orvya.sh artisan orvya:install-token --rotate` mostra outro.
+
 O TLS termina num proxy à frente do `nginx`; o modelo está em `infra/nginx/host-orvya.conf` e `infra/nginx/host-proxy.conf`. Os passos de troca de versão estão em [publicação](docs/publicacao.md), e os de cópia e volta dos dados, em [backup e restauração](docs/restauracao.md).
 
 **IP do cliente.** A aplicação usa o IP do cliente nos limites de tentativa, na sessão, na auditoria e nas listas de IPs. O PHP só lê o `X-Forwarded-For` quando quem conectou ao `nginx` está em `TRUSTED_PROXIES`:
@@ -130,7 +134,7 @@ O TLS termina num proxy à frente do `nginx`; o modelo está em `infra/nginx/hos
 - **Padrão** (vazio): as faixas privadas e locais, que cobrem o proxy do mesmo servidor e os serviços internos.
 - **O proxy precisa acrescentar ou sobrescrever o `X-Forwarded-For`**, como faz o modelo de `infra/nginx/host-proxy.conf`. Um proxy que repasse o cabeçalho do cliente sem mudança deixa o cliente escolher o IP.
 - **Clientes em rede privada** que cheguem ao `nginx` sem passar pelo proxy também escolheriam o IP. Se isso for possível na sua rede, restrinja `TRUSTED_PROXIES` à rede do Docker.
-- **Atrás de uma CDN**, inclua as faixas publicadas por ela, junto com a rede do Docker, e mantenha a lista atualizada.
+- **Atrás de uma CDN**, quem conecta ao proxy é a CDN, e o modelo grava o IP dela. Informe as faixas publicadas por ela ao módulo `real_ip`, no bloco `server` do nginx do servidor: um `set_real_ip_from <faixa>;` para cada uma, `real_ip_header X-Forwarded-For;` e `real_ip_recursive on;`. Com isso, `TRUSTED_PROXIES` continua no padrão. Só com um proxy que acrescente ao cabeçalho, em vez de sobrescrever, as faixas da CDN entram em `TRUSTED_PROXIES`, junto com a rede do Docker. Nos dois casos, mantenha a lista atualizada.
 - Formato: IPs ou faixas CIDR separados por vírgula. Não use `*`: ele confia em qualquer origem.
 
 ## Integrações

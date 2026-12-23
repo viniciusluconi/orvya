@@ -174,7 +174,7 @@ final class LegalBaseParser
         $out = [];
         $patterns = [
             'CPF' => '/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/u',
-            'CNPJ' => '/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/u',
+            'CNPJ' => '/\b[0-9A-Z]{2}\.[0-9A-Z]{3}\.[0-9A-Z]{3}\/[0-9A-Z]{4}-\d{2}\b/u',
             'e-mail' => '/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/u',
             'telefone' => '/\(\d{2}\)\s?9?\d{4}-\d{4}/u',
         ];

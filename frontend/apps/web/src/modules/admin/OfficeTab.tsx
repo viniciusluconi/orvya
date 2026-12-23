@@ -305,7 +305,8 @@ export default function OfficeTab() {
                   await confirm({
                     title: 'Limpar dados do financeiro',
                     message: 'Esta ação é irreversível e será registrada na auditoria.',
-                    warning: 'Todos os lançamentos, transferências e faturas serão excluídos.',
+                    warning:
+                      'Todos os lançamentos, transferências e faturas serão excluídos. Os honorários que estavam em fatura voltam para "A faturar" e as despesas, para "A reembolsar", inclusive os já recebidos e as já reembolsadas.',
                     typeToConfirm: 'LIMPAR',
                     confirmLabel: 'Limpar dados',
                     danger: true,
@@ -321,8 +322,8 @@ export default function OfficeTab() {
             <div>
               <div className="text-sm font-normal">Conta inteira</div>
               <p>
-                Exclui processos, contatos, atividades, documentos e financeiro. Usuários e configurações
-                ficam.
+                Exclui processos, contatos, atividades, publicações, documentos, envelopes, cálculos,
+                conversas do Assistente e financeiro. Usuários e configurações ficam.
               </p>
             </div>
             <Button
@@ -334,10 +335,11 @@ export default function OfficeTab() {
                   await confirm({
                     title: 'Limpeza de conta',
                     message:
-                      'Todas as informações do escritório serão excluídas definitivamente. Esta ação é irreversível e será registrada na auditoria.',
-                    warning: 'Recomendamos exportar seus dados antes de continuar.',
+                      'Processos, contatos, atividades, atendimentos, publicações, documentos, envelopes, cálculos, conversas do Assistente e o financeiro serão excluídos definitivamente. Usuários, equipes, modelos e configurações ficam. Esta ação é irreversível e será registrada na auditoria.',
+                    warning:
+                      'Recomendamos exportar seus dados antes de continuar. As cobranças no provedor e os envelopes no ODSign continuam lá, e as cobranças voltam a aparecer enquanto a conta financeira estiver conectada.',
                     typeToConfirm: o!.name,
-                    confirmLabel: 'Excluir todas as informações',
+                    confirmLabel: 'Limpar a conta',
                     danger: true,
                   })
                 )

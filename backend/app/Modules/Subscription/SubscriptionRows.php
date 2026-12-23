@@ -26,6 +26,15 @@ class SubscriptionRows
         return $d ? Js::isoFromMs($d->getTimestampMs()) : null;
     }
 
+    /**
+     * Dia em que a mudança agendada passa a valer. Com a renovação vencida, a data gravada já passou, e quem aplica é a
+     * rotina da madrugada seguinte.
+     */
+    public static function effectiveOn(Carbon $at): Carbon
+    {
+        return strcmp((string) B::isoOf($at), B::todaySP()) > 0 ? $at : B::dateOf(B::addDaysIso(B::todaySP(), 1));
+    }
+
     /** Marca `planVersion: { increment: 1 }` nos dados de `saveSub`. */
     public static function planVersionUp(): mixed
     {

@@ -1,4 +1,5 @@
 // presentation/sheet.ts
+import { currencySymbol } from '../engine/currency';
 import { D } from '../engine/decimal';
 import { comp, compToYm, plusDays, type LocalDate } from '../engine/local-date';
 import type {
@@ -23,6 +24,7 @@ import {
   interestHeader,
   isDailySeries,
   seriesLabel,
+  warningNotes,
 } from './messages';
 
 export type ColumnKey =
@@ -72,10 +74,10 @@ export interface Sheet {
 }
 
 /** Acréscimo no resumo: "(+)" com o valor; negativo: "(−)" com o valor absoluto. */
-const signed = (x: DecimalString): { sign: Sign; value: string } =>
+const signed = (x: DecimalString, symbol: string): { sign: Sign; value: string } =>
   D(x).isNeg() && !D(x).isZero()
-    ? { sign: '(−)', value: formatBRL(D(x).abs().toFixed()) }
-    : { sign: '(+)', value: formatBRL(x) };
+    ? { sign: '(−)', value: formatBRL(D(x).abs().toFixed(), symbol) }
+    : { sign: '(+)', value: formatBRL(x, symbol) };
 
 const period = (from: LocalDate | null, to: LocalDate | null): string | null =>
   from && to ? `${formatDate(from)} a ${formatDate(to)}` : null;
@@ -88,6 +90,12 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
   const penaltyPct = formatPct(pen.percent);
   const interestCol = interestColumn(input.interest);
   const fee = input.attorneyFee;
+  // Antes de 01/07/1994 o valor digitado está na moeda da época: sai com o símbolo dela e não entra na soma em reais.
+  const isOld = (it: { date: LocalDate }) => currencySymbol(it.date) !== 'R$';
+  const hasOld = [...res.items, ...res.costs].some(isOld);
+  // O motor só converte até a moeda da data de atualização (R-007), que também pode ser anterior ao Real.
+  const symbol = hasOld ? currencySymbol(df) : 'R$';
+  const money = (x: DecimalString) => formatBRL(x, symbol);
 
   // Cabeçalho
   const until =
@@ -111,7 +119,7 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
     const base = !hasPenalty ? '' : fee.onPenalty ? ', incluindo a multa' : ', sem incidência sobre a multa';
     headerLines.push(
       fee.type === 'FIXED'
-        ? `Honorários: valor fixo de ${formatBRL(fee.value)}`
+        ? `Honorários: valor fixo de ${money(fee.value)}`
         : `Honorários: ${formatPct(fee.value)}% sobre o subtotal${base}`,
     );
   }
@@ -166,6 +174,8 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
       ? `Juros: ${it.interestDays} dias / ${it.interestMonths} meses · fator ${formatFactor(it.interestFactor)}`
       : 'Juros: não incidem';
 
+  const original = (it: { date: LocalDate; value: DecimalString }) =>
+    `${currencySymbol(it.date)} ${formatMoney(it.value)}`;
   const rows: SheetRow[] = res.items.map((it) => ({
     seq: it.seq,
     isFuture: it.isFuture,
@@ -174,7 +184,7 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
       seq: `${it.isFuture ? '*' : ''}${it.seq}`,
       description: it.description,
       date: formatDate(it.date),
-      value: formatMoney(it.value),
+      value: isOld(it) ? original(it) : formatMoney(it.value),
       updatedValue: formatMoney(it.updatedValue),
       interest: formatMoney(it.interest),
       interestPeriod: period(it.interestFrom, it.interestTo) ?? '—',
@@ -186,7 +196,7 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
   const t = res.columnTotals;
   const totals = {
     description: 'TOTAIS',
-    value: formatMoney(t.value),
+    value: res.items.some(isOld) ? '—' : formatMoney(t.value),
     updatedValue: formatMoney(t.updatedValue),
     interest: formatMoney(t.interest),
     penalty: formatMoney(t.penaltyDisplay),
@@ -200,11 +210,11 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
     summary.push({
       label,
       sign: '',
-      value: formatBRL(value),
+      value: money(value),
       emphasis: 'subtotal',
     });
   const addition = (label: string, value: DecimalString) =>
-    summary.push({ label, ...signed(value), emphasis: 'normal' });
+    summary.push({ label, ...signed(value, symbol), emphasis: 'normal' });
 
   subtotal('Subtotal', s.subtotalDisplay);
   if (!D(s.attorneyFee).isZero()) {
@@ -225,7 +235,7 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
   }
   for (const c of res.costs) {
     addition(
-      `${formatDate(c.date)} – ${c.description || 'Custa/despesa'} – valor original ${formatBRL(c.value)}`,
+      `${formatDate(c.date)} – ${c.description || 'Custa/despesa'} – valor original ${original(c)}`,
       c.updatedValue,
     );
   }
@@ -234,7 +244,7 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
   summary.push({
     label: 'TOTAL GERAL',
     sign: '',
-    value: formatBRL(s.grandTotalDisplay),
+    value: money(s.grandTotalDisplay),
     emphasis: 'total',
   });
 
@@ -244,23 +254,23 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
       {
         label: `Valor original em ${formatDate(it.date)}`,
         sign: '',
-        value: formatBRL(it.value),
+        value: original(it),
       },
-      { label: 'Valor corrigido', sign: '', value: formatBRL(it.updatedValue) },
+      { label: 'Valor corrigido', sign: '', value: money(it.updatedValue) },
     ];
     if (interestCol) {
       const p = period(it.interestFrom, it.interestTo) ?? 'não incidem';
-      lines.push({ label: `${interestCol} – ${p}`, ...signed(it.interest) });
+      lines.push({ label: `${interestCol} – ${p}`, ...signed(it.interest, symbol) });
     }
     if (hasPenalty)
       lines.push({
         label: `Multa de ${penaltyPct}%`,
-        ...signed(it.penaltyDisplay),
+        ...signed(it.penaltyDisplay, symbol),
       });
     lines.push({
       label: 'Total da parcela',
       sign: '',
-      value: formatBRL(it.totalDisplay),
+      value: money(it.totalDisplay),
     });
     return {
       title: `${it.isFuture ? '*' : ''}${it.seq}${it.description ? ` – ${it.description}` : ''}`,
@@ -269,8 +279,9 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
   });
 
   // Notas e rodapé
-  const notes: string[] = [];
+  const notes = warningNotes(res.warnings ?? []);
   if (res.items.some((it) => it.isFuture)) notes.push(UI_TEXT.futureNote);
+  if (hasOld) notes.push(UI_TEXT.oldCurrencyNote(symbol));
   const series = res.seriesCoverage.map((c) => {
     const until = isDailySeries(c.code) ? formatDate(c.coveredThrough) : formatMonth(c.coveredThrough);
     return `${seriesLabel(c.code)} até ${until}`;

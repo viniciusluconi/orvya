@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidCpfCnpj, onlyDigits } from '@orvya/shared';
+import { cleanCpfCnpj, isValidCpfCnpj, onlyDigits } from '@orvya/shared';
 
 /**
  * Cartão digitado no checkout. Os dados só existem no formulário desta página e seguem, numa única requisição, para o
@@ -184,7 +184,7 @@ export function cardPayload(value: CardForm, email?: string | null) {
       ccv: value.ccv,
     },
     holder: {
-      cpfCnpj: onlyDigits(value.document),
+      cpfCnpj: cleanCpfCnpj(value.document),
       email: email?.trim() || null,
       phone: onlyDigits(value.phone),
       postalCode: onlyDigits(value.postalCode),

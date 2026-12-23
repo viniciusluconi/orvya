@@ -171,7 +171,7 @@ class ProviderChargeMirrorService
     // ------------------------------------------------------------------ gravação
 
     /**
-     * Contatos do escritório por CPF/CNPJ (só dígitos), para identificar o cliente das cobranças emitidas fora do Orvya.
+     * Contatos do escritório por CPF/CNPJ (sem máscara), para identificar o cliente das cobranças emitidas fora do Orvya.
      *
      * @param  list<string>  $docs
      * @return array<string, ?string>
@@ -186,7 +186,7 @@ class ProviderChargeMirrorService
         foreach (Contact::admin()->where('tenantId', $tenantId)->whereNull('deletedAt')->get(['id', 'documents']) as $c) {
             $d = (array) ($c->documents ?? []);
             foreach ([$d['cpf'] ?? null, $d['cnpj'] ?? null] as $raw) {
-                $doc = Validators::onlyDigits(is_string($raw) ? $raw : '');
+                $doc = Validators::cleanCpfCnpj(is_string($raw) ? $raw : '');
                 if ($doc === '' || ! isset($wanted[$doc])) {
                     continue;
                 }
@@ -217,7 +217,7 @@ class ProviderChargeMirrorService
         $byId = ProviderCharge::admin()->where('tenantId', $tenantId)->where('accountId', $accountId)
             ->whereIn('externalId', array_map(static fn (array $p) => (string) $p['id'], $payments))
             ->get(['externalId', 'payment', 'contactId'])->keyBy('externalId');
-        $customer = static fn (array $p) => Validators::onlyDigits(is_scalar($p['customer'] ?? null) ? (string) $p['customer'] : '');
+        $customer = static fn (array $p) => Validators::cleanCpfCnpj(is_scalar($p['customer'] ?? null) ? (string) $p['customer'] : '');
         $needContact = [];
         foreach ($payments as $p) {
             if (! Js::truthy($byId->get((string) $p['id'])?->contactId) && Js::truthy($p['customer'] ?? null)) {

@@ -7,7 +7,10 @@ import {
   parseProjudiDetail,
   parseCaptcha,
   classifyEsajResult,
+  fullPartyDocument,
 } from './engine/server/publicCourts/parsers';
+import { publicProcessSchema } from './engine/server/publicCourts/payload';
+import { maskDocument, scrubDocuments } from './engine/server/admin/credentials';
 import { parseSearchPage } from './engine/server/jusbr/client';
 import { allowedHost, parseDailyListLine } from './engine/server/cnj/dailyList';
 import { publicCollectionKey } from './engine/server/publicCourts/shared';
@@ -44,6 +47,21 @@ describe('parsers judiciais adaptados do repositório original', () => {
     expect(p.movements.length).toBeGreaterThan(0);
     expect(p.movements.some((m) => m.sequence !== null)).toBe(true);
     expect(p.movements.some((m) => m.movedBy)).toBe(true);
+  });
+  it('aceita o CNPJ alfanumérico das partes, inteiro ou mascarado', () => {
+    // Exemplo da Receita Federal (IN RFB 2.229/2024).
+    expect(fullPartyDocument('12.ABC.345/01DE-35')).toBe('12ABC34501DE35');
+    expect(fullPartyDocument('12.ABC.345/01DE-35 - Pessoa Jurídica')).toBe('12ABC34501DE35');
+    expect(fullPartyDocument('12.ABC.345/01DE-36')).toBeNull();
+    expect(fullPartyDocument('11.222.333/0001-81')).toBe('11222333000181');
+    expect(fullPartyDocument('123.456.789-09')).toBe('12345678909');
+    const html = fixture('eproc-detail.html').replace('(12.3**************)', '(12.A**************)');
+    const p = parseEprocDetail(html, 'TJPR', '60012342020268160021');
+    expect(p.parties[0]).toMatchObject({ name: 'COMERCIAL EXEMPLO LTDA', kind: 'COMPANY', documentPrefix: '12A' });
+    const party = { ...p.parties[0], document: '12ABC34501DE35' };
+    expect(publicProcessSchema.shape.parties.parse([party])[0].document).toBe('12ABC34501DE35');
+    expect(maskDocument('12ABC34501DE35')).toBe('12.•••.•••/••••-35');
+    expect(scrubDocuments('Usuário 12.ABC.345/01DE-35 recusado')).toBe('Usuário 12.•••.•••/••••-35 recusado');
   });
   it('identifica Turnstile e recusa dados sigilosos no JUS.BR', () => {
     expect(parseCaptcha(fixture('eproc-form-turnstile.html'))?.kind).toBe('TURNSTILE');

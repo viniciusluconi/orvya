@@ -100,7 +100,7 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
 
     private function payerMeta(array $input): array
     {
-        return ['name' => $input['payer']['name'], 'document' => Validators::onlyDigits((string) ($input['payer']['document'] ?? '')), 'email' => $input['payer']['email'] ?? null];
+        return ['name' => $input['payer']['name'], 'document' => Validators::cleanCpfCnpj((string) ($input['payer']['document'] ?? '')), 'email' => $input['payer']['email'] ?? null];
     }
 
     /** Carnê (`POST /v1/carnet`, 1 a 12 parcelas): cada parcela é uma cobrança com boleto próprio. Devolve a 1ª parcela. */

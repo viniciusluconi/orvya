@@ -41,22 +41,69 @@ const normalizeRole = (name: string) =>
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
+/** Femininos e qualificações fora dos pares padrão, com polo certo (espelho: a função SQL `matter_party_pole`). */
+const OTHER_ACTIVE_ROLES = [
+  'Autora',
+  'Ofendida',
+  'Querelante',
+  'Denunciante',
+  'Demandante',
+  'Promovente',
+  'Postulante',
+  'Arrestante',
+  'Alimentando',
+  'Alimentanda',
+  'Credor',
+  'Credora',
+  'Polo Ativo',
+];
+const OTHER_PASSIVE_ROLES = [
+  'Ré',
+  'Acusada',
+  'Adotada',
+  'Agravada',
+  'Apelada',
+  'Comunicada',
+  'Corrigida',
+  'Embargada',
+  'Excepta',
+  'Executada',
+  'Expropriada',
+  'Impetrada',
+  'Impugnada',
+  'Interpelada',
+  'Inventariada',
+  'Noticiada',
+  'Notificada',
+  'Nunciada',
+  'Ofensora',
+  'Oposta',
+  'Reclamada',
+  'Recorrida',
+  'Representada',
+  'Requerida',
+  'Suscitada',
+  'Querelado',
+  'Querelada',
+  'Denunciado',
+  'Denunciada',
+  'Demandado',
+  'Demandada',
+  'Promovido',
+  'Promovida',
+  'Arrestado',
+  'Arrestada',
+  'Alimentante',
+  'Devedor',
+  'Devedora',
+  'Autoridade coatora',
+  'Polo Passivo',
+];
 const activeRoles = new Set(
-  [...MATTER_ROLE_PAIRS.map(([active]) => active), 'Autora', 'Polo Ativo'].map(normalizeRole),
+  [...MATTER_ROLE_PAIRS.map(([active]) => active), ...OTHER_ACTIVE_ROLES].map(normalizeRole),
 );
 const passiveRoles = new Set(
-  [
-    ...MATTER_ROLE_PAIRS.map(([, passive]) => passive),
-    'Ré',
-    'Requerida',
-    'Reclamada',
-    'Executada',
-    'Impetrada',
-    'Recorrida',
-    'Apelada',
-    'Agravada',
-    'Polo Passivo',
-  ].map(normalizeRole),
+  [...MATTER_ROLE_PAIRS.map(([, passive]) => passive), ...OTHER_PASSIVE_ROLES].map(normalizeRole),
 );
 
 export type MatterPole = 'ACTIVE' | 'PASSIVE';

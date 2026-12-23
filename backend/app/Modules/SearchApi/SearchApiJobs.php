@@ -12,6 +12,7 @@ use App\Models\PublicationSearch;
 use App\Models\ServiceHeartbeat;
 use App\Models\Tenant;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Publications\PublicationCaptureAlerts;
 use App\Modules\Subscription\TenantLifecycleService;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
@@ -25,11 +26,26 @@ class SearchApiJobs
 
     public const CAPTURE_FAILURE = 'Não foi possível consultar o DJEN na última captura. O período será lido de novo na próxima rodada.';
 
-    /** Situação do aviso de falha do JUS.BR (`since`: primeira falha vista; `alertedAt`: e-mail enviado). */
-    private const JUSBR_ALERT_KEY = 'ops.alert.searchApi.JUSBR';
+    /** Situação do aviso de falha de cada fonte (`since`: primeira falha vista; `alertedAt`: e-mail enviado). */
+    private const SOURCE_ALERT_KEY = 'ops.alert.searchApi.';
 
-    /** Minutos de falha contínua antes do e-mail (uma suspensão `FORBIDDEN` se desfaz sozinha em 30 min). */
-    private const JUSBR_ALERT_AFTER_MINUTES = 20;
+    /**
+     * Fontes que avisam os Super Admins quando param. `after`: minutos de falha contínua antes do e-mail. No JUS.BR, a
+     * suspensão por recusa se desfaz sozinha em 30 min. O DJEN só é consultado de 2 em 2 horas, na captura: o prazo passa
+     * de uma rodada, para a falha de minutos que a rodada seguinte resolve não virar e-mail.
+     */
+    private const SOURCES = [
+        'JUSBR' => [
+            'name' => 'JUS.BR', 'after' => 20, 'down' => ['JUS.BR suspenso', 'Integração JUS.BR suspensa'],
+            'effect' => 'Enquanto isso, as buscas por OAB e o monitoramento seguem só com as demais fontes.',
+            'recovered' => 'As buscas e o monitoramento voltam a usá-la.', 'page' => 'JUS.BR',
+        ],
+        'DJEN' => [
+            'name' => 'DJEN', 'after' => 130, 'down' => ['DJEN parado', 'Captura de publicações parada'],
+            'effect' => 'Enquanto isso, nenhum escritório recebe publicações novas pela captura automática.',
+            'recovered' => 'A próxima captura lê também o período em que ela ficou parada.', 'page' => 'Fontes do CNJ',
+        ],
+    ];
 
     public function __construct(
         private EngineClient $engine,
@@ -37,46 +53,61 @@ class SearchApiJobs
         private PlanLimitsService $limits,
         private SettingsService $settings,
         private TenantLifecycleService $lifecycle,
+        private PublicationCaptureAlerts $captureAlerts,
     ) {}
 
     /**
-     * Aviso por e-mail aos Super Admins quando o JUS.BR fica parado: o engine marca o card de serviços com falha ao
-     * suspender a conta (certificado recusado, acesso negado) e volta ao normal quando ela responde. Com a integração
-     * ligada e a falha por mais de `JUSBR_ALERT_AFTER_MINUTES`, sai um e-mail por ocorrência, e outro na volta. Antes, a
-     * suspensão de 24/11/2026 passou 8 dias despercebida.
+     * Aviso por e-mail aos Super Admins quando uma fonte fica parada: o engine marca o card de serviços com falha (conta
+     * suspensa, acesso recusado, falhas seguidas) e volta ao normal quando ela responde. Com a integração ligada e a falha
+     * por mais tempo que o da fonte, sai um e-mail por ocorrência, e outro na volta. Antes, a suspensão do JUS.BR de
+     * 24/11/2026 passou 8 dias despercebida, e a parada do DJEN não avisava ninguém.
      *
-     * @return array<string, mixed>
+     * @return array<string, array<string, mixed>>
      */
     public function alertSourceHealth(): array
     {
-        $integration = $this->settings->get('searchApi.integration.JUSBR');
-        $enabled = is_array($integration) && ($integration['enabled'] ?? false) === true;
-        $beat = ServiceHeartbeat::admin()->find('JUSBR');
-        $state = $this->settings->get(self::JUSBR_ALERT_KEY);
+        return array_map(fn (string $service) => $this->alertSource($service, self::SOURCES[$service]), array_combine(array_keys(self::SOURCES), array_keys(self::SOURCES)));
+    }
+
+    /**
+     * @param  array{name: string, after: int, down: array{string, string}, effect: string, recovered: string, page: string}  $source
+     * @return array<string, mixed>
+     */
+    private function alertSource(string $service, array $source): array
+    {
+        ['name' => $name] = $source;
+        $integration = $this->settings->get("searchApi.integration.$service");
+        // O DJEN é público e não se desliga; o JUS.BR nasce desligado.
+        $enabled = (is_array($integration) ? $integration['enabled'] ?? null : null) ?? $service === 'DJEN';
+        $beat = ServiceHeartbeat::admin()->find($service);
+        $key = self::SOURCE_ALERT_KEY.$service;
+        $state = $this->settings->get($key);
         $state = is_array($state) ? $state : null;
-        $panel = 'Abra Super Admin › API Buscas › JUS.BR e use "Testar".';
-        if (! $enabled || ! $beat || $beat->ok) {
+        if ($enabled !== true || ! $beat || $beat->ok) {
             if ($state !== null) {
                 if (! empty($state['alertedAt'])) {
-                    $this->lifecycle->notifySuperAdmins('ops.alert', 'JUS.BR voltou a funcionar — Orvya', 'JUS.BR normalizado',
-                        '<p>A integração com o JUS.BR voltou a responder'.($enabled ? '' : ' (ou foi desligada no painel)').'. As buscas e o monitoramento voltam a usá-la.</p>');
+                    $this->lifecycle->notifySuperAdmins('ops.alert', "$name voltou a funcionar — Orvya", "$name normalizado",
+                        "<p>A integração com o $name voltou a responder".($enabled ? '' : ' (ou foi desligada no painel)').". {$source['recovered']}</p>");
                 }
-                $this->settings->remove(self::JUSBR_ALERT_KEY);
+                $this->settings->remove($key);
             }
 
             return ['failing' => false];
         }
-        $since = isset($state['since']) ? Carbon::parse($state['since']) : ($beat->lastSeenAt ?? Carbon::now());
+        // Até a 2.15.0, a volta do DJEN só era gravada pelo "Testar": um card em falha há dias não prova que ele parou, e a
+        // contagem começa na primeira vez que o alerta o vê.
+        $since = isset($state['since']) ? Carbon::parse($state['since']) : ($service === 'DJEN' ? Carbon::now() : $beat->lastSeenAt ?? Carbon::now());
         if ($state === null) {
             $state = ['since' => $since->toIso8601String()];
-            $this->settings->set(self::JUSBR_ALERT_KEY, $state);
+            $this->settings->set($key, $state);
         }
-        if (empty($state['alertedAt']) && $since->lte(Carbon::now()->subMinutes(self::JUSBR_ALERT_AFTER_MINUTES))) {
+        if (empty($state['alertedAt']) && $since->lte(Carbon::now()->subMinutes($source['after']))) {
             $when = $since->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y \à\s H:i');
-            $this->lifecycle->notifySuperAdmins('ops.alert', 'JUS.BR suspenso — Orvya', 'Integração JUS.BR suspensa',
-                '<p>A integração com o JUS.BR está parada desde '.MailTemplates::escapeHtml($when).'. Enquanto isso, as buscas por OAB e o monitoramento seguem só com as demais fontes.</p>'
-                .'<p>Motivo informado: '.MailTemplates::escapeHtml((string) ($beat->message ?: 'sem detalhe')).'</p><p>'.$panel.'</p>');
-            $this->settings->set(self::JUSBR_ALERT_KEY, [...$state, 'alertedAt' => Carbon::now()->toIso8601String()]);
+            [$subject, $title] = $source['down'];
+            $this->lifecycle->notifySuperAdmins('ops.alert', "$subject — Orvya", $title,
+                "<p>A integração com o $name está parada desde ".MailTemplates::escapeHtml($when).". {$source['effect']}</p>"
+                .'<p>Motivo informado: '.MailTemplates::escapeHtml((string) ($beat->message ?: 'sem detalhe'))."</p><p>Abra Super Admin › Integrações › Consultas judiciais › {$source['page']} e use \"Testar\".</p>");
+            $this->settings->set($key, [...$state, 'alertedAt' => Carbon::now()->toIso8601String()]);
         }
 
         return ['failing' => true, 'since' => $since->toIso8601String()];
@@ -87,6 +118,7 @@ class SearchApiJobs
         // Cron sem escritório: o `tenantId` do contexto não vai junto.
         $requestId = Ctx::get()->requestId;
         $response = $this->engine->json('/v1/court/jobs/'.$name, ['context' => $requestId !== null ? ['requestId' => $requestId] : new \stdClass, 'data' => new \stdClass], self::TIMEOUT);
+        // Só o serviço da versão anterior ainda manda avisos na resposta (troca de versão no meio de uma rodada).
         foreach (is_array($response['alerts'] ?? null) ? $response['alerts'] : [] as $alert) {
             try {
                 $this->alerts->notify($alert['userIds'], $alert['input']);
@@ -101,23 +133,28 @@ class SearchApiJobs
     /**
      * Captura do DJEN com a situação visível ao escritório: as pesquisas que falharam ficam com `lastError` (a falha não
      * avança `lastSyncAt`, então o período é lido de novo na rodada seguinte) e as lidas voltam ao normal. Sem resposta do
-     * serviço, todas as pesquisas que a rodada leria ficam marcadas, e o erro segue para a fila registrar a falha do cron.
+     * serviço, as pesquisas que a rodada leria e não chegou a ler ficam marcadas, e o erro segue para a fila registrar a
+     * falha do cron. Os avisos saem do banco, responda o serviço ou não: antes da rodada, os que uma parada deste processo
+     * tenha deixado na fila; depois dela, os das publicações novas.
      */
     public function capturePublications(): mixed
     {
+        $this->captureAlerts->deliver();
         $startedAt = Carbon::now();
         try {
             $result = $this->run('searchApi.publications');
         } catch (Throwable $error) {
-            $this->markCaptureFailure($this->captureEligible($startedAt));
+            $eligible = $this->captureEligible($startedAt);
+            $read = PublicationSearch::admin()->whereIn('id', $eligible)->where('lastSyncAt', '>=', $startedAt)->pluck('id')->all();
+            $this->clearCaptureFailure($read);
+            $this->markCaptureFailure(array_values(array_diff($eligible, $read)));
 
             throw $error;
+        } finally {
+            $this->captureAlerts->deliver();
         }
         $ids = static fn (string $key) => is_array($result) && is_array($result[$key] ?? null) ? array_values(array_filter($result[$key], is_string(...))) : [];
-        $synced = $ids('synced');
-        if ($synced !== []) {
-            PublicationSearch::admin()->whereIn('id', $synced)->whereNotNull('lastError')->update(['lastError' => null, 'lastErrorAt' => null]);
-        }
+        $this->clearCaptureFailure($ids('synced'));
         $this->markCaptureFailure($ids('failed'));
 
         return $result;
@@ -137,6 +174,15 @@ class SearchApiJobs
         $usable = array_flip(array_filter($usable, static fn (string $id) => FeatureAccess::enabled('publications', $id)));
 
         return $rows->filter(static fn ($row) => isset($usable[$row->tenantId]))->pluck('id')->values()->all();
+    }
+
+    /** @param list<string> $ids */
+    private function clearCaptureFailure(array $ids): void
+    {
+        if ($ids === []) {
+            return;
+        }
+        PublicationSearch::admin()->whereIn('id', $ids)->whereNotNull('lastError')->update(['lastError' => null, 'lastErrorAt' => null]);
     }
 
     /** @param list<string> $ids */

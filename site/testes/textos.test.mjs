@@ -138,3 +138,44 @@ test('se um trecho mudou no site, nada é gravado', () => {
   assert.deepEqual(lerBanco(), original);
   assert.equal(existsSync(destino), false);
 });
+
+const pares = (caminho) => textos.find((p) => p.caminho === caminho).pares;
+const gerado = (id) => ler(`site/conteudo/gerado/recursos-solucoes/${id}.html`);
+const app = (caminho) => ler(`frontend/apps/web/src/${caminho}`);
+
+test('a página da assinatura eletrônica descreve a conta ODSign como ela nasce no app', () => {
+  assert.match(ler('backend/app/Modules/Odsign/OdsignProvisioningService.php'), /Conta ODSign criada junto com o cadastro do escritório/);
+  assert.match(app('modules/odsign/EnvelopesPage.tsx'), /\n\s+Assinatura digital\n/);
+  const pagina = gerado(38);
+  assert.doesNotMatch(pagina, /integração liberada|integração precisa estar liberada|precisa de uma conta ODSign|área Assinaturas|Conecte sua conta/);
+  assert.match(pagina, /criada junto com o cadastro do escritório/);
+  assert.match(pagina, /Na tela Assinatura digital, consulte/);
+  assert.doesNotMatch(gerado(22), /Conecte sua conta ODSign/);
+  assert.ok(pares('/planos/').some((x) => x.antes.includes('exige uma conta ODSign vinculada')));
+});
+
+test('a página de publicações indica a ação certa para o que não é do escritório', () => {
+  const tela = app('modules/publications/PublicationsPage.tsx');
+  assert.match(tela, /label: 'Não é do escritório'/);
+  assert.match(tela, /não voltará nas próximas capturas\. Esta ação não pode ser desfeita/);
+  assert.match(tela, /label: 'Dispensadas'/);
+  const [, resposta] = gerado(51).match(/não pertence à carteira\?<.*?<p>(.*?)<\/p>/);
+  assert.match(resposta, /use Não é do escritório: a publicação é excluída do Orvya e não volta nas próximas capturas/);
+  assert.match(resposta, /que não pede ação, use Dispensar/);
+});
+
+test('nenhum parágrafo solto das páginas de recurso responde a uma pergunta que não está ali', () => {
+  for (const [f, t] of geradores.filter(([f]) => f.endsWith('.html'))) assert.doesNotMatch(t, /<\/h2>\s*<p>(Sim|Não)[.,]/, f);
+});
+
+test('o financeiro aparece em todos os planos, em todas as páginas', () => {
+  assert.match(ler('site/conteudo/gerado/27.html'), /Todos os planos incluem [^<]*financeiro completo/);
+  assert.match(gerado(47), /O financeiro está em todos os planos/);
+  for (const [f, t] of geradores) assert.doesNotMatch(t, /também depende[m]? do plano/, f);
+});
+
+test('os links da central de ajuda usam os endereços atuais', () => {
+  const tema = ['404.php', 'inc/hs-nav.php'].map((f) => [f, ler(`site/tema-orvya-hs/${f}`)]);
+  for (const [f, t] of [...tema, ...geradores, ['textos', depois]]) assert.doesNotMatch(t, /ajuda\.orvya\.net\/hc\//, f);
+  assert.match(tema[1][1], /'https:\/\/ajuda\.orvya\.net\/pt-BR'/);
+});

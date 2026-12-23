@@ -73,6 +73,7 @@ class SearchService
         $member = Ctx::member();
         $like = '%'.Db::likeEscape($q).'%';
         $digits = Validators::onlyDigits($q);
+        $document = Validators::documentTerm($q);
         $cnjLike = strlen($digits) >= 4 ? "%$digits%" : null;
         $want = static fn (string $t) => ($type === 'all' || $type === $t) && (Js::length($q) >= 2 || $t === 'lawsuit' || $t === 'case');
         $wantActivities = array_keys(array_filter(self::ACTIVITY_TYPE, $want));
@@ -80,7 +81,7 @@ class SearchService
         $wantInstances = array_values(array_filter([$want('appeal') ? 'APPEAL' : null, $want('incident') ? 'INCIDENT' : null]));
         $pat = 'f_unaccent(lower(?))';
 
-        return Db::tx(function () use ($tenantId, $member, $like, $digits, $cnjLike, $recordNumber, $want, $wantActivities, $wantMatterTypes, $wantInstances, $limit, $offset, $pat) {
+        return Db::tx(function () use ($tenantId, $member, $like, $document, $cnjLike, $recordNumber, $want, $wantActivities, $wantMatterTypes, $wantInstances, $limit, $offset, $pat) {
             $out = [];
             $totals = [];
             // Página de cada tipo (`kind`) já filtrada pelo que a pessoa vê, com o total de cada um.
@@ -164,9 +165,9 @@ class SearchService
                 $where = '"Contact" WHERE "tenantId" = ? AND "deletedAt" IS NULL
                       AND ('.self::un('name')." LIKE $pat OR ".self::un("coalesce(nickname, '')")." LIKE $pat";
                 $bindings = [$tenantId, $like, $like];
-                if (strlen($digits) >= 5) {
+                if (strlen($document) >= 5) {
                     $where .= " OR documents->>'cpf' LIKE ? OR documents->>'cnpj' LIKE ?";
-                    array_push($bindings, "%$digits%", "%$digits%");
+                    array_push($bindings, "%$document%", "%$document%");
                 }
                 foreach ($rows('id, name, nickname, "isClient"', "$where)", '"tenantId"', 'name ASC, id', $bindings) as $c) {
                     $totals['contact'] = (int) $c->total;

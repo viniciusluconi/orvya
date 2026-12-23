@@ -17,10 +17,10 @@ class ContactDuplicates
     /** Telefone com menos dígitos que isso não identifica ninguém (ramal, código curto). */
     private const MIN_PHONE_DIGITS = 8;
 
-    /** Chaves comparáveis: documento só com dígitos, e-mail em minúsculas, telefone só com dígitos. */
+    /** Chaves comparáveis: documento sem máscara, e-mail em minúsculas, telefone só com dígitos. */
     public static function keys(?string $document, ?string $email, ?string $phone): array
     {
-        $doc = Validators::onlyDigits((string) $document);
+        $doc = Validators::cleanCpfCnpj((string) $document);
         $mail = mb_strtolower(trim((string) $email));
         $tel = Validators::onlyDigits((string) $phone);
 

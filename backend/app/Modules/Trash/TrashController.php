@@ -6,7 +6,7 @@ use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Controller;
 use App\Core\Validation\Z;
 
-/** Lixeira de contatos, processos e atendimentos. */
+/** Lixeira de contatos, processos, atendimentos e documentos. */
 class TrashController extends Controller
 {
     public function __construct(private TrashService $svc) {}

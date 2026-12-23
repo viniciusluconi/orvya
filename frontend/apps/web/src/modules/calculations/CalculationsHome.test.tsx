@@ -92,11 +92,12 @@ describe('tela inicial de Cálculos', () => {
       message: 'A integração com a Fábrica de Cálculos ainda não foi ligada pela plataforma.',
     });
     await screen.findByText('A integração com a Fábrica de Cálculos ainda não foi ligada pela plataforma.');
-    // Os três cards da Fábrica perdem o link e ganham o selo; atualização judicial e salvos seguem como links.
+    // Os dois cards da Fábrica perdem o link e ganham o selo; o que roda no próprio Orvya segue como link, inclusive
+    // as Utilidades (tempo, prescrição, simuladores e PDF).
     expect(screen.queryByRole('link', { name: /RGPS Benefícios/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /RGPS Atrasados/ })).toBeNull();
-    expect(screen.queryByRole('link', { name: /Utilidades/ })).toBeNull();
-    expect(screen.getAllByText('Indisponível')).toHaveLength(3);
+    expect(screen.getAllByText('Indisponível')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: /Utilidades/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Atualização judicial/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Meus cálculos/ })).toBeTruthy();
   });

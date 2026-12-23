@@ -3,6 +3,7 @@
 namespace App\Core\Console;
 
 use App\Core\Database\Db;
+use App\Core\Support\MemberRemoval;
 use App\Models\ProcessMonitoring;
 use App\Modules\Install\InstallService;
 use App\Modules\Monitors\MonitorsService;
@@ -19,9 +20,9 @@ use Throwable;
 class MaintenanceCommands extends Command
 {
     protected $signature = 'orvya:cli
-        {cmd : monitoring:verify | monitoring:round | monitoring:recover-alerts | install:token}
+        {cmd : monitoring:verify | monitoring:round | monitoring:recover-alerts | publications:recipients | install:token}
         {args?* : tenantId (round) ou as três datas de recover-alerts}
-        {--apply : executa de fato (round e recover-alerts); sem a opção, apenas simula}
+        {--apply : executa de fato (round, recover-alerts e recipients); sem a opção, apenas simula}
         {--rotate : gera um novo token de instalação}';
 
     protected $description = 'Comandos operacionais do Orvya (equivalentes ao CLI da aplicação original)';
@@ -33,6 +34,7 @@ class MaintenanceCommands extends Command
                 'monitoring:verify' => $this->verify(),
                 'monitoring:round' => $this->round(),
                 'monitoring:recover-alerts' => $this->recover(),
+                'publications:recipients' => $this->recipients(),
                 'install:token' => $this->installToken(),
                 default => $this->usage(),
             };
@@ -45,7 +47,7 @@ class MaintenanceCommands extends Command
 
     private function usage(): int
     {
-        $this->error('Comandos: monitoring:verify | monitoring:round [tenantId] [--apply] | monitoring:recover-alerts <gravados desde> <gravados até> <ocorridos desde> [--apply] | install:token [--rotate]');
+        $this->error('Comandos: monitoring:verify | monitoring:round [tenantId] [--apply] | monitoring:recover-alerts <gravados desde> <gravados até> <ocorridos desde> [--apply] | publications:recipients [--apply] | install:token [--rotate]');
 
         return self::FAILURE;
     }
@@ -71,6 +73,20 @@ class MaintenanceCommands extends Command
             throw new RuntimeException('A consolidação dos monitoramentos contém registros inválidos.');
         }
         $this->line('Cotas de monitoramento conferidas: '.json_encode($total));
+
+        return self::SUCCESS;
+    }
+
+    /** Pesquisas de publicações que ficaram sem ninguém para avisar: passam a um administrador do escritório. */
+    private function recipients(): int
+    {
+        $apply = (bool) $this->option('apply');
+        $offices = MemberRemoval::unattendedPublicationSearches()->selectRaw('"tenantId", count(*) AS n')->groupBy('tenantId')->toBase()->pluck('n', 'tenantId');
+        $fixed = 0;
+        foreach ($apply ? $offices->keys() : [] as $tenantId) {
+            $fixed += MemberRemoval::handOverPublicationSearches((string) $tenantId);
+        }
+        $this->line(($apply ? 'Pesquisas passadas a um administrador: ' : 'Simulação (use --apply): ').json_encode(['escritorios' => $offices->count(), 'pesquisas' => (int) $offices->sum()] + ($apply ? ['corrigidas' => $fixed] : [])));
 
         return self::SUCCESS;
     }

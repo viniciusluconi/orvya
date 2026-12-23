@@ -58,6 +58,9 @@ final class Sync
         'IPC_IBGE' => 'O índice IPC-IBGE (extinto) está indisponível: não há fonte com a série histórica. Escolha outro índice.',
     ];
 
+    /** Execução parada no meio (encerramento do worker): a série é retomada pela rodada seguinte. */
+    public const INTERRUPTED_MESSAGE = 'Execução interrompida; será retomada pela próxima atualização.';
+
     /** @var array<string, list<array{fn: Closure, complementary: bool, whenBehind?: bool}>>|null */
     private static ?array $fetchers = null;
 
@@ -522,6 +525,10 @@ final class Sync
     /** Frase curta em português para o painel, nunca a mensagem técnica. */
     private static function jobErrorMessage(Throwable $error): string
     {
+        // Com o worker encerrando, as consultas param no meio e parecem falha da fonte.
+        if (CalculationRuntime::routineSignal()?->aborted) {
+            return self::INTERRUPTED_MESSAGE;
+        }
         if ($error instanceof SeriesInvalid) {
             return $error->getMessage();
         }

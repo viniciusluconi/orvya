@@ -214,7 +214,7 @@ class InstallService
             $document = $d['tenant']['document'] ?? null;
             $tenant = $this->tenants->create([
                 'name' => $d['tenant']['name'],
-                'document' => Js::truthy($document) ? Validators::onlyDigits($document) : null,
+                'document' => Js::truthy($document) ? Validators::cleanCpfCnpj($document) : null,
                 'planCode' => $d['tenant']['planCode'],
                 'cycle' => $d['tenant']['cycle'],
                 'complimentary' => $d['tenant']['complimentary'],

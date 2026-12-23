@@ -124,7 +124,7 @@ export function MatterDocumentsTab({
                   label: 'Excluir',
                   danger: true,
                   confirmation:
-                    'Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.',
+                    'Os documentos selecionados ficarão na lixeira por 30 dias e poderão ser restaurados.',
                   when: (row: DocumentItem) => row.canEdit,
                   run: (row: DocumentItem) => api.del(`/documents/${row.id}`),
                 },

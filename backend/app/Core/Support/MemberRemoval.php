@@ -15,12 +15,14 @@ use App\Models\Expense;
 use App\Models\Honorary;
 use App\Models\Matter;
 use App\Models\Membership;
+use App\Models\PublicationSearch;
 use App\Models\Session;
 use App\Models\TaskList;
 use App\Models\TeamMember;
 use App\Models\Tenant;
 use App\Models\Transfer;
 use App\Models\WorkflowStep;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB as Database;
 
 /** Exclusão do vínculo com o escritório (core/member-removal.ts). */
@@ -90,6 +92,9 @@ final class MemberRemoval
         }
         Db::admin()->update('UPDATE "Comment" SET "mentions" = array_remove("mentions", ?::text) WHERE "tenantId" = ? AND ?::text = ANY("mentions")', [$member->userId, $tenantId, $member->userId]);
         Db::admin()->update('UPDATE "PublicationSearch" SET "recipientIds" = array_remove("recipientIds", ?::text) WHERE "tenantId" = ? AND ?::text = ANY("recipientIds")', [$member->userId, $tenantId, $member->userId]);
+        if ($successor) {
+            self::handOverPublicationSearches($tenantId, $successor->userId);
+        }
         TeamMember::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
         ActivityParticipant::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
         Alert::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
@@ -97,6 +102,42 @@ final class MemberRemoval
         Membership::admin()->where('id', $member->id)->delete();
 
         return ['userId' => $member->userId, 'reassignedTo' => $successor?->userId];
+    }
+
+    /**
+     * Pesquisa de publicações sem nenhum destinatário que ainda entre no escritório continua capturando sem avisar ninguém:
+     * um administrador passa a recebê-la. `$successorId` ausente ou que não administra o escritório: o titular ou outro
+     * administrador ativo. Quem já estava na lista fica, para voltar a receber se for reativado.
+     */
+    public static function handOverPublicationSearches(string $tenantId, ?string $successorId = null): int
+    {
+        $admins = self::activeMembers($tenantId)->where('isAdmin', true)->orderBy('id')->pluck('userId')->all();
+        $owner = Tenant::admin()->where('id', $tenantId)->value('ownerUserId');
+        $successor = array_values(array_intersect([$successorId, $owner], $admins))[0] ?? $admins[0] ?? null;
+        if ($successor === null) {
+            return 0;
+        }
+
+        $ids = self::unattendedPublicationSearches($tenantId)->pluck('id');
+        foreach ($ids as $id) {
+            Db::admin()->update('UPDATE "PublicationSearch" SET "recipientIds" = array_append("recipientIds", ?::text) WHERE "id" = ?', [$successor, $id]);
+        }
+
+        return $ids->count();
+    }
+
+    /** Pesquisas ativas cujos destinatários saíram ou foram desativados. @return Builder<PublicationSearch> */
+    public static function unattendedPublicationSearches(?string $tenantId = null): Builder
+    {
+        return PublicationSearch::admin()->where('isActive', true)->when($tenantId !== null, static fn ($q) => $q->where('tenantId', $tenantId))
+            ->whereNotExists(static fn ($q) => $q->selectRaw('1')->from('Membership as m')->join('User as u', 'u.id', '=', 'm.userId')->whereColumn('m.tenantId', 'PublicationSearch.tenantId')
+                ->where('m.status', 'ACTIVE')->where('m.isCustomerPortal', false)->where('u.isActive', true)->whereRaw('m."userId" = ANY("PublicationSearch"."recipientIds")'));
+    }
+
+    /** @return Builder<Membership> */
+    private static function activeMembers(string $tenantId): Builder
+    {
+        return Membership::admin()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->whereHas('user', static fn ($u) => $u->where('isActive', true));
     }
 
     /**

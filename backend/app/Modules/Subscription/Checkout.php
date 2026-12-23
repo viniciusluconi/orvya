@@ -8,6 +8,7 @@ use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Shared\Origin;
 use App\Core\Support\Js;
+use App\Models\AuditLog;
 use App\Models\PlatformInvoice;
 use App\Models\Tenant;
 use App\Modules\Asaas\AsaasService;
@@ -62,7 +63,7 @@ class Checkout
             if ($s->tenant->status === 'SUSPENDED' && Js::truthy($s->tenant->suspendedReason) && ! in_array($s->tenant->suspendedReason, ['DELINQUENCY', 'TRIAL_EXPIRED', 'PAYMENT_REQUIRED'], true)) {
                 throw Errors::conflict('TENANT_SUSPENDED', 'O escritório está suspenso administrativamente. Fale com o suporte antes de contratar um plano.');
             }
-            $plan = $this->lookup->plan($input['planCode'], ['requirePublic' => $actor === 'TENANT', 'allowArchivedId' => $actor === 'ADMIN' && $s->status === 'PENDING_PAYMENT' ? $s->planId : null]);
+            $plan = $this->lookup->plan($input['planCode'], ['requirePublic' => $actor === 'TENANT', 'pendingId' => $s->status === 'PENDING_PAYMENT' ? $s->planId : null]);
             // Retoma a mesma contratação depois de timeout/reenvio, sem criar outra assinatura ou cobrança.
             if ($s->status === 'PENDING_PAYMENT') {
                 if ($s->planId !== $plan->id || $s->cycle !== $cycle) {
@@ -74,18 +75,19 @@ class Checkout
                         // Emitida em outro ambiente (ex.: `sim_sub_…` antes da chave real): não existe nesta conta do Asaas.
                         throw Errors::conflict('BILLING_ENVIRONMENT_MISMATCH', 'Esta contratação foi emitida em outro ambiente de cobrança e não pode ser retomada. Desista dela e contrate o plano de novo.');
                     }
-                    foreach (B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) as $p) {
+                    $payments = B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId));
+                    foreach ($payments as $p) {
                         $this->invoices->upsertInvoiceFromPayment($s, $p);
                         if (($p['status'] ?? null) !== 'PENDING') {
                             $this->gateway->applyRemotePayment($p);
                         }
                     }
-                    $first = PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('kind', 'SUBSCRIPTION')->whereIn('status', B::OPEN_STATUSES)->orderBy('dueDate')->first();
+                    $first = PlatformInvoice::admin()->where('subscriptionId', $s->id)->whereIn('asaasPaymentId', array_column($payments, 'id'))->whereIn('status', B::OPEN_STATUSES)->orderBy('dueDate')->first();
 
                     return ['subscription' => $this->views->subscriptionView($this->lookup->load($tenantId)), 'invoice' => self::invoiceSummary($first), 'simulated' => $gw->mode === 'SIMULATED'];
                 }
             }
-            if (in_array($s->status, ['ACTIVE', 'PAST_DUE', 'SUSPENDED'], true) && ! $s->isComplimentary && Js::truthy($s->asaasSubscriptionId)) {
+            if (in_array($s->status, ['ACTIVE', 'PAST_DUE', 'SUSPENDED'], true) && ! $s->isComplimentary && Js::truthy($s->asaasSubscriptionId) && B::subscriptionValue($s, $s->plan) > 0) {
                 throw Errors::conflict('ALREADY_SUBSCRIBED', $s->planId === $plan->id ? 'Você já assina este plano.' : 'Você já possui uma assinatura ativa. Use "Alterar plano".');
             }
             $basePrice = $s->status === 'PENDING_PAYMENT' ? B::subscriptionValue($s, $s->plan) : $this->quote->checkoutPrice($s, $plan, $cycle);
@@ -143,7 +145,8 @@ class Checkout
                     'status' => 'PENDING_PAYMENT', 'planId' => $plan->id, 'cycle' => $cycle, 'contractedPrice' => B::fixed2($price), 'planVersion' => SubscriptionRows::planVersionUp(),
                     'customPrice' => $customPrice, 'billingType' => $billingType, 'asaasSubscriptionId' => null, 'asaasCustomerId' => $customerId, 'billingCustomer' => $customer,
                     'currentPeriodStart' => null, 'currentPeriodEnd' => null, 'cancelAt' => null, 'canceledAt' => null, 'cancelReason' => null, 'isComplimentary' => false,
-                ] + SubscriptionRows::PENDING_CLEAR);
+                    // A situação da recorrência anterior, removida agora ou na desistência, não pode passar por emissão em andamento.
+                ] + ($s->status !== 'PENDING_PAYMENT' && ! SubscriptionGateway::issuing($s) ? ['asaasStatus' => null] : []) + SubscriptionRows::PENDING_CLEAR);
                 if ($applied) {
                     $this->coupons->reserve($applied);
                 }
@@ -184,16 +187,26 @@ class Checkout
         });
     }
 
-    /** @param array<string, mixed> $input */
-    public function adminCheckout(string $tenantId, array $input): array
+    /**
+     * Contratação enviada pelo Super Admin. Enviar de novo a mesma contratação manda o aviso outra vez; `resend` falso
+     * (retomar ou verificar a emissão) só avisa se o cliente ainda não recebeu a fatura.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public function adminCheckout(string $tenantId, array $input, bool $resend = true): array
     {
         $result = $this->checkout($input, $tenantId, 'ADMIN');
         $invoiceUrl = $result['invoice']['invoiceUrl'] ?? null;
-        if (! Js::truthy($invoiceUrl)) {
+        $invoiceId = $result['invoice']['id'] ?? null;
+        $sent = $invoiceId ? AuditLog::admin()->where('action', 'billing.invoice.resend')->where('entityId', $invoiceId)->count() : 0;
+        if (! Js::truthy($invoiceUrl) || (! $resend && $sent > 0)) {
             return $result + ['emailQueued' => false];
         }
         $afterCommit = new ArrayObject;
-        Db::adminTx(fn () => $this->lifecycle->notifyBillingCustomer($tenantId, $input['customer']['email'], $invoiceUrl, new NotificationTransaction($afterCommit, "admin-checkout:{$result['invoice']['id']}")));
+        Db::adminTx(function () use ($tenantId, $input, $invoiceUrl, $invoiceId, $afterCommit, $resend, $sent) {
+            $this->lifecycle->notifyBillingCustomer($tenantId, $input['customer']['email'], $invoiceUrl, new NotificationTransaction($afterCommit, "admin-checkout:$invoiceId".($resend ? ':'.($sent + 1) : '')));
+            $this->audit->log(['action' => 'billing.invoice.resend', 'entity' => 'PlatformInvoice', 'entityId' => $invoiceId, 'tenantId' => $tenantId, 'after' => ['to' => [$input['customer']['email']]]]);
+        });
         SubscriptionRows::flush($afterCommit, 'E-mail preservado na fila durável');
 
         return $result + ['emailQueued' => true];
@@ -212,6 +225,6 @@ class Checkout
             throw Errors::validation(array_map(static fn ($i) => ['path' => 'customer.'.$i['path'], 'message' => $i['message']], $parsed['error']->fieldErrors()));
         }
 
-        return $this->adminCheckout($tenantId, ['planCode' => $s->plan->code, 'cycle' => $s->cycle, 'billingType' => Schemas::planBillingType($s->billingType), 'customer' => $parsed['data']]);
+        return $this->adminCheckout($tenantId, ['planCode' => $s->plan->code, 'cycle' => $s->cycle, 'billingType' => Schemas::planBillingType($s->billingType), 'customer' => $parsed['data']], resend: false);
     }
 }

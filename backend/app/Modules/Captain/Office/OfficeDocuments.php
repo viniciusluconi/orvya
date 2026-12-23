@@ -40,8 +40,8 @@ use Throwable;
  *   no gerador de documentos.
  * - Os arquivos ficam cifrados no armazenamento do escritório, presos à conversa (saem com ela), e a tela os baixa por
  *   um endereço assinado para quem pediu. Só vão para os documentos do Orvya quando a pessoa pede.
- * - Sempre limpos (Partes 1.2 e 11.4), salvo o modelo em branco pedido expressamente; metadados com o escritório como
- *   autor.
+ * - A peça redigida sai sempre limpa (Partes 1.2 e 11.4), salvo o modelo em branco pedido expressamente; o modelo do
+ *   escritório sai como está, com aviso do que completar no Word. Metadados com o escritório como autor.
  */
 final class OfficeDocuments
 {
@@ -139,7 +139,7 @@ final class OfficeDocuments
         try {
             $fromTemplate = $in['modeloId'] !== '' && trim($in['conteudo']) === '';
             if ($fromTemplate) {
-                [$docx, $source] = $this->fromTemplate($in['modeloId'], $title, $matter, $contact, $in['valores'], $blank);
+                [$docx, $source, $missing] = $this->fromTemplate($in['modeloId'], $title, $matter, $contact, $in['valores'], $blank);
             } else {
                 if (trim($in['conteudo']) === '') {
                     return ['erro' => 'Escreva a peça em conteudo (marcação da Parte 11.3) ou informe o modeloId de um modelo do escritório.'];
@@ -157,6 +157,9 @@ final class OfficeDocuments
             }
             $docx = CleanDocument::cleanDocx($docx, DocumentsService::officeName());
             if ($fromTemplate) {
+                foreach ($missing as $m) {
+                    $warnings[] = "Sem dado, saiu em branco: {$m['label']} ({$m['group']}).";
+                }
                 // Modelo do escritório entregue como está: os campos que ele deixa para completar no Word não barram a
                 // geração; viram aviso para a pessoa conferir.
                 foreach ($blank ? [] : CleanDocument::problems(CleanDocument::docxText($docx)) as $p) {
@@ -276,7 +279,7 @@ final class OfficeDocuments
      * Um modelo Word do escritório, preenchido como no gerador de documentos.
      *
      * @param  array<string, string>  $custom
-     * @return array{0: string, 1: array<string, string|null>}
+     * @return array{0: string, 1: array<string, string|null>, 2: list<array{name: string, group: string, label: string}>}
      */
     private function fromTemplate(string $templateId, string $title, ?Matter $matter, ?Contact $contact, array $custom, bool $blank): array
     {
@@ -292,7 +295,7 @@ final class OfficeDocuments
             'matterId' => $matter?->id, 'contactId' => $contact?->id, 'responsibleId' => Ctx::userId(), 'blankTemplate' => $blank,
         ]);
 
-        return [$generated['buffer'], ['kind' => 'TEMPLATE', 'template' => $template->title, 'letterhead' => $template->title]];
+        return [$generated['buffer'], ['kind' => 'TEMPLATE', 'template' => $template->title, 'letterhead' => $template->title], $generated['missing']];
     }
 
     // ---------- Baixar e salvar ----------

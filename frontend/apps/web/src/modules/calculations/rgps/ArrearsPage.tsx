@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { TableHeader, TableRow, TableHead, TableBody, TableCell } from '@orvya/ui/shadcn/table';
 import {
@@ -38,7 +38,8 @@ import {
   VALOR_CAUSA_SITUACAO,
 } from '@orvya/shared/calc/rgps/labels';
 import { ErrorCard } from '@/components/ErrorCard';
-import { brl, dateBR, num, todayIso, ymBR } from './api';
+import { plural } from '@/lib/format';
+import { brl, dateBR, num, todayIso, ymBR, type RgpsKind } from './api';
 import {
   ReadingButton,
   RgpsFormActions,
@@ -47,6 +48,7 @@ import {
   RgpsNotices,
   RgpsOutputs,
   useRgpsEditor,
+  type ReadingOutcome,
   type RgpsEditor,
 } from './RgpsEditor';
 
@@ -168,6 +170,16 @@ const defaults = (): ArrearsInput => ({
   multa: { baseIncidencia: 'NAO_APURAR' },
 });
 
+/**
+ * O valor da causa não mostra honorários, multa nem outros débitos: preenchidos antes de trocar o objetivo ou trazidos
+ * por um arquivo de atrasados, iriam escondidos ao cálculo.
+ */
+const relevantInput = (input: ArrearsInput, kind: RgpsKind): ArrearsInput => {
+  if (kind !== 'VALOR_CAUSA') return input;
+  const { honorarios, multa, outroDebitos } = defaults();
+  return { ...input, honorarios, multa, outroDebitos, honorariosContratuais: undefined };
+};
+
 const INPUT_KEYS = [
   'dadosProcesso',
   'opcoesCalculo',
@@ -190,26 +202,80 @@ const fromPct = (pct: string | null) =>
 const toMoney = (value: number | null | undefined) => (value == null ? null : value.toFixed(2));
 const fromMoney = (value: string | null) => (value == null || value === '' ? null : Number(value));
 
-/** Competência AAAA-MM num campo MM/AAAA. */
+/** Ano com quatro algarismos plausíveis: "05/03/2024" colado inteiro não vale como maio do ano 320. */
+const MONTH = /^((?:19|20)\d{2})-(0[1-9]|1[0-2])$/;
+/** Texto digitado → MM/AAAA. O teclado numérico do celular não tem barra, e "3/2024" vale como "03/2024". */
+const monthText = (raw: string) => {
+  const digits = raw
+    .replace(/^(\d)\//, '0$1')
+    .replace(/^[2-9]/, '0$&')
+    .replace(/\D/g, '');
+  return digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2, 6)}` : digits;
+};
+
+/**
+ * Competência AAAA-MM num campo MM/AAAA. Como nas datas, o texto incompleto ou inválido segue no valor, para o servidor
+ * recusar: nunca vale o mês que estava antes.
+ */
 function MonthInput({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
-  const [text, setText] = useState(() => (value ? value.split('-').reverse().join('/') : ''));
-  const [last, setLast] = useState(value);
-  if (value !== last) {
-    setLast(value);
-    setText(value ? value.split('-').reverse().join('/') : '');
-  }
+  const valid = MONTH.test(value);
+  const shown = value.replace(MONTH, '$2/$1');
+  const change = (text: string) => onChange(text.replace(/^(0[1-9]|1[0-2])\/((?:19|20)\d{2})$/, '$2-$1'));
+  return (
+    <div>
+      <TextInput
+        id={id}
+        inputMode="numeric"
+        placeholder="MM/AAAA"
+        invalid={!valid}
+        aria-describedby={valid ? undefined : `${id}-erro`}
+        value={shown}
+        onChange={(e) => {
+          const raw = e.target.value.trim();
+          if (MONTH.test(raw)) onChange(raw);
+          // A máscara só completa o que cresce no fim: ao apagar ou corrigir no meio, ela formaria outro mês.
+          else if (raw.length > shown.length && raw.startsWith(shown)) change(monthText(raw));
+          else change(raw.replace(/[^\d/]/g, ''));
+        }}
+        onBlur={() => {
+          if (/^(\d\/|\d{2})\d{4}$/.test(shown)) change(monthText(shown));
+        }}
+      />
+      {!valid && (
+        <span id={`${id}-erro`} role="alert" className="text-xs text-destructive">
+          Informe o mês no formato mm/aaaa.
+        </span>
+      )}
+    </div>
+  );
+}
+
+const decimalValue = (text: string) => (/\d/.test(text) ? Number(text.replace(',', '.')) : null);
+
+/** Número com casas decimais livres (índice, quantidade de salários mínimos): guarda o texto enquanto se digita. */
+function DecimalInput({
+  value,
+  onChange,
+  ...rest
+}: Omit<ComponentProps<typeof TextInput>, 'value' | 'onChange'> & {
+  value: number | null | undefined;
+  onChange: (v: number | null) => void;
+}) {
+  const [text, setText] = useState('');
+  const shown = decimalValue(text) === (value ?? null) ? text : String(value ?? '').replace('.', ',');
   return (
     <TextInput
-      id={id}
-      inputMode="numeric"
-      placeholder="MM/AAAA"
-      maxLength={7}
-      value={text}
+      {...rest}
+      inputMode="decimal"
+      value={shown}
       onChange={(e) => {
-        const raw = e.target.value.replace(/[^\d/]/g, '');
-        setText(raw);
-        const m = /^(0[1-9]|1[0-2])\/(\d{4})$/.exec(raw);
-        if (m) onChange(`${m[2]}-${m[1]}`);
+        const [int, ...decimals] = e.target.value
+          .replace(/\./g, ',')
+          .replace(/[^\d,]/g, '')
+          .split(',');
+        const next = decimals.length ? `${int},${decimals.join('')}` : int;
+        setText(next);
+        onChange(decimalValue(next));
       }}
     />
   );
@@ -221,7 +287,7 @@ export default function ArrearsPage() {
   const [kind, setKind] = useState<'ATRASADOS' | 'VALOR_CAUSA'>(
     params.get('tipo') === 'valor-causa' ? 'VALOR_CAUSA' : 'ATRASADOS',
   );
-  const editor = useRgpsEditor<ArrearsInput>(kind, defaults);
+  const editor = useRgpsEditor<ArrearsInput>(kind, defaults, relevantInput);
   const confirm = useConfirm();
   const { input, patch } = editor;
   if (editor.id && editor.detail.isPending) return <PageLoading />;
@@ -240,22 +306,27 @@ export default function ArrearsPage() {
   const o = input.opcoesCalculo;
   const setO = (value: Partial<ArrearsInput['opcoesCalculo']>) =>
     patch({ opcoesCalculo: { ...o, ...value } });
+  // Critérios separados podem coincidir por um tempo; sem guardar a escolha, voltariam a seguir o principal.
+  const setSeparateAccessories = (separate: boolean) =>
+    editor.setOptions((current) => ({ ...current, acessoriosSeparados: separate || undefined }));
   const sameAccessories =
+    editor.options.acessoriosSeparados !== true &&
     JSON.stringify(o.consectariosPrincipal) === JSON.stringify(o.consectariosAcessorios);
   const setPrincipal = (value: Partial<Consectarios>) => {
     const principal = { ...o.consectariosPrincipal, ...value };
+    setSeparateAccessories(!sameAccessories);
     setO({
       consectariosPrincipal: principal,
       ...(sameAccessories ? { consectariosAcessorios: principal } : {}),
     });
   };
-  const applyCalc = async (r: Record<string, unknown> | null) => {
-    if (!r || typeof r !== 'object') return;
+  const applyCalc = async (r: Record<string, unknown> | null): Promise<ReadingOutcome> => {
+    if (!r || typeof r !== 'object') return 'empty';
     const source = (r.dados && typeof r.dados === 'object' ? r.dados : r) as Record<string, unknown>;
     const picked = Object.fromEntries(
       INPUT_KEYS.filter((k) => source[k] !== undefined).map((k) => [k, source[k]]),
     );
-    if (!Object.keys(picked).length) return;
+    if (!Object.keys(picked).length) return 'empty';
     if (
       !(await confirm({
         title: 'Abrir o arquivo da Fábrica?',
@@ -263,8 +334,10 @@ export default function ArrearsPage() {
         confirmLabel: 'Abrir',
       }))
     )
-      return;
+      return 'cancelled';
+    setSeparateAccessories(false);
     editor.setInput({ ...defaults(), ...(picked as Partial<ArrearsInput>) } as ArrearsInput);
+    return 'imported';
   };
 
   return (
@@ -301,7 +374,7 @@ export default function ArrearsPage() {
                 type="calc-atrasados"
                 label="Abrir arquivo .calc"
                 accept=".calc,.json"
-                onResult={(r) => void applyCalc(r)}
+                onResult={applyCalc}
                 disabled={!editor.integration.data?.active}
               />
             }
@@ -361,7 +434,7 @@ export default function ArrearsPage() {
                 <Field label="Atualizar até" required htmlFor="rgps-atualizacao">
                   <MonthInput
                     id="rgps-atualizacao"
-                    value={o.dataAtualizacao}
+                    value={o.dataAtualizacao ?? ''}
                     onChange={(v) => setO({ dataAtualizacao: v })}
                   />
                 </Field>
@@ -389,21 +462,25 @@ export default function ArrearsPage() {
               <Checkbox
                 label="Acessórios com os mesmos critérios do principal"
                 checked={sameAccessories}
-                onCheckedChange={(c) =>
+                onCheckedChange={(c) => {
+                  setSeparateAccessories(c !== true);
                   setO({
                     consectariosAcessorios:
                       c === true
                         ? o.consectariosPrincipal
                         : { ...o.consectariosAcessorios, encadeamentoJuros: 'SEM_JUROS' },
-                  })
-                }
+                  });
+                }}
               />
               {!sameAccessories && (
                 <ConsectariosFields
                   prefix="acessorios"
                   title="Acessórios (honorários, multa e outros débitos)"
                   value={o.consectariosAcessorios}
-                  onChange={(v) => setO({ consectariosAcessorios: { ...o.consectariosAcessorios, ...v } })}
+                  onChange={(v) => {
+                    setSeparateAccessories(true);
+                    setO({ consectariosAcessorios: { ...o.consectariosAcessorios, ...v } });
+                  }}
                 />
               )}
               <FormRow cols={3}>
@@ -456,9 +533,16 @@ export default function ArrearsPage() {
             input.acrescimos.length > 0 ||
             input.periodosBeneficioVantajoso.length > 0) && (
             <Banner tone="info">
-              O arquivo da Fábrica trouxe {input.descontos.length} desconto(s), {input.acrescimos.length}{' '}
-              acréscimo(s) e {input.periodosBeneficioVantajoso.length} período(s) de benefício mais vantajoso.
-              Eles seguem no cálculo; para revisá-los, reabra-o na Fábrica.
+              O arquivo da Fábrica trouxe{' '}
+              {new Intl.ListFormat('pt-BR').format(
+                [
+                  input.descontos.length > 0 && plural(input.descontos.length, 'desconto', 'descontos'),
+                  input.acrescimos.length > 0 && plural(input.acrescimos.length, 'acréscimo', 'acréscimos'),
+                  input.periodosBeneficioVantajoso.length > 0 &&
+                    `${plural(input.periodosBeneficioVantajoso.length, 'período', 'períodos')} de benefício mais vantajoso`,
+                ].filter((item) => item !== false),
+              )}
+              . Esses dados seguem no cálculo; para revisá-los, reabra o arquivo na Fábrica.
             </Banner>
           )}
         </fieldset>
@@ -556,6 +640,18 @@ function BenefitsEditor({
     set(i, { dadosRmi: { ...items[i].dadosRmi, ...value } });
   const setReaj = (i: number, value: Beneficio['dadosReajuste']) =>
     set(i, { dadosReajuste: { ...items[i].dadosReajuste, ...value } });
+  /** Os reajustes que só existem em DIB antiga caem com a data; o texto ainda incompleto não conta. */
+  const setDib = (i: number, dib: string) => {
+    const since = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(dib) && dib >= day;
+    set(i, {
+      dib,
+      dadosReajuste: {
+        ...items[i].dadosReajuste,
+        ...(since('1992-07-01') ? { aplicarOs121: null } : {}),
+        ...(since('1991-09-01') ? { aplicarReajuste147EmSet91: null } : {}),
+      },
+    });
+  };
   return (
     <Card title={title} meta={paid ? 'Administrativos ou por tutela, recebidos no período.' : undefined}>
       <div className="space-y-4">
@@ -597,7 +693,7 @@ function BenefitsEditor({
                   <DateInput
                     aria-label={`DIB do benefício ${i + 1}`}
                     value={b.dib || null}
-                    onChange={(v) => set(i, { dib: v ?? '' })}
+                    onChange={(v) => setDib(i, v ?? '')}
                   />
                 </Field>
                 <Field label="DCB">
@@ -620,18 +716,20 @@ function BenefitsEditor({
                   <Select
                     aria-label={`Base de reajuste do benefício ${i + 1}`}
                     value={b.dadosRmi.baseReajuste}
-                    onChange={(e) => setRmi(i, { baseReajuste: e.target.value })}
+                    onChange={(e) =>
+                      setRmi(i, {
+                        baseReajuste: e.target.value,
+                        ...(e.target.value === 'SB_ORIGINARIO' ? {} : { sb: null, coeficiente: null }),
+                      })
+                    }
                     options={BASE_REAJUSTE_OPTIONS}
                   />
                 </Field>
                 <Field label="Índice de reposição do teto" hint="IRT, quando a RMI foi limitada ao teto.">
-                  <TextInput
+                  <DecimalInput
                     aria-label={`IRT do benefício ${i + 1}`}
-                    inputMode="decimal"
-                    value={b.dadosRmi.irt == null ? '' : String(b.dadosRmi.irt)}
-                    onChange={(e) =>
-                      setRmi(i, { irt: e.target.value ? Number(e.target.value.replace(',', '.')) : null })
-                    }
+                    value={b.dadosRmi.irt}
+                    onChange={(irt) => setRmi(i, { irt })}
                   />
                 </Field>
                 <Field label="Computar a partir de" hint="Início dos efeitos financeiros.">
@@ -752,6 +850,8 @@ function BenefitsEditor({
   );
 }
 
+const isProportional = (base: string) => base === 'VALOR_DA_CONDENACAO' || base === 'VALOR_DA_CAUSA';
+
 function FeesCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
   const { input, patch } = editor;
   const h = input.honorarios;
@@ -759,7 +859,22 @@ function FeesCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
   const setH = (value: Partial<ArrearsInput['honorarios']>) => patch({ honorarios: { ...h, ...value } });
   const setM = (value: Partial<ArrearsInput['multa']>) => patch({ multa: { ...m, ...value } });
   const contract = input.honorariosContratuais ?? { destacar: false };
-  const proportional = h.baseIncidencia === 'VALOR_DA_CONDENACAO' || h.baseIncidencia === 'VALOR_DA_CAUSA';
+  const proportional = isProportional(h.baseIncidencia);
+  /** A base nova só leva os campos que ela mostra: os do critério abandonado iriam ao cálculo escondidos. */
+  const setHBase = (baseIncidencia: string) =>
+    patch({
+      honorarios:
+        proportional && isProportional(baseIncidencia)
+          ? { ...h, baseIncidencia }
+          : { ...defaults().honorarios, baseIncidencia },
+    });
+  const setMBase = (baseIncidencia: string) =>
+    patch({
+      multa:
+        isProportional(m.baseIncidencia) && isProportional(baseIncidencia)
+          ? { ...m, baseIncidencia }
+          : { baseIncidencia },
+    });
   return (
     <Card title="Honorários e multa">
       <FormStack>
@@ -768,7 +883,7 @@ function FeesCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
             <Select
               id="rgps-hon-base"
               value={h.baseIncidencia}
-              onChange={(e) => setH({ baseIncidencia: e.target.value })}
+              onChange={(e) => setHBase(e.target.value)}
               options={BASE_HONORARIOS_OPTIONS}
             />
           </Field>
@@ -832,15 +947,10 @@ function FeesCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
               />
             </Field>
             <Field label="Limite em salários mínimos" htmlFor="rgps-hon-sm">
-              <TextInput
+              <DecimalInput
                 id="rgps-hon-sm"
-                inputMode="numeric"
-                value={h.limiteEmSalariosMinimos == null ? '' : String(h.limiteEmSalariosMinimos)}
-                onChange={(e) =>
-                  setH({
-                    limiteEmSalariosMinimos: e.target.value ? Number(e.target.value.replace(',', '.')) : null,
-                  })
-                }
+                value={h.limiteEmSalariosMinimos}
+                onChange={(limiteEmSalariosMinimos) => setH({ limiteEmSalariosMinimos })}
               />
             </Field>
             <div className="flex flex-wrap items-end gap-x-6 gap-y-3 md:col-span-2">
@@ -862,7 +972,11 @@ function FeesCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
             <Checkbox
               label="Destacar os honorários contratuais do resultado"
               checked={contract.destacar}
-              onCheckedChange={(c) => patch({ honorariosContratuais: { ...contract, destacar: c === true } })}
+              onCheckedChange={(c) =>
+                patch({
+                  honorariosContratuais: c === true ? { ...contract, destacar: true } : { destacar: false },
+                })
+              }
             />
           </div>
           {contract.destacar && (
@@ -880,11 +994,11 @@ function FeesCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
             <Select
               id="rgps-multa-base"
               value={m.baseIncidencia}
-              onChange={(e) => setM({ baseIncidencia: e.target.value })}
+              onChange={(e) => setMBase(e.target.value)}
               options={BASE_HONORARIOS_OPTIONS}
             />
           </Field>
-          {(m.baseIncidencia === 'VALOR_DA_CONDENACAO' || m.baseIncidencia === 'VALOR_DA_CAUSA') && (
+          {isProportional(m.baseIncidencia) && (
             <Field label="Percentual da multa" htmlFor="rgps-multa-pct">
               <PercentInput
                 id="rgps-multa-pct"
@@ -893,7 +1007,7 @@ function FeesCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
               />
             </Field>
           )}
-          {(m.baseIncidencia === 'VALOR_DA_CONDENACAO' || m.baseIncidencia === 'VALOR_DA_CAUSA') && (
+          {isProportional(m.baseIncidencia) && (
             <Field label="Limite da multa (R$)" htmlFor="rgps-multa-limite">
               <MoneyInput
                 id="rgps-multa-limite"
@@ -1113,10 +1227,10 @@ function ArrearsResult({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
         )}
         {r.atrasados?.dadosRra && (
           <p className="m-0 text-sm text-muted-foreground">
-            Rendimentos recebidos acumuladamente: {r.atrasados.dadosRra.mesesAnteriores ?? 0} meses de
-            exercícios anteriores ({brl(r.atrasados.dadosRra.totalAnteriores)}) e{' '}
-            {r.atrasados.dadosRra.mesesCorrente ?? 0} do exercício corrente (
-            {brl(r.atrasados.dadosRra.totalCorrente)}).
+            Rendimentos recebidos acumuladamente:{' '}
+            {plural(r.atrasados.dadosRra.mesesAnteriores ?? 0, 'mês', 'meses')} de exercícios anteriores (
+            {brl(r.atrasados.dadosRra.totalAnteriores)}) e {r.atrasados.dadosRra.mesesCorrente ?? 0} do
+            exercício corrente ({brl(r.atrasados.dadosRra.totalCorrente)}).
           </p>
         )}
         {r.dadosAlcada ? (
@@ -1131,7 +1245,9 @@ function ArrearsResult({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
           <p className="m-0 text-sm text-muted-foreground">{r.motivoAlcadaNaoApurada}</p>
         ) : null}
         {table.length > 0 && (
-          <Disclosure title={`Tabela de atualização (${table.length} competências)`}>
+          <Disclosure
+            title={`Tabela de atualização (${plural(table.length, 'competência', 'competências')})`}
+          >
             <TableSurface caption="Tabela de atualização dos atrasados" compact>
               <TableHeader>
                 <TableRow>

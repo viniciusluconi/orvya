@@ -213,14 +213,23 @@ class ReconcileService
             $add(['type' => 'MISSING_REMOTE', 'tenantId' => $inv->tenantId, 'asaasPaymentId' => $inv->asaasPaymentId, 'localRef' => $inv->id, 'local' => $snap($inv), 'remote' => $r ? $rsnap($r) : null, 'fix' => fn () => $this->synthetic('PLATFORM', 'PAYMENT_DELETED', $ghost)]);
         }
         // Assinaturas: local ACTIVE × remota INACTIVE/inexistente (manual).
-        $subs = Subscription::admin()->whereNotNull('asaasSubscriptionId')->whereIn('status', ['ACTIVE', 'PAST_DUE', 'PENDING_PAYMENT'])->whereNull('cancelAt')->get();
+        $subs = Subscription::admin()->whereNotNull('asaasSubscriptionId')->whereIn('status', ['ACTIVE', 'PAST_DUE', 'PENDING_PAYMENT'])->whereNull('cancelAt')->with('plan.prices')->get();
         foreach ($subs as $s) {
             $totals['checked']++;
             $r = B::arr($gw->getSubscription($s->asaasSubscriptionId));
+            if ($r && empty($r['deleted']) && ($r['status'] ?? null) === 'INACTIVE' && self::nothingToCharge($s)) {
+                continue;
+            }
             if (! $r || ! empty($r['deleted']) || ($r['status'] ?? null) !== 'ACTIVE') {
                 $add(['type' => 'SUBSCRIPTION_MISMATCH', 'tenantId' => $s->tenantId, 'localRef' => $s->id, 'local' => ['status' => $s->status, 'asaasSubscriptionId' => $s->asaasSubscriptionId], 'remote' => $r ? ['status' => $r['status'] ?? null, 'deleted' => ! empty($r['deleted'])] : null]);
             }
         }
+    }
+
+    /** Sem valor a cobrar, agora ou a partir da mudança agendada, a recorrência fica parada de propósito e volta com o plano pago. */
+    private static function nothingToCharge(Subscription $s): bool
+    {
+        return B::subscriptionValue($s, $s->plan) == 0 || ($s->pendingChangeAt && $s->pendingPrice !== null && B::cents($s->pendingPrice) === 0);
     }
 
     /** A2: corrige apenas status das cobranças dos escritórios (doc 06 §A.7 item 6). @param array<string, int> $totals */
