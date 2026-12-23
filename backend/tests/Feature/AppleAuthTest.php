@@ -267,7 +267,8 @@ class AppleAuthTest extends TestCase
         $this->assertSame('TRIAL', $me->json('tenant.status'));
         $created = User::admin()->where('email', $email)->firstOrFail();
         $this->assertSame([$sub, '45999991234'], [$created->appleSub, $created->phone]);
-        $this->assertSame('ios-app', TenantAttribution::admin()->where('tenantId', $created->lastTenantId)->value('utmSource'));
+        $origin = TenantAttribution::admin()->where('tenantId', $created->lastTenantId)->first(['utmSource', 'channel']);
+        $this->assertSame(['ios-app', 'APPLE'], [$origin->utmSource, $origin->channel]);
         // A sessão do cadastro pelo app é a longa ("Lembrar de mim"), como no login pelo app.
         $this->assertSame([true], Session::admin()->where('userId', $created->id)->pluck('remember')->map(fn ($v) => (bool) $v)->all());
 

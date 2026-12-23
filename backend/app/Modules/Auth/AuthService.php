@@ -1225,7 +1225,11 @@ class AuthService
      */
     private function recordOrigin(string $tenantId, string $userId, array $input, bool $trial): void
     {
-        $channel = ($input['channel'] ?? null) === 'GOOGLE' || ! empty($input['user']['googleSub']) ? 'GOOGLE' : 'EMAIL';
+        $channel = match (true) {
+            ($input['channel'] ?? null) === 'GOOGLE' || ! empty($input['user']['googleSub']) => 'GOOGLE',
+            ! empty($input['user']['appleSub']) => 'APPLE',
+            default => 'EMAIL',
+        };
         app(AttributionService::class)->recordSignup($tenantId, $userId, is_array($input['origin'] ?? null) ? $input['origin'] : [], $channel, $trial);
     }
 }
