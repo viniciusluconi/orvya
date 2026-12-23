@@ -376,6 +376,11 @@ describe('"Gerar parcelas mensais"', () => {
       '2026-02-20',
       ['20/02/2026', '20/02/2026', '10/03/2026'],
     ],
+    [
+      'citação antes das parcelas vincendas vale só para a primeira',
+      '2025-06-15',
+      ['15/06/2025', '10/02/2026', '10/03/2026'],
+    ],
     ['em branco continua em branco', null, ['', '', '']],
   ])('"Juros a partir de": %s', async (_, interestFrom, expected) => {
     save(input({ items: [item({ interestFrom })] }));

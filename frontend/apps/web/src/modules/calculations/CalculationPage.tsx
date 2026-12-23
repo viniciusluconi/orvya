@@ -722,10 +722,9 @@ function InstallmentsCard({ input, change }: SectionProps) {
     change({
       items: Array.from({ length: count }, (_, i) => {
         const date = plusMonthsClamped(start, i);
-        // Os juros não começam antes do vencimento de cada parcela: a data que acompanha a primeira avança com ela; a
-        // posterior, igual para todas (citação), vale enquanto for posterior ao vencimento.
-        const interestFrom =
-          !from || i === 0 ? from : from <= start ? plusMonthsClamped(from, i) : from > date ? from : date;
+        // Os juros das parcelas geradas não começam antes do vencimento de cada uma: a data digitada (citação, por
+        // exemplo) só vale nelas enquanto for posterior a ele.
+        const interestFrom = !from || i === 0 || from > date ? from : date;
         return { ...first, seq: i + 1, date, interestFrom: interestFrom ?? null };
       }),
     });
