@@ -166,10 +166,13 @@ it('cria a conta em etapas e segue para a configuração inicial com a OAB do si
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
   fireEvent.click(await screen.findByRole('button', { name: 'De 51 a 150 processos' }));
   fireEvent.change(await screen.findByLabelText(/Crie uma senha/), { target: { value: 'Senha@2026' } });
+  expect(screen.getByText('Etapa 3 de 4')).toBeTruthy();
+  expect(screen.queryByText(/Última etapa/)).toBeNull();
   const submit = screen.getByRole('button', { name: 'Começar meu teste grátis' });
   fireEvent.click(submit);
   fireEvent.click(submit);
   await screen.findByRole('heading', { name: 'Confirme o seu e-mail' });
+  expect(screen.getByText('Etapa 4 de 4')).toBeTruthy();
   expect(vi.mocked(api.post).mock.calls.filter(([url]) => url === '/auth/signup')).toEqual([
     [
       '/auth/signup',
