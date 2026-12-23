@@ -122,3 +122,59 @@ it('o recurso nomeia os campos pelo rótulo visível, explica o vínculo no text
   expect(note.textContent).toContain('A consulta não consome vagas.');
   expect(note.querySelectorAll('[data-symbol]')).toHaveLength(1);
 });
+
+const STATUS = { available: true, ready: true, canUse: true, features: { editor: true }, reason: null };
+
+/** Abre o andamento com o Assistente ligado; o processo `m1` corre ou não em segredo de justiça. */
+function withAssistant(judicialSecrecy: boolean, matterId: string | undefined = 'm1') {
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/captain/status') return STATUS as never;
+    if (path === '/matters/m1') return { id: 'm1', judicialSecrecy } as never;
+    return [] as never;
+  });
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ text: 'Texto simples' } as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <MovementModal
+          matterId={matterId}
+          movement={matterId ? movement(false) : undefined}
+          onClose={vi.fn()}
+        />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
+  return post;
+}
+
+it('o andamento de processo em segredo de justiça não oferece o Assistente', async () => {
+  withAssistant(true);
+  expect(await screen.findByText('Segredo de justiça: o Assistente fica desligado')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Assistente' })).toBeNull();
+});
+
+it('o andamento de processo comum diz ao Assistente de que processo é o texto', async () => {
+  const post = withAssistant(false);
+  const button = await screen.findByRole('button', { name: 'Assistente' });
+  await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
+  fireEvent.keyDown(button, { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Mais curto' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/captain/tasks/rewrite', {
+      operation: 'shorter',
+      text: 'Sentença publicada',
+      matterId: 'm1',
+    }),
+  );
+});
+
+it('sem o processo escolhido, o Assistente espera a escolha', async () => {
+  withAssistant(false, '');
+  const button = await screen.findByRole('button', { name: 'Assistente' });
+  // Desabilitado com o motivo na dica: não abre o menu das operações.
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(button);
+  expect(screen.queryByRole('menuitem')).toBeNull();
+});

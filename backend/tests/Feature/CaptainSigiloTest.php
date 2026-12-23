@@ -443,4 +443,20 @@ class CaptainSigiloTest extends TestCase
         }
         $this->assertSame(0, Comment::admin()->where('matterId', $withPublication->id)->count());
     }
+
+    public function test_editor_de_texto_recusa_o_andamento_de_processo_em_segredo(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $secret = self::matter($t, 'Guarda reservada', ['judicialSecrecy' => true]);
+        $open = self::matter($t, 'Cobrança comum');
+        $body = ['operation' => 'simple', 'text' => 'Relato da guarda da menor em segredo.'];
+
+        $t['client']->post('/captain/tasks/rewrite', $body + ['matterId' => $secret->id])->assertStatus(422)->assertJsonPath('error.code', 'CAPTAIN_SECRECY');
+        $this->assertCount(0, $this->llm->calls, 'O texto do andamento não pode ir ao modelo.');
+
+        // De processo comum e sem o processo (versões anteriores do app), segue como antes.
+        $this->llm->script = [['text' => 'Pronto.'], ['text' => 'Pronto.']];
+        $t['client']->post('/captain/tasks/rewrite', $body + ['matterId' => $open->id])->assertOk()->assertJsonPath('text', 'Pronto.');
+        $t['client']->post('/captain/tasks/rewrite', $body)->assertOk()->assertJsonPath('text', 'Pronto.');
+    }
 }

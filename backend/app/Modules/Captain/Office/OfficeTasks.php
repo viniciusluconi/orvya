@@ -100,8 +100,9 @@ class OfficeTasks
     public function __construct(private OfficeAccountService $account, private MattersService $matters, private LegalBaseService $legal) {}
 
     /** @return array{text: string} */
-    public function rewrite(string $operation, string $text): array
+    public function rewrite(string $operation, string $text, ?string $matterId = null): array
     {
+        OfficeContext::guard($matterId);
         if (! in_array($operation, self::OPERATIONS, true)) {
             throw Errors::field('operation', 'Operação inválida.');
         }
