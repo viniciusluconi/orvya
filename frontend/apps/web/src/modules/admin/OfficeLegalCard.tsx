@@ -15,7 +15,7 @@ import {
   TextInput,
   useToast,
 } from '@orvya/ui';
-import { formatCpfCnpj, onlyDigits } from '@orvya/shared';
+import { cleanCpfCnpj, formatCpfCnpj } from '@orvya/shared';
 import { SectionAction } from '@/components/SectionAction';
 import { api, errorMessage } from '@/lib/api';
 import { useEditorGuard } from '@/lib/useEditorGuard';
@@ -149,8 +149,8 @@ function OfficeLegalModal({ office, onClose }: { office: OfficeLegal; onClose: (
         legalProfile: {
           ...p,
           signers: p.signers.filter((s) => s.name.trim()),
-          defaultProxy: { ...p.defaultProxy, cpf: onlyDigits(p.defaultProxy.cpf) },
-          payoutAccount: { ...p.payoutAccount, document: onlyDigits(p.payoutAccount.document) },
+          defaultProxy: { ...p.defaultProxy, cpf: cleanCpfCnpj(p.defaultProxy.cpf) },
+          payoutAccount: { ...p.payoutAccount, document: cleanCpfCnpj(p.payoutAccount.document) },
         },
       }),
     onMutate: () => toast.loading('Salvando…'),

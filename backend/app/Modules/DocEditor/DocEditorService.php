@@ -5,15 +5,19 @@ namespace App\Modules\DocEditor;
 use App\Core\Context\Ctx;
 use App\Core\Context\MemberCtx;
 use App\Core\Context\RequestCtx;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Services\FeatureAccess;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Permissions;
+use App\Models\Activity;
 use App\Models\Membership;
 use App\Models\TeamMember;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Activities\ActivityAttachmentsService;
+use App\Modules\Activities\ActivityUtils;
+use App\Modules\Alerts\AlertsService;
 use App\Modules\Billing\BillingService;
 use App\Modules\Documents\DocumentsService;
 use App\Modules\Documents\Files;
@@ -51,6 +55,7 @@ class DocEditorService
         private EntriesService $entries,
         private BillingService $billing,
         private StorageService $storage,
+        private AlertsService $alerts,
     ) {}
 
     public static function enabled(): bool
@@ -88,7 +93,12 @@ class DocEditorService
         // Quem abre o mesmo arquivo durante uma sessão entra nela (edição em conjunto); depois que a sessão fecha, o
         // arquivo novo tem chave nova e a próxima abertura começa outra.
         $key = Cache::get(self::aliasKey($tenantId, $file['key'])) ?: substr(hash('sha256', $tenantId.'|'.$file['key']), 0, 32);
-        $token = self::sign(['t' => $tenantId, 'u' => $userId, 'g' => $target, 'k' => $file['key'], 'x' => time() + self::TTL]);
+        // A sessão que passou a gravar em outro documento (este estava excluído ou trocado) não serve mais para este: ao
+        // voltar da lixeira ele tem o mesmo arquivo, e a edição iria para o outro. Começa uma sessão própria.
+        while (is_string($copy = Cache::get(self::copyKey($tenantId, $key))) && $copy !== $target['id']) {
+            $key = substr(hash('sha256', "$key|{$file['key']}"), 0, 32);
+        }
+        $token = self::sign(['t' => $tenantId, 'u' => $userId, 'g' => $target, 'k' => $file['key'], 'n' => mb_substr($file['name'], 0, 120), 'x' => time() + self::TTL]);
         $app = rtrim((string) config('orvya.doc_editor.app_url'), '/');
         $config = [
             'type' => 'desktop',
@@ -133,9 +143,12 @@ class DocEditorService
     }
 
     /**
-     * "Concluir edição": pede ao ONLYOFFICE que salve agora (forcesave) e espera o callback gravar o arquivo.
+     * "Concluir edição": pede ao ONLYOFFICE que salve agora (forcesave) e espera o callback gravar o arquivo. `failed`
+     * separa o que não gravou (a edição só existe no editor aberto) do que ainda está sendo salvo.
      *
-     * @return array{saved: bool}
+     * `documentId` diz em que documento a edição ficou, quando não pôde entrar no original.
+     *
+     * @return array{saved: bool, failed?: bool, message?: string, documentId?: string}
      */
     public function finish(string $key): array
     {
@@ -159,21 +172,66 @@ class DocEditorService
         }
         // 4: nada mudou desde o último salvamento; 1: a sessão já fechou (o ONLYOFFICE salva sozinho ao fechar).
         if ($error === 4 || $error === 1) {
-            return ['saved' => true];
+            return $this->retryFailed($tenantId, $key);
         }
         if ($error !== 0) {
-            return ['saved' => false];
+            return self::notSaved('O editor não respondeu ao pedido de salvar.');
         }
         $deadline = $since + self::FINISH_WAIT;
         while (microtime(true) < $deadline) {
             $saved = Cache::get(self::savedKey($tenantId, $key));
             if (is_numeric($saved) && (float) $saved >= $since) {
-                return ['saved' => true];
+                return self::savedResult($tenantId, $key);
+            }
+            $failed = Cache::get(self::failedKey($tenantId, $key));
+            if (is_array($failed) && (float) $failed['at'] >= $since) {
+                return self::notSaved($failed['message']);
             }
             usleep(400_000);
         }
 
         return ['saved' => false];
+    }
+
+    /** Sem alteração nova: vale o último salvamento. Se ele falhou, tenta gravar de novo o mesmo arquivo do editor. */
+    private function retryFailed(string $tenantId, string $key): array
+    {
+        $failed = Cache::get(self::failedKey($tenantId, $key));
+        if (! is_array($failed)) {
+            return self::savedResult($tenantId, $key);
+        }
+        if ($failed['url'] === '') {
+            return self::notSaved($failed['message']);
+        }
+        try {
+            $this->store($failed['session'], $key, $failed['url']);
+        } catch (Throwable $e) {
+            Log::error('DocEditor: nova tentativa de gravar a edição falhou.', ['target' => $failed['session']['g'], 'error' => $e->getMessage()]);
+
+            return self::notSaved(self::reason($e));
+        }
+
+        return self::savedResult($tenantId, $key);
+    }
+
+    /** @return array{saved: true, documentId?: string} */
+    private static function savedResult(string $tenantId, string $key): array
+    {
+        $copy = Cache::get(self::copyKey($tenantId, $key));
+
+        return ['saved' => true] + (is_string($copy) ? ['documentId' => $copy] : []);
+    }
+
+    /** @return array{saved: false, failed: true, message: string} */
+    private static function notSaved(string $message): array
+    {
+        return ['saved' => false, 'failed' => true, 'message' => $message];
+    }
+
+    /** Motivo para quem editou: a regra que recusou, ou um texto geral quando a falha é do sistema. */
+    private static function reason(Throwable $e): string
+    {
+        return $e instanceof AppError ? $e->getMessage() : 'Não foi possível gravar o arquivo agora.';
     }
 
     /** O ONLYOFFICE baixa o arquivo: token desta classe + JWT do ONLYOFFICE no cabeçalho. */
@@ -198,8 +256,9 @@ class DocEditorService
 
     /**
      * Retorno do ONLYOFFICE. Status 2 (todos fecharam, com alteração) e 6 (forcesave): baixa o resultado do cache do
-     * ONLYOFFICE e substitui o arquivo original. Responde sempre `{"error":0}`: um erro aqui faria o ONLYOFFICE tentar
-     * de novo sem parar; a falha fica no log.
+     * ONLYOFFICE e substitui o arquivo original. Se a gravação falha, responde `{"error":1}`: o ONLYOFFICE avisa quem
+     * está no editor e, com todos fora, guarda o arquivo para a próxima abertura com a mesma chave. Status 3 e 7: ele
+     * mesmo não conseguiu gerar o arquivo. Nos dois casos quem editou é avisado quando a sessão já fechou.
      *
      * @param  array<string, mixed>  $body
      */
@@ -218,6 +277,12 @@ class DocEditorService
         }
         $status = (int) ($data['status'] ?? 0);
         $key = (string) ($data['key'] ?? '');
+        if ($status === 3 || $status === 7) {
+            Log::error('DocEditor: o ONLYOFFICE não conseguiu salvar o arquivo.', ['target' => $session['g'], 'status' => $status]);
+            $this->markFailed($session, $key, '', 'O editor não conseguiu salvar o arquivo.', $status === 3);
+
+            return ['error' => 0];
+        }
         if (! in_array($status, [2, 6], true)) {
             // 4: fecharam sem alterar. A sessão acabou: a próxima abertura usa a chave do arquivo atual.
             if ($status === 4) {
@@ -226,22 +291,74 @@ class DocEditorService
 
             return ['error' => 0];
         }
+        $url = (string) ($data['url'] ?? '');
         try {
-            $bytes = $this->fetchResult((string) ($data['url'] ?? ''));
-            $hashKey = self::hashKey($session['t'], $key);
-            if (Cache::get($hashKey) !== hash('sha256', $bytes)) {
-                $this->asMember($session, fn () => $this->save($session, $key, $bytes));
-                Cache::put($hashKey, hash('sha256', $bytes), self::TTL);
-            }
-            Cache::put(self::savedKey($session['t'], $key), microtime(true), self::TTL);
+            $this->store($session, $key, $url);
             if ($status === 2) {
                 $this->closeSession($session, $key);
             }
         } catch (Throwable $e) {
             Log::error('DocEditor: não foi possível gravar a edição.', ['target' => $session['g'], 'status' => $status, 'error' => $e->getMessage()]);
+            $this->markFailed($session, $key, $url, self::reason($e), $status === 2);
+
+            return ['error' => 1];
         }
 
         return ['error' => 0];
+    }
+
+    /** Baixa o resultado do editor e grava, um salvamento por vez em cada sessão (o do fechamento pode alcançar o anterior). */
+    private function store(array $session, string $key, string $url): void
+    {
+        $bytes = $this->fetchResult($url);
+        $hash = hash('sha256', $bytes);
+        Cache::lock("docEditor:save:{$session['t']}:$key", 120)->block(30, function () use ($session, $key, $bytes, $hash) {
+            $hashKey = self::hashKey($session['t'], $key);
+            if (Cache::get($hashKey) !== $hash) {
+                $this->asMember($session, fn () => $this->save($session, $key, $bytes));
+                Cache::put($hashKey, $hash, self::TTL);
+            }
+        });
+        Cache::forget(self::failedKey($session['t'], $key));
+        Cache::put(self::savedKey($session['t'], $key), microtime(true), self::TTL);
+    }
+
+    /**
+     * Guarda a falha para o "Concluir edição" (que tenta de novo) e, se ninguém está mais no editor, avisa quem editou.
+     * Uma falha no próprio aviso não muda a resposta ao editor.
+     */
+    private function markFailed(array $session, string $key, string $url, string $message, bool $closed): void
+    {
+        Cache::put(self::failedKey($session['t'], $key), ['at' => microtime(true), 'url' => $url, 'session' => $session, 'message' => $message], self::TTL);
+        if (! $closed) {
+            return;
+        }
+        $target = $session['g'];
+        [$link, $scope] = match ($target['type']) {
+            'document' => ["/app/documents/{$target['id']}/edit", ['documentId' => $target['id']]],
+            'activityAttachment' => [ActivityUtils::activityLink($target['id'], (string) Activity::admin()->where('tenantId', $session['t'])->whereKey($target['id'])->value('type')), ['activityId' => $target['id']]],
+            'entryAttachment' => ['/app/financial', []],
+            default => [null, []],
+        };
+        $this->alert($session, [
+            'title' => "A edição de “{$this->fileLabel($session)}” não foi gravada",
+            'body' => "$message Abra o arquivo no editor para conferir o texto e concluir a edição de novo.",
+            'link' => $link,
+        ] + $scope);
+    }
+
+    private function fileLabel(array $session): string
+    {
+        return (string) ($session['n'] ?? 'arquivo do Word');
+    }
+
+    private function alert(array $session, array $input): void
+    {
+        try {
+            $this->alerts->notify($session['u'], ['tenantId' => $session['t'], 'category' => 'OTHER', 'important' => true] + $input);
+        } catch (Throwable $e) {
+            Log::error('DocEditor: aviso de edição não enviado.', ['target' => $session['g'], 'error' => $e->getMessage()]);
+        }
     }
 
     /** Grava a edição por cima do original, já no contexto de quem abriu. */
@@ -249,23 +366,40 @@ class DocEditorService
     {
         self::assertWritableTenant($session['t']);
         $target = $session['g'];
-        $file = $this->file($target);
-        if (! $file['canEdit']) {
-            throw Errors::forbidden();
-        }
         switch ($target['type']) {
             case 'document':
-                $this->documents->replaceFromEditor($target['id'], $bytes);
-                $newKey = $this->file($target)['key'];
+                $copyKey = self::copyKey($session['t'], $key);
+                $current = (string) (Cache::get($copyKey) ?: $target['id']);
+                $saved = $this->documents->replaceFromEditor($current, $this->currentKey($session, $key), $bytes);
+                if ($saved !== $target['id']) {
+                    // A cada salvamento, para o desvio durar tanto quanto a sessão.
+                    Cache::put($copyKey, $saved, self::TTL);
+                }
+                if ($saved !== $current) {
+                    // O original mudou no meio: a sessão passa a gravar no documento à parte.
+                    $this->alert($session, [
+                        'title' => "Sua edição de “{$this->fileLabel($session)}” ficou em outro documento",
+                        'body' => 'O arquivo original foi substituído ou excluído por outra pessoa enquanto você editava. Nada foi sobrescrito: confira os dois e fique com o certo.',
+                        'link' => "/app/documents/$saved/edit",
+                        'documentId' => $saved,
+                    ]);
+                }
+                $newKey = $this->documents->editorFile($saved)['key'];
                 break;
             case 'activityAttachment':
+                if (! $this->file($target)['canEdit']) {
+                    throw Errors::forbidden();
+                }
                 $this->activityAttachments->replaceFromEditor($target['id'], (string) $target['attachmentId'], $bytes);
                 $newKey = $this->file($target)['key'];
                 break;
             case 'entryAttachment':
+                // Pela chave, e não pela posição: outro anexo pode ter saído da lista no meio da edição.
+                self::assertAccess($target);
                 $newKey = $this->entries->replaceAttachmentFromEditor($target['id'], $this->currentKey($session, $key), $bytes);
                 break;
             default:
+                self::assertAccess($target);
                 $newKey = $this->billing->replaceAttachmentFromEditor($target['id'], $this->currentKey($session, $key), $bytes);
         }
         // A sessão continua com a mesma chave do ONLYOFFICE: quem abrir o arquivo novo entra nela.
@@ -273,7 +407,7 @@ class DocEditorService
         Cache::put(self::currentFileKey($session['t'], $key), $newKey, self::TTL);
     }
 
-    /** Chave atual do anexo de lançamento ou despesa: a do último salvamento desta sessão ou a da abertura. */
+    /** Chave atual do arquivo na sessão: a do último salvamento desta sessão ou a da abertura. */
     private function currentKey(array $session, string $key): string
     {
         return (string) (Cache::get(self::currentFileKey($session['t'], $key)) ?: $session['k']);
@@ -307,7 +441,7 @@ class DocEditorService
             throw new \RuntimeException('O arquivo salvo não é um .docx.');
         }
         if (strlen($bytes) > 25 * 1024 * 1024) {
-            throw new \RuntimeException('O arquivo salvo passa de 25 MB.');
+            throw Errors::rule('FILE_TOO_LARGE', 'O arquivo editado passa do limite de 25 MB.');
         }
 
         return $bytes;
@@ -321,23 +455,27 @@ class DocEditorService
      */
     private function file(array $target): array
     {
-        $member = Ctx::member();
+        self::assertAccess($target);
 
         return match ($target['type']) {
             'document' => $this->documents->editorFile($target['id']),
             'activityAttachment' => $this->activityAttachments->editorFile($target['id'], (string) $target['attachmentId']),
-            'entryAttachment' => Permissions::can($member, 'financial.access')
-                ? $this->entries->editorFile($target['id'], (int) $target['index'])
-                : throw Errors::forbidden(),
-            'expenseAttachment' => Permissions::can($member, 'honoraries.access')
-                ? (function () use ($target) {
-                    FeatureAccess::require('billing', Ctx::tenantId());
-
-                    return $this->billing->editorFile($target['id'], (int) $target['index']);
-                })()
-                : throw Errors::forbidden(),
+            'entryAttachment' => $this->entries->editorFile($target['id'], (int) $target['index']),
+            'expenseAttachment' => $this->billing->editorFile($target['id'], (int) $target['index']),
             default => throw Errors::notFound(),
         };
+    }
+
+    /** Permissão do módulo do anexo (financeiro ou honorários); documento e atividade conferem a deles no serviço. */
+    private static function assertAccess(array $target): void
+    {
+        $permission = ['entryAttachment' => 'financial.access', 'expenseAttachment' => 'honoraries.access'][$target['type']] ?? null;
+        if ($permission !== null && ! Permissions::can(Ctx::member(), $permission)) {
+            throw Errors::forbidden();
+        }
+        if ($target['type'] === 'expenseAttachment') {
+            FeatureAccess::require('billing', Ctx::tenantId());
+        }
     }
 
     /**
@@ -409,7 +547,7 @@ class DocEditorService
         return $body.'.'.DocEditorJwt::b64(hash_hmac('sha256', 'doc-editor|'.$body, self::tokenSecret(), true));
     }
 
-    /** @return array{t: string, u: string, g: array, k: string, x: int}|null */
+    /** @return array{t: string, u: string, g: array, k: string, n?: string, x: int}|null */
     private static function verify(string $token): ?array
     {
         $parts = explode('.', $token);
@@ -457,6 +595,16 @@ class DocEditorService
     private static function savedKey(string $tenantId, string $key): string
     {
         return "docEditor:saved:$tenantId:$key";
+    }
+
+    private static function copyKey(string $tenantId, string $key): string
+    {
+        return "docEditor:copy:$tenantId:$key";
+    }
+
+    private static function failedKey(string $tenantId, string $key): string
+    {
+        return "docEditor:failed:$tenantId:$key";
     }
 
     private static function hashKey(string $tenantId, string $key): string

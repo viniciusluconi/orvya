@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cleanCpfCnpj,
   addBusinessDays,
   cnjCheckDigits,
   cnpjFromBase,
   computeRetentions,
+  contactDocumentsSchema,
   cpfFromBase,
   DEFAULT_TAX_RULES,
   easterSunday,
@@ -40,6 +42,27 @@ describe('documentos', () => {
     expect(isValidCnpj('11.222.333/0001-80')).toBe(false);
     expect(isValidCnpj(cnpjFromBase('112223330001'))).toBe(true);
     expect(isValidCpfCnpj('123')).toBe(false);
+  });
+  it('rótulo grudado no CPF não vira CNPJ alfanumérico', () => {
+    for (const typed of ['CPF52998224725', 'cpf529.982.247-25', 'Doc529.982.247-25', 'CP.F52.998/2247-25']) {
+      expect(cleanCpfCnpj(typed)).toBe('52998224725');
+      expect(isValidCpfCnpj(typed)).toBe(true);
+      expect(isValidCnpj(typed)).toBe(false);
+    }
+    expect(cleanCpfCnpj('CP.F12.345/0001-31')).toBe('CPF12345000131');
+    expect(isValidCnpj('CPF12345000131')).toBe(true);
+    expect(isValidCpfCnpj('CPF52998224724')).toBe(false);
+  });
+  it('valida, limpa e formata o CNPJ alfanumérico (exemplo da Receita Federal)', () => {
+    expect(isValidCnpj('12.ABC.345/01DE-35')).toBe(true);
+    expect(isValidCpfCnpj('12abc34501de35')).toBe(true);
+    expect(isValidCnpj('12.ABC.345/01DE-36')).toBe(false);
+    expect(isValidCnpj('12.ABC.345/01DE-3A')).toBe(false);
+    expect(cleanCpfCnpj('12.abc.345/01de-35')).toBe('12ABC34501DE35');
+    expect(cleanCpfCnpj('CPF 529.982.247-25')).toBe('52998224725');
+    expect(cleanCpfCnpj('não informado')).toBe('');
+    expect(formatCpfCnpj('12ABC34501DE35')).toBe('12.ABC.345/01DE-35');
+    expect(contactDocumentsSchema.parse({ cnpj: '12.abc.345/01de-35' }).cnpj).toBe('12ABC34501DE35');
   });
   it('formata', () => {
     expect(formatCpfCnpj('52998224725')).toBe('529.982.247-25');

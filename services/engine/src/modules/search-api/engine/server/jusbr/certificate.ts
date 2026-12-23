@@ -35,7 +35,7 @@ export class CertificateFileError extends Error {
 export type CertificateInfo = {
   /** Nome do titular (CN sem o CPF/CNPJ). */
   holder: string;
-  /** CPF (e-CPF) ou CNPJ (e-CNPJ) do titular, só dígitos, quando o CN o traz. */
+  /** CPF (e-CPF) ou CNPJ (e-CNPJ) do titular, sem máscara, quando o CN o traz. */
   document: string | null;
   issuer: string;
   validFrom: string;
@@ -95,7 +95,7 @@ function commonName(distinguishedName: string): string {
  */
 export function certificateInfo(certificate: X509Certificate): CertificateInfo {
   const name = commonName(certificate.subject);
-  const match = name.match(/^(.*?):(\d{11}|\d{14})$/);
+  const match = name.match(/^(.*?):(\d{11}|[0-9A-Z]{12}\d{2})$/);
   return {
     holder: (match ? match[1] : name).trim(),
     document: match ? match[2] : null,

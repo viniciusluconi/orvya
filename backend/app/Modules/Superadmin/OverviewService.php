@@ -12,6 +12,7 @@ use App\Core\Services\MailService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Permissions;
+use App\Core\Shared\Validators;
 use App\Core\Support\Js;
 use App\Core\Support\Pagination;
 use App\Models\AuditLog;
@@ -254,7 +255,7 @@ class OverviewService
             throw Errors::field('q', 'Digite ao menos 2 caracteres.');
         }
         $lower = '%'.Db::likeEscape(mb_strtolower($term)).'%';
-        $digits = preg_replace('/\D/', '', $term);
+        $digits = Validators::documentTerm($term);
         $tenants = Tenant::admin()->where(static function ($w) use ($term, $lower, $digits) {
             self::contains($w, $term);
             $w->orWhere('slug', 'like', $lower)->orWhere('document', 'like', '%'.($digits !== '' ? $digits : '__').'%');

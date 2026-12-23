@@ -50,7 +50,7 @@ class TenantChargeContacts
             }
             $payment = (array) $row->payment;
             $payer = (array) ($payment['payer'] ?? []);
-            $document = Validators::onlyDigits((string) ($row->payerDocument ?? $payer['document'] ?? $payment['customer'] ?? ''));
+            $document = Validators::cleanCpfCnpj((string) ($row->payerDocument ?? $payer['document'] ?? $payment['customer'] ?? ''));
 
             return [
                 'mirror' => true, 'externalId' => $carnetId === null ? $id : null, 'carnetId' => $carnetId, 'customerId' => null, 'contactId' => $row->contactId,
@@ -68,7 +68,7 @@ class TenantChargeContacts
             Log::warning("[TenantCharges] Cliente $customerId não consultado no provedor (conta {$account->id}): {$e->getMessage()}");
             $customer = [];
         }
-        $document = Validators::onlyDigits((string) ($customer['cpfCnpj'] ?? ''));
+        $document = Validators::cleanCpfCnpj((string) ($customer['cpfCnpj'] ?? ''));
         $contactId = ProviderCustomerLink::query()->where('accountId', $account->id)->where('provider', ChargeProviderRegistry::providerOf($account))
             ->where('externalCustomerId', $customerId)->orderBy('createdAt')->value('contactId');
 
@@ -83,7 +83,7 @@ class TenantChargeContacts
     {
         return Contact::query()->whereNull('deletedAt')
             ->where(static fn ($w) => $w->whereRaw("regexp_replace(coalesce(documents->>'cpf', ''), '\\D', '', 'g') = ?", [$document])
-                ->orWhereRaw("regexp_replace(coalesce(documents->>'cnpj', ''), '\\D', '', 'g') = ?", [$document]))
+                ->orWhereRaw("upper(regexp_replace(coalesce(documents->>'cnpj', ''), '[^0-9A-Za-z]', '', 'g')) = ?", [$document]))
             ->orderBy('createdAt')->limit(20)->get(['id', 'name', 'kind', 'emails'])
             ->map(static fn (Contact $c) => ['id' => $c->id, 'name' => $c->name, 'kind' => $c->kind, 'email' => $c->emails[0]['address'] ?? null])->values()->all();
     }
@@ -160,7 +160,7 @@ class TenantChargeContacts
             $rows = ProviderCharge::query()->where('accountId', $account->id);
             $linked = (clone $rows)->where($t['carnetId'] !== null ? 'carnetId' : 'externalId', $t['carnetId'] ?? $t['externalId'])->update(['contactId' => $contact->id]);
             if ($document !== null) {
-                $linked += (clone $rows)->whereNull('contactId')->whereRaw("regexp_replace(coalesce(\"payerDocument\", ''), '\\D', '', 'g') = ?", [$document])->update(['contactId' => $contact->id]);
+                $linked += (clone $rows)->whereNull('contactId')->whereRaw("upper(regexp_replace(coalesce(\"payerDocument\", ''), '[^0-9A-Za-z]', '', 'g')) = ?", [$document])->update(['contactId' => $contact->id]);
                 $this->rememberCustomer($account, $provider, $document, $contact->id);
             }
         } else {

@@ -50,7 +50,10 @@ class SuggestService
                     $query->where('isClient', true);
                 }
                 if ($term !== '') {
-                    $query->where(self::contains($term, 'name', 'nickname'));
+                    // CPF ou CNPJ, como na busca de contatos: há campos que pedem "Nome, CPF ou CNPJ".
+                    $document = Validators::documentTerm($term);
+                    $query->where(static fn ($o) => $o->where(self::contains($term, 'name', 'nickname'))
+                        ->when(strlen($document) >= 5, static fn ($d) => $d->orWhereRaw("documents->>'cpf' LIKE ?", ["%$document%"])->orWhereRaw("documents->>'cnpj' LIKE ?", ["%$document%"])));
                 }
 
                 return $query->orderBy('name')->limit($limit)->get()

@@ -300,14 +300,83 @@ class TemplatesService
         return ['title' => $title !== '' ? $title : $template->title];
     }
 
-    /** @return array{buffer: string, title: string, fileName: string, mimeType: string} */
+    /**
+     * Variáveis da lista do Orvya que o modelo usa e que vão sair em branco, por falta do dado no cadastro ou do vínculo.
+     *
+     * @return list<array{name: string, group: string, label: string}>
+     */
+    public function missing(array $input): array
+    {
+        $template = $this->get($input['templateId']);
+        $context = $input + ['clientId' => $input['contactId'] ?? null];
+        if (! Js::truthy($template->storageKey)) {
+            return self::missingHtml($template->contentHtml, $this->values($context));
+        }
+
+        return $this->missingDocx($this->docx($template->storageKey), DocxValues::docxValues($context), null);
+    }
+
+    /**
+     * `$custom` é a lista das variáveis próprias do modelo; nula, elas ficam de fora (a janela já as pede uma a uma).
+     *
+     * @param  array<string, string>  $values
+     * @param  list<array{name: string, label: string}>|null  $custom
+     * @return list<array{name: string, group: string, label: string}>
+     */
+    private function missingDocx(string $source, array $values, ?array $custom): array
+    {
+        $known = [];
+        foreach (DocumentVariables::DOCUMENT_VARIABLE_GROUPS as $group) {
+            foreach ($group['variables'] as $variable) {
+                $known[$variable['name']] = ['name' => $variable['name'], 'group' => $group['title'], 'label' => $variable['label']];
+            }
+        }
+        foreach ($custom ?? [] as $variable) {
+            $known[$variable['name']] = ['name' => $variable['name'], 'group' => 'Variáveis do modelo', 'label' => $variable['label']];
+        }
+        $used = array_filter($this->engine->inspectDocx($source)['variables'], static fn (string $name) => isset($known[$name]) && Js::trim($values[$name] ?? '') === '');
+        if (in_array(DocumentVariables::LOGO_VARIABLE, $used, true) && $this->officeLogo() !== null) {
+            $used = array_diff($used, [DocumentVariables::LOGO_VARIABLE]);
+        }
+
+        return array_values(array_map(static fn (string $name) => $known[$name], $used));
+    }
+
+    /**
+     * @param  array<string, string>  $values
+     * @return list<array{name: string, group: string, label: string}>
+     */
+    private static function missingHtml(string $html, array $values): array
+    {
+        preg_match_all(self::htmlToken(), $html, $matches);
+        $used = array_fill_keys(array_map(static fn (string $key) => mb_strtolower($key, 'UTF-8'), $matches[1]), true);
+        $missing = [];
+        foreach (Schemas::TEMPLATE_VARIABLES as $group) {
+            foreach ($group['items'] as $item) {
+                if (isset($used[$item['key']]) && Js::trim($values[$item['key']] ?? '') === '') {
+                    $missing[] = ['name' => $item['key'], 'group' => $group['group'], 'label' => $item['label']];
+                }
+            }
+        }
+
+        return $missing;
+    }
+
+    /** `{{grupo.campo}}` dos modelos do editor de texto. */
+    private static function htmlToken(): string
+    {
+        return '/\{\{['.self::JS_SPACE.']*([a-z_]+\.[a-z_]+)['.self::JS_SPACE.']*\}\}/iu';
+    }
+
+    /** @return array{buffer: string, title: string, fileName: string, mimeType: string, missing: list<array{name: string, group: string, label: string}>} */
     public function generate(array $input): array
     {
         $template = $this->get($input['templateId']);
         $context = $input + ['clientId' => $input['contactId'] ?? null];
         $values = DocxValues::docxValues($context);
         $customValues = (array) $input['customValues'];
-        foreach (DocumentVariables::readCustomVariables($template->customVariables) as ['name' => $name]) {
+        $custom = DocumentVariables::readCustomVariables($template->customVariables);
+        foreach ($custom as ['name' => $name]) {
             $values[$name] = array_key_exists($name, $customValues) ? $customValues[$name] : '';
         }
         $title = mb_substr(DocumentVariables::resolveTitleVariables($input['title'], $values), 0, 500);
@@ -321,17 +390,19 @@ class TemplatesService
         $author = DocumentsService::officeName();
         if (Js::truthy($template->storageKey)) {
             $source = $this->docx($template->storageKey);
+            $missing = $this->missingDocx($source, $values, $custom);
             $buffer = CleanDocument::cleanDocx($this->engine->fillDocx($source, $values, $this->officeLogo()), $author);
             if ($pdf) {
                 $buffer = $this->engine->docxToPdf($buffer);
             }
         } else {
+            $missing = self::missingHtml($template->contentHtml, $this->values($context));
             $html = $this->renderHtml($template->contentHtml, $context);
             $buffer = $pdf ? $this->engine->htmlToPdf($html, '') : CleanDocument::cleanDocx($this->engine->htmlToDocx($html, ''), $author);
         }
         $base = preg_replace('/[\\\\\/:*?"<>|]/u', '_', (string) preg_replace('/\.(docx|pdf)$/iDu', '', $title));
 
-        return ['buffer' => $buffer, 'title' => $title, 'fileName' => $base.'.'.strtolower($input['format']), 'mimeType' => $pdf ? Http::PDF : Http::DOCX];
+        return ['buffer' => $buffer, 'title' => $title, 'fileName' => $base.'.'.strtolower($input['format']), 'mimeType' => $pdf ? Http::PDF : Http::DOCX, 'missing' => $missing];
     }
 
     /**
@@ -429,8 +500,7 @@ class TemplatesService
     public function renderHtml(string $html, array $ctx): string
     {
         $values = $this->values($ctx);
-        $space = self::JS_SPACE;
-        $out = (string) preg_replace_callback("/\\{\\{[$space]*([a-z_]+\\.[a-z_]+)[$space]*\\}\\}/iu", static function (array $match) use ($values) {
+        $out = (string) preg_replace_callback(self::htmlToken(), static function (array $match) use ($values) {
             $key = mb_strtolower($match[1], 'UTF-8');
             if (! array_key_exists($key, $values)) {
                 return $match[0];

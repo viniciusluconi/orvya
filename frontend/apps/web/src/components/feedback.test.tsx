@@ -84,6 +84,31 @@ describe('ciclo de vida das operações', () => {
     expect(toasts()[0].textContent).toContain('50 processos atualizados com sucesso');
   });
 
+  it('o resultado com botão direto nas opções ainda substitui o processando e mostra a descrição', async () => {
+    const open = vi.fn();
+    render(
+      <FeedbackProvider>
+        <Operation
+          run={(toast) => {
+            const id = toast.loading('Enviando para assinatura…');
+            toast.warning('O envelope ficou como rascunho.', {
+              id,
+              description: 'Falta o e-mail de um signatário.',
+              label: 'Abrir rascunho',
+              onClick: open,
+            });
+          }}
+        />
+      </FeedbackProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Executar' }));
+    await waitFor(() => expect(toasts()[0]?.dataset.type).toBe('warning'));
+    expect(toasts()).toHaveLength(1);
+    expect(toasts()[0].textContent).toContain('Falta o e-mail de um signatário.');
+    fireEvent.click(within(toasts()[0]).getByRole('button', { name: 'Abrir rascunho' }));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it('falha vira erro com "Tentar novamente"; resultado parcial vira atenção', async () => {
     const retry = vi.fn();
     render(

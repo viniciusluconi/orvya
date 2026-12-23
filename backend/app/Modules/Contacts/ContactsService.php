@@ -69,7 +69,7 @@ class ContactsService
         $bindings = [$tenantId];
         if ($term !== '') {
             $like = '%'.Db::likeEscape($term).'%';
-            $digits = Validators::onlyDigits($term);
+            $digits = Validators::documentTerm($term);
             $sql = "(f_unaccent(lower(name)) LIKE f_unaccent(lower(?)) OR f_unaccent(lower(coalesce(nickname, ''))) LIKE f_unaccent(lower(?))";
             array_push($bindings, $like, $like);
             if (strlen($digits) >= 5) {
@@ -847,7 +847,7 @@ class ContactsService
                 continue;
             }
             $tipo = $norm($get('kind'));
-            $doc = Validators::onlyDigits($get('document'));
+            $doc = Validators::cleanCpfCnpj($get('document'));
             $kind = str_starts_with($tipo, 'pj') || str_contains($tipo, 'jurid') || str_contains($tipo, 'empresa') || strlen($doc) === 14 ? 'COMPANY' : 'PERSON';
             $documents = [];
             if ($doc !== '') {
