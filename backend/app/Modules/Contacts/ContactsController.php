@@ -81,7 +81,7 @@ class ContactsController extends Controller
     /** "Possíveis duplicados": pares parecidos, para abrir a mesclagem. */
     public function duplicatePairs()
     {
-        return ['items' => $this->duplicates->pairs()];
+        return $this->duplicates->pairs();
     }
 
     #[HttpCode(200)]

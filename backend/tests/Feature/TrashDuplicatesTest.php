@@ -71,6 +71,11 @@ class TrashDuplicatesTest extends TestCase
         $this->assertSame([$a->id, $b->id], [$items[0]['a']['id'], $items[0]['b']['id']]);
         $this->assertSame(['email', 'name'], $items[0]['matches']);
         $this->assertNotContains($removed->id, [$items[0]['a']['id'], $items[0]['b']['id']]);
+
+        // Muitos pares: a lista traz os 200 mais fortes e diz quantos são.
+        Contact::insertRows(array_map(static fn () => ['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => 'Repetido Souza', 'createdById' => $t['user']->id], range(1, 22)), 'admin');
+        $page = $t['client']->get('/contacts/duplicate-pairs')->assertOk()->json();
+        $this->assertSame([232, 200], [$page['total'], count($page['items'])]);
     }
 
     public function test_lixeira_de_contato_e_atendimento_com_restaurar(): void

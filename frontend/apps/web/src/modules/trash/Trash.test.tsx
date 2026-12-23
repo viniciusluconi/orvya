@@ -131,10 +131,12 @@ it('possíveis duplicados abre a mesclagem com o par', async () => {
   });
   vi.spyOn(api, 'get').mockResolvedValue({
     items: [{ a: card('a', 'José da Silva'), b: card('b', 'Jose da Silva'), matches: ['document', 'name'] }],
+    total: 1232,
   } as never);
   renderAt(<ContactDuplicatesPage />, '/app/contacts/duplicates');
   expect(await screen.findByText('Mesmo CPF/CNPJ')).toBeTruthy();
   expect(screen.getByText('Mesmo nome')).toBeTruthy();
+  expect(document.body.textContent).toContain('de 1.232. Mescle estes para ver os próximos.');
   fireEvent.click(screen.getByRole('button', { name: 'Mesclar' }));
   await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/app/contacts/merge?ids=a,b'));
 });
