@@ -9,6 +9,7 @@ import {
   Icon,
   Autocomplete,
   Badge,
+  Banner,
   Button,
   DateInput,
   EmptyState,
@@ -448,6 +449,7 @@ function CostCenters() {
               onClick={async () =>
                 (await confirm({
                   title: `Excluir o centro de custo "${c.name}"?`,
+                  message: 'Centros de custo com lançamentos não podem ser excluídos; desative-os.',
                   danger: true,
                   confirmLabel: 'Excluir',
                 })) && remove.mutate(c.id)
@@ -556,7 +558,11 @@ function Accounts() {
                   label: 'Excluir contas',
                   danger: true,
                   when: (row) => !row.isDefault,
-                  confirmation: 'Contas com lançamentos não podem ser excluídas e continuarão selecionadas.',
+                  confirmation: `Contas com lançamentos não podem ser excluídas e continuarão selecionadas.${
+                    (accounts.data ?? []).some((a) => a.chargeEnabled && !a.isDefault)
+                      ? ' Nas credenciadas, as cobranças em aberto continuam válidas no provedor, mas saem do Orvya, e os pagamentos deixam de ser acompanhados.'
+                      : ''
+                  }`,
                   run: (row) => api.del(`/financial/accounts/${row.id}`),
                 },
               ]
@@ -658,7 +664,9 @@ function Accounts() {
                 onClick={async () =>
                   (await confirm({
                     title: `Excluir a conta "${a.name}"?`,
-                    message: 'Contas com lançamentos não podem ser excluídas; desative-as.',
+                    message: a.chargeEnabled
+                      ? 'As cobranças em aberto desta conta continuam válidas no provedor, mas saem da tela Cobranças, e o Orvya deixa de acompanhar os pagamentos. Cancele antes as que não devem mais ser pagas. Contas com lançamentos não podem ser excluídas; desative-as.'
+                      : 'Contas com lançamentos não podem ser excluídas; desative-as.',
                     danger: true,
                     confirmLabel: 'Excluir',
                   })) && remove.mutate(a.id)
@@ -844,6 +852,12 @@ function AccountForm({ account, onClose }: { account: Account | null; onClose: (
           label="Ativa"
           disabled={f.isDefault}
         />
+        {account?.chargeEnabled && !f.isActive && (
+          <Banner tone="warning">
+            Com a conta inativa, as cobranças dela saem da tela Cobranças e não é possível emitir novas. As já
+            emitidas continuam válidas, e os pagamentos continuam sendo registrados.
+          </Banner>
+        )}
         {account?.chargeEnabled && (
           <p className="muted" style={{ margin: 0 }}>
             Credenciada para cobranças.{' '}

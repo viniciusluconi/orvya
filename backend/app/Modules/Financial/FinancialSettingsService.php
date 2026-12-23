@@ -16,6 +16,7 @@ use App\Models\FinancialEntry;
 use App\Models\ProviderCharge;
 use App\Models\ProviderStatementLine;
 use App\Models\Transfer;
+use App\Modules\Asaas\TenantAsaasService;
 use App\Modules\Billing\BillingUtil;
 use Collator;
 use Illuminate\Database\QueryException;
@@ -177,11 +178,17 @@ class FinancialSettingsService
 
     public function deleteAccount(string $id): void
     {
+        $credentialed = FinancialAccount::query()->where('id', $id)->where('chargeEnabled', true)->where('isDefault', false)->exists();
+        $transfers = static fn () => Transfer::query()->where(static fn ($w) => $w->where('fromAccountId', $id)->orWhere('toAccountId', $id));
         $hasEntries = static fn (string $what) => Errors::conflict('ACCOUNT_HAS_ENTRIES', "Esta conta possui $what e não pode ser excluída. Você pode desativá-la.");
+        // O provedor deixa de notificar uma conta que não existe mais. Só com a exclusão já possível: a recusa não pode custar a credencial.
+        if ($credentialed && ! self::blockingEntries('accountId', $id) && ! $transfers()->exists()) {
+            app(TenantAsaasService::class)->disconnect($id);
+        }
         try {
             // Tudo na mesma transação, com a conta travada: um lançamento novo não entra entre a conferência e a exclusão,
             // e espelho e extrato não saem sem a conta (§10.7 da revisão funcional).
-            Db::tx(function () use ($id, $hasEntries) {
+            Db::tx(function () use ($id, $hasEntries, $transfers) {
                 $a = FinancialAccount::query()->where('id', $id)->lockForUpdate()->first(self::ACCOUNT_SELECT);
                 if (! $a) {
                     throw Errors::notFound('Conta não encontrada.');
@@ -192,7 +199,7 @@ class FinancialSettingsService
                 if ($what = self::blockingEntries('accountId', $id)) {
                     throw $hasEntries($what);
                 }
-                if (Transfer::query()->where(static fn ($w) => $w->where('fromAccountId', $id)->orWhere('toAccountId', $id))->count()) {
+                if ($transfers()->exists()) {
                     throw $hasEntries('transferências');
                 }
                 // Espelho das cobranças e extrato do provedor são cópias locais: saem com a conta.

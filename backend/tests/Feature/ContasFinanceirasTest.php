@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Core\Database\Db;
+use App\Models\FinancialAccount;
+use App\Modules\Asaas\TenantAsaasService;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -48,5 +51,21 @@ class ContasFinanceirasTest extends TestCase
         $c->put("/financial/entries/$id", ['settled' => true, 'settledAt' => '0026-12-10'])->assertStatus(422);
         $c->post('/financial/accounts', ['name' => 'Conta', 'startDate' => '0026-12-10'])->assertStatus(422);
         $c->post('/financial/accounts', ['name' => 'Conta', 'startDate' => '1998-05-01'])->assertStatus(201);
+    }
+
+    public function test_excluir_conta_credenciada_tambem_desfaz_a_credencial_no_provedor(): void
+    {
+        $o = $this->office();
+        $c = $o['client'];
+        $account = $c->post('/financial/accounts', ['name' => 'Cobranças', 'kind' => 'OTHER'])->json('id');
+        FinancialAccount::admin()->where('id', $account)->update(['chargeProvider' => 'ASAAS', 'chargeEnabled' => true, 'chargeWebhookId' => 'wh_1']);
+        $asaas = $this->mock(TenantAsaasService::class);
+        $asaas->shouldReceive('disconnect')->once()->with($account);
+        $id = $this->entry($o, ['accountId' => $account])->assertStatus(201)->json('id');
+        $c->del("/financial/accounts/$account")->assertStatus(409);
+        // A recusa não mexe na credencial: só a exclusão de fato chama o provedor (uma vez).
+        Db::admin()->table('FinancialEntry')->where('id', $id)->delete();
+        $c->del("/financial/accounts/$account")->assertStatus(204);
+        $this->assertNull(FinancialAccount::admin()->find($account));
     }
 }

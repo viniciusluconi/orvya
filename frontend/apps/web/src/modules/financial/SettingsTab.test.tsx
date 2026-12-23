@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -34,7 +34,6 @@ const account = (id: string, extra = {}) => ({
   chargeStatus: null,
   balance: '0.00',
   forecastBalance: '0.00',
-  openCharges: 0,
   ...extra,
 });
 function setup(section: string, accounts: unknown[] = [account('a')]) {
@@ -72,4 +71,37 @@ it.each([
   expect(screen.queryByRole('checkbox')).toBeNull();
   fireEvent.click(cell);
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('excluir conta credenciada avisa das cobranças em aberto; conta comum, não', async () => {
+  setup('accounts', [
+    account('a', { chargeEnabled: true, chargeProvider: 'EFI' }),
+    account('b'),
+    account('c', { isDefault: true }),
+  ]);
+  await screen.findAllByText('Conta a');
+  const [first, second] = screen.getAllByRole('button', { name: 'Excluir' });
+  fireEvent.click(first);
+  const dialog = await screen.findByRole('dialog', { name: 'Excluir a conta "Conta a"?' });
+  expect(dialog.textContent).toMatch(/cobranças em aberto desta conta continuam válidas no provedor/);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+  fireEvent.click(second);
+  const plain = await screen.findByRole('dialog', { name: 'Excluir a conta "Conta b"?' });
+  expect(plain.textContent).not.toMatch(/cobranças/);
+  fireEvent.click(within(plain).getByRole('button', { name: 'Cancelar' }));
+  fireEvent.click(screen.getAllByRole('checkbox')[0]);
+  fireEvent.click(await screen.findByRole('button', { name: /Excluir contas/ }));
+  expect((await screen.findByRole('dialog', { name: /Excluir contas/ })).textContent).toMatch(
+    /os pagamentos deixam de ser acompanhados/,
+  );
+});
+
+it('desativar conta credenciada avisa que as cobranças saem da tela', async () => {
+  setup('accounts', [account('a', { chargeEnabled: true, chargeProvider: 'EFI' })]);
+  await screen.findAllByText('Conta a');
+  fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Editar conta' });
+  expect(within(dialog).queryByText(/saem da tela Cobranças/)).toBeNull();
+  fireEvent.click(within(dialog).getByRole('switch', { name: 'Ativa' }));
+  expect(within(dialog).getByText(/saem da tela Cobranças/)).toBeTruthy();
 });
