@@ -91,20 +91,40 @@ class DunningService
         return $stage;
     }
 
-    /** @param array<string, mixed> $p */
-    public function nextAction(int $days, int $stage, array $p, ?Carbon $pausedUntil): string
+    /** Próxima medida que a régua vai tomar, ou por que ela não vai tomar nenhuma. @param array<string, mixed> $p */
+    private function nextAction(Subscription $s, int $days, array $p): string
     {
-        if ($pausedUntil && $pausedUntil->isFuture()) {
-            return 'Régua pausada até '.implode('/', array_reverse(explode('-', B::isoOf($pausedUntil))));
+        $pausedUntil = $s->tenant->dunningPausedUntil;
+        $suspended = $s->tenant->status === 'SUSPENDED';
+        $idle = match (true) {
+            ! $p['enabled'] => 'Cobrança automática desligada',
+            $s->status === 'CANCELED' => 'Assinatura cancelada',
+            $s->status === 'PENDING_PAYMENT' => 'Aguardando a contratação',
+            $s->status === 'TRIAL' => 'Em teste grátis',
+            $p['skipComplimentary'] && $s->isComplimentary => 'Cortesia, sem medida automática',
+            self::suspendedByHand($s) => 'Suspenso por outro motivo',
+            (bool) $pausedUntil?->isFuture() => 'Régua pausada até '.B::brDate($pausedUntil),
+            default => null,
+        };
+        if ($idle !== null) {
+            return $idle;
         }
-        if ($stage < 4) {
-            return 'Suspensão em '.max(0, $p['suspendAfterDays'] - $days).' dia(s)';
-        }
-        if ($stage === 4 && $p['cancelAfterDays'] > 0) {
-            return 'Cancelamento em '.max(0, $p['cancelAfterDays'] - $days).' dia(s)';
+        if (! $suspended && $s->dunningStage < 4) {
+            return self::inDays('Suspensão', $p['suspendAfterDays'] - $days);
         }
 
-        return '—';
+        return $p['cancelAfterDays'] > 0 ? self::inDays('Cancelamento', $p['cancelAfterDays'] - $days) : '—';
+    }
+
+    private static function inDays(string $action, int $days): string
+    {
+        return $days <= 0 ? "$action na próxima verificação" : "$action em $days ".($days === 1 ? 'dia' : 'dias');
+    }
+
+    /** Suspensão que não é da régua: por outro motivo, só o Super Admin decide. */
+    private static function suspendedByHand(Subscription $s): bool
+    {
+        return $s->tenant->status === 'SUSPENDED' && Js::truthy($s->tenant->suspendedReason) && ! in_array($s->tenant->suspendedReason, ['DELINQUENCY', 'TRIAL_EXPIRED'], true);
     }
 
     /** `subscriptions.dunning` (09:00). Executar agora pelo painel chama dentro da requisição. */
@@ -160,7 +180,7 @@ class DunningService
         if (! $s || ! in_array($s->status, ['ACTIVE', 'PAST_DUE', 'SUSPENDED'], true) || $s->tenant->deletedAt || ($p['skipComplimentary'] && $s->isComplimentary)) {
             return null;
         }
-        if ($s->tenant->status === 'SUSPENDED' && Js::truthy($s->tenant->suspendedReason) && ! in_array($s->tenant->suspendedReason, ['DELINQUENCY', 'TRIAL_EXPIRED'], true)) {
+        if (self::suspendedByHand($s)) {
             return null;
         }
         if ($s->tenant->dunningPausedUntil && $s->tenant->dunningPausedUntil->isFuture()) {
@@ -287,7 +307,7 @@ class DunningService
                 'daysOverdue' => $days,
                 'stage' => $s->dunningStage,
                 'stageLabel' => self::STAGE_LABEL[$s->dunningStage] ?? (string) $s->dunningStage,
-                'nextAction' => $this->nextAction($days, $s->dunningStage, $p, $paused),
+                'nextAction' => $this->nextAction($s, $days, $p),
                 'pausedUntil' => $paused && $paused->isFuture() ? $paused : null,
                 'lastContactAt' => null,
             ];

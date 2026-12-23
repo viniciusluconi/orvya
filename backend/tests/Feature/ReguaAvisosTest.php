@@ -41,6 +41,42 @@ class ReguaAvisosTest extends TestCase
         return collect($this->regua()->list(['pageSize' => '100'])['data'])->firstWhere('tenant.id', $t['tenant']->id);
     }
 
+    public function test_a_proxima_acao_so_promete_o_que_a_regua_vai_fazer(): void
+    {
+        $this->politica();
+        $t = $this->ativo();
+        $inv = $this->renovacao($t);
+        $espera = fn (string $texto, string $caso = '') => $this->assertSame($texto, $this->linha($t)['nextAction'], $caso);
+        $this->vencer($inv->id, 12);
+        $espera('Suspensão em 3 dias');
+        $this->vencer($inv->id, 14);
+        $espera('Suspensão em 1 dia');
+        $this->vencer($inv->id, 15);
+        $espera('Suspensão na próxima verificação');
+
+        $this->politica(['enabled' => false]);
+        $this->assertSame(['skipped' => true], $this->regua()->run());
+        $espera('Cobrança automática desligada');
+        $this->politica();
+        $this->sub($t)->update(['isComplimentary' => true]);
+        $espera('Cortesia, sem medida automática');
+        $this->politica(['skipComplimentary' => false]);
+        $espera('Suspensão na próxima verificação');
+        $this->politica();
+        $this->sub($t)->update(['isComplimentary' => false]);
+        $this->tenantRow($t)->update(['dunningPausedUntil' => Carbon::parse('2099-03-10T15:00:00Z')]);
+        $espera('Régua pausada até 10/03/2099');
+        $this->tenantRow($t)->update(['dunningPausedUntil' => null]);
+
+        $this->regua()->run();
+        $this->assertSame(['SUSPENDED', 'SUSPENDED', 4], $this->situacao($t));
+        $espera('Cancelamento em 45 dias');
+        $this->tenantRow($t)->update(['suspendedReason' => 'ABUSE']);
+        $espera('Suspenso por outro motivo');
+        $this->sub($t)->update(['status' => 'CANCELED']);
+        $espera('Assinatura cancelada');
+    }
+
     public function test_as_regras_recusam_o_aviso_que_nunca_sairia(): void
     {
         $sa = $this->createSuperAdmin()['client'];

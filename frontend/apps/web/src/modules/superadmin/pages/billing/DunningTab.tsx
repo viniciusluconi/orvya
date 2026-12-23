@@ -18,7 +18,7 @@ import {
   type FilterGroup,
 } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
-import { date, dateTime, money } from '@/lib/format';
+import { date, dateTime, money, plural } from '@/lib/format';
 import {
   adminListing,
   apiQuery,
@@ -101,7 +101,12 @@ export function DunningTab() {
       api.post(`/superadmin/tenants/${r.tenant.id}/reactivate`, { graceDays: Number(graceDays) }),
     onMutate: () => toast.loading('Reativando escritório…'),
     onSuccess: (_r, _v, id) => {
-      toast.success(`Escritório reativado com carência de ${graceDays} dias.`, { id });
+      toast.success(
+        Number(graceDays)
+          ? `Escritório reativado com carência de ${plural(Number(graceDays), 'dia', 'dias')}.`
+          : 'Escritório reativado sem carência.',
+        { id },
+      );
       setReactivation(null);
       refresh();
     },
@@ -159,7 +164,8 @@ export function DunningTab() {
               key: 'oldest',
               header: 'Fatura mais antiga',
               width: 176,
-              render: (r) => (r.oldestDueDate ? `${date(r.oldestDueDate)} (${r.daysOverdue} dias)` : '—'),
+              render: (r) =>
+                r.oldestDueDate ? `${date(r.oldestDueDate)} (${plural(r.daysOverdue, 'dia', 'dias')})` : '—',
             },
             {
               key: 'stage',
