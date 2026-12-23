@@ -208,6 +208,14 @@ class DocumentacaoTest extends TestCase
         $this->assertSame([], $missing);
     }
 
+    public function test_ferramenta_citada_na_base_juridica_existe_no_assistente(): void
+    {
+        preg_match_all('/`((?:propor|buscar|gerar|ver|listar|calcular)_\w+)`/', self::read('docs/captain-base-juridica.md'), $m);
+        $this->assertNotSame([], $m[1], 'as ferramentas não foram lidas');
+        $code = self::read('backend/app/Modules/Captain/Office/OfficeCopilot.php').self::read('backend/app/Modules/Captain/LegalBase/LegalBaseService.php');
+        $this->assertSame([], array_values(array_filter(array_unique($m[1]), static fn (string $tool): bool => ! str_contains($code, "'$tool'"))));
+    }
+
     public function test_links_dos_documentos_abrem(): void
     {
         $broken = [];
