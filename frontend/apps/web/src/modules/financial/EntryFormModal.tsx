@@ -159,23 +159,20 @@ function EntryForm({
   }, [existing.data]);
 
   // Padrões: conta padrão e categoria padrão do tipo.
+  const defaultAccountId =
+    (accounts.data?.find((a) => a.isDefault && a.isActive) ?? accounts.data?.find((a) => a.isActive))?.id ??
+    '';
   useEffect(() => {
-    if (!accountId && accounts.data?.length && !editId)
-      setAccountId(
-        (accounts.data.find((a) => a.isDefault && a.isActive) ?? accounts.data.find((a) => a.isActive))?.id ??
-          '',
-      );
-  }, [accounts.data, accountId, editId]);
-  const flatCats = useMemo(
-    () => (categories.data?.items ?? []).flatMap((c) => [c, ...(c.children ?? [])]),
-    [categories.data],
-  );
-  useEffect(() => {
-    if (editId) return;
+    if (!accountId && defaultAccountId && !editId) setAccountId(defaultAccountId);
+  }, [defaultAccountId, accountId, editId]);
+  const defaultCategoryId = useMemo(() => {
+    const flat = (categories.data?.items ?? []).flatMap((c) => [c, ...(c.children ?? [])]);
     const df = DEFAULT_FOR[entryKind];
-    const c = df ? flatCats.find((x) => x.defaultFor === df) : null;
-    if (c) setCategoryId(c.id);
-  }, [entryKind, flatCats, editId]);
+    return (df && flat.find((x) => x.defaultFor === df)?.id) || '';
+  }, [categories.data, entryKind]);
+  useEffect(() => {
+    if (!editId && defaultCategoryId) setCategoryId(defaultCategoryId);
+  }, [defaultCategoryId, entryKind, editId]);
 
   const account = accounts.data?.find((a) => a.id === accountId);
   const isIn = direction === 'IN';
@@ -288,9 +285,10 @@ function EntryForm({
       description,
       value,
       documentNumber,
-      categoryId,
+      categoryId: !editId && categoryId === defaultCategoryId ? '' : categoryId,
       costCenterId,
-      accountId,
+      // Conta e categoria preenchidas sozinhas não são alteração da pessoa.
+      accountId: !editId && accountId === defaultAccountId ? '' : accountId,
       matter,
       recurring,
       scope,

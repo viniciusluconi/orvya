@@ -140,6 +140,34 @@ it('exige a data do recebimento quando o lançamento está recebido', async () =
   expect(put).not.toHaveBeenCalled();
 });
 
+it('não acusa alteração em lançamento novo que ninguém preencheu', async () => {
+  const { onClose } = abrir();
+  await waitFor(() => expect(select('en-acc').value).toBe('a1'));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  cleanup();
+
+  // Já com algo preenchido, a saída continua perguntando.
+  const outro = abrir();
+  await waitFor(() => expect(select('en-acc').value).toBe('a1'));
+  fireEvent.change(select('en-acc'), { target: { value: 'a2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  await screen.findByText('Descartar alterações?');
+  expect(outro.onClose).not.toHaveBeenCalled();
+});
+
+it('mantém a categoria escolhida quando a lista de categorias é recarregada', async () => {
+  const { server, client } = abrir();
+  await waitFor(() => expect(select('en-cat').options.length).toBeGreaterThan(1));
+  fireEvent.click(screen.getByRole('radio', { name: 'Honorário' }));
+  await waitFor(() => expect(select('en-cat').value).toBe('k1'));
+  fireEvent.change(select('en-cat'), { target: { value: 'k2' } });
+  server.entriesCount = 2;
+  await act(async () => client.invalidateQueries({ queryKey: ['financial', 'categories'] }));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(select('en-cat').value).toBe('k2');
+});
+
 it('não oferece "Este e os próximos" em série já encerrada', async () => {
   abrir({ recurrenceGroupId: 'g1', recurringMonthly: false });
   await carregado();
