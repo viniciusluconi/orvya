@@ -4,7 +4,14 @@ import { cn } from '@orvya/ui/lib/utils';
 import CalculationsPage from './CalculationsPage';
 import { useRgpsEnabled, useRgpsIntegration } from './rgps/api';
 
-type CalculatorCard = { to: string; title: string; description: string; icon: IconName };
+type CalculatorCard = {
+  to: string;
+  title: string;
+  description: string;
+  icon: IconName;
+  /** Calculada pela Fábrica: sem a integração ativa, fica indisponível. */
+  integration?: boolean;
+};
 
 export const CALCULATOR_CARDS: CalculatorCard[] = [
   {
@@ -24,12 +31,14 @@ export const CALCULATOR_CARDS: CalculatorCard[] = [
     title: 'RGPS Benefícios',
     description: 'Tempo de contribuição e RMI.',
     icon: 'user-clock',
+    integration: true,
   },
   {
     to: '/app/calculos/rgps/atrasados',
     title: 'RGPS Atrasados',
     description: 'Atrasados e valor da causa.',
     icon: 'usd-circle',
+    integration: true,
   },
   {
     to: '/app/calculos/meus',
@@ -62,10 +71,9 @@ export default function CalculationsHome() {
       <nav aria-label="Calculadoras">
         <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
           {CALCULATOR_CARDS.map((card) => {
-            // As calculadoras do RGPS são da Fábrica: sem a integração ativa (o aviso acima), o card não pode
-            // parecer clicável para só falhar na tela seguinte — fica marcado como indisponível, sem link.
-            const unavailable =
-              !!integration.data && !integration.data.active && card.to.startsWith('/app/calculos/rgps/');
+            // Benefícios e atrasados são calculados pela Fábrica: sem a integração ativa (o aviso acima), o card não
+            // pode parecer clicável para só falhar na tela seguinte. As utilidades rodam no próprio Orvya.
+            const unavailable = !!card.integration && !!integration.data && !integration.data.active;
             const content = (
               <>
                 <span className="flex items-center gap-3">
