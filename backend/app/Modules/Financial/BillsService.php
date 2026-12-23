@@ -34,6 +34,7 @@ use Collator;
 use DateTimeInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -43,6 +44,9 @@ use Throwable;
 /** Central de cobrança: itens a faturar, emissão, consulta, baixa, reabertura, cancelamento, PDF e o job de vencidas (bills.service.ts). */
 class BillsService
 {
+    /** Vencidas há mais tempo já foram avisadas: a rotina só procura as que o provedor marcou nos últimos dias. */
+    private const OVERDUE_NOTICE_DAYS = 7;
+
     private const MATTER = 'matter:id,title,visibility,createdById,responsibleId,responsibleTeamId,teamId';
 
     private const MATTER_CNJ = 'matter:id,title,cnjNumber,visibility,createdById,responsibleId,responsibleTeamId,teamId';
@@ -626,47 +630,32 @@ class BillsService
 
     // ------------------------------------------------------------------ job: faturas vencidas
 
-    /** @return array{overdue: int, failed: int} */
+    /**
+     * Marca as vencidas e avisa quem cuida do financeiro, na mesma transação: sem o aviso gravado, a fatura continua em
+     * aberto e entra na próxima rodada. A que o evento do provedor já marcou como vencida avisa aqui, uma vez por vencimento.
+     *
+     * @return array{overdue: int, failed: int}
+     */
     public function markOverdue(?DateTimeInterface $now = null): array
     {
         $today = BillingUtil::dateOf(BillingUtil::todayIsoSP($now));
-        $due = Bill::admin()->with('client:id,name')->where('status', 'OPEN')->where('dueDate', '<', $today)->get(['id', 'tenantId', 'number', 'netValue', 'clientId']);
+        $due = Bill::admin()->with('client:id,name')->where('dueDate', '<', $today)
+            ->where(static fn ($q) => $q->where('status', 'OPEN')
+                ->orWhere(static fn ($w) => $w->where('status', 'OVERDUE')->where('dueDate', '>=', $today->copy()->subDays(self::OVERDUE_NOTICE_DAYS))))
+            ->get(['id', 'tenantId', 'number', 'netValue', 'clientId', 'status', 'dueDate']);
         $failed = 0;
         foreach ($due->groupBy('tenantId') as $tenantId => $bills) {
             $tenantId = (string) $tenantId;
             // Falha de um escritório não deixa os seguintes com faturas OPEN até o próximo ciclo (REL-06).
             try {
                 Ctx::runAsTenant($tenantId, function () use ($tenantId, $bills) {
-                    Bill::query()->whereIn('id', $bills->pluck('id')->all())->where('status', 'OPEN')->update(['status' => 'OVERDUE']);
-                    $users = Membership::admin()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('canAccessFinancial', true)->where('isCustomerPortal', false)->pluck('userId')->all();
-                    // Quem desligou "Financeiro" em Meu perfil › Notificações não recebe o aviso de fatura vencida.
-                    $users = AlertsService::withInApp($users, 'financial');
-                    if ($users === []) {
-                        return;
-                    }
-                    $alerts = [];
-                    $alertIds = [];
-                    foreach ($users as $userId) {
-                        foreach ($bills as $b) {
-                            $alerts[] = [
-                                'id' => $alertIds[$userId][] = Cuid::generate(),
-                                'tenantId' => $tenantId,
-                                'userId' => $userId,
-                                'category' => 'FINANCIAL',
-                                'title' => "Fatura nº {$b->number} vencida",
-                                'body' => "{$b->client->name} — ".Reports::fmtMoney($b->netValue),
-                                'link' => "/app/financial/bills?bill={$b->id}",
-                            ];
-                        }
-                    }
-                    Alert::insertRows($alerts);
-                    foreach ($users as $userId) {
+                    foreach (Db::tx(fn () => $this->overdueAlerts($tenantId, $bills)) as $userId => $alertIds) {
                         try {
-                            $this->events->publish($userId, 'alert.created', ['category' => 'FINANCIAL', 'count' => $bills->count()]);
+                            $this->events->publish($userId, 'alert.created', ['category' => 'FINANCIAL', 'count' => count($alertIds)]);
                         } catch (Throwable) {
                             // O aviso em tempo real não é a fonte de verdade.
                         }
-                        $this->push->queue($tenantId, $userId, $alertIds[$userId], ['prefKey' => 'financial']);
+                        $this->push->queue($tenantId, $userId, $alertIds, ['prefKey' => 'financial']);
                     }
                 });
             } catch (Throwable $e) {
@@ -674,10 +663,60 @@ class BillsService
                 Log::error("bills.overdue: falha no escritório $tenantId: {$e->getMessage()}");
             }
         }
-        if ($due->count()) {
-            Log::info("bills.overdue: {$due->count()} fatura(s) vencida(s)");
+        $overdue = $due->where('status', 'OPEN')->count();
+        if ($overdue) {
+            Log::info("bills.overdue: $overdue fatura(s) vencida(s)");
         }
 
-        return ['overdue' => $due->count(), 'failed' => $failed];
+        return ['overdue' => $overdue, 'failed' => $failed];
+    }
+
+    /**
+     * @param  Collection<int, Bill>  $bills
+     * @return array<string, list<string>> avisos gravados, por usuário
+     */
+    private function overdueAlerts(string $tenantId, Collection $bills): array
+    {
+        $ids = $bills->pluck('id')->all();
+        Bill::query()->whereIn('id', $ids)->where('status', 'OPEN')->update(['status' => 'OVERDUE']);
+        // Paga ou cancelada depois da leitura: não avisa.
+        $bills = $bills->whereIn('id', Bill::query()->whereIn('id', $ids)->where('status', 'OVERDUE')->pluck('id')->all());
+        $users = Membership::admin()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('canAccessFinancial', true)->where('isCustomerPortal', false)->pluck('userId')->all();
+        // Quem desligou "Financeiro" em Meu perfil › Notificações não recebe o aviso de fatura vencida.
+        $users = AlertsService::withInApp($users, 'financial');
+        if ($users === [] || $bills->isEmpty()) {
+            return [];
+        }
+        $link = static fn (Bill $b) => "/app/financial/bills?bill={$b->id}";
+        $key = static fn (Bill $b) => "bill-overdue:{$b->id}:".BillingUtil::isoOf($b->dueDate);
+        // Os avisos gravados antes da chave se reconhecem pelo link e pelo título.
+        $sent = [];
+        foreach (Alert::query()->where('category', 'FINANCIAL')->where(static fn ($q) => $q->whereIn('dedupeKey', $bills->map($key)->all())
+            ->orWhere(static fn ($w) => $w->whereNull('dedupeKey')->whereIn('link', $bills->where('status', 'OVERDUE')->map($link)->all())->where('title', 'like', 'Fatura nº % vencida')))
+            ->get(['userId', 'dedupeKey', 'link']) as $a) {
+            $sent[$a->userId][$a->dedupeKey ?? $a->link] = true;
+        }
+        $alerts = [];
+        $alertIds = [];
+        foreach ($users as $userId) {
+            foreach ($bills as $b) {
+                if (isset($sent[$userId][$key($b)]) || isset($sent[$userId][$link($b)])) {
+                    continue;
+                }
+                $alerts[] = [
+                    'id' => $alertIds[$userId][] = Cuid::generate(),
+                    'tenantId' => $tenantId,
+                    'userId' => $userId,
+                    'category' => 'FINANCIAL',
+                    'title' => "Fatura nº {$b->number} vencida",
+                    'body' => "{$b->client->name} — ".Reports::fmtMoney($b->netValue),
+                    'link' => $link($b),
+                    'dedupeKey' => $key($b),
+                ];
+            }
+        }
+        Alert::insertRows($alerts);
+
+        return $alertIds;
     }
 }
