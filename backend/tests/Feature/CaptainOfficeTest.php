@@ -541,6 +541,8 @@ class CaptainOfficeTest extends TestCase
 
     public function test_falha_do_motor_chega_ao_escritorio_sem_fornecedor_nem_codigo(): void
     {
+        // Antes da primeira requisição: a rota guarda o controlador, que já teria o Claude Code de verdade.
+        $this->mock(OfficeLlmCli::class)->shouldReceive('run')->andThrow(new OfficeLlmException('AUTH', 'O token da assinatura do Claude foi recusado.'));
         $sa = $this->enable(['routes' => ['fallback' => null]]);
         $t = $this->createTenantWithOwner();
         $ask = static fn () => (string) $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->json('error.message');
@@ -554,7 +556,6 @@ class CaptainOfficeTest extends TestCase
         // A assinatura recusada, sem chave de API para responder no lugar: o que fazer é da plataforma, não do escritório.
         config(['orvya.captain.anthropic_key' => null]);
         $sa['client']->put('/superadmin/captain/settings', ['subscriptionToken' => 'sk-ant-oat01-'.str_repeat('t', 20), 'subscriptionTenantId' => $t['tenant']->id])->assertOk();
-        $this->mock(OfficeLlmCli::class)->shouldReceive('run')->andThrow(new OfficeLlmException('AUTH', 'O token da assinatura do Claude foi recusado.'));
         $messages[] = $ask();
         $this->assertSame('O token da assinatura do Claude foi recusado.', $sa['client']->get('/superadmin/captain/settings')->json('settings.subscription.lastError'));
 
