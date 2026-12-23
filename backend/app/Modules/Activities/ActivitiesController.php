@@ -62,9 +62,9 @@ class ActivitiesController extends Controller
         return $this->svc->createRecord($this->body(Schemas::activityRecord()));
     }
 
-    public function updateRecord(string $id)
+    public function updateRecord(Request $request, string $id)
     {
-        return $this->svc->updateRecord($id, $this->body(Schemas::activityRecord()));
+        return $this->svc->updateRecord($id, $this->body(Schemas::activityRecord()), $request->header('if-match'));
     }
 
     public function detail(string $id)

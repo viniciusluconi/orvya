@@ -126,6 +126,14 @@ class ActivitiesService
         return Errors::conflict('VERSION_CONFLICT', 'Esta atividade foi alterada por outra pessoa. Recarregue para ver a versão mais recente.', ['version' => $version]);
     }
 
+    /** Versão do cabeçalho `If-Match`; nulo sem ele ou quando não é um número. */
+    private static function expectedVersion(?string $ifMatch): ?float
+    {
+        $version = Js::truthy($ifMatch) ? Js::number(str_replace('"', '', (string) preg_replace('~^W/~', '', (string) $ifMatch))) : null;
+
+        return $version !== null && is_finite($version) ? $version : null;
+    }
+
     /** Registro só muda pelo próprio formulário: não tem conclusão, data de vencimento nem workflows. */
     private static function assertNotRecord(Activity $a): void
     {
@@ -848,7 +856,7 @@ class ActivitiesService
     }
 
     /** @param array<string, mixed> $b */
-    public function updateRecord(string $id, array $b): array
+    public function updateRecord(string $id, array $b, ?string $ifMatch = null): array
     {
         $m = Ctx::member();
         $a = $this->findVisible($id);
@@ -858,8 +866,16 @@ class ActivitiesService
         if (! Permissions::canEditActivity($m, $this->ref($a))) {
             throw Errors::forbidden();
         }
+        $expected = self::expectedVersion($ifMatch);
+        if ($expected !== null && $expected != $a->version) {
+            throw self::versionConflict($a->version);
+        }
         $data = self::stampDescription($this->recordData($m, $b, $a), $a);
-        Activity::query()->where('id', $a->id)->update($data + ['version' => Database::raw('"version" + 1')]);
+        // Sem a versão (aplicativos antigos), a última gravação continua valendo.
+        $saved = Activity::query()->where('id', $a->id)->when($expected !== null, static fn ($q) => $q->where('version', $a->version))->update($data + ['version' => Database::raw('"version" + 1')]);
+        if (! $saved) {
+            throw self::versionConflict((int) Activity::query()->where('id', $a->id)->value('version'));
+        }
         $this->history($a->id, $this->actorName().' editou o registro.');
 
         return $this->detail($a->id);
@@ -1128,8 +1144,8 @@ class ActivitiesService
         if (! Permissions::canEditActivity($m, $this->ref($a))) {
             throw Errors::forbidden();
         }
-        $expected = Js::truthy($ifMatch) ? Js::number(str_replace('"', '', (string) preg_replace('~^W/~', '', (string) $ifMatch))) : ($body['version'] ?? null);
-        if ($expected !== null && is_finite($expected) && $expected != $a->version) {
+        $expected = Js::truthy($ifMatch) ? self::expectedVersion($ifMatch) : ($body['version'] ?? null);
+        if ($expected !== null && $expected != $a->version) {
             throw self::versionConflict($a->version);
         }
         $current = $this->toFields($a);

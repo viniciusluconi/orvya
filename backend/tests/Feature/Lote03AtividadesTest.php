@@ -309,4 +309,18 @@ class Lote03AtividadesTest extends TestCase
         $c->put("/activities/$id", ['taskListId' => $queue])->assertOk();
         $ana->post("/activities/$id/claim")->assertOk();
     }
+
+    public function test_registro_alterado_por_outra_pessoa_nao_e_sobrescrito(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $matter = $this->newMatter($tenant->id, $user->id);
+        $body = static fn (string $text) => ['matterId' => $matter->id, 'contentHtml' => "<p>$text</p>", 'date' => '2026-11-03'];
+        $r = $c->post('/activities/records', $body('Cliente ligou.'))->assertStatus(201);
+        [$id, $version] = [$r->json('id'), $r->json('version')];
+        $c->put("/activities/records/$id", $body('Cliente ligou e pediu cópia.'), ['If-Match' => (string) $version])->assertOk();
+        $c->put("/activities/records/$id", $body('Cliente ligou!'), ['If-Match' => (string) $version])->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        $this->assertStringContainsString('pediu cópia', Activity::admin()->find($id)->description);
+        // Aplicativo antigo, sem a versão.
+        $c->put("/activities/records/$id", $body('Cliente ligou de novo.'))->assertOk();
+    }
 }
