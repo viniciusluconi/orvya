@@ -36,11 +36,12 @@
 
   let loading = false;
 
-  function fail(script) {
+  /** Libera o botão. Só avisa quem pediu o chat: na volta de quem já conversou, a carga é silenciosa. */
+  function fail(script, warn) {
     loading = false;
     script.remove();
     button.removeAttribute('aria-busy');
-    if (box.querySelector('[data-chat-error]')) return;
+    if (!warn || box.querySelector('[data-chat-error]')) return;
     const note = document.createElement('p');
     note.className = 'orvya-chat__error';
     note.dataset.chatError = '';
@@ -61,7 +62,7 @@
     script.async = true;
     script.addEventListener('error', () => {
       clearInterval(timer);
-      fail(script);
+      fail(script, open);
     });
     if (!window.__libredeskWidgetLoaded) document.head.append(script);
     else if (!window.Libredesk?.iframe) window.Libredesk?.init(); // nova tentativa depois de uma falha do serviço
@@ -79,7 +80,7 @@
         box.remove();
       } else if (++tries > 200) {
         clearInterval(timer);
-        fail(script);
+        fail(script, open);
       }
     }, 100);
   }

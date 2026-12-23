@@ -65,3 +65,19 @@ test('se o atendimento não responde, a pessoa é avisada e recebe o caminho do 
   assert.equal(p.document.querySelector('[data-chat-open]').hasAttribute('aria-busy'), false, 'dá para tentar de novo');
   p.window.close();
 });
+
+test('na volta de quem já conversou, a falha do atendimento não vira aviso e o clique tenta de novo', () => {
+  const p = abrir('https://orvya.net/');
+  p.document.cookie = `libredesk-visitor-${CAIXA}=teste`;
+  p.rodar(CHAT);
+  const falhar = () => p.document.querySelector('script[src]').dispatchEvent(new p.window.Event('error'));
+  falhar();
+  assert.equal(p.document.querySelector('[data-chat-error]'), null, 'a pessoa não pediu o chat');
+  const botao = p.document.querySelector('[data-chat-open]');
+  assert.equal(botao.hasAttribute('aria-busy'), false);
+  botao.click();
+  assert.deepEqual(deFora(p), ['https://atende.orvya.net/widget.js']);
+  falhar();
+  assert.ok(p.document.querySelector('[data-chat-error]'), 'quem clicou é avisado');
+  p.window.close();
+});
