@@ -86,4 +86,46 @@ class CobrancaVencimentoTest extends TestCase
         $this->moveTo($t, $id, self::day(40))->assertStatus(200)->assertJsonPath('charge.dueDate', self::day(40));
         $this->assertSame(self::day(5), $entry->fresh()->dueDate->format('Y-m-d'));
     }
+
+    /** A linha digitável e o PIX levam o vencimento: os do boleto anterior não podem continuar no registro, nem na fatura do cliente. */
+    public function test_linha_digitavel_pix_e_links_acompanham_o_novo_vencimento(): void
+    {
+        $old = ['identificationField' => 'LINHA ANTIGA', 'pixPayload' => 'PIX ANTIGO', 'chargeUrl' => 'https://x/antiga', 'boletoUrl' => 'https://x/antigo.pdf'];
+        $read = static fn (object $row) => array_map(static fn (string $k) => $row->fresh()->{$k}, array_keys($old));
+        foreach ([false, true] as $recurring) {
+            $t = $this->office();
+            $entry = $this->entry($t, ['recurringMonthly' => $recurring]);
+            $bill = Bill::admin()->create(['tenantId' => $t['tenant']->id, 'number' => 1, 'clientId' => $t['contact']->id, 'issueDate' => $entry->dueDate, 'dueDate' => $entry->dueDate, 'grossValue' => '1500.00', 'netValue' => '1500.00', 'taxes' => [], 'status' => 'OPEN', 'entryId' => $entry->id]);
+            FinancialEntry::admin()->where('id', $entry->id)->update(['billId' => $bill->id]);
+            $id = $t['client']->post("/financial/bills/{$bill->id}/charge", ['billingType' => 'BOLETO'])->assertStatus(201)->json('chargeExternalId');
+            $new = ["34191.$id", "00020126-$id", "https://link.efipay.com.br/$id", "https://download.efipay.com.br/$id.pdf"];
+            $forget = static function () use ($entry, $bill, $old): void {
+                FinancialEntry::admin()->where('id', $entry->id)->update($old + ['pixExpiresAt' => '2020-01-01 00:00:00']);
+                Bill::admin()->where('id', $bill->id)->update($old);
+            };
+            $forget();
+            $this->moveTo($t, $id, self::day(40))->assertStatus(200);
+            $this->assertSame([$new, $new], [$read($entry), $read($bill)]);
+            $this->assertSame(self::day(40), $entry->fresh()->pixExpiresAt->setTimezone('America/Sao_Paulo')->format('Y-m-d'));
+
+            // Mudou no provedor, mas a leitura da linha falhou: melhor sem linha do que com a do vencimento antigo.
+            $forget();
+            $this->efi->withoutSlip = true;
+            $this->moveTo($t, $id, self::day(41))->assertStatus(200);
+            $this->assertSame([[null, null], [null, null]], [array_slice($read($entry), 0, 2), array_slice($read($bill), 0, 2)]);
+            $this->efi->withoutSlip = false;
+        }
+    }
+
+    public function test_pix_sem_boleto_continua_sem_linha_digitavel(): void
+    {
+        $t = $this->office('ASAAS', 'SIMULATED');
+        $entry = $this->entry($t);
+        $id = $t['client']->post("/financial/entries/{$entry->id}/charge", ['billingType' => 'PIX'])->assertStatus(201)->json('chargeExternalId');
+        FinancialEntry::admin()->where('id', $entry->id)->update(['pixPayload' => 'PIX ANTIGO']);
+        $this->moveTo($t, $id, self::day(40))->assertStatus(200);
+        $after = $entry->fresh();
+        $this->assertNull($after->identificationField);
+        $this->assertStringContainsString($id, (string) $after->pixPayload);
+    }
 }

@@ -119,7 +119,7 @@ class TenantChargeCarnets
         $updated = $gw->updatePayment($id, ['dueDate' => $input['dueDate']]);
         $this->cache->invalidate($account->id);
         $this->audit->log(['action' => 'financial.charge.dueDate', 'entity' => 'Charge', 'entityId' => $id, 'before' => ['dueDate' => $p['dueDate'] ?? null], 'after' => ['dueDate' => $input['dueDate']]]);
-        $this->moveOrigin($id, $p, $updated, $input['dueDate']);
+        $this->moveOrigin($gw, $id, $p, $updated, $input['dueDate']);
         if (ChargeGatewayUtils::hasDetails($gw)) {
             return $this->detail($id, $input['accountId']);
         }
@@ -128,17 +128,18 @@ class TenantChargeCarnets
     }
 
     /**
-     * O lançamento e a fatura de origem acompanham o vencimento da cobrança em vigor deles. A fatura vencida volta a
-     * ficar em aberto: a data nova é sempre posterior a hoje. Na série mensal, a data do lançamento é a âncora dos meses
-     * seguintes: fica.
+     * O lançamento e a fatura de origem acompanham o vencimento da cobrança em vigor deles, com a linha digitável, o PIX e
+     * os links dela. A fatura vencida volta a ficar em aberto: a data nova é sempre posterior a hoje. Na série mensal, a
+     * data do lançamento é a âncora dos meses seguintes: fica.
      */
-    private function moveOrigin(string $id, array $before, array $updated, string $dueDate): void
+    private function moveOrigin(object $gw, string $id, array $before, array $updated, string $dueDate): void
     {
         $origin = TenantChargeFormat::originOf($before);
         if (! $origin) {
             return;
         }
-        $data = ['dueDate' => BillingUtil::dateOf($dueDate)] + (Js::truthy($updated['status'] ?? null) ? ['chargeStatus' => $updated['status']] : []);
+        $data = ['dueDate' => BillingUtil::dateOf($dueDate)] + TenantAsaasService::slipOf($gw, $id, $updated['billingType'] ?? null)
+            + array_filter(['chargeStatus' => $updated['status'] ?? null, 'chargeUrl' => $updated['invoiceUrl'] ?? null, 'boletoUrl' => $updated['bankSlipUrl'] ?? null], Js::truthy(...));
         Db::tx(function () use ($id, $origin, $data, $dueDate) {
             $entry = FinancialEntry::query()->where('chargeExternalId', $id)->where('settled', false)->whereNull('deletedAt')
                 ->where(static fn ($q) => $origin['kind'] === 'bill' ? $q->where('billId', $origin['id']) : $q->where('id', $origin['id']))->lockForUpdate()->first();
@@ -154,7 +155,7 @@ class TenantChargeCarnets
                     continue;
                 }
                 $old = ['dueDate' => BillingUtil::isoOf($row->dueDate)];
-                $row->update($data + ($entity === 'Bill' ? ['status' => 'OPEN'] : []));
+                $row->update($entity === 'Bill' ? array_diff_key($data, ['pixExpiresAt' => true]) + ['status' => 'OPEN'] : $data);
                 $this->audit->log(['action' => $entity === 'Bill' ? 'financial.bill.update' : 'financial.entry.update', 'entity' => $entity, 'entityId' => $row->id, 'before' => $old, 'after' => ['dueDate' => $dueDate]], 'pgsql');
             }
         });
