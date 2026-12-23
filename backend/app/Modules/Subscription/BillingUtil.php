@@ -22,6 +22,9 @@ final class BillingUtil
         'REFUNDED', 'CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE', 'AWAITING_CHARGEBACK_REVERSAL', 'CANCELED',
     ];
 
+    /** Pagamento contestado: volta a pago se a disputa for ganha, o que a precedência sozinha não distingue de um aviso atrasado. */
+    public const DISPUTED_STATUSES = ['CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE', 'AWAITING_CHARGEBACK_REVERSAL'];
+
     /** Precedência para a guarda de ordem (doc 06 §A.6.4). */
     public const PRECEDENCE = [
         'PENDING' => 0,
@@ -74,6 +77,8 @@ final class BillingUtil
             'CANCELED' => 'PAYMENT_DELETED',
             'AWAITING_RISK_ANALYSIS' => 'PAYMENT_AWAITING_RISK_ANALYSIS',
             'CHARGEBACK_REQUESTED' => 'PAYMENT_CHARGEBACK_REQUESTED',
+            'CHARGEBACK_DISPUTE' => 'PAYMENT_CHARGEBACK_DISPUTE',
+            'AWAITING_CHARGEBACK_REVERSAL' => 'PAYMENT_AWAITING_CHARGEBACK_REVERSAL',
             default => 'PAYMENT_UPDATED',
         };
     }
