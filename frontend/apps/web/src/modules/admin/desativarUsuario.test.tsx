@@ -184,3 +184,28 @@ it('desativar em lote também diz o que passou e o que ficou', async () => {
     '2 atividades continuam com quem foi desativado: Bia não vê os processos restritos delas. A equipe Sigilosos continua sem ninguém ativo: ao entrar, Bia veria os processos restritos dela.',
   );
 });
+
+it('desativar em lote todos os ativos da equipe conta as atividades dela uma vez e oferece passá-las', async () => {
+  const openTeams = [{ id: 't1', openActivities: 3, activeUserIds: ['u-ana', 'u-caio'] }];
+  const patch = open([
+    member('ana', 'Ana', { openActivities: 1, ownOpenActivities: 1, openTeams }),
+    member('caio', 'Caio', { openActivities: 0, ownOpenActivities: 0, openTeams }),
+    member('davi', 'Davi', { openActivities: 0, ownOpenActivities: 0, openTeams: [] }),
+  ]);
+  await screen.findByText('Ana');
+  const pick = (name: string) =>
+    fireEvent.click(within(screen.getByText(name).closest('tr')!).getByRole('checkbox'));
+  pick('Caio');
+  pick('Davi');
+  fireEvent.click(await screen.findByRole('button', { name: 'Desativar usuários' }));
+  let dialog = await screen.findByRole('dialog', { name: 'Desativar 2 usuários' });
+  // Ana continua na equipe.
+  expect(within(dialog).queryByRole('combobox')).toBeNull();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  pick('Ana');
+  fireEvent.click(screen.getByRole('button', { name: 'Desativar usuários' }));
+  dialog = await screen.findByRole('dialog', { name: 'Desativar 3 usuários' });
+  expect(dialog.textContent).toContain('4 atividades em aberto dependem dessas pessoas');
+  expect(patch).not.toHaveBeenCalled();
+});

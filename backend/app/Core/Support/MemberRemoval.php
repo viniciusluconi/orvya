@@ -145,27 +145,29 @@ final class MemberRemoval
     }
 
     /**
-     * Atividades em aberto que dependem de cada pessoa: as dela e as de equipe em que mais ninguém entra no escritório.
+     * Atividades em aberto que dependem de cada pessoa: `openActivities` soma as dela e as de equipe em que mais ninguém
+     * entra no escritório. `openTeams` diz quem ainda responde por cada equipe, para contar várias pessoas saindo juntas.
      *
-     * @return array<string, int> por usuário, só quem tem alguma
+     * @return array<string, array{openActivities: int, ownOpenActivities: int, openTeams: list<array{id: string, openActivities: int, activeUserIds: list<string>}>}> por usuário, só quem tem alguma
      */
     public static function openActivities(string $tenantId): array
     {
         $open = static fn (string $column) => Activity::admin()->where('tenantId', $tenantId)->where(self::openActivity(...))->whereNotNull($column)
             ->groupBy($column)->selectRaw("\"$column\" as id, count(*) as n")->toBase()->pluck('n', 'id')->map(static fn ($n) => (int) $n)->all();
-        $count = $open('responsibleId');
+        $byUser = array_map(static fn (int $n) => ['openActivities' => $n, 'ownOpenActivities' => $n, 'openTeams' => []], $open('responsibleId'));
         $teams = $open('responsibleTeamId');
         $active = self::activeMembers($tenantId)->pluck('userId')->all();
         foreach (TeamMember::admin()->where('tenantId', $tenantId)->whereIn('teamId', array_keys($teams))->get(['teamId', 'userId'])->groupBy('teamId') as $teamId => $members) {
             $ids = $members->pluck('userId')->all();
+            $inTeam = array_values(array_intersect($ids, $active));
             foreach ($ids as $userId) {
-                if (array_diff(array_intersect($ids, $active), [$userId]) === []) {
-                    $count[$userId] = ($count[$userId] ?? 0) + $teams[$teamId];
-                }
+                $byUser[$userId] ??= ['openActivities' => 0, 'ownOpenActivities' => 0, 'openTeams' => []];
+                $byUser[$userId]['openActivities'] += array_diff($inTeam, [$userId]) === [] ? $teams[$teamId] : 0;
+                $byUser[$userId]['openTeams'][] = ['id' => (string) $teamId, 'openActivities' => $teams[$teamId], 'activeUserIds' => $inTeam];
             }
         }
 
-        return $count;
+        return $byUser;
     }
 
     /** Pode receber atividades de outra pessoa: entra no escritório. */

@@ -120,7 +120,7 @@ class MembersService
         }
         // Ordena pelo nome exibido: ordenar no banco revelaria a posição do nome global do convidado.
         $open = MemberRemoval::openActivities(Ctx::tenantId());
-        $views = $this->withUsers($query->get())->map(fn (Membership $r) => $this->view($r) + ['openActivities' => $open[$r->userId] ?? 0])->all();
+        $views = $this->withUsers($query->get())->map(fn (Membership $r) => $this->view($r) + ($open[$r->userId] ?? ['openActivities' => 0, 'ownOpenActivities' => 0, 'openTeams' => []]))->all();
         $collator = self::collator();
         usort($views, static fn ($a, $b) => $collator->compare($a['name'], $b['name']));
 

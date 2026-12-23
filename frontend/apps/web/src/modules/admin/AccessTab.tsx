@@ -57,6 +57,9 @@ interface Member {
   contactName?: string | null;
   /** Atividades em aberto que dependem da pessoa: as dela e as de equipe em que mais ninguém tem acesso. */
   openActivities?: number;
+  ownOpenActivities?: number;
+  /** Equipes da pessoa com atividades em aberto e quem, nelas, ainda tem acesso. */
+  openTeams?: { id: string; openActivities: number; activeUserIds: string[] }[];
 }
 interface Usage {
   seats: { max: number; used: number; available: number };
@@ -518,6 +521,21 @@ function UsersPane() {
   );
 }
 
+/** Atividades em aberto que ficam sem ninguém se todas essas pessoas saírem: as delas e as das equipes que esvaziam. */
+function openWithout(rows: Member[]) {
+  const leaving = new Set(rows.map((row) => row.userId));
+  const emptied = new Map(
+    rows
+      .flatMap((row) => row.openTeams ?? [])
+      .filter((team) => team.activeUserIds.every((id) => leaving.has(id)))
+      .map((team) => [team.id, team.openActivities]),
+  );
+  return [...rows.map((row) => row.ownOpenActivities ?? row.openActivities ?? 0), ...emptied.values()].reduce(
+    (sum, n) => sum + n,
+    0,
+  );
+}
+
 interface Leaving {
   rows: Member[];
   /** Já desativado: só passa adiante as atividades que ficaram com a pessoa. */
@@ -537,7 +555,7 @@ function LeavingModal({
   const [to, setTo] = useState<AcOption | null>(null);
   const one = rows.length === 1;
   const who = one ? rows[0].name : 'dessas pessoas';
-  const open = rows.reduce((sum, row) => sum + (row.openActivities ?? 0), 0);
+  const open = openWithout(rows);
   return (
     <FormModal
       open

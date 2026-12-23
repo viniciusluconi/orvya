@@ -47,6 +47,31 @@ class Lote07EquipeDesativarTest extends TestCase
         $this->assertSame([$ana->id => 2, $titular->id => 0], array_replace([$ana->id => null, $titular->id => null], $this->emAberto($c)));
     }
 
+    public function test_lista_diz_de_quem_mais_dependem_as_atividades_da_equipe(): void
+    {
+        ['user' => $titular, 'tenant' => $t, 'client' => $c] = $this->createTenantWithOwner();
+        $ana = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        $caio = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        $inativo = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        Membership::admin()->where('id', $this->vinculo($t->id, $inativo->id))->update(['status' => 'INACTIVE']);
+        $equipe = $this->makeTeam($t->id, 'Prazos', [$ana->id, $caio->id, $inativo->id]);
+        $this->makeTeam($t->id, 'Sem nada em aberto', [$ana->id]);
+        $this->tarefa($t->id, $titular->id, ['responsibleId' => $ana->id]);
+        foreach ([1, 2, 3] as $_) {
+            $this->tarefa($t->id, $titular->id, ['responsibleTeamId' => $equipe->id]);
+        }
+        $lista = collect($c->get('/office/members')->assertOk()->json())->keyBy('userId');
+        // Uma pessoa de cada vez: a outra continua respondendo pela equipe.
+        $this->assertSame([1, 0], [$lista[$ana->id]['openActivities'], $lista[$caio->id]['openActivities']]);
+        $this->assertSame([1, 0, []], [$lista[$ana->id]['ownOpenActivities'], $lista[$caio->id]['ownOpenActivities'], $lista[$titular->id]['openTeams']]);
+        foreach ([$ana, $caio, $inativo] as $pessoa) {
+            [$daEquipe] = $lista[$pessoa->id]['openTeams'];
+            $this->assertCount(1, $lista[$pessoa->id]['openTeams']);
+            $this->assertSame([$equipe->id, 3], [$daEquipe['id'], $daEquipe['openActivities']]);
+            $this->assertEqualsCanonicalizing([$ana->id, $caio->id], $daEquipe['activeUserIds']);
+        }
+    }
+
     public function test_desativar_sem_escolher_ninguem_nao_transfere(): void
     {
         ['user' => $titular, 'tenant' => $t, 'client' => $c] = $this->createTenantWithOwner();
