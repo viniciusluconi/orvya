@@ -80,6 +80,9 @@ class EfiNotificationsService
         $ingested = 0;
         foreach ($latest as $chargeId => $e) {
             $chargeId = (string) $chargeId;
+            if (in_array($e['status']['current'] ?? null, ['paid', 'approved'], true) && is_numeric($e['value'] ?? null) && $e['value'] > 0) {
+                $gw->rememberPaidValue($chargeId, (int) $e['value']);
+            }
             $p = $gw->getPayment($chargeId);
             if ($p === null) {
                 continue;

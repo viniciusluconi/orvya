@@ -208,6 +208,11 @@ final class EfiGateway
             'description' => $description,
             'deleted' => ($raw['status'] ?? null) === 'canceled',
         ];
+        // Com juros, multa ou desconto, o que entrou na conta difere do valor da cobrança (`value`).
+        $paidCents = $pay['paid_value'] ?? $meta['paidCents'] ?? null;
+        if (is_numeric($paidCents) && $paidCents > 0) {
+            $out['paidValue'] = EfiStatus::fromCents($paidCents);
+        }
         if (Js::truthy($raw['created_at'] ?? null)) {
             $out['dateCreated'] = substr(self::str($raw['created_at']), 0, 10);
         }

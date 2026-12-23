@@ -560,7 +560,7 @@ class EfiAccountService
             'source' => 'BOLETO',
             'sourceLabel' => ($p['billingType'] ?? null) === 'CREDIT_CARD' ? 'Cartão recebido' : Schemas::STATEMENT_SOURCE_LABEL['BOLETO'],
             'direction' => 'IN',
-            'amount' => self::fixed2(self::cents(Js::number($c->value))),
+            'amount' => self::fixed2(self::cents(Js::number($p['paidValue'] ?? $c->value))),
             'occurredAt' => self::iso(Carbon::parse("{$date}T12:00:00".self::SP_OFFSET)),
             'date' => $date,
             'dateOnly' => true,

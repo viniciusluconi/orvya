@@ -581,6 +581,12 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
         return is_array($data) ? array_values($data) : [];
     }
 
+    /** Guarda o valor pago que a notificação informou: o detalhe da cobrança não o traz. */
+    public function rememberPaidValue(string $id, int $cents): void
+    {
+        $this->meta()->set($id, ['paidCents' => $cents] + ($this->metaOf($id) ?? []));
+    }
+
     public function listInvoices(array $filter): array
     {
         return [];
