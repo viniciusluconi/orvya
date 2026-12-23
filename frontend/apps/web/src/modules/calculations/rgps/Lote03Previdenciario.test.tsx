@@ -391,3 +391,37 @@ describe('situação da integração', () => {
     expect(screen.queryByText(/Não foi possível consultar/)).toBeNull();
   });
 });
+
+describe('listas do que falta e dos avisos', () => {
+  it('mostra todos os itens devolvidos, sem cortar', async () => {
+    server.rows.c1 = row();
+    server.run = () => {
+      throw refused(...Array.from({ length: 15 }, (_, i) => `Período ${i + 1}: informe a descrição.`));
+    };
+    show(`${BENEFITS}/c1`);
+    await press('Salvar e calcular');
+    expect(await screen.findByText('Período 15: informe a descrição.')).toBeTruthy();
+    expect(screen.queryByText(/Pode haver outros/)).toBeNull();
+  });
+
+  it('no limite de 40 do servidor, diz que pode haver mais', async () => {
+    server.rows.c1 = row();
+    server.run = () => {
+      throw refused(...Array.from({ length: 40 }, (_, i) => `Item ${i + 1}.`));
+    };
+    show(`${BENEFITS}/c1`);
+    await press('Salvar e calcular');
+    expect(await screen.findByText(/Pode haver outros/)).toBeTruthy();
+  });
+
+  it('os avisos do resultado além dos 20 primeiros ficam ao alcance', async () => {
+    server.rows.c1 = row({
+      status: 'COMPUTED',
+      result: {},
+      messages: Array.from({ length: 23 }, (_, i) => `Aviso ${i + 1}.`),
+    });
+    show(`${BENEFITS}/c1`);
+    fireEvent.click(await screen.findByText('Mais 3 avisos'));
+    expect(await screen.findByText('Aviso 23.')).toBeTruthy();
+  });
+});

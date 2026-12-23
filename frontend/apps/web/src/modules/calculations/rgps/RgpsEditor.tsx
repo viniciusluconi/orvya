@@ -7,6 +7,7 @@ import {
   Banner,
   Button,
   Card,
+  Disclosure,
   Field,
   FormRow,
   Icon,
@@ -18,7 +19,7 @@ import {
 } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { dateTime } from '@/lib/format';
+import { dateTime, plural } from '@/lib/format';
 import { suggest } from '@/lib/lookups';
 import { contentSignature, useEditorGuard } from '@/lib/useEditorGuard';
 import {
@@ -36,6 +37,9 @@ import {
 } from './api';
 
 type Options = RgpsDetail['options'];
+
+/** O servidor devolve no máximo este número de itens a corrigir (RgpsInput::assert). */
+const SERVER_ERRORS_MAX = 40;
 
 const fieldErrors = (e: unknown) => (e instanceof ApiError ? Object.values(e.fieldErrors) : []);
 
@@ -357,10 +361,13 @@ export function RgpsNotices<I extends object>({ editor }: { editor: RgpsEditor<I
       {editor.errors.length > 0 && (
         <Banner tone="danger" title="Confira os dados do cálculo">
           <ul className="m-0 list-disc pl-5">
-            {editor.errors.slice(0, 12).map((e, i) => (
+            {editor.errors.map((e, i) => (
               <li key={i}>{e}</li>
             ))}
           </ul>
+          {editor.errors.length >= SERVER_ERRORS_MAX && (
+            <p className="m-0 mt-2">Pode haver outros: corrija estes e calcule de novo para conferir.</p>
+          )}
         </Banner>
       )}
     </>
@@ -469,6 +476,16 @@ export function ReadingButton<T>({
   );
 }
 
+function MessageList({ messages }: { messages: string[] }) {
+  return (
+    <ul className="m-0 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+      {messages.map((m, i) => (
+        <li key={i}>{m}</li>
+      ))}
+    </ul>
+  );
+}
+
 /** Demonstrativos em PDF, permalinks para reabrir na Fábrica e a data do cálculo. */
 export function RgpsOutputs<I extends object>({ editor }: { editor: RgpsEditor<I> }) {
   const toast = useToast();
@@ -551,12 +568,11 @@ export function RgpsOutputs<I extends object>({ editor }: { editor: RgpsEditor<I
             ))}
           </div>
         )}
-        {d.messages.length > 0 && (
-          <ul className="m-0 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-            {d.messages.slice(0, 20).map((m, i) => (
-              <li key={i}>{m}</li>
-            ))}
-          </ul>
+        {d.messages.length > 0 && <MessageList messages={d.messages.slice(0, 20)} />}
+        {d.messages.length > 20 && (
+          <Disclosure title={`Mais ${plural(d.messages.length - 20, 'aviso', 'avisos')}`}>
+            <MessageList messages={d.messages.slice(20)} />
+          </Disclosure>
         )}
       </div>
     </Card>
