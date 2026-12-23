@@ -1,0 +1,25 @@
+# Dependências e saídas geradas
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+coverage/
+build/
+*.log
+
+# Xcode e CocoaPods (o projeto nativo em ios/ é versionado; as dependências, não)
+ios/Pods/
+ios/build/
+ios/.xcode.env.local
+ios/**/xcuserdata/
+*.xcuserstate
+*.ipa
+*.dSYM.zip
+
+# Assinatura: nunca versionar
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.keychain-db

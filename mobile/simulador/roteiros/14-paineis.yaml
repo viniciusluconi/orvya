@@ -1,0 +1,20 @@
+appId: net.orvya.ios
+name: Painéis
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 120000
+- tapOn: 'Abrir o menu'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 60000
+- scrollUntilVisible:
+    element: Painéis
+    centerElement: true
+- tapOn: 'Painéis'
+- extendedWaitUntil:
+    visible: 'Ver dados: .*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 35-paineis

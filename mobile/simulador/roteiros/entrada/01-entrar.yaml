@@ -1,0 +1,45 @@
+appId: net.orvya.ios
+name: Entrada
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible:
+      id: email
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: 01-entrada
+- tapOn:
+    id: email
+- inputText: carla@exemplo.com.br
+# O primeiro teclado demora a abrir num Mac lento, e o texto chega depois dele.
+- extendedWaitUntil:
+    visible:
+      id: email
+      text: carla@exemplo.com.br
+    timeout: 120000
+- waitForAnimationToEnd
+# Antes da senha: o iPhone tira das capturas o teclado de um campo secreto.
+- takeScreenshot: 02-entrada-com-teclado
+- tapOn:
+    id: senha
+- inputText: senha-ficticia
+- extendedWaitUntil:
+    visible:
+      id: senha
+      text: '•+'
+    timeout: 60000
+- tapOn:
+    id: entrar
+# O iPhone oferece guardar a senha no app Senhas.
+- extendedWaitUntil:
+    visible: Agora Não|Not Now
+    timeout: 20000
+    optional: true
+- tapOn:
+    text: Agora Não|Not Now
+    optional: true
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 120000

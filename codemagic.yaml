@@ -1,0 +1,144 @@
+# App do iPhone (mobile/) no Codemagic: envio ao TestFlight e capturas no simulador. Os dois começam à mão, em "Start new
+# build", escolhendo a branch, ou pela API. Chave da Apple, certificado e perfil ficam só no Codemagic.
+workflows:
+  # Só teste interno: o build sai marcado para não poder ir à revisão nem à App Store.
+  ios-testflight:
+    name: iOS – TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    working_directory: mobile
+    integrations:
+      app_store_connect: Orvya ASC
+    environment:
+      node: 22
+      # A mesma versão do workflow do GitHub.
+      xcode: 26.6
+      cocoapods: default
+      groups:
+        # CERTIFICATE_PRIVATE_KEY: chave do certificado de distribuição.
+        - orvya_ios
+      vars:
+        BUNDLE_ID: net.orvya.ios
+        # Versão pedida. Se ela já tiver sido enviada, sai a próxima; o build é sempre maior que o último.
+        VERSAO: 2.0.0
+    cache: &guardados
+      cache_paths:
+        - $HOME/.npm
+        - $HOME/Library/Caches/CocoaPods
+    scripts:
+      # Primeiro o que depende da Apple e leva segundos: um problema ali aparece antes dos testes.
+      - name: Versão e build
+        script: |
+          set -euo pipefail
+          export GITHUB_OUTPUT=/tmp/envio.env
+          : > "$GITHUB_OUTPUT"
+          node scripts/app-store-connect.mjs proxima "$VERSAO"
+          . "$GITHUB_OUTPUT"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" -c "Set :CFBundleVersion $build" ios/Orvya/Info.plist
+      - name: Certificado e perfil
+        script: |
+          set -euo pipefail
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+          keychain add-certificates
+      - &dependencias
+        name: Dependências
+        script: npm ci --no-audit --no-fund
+      - name: Tipos e testes
+        script: npm run typecheck && npm run test:scripts && npm test -- --ci
+      - name: Entrar com a Apple, se o perfil permitir
+        script: |
+          set -euo pipefail
+          profile=$(find "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" "$HOME/Library/MobileDevice/Provisioning Profiles" -name '*.mobileprovision' 2> /dev/null | head -1)
+          [ -n "$profile" ] || { echo "Nenhum perfil da App Store para $BUNDLE_ID."; exit 1; }
+          echo "EXPO_PUBLIC_APPLE_SIGN_IN=$(scripts/entrar-com-apple.sh "$profile")" >> "$CM_ENV"
+      - name: Bibliotecas nativas
+        script: cd ios && pod install
+      - name: Assinatura, só para teste interno
+        script: |
+          xcode-project use-profiles --project ios/Orvya.xcodeproj \
+            --custom-export-options='{"testFlightInternalTestingOnly": true}'
+      - name: App assinado
+        script: |
+          xcode-project build-ipa --workspace ios/Orvya.xcworkspace --scheme Orvya \
+            --archive-directory /tmp/orvya/archive --ipa-directory /tmp/orvya/ipa
+    artifacts:
+      - /tmp/orvya/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        # O envio já basta para o teste interno; estas opções mandariam para a revisão da Apple.
+        submit_to_testflight: false
+        submit_to_app_store: false
+
+  # Consulta curta: diz se o último envio já foi processado e quem o recebe, e o que os perfis da App Store permitem. Se
+  # "Entrar com a Apple" ainda não estiver ligado no identificador do app, liga; rodar de novo não muda nada.
+  ios-situacao-na-apple:
+    name: iOS – Situação na Apple
+    instance_type: mac_mini_m2
+    max_build_duration: 10
+    working_directory: mobile
+    integrations:
+      app_store_connect: Orvya ASC
+    environment:
+      node: 22
+      groups:
+        - orvya_ios
+      vars:
+        BUNDLE_ID: net.orvya.ios
+    scripts:
+      - name: Envios e grupos de teste
+        script: node scripts/app-store-connect.mjs situacao
+      - name: Entrar com a Apple
+        script: |
+          set -euo pipefail
+          id=$(app-store-connect bundle-ids list --bundle-id-identifier "$BUNDLE_ID" --strict-match-identifier --platform IOS --json 2> /dev/null \
+            | python3 -c 'import json, sys; print(json.load(sys.stdin)[0]["id"])')
+          if app-store-connect bundle-ids capabilities "$id" --json 2> /dev/null | grep -q APPLE_ID_AUTH; then
+            echo 'Entrar com a Apple já está ligado no identificador.'
+          else
+            app-store-connect bundle-ids enable-capabilities "$id" --capability 'Sign In with Apple'
+          fi
+      - name: Perfis da App Store
+        script: |
+          set -euo pipefail
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE 2> /dev/null
+          find "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" -name '*.mobileprovision' | while IFS= read -r file; do
+            security cms -D -i "$file" > /tmp/perfil.plist
+            /usr/libexec/PlistBuddy -c 'Print Name' -c 'Print ExpirationDate' /tmp/perfil.plist
+            plutil -extract Entitlements xml1 -o - /tmp/perfil.plist | sed -n 's/.*<key>\(.*\)<.*/   \1/p'
+          done
+
+  # App no simulador, com o servidor de mentira e dados fictícios: percorre os roteiros e guarda as capturas.
+  ios-simulador:
+    name: iOS – Capturas no simulador
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    working_directory: mobile
+    environment:
+      node: 22
+      xcode: 26.6
+      cocoapods: default
+      vars:
+        MAESTRO_VERSION: 2.13.0
+    cache: *guardados
+    scripts:
+      - *dependencias
+      - name: App para o simulador
+        script: simulador/montar.sh
+      - name: Maestro
+        script: |
+          set -euo pipefail
+          curl -fsSL https://get.maestro.mobile.dev | bash > /dev/null
+          echo "PATH=$HOME/.maestro/bin:$PATH" >> "$CM_ENV"
+      - name: Roteiros e capturas
+        script: |
+          mkdir -p /tmp/orvya
+          code=0; simulador/rodar.sh build/Orvya.app 'iPhone 17 Pro' build/capturas || code=$?
+          (cd build && zip -qr /tmp/orvya/capturas.zip capturas)
+          exit "$code"
+    artifacts:
+      - /tmp/orvya/capturas.zip
+      - $CM_BUILD_DIR/mobile/ios/Podfile.lock
+      - $CM_BUILD_DIR/mobile/build.log

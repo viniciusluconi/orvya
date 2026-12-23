@@ -1,0 +1,28 @@
+appId: net.orvya.ios
+name: Prazos um a um
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 120000
+- tapOn: 'Começar as atividades de hoje'
+- extendedWaitUntil:
+    visible: 'Processo: .*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 14-prazos
+- tapOn: 'Processo: .*'
+# Por cima da tela inteira não existe o botão de voltar: a tela mostra Fechar.
+- extendedWaitUntil:
+    visible: 'Fechar'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 15-processo-por-cima
+- tapOn: 'Fechar'
+- extendedWaitUntil:
+    visible: 'Compartilhar lembrete'
+    timeout: 60000
+- tapOn: 'Fechar'
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 60000

@@ -1,0 +1,13 @@
+appId: net.orvya.ios
+name: Notificações
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 120000
+- tapOn: 'Notificações, .*'
+- extendedWaitUntil:
+    visible: 'Todas, .*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 39-notificacoes

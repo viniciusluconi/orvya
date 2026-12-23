@@ -1,0 +1,25 @@
+appId: net.orvya.ios
+name: Assistente
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 120000
+- tapOn: 'Assistente, aba.*'
+- extendedWaitUntil:
+    visible: 'Mensagem para o Assistente.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 36-assistente
+- tapOn: 'Conversas'
+- extendedWaitUntil:
+    visible: 'Prazos e audiências da semana.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 37-assistente-conversas
+- tapOn: 'Prazos e audiências da semana.*'
+- extendedWaitUntil:
+    visible: 'Pode fazer.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 38-assistente-conversa

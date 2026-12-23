@@ -1,0 +1,31 @@
+appId: net.orvya.ios
+name: Atendimentos
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 120000
+- tapOn: 'Abrir o menu'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 60000
+- tapOn: 'Atendimentos'
+- extendedWaitUntil:
+    visible: 'Planejamento tributário.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 26-atendimentos
+- tapOn: 'Filtrar.*'
+- extendedWaitUntil:
+    visible: 'Encerrados'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 26-atendimentos-filtros
+- tapOn: 'Cancelar'
+- waitForAnimationToEnd
+- tapOn: 'Planejamento tributário.*'
+- extendedWaitUntil:
+    visible: 'Adicionar registro'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 27-atendimento
