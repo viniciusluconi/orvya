@@ -31,8 +31,11 @@ class EfiAccountService
 {
     private const BALANCE_TTL = 60;
 
-    /** Primeira sincronização do extrato: 90 dias. As seguintes recomeçam 1 dia antes da última. */
-    private const FIRST_SYNC_DAYS = 90;
+    /**
+     * Histórico lido na primeira sincronização e de novo uma vez por dia; as demais recomeçam 1 dia antes da última. A
+     * API Pix filtra pela data do Pix, e a devolução pode vir até 90 dias depois dele.
+     */
+    private const HISTORY_DAYS = 91;
 
     /** Intervalo de cada consulta à API Pix (a confirmar em homologação o máximo aceito pela Efí). */
     private const WINDOW_DAYS = 5;
@@ -329,8 +332,11 @@ class EfiAccountService
         return "efi:statement:lock:$accountId";
     }
 
-    /** Pix recebidos e enviados desde a última sincronização (−1 dia), em janelas de 5 dias. */
-    public function sync(FinancialAccount $a): array
+    /**
+     * Pix recebidos e enviados desde a última sincronização (−1 dia), em janelas de 5 dias. A primeira do dia e a pedida
+     * pela pessoa (`$history`) releem o histórico, para trazer devoluções e mudanças de situação de Pix antigos.
+     */
+    public function sync(FinancialAccount $a, bool $history = false): array
     {
         if (! $this->available($a)) {
             return ['skipped' => true];
@@ -348,7 +354,12 @@ class EfiAccountService
         try {
             $now = Carbon::now()->utc();
             $nowMs = (int) $now->valueOf();
-            $startDay = $a->statementSyncedAt !== null ? self::addDays(self::daySP($a->statementSyncedAt), -1) : self::addDays(self::todaySP(), -self::FIRST_SYNC_DAYS);
+            $oldest = self::addDays(self::todaySP(), -self::HISTORY_DAYS);
+            $lastDay = $a->statementSyncedAt !== null ? self::daySP($a->statementSyncedAt) : null;
+            $startDay = $lastDay !== null ? self::addDays($lastDay, -1) : $oldest;
+            if (($history || $lastDay !== self::todaySP()) && strcmp($oldest, $startDay) < 0) {
+                $startDay = $oldest;
+            }
             $lines = 0;
             $written = 0;
             for ($from = (int) Carbon::parse("{$startDay}T00:00:00".self::SP_OFFSET)->valueOf(); $from < $nowMs; $from += self::WINDOW_DAYS * self::DAY_MS) {
@@ -375,7 +386,7 @@ class EfiAccountService
     public function syncNow(string $accountId): array
     {
         $a = $this->account($accountId);
-        $r = $this->sync($a);
+        $r = $this->sync($a, history: true);
 
         return $r + $this->certificateView(FinancialAccount::query()->where('id', $a->id)->first());
     }
@@ -387,7 +398,7 @@ class EfiAccountService
             return ['ignored' => true];
         }
 
-        return Ctx::runAsTenant($tenantId, fn () => $this->sync($a));
+        return Ctx::runAsTenant($tenantId, fn () => $this->sync($a, history: true));
     }
 
     public function syncAll(): array
