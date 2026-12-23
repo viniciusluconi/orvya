@@ -11,6 +11,7 @@ function pagina(url, opcoes = {}) {
   const p = abrir(url, { corpo: LINK, ...opcoes });
   p.rodar(moduloDoTema('SitePrivacy'));
   p.link = () => p.document.querySelector('#cadastro').href;
+  p.endereco = () => p.window.location.href; // o serviço do chat recebe o endereço da página
   return p;
 }
 const tudo = (...mapas) => mapas.map((m) => [...m.values()].join(' ')).join(' ');
@@ -39,11 +40,13 @@ for (const [nome, recusar] of [
     recusar(p);
     assert.equal(p.link(), 'https://app.orvya.net/signup?plan=PROFISSIONAL');
     assert.doesNotMatch(tudo(p.local, p.sessao), /CLIQUE-DE-TESTE|google/);
+    assert.equal(p.endereco(), 'https://orvya.net/');
 
     // A mesma pessoa clica em outro anúncio depois de recusar.
     const volta = pagina(ANUNCIO, { local: p.local, sessao: p.sessao });
     assert.equal(volta.link(), 'https://app.orvya.net/signup?plan=PROFISSIONAL');
     assert.doesNotMatch(tudo(volta.local, volta.sessao), /CLIQUE-DE-TESTE|google/);
+    assert.equal(volta.endereco(), 'https://orvya.net/');
     assert.doesNotMatch(JSON.stringify([...p.enviados, ...volta.enviados]), /CLIQUE-DE-TESTE/);
   });
 }
@@ -74,9 +77,19 @@ test('o cupom do link continua valendo depois da recusa, sem o identificador', (
   assert.equal(p.link(), 'https://app.orvya.net/signup?plan=PROFISSIONAL&cupom=TESTE10');
 });
 
+test('a recusa tira do endereço só o que é do anúncio', () => {
+  const p = pagina('https://orvya.net/planos/?oab=123&gclid=A&gad_source=1&gad_campaignid=2&dclid=B&parceiro=X&cupom=TESTE10#comparar');
+  const volta = p.window.history.length;
+  p.clicar('aside [data-reject]');
+  assert.equal(p.endereco(), 'https://orvya.net/planos/?oab=123&cupom=TESTE10#comparar');
+  assert.equal(p.window.history.length, volta, 'o botão Voltar continua levando à página anterior');
+});
+
 test('com Publicidade autorizada, o identificador continua acompanhando o cadastro', () => {
   const p = pagina(ANUNCIO);
+  assert.equal(p.endereco(), ANUNCIO, 'antes da escolha o endereço não muda');
   p.clicar('[data-accept]');
+  assert.equal(p.endereco(), ANUNCIO);
   assert.match(p.link(), /gclid=CLIQUE-DE-TESTE/);
   assert.match(tudo(p.sessao), /CLIQUE-DE-TESTE/);
 });
