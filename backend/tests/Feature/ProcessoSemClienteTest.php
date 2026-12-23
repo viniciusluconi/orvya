@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Context\MemberCtx;
 use App\Models\Contact;
 use App\Models\Matter;
+use App\Models\MatterInstance;
 use App\Models\MatterParty;
 use App\Models\Membership;
 use App\Modules\Captain\Office\OfficeWrites;
@@ -60,5 +61,30 @@ class ProcessoSemClienteTest extends TestCase
             $this->assertStringContainsString('lixeira, onde fica por 30 dias', $warning);
             $this->assertStringNotContainsString('desfazer', $warning);
         }
+        // A descrição que o modelo lê diz o mesmo que o cartão.
+        $descriptions = array_column($this->assistant($t, static fn (OfficeWrites $w) => $w->tools()), 'description', 'name');
+        foreach (['excluir_processo', 'excluir_contato', 'excluir_atividade'] as $tool) {
+            $this->assertStringContainsString('na lixeira por 30 dias', $descriptions[$tool], $tool);
+            $this->assertStringNotContainsString('Não tem volta', $descriptions[$tool], $tool);
+        }
+    }
+
+    public function test_assistente_avisa_do_monitoramento_ao_encerrar_e_ao_reabrir(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $create = static fn (array $extra) => Matter::admin()->create($extra + ['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'x', 'instance' => 'FIRST', 'cnjNumber' => '10001236420268260100', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id, 'visibility' => 'PUBLIC']);
+        $warning = fn (Matter $m, array $in) => $this->assistant($t, static fn (OfficeWrites $w) => $w->prepare('editar_processo', ['id' => $m->id] + $in))['card']['warning'] ?? null;
+        $monitored = $create(['isMonitored' => true, 'monitorStatus' => 'LINKED']);
+        $this->assertSame('O monitoramento no tribunal será desligado e não volta sozinho se o processo for ativado de novo.', $warning($monitored, ['situacao' => 'encerrado']));
+        $this->assertNull($warning($monitored, ['assunto' => 'Cobrança']));
+        // Só o recurso é monitorado: encerrar também o desliga.
+        $appeal = $create(['cnjNumber' => null]);
+        $this->assertNull($warning($appeal, ['situacao' => 'encerrado']));
+        MatterInstance::admin()->create(['tenantId' => $t['tenant']->id, 'matterId' => $appeal->id, 'kind' => 'APPEAL', 'instance' => 'SECOND', 'isMonitored' => true]);
+        $this->assertStringContainsString('será desligado', (string) $warning($appeal, ['situacao' => 'encerrado']));
+
+        $closed = $create(['status' => 'CLOSED', 'cnjNumber' => '10001254920268260100']);
+        $this->assertSame('O monitoramento no tribunal segue desligado: para voltar a buscar andamentos, use “Vincular ao tribunal” na página do processo.', $warning($closed, ['situacao' => 'ativo']));
+        $this->assertNull($warning($create(['type' => 'CASE', 'status' => 'CLOSED', 'cnjNumber' => null]), ['situacao' => 'ativo']));
     }
 }
