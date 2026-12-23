@@ -352,6 +352,34 @@ describe('tribunal com mais de um sistema', () => {
     recorded = '2026-05-23';
     expect(await copy('Em andamento')).toMatchObject({ ok: true, process: { system: 'ESAJ' } });
   });
+
+  /** TJMG com o eproc fora do ar e o PJe pedindo CAPTCHA; `answer` é a resposta da pesquisa no PJe. */
+  const paid = async (answer: string) => {
+    const solve = vi.fn(async () => ({ id: '1', value: 'token' }));
+    const result = await queryPublicCourt('50001233220228130024', {
+      kind: 'MONITORING',
+      tenantId: 't',
+      solver: { solve, rejected: async () => undefined } as never,
+      fetch: (async (url: URL, init: RequestInit) => {
+        if (url.hostname.startsWith('eproc')) throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } });
+        if (init.method === 'POST') return html(answer);
+        return html('<form id="fPP" action="/pje/x"><input name="fPP:numProcesso-inputNumeroProcesso" value=""><input name="javax.faces.ViewState" value="1"><div class="g-recaptcha" data-sitekey="6LcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"></div></form>');
+      }) as never,
+    });
+    expect(solve).toHaveBeenCalledOnce();
+    return result;
+  };
+
+  it('CAPTCHA pago e recusado pelo outro sistema fica com a própria causa', async () => {
+    expect(await paid('<p>Captcha inválido</p>')).toMatchObject({ ok: false, error: { code: 'CAPTCHA_FAILED' } });
+    expect(events).toMatchObject([{ outcome: 'ERROR', errorCode: 'CAPTCHA_FAILED', captcha: 'FAILED' }]);
+    expect(ttl).toBe(900_000);
+  });
+
+  it('CAPTCHA pago sem achar o processo não é pago de novo um minuto depois', async () => {
+    expect(await paid('<p>Consulta pública</p><table><tbody id="fPP:processosTable:tb"></tbody></table>')).toMatchObject({ ok: false, error: { code: 'UNAVAILABLE' } });
+    expect(ttl).toBe(900_000);
+  });
 });
 
 describe('segredo de justiça', () => {

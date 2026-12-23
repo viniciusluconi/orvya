@@ -463,6 +463,7 @@ async function gradeQuery(
       let skippedSystem: PublicSystem | null = null;
       for (const [index, definition] of definitions.entries()) {
         const last = index === definitions.length - 1;
+        const solvesBefore = solves;
         try {
           const process = readPublicProcess(
             withGrade(await connector(digits, { ...deps, definition }), grade),
@@ -482,8 +483,11 @@ async function gradeQuery(
             skippedSystem ??= definition.system;
             continue;
           }
-          // Fora do ar é passageiro: vale a nova tentativa, seja qual for a falha do outro sistema.
-          if (last && skipped && (code === 'NOT_FOUND' || (code !== null && skipped.code !== 'BLOCKED'))) throw skipped;
+          // Fora do ar é passageiro: vale a nova tentativa, seja qual for a falha do outro sistema. Se ele já gastou o
+          // CAPTCHA da coleta, não há nova tentativa, e a causa que fica é a dele.
+          const spentHere = solves > 0 && solvesBefore === 0;
+          if (last && skipped && (code === 'NOT_FOUND' || (code !== null && skipped.code !== 'BLOCKED' && !spentHere)))
+            throw skipped;
           if (code !== 'NOT_FOUND' || last) throw error;
         }
       }
@@ -723,7 +727,8 @@ export async function queryPublicCourt(
                 value.error.retryAfterMs ??
                   (value.error.code === 'AUTH_REQUIRED'
                     ? 86_400_000
-                    : ['NOT_FOUND', 'CAPTCHA_FAILED', 'INVALID_RESPONSE'].includes(value.error.code)
+                    : // CAPTCHA pago sem resultado (um sistema fora do ar, o número ausente do outro): repetir logo pagaria outro.
+                      value.captcha === 'SOLVED' || ['NOT_FOUND', 'CAPTCHA_FAILED', 'INVALID_RESPONSE'].includes(value.error.code)
                       ? 900_000
                       : 60_000),
               ),
