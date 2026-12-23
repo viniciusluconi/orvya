@@ -2,7 +2,7 @@ import { FormErrorSummary, ModalActions } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { FormRow } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Icon,
@@ -43,7 +43,7 @@ import {
   type Expense,
   type Ref,
 } from './shared';
-import { useFormErrors } from '@/lib/forms';
+import { changedFields, useFormErrors } from '@/lib/forms';
 import { canViewDocument, viewApiFile } from '@/components/document-viewer';
 
 interface EditRow {
@@ -116,6 +116,41 @@ const emptyHon = (): HonRow => ({
 });
 const emptyExp = (): ExpRow => ({ date: todayIso(), value: null, description: '', files: [] });
 
+// O registro salvo no formato do formulário.
+const honRow = (r: EditRow): HonRow => ({
+  dueDate: r.dueDate?.slice(0, 10) ?? null,
+  value: r.value ?? null,
+  description: r.description,
+  recurringMonthly: !!r.recurringMonthly,
+});
+const successForm = (r: EditRow): SuccessForm => ({
+  successPct: r.successPct ? percentText(r.successPct) : '',
+  alertOnClose: !!r.alertOnClose,
+  description: r.description,
+  value: r.value ?? null,
+  dueDate: r.dueDate?.slice(0, 10) ?? null,
+});
+const expRow = (r: EditRow): ExpRow => ({
+  date: r.date?.slice(0, 10) ?? null,
+  value: r.value ?? null,
+  description: r.description,
+  files: [],
+});
+
+// Corpo da edição a partir do formulário.
+const honBody = (r: HonRow) => ({ dueDate: r.dueDate, value: r.value ?? '', description: r.description });
+const successBody = (s: SuccessForm) => ({
+  successPct: s.successPct ? Number(s.successPct.replace(',', '.')) : undefined,
+  alertOnClose: s.alertOnClose,
+  description: s.description,
+});
+const expBody = (kind: string | undefined, r: ExpRow) => ({
+  kind,
+  date: r.date ?? '',
+  value: r.value ?? '',
+  description: r.description,
+});
+
 /** Formulário de honorário, honorário com % no êxito e despesa (doc 01 §3.13). */
 export default function BillingFormModal({ kind, context, onClose }: QuickAddProps) {
   const toast = useToast();
@@ -148,6 +183,8 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       api.get<EditRow>(`${ENDPOINT[kind]}/${editId}`, undefined, { signal }),
     enabled: !!editId,
   });
+  /** O registro como estava quando preencheu o formulário: a edição envia só o que difere dele. */
+  const loaded = useRef<EditRow | null>(null);
   const attachments = existing.data?.attachments ?? [];
   // O servidor recusa mudar o que já está numa fatura: o formulário abre só para consulta.
   const billed =
@@ -157,31 +194,15 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
     const r = existing.data;
     if (!r || editor.dirty) return;
     editor.hydrate();
+    loaded.current = r;
     setLink(linkOption(r));
     setClient(r.client ? { id: r.client.id, label: r.client.name ?? '' } : null);
     setResponsible({ id: r.responsibleId, label: '' });
-    if (kind === 'HONORARY')
-      setHon([
-        {
-          dueDate: r.dueDate?.slice(0, 10) ?? null,
-          value: r.value ?? null,
-          description: r.description,
-          recurringMonthly: !!r.recurringMonthly,
-        },
-      ]);
-    if (kind === 'HONORARY_SUCCESS')
-      setSuccess({
-        successPct: r.successPct ? percentText(r.successPct) : '',
-        alertOnClose: !!r.alertOnClose,
-        description: r.description,
-        value: r.value ?? null,
-        dueDate: r.dueDate?.slice(0, 10) ?? null,
-      });
+    if (kind === 'HONORARY') setHon([honRow(r)]);
+    if (kind === 'HONORARY_SUCCESS') setSuccess(successForm(r));
     if (kind === 'EXPENSE') {
       setExpKind(r.kind as 'CLIENT_EXPENSE' | 'ADVANCE');
-      setExp([
-        { date: r.date?.slice(0, 10) ?? null, value: r.value ?? null, description: r.description, files: [] },
-      ]);
+      setExp([expRow(r)]);
     }
   }, [existing.data, kind]);
 
@@ -213,18 +234,31 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       if (empty) ctx.addIssue({ code: 'custom', path: [field], message: 'Obrigatório' });
   });
 
+  /** Valida a edição inteira e fica só com o que a pessoa mudou. */
+  const validChange = (now: object): unknown => {
+    const r = loaded.current;
+    const body = validate<object>(kind === 'EXPENSE' ? expenseUpdateSchema : honoraryEditSchema, now);
+    if (!body || !r) return body;
+    const success = successForm(r);
+    const saved = {
+      ...(kind === 'HONORARY' && honBody(honRow(r))),
+      ...(kind === 'HONORARY_SUCCESS' && {
+        ...successBody(success),
+        value: success.value,
+        dueDate: success.dueDate,
+      }),
+      ...(kind === 'EXPENSE' && expBody(r.kind, expRow(r))),
+      ...linkIds(linkOption(r)),
+      clientId: r.client?.id ?? '',
+      responsibleId: r.responsibleId,
+    };
+    return changedFields(body, now, saved);
+  };
+
   /** Valida o formulário do tipo atual; `null` quando há erros (o toast de validação já foi exibido). */
   const validBody = (): unknown => {
     if (kind === 'HONORARY') {
-      if (editId) {
-        const r = hon[0];
-        return validate(honoraryEditSchema, {
-          dueDate: r.dueDate,
-          value: r.value ?? '',
-          description: r.description,
-          ...common(),
-        });
-      }
+      if (editId) return validChange({ ...honBody(hon[0]), ...common() });
       return validate(honoraryCreateSchema, {
         kind: 'FIXED',
         items: hon.map((r) => ({ ...r, dueDate: r.dueDate ?? '', value: r.value ?? '' })),
@@ -232,27 +266,13 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       });
     }
     if (kind === 'HONORARY_SUCCESS') {
-      const raw = {
-        successPct: success.successPct ? Number(success.successPct.replace(',', '.')) : undefined,
-        alertOnClose: success.alertOnClose,
-        description: success.description,
-        ...common(),
-      };
+      const raw = { ...successBody(success), ...common() };
       return editId
-        ? validate(honoraryEditSchema, { ...raw, value: success.value, dueDate: success.dueDate })
+        ? validChange({ ...raw, value: success.value, dueDate: success.dueDate })
         : validate(honoraryCreateSchema, { kind: 'SUCCESS_PERCENTAGE', ...raw });
     }
     if (kind === 'EXPENSE') {
-      if (editId) {
-        const r = exp[0];
-        return validate(expenseUpdateSchema, {
-          kind: expKind,
-          date: r.date ?? '',
-          value: r.value ?? '',
-          description: r.description,
-          ...common(),
-        });
-      }
+      if (editId) return validChange({ ...expBody(expKind, exp[0]), ...common() });
       return validate(expenseCreateSchema, {
         kind: expKind,
         items: exp.map((r) => ({ date: r.date ?? '', value: r.value ?? '', description: r.description })),

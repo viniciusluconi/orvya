@@ -155,10 +155,7 @@ it('honorário com % no êxito: informar o valor do êxito leva para "A faturar"
   fireEvent.blur(screen.getByLabelText(/^Vencimento/));
   click('Salvar');
   await waitFor(() => expect(put).toHaveBeenCalledOnce());
-  expect(put.mock.calls[0]).toEqual([
-    '/honoraries/h2',
-    expect.objectContaining({ value: '5000.00', dueDate: '2026-12-10', successPct: 12.5 }),
-  ]);
+  expect(put.mock.calls[0]).toEqual(['/honoraries/h2', { value: '5000.00', dueDate: '2026-12-10' }]);
 });
 
 it('honorário com % no êxito: sem valor continua aguardando o êxito', async () => {
@@ -167,7 +164,7 @@ it('honorário com % no êxito: sem valor continua aguardando o êxito', async (
   await loaded(/^% de honorário/, '12,5');
   click('Salvar');
   await waitFor(() => expect(put).toHaveBeenCalledOnce());
-  expect(put.mock.calls[0][1]).toMatchObject({ value: null, dueDate: null });
+  expect(put.mock.calls[0]).toEqual(['/honoraries/h2', {}]);
 });
 
 it('cadastro com % no êxito não pede o valor do êxito', async () => {
@@ -299,4 +296,17 @@ it('a quantidade de linhas a adicionar sai no singular e no plural', async () =>
   expect(screen.getByText('linha')).toBeTruthy();
   fireEvent.change(count, { target: { value: '3' } });
   expect(screen.getByText('linhas')).toBeTruthy();
+});
+
+it.each([
+  ['HONORARY', honorary, 'Descrição linha 1', '/honoraries/h1'],
+  ['HONORARY_SUCCESS', success, /^Descrição/, '/honoraries/h2'],
+  ['EXPENSE', expense, 'Descrição linha 1', '/expenses/x1'],
+] as const)('%s: a edição manda só o que a pessoa mudou', async (kind, record, label, path) => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
+  mount(kind, record);
+  await loaded(label, record.description);
+  fireEvent.change(screen.getByLabelText(label), { target: { value: 'Texto novo' } });
+  click('Salvar');
+  await waitFor(() => expect(put).toHaveBeenCalledWith(path, { description: 'Texto novo' }));
 });

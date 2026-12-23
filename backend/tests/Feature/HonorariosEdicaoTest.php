@@ -140,4 +140,15 @@ class HonorariosEdicaoTest extends TestCase
             $this->assertSame([$field], self::fieldPaths($o['client']->put("$path/$id", [$field => '0026-12-10'])->assertStatus(422)));
         }
     }
+
+    /** O formulário manda só o que a pessoa mudou: o que outra pessoa alterou nesse meio tempo continua valendo. */
+    public function test_edicao_parcial_mantem_o_resto_e_sem_mudanca_nao_falha(): void
+    {
+        $o = $this->itens();
+        foreach (["/honoraries/{$o['hon']['id']}", "/expenses/{$o['exp']['id']}"] as $path) {
+            $o['client']->put($path, ['value' => '77'])->assertOk();
+            $o['client']->put($path, ['description' => 'Texto novo'])->assertOk()->assertJsonPath('value', '77')->assertJsonPath('matterId', $o['matter']->id);
+            $o['client']->put($path, [])->assertOk()->assertJsonPath('description', 'Texto novo')->assertJsonPath('value', '77');
+        }
+    }
 }
