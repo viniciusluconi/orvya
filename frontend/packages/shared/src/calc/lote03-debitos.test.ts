@@ -116,6 +116,39 @@ describe('parcela anterior ao Real', () => {
     expect(sheet.notes).toContain(NOTE);
   });
 
+  it('com a atualização até uma data anterior ao Real, sai na moeda dessa data', () => {
+    const overrides: Partial<CalculationInput> = {
+      updateDate: '1994-03-01',
+      index: 'IPCA',
+      freeField: { description: 'Desconto', value: '-500.00' },
+      attorneyFee: { type: 'FIXED', value: '200.00', onPenalty: true },
+    };
+    const { result, sheet } = sheetOf({
+      ...overrides,
+      items: [item('100000.00', '1993-09-01'), item('5000000.00', '1993-07-01')],
+    });
+    expect(result.items.map((it) => it.updatedValue)).toEqual(['100000.00', '5000.00']);
+    expect(sheet.summary.at(-1)?.value).toBe('CR$ 104.700,00');
+    expect(sheet.vertical[1].lines.map((l) => l.value)).toEqual([
+      'Cr$ 5.000.000,00',
+      'CR$ 5.000,00',
+      'CR$ 5.000,00',
+    ]);
+    expect(sheet.headerLines).toContain('Honorários: valor fixo de CR$ 200,00');
+    expect(JSON.stringify(sheet).replaceAll('CR$', '')).not.toContain('R$');
+    expect(sheet.notes[0]).toBe(
+      'Valores originais anteriores a 01/07/1994 estão na moeda da época e não são somados; os corrigidos estão em CR$, sem conversão para real.',
+    );
+    // A partir do primeiro dia do Real, tudo sai convertido.
+    const real = sheetOf({
+      ...overrides,
+      updateDate: '1994-07-01',
+      items: [item('2750000.00', '1993-09-01')],
+    }).sheet;
+    expect(real.summary.at(-1)?.value).toBe('R$ 700,00');
+    expect(real.notes).toContain(NOTE);
+  });
+
   it('em reais, nada muda', () => {
     const { sheet } = sheetOf({ index: 'IPCA', items: [item('1000.00', '1994-07-01')] });
     expect(sheet.totals.value).toBe('1.000,00');

@@ -90,8 +90,7 @@ final class Messages
         'clearTitle' => 'Limpar todos os campos do formulário?',
         'clearConfirm' => 'Limpar',
         'futureNote' => '(*) Parcela com vencimento posterior à data de atualização: sem correção e sem juros.',
-        'oldCurrencyNote' => 'Valores originais anteriores a 01/07/1994 estão na moeda da época e não são somados; os corrigidos já estão convertidos para real.',
-        'currencyHelp' => 'Informe o valor na moeda vigente na data da parcela, sem converter nem cortar zeros; a conversão para real é automática.',
+        'currencyHelp' => 'Informe o valor na moeda vigente na data da parcela, sem converter nem cortar zeros; a conversão para a moeda da data de atualização é automática.',
         'indexHelp' => 'Sem índice convencionado ou fixado na decisão, o art. 389, parágrafo único, do Código Civil prevê o IPCA (IBGE). A Taxa Legal (CC, art. 406) desconta da SELIC a variação do IPCA-15 (Res. CMN 5.171/2024).',
     ];
 
@@ -180,6 +179,13 @@ final class Messages
     public static function seriesLabel(string $code): string
     {
         return in_array($code, ['TAXA_LEGAL', 'SELIC_DIARIA', 'SELIC_META'], true) ? self::RATE_LABELS[$code] : self::INDEX_LABELS[$code];
+    }
+
+    /** Nota da parcela anterior ao Real; `$symbol` é a moeda dos valores corrigidos. */
+    public static function oldCurrencyNote(string $symbol): string
+    {
+        return 'Valores originais anteriores a 01/07/1994 estão na moeda da época e não são somados; os corrigidos '
+            .($symbol === 'R$' ? 'já estão convertidos para real.' : "estão em $symbol, sem conversão para real.");
     }
 
     /** Séries exibidas por dia (as demais, por mês). */

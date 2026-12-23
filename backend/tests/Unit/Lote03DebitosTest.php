@@ -105,6 +105,25 @@ class Lote03DebitosTest extends TestCase
         $this->assertContains(self::OLD_CURRENCY, $sheet['notes']);
     }
 
+    public function test_atualizacao_ate_data_anterior_ao_real_sai_na_moeda_dessa_data(): void
+    {
+        $input = [
+            'updateDate' => '1994-03-01', 'index' => 'IPCA', 'freeField' => ['description' => 'Desconto', 'value' => '-500.00'],
+            'attorneyFee' => ['type' => 'FIXED', 'value' => '200.00', 'onPenalty' => true],
+        ];
+        [$result, $sheet] = self::sheet($input + ['items' => [self::item('100000.00', '1993-09-01'), self::item('5000000.00', '1993-07-01')]]);
+        $this->assertSame(['100000.00', '5000.00'], array_column($result['items'], 'updatedValue'));
+        $this->assertSame('CR$ 104.700,00', end($sheet['summary'])['value']);
+        $this->assertSame(['Cr$ 5.000.000,00', 'CR$ 5.000,00', 'CR$ 5.000,00'], array_column($sheet['vertical'][1]['lines'], 'value'));
+        $this->assertContains('Honorários: valor fixo de CR$ 200,00', $sheet['headerLines']);
+        $this->assertStringNotContainsString('R$', str_replace('CR$', '', json_encode($sheet, JSON_THROW_ON_ERROR)));
+        $this->assertSame('Valores originais anteriores a 01/07/1994 estão na moeda da época e não são somados; os corrigidos estão em CR$, sem conversão para real.', $sheet['notes'][0]);
+        // A partir do primeiro dia do Real, tudo sai convertido.
+        [, $sheet] = self::sheet(['updateDate' => '1994-07-01'] + $input + ['items' => [self::item('2750000.00', '1993-09-01')]]);
+        $this->assertSame('R$ 700,00', end($sheet['summary'])['value']);
+        $this->assertContains(self::OLD_CURRENCY, $sheet['notes']);
+    }
+
     public function test_em_reais_a_planilha_nao_fala_de_moeda_antiga(): void
     {
         [, $sheet] = self::sheet(['index' => 'IPCA', 'items' => [self::item('1000.00', '1994-07-01')]]);

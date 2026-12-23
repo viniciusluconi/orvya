@@ -412,7 +412,7 @@ describe('"Gerar parcelas mensais"', () => {
 });
 
 describe('parcela anterior ao Real', () => {
-  const HELP = /Informe o valor na moeda vigente na data da parcela/;
+  const HELP = /na data da parcela.*a conversão para a moeda da data de atualização é automática/;
   it('o campo mostra a moeda da época e a tela explica a conversão', async () => {
     save(input({ items: [item({ date: '1994-05-10' }), item()] }));
     open('/app/calculos/c1');
