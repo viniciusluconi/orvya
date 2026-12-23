@@ -1375,7 +1375,7 @@ class ActivitiesService
                 && $this->mayChangeSeries($m, $series, 'canDelete');
             if ($rule === null || $rebuild || ($untilChanged && $until)) {
                 $end = $rule !== null && ! $rebuild ? self::endOf(ActivityUtils::isoOf($until), (bool) $a->startAt) : null;
-                [$drop, $editable] = $editable->partition(fn (Activity $f) => $this->perms($m, $f)['canDelete'] && ($end ? ($f->startAt ?? $f->dueDate)->gt($end) : $f->status === 'OPEN'))->all();
+                [$drop, $editable] = $editable->partition(fn (Activity $f) => $f->status === 'OPEN' && $this->perms($m, $f)['canDelete'] && (! $end || ($f->startAt ?? $f->dueDate)->gt($end)))->all();
                 Activity::query()->whereIn('id', $drop->pluck('id')->all())->update(['deletedAt' => Carbon::now()]);
                 $out['removed'] = $drop->count();
             }

@@ -318,4 +318,15 @@ class Lote03SeriesTest extends TestCase
         $this->assertSame([null], array_values(array_unique(array_map(static fn (Activity $a) => $a->recurrenceUntil, $this->open()))));
         $this->assertSame(1, $this->runLater(7));
     }
+
+    public function test_encurtar_a_serie_nao_exclui_a_ocorrencia_encerrada(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $this->series($c, $user->id);
+        $rows = $this->open();
+        $c->post("/activities/{$rows[3]->id}/complete", ['result' => 'Ata assinada'])->assertOk();
+        $c->put("/activities/{$rows[0]->id}?scope=following", ['recurrenceUntil' => $this->addDays($this->spToday(), 9)])->assertOk()->assertJsonPath('following.removed', count($rows) - 3);
+        $this->assertSame(self::days([$rows[0], $rows[1], $rows[3]]), self::days($this->open()));
+        $this->assertSame('Ata assinada', Activity::admin()->find($rows[3]->id)->completionResult);
+    }
 }
