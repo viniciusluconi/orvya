@@ -12,6 +12,7 @@ use App\Core\Services\StorageService;
 use App\Core\Shared\Money;
 use App\Core\Support\Js;
 use App\Core\Support\Pagination;
+use App\Models\Bill;
 use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\Expense;
@@ -144,15 +145,6 @@ class BillingService
         if (Js::truthy($q['to'] ?? null)) {
             $query->where($column, '<=', BillingUtil::dateOf($q['to']));
         }
-    }
-
-    /** @return array{rules: list<array<string, mixed>>, simplesNacional: bool} */
-    public function taxSettings(): array
-    {
-        $s = OfficeBillingSettings::query()->first();
-        $rules = is_array($s?->taxes) && array_is_list($s->taxes) ? $s->taxes : Money::DEFAULT_TAX_RULES;
-
-        return ['rules' => $rules, 'simplesNacional' => (bool) $s?->simplesNacional];
     }
 
     // ------------------------------------------------------------------ honorários
@@ -610,6 +602,67 @@ class BillingService
 
     // ------------------------------------------------------------------ KPIs
 
+    /** @param iterable<Honorary> $honoraries */
+    private static function sumCents(iterable $honoraries): int
+    {
+        $total = 0;
+        foreach ($honoraries as $h) {
+            $total += Money::toCents($h->value);
+        }
+
+        return $total;
+    }
+
+    /**
+     * Líquido, em centavos, dos honorários a faturar: a mesma retenção da fatura (BillsService), calculada por cliente,
+     * porque o Simples Nacional do cliente e o mínimo de cada imposto valem para a fatura de cada um.
+     *
+     * @param  Collection<int, Honorary>  $honoraries  com `clientId` e `value`
+     */
+    public static function toBillNetCents(Collection $honoraries): int
+    {
+        if ($honoraries->isEmpty()) {
+            return 0;
+        }
+        $s = OfficeBillingSettings::query()->first();
+        $rules = is_array($s?->taxes) && array_is_list($s->taxes) ? $s->taxes : ($s ? [] : Money::DEFAULT_TAX_RULES);
+        $byClient = $honoraries->groupBy('clientId');
+        $simples = Contact::query()->whereIn('id', $byClient->keys())->where('simplesNacional', true)->pluck('id')->flip();
+        $net = 0;
+        foreach ($byClient as $clientId => $rows) {
+            $cents = self::sumCents($rows);
+            $net += $cents - Money::computeRetentions($cents, $rules, (bool) $s?->simplesNacional || $simples->has($clientId))['totalRetainedCents'];
+        }
+
+        return $net;
+    }
+
+    /**
+     * Líquido, em centavos, dos honorários faturados ou recebidos: a parte de cada um no líquido da sua fatura, antes e
+     * depois do pagamento.
+     *
+     * @param  Collection<int, Honorary>  $honoraries  com `id`, `billId`, `value` e `receivedValue`
+     */
+    public static function billedNetCents(Collection $honoraries): int
+    {
+        $billIds = $honoraries->pluck('billId')->filter(Js::truthy(...))->unique()->values()->all();
+        $shares = [];
+        if ($billIds !== []) {
+            $taxes = Bill::query()->whereIn('id', $billIds)->get(['id', 'taxes'])->keyBy('id');
+            // A fatura inteira, mesmo com a lista filtrada: a divisão da sobra depende de todos os honorários dela.
+            $rows = Honorary::query()->whereIn('billId', $billIds)->whereNull('deletedAt')->orderBy('id')->get(['id', 'billId', 'value'])->groupBy('billId');
+            foreach ($rows as $billId => $items) {
+                $shares += BillingUtil::netShares($items->mapWithKeys(static fn (Honorary $h) => [$h->id => Money::toCents($h->value)])->all(), $taxes->get($billId)?->taxes);
+            }
+        }
+        $net = 0;
+        foreach ($honoraries as $h) {
+            $net += $shares[$h->id] ?? Money::toCents($h->receivedValue ?? $h->value);
+        }
+
+        return $net;
+    }
+
     public function summary(array $q): array
     {
         $member = Ctx::member();
@@ -621,22 +674,13 @@ class BillingService
                 }
             }
         };
-        $hons = Honorary::query()->where($where)->get(['status', 'value', 'receivedValue']);
+        $hons = Honorary::query()->where($where)->get(['id', 'status', 'value', 'receivedValue', 'clientId', 'billId']);
         $exps = Expense::query()->where($where)->get(['kind', 'status', 'value']);
-        $tax = $this->taxSettings();
-        $gross = 0;
-        $billedReceived = 0;
-        $toBill = 0;
-        foreach ($hons as $h) {
-            $v = Money::toCents($h->value);
-            $gross += $v;
-            if ($h->status === 'TO_BILL') {
-                $toBill += $v;
-            } elseif ($h->status === 'BILLED' || $h->status === 'RECEIVED') {
-                $billedReceived += $h->receivedValue !== null ? Money::toCents($h->receivedValue) : $v;
-            }
-        }
-        $toBillNet = $toBill - Money::computeRetentions($toBill, $tax['rules'], $tax['simplesNacional'])['totalRetainedCents'];
+        $gross = self::sumCents($hons);
+        $open = $hons->where('status', 'TO_BILL');
+        $toBill = self::sumCents($open);
+        $toBillNet = self::toBillNetCents($open);
+        $billedReceived = self::billedNetCents($hons->whereIn('status', ['BILLED', 'RECEIVED']));
         $reimbursed = 0;
         $toReimburse = 0;
         $advanced = 0;

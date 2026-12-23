@@ -22,6 +22,27 @@ final class BillingUtil
         return $taxable > 0 ? ($taxable - $retained) / $taxable : 1;
     }
 
+    /**
+     * Parte de cada honorário no líquido da fatura, em centavos: a sobra do arredondamento vai para os maiores restos, e a
+     * soma é exatamente o líquido. A ordem de `$values` (id do honorário => valor) desempata.
+     *
+     * @param  array<string, int>  $values
+     * @return array<string, int>
+     */
+    public static function netShares(array $values, mixed $taxes): array
+    {
+        $ratio = self::netRatio($taxes);
+        $shares = array_map(static fn (int $cents) => (int) floor($cents * $ratio), $values);
+        $rest = array_map(static fn (int $cents) => $cents * $ratio - floor($cents * $ratio), $values);
+        arsort($rest);
+        $left = (int) Money::round(array_sum($values) * $ratio) - array_sum($shares);
+        foreach (array_slice(array_keys($rest), 0, max(0, $left)) as $id) {
+            $shares[$id]++;
+        }
+
+        return $shares;
+    }
+
     /** Valor recebido de um honorário da fatura paga: mesma regra na baixa manual e no webhook do provedor. */
     public static function receivedValue(mixed $value, float $ratio): string
     {
