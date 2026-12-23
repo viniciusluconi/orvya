@@ -659,13 +659,7 @@ class OdsignEnvelopesService
             return $this->view($e, true, 'A conta ODSign foi desconectada: estes são os dados da última sincronização.');
         }
         try {
-            $before = $e->status;
-            $detail = $this->connections->call($connection, static fn (OdsignClient $c) => $c->getEnvelope($e->odsignId));
-            $e = $this->upsertDetail($detail);
-            $this->noticeStatusChange($e, $before);
-            if ($this->ensureArchived($e, $connection) === 'stored') {
-                $e->refresh();
-            }
+            $e = $this->reread($e, $connection);
         } catch (AppError $error) {
             $missing = $error->errorCode === 'ODSIGN_NOT_FOUND';
             $reason = $missing ? 'O envelope não foi encontrado na conta ODSign conectada.' : $error->getMessage();
@@ -676,6 +670,22 @@ class OdsignEnvelopesService
         $this->markSeen($e);
 
         return $this->view($e);
+    }
+
+    /**
+     * Lê o envelope no ODSign e grava. A situação final descoberta aqui (evento perdido) avisa e guarda o documento
+     * assinado como a do evento: depois de gravada, a conferência já não vê mudança.
+     */
+    private function reread(OdsignEnvelope $e, OdsignConnection $connection): OdsignEnvelope
+    {
+        $before = $e->status;
+        $e = $this->upsertDetail($this->connections->call($connection, static fn (OdsignClient $c) => $c->getEnvelope($e->odsignId)));
+        $this->noticeStatusChange($e, $before);
+        if ($this->ensureArchived($e, $connection) === 'stored') {
+            $e->refresh();
+        }
+
+        return $e;
     }
 
     /**
@@ -800,7 +810,7 @@ class OdsignEnvelopesService
         if ($e->status !== 'completed') {
             // O espelho pode estar atrás do ODSign (conclusão ainda sem webhook): confere o estado antes de recusar.
             try {
-                $e = $this->upsertDetail($this->connections->call($this->connections->require(), static fn (OdsignClient $c) => $c->getEnvelope($e->odsignId)));
+                $e = $this->reread($e, $this->connections->require());
             } catch (AppError) {
                 // Sem resposta do ODSign: vale o estado do espelho.
             }
@@ -1003,7 +1013,7 @@ class OdsignEnvelopesService
         $message = $this->connections->call($connection, static fn (OdsignClient $c) => $c->resend($e->odsignId));
         $this->audit->log(['action' => 'odsign.envelope.resend', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id]);
         try {
-            $e = $this->upsertDetail($this->connections->call($connection, static fn (OdsignClient $c) => $c->getEnvelope($e->odsignId)));
+            $e = $this->reread($e, $connection);
         } catch (AppError) {
             // O reenvio já saiu; a atualização do espelho fica para o próximo webhook.
         }
@@ -1245,7 +1255,7 @@ class OdsignEnvelopesService
     /**
      * Processa um evento recebido: atualiza o envelope pelo detalhe do ODSign (a ordem de chegada não é garantida, e o
      * detalhe é sempre o estado atual) e, na conclusão, recusa, anulação ou expiração, avisa quem vê o envelope. Na
-     * conclusão, arquiva o PDF assinado quando o envelope tem contato ou processo e o arquivamento está ligado.
+     * conclusão, guarda o PDF assinado nos documentos do Orvya.
      */
     public function handleEvent(string $event, string $odsignId): string
     {
@@ -1267,7 +1277,7 @@ class OdsignEnvelopesService
         if ($event === 'envelope.completed' || $justCompleted) {
             $this->afterCompleted($e, $connection);
         } elseif ($event === 'envelope.declined' || $event === 'envelope.voided') {
-            // A situação pode já ter sido gravada na chegada do webhook (applyWebhookStatus): aqui o evento é que decide.
+            // Numa tentativa anterior, a situação pode ter sido gravada e o aviso não: aqui o evento é que decide.
             $this->notifyAll($e, $event === 'envelope.declined' ? 'declined' : 'voided');
         } else {
             $this->noticeStatusChange($e, $known?->status);
@@ -1391,6 +1401,8 @@ class OdsignEnvelopesService
             app(AlertsService::class)->notify($users, $scope + [
                 'tenantId' => $tenantId, 'category' => 'DOCUMENT', 'title' => mb_substr("$prefix: {$e->subject}", 0, 200),
                 'body' => $body ?? $this->noticeBody($e, $status), 'link' => $link, 'prefKey' => 'odsign',
+                // O evento e a abertura dos detalhes podem ver a mudança ao mesmo tempo.
+                'dedupeKey' => "envelope-status:{$e->id}:$status",
             ]);
         } catch (Throwable $error) {
             Log::warning("[ODSign] Aviso do envelope {$e->id} não criado: {$error->getMessage()}");
@@ -1448,18 +1460,18 @@ class OdsignEnvelopesService
 
     /**
      * Estado vindo no próprio webhook, gravado na hora (antes do processamento em fila) para a lista refletir o evento.
-     * O excluído do Orvya fica para o processamento, que confere o detalhe: um webhook atrasado não muda o estado dele.
+     * A situação final (concluído, recusado, anulado ou expirado) fica para o processamento ou a conferência, que a gravam
+     * junto com o aviso e o arquivamento: gravada aqui, com a conexão parada, os dois se perderiam, porque só a mudança
+     * os dispara. Um evento atrasado também não reabre o envelope encerrado nem muda o excluído do Orvya.
      */
     public function applyWebhookStatus(array $envelope): void
     {
         $odsignId = (string) ($envelope['id'] ?? '');
         $status = $envelope['status'] ?? null;
-        if ($odsignId === '' || ! in_array($status, OdsignCatalog::STATUSES, true)) {
+        if ($odsignId === '' || ! in_array($status, OdsignCatalog::STATUSES, true) || isset(self::STATUS_NOTICE[$status])) {
             return;
         }
-        OdsignEnvelope::query()->where('odsignId', $odsignId)->whereNull('deletedAt')->update(array_filter([
-            'status' => $status, 'statusLabel' => null, 'finalSha256' => $envelope['final_sha256'] ?? null,
-            'completedAt' => self::date($envelope['completed_at'] ?? null), 'updatedAt' => Carbon::now(),
-        ], static fn ($v, $k) => $v !== null || $k === 'statusLabel', ARRAY_FILTER_USE_BOTH));
+        OdsignEnvelope::query()->where('odsignId', $odsignId)->whereNull('deletedAt')->whereNotIn('status', array_keys(self::STATUS_NOTICE))
+            ->update(['status' => $status, 'statusLabel' => null, 'updatedAt' => Carbon::now()]);
     }
 }

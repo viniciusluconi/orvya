@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use Tests\ApiClient;
 use Tests\TestCase;
+use Throwable;
 
 /**
  * Envelopes do ODSign no Orvya: páginas e busca da lista, visibilidade do processo restrito, vínculos que o documento
@@ -287,5 +288,52 @@ class Lote04D1EnvelopesTest extends TestCase
         $o['client']->get('/odsign/envelopes/counts')->assertOk()->assertJsonPath('unseen', 3);
         $o['client']->patch("/odsign/envelopes/$late", ['matterId' => null])->assertOk();
         $this->assertStringContainsString('Contrato aberto', (string) $colleague['client']->get('/alerts')->assertOk()->getContent());
+    }
+
+    public function test_situacao_final_recebida_com_a_conexao_parada_avisa_quando_ela_volta(): void
+    {
+        foreach (['conta parada' => 'FAILED', 'reconectar' => 'IGNORED'] as $case => $outcome) {
+            foreach (['completed' => 'Envelope concluído:', 'declined' => 'Envelope recusado:'] as $status => $title) {
+                $o = $this->connected();
+                [$id, $odsignId] = $this->imported($o);
+                $status === 'completed' ? $this->fake->complete($odsignId) : $this->becomes($odsignId, $status);
+                if ($case === 'conta parada') {
+                    $this->fake->accountStopped = 'inactive';
+                } else {
+                    OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->update(['status' => 'RECONNECT_REQUIRED']);
+                }
+                $event = $this->receive($o, "envelope.$status", $odsignId);
+                for ($attempt = 0; $attempt < OdsignWebhooksService::MAX_ATTEMPTS; $attempt++) {
+                    try {
+                        app(OdsignWebhooksService::class)->process($event);
+                    } catch (Throwable) {
+                        // A fila repetiria.
+                    }
+                }
+                $this->assertSame($outcome, WebhookEvent::admin()->findOrFail($event)->status);
+                $this->assertSame('sent', self::envelope($id)->status, 'sem a conferência, a situação final ainda não vale');
+
+                $this->fake->accountStopped = null;
+                OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->update(['status' => 'ACTIVE']);
+                $this->sync($o);
+                $this->sync($o, true);
+                $o['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('status', $status);
+                $alerts = Alert::admin()->where('link', "/app/odsign/envelopes/$id")->pluck('title')->all();
+                $this->assertCount(1, $alerts, "$case, $status");
+                $this->assertStringStartsWith($title, $alerts[0]);
+                $this->assertSame($status === 'completed', self::envelope($id)->signedDocumentId !== null);
+            }
+        }
+    }
+
+    public function test_situacao_final_descoberta_ao_copiar_o_envelope_tambem_avisa(): void
+    {
+        $o = $this->connected();
+        // Copiar os arquivos de um envelope que o Orvya ainda não sabia concluído.
+        [$id, $odsignId] = $this->imported($o);
+        $this->fake->complete($odsignId);
+        $this->create($o['client'], ['documents' => ["odsign:$id"]])->assertCreated();
+        $this->assertSame([$o['user']->id], self::noticed($id));
+        $this->assertNotNull(self::envelope($id)->signedDocumentId);
     }
 }
