@@ -151,6 +151,36 @@ const INPUT_KEYS = [
 
 const yes = (v: unknown) => v === true;
 
+/**
+ * Trocar a espécie ou o tipo de segurado desliga as opções que só aparecem na escolha anterior: elas iriam à Fábrica sem
+ * nada na tela que as mostrasse.
+ */
+function dropHidden(input: BenefitsInput): BenefitsInput {
+  const especie = input.opcoesContagem.especie ?? 0;
+  const { tipo } = input.dadosSegurado;
+  const shown: Record<string, boolean> = {
+    requisitoB41Pcd: especie === 41 && tipo === 'PCD',
+    aplicarArt3Lei11718: especie === 41 && tipo === 'RURICOLA',
+    numeroDependentes: [21, 25, 93].includes(especie),
+    coeficienteAuxilioAcidente: [36, 94].includes(especie),
+    isencaoCarenciaB31ouB32: [31, 32].includes(especie),
+    exigirIdadeMinimaB46Ec103: especie === 46,
+  };
+  return {
+    ...input,
+    opcoesContagem: {
+      ...input.opcoesContagem,
+      ...Object.fromEntries(
+        Object.keys(shown)
+          .filter((key) => !shown[key])
+          .map((key) => [key, null]),
+      ),
+    },
+    dataAcidente: especie === 93 ? input.dataAcidente : null,
+    calcularRmiPcdComRegraAnterior: tipo === 'PCD' ? input.calcularRmiPcdComRegraAnterior : undefined,
+  };
+}
+
 /** RGPS Benefícios: tempo de contribuição, análise de benefícios (regras da EC 103/2019) e RMI, pela Fábrica de Cálculos. */
 export default function BenefitsPage() {
   const editor = useRgpsEditor<BenefitsInput>('BENEFICIOS', defaults);
@@ -271,7 +301,14 @@ export default function BenefitsPage() {
                   <Select
                     id="rgps-tipo"
                     value={segurado.tipo}
-                    onChange={(e) => setSegurado({ tipo: e.target.value })}
+                    onChange={(e) =>
+                      editor.setInput((current) =>
+                        dropHidden({
+                          ...current,
+                          dadosSegurado: { ...current.dadosSegurado, tipo: e.target.value },
+                        }),
+                      )
+                    }
                     options={TIPO_SEGURADO_OPTIONS}
                   />
                 </Field>
@@ -320,7 +357,17 @@ export default function BenefitsPage() {
                     id="rgps-especie"
                     value={opts.especie == null ? '' : String(opts.especie)}
                     placeholder="Escolha"
-                    onChange={(e) => setOpt({ especie: e.target.value ? Number(e.target.value) : null })}
+                    onChange={(e) =>
+                      editor.setInput((current) =>
+                        dropHidden({
+                          ...current,
+                          opcoesContagem: {
+                            ...current.opcoesContagem,
+                            especie: e.target.value ? Number(e.target.value) : null,
+                          },
+                        }),
+                      )
+                    }
                     options={ESPECIE_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))}
                   />
                 </Field>
@@ -532,7 +579,7 @@ export default function BenefitsPage() {
               />
             }
           />
-          {segurado.tipo === 'PCD' && <PcdCard editor={editor} />}
+          {(segurado.tipo === 'PCD' || input.periodosPcd.length > 0) && <PcdCard editor={editor} />}
 
           <Card
             title="Identificação no demonstrativo"
@@ -595,7 +642,13 @@ function ExclusionRow({
   const on = opts[flag] === true;
   return (
     <div className="space-y-2">
-      <Checkbox label={label} checked={on} onCheckedChange={(c) => setOpt({ [flag]: c === true })} />
+      <Checkbox
+        label={label}
+        checked={on}
+        onCheckedChange={(c) =>
+          setOpt(c === true ? { [flag]: true } : { [flag]: false, [start]: null, [effects]: null })
+        }
+      />
       {on && (
         <FormRow cols={2}>
           <Field label="A partir da competência (AAAA-MM)" htmlFor={`rgps-${start}`}>

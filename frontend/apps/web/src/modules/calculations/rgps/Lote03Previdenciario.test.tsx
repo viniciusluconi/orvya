@@ -669,3 +669,100 @@ describe('salários do período', () => {
     ]);
   });
 });
+
+describe('opções que deixam de valer', () => {
+  it('trocar a espécie desliga o que só valia na anterior', async () => {
+    show(BENEFITS);
+    await button('Salvar rascunho');
+    type(/^Espécie/, '46');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Dispensar a idade/ }));
+    type(/^Espécie/, '21');
+    type('Número de dependentes', '3');
+    type(/^Espécie/, '94');
+    type('Percentual do auxílio-acidente', '0.4');
+    type(/^Espécie/, '93');
+    fireEvent.change(screen.getByLabelText('Data do acidente'), { target: { value: '01/02/2020' } });
+    type(/^Espécie/, '31');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Isenção de carência/ }));
+    type(/^Espécie/, '42');
+    const input = await savedInput();
+    expect(Object.entries(input.opcoesContagem).filter(([, value]) => value != null)).toEqual([
+      ['especie', 42],
+    ]);
+    expect(input.dataAcidente ?? null).toBeNull();
+  });
+
+  it('trocar o tipo de segurado desliga as opções do tipo, e os períodos de deficiência seguem à vista', async () => {
+    show(BENEFITS);
+    await button('Salvar rascunho');
+    type(/^Espécie/, '41');
+    type('Tipo de segurado', 'RURICOLA');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Contagem multiplicada/ }));
+    type('Tipo de segurado', 'PCD');
+    type('Requisito da aposentadoria por idade PcD', 'INICIO_DEFICIENCIA');
+    fireEvent.click(screen.getByText('Incluir período de deficiência'));
+    type('Tipo de segurado', 'COMUM');
+    expect(screen.getByLabelText('Grau da deficiência 1')).toBeTruthy();
+    const input = await savedInput();
+    expect(Object.entries(input.opcoesContagem).filter(([, value]) => value != null)).toEqual([
+      ['especie', 41],
+    ]);
+  });
+
+  it('desmarcar uma exclusão limpa a competência e os efeitos dela', async () => {
+    show(BENEFITS);
+    await button('Salvar rascunho');
+    fireEvent.click(screen.getByText(/Análise de recolhimentos/));
+    const box = screen.getByRole('checkbox', { name: 'Excluir recolhimentos em atraso' });
+    fireEvent.click(box);
+    type(/A partir da competência/, '2020-01');
+    fireEvent.click(box);
+    const { opcoesContagem } = await savedInput();
+    expect(opcoesContagem.inicioAnaliseRecolhimentosEmAtraso ?? null).toBeNull();
+  });
+
+  it('honorários, multa e contratuais não guardam valores do critério abandonado', async () => {
+    show(ARREARS);
+    await button('Salvar rascunho');
+    type('Honorários sobre', 'VALOR_DA_CONDENACAO');
+    keys('Percentual', '1000');
+    keys('Limite em salários mínimos', '20');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Faixas do art\. 85/ }));
+    type('Honorários sobre', 'VALOR_DA_CAUSA');
+    expect((screen.getByLabelText('Percentual') as HTMLInputElement).value).toBe('10,00');
+    type('Honorários sobre', 'NAO_APURAR');
+    type('Multa sobre', 'VALOR_ARBITRADO');
+    keys('Valor arbitrado', '10000');
+    type('Multa sobre', 'NAO_APURAR');
+    const contract = screen.getByRole('checkbox', { name: /Destacar os honorários contratuais/ });
+    fireEvent.click(contract);
+    keys('Honorários contratuais', '3000');
+    fireEvent.click(contract);
+    const input = await savedInput();
+    const filled = (value: Row) => Object.fromEntries(Object.entries(value).filter(([, v]) => v != null));
+    expect(filled(input.honorarios)).toEqual({
+      baseIncidencia: 'NAO_APURAR',
+      descontarBeneficio: true,
+      aplicarFaixasArt85Cpc: false,
+    });
+    expect(filled(input.multa)).toEqual({ baseIncidencia: 'NAO_APURAR' });
+    expect(filled(input.honorariosContratuais)).toEqual({ destacar: false });
+  });
+
+  it('no benefício, trocar a base de reajuste ou a DIB limpa o que só valia antes', async () => {
+    show(ARREARS);
+    await button('Salvar rascunho');
+    type('Base de reajuste do benefício 1', 'SB_ORIGINARIO');
+    keys('Salário de benefício 1', '100000');
+    type('Base de reajuste do benefício 1', 'BENEFICIO_INDEPENDENTE');
+    type('DIB do benefício 1', '01/02/1990');
+    fireEvent.click(screen.getByText('Reajuste, abono e acumulação'));
+    fireEvent.click(await screen.findByRole('checkbox', { name: /OS 121/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /147,06%/ }));
+    type('DIB do benefício 1', '01/02/2020');
+    const [benefit] = (await savedInput()).beneficiosDevidos;
+    expect(benefit.dadosRmi.sb ?? null).toBeNull();
+    expect(benefit.dadosReajuste.aplicarOs121 ?? null).toBeNull();
+    expect(benefit.dadosReajuste.aplicarReajuste147EmSet91 ?? null).toBeNull();
+  });
+});

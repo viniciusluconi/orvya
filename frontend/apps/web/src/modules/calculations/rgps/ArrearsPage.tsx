@@ -612,6 +612,18 @@ function BenefitsEditor({
     set(i, { dadosRmi: { ...items[i].dadosRmi, ...value } });
   const setReaj = (i: number, value: Beneficio['dadosReajuste']) =>
     set(i, { dadosReajuste: { ...items[i].dadosReajuste, ...value } });
+  /** Os reajustes que só existem em DIB antiga caem com a data; o texto ainda incompleto não conta. */
+  const setDib = (i: number, dib: string) => {
+    const since = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(dib) && dib >= day;
+    set(i, {
+      dib,
+      dadosReajuste: {
+        ...items[i].dadosReajuste,
+        ...(since('1992-07-01') ? { aplicarOs121: null } : {}),
+        ...(since('1991-09-01') ? { aplicarReajuste147EmSet91: null } : {}),
+      },
+    });
+  };
   return (
     <Card title={title} meta={paid ? 'Administrativos ou por tutela, recebidos no período.' : undefined}>
       <div className="space-y-4">
@@ -653,7 +665,7 @@ function BenefitsEditor({
                   <DateInput
                     aria-label={`DIB do benefício ${i + 1}`}
                     value={b.dib || null}
-                    onChange={(v) => set(i, { dib: v ?? '' })}
+                    onChange={(v) => setDib(i, v ?? '')}
                   />
                 </Field>
                 <Field label="DCB">
@@ -676,7 +688,12 @@ function BenefitsEditor({
                   <Select
                     aria-label={`Base de reajuste do benefício ${i + 1}`}
                     value={b.dadosRmi.baseReajuste}
-                    onChange={(e) => setRmi(i, { baseReajuste: e.target.value })}
+                    onChange={(e) =>
+                      setRmi(i, {
+                        baseReajuste: e.target.value,
+                        ...(e.target.value === 'SB_ORIGINARIO' ? {} : { sb: null, coeficiente: null }),
+                      })
+                    }
                     options={BASE_REAJUSTE_OPTIONS}
                   />
                 </Field>
@@ -805,6 +822,8 @@ function BenefitsEditor({
   );
 }
 
+const isProportional = (base: string) => base === 'VALOR_DA_CONDENACAO' || base === 'VALOR_DA_CAUSA';
+
 function FeesCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
   const { input, patch } = editor;
   const h = input.honorarios;
@@ -812,7 +831,22 @@ function FeesCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
   const setH = (value: Partial<ArrearsInput['honorarios']>) => patch({ honorarios: { ...h, ...value } });
   const setM = (value: Partial<ArrearsInput['multa']>) => patch({ multa: { ...m, ...value } });
   const contract = input.honorariosContratuais ?? { destacar: false };
-  const proportional = h.baseIncidencia === 'VALOR_DA_CONDENACAO' || h.baseIncidencia === 'VALOR_DA_CAUSA';
+  const proportional = isProportional(h.baseIncidencia);
+  /** A base nova só leva os campos que ela mostra: os do critério abandonado iriam ao cálculo escondidos. */
+  const setHBase = (baseIncidencia: string) =>
+    patch({
+      honorarios:
+        proportional && isProportional(baseIncidencia)
+          ? { ...h, baseIncidencia }
+          : { ...defaults().honorarios, baseIncidencia },
+    });
+  const setMBase = (baseIncidencia: string) =>
+    patch({
+      multa:
+        isProportional(m.baseIncidencia) && isProportional(baseIncidencia)
+          ? { ...m, baseIncidencia }
+          : { baseIncidencia },
+    });
   return (
     <Card title="Honorários e multa">
       <FormStack>
@@ -821,7 +855,7 @@ function FeesCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
             <Select
               id="rgps-hon-base"
               value={h.baseIncidencia}
-              onChange={(e) => setH({ baseIncidencia: e.target.value })}
+              onChange={(e) => setHBase(e.target.value)}
               options={BASE_HONORARIOS_OPTIONS}
             />
           </Field>
@@ -910,7 +944,11 @@ function FeesCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
             <Checkbox
               label="Destacar os honorários contratuais do resultado"
               checked={contract.destacar}
-              onCheckedChange={(c) => patch({ honorariosContratuais: { ...contract, destacar: c === true } })}
+              onCheckedChange={(c) =>
+                patch({
+                  honorariosContratuais: c === true ? { ...contract, destacar: true } : { destacar: false },
+                })
+              }
             />
           </div>
           {contract.destacar && (
@@ -928,11 +966,11 @@ function FeesCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
             <Select
               id="rgps-multa-base"
               value={m.baseIncidencia}
-              onChange={(e) => setM({ baseIncidencia: e.target.value })}
+              onChange={(e) => setMBase(e.target.value)}
               options={BASE_HONORARIOS_OPTIONS}
             />
           </Field>
-          {(m.baseIncidencia === 'VALOR_DA_CONDENACAO' || m.baseIncidencia === 'VALOR_DA_CAUSA') && (
+          {isProportional(m.baseIncidencia) && (
             <Field label="Percentual da multa" htmlFor="rgps-multa-pct">
               <PercentInput
                 id="rgps-multa-pct"
@@ -941,7 +979,7 @@ function FeesCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
               />
             </Field>
           )}
-          {(m.baseIncidencia === 'VALOR_DA_CONDENACAO' || m.baseIncidencia === 'VALOR_DA_CAUSA') && (
+          {isProportional(m.baseIncidencia) && (
             <Field label="Limite da multa (R$)" htmlFor="rgps-multa-limite">
               <MoneyInput
                 id="rgps-multa-limite"
