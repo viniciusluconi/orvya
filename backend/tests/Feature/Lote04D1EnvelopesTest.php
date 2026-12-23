@@ -3,14 +3,20 @@
 namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
+use App\Core\Context\MemberCtx;
+use App\Core\Context\RequestCtx;
+use App\Core\Services\SettingsService;
+use App\Core\Services\StorageService;
 use App\Core\Support\Pagination;
 use App\Models\Alert;
 use App\Models\AuditLog;
 use App\Models\Contact;
 use App\Models\Document;
 use App\Models\Matter;
+use App\Models\Membership;
 use App\Models\OdsignConnection;
 use App\Models\OdsignEnvelope;
+use App\Models\TaskList;
 use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\Tenant;
@@ -335,5 +341,99 @@ class Lote04D1EnvelopesTest extends TestCase
         $this->create($o['client'], ['documents' => ["odsign:$id"]])->assertCreated();
         $this->assertSame([$o['user']->id], self::noticed($id));
         $this->assertNotNull(self::envelope($id)->signedDocumentId);
+    }
+
+    public function test_documento_assinado_guardado_uma_vez_so_com_abertura_durante_a_conclusao(): void
+    {
+        $o = $this->connected();
+        $tenantId = $o['tenant']->id;
+        [$id, $odsignId] = $this->imported($o);
+        $contact = $this->contact($o);
+        $before = (int) Tenant::admin()->findOrFail($tenantId)->storageUsedBytes;
+        $this->fake->complete($odsignId);
+        // Alguém abre o envelope, e outra pessoa o vincula, enquanto a conclusão grava o arquivo.
+        $storage = new class($this->app->make(SettingsService::class)) extends StorageService
+        {
+            /** @var callable|null */
+            public $meanwhile = null;
+
+            public function put(string $key, string $body, string $contentType = 'application/octet-stream', ?array $to = null): array
+            {
+                [$run, $this->meanwhile] = [$this->meanwhile, null];
+                $run && $run();
+
+                return parent::put($key, $body, $contentType, $to);
+            }
+        };
+        $this->app->instance(StorageService::class, $storage);
+        $storage->meanwhile = static function () use ($o, $id, $contact) {
+            $ctx = new RequestCtx('colega');
+            [$ctx->tenantId, $ctx->userId, $ctx->member] = [$o['tenant']->id, $o['user']->id, new MemberCtx($o['user']->id, 'COORDINATOR', true, true, true, [])];
+            Ctx::run($ctx, static fn () => app(OdsignEnvelopesService::class)->get($id));
+            OdsignEnvelope::query()->where('id', $id)->update(['contactId' => $contact->id]);
+        };
+        $this->assertSame('PROCESSED', app(OdsignWebhooksService::class)->process($this->receive($o, 'envelope.completed', $odsignId)));
+
+        $docs = Document::admin()->where('tenantId', $tenantId)->get();
+        $this->assertCount(1, $docs);
+        $this->assertSame($docs[0]->id, self::envelope($id)->signedDocumentId);
+        $this->assertSame((int) $docs[0]->sizeBytes, (int) Tenant::admin()->findOrFail($tenantId)->storageUsedBytes - $before);
+        // Fica na auditoria, uma vez.
+        $this->assertSame([$docs[0]->id], AuditLog::admin()->where('tenantId', $tenantId)->where('action', 'document.create')->pluck('entityId')->all());
+        $this->assertSame(1, count(self::noticed($id)));
+    }
+
+    public function test_vinculo_feito_durante_o_arquivamento_vale_para_o_documento(): void
+    {
+        $o = $this->connected();
+        [$id, $odsignId] = $this->imported($o);
+        $contact = $this->contact($o);
+        $this->fake->complete($odsignId);
+        $storage = new class($this->app->make(SettingsService::class)) extends StorageService
+        {
+            public string $envelopeId = '';
+
+            public string $contactId = '';
+
+            public function put(string $key, string $body, string $contentType = 'application/octet-stream', ?array $to = null): array
+            {
+                OdsignEnvelope::admin()->where('id', $this->envelopeId)->update(['contactId' => $this->contactId]);
+
+                return parent::put($key, $body, $contentType, $to);
+            }
+        };
+        [$storage->envelopeId, $storage->contactId] = [$id, $contact->id];
+        $this->app->instance(StorageService::class, $storage);
+        $this->sync($o);
+        $this->assertSame($contact->id, Document::admin()->findOrFail(self::envelope($id)->signedDocumentId)->contactId);
+    }
+
+    public function test_documento_assinado_de_quem_saiu_do_escritorio_fica_com_quem_continua(): void
+    {
+        $o = $this->connected();
+        $tenantId = $o['tenant']->id;
+        $archived = function (string $id, string $odsignId) use ($o): ?string {
+            $this->fake->complete($odsignId);
+            app(OdsignWebhooksService::class)->process($this->receive($o, 'envelope.completed', $odsignId));
+            $this->assertStringContainsString('foi guardado', (string) Alert::admin()->where('link', "/app/odsign/envelopes/$id")->value('body'));
+
+            return Document::admin()->findOrFail(self::envelope($id)->signedDocumentId)->responsibleId;
+        };
+        // Quem enviou continua: o documento é dele. Desativado ou fora do escritório: do titular.
+        $sender = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $ids = array_map(fn () => $this->create($sender['client'])->assertCreated()->json(), [1, 2, 3]);
+        $this->assertSame($sender['user']->id, $archived($ids[0]['id'], $ids[0]['odsignId']));
+        Membership::admin()->where('tenantId', $tenantId)->where('userId', $sender['user']->id)->update(['status' => 'INACTIVE']);
+        $this->assertSame($o['user']->id, $archived($ids[1]['id'], $ids[1]['odsignId']));
+        $gone = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        OdsignEnvelope::admin()->where('id', $ids[2]['id'])->update(['createdById' => $gone['user']->id]);
+        TaskList::admin()->where('tenantId', $tenantId)->where('ownerId', $gone['user']->id)->delete();
+        Membership::admin()->where('tenantId', $tenantId)->where('userId', $gone['user']->id)->delete();
+        $this->assertSame($o['user']->id, $archived($ids[2]['id'], $ids[2]['odsignId']));
+
+        // Criado no ODSign, com a conta conectada por quem já saiu.
+        OdsignConnection::admin()->where('tenantId', $tenantId)->update(['createdById' => $gone['user']->id]);
+        [$id, $odsignId] = $this->imported($o);
+        $this->assertSame($o['user']->id, $archived($id, $odsignId));
     }
 }

@@ -24,12 +24,13 @@ use App\Models\Membership;
 use App\Models\OdsignConnection;
 use App\Models\OdsignEnvelope;
 use App\Models\TeamMember;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Documents\DocumentEngine;
+use App\Modules\Documents\DocumentsService;
 use App\Modules\Documents\Files;
-use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
@@ -1214,40 +1215,39 @@ class OdsignEnvelopesService
         $this->audit->log(['action' => 'document.update', 'entity' => 'Document', 'entityId' => $document->id, 'before' => $old, 'after' => $changes], 'pgsql');
     }
 
-    /** Baixa do ODSign e grava como documento do Orvya (o mesmo caminho dos arquivos enviados em Documentos). */
-    private function storeSigned(OdsignEnvelope $e, string $kind, ?string $description, string $userId): Document
+    /**
+     * Baixa o PDF assinado e guarda nos documentos do Orvya, uma vez só por envelope (`sourceKey`), mesmo com a conclusão
+     * e a abertura dos detalhes ao mesmo tempo. O vínculo que mudou enquanto o arquivo era gravado vale para o documento.
+     */
+    private function storeSigned(OdsignEnvelope $e, string $userId): Document
     {
-        $file = $this->fetchFile($e, $kind);
-        $size = strlen($file['body']);
-        $limits = app(PlanLimitsService::class);
-        $limits->reserveStorage($size);
-        $tenantId = Ctx::tenantId();
-        $name = Files::fixFileName($file['name']);
-        $key = $this->storage->key($tenantId, 'documents', $name);
-        try {
-            $this->storage->put($key, $file['body'], $file['mime']);
-            $document = Db::tx(function () use ($e, $key, $name, $file, $size, $description, $userId, $tenantId) {
-                $document = Document::query()->create([
-                    'tenantId' => $tenantId, 'kind' => 'FILE', 'description' => mb_substr($description ?? 'Assinado: '.$e->subject, 0, 200),
-                    'storageKey' => $key, 'fileName' => $name, 'mimeType' => $file['mime'], 'sizeBytes' => $size,
-                    'matterId' => $e->matterId, 'contactId' => $e->contactId, 'responsibleId' => $e->createdById ?? $userId, 'createdById' => $userId,
-                    'shareWithClient' => false,
-                ]);
-                OdsignEnvelope::query()->where('id', $e->id)->update(['signedDocumentId' => $document->id, 'updatedAt' => Carbon::now()]);
-
-                return $document;
-            });
-        } catch (Throwable $error) {
-            try {
-                $this->storage->remove($key);
-            } catch (Throwable) {
-                Log::error('[ODSign] Não foi possível limpar o arquivo após falha ao arquivar o documento assinado.');
+        $file = $this->fetchFile($e, 'signed');
+        $links = ['contactId' => $e->contactId, 'matterId' => $e->matterId];
+        $document = app(DocumentsService::class)->storeGenerated($file['body'], $file['name'], 'Assinado: '.$e->subject, $links, $userId, 'odsign:'.$e->odsignId);
+        Db::tx(function () use ($e, $document, $links) {
+            $current = OdsignEnvelope::query()->lockForUpdate()->findOrFail($e->id);
+            if ($current->signedDocumentId === null) {
+                $current->update(['signedDocumentId' => $document->id]);
+                $this->linkSigned($current, $links, ['contactId' => $current->contactId, 'matterId' => $current->matterId]);
             }
-            $limits->addStorage(-$size);
-            throw $error;
-        }
+        });
 
         return $document;
+    }
+
+    /**
+     * Responsável pelo documento assinado: quem enviou o envelope, quem conectou a conta, o titular ou um administrador,
+     * nesta ordem, o primeiro com vínculo ativo no escritório.
+     */
+    private function owner(OdsignEnvelope $e, ?OdsignConnection $connection): ?string
+    {
+        $tenantId = $e->tenantId ?? Ctx::tenantId();
+        $active = Membership::admin()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('isCustomerPortal', false);
+        $candidates = array_values(array_unique(array_filter([$e->createdById, $connection?->createdById, Tenant::admin()->whereKey($tenantId)->value('ownerUserId')])));
+        $members = (clone $active)->whereIn('userId', $candidates)->pluck('userId')->all();
+
+        return array_find($candidates, static fn ($id) => in_array($id, $members, true))
+            ?? $active->orderByDesc('isAdmin')->orderBy('createdAt')->value('userId');
     }
 
     // ---------- Webhooks ----------
@@ -1322,14 +1322,13 @@ class OdsignEnvelopesService
         if ($e->status !== 'completed' || $e->deletedAt !== null || $e->signedDocumentId) {
             return 'skipped';
         }
-        $owner = $e->createdById ?? ($connection ?? $this->connections->connection())?->createdById;
+        $owner = $this->owner($e, $connection ?? $this->connections->connection());
         if (! $owner) {
             return 'skipped';
         }
         try {
-            $this->storeSigned($e, 'signed', null, $owner);
-
-            return 'stored';
+            // Guardado antes e excluído dos documentos por alguém: não volta.
+            return $this->storeSigned($e, $owner)->deletedAt === null ? 'stored' : 'skipped';
         } catch (Throwable $error) {
             Log::warning("[ODSign] Arquivamento automático do envelope {$e->id} falhou: {$error->getMessage()}");
 
