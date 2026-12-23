@@ -224,19 +224,24 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
     },
   });
   const a = (k: string, label: string, mask?: 'cep') => (
-    <Field label={label} htmlFor={`addr-${k}`}>
+    <Field label={label} htmlFor={`addr-${k}`} error={errs[`address.${k}`]}>
       {mask ? (
         <MaskedInput
           id={`addr-${k}`}
           mask={mask}
           value={addr[k] ?? ''}
           onChange={(x) => setAddr((o) => ({ ...o, [k]: x }))}
+          invalid={!!errs[`address.${k}`]}
         />
       ) : (
         <TextInput
           id={`addr-${k}`}
           value={addr[k] ?? ''}
-          onChange={(e) => setAddr((o) => ({ ...o, [k]: e.target.value }))}
+          onChange={(e) =>
+            setAddr((o) => ({ ...o, [k]: k === 'state' ? e.target.value.toUpperCase() : e.target.value }))
+          }
+          maxLength={k === 'state' ? 2 : undefined}
+          invalid={!!errs[`address.${k}`]}
         />
       )}
     </Field>
@@ -272,20 +277,26 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
             invalid={!!errs.document}
           />
         </Field>
-        <Field label="OAB" htmlFor="e-oab">
-          <TextInput id="e-oab" value={v.oabNumber} onChange={set('oabNumber')} />
+        <Field label="OAB" error={errs.oabNumber} htmlFor="e-oab">
+          <TextInput
+            id="e-oab"
+            value={v.oabNumber}
+            onChange={set('oabNumber')}
+            invalid={!!errs.oabNumber}
+          />
         </Field>
-        <Field label="CCM" htmlFor="e-ccm">
-          <TextInput id="e-ccm" value={v.ccm} onChange={set('ccm')} />
+        <Field label="CCM" error={errs.ccm} htmlFor="e-ccm">
+          <TextInput id="e-ccm" value={v.ccm} onChange={set('ccm')} invalid={!!errs.ccm} />
         </Field>
       </FormRow>
       <FormRow cols={3}>
-        <Field label="Telefone" htmlFor="e-phone">
+        <Field label="Telefone" error={errs.phone} htmlFor="e-phone">
           <MaskedInput
             id="e-phone"
             mask="phone"
             value={v.phone}
             onChange={(x) => setV((o) => ({ ...o, phone: x }))}
+            invalid={!!errs.phone}
           />
         </Field>
         <Field label="E-mail" error={errs.email} htmlFor="e-email">
@@ -297,8 +308,8 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
             invalid={!!errs.email}
           />
         </Field>
-        <Field label="Site" htmlFor="e-site">
-          <TextInput id="e-site" value={v.website} onChange={set('website')} />
+        <Field label="Site" error={errs.website} htmlFor="e-site">
+          <TextInput id="e-site" value={v.website} onChange={set('website')} invalid={!!errs.website} />
         </Field>
       </FormRow>
       <FormRow cols={3}>

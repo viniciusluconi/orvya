@@ -336,6 +336,34 @@ it('escreve suspensos e vagas no singular e no plural', async () => {
   await screen.findByText('0 suspensos · 300 vagas');
 });
 
+it('Editar escritório marca o campo que o servidor recusou', async () => {
+  open(office('A', { address: { city: 'Campinas' } }));
+  const errors = {
+    oabNumber: 'Motivo da OAB.',
+    ccm: 'Motivo do CCM.',
+    phone: 'Motivo do telefone.',
+    website: 'Motivo do site.',
+    email: 'E-mail inválido.',
+    'address.zipCode': 'Motivo do CEP.',
+    'address.state': 'Máximo de 2 caracteres.',
+    'address.city': 'Motivo da cidade.',
+  };
+  vi.spyOn(api, 'patch').mockRejectedValue(
+    new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+      fieldErrors: Object.entries(errors).map(([path, message]) => ({ path, message })),
+    }),
+  );
+  await notes();
+  fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+  const drawer = await screen.findByRole('dialog', { name: 'Editar escritório' });
+  const state = within(drawer).getByLabelText('UF') as HTMLInputElement;
+  expect(state.maxLength).toBe(2);
+  fireEvent.click(within(drawer).getByRole('button', { name: 'Salvar alterações' }));
+  await within(drawer).findByText('Máximo de 2 caracteres.');
+  for (const message of Object.values(errors)) expect(within(drawer).getByText(message)).toBeTruthy();
+  expect(state.getAttribute('aria-invalid')).toBe('true');
+});
+
 it('não oferece o fuso do escritório, que nada usa', async () => {
   open(office('A'));
   const patch = vi.spyOn(api, 'patch').mockResolvedValue({} as never);
