@@ -16,6 +16,12 @@ export interface RawPublication {
   externalId?: string | null;
 }
 
+/** O que a leitura encontra além das publicações. */
+export interface CaptureHooks {
+  /** Comunicações que o provedor não conseguiu ler, por chave estável (a mesma em toda releitura). */
+  onUnreadable?: (keys: string[]) => void;
+}
+
 export interface PublicationSearchRef {
   personKind?: string;
   id: string;
@@ -31,7 +37,7 @@ export interface PublicationProvider {
   readonly name: string;
   /** Captura automática habilitada? (false = somente importação manual). */
   readonly automatic: boolean;
-  fetchNew(search: PublicationSearchRef, since: Date | null): Promise<RawPublication[]>;
+  fetchNew(search: PublicationSearchRef, since: Date | null, hooks?: CaptureHooks): Promise<RawPublication[]>;
 }
 
 export const PUBLICATION_PROVIDER = 'PUBLICATION_PROVIDER';

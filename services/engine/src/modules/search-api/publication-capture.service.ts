@@ -1,4 +1,4 @@
-import { AlertsService } from '../alerts/alerts.service';
+import { AlertsService, type NotifyInput } from '../alerts/alerts.service';
 import { cleanHtml } from '../../core/sanitize';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma.service';
@@ -32,6 +32,25 @@ export function captureSince(search: { lastSyncAt: Date | null; activeFrom: Date
   const lookback = new Date(search.lastSyncAt.getTime() - RECAPTURE_DAYS * 86_400_000);
   if (search.lastSyncAt < search.activeFrom) return lookback;
   return lookback > search.activeFrom ? lookback : search.activeFrom;
+}
+
+/**
+ * Comunicação que o DJEN devolveu sem identificador ou data: não há como gravá-la, e quem recebe as publicações precisa
+ * conferi-la na fonte. Ela volta em toda releitura do período; a chave do conteúdo faz o aviso sair uma vez só.
+ */
+function unreadableNotice(search: { id: string; tenantId: string; name: string }, keys: string[], hash: (value: string) => string): NotifyInput {
+  const one = keys.length === 1;
+  return {
+    tenantId: search.tenantId,
+    category: 'PUBLICATION',
+    prefKey: 'publications',
+    important: true,
+    email: true,
+    title: one ? '1 comunicação do DJEN não pôde ser lida' : `${keys.length} comunicações do DJEN não puderam ser lidas`,
+    body: `${one ? 'Ela chegou' : 'Elas chegaram'} sem identificador ou data e não ${one ? 'entrou' : 'entraram'} em Publicações. Consulte “${search.name}” em comunica.pje.jus.br para não perder um prazo.`,
+    link: '/app/publications',
+    dedupeKey: `djen-unreadable:${search.id}:${hash([...keys].sort().join())}`,
+  };
 }
 
 @Injectable()
@@ -72,7 +91,10 @@ export class PublicationCaptureService {
               const features = tenant.subscription?.plan.features;
               if (features && typeof features === 'object' && !Array.isArray(features) && features.publications === false) return null;
               const startedAt = new Date();
-              const rows = await this.provider.fetchNew(search, captureSince(search));
+              const unreadable: string[] = [];
+              const rows = await this.provider.fetchNew(search, captureSince(search), {
+                onUnreadable: (keys) => void unreadable.push(...keys),
+              });
               const result = await this.prisma.tx(async (tx) => {
                 await tx.$queryRaw`SELECT "id" FROM "PublicationSearch" WHERE "id" = ${search.id} AND "tenantId" = ${search.tenantId} FOR UPDATE`;
                 const current = await tx.publicationSearch.findFirst({
@@ -119,6 +141,10 @@ export class PublicationCaptureService {
                     title: `${result.added} nova(s) publicação(ões) recebida(s)`,
                     link: '/app/publications',
                   }),
+                );
+              if (unreadable.length && result.recipientIds.length)
+                await settle('alert', () =>
+                  this.alerts.notify(result.recipientIds, unreadableNotice(search, unreadable, (value) => this.crypto.sha256(value))),
                 );
               await settle('audit', () =>
                 this.audit.log({

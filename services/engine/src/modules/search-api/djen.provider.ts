@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { formatInTimeZone } from 'date-fns-tz';
 import type {
+  CaptureHooks,
   PublicationProvider,
   PublicationSearchRef,
   RawPublication,
@@ -19,7 +20,7 @@ export class DjenPublicationProvider implements PublicationProvider {
     _runtime: SearchApiService,
     private readonly prisma: PrismaService,
   ) {}
-  async fetchNew(search: PublicationSearchRef, since: Date | null): Promise<RawPublication[]> {
+  async fetchNew(search: PublicationSearchRef, since: Date | null, hooks: CaptureHooks = {}): Promise<RawPublication[]> {
     const result: RawPublication[] = [];
     const normalize = (code: string) =>
       code === 'TJDF' ? 'TJDFT' : /^TRE[A-Z]{2}$/.test(code) ? code.replace('TRE', 'TRE-') : code;
@@ -56,9 +57,9 @@ export class DjenPublicationProvider implements PublicationProvider {
           dataDisponibilizacaoFim: formatInTimeZone(new Date(), APP_TIMEZONE, 'yyyy-MM-dd'),
         },
         // Rotina do worker: espera as pausas do limitador. Os avisos vão para o card do DJEN; a
-        // leitura incompleta falha no fim e o período é lido de novo na próxima rodada (sem
+        // leitura que passa do teto falha no fim e o período é lido de novo na próxima rodada (sem
         // avançar `lastSyncAt`). Antes, qualquer aviso (inclusive o do teto) encerrava a captura.
-        { priority: 'LOW', waitPause: true },
+        { priority: 'LOW', waitPause: true, includeUnnumbered: true, onUnreadable: hooks.onUnreadable },
         async (items) => {
           for (const p of items)
             if (p.active && !p.canceled)
@@ -66,7 +67,7 @@ export class DjenPublicationProvider implements PublicationProvider {
                 publishedAt: new Date(p.availableAt + 'T12:00:00-03:00'),
                 journal: p.court,
                 content: p.text,
-                cnjNumber: p.processNumber,
+                cnjNumber: p.processNumber || null,
                 communicationType: p.communicationType,
                 externalId: String(p.id),
               });

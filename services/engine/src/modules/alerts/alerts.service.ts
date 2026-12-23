@@ -10,6 +10,8 @@ export interface NotifyInput {
   prefKey?: string;
   email?: boolean;
   tenantId?: string;
+  /** Aviso único por evento e usuário: a mesma chave não avisa de novo. */
+  dedupeKey?: string;
 }
 
 export interface CollectedAlert {
@@ -21,7 +23,8 @@ const collected = new AsyncLocalStorage<CollectedAlert[]>();
 
 /**
  * Shim de modules/alerts/alerts.service.ts. Alertas, SSE e e-mail são do Laravel: a captura de publicações registra
- * aqui o que deveria avisar e a rota devolve a lista em `alerts`, que o Laravel entrega com seu `AlertsService`.
+ * aqui as comunicações ilegíveis e a rota devolve a lista em `alerts`, que o Laravel entrega com seu `AlertsService`. A
+ * lista vive em memória e some se a rodada cair: só serve ao que a rodada seguinte volta a encontrar.
  */
 export async function collectAlerts<T>(work: () => Promise<T>): Promise<{ result: T | null; alerts: CollectedAlert[] }> {
   const alerts: CollectedAlert[] = [];
