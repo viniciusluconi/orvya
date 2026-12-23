@@ -85,18 +85,36 @@ final class OfficeChatGuard
             }
         }
 
-        return array_map(function (array $m) use ($closed): array {
+        foreach ($messages as &$m) {
+            $shut = false;
             if (is_string($m['content'] ?? null)) {
-                return $this->blocks($m['content']) ? ['content' => self::OMITTED] + $m : $m;
+                if ($this->blocks($m['content'])) {
+                    [$m['content'], $shut] = [self::OMITTED, true];
+                }
+            } else {
+                $blocks = (array) ($m['content'] ?? []);
+                foreach ($blocks as &$b) {
+                    $type = is_array($b) ? ($b['type'] ?? null) : null;
+                    if ($type === 'text' && $this->blocks($b)) {
+                        [$b, $shut] = [['type' => 'text', 'text' => self::OMITTED], true];
+                    } elseif ($type === 'tool_result' && (isset($closed[$b['tool_use_id'] ?? '']) || $this->blocks($b))) {
+                        $b['content'] = self::OMITTED;
+                    }
+                }
+                unset($b);
+                $m['content'] = $blocks;
             }
-            $m['content'] = array_map(fn ($b) => match (true) {
-                ! is_array($b) || ! in_array($b['type'] ?? null, ['text', 'tool_result'], true) || (! isset($closed[$b['tool_use_id'] ?? '']) && ! $this->blocks($b)) => $b,
-                $b['type'] === 'text' => ['type' => 'text', 'text' => self::OMITTED],
-                default => ['content' => self::OMITTED] + $b,
-            }, (array) ($m['content'] ?? []));
+            // O arquivo de um item citado vai ao lado do texto e não diz de quem é: sai junto com ele.
+            if ($shut) {
+                unset($m['attachments']);
+                if (is_array($m['content'])) {
+                    $m['content'] = array_values(array_filter($m['content'], static fn ($b) => ! is_array($b) || ! in_array($b['type'] ?? null, ['document', 'image'], true)));
+                }
+            }
+        }
+        unset($m);
 
-            return $m;
-        }, $messages);
+        return $messages;
     }
 
     /** @param list<string> $tools */

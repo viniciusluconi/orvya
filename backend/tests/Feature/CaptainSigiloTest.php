@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
 use App\Core\Services\SettingsService;
+use App\Core\Services\StorageService;
 use App\Models\Activity;
 use App\Models\CaptainChat;
 use App\Models\CaptainPublicationTriage;
+use App\Models\CaptainRun;
 use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\Contact;
@@ -27,6 +29,7 @@ use App\Models\StakeholderRole;
 use App\Modules\Captain\Office\FakeOfficeLlm;
 use App\Modules\Captain\Office\OfficeContext;
 use App\Modules\Captain\Office\OfficeLlm;
+use App\Modules\Captain\Office\OfficeLlmClient;
 use App\Modules\Captain\Office\OfficePolicy;
 use App\Modules\Captain\Office\OfficeTasks;
 use App\Modules\Publications\PublicationLink;
@@ -530,6 +533,55 @@ class CaptainSigiloTest extends TestCase
         $this->assertStringNotContainsString('guarda', mb_strtolower(self::text($sent)));
         // Cada pedido de ferramenta continua com o seu resultado.
         $this->assertSame(array_column($sent[1]['content'], 'id'), array_column($sent[2]['content'], 'tool_use_id'));
+    }
+
+    public function test_confirmar_depois_do_segredo_nao_leva_o_arquivo_citado(): void
+    {
+        $t = $this->createTenantWithOwner();
+        [$open, $wire] = $this->confirmWithFile($t, false);
+        $this->assertStringContainsString('LAUDO', $open);
+        $this->assertStringContainsString('LAUDO', $wire);
+        [$open, $wire] = $this->confirmWithFile($t, true);
+        $this->assertStringNotContainsString('LAUDO', $open);
+        $this->assertStringNotContainsString('LAUDO', $wire);
+    }
+
+    /**
+     * Cita um PDF do processo, pede uma alteração e confirma. Devolve o que o modelo recebeu na continuação, com os
+     * arquivos abertos: com o anexo ao lado do texto e nos blocos da Messages API.
+     *
+     * @param  array<string, mixed>  $t
+     * @return array{0: string, 1: string}
+     */
+    private function confirmWithFile(array $t, bool $secret): array
+    {
+        $out = [];
+        foreach ([false, true] as $blocks) {
+            $m = self::matter($t, 'Guarda de Ana');
+            $key = app(StorageService::class)->key($t['tenant']->id, 'documents', self::uid().'.pdf');
+            app(StorageService::class)->put($key, "%PDF-1.7\nLAUDO\n%%EOF", 'application/pdf');
+            $doc = Document::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'STANDARD', 'description' => 'Laudo', 'storageKey' => $key, 'fileName' => 'laudo.pdf', 'mimeType' => 'application/pdf', 'sizeBytes' => 20, 'matterId' => $m->id, 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+            $c = Contact::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => 'Rui', 'createdById' => $t['user']->id]);
+            $this->llm->script = [['tools' => [['editar_contato', ['id' => $c->id, 'apelido' => 'Ruizinho']]]]];
+            $body = (string) $t['client']->post('/captain/chat/messages', ['content' => 'Leia e ajuste o apelido', 'mentions' => [['type' => 'document', 'id' => $doc->id]]])->assertOk()->streamedContent();
+            preg_match('/event: done\ndata: (.*)/', $body, $d);
+            $message = json_decode($d[1], true)['message'];
+            $callId = array_values(array_filter(array_map(static fn ($p) => $p['approval']['callId'] ?? null, $message['parts'])))[0];
+            if ($blocks) {
+                $run = CaptainRun::admin()->where('tenantId', $t['tenant']->id)->where('status', 'AWAITING_APPROVAL')->sole();
+                $wire = new \ReflectionMethod(OfficeLlmClient::class, 'content');
+                $run->update(['transcript' => array_map(static fn (array $x) => ['role' => $x['role'], 'content' => $wire->invoke(null, $x)], $run->transcript)]);
+            }
+            Matter::admin()->where('id', $m->id)->update(['judicialSecrecy' => $secret]);
+            $this->llm->script = [['text' => 'Feito.']];
+            $t['client']->post("/captain/chat/messages/{$message['id']}/decide", ['decisions' => [['callId' => $callId, 'approved' => true]]])->assertOk()->streamedContent();
+            $sent = end($this->llm->calls)['messages'];
+            $this->assertSame($secret, str_contains(self::text($sent[0]['content']), 'Conteúdo omitido'));
+            $files = $blocks ? array_column(array_filter($sent[0]['content'], static fn ($b) => $b['type'] === 'document'), 'source') : ($sent[0]['attachments'] ?? []);
+            $out[] = implode("\n", array_map(static fn ($f) => base64_decode($f['data']), $files));
+        }
+
+        return $out;
     }
 
     public function test_arroba_de_atividade_comeca_no_dia_de_brasilia(): void
