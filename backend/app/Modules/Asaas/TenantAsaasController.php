@@ -24,6 +24,13 @@ class TenantAsaasController extends Controller
         }
     }
 
+    private static function requireInterest(?string $provider, ?array $settings): void
+    {
+        if ($provider === 'EFI') {
+            Schemas::requireEfiInterest($settings['interestPct'] ?? 0);
+        }
+    }
+
     public function view(string $id)
     {
         return $this->svc->view($id);
@@ -43,6 +50,7 @@ class TenantAsaasController extends Controller
     {
         $b = $this->body(Schemas::connectBody());
         self::requireAdmin();
+        self::requireInterest($b['provider'], $b['settings'] ?? null);
 
         return $this->svc->connect($id, $b);
     }
@@ -51,6 +59,7 @@ class TenantAsaasController extends Controller
     {
         $b = $this->body(Schemas::connectBody());
         self::requireAdmin();
+        self::requireInterest($b['provider'], $b['settings'] ?? null);
 
         return $this->svc->connect($id, $b);
     }
@@ -59,6 +68,7 @@ class TenantAsaasController extends Controller
     {
         $b = $this->body(Schemas::chargeAccountSettings());
         self::requireAdmin();
+        self::requireInterest($this->svc->view($id)['provider'], $b);
 
         return $this->svc->updateSettings($id, $b);
     }

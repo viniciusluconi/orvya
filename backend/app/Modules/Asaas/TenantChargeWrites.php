@@ -85,7 +85,8 @@ class TenantChargeWrites
             if (strcmp($input['dueDate'], TenantChargeFormat::todaySP()) < 0) {
                 throw Errors::field('dueDate', 'A data de vencimento deve ser hoje ou futura.');
             }
-            $this->rules->requireSupported($gw, $input);
+            $terms = self::terms($gw, $input);
+            $this->rules->requireSupported($gw, $terms);
             ['customer' => $customer, 'payer' => $payer] = $this->tenantAsaas->customerFor($account, $gw, $contact);
             if ($key !== null) {
                 Db::tx(static fn () => RequestIntent::accept($key, self::STARTED, $input, static fn () => [$externalReference]));
@@ -95,7 +96,7 @@ class TenantChargeWrites
                 ['customer' => $customer, 'payer' => $payer, 'billingType' => $input['billingType'], 'dueDate' => $input['dueDate']],
                 $description !== '' ? ['description' => $description] : [],
                 ['externalReference' => $externalReference, 'postalService' => $input['postalService']],
-                $this->rules->adjustments($input),
+                $this->rules->adjustments($terms),
                 $input['installmentCount'] > 1 ? ['installmentCount' => $input['installmentCount'], 'totalValue' => $value] : ['value' => $value],
             ));
         }
@@ -127,6 +128,23 @@ class TenantChargeWrites
         $parts = array_filter([$text, str_ends_with($text, $instructions) ? '' : $instructions], static fn ($part) => $part !== '');
 
         return mb_substr(implode(' — ', $parts), 0, 500);
+    }
+
+    /**
+     * Juros e multa que o provedor cobra de verdade: na Efí, o link de cartão não tem nenhum dos dois e os juros têm teto.
+     * O que passa do teto é recusado, porque o boleto sairia com menos do que a tela mostra.
+     */
+    private static function terms(object $gw, array $input): array
+    {
+        if ($gw->provider !== 'EFI') {
+            return $input;
+        }
+        if ($input['billingType'] === 'CREDIT_CARD') {
+            return array_merge($input, ['interestPct' => 0, 'fine' => ['type' => 'PERCENTAGE', 'value' => 0]]);
+        }
+        Schemas::requireEfiInterest($input['interestPct']);
+
+        return $input;
     }
 
     /** Uma emissão por vez para a mesma solicitação: a segunda espera a primeira terminar para reaproveitá-la. */

@@ -62,6 +62,35 @@ class CobrancaPadroesTest extends TestCase
         return [$r->json('error.details.fieldErrors.0.path'), $r->json('error.details.fieldErrors.0.message')];
     }
 
+    public function test_juros_acima_do_maximo_da_efi_sao_recusados_em_vez_de_cortados(): void
+    {
+        $t = $this->connected('EFI', 'SANDBOX');
+        $this->assertSame(['interestPct', 'Máximo de 9,9% ao mês nas cobranças da Efí.'], self::fieldError($this->charge($t, ['interestPct' => 20])));
+        $this->assertSame([], $this->efi->charges);
+        $this->charge($t, ['interestPct' => 9.9])->assertStatus(201)->assertJsonPath('interestPct', 9.9);
+
+        $settings = ['finePct' => 2, 'interestPct' => 10, 'notifyPayer' => false, 'registerFees' => true];
+        $this->assertSame('interestPct', self::fieldError($t['client']->put("{$t['base']}/settings", $settings))[0]);
+        $credentials = ['provider' => 'EFI', 'environment' => 'SANDBOX', 'clientId' => EfiFake::CLIENT_ID, 'clientSecret' => EfiFake::CLIENT_SECRET];
+        $this->assertSame('interestPct', self::fieldError($t['client']->post("{$t['base']}/connect", $credentials + ['settings' => $settings]))[0]);
+        $t['client']->put("{$t['base']}/settings", ['interestPct' => 9.9] + $settings)->assertStatus(200);
+
+        $asaas = $this->connected('ASAAS');
+        $asaas['client']->put("{$asaas['base']}/settings", $settings)->assertStatus(200);
+        $this->charge($asaas, ['interestPct' => 20])->assertStatus(201);
+    }
+
+    public function test_link_de_cartao_da_efi_nao_mostra_juros_nem_multa_que_nao_cobra(): void
+    {
+        $t = $this->connected('EFI', 'SANDBOX');
+        // Os aplicativos mandam os padrões da conta também no cartão.
+        $id = $this->charge($t, ['billingType' => 'CREDIT_CARD', 'interestPct' => 20])->assertStatus(201)->json('id');
+        $detail = $t['client']->get("/financial/charges/$id/detail?accountId={$t['account']->id}")->assertStatus(200);
+        $this->assertSame([0, 0], [$detail->json('charge.interestPct'), $detail->json('charge.fine.value')]);
+        $boleto = $this->charge($t)->assertStatus(201);
+        $this->assertSame([1, 2], [$boleto->json('interestPct'), $boleto->json('fine.value')]);
+    }
+
     public function test_boleto_expirado_sai_como_expirada_na_lista_e_na_planilha(): void
     {
         $t = $this->connected('EFI', 'SANDBOX');

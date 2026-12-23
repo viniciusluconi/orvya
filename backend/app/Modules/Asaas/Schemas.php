@@ -2,6 +2,7 @@
 
 namespace App\Modules\Asaas;
 
+use App\Core\Errors\Errors;
 use App\Core\Shared\Schemas\Common;
 use App\Core\Support\Js;
 use App\Core\Validation\Schema;
@@ -16,6 +17,9 @@ final class Schemas
     public const CHARGE_LIST_SORTS = ['name', 'value', 'description', 'billingType', 'dueDate', 'created'];
 
     public const CHARGE_PROVIDER_LABEL = ['ASAAS' => 'Asaas', 'EFI' => 'Efí Bank'];
+
+    /** A Efí aceita até 0,33% ao dia (EfiStatus::efiDailyInterest). */
+    public const EFI_MAX_INTEREST_PCT = 9.9;
 
     public const ASAAS_ENVIRONMENTS = ['SANDBOX', 'PRODUCTION', 'SIMULATED'];
 
@@ -104,6 +108,13 @@ final class Schemas
             static fn ($v) => is_array($v) && ! array_key_exists('provider', $v) ? array_merge($v, ['provider' => 'ASAAS']) : $v,
             Z::discriminatedUnion('provider', [self::asaasConnect()->extend(['provider' => Z::literal('ASAAS')]), self::efiConnect()]),
         );
+    }
+
+    public static function requireEfiInterest(mixed $monthlyPct): void
+    {
+        if (Js::number($monthlyPct ?? 0) > self::EFI_MAX_INTEREST_PCT) {
+            throw Errors::field('interestPct', 'Máximo de 9,9% ao mês nas cobranças da Efí.');
+        }
     }
 
     public static function chargeAccountSettings(): Schema
