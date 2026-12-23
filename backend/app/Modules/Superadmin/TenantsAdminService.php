@@ -619,7 +619,11 @@ class TenantsAdminService
         $t = $this->find($id);
         $before = $t->customLimits;
         $cur = (array) ($before ?? []);
+        $today = Carbon::now('America/Sao_Paulo')->toDateString();
         foreach ($input['limits'] as $key => $value) {
+            if (Js::truthy($value['expiresAt'] ?? null) && $value['expiresAt'] < $today) {
+                throw Errors::field("limits.$key.expiresAt", 'Escolha hoje ou uma data futura.');
+            }
             if ($value === null) {
                 unset($cur[$key]);
             } else {

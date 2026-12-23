@@ -3,7 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
+import { date, todayIso } from '@/lib/format';
 import type { TenantDetail } from '../../components/TenantActionModal';
 import OfficeDetailPage from '../accounts/OfficeDetailPage';
 
@@ -171,4 +172,166 @@ it('lê também o CEP gravado com o nome antigo e o manda no campo certo', async
     zipCode: '80010-000',
     city: 'Curitiba',
   });
+});
+
+const today = todayIso();
+/** Escritório do plano de 1.500 processos com 1.200 monitorados. */
+const busy = (over: Partial<TenantDetail> = {}) =>
+  office('A', {
+    planLimits: { maxUsers: 10, monitoredLawsuits: 1500, publicationNames: 5 },
+    limits: { maxUsers: 10, monitoredLawsuits: 1500, publicationNames: 5 },
+    usage: {
+      users: 4,
+      maxUsers: 4,
+      monitoredLawsuits: 1200,
+      suspendedMonitorings: 0,
+      publicationNames: 1,
+    },
+    ...over,
+  });
+async function openLimits(t: TenantDetail) {
+  open(t);
+  const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Plano e limites' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Conceder exceção' }));
+  const dialog = await screen.findByRole('dialog', { name: /^Limites de/ });
+  return {
+    put,
+    dialog,
+    plan: (label: string) =>
+      fireEvent.click(within(dialog).getByRole('checkbox', { name: `Usar do plano — ${label}` })),
+    value: (label: string, text: string) =>
+      fireEvent.change(within(dialog).getByRole('textbox', { name: `Valor — ${label}` }), {
+        target: { value: text },
+      }),
+    until: (label: string, text: string) =>
+      fireEvent.change(within(dialog).getByRole('textbox', { name: `Validade — ${label}` }), {
+        target: { value: text },
+      }),
+    save: () => fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar limites' })),
+  };
+}
+
+it.each([
+  ['1.500', 1500],
+  ['1500', 1500],
+  ['10.000', 10000],
+])('lê o limite do jeito que a tela o escreve: %s', async (text, value) => {
+  const limits = await openLimits(busy());
+  limits.plan('Processos monitorados');
+  limits.value('Processos monitorados', text);
+  limits.save();
+  await waitFor(() => expect(limits.put).toHaveBeenCalledOnce());
+  expect(limits.put.mock.calls[0]).toEqual([
+    '/superadmin/tenants/A/limits',
+    {
+      limits: {
+        maxUsers: null,
+        monitoredLawsuits: { value, expiresAt: null },
+        publicationNames: null,
+      },
+      reason: null,
+    },
+  ]);
+});
+
+it.each(['1.5', '1,5', '1.50', '1500,00', '1.500,00', '0.500'])(
+  'recusa o limite ambíguo com o motivo no campo: %s',
+  async (text) => {
+    const limits = await openLimits(busy());
+    limits.plan('Processos monitorados');
+    limits.value('Processos monitorados', text);
+    limits.save();
+    await within(limits.dialog).findByText('Informe um número inteiro, como 1500 ou 1.500.');
+    expect(limits.put).not.toHaveBeenCalled();
+  },
+);
+
+it('não aceita exceção sem valor nem com validade que já passou', async () => {
+  const limits = await openLimits(busy());
+  limits.plan('Usuários');
+  limits.until('Usuários', '31/12/2025');
+  limits.save();
+  await within(limits.dialog).findByText('Informe o valor ou marque "Usar do plano".');
+  await within(limits.dialog).findByText('Escolha hoje ou uma data futura.');
+  expect(limits.put).not.toHaveBeenCalled();
+  limits.value('Usuários', '20');
+  limits.until('Usuários', date(today));
+  limits.save();
+  await waitFor(() =>
+    expect(limits.put.mock.calls[0]?.[1]).toMatchObject({
+      limits: { maxUsers: { value: 20, expiresAt: today } },
+    }),
+  );
+});
+
+it('mostra no campo o motivo que o servidor devolveu', async () => {
+  const limits = await openLimits(busy());
+  limits.put.mockRejectedValue(
+    new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+      fieldErrors: [{ path: 'limits.maxUsers.expiresAt', message: 'Escolha hoje ou uma data futura.' }],
+    }),
+  );
+  limits.plan('Usuários');
+  limits.value('Usuários', '20');
+  limits.save();
+  await within(limits.dialog).findByText('Escolha hoje ou uma data futura.');
+});
+
+it('pede confirmação antes de gravar um limite abaixo do uso atual', async () => {
+  const limits = await openLimits(busy());
+  limits.plan('Processos monitorados');
+  limits.value('Processos monitorados', '2');
+  limits.plan('Usuários');
+  limits.value('Usuários', '3');
+  limits.save();
+  const ask = await screen.findByRole('dialog', { name: 'Salvar limite abaixo do uso atual?' });
+  expect(ask.textContent).toContain(
+    'Processos monitorados: 1.200 em uso e novo limite de 2. Ao salvar, 1.198 processos deixam de ser acompanhados.',
+  );
+  expect(ask.textContent).toContain(
+    'Usuários: 4 em uso e novo limite de 3. O que já existe continua, mas nada novo pode ser incluído.',
+  );
+  fireEvent.click(within(ask).getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(screen.queryByText(/deixam de ser acompanhados/)).toBeNull());
+  expect(limits.put).not.toHaveBeenCalled();
+  limits.save();
+  const again = await screen.findByRole('dialog', { name: 'Salvar limite abaixo do uso atual?' });
+  fireEvent.click(within(again).getByRole('button', { name: 'Salvar limites' }));
+  await waitFor(() => expect(limits.put).toHaveBeenCalledOnce());
+});
+
+it('confirma também a volta ao plano quando ela fica abaixo do uso', async () => {
+  const limits = await openLimits(
+    busy({
+      planLimits: { maxUsers: 10, monitoredLawsuits: 100, publicationNames: 5 },
+      customLimits: { monitoredLawsuits: { value: 1500, expiresAt: null } },
+    }),
+  );
+  limits.plan('Processos monitorados');
+  limits.save();
+  await screen.findByText(/1\.200 em uso e novo limite de 100\. Ao salvar, 1\.100 processos/);
+  expect(limits.put).not.toHaveBeenCalled();
+});
+
+it('abre a exceção já vencida como limite do plano', async () => {
+  const limits = await openLimits(
+    busy({ customLimits: { maxUsers: { value: 50, expiresAt: '2025-12-31' } } }),
+  );
+  expect(
+    within(limits.dialog)
+      .getByRole('checkbox', { name: 'Usar do plano — Usuários' })
+      .getAttribute('aria-checked'),
+  ).toBe('true');
+});
+
+it('escreve suspensos e vagas no singular e no plural', async () => {
+  const { store, reload } = open(
+    busy({ usage: { maxUsers: 1, monitoredLawsuits: 1499, suspendedMonitorings: 1, publicationNames: 0 } }),
+  );
+  fireEvent.click(await screen.findByRole('tab', { name: 'Plano e limites' }));
+  await screen.findByText('1 suspenso · 1 vaga');
+  store(busy());
+  await reload('A');
+  await screen.findByText('0 suspensos · 300 vagas');
 });

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Core\Services\AuditService;
 use App\Models\AuditLog;
 use App\Models\Tenant;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
 
@@ -119,5 +120,17 @@ class SuperadminFichaTest extends TestCase
         $sa['client']->patch("/superadmin/tenants/$id", ['name' => 'Silva', 'phone' => '', 'address' => ['zipCode' => '', 'city' => 'São Paulo']])->assertStatus(200);
         $sa['client']->patch("/superadmin/tenants/$id", ['internalNotes' => ''])->assertStatus(200);
         $this->assertStringContainsString('ainda vazio: 0.', $this->apagados($id));
+    }
+
+    public function test_excecao_de_capacidade_so_aceita_numero_inteiro_e_validade_que_nao_passou(): void
+    {
+        ['sa' => $sa, 'id' => $id] = $this->escritorio();
+        $enviar = static fn (mixed $valor, ?string $ate = null) => $sa['client']->put("/superadmin/tenants/$id/limits", ['limits' => ['monitoredLawsuits' => ['value' => $valor, 'expiresAt' => $ate]]]);
+        foreach ([1.5, -1, '', null] as $valor) {
+            $enviar($valor)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'limits.monitoredLawsuits.value');
+        }
+        $enviar(1500, Carbon::now('America/Sao_Paulo')->subDay()->toDateString())->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0', ['path' => 'limits.monitoredLawsuits.expiresAt', 'message' => 'Escolha hoje ou uma data futura.']);
+        $this->assertNull(Tenant::admin()->findOrFail($id)->customLimits);
+        $enviar(1500)->assertStatus(200)->assertJsonPath('effectiveLimits.monitoredLawsuits', 1500);
     }
 }

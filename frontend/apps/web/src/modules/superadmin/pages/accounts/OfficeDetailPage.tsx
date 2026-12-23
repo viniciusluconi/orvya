@@ -278,6 +278,8 @@ function OfficeDetail({ id }: { id: string }) {
           tenant={{ id: t.id, name: t.name }}
           planLimits={t.planLimits ?? undefined}
           custom={t.customLimits}
+          limits={t.limits}
+          usage={t.usage}
           onClose={() => setLimits(false)}
         />
       )}

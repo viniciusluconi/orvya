@@ -148,8 +148,10 @@ final class Schemas
     public static function tenantLimits(): Schema
     {
         $shape = [];
+        // Em branco não é zero: um limite 0 gravado por engano para todo o acompanhamento.
+        $value = Z::preprocess(static fn ($v) => $v === null || $v === '' ? NAN : $v, Z::coerceNumber()->int('Informe um número inteiro.')->min(0, 'Informe um número a partir de zero.'));
         foreach (self::LIMIT_KEYS as $key) {
-            $shape[$key] = Z::object(['value' => Z::coerceNumber()->min(0), 'expiresAt' => Common::optIsoDate()])->nullable()->optional();
+            $shape[$key] = Z::object(['value' => $value, 'expiresAt' => Common::optIsoDate()])->nullable()->optional();
         }
 
         return Z::object(['limits' => Z::object($shape), 'reason' => self::optText(500)]);
