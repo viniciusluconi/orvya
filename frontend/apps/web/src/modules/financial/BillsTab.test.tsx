@@ -135,6 +135,50 @@ it('se a cobrança não puder ser cancelada, só marca como paga depois de avisa
   );
 });
 
+it.each([
+  ['o recebimento fica na conta da cobrança', { chargeEnabled: true }, null],
+  ['sem credencial, vale a conta escolhida', { chargeEnabled: false }, 'cx'],
+  [
+    'com outro provedor na conta, vale a conta escolhida',
+    { chargeEnabled: true, chargeProvider: 'EFI' },
+    'cx',
+  ],
+])('manter a cobrança depois de escolher outra conta: %s', async (_case, account, sent) => {
+  const post = vi
+    .spyOn(api, 'post')
+    .mockRejectedValueOnce(
+      new ApiError(409, 'BILL_CHARGE_CANCEL_FAILED', 'Serviço de cobrança indisponível.'),
+    )
+    .mockResolvedValue({} as never);
+  const detail = bill({
+    ...charge('PENDING'),
+    chargeProvider: 'ASAAS',
+    entry: { id: 'e1', accountId: 'a', account: { id: 'a', name: 'Banco Azul', ...account } },
+  });
+  answer({
+    '/financial/bills/b1': detail,
+    '/financial/bills': listOf(detail),
+    '/financial/accounts': [
+      { id: 'a', name: 'Banco Azul', isActive: true },
+      { id: 'cx', name: 'Caixa', isActive: true },
+    ],
+  });
+  mount('/app/financial/bills?view=issued&bill=b1');
+  fireEvent.click(await screen.findByRole('button', { name: 'Marcar paga' }));
+  await screen.findByRole('option', { name: 'Caixa' });
+  fireEvent.change(screen.getByLabelText('Conta'), { target: { value: 'cx' } });
+  const confirms = screen.getAllByRole('button', { name: 'Marcar paga' });
+  fireEvent.click(confirms[confirms.length - 1]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancelar cobrança e marcar paga' }));
+  await screen.findByText('Marcar como paga mesmo assim?');
+  expect(post.mock.calls[0][1]).toMatchObject({ accountId: 'cx', cancelCharge: true });
+  // Com a cobrança valendo, o servidor só aceita a conta que a emitiu: a pessoa precisa saber antes de confirmar.
+  expect(!!screen.queryByText(/o recebimento ficará na conta "Banco Azul"/)).toBe(sent === null);
+  fireEvent.click(button('Marcar paga e manter a cobrança'));
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+  expect(post.mock.calls[1][1]).toMatchObject({ accountId: sent, cancelCharge: false });
+});
+
 it('sem cobrança em aberto, marca como paga sem perguntar', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
   openBill(bill(charge('CANCELED')));

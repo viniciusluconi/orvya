@@ -770,6 +770,13 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
       cancelLabel: 'Voltar',
     });
     if (!cancelToo) return;
+    // Enquanto a conta usa o provedor que emitiu a cobrança, manter o boleto/PIX prende o recebimento a ela.
+    const issuer = b.entry?.account;
+    const keepsAccount =
+      !!issuer?.chargeEnabled &&
+      (issuer.chargeProvider ?? 'ASAAS') === (b.chargeProvider ?? 'ASAAS') &&
+      !!value.accountId &&
+      value.accountId !== issuer.id;
     try {
       await action.mutateAsync({ path: 'mark-paid', body: { ...value, cancelCharge: true } });
     } catch (error) {
@@ -778,13 +785,20 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
         error.code === 'BILL_CHARGE_CANCEL_FAILED' &&
         (await confirm({
           title: 'Marcar como paga mesmo assim?',
-          message: `${error.message} Se continuar, o boleto/PIX segue valendo e o cliente ainda pode pagá-lo.`,
+          message: `${error.message} Se continuar, o boleto/PIX segue valendo e o cliente ainda pode pagá-lo.${
+            keepsAccount
+              ? ` Com ele valendo, o recebimento ficará na conta "${issuer.name}", que o emitiu, e não na conta escolhida.`
+              : ''
+          }`,
           danger: true,
           confirmLabel: 'Marcar paga e manter a cobrança',
           cancelLabel: 'Voltar',
         }))
       )
-        action.mutate({ path: 'mark-paid', body: { ...value, cancelCharge: false } });
+        action.mutate({
+          path: 'mark-paid',
+          body: { ...value, accountId: keepsAccount ? null : value.accountId, cancelCharge: false },
+        });
     }
   };
   const emit = useMutation({
