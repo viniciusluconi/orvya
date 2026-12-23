@@ -111,7 +111,12 @@ export default function WorkflowsListPage() {
         rowKey={(r) => r.id}
         onRowClick={canManage ? (r) => navigate(`/app/workflows/${r.id}`) : undefined}
         columns={[
-          { key: 'title', header: 'Título', width: COLUMN_WIDTH.primary, render: (r) => <b>{r.title}</b> },
+          {
+            key: 'title',
+            header: 'Título',
+            width: COLUMN_WIDTH.primary,
+            render: (r) => <span className="list-title">{r.title}</span>,
+          },
           {
             key: 'description',
             header: 'Descrição',

@@ -240,9 +240,10 @@
   :is([data-row-action], .list-actions [data-size^='icon']):not(
     [data-variant='default'],
     [data-variant='destructive'],
-    [data-variant='icon-link']
+    [data-variant='icon-link'],
+    [data-round-action]
   ) {
-    border-radius: calc(infinity * 1px) !important;
+    border-radius: var(--identity-radius-control) !important;
   }
   :is([data-row-action], .list-actions [data-size^='icon']):not(
       [data-variant='default'],
@@ -675,7 +676,7 @@
   padding: 6px 12px;
   border: 0;
   /* Opções dos campos com 6 px (de volta em 17/12/2026, pedido do dono; por algumas horas no mesmo dia, em pílula). */
-  border-radius: 6px;
+  border-radius: var(--identity-radius-control);
   font-size: var(--text-sm);
   line-height: 20px;
   text-align: left;
@@ -890,11 +891,11 @@ button[aria-current='date']:hover {
 .header-search-no-active [data-slot='command-item'][data-selected='true']:not(:hover) {
   background: transparent;
 }
-/* Busca do cabeçalho em pílula, com a lupa à esquerda do texto (23/12/2026, pedido do dono; antes, no canto direito); ativa, borda externa de 1,5 px no azul
-   primário sólido (17/12/2026, pedido do dono). */
+/* Busca do cabeçalho em pílula, com a lupa à esquerda do texto (23/12/2026, pedido do dono; antes, no canto direito); ativa, com
+   o mesmo foco dos demais campos. */
 .header-search [data-slot='input-group'],
 .header-search [data-slot='input-group-control'] {
-  border-radius: 999px;
+  border-radius: var(--identity-radius-control);
 }
 .header-search [data-slot='input-group-control'] {
   padding-left: 4px;
@@ -913,8 +914,8 @@ button[aria-current='date']:hover {
   border-color: var(--border);
 }
 .header-search.header-search [data-slot='input-group'][data-field-frame]:focus-within {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 1.5px var(--primary);
+  border-color: var(--primary-action);
+  box-shadow: 0 0 0 2px var(--focus-ring);
   outline: none;
 }
 /* Lupa dos campos de busca (SearchBox, cabeçalho e seletores com busca) no peso 600: traço 2,4, mais forte que o 1,6 dos
@@ -976,7 +977,7 @@ button[aria-current='date']:hover {
 ):not([data-size^='icon'], [data-size='inline']) {
   height: var(--control-h-sm);
   padding-inline: 0.75rem;
-  border-radius: 999px;
+  border-radius: var(--identity-radius-control);
   font-weight: 400;
 }
 :is(
@@ -1058,10 +1059,9 @@ button[aria-current='date']:hover {
 :is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) {
   font-weight: 400;
 }
-/* Itens do menu lateral principal com cantos de 8 px (17/12/2026, pedido do dono; antes, pílula de raio cheio). Os itens
-   dos menus secundários (SecondarySidebar e o menu que ela vira nas abas) seguem retos (pedido do dono, 17/12/2026). */
+/* Itens dos menus laterais no raio dos controles (23/12/2026, pedido do dono). */
 .sidebar-nav-item {
-  border-radius: 8px;
+  border-radius: var(--identity-radius-control);
 }
 /* Item ativo: sem barra azul na borda esquerda (removida em 05/12/2026; antes, 5 × 20 px). */
 /* Item ativo: igual ao hover, no fundo, no texto e no ícone (desde 08/12/2026; antes, texto e ícone em azul). */
@@ -1377,8 +1377,7 @@ body:has(
   ) {
   background-color: var(--secondary) !important;
   color: var(--secondary-foreground);
-  /* Redondos, como os botões só de ícone do HubSpot (17/12/2026; antes, o raio dos controles). */
-  border-radius: 999px !important;
+  border-radius: var(--identity-radius-control) !important;
 }
 :is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is(
     [data-size='icon-xs'],

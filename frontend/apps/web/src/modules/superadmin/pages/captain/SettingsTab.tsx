@@ -7,9 +7,11 @@ import {
   Card,
   Field,
   FormStack,
+  Icon,
   MoneyInput,
   Select,
   Skeleton,
+  Sub,
   Switch,
   Table,
   TextInput,
@@ -33,6 +35,8 @@ import {
   type CaptainSettingsView,
   type CreditConfig,
   type ModelPrice,
+  type ModelRefresh,
+  type ModelSource,
   type OfficePolicyView,
   type RouteConfig,
   type RouteName,
@@ -468,6 +472,7 @@ function AnswersCard() {
   });
   const [draft, setDraft] = useState<OfficePolicyView | null>(null);
   const [saving, setSaving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   useEffect(() => {
     if (q.data) setDraft(q.data.policy);
   }, [q.data]);
@@ -511,7 +516,41 @@ function AnswersCard() {
     }
   };
 
-  const modelOptions = draft.models.map((m) => ({ value: m, label: MODEL_LABEL[m] ?? m }));
+  /** Busca os modelos na Anthropic; o que a pessoa já mudou na tela e ainda não salvou continua como está. */
+  const refreshModels = async () => {
+    setRefreshing(true);
+    try {
+      const { policy, refresh } = await api.post<ModelRefresh>('/superadmin/captain/offices/models/refresh');
+      setDraft((d) => ({
+        ...(d ?? policy),
+        models: policy.models,
+        modelNames: policy.modelNames,
+        modelSources: policy.modelSources,
+        estimatedPrices: policy.estimatedPrices,
+        prices: { ...policy.prices, ...d?.prices },
+      }));
+      if (!refresh.api.ok && !refresh.subscription.ok) {
+        toast.error(refresh.api.message ?? 'Não foi possível buscar os modelos.');
+        return;
+      }
+      const names = refresh.added.map((m) => policy.modelNames?.[m] ?? m);
+      toast.success(
+        names.length ? `Modelos novos: ${names.join(', ')}.` : 'A lista de modelos já estava atualizada.',
+      );
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const modelName = (m: string) => draft.modelNames?.[m] ?? MODEL_LABEL[m] ?? m;
+  const modelOptions = draft.models.map((m) => ({ value: m, label: modelName(m) }));
+  const sources = draft.modelSources;
+  const sourceText = (key: ModelSource, name: string) => {
+    const source = sources?.[key];
+    return `${name}: ${source ? `atualizada em ${dateTime(source.at)}` : 'ainda não buscada'}`;
+  };
   const effortOptions = [
     { value: '', label: 'Padrão do modelo' },
     ...draft.efforts.map((e) => ({ value: e, label: EFFORT_LABEL[e] ?? e })),
@@ -525,7 +564,24 @@ function AnswersCard() {
 
   return (
     <>
-      <Card title="Rotas de modelo" action={saveButton}>
+      <Card
+        title="Rotas de modelo"
+        action={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {canWrite && sources && (
+              <Button
+                variant="outline"
+                icon={<Icon name="sync-alt" />}
+                loading={refreshing}
+                onClick={() => void refreshModels()}
+              >
+                Atualizar modelos
+              </Button>
+            )}
+            {saveButton}
+          </div>
+        }
+      >
         <FormStack>
           <Switch
             checked={draft.enabled}
@@ -555,7 +611,7 @@ function AnswersCard() {
                           checked={route !== null}
                           disabled={!canWrite}
                           onChange={(v) =>
-                            setRoute(name, v ? { model: 'claude-sonnet-5-5', effort: 'high' } : null)
+                            setRoute(name, v ? { model: draft.routes.standard.model, effort: 'high' } : null)
                           }
                           label={route ? 'Ligada' : 'Desligada'}
                         />
@@ -573,7 +629,10 @@ function AnswersCard() {
                     </p>
                     {route ? (
                       <div className="mt-auto grid grid-cols-2 gap-2">
-                        <label className="grid min-w-0 gap-1 text-[11px] text-muted-foreground" htmlFor={`captain-${name}-model`}>
+                        <label
+                          className="grid min-w-0 gap-1 text-[11px] text-muted-foreground"
+                          htmlFor={`captain-${name}-model`}
+                        >
                           Modelo
                           <Select
                             id={`captain-${name}-model`}
@@ -583,7 +642,10 @@ function AnswersCard() {
                             options={modelOptions}
                           />
                         </label>
-                        <label className="grid min-w-0 gap-1 text-[11px] text-muted-foreground" htmlFor={`captain-${name}-effort`}>
+                        <label
+                          className="grid min-w-0 gap-1 text-[11px] text-muted-foreground"
+                          htmlFor={`captain-${name}-effort`}
+                        >
                           Inteligência
                           <Select
                             id={`captain-${name}-effort`}
@@ -607,6 +669,12 @@ function AnswersCard() {
             Inteligência: quanto o Assistente pensa antes de responder. Mais inteligência, respostas mais
             cuidadosas, mais lentas e mais caras.
           </p>
+          {sources && (
+            <p className="m-0 text-xs text-muted-foreground">
+              Lista de modelos na Anthropic. {sourceText('api', 'Chave de API')}.{' '}
+              {sourceText('subscription', 'Assinatura')}.
+            </p>
+          )}
         </FormStack>
       </Card>
 
@@ -620,7 +688,11 @@ function AnswersCard() {
               </p>
             </div>
             <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
-              <MiniField label="Valor do crédito" htmlFor="captain-credit-value" hint="Valor interno de 1 crédito">
+              <MiniField
+                label="Valor do crédito"
+                htmlFor="captain-credit-value"
+                hint="Valor interno de 1 crédito"
+              >
                 <MoneyInput
                   id="captain-credit-value"
                   disabled={!canWrite}
@@ -628,7 +700,11 @@ function AnswersCard() {
                   onChange={(v) => setCredit({ valueCents: Math.max(1, Math.round(Number(v ?? 0) * 100)) })}
                 />
               </MiniField>
-              <MiniField label="Margem de segurança" htmlFor="captain-credit-margin" hint="% sobre o custo real">
+              <MiniField
+                label="Margem de segurança"
+                htmlFor="captain-credit-margin"
+                hint="% sobre o custo real"
+              >
                 <TextInput
                   id="captain-credit-margin"
                   inputMode="numeric"
@@ -711,14 +787,19 @@ function AnswersCard() {
             {
               key: 'model',
               header: 'Modelo',
-              render: (m) => <span className="whitespace-nowrap font-medium">{MODEL_LABEL[m] ?? m}</span>,
+              render: (m) => (
+                <span className="whitespace-nowrap font-medium">
+                  {modelName(m)}
+                  {draft.estimatedPrices?.includes(m) && <Sub>Modelo novo: confira o preço</Sub>}
+                </span>
+              ),
             },
             ...(Object.keys(PRICE_LABEL) as (keyof ModelPrice)[]).map((kind) => ({
               key: kind,
               header: PRICE_LABEL[kind],
               render: (m: string) => (
                 <DecimalInput
-                  aria-label={`${PRICE_LABEL[kind]} do ${MODEL_LABEL[m] ?? m}`}
+                  aria-label={`${PRICE_LABEL[kind]} do ${modelName(m)}`}
                   className="w-24"
                   disabled={!canWrite}
                   value={draft.prices[m]?.[kind] ?? 0}
@@ -739,8 +820,8 @@ function AnswersCard() {
           ]}
         />
         <p className="m-0 px-4 py-2.5 text-xs text-muted-foreground">
-          Valores de fábrica da tabela da Anthropic de 10/12/2026. Pergunta típica: 20 mil tokens do cache, 3 mil
-          de entrada e 1.500 de saída.
+          Valores de fábrica da tabela da Anthropic de 23/12/2026. Pergunta típica: 20 mil tokens do cache, 3
+          mil de entrada e 1.500 de saída.
         </p>
       </Card>
     </>

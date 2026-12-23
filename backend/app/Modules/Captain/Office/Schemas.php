@@ -126,7 +126,7 @@ final class Schemas
     private static function route(): Schema
     {
         return Z::object([
-            'model' => Z::enum(OfficePolicy::MODELS, 'Modelo inválido.'),
+            'model' => Z::enum(app(OfficePolicy::class)->models(), 'Modelo inválido.'),
             'effort' => Z::enum(OfficePolicy::EFFORTS, 'Inteligência inválida.')->optional()->nullable(),
         ]);
     }
@@ -135,7 +135,7 @@ final class Schemas
     {
         $price = Z::coerceNumber()->min(0)->max(10_000);
         $prices = [];
-        foreach (OfficePolicy::MODELS as $model) {
+        foreach (app(OfficePolicy::class)->models() as $model) {
             $prices[$model] = Z::object(array_fill_keys(OfficePolicy::PRICE_KINDS, $price))->optional();
         }
 

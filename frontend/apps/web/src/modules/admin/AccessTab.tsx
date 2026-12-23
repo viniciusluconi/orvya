@@ -384,7 +384,7 @@ function UsersPane() {
             render: (r) => (
               <div>
                 <div>
-                  <span className="font-medium">{r.name}</span>{' '}
+                  <span className="list-title">{r.name}</span>{' '}
                   {r.isMe && <span className="muted">(você)</span>}
                 </div>
                 <Sub>{r.email}</Sub>
@@ -847,7 +847,7 @@ function ClientsPane() {
             header: 'Cliente/e-mail',
             render: (r) => (
               <div>
-                <div className="font-medium">{r.contactName ?? r.name}</div>
+                <div className="list-title">{r.contactName ?? r.name}</div>
                 <Sub>{r.email}</Sub>
               </div>
             ),

@@ -480,7 +480,7 @@ export default function ContactsListPage() {
                 render: (r) => (
                   // Nome e apelido na mesma linha, para a lista ficar compacta.
                   <div className="flex min-w-0 items-baseline gap-2">
-                    <span className="truncate font-medium text-foreground">{r.name}</span>
+                    <span className="list-title truncate">{r.name}</span>
                     {r.nickname && (
                       <span className="truncate text-sm text-muted-foreground">{r.nickname}</span>
                     )}

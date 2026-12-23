@@ -126,13 +126,13 @@ const STATUS_COLOR: Record<ChargeGroup, string> = {
 };
 
 /** Nome do cliente; vinculado a um contato, abre o cadastro (sem abrir o detalhe da linha). */
-/** Nome do cliente, título da linha da lista (peso 500), com o link para o contato quando há um vinculado. */
+/** Nome do cliente, título da linha da lista (azul, 400), com o link para o contato quando há um vinculado. */
 function CustomerName({ r }: { r: ChargeRow }) {
-  if (!r.contactId) return <span className="font-medium">{r.customerName}</span>;
+  if (!r.contactId) return <span className="list-title">{r.customerName}</span>;
   return (
     <Link
       to={`/app/contacts/${r.contactId}/data`}
-      className="font-medium text-foreground no-underline hover:underline"
+      className="list-title no-underline hover:underline"
       onClick={(e) => e.stopPropagation()}
     >
       {r.customerName}

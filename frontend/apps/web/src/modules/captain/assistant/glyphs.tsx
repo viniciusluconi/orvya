@@ -1,9 +1,8 @@
-import { useId } from 'react';
 import { CAPTAIN_SPARK_MAIN, CAPTAIN_SPARK_SMALL, CAPTAIN_VIEWBOX } from '../icons';
 import { cn } from '@orvya/ui/lib/utils';
 
 // Ícones do Assistente no formato do Breeze do HubSpot (16/12/2026): os traços do Lucide, que é o desenho do
-// app, nos símbolos que o catálogo não tem (os três layouts, histórico, expandir). O degradê da marca sai dos tokens.
+// app, nos símbolos que o catálogo não tem (os três layouts, histórico, expandir).
 
 const PATHS = {
   close: 'M18 6 6 18M6 6l12 12',
@@ -48,10 +47,12 @@ const PATHS = {
 
 export type BreezeGlyphName = keyof typeof PATHS;
 
-/** 17 px, 1 px a mais que os ícones do app, como todos os do chat (23/12/2026, pedido do dono). */
+/** 16 px, o `md` dos ícones do app; sem classe `size-*`, segue o contexto, como nos menus. */
 export function Glyph({ name, className }: { name: BreezeGlyphName; className?: string }) {
   return (
     <svg
+      width={16}
+      height={16}
       // A mesma moldura e o mesmo traço dos ícones do app (SymbolIcon, packages/ui/src/icons.tsx).
       viewBox="1 1 22 22"
       fill="none"
@@ -60,7 +61,7 @@ export function Glyph({ name, className }: { name: BreezeGlyphName; className?: 
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
-      className={cn('size-[17px]! shrink-0', className)}
+      className={cn('shrink-0', className)}
     >
       <path d={PATHS[name]} />
     </svg>
@@ -72,7 +73,6 @@ const HEAD =
 const EYES =
   'M150.485 213.282C150.485 200.856 160.559 190.782 172.985 190.782C185.411 190.782 195.485 200.856 195.485 213.282V265.282C195.485 277.709 185.411 287.782 172.985 287.782C160.559 287.782 150.485 277.709 150.485 265.282V213.282ZM222.485 213.282C222.485 200.856 232.559 190.782 244.985 190.782C257.411 190.782 267.485 200.856 267.485 213.282V265.282C267.485 277.709 257.411 287.782 244.985 287.782C232.559 287.782 222.485 277.709 222.485 265.282V213.282Z';
 
-/** A marca do Assistente no degradê azul primário → azul bebê (17/12/2026). */
 /** Marca do Assistente numa cor só (`currentColor`), a do texto ao lado. */
 export function SolidMark({ size = 16, className }: { size?: number; className?: string }) {
   return (
@@ -89,33 +89,6 @@ export function SolidMark({ size = 16, className }: { size?: number; className?:
       <path fillRule="evenodd" clipRule="evenodd" d={HEAD} />
       <path d={CAPTAIN_SPARK_MAIN} />
       <path d={CAPTAIN_SPARK_SMALL} />
-    </svg>
-  );
-}
-
-export function GradientMark({ size = 16, className }: { size?: number; className?: string }) {
-  const id = `captain-grad-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  return (
-    <svg
-      viewBox={CAPTAIN_VIEWBOX}
-      overflow="visible"
-      width={size}
-      height={size}
-      aria-hidden
-      className={cn('inline-block shrink-0', className)}
-    >
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" className="captain-breeze-stop-a" />
-          <stop offset="1" className="captain-breeze-stop-c" />
-        </linearGradient>
-      </defs>
-      <g fill={`url(#${id})`}>
-        <path d={EYES} />
-        <path fillRule="evenodd" clipRule="evenodd" d={HEAD} />
-        <path d={CAPTAIN_SPARK_MAIN} />
-        <path d={CAPTAIN_SPARK_SMALL} />
-      </g>
     </svg>
   );
 }

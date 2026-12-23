@@ -58,6 +58,12 @@ export interface CreditConfig {
 export interface OfficePolicyView {
   enabled: boolean;
   models: string[];
+  /** Nome de cada modelo ("Claude Opus 5.6"). Os quatro campos abaixo faltam em servidores anteriores à busca de modelos. */
+  modelNames?: Record<string, string>;
+  /** Modelos novos com o preço herdado da família, à espera de alguém conferir. */
+  estimatedPrices?: string[];
+  /** O que cada conexão oferecia na última busca ("Atualizar modelos"). */
+  modelSources?: Partial<Record<ModelSource, { at: string; models: string[] }>>;
   /** Inteligência (effort) do modelo: low, medium, high, xhigh ou max. */
   efforts: string[];
   /** A Reserva desligada vem nula. */
@@ -90,6 +96,14 @@ export const ROUTE_LABEL: Record<RouteName, string> = {
   fallback: 'Reserva',
 };
 
+export type ModelSource = 'api' | 'subscription';
+
+/** Resposta do botão "Atualizar modelos". */
+export interface ModelRefresh {
+  policy: OfficePolicyView;
+  refresh: { added: string[] } & Record<ModelSource, { ok: boolean; message: string | null }>;
+}
+
 /** O que cada rota responde, para a tela. */
 export const ROUTE_HINT: Record<RouteName, string> = {
   standard: 'As perguntas do dia a dia, quando a checagem do Leve diz que ele dá conta.',
@@ -112,6 +126,8 @@ export const POLICY_KEY = ['sa', 'captain', 'offices', 'policy'] as const;
 export const SETTINGS_KEY = ['sa', 'captain', 'settings'] as const;
 
 export const MODEL_LABEL: Record<string, string> = {
+  'claude-opus-5-6': 'Claude Opus 5.6',
+  'claude-sonnet-5-6': 'Claude Sonnet 5.6',
   'claude-opus-5-5': 'Claude Opus 5.5',
   'claude-sonnet-5-5': 'Claude Sonnet 5.5',
   'claude-haiku-5-5': 'Claude Haiku 5.5',

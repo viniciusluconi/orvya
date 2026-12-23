@@ -40,4 +40,13 @@ interface OfficeLlm
 
     /** Confere a chave de API da Anthropic (GET /v1/models), para o botão "Testar" do Super Admin. */
     public function validateKey(string $key): bool;
+
+    /**
+     * Modelos do Claude que esta conexão oferece agora, sem gastar tokens (o botão "Atualizar modelos" do Super Admin).
+     *
+     * @return list<array{id: string, name: string}>
+     *
+     * @throws OfficeLlmException
+     */
+    public function models(string $key): array;
 }

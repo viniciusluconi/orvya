@@ -185,7 +185,7 @@ function Categories() {
                     style={{ background: c.color }}
                     aria-hidden
                   />
-                  <span className="font-medium">{c.name}</span>
+                  <span className="list-title">{c.name}</span>
                   {c.isSystem && <Icon name="lock" size="xs" aria-label="Categoria do sistema" />}
                 </span>
               );
@@ -421,7 +421,7 @@ function CostCenters() {
         }
         onRowClick={readOnly ? undefined : (c) => setEditing(c)}
         columns={[
-          { key: 'name', header: 'Nome', render: (c) => <span className="font-medium">{c.name}</span> },
+          { key: 'name', header: 'Nome', render: (c) => <span className="list-title">{c.name}</span> },
           {
             key: 'status',
             header: 'Status',
@@ -590,7 +590,7 @@ function Accounts() {
             render: (a) => (
               <>
                 <span className="row" style={{ gap: 'var(--space-2)' }}>
-                  <span className="font-medium">{a.name}</span>
+                  <span className="list-title">{a.name}</span>
                   <Badge tone={a.isActive ? 'success' : 'neutral'}>{a.isActive ? 'Ativa' : 'Inativa'}</Badge>
                   {a.isDefault && <Badge tone="primary">Padrão</Badge>}
                 </span>

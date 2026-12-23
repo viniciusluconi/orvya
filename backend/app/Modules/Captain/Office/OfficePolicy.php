@@ -15,7 +15,7 @@ use App\Models\Subscription;
  *   processo e peças; **Leve** faz as tarefas curtas (o título da conversa e a checagem que escolhe entre Padrão e
  *   Forte); **Reserva** responde no lugar do Forte quando ele falha antes de mandar qualquer texto (null: sem reserva).
  * - `prices`: o preço de cada modelo em dólares por milhão de tokens (entrada, saída, gravação e leitura do cache),
- *   com os da Anthropic de 10/12/2026 como padrão. O custo real de cada resposta sai daqui.
+ *   com os da Anthropic de 23/12/2026 como padrão. O custo real de cada resposta sai daqui.
  * - `credit`: como o custo vira crédito: `valueCents` (o valor interno de 1 crédito, em centavos de real),
  *   `marginPct` (a margem de segurança sobre o custo), `usdBrl` (o câmbio) e `minPerQuestion` (o mínimo cobrado por
  *   pergunta).
@@ -28,7 +28,17 @@ class OfficePolicy
 {
     public const KEY = 'captain.office';
 
-    public const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
+    /** O que o botão "Atualizar modelos" encontrou em cada conexão ({@see ModelCatalog}). */
+    public const CATALOG_KEY = 'captain.models';
+
+    /** Modelos oferecidos enquanto a lista não é buscada na Anthropic. */
+    public const MODELS = ['claude-opus-5-6', 'claude-opus-5-5', 'claude-sonnet-5-6', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'];
+
+    /** Famílias na ordem da tela. */
+    private const FAMILIES = ['opus', 'sonnet', 'haiku', 'fable'];
+
+    /** Versões mais novas de cada família que aparecem para escolher; as em uso continuam na lista. */
+    private const PER_FAMILY = 2;
 
     public const STANDARD = 'standard';
 
@@ -52,24 +62,28 @@ class OfficePolicy
 
     /** @var array<string, array{model: string, effort: string|null}> */
     public const DEFAULT_ROUTES = [
-        self::STANDARD => ['model' => 'claude-sonnet-5-5', 'effort' => 'medium'],
-        self::STRONG => ['model' => 'claude-opus-5-5', 'effort' => 'high'],
+        self::STANDARD => ['model' => 'claude-sonnet-5-6', 'effort' => 'medium'],
+        self::STRONG => ['model' => 'claude-opus-5-6', 'effort' => 'high'],
         self::LIGHT => ['model' => 'claude-haiku-5-5', 'effort' => 'low'],
-        self::PUBLICATIONS => ['model' => 'claude-sonnet-5-5', 'effort' => 'medium'],
-        self::FALLBACK => ['model' => 'claude-sonnet-5-5', 'effort' => 'high'],
+        self::PUBLICATIONS => ['model' => 'claude-sonnet-5-6', 'effort' => 'medium'],
+        self::FALLBACK => ['model' => 'claude-sonnet-5-6', 'effort' => 'high'],
     ];
 
     /**
-     * Preços da Anthropic (platform.claude.com/docs/en/about-claude/pricing, 10/12/2026), em dólares por milhão de
+     * Preços da Anthropic (platform.claude.com/docs/en/about-claude/pricing, 23/12/2026), em dólares por milhão de
      * tokens. O Haiku 5.5 cobra mais em pedidos acima de 100 mil tokens; o Leve só faz tarefas curtas, então vale o
      * preço de baixo.
      *
      * @var array<string, array{input: float, output: float, cacheWrite: float, cacheRead: float}>
      */
     public const DEFAULT_PRICES = [
+        'claude-opus-5-6' => ['input' => 4.0, 'output' => 20.0, 'cacheWrite' => 5.0, 'cacheRead' => 0.2],
         'claude-opus-5-5' => ['input' => 4.0, 'output' => 20.0, 'cacheWrite' => 5.0, 'cacheRead' => 0.2],
+        'claude-sonnet-5-6' => ['input' => 2.0, 'output' => 10.0, 'cacheWrite' => 2.5, 'cacheRead' => 0.1],
         'claude-sonnet-5-5' => ['input' => 2.0, 'output' => 10.0, 'cacheWrite' => 2.5, 'cacheRead' => 0.1],
         'claude-haiku-5-5' => ['input' => 0.1, 'output' => 0.5, 'cacheWrite' => 0.125, 'cacheRead' => 0.01],
+        'claude-fable-5-2' => ['input' => 8.0, 'output' => 40.0, 'cacheWrite' => 10.0, 'cacheRead' => 0.2],
+        'claude-fable-5-1' => ['input' => 10.0, 'output' => 50.0, 'cacheWrite' => 12.5, 'cacheRead' => 0.25],
     ];
 
     public const PRICE_KINDS = ['input', 'output', 'cacheWrite', 'cacheRead'];
@@ -112,6 +126,94 @@ class OfficePolicy
         return is_array($v) ? $v : [];
     }
 
+    /** @return array<string, array{models: list<array{id: string, name: string}>, at: string}> */
+    public function catalog(): array
+    {
+        $v = $this->settings->get(self::CATALOG_KEY, []);
+
+        return is_array($v) ? array_intersect_key($v, ['api' => true, 'subscription' => true]) : [];
+    }
+
+    /**
+     * Família e versão de um modelo que o Assistente sabe usar: da geração 5 em diante, em que todos aceitam o raciocínio
+     * adaptativo e as cinco inteligências. Nulo para os demais.
+     *
+     * @return array{family: string, version: array{int, int}}|null
+     */
+    public static function parse(string $model): ?array
+    {
+        if (! preg_match('/^claude-('.implode('|', self::FAMILIES).')-(\d{1,2})(?:-(\d{1,2}))?$/', $model, $m) || (int) $m[2] < 5) {
+            return null;
+        }
+
+        return ['family' => $m[1], 'version' => [(int) $m[2], (int) ($m[3] ?? 0)]];
+    }
+
+    /**
+     * Modelos para escolher: os mais novos de cada família entre os que as conexões oferecem (ou os de fábrica, antes da
+     * primeira busca) e os que já estão em uso numa rota.
+     *
+     * @return list<string>
+     */
+    public function models(): array
+    {
+        $found = [];
+        foreach ($this->catalog() as $source) {
+            $found = [...$found, ...array_column($source['models'] ?? [], 'id')];
+        }
+        $byFamily = array_fill_keys(self::FAMILIES, []);
+        foreach (array_unique($found !== [] ? $found : self::MODELS) as $id) {
+            $p = self::parse((string) $id);
+            if ($p !== null) {
+                $byFamily[$p['family']][] = $id;
+            }
+        }
+        $newest = static fn (string $a, string $b): int => (self::parse($b)['version'] ?? [0, 0]) <=> (self::parse($a)['version'] ?? [0, 0]);
+        $routes = is_array($this->raw()['routes'] ?? null) ? $this->raw()['routes'] : [];
+        foreach ($byFamily as $family => $ids) {
+            usort($ids, $newest);
+            $ids = array_slice($ids, 0, self::PER_FAMILY);
+            foreach ($routes as $r) {
+                $used = is_array($r) && is_string($r['model'] ?? null) ? $r['model'] : '';
+                if ((self::parse($used)['family'] ?? null) === $family && ! in_array($used, $ids, true)) {
+                    $ids[] = $used;
+                }
+            }
+            usort($ids, $newest);
+            $byFamily[$family] = $ids;
+        }
+
+        return array_merge(...array_values($byFamily));
+    }
+
+    /** "Claude Opus 5.6". */
+    public static function label(string $model): string
+    {
+        $p = self::parse($model);
+
+        return $p === null ? $model : 'Claude '.ucfirst($p['family']).' '.$p['version'][0].($p['version'][1] > 0 ? '.'.$p['version'][1] : '');
+    }
+
+    /**
+     * Preço de fábrica: o do modelo ou, num modelo novo que a tabela ainda não tem, o do mais recente da mesma família.
+     *
+     * @return array{input: float, output: float, cacheWrite: float, cacheRead: float}
+     */
+    private static function defaultPrice(string $model): array
+    {
+        if (isset(self::DEFAULT_PRICES[$model])) {
+            return self::DEFAULT_PRICES[$model];
+        }
+        $family = self::parse($model)['family'] ?? null;
+        foreach (self::DEFAULT_PRICES as $id => $price) {
+            if ($family !== null && self::parse($id)['family'] === $family) {
+                return $price;
+            }
+        }
+
+        return self::DEFAULT_PRICES['claude-opus-5-6'];
+    }
+
     public function enabled(): bool
     {
         return (bool) ($this->raw()['enabled'] ?? false);
@@ -130,7 +232,7 @@ class OfficePolicy
         }
         $r = is_array($routes[$name] ?? null) ? $routes[$name] : [];
         $default = self::DEFAULT_ROUTES[$name] ?? self::DEFAULT_ROUTES[self::STANDARD];
-        $model = is_string($r['model'] ?? null) && in_array($r['model'], self::MODELS, true) ? $r['model'] : $default['model'];
+        $model = is_string($r['model'] ?? null) && in_array($r['model'], $this->models(), true) ? $r['model'] : $default['model'];
         $effort = array_key_exists('effort', $r) ? $r['effort'] : $default['effort'];
 
         return ['model' => $model, 'effort' => is_string($effort) && in_array($effort, self::EFFORTS, true) ? $effort : null];
@@ -141,7 +243,7 @@ class OfficePolicy
     {
         $prices = is_array($this->raw()['prices'] ?? null) ? $this->raw()['prices'] : [];
         $p = is_array($prices[$model] ?? null) ? $prices[$model] : [];
-        $default = self::DEFAULT_PRICES[$model] ?? self::DEFAULT_PRICES['claude-opus-5-5'];
+        $default = self::defaultPrice($model);
         $out = [];
         foreach ($default as $k => $v) {
             $out[$k] = is_numeric($p[$k] ?? null) ? max(0.0, (float) $p[$k]) : $v;
@@ -269,14 +371,20 @@ class OfficePolicy
         foreach (self::ROUTES as $name) {
             $routes[$name] = $this->route($name);
         }
+        $models = $this->models();
+        $own = is_array($this->raw()['prices'] ?? null) ? $this->raw()['prices'] : [];
         $prices = [];
-        foreach (self::MODELS as $m) {
+        foreach ($models as $m) {
             $prices[$m] = $this->price($m);
         }
 
         return [
             'enabled' => $this->enabled(),
-            'models' => self::MODELS,
+            'models' => $models,
+            'modelNames' => array_combine($models, array_map(self::label(...), $models)),
+            // Preço herdado da família, à espera de alguém conferir.
+            'estimatedPrices' => array_values(array_filter($models, static fn (string $m) => ! isset(self::DEFAULT_PRICES[$m]) && ! isset($own[$m]))),
+            'modelSources' => array_map(static fn (array $s) => ['at' => $s['at'], 'models' => array_column($s['models'], 'id')], $this->catalog()) ?: new \stdClass,
             'efforts' => self::EFFORTS,
             'routes' => $routes,
             'prices' => $prices,

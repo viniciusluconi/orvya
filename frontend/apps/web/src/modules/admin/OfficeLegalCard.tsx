@@ -87,11 +87,11 @@ export function OfficeLegalCard({ office }: { office: OfficeLegal }) {
     <>
       <Card
         title="Peças e assinaturas (Assistente)"
-        // Marca do Assistente em 24 px e no azul bebê do Assistente: o cartão põe os ícones do título em 20 px.
+        // Marca do Assistente em 24 px (12/12/2026): o cartão põe os ícones do título em 20 px.
         icon={
           <Icon
             name="captain"
-            className="size-6! text-(--identity-captain-violet) dark:text-(--identity-captain-violet-dark) [&>svg]:size-full!"
+            className="captain-mark size-6! [&>svg]:size-full!"
           />
         }
         meta="O Assistente usa estes dados ao redigir peças e documentos. Campo vazio, ele pergunta antes de usar."

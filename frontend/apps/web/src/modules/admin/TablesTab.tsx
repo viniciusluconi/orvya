@@ -109,7 +109,7 @@ function TitleItemsTable({ type }: { type: ActivityTitleType }) {
               key: 'name',
               header: 'Título',
               width: COLUMN_WIDTH.primary,
-              render: (item) => <span className="font-medium">{item.name}</span>,
+              render: (item) => <span className="list-title">{item.name}</span>,
             },
             {
               key: 'defaultDescription',

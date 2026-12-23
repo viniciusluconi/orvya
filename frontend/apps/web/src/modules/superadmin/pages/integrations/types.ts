@@ -68,6 +68,8 @@ export interface GitHubConfig {
   repository: GitStatus | null;
   /** Executor do repositório (serviço reviewer): faz a leitura do repositório, o commit e o envio. */
   executor: { available: boolean; task?: ExecutorTask | null };
+  /** A IA pode escrever a mensagem do commit (Anthropic conectada). Falta em servidores anteriores. */
+  commitMessageAi?: boolean;
 }
 
 export interface GitStatus {

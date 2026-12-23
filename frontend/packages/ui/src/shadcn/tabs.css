@@ -48,7 +48,7 @@
   position: absolute;
   inset: 4px 2px;
   z-index: -1;
-  border-radius: 6px;
+  border-radius: var(--identity-radius-control);
   background: transparent;
   transition: background-color 0.15s ease-out;
 }

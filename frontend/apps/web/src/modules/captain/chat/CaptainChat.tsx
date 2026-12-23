@@ -41,7 +41,7 @@ import { STATUS_KEY, formatCredits, useCaptainFeature, useCaptainStatus } from '
 import type { CaptainMode, CaptainRequest, CaptainRequestEnvelope } from '../assistant/CaptainAssistant';
 import { usePageSuggestions } from '../assistant/suggestions';
 import type { PageContext } from '../assistant/pageContext';
-import { Glyph, GradientMark, SolidMark, type BreezeGlyphName } from '../assistant/glyphs';
+import { Glyph, SolidMark, type BreezeGlyphName } from '../assistant/glyphs';
 import { NavResizer, readNavWidth } from './NavResizer';
 import { ConversationItem, PinnedMark, TitleTip } from './ConversationRow';
 import {
@@ -105,7 +105,7 @@ function skipApprovals(m: ChatMessage): ChatMessage {
  * hover e com o menu aberto (`no-fill`, como o copiar e refazer das respostas): o hover só escurece o ícone.
  */
 const TOOL =
-  'no-fill text-muted-foreground hover:bg-transparent! hover:text-foreground aria-expanded:bg-transparent! aria-expanded:text-foreground';
+  'no-fill text-secondary-foreground hover:bg-transparent! hover:text-foreground aria-expanded:bg-transparent! aria-expanded:text-foreground';
 
 /** Habilidades que completam as sugestões da conversa nova, com o texto da linha. */
 const STARTERS: { id: string; label: string }[] = [
@@ -164,6 +164,8 @@ export interface CaptainChatProps {
   /** A página aberta na tela agora, mandada com cada mensagem; nula quando não há. */
   getPage: () => PageContext | null;
   focusKey: number;
+  /** O painel se abriu sozinho (Início das contas novas): a caixa não toma o foco da página. */
+  quiet?: boolean;
   onMode: (mode: CaptainMode) => void;
   onClose: () => void;
 }
@@ -185,6 +187,7 @@ export default function CaptainChat({
   onRequestDone,
   getPage,
   focusKey,
+  quiet = false,
   onMode,
   onClose,
 }: CaptainChatProps) {
@@ -925,18 +928,18 @@ export default function CaptainChat({
   const chatMenu = (chat: ChatSummary, at: 'list' | 'header') => [
     {
       label: chat.pinned ? 'Desafixar' : 'Fixar',
-      icon: <Icon name="pin" className="size-[17px]!" aria-hidden />,
+      icon: <Icon name="pin" aria-hidden />,
       onClick: () => void updateChat(chat, { pinned: !chat.pinned }),
     },
     {
       label: 'Renomear',
-      icon: <Icon name="edit" className="size-[17px]!" aria-hidden />,
+      icon: <Icon name="edit" aria-hidden />,
       onClick: () => setRenaming({ id: chat.id, at }),
     },
     { separator: true },
     {
       label: 'Excluir',
-      icon: <Icon name="trash-alt" className="size-[17px]!" aria-hidden />,
+      icon: <Icon name="trash-alt" aria-hidden />,
       danger: true,
       onClick: () => void removeChat(chat),
     },
@@ -1181,7 +1184,7 @@ export default function CaptainChat({
                 onClick={() => pick(skill)}
                 className="captain-breeze-skill"
               >
-                <Icon name={skillIcon(skill.id)} className="mt-0.5 size-[17px] shrink-0" aria-hidden />
+                <Icon name={skillIcon(skill.id)} className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm text-foreground">{skill.label}</span>
                   <span className="block text-xs leading-snug text-muted-foreground">
@@ -1197,7 +1200,7 @@ export default function CaptainChat({
       // Conversa nova, como a do Jus IA: a saudação no meio da tela, logo acima da caixa; as sugestões vêm embaixo dela.
       <div className={cn(col, 'captain-start')}>
         <div className="captain-start-hello motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
-          <GradientMark size={29} />
+          <SolidMark size={28} className="captain-mark" />
           <h2 className="captain-start-title">Como posso ajudar{first ? `, ${first}` : ''}?</h2>
         </div>
       </div>
@@ -1278,7 +1281,7 @@ export default function CaptainChat({
         </ConversationContent>
         {/* Ir para o fim: a seta num círculo branco com borda, como o "Mais recente" do Jus IA. */}
         <ConversationScrollButton variant="outline" className="no-fill captain-latest">
-          <Icon name="arrow-down" className="size-[17px]" />
+          <Icon name="arrow-down" className="size-4" />
         </ConversationScrollButton>
       </Conversation>
     );
@@ -1363,7 +1366,7 @@ export default function CaptainChat({
                   align="start"
                   trigger={(p) => (
                     <button {...p} type="button" aria-label="Assistente" className="captain-breeze-brand">
-                      <SolidMark size={23} className="captain-brand-mark" />
+                      <SolidMark size={22} className="captain-brand-mark" />
                       <span>Assistente</span>
                       <Glyph name="chevron" className="text-muted-foreground" />
                     </button>
@@ -1385,7 +1388,7 @@ export default function CaptainChat({
                       : openPanel(documentContent(documents[0]))
                   }
                 >
-                  <Icon name="file-alt" className="size-[17px]" aria-hidden />1
+                  <Icon name="file-alt" className="size-4" aria-hidden />1
                 </button>
               )}
               {documents.length > 1 && pane === 'chat' && (
@@ -1399,13 +1402,13 @@ export default function CaptainChat({
                       aria-label={`${documents.length} documentos desta conversa`}
                       title="Documentos desta conversa"
                     >
-                      <Icon name="file-alt" className="size-[17px]" aria-hidden />
+                      <Icon name="file-alt" className="size-4" aria-hidden />
                       {documents.length}
                     </button>
                   )}
                   items={documents.map((doc) => ({
                     label: doc.title,
-                    icon: <Icon name="file-alt" className="size-[17px]!" aria-hidden />,
+                    icon: <Icon name="file-alt" aria-hidden />,
                     onClick: () => openPanel(documentContent(doc)),
                   }))}
                 />
@@ -1457,7 +1460,7 @@ export default function CaptainChat({
               >
                 <Composer
                   ref={composer}
-                  autoFocus
+                  autoFocus={!quiet}
                   stacked
                   listSide={empty ? 'bottom' : 'top'}
                   placeholder="Digite sua mensagem ou use / para habilidades"
@@ -1578,7 +1581,7 @@ function FullNav({
       onClick={onClick}
       className={cn(sidebarNavigationItemClass, 'captain-breeze-nav-item h-9 shrink-0 px-3')}
     >
-      <Glyph name={glyph} />
+      <Glyph name={glyph} className="size-4!" />
       <span className="min-w-0 truncate">{label}</span>
     </button>
   );
@@ -1588,7 +1591,7 @@ function FullNav({
       <div className="-mt-0.5 mb-1.5 flex h-8 items-center gap-2 pl-3">
         {/* Marca, nome e selo na cor do texto; no hover, só a marca ganha a cor do Assistente. */}
         <span className="captain-brand">
-          <SolidMark size={23} className="captain-brand-mark" />
+          <SolidMark size={22} className="captain-brand-mark" />
           <span className="text-sm font-medium">Assistente</span>
           <Badge
             tone="neutral"
@@ -1597,7 +1600,8 @@ function FullNav({
             Beta
           </Badge>
         </span>
-        <span className="ml-auto flex">{tools}</span>
+        {/* O ícone encosta no fim do botão, que termina junto com o fundo da pesquisa logo abaixo. */}
+        <span className="ml-auto flex [&_button]:justify-end [&_button]:border-r-0 [&_button]:pr-0">{tools}</span>
       </div>
       <SearchBox
         value=""

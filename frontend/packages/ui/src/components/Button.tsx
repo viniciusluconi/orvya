@@ -97,7 +97,7 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonProps & { label: s
       aria-label={label}
       title={label}
       className={cn(
-        variant === 'ghost' && ['rounded-full', actionHover],
+        variant === 'ghost' && ['rounded-control-md', actionHover],
         // A caixa pintada de todas as variantes tem o mesmo tamanho: a borda transparente de 1px do botão, que o
         // `bg-clip-padding` recorta, some na variante primária (`border-0`) e deixaria o fundo 2px maior que o dos
         // vizinhos na fileira de ações do cabeçalho.
@@ -133,7 +133,7 @@ export const BoxIconButton = forwardRef<
       className={cn(
         // Ao lado de um campo, o cinza escuro dos demais botões de ícone (23/12/2026, pedido do dono); sem fundo, o azul.
         quiet ? 'text-primary!' : 'text-secondary-foreground!',
-        quiet && 'no-fill rounded-full! hover:bg-secondary aria-expanded:bg-secondary',
+        quiet && 'no-fill rounded-control-md! hover:bg-secondary aria-expanded:bg-secondary',
         className,
       )}
     >
@@ -162,7 +162,7 @@ export const BoxIconButton = forwardRef<
 export const REFRESH_BUTTON =
   'no-fill bg-transparent! hover:bg-transparent! active:bg-transparent! aria-expanded:bg-transparent! text-muted-foreground hover:text-foreground [&_:is(svg,[data-symbol])]:size-3.5!';
 
-export const rowActionHover = 'rounded-full hover:bg-action-hover! aria-expanded:bg-action-hover!';
+export const rowActionHover = 'rounded-control-md hover:bg-action-hover! aria-expanded:bg-action-hover!';
 
 /**
  * Botão de ação das listagens (concluir, prioridade, responsável, reagendar, editar, excluir, "Mais ações"…): o
@@ -202,7 +202,7 @@ export const DragHandle = forwardRef<
       aria-label={label}
       data-drag-handle=""
       {...props}
-      className={cn('cursor-grab rounded-full active:cursor-grabbing', actionHover, className)}
+      className={cn('cursor-grab rounded-control-md active:cursor-grabbing', actionHover, className)}
     >
       <Icon name="grip-vertical" />
     </Button>

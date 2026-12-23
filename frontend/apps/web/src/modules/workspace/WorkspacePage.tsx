@@ -49,6 +49,14 @@ function TaskListTitle({ id }: { id: string }) {
 }
 
 export default function WorkspacePage() {
+  const [params] = useSearchParams();
+  // Uma lista de tarefas ou a lixeira aberta pelo endereço aparece mesmo com o bloco das atividades oculto.
+  const pinned = !!params.get('list') || params.get('trash') === '1';
+  return <WorkspaceOverview activities={<WorkspaceActivities />} pinActivities={pinned} />;
+}
+
+/** Bloco das atividades: as de hoje, uma lista de tarefas ou a lixeira. */
+function WorkspaceActivities() {
   const perms = usePerms();
   const navigate = useNavigate();
   const quickAdd = useQuickAdd();
@@ -145,7 +153,7 @@ export default function WorkspacePage() {
     );
 
   return (
-    <WorkspaceOverview>
+    <>
       {perms.can('admin.access') && !perms.readOnly && (
         <Button variant="link" className="hidden" onClick={() => setInvite(true)}>
           Convidar colaboradores
@@ -247,7 +255,7 @@ export default function WorkspacePage() {
               )}
               {open.length > 0 &&
                 (listId ? (
-                  <ActivityList plain embedded items={open} onOpen={openActivity} />
+                  <ActivityList plain embedded adaptive items={open} onOpen={openActivity} />
                 ) : (
                   <FormSection
                     collapsible
@@ -255,7 +263,7 @@ export default function WorkspacePage() {
                     open={showToday}
                     onOpenChange={setShowToday}
                   >
-                    <ActivityList plain embedded items={open} onOpen={openActivity} />
+                    <ActivityList plain embedded adaptive items={open} onOpen={openActivity} />
                   </FormSection>
                 ))}
               {done.length > 0 && (
@@ -266,7 +274,7 @@ export default function WorkspacePage() {
                   open={showDone}
                   onOpenChange={setShowDone}
                 >
-                  <ActivityList plain embedded items={done} onOpen={openActivity} />
+                  <ActivityList plain embedded adaptive items={done} onOpen={openActivity} />
                 </FormSection>
               )}
               {canceled.length > 0 && (
@@ -277,7 +285,7 @@ export default function WorkspacePage() {
                   open={showCanceled}
                   onOpenChange={setShowCanceled}
                 >
-                  <ActivityList plain embedded items={canceled} onOpen={openActivity} />
+                  <ActivityList plain embedded adaptive items={canceled} onOpen={openActivity} />
                 </FormSection>
               )}
               <Pagination {...pagination} />
@@ -286,7 +294,7 @@ export default function WorkspacePage() {
         </section>
         {invite && <InviteColleaguesModal onClose={() => setInvite(false)} />}
       </div>
-    </WorkspaceOverview>
+    </>
   );
 }
 

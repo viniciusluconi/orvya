@@ -86,12 +86,17 @@ function WhenCell({ label }: { label: string }) {
 const ROW_GRID =
   'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 px-[var(--space-4)] md:grid-cols-[auto_minmax(0,1fr)_180px_11rem] md:gap-2 min-[1101px]:grid-cols-[auto_minmax(0,1fr)_190px_11rem]';
 
+/** O mesmo, pela largura do bloco do Início (`@container/block`) em que a lista está, e não pela da tela. */
+const ROW_GRID_ADAPTIVE =
+  'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 px-[var(--space-4)] @max-[340px]/block:px-1 @[600px]/block:grid-cols-[auto_minmax(0,1fr)_180px_11rem] @[600px]/block:gap-2 @[860px]/block:grid-cols-[auto_minmax(0,1fr)_190px_11rem]';
+
 export function ActivityList({
   items,
   onOpen,
   plain,
   embedded,
   header,
+  adaptive,
 }: {
   items: Activity[];
   onOpen: (id: string) => void;
@@ -100,8 +105,16 @@ export function ActivityList({
   header?: boolean;
   /** `embedded`: sem o quadro externo da lista, só divisórias, quando a seção da página já delimita a lista. */
   embedded?: boolean;
+  /** Blocos do Início: a linha se arruma pela largura do bloco, para caber também na lateral. */
+  adaptive?: boolean;
 }) {
-  const meta = plain ? 'text-sm font-normal text-muted-foreground max-md:col-start-2' : textSmBold;
+  const grid = adaptive ? ROW_GRID_ADAPTIVE : ROW_GRID;
+  const meta = plain
+    ? cn(
+        'text-sm font-normal text-muted-foreground',
+        adaptive ? '@max-[600px]/block:col-start-2' : 'max-md:col-start-2',
+      )
+    : textSmBold;
   const me = useMe();
   const location = useLocation();
   const perms = usePerms();
@@ -210,8 +223,9 @@ export function ActivityList({
         }
         className={cn(
           'group/row',
-          ROW_GRID,
-          'min-h-[var(--size-table-row-h)] border-b border-border py-3 focus-within:bg-list-hover hover:bg-list-hover md:py-2',
+          grid,
+          'min-h-[var(--size-table-row-h)] border-b border-border py-3 focus-within:bg-list-hover hover:bg-list-hover',
+          adaptive ? '@[600px]/block:py-2' : 'md:py-2',
           completion && 'activity-completing',
           reopening && 'activity-reopening',
           completion?.phase === 'leaving' && 'activity-leaving',
@@ -219,7 +233,12 @@ export function ActivityList({
         )}
       >
         {/* Puxa o círculo 6 px para a esquerda: o fundo do hover continua dentro do recuo da linha. */}
-        <div className="-ml-1.5 flex items-center gap-1 max-md:self-start">
+        <div
+          className={cn(
+            '-ml-1.5 flex items-center gap-1',
+            adaptive ? '@max-[600px]/block:self-start' : 'max-md:self-start',
+          )}
+        >
           {isRecord ? (
             <span className="inline-flex size-7 items-center justify-center text-muted-foreground">
               <Icon name="file-alt" size="md" aria-hidden />
@@ -245,7 +264,12 @@ export function ActivityList({
               <a
                 href={`?${params}`}
                 data-slot="link"
-                className="activity-title block min-w-0 text-sm [overflow-wrap:anywhere] no-underline md:overflow-hidden md:text-ellipsis md:whitespace-nowrap"
+                className={cn(
+                  'activity-title block min-w-0 text-sm [overflow-wrap:anywhere] no-underline',
+                  adaptive
+                    ? '@[600px]/block:overflow-hidden @[600px]/block:text-ellipsis @[600px]/block:whitespace-nowrap'
+                    : 'md:overflow-hidden md:text-ellipsis md:whitespace-nowrap',
+                )}
                 onClick={(e) => {
                   e.preventDefault();
                   onOpen(a.id);
@@ -291,7 +315,14 @@ export function ActivityList({
         <span className={cn(meta, late && 'font-normal text-destructive')}>
           <WhenCell label={whenLabel(a)} />
         </span>
-        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 max-md:col-start-2 max-md:justify-start">
+        <div
+          className={cn(
+            'flex min-w-0 flex-wrap items-center justify-end gap-1',
+            adaptive
+              ? '@max-[600px]/block:col-start-2 @max-[600px]/block:justify-between'
+              : 'max-md:col-start-2 max-md:justify-start',
+          )}
+        >
           {perm.canEdit && (
             <div className={rowActionsClass}>
               {!isRecord && (
@@ -340,7 +371,7 @@ export function ActivityList({
   return (
     <ul className={cn('list-frame m-0 list-none p-0', embedded && 'list-frame--embedded')}>
       {header && (
-        <li aria-hidden className={cn(ROW_GRID, 'activity-list-head max-md:hidden')}>
+        <li aria-hidden className={cn(grid, 'activity-list-head max-md:hidden')}>
           <span className="w-5" />
           <span>Atividade</span>
           <span>Data</span>

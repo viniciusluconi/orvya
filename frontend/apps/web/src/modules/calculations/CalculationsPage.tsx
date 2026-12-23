@@ -138,7 +138,7 @@ export default function CalculationsPage() {
       header: 'Descrição',
       render: (r) => (
         <span className={titleCell}>
-          <strong>{r.description || 'Cálculo sem descrição'}</strong>
+          <strong className="list-title">{r.description || 'Cálculo sem descrição'}</strong>
           {(r.matter || r.contact) && (
             <Sub>{[r.matter?.title, r.contact?.name].filter(Boolean).join(' · ')}</Sub>
           )}

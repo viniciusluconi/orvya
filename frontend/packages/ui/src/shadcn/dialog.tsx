@@ -67,7 +67,7 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
 const DIALOG_ENTER = 'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150';
 
 const DIALOG_PANEL =
-  'relative grid w-full gap-4 rounded-[8px] bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border dark:ring-ink-neutral/10 outline-none';
+  'relative grid w-full gap-4 rounded-lg bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border dark:ring-ink-neutral/10 outline-none';
 
 function DialogContent({
   className,
@@ -116,7 +116,7 @@ function DialogContent({
                 className,
               )
             : cn(
-                'pointer-events-auto relative z-50 grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-[8px] bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border dark:ring-ink-neutral/10 outline-none sm:max-w-sm',
+                'pointer-events-auto relative z-50 grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-lg bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border dark:ring-ink-neutral/10 outline-none sm:max-w-sm',
                 DIALOG_ENTER,
                 className,
               )

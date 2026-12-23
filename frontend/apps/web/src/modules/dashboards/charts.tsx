@@ -376,7 +376,12 @@ export function ByResponsibleTable({ rows }: { rows: ByResp[] }) {
       rows={rows}
       rowKey={(row) => row.userId}
       columns={[
-        { key: 'name', header: 'Responsável', width: COLUMN_WIDTH.person, render: (row) => row.name },
+        {
+          key: 'name',
+          header: 'Responsável',
+          width: COLUMN_WIDTH.person,
+          render: (row) => <span className="list-title">{row.name}</span>,
+        },
         ...TYPE_ORDER.map((type) => ({
           key: type,
           header: TYPE_PLURAL[type],

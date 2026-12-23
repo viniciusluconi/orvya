@@ -70,7 +70,7 @@ export default function MessageTemplatesTab() {
               key: 'name',
               header: 'Nome',
               width: COLUMN_WIDTH.secondary,
-              render: (t) => <span className="font-medium">{t.name}</span>,
+              render: (t) => <span className="list-title">{t.name}</span>,
             },
             {
               key: 'kind',

@@ -362,12 +362,12 @@ export default function EntriesTab() {
                 .join(' · ');
               return (
                 <>
-                  <span className="row font-medium" style={{ gap: 'var(--space-2)' }}>
+                  <span className="row" style={{ gap: 'var(--space-2)' }}>
                     {e.isTransfer && <Icon name="exchange" size="xs" aria-label="Transferência" />}
                     {e.recurrenceGroupId && e.recurringMonthly && (
                       <Icon name="repeat" size="xs" aria-label="Lançamento mensal" />
                     )}
-                    {e.description}
+                    <span className="list-title">{e.description}</span>
                   </span>
                   {meta && <Sub>{meta}</Sub>}
                 </>

@@ -69,7 +69,7 @@ export function DocumentList({
           render: (d) => (
             <>
               {/* Título em azul, como os nomes clicáveis das listas (a linha abre o documento). */}
-              <span className="font-medium text-primary">{d.description}</span>
+              <span className="list-title">{d.description}</span>
               <Sub>
                 {d.kind === 'FILE'
                   ? `${d.fileName ?? ''}${d.sizeBytes ? ` · ${bytes(d.sizeBytes)}` : ''}`

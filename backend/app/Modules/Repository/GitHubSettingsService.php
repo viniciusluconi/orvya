@@ -8,6 +8,7 @@ use App\Core\Services\AuditService;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
+use App\Modules\Captain\CaptainSettings;
 use App\Modules\Repository\Git\GitHubService;
 use App\Modules\Repository\Tasks\AdminTaskService;
 use App\Modules\Repository\Tasks\ExecutorStatus;
@@ -44,6 +45,8 @@ class GitHubSettingsService
             'tokenSource' => $source,
             'lastTest' => $this->settings->get(GitHubService::LAST_TEST),
             'repository' => $this->settings->get(GitHubService::STATUS),
+            // Com a Anthropic conectada, o painel mostra o botão que escreve a mensagem do commit.
+            'commitMessageAi' => app(CaptainSettings::class)->ready() || app(CaptainSettings::class)->subscriptionToken() !== null,
             'executor' => array_intersect_key($this->executor->get(), ['available' => 1, 'task' => 1]),
         ];
     }

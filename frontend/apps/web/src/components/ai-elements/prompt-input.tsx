@@ -317,7 +317,7 @@ export function PromptInputAttachment({ data, className, icon, ...props }: Promp
                 />
               ) : (
                 <div className="flex size-5 items-center justify-center text-muted-foreground">
-                  <Icon name={icon ?? 'paperclip'} className="size-[13px]" />
+                  <Icon name={icon ?? 'paperclip'} className="size-3" />
                 </div>
               )}
             </div>
@@ -407,7 +407,7 @@ export const PromptInputActionAddAttachments = ({
         attachments.openFileDialog();
       }}
     >
-      <Icon name="paperclip" className="size-[17px]" /> {label}
+      <Icon name="paperclip" className="size-4" /> {label}
     </DropdownMenuItem>
   );
 };
@@ -890,7 +890,7 @@ export const PromptInputActionMenuTrigger = ({
 }: PromptInputActionMenuTriggerProps) => (
   <DropdownMenuTrigger asChild>
     <PromptInputButton className={className} {...props}>
-      {children ?? <Icon name="plus" className="size-[17px]" />}
+      {children ?? <Icon name="plus" className="size-4" />}
     </PromptInputButton>
   </DropdownMenuTrigger>
 );
@@ -927,14 +927,14 @@ export const PromptInputSubmit = ({
   'aria-label': label = 'Enviar',
   ...props
 }: PromptInputSubmitProps) => {
-  let icon = <Icon name="arrow-up" className="size-[17px]" />;
+  let icon = <Icon name="arrow-up" className="size-4" />;
 
   if (status === 'submitted') {
-    icon = <Icon name="spinner-third" className="size-[17px] animate-spin" />;
+    icon = <Icon name="spinner-third" className="size-4 animate-spin" />;
   } else if (status === 'streaming') {
-    icon = <Icon name="square" className="size-[17px] [&_svg]:fill-current" />;
+    icon = <Icon name="square" className="size-4 [&_svg]:fill-current" />;
   } else if (status === 'error') {
-    icon = <Icon name="times" className="size-[17px]" />;
+    icon = <Icon name="times" className="size-4" />;
   }
 
   if ((status === 'submitted' || status === 'streaming') && onStop) {

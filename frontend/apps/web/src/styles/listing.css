@@ -75,7 +75,7 @@
   margin: 0 0 0 -10px;
   padding: 2px 8px 2px 10px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--identity-radius-control);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -101,7 +101,7 @@
   height: 32px;
   padding: 0 14px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--identity-radius-control);
   background: transparent;
   color: var(--foreground);
   font: inherit;
@@ -144,7 +144,7 @@
 .page-toolbar button[data-size='icon-sm'] {
   width: 32px;
 }
-/* Pesquisa primeiro, em pílula de 224 px com o contorno cinza, como a do HubSpot. */
+/* Pesquisa primeiro, com 224 px, só com o fundo cinza claro, sem borda (23/12/2026, pedido do dono; antes, contorno cinza). */
 .page-toolbar > [data-slot='search-box'] {
   order: -1;
 }
@@ -153,8 +153,7 @@
   height: 32px;
 }
 .page-toolbar [data-slot='search-box'] [data-slot='input-group'] {
-  border-radius: 999px;
-  border-color: color-mix(in srgb, var(--foreground) 40%, transparent);
+  border-radius: var(--identity-radius-control);
 }
 /* Seletor segmentado (ex.: Lista/Semana/Mês da Agenda) na altura da barra. */
 .page-toolbar .segmented {
@@ -257,9 +256,19 @@
   text-decoration: underline;
 }
 
+/* Título da linha nas listas (23/12/2026, pedido do dono): azul primário no peso 400. Os outros links da mesma linha também
+   ficam em 400, para não pesarem mais que o título. A classe repetida vence o 600 dos nomes clicáveis (global.css). */
+[data-slot='table-cell'] .list-title.list-title {
+  color: var(--primary);
+  font-weight: 400;
+}
+[data-slot='table-row']:has(.list-title) [data-slot='table-cell'] a:not([data-slot='button']) {
+  font-weight: 400;
+}
+
 /* Lista de atividades com a linha de títulos (Agenda em lista): os títulos no formato dos cabeçalhos das tabelas. Em todas
-   as listas de atividades (Agenda, Área de trabalho, aba Atividades do processo), o nome da atividade como os nomes
-   clicáveis das tabelas (azul, Semibold). */
+   as listas de atividades (Agenda, Área de trabalho, aba Atividades do processo), o nome da atividade como o título
+   das outras listas (azul, 400). */
 .activity-list-head {
   min-height: 40px;
   border-bottom: 1px solid var(--border);
@@ -269,7 +278,7 @@
 }
 .list-frame .activity-title {
   color: var(--primary);
-  font-weight: 600;
+  font-weight: 400;
 }
 
 /* ---------- ações em lote ---------- */
@@ -284,7 +293,7 @@
   margin-bottom: 8px;
   padding: 0 4px 0 16px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--identity-radius-control);
   background: var(--background);
   color: var(--foreground);
   font-size: 14px;
@@ -299,7 +308,7 @@
   height: 32px;
   padding: 0 12px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--identity-radius-control);
   background: transparent;
   color: var(--foreground);
   font: inherit;

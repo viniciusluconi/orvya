@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Banner, Icon, IconButton, Kpi, KpiRow, RadioGroup, Segmented } from '@orvya/ui';
@@ -12,6 +11,7 @@ import { useAccounts, type EntriesPage } from '../financial/api';
 import { chargeAccounts, type ChargeSummary } from '@/modules/charges/api';
 import { GROUP_TONE } from '@/modules/charges/chargeGroups';
 import { financialTotals } from '../financial/financialTotals';
+import { useCardPreference } from './useCardPreference';
 
 type Period = 'DAY' | 'WEEK' | 'MONTH';
 type View = 'FINANCIAL' | 'CHARGES';
@@ -31,26 +31,6 @@ const cobrancas = (n: number) => `${n} ${n === 1 ? 'cobrança' : 'cobranças'}`;
 const contas = (n: number) => `${n} ${n === 1 ? 'conta' : 'contas'}`;
 /** Valores diferentes em centavos: o líquido e o previsto só aparecem quando não repetem o valor ao lado. */
 const differs = (a: number, b: number) => Math.round(a * 100) !== Math.round(b * 100);
-
-function useCardPreference<T extends string>(key: string, choices: readonly T[], fallback: T) {
-  const [value, setValue] = useState<T>(() => {
-    try {
-      const saved = localStorage.getItem(key);
-      return choices.find((choice) => choice === saved) ?? fallback;
-    } catch {
-      return fallback;
-    }
-  });
-  function select(next: T) {
-    setValue(next);
-    try {
-      localStorage.setItem(key, next);
-    } catch {
-      /* A escolha continua válida nesta tela. */
-    }
-  }
-  return [value, select] as const;
-}
 
 /** Intervalo de vencimento do período, com a semana de domingo a sábado como na agenda. */
 function range(period: Period, today: string) {
@@ -76,19 +56,22 @@ export function ChargesOverview({ className }: { className?: string }) {
 
 function ChargesOverviewCard({ scope, className }: { scope: string; className?: string }) {
   const [view, setView] = useCardPreference(
-    `${scope}:view`,
+    'finance_view',
     VIEWS.map((v) => v.value),
     'FINANCIAL',
+    `${scope}:view`,
   );
   const [period, setPeriod] = useCardPreference(
-    `${scope}:period`,
+    'finance_period',
     PERIODS.map((p) => p.value),
     'WEEK',
+    `${scope}:period`,
   );
   const [visibility, setVisibility] = useCardPreference(
-    `${scope}:visibility`,
+    'finance_values',
     ['hidden', 'visible'] as const,
     'hidden',
+    `${scope}:visibility`,
   );
   const showValues = visibility === 'visible';
   const perms = usePerms();
@@ -171,7 +154,8 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
           inert={!charges || noAccount}
           className={cn(
             'ml-auto flex text-sm [&_[role=radiogroup]]:gap-x-3 [&_[role=radiogroup]]:gap-y-1 [&_label]:text-sm',
-            (!charges || noAccount) && 'invisible',
+            // No lugar estreito, o período quebra para a linha de baixo: escondido, deixaria um vazio.
+            (!charges || noAccount) && 'invisible @max-[480px]/block:hidden',
           )}
         >
           <RadioGroup value={period} onChange={setPeriod} options={PERIODS} />

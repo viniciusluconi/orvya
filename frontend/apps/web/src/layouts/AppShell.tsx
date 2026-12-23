@@ -312,7 +312,7 @@ function MainNavigation() {
                 <SidebarMenuSubItem key={child.to}>
                   <SidebarMenuSubButton
                     asChild
-                    className="h-8 translate-x-0 rounded-full py-0 pl-10.5 text-sm hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground"
+                    className="h-8 translate-x-0 rounded-control-md py-0 pl-10.5 text-sm hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground"
                     isActive={isActive(child, true)}
                   >
                     <NavLink

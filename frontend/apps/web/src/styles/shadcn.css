@@ -269,7 +269,8 @@
  */
 :root.dark [data-inverse-theme],
 :root {
-  /* Raios iguais nos quatro cantos: 8 px nos controles (botões, filtros e campos) e nas superfícies, como no Astrea. */
+  /* Raios iguais nos quatro cantos: 9 px nos controles (botões, filtros, campos, abas, selos e itens de menu; 23/12/2026,
+     pedido do dono) e nas superfícies (cartões, tabelas, modais e menus). */
   --radius-base: 8px;
   --radius-increment: 0px;
   --control-radius-reduction: 0px;
@@ -388,10 +389,10 @@
   --font-serif: var(--identity-font-family);
   --radius-xs: var(--identity-radius-badge);
   --radius-sm: var(--identity-radius-control);
-  --radius-md: 8px;
+  --radius-md: var(--identity-radius-control);
   --radius-lg: var(--radius);
-  --radius-xl: 12px;
-  /* Botões, campos e filtros: 8 px nos quatro cantos, o mesmo das superfícies (--radius). */
+  --radius-xl: var(--identity-radius-surface);
+  /* Botões, campos, filtros, selos e itens de menu: 9 px nos quatro cantos (tokens.json, radius-control). */
   --radius-control-sm: var(--identity-radius-control);
   --radius-control-md: var(--identity-radius-control);
   --radius-control-lg: var(--identity-radius-control);

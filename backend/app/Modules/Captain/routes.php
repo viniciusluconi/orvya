@@ -20,6 +20,7 @@ Route::prefix('superadmin/captain')->group(function () {
 Route::prefix('superadmin/captain/offices')->group(function () {
     Route::get('policy', [OA::class, 'policy']);
     Route::put('policy', [OA::class, 'savePolicy']);
+    Route::post('models/refresh', [OA::class, 'refreshModels']);
     Route::get('', [OA::class, 'offices']);
 });
 
