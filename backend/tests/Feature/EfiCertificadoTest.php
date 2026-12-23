@@ -7,6 +7,7 @@ use App\Models\FinancialAccount;
 use App\Models\Tenant;
 use App\Modules\Efi\EfiAccountService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Redis;
 use Tests\TestCase;
 
 /** Certificado da conta Efí: remoção sem perder o extrato, aviso de vencimento, pesquisa por valor e trava da sincronização. */
@@ -65,5 +66,21 @@ class EfiCertificadoTest extends TestCase
         foreach (['1234.56' => ['E1'], '1.234,56' => ['E1'], '1234,56' => ['E1'], 'R$ 1.234,56' => ['E1'], '1.234' => ['E2'], '1234' => ['E2'], '12.50' => ['E3'], '12,5' => ['E3'], '123456' => []] as $q => $ids) {
             self::assertSame($ids, $find((string) $q), "pesquisa por $q");
         }
+    }
+
+    public function test_sincronizacao_so_solta_a_propria_trava(): void
+    {
+        $t = $this->officeWithCertificate();
+        $key = "efi:statement:lock:{$t['account']->id}";
+        // A sincronização passou do prazo da trava e outra começou no meio dela.
+        $this->pix['recebidos'] = [self::received('E1', '1.00', 60)];
+        $svc = app(EfiAccountService::class);
+        $this->aoConsultar = static fn () => Redis::connection()->set($key, 'outra-sincronizacao', 'EX', 600);
+        $svc->sync(self::account($t['account']->id));
+        self::assertSame('outra-sincronizacao', Redis::connection()->get($key));
+        Redis::connection()->del($key);
+        $this->aoConsultar = null;
+        $svc->sync(self::account($t['account']->id));
+        self::assertEmpty(Redis::connection()->get($key));
     }
 }

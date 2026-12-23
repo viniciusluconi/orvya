@@ -426,7 +426,8 @@ class EfiAccountService
             return ['lines' => 0, 'written' => 0];
         }
         $redis = Redis::connection();
-        if (! $redis->set($this->lockKey($a->id), '1', 'EX', 600, 'NX')) {
+        $token = bin2hex(random_bytes(16));
+        if (! $redis->set($this->lockKey($a->id), $token, 'EX', 600, 'NX')) {
             return ['busy' => true];
         }
         try {
@@ -470,7 +471,8 @@ class EfiAccountService
             return ['lines' => $lines, 'written' => $written];
         } finally {
             try {
-                $redis->del($this->lockKey($a->id));
+                // Só a dona solta a trava: se o prazo venceu, ela já pode ser de outra sincronização.
+                $redis->eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", 1, $this->lockKey($a->id), $token);
             } catch (Throwable) {
                 // Redis fora: expira no TTL
             }
