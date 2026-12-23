@@ -607,11 +607,16 @@ export async function runRegionalPortal(digits: string, deps: ConnectorDeps): Pr
     deps.trace.captcha = 'SOLVED';
     void deps.solver?.accepted(solution).catch(() => undefined);
   }
-  if (/nenhum (?:registro|processo)|processo n[aã]o encontrado/i.test(`${htmlText(result.text)} ${notice}`))
-    throw new PublicCourtError('NOT_FOUND');
   const row = tableRows(result.text).find((row) =>
     htmlText(row.cells.join(' ')).includes(formatCnjNumber(digits)),
   );
+  // Um detalhe com uma tabela vazia ("Nenhum registro") continua sendo o processo.
+  if (
+    !row &&
+    elementById(result.text, 'span_proc_numero') === null &&
+    /nenhum (?:registro|processo)|processo n[aã]o encontrado/i.test(`${htmlText(result.text)} ${notice}`)
+  )
+    throw new PublicCourtError('NOT_FOUND');
   const link = row?.cells
     .flatMap((cell) => [...cell.matchAll(/<a\b[^>]*>/gi)].map((match) => attribute(match[0], 'href')))
     .find((link) => link && !/^(?:#|javascript:)/i.test(link) && /processo|consulta/i.test(link));

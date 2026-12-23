@@ -7,10 +7,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readPublicCourtConfig } from './engine/server/publicCourts/config';
-import { eprocAccountDetailPage, projudiAccountDetail, type ConnectorDeps } from './engine/server/publicCourts/connectors';
+import { connectorFor, eprocAccountDetailPage, projudiAccountDetail, type ConnectorDeps } from './engine/server/publicCourts/connectors';
 import { PUBLIC_COURT_DEFS, type PublicCourtDef } from './engine/server/publicCourts/courts';
-import { classifyProjudiResult, parseEprocDetail, parseProjudiDetail } from './engine/server/publicCourts/parsers';
+import { classifyProjudiResult, parseEprocDetail, parseEsajMovements, parseProjudiDetail } from './engine/server/publicCourts/parsers';
+import { parsePjeJtDetail } from './engine/server/publicCourts/pjeJt';
 import { CourtSession } from './engine/server/publicCourts/session';
+import { parseStjPage } from './engine/server/publicCourts/stj';
+import { parseTjpaResponse } from './engine/server/publicCourts/tjpa';
 import type { PublicCourt } from '@prisma/client';
 
 const fixture = (name: string) => readFileSync(join(__dirname, '../../../test/fixtures/search-api', name), 'utf8');
@@ -107,5 +110,66 @@ describe('Projudi: página não reconhecida é erro', () => {
     // Sem o formulário da "Buscar Recursos" ninguém procurou o recurso.
     expect(await search(none, unknown, none)).toMatchObject({ code: 'INVALID_RESPONSE' });
     expect(await search(none, form('numeroRecurso'), none)).toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('demais sistemas: vazio e desconhecido são coisas diferentes', () => {
+  const run = (court: PublicCourt, digits: string, fetch: NonNullable<ConnectorDeps['fetch']>) =>
+    connectorFor(court)(digits, deps(court, fetch));
+
+  it('PJe: a linha do processo vale mais que a contagem "10 resultados encontrados"', async () => {
+    const digits = '00111531920268173090';
+    const number = '0011153-19.2026.8.17.3090';
+    const process = await run('TJPE', digits, portal((url, init) => {
+      if (init.method === 'POST')
+        return `<table><tbody id="fPP:processosTable:tb"><tr><td>ProceComCiv ${number} <a onclick="openPopUp('x','/1g/ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam?ca=1')">ver</a></td></tr></tbody></table>10 resultados encontrados`;
+      if (/DetalheProcesso/.test(url.pathname))
+        return `<html>${number}<dl><dt>Classe judicial</dt><dd>PROCEDIMENTO COMUM CÍVEL (7)</dd></dl><table><tbody id="j:processoEvento:tb"><tr><td>30/04/2026 10:30:31 - Distribuído</td></tr></tbody></table>1 resultados encontrados</html>`;
+      return '<form id="fPP" action="/1g/lista.seam"><input type="text" name="fPP:numProcesso-inputNumeroProcesso" value=""><input type="hidden" name="javax.faces.ViewState" value="1"></form>';
+    }));
+    expect(process.movements.map((item) => item.description)).toEqual(['Distribuído']);
+  });
+
+  it('TJGO: detalhe do processo com uma tabela vazia continua sendo o processo', async () => {
+    const digits = '50000012020268090051';
+    const page = `<span id="span_proc_numero">5000001-20.2026.8.09.0051</span><div>Classe</div><span>7 - Processo Cível -> Procedimento Comum</span>
+      <table><tr><td>Nenhum registro de apensos</td></tr></table>
+      <table><tbody id="tabListaProcesso"><tr class="filtro-entrada"><td>1</td><td><span class="filtro_tipo_movimentacao">Distribuído</span></td><td>01/02/2026 10:00:00</td></tr></tbody></table>`;
+    const process = await run('TJGO', digits, portal((_url, init) =>
+      init.method === 'POST' ? page : '<form id="f" action="BuscaProcesso"><input type="text" name="ProcessoNumero" value=""></form>'));
+    expect(process.movements).toHaveLength(1);
+    expect(await failure(() => run('TJGO', digits, portal((_url, init) =>
+      init.method === 'POST' ? '<p>Nenhum processo encontrado</p>' : '<form id="f" action="BuscaProcesso"><input type="text" name="ProcessoNumero" value=""></form>')))).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('PJe-JT: resposta 200 em branco não é "não encontrado" e detalhe sem a lista de itens não é histórico vazio', async () => {
+    const digits = '00000018120265090001';
+    const json = (body: string) => new Response(body, { status: 200, headers: { 'content-type': 'application/json' } });
+    expect(await failure(() => run('TRT9', digits, portal(() => json(''))))).toMatchObject({ code: 'INVALID_RESPONSE' });
+    expect(await failure(() => run('TRT9', digits, portal(() => json('[]'))))).toMatchObject({ code: 'NOT_FOUND' });
+    expect(await failure(() => run('TRT9', digits, portal(() => new Response(null, { status: 204 }))))).toMatchObject({ code: 'NOT_FOUND' });
+    const detail = { numero: digits, classe: 'ATOrd' };
+    expect(await failure(() => parsePjeJtDetail(detail, digits, { court: 'TRT9' }))).toMatchObject({ code: 'INVALID_RESPONSE' });
+    expect(parsePjeJtDetail({ ...detail, itensProcesso: [] }, digits, { court: 'TRT9' }).movements).toEqual([]);
+  });
+
+  it('e-SAJ: tabela com andamentos que o leitor não entende é erro; tabela vazia, não', async () => {
+    const table = (rows: string) => `<table><tbody id="tabelaTodasMovimentacoes">${rows}</tbody></table>`;
+    expect(await failure(() => parseEsajMovements(table('<tr class="novoFormato"><td>24/05/2026</td><td>Conclusos</td></tr>')))).toMatchObject({ code: 'INVALID_RESPONSE' });
+    expect(parseEsajMovements(table('')).movements).toEqual([]);
+  });
+
+  it('TJPA: andamentos só no bloco do 2º grau, que o leitor não lê, são erro', async () => {
+    const xml = (block: string) => `<ns2:dadosProcessoCNJResponse><return><classe>APELAÇÃO</classe><numeroCNJ>0000001-20.2016.8.14.0301</numeroCNJ>${block}<status><resultado>SUCESSO</resultado></status></return></ns2:dadosProcessoCNJResponse>`;
+    const digits = '00000012020168140301';
+    expect(await failure(() => parseTjpaResponse(xml('<movimentos2g><x>1</x></movimentos2g>'), digits))).toMatchObject({ code: 'INVALID_RESPONSE' });
+    expect(parseTjpaResponse(xml(''), digits)).toMatchObject({ kind: 'PROCESS' });
+  });
+
+  it('STJ: quadro das fases sem nenhuma fase reconhecida é erro', async () => {
+    const page = '<div id="idDivDetalhes"><div><span class="classSpanDetalhesLabel">PROCESSO:</span><span class="classSpanDetalhesTexto">REsp 1</span></div></div><div id="idDivFases"><div class="novaLinha">01/02/2026 Conclusos</div></div>';
+    const known = page.replace(/<div class="novaLinha">.*?<\/div>/, '<div class="classDivFaseLinha"><span class="classSpanFaseData">01/02/2026</span><span class="classSpanFaseTexto">Conclusos</span></div>');
+    expect(parseStjPage(known, '00000012020263000000', { court: 'STJ' }).movements).toHaveLength(1);
+    expect(await failure(() => parseStjPage(page, '00000012020263000000', { court: 'STJ' }))).toMatchObject({ code: 'INVALID_RESPONSE' });
   });
 });

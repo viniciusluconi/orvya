@@ -247,7 +247,7 @@ export async function runPjeJtAccount(digits: string, deps: ConnectorDeps): Prom
   if (basic.status === 204) throw new PublicCourtError('NOT_FOUND');
   if (basic.status >= 400) throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal recusou o pedido da consulta.');
   const list = json(basic);
-  if (list === null) throw new PublicCourtError('NOT_FOUND');
+  if (list === null) throw new PublicCourtError('INVALID_RESPONSE');
   const items = Array.isArray(list) ? list : [list];
   const item = items.find(
     (entry): entry is Json => record(entry) && String(entry.numero ?? '').replace(/\D/g, '') === digits,
@@ -277,7 +277,7 @@ export async function runPjeJtAccount(digits: string, deps: ConnectorDeps): Prom
   const timeline = await read(
     `/pje-comum-api/api/processos/id/${id}/timeline?buscarMovimentos=true&buscarDocumentos=false&somenteDocumentosAssinados=false`,
   );
-  if ((parties !== null && !record(parties)) || (timeline !== null && !Array.isArray(timeline)))
+  if ((parties !== null && !record(parties)) || !Array.isArray(timeline))
     throw new PublicCourtError('INVALID_RESPONSE');
   const poles = parties ?? {};
 
@@ -296,7 +296,7 @@ export async function runPjeJtAccount(digits: string, deps: ConnectorDeps): Prom
       poloAtivo: poles.ATIVO,
       poloPassivo: poles.PASSIVO,
       outrosParticipantes: poles.TERCEIROS ?? poles.OUTROS,
-      itensProcesso: (timeline ?? []).filter((entry) => !(record(entry) && entry.ativo === false)),
+      itensProcesso: timeline.filter((entry) => !(record(entry) && entry.ativo === false)),
     },
     digits,
     deps,

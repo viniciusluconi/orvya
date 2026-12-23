@@ -167,6 +167,8 @@ function movementsOf(html: string, deps: Pick<ConnectorDeps, 'court'>): PublicMo
       detail: null,
     });
   }
+  // Todo registro tem ao menos a autuação: quadro sem nenhuma fase lida é outro formato.
+  if (!movements.length) throw new PublicCourtError('INVALID_RESPONSE');
   return movements.sort((a, b) => b.at.localeCompare(a.at));
 }
 

@@ -558,7 +558,8 @@ async function pjeOutcome(
   }
   if (solution) deps.trace.captcha = 'SOLVED';
   if (
-    /nenhum (?:registro|resultado|processo)|n[aã]o (?:foram encontrados|encontrado)|0 resultados encontrados/i.test(
+    !row &&
+    /nenhum (?:registro|resultado|processo)|n[aã]o (?:foram encontrados|encontrado)|\b0 resultados encontrados/i.test(
       htmlText(result.text),
     )
   )

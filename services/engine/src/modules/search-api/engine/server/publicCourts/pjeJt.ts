@@ -218,7 +218,7 @@ export function parsePjeJtDetail(
     ...partiesOf(detail.poloPassivo, 'PASSIVE'),
     ...partiesOf(detail.outrosParticipantes ?? detail.terceiros, 'THIRD'),
   ];
-  const items = detail.itensProcesso ?? detail.movimentos ?? [];
+  const items = detail.itensProcesso ?? detail.movimentos;
   if (!Array.isArray(items)) throw new PublicCourtError('INVALID_RESPONSE');
   const occurrences = new Map<string, number>();
   const movements: PublicMovement[] = [];
@@ -337,7 +337,8 @@ export async function runPjeJt(digits: string, deps: ConnectorDeps): Promise<Pub
   });
   if (basic.status === 204) throw new PublicCourtError('NOT_FOUND');
   const list = json(basic);
-  if (list === null) throw new PublicCourtError('NOT_FOUND');
+  // "Não encontrado" é o 204 (ou a lista vazia); corpo em branco com 200 é falha da API.
+  if (list === null) throw new PublicCourtError('INVALID_RESPONSE');
   const items = Array.isArray(list) ? list : [list];
   const item = items.find((entry): entry is Json => record(entry) && digitsOf(entry.numero) === digits);
   if (!item) {

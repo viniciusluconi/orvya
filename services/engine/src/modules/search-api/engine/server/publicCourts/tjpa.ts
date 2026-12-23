@@ -196,6 +196,8 @@ export function parseTjpaResponse(xml: string, digits: string): TjpaAnswer {
       sequence: null,
     };
   });
+  if (!movements.length && blocks(value, 'movimentos2g').length)
+    throw new PublicCourtError('INVALID_RESPONSE', 'Os andamentos do TJPA vieram num formato não reconhecido.');
   movements.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 
   const subjects = blocks(value, 'assuntos').flatMap((item) => {

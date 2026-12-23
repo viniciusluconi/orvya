@@ -702,9 +702,11 @@ export function parseEsajMovements(html: string): EsajMovementPage {
   const cursor = (first?.[1] ?? next?.[1] ?? more ?? null)?.trim() || null;
   if (
     movements.length === 0 &&
-    !/nenhum(?:a)? movimenta|sem movimenta|tabelaTodasMovimentacoes|tabelaUltimasMovimentacoes|tabelaMovimentacoesAjax/i.test(
+    (!/nenhum(?:a)? movimenta|sem movimenta|tabelaTodasMovimentacoes|tabelaUltimasMovimentacoes|tabelaMovimentacoesAjax/i.test(
       html,
-    )
+    ) ||
+      // A tabela conhecida com linhas datadas que não foram lidas.
+      /<td\b[^>]*>\s*\d{2}\/\d{2}\/\d{4}/i.test(html))
   )
     throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal mudou o formato dos andamentos.');
   if (cursor && !/^[A-Za-z0-9_\-=.]{8,600}$/.test(cursor)) throw new PublicCourtError('INVALID_RESPONSE');
