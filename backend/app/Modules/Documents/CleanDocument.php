@@ -9,7 +9,8 @@ use ZipArchive;
 
 /**
  * Documento limpo, pronto para protocolo (Partes 1.2 e 11.4 da base jurídica do Assistente): antes de gerar DOCX ou PDF
- * de uma minuta do Assistente ou de um modelo, o texto não pode ter pendências.
+ * da peça que o Assistente escreve, o texto não pode ter pendências. O documento feito de modelo do escritório sai como
+ * está; no chat, as pendências dele viram aviso.
  *
  * Bloqueiam: colchetes de pendência ([A CONFIRMAR], [PREENCHER], [CONFERIR]...), campos entre colchetes ([NOME],
  * [CPF], [DATA], [●], [ ], [COMARCA]...), variáveis `${...}` e `{{...}}`, marcadores "XX" ("mov. XX", "evento XX",
@@ -17,7 +18,7 @@ use ZipArchive;
  * "NÃO PROTOCOLAR", "CONFERIR ANTES DO PROTOCOLO" e "MINUTA" ou "RASCUNHO" no começo de parágrafo.
  *
  * Passam: "[...]" das supressões em citação, colchetes em minúsculas ("[sic]"), o inciso XX de um artigo e o século XX.
- * Só um modelo em branco pedido expressamente gera com campos.
+ * A peça só sai com campos quando a pessoa pede expressamente um modelo em branco.
  *
  * {@see cleanDocx()} também limpa os metadados do .docx (título, assunto, descrição, palavras-chave e comentários do
  * Word; autor = o escritório).

@@ -21,7 +21,7 @@ import {
   COLUMN_WIDTH,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { titleCell } from '@/modules/matters/styles';
 
@@ -50,11 +50,24 @@ type Item = {
   grandTotalDisplay: string | null;
   matter: { title: string } | null;
   contact: { name: string } | null;
+  canManage: boolean;
 };
 type CalcPage = { items: Item[]; total: number; offset: number; limit: number };
 
 const brl = (value: string | null) =>
   value === null ? '—' : Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+/** O servidor limita os PDFs por minuto: numa seleção grande, espera a janela seguinte em vez de falhar. */
+async function downloadPdf(id: string) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await api.download(`/calculations/${id}/pdf`);
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 429) || attempt >= 7) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 10_000));
+    }
+  }
+}
 
 /** Lista de cálculos no mesmo padrão da listagem de processos (cabeçalho, busca com filtros, contador e tabela). */
 export default function CalculationsPage() {
@@ -236,16 +249,21 @@ export default function CalculationsPage() {
                     {
                       label: 'Baixar PDFs',
                       when: (row) => row.status !== 'DRAFT',
-                      run: (row) => api.download(`/calculations/${row.id}/pdf`),
+                      run: (row) => downloadPdf(row.id),
                     },
                     {
                       label: 'Duplicar cálculos',
                       run: (row) => api.post(`/calculations/${row.id}/duplicate`),
                     },
-                    { label: 'Recalcular', run: (row) => api.post(`/calculations/${row.id}/run`) },
+                    {
+                      label: 'Recalcular',
+                      when: (row) => row.canManage,
+                      run: (row) => api.post(`/calculations/${row.id}/run`),
+                    },
                     {
                       label: 'Excluir cálculos',
                       danger: true,
+                      when: (row) => row.canManage,
                       run: (row) => api.del(`/calculations/${row.id}`),
                     },
                   ]

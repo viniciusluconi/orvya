@@ -83,6 +83,13 @@ export interface CustomTool {
   createdAt: string | null;
 }
 
+/** `result.resposta`: o que voltaria ao Assistente, já com o modelo de resposta aplicado. */
+export interface ToolTestResult {
+  ok: boolean;
+  error: string | null;
+  result: { resposta?: unknown };
+}
+
 export interface McpServer {
   id: string;
   assistantId: string;
@@ -91,7 +98,7 @@ export interface McpServer {
   authType: string;
   authHeader: string | null;
   hasToken: boolean;
-  status: string;
+  status: 'ACTIVE' | 'FAILED' | 'NEEDS_CREDENTIALS';
   lastError: string | null;
   lastCheckedAt: string | null;
   enabled: boolean;
@@ -181,10 +188,7 @@ export const knowledgeApi = {
   updateCustomTool: (id: string, body: Record<string, unknown>) =>
     api.patch<CustomTool>(`${TOOLS}/custom/${id}`, body),
   testCustomTool: (id: string, body: Record<string, unknown>) =>
-    api.post<{ ok: boolean; status?: number; result?: unknown; error?: string }>(
-      `${TOOLS}/custom/${id}/test`,
-      body,
-    ),
+    api.post<ToolTestResult>(`${TOOLS}/custom/${id}/test`, body),
   removeCustomTool: (id: string) => api.del<void>(`${TOOLS}/custom/${id}`),
 
   mcpServers: (assistantId: string, signal?: AbortSignal) =>

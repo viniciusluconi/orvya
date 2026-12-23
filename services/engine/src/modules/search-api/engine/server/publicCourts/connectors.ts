@@ -9,8 +9,12 @@ import {
   classifyProjudiResult,
   eprocAdditionalClaim,
   eprocAdditionalInfoRequest,
+  eprocCompleteness,
+  eprocMoreEventsLink,
+  eprocSaysNotFound,
   keyEsajMovements,
   parseEprocDetail,
+  parseEprocEvents,
   parseEprocForm,
   parseEsajDetail,
   parseEsajMovements,
@@ -24,9 +28,17 @@ import {
   projudiPageFailed,
   type CaptchaChallenge,
   type EsajMovementPage,
+  type ProjudiResult,
 } from './parsers';
 import { CourtSession, type FetchLike, type PageResponse } from './session';
-import { PUBLIC_SEALED_MESSAGE, PublicCourtError, type CaptchaTrace, type PublicProcess } from './types';
+import {
+  PUBLIC_SEALED_MESSAGE,
+  PublicCourtError,
+  unreadableReason,
+  type CaptchaTrace,
+  type PublicMovement,
+  type PublicProcess,
+} from './types';
 import { runPje, runPjeSeam } from './pje';
 import { PROJUDI_ACCOUNT_SEARCH_URL, withProjudiAccount } from './projudiAccount';
 import { accountKeyFor, eprocLoggedIn, isAccountCourt, withCourtAccount } from './courtAccount';
@@ -66,7 +78,8 @@ import { attribute, decodeEntities, elementById, htmlText } from './html';
  *
  * e-SAJ (1º grau `cpopg` e 2º grau `cposg`, com os nomes de campo de cada um): GET `search.do` pelo número unificado → detalhe (ou a lista, que abre o item) → os
  * andamentos por `carregarMovimentacoesAjax.do`, página a página, até o fim, até o teto do
- * conector ou até achar um andamento já gravado (`knownKeys`, monitoramento). Busca que volta ao
+ * conector (a coleta seguinte continua dali, `resume`) ou até achar um andamento já gravado
+ * (`knownKeys`, monitoramento). Busca que volta ao
  * formulário com `uuidCaptcha` (TJMS, 15/10/2026): o identificador de `captchaControleAcesso.do` e
  * o token do reCAPTCHA v3 da página (ação `consulta`) pelo solver, e a mesma busca com os dois;
  * o formulário de novo é o token recusado (uma resolução por coleta).
@@ -80,6 +93,8 @@ export type ConnectorDeps = {
   solver: CaptchaSolver | null;
   /** Chaves de andamentos já gravados (para a leitura das páginas do e-SAJ mais cedo). */
   knownKeys?: ReadonlySet<string>;
+  /** Coleta anterior que parou no meio do histórico (e-SAJ): os andamentos já lidos e a página seguinte. */
+  resume?: { cursor: string; movements: PublicMovement[] };
   signal?: AbortSignal;
   fetch?: FetchLike;
   /** Desfecho do CAPTCHA, preenchido pelo conector (vai para o registro). */
@@ -182,9 +197,75 @@ async function eprocAccountSearch(
 ): Promise<PublicProcess> {
   const def = deps.definition ?? PUBLIC_COURT_DEFS[deps.court];
   const detail = await eprocAccountDetailPage(session, digits, def);
-  const found = parseEprocDetail(detail.text, deps.court, digits);
+  const found = await eprocProcess(session, detail, digits, deps);
   if (found.claimAmount === null) found.claimAmount = await eprocAccountClaim(session, detail);
   return found;
+}
+
+/** Recusas que valem para a consulta inteira: a falha numa página seguinte não as esconde. */
+const WHOLE_QUERY_CODES: ReadonlySet<PublicCourtError['code']> = new Set(['LOGIN_REQUIRED', 'RATE_LIMITED', 'BLOCKED']);
+
+/** Falhas de uma página que a próxima coleta costuma resolver (`PublicProcess.movementsRetry`). */
+const PASSING_CODES: ReadonlySet<PublicCourtError['code']> = new Set(['UNAVAILABLE', 'TIMEOUT']);
+
+/** Demais páginas de eventos do eproc, uma a uma, pelo link de cada página; repetida ou fora do ar (`onFailure`), termina. */
+export async function* eprocEventPages(
+  session: CourtSession,
+  first: PageResponse,
+  limit: number,
+  onFailure?: (error: PublicCourtError) => void,
+): AsyncGenerator<PageResponse> {
+  const seen = new Set<string>();
+  let page = first;
+  for (let index = 0; index < limit; index++) {
+    const link = eprocMoreEventsLink(page.text);
+    const url = link && new URL(link, page.url);
+    if (!url || seen.has(url.href)) return;
+    seen.add(url.href);
+    try {
+      page = await session.get(url, { Referer: page.url });
+    } catch (error) {
+      if (!(error instanceof PublicCourtError) || WHOLE_QUERY_CODES.has(error.code)) throw error;
+      onFailure?.(error);
+      return;
+    }
+    yield page;
+  }
+}
+
+/** Capa do eproc com o histórico até o evento 1 ou até um evento já gravado (`knownKeys`). */
+async function eprocProcess(
+  session: CourtSession,
+  detail: PageResponse,
+  digits: string,
+  deps: ConnectorDeps,
+): Promise<PublicProcess> {
+  const process = parseEprocDetail(detail.text, deps.court, digits);
+  const reachedEnd = (movement: PublicMovement) =>
+    (movement.sequence ?? 1) <= 1 || Boolean(deps.knownKeys?.has(movement.key));
+  if (reachedEnd(process.movements.at(-1)!) && process.movementsComplete) return process;
+  let unreadable = parseEprocEvents(detail.text, deps.court).partialReason;
+  let movementsRetry = false;
+  const onFailure = (error: PublicCourtError) => void (movementsRetry = PASSING_CODES.has(error.code));
+  if (!reachedEnd(process.movements.at(-1)!))
+    for await (const page of eprocEventPages(session, detail, deps.config.maxMovementPages, onFailure)) {
+      const known = new Set(process.movements.map((movement) => movement.key));
+      let more: ReturnType<typeof parseEprocEvents>;
+      try {
+        more = parseEprocEvents(page.text, deps.court);
+      } catch (error) {
+        if (!(error instanceof PublicCourtError)) throw error;
+        break;
+      }
+      const older = more.movements.filter((movement) => !known.has(movement.key));
+      if (!older.length) break;
+      unreadable ??= more.partialReason;
+      process.movements = [...process.movements, ...older].sort((a, b) => (b.sequence ?? 0) - (a.sequence ?? 0));
+      if (reachedEnd(process.movements.at(-1)!)) break;
+    }
+  return reachedEnd(process.movements.at(-1)!)
+    ? { ...process, movementsComplete: !unreadable, partialReason: unreadable }
+    : { ...process, ...eprocCompleteness(process.movements, unreadable), movementsRetry };
 }
 
 /**
@@ -249,7 +330,10 @@ export async function eprocAccountDetailPage(
   const link = [...result.text.matchAll(/href\s*=\s*["']([^"']*acao=processo_selecionar[^"']*)["']/gi)]
     .map((match) => decodeEntities(match[1]))
     .find((href) => href.includes(digits));
-  if (!link) throw new PublicCourtError('NOT_FOUND');
+  if (!link)
+    throw eprocSaysNotFound(result.text)
+      ? new PublicCourtError('NOT_FOUND')
+      : new PublicCourtError('INVALID_RESPONSE', 'O eproc devolveu uma página não reconhecida na busca pelo número.');
   const detail = signedIn(await session.get(new URL(link, result.url), { Referer: result.url }));
   if (!isDetail(detail)) throw new PublicCourtError('INVALID_RESPONSE');
   return detail;
@@ -324,7 +408,7 @@ async function eprocOutcome(
   const result = classifyEprocResult(page.text, digits);
   switch (result.kind) {
     case 'DETAIL':
-      return { kind: 'DETAIL', process: parseEprocDetail(page.text, deps.court, digits) };
+      return { kind: 'DETAIL', process: await eprocProcess(session, page, digits, deps) };
     case 'NOT_FOUND':
       return { kind: 'NOT_FOUND' };
     case 'CAPTCHA_REJECTED':
@@ -336,7 +420,7 @@ async function eprocOutcome(
       const detail = await session.get(new URL(result.links[0], page.url), { Referer: page.url });
       if (classifyEprocResult(detail.text, digits).kind !== 'DETAIL')
         throw new PublicCourtError('INVALID_RESPONSE');
-      return { kind: 'DETAIL', process: parseEprocDetail(detail.text, deps.court, digits) };
+      return { kind: 'DETAIL', process: await eprocProcess(session, detail, digits, deps) };
     }
   }
 }
@@ -396,7 +480,7 @@ async function runTrf4Public(
       'A consulta do TRF4 pediu uma verificação não reconhecida.',
     );
   }
-  return trf4Outcome(page, digits, deps, def);
+  return trf4Outcome(session, page, digits, deps, def);
 }
 
 /**
@@ -405,13 +489,14 @@ async function runTrf4Public(
  * passa ao JUS.BR em vez de gravar dados incertos.
  */
 async function trf4Outcome(
+  session: CourtSession,
   page: PageResponse,
   digits: string,
   deps: ConnectorDeps,
   def: PublicCourtDef,
 ): Promise<PublicProcess> {
   const result = classifyEprocResult(page.text, digits);
-  if (result.kind === 'DETAIL') return parseEprocDetail(page.text, deps.court, digits);
+  if (result.kind === 'DETAIL') return eprocProcess(session, page, digits, deps);
   if (result.kind === 'NOT_FOUND') throw new PublicCourtError('NOT_FOUND');
   if (result.kind === 'CAPTCHA_REJECTED')
     throw new PublicCourtError('CAPTCHA_FAILED', 'O tribunal recusou o token do CAPTCHA.');
@@ -426,14 +511,9 @@ async function trf4Outcome(
     const detail = await detailSession.get(link, { Referer: page.url });
     if (classifyEprocResult(detail.text, digits).kind !== 'DETAIL')
       throw new PublicCourtError('INVALID_RESPONSE');
-    return parseEprocDetail(detail.text, deps.court, digits);
+    return eprocProcess(detailSession, detail, digits, deps);
   }
-  if (
-    /n[aã]o\s+(?:foi|foram)\s+encontrad|nenhum\s+(?:processo|registro)|processo\s+inexistente|n[aã]o\s+corresponde\s+a\s+(?:um\s+)?processo\s+cadastrado/i.test(
-      htmlText(page.text),
-    )
-  )
-    throw new PublicCourtError('NOT_FOUND');
+  if (eprocSaysNotFound(page.text)) throw new PublicCourtError('NOT_FOUND');
   throw new PublicCourtError('INVALID_RESPONSE', 'A consulta do TRF4 devolveu uma página não reconhecida.');
 }
 
@@ -532,29 +612,65 @@ export async function runEsaj(digits: string, deps: ConnectorDeps): Promise<Publ
     !/cursorMovimentacoesPaginado|trCursorMovimentacoes/.test(page.text)
   ) {
     const movements = parseEsajMovements(inline);
+    const partialReason = unreadableReason(movements.movements.length, movements.unreadable);
     return {
       ...detail,
       movements: keyEsajMovements(movements.movements, deps.court),
-      movementsComplete: movements.cursor === null,
+      movementsComplete: movements.cursor === null && !partialReason,
+      partialReason,
     };
   }
   if (!result.processCode) throw new PublicCourtError('INVALID_RESPONSE');
   const ajax = { Referer: page.url, 'X-Requested-With': 'XMLHttpRequest', Accept: 'text/html, */*; q=0.01' };
-  const collected: EsajMovementPage['movements'] = [];
+  let collected: EsajMovementPage['movements'] = [];
+  let unreadable = 0;
   let cursor: string | null = null;
   let reachedKnown = false;
+  let resume = deps.resume;
+  /** Por que a leitura parou antes do fim. */
+  let stopped: string | null = null;
   const seenCursors = new Set<string>();
   for (let index = 0; index < deps.config.maxMovementPages; index++) {
     const url = new URL(`${def.baseUrl}/carregarMovimentacoesAjax.do`);
     url.searchParams.set(result.codeParam ?? 'processo.codigo', result.processCode);
     if (cursor) url.searchParams.set('cursor', cursor);
-    const movementPage = parseEsajMovements((await session.get(url, ajax)).text);
+    let movementPage: EsajMovementPage;
+    try {
+      movementPage = parseEsajMovements((await session.get(url, ajax)).text);
+    } catch (error) {
+      // Falha no meio: o que já foi lido vale, e a próxima coleta continua desta página.
+      if (!index || !(error instanceof PublicCourtError) || WHOLE_QUERY_CODES.has(error.code)) throw error;
+      stopped = `uma página dos andamentos não abriu, ${collected.length} andamentos lidos`;
+      // Página fora do formato, ou o cursor guardado que o tribunal não aceita mais: a próxima coleta recomeça.
+      if (error.code === 'INVALID_RESPONSE' || cursor === deps.resume?.cursor) cursor = null;
+      break;
+    }
     collected.push(...movementPage.movements);
+    unreadable += movementPage.unreadable;
     cursor = movementPage.cursor;
-    if (cursor && seenCursors.has(cursor))
-      throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal repetiu a página de andamentos.');
+    if (movementPage.brokenCursor) stopped = 'a página seguinte dos andamentos não foi reconhecida';
+    if (cursor && seenCursors.has(cursor)) {
+      stopped = 'o tribunal repetiu a página de andamentos';
+      cursor = null;
+    }
     if (cursor) seenCursors.add(cursor);
-    if (!cursor || movementPage.movements.length === 0) break;
+    if (cursor && movementPage.movements.length + movementPage.unreadable === 0) {
+      stopped = 'o tribunal devolveu uma página de andamentos vazia';
+      cursor = null;
+    }
+    if (!cursor) break;
+    // Os andamentos novos terminam onde começam os da coleta anterior: dali, a leitura salta para onde ela parou.
+    const fresh = resume ? esajFreshCount(collected, resume.movements) : null;
+    if (resume && fresh !== null) {
+      collected = [
+        ...collected.slice(0, fresh),
+        ...resume.movements.map(({ at, description, detail, sequence }) => ({ at, description, detail, sequence })),
+      ];
+      cursor = resume.cursor;
+      seenCursors.add(cursor);
+      resume = undefined;
+      continue;
+    }
     const known = deps.knownKeys?.size
       ? keyEsajMovements(collected, deps.court).find((movement) => deps.knownKeys?.has(movement.key))
       : null;
@@ -563,12 +679,43 @@ export async function runEsaj(digits: string, deps: ConnectorDeps): Promise<Publ
       break;
     }
   }
+  if (cursor && !reachedKnown) stopped ??= `histórico longo, ${collected.length} andamentos lidos`;
+  const partialReason = unreadableReason(collected.length, unreadable) ?? stopped;
   // Completo: todas as páginas lidas ou a leitura chegou a um andamento já gravado.
   return {
     ...detail,
     movements: keyEsajMovements(collected, deps.court),
-    movementsComplete: cursor === null || reachedKnown,
+    movementsComplete: !partialReason,
+    partialReason,
+    movementsCursor: stopped ? cursor : null,
+    movementsRetry: stopped !== null && !cursor,
   };
+}
+
+/**
+ * Quantos andamentos lidos agora são mais novos que os da coleta anterior (`null`: as duas ainda não se encontraram). O
+ * trecho comum precisa chegar a um dia anterior ao do mais recente já lido: no mesmo dia, um andamento novo pode ser
+ * igual a ele, e a emenda o perderia.
+ */
+function esajFreshCount(
+  now: EsajMovementPage['movements'],
+  before: Pick<PublicMovement, 'at' | 'description' | 'detail'>[],
+): number | null {
+  for (let fresh = 0; fresh < now.length; fresh++) {
+    const overlap = now.slice(fresh);
+    if (
+      overlap.length <= before.length &&
+      overlap.at(-1)!.at.slice(0, 10) < before[0].at.slice(0, 10) &&
+      overlap.every(
+        (item, index) =>
+          item.at === before[index].at &&
+          item.description === before[index].description &&
+          item.detail === before[index].detail,
+      )
+    )
+      return fresh;
+  }
+  return null;
 }
 
 // ---------- Projudi ----------
@@ -610,9 +757,9 @@ export async function runProjudi(digits: string, deps: ConnectorDeps): Promise<P
  * abas "Informações Gerais" e "Partes e Outros" vêm pelo `processoForm` (`setTab` do Projudi:
  * `visualizacaoProcesso.do?actionType=visualizar` com `selectedIcon`). O detalhe sem andamentos
  * reconhecidos não é aceito (`INVALID_RESPONSE`, a consulta passa ao JUS.BR em vez de gravar dados
- * incompletos); com a página de andamentos cheia (`movimentacoesPageSize`), a coleta fica parcial.
+ * incompletos); as demais páginas de andamentos vêm por `projudiMovementPages`.
  */
-async function projudiAccountSearch(session: CourtSession, digits: string): Promise<PublicProcess> {
+export async function projudiAccountSearch(session: CourtSession, digits: string): Promise<PublicProcess> {
   const { detail, view, tabFields, signedIn } = await projudiAccountDetail(session, digits);
   const tab = async (name: string): Promise<string | null> => {
     if (!tabFields) return null;
@@ -633,14 +780,8 @@ async function projudiAccountSearch(session: CourtSession, digits: string): Prom
   const info = await tab(view.infoTab);
   const parties = await tab('tabPartes');
   const process = parseProjudiAccountDetail(detail.text, { info, parties }, digits);
-  if (!process.movements.length)
-    throw new PublicCourtError(
-      'INVALID_RESPONSE',
-      'Página do processo do Projudi sem andamentos reconhecidos.',
-    );
-  const pageSize = Number(tabFields?.find(([name]) => name === `${view.pages}PageSize`)?.[1]);
-  if (Number.isFinite(pageSize) && pageSize > 0 && process.movements.length >= pageSize)
-    process.movementsComplete = await projudiMovementPages(session, detail, tabFields!, digits, process, signedIn, view);
+  if (tabFields && /arrowNextOn/.test(detail.text))
+    await projudiMovementPages(session, detail, tabFields, digits, process, signedIn, view);
   return process;
 }
 
@@ -670,7 +811,7 @@ export async function projudiAccountDetail(
   const signedIn = (html: string) => {
     if (!projudiLoggedIn(html)) throw new PublicCourtError('LOGIN_REQUIRED');
     if (projudiPageFailed(html))
-      throw new PublicCourtError('INVALID_RESPONSE', 'O Projudi falhou ao abrir a página do processo.');
+      throw new PublicCourtError('UNAVAILABLE', 'O Projudi falhou ao abrir a página do processo.');
   };
   const page = await session.get(PROJUDI_ACCOUNT_SEARCH_URL);
   signedIn(page.text);
@@ -685,7 +826,7 @@ export async function projudiAccountDetail(
     ['numeroProcesso', formatCnjNumber(digits)],
   );
   let result: PageResponse | null = null;
-  let outcome: ReturnType<typeof classifyProjudiResult> = { kind: 'NOT_FOUND' };
+  let outcome: ProjudiResult = { kind: 'NOT_FOUND' };
   if (options.grade !== 'G2') {
     result = await session.post(new URL(form.action || PROJUDI_ACCOUNT_SEARCH_URL, page.url), fields, {
       Referer: page.url,
@@ -696,18 +837,22 @@ export async function projudiAccountDetail(
   // Recurso com número próprio (agravo, originária do 2º grau, turma recursal): a busca de processos só
   // vê o 1º grau; o recurso está na "Buscar Recursos" da mesma página.
   let appeal = false;
-  if (outcome.kind === 'NOT_FOUND' && options.grade !== 'G1') {
+  if ((outcome.kind === 'NOT_FOUND' || outcome.kind === 'UNKNOWN') && options.grade !== 'G1') {
     const found = await projudiAppealSearch(session, page.url, digits, signedIn);
-    if (found) {
+    const other: ProjudiResult = found ? classifyProjudiResult(found.text, digits) : { kind: 'UNKNOWN' };
+    // Recurso inexistente não prova nada sobre a página desconhecida da primeira busca.
+    if (other.kind !== 'NOT_FOUND') {
       result = found;
-      outcome = classifyProjudiResult(result.text, digits);
+      outcome = other;
       appeal = true;
     }
   }
   if (outcome.kind === 'REFUSED')
     throw new PublicCourtError('INVALID_RESPONSE', `O tribunal recusou a consulta: ${outcome.message}`);
   if (outcome.kind === 'SEALED') throw new PublicCourtError('NOT_FOUND', PUBLIC_SEALED_MESSAGE);
-  if (!result || (outcome.kind !== 'LIST' && outcome.kind !== 'DETAIL')) throw new PublicCourtError('NOT_FOUND');
+  if (outcome.kind === 'NOT_FOUND') throw new PublicCourtError('NOT_FOUND');
+  if (!result || (outcome.kind !== 'LIST' && outcome.kind !== 'DETAIL'))
+    throw new PublicCourtError('INVALID_RESPONSE', 'O Projudi devolveu uma página não reconhecida na busca pelo número.');
   let detail: PageResponse = result;
   if (outcome.kind === 'LIST') {
     const link =
@@ -794,11 +939,11 @@ async function projudiMovementPages(
   process: PublicProcess,
   signedIn: (html: string) => void,
   view: ProjudiView,
-): Promise<boolean> {
+): Promise<void> {
   const base = tabFields.filter(([name]) => name !== `${view.pages}PageNumber`);
   const movements = new Map(process.movements.map((movement) => [movement.key, movement]));
   let html = detail.text;
-  let complete = !/arrowNextOn/.test(html);
+  let failure: string | null = null;
   for (let number = 2; number <= PROJUDI_MOVEMENT_PAGES && /arrowNextOn/.test(html); number++) {
     try {
       const page = await session.post(
@@ -808,19 +953,22 @@ async function projudiMovementPages(
       );
       signedIn(page.text);
       html = page.text;
-      const rows = parseProjudiDetail(html, digits).movements;
-      if (!rows.length) return false;
-      for (const movement of rows) movements.set(movement.key, movement);
+      const next = parseProjudiDetail(html, digits);
+      process.partialReason ??= next.partialReason;
+      for (const movement of next.movements) movements.set(movement.key, movement);
     } catch (error) {
-      if (error instanceof PublicCourtError && error.code === 'LOGIN_REQUIRED') throw error;
-      return false;
+      if (!(error instanceof PublicCourtError) || WHOLE_QUERY_CODES.has(error.code)) throw error;
+      failure = `a página ${number} dos andamentos não abriu`;
+      process.movementsRetry = PASSING_CODES.has(error.code);
+      break;
     }
-    complete = !/arrowNextOn/.test(html);
   }
+  if (!failure && /arrowNextOn/.test(html)) failure = `histórico longo, ${movements.size} andamentos lidos`;
   process.movements = [...movements.values()].sort((a, b) =>
     b.at > a.at ? 1 : b.at < a.at ? -1 : (b.sequence ?? 0) - (a.sequence ?? 0),
   );
-  return complete;
+  process.partialReason ??= failure;
+  process.movementsComplete = !failure && !process.partialReason;
 }
 
 /** Busca pelo número na consulta pública do Projudi; o CAPTCHA só é resolvido se a página o pedir. */
@@ -870,6 +1018,8 @@ async function projudiSearch(
           )
         : new PublicCourtError('NOT_FOUND');
     if (outcome.kind === 'SEALED') throw new PublicCourtError('NOT_FOUND', PUBLIC_SEALED_MESSAGE);
+    if (outcome.kind === 'UNKNOWN')
+      throw new PublicCourtError('INVALID_RESPONSE', 'O Projudi devolveu uma página não reconhecida na busca pelo número.');
     if (outcome.kind === 'DETAIL') return parseProjudiDetail(result.text, digits);
     const detail = await session.get(new URL(outcome.links[0], result.url), { Referer: result.url });
     if (classifyProjudiResult(detail.text, digits).kind !== 'DETAIL')

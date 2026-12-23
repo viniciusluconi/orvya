@@ -13,6 +13,7 @@ use App\Models\MatterInstance;
 use App\Models\Membership;
 use App\Models\Movement;
 use Closure;
+use Illuminate\Support\Carbon;
 
 /** Andamentos manuais e automáticos do processo e a lista global. */
 class MovementsService
@@ -37,7 +38,7 @@ class MovementsService
             $term = Js::trim((string) ($q['q'] ?? ''));
             if ($term !== '') {
                 $like = '%'.Db::likeEscape($term).'%';
-                $w->where(static fn ($o) => $o->where('contentHtml', 'ilike', $like)->orWhereHas('matter', static fn ($m) => $m->where('title', 'ilike', $like)));
+                $w->where(static fn ($o) => $o->whereRaw(...Db::longTextLike('contentHtml', $term))->orWhereHas('matter', static fn ($m) => $m->whereRaw(Db::textLike('title'), [$like])));
             }
         };
     }
@@ -155,6 +156,7 @@ class MovementsService
             'contentHtml' => $html,
             'responsibleId' => $b['responsibleId'] ?? Ctx::userId(),
             'shareWithClient' => $b['shareWithClient'],
+            'sharedAt' => $b['shareWithClient'] ? Carbon::now() : null,
             'createdById' => Ctx::userId(),
         ]);
         $this->matters->refreshLastMovement($matterId);
@@ -186,7 +188,13 @@ class MovementsService
             $this->matters->getEditable($matterId);
         }
         $html = $this->validate($matterId, $b);
-        $row->update(['contentHtml' => $html, 'occurredAt' => MattersUtil::localDateTime($b['date'], $b['time']), 'responsibleId' => $b['responsibleId'] ?? $row->responsibleId, 'shareWithClient' => $b['shareWithClient'], 'instanceId' => $b['instanceId']]);
+        // Desde quando está compartilhado: o aviso ao cliente conta a novidade daqui, não da criação.
+        $sharedAt = match (true) {
+            ! $b['shareWithClient'] => null,
+            $row->shareWithClient => $row->sharedAt ?? $row->createdAt,
+            default => Carbon::now(),
+        };
+        $row->update(['contentHtml' => $html, 'occurredAt' => MattersUtil::localDateTime($b['date'], $b['time']), 'responsibleId' => $b['responsibleId'] ?? $row->responsibleId, 'shareWithClient' => $b['shareWithClient'], 'sharedAt' => $sharedAt, 'instanceId' => $b['instanceId']]);
         $this->matters->refreshLastMovement($matterId);
 
         return $this->decorate([$row])[0];

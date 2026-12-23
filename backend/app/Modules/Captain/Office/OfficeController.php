@@ -69,7 +69,7 @@ class OfficeController extends Controller
         $this->limit();
         $b = $this->body(Schemas::rewrite());
 
-        return $this->tasks->rewrite($b['operation'], $b['text']);
+        return $this->tasks->rewrite($b['operation'], $b['text'], $b['matterId'] ?? null);
     }
 
     #[HttpCode(200)]

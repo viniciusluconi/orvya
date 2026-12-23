@@ -352,7 +352,11 @@ export function InvoicesTab() {
               render: (r) => (
                 <div>
                   {money(r.value)}
-                  {r.netValue && <Sub>líquido {money(r.netValue)}</Sub>}
+                  {r.receivedValue ? (
+                    <Sub>recebido {money(r.receivedValue)}</Sub>
+                  ) : (
+                    r.netValue && <Sub>líquido {money(r.netValue)}</Sub>
+                  )}
                 </div>
               ),
             },

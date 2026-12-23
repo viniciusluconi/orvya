@@ -9,7 +9,10 @@ import { acquireCourtSlot } from './publicCourts/limiter';
 import { cnjRequest } from './cnj/rate-limiter';
 
 const mocks = vi.hoisted(() => ({ transaction: vi.fn(), http: vi.fn() }));
-vi.mock('./db', () => ({ db: { $transaction: mocks.transaction } }));
+// A resposta válida do DJEN também tira o card da falha (`serviceHeartbeat`).
+vi.mock('./db', () => ({
+  db: { $transaction: mocks.transaction, serviceHeartbeat: { updateMany: vi.fn(async () => ({ count: 0 })) } },
+}));
 vi.mock('./cnj/http', async (original) => ({
   ...await original<typeof import('./cnj/http')>(), httpRequest: mocks.http,
 }));

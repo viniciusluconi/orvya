@@ -47,7 +47,7 @@ class RealEfiAccountGateway implements EfiAccountGateway
             $items = is_array($r['pix'] ?? null) ? array_values($r['pix']) : [];
             array_push($out, ...$items);
             $total = Js::number($r['parametros']['paginacao']['quantidadeDePaginas'] ?? 1);
-            if ($page + 1 >= $total || count($items) < self::PAGE_SIZE) {
+            if ($page + 1 >= $total || $items === []) {
                 break;
             }
         }

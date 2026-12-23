@@ -13,7 +13,10 @@ final class Schemas
         return Z::object([
             'q' => Z::string()->default(''),
             'type' => Z::enum(['all', ...SearchService::SEARCH_TYPES])->default('all'),
-            'limit' => Z::coerceNumber()->int()->min(1)->max(20)->default(20),
+            'limit' => Z::coerceNumber()->int()->min(1)->max(100)->default(20),
+            // `totals=1`: objeto `{ items, nextCursor, total, totals }` em vez da lista de antes.
+            'totals' => Z::enum(['1'])->optional(),
+            'cursor' => Z::string()->optional(),
         ]);
     }
 

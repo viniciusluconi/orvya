@@ -26,6 +26,7 @@ use App\Modules\Reports\ReportData;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\ApiClient;
 use Tests\TestCase;
 
 class ActivitiesTest extends TestCase
@@ -272,6 +273,23 @@ class ActivitiesTest extends TestCase
         $auto->put("/activities/$dl", $this->catalogTitle($auto, 'DEADLINE', 'Delegado (ajustado)'))->assertStatus(200);
         $auto->post("/activities/$dl/complete")->assertStatus(200);
         $auto->del("/activities/$dl")->assertStatus(403);
+    }
+
+    public function test_autonomo_conclui_a_tarefa_e_o_evento_que_criou_para_outra_pessoa(): void
+    {
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['client' => $auto] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        ['client' => $sup] = $this->addMember($tenant->id, 'SUPERVISED_LAWYER');
+        $nova = fn (ApiClient $quem, string $tipo) => $quem->post('/activities', $this->catalogTitle($quem, $tipo, 'Para outra pessoa') + ['responsibleId' => $c->userId]
+            + ($tipo === 'TASK' ? ['taskListId' => $this->defaultList($c)] : ($tipo === 'EVENT' ? ['startAt' => '2026-12-01T12:00:00.000Z', 'endAt' => '2026-12-01T13:00:00.000Z'] : ['dueDate' => '2026-12-01'])))->assertStatus(201)->json('id');
+        foreach (['TASK', 'EVENT'] as $tipo) {
+            $id = $nova($auto, $tipo);
+            $this->assertTrue($auto->get("/activities/$id")->json('permissions.canComplete'), $tipo);
+            $auto->post("/activities/$id/complete")->assertStatus(200);
+        }
+        // O prazo segue só com quem responde por ele; o advogado supervisionado conclui só onde é responsável ou envolvido.
+        $auto->post('/activities/'.$nova($auto, 'DEADLINE').'/complete')->assertStatus(403);
+        $sup->post('/activities/'.$nova($sup, 'TASK').'/complete')->assertStatus(403);
     }
 
     public function test_coordenador_edita_conclui_e_exclui_de_qualquer_pessoa(): void

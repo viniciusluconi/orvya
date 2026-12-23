@@ -109,7 +109,7 @@ class PlansService
         }
         $term = $q['q'] ?? null;
         if (Js::truthy($term)) {
-            $query->where(static fn ($w) => $w->where('code', 'like', '%'.Db::likeEscape(mb_strtoupper($term, 'UTF-8')).'%')->orWhere('name', 'ilike', '%'.Db::likeEscape($term).'%'));
+            $query->where(static fn ($w) => $w->where('code', 'like', '%'.Db::likeEscape(mb_strtoupper($term, 'UTF-8')).'%')->orWhereRaw(Db::textLike('name'), ['%'.Db::likeEscape($term).'%']));
         }
 
         return $query->orderBy('sortOrder')->orderBy('code')->get()->map(fn (Plan $p) => $this->adminView($p))->values()->all();

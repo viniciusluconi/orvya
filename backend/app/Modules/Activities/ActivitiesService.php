@@ -554,9 +554,9 @@ class ActivitiesService
             if ($term !== '') {
                 // Prisma envia o termo sem escapar: `%` e `_` continuam sendo curingas, como no original.
                 $like = "%$term%";
-                $w->where(static fn ($or) => $or->where('title', 'ilike', $like)->orWhere('description', 'ilike', $like)->orWhere('location', 'ilike', $like)
-                    ->orWhereHas('matter', static fn ($r) => $r->where('title', 'ilike', $like))
-                    ->orWhereHas('consultation', static fn ($r) => $r->where('subject', 'ilike', $like)));
+                $w->where(static fn ($or) => $or->whereRaw(Db::textLike('title'), [$like])->orWhereRaw(Db::textLike('description'), [$like])->orWhereRaw(Db::textLike('location'), [$like])
+                    ->orWhereHas('matter', static fn ($r) => $r->whereRaw(Db::textLike('title'), [$like]))
+                    ->orWhereHas('consultation', static fn ($r) => $r->whereRaw(Db::textLike('subject'), [$like])));
             }
             $from = isset($q['from']) && $q['from'] !== '' ? substr($q['from'], 0, 10) : null;
             $to = isset($q['to']) && $q['to'] !== '' ? substr($q['to'], 0, 10) : null;

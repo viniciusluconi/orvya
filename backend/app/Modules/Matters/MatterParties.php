@@ -3,7 +3,6 @@
 namespace App\Modules\Matters;
 
 use App\Core\Context\Ctx;
-use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Shared\Matters;
 use App\Core\Support\Js;
@@ -17,6 +16,7 @@ class MatterParties
     public function __construct(
         private MatterAccess $access,
         private MatterDetail $details,
+        private MatterHistory $history,
     ) {}
 
     public function roleExists(string $roleId): bool
@@ -27,7 +27,17 @@ class MatterParties
     }
 
     /**
-     * Resolve contatos/qualificações "creatable" e grava as partes do processo. Chame dentro de `Db::tx`.
+     * Partes gravadas, no formato da validação da ficha (`Schemas::matter`).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function stored(string $matterId): array
+    {
+        return MatterParty::query()->where('matterId', $matterId)->get(['contactId', 'roleId', 'isClient', 'isMainClient'])->toArray();
+    }
+
+    /**
+     * Resolve contatos/qualificações "creatable" e grava as partes do processo. Chame dentro de uma transação.
      * O polo vem do cadastro; sem ele (clientes antigos da API, edição pelo detalhe), segue a qualificação e, se ela não
      * tiver polo conhecido, mantém `$keepPole` (o polo anterior da parte editada).
      */
@@ -84,7 +94,7 @@ class MatterParties
         if (Js::truthy($p['roleId'] ?? null) && ! $this->roleExists($p['roleId'])) {
             throw Errors::field('roleId', 'Qualificação inválida');
         }
-        Db::tx(function () use ($id, $p) {
+        $this->history->record($id, function () use ($id, $p) {
             if ($p['isClient'] && $p['isMainClient']) {
                 MatterParty::query()->where('matterId', $id)->update(['isMainClient' => false]);
             }
@@ -110,7 +120,7 @@ class MatterParties
         if (Js::truthy($p['roleId'] ?? null) && ! $this->roleExists($p['roleId'])) {
             throw Errors::field('roleId', 'Qualificação inválida');
         }
-        Db::tx(function () use ($id, $partyId, $p, $existing) {
+        $this->history->record($id, function () use ($id, $partyId, $p, $existing) {
             MatterParty::query()->where('id', $partyId)->delete();
             if ($p['isClient'] && $p['isMainClient']) {
                 MatterParty::query()->where('matterId', $id)->update(['isMainClient' => false]);
@@ -133,7 +143,7 @@ class MatterParties
         if ($existing->isClient && MatterParty::query()->where('matterId', $id)->where('isClient', true)->count() <= 1) {
             throw Errors::rule('MATTER_NEEDS_CLIENT', 'O processo precisa ter ao menos um cliente.');
         }
-        Db::tx(function () use ($id, $partyId) {
+        $this->history->record($id, function () use ($id, $partyId) {
             MatterParty::query()->where('id', $partyId)->delete();
             $this->ensureClient($id);
             MatterRows::updateMatter($id, ['version' => MatterRows::bumpVersion()]);

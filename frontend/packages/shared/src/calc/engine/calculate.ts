@@ -151,14 +151,16 @@ export function calculate(input: CalculationInput, p: IndexProvider): Calculatio
     const pctH = D(input.attorneyFee.value);
     if (pctH.gt(0)) {
       const base = input.attorneyFee.onPenalty ? S1 : sum(rows.map((r) => r._A.add(r._J)));
-      H = roundInternal(base.mul(pctH).div(100));
+      H = base.gt(0) ? roundInternal(base.mul(pctH).div(100)) : ZERO; // nada devido, nada de honorários
     }
   } else {
     H = D(input.attorneyFee.value);
   }
   const S2 = S1.add(H);
-  const M523 = input.article523 !== 'NONE' ? roundInternal(S2.mul('0.10')) : ZERO; // R-050
-  const H523 = input.article523 === 'FINE_AND_FEES' ? roundInternal(S2.mul('0.10')) : ZERO;
+  // R-050; só sobre saldo a receber: pagamento maior que a dívida não gera multa nem honorários contra o credor.
+  const on523 = S2.gt(0) ? roundInternal(S2.mul('0.10')) : ZERO;
+  const M523 = input.article523 !== 'NONE' ? on523 : ZERO;
+  const H523 = input.article523 === 'FINE_AND_FEES' ? on523 : ZERO;
   const S3 = S2.add(M523).add(H523);
   const C = sum(costs.map((c) => c._A));
   const L = input.freeField ? D(input.freeField.value) : ZERO; // R-061

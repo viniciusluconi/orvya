@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property \Illuminate\Support\Carbon $occurredAt
  * @property string $contentHtml
  * @property bool $shareWithClient
+ * @property \Illuminate\Support\Carbon|null $sharedAt
  * @property string|null $responsibleId
  * @property string|null $createdById
  * @property \Illuminate\Support\Carbon $createdAt
@@ -39,6 +40,7 @@ class Movement extends Model
         'provenance' => JsonValue::class,
         'occurredAt' => 'datetime',
         'shareWithClient' => 'boolean',
+        'sharedAt' => 'datetime',
         'createdAt' => 'datetime',
     ];
 

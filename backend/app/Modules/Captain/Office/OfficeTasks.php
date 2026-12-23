@@ -100,8 +100,9 @@ class OfficeTasks
     public function __construct(private OfficeAccountService $account, private MattersService $matters, private LegalBaseService $legal) {}
 
     /** @return array{text: string} */
-    public function rewrite(string $operation, string $text): array
+    public function rewrite(string $operation, string $text, ?string $matterId = null): array
     {
+        OfficeContext::guard($matterId);
         if (! in_array($operation, self::OPERATIONS, true)) {
             throw Errors::field('operation', 'Operação inválida.');
         }
@@ -160,7 +161,9 @@ class OfficeTasks
             throw Errors::forbidden();
         }
         $p = Publication::query()->where('id', $id)->where('status', '!=', 'EXCLUDED')->first() ?? throw Errors::notFound('Publicação não encontrada.');
-        OfficeContext::guard($p->matterId);
+        if (OfficeSecrecy::covers($p)) {
+            throw Errors::rule('CAPTAIN_SECRECY', OfficeContext::SECRECY);
+        }
 
         return $p;
     }
@@ -213,7 +216,7 @@ class OfficeTasks
             return [];
         }
         $rows = CaptainPublicationTriage::query()->whereIn('publicationId', array_slice(array_values(array_unique($ids)), 0, 200))->where('status', 'OK')
-            ->whereNotIn('publicationId', static fn ($q) => $q->select('p.id')->from('Publication as p')->join('Matter as m', 'm.id', '=', 'p.matterId')->where('m.judicialSecrecy', true))
+            ->whereIn('publicationId', Publication::query()->select('id')->where(OfficeSecrecy::openPublications()))
             ->get(['publicationId', 'urgency', 'result', 'automatic']);
         $out = [];
         foreach ($rows as $t) {
@@ -254,8 +257,7 @@ class OfficeTasks
         if (! FeatureAccess::enabled('publications', Ctx::tenantId())) {
             return 'SEM_PUBLICACOES';
         }
-        $matter = $p->matterId ? Matter::query()->whereNull('deletedAt')->find($p->matterId) : null;
-        if ($matter?->judicialSecrecy) {
+        if (OfficeSecrecy::covers($p)) {
             $this->store($p, 'SKIPPED', ['notes' => [OfficeContext::SECRECY]], true);
 
             return 'SKIPPED';
@@ -265,6 +267,7 @@ class OfficeTasks
 
             return 'SKIPPED';
         }
+        $matter = $p->matterId ? Matter::query()->whereNull('deletedAt')->find($p->matterId) : null;
         try {
             $out = $this->analyze($p, $matter, true);
         } catch (AppError $e) {
@@ -412,7 +415,7 @@ class OfficeTasks
         $out = [];
         $br = static fn (Carbon $d) => $d->format('d/m/Y');
         if ($deadline !== null) {
-            $fromPublication = $p->source !== 'DJEN';
+            $fromPublication = OfficeContext::publicationMark($p) === 'publicacao';
             $suspension = (bool) (Tenant::admin()->where('id', Ctx::tenantId())->value('deadlineRecessSuspension') ?? true);
             $base = Dates::parseISODate(Dates::toISODate($p->publishedAt->copy()->utc()->subHours(3)));
             $year = (int) $base->format('Y');

@@ -127,7 +127,7 @@ class OfficeChat
         'publicacoes' => [
             'label' => 'Triagem de publicações', 'group' => 'Processos e agenda', 'description' => 'O que cada publicação nova pede, a urgência e o prazo calculado.',
             'mention' => 'publication', 'placeholder' => 'Cite uma publicação com @ ou peça a triagem do dia', 'needs' => 'publications',
-            'prompt' => 'Com uma publicação citada ou aberta na tela, faça a triagem dela. Sem nenhuma, liste as não tratadas dos últimos 3 dias (listar_publicacoes). Para cada uma: processo, o que pede em uma linha e a urgência. Quando houver prazo, calcule o vencimento com calcular_prazo (a data da publicação, marco "publicacao") e proponha o prazo com propor_atividade. Não proponha prazo sem base no texto.',
+            'prompt' => 'Com uma publicação citada ou aberta na tela, faça a triagem dela. Sem nenhuma, liste as não tratadas dos últimos 3 dias (listar_publicacoes). Para cada uma: processo, o que pede em uma linha e a urgência. Quando houver prazo, calcule o vencimento com calcular_prazo (a data e o marco que a publicação traz) e proponha o prazo com propor_atividade. Não proponha prazo sem base no texto.',
         ],
         'audiencia' => [
             'label' => 'Preparar audiência', 'group' => 'Processos e agenda', 'description' => 'Roteiro, perguntas, documentos e checklist do dia.',
@@ -167,7 +167,7 @@ class OfficeChat
         'prazo' => [
             'label' => 'Calcular prazo', 'group' => 'Cálculos e organização', 'description' => 'Vencimento em dias úteis com os feriados do escritório (CPC, arts. 219, 220 e 224).',
             'mention' => null, 'placeholder' => 'Ex.: 15 dias úteis a partir da publicação de 02/12', 'needs' => null,
-            'prompt' => 'Calcule com calcular_prazo (se faltar a data ou o número de dias, pergunte; padrão: dias úteis, marco "publicacao"). Mostre o vencimento com o dia da semana, o início da contagem e o fundamento, e ofereça criar o prazo com propor_atividade.',
+            'prompt' => 'Calcule com calcular_prazo (se faltar a data ou o número de dias, pergunte; padrão: dias úteis, marco "publicacao"; se a data for de uma publicação do Orvya, o marco que ela traz). Mostre o vencimento com o dia da semana, o início da contagem e o fundamento, e ofereça criar o prazo com propor_atividade.',
         ],
         'tarefas' => [
             'label' => 'Transformar em tarefas', 'group' => 'Cálculos e organização', 'description' => 'Providências com data viram prazos, tarefas e compromissos para conferir.',
@@ -383,11 +383,6 @@ class OfficeChat
         return 'f_unaccent(lower("'.$column.'")) LIKE f_unaccent(lower(?))';
     }
 
-    private static function secretMatterIds(): Closure
-    {
-        return static fn ($q) => $q->select('id')->from('Matter')->where('judicialSecrecy', true);
-    }
-
     /**
      * Itens para o @: com `q`, a busca (sem acento); sem, os recentes (processos movimentados, próximas atividades, publicações
      * não tratadas). Respeita as permissões de quem digita e deixa de fora os processos em segredo de justiça.
@@ -413,7 +408,7 @@ class OfficeChat
                     ->limit($limit)->get(['id', 'name', 'nickname', 'isClient', 'kind'])
                     ->map(static fn (Contact $c) => ['type' => 'contact', 'id' => $c->id, 'label' => $c->name, 'sublabel' => implode(' · ', array_filter([$c->isClient ? 'Cliente' : 'Contato', $c->kind === 'COMPANY' ? 'Pessoa jurídica' : null, $c->nickname]))])->all(),
                 'activity' => Activity::query()->whereNull('deletedAt')->whereIn('type', array_keys(OfficeCopilot::ACTIVITY_TYPES))->where(ActivityUtils::visibleActivityWhere($member))
-                    ->where(static fn ($w) => $w->whereNull('matterId')->orWhereNotIn('matterId', self::secretMatterIds()))
+                    ->where(OfficeSecrecy::openItems())
                     ->when($term !== '', static fn ($w) => $w->whereRaw(self::unaccent('title'), [self::like($term)])->orderByRaw('coalesce("dueDate", "startAt") desc nulls last'),
                         static fn ($w) => $w->where('status', 'OPEN')->where(static fn ($x) => $x->where('dueDate', '>=', Carbon::now(OfficeContext::TZ)->toDateString())->orWhere('startAt', '>=', Carbon::now()->startOfDay()))->orderByRaw('coalesce("dueDate", "startAt") asc'))
                     ->with('matter:id,title')->limit($limit)->get(['id', 'type', 'title', 'dueDate', 'startAt', 'endAt', 'allDay', 'matterId', 'status'])
@@ -421,7 +416,7 @@ class OfficeChat
                         ucfirst(OfficeCopilot::ACTIVITY_TYPES[$a->type] ?? ''), OfficeContext::activityWhen($a), $a->matter?->title, ['DONE' => 'concluída', 'CANCELED' => 'cancelada'][$a->status] ?? null,
                     ], Js::truthy(...)))])->all(),
                 'document' => Document::query()->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere($member))
-                    ->where(static fn ($w) => $w->whereNull('matterId')->orWhereNotIn('matterId', self::secretMatterIds()))
+                    ->where(OfficeSecrecy::openItems())
                     ->when($term !== '', static fn ($w) => $w->whereRaw(self::unaccent('description'), [self::like($term)]))
                     ->with('matter:id,title')->orderByDesc('updatedAt')->limit($limit)->get(['id', 'description', 'kind', 'fileName', 'matterId', 'updatedAt'])
                     ->map(static fn (Document $d) => ['type' => 'document', 'id' => $d->id, 'label' => $d->description, 'sublabel' => implode(' · ', array_filter([$d->fileName ?? ($d->kind === 'LINK' ? 'Link' : 'Documento do Orvya'), $d->matter?->title]))])->all(),
@@ -458,7 +453,7 @@ class OfficeChat
     /** @return list<array<string, mixed>> */
     private function mentionPublications(string $term, int $limit): array
     {
-        $q = Publication::query()->where('status', '!=', 'EXCLUDED')->where(static fn ($w) => $w->whereNull('matterId')->orWhereNotIn('matterId', self::secretMatterIds()));
+        $q = Publication::query()->where('status', '!=', 'EXCLUDED')->where(OfficeSecrecy::openPublications());
         if ($term !== '') {
             $digits = Validators::onlyDigits($term);
             $q->where('publishedAt', '>=', Carbon::now()->subDays(120))->where(static function ($w) use ($term, $digits) {

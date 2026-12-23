@@ -7,7 +7,6 @@ use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
-use App\Core\Services\FieldHistory;
 use App\Core\Shared\CourtNames;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Js;
@@ -124,7 +123,9 @@ class MatterWrites
             if (! Permissions::canEditRecord(Ctx::member(), $found)) {
                 throw Errors::forbidden();
             }
-            if ($found->matterId || $found->restrictedMatterId) {
+            // Solto de processo público (em segredo de justiça), o atendimento não tem visibilidade a proteger: pode mudar.
+            $restricted = $found->restrictedMatterId && Matter::query()->where('id', $found->restrictedMatterId)->where('visibility', '!=', 'PUBLIC')->exists();
+            if ($found->matterId || $restricted) {
                 throw Errors::field('fromConsultationId', 'Atendimento já vinculado a um processo');
             }
             $consultation = $found->id;
@@ -133,7 +134,8 @@ class MatterWrites
             $m = Matter::query()->create(['tenantId' => $tenantId, 'type' => $b['type'], 'createdById' => Ctx::userId(), 'fromConsultationId' => $consultation] + $this->columns($b));
             $this->parties->writeParties($m->id, $b['parties']);
             if ($consultation) {
-                $linked = Consultation::query()->where('id', $consultation)->whereNull('matterId')->whereNull('restrictedMatterId')->update(['matterId' => $m->id]);
+                $linked = Consultation::query()->where('id', $consultation)->whereNull('matterId')
+                    ->where(static fn ($q) => $q->whereNull('restrictedMatterId')->orWhereHas('restrictedMatter', static fn ($r) => $r->where('visibility', 'PUBLIC')))->update(['matterId' => $m->id]);
                 if ($linked !== 1) {
                     throw Errors::field('fromConsultationId', 'Atendimento já vinculado a um processo');
                 }
@@ -161,6 +163,7 @@ class MatterWrites
             throw Errors::field($current->cnjNumber !== $b['cnjNumber'] ? 'cnjNumber' : 'courtId', 'Desvincule o processo do tribunal antes de alterar o número CNJ ou o tribunal.');
         }
         $this->validateRefs($b);
+        $before = MatterHistory::snapshot($id);
         Db::tx(function () use ($id, $b, $current) {
             $updated = Matter::query()->where('id', $id)->where('version', $current->version)->whereNull('deletedAt')
                 ->update($this->columns($b) + ['type' => $b['type'], 'version' => MatterRows::bumpVersion()]);
@@ -172,7 +175,7 @@ class MatterWrites
         });
         $saved = $this->details->get($id);
         // Antes e depois de cada campo alterado, para o histórico da ficha.
-        [$old, $new] = FieldHistory::changes('Matter', FieldHistory::snapshot('Matter', $current), FieldHistory::snapshot('Matter', Matter::query()->findOrFail($id)));
+        [$old, $new] = MatterHistory::changes($before, MatterHistory::snapshot($id));
         $this->audit->log(['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $id, 'before' => $old + ['version' => $current->version], 'after' => $new]);
         if ($saved['cnjNumber'] !== $current->cnjNumber) {
             $this->linkPublications($saved['cnjNumber']);

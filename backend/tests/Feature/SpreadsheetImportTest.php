@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Core\Shared\Matters;
 use App\Core\Shared\Validators;
 use App\Core\Support\SheetReader;
 use App\Core\Support\SheetTemplate;
@@ -105,7 +106,7 @@ class SpreadsheetImportTest extends TestCase
         $this->assertSame(1, $res->json('monitored'), 'Só havia uma vaga de monitoramento');
         $this->assertSame([
             ['line' => 5, 'message' => 'Número CNJ inválido'],
-            ['line' => 6, 'message' => 'Processo já cadastrado (ficha '.Matter::admin()->where('cnjNumber', $dup)->where('tenantId', $tenantId)->value('recordNumber').')'],
+            ['line' => 6, 'message' => 'Processo já cadastrado (ficha '.Matters::formatMatterRecordNumber(Matter::admin()->where('cnjNumber', $dup)->where('tenantId', $tenantId)->value('recordNumber')).')'],
             ['line' => 7, 'message' => 'Número repetido na planilha (linha 3)'],
         ], $res->json('errors'));
         $this->assertCount(2, $res->json('warnings'));
@@ -120,6 +121,21 @@ class SpreadsheetImportTest extends TestCase
         $this->assertSame(0, MatterParty::admin()->where('matterId', Matter::admin()->where('tenantId', $tenantId)->where('cnjNumber', $c)->value('id'))->count());
         $this->assertSame(1, Matter::admin()->where('tenantId', $other['tenant']->id)->where('cnjNumber', $a)->count());
         $this->assertStringContainsString("123;Fulano;\n", $res->json('rejectedCsv'));
+    }
+
+    public function test_processo_restrito_ja_cadastrado_nao_e_revelado_a_quem_nao_o_ve(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $lawyer = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $cnj = self::cnj();
+        $matter = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Sigiloso', 'cnjNumber' => $cnj, 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id, 'visibility' => 'PRIVATE'])->refresh();
+        $csv = "numero_cnj;cliente;cpf_cnpj\n$cnj;;\n";
+        $message = $lawyer['client']->upload('/matters/import', 'file', $csv, 'processos.csv')->assertOk()->assertJsonPath('created', 0)->json('errors.0.message');
+        $this->assertSame('Não foi possível cadastrar este processo. Fale com a coordenação do escritório.', $message);
+        $this->assertSame(1, Matter::admin()->where('tenantId', $t['tenant']->id)->where('cnjNumber', $cnj)->count());
+        // Quem vê o processo recebe a ficha, com os quatro dígitos que aparecem na tela.
+        $t['client']->upload('/matters/import', 'file', $csv, 'processos.csv')->assertOk()
+            ->assertJsonPath('errors.0.message', 'Processo já cadastrado (ficha '.str_pad((string) $matter->recordNumber, 4, '0', STR_PAD_LEFT).')');
     }
 
     public function test_homonimo_com_outro_documento_nao_recebe_o_processo(): void

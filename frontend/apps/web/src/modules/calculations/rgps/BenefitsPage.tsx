@@ -42,6 +42,7 @@ import {
 } from '@orvya/shared/calc/rgps/labels';
 import { formatDuration } from '@orvya/shared/calc/rgps/time';
 import { ErrorCard } from '@/components/ErrorCard';
+import { plural } from '@/lib/format';
 import { brl, dateBR, num, todayIso, ymBR } from './api';
 import {
   ReadingButton,
@@ -51,6 +52,7 @@ import {
   RgpsNotices,
   RgpsOutputs,
   useRgpsEditor,
+  type ReadingOutcome,
   type RgpsEditor,
 } from './RgpsEditor';
 
@@ -150,6 +152,36 @@ const INPUT_KEYS = [
 
 const yes = (v: unknown) => v === true;
 
+/**
+ * Trocar a espécie ou o tipo de segurado desliga as opções que só aparecem na escolha anterior: elas iriam à Fábrica sem
+ * nada na tela que as mostrasse.
+ */
+function dropHidden(input: BenefitsInput): BenefitsInput {
+  const especie = input.opcoesContagem.especie ?? 0;
+  const { tipo } = input.dadosSegurado;
+  const shown: Record<string, boolean> = {
+    requisitoB41Pcd: especie === 41 && tipo === 'PCD',
+    aplicarArt3Lei11718: especie === 41 && tipo === 'RURICOLA',
+    numeroDependentes: [21, 25, 93].includes(especie),
+    coeficienteAuxilioAcidente: [36, 94].includes(especie),
+    isencaoCarenciaB31ouB32: [31, 32].includes(especie),
+    exigirIdadeMinimaB46Ec103: especie === 46,
+  };
+  return {
+    ...input,
+    opcoesContagem: {
+      ...input.opcoesContagem,
+      ...Object.fromEntries(
+        Object.keys(shown)
+          .filter((key) => !shown[key])
+          .map((key) => [key, null]),
+      ),
+    },
+    dataAcidente: especie === 93 ? input.dataAcidente : null,
+    calcularRmiPcdComRegraAnterior: tipo === 'PCD' ? input.calcularRmiPcdComRegraAnterior : undefined,
+  };
+}
+
 /** RGPS Benefícios: tempo de contribuição, análise de benefícios (regras da EC 103/2019) e RMI, pela Fábrica de Cálculos. */
 export default function BenefitsPage() {
   const editor = useRgpsEditor<BenefitsInput>('BENEFICIOS', defaults);
@@ -169,11 +201,14 @@ export default function BenefitsPage() {
   const setSegurado = (value: Partial<BenefitsInput['dadosSegurado']>) =>
     patch({ dadosSegurado: { ...segurado, ...value } });
 
-  const applyCnis = async (r: {
-    dadosSegurado?: { nome?: string; nascimento?: string };
-    periodosContribuicao?: Periodo[];
-    salariosAnoCivil?: Salario[];
-  }) => {
+  const applyCnis = async (
+    r: {
+      dadosSegurado?: { nome?: string; nascimento?: string };
+      periodosContribuicao?: Periodo[];
+      salariosAnoCivil?: Salario[];
+    } | null,
+  ): Promise<ReadingOutcome> => {
+    if (!r?.periodosContribuicao?.length && !r?.salariosAnoCivil?.length) return 'empty';
     if (
       input.periodosContribuicao.length &&
       !(await confirm({
@@ -182,7 +217,7 @@ export default function BenefitsPage() {
         confirmLabel: 'Substituir',
       }))
     )
-      return;
+      return 'cancelled';
     patch({
       periodosContribuicao: (r.periodosContribuicao ?? []).map((p) => ({ ...newPeriod(), ...p })),
       salariosAnoCivil: r.salariosAnoCivil ?? [],
@@ -190,14 +225,15 @@ export default function BenefitsPage() {
     });
     if (!editor.description && r.dadosSegurado?.nome)
       editor.setDescription(`RGPS Benefícios — ${r.dadosSegurado.nome}`);
+    return 'imported';
   };
-  const applyCalc = async (r: Record<string, unknown> | null) => {
-    if (!r || typeof r !== 'object') return;
+  const applyCalc = async (r: Record<string, unknown> | null): Promise<ReadingOutcome> => {
+    if (!r || typeof r !== 'object') return 'empty';
     const source = (r.dados && typeof r.dados === 'object' ? r.dados : r) as Record<string, unknown>;
     const picked = Object.fromEntries(
       INPUT_KEYS.filter((k) => source[k] !== undefined).map((k) => [k, source[k]]),
     );
-    if (!Object.keys(picked).length) return;
+    if (!Object.keys(picked).length) return 'empty';
     if (
       input.periodosContribuicao.length &&
       !(await confirm({
@@ -206,8 +242,9 @@ export default function BenefitsPage() {
         confirmLabel: 'Abrir',
       }))
     )
-      return;
+      return 'cancelled';
     editor.setInput({ ...defaults(), ...(picked as Partial<BenefitsInput>) } as BenefitsInput);
+    return 'imported';
   };
 
   return (
@@ -229,7 +266,7 @@ export default function BenefitsPage() {
                 type="calc-tempo"
                 label="Abrir arquivo .calc"
                 accept=".calc,.json"
-                onResult={(r) => void applyCalc(r)}
+                onResult={applyCalc}
                 disabled={!editor.integration.data?.active}
               />
             }
@@ -265,7 +302,14 @@ export default function BenefitsPage() {
                   <Select
                     id="rgps-tipo"
                     value={segurado.tipo}
-                    onChange={(e) => setSegurado({ tipo: e.target.value })}
+                    onChange={(e) =>
+                      editor.setInput((current) =>
+                        dropHidden({
+                          ...current,
+                          dadosSegurado: { ...current.dadosSegurado, tipo: e.target.value },
+                        }),
+                      )
+                    }
                     options={TIPO_SEGURADO_OPTIONS}
                   />
                 </Field>
@@ -314,7 +358,17 @@ export default function BenefitsPage() {
                     id="rgps-especie"
                     value={opts.especie == null ? '' : String(opts.especie)}
                     placeholder="Escolha"
-                    onChange={(e) => setOpt({ especie: e.target.value ? Number(e.target.value) : null })}
+                    onChange={(e) =>
+                      editor.setInput((current) =>
+                        dropHidden({
+                          ...current,
+                          opcoesContagem: {
+                            ...current.opcoesContagem,
+                            especie: e.target.value ? Number(e.target.value) : null,
+                          },
+                        }),
+                      )
+                    }
                     options={ESPECIE_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))}
                   />
                 </Field>
@@ -521,12 +575,12 @@ export default function BenefitsPage() {
                 type="cnis"
                 label="Importar CNIS"
                 accept=".pdf,.txt,application/pdf,text/plain"
-                onResult={(r) => void applyCnis(r)}
+                onResult={applyCnis}
                 disabled={!editor.integration.data?.active}
               />
             }
           />
-          {segurado.tipo === 'PCD' && <PcdCard editor={editor} />}
+          {(segurado.tipo === 'PCD' || input.periodosPcd.length > 0) && <PcdCard editor={editor} />}
 
           <Card
             title="Identificação no demonstrativo"
@@ -589,7 +643,13 @@ function ExclusionRow({
   const on = opts[flag] === true;
   return (
     <div className="space-y-2">
-      <Checkbox label={label} checked={on} onCheckedChange={(c) => setOpt({ [flag]: c === true })} />
+      <Checkbox
+        label={label}
+        checked={on}
+        onCheckedChange={(c) =>
+          setOpt(c === true ? { [flag]: true } : { [flag]: false, [start]: null, [effects]: null })
+        }
+      />
       {on && (
         <FormRow cols={2}>
           <Field label="A partir da competência (AAAA-MM)" htmlFor={`rgps-${start}`}>
@@ -630,7 +690,7 @@ function PeriodsCard({ editor, action }: { editor: RgpsEditor<BenefitsInput>; ac
       action={action}
       meta={
         periods.length
-          ? `${periods.length} ${periods.length === 1 ? 'período' : 'períodos'}${input.salariosAnoCivil?.length ? ` · ${input.salariosAnoCivil.length} salários consolidados por ano civil` : ''}`
+          ? `${plural(periods.length, 'período', 'períodos')}${input.salariosAnoCivil?.length ? ` · ${plural(input.salariosAnoCivil.length, 'salário consolidado', 'salários consolidados')} por ano civil` : ''}`
           : undefined
       }
     >
@@ -656,7 +716,10 @@ function PeriodsCard({ editor, action }: { editor: RgpsEditor<BenefitsInput>; ac
             <TableBody>
               {periods.map((p, i) => (
                 <TableRow key={i} className={p.excluido ? 'opacity-60' : undefined}>
-                  <TableCell className="tabular-nums">{i + 1}</TableCell>
+                  <TableCell className="tabular-nums">
+                    {i + 1}
+                    {p.excluido && <span className="sr-only"> (excluído da contagem)</span>}
+                  </TableCell>
                   <TableCell className="min-w-36">
                     <DateInput
                       aria-label={`Início do período ${i + 1}`}
@@ -712,7 +775,7 @@ function PeriodsCard({ editor, action }: { editor: RgpsEditor<BenefitsInput>; ac
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     <Button variant="link" size="inline" onClick={() => setSalaryIndex(i)}>
-                      {p.salarios?.length ? `${p.salarios.length} salários` : 'Incluir'}
+                      {p.salarios?.length ? plural(p.salarios.length, 'salário', 'salários') : 'Incluir'}
                     </Button>
                   </TableCell>
                   <TableCell>
@@ -775,7 +838,7 @@ function PeriodsCard({ editor, action }: { editor: RgpsEditor<BenefitsInput>; ac
   );
 }
 
-/** Lê "01/2020 2.500,00" ou "2020-01;2500.00", uma competência por linha. */
+/** Lê "01/2020 2.500,00" ou "2020-01;2500.00", uma competência por linha. Três casas depois do ponto são milhar. */
 export function parseSalaries(text: string): { salaries: Salario[]; errors: string[] } {
   const salaries: Salario[] = [];
   const errors: string[] = [];
@@ -794,7 +857,8 @@ export function parseSalaries(text: string): { salaries: Salario[]; errors: stri
       }
       const competencia = m[1] ? `${m[2]}-${m[1]}` : `${m[3]}-${m[4]}`;
       const raw = m[5];
-      const valor = raw.includes(',') ? Number(raw.replace(/\./g, '').replace(',', '.')) : Number(raw);
+      const thousands = raw.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(raw);
+      const valor = Number((thousands ? raw.replace(/\./g, '') : raw).replace(',', '.'));
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(competencia) || !Number.isFinite(valor)) {
         errors.push(`Linha ${i + 1}: competência ou valor inválido.`);
         return;
@@ -802,6 +866,22 @@ export function parseSalaries(text: string): { salaries: Salario[]; errors: stri
       salaries.push({ competencia, valor, origem: 'USUARIO' });
     });
   return { salaries, errors };
+}
+
+/**
+ * Junta o texto aplicado aos salários que o período já tinha: a linha não alterada volta como estava, e a de valor
+ * corrigido mantém os dados do recolhimento (data, indicadores, exclusão), que o texto não mostra.
+ */
+function keepSalaryData(typed: Salario[], original: Salario[]): Salario[] {
+  const left = [...original];
+  const take = (s: Salario, exact: boolean) => {
+    const i = left.findIndex(
+      (o) => o.competencia === s.competencia && (!exact || o.valor.toFixed(2) === s.valor.toFixed(2)),
+    );
+    return i < 0 ? undefined : left.splice(i, 1)[0];
+  };
+  const same = typed.map((s) => take(s, true));
+  return typed.map((s, i) => same[i] ?? { ...take(s, false), ...s });
 }
 
 function SalariesModal({
@@ -824,7 +904,7 @@ function SalariesModal({
       (period.salarios ?? [])
         .map(
           (s) =>
-            `${s.competencia.split('-').reverse().join('/')} ${s.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`,
+            `${s.competencia.split('-').reverse().join('/')} ${s.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
         )
         .join('\n'),
     );
@@ -851,7 +931,7 @@ function SalariesModal({
           return;
         }
         setLoadedFor(null);
-        onSave(r.salaries);
+        onSave(keepSalaryData(r.salaries, period?.salarios ?? []));
       }}
     >
       <Field
@@ -1065,12 +1145,12 @@ function TempoView({ tempo, card }: { tempo: TempoResult; card?: boolean }) {
           <Total
             label="Tempo simples"
             value={t.simples == null ? '—' : formatDuration(t.simples, 'full')}
-            hint={t.simples == null ? undefined : `${t.simples.toLocaleString('pt-BR')} dias`}
+            hint={t.simples == null ? undefined : plural(t.simples, 'dia', 'dias')}
           />
           <Total
             label="Tempo convertido"
             value={t.convertido == null ? '—' : formatDuration(t.convertido, 'full')}
-            hint={t.convertido == null ? undefined : `${t.convertido.toLocaleString('pt-BR')} dias`}
+            hint={t.convertido == null ? undefined : plural(t.convertido, 'dia', 'dias')}
           />
           <Total
             label="Carência"
@@ -1122,6 +1202,7 @@ function TempoView({ tempo, card }: { tempo: TempoResult; card?: boolean }) {
                   </TableCell>
                   <TableCell>
                     {p.descricao}
+                    {p.excluido && <span className="sr-only"> (excluído da contagem)</span>}
                     {p.notas?.length ? (
                       <span className="block text-xs text-muted-foreground">{p.notas.join(' ')}</span>
                     ) : null}
@@ -1210,6 +1291,9 @@ function BenefitList({
                       aria-hidden
                     />
                     <span>
+                      <span className="sr-only">
+                        {req?.resultado?.cumprido ? 'Cumprido. ' : 'Não cumprido. '}
+                      </span>
                       <span className="text-muted-foreground">{req?.rotulo ?? key}:</span>{' '}
                       {req?.resultado?.porExtenso ?? ''}
                       {req?.resultado?.nota ? ` (${req.resultado.nota})` : ''}
@@ -1220,10 +1304,14 @@ function BenefitList({
             )}
             {(ap?.coeficiente?.valor != null || ap?.fatorPrevidenciario?.valor != null) && (
               <p className="m-0 mt-2 text-xs text-muted-foreground">
-                {ap?.coeficiente?.valor != null &&
-                  `Coeficiente: ${num(ap.coeficiente.valor * (ap.coeficiente.valor <= 1 ? 100 : 1), 2)}%`}
-                {ap?.fatorPrevidenciario?.valor != null &&
-                  ` · Fator previdenciário: ${num(ap.fatorPrevidenciario.valor, 4)}${ap.fatorPrevidenciario.aplicar ? '' : ' (não aplicado)'}`}
+                {[
+                  ap?.coeficiente?.valor != null &&
+                    `Coeficiente: ${num(ap.coeficiente.valor * (ap.coeficiente.valor <= 1 ? 100 : 1), 2)}%`,
+                  ap?.fatorPrevidenciario?.valor != null &&
+                    `Fator previdenciário: ${num(ap.fatorPrevidenciario.valor, 4)}${ap.fatorPrevidenciario.aplicar ? '' : ' (não aplicado)'}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
             )}
             {b.alerta && <p className="m-0 mt-2 text-xs text-warning-soft-foreground">{b.alerta}</p>}

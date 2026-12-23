@@ -160,7 +160,7 @@ export default function ConsultationDetailPage() {
     if (
       !(await confirm({
         title: 'Excluir atendimento?',
-        message: `O atendimento "${c.subject}" e seus registros serão excluídos.`,
+        message: `O atendimento "${c.subject}" e os registros dele vão para a lixeira, onde ficam por 30 dias.`,
         confirmLabel: 'Excluir',
         danger: true,
       }))

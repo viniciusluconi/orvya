@@ -44,7 +44,7 @@ class MatterList
                 $q->whereNull('responsibleId');
             }
             if ($f['clientIds'] !== []) {
-                $q->whereHas('parties', static fn ($p) => $p->where('isClient', true)->whereIn('contactId', $f['clientIds']));
+                $q->where(self::ofClients($f['clientIds']));
             }
             if (Js::truthy($f['teamId'] ?? null)) {
                 $q->where('teamId', $f['teamId']);
@@ -75,6 +75,19 @@ class MatterList
                 self::applyTerm($q, $term);
             }
         };
+    }
+
+    /**
+     * Processos dos clientes: o contato é parte marcada como cliente ou, sem nenhuma parte marcada (processo importado
+     * ou vindo da busca pela OAB), é parte nele. Com outro cliente marcado, não entra.
+     *
+     * @param  list<string>  $contactIds
+     */
+    public static function ofClients(array $contactIds): Closure
+    {
+        return static fn ($q) => $q->whereHas('parties', static fn ($p) => $p->where('isClient', true)->whereIn('contactId', $contactIds))
+            ->orWhere(static fn ($o) => $o->whereHas('parties', static fn ($p) => $p->whereIn('contactId', $contactIds))
+                ->whereDoesntHave('parties', static fn ($p) => $p->where('isClient', true)));
     }
 
     private static function applyLastMovement($q, array $lm): void
@@ -136,20 +149,20 @@ class MatterList
         $recordNumber = Matters::parseMatterRecordNumber($term);
         $like = '%'.Db::likeEscape($term).'%';
         $q->where(static function ($or) use ($like, $digits, $recordNumber) {
-            $or->where('title', 'ilike', $like);
+            $or->whereRaw(Db::textLike('title'), [$like]);
             if ($recordNumber !== null) {
                 $or->orWhere('recordNumber', $recordNumber);
             }
             if (strlen($digits) >= 4) {
                 $or->orWhere('cnjNumber', 'like', "%$digits%");
             }
-            $or->orWhere('actionType', 'ilike', $like)
-                ->orWhere('courtDivision', 'ilike', $like)
-                ->orWhere('courtBranch', 'ilike', $like)
-                ->orWhere('courtForum', 'ilike', $like)
-                ->orWhere('subject', 'ilike', $like)
-                ->orWhereHas('folder', static fn ($f) => $f->where('name', 'ilike', $like)->orWhere('number', 'ilike', $like))
-                ->orWhereHas('parties', static fn ($p) => $p->whereHas('contact', static fn ($c) => $c->where('name', 'ilike', $like)));
+            $or->orWhereRaw(Db::textLike('actionType'), [$like])
+                ->orWhereRaw(Db::textLike('courtDivision'), [$like])
+                ->orWhereRaw(Db::textLike('courtBranch'), [$like])
+                ->orWhereRaw(Db::textLike('courtForum'), [$like])
+                ->orWhereRaw(Db::textLike('subject'), [$like])
+                ->orWhereHas('folder', static fn ($f) => $f->whereRaw(Db::textLike('name'), [$like])->orWhereRaw(Db::textLike('number'), [$like]))
+                ->orWhereHas('parties', static fn ($p) => $p->whereHas('contact', static fn ($c) => $c->whereRaw(Db::textLike('name'), [$like])));
         });
     }
 

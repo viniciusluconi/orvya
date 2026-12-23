@@ -12,6 +12,12 @@ use App\Modules\Charges\ChargeGatewayUtils;
  */
 class TenantChargeViews
 {
+    /** A cancelada pelo escritório vem marcada como removida; a que só passou do prazo de pagamento, não. */
+    private static function statusLabel(array $p, ?string $status): ?string
+    {
+        return $status === 'CANCELED' ? (Js::truthy($p['deleted'] ?? null) ? 'Cancelada' : 'Expirada') : (Schemas::CHARGE_STATUS_LABEL[$status] ?? $status);
+    }
+
     /** @return array<string, mixed> */
     public function view(array $p, array $cus, array $inv): array
     {
@@ -37,7 +43,7 @@ class TenantChargeViews
             'billingType' => $billingType,
             'billingTypeLabel' => Schemas::CHARGE_BILLING_TYPE_LABEL[$billingType] ?? $billingType,
             'status' => $status,
-            'statusLabel' => Schemas::CHARGE_STATUS_LABEL[$status] ?? $status,
+            'statusLabel' => self::statusLabel($p, $status),
             'group' => TenantChargeFormat::GROUP_OF[$status] ?? null,
             'dueDate' => $p['dueDate'] ?? null,
             'paymentDate' => $p['clientPaymentDate'] ?? $p['paymentDate'] ?? null,
@@ -51,6 +57,7 @@ class TenantChargeViews
             'interestPct' => Js::truthy($interest) ? TenantChargeFormat::num($interest['value'] ?? 0) : null,
             'discount' => Js::truthy($discount) ? ['value' => TenantChargeFormat::num($discount['value'] ?? 0), 'type' => $discount['type'] ?? 'PERCENTAGE', 'dueDateLimitDays' => $discount['dueDateLimitDays'] ?? 0] : null,
             'origin' => $origin['kind'] ?? null,
+            'originId' => $origin['id'] ?? null,
             'source' => TenantChargeFormat::sourceOf($p),
             'editable' => TenantChargeFormat::isEditable($status) && ! $origin,
             'removable' => TenantChargeFormat::isEditable($status),

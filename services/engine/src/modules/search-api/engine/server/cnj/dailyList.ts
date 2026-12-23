@@ -24,11 +24,13 @@ import { applyChangeSignals, invalidateListHealth } from '../matters/changeSigna
  *   arquivo nem montar o JSON inteiro em memória;
  * - casamento contra os números dos processos monitorados (só eles: decisão de 14/10/2026), gravado
  *   em `ProcessChangeSignal` (30 dias) e aplicado em `changeSignals.ts`, no mesmo commit do DONE;
- * - depois do dia anterior, recupera uma execução falha dos últimos 7 dias por rodada, sem baixar
- *   de novo arquivos concluídos e sem aumentar a frequência horária da rotina.
+ * - com o dia anterior em dia (ou ainda não publicado), recupera por rodada um dos 6 dias antes dele que
+ *   falhou, parou no meio ou nem foi tentado, sem baixar de novo arquivos concluídos e sem aumentar a
+ *   frequência horária da rotina.
  * Os nomes dos campos são lidos com tolerância (número com máscara; operação, tribunal, instância,
  * órgão, classe, assunto, fase e situação em formatos observados na amostra de 14/10/2026); um
- * arquivo sem nenhum registro reconhecível falha, em vez de passar por vazio.
+ * registro ilegível fica de fora com aviso no card, e o arquivo sem nenhum registro reconhecível, ou com
+ * mais ilegíveis que legíveis, falha, em vez de passar por vazio.
  */
 
 export const DAILY_LIST_ENDPOINT =
@@ -242,6 +244,33 @@ function awaitingPublication(day: string, now: Date): boolean {
   return formatInTimeZone(now, APP_TIMEZONE, 'yyyy-MM-dd HH:mm') < `${addDaysToKey(day, 1)} ${PUBLISH_DEADLINE}`;
 }
 
+/**
+ * Dia a recuperar entre os 6 anteriores a `day`: falho, parado no meio ou sem execução nenhuma (serviço fora do ar,
+ * integração desligada), desde que o arquivo dele ainda esteja publicado. Primeiro os que nem terminaram, depois os que
+ * falharam há mais tempo: um arquivo que sempre falha não prende os outros. Dia anterior à primeira lista lida aqui não
+ * é falta.
+ */
+async function missedDay(day: string, now: Date, files: string[]): Promise<string | null> {
+  const first = await db.dailyListRun.findFirst({ orderBy: { day: 'asc' } });
+  if (!first) return null;
+  const from = addDaysToKey(day, -6);
+  const rows = await db.dailyListRun.findMany({ where: { day: { gte: keyToDbDate(from), lt: keyToDbDate(day) } } });
+  const runs = new Map(rows.map((run) => [run.day.toISOString().slice(0, 10), run]));
+  const missed: string[] = [];
+  for (let key = from; key < day; key = addDaysToKey(key, 1)) {
+    const run = runs.get(key);
+    if (run?.status === 'DONE' || (run && runningNow(run, now)) || keyToDbDate(key) < first.day) continue;
+    if (fileForDay(files, key)) missed.push(key);
+  }
+  const triedAt = (key: string) => runs.get(key)?.finishedAt?.getTime() ?? 0;
+  return missed.sort((a, b) => triedAt(a) - triedAt(b))[0] ?? null;
+}
+
+/** Execução em andamento; depois de 2 horas, é uma que parou no meio. */
+function runningNow(run: { status: string; startedAt: Date }, now: Date): boolean {
+  return run.status === 'RUNNING' && now.getTime() - run.startedAt.getTime() < 2 * 3_600_000;
+}
+
 /** Card do painel (API Buscas › Lista diária do CNJ): interruptor e hosts extras do bucket. */
 export async function dailyListConfig(): Promise<{ enabled: boolean; extraHosts: string[] }> {
   const state = await getIntegration('CNJ_DAILY_LIST');
@@ -275,20 +304,9 @@ export async function runDailyList(
   )
     return null;
   let day = options.day ?? addDaysToKey(formatInTimeZone(now, APP_TIMEZONE, 'yyyy-MM-dd'), -1);
-  let previous = await db.dailyListRun.findUnique({ where: { day: keyToDbDate(day) } });
-  if (!options.day && previous?.status === 'DONE') {
-    const failed = await db.dailyListRun.findFirst({
-      where: { status: 'FAILED', day: { gte: keyToDbDate(addDaysToKey(day, -6)), lt: keyToDbDate(day) } },
-      orderBy: [{ finishedAt: { sort: 'asc', nulls: 'first' } }, { day: 'asc' }],
-    });
-    if (!failed) return null;
-    day = failed.day.toISOString().slice(0, 10);
-    previous = failed;
-  }
-  const date = keyToDbDate(day);
-  if (previous?.status === 'DONE') return null;
-  if (previous?.status === 'RUNNING' && now.getTime() - previous.startedAt.getTime() < 2 * 3_600_000)
-    return null;
+  const previous = await db.dailyListRun.findUnique({ where: { day: keyToDbDate(day) } });
+  if (options.day && previous?.status === 'DONE') return null;
+  if (previous && runningNow(previous, now)) return null;
   const interest = new Set(
     (
       await db.$queryRaw<
@@ -303,12 +321,20 @@ export async function runDailyList(
   // da fonte (a próxima rodada, de hora em hora, tenta de novo). Erro na listagem segue o caminho de sempre: a
   // reserva abaixo lista de novo e registra a falha.
   let listed: URL | null | undefined;
+  let files: string[] | undefined;
   try {
-    listed = fileForDay(await transport.listFiles(), day);
+    files = await transport.listFiles();
+    listed = fileForDay(files, day);
   } catch {
     listed = undefined;
   }
-  if (listed === null && !options.force && awaitingPublication(day, now)) return null;
+  if (previous?.status === 'DONE' || (listed === null && !options.force && awaitingPublication(day, now))) {
+    const missed = files && !options.day ? await missedDay(day, now, files) : null;
+    if (!files || !missed) return null;
+    day = missed;
+    listed = fileForDay(files, day);
+  }
+  const date = keyToDbDate(day);
   // No SQL cru, o Date vira timestamptz e pode recuar o dia no fuso do PostgreSQL.
   // A chave textual com cast explícito preserva o mesmo dia das consultas Prisma @db.Date.
   const claimed = await db.$queryRaw<{ day: Date }[]>`
@@ -322,6 +348,7 @@ export async function runDailyList(
   const started = Date.now();
   let bytes = 0;
   let records = 0;
+  let unreadable = 0;
   let maxRss = process.memoryUsage().rss;
   const matched = new Map<string, DailyListRecord>();
   try {
@@ -334,8 +361,7 @@ export async function runDailyList(
     })) {
       const entry = dailyListEntry(line);
       if (!entry) {
-        if (line.trim() && !['[', ']'].includes(line.trim()))
-          throw new Error('A lista diária contém um registro ilegível; coleta incompleta.');
+        if (line.trim() && !['[', ']'].includes(line.trim())) unreadable += 1;
         continue;
       }
       records += 1;
@@ -352,6 +378,8 @@ export async function runDailyList(
       );
     }
     if (records === 0) throw new Error('Nenhum registro reconhecível no arquivo (formato mudou?).');
+    // Um registro ilegível não custa os demais: antes, o dia inteiro falhava e o mesmo arquivo era baixado a cada hora.
+    if (unreadable > records) throw new Error('A maior parte da lista está ilegível (formato mudou?).');
     maxRss = Math.max(maxRss, process.memoryUsage().rss);
     // Publica os sinais e a conclusão juntos. Lotes pequenos evitam uma ida ao banco por processo
     // e limitam o JSON temporário; uma falha não expõe metade do arquivo como uma leitura completa.
@@ -403,9 +431,12 @@ export async function runDailyList(
       where: { day: { lt: keyToDbDate(addDaysToKey(day, -RETENTION_DAYS)) } },
     });
     await db.dailyListRun.deleteMany({ where: { day: { lt: keyToDbDate(addDaysToKey(day, -90)) } } });
-    await reportService('CNJ_DAILY_LIST', true, null, { force: true });
+    const ignored = unreadable
+      ? `${unreadable} ${unreadable === 1 ? 'registro ilegível foi ignorado' : 'registros ilegíveis foram ignorados'} na lista de ${day.split('-').reverse().join('/')}.`
+      : null;
+    await reportService('CNJ_DAILY_LIST', true, ignored, { force: true });
     console.log(
-      `[lista diária] ${day}: ${records} registros, ${matched.size} de processos monitorados, ${Math.round((Date.now() - started) / 1000)} s.`,
+      `[lista diária] ${day}: ${records} registros, ${unreadable} ilegíveis, ${matched.size} de processos monitorados, ${Math.round((Date.now() - started) / 1000)} s.`,
     );
     return { day, records, matched: matched.size };
   } catch (error) {

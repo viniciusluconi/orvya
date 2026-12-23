@@ -90,8 +90,8 @@ final class Messages
         'clearTitle' => 'Limpar todos os campos do formulário?',
         'clearConfirm' => 'Limpar',
         'futureNote' => '(*) Parcela com vencimento posterior à data de atualização: sem correção e sem juros.',
-        'currencyHelp' => 'Informe o valor na moeda vigente na data da parcela, sem converter nem cortar zeros; a conversão para real é automática.',
-        'indexHelp' => 'Sem índice convencionado ou fixado na decisão, o art. 389 do Código Civil prevê o IPCA-15 (IBGE). A Taxa Legal (CC, art. 406) desconta da SELIC a variação do IPCA-15 (Res. CMN 5.171/2024).',
+        'currencyHelp' => 'Informe o valor na moeda vigente na data da parcela, sem converter nem cortar zeros; a conversão para a moeda da data de atualização é automática.',
+        'indexHelp' => 'Sem índice convencionado ou fixado na decisão, o art. 389, parágrafo único, do Código Civil prevê o IPCA (IBGE). A Taxa Legal (CC, art. 406) desconta da SELIC a variação do IPCA-15 (Res. CMN 5.171/2024).',
     ];
 
     /** Rótulos fixos de formulário, grade, planilha e impressão (`indexOption`, `rowCounter` e `printFooter` são métodos). */
@@ -181,6 +181,13 @@ final class Messages
         return in_array($code, ['TAXA_LEGAL', 'SELIC_DIARIA', 'SELIC_META'], true) ? self::RATE_LABELS[$code] : self::INDEX_LABELS[$code];
     }
 
+    /** Nota da parcela anterior ao Real; `$symbol` é a moeda dos valores corrigidos. */
+    public static function oldCurrencyNote(string $symbol): string
+    {
+        return 'Valores originais anteriores a 01/07/1994 estão na moeda da época e não são somados; os corrigidos '
+            .($symbol === 'R$' ? 'já estão convertidos para real.' : "estão em $symbol, sem conversão para real.");
+    }
+
     /** Séries exibidas por dia (as demais, por mês). */
     public static function isDailySeries(string $code): bool
     {
@@ -205,7 +212,7 @@ final class Messages
 
                 return 'Juros de mora: Taxa Legal desde '.Format::formatDate($tl0).'; '.$twelve.'; 6% a.a. antes';
             case 'SAVINGS':
-                return 'Juros de mora: juros da poupança (sem TR)';
+                return 'Juros de mora: juros da poupança (sem TR), uma taxa mensal a cada virada de mês (início nos dias 29 a 31 conta do dia 1º do mês seguinte)';
             case 'SELIC_DAILY':
                 return 'Juros de mora: SELIC diária';
             default: // NONE
@@ -308,5 +315,53 @@ final class Messages
             'FUTURE_ITEMS' => 'Há parcelas com vencimento posterior à data de atualização (marcadas com *).',
             'SELIC_WITH_CORRECTION' => 'A SELIC já inclui atualização monetária; verifique se a correção pelo índice deve ser mantida.',
         };
+    }
+
+    /**
+     * Avisos para quem confere o resultado, com as parcelas do mesmo aviso juntas. FUTURE_ITEMS fica de fora: a planilha já o
+     * explica em `futureNote`.
+     *
+     * @param  list<array{code: string, seq?: int}>  $warnings
+     * @return list<string>
+     */
+    public static function warningNotes(array $warnings): array
+    {
+        $byCode = [];
+        foreach ($warnings as $w) {
+            if ($w['code'] !== 'FUTURE_ITEMS') {
+                $byCode[$w['code']][] = $w;
+            }
+        }
+        $notes = [];
+        foreach ($byCode as $code => $group) {
+            $items = 'Parcelas '.self::seqList(array_map(static fn (array $w): int => $w['seq'] ?? 0, $group));
+            $notes[] = count($group) === 1 ? self::warningMessage($group[0]) : match ($code) {
+                'ROW_WITHOUT_DATE_IGNORED' => "$items têm valor, mas não têm data, e foram ignoradas.",
+                default => "$items: os juros começam na data de atualização ou depois dela e ficaram zerados.",
+            };
+        }
+
+        return $notes;
+    }
+
+    /** Posições das parcelas, com três ou mais seguidas em intervalo: "1 a 4 e 8". @param list<int> $seqs */
+    private static function seqList(array $seqs): string
+    {
+        $parts = [];
+        for ($i = 0; $i < count($seqs); $i++) {
+            $end = $i;
+            while (($seqs[$end + 1] ?? null) === $seqs[$end] + 1) {
+                $end++;
+            }
+            if ($end - $i >= 2) {
+                $parts[] = "{$seqs[$i]} a {$seqs[$end]}";
+                $i = $end;
+            } else {
+                $parts[] = (string) $seqs[$i];
+            }
+        }
+        $last = array_pop($parts);
+
+        return $parts === [] ? $last : implode(', ', $parts).' e '.$last;
     }
 }

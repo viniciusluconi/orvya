@@ -86,18 +86,28 @@ final class ContactNotificationMail
     /**
      * @param  array{name: string, email?: string|null, phone?: string|null}  $office
      * @param  array{name: string}  $contact
-     * @param  list<array{title: string, startAt?: DateTimeInterface|string|null, dueDate?: DateTimeInterface|string|null, allDay?: bool, location?: string|null, modality?: string|null, meetingUrl?: string|null, matter?: array{title: string, cnj?: string|null}|null}>  $hearings
+     * @param  list<array{title: string, startAt?: DateTimeInterface|string|null, dueDate?: DateTimeInterface|string|null, allDay?: bool, location?: string|null, modality?: string|null, meetingUrl?: string|null, matter?: array{title: string, cnj?: string|null}|null, change?: 'RESCHEDULED'|'UPDATED'|null}>  $hearings
      * @return array{subject: string, html: string}
      */
     public static function hearings(array $office, array $contact, array $hearings): array
     {
         $n = count($hearings);
-        $html = self::greeting($contact).self::p($n === 1
-            ? 'O escritório '.$office['name'].' agendou uma audiência em um dos seus processos.'
-            : 'O escritório '.$office['name']." agendou $n audiências nos seus processos.");
+        $changed = count(array_filter($hearings, static fn ($h) => ($h['change'] ?? null) !== null));
+        $first = $hearings[0] ?? null;
+        $change = $n === 1 ? ($first['change'] ?? null) : null;
+        $html = self::greeting($contact).self::p('O escritório '.$office['name'].match (true) {
+            $change === 'RESCHEDULED' => ' remarcou uma audiência de um dos seus processos.',
+            $change === 'UPDATED' => ' atualizou o local ou o link de uma audiência de um dos seus processos.',
+            $n === 1 => ' agendou uma audiência em um dos seus processos.',
+            $changed > 0 => " agendou ou atualizou $n audiências nos seus processos.",
+            default => " agendou $n audiências nos seus processos.",
+        });
         foreach ($hearings as $h) {
             $html .= MailTemplates::mailHeading($h['title']);
             $rows = [['Data', MailTemplates::escapeHtml(self::hearingWhen($h))]];
+            if ($n > 1 && ($h['change'] ?? null) !== null) {
+                $rows[] = ['Mudança', $h['change'] === 'RESCHEDULED' ? 'Audiência remarcada' : 'Local ou link atualizado'];
+            }
             if (! empty($h['matter'])) {
                 // O número CNJ na linha de baixo, inteiro (não quebra no hífen ao lado do nome).
                 $cnj = $h['matter']['cnj'] ?? null;
@@ -115,10 +125,17 @@ final class ContactNotificationMail
             }
             $html .= MailTemplates::mailDetailsHtml($rows);
         }
-        $first = $hearings[0] ?? null;
-        $subject = $office['name'].': '.($n === 1 && $first ? 'audiência agendada para '.self::hearingDay($first) : "$n audiências agendadas");
+        $day = $first ? self::hearingDay($first) : '';
+        [$title, $what] = match (true) {
+            $change === 'RESCHEDULED' => ['Audiência remarcada', "audiência remarcada para $day"],
+            $change === 'UPDATED' => ['Audiência atualizada', "audiência de $day atualizada"],
+            $n === 1 => ['Audiência agendada', "audiência agendada para $day"],
+            $changed > 0 => ['Audiências agendadas ou atualizadas', "$n audiências agendadas ou atualizadas"],
+            default => ['Audiências agendadas', "$n audiências agendadas"],
+        };
+        $subject = $office['name'].': '.$what;
 
-        return ['subject' => $subject, 'html' => self::layout('HEARINGS', $office, $n === 1 ? 'Audiência agendada' : 'Audiências agendadas', $html, $subject)];
+        return ['subject' => $subject, 'html' => self::layout('HEARINGS', $office, $title, $html, $subject)];
     }
 
     /**

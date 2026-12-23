@@ -58,7 +58,8 @@ export default function InvoiceDetailPage() {
   });
   // O link de volta do design system, o mesmo das demais páginas de detalhe do painel.
   const back = <BackLink to={billingPath('invoices')} label="Cobranças" />;
-  if (q.isError)
+  // Só sem dados: uma releitura que falha não pode fechar a ação que a pessoa está preenchendo.
+  if (q.isError && !q.data)
     return (
       <>
         <PageHeader title="Fatura" back={back} />
@@ -174,7 +175,7 @@ export default function InvoiceDetailPage() {
                   Simular estorno
                 </Button>
               )}
-            {isOpen && (
+            {OPEN_STATUSES.includes(inv.status) && (
               <Button variant="destructive" size="sm" onClick={() => setAct('cancel')}>
                 Cancelar cobrança
               </Button>
@@ -197,6 +198,9 @@ export default function InvoiceDetailPage() {
               ['Tipo', INVOICE_KIND_LABEL[inv.kind] ?? inv.kind],
               ['Valor bruto', money(inv.value)],
               ['Valor líquido', inv.netValue ? money(inv.netValue) : '—'],
+              ...(inv.receivedValue
+                ? ([['Recebido em dinheiro', money(inv.receivedValue)]] as [string, string][])
+                : []),
               ['Estornado', Number(inv.refundedValue ?? 0) > 0 ? money(inv.refundedValue) : '—'],
               ['Vencimento', date(inv.dueDate)],
               ['Pago em', inv.paidAt ? date(inv.paidAt) : '—'],

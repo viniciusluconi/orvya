@@ -41,8 +41,7 @@ Não comece a escrever código antes de me apresentar o plano detalhado da Fase 
 - Quem depende da sessão além do Auth: `AuthGuard`, `RequestContext`, streams (`Alerts/EventStream`,
   `RealtimeController`), Horizon, `SupportMcp/AppAsPerson`, Super Admin (`UsersAdminService`,
   `TenantsAdminService`), exclusão de conta (`Me/AccountDeletionController`), `MemberRemoval`,
-  `TenantLifecycleService`, `OfficeService`, `InstallService` e o `auth_request` do nginx
-  (`/etc/nginx/sites-available/orvya-php`, `/__orvya_superadmin_check`, que protege `/plano_de_marketing`).
+  `TenantLifecycleService`, `OfficeService` e `InstallService`.
 - O cadastro de escritório também cria a conta no ODSign (`OdsignProvisioningService::enqueue` em
   `verifySignup` e `completeProviderOfficeSignup`). Isso precisa continuar igual.
 

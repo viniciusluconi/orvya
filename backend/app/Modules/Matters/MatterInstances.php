@@ -22,6 +22,7 @@ class MatterInstances
         private CourtDataProvider $court,
         private MatterAccess $access,
         private MatterDetail $details,
+        private MatterHistory $history,
     ) {}
 
     public function listInstances(string $id): array
@@ -81,6 +82,7 @@ class MatterInstances
 
                 return $instance;
             });
+            $this->audit->log(['action' => 'matter.instance.manual', 'entity' => 'Matter', 'entityId' => $id, 'after' => ['kind' => $b['kind'], 'instance' => $b['instance'], 'court' => $court->code]]);
 
             return $row->toArray() + ['court' => $courtView];
         }
@@ -127,7 +129,7 @@ class MatterInstances
         if ($m->type !== 'LAWSUIT') {
             throw Errors::rule('MATTER_NOT_LAWSUIT', 'Somente processos judiciais possuem instância.');
         }
-        MatterRows::updateMatter($id, ['instance' => $instance, 'version' => MatterRows::bumpVersion()]);
+        $this->history->record($id, static fn () => MatterRows::updateMatter($id, ['instance' => $instance, 'version' => MatterRows::bumpVersion()]));
 
         return $this->details->get($id);
     }

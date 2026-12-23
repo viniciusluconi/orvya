@@ -28,6 +28,7 @@ class BillingEventsService
         private SubscriptionService $subs,
         private TenantLifecycleService $lifecycle,
         private AuditService $audit,
+        private DunningService $dunning,
     ) {}
 
     /** Evento → status alvo da PlatformInvoice (doc 06 §A.4.2, §A.6.3). `null` = sem mudança de status. */
@@ -45,12 +46,11 @@ class BillingEventsService
             'PAYMENT_REFUNDED' => 'REFUNDED',
             'PAYMENT_REFUND_IN_PROGRESS' => 'REFUND_IN_PROGRESS',
             'PAYMENT_REFUND_DENIED' => $status,
-            'PAYMENT_RECEIVED_IN_CASH_UNDONE' => strcmp((string) ($p['dueDate'] ?? ''), B::todaySP()) < 0 ? 'OVERDUE' : 'PENDING',
+            'PAYMENT_RECEIVED_IN_CASH_UNDONE', 'PAYMENT_REPROVED_BY_RISK_ANALYSIS', 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED' => strcmp((string) ($p['dueDate'] ?? B::isoOf($inv?->dueDate)), B::todaySP()) < 0 ? 'OVERDUE' : 'PENDING',
             'PAYMENT_CHARGEBACK_REQUESTED' => 'CHARGEBACK_REQUESTED',
             'PAYMENT_CHARGEBACK_DISPUTE' => 'CHARGEBACK_DISPUTE',
             'PAYMENT_AWAITING_CHARGEBACK_REVERSAL' => 'AWAITING_CHARGEBACK_REVERSAL',
             'PAYMENT_AWAITING_RISK_ANALYSIS' => 'AWAITING_RISK_ANALYSIS',
-            'PAYMENT_REPROVED_BY_RISK_ANALYSIS', 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED' => 'PENDING',
             default => null,
         };
     }
@@ -103,11 +103,12 @@ class BillingEventsService
     private function handlePayment(WebhookEvent $evt, array $p): string
     {
         $afterCommit = new ArrayObject;
-        $result = Db::adminTx(function () use ($evt, $p, $afterCommit) {
+        $paidNow = $this->paidNow($evt, $p);
+        $result = Db::adminTx(function () use ($evt, $p, $afterCommit, $paidNow) {
             // Eventos distintos de um mesmo pagamento compartilham o estado; a trava cobre também a criação da fatura.
             Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["asaas:platform:payment:{$p['id']}"]);
 
-            return $this->applyPayment($evt, $p, $afterCommit);
+            return $this->applyPayment($evt, $p, $afterCommit, $paidNow);
         });
         foreach ($afterCommit as $notify) {
             $notify();
@@ -116,12 +117,34 @@ class BillingEventsService
         return $result;
     }
 
+    /**
+     * Confere no provedor se a cobrança está paga agora, nos dois casos em que o evento sozinho não basta: recebimento de
+     * uma fatura em disputa (contestação ganha ou aviso antigo?) e contestação ou estorno em andamento mais antigo que o
+     * último evento de uma fatura paga (já resolvido ou só fora de ordem?). Se a consulta falhar, o evento fica para a
+     * próxima tentativa.
+     */
+    private function paidNow(WebhookEvent $evt, array $p): bool
+    {
+        $inv = PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->first();
+        $won = in_array($inv?->status, B::DISPUTED_STATUSES, true) && in_array($evt->eventType, ['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED'], true);
+        $late = B::isPaid($inv?->status) && $inv->lastEventAt && ($evt->eventCreatedAt ?? $evt->receivedAt)->lt($inv->lastEventAt)
+            && self::reopens(self::targetStatus($evt->eventType, $p, $inv));
+
+        return ($won || $late) && B::isPaid(B::mapRemoteStatus(B::arr(app(AsaasService::class)->platform($p['id'])->getPayment($p['id']))['status'] ?? null));
+    }
+
+    /** Situação que tira a fatura de paga e que ainda pode voltar atrás: contestação ou estorno em andamento. */
+    private static function reopens(?string $target): bool
+    {
+        return $target === 'REFUND_IN_PROGRESS' || in_array($target, B::DISPUTED_STATUSES, true);
+    }
+
     private static function lastEventAt(PlatformInvoice $invoice, Carbon $evtAt): Carbon
     {
         return ! $invoice->lastEventAt || $evtAt->gt($invoice->lastEventAt) ? $evtAt : $invoice->lastEventAt;
     }
 
-    private function applyPayment(WebhookEvent $evt, array $p, ArrayObject $afterCommit): string
+    private function applyPayment(WebhookEvent $evt, array $p, ArrayObject $afterCommit, bool $paidNow): string
     {
         $event = $evt->eventType;
         $ref = (string) ($p['externalReference'] ?? '');
@@ -158,10 +181,20 @@ class BillingEventsService
         }
         if ($event === 'PAYMENT_UPDATED' || ($event === 'PAYMENT_CREATED' && ! $isNew)) {
             if (! B::isPaid($invoice->status)) {
-                $this->subs->upsertInvoiceFromPayment($sub, $p);
+                $before = $invoice->dueDate;
+                $updated = $this->subs->upsertInvoiceFromPayment($sub, $p);
+                // Vencimento prorrogado: a fatura volta a "Em aberto". O provedor só avisa a alteração, sem outro evento de situação.
+                if ($updated->status === 'OVERDUE' && ($p['status'] ?? null) === 'PENDING' && $updated->dueDate->gte(B::dateOf(B::todaySP()))) {
+                    $updated->update(['status' => 'PENDING']);
+                }
+                if ($updated->status === 'PENDING') {
+                    $this->reviewDelinquency($sub->id, $before);
+                }
             }
-            if ($isNew || $event === 'PAYMENT_CREATED') {
-                $this->maybeInvoiceEmail($invoice, $tenantId, $isNew, $delivery);
+            // A avulsa e a proporcional já estão gravadas quando a criação chega. A primeira da contratação segue sem e-mail: a
+            // pessoa está na tela de pagamento.
+            if ($isNew || ($event === 'PAYMENT_CREATED' && $invoice->kind !== 'SUBSCRIPTION')) {
+                $this->maybeInvoiceEmail($invoice->fresh(), $tenantId, $afterCommit);
             }
 
             return 'PROCESSED';
@@ -169,7 +202,7 @@ class BillingEventsService
 
         $target = self::targetStatus($event, $p, $isNew ? null : $invoice);
         if ($event === 'PAYMENT_CREATED') {
-            $this->maybeInvoiceEmail($invoice, $tenantId, true, $delivery);
+            $this->maybeInvoiceEmail($invoice, $tenantId, $afterCommit);
 
             return 'PROCESSED';
         }
@@ -196,22 +229,29 @@ class BillingEventsService
 
         // Guarda de ordem (doc 06 §A.6.4).
         $cur = $invoice->status;
-        $reset = in_array($event, ['PAYMENT_RESTORED', 'PAYMENT_REFUND_DENIED', 'PAYMENT_RECEIVED_IN_CASH_UNDONE', 'PAYMENT_REPROVED_BY_RISK_ANALYSIS', 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED'], true);
+        $disputeWon = $paidNow && B::isPaid($target) && in_array($cur, B::DISPUTED_STATUSES, true);
+        $reset = $disputeWon || in_array($event, ['PAYMENT_RESTORED', 'PAYMENT_REFUND_DENIED', 'PAYMENT_RECEIVED_IN_CASH_UNDONE', 'PAYMENT_REPROVED_BY_RISK_ANALYSIS', 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED'], true);
         $precTarget = B::PRECEDENCE[$target] ?? 0;
         $precCur = B::PRECEDENCE[$cur] ?? 0;
         // A exclusão vale para a cobrança em aberto (pendente, vencida ou em análise) e é obsoleta depois de paga, estornada
         // ou contestada. CANCELED não entra na precedência: por ela (0 < 1), a fatura vencida nunca era cancelada.
-        $stale = ($invoice->lastEventAt && $evtAt->lt($invoice->lastEventAt) && $target !== 'CANCELED' && $precTarget <= $precCur && $event !== 'PAYMENT_RECEIVED_IN_CASH_UNDONE')
+        $stale = (! $disputeWon && $invoice->lastEventAt && $evtAt->lt($invoice->lastEventAt) && $target !== 'CANCELED' && $precTarget <= $precCur && $event !== 'PAYMENT_RECEIVED_IN_CASH_UNDONE')
+            || ($paidNow && B::isPaid($cur) && self::reopens($target))
             || ($target === 'CANCELED' && ! B::isOpen($cur) && $cur !== 'CANCELED')
             || (! $reset && $target !== 'CANCELED' && $precTarget < $precCur)
             || ($cur === 'CANCELED' && in_array($target, ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS'], true) && $event !== 'PAYMENT_RESTORED');
         if ($stale) {
             return 'IGNORED_STALE';
         }
-        if ($cur === $target && ! $isNew && $event !== 'PAYMENT_REFUNDED') {
+        // A recusa do cartão deixa a fatura em aberto ou vencida como estava, e mesmo assim tem motivo e aviso próprios.
+        $refused = in_array($event, ['PAYMENT_REPROVED_BY_RISK_ANALYSIS', 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED'], true);
+        if ($cur === $target && ! $isNew && $event !== 'PAYMENT_REFUNDED' && ! $refused) {
             // Uma fatura já paga ainda pode ter assinatura inconsistente: reconciliar o direito de acesso não reenfileira recibos.
             if (B::isPaid($target)) {
                 $this->reconcilePaidAccess($invoice, $p);
+                $this->reviewDelinquency($sub->id, $invoice->dueDate, paid: true);
+            } elseif ($target === 'CANCELED') {
+                $this->reviewDelinquency($sub->id, $invoice->dueDate);
             }
             $invoice->update(['lastEventAt' => self::lastEventAt($invoice, $evtAt)]);
 
@@ -235,21 +275,25 @@ class BillingEventsService
             $data['refundedValue'] = B::fixed2($p['refundedValue'] ?? $p['value'] ?? $invoice->value);
         }
         if ($event === 'PAYMENT_RECEIVED_IN_CASH_UNDONE') {
-            $data += ['paidAt' => null, 'receivedInCashById' => null];
+            $data += ['paidAt' => null, 'receivedInCashById' => null, 'receivedValue' => null];
         }
-        if ($event === 'PAYMENT_REPROVED_BY_RISK_ANALYSIS' || $event === 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED') {
+        if ($refused) {
             $data['failureReason'] = $event === 'PAYMENT_REPROVED_BY_RISK_ANALYSIS' ? 'Pagamento reprovado na análise de risco.' : 'Captura do cartão recusada.';
         }
 
         $updated = PlatformInvoice::admin()->findOrFail($invoice->id);
         $updated->update($data);
+        if ($event === 'PAYMENT_RECEIVED_IN_CASH_UNDONE') {
+            $this->withdrawPeriod($updated, $p);
+        }
         $s = Subscription::admin()->findOrFail($sub->id);
         $tenant = Tenant::admin()->findOrFail($tenantId);
 
         if (B::isPaid($target)) {
             $this->reconcilePaidAccess($updated, $p);
+            $this->reviewDelinquency($sub->id, $invoice->dueDate, paid: true);
             $this->audit->log(['action' => 'billing.invoice.paid', 'entity' => 'PlatformInvoice', 'entityId' => $updated->id, 'tenantId' => $tenantId, 'before' => ['status' => $cur], 'after' => ['status' => $target, 'paidAt' => $updated->paidAt, 'value' => (string) $updated->value]]);
-        } elseif ($target === 'OVERDUE') {
+        } elseif ($target === 'OVERDUE' && $cur !== 'OVERDUE') {
             if (! $s->isComplimentary && in_array($s->status, ['ACTIVE', 'PAST_DUE'], true)) {
                 $s->update(['status' => 'PAST_DUE', 'pastDueSince' => $s->pastDueSince ?? Carbon::now()]);
             }
@@ -258,22 +302,41 @@ class BillingEventsService
             }
             $this->audit->log(['action' => 'billing.invoice.overdue', 'entity' => 'PlatformInvoice', 'entityId' => $updated->id, 'tenantId' => $tenantId, 'before' => ['status' => $cur], 'after' => ['status' => $target]]);
         } else {
+            if ($target === 'CANCELED') {
+                $this->reviewDelinquency($sub->id, $invoice->dueDate);
+            }
             $this->audit->log(['action' => 'billing.invoice.'.strtolower($target), 'entity' => 'PlatformInvoice', 'entityId' => $updated->id, 'tenantId' => $tenantId, 'before' => ['status' => $cur], 'after' => ['status' => $target]]);
         }
 
-        if (B::isPaid($target) && ! B::isPaid($cur)) {
+        // Estorno negado, contestação ganha ou cobrança restaurada devolvem a fatura a paga: o pagamento já foi avisado e contado.
+        if (B::isPaid($target) && ! B::isPaid($cur) && ! $invoice->paidAt) {
             // Funil de aquisição (depois do commit): primeiro pagamento quando nenhuma outra fatura do escritório está paga.
             $first = ! PlatformInvoice::admin()->where('tenantId', $tenantId)->where('id', '!=', $updated->id)->whereIn('status', B::PAID_STATUSES)->exists();
-            $paidValue = Js::truthy($updated->value) ? (string) $updated->value : (string) ($updated->netValue ?? '0');
+            $paidValue = (string) ($updated->receivedValue ?? (Js::truthy($updated->value) ? $updated->value : ($updated->netValue ?? '0')));
             MarketingEvents::invoicePaid($tenantId, $updated->id, (int) round(((float) $paidValue) * 100), $updated->paidAt ?? Carbon::now(), $first, (string) $updated->kind);
-            $this->lifecycle->notifyTenantAdmins($tenantId, 'invoice-paid', 'Pagamento confirmado — Orvya', 'Pagamento confirmado', '<p>O pagamento de <strong>'.$this->subs->brl((string) $invoice->value).'</strong> referente à assinatura do escritório foi confirmado pelo provedor.</p><p>Você pode conferir a situação da fatura e da assinatura na gestão do plano. Se não reconhecer este pagamento, fale com o suporte.</p>', null, $delivery);
+            // Recebimento em dinheiro: só avisa se a pessoa pediu ao registrar, e com o valor recebido, que pode não ser o da fatura.
+            if (($p['notifyCustomer'] ?? true) !== false) {
+                $inCash = $target === 'RECEIVED_IN_CASH';
+                $this->lifecycle->notifyTenantAdmins($tenantId, 'invoice-paid', 'Pagamento confirmado — Orvya', 'Pagamento confirmado', '<p>O pagamento de <strong>'.$this->subs->brl($updated->receivedValue ?? $updated->value).'</strong> referente à assinatura do escritório foi '.($inCash ? 'registrado pela equipe do Orvya' : 'confirmado pelo provedor').'.</p><p>Você pode conferir a situação da fatura e da assinatura na gestão do plano. Se não reconhecer este pagamento, fale com o suporte.</p>', null, $delivery);
+            }
         } elseif ($target === 'REFUNDED' || str_starts_with($target, 'CHARGEBACK') || $target === 'AWAITING_CHARGEBACK_REVERSAL') {
             $this->lifecycle->notifySuperAdmins('invoice-alert', 'Fatura '.($target === 'REFUNDED' ? 'estornada' : 'com contestação de pagamento').' — Orvya', 'Confira a situação de uma fatura', '<p>O provedor informou '.($target === 'REFUNDED' ? 'um estorno' : 'uma atualização de contestação de pagamento').' para a fatura <strong>'.$this->lifecycle->esc($invoice->id).'</strong>, no valor de <strong>'.$this->subs->brl((string) $invoice->value).'</strong>.</p><p>Confira a situação atual, os registros do evento e as providências disponíveis no painel administrativo.</p>', $delivery);
-        } elseif ($event === 'PAYMENT_REPROVED_BY_RISK_ANALYSIS' || $event === 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED') {
+        } elseif ($refused) {
             $this->lifecycle->notifyTenantAdmins($tenantId, 'invoice-failed', 'Pagamento não aprovado — Orvya', 'Não foi possível confirmar o pagamento', '<p>O provedor não aprovou a tentativa de pagamento da assinatura.</p><p>Confira a situação da fatura e as formas de pagamento disponíveis. Se necessário, consulte a instituição responsável pelo meio de pagamento ou fale com o suporte.</p><p>Não envie dados completos de cartão ou senhas por e-mail.</p>', Js::truthy($invoice->invoiceUrl) ? ['label' => 'Consultar fatura', 'url' => $invoice->invoiceUrl] : null, $delivery);
         }
 
         return 'PROCESSED';
+    }
+
+    /**
+     * Data da recorrência que a fatura paga. Prorrogar o vencimento muda só aquela cobrança: a seguinte continua na data
+     * original, e é dela que sai o período. `originalDueDate` do provedor cobre a prorrogação que o Orvya não registrou.
+     */
+    private static function recurrenceDate(PlatformInvoice $invoice, array $p): Carbon
+    {
+        $remote = $p['originalDueDate'] ?? null;
+
+        return $invoice->originalDueDate ?? (is_string($remote) && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $remote) ? B::dateOf($remote) : $invoice->dueDate);
     }
 
     /** Reutilizada por eventos novos e por reconciliações de pagamentos já registrados. */
@@ -283,14 +346,19 @@ class BillingEventsService
         $tenantId = $s->tenantId;
         $statusBefore = $s->status;
         $tenant = Tenant::admin()->findOrFail($tenantId);
-        $overdueLeft = PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('status', 'OVERDUE')->where('id', '!=', $invoice->id)->count();
+        $overdueLeft = self::oldestOverdue($s->id) !== null;
         $subData = [];
         $paymentSub = $p['subscription'] ?? null;
         $currentRecurring = $invoice->kind === 'SUBSCRIPTION' && (! Js::truthy($paymentSub) || ! Js::truthy($s->asaasSubscriptionId) || $paymentSub === $s->asaasSubscriptionId);
         if ($currentRecurring) {
-            $start = $invoice->dueDate;
-            $cycle = $invoice->cycle ?? ($s->pendingChangeAt && $start->gte($s->pendingChangeAt) ? $s->pendingCycle : null) ?? $s->cycle;
+            $start = self::recurrenceDate($invoice, $p);
+            $cycle = (PlatformInvoiceWrites::afterScheduledChange($s, $start) ? $s->pendingCycle : null) ?? $invoice->cycle ?? $s->cycle;
             $end = B::addCycle($start, $cycle);
+            // Primeira fatura prorrogada por mais de um ciclo: o acesso conta do vencimento combinado, senão já nasceria encerrado.
+            if (in_array($s->status, ['PENDING_PAYMENT', 'TRIAL'], true) && $end->lt(B::dateOf(B::todaySP()))) {
+                $start = $invoice->dueDate;
+                $end = B::addCycle($start, $cycle);
+            }
             if (! $s->currentPeriodEnd || $end->gt($s->currentPeriodEnd) || $s->status === 'PENDING_PAYMENT' || $s->status === 'TRIAL') {
                 $subData += ['currentPeriodStart' => $start, 'currentPeriodEnd' => $end];
             }
@@ -310,20 +378,72 @@ class BillingEventsService
         }
     }
 
-    private function maybeInvoiceEmail(PlatformInvoice $inv, string $tenantId, bool $isNew, ?NotificationTransaction $delivery = null): void
+    /** Desfeito o recebimento, o período que ele abriu volta a terminar na data da recorrência; um período posterior não muda. */
+    private function withdrawPeriod(PlatformInvoice $invoice, array $p): void
     {
-        if (! $isNew || ! B::isOpen($inv->status)) {
+        $s = Subscription::admin()->findOrFail($invoice->subscriptionId);
+        $start = self::recurrenceDate($invoice, $p);
+        if ($invoice->kind === 'SUBSCRIPTION' && $s->currentPeriodStart?->equalTo($start)) {
+            $s->update(['currentPeriodStart' => $s->cycle === 'YEARLY' ? $start->copy()->subYearNoOverflow() : $start->copy()->subMonthNoOverflow(), 'currentPeriodEnd' => $start]);
+        }
+    }
+
+    /** Fatura vencida mais antiga; a que está em análise depois do vencimento ainda não foi paga. */
+    private static function oldestOverdue(string $subscriptionId): ?PlatformInvoice
+    {
+        return PlatformInvoice::admin()->where('subscriptionId', $subscriptionId)
+            ->where(static fn ($w) => $w->where('status', 'OVERDUE')->orWhere(static fn ($a) => $a->where('status', 'AWAITING_RISK_ANALYSIS')->where('dueDate', '<', B::dateOf(B::todaySP()))))
+            ->orderBy('dueDate')->first();
+    }
+
+    /**
+     * Ponto único que revê o atraso quando uma fatura deixa de estar vencida (paga, cancelada ou prorrogada). Sem outra
+     * vencida, o escritório sai do atraso e da suspensão que a régua aplicou; a suspensão feita à mão só cai com o
+     * pagamento, e a de outro motivo nunca. Sobrando outra, a régua recomeça na etapa dela, para que os avisos saiam.
+     *
+     * @param  Carbon  $due  vencimento que a fatura tinha antes da mudança
+     */
+    private function reviewDelinquency(string $subscriptionId, Carbon $due, bool $paid = false): void
+    {
+        $s = Subscription::admin()->findOrFail($subscriptionId);
+        $tenant = Tenant::admin()->findOrFail($s->tenantId);
+        $oldest = self::oldestOverdue($s->id);
+        if ($oldest) {
+            if ($s->status !== 'SUSPENDED' && $due->lt($oldest->dueDate)) {
+                $stage = $this->dunning->stageFor(B::daysBetween($oldest->dueDate, B::dateOf(B::todaySP())), $this->dunning->policy());
+                $s->update(['dunningStage' => min($s->dunningStage, max(0, $stage - 1))]);
+            }
+
+            return;
+        }
+        $suspended = $tenant->status === 'SUSPENDED';
+        if ($tenant->deletedAt || ! in_array($s->status, ['ACTIVE', 'PAST_DUE', 'SUSPENDED'], true) || ($suspended && ($tenant->suspendedReason !== 'DELINQUENCY' || (! $paid && $s->dunningStage < 4)))) {
+            return;
+        }
+        if ($s->status !== 'ACTIVE' || $s->pastDueSince || $s->dunningStage !== 0) {
+            $s->update(['status' => 'ACTIVE', 'pastDueSince' => null, 'dunningStage' => 0]);
+        }
+        if ($suspended || $tenant->status === 'PAST_DUE') {
+            $this->lifecycle->transition($s->tenantId, 'ACTIVE', $paid ? 'PAYMENT' : 'NO_OVERDUE_INVOICE');
+        }
+    }
+
+    /** Aviso de fatura nova, uma vez por fatura. @param ArrayObject<int, callable> $afterCommit */
+    private function maybeInvoiceEmail(PlatformInvoice $inv, string $tenantId, ArrayObject $afterCommit): void
+    {
+        if (! B::isOpen($inv->status)) {
             return;
         }
         if (! $this->subs->billingGeneral()['sendInvoiceEmails']) {
             return;
         }
-        $details = [['Escritório', (string) Tenant::admin()->where('id', $tenantId)->value('name')], ['Valor', $this->subs->brl((string) $inv->value)], ['Vencimento', B::brDate($inv->dueDate)]];
+        $about = $inv->kind !== 'SUBSCRIPTION' && Js::truthy($inv->description) ? [['Referente a', (string) $inv->description]] : [];
+        $details = [['Escritório', (string) Tenant::admin()->where('id', $tenantId)->value('name')], ...$about, ['Valor', $this->subs->brl((string) $inv->value)], ['Vencimento', B::brDate($inv->dueDate)]];
         $this->lifecycle->notifyTenantAdmins(
             $tenantId, 'invoice-created', 'Nova fatura disponível — Orvya', 'Nova fatura disponível',
             '<p>Uma nova fatura da assinatura do escritório está disponível.</p>'.MailTemplates::mailDetails($details).'<p>Confira o favorecido, o valor e as condições antes de confirmar o pagamento. Se já pagou, aguarde a confirmação do provedor antes de pagar novamente.</p>',
             Js::truthy($inv->invoiceUrl) ? ['label' => 'Consultar fatura', 'url' => $inv->invoiceUrl] : null,
-            $delivery,
+            new NotificationTransaction($afterCommit, json_encode(['PLATFORM', $tenantId, 'invoice-created', $inv->id])),
             officeLine: false,
         );
     }
@@ -348,7 +468,9 @@ class BillingEventsService
         if ($event === 'SUBSCRIPTION_INACTIVATED' || $event === 'SUBSCRIPTION_DELETED') {
             $ours = $sub->lastAsaasOpAt && (Js::now() - B::ms($sub->lastAsaasOpAt)) < 600000;
             $sub->update(['asaasStatus' => 'INACTIVE', 'lastSyncedAt' => Carbon::now()]);
-            if (! $ours && $sub->status !== 'CANCELED') {
+            // Uma divergência por caso: o provedor manda inativada e removida para a mesma assinatura.
+            $known = ReconciliationItem::admin()->where('type', 'SUBSCRIPTION_MISMATCH')->where('localRef', $sub->id)->where('status', 'OPEN')->exists();
+            if (! $ours && ! $known && $sub->status !== 'CANCELED') {
                 Db::adminTx(static function () use ($sub, $rs) {
                     $run = ReconciliationRun::admin()->create(['scope' => 'WEBHOOK', 'status' => 'DONE', 'finishedAt' => Carbon::now(), 'totals' => ['checked' => 1, 'divergences' => 1, 'autoFixed' => 0, 'open' => 1]]);
                     ReconciliationItem::admin()->create(['runId' => $run->id, 'tenantId' => $sub->tenantId, 'type' => 'SUBSCRIPTION_MISMATCH', 'localRef' => $sub->id, 'localSnapshot' => ['status' => $sub->status, 'asaasSubscriptionId' => $sub->asaasSubscriptionId], 'remoteSnapshot' => $rs]);

@@ -24,9 +24,9 @@ final class Format
         return ($d->isNeg() && ! $d->isZero() ? '-' : '').self::group($int).','.$frac;
     }
 
-    public static function formatBRL(string $x): string
+    public static function formatBRL(string $x, string $symbol = 'R$'): string
     {
-        return 'R$ '.self::formatMoney($x);
+        return $symbol.' '.self::formatMoney($x);
     }
 
     /** Percentual com 2 casas: "10" → "10,00". */

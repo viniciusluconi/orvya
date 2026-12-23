@@ -9,7 +9,7 @@ import {
   type ImageCaptchaHint,
 } from './parsers';
 import { CourtSession, type PageResponse } from './session';
-import { PublicCourtError, type PublicMovement, type PublicParty, type PublicProcess } from './types';
+import { PublicCourtError, unreadableReason, type PublicMovement, type PublicParty, type PublicProcess } from './types';
 import { PUBLIC_COURT_DEFS } from './courts';
 import { solveChallenge, type ConnectorDeps } from './connectors';
 import type { CaptchaSolution } from './captcha';
@@ -213,7 +213,7 @@ function pjeParties(html: string, marker: string, pole: PublicParty['pole']): Pu
     const text = htmlText(bold ?? cells[0] ?? '');
     if (!text || /^Nome|^Parte$|^Participante$/i.test(text)) continue;
     const match =
-      /^(.*?)(?:\s+-\s+OAB\s*:?\s*([A-Z]{2}\s*\d+[A-Z]?))?(?:\s+-\s+(CPF|CNPJ):\s*([\d.*/-]+))?\s*\(([^()]+)\)\s*$/.exec(
+      /^(.*?)(?:\s+-\s+OAB\s*:?\s*([A-Z]{2}\s*\d+[A-Z]?))?(?:\s+-\s+(CPF|CNPJ):\s*([\dA-Z.*/-]+))?\s*\(([^()]+)\)\s*$/.exec(
         text,
       );
     const name = (match?.[1] ?? text).trim().slice(0, 1000);
@@ -229,7 +229,7 @@ function pjeParties(html: string, marker: string, pole: PublicParty['pole']): Pu
       role,
       kind: match?.[3] === 'CPF' ? 'INDIVIDUAL' : match?.[3] === 'CNPJ' ? 'COMPANY' : null,
       document: null,
-      documentPrefix: match?.[4] ? match[4].split('*')[0].replace(/\D/g, '') || null : null,
+      documentPrefix: match?.[4] ? match[4].split('*')[0].replace(/[^0-9A-Z]/g, '') || null : null,
       lawyers: [],
     });
   }
@@ -263,10 +263,11 @@ export function parsePjeDetail(
     ...pjeParties(html, 'outrosParticipantes', 'THIRD'),
   ];
   const rows: PjeEventRow[] = [];
+  const unreadable = { count: 0 };
   const eventsId = pjeEventsId(html);
   let complete: boolean;
   if (eventsId) {
-    rows.push(...pjeEventRows(html, eventsId));
+    rows.push(...pjeEventRows(html, eventsId, unreadable));
     const total = pjeEventTotal(html, eventsId);
     complete = total !== null && total === rows.length;
   } else {
@@ -275,7 +276,10 @@ export function parsePjeDetail(
       if (dateIndex < 0) continue;
       const at = brDateTime(htmlText(cells[dateIndex]));
       const description = htmlText(cells[dateIndex + 1] ?? '');
-      if (!at || !description) throw new PublicCourtError('INVALID_RESPONSE');
+      if (!at || !description) {
+        unreadable.count++;
+        continue;
+      }
       rows.push({ at, description });
     }
     // Um paginador não reconhecido exige fallback, nunca é tratado como histórico completo.
@@ -285,6 +289,7 @@ export function parsePjeDetail(
       /movimenta|eventos/i.test(html) &&
       (rows.length > 0 || /nenhum movimento|sem movimentos/i.test(html));
   }
+  const partialReason = unreadableReason(rows.length, unreadable.count);
   const subject = label('Assunto') ?? label('Assuntos');
   return {
     court: deps.court,
@@ -301,7 +306,8 @@ export function parsePjeDetail(
     parties,
     claimAmount: brMoney(label('Valor da causa')),
     movements: keyPjeMovements(rows, deps.court),
-    movementsComplete: complete,
+    movementsComplete: complete && !partialReason,
+    partialReason,
   };
 }
 
@@ -313,14 +319,17 @@ function pjeEventsId(html: string): string | null {
 }
 
 /** Linhas "30/04/2026 10:30:31 - Arquivado Definitivamente" da tabela dos andamentos. */
-function pjeEventRows(html: string, eventsId: string): PjeEventRow[] {
+function pjeEventRows(html: string, eventsId: string, unreadable: { count: number }): PjeEventRow[] {
   const rows: PjeEventRow[] = [];
   for (const { cells } of tableRows(elementById(html, eventsId) ?? '')) {
     const text = htmlText(cells[0] ?? '');
     if (!text) continue;
     const match = /^(\d{2}\/\d{2}\/\d{4}(?:\s+\d{2}:\d{2}(?::\d{2})?)?)\s*-\s*([\s\S]+)$/.exec(text);
     const at = match ? brDateTime(match[1]) : null;
-    if (!match || !at) throw new PublicCourtError('INVALID_RESPONSE');
+    if (!match || !at) {
+      unreadable.count++;
+      continue;
+    }
     rows.push({ at, description: match[2].trim() });
   }
   return rows;
@@ -437,11 +446,12 @@ async function pjeEventPages(
   const pager = eventsId ? parsePjeEventPager(detail.text) : null;
   const total = eventsId ? pjeEventTotal(detail.text, eventsId) : null;
   if (!eventsId || !pager || total === null) return process;
-  const rows = pjeEventRows(detail.text, eventsId);
+  const unreadable = { count: 0 };
+  const rows = pjeEventRows(detail.text, eventsId, unreadable);
   let fields = pager.fields;
   let reachedKnown = false;
   const lastPage = Math.min(pager.pages, deps.config.maxMovementPages);
-  for (let page = 2; page <= lastPage && rows.length < total; page++) {
+  for (let page = 2; page <= lastPage && rows.length + unreadable.count < total; page++) {
     const body = fields.filter(([name]) => name !== pager.pageField);
     body.push([pager.pageField, String(page)], ...pager.ajax);
     const response = await session.post(new URL(pager.actionUrl, detail.url), body, {
@@ -449,7 +459,7 @@ async function pjeEventPages(
       Accept: 'text/xml, text/html, */*',
     });
     if (!response.text.includes(eventsId)) break;
-    const pageRows = pjeEventRows(response.text, eventsId);
+    const pageRows = pjeEventRows(response.text, eventsId, unreadable);
     if (!pageRows.length) break;
     rows.push(...pageRows);
     const state = viewStateOf(response.text);
@@ -469,7 +479,8 @@ async function pjeEventPages(
   return {
     ...process,
     movements: keyPjeMovements(rows, deps.court),
-    movementsComplete: rows.length === total || reachedKnown,
+    movementsComplete: !unreadable.count && (rows.length === total || reachedKnown),
+    partialReason: unreadableReason(rows.length, unreadable.count),
   };
 }
 
@@ -558,7 +569,8 @@ async function pjeOutcome(
   }
   if (solution) deps.trace.captcha = 'SOLVED';
   if (
-    /nenhum (?:registro|resultado|processo)|n[aã]o (?:foram encontrados|encontrado)|0 resultados encontrados/i.test(
+    !row &&
+    /nenhum (?:registro|resultado|processo)|n[aã]o (?:foram encontrados|encontrado)|\b0 resultados encontrados/i.test(
       htmlText(result.text),
     )
   )

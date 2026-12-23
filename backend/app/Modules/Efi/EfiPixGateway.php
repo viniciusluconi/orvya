@@ -14,7 +14,7 @@ final class EfiPixGateway
     /** CPF/CNPJ mascarado como nos comprovantes Pix (`***.456.789-**`, `12.345.678/****-**`). */
     public static function maskDocument(mixed $doc): ?string
     {
-        $d = Validators::onlyDigits(is_scalar($doc) ? (string) $doc : '');
+        $d = Validators::cleanCpfCnpj(is_scalar($doc) ? (string) $doc : '');
         if (strlen($d) === 11) {
             return '***.'.substr($d, 3, 3).'.'.substr($d, 6, 3).'-**';
         }

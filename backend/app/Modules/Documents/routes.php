@@ -9,6 +9,7 @@ Route::get('document-templates/variables', [T::class, 'variables']);
 Route::get('document-templates/capabilities', [T::class, 'capabilities']);
 Route::get('document-templates/docx-variables', [T::class, 'docxVariables']);
 Route::post('document-templates/generated-title', [T::class, 'previewTitle']);
+Route::post('document-templates/generated-missing', [T::class, 'missing']);
 Route::post('document-templates/validate', [T::class, 'validate']);
 Route::post('document-templates/docx', [T::class, 'createDocx']);
 Route::post('document-templates/order', [T::class, 'order']);

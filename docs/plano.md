@@ -11,8 +11,8 @@ O inventário, a tabela de equivalência, o modelo de dados novo e a ordem de ex
 ## Regras que valem para todas as etapas
 
 - O trabalho é conferido na instalação de testes (`http://127.0.0.1:8088`), nunca em `app.orvya.net`.
-- O frontend é formatado pelo prettier (`pnpm format`), decidido em 08/12/2026. Mantenha o código
-  formatado: `prettier --check .` tem de passar.
+- O frontend foi formatado pelo prettier (`pnpm format`) em 08/12/2026. Nenhuma verificação confere isso
+  desde então, e parte dos arquivos já saiu do formato: não rode `pnpm format` junto com outra mudança.
 - O código oficial do Chatwoot é só referência de leitura.
 - Um motor de IA só: a **API da Anthropic** com **uma chave global**, em
   Super Admin › Assistente › Configurações.
@@ -28,7 +28,7 @@ O inventário, a tabela de equivalência, o modelo de dados novo e a ordem de ex
   Captain do Chatwoot faz, e é o que torna a base revisável pela equipe.
 - Cada etapa termina com a instalação de pé.
 - O nome antigo do assistente não aparece em nenhum arquivo do repositório: identificadores, classes
-  CSS, prompts, comentários, histórico de mudanças e testes foram renomeados para `Assistente`.
+  CSS, prompts, comentários, histórico de mudanças e testes foram renomeados para `Captain`.
 
 ## Andamento
 
@@ -52,6 +52,8 @@ No ar desde a versão 2.5.0, de 09/12/2026 — ver `captain-migracao.md` §6.11.
 
 - **Super Admin › Assistente › Configurações › Chave de API do Claude.** Sem ela o Assistente fica
   indisponível. Alternativa: `ANTHROPIC_API_KEY` no `.env`.
-- Modelo, inteligência, franquia de respostas e preço da resposta extra ficam na mesma tela.
-- Liga/desliga por plano, franquia por plano e os tetos de **documentos** e **assistentes** da base
-  de conhecimento ficam em Super Admin › Assistente › App dos escritórios.
+- Na mesma tela: as rotas de modelo (modelo e inteligência de cada tipo de pedido), a conversão em
+  créditos, a franquia padrão (créditos por mês, documentos e assistentes) e os preços dos modelos.
+- Por plano, em Super Admin › Assistente › App dos escritórios: liga/desliga, créditos por mês e os
+  tetos de **documentos** e **assistentes** da base de conhecimento.
+- Não há cobrança acima da franquia: acabados os créditos, o Assistente para até o dia 1º.

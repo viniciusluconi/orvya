@@ -50,8 +50,8 @@ const draftOf = (a: Assistant): Draft => ({
 });
 
 /**
- * Assistentes do escritório: quem o Assistente é, como ele responde e o que ele não faz. O assistente padrão é o que
- * atende quando ninguém escolhe outro.
+ * Assistentes do escritório: quem o Assistente é, como ele responde e o que ele não faz. No chat, só o assistente padrão
+ * responde (OfficeCopilot::officeAssistant).
  */
 export default function AssistantsPanel({ items, limit }: { items: Assistant[]; limit: number }) {
   const { save, saving } = useSave();
@@ -83,11 +83,19 @@ export default function AssistantsPanel({ items, limit }: { items: Assistant[]; 
         <div className="flex items-center justify-between gap-3">
           <span className="text-sm text-muted-foreground">
             {items.length} de {limit}
+            {items.length > 1 && '. Nas conversas, quem responde é o assistente padrão.'}
           </span>
           <Button disabled={items.length >= limit} onClick={() => setDraft({ ...EMPTY })}>
             Novo assistente
           </Button>
         </div>
+        {items.length >= limit && (
+          <p className="m-0 text-sm text-muted-foreground">
+            {limit === 1
+              ? 'O plano permite 1 assistente.'
+              : `O plano permite ${limit} assistentes. Para criar outro, exclua um.`}
+          </p>
+        )}
         <CardList
           label="Assistentes do escritório"
           empty={<EmptyState compact illustration="team" title="Nenhum assistente ainda" />}
@@ -108,7 +116,8 @@ export default function AssistantsPanel({ items, limit }: { items: Assistant[]; 
               menu={[
                 {
                   label: 'Tornar padrão',
-                  disabled: a.isDefault || !a.enabled,
+                  hidden: a.isDefault,
+                  disabled: !a.enabled,
                   onClick: () =>
                     void save(
                       () => knowledgeApi.setDefaultAssistant(a.id),
@@ -120,7 +129,7 @@ export default function AssistantsPanel({ items, limit }: { items: Assistant[]; 
                 {
                   label: 'Excluir',
                   danger: true,
-                  disabled: a.isDefault,
+                  hidden: a.isDefault,
                   onClick: () => setRemoving(a),
                 },
               ]}

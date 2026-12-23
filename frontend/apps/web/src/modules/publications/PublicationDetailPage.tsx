@@ -443,7 +443,7 @@ export default function PublicationDetailPage() {
               }}
             />
           )}
-          <PublicationTextCard text={content} query={term} details={detailsRows} />
+          <PublicationTextCard text={content} query={term} details={detailsRows} publication={p} />
         </div>
         <div className="min-w-0 space-y-5">
           <PublicationMatterCard

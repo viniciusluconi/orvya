@@ -16,9 +16,12 @@ final class Unsubscribe
     /** Marcador do link no rodapé dos modelos com preferências (MailTemplates), trocado no envio (MailService). */
     public const PLACEHOLDER = '%%ORVYA_UNSUBSCRIBE_URL%%';
 
+    /** Na tela, os três avisos da agenda são uma opção só, e o descadastro de um desliga os três. */
+    private const AGENDA = 'Eventos da agenda (eventos, audiências e prazos)';
+
     /** Nome de cada aviso, como na tela Meu perfil › Notificações. */
     public const LABELS = [
-        'movements' => 'Andamentos', 'events' => 'Eventos da agenda', 'hearings' => 'Audiências', 'deadlines' => 'Prazos',
+        'movements' => 'Andamentos', 'events' => self::AGENDA, 'hearings' => self::AGENDA, 'deadlines' => self::AGENDA,
         'publications' => 'Publicações', 'financial' => 'Financeiro', 'billPaid' => 'Pagamentos de boletos',
         'odsign' => 'Assinatura digital (ODSign)', 'overdueTasks' => 'Tarefas atrasadas', 'tasks' => 'Tarefas delegadas',
         'clientViewed' => 'Cliente visualizou', 'consultationWaiting' => 'Atendimento aguardando o cliente',

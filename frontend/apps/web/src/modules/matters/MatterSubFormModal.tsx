@@ -136,7 +136,14 @@ export function MovementModal({
           label="Andamento"
           required
           error={errors.contentHtml}
-          labelExtra={<CaptainRewriteButton format="html" value={html} onApply={setHtml} />}
+          labelExtra={
+            <CaptainRewriteButton
+              format="html"
+              value={html}
+              onApply={setHtml}
+              matterId={matter?.id ?? null}
+            />
+          }
         >
           <RichTextEditor
             value={html}

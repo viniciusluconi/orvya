@@ -7,6 +7,7 @@ use App\Core\Database\Casts\DecimalValue;
 use App\Core\Errors\AppError;
 use App\Core\Http\Controller;
 use App\Core\Services\AuditService;
+use App\Core\Services\FeatureAccess;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Schemas\Activities as ActivitySchemas;
 use App\Core\Shared\Validators;
@@ -15,6 +16,7 @@ use App\Models\Activity;
 use App\Models\ActivityTitleItem;
 use App\Models\Contact;
 use App\Models\Matter;
+use App\Models\MatterInstance;
 use App\Models\MatterParty;
 use App\Modules\Activities\ActivitiesService;
 use App\Modules\Activities\ActivityUtils;
@@ -160,11 +162,11 @@ class OfficeWrites
             ['name' => 'mudar_situacao_atividade', 'description' => 'Conclui, reabre ou cancela uma atividade pelo id. resultado: o que foi feito, ou o motivo do cancelamento.'.$confirm, 'schema' => $obj(['id' => $s(), 'situacao' => ['type' => 'string', 'enum' => ['concluida', 'aberta', 'cancelada']], 'resultado' => $s()], ['id', 'situacao'])],
             ['name' => 'excluir_atividade', 'description' => 'Exclui uma atividade pelo id. Ela fica na lixeira por 30 dias; numa série, só esta ocorrência sai.'.$confirm, 'schema' => $obj(['id' => $s()], ['id'])],
             ['name' => 'criar_processo', 'description' => 'Cadastra um processo judicial ou um caso. Precisa de ao menos um cliente, com a qualificação; envolvidos são as outras partes. O título sai das partes.'.$confirm, 'schema' => $obj(['tipo' => ['type' => 'string', 'enum' => ['processo', 'caso']], 'clientes' => ['type' => 'array', 'items' => $party], 'envolvidos' => ['type' => 'array', 'items' => $party], ...$matter], ['clientes'])],
-            ['name' => 'editar_processo', 'description' => 'Altera o cadastro de um processo pelo id: mande só o que muda. acrescentarObservacao junta um parágrafo ao fim das observações sem apagar o resto; situacao encerra ou reabre. As partes são alteradas na tela do processo.'.$confirm, 'schema' => $obj(['id' => $s(), ...$matter, 'valorCondenacao' => $s('Em reais'), 'acrescentarObservacao' => $s(), 'situacao' => ['type' => 'string', 'enum' => ['ativo', 'encerrado']]], ['id'])],
-            ['name' => 'excluir_processo', 'description' => 'Exclui um processo pelo id. Não tem volta: some com as partes, os andamentos e o monitoramento, e os prazos e audiências dele vão para a lixeira. Só quando a pessoa pedir com clareza.'.$confirm, 'schema' => $obj(['id' => $s()], ['id'])],
+            ['name' => 'editar_processo', 'description' => 'Altera o cadastro de um processo pelo id: mande só o que muda. acrescentarObservacao junta um parágrafo ao fim das observações sem apagar o resto; situacao encerra ou reabre; encerrar desliga o monitoramento no tribunal, e reabrir não o religa. As partes são alteradas na tela do processo.'.$confirm, 'schema' => $obj(['id' => $s(), ...$matter, 'valorCondenacao' => $s('Em reais'), 'acrescentarObservacao' => $s(), 'situacao' => ['type' => 'string', 'enum' => ['ativo', 'encerrado']]], ['id'])],
+            ['name' => 'excluir_processo', 'description' => 'Exclui um processo pelo id. Ele fica na lixeira por 30 dias, com as partes, os andamentos, os prazos e as audiências; o monitoramento é desligado. Só quando a pessoa pedir com clareza.'.$confirm, 'schema' => $obj(['id' => $s()], ['id'])],
             ['name' => 'criar_contato', 'description' => 'Cadastra um cliente ou contato. Antes, confira com buscar_contatos se ele já existe.'.$confirm, 'schema' => $obj([...$contact, 'telefones' => $list, 'emails' => $list], ['nome'])],
             ['name' => 'editar_contato', 'description' => 'Altera a ficha de um contato pelo id: mande só o que muda. Telefones e e-mails entram e saem pelas listas de adicionar e remover; acrescentarObservacao junta um parágrafo ao fim das observações.'.$confirm, 'schema' => $obj(['id' => $s(), ...$contact, 'adicionarTelefones' => $list, 'removerTelefones' => $list, 'adicionarEmails' => $list, 'removerEmails' => $list, 'acrescentarObservacao' => $s()], ['id'])],
-            ['name' => 'excluir_contato', 'description' => 'Exclui um contato pelo id. Quem é parte de processo ativo não pode ser excluído.'.$confirm, 'schema' => $obj(['id' => $s()], ['id'])],
+            ['name' => 'excluir_contato', 'description' => 'Exclui um contato pelo id. Ele fica na lixeira por 30 dias. Quem é parte de processo ativo não pode ser excluído.'.$confirm, 'schema' => $obj(['id' => $s()], ['id'])],
             ...$this->charges->writeTools(),
             ...$this->signatures->writeTools(),
         ];
@@ -470,7 +472,9 @@ class OfficeWrites
         if ($a->type === 'RECORD') {
             throw self::no('Registros de andamento não são alterados pelo Assistente.');
         }
-        OfficeContext::guard($a->matterId);
+        if (OfficeSecrecy::covers($a)) {
+            throw new AppError(422, 'CAPTAIN_SECRECY', OfficeContext::SECRECY);
+        }
 
         return $a;
     }
@@ -718,11 +722,18 @@ class OfficeWrites
             return ['erro' => 'Nada a mudar: o que foi pedido já está assim no processo.'];
         }
         if ($patch !== []) {
-            MattersUtil::zb(MatterSchemas::matter(), array_merge($current, $patch));
+            MattersUtil::zb(MatterSchemas::matter($current['parties']), array_merge($current, $patch));
         }
 
+        // Os mesmos avisos da ficha: encerrar desliga o monitoramento, e reabrir não o religa.
+        $warning = match (true) {
+            $status === 'CLOSED' && ($m->isMonitored || MatterInstance::query()->where('matterId', $m->id)->where('isMonitored', true)->exists()) => 'O monitoramento no tribunal será desligado e não volta sozinho se o processo for ativado de novo.',
+            $status === 'ACTIVE' && $m->type === 'LAWSUIT' && Js::truthy($patch['cnjNumber'] ?? $m->cnjNumber) && FeatureAccess::enabled('lawsuitSearch', Ctx::tenantId()) => 'O monitoramento no tribunal segue desligado: para voltar a buscar andamentos, use “Vincular ao tribunal” na página do processo.',
+            default => null,
+        };
+
         return [
-            'card' => ['title' => 'Editar '.($m->type === 'CASE' ? 'caso' : 'processo'), 'item' => $m->title, 'changes' => self::rows($rows)],
+            'card' => ['title' => 'Editar '.($m->type === 'CASE' ? 'caso' : 'processo'), 'item' => $m->title, 'warning' => $warning, 'changes' => self::rows($rows)],
             'input' => ['id' => $m->id, 'patch' => $patch, 'status' => $status, 'version' => (int) $m->version],
         ];
     }
@@ -737,7 +748,8 @@ class OfficeWrites
                 throw self::no('O processo foi alterado por outra pessoa depois do pedido. Consulte de novo e peça a alteração outra vez.');
             }
             // A edição do processo substitui o cadastro inteiro: vai o atual com o que mudou.
-            $this->matters->update($m->id, MattersUtil::zb(MatterSchemas::matter(), array_merge($this->matterPayload($m), $patch)), (int) $m->version);
+            $current = $this->matterPayload($m);
+            $this->matters->update($m->id, MattersUtil::zb(MatterSchemas::matter($current['parties']), array_merge($current, $patch)), (int) $m->version);
         }
         if (Js::truthy($input['status'] ?? null)) {
             $this->matters->setStatus($m->id, (string) $input['status']);
@@ -764,7 +776,7 @@ class OfficeWrites
                     ['Número CNJ', null, Js::truthy($m->cnjNumber) ? self::matterValue('cnjNumber', (string) $m->cnjNumber, null) : null],
                     ['Prazos e audiências em aberto', null, $open > 0 ? (string) $open : null],
                 ]),
-                'warning' => 'Não dá para desfazer: o processo sai do Orvya com as partes, os andamentos e o monitoramento. Os prazos e audiências dele vão para a lixeira; tarefas, eventos e documentos ficam sem processo.',
+                'warning' => 'Vai para a lixeira, onde fica por 30 dias, com as partes, os andamentos, os prazos, as audiências, os honorários a faturar e as despesas sem fatura. O monitoramento é desligado; tarefas, eventos, atendimentos e documentos ficam sem processo.',
             ],
             'input' => ['id' => $m->id],
         ];
@@ -924,7 +936,7 @@ class OfficeWrites
         if ($birth !== '' && ! self::validDate($birth)) {
             throw self::no('Data de nascimento inválida: use AAAA-MM-DD.');
         }
-        $documents = array_filter(['cpf' => (string) preg_replace('/\D/', '', self::str($in, 'cpf')), 'cnpj' => (string) preg_replace('/\D/', '', self::str($in, 'cnpj'))], static fn (string $v) => $v !== '');
+        $documents = array_filter(['cpf' => (string) preg_replace('/\D/', '', self::str($in, 'cpf')), 'cnpj' => Validators::cleanCpfCnpj(self::str($in, 'cnpj'))], static fn (string $v) => $v !== '');
         $phones = self::phones($in['telefones'] ?? []);
         $emails = self::emails($in['emails'] ?? []);
         $payload = [
@@ -1016,7 +1028,7 @@ class OfficeWrites
             if (! array_key_exists($key, $in) || ! is_scalar($in[$key])) {
                 continue;
             }
-            $digits = (string) preg_replace('/\D/', '', (string) $in[$key]);
+            $digits = $key === 'cnpj' ? Validators::cleanCpfCnpj((string) $in[$key]) : Validators::onlyDigits((string) $in[$key]);
             $before = is_scalar($documents[$key] ?? null) ? (string) $documents[$key] : '';
             if ($digits === $before) {
                 continue;
@@ -1088,7 +1100,7 @@ class OfficeWrites
                 'item' => $c->name,
                 'danger' => true,
                 'changes' => self::rows([['Tipo', null, $c->kind === 'COMPANY' ? 'Empresa' : 'Pessoa'], ['Cliente', null, $c->isClient ? 'Sim' : 'Não']]),
-                'warning' => 'Não dá para desfazer pelo Orvya. Se ele tiver acesso ao portal do cliente, o acesso é desligado.',
+                'warning' => 'Vai para a lixeira, onde fica por 30 dias. Se ele tiver acesso ao portal do cliente, o acesso é desligado.',
             ],
             'input' => ['id' => $c->id],
         ];

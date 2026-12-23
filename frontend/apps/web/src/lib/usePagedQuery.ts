@@ -22,6 +22,17 @@ export function offsetCursor(offset: number): string | undefined {
     .replace(/=+$/, '');
 }
 
+/** Página de uma rota que ainda responde a lista inteira (API anterior à paginação): fatia aqui, no mesmo formato. */
+export function toCursorPage<T>(res: T[] | CursorPage<T>, offset: number, limit: number): CursorPage<T> {
+  if (!Array.isArray(res)) return res;
+  const end = offset + limit;
+  return {
+    items: res.slice(offset, end),
+    total: res.length,
+    nextCursor: end < res.length ? (offsetCursor(end) ?? null) : null,
+  };
+}
+
 /**
  * Lista paginada (30, 60 ou 100 linhas, começando em 30). Filtros novos (outra `queryKey`) voltam à
  * primeira página. Durante a carga, somente linhas do resultado atual ficam disponíveis. Substitui a lista com

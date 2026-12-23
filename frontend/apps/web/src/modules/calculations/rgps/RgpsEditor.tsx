@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Autocomplete,
@@ -7,6 +7,7 @@ import {
   Banner,
   Button,
   Card,
+  Disclosure,
   Field,
   FormRow,
   Icon,
@@ -18,9 +19,9 @@ import {
 } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { dateTime } from '@/lib/format';
+import { dateTime, plural } from '@/lib/format';
 import { suggest } from '@/lib/lookups';
-import { useEditorGuard } from '@/lib/useEditorGuard';
+import { contentSignature, useEditorGuard } from '@/lib/useEditorGuard';
 import {
   isRunning,
   RGPS_STATUS_LABEL,
@@ -35,15 +36,31 @@ import {
 
 type Options = RgpsDetail['options'];
 
+/** O servidor devolve no máximo este número de itens a corrigir (RgpsInput::assert). */
+const SERVER_ERRORS_MAX = 40;
+
+const fieldErrors = (e: unknown) => (e instanceof ApiError ? Object.values(e.fieldErrors) : []);
+
+/** Só o que a pessoa edita conta como mudança de outra sessão: a fila também muda a versão (updatedAt) ao calcular. */
+const savedContent = (d?: RgpsDetail<object>) =>
+  d && contentSignature([d.input, d.description, d.options, d.matter, d.contact]);
+
 /**
  * Estado e ações comuns às calculadoras da Fábrica (RGPS Benefícios e RGPS Atrasados): carregar, salvar rascunho,
  * salvar e calcular (fila da Fábrica, acompanhada até o resultado), duplicar e excluir, com os vínculos de processo e
  * pessoa e o aviso de edição em outra sessão.
  */
-export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => I) {
+export function useRgpsEditor<I extends object>(
+  kind: RgpsKind,
+  defaults: () => I,
+  /** O que vai ao cálculo de cada tipo: sem o que a tela dele não mostra. */
+  relevant: (input: I, kind: RgpsKind) => I = (current) => current,
+) {
   const { id } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const navigationType = useNavigationType();
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
@@ -54,20 +71,27 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
   const [options, setOptions] = useState<Options>({});
   const [matter, setMatter] = useState<AcOption | null>(null);
   const [contact, setContact] = useState<AcOption | null>(null);
+  const [linkErrors, setLinkErrors] = useState<{ matter?: string; contact?: string }>({});
   const [busy, setBusy] = useState(false);
-  const [errors, setErrors] = useState<string[]>([]);
+  // O que faltava no cálculo recém-criado vem com a troca de rota; ao recarregar ou voltar, a lista não reaparece.
+  const [errors, setErrors] = useState<string[]>(
+    () =>
+      (navigationType !== 'POP' && (location.state as { rgpsErrors?: string[] } | null)?.rgpsErrors) || [],
+  );
   const detail = useQuery({
     queryKey: ['rgps-calculation', id],
     enabled: !!id,
     queryFn: ({ signal }) => api.get<RgpsDetail<I>>(`/rgps-calculations/${id}`, undefined, { signal }),
-    refetchInterval: (query) => (isRunning(query.state.data?.status) ? 3000 : false),
+    refetchInterval: ({ state: { data } }) =>
+      isRunning(data?.status) ? (data?.stalled ? 30_000 : 3000) : false,
   });
   const loadedId = useRef<string | undefined>(undefined);
+  const saved = useMemo(() => savedContent(detail.data), [detail.data]);
   const editor = useEditorGuard(
     { input, description, options, matter, contact },
     busy,
     !id || !!detail.data,
-    detail.data?.updatedAt,
+    saved,
   );
   useEffect(() => {
     if (!detail.data || (editor.dirty && loadedId.current === id)) return;
@@ -79,32 +103,33 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
     setMatter(detail.data.matter ? { id: detail.data.matter.id, label: detail.data.matter.title } : null);
     setContact(detail.data.contact ? { id: detail.data.contact.id, label: detail.data.contact.name } : null);
   }, [detail.data]);
+  const dirty = useRef(false);
+  dirty.current = editor.dirty;
   // Vínculos vindos do processo ou da pessoa ("Novo cálculo" a partir deles).
   useEffect(() => {
     if (id) return;
     let active = true;
     const matterId = params.get('matterId');
     const contactId = params.get('contactId');
+    // O vínculo entra na base do formulário, a não ser que a pessoa já tenha digitado: aí nada pode passar por salvo.
+    const link = (set: typeof setMatter, option: AcOption) => {
+      if (!active) return;
+      if (!dirty.current) editor.hydrate();
+      set((chosen) => chosen ?? option);
+    };
+    const failed = (key: 'matter' | 'contact') => (e: unknown) => {
+      if (active) setLinkErrors((current) => ({ ...current, [key]: errorMessage(e) }));
+    };
     if (matterId)
       void api
         .get<{ id: string; title: string }>(`/matters/${matterId}`)
-        .then((r) => {
-          if (active) {
-            editor.hydrate();
-            setMatter({ id: r.id, label: r.title });
-          }
-        })
-        .catch(() => undefined);
+        .then((r) => link(setMatter, { id: r.id, label: r.title }))
+        .catch(failed('matter'));
     if (contactId)
       void api
         .get<{ id: string; name: string }>(`/contacts/${contactId}`)
-        .then((r) => {
-          if (active) {
-            editor.hydrate();
-            setContact({ id: r.id, label: r.name });
-          }
-        })
-        .catch(() => undefined);
+        .then((r) => link(setContact, { id: r.id, label: r.name }))
+        .catch(failed('contact'));
     return () => {
       active = false;
     };
@@ -125,7 +150,8 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
 
   const currentKind = detail.data?.kind ?? kind;
   const editable = !perms.readOnly && (!id || detail.data?.canManage === true);
-  const running = isRunning(detail.data?.status);
+  const stalled = detail.data?.stalled === true;
+  const running = isRunning(detail.data?.status) && !stalled;
 
   const action = async (loading: string, fn: () => Promise<string>) => {
     setBusy(true);
@@ -134,7 +160,7 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
     try {
       toast.success(await fn(), { id: toastId });
     } catch (e) {
-      if (e instanceof ApiError && Object.keys(e.fieldErrors).length) setErrors(Object.values(e.fieldErrors));
+      setErrors(fieldErrors(e));
       toast.error(errorMessage(e), { id: toastId });
     } finally {
       setBusy(false);
@@ -144,7 +170,7 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
     const body = {
       kind: currentKind,
       description,
-      input,
+      input: relevant(input, currentKind),
       options,
       matterId: matter?.id ?? null,
       contactId: contact?.id ?? null,
@@ -156,30 +182,58 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
     editor.commit();
     await qc.invalidateQueries({ queryKey: ['rgps-calculations'] });
     await qc.invalidateQueries({ queryKey: ['saved-calculations'] });
+    // Relê já a versão gravada: o envio à fila pode ser recusado, e o próximo salvar precisa dela.
+    if (id) {
+      const { data, isSuccess } = await detail.refetch();
+      if (isSuccess) editor.adoptRemote(savedContent(data));
+    }
     return r.id;
+  };
+  /** O cálculo novo passa a ter endereço próprio: daqui em diante, salvar altera em vez de criar outro. */
+  const openCreated = (savedId: string, rgpsErrors: string[] = []) => {
+    editor.commit();
+    navigate(rgpsPath(currentKind, savedId), { replace: true, state: { rgpsErrors } });
   };
   const saveDraft = () =>
     action('Salvando cálculo…', async () => {
       const savedId = await save();
-      if (!id) navigate(rgpsPath(currentKind, savedId), { replace: true });
-      else await detail.refetch();
+      if (!id) openCreated(savedId);
       return 'Cálculo salvo.';
     });
   const saveAndRun = () =>
     action('Salvando e enviando à Fábrica de Cálculos…', async () => {
       const savedId = await save();
-      await api.post(`/rgps-calculations/${savedId}/run`);
+      try {
+        await api.post(`/rgps-calculations/${savedId}/run`);
+      } catch (e) {
+        if (!id) openCreated(savedId, fieldErrors(e));
+        // A resposta pode ter se perdido com o cálculo já na fila.
+        else void detail.refetch();
+        throw e;
+      }
       await qc.invalidateQueries({ queryKey: ['rgps-calculation', savedId] });
-      if (!id) navigate(rgpsPath(currentKind, savedId), { replace: true });
+      if (!id) openCreated(savedId);
       return 'Cálculo enviado. O resultado aparece aqui assim que a Fábrica responder.';
     });
-  const duplicate = () =>
-    action('Duplicando cálculo…', async () => {
+  const duplicate = async () => {
+    if (
+      editor.dirty &&
+      !(await confirm({
+        title: 'Duplicar sem as alterações?',
+        message:
+          'A cópia sai do cálculo como ele está salvo. As alterações não salvas desta tela serão perdidas.',
+        confirmLabel: 'Duplicar',
+        danger: true,
+      }))
+    )
+      return;
+    await action('Duplicando cálculo…', async () => {
       const r = await api.post<{ id: string }>(`/rgps-calculations/${id}/duplicate`);
       editor.commit();
       navigate(rgpsPath(currentKind, r.id));
       return 'Cálculo duplicado.';
     });
+  };
   const remove = async () => {
     const ok = await confirm({
       title: 'Excluir cálculo?',
@@ -213,10 +267,13 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
     setMatter,
     contact,
     setContact,
+    linkErrors,
     busy,
     errors,
+    readOnly: perms.readOnly,
     editable,
     running,
+    stalled,
     editor,
     currentKind,
     saveDraft,
@@ -239,7 +296,7 @@ export function RgpsHeaderActions<I extends object>({ editor }: { editor: RgpsEd
           {RGPS_STATUS_LABEL[editor.detail.data.status]}
         </Badge>
       )}
-      <IconButton label="Duplicar" disabled={editor.busy} onClick={editor.duplicate}>
+      <IconButton label="Duplicar" disabled={editor.busy || editor.readOnly} onClick={editor.duplicate}>
         <Icon name="copy" />
       </IconButton>
       {editor.editable && (
@@ -259,14 +316,52 @@ export function RgpsNotices<I extends object>({ editor }: { editor: RgpsEditor<I
       {editor.integration.data && !editor.integration.data.active && (
         <Banner tone="warning">{editor.integration.data.message}</Banner>
       )}
+      {editor.integration.isError && !editor.integration.data && (
+        <Banner
+          tone="warning"
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              loading={editor.integration.isFetching}
+              onClick={() => void editor.integration.refetch()}
+            >
+              Tentar novamente
+            </Button>
+          }
+        >
+          Não foi possível consultar a integração com a Fábrica de Cálculos. Sem ela, dá para salvar o
+          rascunho, mas não para calcular nem ler arquivos.
+        </Banner>
+      )}
       {editor.editor.remoteChanged && (
         <Banner tone="warning">
           O cálculo mudou em outra sessão. Suas alterações foram mantidas; confira antes de salvar.
         </Banner>
       )}
-      {d && isRunning(d.status) && (
+      {editor.linkErrors.matter && !editor.matter && (
+        <Banner tone="warning">
+          O processo não foi vinculado: {editor.linkErrors.matter} Escolha-o no campo Processo.
+        </Banner>
+      )}
+      {editor.linkErrors.contact && !editor.contact && (
+        <Banner tone="warning">
+          A pessoa não foi vinculada: {editor.linkErrors.contact} Escolha-a no campo Pessoa.
+        </Banner>
+      )}
+      {d && editor.running && (
         <Banner tone="progress" title={RGPS_STATUS_LABEL[d.status]}>
           {d.error?.message ?? 'Pode sair desta tela: o resultado fica salvo aqui.'}
+        </Banner>
+      )}
+      {editor.stalled && (
+        <Banner tone="warning" title="Cálculo parado na fila há mais de 20 minutos">
+          Os dados estão salvos, mas o resultado não chegou.{' '}
+          {editor.editable
+            ? 'Envie o cálculo de novo.'
+            : editor.readOnly
+              ? 'O cálculo não pode ser enviado de novo no modo somente leitura.'
+              : 'Quem criou o cálculo ou um coordenador pode enviá-lo de novo.'}
         </Banner>
       )}
       {d?.status === 'FAILED' && d.error && (
@@ -277,10 +372,13 @@ export function RgpsNotices<I extends object>({ editor }: { editor: RgpsEditor<I
       {editor.errors.length > 0 && (
         <Banner tone="danger" title="Confira os dados do cálculo">
           <ul className="m-0 list-disc pl-5">
-            {editor.errors.slice(0, 12).map((e, i) => (
+            {editor.errors.map((e, i) => (
               <li key={i}>{e}</li>
             ))}
           </ul>
+          {editor.errors.length >= SERVER_ERRORS_MAX && (
+            <p className="m-0 mt-2">Pode haver outros: corrija estes e calcule de novo para conferir.</p>
+          )}
         </Banner>
       )}
     </>
@@ -329,6 +427,9 @@ export function RgpsLinksFields<I extends object>({
   );
 }
 
+/** O que a tela fez com o arquivo lido: importou, a pessoa desistiu na confirmação ou não havia nada a importar. */
+export type ReadingOutcome = 'imported' | 'cancelled' | 'empty';
+
 /** Botão de arquivo que manda o documento para leitura pela Fábrica e devolve o resultado. */
 export function ReadingButton<T>({
   type,
@@ -340,16 +441,30 @@ export function ReadingButton<T>({
   type: ReadingType;
   label: string;
   accept: string;
-  onResult: (result: T, messages: string[]) => void;
+  onResult: (result: T, messages: string[]) => Promise<ReadingOutcome>;
   disabled?: boolean;
 }) {
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
-  const { reading, start } = useReading<T>((result, messages) => {
-    onResult(result, messages);
-    toast.success('Arquivo lido e dados importados.');
+  const { reading, start } = useReading<T>(async (result, messages) => {
+    const outcome = await onResult(result, messages);
+    if (outcome === 'imported') toast.success('Arquivo lido e dados importados.');
+    if (outcome === 'empty')
+      toast.warning('O arquivo não traz dados para este cálculo. Confira se é o arquivo certo.');
   });
   const running = reading.state === 'running';
+  const readingFile = useRef<string | null>(null);
+  readingFile.current = running ? reading.fileName : null;
+  // Salvar o cálculo novo ou sair da tela para a leitura no meio: sem o aviso, os dados pareceriam importados.
+  useEffect(
+    () => () => {
+      if (readingFile.current)
+        toast.warning(
+          `A leitura de ${readingFile.current} foi interrompida porque a tela mudou. Envie o arquivo de novo.`,
+        );
+    },
+    [],
+  );
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <input
@@ -389,6 +504,16 @@ export function ReadingButton<T>({
   );
 }
 
+function MessageList({ messages }: { messages: string[] }) {
+  return (
+    <ul className="m-0 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+      {messages.map((m, i) => (
+        <li key={i}>{m}</li>
+      ))}
+    </ul>
+  );
+}
+
 /** Demonstrativos em PDF, permalinks para reabrir na Fábrica e a data do cálculo. */
 export function RgpsOutputs<I extends object>({ editor }: { editor: RgpsEditor<I> }) {
   const toast = useToast();
@@ -421,7 +546,11 @@ export function RgpsOutputs<I extends object>({ editor }: { editor: RgpsEditor<I
     >
       <div className="space-y-3">
         {d.pdfs.length === 0 && (
-          <p className="m-0 text-sm text-muted-foreground">Este cálculo não gera demonstrativo em PDF.</p>
+          <p className="m-0 text-sm text-muted-foreground">
+            {d.kind === 'VALOR_CAUSA'
+              ? 'Este cálculo não gera demonstrativo em PDF.'
+              : `O demonstrativo em PDF não veio com o resultado. Calcule de novo para tentar recebê-lo${links.length ? ' ou reabra o cálculo na Fábrica pelo link abaixo' : ''}.`}
+          </p>
         )}
         {d.pdfs.map((pdf) => (
           <div key={pdf.part} className="flex flex-wrap items-center gap-2">
@@ -447,7 +576,7 @@ export function RgpsOutputs<I extends object>({ editor }: { editor: RgpsEditor<I
               size="sm"
               icon={<Icon name="folder-open" />}
               loading={saving === pdf.part}
-              disabled={!!saving}
+              disabled={!!saving || editor.readOnly}
               onClick={() => void saveToDocuments(pdf.part, pdf.label)}
             >
               Salvar em Documentos
@@ -471,12 +600,11 @@ export function RgpsOutputs<I extends object>({ editor }: { editor: RgpsEditor<I
             ))}
           </div>
         )}
-        {d.messages.length > 0 && (
-          <ul className="m-0 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-            {d.messages.slice(0, 20).map((m, i) => (
-              <li key={i}>{m}</li>
-            ))}
-          </ul>
+        {d.messages.length > 0 && <MessageList messages={d.messages.slice(0, 20)} />}
+        {d.messages.length > 20 && (
+          <Disclosure title={`Mais ${plural(d.messages.length - 20, 'aviso', 'avisos')}`}>
+            <MessageList messages={d.messages.slice(20)} />
+          </Disclosure>
         )}
       </div>
     </Card>

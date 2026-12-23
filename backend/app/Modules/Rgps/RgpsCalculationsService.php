@@ -21,10 +21,12 @@ use App\Models\Document;
 use App\Models\Matter;
 use App\Models\RgpsCalculation;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Calculations\CalculationsService;
 use App\Modules\Calculations\Dates;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /**
@@ -42,6 +44,16 @@ class RgpsCalculationsService
 
     /** Um cálculo parado na fila por mais que isto (fila perdida) pode ser enviado de novo. */
     private const STALE_QUEUE_MINUTES = 20;
+
+    private const ATTEMPTS = 6;
+
+    /** Espera antes da 2ª tentativa; dobra a cada nova tentativa. */
+    private const BACKOFF_SECONDS = 10;
+
+    /** Teto para o prazo pedido pela Fábrica quando a cota acaba (a cota é por minuto). */
+    private const QUOTA_WAIT_MAX_SECONDS = 300;
+
+    private const IN_QUEUE = ['QUEUED', 'RUNNING'];
 
     public function __construct(
         private AuditService $audit,
@@ -115,7 +127,7 @@ class RgpsCalculationsService
         $this->assertAccess();
         $where = RgpsCalculation::query()->where($this->visible());
         if (Js::truthy($q['q'] ?? null)) {
-            $where->where('description', 'ilike', '%'.Db::likeEscape($q['q']).'%');
+            $where->whereRaw(Db::textLike('description'), ['%'.Db::likeEscape($q['q']).'%']);
         }
         foreach (['kind', 'status', 'matterId', 'contactId'] as $field) {
             if (array_key_exists($field, $q) && $q[$field] !== null) {
@@ -134,8 +146,8 @@ class RgpsCalculationsService
                 'kindLabel' => RgpsCatalog::KIND_LABELS[$r->kind] ?? $r->kind,
                 'description' => $r->description,
                 'status' => $r->status,
-                'summaryLabel' => $r->summaryLabel,
-                'summaryValue' => self::cents($r->summaryValue),
+                'summaryLabel' => $r->status === 'COMPUTED' ? $r->summaryLabel : null,
+                'summaryValue' => $r->status === 'COMPUTED' ? self::cents($r->summaryValue) : null,
                 'matter' => $r->matter ? ['id' => $r->matter->id, 'title' => $r->matter->title] : null,
                 'contact' => $r->contact ? ['id' => $r->contact->id, 'name' => $r->contact->name] : null,
                 'updatedAt' => Dates::iso($r->updatedAt),
@@ -161,7 +173,7 @@ class RgpsCalculationsService
         $term = Js::truthy($q['q'] ?? null) ? '%'.Db::likeEscape((string) $q['q']).'%' : null;
         $filter = static function ($builder) use ($q, $term) {
             if ($term !== null) {
-                $builder->where('description', 'ilike', $term);
+                $builder->whereRaw(Db::textLike('description'), [$term]);
             }
             foreach (['matterId', 'contactId'] as $field) {
                 if (($q[$field] ?? null) !== null) {
@@ -202,7 +214,9 @@ class RgpsCalculationsService
         return [
             'items' => $rows->map(function ($r) use ($matters, $contacts, $totals) {
                 $debt = $r->type === 'DEBT';
-                $display = $debt ? $totals->get($r->id)?->grandTotalDisplay : null;
+                // O resultado guardado só vale para os dados atuais: rascunho, fila e falha não mostram o anterior.
+                $current = $debt ? $r->status !== 'DRAFT' : $r->status === 'COMPUTED';
+                $display = $debt && $current ? $totals->get($r->id)?->grandTotalDisplay : null;
 
                 return [
                     'id' => $r->id,
@@ -210,8 +224,8 @@ class RgpsCalculationsService
                     'typeLabel' => $debt ? 'Atualização judicial' : (RgpsCatalog::KIND_LABELS[$r->type] ?? $r->type),
                     'description' => $r->description,
                     'status' => $r->status,
-                    'summaryLabel' => $debt ? ($display !== null ? 'Total' : null) : $r->summaryLabel,
-                    'summaryValue' => $debt ? ($display !== null ? (string) $display : null) : self::cents($r->summaryValue),
+                    'summaryLabel' => $debt ? ($display !== null ? 'Total' : null) : ($current ? $r->summaryLabel : null),
+                    'summaryValue' => $debt ? ($display !== null ? (string) $display : null) : ($current ? self::cents($r->summaryValue) : null),
                     'matter' => $r->matterId && $matters->has($r->matterId) ? ['id' => $r->matterId, 'title' => $matters->get($r->matterId)] : null,
                     'contact' => $r->contactId && $contacts->has($r->contactId) ? ['id' => $r->contactId, 'name' => $contacts->get($r->contactId)] : null,
                     'updatedAt' => Dates::iso(Carbon::parse($r->updatedAt)),
@@ -231,8 +245,10 @@ class RgpsCalculationsService
 
     private function view(RgpsCalculation $r): array
     {
+        // Fora de "Calculado", o resultado e os demonstrativos guardados são da entrada anterior.
+        $current = $r->status === 'COMPUTED';
         // Na ordem do catálogo: o JSONB do Postgres não guarda a ordem das chaves.
-        $stored = self::arrayOf($r->pdfs);
+        $stored = $current ? self::arrayOf($r->pdfs) : [];
         $pdfs = [];
         foreach (RgpsCatalog::PDF_PARTS as $part) {
             $pdf = $stored[$part] ?? null;
@@ -249,18 +265,20 @@ class RgpsCalculationsService
             'status' => $r->status,
             'input' => $r->input ?? new \stdClass,
             'options' => $r->options ?? new \stdClass,
-            'result' => $r->status === 'COMPUTED' ? $r->result : null,
+            'result' => $current ? $r->result : null,
             'messages' => array_values((array) ($r->messages ?? [])),
             'error' => $r->errorMessage ? ['code' => $r->errorCode, 'message' => $r->errorMessage] : null,
-            'permalinks' => $r->permalinks ?? new \stdClass,
+            'permalinks' => $current ? ($r->permalinks ?? new \stdClass) : new \stdClass,
             'pdfs' => $pdfs,
-            'summary' => $r->summaryLabel ? ['label' => $r->summaryLabel, 'value' => self::cents($r->summaryValue)] : null,
+            'summary' => $current && $r->summaryLabel ? ['label' => $r->summaryLabel, 'value' => self::cents($r->summaryValue)] : null,
             'matter' => $r->matter ? ['id' => $r->matter->id, 'title' => $r->matter->title] : null,
             'contact' => $r->contact ? ['id' => $r->contact->id, 'name' => $r->contact->name] : null,
             'canManage' => $this->canManage($r->createdById),
             'createdAt' => Dates::iso($r->createdAt),
             'updatedAt' => Dates::iso($r->updatedAt),
             'queuedAt' => $r->queuedAt ? Dates::iso($r->queuedAt) : null,
+            // Pelo relógio do servidor: o do aparelho pode estar adiantado.
+            'stalled' => in_array($r->status, self::IN_QUEUE, true) && ! self::waiting($r),
             'computedAt' => $r->computedAt ? Dates::iso($r->computedAt) : null,
         ];
     }
@@ -269,25 +287,24 @@ class RgpsCalculationsService
 
     /**
      * Tipo, descrição, vínculos e opções; a entrada é guardada como veio (rascunho pode estar incompleto) e só é
-     * conferida ao calcular.
+     * conferida ao calcular. A pessoa que já é do cálculo (`$current`) vale mesmo na lixeira, onde ele próprio a mantém.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private function columns(array $data): array
+    private function columns(array $data, ?RgpsCalculation $current = null): array
     {
         $matterId = $data['matterId'] ?? null;
         $contactId = $data['contactId'] ?? null;
         if (Js::truthy($matterId) && Matter::query()->where('id', $matterId)->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->count() === 0) {
             throw Errors::field('matterId', 'Processo não encontrado.');
         }
-        if (Js::truthy($contactId) && Contact::query()->where('id', $contactId)->whereNull('deletedAt')->count() === 0) {
+        if (Js::truthy($contactId) && $contactId !== $current?->contactId && Contact::query()->where('id', $contactId)->whereNull('deletedAt')->count() === 0) {
             throw Errors::field('contactId', 'Pessoa não encontrada.');
         }
         $input = (array) $data['input'];
-        $encoded = json_encode($input);
-        if ($encoded === false || strlen($encoded) > RgpsCatalog::INPUT_MAX_BYTES) {
-            throw Errors::field('input', 'Os dados do cálculo passam do tamanho aceito (4 MB).');
+        if (RgpsInput::tooLarge($input)) {
+            throw Errors::field('input', 'Os dados do cálculo passam do tamanho aceito (2 MB).');
         }
 
         return [
@@ -324,21 +341,19 @@ class RgpsCalculationsService
         if ($data['kind'] !== $row->kind) {
             throw Errors::field('kind', 'O tipo do cálculo não pode ser trocado.');
         }
-        $columns = $this->columns($data);
+        $columns = $this->columns($data, $row);
         $stamp = $row->getRawOriginal('updatedAt');
-        // Editar devolve o cálculo a rascunho: o resultado e os demonstrativos anteriores deixam de valer, e um job em
-        // andamento perde a vez (o `runToken` some).
+        $data = ['input' => JsonValue::encode($columns['input']), 'options' => JsonValue::encode($columns['options'])];
+        // Descrição e vínculos não vão para a Fábrica: mudar só eles mantém o resultado de um cálculo pronto.
+        $sameData = $row->status === 'COMPUTED'
+            && RgpsCalculation::query()->where('id', $id)->whereRaw('"input" = ?::jsonb and "options" = ?::jsonb', array_values($data))->exists();
+        // Editar os dados devolve o cálculo a rascunho: o resultado e os demonstrativos anteriores deixam de valer, e um
+        // job em andamento perde a vez (o `runToken` some).
         $updated = RgpsCalculation::query()->where('id', $id)->where('updatedAt', $stamp)->update([
             'description' => $columns['description'],
             'matterId' => $columns['matterId'],
             'contactId' => $columns['contactId'],
-            'input' => JsonValue::encode($columns['input']),
-            'options' => JsonValue::encode($columns['options']),
-            'status' => 'DRAFT',
-            'runToken' => null,
-            'errorCode' => null,
-            'errorMessage' => null,
-        ]);
+        ] + ($sameData ? [] : $data + ['status' => 'DRAFT', 'runToken' => null, 'errorCode' => null, 'errorMessage' => null]));
         if ($updated === 0) {
             throw Errors::conflict('CALCULATION_CHANGED', 'O cálculo foi alterado em outra sessão. Reabra antes de salvar.');
         }
@@ -367,7 +382,7 @@ class RgpsCalculationsService
                 'tenantId' => Ctx::tenantId(),
                 'createdById' => Ctx::userId(),
                 'kind' => $row->kind,
-                'description' => mb_substr(($row->description !== '' ? $row->description : RgpsCatalog::KIND_LABELS[$row->kind]).' (cópia)', 0, 400),
+                'description' => CalculationsService::copyDescription($row->description !== '' ? $row->description : RgpsCatalog::KIND_LABELS[$row->kind]),
                 'matterId' => $row->matterId,
                 'contactId' => $row->contactId,
                 'input' => $row->input ?? new \stdClass,
@@ -380,6 +395,17 @@ class RgpsCalculationsService
         });
     }
 
+    private static function staleSince(): Carbon
+    {
+        return Carbon::now()->subMinutes(self::STALE_QUEUE_MINUTES);
+    }
+
+    /** Na fila e ainda no prazo: o resultado pode chegar, e um novo envio é recusado. */
+    private static function waiting(RgpsCalculation $row): bool
+    {
+        return in_array($row->status, self::IN_QUEUE, true) && $row->queuedAt && $row->queuedAt->gt(self::staleSince());
+    }
+
     /**
      * Envia o cálculo à fila da Fábrica de Cálculos. A entrada é conferida antes (sem gastar a cota) e o job leva um
      * `runToken`: uma edição no meio do caminho descarta o resultado que chegar depois.
@@ -390,8 +416,8 @@ class RgpsCalculationsService
         if (! $this->fabrica->active()) {
             throw Errors::rule('RGPS_INTEGRATION_OFF', 'A integração com a Fábrica de Cálculos não está ativa. Avise o administrador da plataforma.');
         }
-        $stale = Carbon::now()->subMinutes(self::STALE_QUEUE_MINUTES);
-        if (in_array($row->status, ['QUEUED', 'RUNNING'], true) && $row->queuedAt && $row->queuedAt->gt($stale)) {
+        $stale = self::staleSince();
+        if (self::waiting($row)) {
             throw Errors::conflict('RGPS_RUNNING', 'Este cálculo já está sendo feito pela Fábrica de Cálculos. Aguarde o resultado.');
         }
         RgpsInput::assert($row->kind, self::arrayOf($row->input));
@@ -399,18 +425,13 @@ class RgpsCalculationsService
         $token = Crypto::token(12);
         $now = Carbon::now();
         $updated = RgpsCalculation::query()->where('id', $id)
-            ->where(static fn ($q) => $q->whereNotIn('status', ['QUEUED', 'RUNNING'])->orWhereNull('queuedAt')->orWhere('queuedAt', '<', Dates::dbTimestamp($stale)))
+            ->where(static fn ($q) => $q->whereNotIn('status', self::IN_QUEUE)->orWhereNull('queuedAt')->orWhere('queuedAt', '<', Dates::dbTimestamp($stale)))
             ->update(['status' => 'QUEUED', 'runToken' => $token, 'queuedAt' => Dates::dbTimestamp($now), 'errorCode' => null, 'errorMessage' => null]);
         if ($updated === 0) {
             throw Errors::conflict('RGPS_RUNNING', 'Este cálculo já está sendo feito pela Fábrica de Cálculos. Aguarde o resultado.');
         }
         try {
-            $this->jobs->enqueue(self::JOB, ['id' => $id, 'run' => $token], [
-                'jobId' => "rgps-{$id}-{$token}",
-                'attempts' => 6,
-                'backoff' => ['type' => 'exponential', 'delay' => 10000],
-                'removeOnComplete' => ['age' => 3600],
-            ]);
+            $this->enqueueRun($id, $token);
         } catch (Throwable $e) {
             RgpsCalculation::query()->where('id', $id)->where('runToken', $token)->update(['status' => 'FAILED', 'runToken' => null, 'errorCode' => 'QUEUE', 'errorMessage' => 'Não foi possível enviar o cálculo à fila. Tente novamente em instantes.']);
             throw $e;
@@ -420,12 +441,26 @@ class RgpsCalculationsService
         return $this->get($id);
     }
 
+    private function enqueueRun(string $id, string $token, int $attempts = self::ATTEMPTS, int $delaySeconds = 0): void
+    {
+        $this->jobs->enqueue(self::JOB, ['id' => $id, 'run' => $token], [
+            'jobId' => "rgps-{$id}-{$token}".($attempts === self::ATTEMPTS ? '' : "-{$attempts}"),
+            'attempts' => $attempts,
+            'backoff' => ['type' => 'exponential', 'delay' => self::BACKOFF_SECONDS * 1000],
+            'delay' => $delaySeconds * 1000,
+            'removeOnComplete' => ['age' => 3600],
+        ]);
+    }
+
     // ------------------------------------------------------------------ demonstrativos
 
     /** @return array{bytes: string, name: string} */
     public function pdf(string $id, string $part): array
     {
         $row = $this->find($id);
+        if ($row->status !== 'COMPUTED') {
+            throw Errors::conflict('CALCULATION_DRAFT', 'Calcule antes de gerar o PDF.');
+        }
         $pdf = self::arrayOf($row->pdfs)[$part] ?? null;
         if (! is_array($pdf) || empty($pdf['key'])) {
             throw Errors::notFound('Este demonstrativo não foi gerado para o cálculo.');
@@ -484,8 +519,8 @@ class RgpsCalculationsService
 
     /**
      * Job `rgps.calculate`: chama a Fábrica, guarda o resultado e os demonstrativos. Falha passageira (cota, fora do
-     * ar) volta para a fila com espera crescente; na última tentativa, ou com os dados recusados, o cálculo fica como
-     * "Falhou" com a explicação, e o job termina sem erro.
+     * ar) volta para a fila com espera crescente, ou no prazo que a Fábrica pedir; na última tentativa, ou com os dados
+     * recusados, o cálculo fica como "Falhou" com a explicação, e o job termina sem erro.
      *
      * @param  array<string, mixed>  $data
      */
@@ -494,7 +529,7 @@ class RgpsCalculationsService
         $id = (string) ($data['id'] ?? '');
         $token = (string) ($data['run'] ?? '');
         $row = RgpsCalculation::query()->where('id', $id)->first();
-        if ($row === null || $token === '' || $row->runToken !== $token || ! in_array($row->status, ['QUEUED', 'RUNNING'], true)) {
+        if ($row === null || $token === '' || $row->runToken !== $token || ! in_array($row->status, self::IN_QUEUE, true)) {
             return ['skipped' => true];
         }
         RgpsCalculation::query()->where('id', $id)->where('runToken', $token)->update(['status' => 'RUNNING']);
@@ -511,8 +546,15 @@ class RgpsCalculationsService
                     'status' => 'QUEUED',
                     'errorMessage' => $e->kind === 'quota' ? 'Cota de cálculos da Fábrica atingida neste minuto: nova tentativa em instantes.' : 'A Fábrica de Cálculos não respondeu: nova tentativa em instantes.',
                 ]);
+                if ($e->retryAfter !== null && $e->retryAfter > self::BACKOFF_SECONDS * 2 ** $job->attemptsMade) {
+                    // A espera do job é fixa: as tentativas que restam seguem num job com o prazo da Fábrica.
+                    $this->enqueueRun($id, $token, $job->maxAttempts - $job->attemptsMade - 1, min($e->retryAfter, self::QUOTA_WAIT_MAX_SECONDS));
+
+                    return ['requeued' => true];
+                }
                 throw $e;
             }
+            Cache::forget(self::tempoKey($id, $token));
             RgpsCalculation::query()->where('id', $id)->where('runToken', $token)->update([
                 'status' => 'FAILED',
                 'runToken' => null,
@@ -536,6 +578,7 @@ class RgpsCalculationsService
             'errorMessage' => null,
             'computedAt' => Dates::dbTimestamp(Carbon::now()),
         ]);
+        Cache::forget(self::tempoKey($id, $token));
         if ($updated === 0) {
             // Editado durante o cálculo: o resultado não vale para a entrada atual.
             $this->removeKeys(self::pdfKeys($pdfs));
@@ -545,6 +588,11 @@ class RgpsCalculationsService
         $this->removeKeys(array_diff(self::pdfKeys($row->pdfs), self::pdfKeys($pdfs)));
 
         return ['computed' => true];
+    }
+
+    private static function tempoKey(string $id, string $token): string
+    {
+        return "rgps:tempo:$id:$token";
     }
 
     /**
@@ -560,7 +608,9 @@ class RgpsCalculationsService
 
         if ($row->kind === 'BENEFICIOS') {
             $groups = ! empty($options['porGrupos']);
-            $tempo = $this->client->post($groups ? '/rgps/api/v1/calculos-tempo/por-grupos' : '/rgps/api/v1/calculos-tempo', self::payload($input, RgpsCatalog::TEMPO_KEYS), $query);
+            $tempo = fn () => $this->client->post($groups ? '/rgps/api/v1/calculos-tempo/por-grupos' : '/rgps/api/v1/calculos-tempo', self::payload($input, RgpsCatalog::TEMPO_KEYS), $query);
+            // A RMI vem em outra chamada: se ela falhar, a nova tentativa aproveita o tempo já obtido, sem gastar cota de novo.
+            $tempo = empty($options['calcularRmi']) ? $tempo() : Cache::remember(self::tempoKey($row->id, (string) $row->runToken), 3600, $tempo);
             $out = [
                 'result' => ['tempo' => $tempo['result'] ?? null, 'porGrupos' => $groups, 'rmi' => null, 'rmiErro' => null],
                 'messages' => self::strings($tempo['messages'] ?? []),
@@ -691,7 +741,7 @@ class RgpsCalculationsService
     }
 
     /** @return list<string> */
-    private static function pdfKeys(mixed $pdfs): array
+    public static function pdfKeys(mixed $pdfs): array
     {
         return array_values(array_filter(array_map(static fn ($p) => is_array($p) ? ($p['key'] ?? null) : null, self::arrayOf($pdfs))));
     }

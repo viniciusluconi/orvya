@@ -12,6 +12,7 @@ use App\Core\Services\MailService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Permissions;
+use App\Core\Shared\Validators;
 use App\Core\Support\Js;
 use App\Core\Support\Pagination;
 use App\Models\AuditLog;
@@ -28,6 +29,7 @@ use App\Models\WebhookEvent;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\MetricsService;
+use App\Modules\Superadmin\Libredesk\LibredeskSyncService;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -73,7 +75,7 @@ class OverviewService
 
     private static function contains($q, string $term): void
     {
-        $q->where('name', 'ilike', '%'.Db::likeEscape($term).'%');
+        $q->whereRaw(Db::textLike('name'), ['%'.Db::likeEscape($term).'%']);
     }
 
     public function planOptions(array $q): mixed
@@ -206,6 +208,7 @@ class OverviewService
             ['kind' => 'mail', 'label' => 'E-mails que não foram entregues', 'count' => $failedMail, 'link' => '/superadmin/integrations/smtp'],
             ['kind' => 'exports', 'label' => 'Exportações em andamento', 'count' => $pendingExports, 'link' => '/superadmin/accounts?status=deleted'],
             ['kind' => 'purge', 'label' => 'Escritórios aguardando exclusão definitiva', 'count' => $purgeSoon, 'link' => '/superadmin/accounts?status=deleted'],
+            ['kind' => 'libredesk', 'label' => 'Atendimento sem sincronizar os acessos e as senhas da Equipe', 'count' => empty(((array) $this->settings->get(LibredeskSyncService::ALERT_KEY))['alertedAt']) ? 0 : 1, 'link' => '/superadmin/settings?tab=team'],
             ['kind' => 'integrations', 'label' => 'Integrações com erro no último teste', 'count' => count($integrationErrors), 'link' => '/superadmin/integrations'],
         ], $smtp ? [] : [['kind' => 'smtp', 'label' => 'E-mail não configurado: convites e redefinições de senha não serão enviados', 'count' => 1, 'link' => '/superadmin/integrations/smtp']]), static fn ($p) => $p['count'] > 0));
         $pastDueAndSusp = $c('PAST_DUE') + $c('SUSPENDED');
@@ -254,7 +257,7 @@ class OverviewService
             throw Errors::field('q', 'Digite ao menos 2 caracteres.');
         }
         $lower = '%'.Db::likeEscape(mb_strtolower($term)).'%';
-        $digits = preg_replace('/\D/', '', $term);
+        $digits = Validators::documentTerm($term);
         $tenants = Tenant::admin()->where(static function ($w) use ($term, $lower, $digits) {
             self::contains($w, $term);
             $w->orWhere('slug', 'like', $lower)->orWhere('document', 'like', '%'.($digits !== '' ? $digits : '__').'%');
@@ -417,7 +420,7 @@ class OverviewService
         $term = isset($q['q']) ? Js::trim($q['q']) : '';
         if ($term !== '') {
             $like = '%'.Db::likeEscape($term).'%';
-            $where->where(static fn ($x) => $x->where('to', 'ilike', $like)->orWhere('subject', 'ilike', $like));
+            $where->where(static fn ($x) => $x->where('to', 'ilike', $like)->orWhereRaw(Db::textLike('subject'), [$like]));
         }
         $total = (clone $where)->count();
         $rows = $where->orderBy('createdAt', 'desc')->orderBy('id', 'desc')->offset($paging['skip'])->limit($paging['take'])->get(['id', 'tenantId', 'to', 'template', 'subject', 'status', 'error', 'attempts', 'lastAttemptAt', 'sentAt', 'createdAt']);

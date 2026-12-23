@@ -23,13 +23,13 @@ use Illuminate\Support\Str;
 final class PartyDocuments
 {
     /**
-     * Documento válido de uma parte vinda do motor (`document`, só dígitos).
+     * Documento válido de uma parte vinda do motor (`document`, sem máscara).
      *
      * @return array{0: 'cpf'|'cnpj', 1: string}|null
      */
     public static function of(array $party): ?array
     {
-        $digits = Validators::onlyDigits(is_string($party['document'] ?? null) ? $party['document'] : '');
+        $digits = Validators::cleanCpfCnpj(is_string($party['document'] ?? null) ? $party['document'] : '');
         if (strlen($digits) === 11 && Validators::isValidCpf($digits)) {
             return ['cpf', $digits];
         }

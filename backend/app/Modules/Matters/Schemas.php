@@ -95,6 +95,24 @@ final class Schemas
         }
     }
 
+    /**
+     * As mesmas partes, em qualquer ordem: contato, qualificação e marca de cliente.
+     *
+     * @param  list<array<string, mixed>>  $a
+     * @param  list<array<string, mixed>>  $b
+     */
+    private static function sameParties(array $a, array $b): bool
+    {
+        $keys = static function (array $parties): array {
+            $keys = array_map(static fn (array $p) => json_encode([$p['contactId'] ?? $p['contactName'] ?? null, $p['roleId'] ?? $p['roleName'] ?? null, (bool) $p['isClient'], (bool) $p['isMainClient']]), $parties);
+            sort($keys);
+
+            return $keys;
+        };
+
+        return $keys($a) === $keys($b);
+    }
+
     private static function matterBase(): Schema
     {
         return Z::object([
@@ -128,10 +146,18 @@ final class Schemas
         ]);
     }
 
-    public static function matter(): Schema
+    /**
+     * Cadastro e edição do processo. Na edição, `$stored` traz as partes gravadas: se elas voltam iguais, a exigência de
+     * cliente não se aplica, senão o processo importado sem cliente marcado não aceitaria mudança em nenhum outro campo.
+     *
+     * @param  list<array<string, mixed>>|null  $stored
+     */
+    public static function matter(?array $stored = null): Schema
     {
-        return self::matterBase()->superRefine(static function (array $v, IssueCollector $ctx) {
-            self::validateParties($v['parties'], $ctx);
+        return self::matterBase()->superRefine(static function (array $v, IssueCollector $ctx) use ($stored) {
+            if ($stored === null || ! self::sameParties($v['parties'], $stored)) {
+                self::validateParties($v['parties'], $ctx);
+            }
             if (! Js::truthy($v['responsibleId'] ?? null) && ! Js::truthy($v['responsibleTeamId'] ?? null)) {
                 $ctx->addIssue(['path' => ['responsibleId'], 'message' => 'Selecione o responsável']);
             }

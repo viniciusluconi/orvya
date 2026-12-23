@@ -66,7 +66,7 @@ class SimulatedEfiGateway implements ChargeDetailsGateway, ChargeGateway, Charge
             throw EfiGateway::unsupported('A multa em valor fixo');
         }
 
-        return EfiGateway::noFee($this->store->createPayment(array_merge($input, ['customer' => Validators::onlyDigits((string) ($input['payer']['document'] ?? '')), 'postalService' => false])));
+        return EfiGateway::noFee($this->store->createPayment(array_merge($input, ['customer' => Validators::cleanCpfCnpj((string) ($input['payer']['document'] ?? '')), 'postalService' => false])));
     }
 
     public function getPayment(string $id): ?array

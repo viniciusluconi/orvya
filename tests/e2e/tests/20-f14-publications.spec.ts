@@ -77,7 +77,7 @@ test.describe('F-14 Publicações', () => {
       const dateInput = asg.getByPlaceholder('Digite a data').first();
       if (!(await dateInput.inputValue())) await dateInput.fill(d);
       await asg.getByRole('button', { name: 'Salvar e concluir' }).click();
-      await expectToastText(page, /\d+ atividade\(s\) criada\(s\) e publicação concluída\./);
+      await expectToastText(page, /\d+ atividades? criadas? e publicação concluída\./);
       const pubs = await a.get(`/publications?status=ASSIGNED&q=${encodeURIComponent(`Intimação ${sfx}`)}`);
       expect(pubs.items).toHaveLength(1);
       expect(pubs.items[0].status).toBe('ASSIGNED');

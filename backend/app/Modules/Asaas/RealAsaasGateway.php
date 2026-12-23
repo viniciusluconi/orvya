@@ -22,10 +22,25 @@ class RealAsaasGateway implements AsaasGateway
         return Js::truthy($e->network ?? null) || Js::truthy($e->ambiguous ?? null);
     }
 
+    /**
+     * Consulta que confirma uma criação sem resposta conclusiva. Se ela também falhar, a criação segue incerta: quem
+     * chamou recebe o erro original, com a marca, e não o da consulta (que pareceria uma recusa).
+     *
+     * @param  callable(): mixed  $find
+     */
+    private static function lookup(callable $find): mixed
+    {
+        try {
+            return $find();
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
     private static function confirmedCreation(mixed $value): array
     {
         if (! is_array($value) || ! is_string($value['id'] ?? null) || $value['id'] === '') {
-            throw AsaasUpstreamError::make('O Asaas não confirmou o identificador da criação.', null, ambiguous: true);
+            throw AsaasUpstreamError::make('O provedor de cobrança não confirmou a emissão. Aguarde alguns minutos antes de tentar de novo.', null, ambiguous: true);
         }
 
         return $value;
@@ -44,6 +59,27 @@ class RealAsaasGateway implements AsaasGateway
     private static function rows(array $r): array
     {
         return is_array($r['data'] ?? null) ? array_values($r['data']) : [];
+    }
+
+    /**
+     * Lista até a última página: quem soma ou confere com a lista não tem como saber que ela foi cortada.
+     *
+     * @param  array<string, mixed>  $filter
+     */
+    private function pages(string $path, array $filter = []): array
+    {
+        $out = [];
+        for ($offset = 0; ; $offset += 100) {
+            $r = $this->client->request('GET', $path, null, ['offset' => $offset, 'limit' => 100] + $filter);
+            $data = self::rows($r);
+            array_push($out, ...$data);
+            if (! Js::truthy($r['hasMore'] ?? null)) {
+                return $out;
+            }
+            if ($data === []) {
+                throw Errors::upstream('O provedor de cobrança devolveu uma lista incompleta. Tente novamente em instantes.');
+            }
+        }
     }
 
     public function test(): array
@@ -75,16 +111,7 @@ class RealAsaasGateway implements AsaasGateway
 
     public function listCustomers(): array
     {
-        $out = [];
-        for ($offset = 0; $offset < 10000; $offset += 100) {
-            $r = $this->client->request('GET', '/customers', null, ['offset' => $offset, 'limit' => 100]);
-            array_push($out, ...self::rows($r));
-            if (! Js::truthy($r['hasMore'] ?? null)) {
-                break;
-            }
-        }
-
-        return $out;
+        return $this->pages('/customers');
     }
 
     public function createSubscription(array $input): array
@@ -94,7 +121,7 @@ class RealAsaasGateway implements AsaasGateway
         } catch (Throwable $e) {
             // Nunca repete POST às cegas: resposta inconclusiva exige consulta por externalReference (doc 06 §A.1.3).
             if (self::uncertain($e) && Js::truthy($input['externalReference'] ?? null)) {
-                $found = $this->findSubscriptionByExternalReference($input['externalReference']);
+                $found = self::lookup(fn () => $this->findSubscriptionByExternalReference($input['externalReference']));
                 if ($found) {
                     return self::confirmedCreation($found);
                 }
@@ -133,18 +160,7 @@ class RealAsaasGateway implements AsaasGateway
 
     public function subscriptionPayments(string $id): array
     {
-        $out = [];
-        for ($offset = 0; ; $offset += 100) {
-            $r = $this->client->request('GET', "/subscriptions/$id/payments", null, ['offset' => $offset, 'limit' => 100]);
-            $data = self::rows($r);
-            array_push($out, ...$data);
-            if (! Js::truthy($r['hasMore'] ?? null)) {
-                return $out;
-            }
-            if ($data === []) {
-                throw Errors::upstream('Paginação inválida das cobranças do Asaas.');
-            }
-        }
+        return $this->pages("/subscriptions/$id/payments");
     }
 
     /**
@@ -175,7 +191,7 @@ class RealAsaasGateway implements AsaasGateway
             return self::confirmedCreation($this->client->request('POST', '/payments', $input));
         } catch (Throwable $e) {
             if (self::uncertain($e) && Js::truthy($input['externalReference'] ?? null)) {
-                $found = $this->findPaymentByExternalReference($input['externalReference']);
+                $found = self::lookup(fn () => $this->findPaymentByExternalReference($input['externalReference']));
                 if ($found) {
                     return self::confirmedCreation($found);
                 }
@@ -210,16 +226,7 @@ class RealAsaasGateway implements AsaasGateway
 
     public function listPayments(array $filter): array
     {
-        $out = [];
-        for ($offset = 0; $offset < 10000; $offset += 100) {
-            $r = $this->client->request('GET', '/payments', null, self::asaasPaymentQuery($filter) + ['offset' => $offset, 'limit' => 100]);
-            array_push($out, ...self::rows($r));
-            if (! Js::truthy($r['hasMore'] ?? null)) {
-                break;
-            }
-        }
-
-        return $out;
+        return $this->pages('/payments', self::asaasPaymentQuery($filter));
     }
 
     public function updatePayment(string $id, array $input): array
@@ -273,16 +280,7 @@ class RealAsaasGateway implements AsaasGateway
 
     public function listInvoices(array $filter): array
     {
-        $out = [];
-        for ($offset = 0; $offset < 5000; $offset += 100) {
-            $r = $this->client->request('GET', '/invoices', null, ['offset' => $offset, 'limit' => 100] + $filter);
-            array_push($out, ...self::rows($r));
-            if (! Js::truthy($r['hasMore'] ?? null)) {
-                break;
-            }
-        }
-
-        return $out;
+        return $this->pages('/invoices', $filter);
     }
 
     public function createInvoice(array $input): array
@@ -291,8 +289,7 @@ class RealAsaasGateway implements AsaasGateway
             return self::confirmedCreation($this->client->request('POST', '/invoices', $input));
         } catch (Throwable $e) {
             if (self::uncertain($e) && Js::truthy($input['externalReference'] ?? null)) {
-                $found = $this->client->request('GET', '/invoices', null, ['externalReference' => $input['externalReference']]);
-                $first = self::rows($found)[0] ?? null;
+                $first = self::lookup(fn () => self::rows($this->client->request('GET', '/invoices', null, ['externalReference' => $input['externalReference']]))[0] ?? null);
                 if (Js::truthy($first)) {
                     return self::confirmedCreation($first);
                 }
@@ -320,7 +317,7 @@ class RealAsaasGateway implements AsaasGateway
             }
         }
         if ($invalid) {
-            throw Errors::upstream('Resposta de webhooks inválida do Asaas.');
+            throw Errors::upstream('O provedor de cobrança devolveu uma resposta inválida ao consultar os webhooks.');
         }
 
         return $data;

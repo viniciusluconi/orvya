@@ -104,3 +104,48 @@ test('o clique durante a carga de quem já conversou abre a janela, e a falha é
   assert.ok(falha.document.querySelector('[data-chat-error]'));
   falha.window.close();
 });
+
+/** Página com o relógio do chat na mão do teste: `passar(n)` faz correr n décimos de segundo. */
+function comRelogio() {
+  const p = abrir('https://orvya.net/');
+  const relogios = new Map();
+  let vez = 0;
+  p.window.setInterval = (f) => { relogios.set(vez += 1, f); return vez; };
+  p.window.clearInterval = (n) => void relogios.delete(n);
+  p.rodar(CHAT);
+  return { p, relogios, passar: (n) => { for (let i = 0; i < n; i += 1) [...relogios.values()].forEach((f) => f()); } };
+}
+
+test('se o atendimento chega depois do aviso de falha, o aviso e o botão do site saem', () => {
+  const { p, relogios, passar } = comRelogio();
+  p.document.querySelector('[data-chat-open]').click();
+  passar(205);
+  assert.ok(p.document.querySelector('[data-chat-error]'), 'depois de 20 segundos a pessoa é avisada');
+  const widget = widgetDeMentira(p);
+  widget.widgetLoaded = true;
+  passar(1);
+  assert.equal(p.document.querySelector('.orvya-chat'), null, 'fica só o botão do atendimento');
+  assert.equal(widget.aberturas, 0, 'a janela não abre por conta própria tanto tempo depois');
+  assert.equal(relogios.size, 0);
+  p.window.close();
+});
+
+test('a nova tentativa depois da demora abre a conversa uma vez só, e a falha velha não a derruba', () => {
+  const { p, relogios, passar } = comRelogio();
+  const botao = p.document.querySelector('[data-chat-open]');
+  botao.click();
+  const velho = p.document.querySelector('script[src]');
+  passar(205);
+  botao.click();
+  assert.equal(relogios.size, 1);
+  velho.dispatchEvent(new p.window.Event('error'));
+  assert.equal(botao.getAttribute('aria-busy'), 'true');
+  assert.equal(p.document.querySelector('[data-chat-error]'), null);
+  const widget = widgetDeMentira(p);
+  passar(1);
+  widget.widgetLoaded = true;
+  passar(1);
+  assert.equal(widget.aberturas, 1);
+  assert.equal(p.document.querySelector('.orvya-chat'), null);
+  p.window.close();
+});

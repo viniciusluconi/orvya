@@ -265,7 +265,11 @@ export function SendMessageModal({
           <Field
             label="Processo"
             htmlFor="msg-matter"
-            hint="A mensagem fica também no histórico do processo."
+            hint={`A mensagem fica também no histórico do processo.${
+              (data?.mattersTotal ?? 0) > (data?.matters.length ?? 0)
+                ? ` A lista traz os ${data?.matters.length} processos atualizados por último, de ${data?.mattersTotal}; para outro, envie pela ficha do processo.`
+                : ''
+            }`}
           >
             <Select
               id="msg-matter"

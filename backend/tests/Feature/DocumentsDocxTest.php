@@ -164,6 +164,27 @@ class DocumentsDocxTest extends TestCase
         $this->assertStringStartsWith('%PDF', $c->get('/documents/'.$pdf->json('id').'/download')->streamedContent());
     }
 
+    /** O que o modelo usa e o cadastro não tem aparece antes de salvar: no arquivo, o campo some sem deixar rastro. */
+    public function test_lista_os_campos_do_modelo_que_vao_sair_em_branco(): void
+    {
+        $this->fakeEngine();
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $person = Contact::admin()->create(['tenantId' => $tenant->id, 'name' => 'Maria', 'kind' => 'PERSON', 'createdById' => $user->id]);
+        $word = $c->upload('/document-templates/docx', 'file', self::docx(self::TEXT), 'acordo.docx', self::FIELDS)->assertCreated()->json('id');
+        $input = ['templateId' => $word, 'title' => 'Acordo', 'contactId' => $person->id, 'responsibleId' => $user->id];
+
+        $c->post('/document-templates/generated-missing', $input)->assertOk()
+            ->assertExactJson(['missing' => [['name' => 'Email_pessoa', 'group' => 'Pessoa — informações pessoais', 'label' => 'Email']]]);
+        // Sem pessoa escolhida, faltam também os campos dela; a variável própria tem a etapa dela na janela.
+        $this->assertSame(['Nome_pessoa', 'Email_pessoa'], array_column($c->post('/document-templates/generated-missing', ['contactId' => null] + $input)->json('missing'), 'name'));
+        // A resposta da geração (API e Assistente) traz a mesma lista, com as variáveis próprias que ficaram sem valor.
+        $this->assertSame(['Email_pessoa', 'Valor_acordado'], array_column($c->post('/documents/generated', $input)->assertCreated()->json('missing'), 'name'));
+
+        $html = $c->post('/document-templates', ['title' => 'Procuração', 'contentHtml' => '<p>{{cliente.nome}}, {{ cliente.profissao }}, {{escritorio.nome}}, {{cliente.profissao}}</p>'])->assertCreated()->json('id');
+        $c->post('/document-templates/generated-missing', ['templateId' => $html] + $input)->assertOk()
+            ->assertExactJson(['missing' => [['name' => 'cliente.profissao', 'group' => 'Cliente', 'label' => 'Profissão']]]);
+    }
+
     public function test_bloqueia_modelos_invalidos_variaveis_sem_titulo_e_acesso_de_outros_escritorios(): void
     {
         $this->fakeEngine();

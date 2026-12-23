@@ -3,6 +3,7 @@
 namespace App\Modules\Auth;
 
 use App\Models\User;
+use App\Modules\SupportMcp\AtendeIdentity;
 
 /**
  * Chat do suporte (Libredesk, atende.orvya.net) dentro do app dos escritórios e do Super Admin: o `supportChat` do
@@ -34,14 +35,17 @@ final class SupportChat
         ];
     }
 
-    /** Os campos que o Libredesk lê do token (cmd/chat.go, `Claims`): id externo, e-mail e nome. */
+    /**
+     * Os campos que o Libredesk lê do token (cmd/chat.go, `Claims`): id externo, e-mail e nome. O id vai assinado: é por ele
+     * que as ferramentas do atendimento reconhecem quem está logado.
+     */
     private static function jwt(User $user, string $secret): string
     {
         $name = trim((string) $user->name);
         [$first, $last] = array_pad(preg_split('/\s+/', $name, 2) ?: [], 2, '');
         $now = time();
         $claims = array_filter([
-            'external_user_id' => $user->id,
+            'external_user_id' => AtendeIdentity::externalIdFor($user->id),
             'email' => $user->email,
             'first_name' => $first,
             'last_name' => $last,

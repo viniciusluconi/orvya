@@ -64,7 +64,7 @@ class CheckoutQuote
             throw Errors::notFound('Escritório não encontrado.');
         }
         $cycle = $input['cycle'];
-        $plan = $this->lookup->plan($input['planCode'], ['requirePublic' => $actor === 'TENANT', 'allowArchivedId' => $actor === 'ADMIN' && $s->status === 'PENDING_PAYMENT' ? $s->planId : null]);
+        $plan = $this->lookup->plan($input['planCode'], ['requirePublic' => $actor === 'TENANT', 'pendingId' => $s->status === 'PENDING_PAYMENT' ? $s->planId : null]);
         $basePrice = $s->status === 'PENDING_PAYMENT' && $s->planId === $plan->id && $s->cycle === $cycle ? B::subscriptionValue($s, $s->plan) : $this->checkoutPrice($s, $plan, $cycle);
         if ($basePrice === null) {
             throw Errors::field('cycle', 'Este plano não está disponível neste ciclo.');

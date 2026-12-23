@@ -111,7 +111,7 @@ class ResultImports
                 }
                 Log::warning("Andamentos de {$item['cnjNumber']} ficam para a próxima sincronização: {$error->errorCode}");
                 $source = $item['provenance']['source'] ?? null;
-                $movements = array_map(static fn ($movement) => [...$movement, 'source' => $movement['source'] ?? $source], $item['movements'] ?? []);
+                $movements = array_map(static fn ($movement) => [...$movement, 'source' => $movement['source'] ?? $source, 'provisional' => true], $item['movements'] ?? []);
                 $movementsPending = true;
             }
         }
@@ -164,8 +164,9 @@ class ResultImports
                 throw Errors::forbidden();
             }
             if ($existing) {
-                if ($resultCourt) {
+                if ($resultCourt && $resultCourt->id !== $existing->courtId) {
                     Matter::query()->where('id', $existing->id)->where('tenantId', $tenantId)->update(['courtId' => $resultCourt->id]);
+                    $this->audit->log(['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $existing->id, 'before' => ['courtId' => $existing->courtId], 'after' => ['courtId' => $resultCourt->id], 'source' => 'IMPORT'], 'pgsql');
                 }
                 $matterId = $existing->id;
             } else {
@@ -179,10 +180,12 @@ class ResultImports
             }
             // Processo já monitorado e com a carga histórica feita: o que esta importação trouxer de novo é novidade.
             $historyLoaded = $existing && MonitoringTarget::query()->where('tenantId', $tenantId)->where('matterId', $matterId)->whereNull('instanceId')->where('initialized', true)->exists();
-            $knownAt = $existing && ! $historyLoaded ? Movement::query()->where('tenantId', $tenantId)->where('matterId', $matterId)->whereNull('instanceId')->where('source', 'AUTOMATIC')->max('occurredAt') : null;
+            $stored = Movement::query()->where('tenantId', $tenantId)->where('matterId', $matterId)->whereNull('instanceId')->where('source', 'AUTOMATIC');
+            $knownAt = $existing && ! $historyLoaded ? $stored->max('occurredAt') : null;
+            $firstAt = $historyLoaded ? $stored->min('occurredAt') : null;
             $known = $knownAt ? Carbon::parse($knownAt, 'UTC') : null;
             $fresh = AutomaticMovements::persistCourtMovements($tenantId, $matterId, $movements);
-            $news = $historyLoaded ? $fresh : ($known ? MovementAlerts::freshSinceKnown($fresh, $known) : []);
+            $news = $historyLoaded ? MovementAlerts::freshSinceFirst($fresh, $firstAt) : ($known ? MovementAlerts::freshSinceKnown($fresh, $known) : []);
             if ($existing && $news !== []) {
                 usort($news, static fn ($a, $b) => Carbon::parse($b['occurredAt'])->getTimestampMs() <=> Carbon::parse($a['occurredAt'])->getTimestampMs());
                 $notice = ['matter' => $existing, 'count' => count($news), 'body' => MovementAlerts::movementNoticeBody($news), 'movementIds' => array_column($news, 'id')];

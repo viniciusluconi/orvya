@@ -19,6 +19,7 @@ use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
+use App\Core\Support\MemberRemoval;
 use App\Core\Support\Pagination;
 use App\Models\AuditLog;
 use App\Models\FinancialAccount;
@@ -35,6 +36,7 @@ use App\Models\UserPreference;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Auth\AuthService;
 use App\Modules\Charges\ChargeProviderRegistry;
+use App\Modules\Email\Suppressions;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\Schemas as SubscriptionSchemas;
 use App\Modules\Subscription\SubscriptionService;
@@ -165,11 +167,11 @@ class TenantsAdminService
         }
         $term = isset($q['q']) ? Js::trim($q['q']) : '';
         if (mb_strlen($term) >= 2) {
-            $digits = preg_replace('/\D/', '', $term);
+            $digits = Validators::documentTerm($term);
             $like = '%'.Db::likeEscape($term).'%';
             $lower = '%'.Db::likeEscape(mb_strtolower($term)).'%';
             $w->where(static function ($x) use ($like, $lower, $digits) {
-                $x->where('name', 'ilike', $like)->orWhere('slug', 'like', $lower);
+                $x->whereRaw(Db::textLike('name'), [$like])->orWhere('slug', 'like', $lower);
                 if (strlen($digits) >= 3) {
                     $x->orWhere('document', 'like', "%$digits%");
                 }
@@ -414,6 +416,7 @@ class TenantsAdminService
         }
         $invite = ! $ownerUser;
         if (! $ownerUser) {
+            Suppressions::assertDeliverable($ownerInput['email'], 'membership.invite', 'owner.email');
             $ownerUser = $this->createInvitedUser($ownerInput['email'], $ownerInput['name']);
         }
         $inv = $invite ? $this->newInvite() : null;
@@ -709,6 +712,7 @@ class TenantsAdminService
         if (! ($input['exceedLimit'] && Permissions::hasPlatformPermission($c->platformRole, 'platform.billing.write', ['platformAreas' => $c->platformAreas ?? [], 'isPrimarySuperAdmin' => $c->isPrimarySuperAdmin]))) {
             $this->limits->assert('maxUsers', 1, $id);
         }
+        Suppressions::assertDeliverable($input['email'], 'membership.invite');
         if (! $user) {
             if (! Js::truthy($input['name'] ?? null)) {
                 throw Errors::field('name', 'Informe o nome do novo usuário.');
@@ -758,6 +762,9 @@ class TenantsAdminService
                 SessionService::revokeSessions(Session::admin()->where('tenantId', $id)->where('userId', $m->userId)->whereNull('revokedAt'));
             }
             $m->update(array_merge($data, $status === 'INACTIVE' ? ['inviteTokenHash' => null, 'inviteExpiresAt' => null] : []));
+            if ($status === 'INACTIVE') {
+                MemberRemoval::handOverPublicationSearches($id);
+            }
             $this->audit->log(['action' => 'tenant.member.update', 'entity' => 'Membership', 'entityId' => $membershipId, 'tenantId' => $id, 'before' => $before, 'after' => $data]);
         });
 
@@ -774,6 +781,7 @@ class TenantsAdminService
         if ($m->status !== 'INVITED') {
             throw Errors::conflict('NOT_INVITED', 'Este usuário já aceitou o convite.');
         }
+        Suppressions::assertDeliverable($m->user->email, 'membership.invite');
         $inv = $this->newInvite();
         $m->update(['inviteTokenHash' => $inv['inviteTokenHash'], 'inviteExpiresAt' => $inv['inviteExpiresAt']]);
         $this->sendInvite($m->user->email, $m->user->name, $t->name, $inv['token']);

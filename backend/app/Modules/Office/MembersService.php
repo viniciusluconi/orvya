@@ -16,6 +16,7 @@ use App\Models\Contact;
 use App\Models\Membership;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Modules\Email\Suppressions;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
 use Collator;
@@ -49,8 +50,8 @@ class MembersService
         $like = '%'.Db::likeEscape($term).'%';
 
         return static fn ($q) => $q
-            ->where(static fn ($accepted) => $accepted->whereNot(MemberIdentity::unaccepted())->whereHas('user', static fn ($u) => $u->select('id')->where(static fn ($w) => $w->where('name', 'ilike', $like)->orWhere('email', 'ilike', $like))))
-            ->orWhere(static fn ($invited) => $invited->where(MemberIdentity::unaccepted())->where(static fn ($s) => $s->where('inviteName', 'ilike', $like)->orWhereIn('userId', $invitedByEmail)));
+            ->where(static fn ($accepted) => $accepted->whereNot(MemberIdentity::unaccepted())->whereHas('user', static fn ($u) => $u->select('id')->where(static fn ($w) => $w->whereRaw(Db::textLike('name'), [$like])->orWhere('email', 'ilike', $like))))
+            ->orWhere(static fn ($invited) => $invited->where(MemberIdentity::unaccepted())->where(static fn ($s) => $s->whereRaw(Db::textLike('inviteName'), [$like])->orWhereIn('userId', $invitedByEmail)));
     }
 
     /** @return array<string, mixed> */
@@ -250,6 +251,7 @@ class MembersService
                 throw Errors::field('email', 'Este e-mail já possui acesso ao escritório.');
             }
         }
+        Suppressions::assertDeliverable($input['email'], 'membership.invite', 'email');
         // Falha cedo, sem criar o usuário global; a verificação que vale é a repetida sob o bloqueio.
         $this->assertSeat();
         $user = $existingUser ?? $this->findOrCreateUser($input['email'], $input['name']);
@@ -288,6 +290,8 @@ class MembersService
         if (! MemberIdentity::isUnaccepted($m)) {
             throw Errors::rule('NOT_INVITED', 'Este usuário já aceitou o convite.');
         }
+        // Antes de trocar o token: o convite que a pessoa já tem continua valendo.
+        Suppressions::assertDeliverable($m->user->email, $m->isCustomerPortal ? 'portal.invite' : 'membership.invite');
         $inv = $this->newInvite();
         $this->withMembersLock(function () use ($id, $m, $inv) {
             $current = Membership::query()->where('id', $id)->where('tenantId', $m->tenantId)->first();
@@ -387,6 +391,7 @@ class MembersService
         });
         if ($updated->status === 'INACTIVE' && $before['status'] !== 'INACTIVE') {
             $this->office->revokeUserSessions($m->userId);
+            MemberRemoval::handOverPublicationSearches($m->tenantId, Ctx::userId());
         }
         $updated->setRelation('user', $m->user);
 
@@ -451,6 +456,7 @@ class MembersService
                 throw Errors::field('email', 'Este e-mail já possui acesso ao portal.');
             }
         }
+        Suppressions::assertDeliverable($input['email'], 'portal.invite', 'email');
         $user = $existingUser ?? $this->findOrCreateUser($input['email'], $contact->name);
         $inv = $this->newInvite();
         $m = $this->withMembersLock(function () use ($tenantId, $user, $contact, $inv) {
