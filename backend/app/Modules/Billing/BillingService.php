@@ -73,6 +73,21 @@ class BillingService
         }
     }
 
+    /**
+     * Só os vínculos que a edição troca: o formulário manda todos de volta, e o processo restrito, o cliente na lixeira
+     * ou o responsável que saiu do escritório, já gravados no item, não impedem corrigir o resto.
+     *
+     * @return array<string, mixed>
+     */
+    private static function changedLinks(Honorary|Expense $row, array $input): array
+    {
+        return array_filter(
+            array_intersect_key($input, array_flip(['matterId', 'consultationId', 'clientId', 'responsibleId'])),
+            static fn ($id, string $field) => $id !== $row->{$field},
+            ARRAY_FILTER_USE_BOTH,
+        );
+    }
+
     /** Nomes de cliente, processo e atendimento para as listas. @param iterable<Honorary|Expense> $rows @return Closure(Honorary|Expense): array<string, mixed> */
     private function labels(iterable $rows): Closure
     {
@@ -208,7 +223,7 @@ class BillingService
         if (Js::truthy($h->billId) || $h->status === 'BILLED' || $h->status === 'RECEIVED') {
             throw Errors::conflict('HONORARY_BILLED', 'Honorário já faturado não pode ser alterado. Cancele a fatura antes.');
         }
-        $this->assertLinks(['matterId' => $input['matterId'] ?? null, 'consultationId' => $input['consultationId'] ?? null, 'clientId' => $input['clientId'] ?? null, 'responsibleId' => $input['responsibleId'] ?? null]);
+        $this->assertLinks(self::changedLinks($h, $input));
         $data = [];
         if (array_key_exists('description', $input)) {
             $data['description'] = $input['description'];
@@ -387,7 +402,7 @@ class BillingService
         if (Js::truthy($e->billId) || $e->status === 'BILLED' || $e->status === 'REIMBURSED') {
             throw Errors::conflict('EXPENSE_BILLED', 'Despesa já faturada não pode ser alterada. Cancele a fatura antes.');
         }
-        $this->assertLinks(['matterId' => $input['matterId'] ?? null, 'consultationId' => $input['consultationId'] ?? null, 'clientId' => $input['clientId'] ?? null, 'responsibleId' => $input['responsibleId'] ?? null]);
+        $this->assertLinks(self::changedLinks($e, $input));
         $data = [];
         if (Js::truthy($input['kind'] ?? null)) {
             $data['kind'] = $input['kind'];
