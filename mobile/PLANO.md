@@ -9,40 +9,47 @@ o app web deste repositório.
   número maior, manter o iPad (a loja recusa a atualização que o remove) e aceitar o iOS 17.
 - O servidor já tem o que o iPhone precisa: entrada por senha, Apple e Google, aparelho para avisos e exclusão de conta.
 - A sessão termina depois de 12 horas sem uso, mesmo com "Manter conectado". O app funciona assim, com aviso claro e o
-  e-mail já preenchido; a solução é uma mudança pequena no servidor, descrita no fim.
+  e-mail já preenchido; com a mudança do servidor descrita no fim, ela dura 30 dias.
 - Os avisos trazem endereços do web (`/app/...`). O app traduz cada um para a própria tela.
 - Alguns textos vindos do servidor falam de assinatura, plano, aba e banco de dados, ou citam serviços de terceiros. O app
   troca esses textos por outros, neutros.
 
 ## Telas
 
-### Entram na primeira versão
+### Prontas
 
 | Área | Telas |
 | --- | --- |
 | Acesso | Entrada (senha, Apple, Google), recuperar a senha com código, Face ID, acesso bloqueado, conta sem escritório |
 | Início | Números do dia, financeiro e cobranças, calendário, atividades de hoje com visões, filas da equipe, prazos um a um, avisos da plataforma, menu Adicionar |
 | Agenda e atividades | Lista, semana e mês, filtros, detalhe, criar e editar tarefa, evento, prazo e audiência, registro, repetição, concluir, cancelar, reagendar, trocar responsável, anexos, excluir |
-| Publicações | Lista com visões e filtros, detalhe com destaques, vincular processo, criar atividades e concluir, dispensar, não é do escritório, seleção múltipla, nomes pesquisados |
-| Processos | Lista, visões e filtros, detalhe (visão geral, andamentos, publicações, atividades, documentos, financeiro, comentários), criar e editar por partes, andamento manual, recursos, apensos, etiquetas, seguir |
-| Atendimentos | Lista, filtros, detalhe com anotações, criar e editar, de quem é a vez, transformar em processo |
-| Pessoas (Contatos) | Lista, filtros, detalhe com todas as seções, criar e editar pessoa física e jurídica, duplicados no cadastro, mensagens, ligar, WhatsApp e e-mail |
-| Documentos | Lista, filtros, abrir no visualizador do iPhone, enviar (arquivos, fotos, câmera), link, gerar a partir de modelo, editar, excluir |
-| Assinatura digital | Lista por situação, detalhe, acompanhar e anular |
-| Financeiro | Lançamentos, detalhe, criar e editar, dar baixa, faturas, honorários, despesas, cobranças com segunda via e compartilhamento, nova cobrança |
-| Assistente | Conversas, perguntas com resposta em tempo real, fontes, documentos, confirmação de alterações, anexos |
+| Publicações | Lista com visões e filtros, detalhe com destaques, vincular processo, criar atividades e concluir, dispensar, não é do escritório, seleção múltipla, nomes acompanhados |
+| Processos | Lista, visões e filtros, detalhe (visão geral, andamentos, atividades, publicações, documentos, financeiro, mensagens, comentários), criar e editar por partes, andamento manual, recursos, desdobramentos, valores, apensos, etiquetas, seguir, histórico de alterações |
+| Atendimentos | Lista, filtros, detalhe com registros e comentários, criar e editar, de quem é a vez, transformar em processo |
+| Contatos | Lista, filtros, ficha com todas as seções, criar e editar pessoa física e jurídica, aviso de repetido no cadastro, mensagens, notificações ao cliente, ligar, WhatsApp e e-mail |
+| Documentos | Lista, filtros, abrir no visualizador do iPhone, enviar (arquivos, fotos, câmera), link, gerar a partir de modelo, editar, mostrar ao cliente, excluir |
+| Assinatura digital | Lista por situação, detalhe, histórico, reenviar, anular e excluir |
+| Financeiro | Lançamentos, detalhe, criar e editar, transferência, baixa, anexos, faturas, contas, honorários, despesas, adiantamentos, cobranças com segunda via, carnê e nova cobrança |
+| Assistente | Conversas, resposta em tempo real, fontes, documentos, confirmação de alterações, anexos, habilidades, cartões no processo, no contato e na publicação |
 | Notificações | Lista por categoria, lidas e importantes, avisos no iPhone, sugestão de audiência |
 | Painéis | Visão geral, gestão, estatísticas pessoais, comparativo e análise de atividades |
 | Perfil | Dados, foto, senha, celular, contas conectadas, avisos por tipo, fuso, calendário, acessos, excluir conta |
-| Configurações | Dados do escritório, usuários e acessos, equipes, etiquetas, feriados, assistente |
+| Configurações | Dados do escritório, usuários e acessos, equipes, etiquetas, feriados, Assistente |
 | Busca geral e Suporte | Busca em tudo que o web busca; contato e ajuda |
 
-### Ficam para depois
+### Só no computador, por enquanto
 
-Criar e reordenar visões salvas, ações em lote de processos e contatos, importação de planilhas, juntar contatos
-duplicados, lixeira, fluxo de caixa e configuração de contas, montagem de documento para assinatura, conectar o Google
-pelo app, editor de texto formatado de documentos, cálculos, relatórios para impressão, fluxos de trabalho e a busca
-automática de processos.
+| Área | O que falta no app |
+| --- | --- |
+| Listas em geral | Criar, renomear e ordenar visões salvas (as que existem abrem); agir em vários registros de uma vez, menos em Publicações e Notificações; lixeira; importar e exportar planilhas |
+| Processos | Busca automática nos tribunais, fluxos de trabalho |
+| Contatos | Juntar cadastros repetidos, dar acesso ao Portal do Cliente, editar modelos de mensagem |
+| Documentos | Editar o texto dentro do app, cadastrar modelos |
+| Assinatura digital | Montar, copiar e corrigir envelopes; ligar a conta de assinaturas |
+| Financeiro | Gerar fatura com honorários e despesas, fluxo de caixa, cadastro de contas, categorias e centros de custo, nota fiscal, editar uma cobrança além do vencimento |
+| Configurações | Logotipo, dados para as peças, títulos padrão, modelos de mensagem, integrações, base de conhecimento do Assistente, limpezas da conta |
+| Acesso | Aceitar convite, criar a senha pelo link do e-mail (o app usa o código do mesmo e-mail), conectar o Google |
+| Outros | Cálculos, relatórios para impressão, arrastar atividades na agenda (o app usa Reagendar) |
 
 ### Fora do app
 
@@ -66,16 +73,20 @@ ou link de compra) e as páginas de integração.
 ## Testes e envio
 
 - Testes automáticos do cliente da API, da sessão, das regras e das telas, com dados fictícios.
-- O app é conferido contra o servidor real em ambiente local, com a base de demonstração.
-- O workflow `App móvel` roda tipos, lint, testes e build de iOS só quando `mobile/` ou os pacotes compartilhados mudam.
-- O envio ao TestFlight consulta a última versão e o último build e usa números maiores. Vai só para teste interno: nada
-  segue para revisão nem para a App Store.
+- O app é conferido contra o servidor real em ambiente local, com a base de demonstração, e no simulador do iPhone, com
+  roteiros que percorrem as telas principais.
+- O workflow `App móvel` roda tipos, lint, testes e simulador só quando `mobile/` ou os pacotes compartilhados mudam.
+- O envio ao TestFlight sai pelo Codemagic, consulta a última versão e o último build e usa números maiores. Vai só para
+  teste interno: nada segue para revisão nem para a App Store.
 
-## Mudanças propostas no servidor
+## Mudanças no servidor
 
-Todas aditivas. O app funciona sem elas; só melhoram com a publicação.
+Todas aditivas, sem rota nova, sem migração e sem variável nova. O app funciona sem elas, e o web e o app antigo continuam
+iguais.
 
-1. Sessão do app que não termina em 12 horas sem uso quando a pessoa escolhe manter o acesso.
-2. Conta criada só com a Apple poder ser excluída sem definir senha antes.
-3. Conectar a conta Google pelo próprio app.
-4. Textos dos avisos sem nome de serviço de terceiros, porque aparecem na tela bloqueada.
+1. A sessão do app novo, com "Manter conectado", dura os 30 dias do limite, em vez de acabar em 12 horas sem uso.
+2. A conta criada só com a Apple pode ser excluída sem definir uma senha antes.
+3. O escritório em modo de consulta consegue pesquisar processos: a pesquisa só lê, mas era recusada como gravação.
+
+Ficam sugeridas, sem código: conectar a conta Google pelo próprio app; textos dos avisos sem nome de serviço de terceiros,
+porque aparecem na tela bloqueada; e chave contra repetição na criação de registros, para uma rede ruim nunca duplicar.
