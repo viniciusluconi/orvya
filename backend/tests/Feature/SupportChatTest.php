@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\SupportMcp\AtendeIdentity;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -29,7 +30,7 @@ class SupportChatTest extends TestCase
             $this->assertSame(hash_hmac('sha256', "$header.$payload", 'segredo', true), $decode($signature));
             $this->assertSame(['alg' => 'HS256', 'typ' => 'JWT'], json_decode($decode($header), true));
             $claims = json_decode($decode($payload), true);
-            $this->assertSame($account['user']->id, $claims['external_user_id']);
+            $this->assertSame(AtendeIdentity::externalIdFor($account['user']->id), $claims['external_user_id']);
             $this->assertSame($account['user']->email, $claims['email']);
             $this->assertGreaterThan(time(), $claims['exp']);
         }
