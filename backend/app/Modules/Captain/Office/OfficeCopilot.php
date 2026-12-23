@@ -259,7 +259,7 @@ class OfficeCopilot
             $tools[] = ['name' => 'ver_calculo', 'description' => 'Um cálculo pelo id: descrição, data de atualização, situação, processo, cliente e o total do último resultado calculado. Não refaz o cálculo nem altera nada.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])];
         }
         // A base de conhecimento é do escritório todo e só tem o que o escritório cadastrou: não depende de permissão
-        // por processo. A ferramenta só aparece quando há FAQ aprovada para encontrar.
+        // por processo. A ferramenta só aparece com a base ligada e quando há FAQ aprovada para encontrar.
         if ($this->knowledgeAssistant() !== null) {
             $tools[] = ['name' => 'buscar_na_base', 'description' => 'Procura na base de conhecimento do escritório (os documentos e as orientações que o escritório cadastrou) o que responde a uma pergunta. Use para dúvida sobre como o escritório faz as coisas, procedimento interno, orientação ao cliente ou assunto que não esteja nos processos, nas atividades nem no financeiro.', 'schema' => $obj(['pergunta' => ['type' => 'string', 'description' => 'A pergunta, com as palavras de quem perguntou']], ['pergunta'])];
         }
@@ -660,7 +660,7 @@ class OfficeCopilot
         if ($this->knowledgeAssistant !== false) {
             return $this->knowledgeAssistant;
         }
-        $assistant = $this->officeAssistant();
+        $assistant = OfficeAccountService::featureOn('knowledge') ? $this->officeAssistant() : null;
         $hasResponses = $assistant !== null && CaptainResponse::query()
             ->where('assistantId', $assistant->id)->where('status', 'APPROVED')->whereNotNull('embedding')->exists();
 

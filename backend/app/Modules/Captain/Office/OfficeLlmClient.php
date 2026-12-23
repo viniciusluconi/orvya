@@ -389,7 +389,8 @@ class OfficeLlmClient implements OfficeLlm
             $msgs[] = ['role' => 'user', 'content' => $results];
         }
 
-        throw new OfficeLlmException('UPSTREAM', 'O Assistente usou ferramentas demais nesta pergunta. Reformule de forma mais específica.');
+        $message = 'O Assistente usou ferramentas demais nesta pergunta. Reformule de forma mais específica.';
+        throw new OfficeLlmException('UPSTREAM', $message, $message);
     }
 
     /**

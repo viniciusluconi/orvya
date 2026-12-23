@@ -194,7 +194,7 @@ class CustomToolService
         $result = $this->runner->run($tool, is_array($input['input'] ?? null) ? $input['input'] : []);
         $this->audit->log(['action' => 'captain.tool.test', 'entity' => 'CaptainCustomTool', 'entityId' => $tool->id]);
 
-        return ['result' => $result];
+        return ['ok' => ! isset($result['erro']), 'error' => $result['erro'] ?? null, 'result' => $result];
     }
 
     /**

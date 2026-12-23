@@ -5,6 +5,7 @@ namespace App\Modules\Captain\Office;
 use App\Core\Context\Ctx;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
+use App\Core\Services\FeatureAccess;
 use App\Models\CaptainAccount;
 use App\Models\CaptainUsage;
 use App\Models\User;
@@ -153,6 +154,7 @@ class OfficeAccountService
             'canUse' => $allowed && ! $credits['blocked'],
             'features' => self::features($a),
             'credits' => $credits,
+            'triagePaused' => $ready && $this->triagePaused($tenantId, $a),
             'reason' => ! $ready
                 ? 'O Assistente está indisponível no momento. Tente mais tarde.'
                 : (! $allowed ? 'Só os administradores do escritório usam o Assistente.' : ($credits['blocked'] ? self::blockedMessage() : null)),
@@ -172,6 +174,7 @@ class OfficeAccountService
             'features' => self::features($a),
             'members' => $a->members,
             'monthlyCreditLimit' => $a->monthlyCreditLimit,
+            'triagePaused' => $this->triagePaused($tenantId, $a),
             'usage' => [
                 'month' => Carbon::now(self::TZ)->format('Y-m'),
                 'actions' => self::monthActions($tenantId),
@@ -226,6 +229,20 @@ class OfficeAccountService
         return max(0, (int) floor($room / $each));
     }
 
+    /** A triagem automática das publicações está ligada nas preferências do escritório? */
+    public static function triageOn(CaptainAccount $a): bool
+    {
+        $f = self::features($a);
+
+        return $f['publications'] && $f['triage'];
+    }
+
+    /** O escritório usa a triagem automática, mas ela parou por falta de créditos até o mês seguinte? */
+    private function triagePaused(string $tenantId, CaptainAccount $a): bool
+    {
+        return self::triageOn($a) && FeatureAccess::enabled('publications', $tenantId) && $this->triageRoom($a) < 1;
+    }
+
     /**
      * Pode usar a funcionalidade agora? Lança o motivo quando não. `$credits = false` deixa passar sem saldo: a
      * continuação depois de "Pode fazer" não cobra de novo. `$system`: o Assistente trabalhando sozinho (a triagem
@@ -238,7 +255,9 @@ class OfficeAccountService
             throw Errors::rule('CAPTAIN_UNAVAILABLE', 'O Assistente não está disponível no plano do escritório.');
         }
         $a = $this->account();
-        if (! $system && $a->members === 'ADMINS' && ! Ctx::member()->isAdmin) {
+        // O documento da base é lido no job, sem pessoa no contexto; quem o cadastra é sempre administrador.
+        $job = $feature === 'knowledge' && Ctx::get()->member === null;
+        if (! $system && ! $job && $a->members === 'ADMINS' && ! Ctx::member()->isAdmin) {
             throw Errors::forbidden('Só os administradores do escritório usam o Assistente.');
         }
         if (! self::features($a)[$feature] || ($system && ! self::features($a)['triage'])) {
@@ -406,19 +425,24 @@ class OfficeAccountService
         }
     }
 
-    /** Falha do motor como erro da API do Orvya; chave (ou token da assinatura) recusada fica registrada para a plataforma. */
+    /**
+     * Falha do motor como erro da API do Orvya, sem nome de fornecedor nem código técnico: o detalhe fica no registro do
+     * uso. Chave (ou token da assinatura) recusada fica registrada para a plataforma.
+     */
     private function fail(OfficeLlmException $e, bool $subscription = false): never
     {
         if ($subscription && $e->kind === 'AUTH') {
             $this->subscriptionFailed($e);
-            throw Errors::upstream('O token da assinatura do Claude foi recusado. Gere outro com claude setup-token em Super Admin › Assistente.');
-        }
-        if ($e->kind === 'AUTH') {
+        } elseif ($e->kind === 'AUTH') {
             Log::error('Assistente: a Anthropic recusou a chave de API da plataforma', ['mensagem' => $e->getMessage()]);
             $this->platform->recordFailure($e->getMessage());
-            throw Errors::upstream('O Assistente está indisponível no momento. Tente mais tarde.');
         }
-        throw $e->kind === 'LIMIT' ? Errors::rateLimited($e->getMessage()) : Errors::upstream($e->getMessage());
+        throw match ($e->kind) {
+            'AUTH' => Errors::upstream('O Assistente está indisponível no momento. Tente mais tarde.'),
+            'LIMIT' => Errors::rateLimited('O Assistente está com pedidos demais agora. Tente de novo em alguns minutos.'),
+            'REQUEST' => Errors::upstream('O Assistente não conseguiu atender a este pedido. Se continuar assim, fale com o suporte do Orvya.'),
+            default => Errors::upstream($e->userMessage ?? 'O Assistente não conseguiu responder agora. Tente de novo.'),
+        };
     }
 
     private function record(CaptainAccount $a, string $feature, string $task, string $model, string $route, string $status, int $in = 0, int $out = 0, int $cacheRead = 0, int $cacheWrite = 0, float $cost = 0.0, float $credits = 0.0, ?string $error = null): void
