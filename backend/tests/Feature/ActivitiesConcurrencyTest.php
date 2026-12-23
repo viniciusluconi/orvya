@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Core\Database\Db;
 use App\Models\Activity;
+use App\Models\ActivitySeries;
 use App\Models\Alert;
 use App\Models\Comment;
 use App\Models\Matter;
 use ReflectionProperty;
 use Symfony\Component\Process\Process;
 use Tests\ApiClient;
+use Tests\PortaLivre;
 use Tests\TestCase;
 
 /** Edições e conclusões simultâneas, com um servidor HTTP real e bloqueio de linha no Postgres (activities-concurrency.api.test.ts). */
@@ -26,7 +28,7 @@ class ActivitiesConcurrencyTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->port = 29000 + (getmypid() % 4000);
+        $this->port = PortaLivre::escolhe();
         $this->server = new Process(['php', '-S', "127.0.0.1:{$this->port}", '-t', 'public', 'public/index.php'], base_path(), self::serverEnv() + ['PHP_CLI_SERVER_WORKERS' => '3']);
         $this->server->setTimeout(null);
         $this->server->start();
@@ -220,6 +222,7 @@ class ActivitiesConcurrencyTest extends TestCase
         $this->assertSame(5, $occurrences);
         // Simula a série ainda sem ocorrências quando criação/edição e o cron a materializam juntos.
         Activity::admin()->where('recurrenceParentId', $rootId)->delete();
+        ActivitySeries::admin()->where('tenantId', $tenant->id)->update(['lastAt' => $created->json('startAt')]);
         $script = tempnam(sys_get_temp_dir(), 'mat').'.php';
         file_put_contents($script, '<?php
             require "'.base_path('vendor/autoload.php').'";

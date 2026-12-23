@@ -111,8 +111,9 @@ class AlertsTest extends TestCase
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
         ['user' => $outsider] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
         $private = $this->newMatter($tenant->id, $user->id, ['visibility' => 'PRIVATE']);
-        $id = $c->post('/activities', $this->catalogTitle($c, 'DEADLINE', 'Sigiloso') + ['dueDate' => '2027-01-10', 'matterId' => $private->id, 'responsibleId' => $outsider->id]);
-        $id->assertStatus(201);
+        $id = $c->post('/activities', $this->catalogTitle($c, 'DEADLINE', 'Sigiloso') + ['dueDate' => '2027-01-10', 'matterId' => $private->id, 'responsibleId' => $user->id])->assertStatus(201)->json('id');
+        // O formulário recusa quem não vê o processo; o responsável gravado antes dessa regra também não recebe o aviso.
+        $this->svc()->notify($outsider->id, ['tenantId' => $tenant->id, 'category' => 'CALENDAR', 'prefKey' => 'deadlines', 'title' => 'Prazo atribuído a você', 'activityId' => $id]);
         $this->assertSame(0, Alert::admin()->where('tenantId', $tenant->id)->where('userId', $outsider->id)->count());
     }
 

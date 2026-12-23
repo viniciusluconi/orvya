@@ -10,6 +10,7 @@ use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Shared\CourtHearings;
 use App\Core\Shared\Enums;
+use App\Core\Shared\Matters;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Schemas\Activities;
 use App\Core\Support\Js;
@@ -19,6 +20,7 @@ use App\Core\Support\Sanitize;
 use App\Models\Activity;
 use App\Models\ActivityAttachment;
 use App\Models\ActivityParticipant;
+use App\Models\ActivitySeries;
 use App\Models\ActivityTitleItem;
 use App\Models\Comment;
 use App\Models\Consultation;
@@ -29,17 +31,23 @@ use App\Models\Publication;
 use App\Models\StakeholderRole;
 use App\Models\TaskList;
 use App\Models\Team;
+use App\Models\TeamMember;
+use App\Models\Tenant;
 use App\Models\User;
+use App\Models\UserPreference;
 use App\Models\Workflow;
+use App\Modules\Alerts\AlertMail;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Alerts\HearingFeedback;
 use App\Modules\Matters\MattersUtil;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Str;
+use Ramsey\Uuid\Uuid;
 
 /** Regras de domínio das atividades (activities.service.ts). */
 class ActivitiesService
@@ -56,10 +64,16 @@ class ActivitiesService
         'HEARING' => 'Audiência atribuída à sua equipe', 'RECORD' => 'Registro atribuído à sua equipe',
     ];
 
-    private const COPY_FIELDS = [
+    /** Campos da ocorrência guardados no modelo da série; responsável e vínculos têm coluna própria (ActivitySeries). */
+    private const TEMPLATE_FIELDS = [
         'type', 'title', 'titleItemId', 'description', 'priority', 'allDay', 'location', 'modality', 'meetingUrl', 'alertAmount', 'alertUnit',
-        'externalEmails', 'responsibleId', 'responsibleTeamId', 'createdById', 'taskListId', 'matterId', 'restrictedMatterId', 'consultationId',
-        'recurrenceRule', 'recurrenceUntil', 'descriptionUpdatedAt', 'descriptionUpdatedById',
+        'externalEmails', 'createdById', 'taskListId', 'descriptionUpdatedAt', 'descriptionUpdatedById',
+    ];
+
+    /** Campos que "esta e as próximas" leva às seguintes quando mudaram; data, vínculos e envolvidos têm regra própria. */
+    private const FOLLOWING_FIELDS = [
+        'title', 'titleItemId', 'description', 'priority', 'allDay', 'location', 'modality', 'meetingUrl', 'alertAmount', 'alertUnit', 'externalEmails',
+        'taskListId', 'responsibleId', 'responsibleTeamId',
     ];
 
     /** Campos acompanhados no Histórico de alterações, na ordem do texto. */
@@ -67,6 +81,7 @@ class ActivitiesService
         ['key' => 'title', 'label' => 'o título', 'kind' => null],
         ['key' => 'description', 'label' => 'as observações', 'kind' => 'skip'],
         ['key' => 'dueDate', 'label' => 'a data', 'kind' => 'date'],
+        ['key' => 'allDay', 'label' => '“Dia inteiro”', 'kind' => 'flag'],
         ['key' => 'startAt', 'label' => 'o início', 'kind' => 'instant'],
         ['key' => 'endAt', 'label' => 'o término', 'kind' => 'instant'],
         ['key' => 'responsibleId', 'label' => 'o responsável', 'kind' => 'responsible'],
@@ -78,8 +93,9 @@ class ActivitiesService
         ['key' => 'consultationId', 'label' => 'o atendimento', 'kind' => 'skip'],
         ['key' => 'taskListId', 'label' => 'a lista de tarefas', 'kind' => 'skip'],
         ['key' => 'participantIds', 'label' => 'os envolvidos', 'kind' => 'list'],
-        ['key' => 'alertAmount', 'label' => 'o alerta', 'kind' => null],
+        ['key' => 'alertAmount', 'label' => 'o alerta', 'kind' => 'alert'],
         ['key' => 'recurrenceRule', 'label' => 'a recorrência', 'kind' => 'skip'],
+        ['key' => 'recurrenceUntil', 'label' => 'o fim da recorrência', 'kind' => 'date'],
     ];
 
     public function __construct(
@@ -110,6 +126,14 @@ class ActivitiesService
     private static function versionConflict(int $version): AppError
     {
         return Errors::conflict('VERSION_CONFLICT', 'Esta atividade foi alterada por outra pessoa. Recarregue para ver a versão mais recente.', ['version' => $version]);
+    }
+
+    /** Versão do cabeçalho `If-Match`; nulo sem ele ou quando não é um número. */
+    private static function expectedVersion(?string $ifMatch): ?float
+    {
+        $version = Js::truthy($ifMatch) ? Js::number(str_replace('"', '', (string) preg_replace('~^W/~', '', (string) $ifMatch))) : null;
+
+        return $version !== null && is_finite($version) ? $version : null;
     }
 
     /** Registro só muda pelo próprio formulário: não tem conclusão, data de vencimento nem workflows. */
@@ -162,7 +186,7 @@ class ActivitiesService
         $today ??= ActivityUtils::spToday();
         $row = $a->toArray();
         $due = ActivityUtils::isoOf($a->dueDate);
-        unset($row['participants'], $row['restrictedMatterId']);
+        unset($row['participants'], $row['restrictedMatterId'], $row['seriesId']);
         $row['dueDate'] = $due;
         $row['recurrenceUntil'] = ActivityUtils::isoOf($a->recurrenceUntil);
         $row['participantIds'] = $a->relationLoaded('participants') ? $a->participants->pluck('userId')->all() : [];
@@ -175,7 +199,9 @@ class ActivitiesService
     {
         $m = Ctx::member();
         $query = Activity::query()->where('id', $id)->with('participants')->where(ActivityUtils::visibleActivityWhere($m));
-        ! empty($opts['deleted']) ? $query->whereNotNull('deletedAt') : $query->whereNull('deletedAt');
+        if (($opts['deleted'] ?? false) !== 'any') {
+            ! empty($opts['deleted']) ? $query->whereNotNull('deletedAt') : $query->whereNull('deletedAt');
+        }
         $a = $query->first();
         if (! $a) {
             throw Errors::notFound('Atividade não encontrada.');
@@ -244,11 +270,39 @@ class ActivitiesService
     }
 
     /**
+     * Dos usuários informados, os integrantes ativos, dizendo se cada um vê uma atividade com estes vínculos: a quem não vê
+     * não chega aviso, lembrete nem resumo, e a atividade nem abre.
+     *
+     * @param  list<string|null>  $userIds
+     * @return array<string, bool>
+     */
+    private function whoSees(array $userIds, ?string $matterId, ?string $consultationId): array
+    {
+        $userIds = array_values(array_unique(array_filter($userIds, Js::truthy(...))));
+        if ($userIds === []) {
+            return [];
+        }
+        $matter = $matterId ? Matter::query()->where('id', $matterId)->first() : null;
+        $teams = TeamMember::query()->whereIn('userId', $userIds)->get(['userId', 'teamId']);
+        $members = Membership::admin()->where('tenantId', Ctx::tenantId())->whereIn('userId', $userIds)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
+            ->whereHas('user', static fn ($q) => $q->where('isActive', true))->get();
+        $sees = [];
+        foreach ($members as $member) {
+            $ctx = MemberCtx::from($member, $teams->where('userId', $member->userId)->pluck('teamId')->values()->all());
+            $sees[$member->userId] = (! $matter || Permissions::canViewMatter($ctx, $matter))
+                && (! $consultationId || Consultation::query()->where('id', $consultationId)->where(ActivityUtils::visibleConsultationWhere($ctx))->exists());
+        }
+
+        return $sees;
+    }
+
+    /**
      * Valida referências (responsável, envolvidos, lista, processo, atendimento, pai).
      *
      * @param  array<string, mixed>  $a
+     * @param  string|null  $restrictedMatterId  processo restrito de que a atividade foi solta, que continua valendo
      */
-    private function assertRefs(MemberCtx $m, array $a, ?Closure $changed = null): void
+    private function assertRefs(MemberCtx $m, array $a, ?Closure $changed = null, ?string $restrictedMatterId = null): void
     {
         $changed ??= static fn (string $key) => true;
         $has = static fn (string $key) => Js::truthy($a[$key] ?? null);
@@ -290,6 +344,39 @@ class ActivitiesService
             }
             if (! Publication::query()->where('id', $a['sourcePublicationId'])->exists()) {
                 throw Errors::field('sourcePublicationId', 'Publicação não encontrada.');
+            }
+        }
+        $this->assertSeen($a, $changed, $restrictedMatterId);
+    }
+
+    /**
+     * Quem responde pela atividade ou se envolve nela precisa vê-la: em processo ou atendimento restrito, ficaria com um
+     * prazo que não abre nem avisa. Vale para a pessoa que entra e, quando o vínculo muda, para todos.
+     *
+     * @param  array<string, mixed>  $a
+     */
+    private function assertSeen(array $a, Closure $changed, ?string $restrictedMatterId): void
+    {
+        $matterId = Js::truthy($a['matterId'] ?? null) ? $a['matterId'] : $restrictedMatterId;
+        $consultationId = Js::truthy($a['consultationId'] ?? null) ? $a['consultationId'] : null;
+        $linked = $changed('matterId') || $changed('consultationId');
+        $people = static fn (string $key) => $linked || $changed($key) ? array_values(array_filter((array) ($a[$key] ?? []), Js::truthy(...))) : [];
+        $responsible = $people('responsibleId');
+        $participants = $people('participantIds');
+        $team = $responsible === [] && $people('responsibleTeamId') !== [] ? ActivityUtils::responsibleUserIds(null, $a['responsibleTeamId']) : [];
+        $sees = $this->whoSees([...$responsible, ...$participants, ...$team], $matterId, $consultationId);
+        // Na fila, a tarefa que ninguém da equipe vê espera o gestor, que a tira de lá (TeamQueuesService::distribute).
+        if ($team !== [] && array_filter($sees, static fn (bool $seen, string $userId) => $seen && in_array($userId, $team, true), ARRAY_FILTER_USE_BOTH) === []
+            && ! TaskList::query()->where('id', $a['taskListId'] ?? null)->where('teamId', $a['responsibleTeamId'])->exists()) {
+            throw Errors::field('responsibleId', 'Nenhum membro ativo da equipe vê a atividade (processo ou atendimento restrito).');
+        }
+        foreach (['responsibleId' => $responsible, 'participantIds' => $participants] as $path => $ids) {
+            $blind = array_values(array_filter($ids, static fn (string $userId) => ($sees[$userId] ?? true) === false));
+            if ($blind !== []) {
+                $names = array_values($this->userNames($blind));
+                sort($names);
+                $last = array_pop($names);
+                throw Errors::field($path, ($names === [] ? "$last não vê" : implode(', ', $names)." e $last não veem").' a atividade (processo ou atendimento restrito).');
             }
         }
     }
@@ -545,7 +632,7 @@ class ActivitiesService
                 $w->where('taskListId', $q['taskListId']);
             }
             if ($has('mine')) {
-                $w->where(static fn ($or) => $or->where(ActivityUtils::myResponsibleWhere($m))->orWhereHas('taskList', static fn ($t) => $t->where('ownerId', $m->userId)));
+                $w->where(static fn ($or) => $or->where(ActivityUtils::myResponsibleWhere($m))->orWhereHas('taskList', static fn ($t) => $t->where('ownerId', $m->userId)->whereNull('teamId')));
             }
             if ($has('unassigned')) {
                 $w->whereNull('responsibleId');
@@ -563,7 +650,10 @@ class ActivitiesService
             if ($from !== null || $to !== null) {
                 $range = static function ($r) use ($from, $to) {
                     if ($from !== null) {
-                        $r->where('dueDate', '>=', ActivityUtils::pureDate($from));
+                        // O evento de vários dias começado antes ainda conta enquanto não termina.
+                        $dayStart = ActivityUtils::spDayStart($from);
+                        $r->where(static fn ($or) => $or->where('dueDate', '>=', ActivityUtils::pureDate($from))->orWhere('endAt', '>', $dayStart)
+                            ->orWhere(static fn ($all) => $all->where('allDay', true)->where('endAt', $dayStart)));
                     }
                     if ($to !== null) {
                         $r->where('dueDate', '<=', ActivityUtils::pureDate($to));
@@ -578,14 +668,17 @@ class ActivitiesService
         };
     }
 
-    private function applyOrder(Builder $query, ?string $sort, string $view): Builder
+    /** @param bool $grouped abertas, concluídas e canceladas em blocos, como nas listas do Início; o relatório não os mostra */
+    private function applyOrder(Builder $query, ?string $sort, string $view, bool $grouped = true): Builder
     {
         if ($view === 'calendar') {
             return $query->orderByRaw('"dueDate" ASC NULLS LAST')->orderBy('allDay', 'desc')->orderByRaw('"startAt" ASC NULLS FIRST')->orderBy('title')->orderBy('id');
         }
         [$field, $dir] = array_pad(explode(':', $sort ?? ''), 2, null);
         $d = $dir === 'desc' ? 'desc' : 'asc';
-        $query->orderBy('status');
+        if ($grouped) {
+            $query->orderBy('status');
+        }
         switch ($field) {
             case 'priority':
                 return $query->orderBy('priority', $d)->orderByRaw('"dueDate" ASC NULLS LAST')->orderBy('createdAt', 'desc')->orderBy('id');
@@ -630,7 +723,7 @@ class ActivitiesService
         /** @var Activity $full */
         $full = Activity::query()->where('id', $a->id)
             ->with(self::listWith())
-            ->with(['matter.parties' => static fn ($q) => $q->orderBy('id')->select(['id', 'matterId', 'roleId', 'contactId']), 'matter.parties.contact:id,name'])
+            ->with(['matter.parties' => static fn ($q) => $q->orderBy('id')->select(['id', 'matterId', 'roleId', 'contactId', 'pole']), 'matter.parties.contact:id,name'])
             ->first();
         $parties = $full?->matter?->parties;
         $roleIds = $parties ? $parties->pluck('roleId')->filter()->unique()->values()->all() : [];
@@ -650,6 +743,7 @@ class ActivitiesService
             $matter['parties'] = $full->matter->parties->map(static fn ($party) => [
                 'contactName' => $party->contact->name,
                 'roleName' => $party->roleId ? ($roleNames[$party->roleId] ?? null) : null,
+                'pole' => $party->pole ?? Matters::matterPartyPole($roleNames[$party->roleId ?? ''] ?? null),
             ])->all();
             $out['matter'] = $matter;
         } else {
@@ -662,7 +756,7 @@ class ActivitiesService
             // Documentos do Orvya anexados sem novo envio: só os que quem pede vê.
             'documents' => app(ActivityDocumentsService::class)->list($id),
             'permissions' => $this->perms($m, $a),
-            'seriesId' => $a->recurrenceParentId ?? ($a->recurrenceRule ? $a->id : null),
+            'seriesId' => $a->seriesId ?? $a->recurrenceParentId ?? ($a->recurrenceRule ? $a->id : null),
         ];
     }
 
@@ -749,7 +843,7 @@ class ActivitiesService
         // Na edição, só revalida o que mudou (um responsável que saiu do escritório não impede corrigir o texto).
         $this->assertRefs($m, $next, static function (string $key) use ($before, &$next) {
             return ! $before || json_encode($before->getAttribute($key)) !== json_encode($next[$key] ?? null);
-        });
+        }, $before?->restrictedMatterId);
 
         return ['title' => $title, 'description' => $description, 'matterId' => $b['matterId'], 'responsibleId' => $responsibleId, 'startAt' => MattersUtil::localDateTime($b['date'], $b['time'] ?? null), 'allDay' => ! Js::truthy($b['time'] ?? null)];
     }
@@ -766,7 +860,7 @@ class ActivitiesService
     }
 
     /** @param array<string, mixed> $b */
-    public function updateRecord(string $id, array $b): array
+    public function updateRecord(string $id, array $b, ?string $ifMatch = null): array
     {
         $m = Ctx::member();
         $a = $this->findVisible($id);
@@ -776,91 +870,290 @@ class ActivitiesService
         if (! Permissions::canEditActivity($m, $this->ref($a))) {
             throw Errors::forbidden();
         }
+        $expected = self::expectedVersion($ifMatch);
+        if ($expected !== null && $expected != $a->version) {
+            throw self::versionConflict($a->version);
+        }
         $data = self::stampDescription($this->recordData($m, $b, $a), $a);
-        Activity::query()->where('id', $a->id)->update($data + ['version' => Database::raw('"version" + 1')]);
+        // Sem a versão (aplicativos antigos), a última gravação continua valendo.
+        $saved = Activity::query()->where('id', $a->id)->when($expected !== null, static fn ($q) => $q->where('version', $a->version))->update($data + ['version' => Database::raw('"version" + 1')]);
+        if (! $saved) {
+            throw self::versionConflict((int) Activity::query()->where('id', $a->id)->value('version'));
+        }
         $this->history($a->id, $this->actorName().' editou o registro.');
 
         return $this->detail($a->id);
     }
 
-    /** Materializa ocorrências futuras de uma série (janela de 90 dias). Retorna quantas foram criadas. */
+    // ---------------------------------------------------------------- séries
+
+    private static function lockSeries(string $seriesId): void
+    {
+        Db::app()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [Ctx::tenantId().":recurrence:$seriesId"]);
+    }
+
+    /** Guarda o modelo da série a partir da primeira ocorrência, que passa a ser só mais uma. Devolve o id da série. */
+    private function startSeries(string $rootId): ?string
+    {
+        return Db::tx(function () use ($rootId) {
+            self::lockSeries($rootId);
+            /** @var Activity|null $root */
+            $root = Activity::query()->where('id', $rootId)->with('participants')->first();
+            if (! $root) {
+                return null;
+            }
+            if ($root->seriesId !== null) {
+                self::lockSeries($root->seriesId);
+                $this->adoptOccurrences(ActivitySeries::query()->where('id', $root->seriesId)->firstOrFail());
+
+                return $root->seriesId;
+            }
+            $base = $root->startAt ?? $root->dueDate;
+            if (! $root->recurrenceRule || ! $base) {
+                return null;
+            }
+            // Ocorrências de antes de a série ter modelo próprio.
+            $members = static fn () => Activity::query()->where('recurrenceParentId', $rootId)->whereNull('seriesId');
+            $last = $members()->max($root->startAt ? 'startAt' : 'dueDate');
+            $template = $root->only(self::TEMPLATE_FIELDS);
+            $template['descriptionUpdatedAt'] = $root->descriptionUpdatedAt ? Js::isoFromMs($root->descriptionUpdatedAt->getTimestampMs()) : null;
+            $series = ActivitySeries::query()->create($root->only(['recurrenceRule', 'recurrenceUntil', 'startAt', 'endAt', 'dueDate', 'responsibleId', 'responsibleTeamId', 'matterId', 'restrictedMatterId', 'consultationId']) + [
+                'tenantId' => Ctx::tenantId(),
+                'lastAt' => $last ? Carbon::parse($last, 'UTC')->max($base) : $base,
+                'template' => $template + ['participantIds' => $root->participants->pluck('userId')->all()],
+            ]);
+            $members()->update(['seriesId' => $series->id]);
+            Activity::query()->where('id', $rootId)->update(['seriesId' => $series->id]);
+
+            return $series->id;
+        });
+    }
+
+    /** Ocorrências criadas sem a série, por uma volta à versão anterior, passam a fazer parte dela e não nascem de novo. */
+    private function adoptOccurrences(ActivitySeries $series): void
+    {
+        $orphans = static fn () => Activity::query()->whereNull('seriesId')->whereIn('recurrenceParentId', Activity::query()->where('seriesId', $series->id)->select('id'));
+        $last = $orphans()->max($series->startAt ? 'startAt' : 'dueDate');
+        if ($orphans()->update(['seriesId' => $series->id]) && $last) {
+            $series->update(['lastAt' => Carbon::parse($last, 'UTC')->max($series->lastAt)]);
+        }
+    }
+
+    /** Série de que a ocorrência faz parte. */
+    private function seriesOf(Activity $a): ?ActivitySeries
+    {
+        $id = $a->seriesId ?? ($a->recurrenceParentId || $a->recurrenceRule ? $this->startSeries($a->recurrenceParentId ?? $a->id) : null);
+
+        return $id ? ActivitySeries::query()->where('id', $id)->first() : null;
+    }
+
+    /** Cria as próximas ocorrências da série que começa nesta atividade. Retorna quantas foram criadas. */
     public function materialize(string $rootId, ?string $tenantId = null, int $windowDays = 90): int
     {
         $tenantId ??= Ctx::tenantId();
 
         return Ctx::runAsTenant($tenantId, function () use ($rootId, $tenantId, $windowDays) {
-            /** @var Activity|null $root */
-            $root = Activity::query()->where('id', $rootId)->whereNull('deletedAt')->with('participants')->first();
-            if (! $root?->recurrenceRule) {
-                return 0;
-            }
-            $base = $root->startAt ?? $root->dueDate;
-            if (! $base) {
-                return 0;
-            }
-            $isInstant = (bool) $root->startAt;
-            $limitIso = ActivityUtils::addDaysIso(ActivityUtils::spToday(), $windowDays);
-            $endOfDay = static fn (string $iso) => ActivityUtils::spDayStart($iso)->addMilliseconds(86400000 - 1);
-            $limit = $isInstant ? $endOfDay($limitIso) : ActivityUtils::pureDate($limitIso);
-            if ($root->recurrenceUntil) {
-                $until = $isInstant ? $endOfDay(ActivityUtils::isoOf($root->recurrenceUntil)) : $root->recurrenceUntil;
-                if ($until->lt($limit)) {
-                    $limit = $until;
-                }
-            }
-            $duration = $root->startAt && $root->endAt ? $root->endAt->getTimestampMs() - $root->startAt->getTimestampMs() : null;
+            $seriesId = $this->startSeries($rootId);
 
-            // Criação, edição e o cron podem materializar a mesma série ao mesmo tempo: a leitura das ocorrências
-            // existentes e a inserção ficam sob um bloqueio da série, para que a segunda execução veja a primeira.
-            return Db::tx(function () use ($root, $base, $isInstant, $limit, $duration, $tenantId) {
-                Db::app()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["$tenantId:recurrence:{$root->id}"]);
-                $existing = Activity::query()->where('tenantId', $tenantId)->where('recurrenceParentId', $root->id)->get(['startAt', 'dueDate']);
-                $key = static fn (?Carbon $date) => $date ? ($isInstant ? $date->copy()->utc()->format('Y-m-d\TH:i:s.v\Z') : ActivityUtils::isoOf($date)) : '';
-                $have = [];
-                $lastExisting = 0;
-                foreach ($existing as $e) {
-                    $point = $isInstant ? $e->startAt : $e->dueDate;
-                    $have[$key($point)] = true;
-                    $lastExisting = max($lastExisting, $point?->getTimestampMs() ?? 0);
-                }
-                $dates = array_values(array_filter(
-                    ActivityUtils::occurrencesAfter($base, $root->recurrenceRule, $limit),
-                    static fn (Carbon $d) => $d->getTimestampMs() > $lastExisting && ! isset($have[$key($d)]),
-                ));
-                if ($dates === []) {
-                    return 0;
-                }
-                $rows = [];
-                $parts = [];
-                foreach ($dates as $d) {
-                    $id = (string) Str::uuid();
-                    $copy = [];
-                    foreach (self::COPY_FIELDS as $field) {
-                        $copy[$field] = $root->{$field};
-                    }
-                    $dueDate = $isInstant ? ActivityUtils::pureDate(ActivityUtils::spDateOf($d)) : $d;
-                    $rows[] = $copy + [
-                        'id' => $id,
-                        'tenantId' => $tenantId,
-                        'status' => 'OPEN',
-                        'startAt' => $isInstant ? $d : null,
-                        'endAt' => $isInstant && $duration !== null ? $d->copy()->addMilliseconds($duration) : null,
-                        'dueDate' => $dueDate,
-                        'alertAt' => ActivityUtils::computeAlertAt(['startAt' => $isInstant ? $d : null, 'dueDate' => $dueDate, 'alertAmount' => $root->alertAmount, 'alertUnit' => $root->alertUnit]),
-                        'recurrenceParentId' => $root->id,
-                    ];
-                    foreach ($root->participants as $participant) {
-                        $parts[] = ['activityId' => $id, 'userId' => $participant->userId, 'tenantId' => $tenantId];
-                    }
-                }
-                Activity::insertRows($rows);
-                if ($parts !== []) {
-                    ActivityParticipant::insertRows($parts);
-                }
-
-                return count($rows);
-            });
+            return $seriesId ? $this->continueSeries($seriesId, $tenantId, $windowDays) : 0;
         });
+    }
+
+    /**
+     * Cria as ocorrências da série dentro da janela, a partir da última já criada: a excluída, a mudada de dia e a
+     * expurgada não nascem de novo. Criação, edição e a rotina diária podem chegar juntas: a série fica travada.
+     */
+    public function continueSeries(string $seriesId, ?string $tenantId = null, int $windowDays = 90): int
+    {
+        $tenantId ??= Ctx::tenantId();
+
+        return Ctx::runAsTenant($tenantId, fn () => Db::tx(function () use ($seriesId, $tenantId, $windowDays) {
+            self::lockSeries($seriesId);
+            $series = ActivitySeries::query()->where('id', $seriesId)->first();
+            if ($series) {
+                $this->adoptOccurrences($series);
+            }
+            $links = $series ? $this->seriesLinks($series) : null;
+            $base = $series?->startAt ?? $series?->dueDate;
+            if (! $series || $links === null || ! $base) {
+                return 0;
+            }
+            $isInstant = (bool) $series->startAt;
+            $limit = self::endOf(ActivityUtils::addDaysIso(ActivityUtils::spToday(), $windowDays), $isInstant);
+            if ($series->recurrenceUntil) {
+                $limit = $limit->min(self::endOf(ActivityUtils::isoOf($series->recurrenceUntil), $isInstant));
+            }
+            $dates = array_values(array_filter(ActivityUtils::occurrencesAfter($base, $series->recurrenceRule, $limit), static fn (Carbon $d) => $d->gt($series->lastAt)));
+            if ($dates === []) {
+                return 0;
+            }
+            $point = $isInstant ? 'startAt' : 'dueDate';
+            $have = Activity::query()->where('seriesId', $series->id)->whereNull('deletedAt')->whereIn($point, $dates)->get([$point])
+                ->mapWithKeys(static fn (Activity $e) => [$e->{$point}->getTimestampMs() => true])->all();
+            $new = array_values(array_filter($dates, static fn (Carbon $d) => ! isset($have[$d->getTimestampMs()])));
+            $this->createOccurrences($series, $links, $new, $isInstant, $tenantId);
+            ActivitySeries::query()->where('id', $series->id)->update(['lastAt' => end($dates)]);
+
+            return count($new);
+        }));
+    }
+
+    /** Fim do dia (SP) para instantes; a própria data para datas puras. */
+    private static function endOf(string $iso, bool $isInstant): Carbon
+    {
+        return $isInstant ? ActivityUtils::spDayStart($iso)->addMilliseconds(86400000 - 1) : ActivityUtils::pureDate($iso);
+    }
+
+    /**
+     * Processo e atendimento das próximas ocorrências, com a mesma regra da exclusão deles: solta do processo, a
+     * ocorrência continua restrita a quem o via, e prazo e audiência não nascem sem ele. Nulo: nada a criar agora.
+     *
+     * @return array{matterId: ?string, restrictedMatterId: ?string, consultationId: ?string}|null
+     */
+    private function seriesLinks(ActivitySeries $s): ?array
+    {
+        $restricted = $s->restrictedMatterId;
+        $matter = $s->matterId ? Matter::query()->where('id', $s->matterId)->first(['id', 'visibility', 'judicialSecrecy', 'deletedAt']) : null;
+        $matterId = $matter && ! $matter->deletedAt ? $matter->id : null;
+        if ($matterId !== null && $restricted === $matterId) {
+            $restricted = null;
+        } elseif ($matter?->deletedAt && ($matter->visibility !== 'PUBLIC' || $matter->judicialSecrecy)) {
+            $restricted = $matter->id;
+        }
+        $consultation = $s->consultationId ? Consultation::query()->where('id', $s->consultationId)->first(['id', 'matterId', 'restrictedMatterId', 'deletedAt']) : null;
+        if ($consultation?->deletedAt && $s->matterId === null) {
+            $restricted ??= $consultation->matterId ?? $consultation->restrictedMatterId;
+        }
+        // Fica guardado enquanto o registro ainda está na lixeira: depois do expurgo, não há de onde ler a restrição.
+        if ($restricted !== $s->restrictedMatterId) {
+            ActivitySeries::query()->where('id', $s->id)->update(['restrictedMatterId' => $restricted]);
+        }
+        if ($s->matterId !== null && $matterId === null && in_array($s->template['type'], ['DEADLINE', 'HEARING'], true)) {
+            return null;
+        }
+        if ($restricted !== null && ! Matter::query()->where('id', $restricted)->exists()) {
+            return null;
+        }
+
+        return ['matterId' => $matterId, 'restrictedMatterId' => $restricted, 'consultationId' => $consultation?->id];
+    }
+
+    /**
+     * Quem responde pelas próximas ocorrências. Quem saiu do escritório ou não vê a atividade não recebe aviso nem
+     * resumo: passa para a equipe, quem criou a série ou o titular do escritório.
+     *
+     * @param  array<string, bool>  $sees
+     * @return array{0: ?string, 1: ?string, 2: bool} usuário, equipe e se mudou em relação ao modelo
+     */
+    private function seriesResponsible(ActivitySeries $s, array $sees): array
+    {
+        $able = static fn (?string $userId) => $userId !== null && ($sees[$userId] ?? false);
+        if ($able($s->responsibleId)) {
+            return [$s->responsibleId, null, false];
+        }
+        if ($s->responsibleId === null && $s->responsibleTeamId && Team::query()->where('id', $s->responsibleTeamId)->has('members')->exists()) {
+            return [null, $s->responsibleTeamId, false];
+        }
+
+        return [$able($s->template['createdById']) ? $s->template['createdById'] : Tenant::admin()->where('id', Ctx::tenantId())->value('ownerUserId'), null, true];
+    }
+
+    /**
+     * @param  array{matterId: ?string, restrictedMatterId: ?string, consultationId: ?string}  $links
+     * @param  list<Carbon>  $dates
+     */
+    private function createOccurrences(ActivitySeries $series, array $links, array $dates, bool $isInstant, string $tenantId): void
+    {
+        if ($dates === []) {
+            return;
+        }
+        $template = $series->template;
+        $sees = $this->whoSees([$series->responsibleId, $template['createdById'], ...$template['participantIds']], $links['matterId'] ?? $links['restrictedMatterId'], $links['consultationId']);
+        [$responsibleId, $responsibleTeamId, $moved] = $this->seriesResponsible($series, $sees);
+        $copy = array_intersect_key($template, array_flip(self::TEMPLATE_FIELDS)) + $links + [
+            'responsibleId' => $responsibleId, 'responsibleTeamId' => $responsibleTeamId, 'recurrenceRule' => $series->recurrenceRule, 'recurrenceUntil' => $series->recurrenceUntil,
+        ];
+        if ($template['titleItemId'] && ! ActivityTitleItem::query()->where('id', $template['titleItemId'])->exists()) {
+            $copy['titleItemId'] = null;
+        }
+        if ($template['taskListId'] && ! TaskList::query()->where('id', $template['taskListId'])->exists()) {
+            $copy['taskListId'] = null;
+        }
+        if ($template['type'] === 'TASK' && $copy['taskListId'] === null) {
+            $owner = $responsibleId ?? $template['createdById'];
+            $copy['taskListId'] = TaskList::query()->where('ownerId', $owner)->where('isDefault', true)->value('id') ?? self::defaultTaskList($owner);
+        }
+        $duration = $series->startAt && $series->endAt ? $series->endAt->getTimestampMs() - $series->startAt->getTimestampMs() : null;
+        // Quem lê a primeira ocorrência como origem da série (apps e versão anterior) continua lendo enquanto ela existir.
+        $parentId = Activity::query()->where('seriesId', $series->id)->whereNull('recurrenceParentId')->orderBy('createdAt')->value('id')
+            ?? Activity::query()->where('seriesId', $series->id)->whereNotNull('recurrenceParentId')->value('recurrenceParentId');
+        $rows = [];
+        $parts = [];
+        foreach ($dates as $d) {
+            $id = (string) Str::uuid();
+            $dueDate = $isInstant ? ActivityUtils::pureDate(ActivityUtils::spDateOf($d)) : $d;
+            $rows[] = $copy + [
+                'id' => $id,
+                'tenantId' => $tenantId,
+                'status' => 'OPEN',
+                'startAt' => $isInstant ? $d : null,
+                'endAt' => $isInstant && $duration !== null ? $d->copy()->addMilliseconds($duration) : null,
+                'dueDate' => $dueDate,
+                'alertAt' => ActivityUtils::computeAlertAt(['startAt' => $isInstant ? $d : null, 'dueDate' => $dueDate, 'alertAmount' => $template['alertAmount'], 'alertUnit' => $template['alertUnit']]),
+                'recurrenceParentId' => $parentId,
+                'seriesId' => $series->id,
+            ];
+            foreach ($template['participantIds'] as $participant) {
+                if ($sees[$participant] ?? false) {
+                    $parts[] = ['activityId' => $id, 'userId' => $participant, 'tenantId' => $tenantId];
+                }
+            }
+        }
+        Activity::insertRows($rows);
+        if ($parts !== []) {
+            ActivityParticipant::insertRows($parts);
+        }
+        if ($moved) {
+            foreach ($rows as $row) {
+                $this->history($row['id'], 'O responsável previsto na série não está ativo ou não vê a atividade; confira quem ficou com ela.');
+            }
+        }
+    }
+
+    /**
+     * A pessoa pode mudar o modelo da série, de que nascem as próximas ocorrências?
+     *
+     * @param  'canEdit'|'canDelete'  $right
+     */
+    private function mayChangeSeries(MemberCtx $m, ActivitySeries $s, string $right): bool
+    {
+        return $this->perms($m, [
+            'type' => $s->template['type'], 'createdById' => $s->template['createdById'], 'responsibleId' => $s->responsibleId,
+            'responsibleTeamId' => $s->responsibleTeamId, 'participantIds' => $s->template['participantIds'],
+        ])[$right] && ($this->whoSees([$m->userId], $s->matterId ?? $s->restrictedMatterId, $s->consultationId)[$m->userId] ?? false);
+    }
+
+    /** Ocorrências depois desta que a pessoa vê, travadas para a alteração. @return Collection<int, Activity> */
+    private function followingOf(MemberCtx $m, Activity $a, ActivitySeries $series): Collection
+    {
+        $point = $a->startAt ? 'startAt' : 'dueDate';
+
+        return Activity::query()->whereNull('deletedAt')->where('id', '!=', $a->id)->where('seriesId', $series->id)->where($point, '>', $a->{$point})
+            ->where(ActivityUtils::visibleActivityWhere($m))->with('participants')->orderBy($point)->lockForUpdate()->get();
+    }
+
+    /** Ocorrências anteriores a esta passam a mostrar o novo fim da série. */
+    private function closeEarlier(Activity $a, ActivitySeries $series, ?Carbon $until): void
+    {
+        $point = $a->startAt ? 'startAt' : 'dueDate';
+        Activity::query()->where('seriesId', $series->id)->where('id', '!=', $a->id)->whereNull('deletedAt')->whereNotNull('recurrenceRule')->where($point, '<', $a->{$point})
+            ->update(['recurrenceUntil' => $until]);
+    }
+
+    /** Dia anterior ao da ocorrência: o último em que a série encerrada nela ainda valeu. */
+    private static function dayBefore(Activity $a): Carbon
+    {
+        return ($a->dueDate ?? ActivityUtils::pureDate(ActivityUtils::spDateOf($a->startAt)))->copy()->subDay();
     }
 
     // ---------------------------------------------------------------- edição
@@ -874,8 +1167,8 @@ class ActivitiesService
         if (! Permissions::canEditActivity($m, $this->ref($a))) {
             throw Errors::forbidden();
         }
-        $expected = Js::truthy($ifMatch) ? Js::number(str_replace('"', '', (string) preg_replace('~^W/~', '', (string) $ifMatch))) : ($body['version'] ?? null);
-        if ($expected !== null && is_finite($expected) && $expected != $a->version) {
+        $expected = Js::truthy($ifMatch) ? self::expectedVersion($ifMatch) : ($body['version'] ?? null);
+        if ($expected !== null && $expected != $a->version) {
             throw self::versionConflict($a->version);
         }
         $current = $this->toFields($a);
@@ -886,23 +1179,56 @@ class ActivitiesService
         } elseif (Js::truthy($patch['responsibleTeamId'] ?? null)) {
             $patch['responsibleId'] = null;
         }
-        $merged = array_merge($current, $patch);
-        $issues = Activities::validateActivityByType($a->type, $merged);
-        if ($issues !== []) {
-            throw Errors::validation($issues);
+        if ($a->type === 'TASK' && Js::truthy($patch['taskListId'] ?? null) && $patch['taskListId'] !== $a->taskListId) {
+            $patch = array_merge($patch, $this->queueMove($a, $patch));
+        }
+        // Fora de evento, o formulário não mostra a recorrência e a envia sempre sem o fim: com a mesma regra, o fim fica.
+        if ($a->type !== 'EVENT' && ($patch['recurrenceRule'] ?? null) === $a->recurrenceRule && ! Js::truthy($patch['recurrenceUntil'] ?? null)) {
+            unset($patch['recurrenceUntil']);
         }
         $changed = static function (string $k) use (&$patch, $current) {
             return array_key_exists($k, $patch) && json_encode($patch[$k]) !== json_encode($current[$k] ?? null);
         };
+        $merged = array_merge($current, $patch);
+        // O que já faltava antes (tarefa antiga sem lista, por exemplo) não impede mudar outro campo.
+        $known = array_column(Activities::validateActivityByType($a->type, $current), 'message', 'path');
+        $issues = array_values(array_filter(Activities::validateActivityByType($a->type, $merged), static fn (array $issue) => ($known[$issue['path']] ?? null) !== $issue['message'] || $changed($issue['path'])));
+        if ($issues !== []) {
+            throw Errors::validation($issues);
+        }
         // Registros antigos podem manter seu título; alterações exigem um item do catálogo.
         if (Js::truthy($patch['titleItemId'] ?? null) || $changed('titleItemId') || $changed('title')) {
             $this->resolveTitle($a->type, $merged);
             $patch['title'] = $merged['title'];
             $patch['titleItemId'] = $merged['titleItemId'];
         }
-        $this->assertRefs($m, $merged, $changed);
-        $data = self::stampDescription($this->dataOf($a->type, $merged), $a);
+        $this->assertRefs($m, $merged, $changed, $a->restrictedMatterId);
+        $series = $this->seriesOf($a);
+        $recurrenceChanged = $changed('recurrenceRule') || $changed('recurrenceUntil');
+        // Sem data, a ocorrência não tem próximas: "esta e as próximas" alcança só ela.
+        $dated = ($a->startAt ?? $a->dueDate) !== null;
+        if ($series && $scope === 'following') {
+            if (! $dated && $recurrenceChanged) {
+                throw Errors::rule('RECURRENCE_SCOPE', 'Esta ocorrência está sem data. Para mudar a recorrência da série, escolha uma ocorrência com data.');
+            }
+            if ($dated && Js::truthy($merged['recurrenceRule']) && ! Js::truthy($merged['startAt']) && ! Js::truthy($merged['dueDate'])) {
+                throw Errors::field('dueDate', 'A série precisa de uma data. Para tirar a data só desta ocorrência, escolha “Somente esta”.');
+            }
+        }
         $extra = [];
+        if ($series && $recurrenceChanged) {
+            if ($scope !== 'following' && Js::truthy($merged['recurrenceRule'])) {
+                throw Errors::rule('RECURRENCE_SCOPE', 'A recorrência vale para a série. Para mudá-la, escolha “Esta e as próximas”.');
+            }
+            if ($scope === 'following' && ! $this->mayChangeSeries($m, $series, 'canDelete')) {
+                throw Errors::forbidden('Só quem criou a série ou um coordenador muda ou remove a recorrência.');
+            }
+            // Sem recorrência, a ocorrência sai da série e segue como atividade avulsa.
+            if (! Js::truthy($merged['recurrenceRule'])) {
+                $extra = ['seriesId' => null, 'recurrenceParentId' => null];
+            }
+        }
+        $data = self::stampDescription($this->dataOf($a->type, $merged), $a);
         foreach (['startAt', 'dueDate', 'alertAmount', 'alertUnit'] as $k) {
             if ($changed($k)) {
                 $extra['alertSentAt'] = null;
@@ -943,13 +1269,35 @@ class ActivitiesService
             $responsible = ActivityUtils::responsibleUserIds($updated->responsibleId, $updated->responsibleTeamId);
             $this->notifyInvolved($updated, array_values(array_filter($patch['participantIds'] ?? [], static fn ($p) => ! in_array($p, $before, true) && ! in_array($p, $responsible, true))), 'Você foi envolvido em uma atividade');
         }
-        if ($scope === 'following' && ($a->recurrenceParentId || $a->recurrenceRule)) {
-            $this->applyToFollowing($a, $updated, $patch);
-        } elseif (! $a->recurrenceRule && ! $a->recurrenceParentId && $updated->recurrenceRule) {
+        $following = null;
+        if ($scope === 'following' && $series && $dated) {
+            $following = $this->applyToFollowing($m, $a, $updated, $series->id);
+        } elseif (! $series && $updated->recurrenceRule) {
             $this->materialize($updated->id);
         }
 
-        return $this->detail($updated->id);
+        return $this->detail($updated->id) + ($following ? ['following' => $following] : []);
+    }
+
+    /**
+     * Mudança de lista que entra ou sai de uma fila da equipe: ao entrar, a tarefa fica sem responsável e com a equipe,
+     * como na criação; ao sair sem que ninguém a tenha pegado, passa para o dono da lista.
+     *
+     * @param  array<string, mixed>  $patch
+     * @return array<string, mixed>
+     */
+    private function queueMove(Activity $a, array $patch): array
+    {
+        $lists = TaskList::query()->whereIn('id', array_filter([$patch['taskListId'], $a->taskListId]))->get(['id', 'teamId', 'ownerId'])->keyBy('id');
+        $to = $lists->get($patch['taskListId']);
+        if ($to?->teamId) {
+            return ['responsibleId' => null, 'responsibleTeamId' => $to->teamId];
+        }
+        $from = $a->taskListId ? $lists->get($a->taskListId) : null;
+        $waiting = $from?->teamId && $a->responsibleId === null && $a->responsibleTeamId === $from->teamId;
+        $chosen = Js::truthy($patch['responsibleId'] ?? null) || ($patch['responsibleTeamId'] ?? $a->responsibleTeamId) !== $a->responsibleTeamId;
+
+        return $to && $waiting && ! $chosen ? ['responsibleId' => $to->ownerId, 'responsibleTeamId' => null] : [];
     }
 
     /** @return array<string, mixed> */
@@ -1009,12 +1357,18 @@ class ActivitiesService
                 'responsible' => $v,
                 'priority' => Enums::PRIORITY_LABEL[(int) $v] ?? (string) $v,
                 'modality' => Enums::MODALITY_LABEL[$v] ?? $v,
-                default => is_bool($v) ? ($v ? 'true' : 'false') : (string) $v,
+                'flag' => $v ? 'sim' : 'não',
+                default => (string) $v,
             };
         };
+        $valueOf = static fn (array $t, array $f) => match ($t['kind']) {
+            'responsible' => $responsibleOf($f),
+            'alert' => empty($f['alertAmount']) ? null : $f['alertAmount'].' '.($f['alertUnit'] === 'HOURS' ? ($f['alertAmount'] === 1 ? 'hora' : 'horas') : ($f['alertAmount'] === 1 ? 'dia' : 'dias')),
+            default => $f[$t['key']] ?? null,
+        };
         foreach (self::TRACKED as $t) {
-            $o = $t['kind'] === 'responsible' ? $responsibleOf($current) : ($current[$t['key']] ?? null);
-            $n = $t['kind'] === 'responsible' ? $responsibleOf($afterFields) : ($afterFields[$t['key']] ?? null);
+            $o = $valueOf($t, $current);
+            $n = $valueOf($t, $afterFields);
             if (json_encode($o) === json_encode($n)) {
                 continue;
             }
@@ -1030,61 +1384,265 @@ class ActivitiesService
         }
     }
 
-    /** @param array<string, mixed> $patch */
-    private function applyToFollowing(Activity $a, Activity $updated, array $patch): void
+    /**
+     * Leva às próximas ocorrências só o que mudou nesta, e só às que a pessoa vê e pode editar; o modelo da série muda
+     * junto, para valer também nas que ainda vão nascer.
+     *
+     * @return array{changed: int, removed: int, created: int, kept: int} `kept`: vistas, mas de outra pessoa
+     */
+    private function applyToFollowing(MemberCtx $m, Activity $a, Activity $updated, string $seriesId): array
     {
-        $rootId = $a->recurrenceParentId ?? $a->id;
-        $pivot = $a->startAt ?? $a->dueDate;
-        if (! $pivot) {
-            return;
-        }
-        $query = Activity::query()->whereNull('deletedAt')->where('id', '!=', $a->id)
-            ->where(static fn ($w) => $w->where('id', $rootId)->orWhere('recurrenceParentId', $rootId))
-            ->with('participants');
-        $a->startAt ? $query->where('startAt', '>', $a->startAt) : $query->where('dueDate', '>', $a->dueDate);
-        $following = $query->get();
-        $shiftMs = $a->startAt && $updated->startAt ? $updated->startAt->getTimestampMs() - $a->startAt->getTimestampMs() : 0;
-        $dueShiftDays = ! $a->startAt && $a->dueDate && $updated->dueDate ? (int) round(($updated->dueDate->getTimestampMs() - $a->dueDate->getTimestampMs()) / 86400000) : 0;
-        $durationMs = $updated->startAt && $updated->endAt ? $updated->endAt->getTimestampMs() - $updated->startAt->getTimestampMs() : null;
-        $plain = [];
-        foreach (['title', 'titleItemId', 'description', 'priority', 'allDay', 'location', 'modality', 'meetingUrl', 'alertAmount', 'alertUnit', 'externalEmails', 'responsibleId', 'responsibleTeamId', 'matterId', 'consultationId', 'taskListId'] as $k) {
-            if (array_key_exists($k, $patch)) {
-                $plain[$k] = $updated->{$k};
+        $out = Db::tx(function () use ($m, $a, $updated, $seriesId) {
+            self::lockSeries($seriesId);
+            $series = ActivitySeries::query()->where('id', $seriesId)->firstOrFail();
+            $rows = $this->followingOf($m, $a, $series);
+            $editable = $rows->filter(fn (Activity $f) => $this->perms($m, $f)['canEdit'])->values();
+            $out = ['changed' => 0, 'removed' => 0, 'created' => 0, 'kept' => $rows->count() - $editable->count()];
+
+            $rule = $updated->recurrenceRule;
+            $dayMoved = ActivityUtils::isoOf($a->dueDate) !== ActivityUtils::isoOf($updated->dueDate);
+            $until = $updated->recurrenceUntil;
+            $untilChanged = $rule !== null && ActivityUtils::isoOf($until) !== ActivityUtils::isoOf($a->recurrenceUntil);
+            // Outra regra, ou "dias úteis" a partir de outro dia: as datas seguintes são outras.
+            $rebuild = $rule !== null && ($rule !== $a->recurrenceRule || ($untilChanged && $rule !== $series->recurrenceRule) || ($rule === 'WEEKDAYS' && $dayMoved))
+                && $this->mayChangeSeries($m, $series, 'canDelete');
+            if ($rule === null || $rebuild || ($untilChanged && $until)) {
+                $end = $rule !== null && ! $rebuild ? self::endOf(ActivityUtils::isoOf($until), (bool) $a->startAt) : null;
+                [$drop, $editable] = $editable->partition(fn (Activity $f) => $f->status === 'OPEN' && $this->perms($m, $f)['canDelete'] && (! $end || ($f->startAt ?? $f->dueDate)->gt($end)))->all();
+                Activity::query()->whereIn('id', $drop->pluck('id')->all())->update(['deletedAt' => Carbon::now()]);
+                $out['removed'] = $drop->count();
             }
+            $changed = $this->copyToFollowing($a, $updated, $series, $editable->values(), $rebuild || $rule === null);
+            $out['changed'] = $changed ?? 0;
+            $out['kept'] += $changed === null ? 0 : $editable->count() - $changed;
+
+            if ($this->mayChangeSeries($m, $series, 'canEdit')) {
+                $this->changeSeries($a, $updated, $series, $rebuild, $untilChanged);
+            }
+
+            return $out + ['redated' => $rebuild || $untilChanged];
+        });
+        $created = $this->continueSeries($seriesId);
+        $out['created'] = $out['redated'] ? $created : 0;
+        unset($out['redated']);
+        $times = static fn (int $n, string $one, string $many) => $n === 1 ? "1 $one" : "$n $many";
+        $lines = array_filter([
+            $out['changed'] ? ($out['changed'] === 1 ? 'aplicou as alterações também à próxima ocorrência' : "aplicou as alterações também às {$out['changed']} próximas ocorrências") : null,
+            $out['removed'] ? 'excluiu '.$times($out['removed'], 'ocorrência seguinte', 'ocorrências seguintes') : null,
+            $out['created'] ? 'criou '.$times($out['created'], 'ocorrência', 'ocorrências').' pela nova recorrência' : null,
+        ]);
+        $kept = $out['kept'] ? ' '.($out['kept'] === 1 ? 'Uma ocorrência seguinte ficou como estava: é' : "{$out['kept']} ocorrências seguintes ficaram como estavam: são").' de outra pessoa ou de outro processo.' : '';
+        if ($lines !== [] || $kept !== '') {
+            $this->history($a->id, $this->actorName().' '.($lines === [] ? 'alterou só esta ocorrência' : implode('; ', $lines)).'.'.$kept);
         }
-        foreach ($following as $f) {
-            $data = $plain + ['version' => Database::raw('"version" + 1')];
-            if ($f->startAt && $shiftMs) {
-                $ns = $f->startAt->copy()->addMilliseconds($shiftMs);
-                $data['startAt'] = $ns;
-                $data['dueDate'] = ActivityUtils::pureDate(ActivityUtils::spDateOf($ns));
-                if ($durationMs !== null) {
-                    $data['endAt'] = $ns->copy()->addMilliseconds($durationMs);
+
+        return $out;
+    }
+
+    /**
+     * Copia o que mudou de `$a` para `$updated` em cada ocorrência. O processo e o atendimento só mudam em quem tinha os
+     * mesmos vínculos, e ninguém passa a responder por atividade que não vê.
+     *
+     * @param  Collection<int, Activity>  $rows
+     * @return int|null quantas receberam tudo; nulo quando não há o que copiar
+     */
+    private function copyToFollowing(Activity $a, Activity $updated, ActivitySeries $series, Collection $rows, bool $keepDates): ?int
+    {
+        $plain = $this->changedFields($a, $updated);
+        $linkMoved = $a->matterId !== $updated->matterId || $a->consultationId !== $updated->consultationId;
+        [$added, $dropped] = $this->participantsDiff($a, $updated);
+        $shift = $keepDates ? null : self::dateShift($a, $updated);
+        $untilMoved = ! $keepDates && ActivityUtils::isoOf($a->recurrenceUntil) !== ActivityUtils::isoOf($updated->recurrenceUntil);
+        if ($plain === [] && ! $linkMoved && $added === [] && $dropped === [] && $shift === null && ! $untilMoved) {
+            return null;
+        }
+        $dates = $shift === null ? [] : self::movedDates($series, $shift);
+        $newTeam = ActivityUtils::responsibleUserIds(null, $updated->responsibleTeamId);
+        $people = array_values(array_unique([...$rows->pluck('responsibleId')->filter()->all(), ...$rows->flatMap(static fn (Activity $f) => $f->participants->pluck('userId'))->all(), ...$added, ...array_filter([$updated->responsibleId]), ...$newTeam]));
+        $known = [];
+        $sees = function (?string $matterId, ?string $consultationId) use (&$known, $people): array {
+            return $known["$matterId|$consultationId"] ??= $this->whoSees($people, $matterId, $consultationId);
+        };
+        $changed = 0;
+        foreach ($rows as $f) {
+            $data = $plain;
+            $whole = true;
+            $participants = $f->participants->pluck('userId')->all();
+            $matterId = $f->matterId ?? $f->restrictedMatterId;
+            $consultationId = $f->consultationId;
+            if ($linkMoved) {
+                $same = $f->matterId === $a->matterId && $f->consultationId === $a->consultationId && $f->restrictedMatterId === $a->restrictedMatterId;
+                $next = $sees($updated->matterId ?? $updated->restrictedMatterId, $updated->consultationId);
+                $stay = [array_key_exists('responsibleId', $data) ? $data['responsibleId'] : $f->responsibleId, ...array_diff($participants, $dropped)];
+                if ($same && array_filter($stay, static fn (?string $userId) => $userId !== null && ($next[$userId] ?? true) === false) === []) {
+                    $data += ['matterId' => $updated->matterId, 'consultationId' => $updated->consultationId];
+                    $matterId = $updated->matterId ?? $updated->restrictedMatterId;
+                    $consultationId = $updated->consultationId;
+                } else {
+                    $whole = false;
                 }
-            } elseif ($f->startAt && $durationMs !== null && array_key_exists('endAt', $patch)) {
-                $data['endAt'] = $f->startAt->copy()->addMilliseconds($durationMs);
-            } elseif (! $f->startAt && $f->dueDate && $dueShiftDays) {
-                $data['dueDate'] = $f->dueDate->copy()->addDays($dueShiftDays);
             }
-            // Mesma regra da edição individual: alerta recalculado volta a poder ser enviado.
-            $alertInput = static fn (array $over = []) => array_merge(['startAt' => $f->startAt, 'dueDate' => $f->dueDate, 'alertAmount' => $f->alertAmount, 'alertUnit' => $f->alertUnit], $over);
-            $next = ActivityUtils::computeAlertAt($alertInput(array_intersect_key($data, array_flip(['startAt', 'dueDate', 'alertAmount', 'alertUnit']))));
-            $previous = ActivityUtils::computeAlertAt($alertInput());
-            $data['alertAt'] = $next;
-            if ($next?->getTimestampMs() !== $previous?->getTimestampMs()) {
+            $able = $sees($matterId, $consultationId);
+            if (array_key_exists('responsibleId', $data) || array_key_exists('responsibleTeamId', $data)) {
+                $next = $updated->responsibleId ? [$updated->responsibleId] : $newTeam;
+                if (array_filter($next, static fn (string $userId) => $able[$userId] ?? false) === []) {
+                    unset($data['responsibleId'], $data['responsibleTeamId'], $data['taskListId']);
+                    $whole = false;
+                }
+            }
+            $data += $shift === null ? [] : self::shifted($f, $shift, $dates[($f->startAt ?? $f->dueDate)?->getTimestampMs()] ?? null);
+            // Mesma regra da edição individual: aviso recalculado volta a poder ser enviado.
+            $alertOf = static fn (array $over = []) => ActivityUtils::computeAlertAt(array_merge(['startAt' => $f->startAt, 'dueDate' => $f->dueDate, 'alertAmount' => $f->alertAmount, 'alertUnit' => $f->alertUnit], $over));
+            $data['alertAt'] = $alertOf(array_intersect_key($data, array_flip(['startAt', 'dueDate', 'alertAmount', 'alertUnit'])));
+            if ($data['alertAt']?->getTimestampMs() !== $alertOf()?->getTimestampMs()) {
                 $data['alertSentAt'] = null;
             }
-            $data = self::stampDescription($data, $f);
-            Db::tx(function () use ($f, $data, $patch) {
-                Activity::query()->where('id', $f->id)->update(self::forUpdate($data));
-                if (array_key_exists('participantIds', $patch)) {
-                    $this->syncParticipants($f->id, $patch['participantIds'] ?? [], true);
+            if ($untilMoved && $f->recurrenceRule !== null) {
+                $data['recurrenceUntil'] = $updated->recurrenceUntil;
+            }
+            Activity::query()->where('id', $f->id)->update(self::forUpdate(self::stampDescription($data, $f) + ['version' => Database::raw('"version" + 1')]));
+            $next = array_values(array_unique([...array_diff($participants, $dropped), ...array_filter($added, static fn (string $userId) => $able[$userId] ?? false)]));
+            if ($next !== $participants) {
+                $this->syncParticipants($f->id, $next, true);
+            }
+            $changed += (int) $whole;
+        }
+
+        return $changed;
+    }
+
+    /** O mesmo no modelo da série, com o novo ritmo ou o novo fim quando mudaram. */
+    private function changeSeries(Activity $a, Activity $updated, ActivitySeries $series, bool $rebuild, bool $untilChanged): void
+    {
+        $plain = $this->changedFields($a, $updated);
+        [$added, $dropped] = $this->participantsDiff($a, $updated);
+        $data = array_intersect_key($plain, array_flip(['responsibleId', 'responsibleTeamId']));
+        $template = array_merge($series->template, array_diff_key($plain, $data));
+        if (array_key_exists('description', $plain)) {
+            $template['descriptionUpdatedAt'] = $updated->descriptionUpdatedAt ? Js::isoFromMs($updated->descriptionUpdatedAt->getTimestampMs()) : null;
+            $template['descriptionUpdatedById'] = $updated->descriptionUpdatedById;
+        }
+        $template['participantIds'] = array_values(array_unique([...array_diff($template['participantIds'], $dropped), ...$added]));
+        if ($a->matterId !== $updated->matterId || $a->consultationId !== $updated->consultationId) {
+            // O processo excluído já se soltou das ocorrências, e a série ainda o guarda, para o caso de ser restaurado.
+            $matterId = Matter::query()->where('id', $series->matterId)->whereNull('deletedAt')->value('id');
+            $consultationId = Consultation::query()->where('id', $series->consultationId)->value('id');
+            if ($matterId === $a->matterId && $consultationId === $a->consultationId) {
+                $data += $updated->only(['matterId', 'restrictedMatterId', 'consultationId']);
+            }
+        }
+        if ($updated->recurrenceRule === null || $rebuild) {
+            $this->closeEarlier($a, $series, self::dayBefore($a));
+            $data += $updated->recurrenceRule === null ? ['recurrenceUntil' => self::dayBefore($a)] : [
+                'recurrenceRule' => $updated->recurrenceRule, 'recurrenceUntil' => $updated->recurrenceUntil, 'startAt' => $updated->startAt, 'endAt' => $updated->endAt,
+                'dueDate' => $updated->dueDate, 'lastAt' => $updated->startAt ?? $updated->dueDate,
+            ];
+        } else {
+            $shift = self::dateShift($a, $updated);
+            if ($shift !== null) {
+                $dates = self::movedDates($series, $shift);
+                $data += self::shifted($series, $shift) + ['lastAt' => end($dates)];
+            }
+            if ($untilChanged) {
+                // O que passou do fim, antigo ou novo, foi excluído: se a série se estender de novo, essas datas voltam a nascer.
+                $ends = array_filter([$series->recurrenceUntil, $updated->recurrenceUntil]);
+                $last = $data['lastAt'] ?? $series->lastAt;
+                foreach ($ends as $end) {
+                    $last = $last->min(self::endOf(ActivityUtils::isoOf($end), (bool) $series->startAt));
                 }
-            });
+                $data = ['recurrenceUntil' => $updated->recurrenceUntil, 'lastAt' => $last] + $data;
+                $this->closeEarlier($a, $series, $updated->recurrenceUntil);
+            }
         }
-        if ($following->isNotEmpty()) {
-            $this->history($a->id, $this->actorName()." aplicou as alterações também às {$following->count()} próximas ocorrências.");
+        if ($updated->recurrenceRule === null || $rebuild || $untilChanged) {
+            $data += ['endings' => [], 'endedUntil' => null];
         }
+        $series->fill($data + ['template' => $template])->save();
+    }
+
+    /** @return array<string, mixed> campos simples que mudaram, com o valor novo */
+    private function changedFields(Activity $a, Activity $updated): array
+    {
+        $out = [];
+        foreach (self::FOLLOWING_FIELDS as $key) {
+            if ($a->{$key} !== $updated->{$key}) {
+                $out[$key] = $updated->{$key};
+            }
+        }
+        if (array_key_exists('responsibleId', $out) || array_key_exists('responsibleTeamId', $out)) {
+            $out = $updated->only(['responsibleId', 'responsibleTeamId']) + $out;
+        }
+
+        return $out;
+    }
+
+    /** @return array{0: list<string>, 1: list<string>} envolvidos que entraram e que saíram */
+    private function participantsDiff(Activity $a, Activity $updated): array
+    {
+        [$before, $after] = [$a->participants->pluck('userId')->all(), $updated->participants->pluck('userId')->all()];
+
+        return [array_values(array_diff($after, $before)), array_values(array_diff($before, $after))];
+    }
+
+    /** @return array{ms: int, days: int, duration: ?int, allDay: ?bool}|null mudança de início (ou de data), a duração e o dia inteiro, quando mudaram */
+    private static function dateShift(Activity $a, Activity $updated): ?array
+    {
+        [$from, $to] = $a->startAt && $updated->startAt ? [$a->startAt, $updated->startAt] : [$a->dueDate, $updated->dueDate];
+        $ms = $from && $to ? $to->getTimestampMs() - $from->getTimestampMs() : 0;
+        $allDay = $a->allDay !== $updated->allDay ? $updated->allDay : null;
+        $length = static fn (Activity $x) => $x->startAt && $x->endAt ? $x->endAt->getTimestampMs() - $x->startAt->getTimestampMs() : null;
+        $duration = $allDay !== null || $length($a) !== $length($updated) ? $length($updated) : null;
+        $days = $a->dueDate && $updated->dueDate ? (int) $a->dueDate->diffInDays($updated->dueDate) : 0;
+
+        return $ms === 0 && $duration === null && $allDay === null ? null : ['ms' => $ms, 'days' => $days, 'duration' => $duration, 'allDay' => $allDay];
+    }
+
+    /**
+     * @param  array{ms: int, days: int, duration: ?int, allDay: ?bool}  $shift
+     * @param  Carbon|null  $at  a data nova, quando já se sabe
+     * @return array<string, Carbon|null>
+     */
+    private static function shifted(Activity|ActivitySeries $f, array $shift, ?Carbon $at = null): array
+    {
+        if (! $f->startAt) {
+            return ['dueDate' => $at ?? $f->dueDate?->copy()->addMilliseconds($shift['ms'])];
+        }
+        $wasAllDay = (bool) ($f instanceof Activity ? $f->allDay : $f->template['allDay']);
+        if ($at) {
+            $start = $at;
+        } elseif ($shift['allDay'] ?? $wasAllDay) {
+            // Cada uma pode ter a própria hora: o que se move é o dia.
+            $start = ActivityUtils::spDayStart(ActivityUtils::addDaysIso(ActivityUtils::spDateOf($f->startAt), $shift['days']));
+        } elseif ($shift['allDay'] === false && ! $wasAllDay) {
+            $start = $f->startAt->copy()->addDays($shift['days']);
+        } else {
+            $start = $f->startAt->copy()->addMilliseconds($shift['ms']);
+        }
+        $duration = $shift['duration'] ?? ($f->endAt ? $f->endAt->getTimestampMs() - $f->startAt->getTimestampMs() : null);
+
+        return ['startAt' => $start, 'endAt' => $duration !== null ? $start->copy()->addMilliseconds($duration) : null, 'dueDate' => ActivityUtils::pureDate(ActivityUtils::spDateOf($start))];
+    }
+
+    /**
+     * Datas já criadas da série, da primeira à última, com a data nova na mesma posição da regra. Do dia 31 para o 28, por
+     * exemplo, a de 30 de abril vai para 28, e não para 27.
+     *
+     * @param  array{ms: int, days: int, duration: ?int, allDay: ?bool}  $shift
+     * @return non-empty-array<int, Carbon>
+     */
+    private static function movedDates(ActivitySeries $series, array $shift): array
+    {
+        $base = $series->startAt ?? $series->dueDate;
+        $moved = self::shifted($series, $shift);
+        $next = $moved['startAt'] ?? $moved['dueDate'];
+        $out = [$base->getTimestampMs() => $next];
+        $old = ActivityUtils::occurrencesAfter($base, $series->recurrenceRule, $series->lastAt, PHP_INT_MAX);
+        $new = ActivityUtils::occurrencesAfter($next, $series->recurrenceRule, $next->copy()->addYears(200), count($old));
+        foreach ($old as $i => $date) {
+            $out[$date->getTimestampMs()] = $new[$i];
+        }
+
+        return $out;
     }
 
     // ---------------------------------------------------------------- exclusão / lixeira
@@ -1096,29 +1654,53 @@ class ActivitiesService
         if (! Permissions::canDeleteActivity($m, $this->ref($a))) {
             throw Errors::forbidden();
         }
-        $now = Carbon::now();
-        Activity::query()->where('id', $a->id)->update(['deletedAt' => $now]);
-        $extra = 0;
-        if ($scope === 'following' && ($a->recurrenceParentId || $a->recurrenceRule)) {
-            $rootId = $a->recurrenceParentId ?? $a->id;
-            $query = Activity::query()->whereNull('deletedAt')->where(static fn ($w) => $w->where('id', $rootId)->orWhere('recurrenceParentId', $rootId));
-            if ($a->startAt) {
-                $query->where('startAt', '>', $a->startAt);
-            } elseif ($a->dueDate) {
-                $query->where('dueDate', '>', $a->dueDate);
-            } else {
-                $query->where('id', '__none__');
+        $now = Carbon::now()->startOfSecond();
+        $series = $scope === 'following' && ($a->startAt ?? $a->dueDate) ? $this->seriesOf($a) : null;
+        $extra = Db::tx(function () use ($m, $a, $now, $series) {
+            if ($series) {
+                self::lockSeries($series->id);
+                $series->refresh();
             }
-            $extra = $query->update(['deletedAt' => $now]);
-            // Encerra a série para que o cron não gere novas ocorrências.
-            if ($a->dueDate) {
-                Activity::query()->where('id', $rootId)->update(['recurrenceUntil' => $a->dueDate->copy()->subMilliseconds(86400000)]);
+            Activity::query()->where('id', $a->id)->update(['deletedAt' => $now]);
+            if (! $series) {
+                return 0;
             }
-        }
-        $this->history($a->id, $this->actorName().' excluiu a atividade'.($extra ? " e $extra ocorrência(s) seguinte(s)" : '').'.');
+            $ids = $this->followingOf($m, $a, $series)->filter(fn (Activity $f) => $this->perms($m, $f)['canDelete'])->pluck('id')->all();
+            Activity::query()->whereIn('id', $ids)->update(['deletedAt' => $now]);
+            $ending = ['id' => $a->id, 'ids' => $ids, 'day' => null];
+            // Encerra a série para que a rotina não gere novas ocorrências; o fim anterior fica para a restauração.
+            if ($this->mayChangeSeries($m, $series, 'canDelete')) {
+                $ending['day'] = ActivityUtils::isoOf(self::dayBefore($a));
+            }
+            $others = array_values(array_filter($series->endings, static fn (array $e) => $e['id'] !== $a->id));
+            $this->setEndings($a, $series, [...$others, $ending]);
+
+            return count($ids);
+        });
+        $this->history($a->id, $this->actorName().' excluiu a atividade'.($extra === 1 ? ' e a ocorrência seguinte' : ($extra ? " e as $extra ocorrências seguintes" : '')).'.');
         $this->audit->log(['action' => 'activity.delete', 'entity' => 'Activity', 'entityId' => $a->id, 'before' => ['title' => $a->title, 'type' => $a->type, 'scope' => $scope, 'following' => $extra]]);
 
         return ['deleted' => 1 + $extra];
+    }
+
+    /**
+     * Grava as exclusões "esta e as próximas" ainda não desfeitas. A série termina na mais antiga delas; sem nenhuma, volta
+     * ao fim que tinha antes.
+     *
+     * @param  list<array{id: string, ids: list<string>, day: ?string}>  $endings
+     */
+    private function setEndings(Activity $a, ActivitySeries $series, array $endings): void
+    {
+        $days = static fn (array $list) => array_filter(array_column($list, 'day'));
+        [$before, $after] = [$days($series->endings), $days($endings)];
+        $series->endings = $endings;
+        if ($before !== $after) {
+            $previous = $before === [] ? $series->recurrenceUntil : $series->endedUntil;
+            $until = min(array_filter([ActivityUtils::isoOf($previous), ...$after]) ?: [null]);
+            $series->fill(['recurrenceUntil' => $until ? ActivityUtils::pureDate($until) : null, 'endedUntil' => $after === [] ? null : $previous]);
+            $this->closeEarlier($a, $series, $series->recurrenceUntil);
+        }
+        $series->save();
     }
 
     public function trash(): array
@@ -1137,18 +1719,67 @@ class ActivitiesService
     public function restore(string $id): array
     {
         $m = Ctx::member();
-        $a = $this->findVisible($id, ['deleted' => true]);
+        $a = $this->findVisible($id, ['deleted' => 'any']);
         if (! Permissions::canDeleteActivity($m, $this->ref($a))) {
             throw Errors::forbidden();
         }
-        Activity::query()->where('id', $a->id)->update(['deletedAt' => null, 'version' => Database::raw('"version" + 1')]);
-        $this->history($a->id, $this->actorName().' restaurou a atividade da lixeira.');
+        $restored = Db::tx(function () use ($m, $a) {
+            $series = $a->seriesId ? ActivitySeries::query()->where('id', $a->seriesId)->first() : null;
+            if ($series) {
+                self::lockSeries($series->id);
+                $series->refresh();
+            }
+            // Já voltou, sozinha ou com a primeira do lote: não há o que fazer.
+            if (Activity::query()->where('id', $a->id)->whereNotNull('deletedAt')->update(['deletedAt' => null, 'version' => Database::raw('"version" + 1')]) === 0) {
+                return 0;
+            }
+            $ending = array_find($series->endings ?? [], static fn (array $e) => $e['id'] === $a->id);
+            if (! $series || ! $ending) {
+                return 1;
+            }
+            // Excluída com "esta e as próximas": as que saíram junto e ainda estão na lixeira voltam com ela.
+            $ids = Activity::query()->whereIn('id', $ending['ids'])->where('seriesId', $series->id)->where('deletedAt', $a->deletedAt)
+                ->where(ActivityUtils::visibleActivityWhere($m))->with('participants')->get()->filter(fn (Activity $f) => $this->perms($m, $f)['canDelete'])->pluck('id')->all();
+            Activity::query()->whereIn('id', $ids)->update(['deletedAt' => null, 'version' => Database::raw('"version" + 1')]);
+            if ($ending['day'] === null || $this->mayChangeSeries($m, $series, 'canDelete')) {
+                $this->setEndings($a, $series, array_values(array_filter($series->endings, static fn (array $e) => $e['id'] !== $a->id)));
+                if ($ending['day'] !== null && (! $series->recurrenceUntil || $series->recurrenceUntil->gt(self::dayBefore($a)))) {
+                    Activity::query()->whereIn('id', [$a->id, ...$ids])->whereNotNull('recurrenceRule')->update(['recurrenceUntil' => $series->recurrenceUntil]);
+                }
+            }
+
+            return 1 + count($ids);
+        });
+        if ($restored === 0) {
+            return $this->detail($a->id) + ['restored' => 0];
+        }
+        $this->history($a->id, $this->actorName().($restored === 1 ? ' restaurou a atividade da lixeira.' : ' restaurou da lixeira a atividade e '.($restored === 2 ? 'a ocorrência seguinte' : 'as '.($restored - 1).' ocorrências seguintes').', excluída junto.'));
         $this->audit->log(['action' => 'activity.restore', 'entity' => 'Activity', 'entityId' => $a->id]);
 
-        return $this->detail($a->id);
+        return $this->detail($a->id) + ['restored' => $restored];
     }
 
     // ---------------------------------------------------------------- status
+
+    /** Antes de anexar os documentos do encerramento: se ele não vai valer, nada é gravado. */
+    public function assertCanClose(string $id, string $status, ?string $result): void
+    {
+        $a = $this->findVisible($id);
+        if ($a->status === $status) {
+            $this->assertSameClosing($a, $result);
+        }
+    }
+
+    /** Já encerrada assim: a repetição do mesmo pedido passa; um texto diferente não some sem aviso. */
+    private function assertSameClosing(Activity $a, ?string $result): void
+    {
+        if ($a->status === 'OPEN' || ! Js::truthy($result) || Js::trim((string) $result) === Js::trim((string) $a->completionResult)) {
+            return;
+        }
+        $who = $a->completedById === Ctx::userId() ? 'Você' : ($this->userNames([$a->completedById])[$a->completedById ?? ''] ?? 'Outra pessoa');
+        $when = $a->completedAt ? ' em '.ActivityPrint::instant(Js::isoFromMs($a->completedAt->getTimestampMs()), self::reportZone()) : '';
+        throw Errors::conflict('ALREADY_CLOSED', "$who já ".($a->status === 'DONE' ? 'concluiu' : 'cancelou')." esta atividade$when. O que você enviou agora não foi gravado: para acrescentar, use as observações ou reabra a atividade.");
+    }
 
     /** @param array{result?: ?string, sourceMovementId?: ?string} $opts */
     public function setStatus(string $id, string $status, array $opts = []): array
@@ -1178,6 +1809,8 @@ class ActivitiesService
             $cancellation = ['movement' => $movement, 'detection' => $detection];
         }
         if ($a->status === $status) {
+            $this->assertSameClosing($a, $opts['result'] ?? null);
+
             return $this->detail($a->id);
         }
         $data = ['status' => $status, 'version' => Database::raw('"version" + 1')];
@@ -1197,6 +1830,8 @@ class ActivitiesService
         if (! $count) {
             $latest = $this->findVisible($id);
             if ($latest->status === $status) {
+                $this->assertSameClosing($latest, $result);
+
                 return $this->detail($a->id);
             }
             throw self::versionConflict($latest->version);
@@ -1308,6 +1943,10 @@ class ActivitiesService
 
     // ---------------------------------------------------------------- workflows
 
+    /**
+     * Cria as atividades do workflow de uma vez só (ou nenhuma). Enquanto as da aplicação anterior estiverem em aberto, o
+     * mesmo workflow não se aplica de novo à mesma atividade: é clique repetido ou nova tentativa depois de queda da rede.
+     */
     public function applyWorkflow(string $id, string $workflowId): array
     {
         $m = Ctx::member();
@@ -1321,83 +1960,173 @@ class ActivitiesService
             $wf->steps->map(static fn ($s) => ['offsetSign' => $s->offsetSign, 'offsetDays' => $s->offsetDays, 'businessDays' => $s->businessDays, 'baseDate' => $s->baseDate])->all(),
             ActivityUtils::isoOf($a->dueDate),
         );
-        $defaultLists = TaskList::query()->where('isDefault', true)->pluck('id', 'ownerId')->all();
-        $created = [];
-        foreach ($wf->steps as $i => $s) {
-            $responsibleId = match (true) {
-                $s->responsibleMode === 'CREATOR' => $m->userId,
-                $s->responsibleMode === 'SPECIFIC_USER' && Js::truthy($s->responsibleUserId) => $s->responsibleUserId,
-                default => $a->responsibleId,
-            };
-            // Sem usuário definido pelo passo, a atividade criada fica com a equipe responsável da atividade de origem.
-            $responsibleTeamId = $responsibleId ? null : $a->responsibleTeamId;
-            $type = $s->type;
-            if ($type === 'HEARING' && ! $a->matterId) {
-                $type = 'TASK';
+        // Quem saiu do escritório ou não vê a atividade não recebe aviso, lembrete nem resumo: a etapa vai para o
+        // responsável da atividade de origem, a equipe dela ou, por fim, quem aplicou.
+        $team = ActivityUtils::responsibleUserIds(null, $a->responsibleTeamId);
+        $able = array_filter($this->whoSees([$a->responsibleId, ...$wf->steps->pluck('responsibleUserId')->all(), ...$team], $a->matterId ?? $a->restrictedMatterId, $a->consultationId));
+        $teamAble = array_intersect($team, array_keys($able)) !== [];
+        [$created, $reassigned] = Db::tx(function () use ($a, $wf, $m, $dates, $able, $teamAble) {
+            Db::app()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [Ctx::tenantId().":workflow:{$a->id}:{$wf->id}"]);
+            // Os ids nascem da atividade, do workflow e da vez: é por eles que a repetição é reconhecida.
+            for ($round = 1; ; $round++) {
+                $ids = $wf->steps->map(static fn ($s, $i) => Uuid::uuid5(Uuid::NAMESPACE_OID, "{$a->id}:{$wf->id}:$round:$i")->toString())->all();
+                $previous = Activity::query()->whereIn('id', $ids)->get(['id', 'status', 'deletedAt']);
+                if ($previous->contains(static fn (Activity $p) => $p->status === 'OPEN' && $p->deletedAt === null)) {
+                    throw Errors::conflict('WORKFLOW_ALREADY_APPLIED', 'Este workflow já foi aplicado a esta atividade, e há atividades dele em aberto. Conclua, cancele ou exclua essas atividades antes de aplicar de novo.');
+                }
+                if ($previous->isEmpty()) {
+                    break;
+                }
             }
-            if (! Permissions::canCreateActivity($m, $type)) {
-                $type = 'TASK';
+            $defaultLists = TaskList::query()->where('isDefault', true)->pluck('id', 'ownerId')->all();
+            $created = [];
+            $reassigned = 0;
+            foreach ($wf->steps as $i => $s) {
+                $wanted = $s->responsibleMode === 'SPECIFIC_USER' && Js::truthy($s->responsibleUserId) ? $s->responsibleUserId : $a->responsibleId;
+                $responsibleId = $s->responsibleMode === 'CREATOR'
+                    ? $m->userId
+                    : array_find([$wanted, $a->responsibleId], static fn (?string $userId) => $userId !== null && isset($able[$userId]));
+                // Sem usuário definido pelo passo, a atividade criada fica com a equipe responsável da atividade de origem.
+                $responsibleTeamId = $responsibleId === null && $teamAble ? $a->responsibleTeamId : null;
+                if ($responsibleId === null && $responsibleTeamId === null) {
+                    $responsibleId = $m->userId;
+                }
+                $moved = $s->responsibleMode !== 'CREATOR' && ($wanted ?? $a->responsibleTeamId) !== null && $responsibleId !== $wanted;
+                $reassigned += (int) $moved;
+                $type = $s->type;
+                if ($type === 'HEARING' && ! $a->matterId) {
+                    $type = 'TASK';
+                }
+                if (! Permissions::canCreateActivity($m, $type)) {
+                    $type = 'TASK';
+                }
+                $date = $dates[$i];
+                $startAt = $type === 'EVENT' || $type === 'HEARING' ? ActivityUtils::spDayStart($date)->addHours(9) : null;
+                $child = Activity::query()->create(array_merge(
+                    ['id' => $ids[$i], 'type' => $type, 'title' => $s->title],
+                    $type === 'TASK' ? TaskTitle::registerTaskTitle(Ctx::tenantId(), $s->title) : [],
+                    [
+                        'priority' => $s->priority,
+                        'status' => 'OPEN',
+                        'dueDate' => ActivityUtils::pureDate($date),
+                        'startAt' => $startAt,
+                        'endAt' => $startAt ? $startAt->copy()->addHour() : null,
+                        'responsibleId' => $responsibleId,
+                        'responsibleTeamId' => $responsibleTeamId,
+                        'createdById' => $m->userId,
+                        'taskListId' => ($responsibleId ? ($defaultLists[$responsibleId] ?? null) : null) ?? $a->taskListId ?? ($defaultLists[$m->userId] ??= self::defaultTaskList($m->userId)),
+                        'matterId' => $a->matterId,
+                        'restrictedMatterId' => $a->restrictedMatterId,
+                        'consultationId' => $a->consultationId,
+                    ],
+                ));
+                $created[] = $child;
+                $this->history($child->id, $this->actorName().' criou '.self::ARTICLE[$type]." pelo workflow \"{$wf->title}\".".($moved ? ' O responsável previsto não está ativo ou não vê a atividade; confira quem ficou com ela.' : ''));
             }
-            $date = $dates[$i];
-            $startAt = $type === 'EVENT' || $type === 'HEARING' ? ActivityUtils::spDayStart($date)->addHours(9) : null;
-            $child = Activity::query()->create(array_merge(
-                ['type' => $type, 'title' => $s->title],
-                $type === 'TASK' ? TaskTitle::registerTaskTitle(Ctx::tenantId(), $s->title) : [],
-                [
-                    'priority' => $s->priority,
-                    'status' => 'OPEN',
-                    'dueDate' => ActivityUtils::pureDate($date),
-                    'startAt' => $startAt,
-                    'endAt' => $startAt ? $startAt->copy()->addHour() : null,
-                    'responsibleId' => $responsibleId,
-                    'responsibleTeamId' => $responsibleTeamId,
-                    'createdById' => $m->userId,
-                    'taskListId' => ($responsibleId ? ($defaultLists[$responsibleId] ?? null) : null) ?? $a->taskListId ?? ($defaultLists[$m->userId] ?? null),
-                    'matterId' => $a->matterId,
-                    'restrictedMatterId' => $a->restrictedMatterId,
-                    'consultationId' => $a->consultationId,
-                ],
-            ));
-            $created[] = $child->id;
-            $this->history($child->id, $this->actorName()." criou a tarefa pelo workflow \"{$wf->title}\".");
+            $count = count($created);
+            $this->history($a->id, $this->actorName()." aplicou o workflow \"{$wf->title}\" (".($count === 1 ? '1 atividade' : "$count atividades").').');
+
+            return [$created, $reassigned];
+        });
+        foreach ($created as $child) {
             $this->notifyResponsible($child, 'Uma atividade foi delegada a você');
         }
-        $this->history($a->id, $this->actorName()." aplicou o workflow \"{$wf->title}\" (".count($created).' atividade(s)).');
 
-        return ['created' => count($created), 'ids' => $created, 'dates' => $dates];
+        return ['created' => count($created), 'ids' => array_map(static fn (Activity $child) => $child->id, $created), 'dates' => $dates, 'reassigned' => $reassigned];
+    }
+
+    /** Lista padrão da pessoa, criada quando falta: tarefa sem lista recusa qualquer alteração rápida. */
+    private static function defaultTaskList(string $userId): string
+    {
+        return TaskList::query()->create(['ownerId' => $userId, 'name' => 'Lista de tarefas', 'isDefault' => true, 'sortOrder' => 0])->id;
     }
 
     // ---------------------------------------------------------------- relatórios
 
-    /** Linhas da planilha de atividades (rowsForReport do controller original). @param array<string, mixed> $q @return list<array<string, string>> */
-    public function rowsForReport(array $q): array
+    /** Fuso em que a pessoa vê os horários na Agenda: planilha e PDF saem no mesmo. */
+    public static function reportZone(): string
     {
-        ['items' => $items] = $this->list(['view' => 'calendar'] + $q);
-        $ids = array_values(array_unique(array_filter(array_column($items, 'responsibleId'))));
-        $name = $ids ? User::admin()->whereIn('id', $ids)->pluck('name', 'id')->all() : [];
+        return AlertMail::zone(UserPreference::admin()->where('userId', Ctx::userId())->value('timezone'));
+    }
 
-        return array_map(static fn (array $a) => [
-            'type' => Enums::ACTIVITY_TYPE_LABEL[$a['type']],
-            'title' => $a['title'],
-            'start' => $a['startAt'] ? Reports::fmtDateTime($a['startAt']) : Reports::fmtDate($a['dueDate']),
-            'end' => $a['endAt'] ? Reports::fmtDateTime($a['endAt']) : '',
-            'responsible' => $a['responsibleTeam'] ? 'Equipe '.$a['responsibleTeam']['name'] : ($name[$a['responsibleId'] ?? ''] ?? ''),
-            'matter' => $a['matter']['title'] ?? $a['consultation']['subject'] ?? '',
-            'status' => $a['overdue'] ? 'Atrasada' : Enums::ACTIVITY_STATUS_LABEL[$a['status']],
-        ], $items);
+    /** Nome do fuso, quando o relógio dele não é o de Brasília. */
+    public static function reportZoneLabel(string $zone): ?string
+    {
+        $label = AlertMail::zoneLabel(Carbon::now(), $zone);
+
+        return $label === 'horário de Brasília' ? null : $label;
+    }
+
+    /**
+     * Atividades do relatório, na ordem pedida e em lotes, sem limite de quantidade.
+     *
+     * @param  array<string, mixed>  $q
+     * @return \Generator<int, array<string, mixed>>
+     */
+    public function reportItems(array $q, int $batch = 1000): \Generator
+    {
+        $sort = $q['sort'] ?? null;
+        $where = $this->buildWhere($q, Ctx::member());
+        $today = ActivityUtils::spToday();
+        for ($offset = 0; ; $offset += $batch) {
+            $rows = $this->applyOrder(self::listQuery()->where($where), $sort, Js::truthy($sort) ? 'list' : 'calendar', false)->offset($offset)->limit($batch)->get();
+            $people = $this->userNames([...$rows->pluck('responsibleId'), ...$rows->pluck('completedById')]);
+            foreach ($rows as $row) {
+                yield $this->out($row, $today) + [
+                    'responsibleName' => $row->responsibleTeam ? 'Equipe '.$row->responsibleTeam->name : ($people[$row->responsibleId ?? ''] ?? ''),
+                    'completedByName' => $people[$row->completedById ?? ''] ?? '',
+                ];
+            }
+            if ($rows->count() < $batch) {
+                return;
+            }
+        }
+    }
+
+    /** @param array<string, mixed> $q */
+    public function reportCount(array $q): int
+    {
+        return Activity::query()->where($this->buildWhere($q, Ctx::member()))->count();
+    }
+
+    /** Linhas da planilha de atividades (rowsForReport do controller original). @param array<string, mixed> $q @return \Generator<int, array<string, string>> */
+    public function rowsForReport(array $q, string $zone = ActivityPrint::ZONE): \Generator
+    {
+        foreach ($this->reportItems($q) as $a) {
+            [$start, $end] = ActivityPrint::span($a, $zone);
+            yield [
+                'type' => Enums::ACTIVITY_TYPE_LABEL[$a['type']],
+                'title' => $a['title'],
+                'start' => $start,
+                'end' => $end,
+                'responsible' => $a['responsibleName'],
+                'matter' => $a['matter']['title'] ?? $a['consultation']['subject'] ?? '',
+                'status' => $a['overdue'] ? 'Atrasada' : Enums::ACTIVITY_STATUS_LABEL[$a['status']],
+                'closedAt' => $a['completedAt'] ? ActivityPrint::instant($a['completedAt'], $zone) : '',
+                'closedBy' => $a['completedByName'],
+                'result' => $a['completionResult'] ?? '',
+            ];
+        }
     }
 
     /** @param array<string, mixed> $q */
     public function exportXlsx(array $q): string
     {
+        $zone = self::reportZone();
+        $label = self::reportZoneLabel($zone);
+        $in = $label === null ? '' : " ($label)";
+
         return Reports::buildXlsx('Atividades', [
             ['header' => 'Tipo', 'key' => 'type', 'width' => 12],
             ['header' => 'Título', 'key' => 'title', 'width' => 48],
-            ['header' => 'Início', 'key' => 'start', 'width' => 18],
-            ['header' => 'Fim', 'key' => 'end', 'width' => 18],
+            ['header' => "Início$in", 'key' => 'start', 'width' => $in === '' ? 18 : 30],
+            ['header' => "Fim$in", 'key' => 'end', 'width' => $in === '' ? 18 : 30],
             ['header' => 'Responsável', 'key' => 'responsible', 'width' => 26],
             ['header' => 'Processo', 'key' => 'matter', 'width' => 40],
             ['header' => 'Status', 'key' => 'status', 'width' => 14],
-        ], $this->rowsForReport($q));
+            ['header' => "Encerrada em$in", 'key' => 'closedAt', 'width' => $in === '' ? 18 : 36],
+            ['header' => 'Encerrada por', 'key' => 'closedBy', 'width' => 26],
+            ['header' => 'Resultado ou motivo', 'key' => 'result', 'width' => 48],
+        ], $this->rowsForReport($q, $zone));
     }
 }

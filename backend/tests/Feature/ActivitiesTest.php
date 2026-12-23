@@ -133,7 +133,7 @@ class ActivitiesTest extends TestCase
         $this->assertSame('2026-11-20', $r->json('dueDate'));
         $this->assertSame($matter->id, $r->json('breadcrumbs.0.id'));
         $this->assertSame('LAWSUIT', $r->json('breadcrumbs.0.type'));
-        $parties = [['contactName' => 'Ana Silva', 'roleName' => 'Autor'], ['contactName' => 'Banco Alfa', 'roleName' => 'Réu']];
+        $parties = [['contactName' => 'Ana Silva', 'roleName' => 'Autor', 'pole' => 'ACTIVE'], ['contactName' => 'Banco Alfa', 'roleName' => 'Réu', 'pole' => 'PASSIVE']];
         $this->assertSame($parties, $r->json('matter.parties'));
         $this->assertSame($parties, $c->get('/activities/'.$r->json('id'))->json('matter.parties'));
     }
@@ -863,7 +863,7 @@ class ActivitiesTest extends TestCase
         $this->assertCount(1, $records);
         $this->assertSame([
             ['Tipo', 'Audiência'], ['Título', 'Audiência de Conciliação'], ['Início', '08/10/2026, 16:02'], ['Responsável', $user->name], ['Processo', 'Título resumido'], ['Status', 'Atrasada'],
-        ], array_values(array_filter($records[0]['items'], static fn (array $item) => $item[0] !== 'Fim')));
+        ], array_values(array_filter($records[0]['items'], static fn (array $item) => ! in_array($item[0], ['Fim', 'Encerrada em', 'Encerrada por', 'Resultado ou motivo'], true))));
     }
 
     // ---------------- Anexos ----------------
@@ -1071,7 +1071,9 @@ class ActivitiesTest extends TestCase
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
         $w = $c->post('/workflows', ['title' => 'Modelo', 'steps' => [['title' => '  Protocolar  ', 'days' => 1]]])->json('id');
         $d = $c->post('/activities', $this->catalogTitle($c, 'DEADLINE', 'Contestação') + ['dueDate' => '2027-02-10', 'responsibleId' => $user->id])->json('id');
-        $c->post("/activities/$d/apply-workflow", ['workflowId' => $w])->assertOk();
+        $first = $c->post("/activities/$d/apply-workflow", ['workflowId' => $w])->assertOk()->json('ids.0');
+        // Com a primeira em aberto, a repetição é recusada (Lote03AtividadesTest).
+        $c->post("/activities/$first/complete")->assertOk();
         $c->post("/activities/$d/apply-workflow", ['workflowId' => $w])->assertOk();
         $this->assertSame(['Protocolar'], array_column($c->get('/activity-title-items/TASK')->json(), 'name'));
         $this->assertSame(2, Activity::admin()->where('tenantId', $tenant->id)->where('title', 'Protocolar')->whereNotNull('titleItemId')->count());

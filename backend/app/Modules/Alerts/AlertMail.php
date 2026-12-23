@@ -357,7 +357,7 @@ final class AlertMail
     }
 
     /** "horário de Brasília" quando o relógio do fuso coincide com o de Brasília naquele instante; senão, a cidade. */
-    private static function zoneLabel(DateTimeInterface $at, string $zone): string
+    public static function zoneLabel(DateTimeInterface $at, string $zone): string
     {
         if (self::local($at, $zone)->getOffset() === self::local($at)->getOffset()) {
             return 'horário de Brasília';
