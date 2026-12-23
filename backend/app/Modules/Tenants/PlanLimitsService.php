@@ -17,6 +17,7 @@ use App\Models\MonitoringTarget;
 use App\Models\ProcessMonitoring;
 use App\Models\PublicationSearch;
 use App\Models\Tenant;
+use App\Modules\Monitors\MonitoringSchedule;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
@@ -230,13 +231,17 @@ class PlanLimitsService
             ], 'pgsql');
         }
         // Atualizações em massa mantêm esta rotina limitada mesmo em planos com milhares de processos.
+        // Adiamento (cota, vagas do conector) não é falha de conexão, como na coleta: só mantém a falha que já havia.
         Db::app()->update(<<<'SQL'
             UPDATE "Matter" m SET "isMonitored" = true, "monitorStatus" = state.status FROM (
-              SELECT t."matterId", CASE WHEN pm.suspended THEN 'SUSPENDED' WHEN pm."lastError" IS NOT NULL THEN 'FAILED' WHEN pm.initialized AND t.initialized THEN 'LINKED' ELSE 'PENDING' END status
+              SELECT t."matterId", CASE WHEN pm.suspended THEN 'SUSPENDED'
+                WHEN pm."lastError" IS NOT NULL AND (pm."lastError" <> ALL(?::text[]) OR linked."monitorStatus" = 'FAILED') THEN 'FAILED'
+                WHEN pm.initialized AND t.initialized THEN 'LINKED' ELSE 'PENDING' END status
               FROM "MonitoringTarget" t JOIN "ProcessMonitoring" pm ON pm.id = t."monitoringId" AND pm."tenantId" = t."tenantId"
+              JOIN "Matter" linked ON linked.id = t."matterId" AND linked."tenantId" = t."tenantId"
               WHERE t."tenantId" = ? AND t."instanceId" IS NULL AND pm.requested
             ) state WHERE m.id = state."matterId" AND m."tenantId" = ? AND (NOT m."isMonitored" OR m."monitorStatus" IS DISTINCT FROM state.status)
-            SQL, [$tenantId, $tenantId]);
+            SQL, [Db::arrayParam(MonitoringSchedule::MONITORING_DEFERRAL_MESSAGES), $tenantId, $tenantId]);
         Db::app()->update(<<<'SQL'
             UPDATE "MatterInstance" i SET "isMonitored" = true, status = state.status FROM (
               SELECT t."instanceId", CASE WHEN pm.suspended THEN 'SUSPENDED' ELSE 'ACTIVE' END status

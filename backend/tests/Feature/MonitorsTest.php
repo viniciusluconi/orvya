@@ -33,6 +33,7 @@ use App\Modules\Matters\MockCourtDataProvider;
 use App\Modules\Monitors\MonitoringSchedule;
 use App\Modules\Monitors\MonitorsService;
 use App\Modules\Publications\PublicationsService;
+use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -576,6 +577,40 @@ class MonitorsTest extends TestCase
         $this->assertEquals($before->lastCompleteAt, $after->lastCompleteAt);
         $this->assertEquals(MonitoringSchedule::nextDayStart(), $after->nextAttemptAt);
         $this->assertSame(1, Movement::admin()->where('matterId', $matter->id)->count());
+    }
+
+    /** A reconciliação da cota roda a cada minuto (cron `monitors.sync`): ela não pode transformar um adiamento em falha. */
+    public function test_consulta_so_adiada_nao_aparece_como_falha_de_conexao(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter, $monitoring, $collect] = $this->monitored($owner);
+        $limits = $this->app->make(PlanLimitsService::class);
+        $status = function () use ($matter, $owner, $limits) {
+            $limits->monitoringQuota($owner['tenant']->id);
+
+            return Matter::admin()->find($matter->id)->monitorStatus;
+        };
+        $deferred = static fn () => throw Errors::rule('JUSBR_QUOTA', MonitoringSchedule::MONITORING_DAILY_QUOTA_MESSAGE);
+        // Adiada antes da primeira coleta: continua aguardando.
+        $this->court->moves = $deferred;
+        $this->assertSame('DEFERRED', $collect()['outcome']);
+        $this->assertSame('PENDING', $status());
+        $this->court->moves = static fn () => [self::HISTORY];
+        $collect();
+        foreach (MonitoringSchedule::MONITORING_DEFERRAL_MESSAGES as $message) {
+            ProcessMonitoring::admin()->where('id', $monitoring->id)->update(['lastError' => $message]);
+            $this->assertSame('LINKED', $status(), $message);
+        }
+        // Falha de verdade aparece, e um adiamento logo depois dela não a esconde.
+        $this->court->moves = static fn () => throw Errors::upstream('O tribunal não respondeu.');
+        $this->assertSame('FAILED', $collect()['outcome']);
+        $this->assertSame('FAILED', $status());
+        $this->court->moves = $deferred;
+        $collect();
+        $this->assertSame('FAILED', $status());
+        // O adiamento seguinte já não vem depois de falha: o processo volta à situação normal e assim fica.
+        $collect();
+        $this->assertSame('LINKED', $status());
     }
 
     public function test_falha_do_alerta_desfaz_andamentos_e_watermark(): void
