@@ -50,9 +50,16 @@ step 'Percorrendo as telas'
 
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true MAESTRO_DISABLE_UPDATE_CHECK=true
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
-flows() {
+run() {
   maestro --device "$id" test --format junit --output "$output/$1.xml" --test-output-dir "$output" \
     --debug-output "$output/detalhes" "$2"
+}
+# Numa máquina lenta, o controle do simulador às vezes cai no meio. Só isso merece outra tentativa: uma tela errada, não.
+flows() {
+  if run "$@"; then return 0; fi
+  grep -q 'became unreachable' "$output/$1.xml" || return 1
+  step 'O controle do simulador caiu: de novo'
+  run "$@"
 }
 # Sem entrar, nenhum outro roteiro anda: para aqui, em vez de esperar cada um falhar.
 flows entrada "$here/roteiros/entrada"
