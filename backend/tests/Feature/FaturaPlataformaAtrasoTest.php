@@ -178,4 +178,23 @@ class FaturaPlataformaAtrasoTest extends TestCase
         $this->assertSame('PAST_DUE', $this->tenantRow($t)->status);
         $this->assertContains('invoice-failed', $this->emails($t));
     }
+
+    public function test_cartao_recusado_sem_mudar_a_situacao_da_fatura_avisa_e_guarda_o_motivo(): void
+    {
+        $motivos = ['PAYMENT_CREDIT_CARD_CAPTURE_REFUSED' => 'Captura do cartão recusada.', 'PAYMENT_REPROVED_BY_RISK_ANALYSIS' => 'Pagamento reprovado na análise de risco.'];
+        foreach ($motivos as $evento => $motivo) {
+            foreach (['PENDING' => 'ACTIVE', 'OVERDUE' => 'PAST_DUE'] as $status => $escritorio) {
+                $t = $this->ativo();
+                $inv = $this->renovacao($t);
+                if ($status === 'OVERDUE') {
+                    $this->vencer($inv->id, 3);
+                }
+                $this->assertSame('PROCESSED', $this->evento($this->gateway()->getPayment($inv->asaasPaymentId), $evento));
+                $inv = $this->fatura($inv->id);
+                $this->assertSame([$status, $motivo], [$inv->status, $inv->failureReason], "$evento $status");
+                $this->assertSame([$escritorio, $escritorio, 0], $this->situacao($t));
+                $this->assertCount(1, $this->emails($t, 'invoice-failed'), "$evento $status");
+            }
+        }
+    }
 }

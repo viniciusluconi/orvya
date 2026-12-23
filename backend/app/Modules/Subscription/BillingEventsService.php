@@ -233,7 +233,9 @@ class BillingEventsService
         if ($stale) {
             return 'IGNORED_STALE';
         }
-        if ($cur === $target && ! $isNew && $event !== 'PAYMENT_REFUNDED') {
+        // A recusa do cartão deixa a fatura em aberto ou vencida como estava, e mesmo assim tem motivo e aviso próprios.
+        $refused = in_array($event, ['PAYMENT_REPROVED_BY_RISK_ANALYSIS', 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED'], true);
+        if ($cur === $target && ! $isNew && $event !== 'PAYMENT_REFUNDED' && ! $refused) {
             // Uma fatura já paga ainda pode ter assinatura inconsistente: reconciliar o direito de acesso não reenfileira recibos.
             if (B::isPaid($target)) {
                 $this->reconcilePaidAccess($invoice, $p);
@@ -265,7 +267,7 @@ class BillingEventsService
         if ($event === 'PAYMENT_RECEIVED_IN_CASH_UNDONE') {
             $data += ['paidAt' => null, 'receivedInCashById' => null, 'receivedValue' => null];
         }
-        if ($event === 'PAYMENT_REPROVED_BY_RISK_ANALYSIS' || $event === 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED') {
+        if ($refused) {
             $data['failureReason'] = $event === 'PAYMENT_REPROVED_BY_RISK_ANALYSIS' ? 'Pagamento reprovado na análise de risco.' : 'Captura do cartão recusada.';
         }
 
@@ -281,7 +283,7 @@ class BillingEventsService
             $this->reconcilePaidAccess($updated, $p);
             $this->reviewDelinquency($sub->id, $invoice->dueDate, paid: true);
             $this->audit->log(['action' => 'billing.invoice.paid', 'entity' => 'PlatformInvoice', 'entityId' => $updated->id, 'tenantId' => $tenantId, 'before' => ['status' => $cur], 'after' => ['status' => $target, 'paidAt' => $updated->paidAt, 'value' => (string) $updated->value]]);
-        } elseif ($target === 'OVERDUE') {
+        } elseif ($target === 'OVERDUE' && $cur !== 'OVERDUE') {
             if (! $s->isComplimentary && in_array($s->status, ['ACTIVE', 'PAST_DUE'], true)) {
                 $s->update(['status' => 'PAST_DUE', 'pastDueSince' => $s->pastDueSince ?? Carbon::now()]);
             }
@@ -309,7 +311,7 @@ class BillingEventsService
             }
         } elseif ($target === 'REFUNDED' || str_starts_with($target, 'CHARGEBACK') || $target === 'AWAITING_CHARGEBACK_REVERSAL') {
             $this->lifecycle->notifySuperAdmins('invoice-alert', 'Fatura '.($target === 'REFUNDED' ? 'estornada' : 'com contestação de pagamento').' — Orvya', 'Confira a situação de uma fatura', '<p>O provedor informou '.($target === 'REFUNDED' ? 'um estorno' : 'uma atualização de contestação de pagamento').' para a fatura <strong>'.$this->lifecycle->esc($invoice->id).'</strong>, no valor de <strong>'.$this->subs->brl((string) $invoice->value).'</strong>.</p><p>Confira a situação atual, os registros do evento e as providências disponíveis no painel administrativo.</p>', $delivery);
-        } elseif ($event === 'PAYMENT_REPROVED_BY_RISK_ANALYSIS' || $event === 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED') {
+        } elseif ($refused) {
             $this->lifecycle->notifyTenantAdmins($tenantId, 'invoice-failed', 'Pagamento não aprovado — Orvya', 'Não foi possível confirmar o pagamento', '<p>O provedor não aprovou a tentativa de pagamento da assinatura.</p><p>Confira a situação da fatura e as formas de pagamento disponíveis. Se necessário, consulte a instituição responsável pelo meio de pagamento ou fale com o suporte.</p><p>Não envie dados completos de cartão ou senhas por e-mail.</p>', Js::truthy($invoice->invoiceUrl) ? ['label' => 'Consultar fatura', 'url' => $invoice->invoiceUrl] : null, $delivery);
         }
 
