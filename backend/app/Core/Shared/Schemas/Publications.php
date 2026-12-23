@@ -180,7 +180,7 @@ class Publications
             'responsibleId' => Z::string('Obrigatório')->min(1, 'Obrigatório'),
             // Aviso com antecedência, como no formulário de atividades.
             'alertAmount' => Z::coerceNumber()->int()->min(1, 'Mínimo 1')->max(365, 'Máximo 365')->optional()->nullable(),
-            'alertUnit' => Z::enum(Activities::ALERT_UNITS)->default('DAYS'),
+            'alertUnit' => Z::enum(Activities::ALERT_UNITS)->optional(),
         ])->superRefine(static function ($v, IssueCollector $ctx) {
             if ($v['type'] === 'DEADLINE' && ! Js::truthy($v['dueDate'])) {
                 $ctx->addIssue(['path' => ['dueDate'], 'message' => 'Informe a data do prazo']);

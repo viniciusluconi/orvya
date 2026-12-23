@@ -129,7 +129,7 @@ class MonitorsController extends Controller
         $body = $this->body(Schemas::import());
         $this->ensureFlag();
 
-        return $this->svc->importResult($id, $body['resultIndex'], $body['monitor'], skipMonitoring: $body['skipMonitoring']);
+        return $this->svc->importResult($id, $body['resultIndex'], $body['monitor'], skipMonitoring: $body['skipMonitoring'] ?? false);
     }
 
     #[HttpCode(204)]

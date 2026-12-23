@@ -327,7 +327,7 @@ class ResultImports
             throw Errors::rule('MONITOR_NOTHING_TO_IMPORT', 'Os processos selecionados já foram importados.');
         }
         $c = Ctx::get();
-        $data = ['id' => $id, 'indexes' => $indexes, 'monitor' => $b['monitor'], 'skipMonitoring' => $b['skipMonitoring'], 'attempt' => $mon->searchAttempt];
+        $data = ['id' => $id, 'indexes' => $indexes, 'monitor' => $b['monitor'], 'skipMonitoring' => $b['skipMonitoring'] ?? false, 'attempt' => $mon->searchAttempt];
         if ($c->impersonatedBy) {
             $data['impersonationSessionId'] = $c->sessionId;
         }

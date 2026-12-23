@@ -187,7 +187,7 @@ final class Schemas
     /** `skipMonitoring`: a escolha explícita de não monitorar, para o tipo de busca que monitora por padrão (`monitorOnImport`). */
     public static function import(): Schema
     {
-        return Z::object(['resultIndex' => Z::coerceNumber()->int()->min(0)->default(0), 'monitor' => Z::boolean()->default(false), 'skipMonitoring' => Z::boolean()->default(false)]);
+        return Z::object(['resultIndex' => Z::coerceNumber()->int()->min(0)->default(0), 'monitor' => Z::boolean()->default(false), 'skipMonitoring' => Z::boolean()->optional()]);
     }
 
     public static function importBatch(): Schema
@@ -195,7 +195,7 @@ final class Schemas
         return Z::object([
             'all' => Z::boolean()->default(false),
             'monitor' => Z::boolean()->default(false),
-            'skipMonitoring' => Z::boolean()->default(false),
+            'skipMonitoring' => Z::boolean()->optional(),
             'resultIndexes' => Z::array(Z::number()->int()->min(0))->max(1000)->default([]),
             'exclude' => Z::array(Z::number()->int()->min(0))->max(1000)->default([]),
         ])->refine(static fn ($b) => $b['all'] || count($b['resultIndexes']) > 0, ['message' => 'Selecione ao menos um processo.', 'path' => ['resultIndexes']]);
