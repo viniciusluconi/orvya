@@ -76,4 +76,10 @@ class Lote03RegrasTest extends TestCase
         $this->assertSame([], $days('Alvará com prazo de validade de 30 dias.'));
         $this->assertSame([], $days('Aguarde o prazo de manifestação.'));
     }
+
+    public function test_prazo_de_um_dia_sai_no_singular(): void
+    {
+        $this->assertStringStartsWith('Publicação menciona "prazo de 1 dia", contado em dias úteis. ', self::suggest('Manifeste-se no prazo de 1 dia.')[0]['reason']);
+        $this->assertStringStartsWith('Publicação menciona "prazo de 2 dias", contados em dias úteis. ', self::suggest('Manifeste-se no prazo de 2 dias.')[0]['reason']);
+    }
 }

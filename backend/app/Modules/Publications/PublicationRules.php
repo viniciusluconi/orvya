@@ -53,11 +53,12 @@ final class PublicationRules
     private static function deadlineReason(int $days, bool $business, Carbon $base, array $deadline, bool $fromPublication): string
     {
         $br = static fn (Carbon $d) => $d->format('d/m/Y');
+        $quote = $days === 1 ? '"prazo de 1 dia", contado' : "\"prazo de $days dias\", contados";
         $origin = $fromPublication
             ? "Data informada ({$br($base)}) tratada como a da publicação"
             : "Disponibilizada em {$br($base)} e publicada em {$br($deadline['published'])}";
 
-        return "Publicação menciona \"prazo de $days dias\", contados em dias ".($business ? 'úteis' : 'corridos').". $origin; contagem a partir de {$br($deadline['start'])} (CPC, art. 224), com os feriados nacionais e os do escritório"
+        return "Publicação menciona $quote em dias ".($business ? 'úteis' : 'corridos').". $origin; contagem a partir de {$br($deadline['start'])} (CPC, art. 224), com os feriados nacionais e os do escritório"
             .($deadline['suspended'] ? ' e a suspensão de 20/12 a 20/01 (CPC, art. 220)' : '').'.';
     }
 
