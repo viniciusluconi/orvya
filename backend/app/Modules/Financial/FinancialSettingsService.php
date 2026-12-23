@@ -123,13 +123,19 @@ class FinancialSettingsService
         ];
     }
 
+    /** Uma conta padrão por escritório: quem cria ou altera conta espera a gravação anterior terminar. */
+    private static function lockDefault(string $tenantId): void
+    {
+        Db::app()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["$tenantId:default-account"]);
+    }
+
     public function createAccount(array $input): array
     {
         $this->assertManager($input['managerContactId']);
-        $hasDefault = FinancialAccount::query()->where('isDefault', true)->count();
-        $isDefault = $input['isDefault'] || ! $hasDefault;
-        $created = Db::tx(function () use ($input, $isDefault) {
+        $created = Db::tx(function () use ($input) {
             $tenantId = Ctx::tenantId();
+            self::lockDefault($tenantId);
+            $isDefault = $input['isDefault'] || ! FinancialAccount::query()->where('isDefault', true)->exists();
             if ($isDefault) {
                 FinancialAccount::query()->where('tenantId', $tenantId)->where('isDefault', true)->update(['isDefault' => false]);
             }
@@ -143,23 +149,26 @@ class FinancialSettingsService
 
     public function updateAccount(string $id, array $input): array
     {
-        $before = FinancialAccount::query()->where('id', $id)->first(self::ACCOUNT_SELECT);
-        if (! $before) {
-            throw Errors::notFound('Conta não encontrada.');
-        }
-        $this->assertManager($input['managerContactId']);
-        if ($before->isDefault && ! $input['isDefault']) {
-            throw Errors::rule('ACCOUNT_DEFAULT_REQUIRED', 'Defina outra conta como padrão antes de alterar esta.');
-        }
-        if (($before->isDefault || $input['isDefault']) && ! $input['isActive']) {
-            throw Errors::rule('ACCOUNT_DEFAULT_INACTIVE', 'A conta padrão não pode ser desativada.');
-        }
-        Db::tx(function () use ($id, $input, $before) {
+        $before = Db::tx(function () use ($id, $input) {
             $tenantId = Ctx::tenantId();
+            self::lockDefault($tenantId);
+            $before = FinancialAccount::query()->where('id', $id)->first(self::ACCOUNT_SELECT);
+            if (! $before) {
+                throw Errors::notFound('Conta não encontrada.');
+            }
+            $this->assertManager($input['managerContactId']);
+            if ($before->isDefault && ! $input['isDefault']) {
+                throw Errors::rule('ACCOUNT_DEFAULT_REQUIRED', 'Defina outra conta como padrão antes de alterar esta.');
+            }
+            if (($before->isDefault || $input['isDefault']) && ! $input['isActive']) {
+                throw Errors::rule('ACCOUNT_DEFAULT_INACTIVE', 'A conta padrão não pode ser desativada.');
+            }
             if ($input['isDefault'] && ! $before->isDefault) {
                 FinancialAccount::query()->where('tenantId', $tenantId)->where('isDefault', true)->update(['isDefault' => false]);
             }
             FinancialAccount::query()->where('id', $id)->where('tenantId', $tenantId)->update(['isDefault' => $input['isDefault'], 'isActive' => $input['isActive']] + self::accountData($input));
+
+            return $before;
         });
         $this->audit->log(['action' => 'financial.account.update', 'entity' => 'FinancialAccount', 'entityId' => $id, 'before' => $before->toArray(), 'after' => $input]);
 
@@ -318,7 +327,13 @@ class FinancialSettingsService
             return $found->id;
         }
         if ($defaultFor === self::TRANSFER_CATEGORY) {
-            return FinancialCategory::query()->create(['tenantId' => Ctx::tenantId(), 'name' => 'Transferências', 'color' => '#626E85', 'defaultFor' => self::TRANSFER_CATEGORY, 'isSystem' => true, 'allowsEntries' => false])->id;
+            return Db::tx(static function () {
+                $tenantId = Ctx::tenantId();
+                Db::app()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["$tenantId:transfer-category"]);
+
+                return (FinancialCategory::query()->where('defaultFor', self::TRANSFER_CATEGORY)->first(['id'])
+                    ?? FinancialCategory::query()->create(['tenantId' => $tenantId, 'name' => 'Transferências', 'color' => '#626E85', 'defaultFor' => self::TRANSFER_CATEGORY, 'isSystem' => true, 'allowsEntries' => false]))->id;
+            });
         }
         $any = FinancialCategory::query()->where('allowsEntries', true)->where('status', 'ACTIVE')->orderBy('name')->first(['id']);
         if (! $any) {
