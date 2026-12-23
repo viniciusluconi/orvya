@@ -48,6 +48,10 @@ const chargeOpen = (b: Bill) =>
   !!b.chargeExternalId &&
   ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS', 'DUNNING_REQUESTED'].includes(b.chargeStatus ?? 'PENDING');
 
+/** Pagamento confirmado pelo provedor: só o estorno dele reabre a fatura. */
+const chargeReceived = (b: Bill) =>
+  !!b.chargeExternalId && ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(b.chargeStatus ?? '');
+
 /** Situação das faturas emitidas, no botão único de filtros. */
 const BILL_GROUPS: FilterGroup[] = [
   {
@@ -554,9 +558,8 @@ function IssuedBills({
                 },
                 {
                   label: 'Desfazer pagamentos',
-                  when: (row: Bill) => row.status === 'PAID',
-                  confirmation:
-                    'As faturas voltarão a ficar em aberto. Pagamentos no provedor precisam ser tratados no fluxo de estorno.',
+                  when: (row: Bill) => row.status === 'PAID' && !chargeReceived(row),
+                  confirmation: 'As faturas voltarão a ficar em aberto.',
                   run: (row: Bill) => api.post(`/financial/bills/${row.id}/reopen`),
                 },
                 {
@@ -774,7 +777,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
                 { label: 'Separada', icon: <Icon name="print" />, onClick: () => print('separated') },
               ]}
             />
-            {b.status === 'PAID' && (
+            {b.status === 'PAID' && !chargeReceived(b) && (
               <Button
                 variant="outline"
                 icon={<Icon name="undo-alt" />}
@@ -782,8 +785,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
                   if (
                     await confirm({
                       title: `Desfazer pagamento da fatura nº ${b.number}?`,
-                      message:
-                        'A fatura voltará a ficar em aberto. Pagamentos no provedor precisam ser tratados no fluxo de estorno.',
+                      message: 'A fatura voltará a ficar em aberto.',
                       confirmLabel: 'Desfazer pagamento',
                     })
                   )
@@ -925,6 +927,11 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
             <Card title="Cobrança (boleto/PIX)">
               <ChargeInfo c={existingCharge} />
             </Card>
+          )}
+          {b.status === 'PAID' && chargeReceived(b) && (
+            <p className="muted" style={{ margin: 0 }}>
+              Pagamento confirmado pelo provedor de cobrança. Para reabrir a fatura, faça o estorno no provedor.
+            </p>
           )}
           {open && !existingCharge && b.entry?.account && !b.entry.account.chargeEnabled && (
             <p className="muted" style={{ margin: 0 }}>

@@ -48,4 +48,34 @@ class FaturasBaixaComCobrancaTest extends TestCase
         $s['client']->post("/financial/bills/{$s['bill']['id']}/mark-paid", ['date' => self::today(), 'accountId' => 'inexistente', 'cancelCharge' => true])->assertStatus(422);
         $this->assertSame('PENDING', $this->billOf($s)->chargeStatus);
     }
+
+    public function test_pagamento_confirmado_pelo_provedor_nao_se_desfaz_a_mao(): void
+    {
+        $s = $this->officeWithBill();
+        $pay = $this->issueCharge($s);
+        $this->providerEvent($s, 'PAYMENT_RECEIVED', $pay);
+        $this->assertSame('PAID', $this->billOf($s)->status);
+        $reopen = $s['client']->post("/financial/bills/{$s['bill']['id']}/reopen");
+        $reopen->assertStatus(409)->assertJsonPath('error.code', 'BILL_PAID_BY_CHARGE');
+        $this->assertStringContainsString('estorno', $reopen->json('error.message'));
+        $s['client']->post("/financial/entries/{$s['bill']['entryId']}/unsettle")->assertStatus(409);
+        $this->assertSame('PAID', $this->billOf($s)->status);
+        // O estorno confirmado no provedor é o que reabre, e a fatura pode ser cancelada.
+        $this->providerEvent($s, 'PAYMENT_REFUNDED', $pay);
+        $this->assertSame('OPEN', $this->billOf($s)->status);
+        $s['client']->post("/financial/bills/{$s['bill']['id']}/cancel")->assertOk()->assertJsonPath('status', 'CANCELED');
+    }
+
+    public function test_fatura_ja_reaberta_com_cobranca_recebida_tem_saida_e_mensagem_certa(): void
+    {
+        $s = $this->officeWithBill();
+        $pay = $this->issueCharge($s);
+        $this->providerEvent($s, 'PAYMENT_RECEIVED', $pay);
+        // Estado deixado por versões anteriores: pagamento desfeito à mão com a cobrança recebida.
+        $this->billOf($s)->update(['status' => 'OPEN', 'paidAt' => null]);
+        $cancel = $s['client']->post("/financial/bills/{$s['bill']['id']}/cancel");
+        $cancel->assertStatus(409)->assertJsonPath('error.code', 'BILL_HAS_CHARGE');
+        $this->assertStringContainsString('já foi paga', $cancel->json('error.message'));
+        $s['client']->post("/financial/bills/{$s['bill']['id']}/mark-paid", ['date' => self::today()])->assertOk()->assertJsonPath('status', 'PAID');
+    }
 }

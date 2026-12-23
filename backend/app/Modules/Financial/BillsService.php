@@ -369,6 +369,9 @@ class BillsService
         if ($b->status === 'CANCELED') {
             throw Errors::conflict('BILL_CANCELED', 'Esta fatura já foi cancelada.');
         }
+        if (self::chargeReceived($b)) {
+            throw Errors::conflict('BILL_HAS_CHARGE', 'A cobrança desta fatura já foi paga no provedor de cobrança. Marque a fatura como paga ou, se o valor foi devolvido, faça o estorno no provedor antes de cancelar.');
+        }
         if (Js::truthy($b->chargeExternalId) && self::activeCharge($b->chargeStatus)) {
             throw Errors::conflict('BILL_HAS_CHARGE', 'Esta fatura possui uma cobrança em andamento no provedor de cobrança. Cancele a cobrança antes.');
         }
@@ -399,10 +402,19 @@ class BillsService
         }
     }
 
-    private static function assertPaid(Bill $b): void
+    /** Pagamento confirmado pelo provedor: só o estorno dele desfaz a baixa. */
+    private static function chargeReceived(Bill $b): bool
+    {
+        return Js::truthy($b->chargeExternalId) && in_array($b->chargeStatus, ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'], true);
+    }
+
+    private static function assertReopenable(Bill $b): void
     {
         if ($b->status !== 'PAID') {
             throw Errors::conflict('BILL_NOT_PAID', 'A fatura não está paga.');
+        }
+        if (self::chargeReceived($b)) {
+            throw Errors::conflict('BILL_PAID_BY_CHARGE', 'Este pagamento foi confirmado pelo provedor de cobrança e não pode ser desfeito aqui. Faça o estorno no provedor: a fatura volta a ficar em aberto quando ele for confirmado.');
         }
     }
 
@@ -457,15 +469,15 @@ class BillsService
         return $this->get($id);
     }
 
-    /** Desfaz o pagamento (estorno/baixa indevida): fatura volta a Em aberto/Vencida e itens a Faturado. */
+    /** Desfaz a baixa manual (a do provedor só se desfaz pelo estorno): fatura volta a Em aberto/Vencida e itens a Faturado. */
     public function reopen(string $id): array
     {
         $b = $this->find($id);
-        self::assertPaid($b);
+        self::assertReopenable($b);
         Db::tx(function () use ($b, $id) {
             $tenantId = Ctx::tenantId();
             $b = $this->lock($b);
-            self::assertPaid($b);
+            self::assertReopenable($b);
             $status = strcmp(BillingUtil::isoOf($b->dueDate), BillingUtil::todayIsoSP()) < 0 ? 'OVERDUE' : 'OPEN';
             Bill::query()->where('id', $id)->where('tenantId', $tenantId)->update(['status' => $status, 'paidAt' => null]);
             if ($b->entryId) {

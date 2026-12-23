@@ -158,3 +158,12 @@ it('o lote "Marcar como pagas" inclui a fatura de boleto cancelado e deixa de fo
   await waitFor(() => expect(post).toHaveBeenCalled());
   expect(post.mock.calls.map((c) => c[0])).toEqual(['/financial/bills/cancelado/mark-paid']);
 });
+
+it('pagamento confirmado pelo provedor não oferece desfazer: explica o estorno', async () => {
+  openBill(bill({ status: 'PAID', paidAt: '2026-12-05T00:00:00.000Z', ...charge('RECEIVED') }));
+  await screen.findByText(/faça o estorno no provedor/);
+  expect(screen.queryByRole('button', { name: 'Desfazer pagamento' })).toBeNull();
+  cleanup();
+  openBill(bill({ status: 'PAID', paidAt: '2026-12-05T00:00:00.000Z' }));
+  await screen.findByRole('button', { name: 'Desfazer pagamento' });
+});
