@@ -1,0 +1,263 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Core\Jobs\JobsService;
+use App\Models\Activity;
+use App\Models\ActivityParticipant;
+use App\Models\ActivitySeries;
+use App\Models\Matter;
+use App\Models\Membership;
+use Illuminate\Support\Carbon;
+use Tests\ApiClient;
+use Tests\TestCase;
+
+/** Séries recorrentes: o modelo fica à parte das ocorrências, e cada pessoa só mexe nas que vê e pode editar. */
+class Lote03SeriesTest extends TestCase
+{
+    use ActivitiesHelpers;
+
+    private string $tenantId = '';
+
+    /** Reunião às 10h (SP), a partir de amanhã. @param array<string, mixed> $extra */
+    private function series(ApiClient $c, string $responsibleId, array $extra = []): string
+    {
+        $start = $this->addDays($this->spToday(), 1);
+
+        return $c->post('/activities', $extra + $this->catalogTitle($c, 'EVENT', 'Reunião') + ['startAt' => "{$start}T13:00:00.000Z", 'endAt' => "{$start}T14:00:00.000Z", 'responsibleId' => $responsibleId, 'recurrenceRule' => 'WEEKLY'])
+            ->assertStatus(201)->json('id');
+    }
+
+    /** @return list<Activity> ocorrências fora da lixeira, em ordem */
+    private function open(string $title = ''): array
+    {
+        return Activity::admin()->where('tenantId', $this->tenantId)->where('type', 'EVENT')->whereNull('deletedAt')->when($title !== '', static fn ($q) => $q->where('title', $title))->orderBy('startAt')->get()->all();
+    }
+
+    /** @param list<Activity> $rows @return list<string> */
+    private static function days(array $rows): array
+    {
+        return array_map(static fn (Activity $a) => $a->startAt->format('Y-m-d'), $rows);
+    }
+
+    /** A rotina diária, `$days` dias depois. */
+    private function runLater(int $days): int
+    {
+        $this->travelTo(Carbon::now()->addDays($days));
+        try {
+            return app(JobsService::class)->runNow('activities.recurrence', ['tenantId' => $this->tenantId])['created'];
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    private function office(): array
+    {
+        $office = $this->createTenantWithOwner();
+        $this->tenantId = $office['tenant']->id;
+
+        return $office;
+    }
+
+    public function test_excluir_ou_expurgar_a_primeira_ocorrencia_nao_para_a_serie(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $root = $this->series($c, $user->id);
+        $before = count($this->open());
+        $c->del("/activities/$root")->assertOk();
+        $this->assertSame(1, $this->runLater(7));
+        Activity::admin()->where('id', $root)->delete();
+        $this->assertSame(1, $this->runLater(14));
+        $rows = $this->open();
+        $this->assertCount($before + 1, $rows);
+        $this->assertSame([7], array_values(array_unique(array_map(static fn (int $i) => (int) $rows[$i]->startAt->diffInDays($rows[$i + 1]->startAt), range(0, count($rows) - 2)))));
+    }
+
+    public function test_ocorrencia_excluida_ou_mudada_de_dia_nao_nasce_de_novo(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $this->series($c, $user->id, ['recurrenceUntil' => $this->addDays($this->spToday(), 22)]);
+        $rows = $this->open();
+        $this->assertCount(4, $rows);
+        $c->del("/activities/{$rows[3]->id}")->assertOk();
+        Activity::admin()->where('id', $rows[3]->id)->delete();
+        $c->patch("/activities/{$rows[2]->id}/quick", ['dueDate' => $this->addDays($this->spToday(), 14)])->assertOk();
+        $this->assertSame(0, $this->runLater(1));
+        $this->assertCount(3, $this->open());
+    }
+
+    public function test_somente_esta_fica_so_nela_e_esta_e_as_proximas_vale_para_as_que_vao_nascer(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $root = $this->series($c, $user->id);
+        $c->put("/activities/$root", ['location' => 'Sala 9'])->assertOk();
+        $rows = $this->open();
+        $r = $c->put("/activities/{$rows[1]->id}?scope=following", ['location' => 'Auditório', 'startAt' => $rows[1]->startAt->copy()->addHour()->toIso8601ZuluString(), 'endAt' => $rows[1]->endAt->copy()->addHour()->toIso8601ZuluString()])->assertOk();
+        $this->assertSame(count($rows) - 2, $r->json('following.changed'));
+        $this->assertSame(1, $this->runLater(7));
+        $after = $this->open();
+        $this->assertSame('Sala 9', $after[0]->location);
+        foreach (array_slice($after, 1) as $a) {
+            $this->assertSame(['Auditório', '14:00', '15:00'], [$a->location, $a->startAt->format('H:i'), $a->endAt->format('H:i')]);
+        }
+    }
+
+    public function test_mudar_ou_remover_a_recorrencia_muda_a_serie(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $root = $this->series($c, $user->id);
+        $rows = $this->open();
+        // Só nesta não existe outra recorrência; a tela não pode dizer que atualizou.
+        $c->put("/activities/$root", ['recurrenceRule' => 'MONTHLY'])->assertStatus(422)->assertJsonPath('error.code', 'RECURRENCE_SCOPE');
+
+        $until = $this->addDays($this->spToday(), 60);
+        $r = $c->put("/activities/{$rows[2]->id}?scope=following", ['recurrenceRule' => 'MONTHLY', 'recurrenceUntil' => $until])->assertOk();
+        $base = $rows[2]->startAt;
+        $monthly = self::days(array_slice($rows, 0, 3));
+        for ($n = 1; ($d = $base->copy()->addMonthsNoOverflow($n)->format('Y-m-d')) <= $until; $n++) {
+            $monthly[] = $d;
+        }
+        $this->assertSame($monthly, self::days($this->open()));
+        $this->assertSame(count($rows) - 3, $r->json('following.removed'));
+        $this->assertSame($base->copy()->subDay()->format('Y-m-d'), Activity::admin()->find($root)->recurrenceUntil->format('Y-m-d'));
+
+        // Fim estendido e encurtado.
+        $c->put("/activities/{$rows[2]->id}?scope=following", ['recurrenceUntil' => $this->addDays($this->spToday(), 85)])->assertOk();
+        $this->assertGreaterThan(count($monthly) - 1, count($this->open()));
+        $c->put("/activities/{$rows[2]->id}?scope=following", ['recurrenceUntil' => $until])->assertOk();
+        $this->assertSame($monthly, self::days($this->open()));
+
+        // Removida a partir da segunda: ela vira avulsa e nada mais nasce.
+        $c->put("/activities/{$rows[1]->id}?scope=following", ['recurrenceRule' => null, 'recurrenceUntil' => null])->assertOk()->assertJsonPath('seriesId', null)->assertJsonPath('recurrenceParentId', null);
+        $this->assertSame(self::days(array_slice($rows, 0, 2)), self::days($this->open()));
+        $this->assertSame(0, $this->runLater(30));
+    }
+
+    public function test_remover_a_recorrencia_de_uma_so_a_tira_da_serie(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $root = $this->series($c, $user->id);
+        $c->put("/activities/$root", ['recurrenceRule' => null, 'recurrenceUntil' => null])->assertOk()->assertJsonPath('seriesId', null);
+        $this->assertSame(1, $this->runLater(7));
+        // De novo recorrente, começa outra série, sem se misturar com a primeira.
+        $c->put("/activities/$root", ['recurrenceRule' => 'YEARLY'])->assertOk();
+        $this->assertSame(2, ActivitySeries::admin()->where('tenantId', $this->tenantId)->count());
+    }
+
+    public function test_restaurar_o_que_saiu_com_esta_e_as_proximas_devolve_a_serie(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $this->series($c, $user->id);
+        $rows = $this->open();
+        $c->del("/activities/{$rows[2]->id}?scope=following")->assertOk()->assertJsonPath('deleted', count($rows) - 2);
+        $this->assertSame(0, $this->runLater(7));
+        // Uma das seguintes volta sozinha; a primeira que saiu traz as demais e a série.
+        $c->post("/activities/{$rows[4]->id}/restore")->assertOk()->assertJsonPath('restored', 1);
+        $c->post("/activities/{$rows[2]->id}/restore")->assertOk()->assertJsonPath('restored', count($rows) - 3);
+        $this->assertSame(self::days($rows), self::days($this->open()));
+        $this->assertNull(Activity::admin()->find($rows[0]->id)->recurrenceUntil);
+        $this->assertSame(1, $this->runLater(7));
+    }
+
+    public function test_esta_e_as_proximas_so_alcanca_o_que_a_pessoa_ve_e_edita(): void
+    {
+        ['client' => $c, 'user' => $owner] = $this->office();
+        ['client' => $ana, 'user' => $anaUser] = $this->addMember($this->tenantId, 'AUTONOMOUS_LAWYER');
+        $private = $this->newMatter($this->tenantId, $owner->id, ['visibility' => 'PRIVATE']);
+        $this->series($c, $owner->id);
+        $rows = $this->open();
+        $c->put("/activities/{$rows[1]->id}", ['responsibleId' => $anaUser->id])->assertOk();
+        $c->put("/activities/{$rows[3]->id}", ['matterId' => $private->id])->assertOk();
+        $ana->get("/activities/{$rows[3]->id}")->assertStatus(404);
+
+        // Como a tela envia: todos os campos, com só o local mudado.
+        $body = ['title' => $rows[1]->title, 'titleItemId' => $rows[1]->titleItemId, 'responsibleId' => $anaUser->id, 'matterId' => null, 'participantIds' => [], 'location' => 'Sala da Ana',
+            'startAt' => $rows[1]->startAt->toIso8601ZuluString(), 'endAt' => $rows[1]->endAt->toIso8601ZuluString(), 'recurrenceRule' => 'WEEKLY', 'recurrenceUntil' => null];
+        $r = $ana->put("/activities/{$rows[1]->id}?scope=following", $body)->assertOk();
+        $this->assertSame(['changed' => 0, 'removed' => 0, 'created' => 0, 'kept' => count($rows) - 3], $r->json('following'));
+        $ana->get("/activities/{$rows[3]->id}")->assertStatus(404);
+        foreach (array_slice($this->open(), 2) as $a) {
+            $this->assertSame([$owner->id, null], [$a->responsibleId, $a->location]);
+        }
+        $this->assertSame($private->id, Activity::admin()->find($rows[3]->id)->matterId);
+        $ana->put("/activities/{$rows[1]->id}?scope=following", ['recurrenceRule' => null])->assertStatus(403);
+        $this->runLater(7);
+        $last = $this->open()[count($rows)];
+        $this->assertSame([$owner->id, null], [$last->responsibleId, $last->location]);
+
+        // O titular muda só o local: o vínculo e o responsável de cada uma ficam.
+        $c->put("/activities/{$rows[0]->id}?scope=following", ['location' => 'Auditório', 'matterId' => null, 'responsibleId' => $owner->id])->assertOk();
+        $this->assertSame([$anaUser->id, 'Auditório'], array_values(Activity::admin()->find($rows[1]->id)->only(['responsibleId', 'location'])));
+        $this->assertSame($private->id, Activity::admin()->find($rows[3]->id)->matterId);
+
+        // Passar as próximas para a Ana não a torna responsável pela do processo que ela não vê.
+        $r = $c->put("/activities/{$rows[0]->id}?scope=following", ['responsibleId' => $anaUser->id])->assertOk();
+        $this->assertSame(1, $r->json('following.kept'));
+        $this->assertSame($owner->id, Activity::admin()->find($rows[3]->id)->responsibleId);
+        $this->assertSame($anaUser->id, Activity::admin()->find($rows[4]->id)->responsibleId);
+    }
+
+    public function test_excluir_esta_e_as_proximas_so_alcanca_o_que_a_pessoa_pode_excluir(): void
+    {
+        ['client' => $c, 'user' => $owner] = $this->office();
+        ['client' => $ana, 'user' => $anaUser] = $this->addMember($this->tenantId, 'AUTONOMOUS_LAWYER');
+        $private = $this->newMatter($this->tenantId, $owner->id, ['visibility' => 'PRIVATE']);
+        $this->series($ana, $anaUser->id);
+        $rows = $this->open();
+        $c->put("/activities/{$rows[3]->id}", ['matterId' => $private->id, 'responsibleId' => $owner->id])->assertOk();
+        $ana->del("/activities/{$rows[1]->id}?scope=following")->assertOk()->assertJsonPath('deleted', count($rows) - 2);
+        $this->assertNull(Activity::admin()->find($rows[3]->id)->deletedAt);
+    }
+
+    public function test_proximas_ocorrencias_nao_nascem_com_quem_saiu(): void
+    {
+        ['client' => $c, 'user' => $owner] = $this->office();
+        ['user' => $ana] = $this->addMember($this->tenantId, 'AUTONOMOUS_LAWYER');
+        ['user' => $bia] = $this->addMember($this->tenantId, 'AUTONOMOUS_LAWYER');
+        $this->series($c, $ana->id, ['participantIds' => [$bia->id]]);
+        $n = count($this->open());
+        Membership::admin()->where('tenantId', $this->tenantId)->whereIn('userId', [$ana->id, $bia->id])->update(['status' => 'INACTIVE']);
+        $this->assertSame(1, $this->runLater(7));
+        $last = $this->open()[$n];
+        $this->assertSame($owner->id, $last->responsibleId);
+        $this->assertSame(0, ActivityParticipant::admin()->where('activityId', $last->id)->count());
+    }
+
+    public function test_processo_restrito_na_lixeira_ou_expurgado_nao_solta_as_proximas(): void
+    {
+        ['client' => $c, 'user' => $owner] = $this->office();
+        ['client' => $ana] = $this->addMember($this->tenantId, 'AUTONOMOUS_LAWYER');
+        $matter = $this->newMatter($this->tenantId, $owner->id, ['visibility' => 'PRIVATE']);
+        $this->series($c, $owner->id, ['matterId' => $matter->id]);
+        $n = count($this->open());
+        $c->del("/matters/{$matter->id}")->assertStatus(204);
+        $this->assertSame(1, $this->runLater(7));
+        $last = $this->open()[$n];
+        $this->assertSame([null, $matter->id], [$last->matterId, $last->restrictedMatterId]);
+        $ana->get("/activities/{$last->id}")->assertStatus(404);
+        // Restaurado, a série volta a nascer no processo.
+        $c->post("/trash/MATTER/{$matter->id}/restore")->assertOk();
+        $this->assertSame(1, $this->runLater(14));
+        $this->assertSame($matter->id, $this->open()[$n + 1]->matterId);
+        // Expurgado de vez, com a restrição já anotada: nada nasce solto.
+        $c->del("/matters/{$matter->id}")->assertStatus(204);
+        $this->assertSame(1, $this->runLater(21));
+        Activity::admin()->where('tenantId', $this->tenantId)->delete();
+        Matter::admin()->where('id', $matter->id)->delete();
+        $this->assertSame(0, $this->runLater(28));
+    }
+
+    public function test_limpeza_da_conta_encerra_as_series_e_exclusao_de_membro_as_transfere(): void
+    {
+        ['client' => $c, 'user' => $owner] = $office = $this->office();
+        ['user' => $ana] = $this->addMember($this->tenantId, 'AUTONOMOUS_LAWYER');
+        $this->series($c, $ana->id);
+        $member = Membership::admin()->where('tenantId', $this->tenantId)->where('userId', $ana->id)->value('id');
+        $c->del("/office/members/$member")->assertSuccessful();
+        $this->assertSame($owner->id, ActivitySeries::admin()->where('tenantId', $this->tenantId)->value('responsibleId'));
+        $this->assertSame(1, $this->runLater(7));
+        $c->post('/office/maintenance/cleanup-account', ['confirm' => $office['tenant']->name])->assertSuccessful();
+        $this->assertSame(0, $this->runLater(14));
+        $this->assertCount(0, $this->open());
+    }
+}

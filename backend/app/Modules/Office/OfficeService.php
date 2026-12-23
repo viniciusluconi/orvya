@@ -13,6 +13,7 @@ use App\Core\Shared\Money;
 use App\Core\Support\Js;
 use App\Models\Activity;
 use App\Models\ActivityAttachment;
+use App\Models\ActivitySeries;
 use App\Models\Alert;
 use App\Models\Bill;
 use App\Models\Comment;
@@ -286,6 +287,7 @@ class OfficeService
             $r['bills'] = $where(Bill::class)->delete();
             $where(Comment::class)->delete();
             $r['activities'] = $where(Activity::class)->delete();
+            $where(ActivitySeries::class)->delete();
             $r['documents'] = $where(Document::class)->delete();
             $r['consultations'] = $where(Consultation::class)->delete();
             $where(Publication::class)->delete();

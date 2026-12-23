@@ -8,6 +8,7 @@ use App\Core\Services\AuditService;
 use App\Core\Services\SessionService;
 use App\Models\Activity;
 use App\Models\ActivityParticipant;
+use App\Models\ActivitySeries;
 use App\Models\Alert;
 use App\Models\Consultation;
 use App\Models\Document;
@@ -85,6 +86,7 @@ final class MemberRemoval
             $responsible(Honorary::class)->update(['responsibleId' => $successor->userId]);
             $responsible(Expense::class)->update(['responsibleId' => $successor->userId]);
             $responsible(Transfer::class)->update(['responsibleId' => $successor->userId]);
+            $responsible(ActivitySeries::class)->update(['responsibleId' => $successor->userId]);
             TaskList::admin()->where('tenantId', $tenantId)->where('ownerId', $member->userId)->update(['ownerId' => $successor->userId, 'isDefault' => false]);
             WorkflowStep::admin()->where('tenantId', $tenantId)->where('responsibleUserId', $member->userId)->update(['responsibleUserId' => $successor->userId]);
         }
