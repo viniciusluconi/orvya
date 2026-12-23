@@ -791,4 +791,26 @@ describe('textos do resultado', () => {
     expect(await line('Carência')).toBe('Não cumprido. Carência: 150');
     expect(await line('Idade')).toBe('Cumprido. Idade: 65');
   });
+
+  it('fator previdenciário sem coeficiente não começa com separador', async () => {
+    const fatorPrevidenciario = { valor: 0.8123 };
+    server.rows.c1 = computed({
+      result: {
+        tempo: {
+          beneficios: {
+            cumpridos: [
+              benefit({ fatorPrevidenciario }),
+              benefit({ fatorPrevidenciario, coeficiente: { valor: 0.7 } }),
+            ],
+          },
+        },
+      },
+    });
+    show(`${BENEFITS}/c1`);
+    const lines = await screen.findAllByText(/Fator previdenciário:/);
+    expect(lines.map((line) => line.textContent)).toEqual([
+      'Fator previdenciário: 0,8123 (não aplicado)',
+      'Coeficiente: 70,00% · Fator previdenciário: 0,8123 (não aplicado)',
+    ]);
+  });
 });

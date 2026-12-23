@@ -1303,10 +1303,14 @@ function BenefitList({
             )}
             {(ap?.coeficiente?.valor != null || ap?.fatorPrevidenciario?.valor != null) && (
               <p className="m-0 mt-2 text-xs text-muted-foreground">
-                {ap?.coeficiente?.valor != null &&
-                  `Coeficiente: ${num(ap.coeficiente.valor * (ap.coeficiente.valor <= 1 ? 100 : 1), 2)}%`}
-                {ap?.fatorPrevidenciario?.valor != null &&
-                  ` · Fator previdenciário: ${num(ap.fatorPrevidenciario.valor, 4)}${ap.fatorPrevidenciario.aplicar ? '' : ' (não aplicado)'}`}
+                {[
+                  ap?.coeficiente?.valor != null &&
+                    `Coeficiente: ${num(ap.coeficiente.valor * (ap.coeficiente.valor <= 1 ? 100 : 1), 2)}%`,
+                  ap?.fatorPrevidenciario?.valor != null &&
+                    `Fator previdenciário: ${num(ap.fatorPrevidenciario.valor, 4)}${ap.fatorPrevidenciario.aplicar ? '' : ' (não aplicado)'}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
             )}
             {b.alerta && <p className="m-0 mt-2 text-xs text-warning-soft-foreground">{b.alerta}</p>}
