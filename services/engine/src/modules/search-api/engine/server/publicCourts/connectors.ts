@@ -9,6 +9,7 @@ import {
   classifyProjudiResult,
   eprocAdditionalClaim,
   eprocAdditionalInfoRequest,
+  eprocSaysNotFound,
   keyEsajMovements,
   parseEprocDetail,
   parseEprocForm,
@@ -249,7 +250,10 @@ export async function eprocAccountDetailPage(
   const link = [...result.text.matchAll(/href\s*=\s*["']([^"']*acao=processo_selecionar[^"']*)["']/gi)]
     .map((match) => decodeEntities(match[1]))
     .find((href) => href.includes(digits));
-  if (!link) throw new PublicCourtError('NOT_FOUND');
+  if (!link)
+    throw eprocSaysNotFound(result.text)
+      ? new PublicCourtError('NOT_FOUND')
+      : new PublicCourtError('INVALID_RESPONSE', 'O eproc devolveu uma página não reconhecida na busca pelo número.');
   const detail = signedIn(await session.get(new URL(link, result.url), { Referer: result.url }));
   if (!isDetail(detail)) throw new PublicCourtError('INVALID_RESPONSE');
   return detail;
@@ -428,12 +432,7 @@ async function trf4Outcome(
       throw new PublicCourtError('INVALID_RESPONSE');
     return parseEprocDetail(detail.text, deps.court, digits);
   }
-  if (
-    /n[aã]o\s+(?:foi|foram)\s+encontrad|nenhum\s+(?:processo|registro)|processo\s+inexistente|n[aã]o\s+corresponde\s+a\s+(?:um\s+)?processo\s+cadastrado/i.test(
-      htmlText(page.text),
-    )
-  )
-    throw new PublicCourtError('NOT_FOUND');
+  if (eprocSaysNotFound(page.text)) throw new PublicCourtError('NOT_FOUND');
   throw new PublicCourtError('INVALID_RESPONSE', 'A consulta do TRF4 devolveu uma página não reconhecida.');
 }
 

@@ -321,6 +321,13 @@ export function classifyEprocResult(html: string, digits: string): EprocResult {
   return { kind: 'LIST', links };
 }
 
+/** "Não encontrado" escrito na página (consulta do TRF4 e pesquisa da conta), fora do `txaInfraValidacao`. */
+export function eprocSaysNotFound(html: string): boolean {
+  return /n[aã]o\s+(?:foi\s+|foram\s+)?(?:encontrad|localizad)|nenhum\s+(?:processo|registro)|processo\s+inexistente|n[aã]o\s+corresponde\s+a\s+(?:um\s+)?processo\s+cadastrado/i.test(
+    htmlText(html),
+  );
+}
+
 function eprocParties(html: string): PublicParty[] {
   const section = elementById(html, 'fldPartes');
   if (section === null) return [];
@@ -432,7 +439,8 @@ function eprocSubjects(html: string): PublicProcess['subjects'] {
 function eprocMovements(html: string, court: PublicCourt): PublicMovement[] {
   const tables = html.match(/<table\b[\s\S]*?<\/table>/gi) ?? [];
   const table = tables.find((item) => /<th[^>]*>\s*Evento\s*<\/th>/i.test(item));
-  if (!table) return [];
+  // Todo processo tem ao menos a distribuição: capa sem a tabela é outro formato, não histórico vazio.
+  if (!table) throw new PublicCourtError('INVALID_RESPONSE', 'O eproc não mostrou a tabela de eventos do processo.');
   const movements: PublicMovement[] = [];
   const seen = new Set<string>();
   for (const row of tableRows(table)) {
@@ -459,9 +467,9 @@ function eprocMovements(html: string, court: PublicCourt): PublicMovement[] {
       detail: lines.join('\n').slice(0, 8_000) || null,
     });
   }
-  // Linhas de evento (`trEvento…`) sem nenhum andamento lido: formato novo, não histórico vazio.
+  // Tabela sem nenhum andamento lido: formato novo ou página cortada, não histórico vazio.
   // Antes, a coleta voltava vazia e completa, e o processo ficava sem andamentos.
-  if (!movements.length && /<tr\b[^>]*\bid=["']?trEvento/i.test(table))
+  if (!movements.length)
     throw new PublicCourtError('INVALID_RESPONSE', 'O eproc mudou o formato da tabela de eventos.');
   return movements.sort((a, b) => (b.sequence ?? 0) - (a.sequence ?? 0));
 }
