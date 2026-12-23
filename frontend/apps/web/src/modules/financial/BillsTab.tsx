@@ -123,7 +123,8 @@ export default function BillsTab() {
           switcher={switcher}
           openId={billId}
           onOpen={(id) => set({ bill: id })}
-          onCloseDetail={() => set({ bill: null })}
+          // O link do aviso abre a fatura sem dizer a lista: ao fechar, fica em Faturas emitidas.
+          onCloseDetail={() => set({ view: 'issued', bill: null })}
         />
       )}
     </div>

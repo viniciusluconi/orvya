@@ -342,3 +342,11 @@ it('busca procura em todos os meses, com contagem e vazio da própria busca', as
   expect(screen.queryByText('Nenhuma fatura emitida neste mês')).toBeNull();
   expect(screen.queryByText(/faturas? ·/)).toBeNull();
 });
+
+it('fechar a fatura aberta pelo aviso volta para Faturas emitidas', async () => {
+  answer({ '/financial/bills/b1': bill(), '/financial/bills': listOf(bill()) });
+  mount('/app/financial/bills?bill=b1');
+  await screen.findByText('Fatura nº 5');
+  fireEvent.click(screen.getAllByRole('button', { name: /Fechar/ })[0]);
+  await waitFor(() => expect(url).toBe('/app/financial/bills?view=issued'));
+});
