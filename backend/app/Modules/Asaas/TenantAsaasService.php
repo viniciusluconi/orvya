@@ -223,13 +223,15 @@ class TenantAsaasService
         $gw = $simulated ? $this->asaas->simulatedForAccount($a->id) : $gw0;
         if ($simulated) {
             $walletId = $gw->test()['walletId'] ?? null;
+        } else {
+            $this->requireUnusedCredential($a, $input, $walletId);
         }
         $token = $this->asaas->newWebhookToken();
         $webhookId = null;
         $status = 'ACTIVE';
         try {
             $webhookId = $gw->saveWebhook([
-                'name' => 'Orvya',
+                'name' => $this->webhookName($gw, $tenantId),
                 'url' => $this->asaas->webhookUrlForTenant($tenantId),
                 'email' => null,
                 'enabled' => true,
@@ -271,6 +273,47 @@ class TenantAsaasService
         $view = $this->view($a->id);
 
         return array_merge($view, ['webhook' => ['status' => $status] + ($status === 'WEBHOOK_PENDING' ? ['manualSetup' => ['url' => $view['webhookUrl'], 'token' => $token]] : [])]);
+    }
+
+    /**
+     * O webhook é um só por conta do Asaas e leva o token da conta financeira: credenciar a mesma conta em outra tiraria os
+     * avisos (e as baixas) da primeira, sem nenhum sinal na tela.
+     */
+    private function requireUnusedCredential(FinancialAccount $a, array $input, ?string $walletId): void
+    {
+        $others = FinancialAccount::query()->where('id', '!=', $a->id)->where('chargeEnabled', true)->where('chargeEnvironment', $input['environment'])
+            ->where(static fn ($q) => $q->where('chargeProvider', 'ASAAS')->orWhereNull('chargeProvider'))->get();
+        foreach ($others as $other) {
+            $same = Js::truthy($walletId) && $other->chargeWalletId === $walletId;
+            if (! $same && Js::truthy($other->chargeCredentialsEnc)) {
+                try {
+                    $same = hash_equals($this->asaas->decryptAccountKey($other->id, $other->tenantId, $other->chargeCredentialsEnc), $input['apiKey']);
+                } catch (Throwable) {
+                    $same = false;
+                }
+            }
+            if ($same) {
+                throw Errors::conflict('CHARGE_CREDENTIAL_IN_USE', "Esta conta do Asaas já está credenciada em {$other->name}. Remova o credenciamento de lá antes de usá-la aqui ou informe a chave de outra conta.");
+            }
+        }
+    }
+
+    /**
+     * Nome do webhook deste escritório: o do já cadastrado para o endereço dele ou "Orvya". Se "Orvya" for de outro
+     * escritório com a mesma conta do Asaas, leva um sufixo, porque gravar com o mesmo nome trocaria o endereço do outro.
+     */
+    private function webhookName(object $gw, string $tenantId): string
+    {
+        $taken = false;
+        foreach ($gw->listWebhooks() as $h) {
+            $url = rtrim((string) ($h['url'] ?? ''), '/');
+            if (Js::truthy($h['name'] ?? null) && str_ends_with($url, "/webhooks/asaas/tenant/$tenantId")) {
+                return $h['name'];
+            }
+            $taken = $taken || (($h['name'] ?? null) === 'Orvya' && str_contains($url, '/webhooks/asaas/tenant/'));
+        }
+
+        return $taken ? 'Orvya '.substr($tenantId, -6) : 'Orvya';
     }
 
     /**
@@ -427,17 +470,30 @@ class TenantAsaasService
         if (! Js::truthy($gw->capabilities['webhookAutoSetup'] ?? null)) {
             return ['status' => $a->chargeStatus ?? 'ACTIVE', 'notApplicable' => true];
         }
+        ['status' => $status, 'id' => $webhookId] = $this->webhookSituation($a, $gw);
+        FinancialAccount::query()->where('id', $id)->update(['chargeStatus' => $status, 'chargeWebhookId' => $webhookId ?? $a->chargeWebhookId, 'chargeLastCheckAt' => Carbon::now()]);
+
+        return ['status' => $status];
+    }
+
+    /**
+     * Situação do webhook no provedor. Vale o endereço, e não o nome: um webhook "Orvya" apontado para outro lugar, ou
+     * desligado, não traz nenhuma baixa. O token não dá para conferir (o provedor não o devolve).
+     *
+     * @return array{status: string, id: ?string}
+     */
+    private function webhookSituation(FinancialAccount $a, object $gw): array
+    {
+        $url = $this->asaas->webhookUrlForTenant($a->tenantId);
         $found = null;
         foreach ($gw->listWebhooks() as $h) {
-            if (($h['url'] ?? null) === $this->asaas->webhookUrlForTenant($a->tenantId) || ($h['name'] ?? null) === 'Orvya') {
+            if (rtrim((string) ($h['url'] ?? ''), '/') === $url && ($h['enabled'] ?? true) !== false) {
                 $found = $h;
                 break;
             }
         }
-        $status = $found ? (Js::truthy($found['interrupted'] ?? null) ? 'ERROR' : 'ACTIVE') : 'WEBHOOK_PENDING';
-        FinancialAccount::query()->where('id', $id)->update(['chargeStatus' => $status, 'chargeWebhookId' => $found['id'] ?? $a->chargeWebhookId, 'chargeLastCheckAt' => Carbon::now()]);
 
-        return ['status' => $status];
+        return ['status' => $found ? (Js::truthy($found['interrupted'] ?? null) ? 'ERROR' : 'ACTIVE') : 'WEBHOOK_PENDING', 'id' => $found['id'] ?? null];
     }
 
     public function disconnect(string $id): void
@@ -469,15 +525,21 @@ class TenantAsaasService
     public function keepalive(): array
     {
         $accounts = FinancialAccount::admin()->where('chargeEnabled', true)->whereNotNull('chargeCredentialsEnc')
-            ->where(static fn ($q) => $q->where('chargeProvider', 'ASAAS')->orWhereNull('chargeProvider'))->get();
+            ->where(static fn ($q) => $q->where('chargeProvider', 'ASAAS')->orWhereNull('chargeProvider'))
+            ->whereIn('tenantId', static fn ($live) => $live->select('id')->from('Tenant')->whereNull('deletedAt')->whereNull('purgedAt'))->get();
         $ok = 0;
         foreach ($accounts as $a) {
             try {
-                $this->asaas->forAccount($a)->test();
-                FinancialAccount::admin()->where('id', $a->id)->update(['chargeLastCheckAt' => Carbon::now()]);
+                $gw = $this->asaas->forAccount($a);
+                $gw->test();
+                // A chave voltou a responder: o erro anterior sai, se o webhook também estiver em ordem.
+                $back = $a->chargeStatus === 'ERROR' ? ['chargeStatus' => $this->webhookSituation($a, $gw)['status']] : [];
+                FinancialAccount::admin()->where('id', $a->id)->update($back + ['chargeLastCheckAt' => Carbon::now()]);
                 $ok++;
             } catch (Throwable $e) {
-                FinancialAccount::admin()->where('id', $a->id)->update(['chargeStatus' => 'ERROR', 'chargeLastCheckAt' => Carbon::now()]);
+                // Provedor fora do ar ou no limite de requisições não é erro da credencial.
+                $passing = $e instanceof AppError && ($e->status >= 500 || $e->status === 429);
+                FinancialAccount::admin()->where('id', $a->id)->update(($passing ? [] : ['chargeStatus' => 'ERROR']) + ['chargeLastCheckAt' => Carbon::now()]);
                 Log::warning("[TenantAsaas] keepalive falhou para a conta {$a->id}: {$e->getMessage()}");
             }
         }
