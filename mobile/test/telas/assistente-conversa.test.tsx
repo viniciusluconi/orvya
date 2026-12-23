@@ -193,7 +193,7 @@ describe('conversa guardada', () => {
 
 describe('quando não dá para usar', () => {
   test('desligado no escritório: explica e não oferece nada', async () => {
-    await openAssistant('/assistente', { 'GET /captain/status': { available: false } });
+    await openAssistant('/assistente/nova', { 'GET /captain/status': { available: false } });
     expect(await screen.findByText('O Assistente não está ativo neste escritório')).toBeTruthy();
     expect(screen.queryByLabelText('Mensagem para o Assistente')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
@@ -201,7 +201,7 @@ describe('quando não dá para usar', () => {
 
   test('sem saber a situação, oferece tentar de novo em vez de dizer que está desligado', async () => {
     let fails = true;
-    await openAssistant('/assistente', {
+    await openAssistant('/assistente/nova', {
       'GET /captain/status': () => (fails ? new Refusal(500, 'INTERNAL', 'Tente mais tarde.') : status()),
     });
     await screen.findByText('Tentar novamente');
@@ -212,7 +212,7 @@ describe('quando não dá para usar', () => {
   });
 
   test('créditos no fim: avisa uma vez por sessão', async () => {
-    await openAssistant('/assistente', {
+    await openAssistant('/assistente/nova', {
       'GET /captain/status': status({
         credits: { total: 500, used: 440, left: 60, low: true, blocked: false },
       }),

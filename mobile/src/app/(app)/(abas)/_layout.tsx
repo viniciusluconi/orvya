@@ -1,31 +1,26 @@
 import { Tabs, usePathname } from 'expo-router';
 import { useEffect } from 'react';
 import { SideDrawer, useSideDrawer } from '@/components/SideDrawer';
-import { TabBar, TabBarSpace, type TabBarItem } from '@/components/TabBar';
+import { TabBar, TabBarSpace } from '@/components/TabBar';
 import { SideMenu } from '@/features/menu/SideMenu';
-import { useReceivedBadge } from '@/features/publicacoes/queries';
-import { usePerms } from '@/lib/auth';
+import { useTabs } from '@/features/menu/useTabs';
 import { haptics } from '@/lib/haptics';
 import { colors } from '@/theme';
 
 /** O app abre no Início; sem isto, o roteador escolheria a primeira aba pela própria ordem. */
 export const unstable_settings = { anchor: 'inicio' };
 
-/**
- * Abas numa barra de vidro, com os ícones do menu do web, e o menu lateral, com as outras áreas. Publicações depende do plano
- * e do perfil da pessoa.
- */
+const SCREENS = {
+  inicio: 'Início',
+  agenda: 'Agenda',
+  processos: 'Processos',
+  publicacoes: 'Publicações',
+  assistente: 'Assistente',
+};
+
+/** Abas numa barra de vidro, com os ícones do web, e o menu lateral, com elas e as outras áreas. */
 export default function TabsLayout() {
-  const perms = usePerms();
-  const publications = perms.feature('publications') && perms.can('publications.access');
-  const received = useReceivedBadge(publications);
-  const tabs: Omit<TabBarItem, 'spoken'>[] = [
-    { name: 'inicio', label: 'Início', icon: 'home' },
-    { name: 'agenda', label: 'Agenda', icon: 'calendar-alt' },
-    { name: 'processos', label: 'Processos', icon: 'folder' },
-  ];
-  if (publications)
-    tabs.push({ name: 'publicacoes', label: 'Publicações', icon: 'bullhorn', badge: received });
+  const tabs = useTabs();
   const items = tabs.map((tab, index) => ({
     ...tab,
     // Sem isto, o VoiceOver leria a posição da aba em inglês.
@@ -43,13 +38,13 @@ export default function TabsLayout() {
           screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}
           tabBar={(props) => <TabBar {...props} items={items} />}
         >
-          <Tabs.Screen name="inicio" options={{ title: 'Início' }} />
-          <Tabs.Screen name="agenda" options={{ title: 'Agenda' }} />
-          <Tabs.Screen name="processos" options={{ title: 'Processos' }} />
-          <Tabs.Screen
-            name="publicacoes"
-            options={{ title: 'Publicações', href: publications ? undefined : null }}
-          />
+          {Object.entries(SCREENS).map(([name, title]) => (
+            <Tabs.Screen
+              key={name}
+              name={name}
+              options={{ title, href: tabs.some((tab) => tab.name === name) ? undefined : null }}
+            />
+          ))}
         </Tabs>
       </TabBarSpace>
     </SideDrawer>

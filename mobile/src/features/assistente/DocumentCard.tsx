@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
     padding: space.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.sheet,
+    borderRadius: radius.card,
     borderCurve: 'continuous',
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.md },

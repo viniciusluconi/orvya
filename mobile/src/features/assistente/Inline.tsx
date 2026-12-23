@@ -48,12 +48,10 @@ function runsOf(nodes: Inline[], base: Omit<Run, 'text'>): Run[] {
 }
 
 function styleOf(run: Run): TextStyle {
-  // Não há arquivo de negrito em itálico: nos dois juntos, o negrito diz mais.
-  const italic = run.italic && !run.bold;
   const lines = [run.href && 'underline', run.strike && 'line-through'].filter(Boolean).join(' ');
   return {
-    fontFamily: run.bold ? fonts.semibold : italic ? fonts.italic : run.href ? fonts.medium : fonts.regular,
-    fontStyle: italic ? 'italic' : 'normal',
+    ...(run.bold ? fonts.semibold : run.href ? fonts.medium : fonts.regular),
+    fontStyle: run.italic ? 'italic' : 'normal',
     fontSize: run.fontSize,
     lineHeight: run.lineHeight,
     color: run.href ? colors.primary : (run.color ?? colors.text),

@@ -21,6 +21,7 @@ name: Nova tarefa
 - tapOn: 'Amanhã'
 - scrollUntilVisible:
     element: Observações
+    centerElement: true
 - tapOn: 'Observações'
 - inputText: Levar duas vias assinadas.
 - waitForAnimationToEnd

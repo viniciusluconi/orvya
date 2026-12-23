@@ -4,9 +4,9 @@ import { Text } from '@/components/Text';
 import { space } from '@/theme';
 
 /** Largura média de uma letra do rótulo, para a coluna acompanhar o maior deles, como no web. */
-const LETTER = 6.6;
+const LETTER = 7.3;
 /** Daqui em diante o rótulo quebra em duas linhas, e o valor não fica espremido. */
-const LABEL_MAX = 112;
+const LABEL_MAX = 120;
 
 /** Coluna dos rótulos de um cartão: a mesma em todas as linhas dele. */
 export const labelWidth = (labels: (string | null)[]) =>

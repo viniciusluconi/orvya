@@ -9,13 +9,16 @@ export interface Subject extends RecordRef {
   type: Mention['type'] | 'consultation';
 }
 
+/** Conversa nova por cima da tela atual, sem mexer na que está na aba do Assistente. */
+const NEW = '/assistente/nova';
+
 /** Abre uma conversa nova; com um registro, ela já começa com ele citado e com as perguntas prontas dele. */
 export function openAssistant(subject?: Subject) {
-  if (!subject) return openForm('/assistente');
+  if (!subject) return openForm(NEW);
   const { type, id, label } = subject;
-  if (type === 'activity') return openForm('/assistente', {}, { atividade: id, atividadeNome: label });
-  if (type === 'document') return openForm('/assistente', {}, { documento: id, documentoNome: label });
-  openForm('/assistente', { [type]: { id, label } });
+  if (type === 'activity') return openForm(NEW, {}, { atividade: id, atividadeNome: label });
+  if (type === 'document') return openForm(NEW, {}, { documento: id, documentoNome: label });
+  openForm(NEW, { [type]: { id, label } });
 }
 
 /** "Perguntar ao Assistente", para o menu "…" de um registro. Some quando o escritório não tem o Assistente. */

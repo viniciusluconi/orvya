@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
     marginBottom: space.sm,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.sheet,
+    borderRadius: radius.card,
     borderCurve: 'continuous',
     backgroundColor: colors.background,
     overflow: 'hidden',

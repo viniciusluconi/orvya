@@ -63,8 +63,8 @@ ou link de compra) e as páginas de integração.
 | Base | Expo SDK 58, React Native 0.88, React 19.3, TypeScript 6. Versões conferidas pelo `expo-doctor` |
 | Pastas | `mobile/src` comum às plataformas; `mobile/ios` com o projeto nativo; `mobile/android` só com o LEIA-ME |
 | Reaproveitamento | `packages/shared` (tipos, validações, permissões, datas), `packages/tokens` (cores e medidas) e os desenhos dos ícones de `packages/ui`, direto da fonte. As funções de data e formatação do web foram para `packages/shared` |
-| Navegação | Cinco abas (Início, Agenda, Processos, Publicações e Mais); detalhes em pilha, com gesto de voltar; formulários e filtros em folhas |
-| Visual | Fonte Inter do próprio web, ícones Lucide do catálogo do web, azul de `packages/tokens`, só tema claro, como o web |
+| Navegação | Barra de abas de vidro (Início, Agenda, Processos, Publicações e Assistente); menu lateral, que abre da esquerda pelo botão ou puxando da borda, com as abas e as outras áreas; detalhes em pilha, com gesto de voltar; formulários e filtros em folhas |
+| Visual | Cores de `packages/tokens` e ícones Lucide do catálogo do web, só tema claro, como o web; fonte SF Pro, vidro, cantos e molas do iOS. O vidro de verdade aparece do iOS 26 em diante; antes dele, um desfoque faz o papel |
 | Sessão | O identificador da sessão fica no Keychain, só neste aparelho; Face ID opcional para abrir o app |
 | Dados | Cada tela tem carregamento, vazio, erro e sem conexão. Nada do escritório é gravado no aparelho além do cache temporário de arquivos abertos |
 | Permissões | As mesmas regras do web, de `packages/shared`, mais o que a API devolve em cada registro |
@@ -76,8 +76,8 @@ ou link de compra) e as páginas de integração.
 - O app é conferido contra o servidor real em ambiente local, com a base de demonstração, e no simulador do iPhone, com
   roteiros que percorrem as telas principais.
 - O workflow `App móvel` roda tipos, lint, testes e simulador só quando `mobile/` ou os pacotes compartilhados mudam.
-- O envio ao TestFlight sai pelo Codemagic, consulta a última versão e o último build e usa números maiores. Vai só para
-  teste interno: nada segue para revisão nem para a App Store.
+- O envio ao TestFlight sai pelo GitHub Actions ou pelo Codemagic, consulta a última versão e o último build e usa
+  números maiores. Vai só para teste interno: nada segue para revisão nem para a App Store.
 
 ## Mudanças no servidor
 

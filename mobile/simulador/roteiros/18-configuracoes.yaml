@@ -11,6 +11,7 @@ name: Configurações
     timeout: 30000
 - scrollUntilVisible:
     element: Configurações
+    centerElement: true
 - tapOn: 'Configurações'
 - extendedWaitUntil:
     visible: 'Usuários e acessos'

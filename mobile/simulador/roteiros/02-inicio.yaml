@@ -23,6 +23,7 @@ name: Início
     timeout: 30000
 - scrollUntilVisible:
     element: Mostrar valores em reais
+    centerElement: true
 - tapOn: 'Mostrar valores em reais'
 - scroll
 - waitForAnimationToEnd

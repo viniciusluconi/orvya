@@ -190,7 +190,7 @@ export function hrefFor(link: string | null | undefined): Href | null {
   }
 }
 
-const TABS = new Set(['/inicio', '/agenda', '/processos', '/publicacoes']);
+const TABS = new Set(['/inicio', '/agenda', '/processos', '/publicacoes', '/assistente']);
 
 /**
  * Abre uma tela do app. As das abas já estão embaixo da pilha, que fecha até elas: `push` poria outra barra de abas por

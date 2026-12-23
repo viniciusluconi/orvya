@@ -45,7 +45,7 @@ describe('conversa nova', () => {
   test('envia a pergunta e mostra a resposta chegando, até a gravada', async () => {
     const live = new LiveAnswer();
     const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
-    await openAssistant('/assistente', { [SEND]: () => live.stream });
+    await openAssistant('/assistente/nova', { [SEND]: () => live.stream });
     await screen.findByText('Minha semana');
     expect(screen.getByLabelText('Enviar')).toBeDisabled();
     await type('Quais prazos vencem?');
@@ -93,7 +93,7 @@ describe('conversa nova', () => {
   });
 
   test('a pergunta recusada volta para a caixa, com o motivo', async () => {
-    await openAssistant('/assistente', {
+    await openAssistant('/assistente/nova', {
       [SEND]: new Refusal(429, 'RATE_LIMITED', 'Muitas tentativas. Aguarde e tente novamente.'),
     });
     await screen.findByText('Minha semana');
@@ -105,7 +105,7 @@ describe('conversa nova', () => {
   });
 
   test('aberta de um processo, cita o registro, sugere perguntas sobre ele e diz de que tela veio', async () => {
-    await openAssistant('/assistente?processo=m1&processoNome=Marina%20x%20Horizonte', {
+    await openAssistant('/assistente/nova?processo=m1&processoNome=Marina%20x%20Horizonte', {
       [SEND]: () =>
         recorded(
           { type: 'start', chat: chat(), message: question('Resuma este processo.') },
@@ -127,7 +127,7 @@ describe('conversa nova', () => {
   });
 
   test('a habilidade que não precisa de mais nada é enviada no toque', async () => {
-    await openAssistant('/assistente', { [SEND]: () => new LiveAnswer().stream });
+    await openAssistant('/assistente/nova', { [SEND]: () => new LiveAnswer().stream });
     await fireEvent.press(await screen.findByText('Minha semana'));
     await waitFor(() => expect(server.sent(SEND)).toHaveLength(1));
     expect(lastBody()).toMatchObject({ content: '', skill: 'agenda' });
@@ -151,7 +151,7 @@ describe('resposta que segue no servidor', () => {
   async function askHalfway() {
     const live = new LiveAnswer();
     let stored = conversation([ASKED, answer('Encontrei 2', { status: 'STREAMING', live: true })]);
-    await openAssistant('/assistente', { [SEND]: () => live.stream, 'GET /captain/chats/c1': () => stored });
+    await openAssistant('/assistente/nova', { [SEND]: () => live.stream, 'GET /captain/chats/c1': () => stored });
     await screen.findByText('Minha semana');
     await type('Quais prazos vencem?');
     await press('Enviar');

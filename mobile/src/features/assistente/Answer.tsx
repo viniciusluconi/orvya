@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.sheet,
+    borderRadius: radius.card,
     borderCurve: 'continuous',
   },
   suggestionText: { flex: 1 },

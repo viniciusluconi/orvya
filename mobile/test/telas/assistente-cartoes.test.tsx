@@ -65,7 +65,7 @@ const open = (Screen: () => React.ReactNode, answers: Record<string, unknown> = 
     { _layout: Stack, ficha: Screen },
     { 'GET /captain/status': status(), ...answers },
     {
-      others: ['assistente/index', 'processos/[id]', 'atividades/[id]', 'financeiro/faturas/[id]', 'perfil'],
+      others: ['assistente/nova', 'processos/[id]', 'atividades/[id]', 'financeiro/faturas/[id]', 'perfil'],
       ...options,
     },
   );
@@ -95,7 +95,7 @@ describe('resumo do processo', () => {
     await waitFor(() => expect(server.sent('GET /captain/status')).toHaveLength(2));
 
     await fireEvent.press(screen.getByText('Conversar sobre este processo'));
-    expect(screen).toHavePathname('/assistente');
+    expect(screen).toHavePathname('/assistente/nova');
     expect(screen).toHaveSearchParams({ processo: 'm1', processoNome: 'Marina x Horizonte' });
     expect(server.missing).toEqual([]);
   });
@@ -237,7 +237,7 @@ describe('"Perguntar ao Assistente" no menu dos registros', () => {
   ])('%s: a conversa abre com o registro', async (type, params) => {
     await open(Menu);
     await fireEvent.press(await screen.findByText(`Perguntar ao Assistente: ${type}`));
-    expect(screen).toHavePathname('/assistente');
+    expect(screen).toHavePathname('/assistente/nova');
     expect(screen).toHaveSearchParams(params);
   });
 

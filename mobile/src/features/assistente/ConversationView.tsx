@@ -32,7 +32,7 @@ import { useTaskResult } from './tasks';
 import { Thread } from './Thread';
 import type { Chat, DraftProposal, Mention, MentionType, Skill } from './types';
 import { useConversation } from './useConversation';
-import { useKeyboardGap } from './useKeyboardGap';
+import { useDockSpace, useKeyboardGap } from './useKeyboardGap';
 
 /** Os avisos já deixam livre uma barra comum no fim da tela, menor que a caixa de mensagem. */
 const TOAST_GAP = 56;
@@ -55,15 +55,19 @@ const mentionOf = (subject: Subject | null): Mention | null =>
 export function ConversationView({
   id,
   subject,
+  tab,
   onNew,
 }: {
   id: string | null;
   /** Registro de que a pessoa partiu: já vai citado. */
   subject: Subject | null;
+  /** Na aba do Assistente, com a barra de abas embaixo. */
+  tab?: boolean;
   /** Começa outra conversa nesta mesma tela. */
   onNew: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const dockSpace = useDockSpace();
   const keyboardGap = useKeyboardGap();
   const navigation = useNavigation();
   const client = useQueryClient();
@@ -203,6 +207,7 @@ export function ConversationView({
         title={isNew ? 'Assistente' : (current?.title ?? 'Assistente')}
         isNew={isNew}
         readOnly={perms.readOnly}
+        tab={tab}
         onList={openListNow}
         onNew={onNew}
         onMore={moreNow}
@@ -263,7 +268,7 @@ export function ConversationView({
         <KeyboardStickyView offset={{ closed: 0, opened: keyboardGap }}>
           <View
             onLayout={({ nativeEvent }) => setDock(nativeEvent.layout.height)}
-            style={[styles.dock, { paddingBottom: Math.max(insets.bottom, space.sm) }]}
+            style={[styles.dock, { paddingBottom: dockSpace }]}
           >
             <Composer
               draft={draft}

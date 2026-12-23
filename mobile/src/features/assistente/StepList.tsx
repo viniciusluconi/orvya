@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Chevron } from '@/components/Chevron';
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { alpha, colors, space } from '@/theme';
@@ -107,7 +108,7 @@ export function Steps({ steps, skill, live }: { steps: Step[]; skill?: string | 
       >
         <Icon name="check-circle" size={16} color={colors.icon} />
         <Text style={styles.text}>{`Etapas da resposta (${count})`}</Text>
-        <Icon name={open ? 'angle-up' : 'angle-down'} size={16} color={colors.muted} />
+        <Chevron open={open} />
       </Pressable>
       {open && lines}
     </View>

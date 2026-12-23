@@ -11,6 +11,7 @@ name: Financeiro
     timeout: 30000
 - scrollUntilVisible:
     element: Financeiro
+    centerElement: true
 - tapOn: 'Financeiro'
 - extendedWaitUntil:
     visible: 'Honorários advocatícios, Pedro.*'

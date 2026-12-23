@@ -83,7 +83,7 @@ describe('lista de conversas', () => {
     await openAssistant();
     await press('Conversas');
     await press('Nova conversa');
-    expect(screen).toHavePathname('/assistente');
+    expect(screen).toHavePathname('/assistente/nova');
     expect(await screen.findAllByLabelText('Mensagem para o Assistente')).toHaveLength(1);
   });
 

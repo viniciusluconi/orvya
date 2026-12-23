@@ -11,6 +11,7 @@ name: Painéis
     timeout: 30000
 - scrollUntilVisible:
     element: Painéis
+    centerElement: true
 - tapOn: 'Painéis'
 - extendedWaitUntil:
     visible: 'Ver dados: .*'

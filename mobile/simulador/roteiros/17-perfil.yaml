@@ -17,6 +17,7 @@ name: Perfil
 - takeScreenshot: 40-perfil
 - scrollUntilVisible:
     element: Acessos.*
+    centerElement: true
 - tapOn: 'Acessos.*'
 - waitForAnimationToEnd
 - takeScreenshot: 41-acessos

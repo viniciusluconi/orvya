@@ -2,14 +2,18 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Loading } from '@/components/Loading';
+import { TabHeader } from '@/components/Screen';
 import { EmptyState, ErrorState } from '@/components/States';
 import { colors } from '@/theme';
 import { ConversationView } from './ConversationView';
 import { useSubject } from './open';
 import { useAssistant } from './status';
 
+/** Aba do Assistente: a conversa continua ali enquanto a pessoa usa as outras. */
+export const AssistantTab = () => <Conversations id={null} tab />;
+
 /**
- * Assistente: uma conversa nova (`/assistente`, com o registro de origem quando há um) ou uma guardada
+ * Conversa por cima das outras telas: uma nova (`/assistente/nova`, com o registro de origem quando há um) ou uma guardada
  * (`/assistente/[id]`).
  */
 export function AssistantScreen() {
@@ -18,7 +22,7 @@ export function AssistantScreen() {
   return <Conversations key={id ?? 'nova'} id={id ?? null} />;
 }
 
-function Conversations({ id }: { id: string | null }) {
+function Conversations({ id, tab }: { id: string | null; tab?: boolean }) {
   const assistant = useAssistant();
   const subject = useSubject();
   const [session, setSession] = useState(0);
@@ -29,12 +33,13 @@ function Conversations({ id }: { id: string | null }) {
         key={session}
         id={session ? null : id}
         subject={session ? null : subject}
+        tab={tab}
         onNew={startOver}
       />
     );
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: 'Assistente' }} />
+      {tab ? <TabHeader title="Assistente" /> : <Stack.Screen options={{ title: 'Assistente' }} />}
       {assistant.loading ? (
         <Loading />
       ) : assistant.error ? (

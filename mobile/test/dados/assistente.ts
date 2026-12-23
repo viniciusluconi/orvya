@@ -252,7 +252,7 @@ export const SEND = 'POST /captain/chat/messages';
 
 /** Abre as telas do Assistente, com ele ligado e uma conversa na lista. */
 export const openAssistant = (
-  url = '/assistente',
+  url = '/assistente/nova',
   answers: Record<string, unknown> = {},
   options: Parameters<typeof openScreen>[3] = {},
 ) =>
@@ -260,7 +260,7 @@ export const openAssistant = (
     url,
     {
       _layout: Stack,
-      'assistente/index': AssistantScreen,
+      'assistente/nova': AssistantScreen,
       'assistente/[id]': AssistantScreen,
       'assistente/conversas': ConversationsScreen,
     },

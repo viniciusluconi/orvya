@@ -24,7 +24,7 @@ describe('caixa de mensagem', () => {
   ];
 
   test('"@" busca no escritório e cita o registro escolhido', async () => {
-    await openAssistant('/assistente', {
+    await openAssistant('/assistente/nova', {
       'GET /captain/chat/mentions': FOUND,
       [SEND]: () => new LiveAnswer().stream,
     });
@@ -39,7 +39,7 @@ describe('caixa de mensagem', () => {
   });
 
   test('"/" escolhe a habilidade e abre a escolha do registro que ela pede', async () => {
-    await openAssistant('/assistente', {
+    await openAssistant('/assistente/nova', {
       'GET /captain/chat/mentions': (request: { query: URLSearchParams }) =>
         FOUND.filter((item) => item.type === (request.query.get('type') ?? item.type)),
     });
@@ -57,7 +57,7 @@ describe('caixa de mensagem', () => {
   });
 
   test('busca sem resultado diz o que não achou, e a lista fecha pelo X', async () => {
-    await openAssistant('/assistente', { 'GET /captain/chat/mentions': [] });
+    await openAssistant('/assistente/nova', { 'GET /captain/chat/mentions': [] });
     await screen.findByText('Minha semana');
     await type('@xis');
     expect(await screen.findByText('Nada encontrado com “xis”.')).toBeTruthy();
@@ -83,7 +83,7 @@ describe('caixa de mensagem', () => {
 
   test('a análise profunda vale para a próxima pergunta e pode ser desligada', async () => {
     chooseFromMenus('Análise profunda', 'Desligar a análise profunda', 'Análise profunda');
-    await openAssistant('/assistente', { [SEND]: () => new LiveAnswer().stream });
+    await openAssistant('/assistente/nova', { [SEND]: () => new LiveAnswer().stream });
     await screen.findByText('Minha semana');
     await press('Mais opções');
     expect(await screen.findByLabelText('Desligar a análise profunda')).toBeTruthy();
@@ -105,7 +105,7 @@ describe('caixa de mensagem', () => {
       .mocked(pickDocuments)
       .mockResolvedValueOnce([{ ...pdf, name: 'planilha.xlsx', mime: 'application/vnd.ms-excel' }])
       .mockResolvedValueOnce([pdf]);
-    await openAssistant('/assistente', { [SEND]: () => new LiveAnswer().stream });
+    await openAssistant('/assistente/nova', { [SEND]: () => new LiveAnswer().stream });
     await screen.findByText('Minha semana');
     await press('Mais opções');
     expect(await screen.findByLabelText('Tirar foto.jpg')).toBeTruthy();
@@ -142,7 +142,7 @@ describe('caixa de mensagem', () => {
     await type('Rascunho da pergunta');
     await act(async () => router.replace('/perfil'));
     expect(screen.queryByLabelText('Mensagem para o Assistente')).toBeNull();
-    await act(async () => router.replace('/assistente' as Href));
+    await act(async () => router.replace('/assistente/nova' as Href));
     expect((await screen.findByLabelText('Mensagem para o Assistente')).props.value).toBe(
       'Rascunho da pergunta',
     );

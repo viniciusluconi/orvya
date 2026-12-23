@@ -5,7 +5,7 @@ test('mostra só as áreas liberadas para a pessoa', async () => {
   await openScreen(
     '/menu',
     { menu: SideMenu },
-    {},
+    { 'GET /publications/counts': { RECEIVED: 0 } },
     {
       me: person({
         membership: {

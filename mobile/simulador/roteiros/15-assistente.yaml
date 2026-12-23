@@ -5,11 +5,7 @@ name: Assistente
 - extendedWaitUntil:
     visible: 'Hoje: .*'
     timeout: 60000
-- tapOn: 'Abrir o menu'
-- extendedWaitUntil:
-    visible: 'Contatos'
-    timeout: 30000
-- tapOn: 'Assistente'
+- tapOn: 'Assistente, aba.*'
 - extendedWaitUntil:
     visible: 'Mensagem para o Assistente'
     timeout: 30000

@@ -39,7 +39,7 @@ export function ConversationsScreen() {
     else router.push(`/assistente/${chat.id}` as Href);
   };
   // Quem veio de uma conversa ainda em branco volta para ela, em vez de empilhar outra.
-  const startNew = () => (atual ? openAssistant() : router.dismissTo('/assistente' as Href));
+  const startNew = () => (atual ? openAssistant() : goBack());
   const menu = (chat: Chat) =>
     showMenu(
       [
