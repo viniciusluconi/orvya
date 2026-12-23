@@ -161,6 +161,16 @@ final class Schemas
         ]);
     }
 
+    /** Listas das abas: sem `limit`, a lista de antes; com ele, página. `kind` separa adiantamentos e despesas. */
+    public static function related(): Schema
+    {
+        return Z::object([
+            'limit' => Z::coerceNumber()->int()->min(1)->max(100)->optional(),
+            'cursor' => Z::string()->optional(),
+            'kind' => Z::enum(['ADVANCE', 'CLIENT_EXPENSE'])->optional(),
+        ]);
+    }
+
     public static function duplicates(): Schema
     {
         return Z::object([

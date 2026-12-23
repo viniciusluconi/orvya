@@ -131,7 +131,7 @@ class ContactsController extends Controller
     /** Listas das abas do detalhe: matters | consultations | documents | expenses | honoraries. */
     public function related(string $id, string $kind)
     {
-        return $this->svc->related($id, $kind);
+        return $this->svc->related($id, $kind, $this->query(Schemas::related()));
     }
 
     public function notifications(string $id)

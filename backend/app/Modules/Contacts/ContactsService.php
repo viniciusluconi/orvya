@@ -43,6 +43,7 @@ use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Tags\Schemas as TagSchemas;
 use App\Modules\Tags\TagsService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use stdClass;
@@ -585,8 +586,14 @@ class ContactsService
         return User::admin()->whereIn('id', $unique)->pluck('name', 'id')->all();
     }
 
-    /** Listas das abas do detalhe. */
-    public function related(string $id, string $kind): array
+    /**
+     * Listas das abas do detalhe. Sem `limit`, as mais recentes em lista (clientes antigos); com ele, página
+     * `{ items, nextCursor, total }`.
+     *
+     * @param  array{limit?: int, cursor?: string, kind?: string}  $q
+     * @return array<mixed>
+     */
+    public function related(string $id, string $kind, array $q = []): array
     {
         $this->findOr404($id);
         $m = Ctx::member();
@@ -598,57 +605,76 @@ class ContactsService
         }
         $billing = ActivityUtils::visibleBillingWhere($m);
         $matterLabel = 'matter:id,title,visibility,createdById,responsibleId,responsibleTeamId,teamId';
+        $page = static function (Builder $query, int $most, callable $present) use ($q): array {
+            $limit = $q['limit'] ?? null;
+            if (! $limit) {
+                return $present($query->limit($most)->get());
+            }
+            $offset = Pagination::decodeCursor($q['cursor'] ?? null);
+            $total = (clone $query)->toBase()->getCountForPagination();
+
+            return Pagination::toPage($present($query->offset($offset)->limit($limit + 1)->get()), $offset, $limit, $total);
+        };
 
         switch ($kind) {
             case 'matters':
-                $rows = Matter::query()->whereNull('deletedAt')->whereHas('parties', static fn ($q) => $q->where('contactId', $id))
-                    ->select(['id', 'title', 'type', 'status', 'cnjNumber', 'visibility', 'createdById', 'responsibleId', 'responsibleTeamId', 'teamId', 'lastMovementAt', 'actionType', 'courtForum'])
-                    ->with(['parties' => static fn ($q) => $q->where('contactId', $id)->select(['matterId', 'isClient', 'roleId']), 'responsibleTeam:id,name'])
-                    ->orderByDesc('updatedAt')->limit(200)->get();
-                $visible = $rows->filter(static fn ($x) => Permissions::canViewMatter($m, $x))->values();
-                $names = $this->userNames($visible->pluck('responsibleId'));
+                $query = Matter::query()->where(ActivityUtils::visibleMatterWhere($m))->whereHas('parties', static fn ($w) => $w->where('contactId', $id))
+                    ->select(['id', 'title', 'type', 'status', 'cnjNumber', 'responsibleId', 'responsibleTeamId', 'lastMovementAt', 'actionType', 'courtForum'])
+                    ->with(['parties' => static fn ($w) => $w->where('contactId', $id)->select(['matterId', 'isClient', 'roleId']), 'responsibleTeam:id,name'])
+                    ->orderByDesc('updatedAt')->orderBy('id');
 
-                return $visible->map(static function (Matter $matter) use ($names) {
-                    $row = $matter->toArray();
-                    $isClient = $matter->parties->contains('isClient', true);
-                    unset($row['parties'], $row['visibility'], $row['createdById'], $row['teamId'], $row['responsibleTeam']);
-                    $responsible = $matter->responsibleTeam ? "Equipe {$matter->responsibleTeam->name}" : ($names[$matter->responsibleId] ?? null);
+                return $page($query, 200, function ($rows) {
+                    $names = $this->userNames($rows->pluck('responsibleId'));
 
-                    return $row + ['isClient' => $isClient, 'responsibleName' => $responsible];
-                })->all();
+                    return $rows->map(static function (Matter $matter) use ($names) {
+                        $row = $matter->toArray();
+                        $isClient = $matter->parties->contains('isClient', true);
+                        unset($row['parties'], $row['responsibleTeam']);
+                        $responsible = $matter->responsibleTeam ? "Equipe {$matter->responsibleTeam->name}" : ($names[$matter->responsibleId] ?? null);
+
+                        return $row + ['isClient' => $isClient, 'responsibleName' => $responsible];
+                    })->all();
+                });
 
             case 'consultations':
-                $rows = Consultation::query()->whereRaw('? = ANY("clientIds")', [$id])->whereNull('deletedAt')->where(ActivityUtils::visibleConsultationWhere($m))
-                    ->orderByDesc('updatedAt')->limit(200)->get(['id', 'subject', 'status', 'responsibleId', 'lastNoteAt', 'createdAt', 'matterId']);
-                $names = $this->userNames($rows->pluck('responsibleId'));
+                $query = Consultation::query()->whereRaw('? = ANY("clientIds")', [$id])->whereNull('deletedAt')->where(ActivityUtils::visibleConsultationWhere($m))
+                    ->select(['id', 'subject', 'status', 'responsibleId', 'lastNoteAt', 'createdAt', 'matterId'])->orderByDesc('updatedAt')->orderBy('id');
 
-                return $rows->map(static fn ($r) => $r->toArray() + ['responsibleName' => $names[$r->responsibleId] ?? null])->all();
+                return $page($query, 200, function ($rows) {
+                    $names = $this->userNames($rows->pluck('responsibleId'));
+
+                    return $rows->map(static fn ($r) => $r->toArray() + ['responsibleName' => $names[$r->responsibleId] ?? null])->all();
+                });
 
             case 'documents':
-                $rows = Document::query()->where('contactId', $id)->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere($m))
-                    ->orderByDesc('createdAt')->limit(200)->get(['id', 'kind', 'description', 'fileName', 'url', 'mimeType', 'sizeBytes', 'createdAt', 'responsibleId']);
-                $names = $this->userNames($rows->pluck('responsibleId'));
+                $query = Document::query()->where('contactId', $id)->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere($m))
+                    ->select(['id', 'kind', 'description', 'fileName', 'url', 'mimeType', 'sizeBytes', 'createdAt', 'responsibleId'])->orderByDesc('createdAt')->orderBy('id');
 
-                return $rows->map(static fn ($r) => array_merge($r->toArray(), ['sizeBytes' => $r->sizeBytes === null ? null : (int) $r->sizeBytes, 'responsibleName' => $names[$r->responsibleId] ?? null]))->all();
+                return $page($query, 200, function ($rows) {
+                    $names = $this->userNames($rows->pluck('responsibleId'));
+
+                    return $rows->map(static fn ($r) => array_merge($r->toArray(), ['sizeBytes' => $r->sizeBytes === null ? null : (int) $r->sizeBytes, 'responsibleName' => $names[$r->responsibleId] ?? null]))->all();
+                });
 
             case 'expenses':
-                $rows = Expense::query()->where('clientId', $id)->whereNull('deletedAt')->where($billing)
-                    ->orderByDesc('date')->limit(300)->with(['bill:id,number', $matterLabel])->get();
-                $balance = 0.0;
-                $out = [];
-                foreach ($rows->reverse() as $r) {
-                    $balance += ($r->kind === 'ADVANCE' ? 1 : -1) * (float) $r->value;
-                    $out[] = ['id' => $r->id, 'kind' => $r->kind, 'date' => $r->date, 'description' => $r->description, 'status' => $r->status, 'value' => $r->value, 'billNumber' => $r->bill?->number, 'matterTitle' => MatterAccess::visibleMatterLabel($r->matter)['title'] ?? null, 'clientBalance' => self::money($balance)];
-                }
+                // O saldo corre por todos os lançamentos do cliente, do mais antigo ao mais novo; a página e o tipo só recortam.
+                $all = Expense::query()->where('clientId', $id)->whereNull('deletedAt')->where($billing)
+                    ->selectRaw('"Expense".*, sum(CASE WHEN kind = \'ADVANCE\' THEN value ELSE -value END) OVER (ORDER BY date, id) AS "clientBalance"');
+                $query = Expense::query()->fromSub($all, 'Expense')
+                    ->when($q['kind'] ?? null, static fn ($w, $k) => $k === 'ADVANCE' ? $w->where('kind', 'ADVANCE') : $w->where('kind', '<>', 'ADVANCE'))
+                    ->orderByDesc('date')->orderByDesc('id')->with(['bill:id,number', $matterLabel]);
 
-                return array_reverse($out);
+                return $page($query, 300, static fn ($rows) => $rows->map(static fn (Expense $r) => ['id' => $r->id, 'kind' => $r->kind, 'date' => $r->date, 'description' => $r->description, 'status' => $r->status, 'value' => $r->value, 'billNumber' => $r->bill?->number, 'matterTitle' => MatterAccess::visibleMatterLabel($r->matter)['title'] ?? null, 'clientBalance' => (string) $r->getAttribute('clientBalance')])->all());
 
             case 'honoraries':
-                $rows = Honorary::query()->where('clientId', $id)->whereNull('deletedAt')->where($billing)
-                    ->orderByDesc('dueDate')->orderByDesc('createdAt')->limit(300)->with([$matterLabel])->get();
-                $names = $this->userNames($rows->pluck('responsibleId'));
+                $query = Honorary::query()->where('clientId', $id)->whereNull('deletedAt')->where($billing)
+                    ->orderByDesc('dueDate')->orderByDesc('createdAt')->orderBy('id')->with([$matterLabel]);
 
-                return $rows->map(static fn ($r) => ['id' => $r->id, 'kind' => $r->kind, 'status' => $r->status, 'dueDate' => $r->dueDate, 'description' => $r->description, 'value' => $r->value, 'receivedValue' => $r->receivedValue, 'matterTitle' => MatterAccess::visibleMatterLabel($r->matter)['title'] ?? null, 'responsibleName' => $names[$r->responsibleId] ?? null])->all();
+                return $page($query, 300, function ($rows) {
+                    $names = $this->userNames($rows->pluck('responsibleId'));
+
+                    return $rows->map(static fn ($r) => ['id' => $r->id, 'kind' => $r->kind, 'status' => $r->status, 'dueDate' => $r->dueDate, 'description' => $r->description, 'value' => $r->value, 'receivedValue' => $r->receivedValue, 'matterTitle' => MatterAccess::visibleMatterLabel($r->matter)['title'] ?? null, 'responsibleName' => $names[$r->responsibleId] ?? null])->all();
+                });
 
             default:
                 throw Errors::notFound();
