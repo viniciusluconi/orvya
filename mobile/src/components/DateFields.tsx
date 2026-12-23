@@ -347,14 +347,15 @@ export function DateRangeField({
       extra={
         (from || to) &&
         !disabled && (
-          <Pressable
-            accessibilityRole="button"
+          <Button
+            title="Limpar"
             accessibilityLabel={`Limpar ${label}`}
-            hitSlop={space.md}
+            variant="link"
+            size="sm"
+            // Mais alto que o rótulo, o botão entra no respiro da linha, que não muda de altura.
+            style={styles.clear}
             onPress={() => onChange({ from: null, to: null })}
-          >
-            <Text tone="primary">Limpar</Text>
-          </Pressable>
+          />
         )
       }
     >
@@ -458,4 +459,5 @@ const styles = StyleSheet.create({
   apply: { flex: 1 },
   range: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   rangeCell: { flex: 1 },
+  clear: { marginVertical: -space.sm },
 });

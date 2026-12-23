@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import ReanimatedSwipeable, {
   SwipeDirection,
   type SwipeableMethods,
@@ -7,13 +7,14 @@ import ReanimatedSwipeable, {
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { haptics } from '@/lib/haptics';
 import { colors, space } from '@/theme';
+import { gloss } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
 export interface SwipeAction {
   label: string;
   icon: IconName;
-  /** Cor do botão; o ícone e o nome ficam em branco. */
+  /** Cor da pílula; o ícone fica em branco, e o nome, embaixo. */
   color: string;
   onPress: () => void;
 }
@@ -85,7 +86,7 @@ function Panel({
   progress: SharedValue<number>;
   close: () => void;
 }) {
-  // Com a linha fechada, um fio da cor dos botões apareceria na divisória.
+  // Com a linha fechada, um fio da cor das pílulas apareceria na divisória.
   const visible = useAnimatedStyle(() => ({ opacity: progress.get() > 0 ? 1 : 0 }));
   return (
     <Animated.View
@@ -100,10 +101,12 @@ function Panel({
             close();
             onPress();
           }}
-          style={({ pressed }) => [styles.action, { backgroundColor: color }, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
         >
-          <Icon name={icon} size={20} color={colors.inverse} />
-          <Text variant="tiny" tone="inverse" align="center" numberOfLines={2} maxFontSizeMultiplier={1.1}>
+          <View style={[styles.pill, gloss(color)]}>
+            <Icon name={icon} size={18} color={colors.inverse} />
+          </View>
+          <Text variant="tiny" align="center" numberOfLines={2} maxFontSizeMultiplier={1.1}>
             {label}
           </Text>
         </Pressable>
@@ -113,13 +116,8 @@ function Panel({
 }
 
 const styles = StyleSheet.create({
-  panel: { flexDirection: 'row' },
-  action: {
-    width: 86,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs,
-    paddingHorizontal: space.xs,
-  },
-  pressed: { opacity: 0.8 },
+  panel: { flexDirection: 'row', paddingHorizontal: space.xs },
+  action: { width: 76, alignItems: 'center', justifyContent: 'center', gap: space.xs },
+  pill: { alignItems: 'center', justifyContent: 'center', width: 60, height: 36, borderRadius: 18 },
+  pressed: { opacity: 0.6 },
 });

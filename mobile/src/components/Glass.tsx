@@ -149,8 +149,8 @@ export function GlassPressable({
   );
 }
 
-/** Brilho na borda de cima e uma sombra na cor do vidro. */
-const gloss = (color: string) => ({
+/** Vidro colorido desenhado: brilho na borda de cima e uma sombra na mesma cor. */
+export const gloss = (color: string) => ({
   borderWidth: hairline,
   borderColor: alpha(color, 0.5),
   backgroundColor: color,

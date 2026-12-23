@@ -8,13 +8,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated, {
-  FadeInDown,
-  FadeOutDown,
   LinearTransition,
   ReduceMotion,
+  SlideInDown,
+  SlideOutDown,
   useAnimatedStyle,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,7 +22,9 @@ import { FullWindowOverlay } from 'react-native-screens';
 import { useAuth } from '@/lib/auth';
 import { errorMessage, isStale } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
-import { colors, glassShadow, hairline, radius, space, typography } from '@/theme';
+import { colors, radius, space, typography } from '@/theme';
+import { Button, IconButton } from './Button';
+import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
@@ -180,61 +182,62 @@ function ToastList({
         // Um texto longo fica com a largura toda e o botão vai para baixo: ao lado, ele o espremeria numa coluna estreita.
         const long = !!item.description || item.title.length > 40;
         const action = item.action && (
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={10}
-            style={long && styles.below}
+          <Button
+            title={item.action.label}
+            variant="link"
+            size="sm"
+            style={[styles.action, long ? styles.below : styles.beside]}
             onPress={() => {
               item.action?.onPress();
               onDismiss(item.id);
             }}
-          >
-            <Text variant="strong" tone="primary">
-              {item.action.label}
-            </Text>
-          </Pressable>
+          />
         );
         return (
           <Animated.View
             key={item.id}
-            entering={FadeInDown.springify()
-              .dampingRatio(0.8)
-              .duration(380)
+            // Sobe e desce sem esmaecer: o vidro do iOS não se desenha numa camada transparente.
+            entering={SlideInDown.springify()
+              .dampingRatio(0.86)
+              .duration(420)
               .reduceMotion(ReduceMotion.System)}
-            exiting={FadeOutDown.duration(180).reduceMotion(ReduceMotion.System)}
+            exiting={SlideOutDown.duration(260).reduceMotion(ReduceMotion.System)}
             layout={LinearTransition.springify()
               .dampingRatio(0.9)
               .duration(320)
               .reduceMotion(ReduceMotion.System)}
-            style={styles.toast}
+            style={styles.slot}
           >
-            {look ? (
-              <Icon name={look.icon} size={16} color={look.color} style={styles.icon} />
-            ) : (
-              <ActivityIndicator size="small" color={colors.muted} />
-            )}
-            <View style={styles.text}>
-              <Text variant="medium" style={styles.title}>
-                {item.title}
-              </Text>
-              {!!item.description && (
-                <Text tone="muted" style={styles.description}>
-                  {item.description}
-                </Text>
+            <Glass style={styles.toast}>
+              {look ? (
+                <Icon name={look.icon} size={16} color={look.color} style={styles.icon} />
+              ) : (
+                <ActivityIndicator size="small" color={colors.muted} />
               )}
-              {long && action}
-            </View>
-            {!long && action}
-            {item.tone !== 'loading' && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Fechar aviso"
-                hitSlop={12}
-                onPress={() => onDismiss(item.id)}
-              >
-                <Icon name="times" size={14} color={colors.muted} style={styles.icon} />
-              </Pressable>
-            )}
+              <View style={styles.text}>
+                <Text variant="medium" style={styles.title}>
+                  {item.title}
+                </Text>
+                {!!item.description && (
+                  <Text tone="muted" style={styles.description}>
+                    {item.description}
+                  </Text>
+                )}
+                {long && action}
+              </View>
+              {!long && action}
+              {item.tone !== 'loading' && (
+                <IconButton
+                  icon="times"
+                  label="Fechar aviso"
+                  size={28}
+                  iconSize={14}
+                  color={colors.muted}
+                  style={styles.close}
+                  onPress={() => onDismiss(item.id)}
+                />
+              )}
+            </Glass>
           </Animated.View>
         );
       })}
@@ -257,23 +260,22 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingHorizontal: space.lg,
   },
+  slot: { width: '100%', maxWidth: 440 },
   toast: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: space.sm + 2,
-    width: '100%',
-    maxWidth: 440,
     padding: 14,
-    borderWidth: hairline,
-    borderColor: colors.glassEdge,
     borderRadius: radius.panel,
     borderCurve: 'continuous',
-    backgroundColor: colors.background,
-    ...glassShadow,
   },
   icon: { marginTop: 2 },
   text: { flex: 1, gap: 2 },
   title: { fontSize: 13, lineHeight: 20 },
   description: { fontSize: 13, lineHeight: typography.body.lineHeight - 1 },
-  below: { alignSelf: 'flex-start', paddingTop: space.xs },
+  action: { backgroundColor: colors.primarySoft },
+  // Mais altos que a linha do texto, os botões entram no respiro do aviso, que continua com a mesma altura.
+  beside: { marginVertical: -6 },
+  below: { alignSelf: 'flex-start', marginTop: space.sm },
+  close: { marginVertical: -4, marginRight: -4, backgroundColor: colors.neutral },
 });
