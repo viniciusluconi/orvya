@@ -83,14 +83,16 @@ type Get = (path: string, query: Record<string, unknown>) => unknown;
 
 /** API da conta: o provedor, a lista e, em `other`, as demais consultas. */
 export function mockCharges(provider: 'EFI' | 'ASAAS', list: Get, other: Get = () => ({})) {
-  return vi.spyOn(api, 'get').mockImplementation((async (path: string, query: Record<string, unknown> = {}) =>
-    path.endsWith('/charge-provider')
-      ? provider === 'EFI'
-        ? EFI
-        : ASAAS
-      : path === '/financial/charges'
-        ? list(path, query)
-        : other(path, query)) as typeof api.get);
+  return vi
+    .spyOn(api, 'get')
+    .mockImplementation((async (path: string, query: Record<string, unknown> = {}) =>
+      path.endsWith('/charge-provider')
+        ? provider === 'EFI'
+          ? EFI
+          : ASAAS
+        : path === '/financial/charges'
+          ? list(path, query)
+          : other(path, query)) as typeof api.get);
 }
 
 export function openWithProviders(ui: ReactElement, url = '/') {

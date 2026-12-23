@@ -73,7 +73,7 @@ import { SavedViewTabs } from '@/modules/views/SavedViewTabs';
 import { hideColumns } from '@/modules/views/ColumnsMenu';
 import { useHiddenColumns } from '@/modules/views/useListViews';
 import { useUrlFilters } from '@/modules/views/useUrlFilters';
-import { viewApiFile } from '@/components/document-viewer';
+import { openDocumentViewer } from '@/components/document-viewer';
 import { LinkContactModal } from './LinkContactModal';
 import { LinkEntryModal } from './LinkEntryModal';
 
@@ -105,6 +105,9 @@ const ASAAS_VIEW_COLUMNS = [
   { key: 'dueDate', label: 'Vencimento' },
   { key: 'created', label: 'Emissão' },
 ];
+/** Cobranças que o arquivo de boletos não traz: o provedor não entregou o PDF. */
+const unavailableOf = (headers: Headers) =>
+  (headers.get('X-Boletos-Indisponiveis') ?? '').split(',').filter(Boolean);
 type Sort = { key: SortKey; dir: 'asc' | 'desc' };
 
 const STATUS_ICON: Record<ChargeGroup, 'check-circle' | 'clock' | 'exclamation-circle'> = {
@@ -351,6 +354,16 @@ export function ChargesList({
       );
   };
 
+  /** Boletos que o provedor não entregou (o arquivo sai com os demais): quantos são e de quem. */
+  const missingBoletos = (ids: string[]) => {
+    const names = [...new Set(ids.map((id) => byId.get(id)?.customerName).filter(Boolean))];
+    const more = names.length > 3 ? ` e mais ${names.length - 3}` : '';
+    return {
+      message: plural(ids.length, 'boleto ficou fora do arquivo', 'boletos ficaram fora do arquivo') + '.',
+      description: `${names.length ? `${names.slice(0, 3).join(', ')}${more}. ` : ''}O provedor não entregou o PDF. Tente de novo em alguns minutos.`,
+    };
+  };
+
   /** Mais de 50 boletos: lotes sequenciais com um único aviso agregado e andamento real. */
   const boletoBatches = async (eligible: ChargeRow[], mode: 'print' | 'download', retry: () => void) => {
     const total = eligible.length;
@@ -358,6 +371,7 @@ export function ChargesList({
     const toastId = toast.loading(`${running}…`);
     let batchNumber = 0;
     let firstError: unknown;
+    const missingIds: string[] = [];
     const result = await runIdBatches(
       eligible.map((r) => r.id),
       50,
@@ -365,8 +379,9 @@ export function ChargesList({
         const params = { accountId, ids: batch.join(',') };
         batchNumber++;
         try {
-          if (mode === 'print') await api.openPdf('/financial/charges/boletos', params);
-          else await api.download('/financial/charges/boletos', params, `boletos-${batchNumber}.pdf`);
+          const read = (headers: Headers) => missingIds.push(...unavailableOf(headers));
+          if (mode === 'print') await api.openPdf('/financial/charges/boletos', params, read);
+          else await api.download('/financial/charges/boletos', params, `boletos-${batchNumber}.pdf`, read);
         } catch (error) {
           firstError ??= error;
           throw error;
@@ -377,12 +392,19 @@ export function ChargesList({
       },
     );
     const failed = result.failed.length;
+    const missing = missingIds.length ? missingBoletos(missingIds) : null;
     const doneLabel = mode === 'print' ? 'gerados' : 'baixados';
-    if (!failed) toast.success(`Boletos de ${total} cobranças ${doneLabel}.`, { id: toastId });
+    if (!failed && missing) toast.warning(missing.message, { id: toastId, description: missing.description });
+    else if (!failed) toast.success(`Boletos de ${total} cobranças ${doneLabel}.`, { id: toastId });
     else if (failed < total)
       toast.warning(
         `Boletos de ${total - failed} de ${total} cobranças ${doneLabel}; ${plural(failed, 'cobrança ficou', 'cobranças ficaram')} sem boleto.`,
-        { id: toastId, description: errorMessage(firstError) },
+        {
+          id: toastId,
+          description: [errorMessage(firstError), missing && `Além disso, ${missing.message}`]
+            .filter(Boolean)
+            .join(' '),
+        },
       );
     else
       toast.error(`Não foi possível ${mode === 'print' ? 'gerar' : 'baixar'} os boletos.`, {
@@ -404,16 +426,27 @@ export function ChargesList({
     // Os boletos abrem no visualizador em tela cheia, sem sair da tela, com Imprimir, Baixar e "Abrir em nova aba" (o PDF
     // `inline` da própria API, que o leitor do navegador mostra) no cabeçalho (17/12/2026; antes, direto numa nova aba).
     if (mode === 'print')
-      return viewApiFile('/financial/charges/boletos', {
-        name: printable.length === 1 ? 'boleto.pdf' : 'boletos.pdf',
-        query: params,
-        tab: true,
+      return openDocumentViewer({
+        name: printable.length === 1 && printable[0].kind !== 'CARNET' ? 'boleto.pdf' : 'boletos.pdf',
+        load: (signal) =>
+          api.file('/financial/charges/boletos', params, 'boletos.pdf', signal, (headers) => {
+            const ids = unavailableOf(headers);
+            if (!ids.length) return;
+            const { message, description } = missingBoletos(ids);
+            toast.warning(message, { description });
+          }),
+        tabUrl: `/api/v1/financial/charges/boletos?${new URLSearchParams(params)}`,
       });
     const loading = printable.length === 1 ? 'Gerando o boleto…' : 'Gerando os boletos…';
+    let missing: string[] = [];
+    const download = api.download('/financial/charges/boletos', params, 'boletos.pdf', (headers) => {
+      missing = unavailableOf(headers);
+    });
     toast
-      .promise(api.download('/financial/charges/boletos', params, 'boletos.pdf'), {
+      .promise(download, {
         loading,
-        success: 'Boletos baixados.',
+        success: () =>
+          missing.length ? { tone: 'warning', ...missingBoletos(missing) } : 'Boletos baixados.',
       })
       .catch(() => undefined);
   };
@@ -1015,7 +1048,11 @@ export function ChargesList({
           accountId={accountId}
           template={template}
           onClose={() => (setCreating(false), setTemplate(null))}
-          onSaved={(c, print) => print && boletos([c], 'print')}
+          // Carnê e parcelamento devolvem a 1ª parcela: `carnet:<id>` abre todas.
+          onSaved={(c, print) =>
+            print &&
+            boletos([c.installment ? { ...c, id: `carnet:${c.installment}`, kind: 'CARNET' } : c], 'print')
+          }
         />
       )}
       {editing && <ChargeFormModal accountId={accountId} charge={editing} onClose={() => setEditing(null)} />}
