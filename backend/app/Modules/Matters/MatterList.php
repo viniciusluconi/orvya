@@ -44,7 +44,7 @@ class MatterList
                 $q->whereNull('responsibleId');
             }
             if ($f['clientIds'] !== []) {
-                $q->whereHas('parties', static fn ($p) => $p->where('isClient', true)->whereIn('contactId', $f['clientIds']));
+                $q->where(self::ofClients($f['clientIds']));
             }
             if (Js::truthy($f['teamId'] ?? null)) {
                 $q->where('teamId', $f['teamId']);
@@ -75,6 +75,19 @@ class MatterList
                 self::applyTerm($q, $term);
             }
         };
+    }
+
+    /**
+     * Processos dos clientes: o contato é parte marcada como cliente ou, sem nenhuma parte marcada (processo importado
+     * ou vindo da busca pela OAB), é parte nele. Com outro cliente marcado, não entra.
+     *
+     * @param  list<string>  $contactIds
+     */
+    public static function ofClients(array $contactIds): Closure
+    {
+        return static fn ($q) => $q->whereHas('parties', static fn ($p) => $p->where('isClient', true)->whereIn('contactId', $contactIds))
+            ->orWhere(static fn ($o) => $o->whereHas('parties', static fn ($p) => $p->whereIn('contactId', $contactIds))
+                ->whereDoesntHave('parties', static fn ($p) => $p->where('isClient', true)));
     }
 
     private static function applyLastMovement($q, array $lm): void
