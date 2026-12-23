@@ -115,7 +115,7 @@ class EfiAccountService
         foreach ($accounts as $a) {
             $admins = Membership::admin()->where('tenantId', $a->tenantId)->where('status', 'ACTIVE')->where('isAdmin', true)->where('isCustomerPortal', false)->pluck('userId')->all();
             $expired = (int) $a->chargeCertificateExpiresAt->valueOf() < Js::now();
-            $date = implode('/', array_reverse(explode('-', self::daySP($a->chargeCertificateExpiresAt))));
+            $date = self::brDate(self::daySP($a->chargeCertificateExpiresAt));
             try {
                 $notified += $this->alerts->notify($admins, [
                     'tenantId' => $a->tenantId,
@@ -218,7 +218,7 @@ class EfiAccountService
             'expired' => $expiresAt !== null && (int) $expiresAt->valueOf() < Js::now(),
             'available' => $this->available($a),
             'statementSyncedAt' => self::iso($a->statementSyncedAt),
-            'statementWarnings' => $this->hasStatement($a) ? $this->statementWarnings($a, self::todaySP()) : [],
+            'statementWarnings' => $this->hasStatement($a) ? $this->statementWarnings($a, null, self::todaySP()) : [],
         ];
     }
 
@@ -389,37 +389,54 @@ class EfiAccountService
     }
 
     /**
-     * Releitura do histórico, feita do dia mais novo para o mais antigo: dia em que começou, até onde já chegou e onde
-     * termina.
+     * Releitura do histórico, feita do dia mais novo para o mais antigo: dia em que começou, até onde já chegou, onde
+     * termina e desde quando os Pix da conta já foram trazidos.
      *
-     * @return array{day: string, reached: string, target: string}|null
+     * @return array{day: string, reached: string, target: string, since: string}|null
      */
     private function historyMark(string $accountId): ?array
     {
         $raw = Redis::connection()->get($this->historyKey($accountId));
         $mark = is_string($raw) ? json_decode($raw, true) : null;
 
-        return is_array($mark) && isset($mark['day'], $mark['reached'], $mark['target']) ? $mark : null;
+        return is_array($mark) && isset($mark['day'], $mark['reached'], $mark['target'], $mark['since']) ? $mark : null;
     }
 
-    /** @param array{day: string, reached: string, target: string} $mark */
+    /** @param array{day: string, reached: string, target: string, since: string} $mark */
     private function saveHistoryMark(string $accountId, array $mark): void
     {
         Redis::connection()->set($this->historyKey($accountId), json_encode($mark), 'EX', 400 * 86400);
     }
 
-    /** @param array{day: string, reached: string, target: string}|null $mark */
+    /** @param array{day: string, reached: string, target: string, since: string}|null $mark */
     private static function historyPending(?array $mark): bool
     {
         return $mark !== null && strcmp($mark['reached'], $mark['target']) > 0;
     }
 
     /**
-     * O que pode faltar no extrato que termina em `$to`, em frases prontas para a tela e a planilha.
+     * Início do histórico de uma conta sincronizada antes de existir a marca: a primeira sincronização trazia 90 dias, e
+     * o Pix mais antigo gravado mostra se ela foi antes disso.
+     */
+    private function oldestKnown(FinancialAccount $a, Carbon $synced): string
+    {
+        $first = self::addDays(self::daySP($synced), -90);
+        $line = ProviderStatementLine::admin()->where('tenantId', $a->tenantId)->where('accountId', $a->id)->orderBy('occurredAt')->first(['occurredAt']);
+
+        return $line === null ? $first : min($first, self::daySP($line->occurredAt));
+    }
+
+    private static function brDate(string $iso): string
+    {
+        return implode('/', array_reverse(explode('-', $iso)));
+    }
+
+    /**
+     * O que pode faltar no extrato de `$from` (null = sem período escolhido) a `$to`, em frases prontas para a tela e a planilha.
      *
      * @return list<string>
      */
-    private function statementWarnings(FinancialAccount $a, string $to): array
+    private function statementWarnings(FinancialAccount $a, ?string $from, string $to): array
     {
         if ($a->chargeEnvironment === 'SIMULATED') {
             return [];
@@ -435,8 +452,9 @@ class EfiAccountService
         }
         $mark = $synced !== null ? $this->historyMark($a->id) : null;
         if (self::historyPending($mark)) {
-            $day = implode('/', array_reverse(explode('-', $mark['reached'])));
-            $out[] = "Os Pix anteriores a $day, e as devoluções deles, ainda não foram conferidos por completo na Efí e podem faltar aqui.".($this->available($a) ? ' O Orvya tenta de novo a cada 30 minutos.' : '');
+            $out[] = 'Os Pix anteriores a '.self::brDate($mark['reached']).', e as devoluções deles, ainda não foram conferidos por completo na Efí e podem faltar aqui.'.($this->available($a) ? ' O Orvya tenta de novo a cada 30 minutos.' : '');
+        } elseif ($synced !== null && $from !== null && strcmp($from, $since = $mark['since'] ?? $this->oldestKnown($a, $synced)) < 0) {
+            $out[] = 'Os Pix anteriores a '.self::brDate($since).' não foram todos trazidos da Efí e podem faltar aqui.';
         }
         if ($refused !== []) {
             $names = implode(' e ', array_map(static fn (string $s) => self::STATEMENT_SCOPES[$s], $refused));
@@ -482,7 +500,7 @@ class EfiAccountService
      * Continua a releitura do histórico em janelas de 5 dias. O recente já está gravado: uma falha aqui não o derruba, e
      * a próxima sincronização segue de onde esta parou.
      *
-     * @param  array{day: string, reached: string, target: string}  $mark
+     * @param  array{day: string, reached: string, target: string, since: string}  $mark
      * @param  array<string, AppError>  $refused
      * @param  array{lines: int, written: int}  $count
      */
@@ -498,6 +516,9 @@ class EfiAccountService
                 return;
             }
             $mark['reached'] = $from;
+            if (! self::historyPending($mark)) {
+                $mark['since'] = min($mark['since'], $from);
+            }
             $this->saveHistoryMark($a->id, $mark);
         }
     }
@@ -537,7 +558,7 @@ class EfiAccountService
             }
             if ($history || $mark === null || $lastDay !== $today || $mark['day'] !== $today) {
                 $target = min(self::addDays($today, -self::HISTORY_DAYS), self::addDays($lastDay ?? $today, -1), self::historyPending($mark) ? $mark['target'] : $today);
-                $mark = ['day' => $today, 'reached' => $recent, 'target' => $target];
+                $mark = ['day' => $today, 'reached' => $recent, 'target' => $target, 'since' => $mark['since'] ?? ($a->statementSyncedAt !== null ? $this->oldestKnown($a, $a->statementSyncedAt) : $recent)];
             }
             // O recente já vale: a marca do que falta vem antes, para uma interrupção não dar o extrato por completo.
             $this->saveHistoryMark($a->id, $mark);
@@ -740,7 +761,7 @@ class EfiAccountService
             'pageSize' => $pageSize,
             'totals' => ['in' => self::fixed2(self::cents($totalIn)), 'out' => self::fixed2(self::cents($totalOut)), 'net' => self::fixed2(self::cents($totalIn - $totalOut))],
             'syncedAt' => self::iso($a->statementSyncedAt),
-            'warnings' => $this->statementWarnings($a, $to),
+            'warnings' => $this->statementWarnings($a, $from, $to),
         ];
     }
 

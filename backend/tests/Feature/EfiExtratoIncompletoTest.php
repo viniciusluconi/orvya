@@ -3,8 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\FinancialAccount;
+use App\Models\ProviderStatementLine;
 use App\Modules\Efi\EfiAccountService;
+use App\Modules\Efi\EfiGateway;
+use App\Modules\Efi\EfiStatus;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Redis;
 use Tests\TestCase;
 
 /** O extrato diz o que ficou de fora: consulta recusada pela Efí, Pix nunca sincronizado ou parado. */
@@ -74,8 +78,43 @@ class EfiExtratoIncompletoTest extends TestCase
         self::assertStringContainsString('14/11/2026 às 12:30', $st[0]);
         self::assertStringContainsString('14/11/2026 às 12:30', $t['client']->get("{$t['base']}/statement/export")->getContent());
         self::assertStringContainsString('14/11/2026 às 12:30', implode(' ', $t['client']->get("{$t['base']}/certificate")->json('statementWarnings')));
-        // Período encerrado antes da última sincronização está completo.
+        // Período encerrado antes da última sincronização e dentro do histórico lido está completo.
         self::assertSame([], $t['client']->get("{$t['base']}/statement?from=2026-11-01&to=2026-11-13")->json('warnings'));
+    }
+
+    public function test_periodo_anterior_ao_historico_lido_avisa_na_tela_e_na_planilha(): void
+    {
+        $t = $this->officeWithCertificate();
+        $this->pix['recebidos'] = [self::received('V1', '500.00', 150 * 86400), self::received('N1', '10.00', 60)];
+        $t['client']->post("{$t['base']}/statement/sync")->assertStatus(200);
+        $day = static fn (int $ago) => EfiGateway::addDays(EfiStatus::todaySP(), -$ago);
+        $begin = implode('/', array_reverse(explode('-', $day(91))));
+        foreach (['from='.$day(200), 'from='.$day(200).'&to='.$day(120), 'from='.$day(92)] as $period) {
+            $warnings = $t['client']->get("{$t['base']}/statement?$period")->assertStatus(200)->json('warnings');
+            self::assertCount(1, $warnings, $period);
+            self::assertStringContainsString("anteriores a $begin", $warnings[0]);
+        }
+        self::assertStringContainsString("anteriores a $begin", $t['client']->get("{$t['base']}/statement/export?from=".$day(200))->getContent());
+        self::assertSame([], $t['client']->get("{$t['base']}/statement?from=".$day(91))->json('warnings'));
+
+        // Com o passar dos dias o começo não anda: o que já foi trazido continua valendo.
+        $key = "efi:statement:history:{$t['account']->id}";
+        Redis::connection()->set($key, json_encode(['since' => $day(110)] + json_decode((string) Redis::connection()->get($key), true)));
+        $t['client']->post("{$t['base']}/statement/sync")->assertStatus(200);
+        self::assertSame([], $t['client']->get("{$t['base']}/statement?from=".$day(110))->json('warnings'));
+        self::assertCount(1, $t['client']->get("{$t['base']}/statement?from=".$day(111))->json('warnings'));
+    }
+
+    public function test_conta_sincronizada_antes_da_marca_usa_o_pix_mais_antigo_gravado(): void
+    {
+        $t = $this->officeWithCertificate();
+        $this->pix['recebidos'] = [self::received('N1', '10.00', 80 * 86400)];
+        $t['client']->post("{$t['base']}/statement/sync")->assertStatus(200);
+        Redis::connection()->del("efi:statement:history:{$t['account']->id}");
+        ProviderStatementLine::admin()->where('accountId', $t['account']->id)->update(['occurredAt' => Carbon::now()->subDays(150)]);
+        $day = static fn (int $ago) => EfiGateway::addDays(EfiStatus::todaySP(), -$ago);
+        self::assertSame([], $t['client']->get("{$t['base']}/statement?from=".$day(148))->json('warnings'));
+        self::assertCount(1, $t['client']->get("{$t['base']}/statement?from=".$day(200))->json('warnings'));
     }
 
     public function test_extrato_em_dia_nao_avisa(): void
