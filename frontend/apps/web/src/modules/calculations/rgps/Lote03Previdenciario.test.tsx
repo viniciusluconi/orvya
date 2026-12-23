@@ -592,4 +592,19 @@ describe('atrasados: índices e critérios', () => {
     expect(keys('Limite em salários mínimos', '20,5').value).toBe('20,5');
     expect((await savedInput()).honorarios.limiteEmSalariosMinimos).toBe(20.5);
   });
+
+  it('com o principal sem juros, os acessórios podem ter critérios próprios', async () => {
+    show(ARREARS);
+    await button('Salvar rascunho');
+    type('Juros de mora', 'SEM_JUROS');
+    const box = () => screen.getByRole('checkbox', { name: /Acessórios com os mesmos critérios/ });
+    fireEvent.click(box());
+    expect(box().getAttribute('aria-checked')).toBe('false');
+    const interest = () => screen.getAllByLabelText('Juros de mora') as HTMLSelectElement[];
+    // Iguais por um instante, os acessórios não voltam a seguir o principal sozinhos.
+    fireEvent.change(interest()[0], { target: { value: 'FIXO_UM' } });
+    expect(interest().map((field) => field.value)).toEqual(['FIXO_UM', 'SEM_JUROS']);
+    fireEvent.click(box());
+    expect(interest()).toHaveLength(1);
+  });
 });

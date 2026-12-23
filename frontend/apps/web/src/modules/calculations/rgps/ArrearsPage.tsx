@@ -267,6 +267,8 @@ export default function ArrearsPage() {
   const [kind, setKind] = useState<'ATRASADOS' | 'VALOR_CAUSA'>(
     params.get('tipo') === 'valor-causa' ? 'VALOR_CAUSA' : 'ATRASADOS',
   );
+  // Critérios separados podem coincidir por um tempo; sem guardar a escolha, voltariam a seguir o principal.
+  const [separateAccessories, setSeparateAccessories] = useState(false);
   const editor = useRgpsEditor<ArrearsInput>(kind, defaults);
   const confirm = useConfirm();
   const { input, patch } = editor;
@@ -287,9 +289,11 @@ export default function ArrearsPage() {
   const setO = (value: Partial<ArrearsInput['opcoesCalculo']>) =>
     patch({ opcoesCalculo: { ...o, ...value } });
   const sameAccessories =
+    !separateAccessories &&
     JSON.stringify(o.consectariosPrincipal) === JSON.stringify(o.consectariosAcessorios);
   const setPrincipal = (value: Partial<Consectarios>) => {
     const principal = { ...o.consectariosPrincipal, ...value };
+    setSeparateAccessories(!sameAccessories);
     setO({
       consectariosPrincipal: principal,
       ...(sameAccessories ? { consectariosAcessorios: principal } : {}),
@@ -310,6 +314,7 @@ export default function ArrearsPage() {
       }))
     )
       return 'cancelled';
+    setSeparateAccessories(false);
     editor.setInput({ ...defaults(), ...(picked as Partial<ArrearsInput>) } as ArrearsInput);
     return 'imported';
   };
@@ -436,21 +441,25 @@ export default function ArrearsPage() {
               <Checkbox
                 label="Acessórios com os mesmos critérios do principal"
                 checked={sameAccessories}
-                onCheckedChange={(c) =>
+                onCheckedChange={(c) => {
+                  setSeparateAccessories(c !== true);
                   setO({
                     consectariosAcessorios:
                       c === true
                         ? o.consectariosPrincipal
                         : { ...o.consectariosAcessorios, encadeamentoJuros: 'SEM_JUROS' },
-                  })
-                }
+                  });
+                }}
               />
               {!sameAccessories && (
                 <ConsectariosFields
                   prefix="acessorios"
                   title="Acessórios (honorários, multa e outros débitos)"
                   value={o.consectariosAcessorios}
-                  onChange={(v) => setO({ consectariosAcessorios: { ...o.consectariosAcessorios, ...v } })}
+                  onChange={(v) => {
+                    setSeparateAccessories(true);
+                    setO({ consectariosAcessorios: { ...o.consectariosAcessorios, ...v } });
+                  }}
                 />
               )}
               <FormRow cols={3}>
