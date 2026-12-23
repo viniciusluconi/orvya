@@ -9,6 +9,8 @@ use App\Core\Http\Http;
 use App\Core\Services\FeatureAccess;
 use App\Core\Shared\Money;
 use App\Core\Support\Js;
+use App\Models\CaptainRun;
+use App\Models\CaptainToolCall;
 use App\Models\Contact;
 use App\Models\FinancialAccount;
 use App\Models\FinancialEntry;
@@ -23,6 +25,7 @@ use App\Modules\Asaas\TenantChargeWrites;
 use App\Modules\Charges\ChargeGatewayUtils;
 use App\Modules\Charges\ChargeProviderRegistry;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -533,6 +536,7 @@ final class OfficeCharges
         $description = TenantChargeWrites::description($account, $valid['description'] ?? null);
         $slip = in_array($valid['billingType'], ['BOLETO', 'CARNET'], true);
         $label = ChargeSchemas::CHARGE_BILLING_TYPE_LABEL[$valid['billingType']];
+        [$key, $retry] = $this->requestKey($valid);
         $total = Js::number($valid['value']);
         $cents = Money::toCents($total);
         $parcel = $count.'× de '.self::brl(intdiv($cents, $count) / 100).($cents % $count !== 0 ? ', com a diferença de centavos numa delas' : '');
@@ -544,6 +548,7 @@ final class OfficeCharges
             $note,
             ! Js::truthy($docs['cpf'] ?? null) && ! Js::truthy($docs['cnpj'] ?? null) ? 'O contato não tem CPF nem CNPJ: o provedor pode recusar a emissão.' : null,
             $account->chargeEnvironment === 'SANDBOX' || $account->chargeEnvironment === 'SIMULATED' ? 'A conta está em ambiente de teste: a cobrança não vale de verdade.' : null,
+            $retry ? 'Uma emissão com estes dados não foi confirmada pelo provedor nas últimas 24 horas e pode ter saído: confira em Cobranças antes de emitir de novo.' : null,
         ]);
 
         return [
@@ -564,14 +569,42 @@ final class OfficeCharges
                     ['Correios', null, $valid['postalService'] ? 'Sim' : null],
                 ]),
             ],
-            'input' => $valid,
+            'input' => $valid + ['chave' => $key],
         ];
+    }
+
+    /**
+     * A chave da emissão, gravada com o pedido. O mesmo pedido que falhou nas últimas 24 horas reaproveita a dele: o
+     * provedor pode ter aceitado e só a resposta se perdeu. Com outra descrição ou outros encargos, a chave é nova e o
+     * cartão avisa.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{0: string, 1: bool}
+     */
+    private function requestKey(array $payload): array
+    {
+        $earlier = CaptainToolCall::query()->where('name', 'criar_cobranca')->whereIn('status', ['FAILED', 'APPROVED'])->where('createdAt', '>=', Carbon::now()->subDay())
+            ->whereIn('runId', CaptainRun::query()->where('userId', Ctx::userId())->select('id'))->orderByDesc('createdAt')->limit(50)->get(['id', 'arguments']);
+        $core = array_flip(['accountId', 'contactId', 'billingType', 'value', 'dueDate', 'installmentCount']);
+        $similar = false;
+        foreach ($earlier as $call) {
+            $args = (array) $call->arguments;
+            $key = (string) ($args['chave'] ?? '');
+            unset($args['chave']);
+            if ($key !== '' && $args == $payload) {
+                return [$key, false];
+            }
+            $similar = $similar || array_intersect_key($args, $core) == array_intersect_key($payload, $core);
+        }
+
+        return [(string) Str::uuid(), $similar];
     }
 
     /** @return array<string, mixed> */
     private function applyCreate(array $input): array
     {
-        $view = $this->charges->create(Controller::validated(ChargeSchemas::tenantCharge(), $input));
+        $key = self::str($input, 'chave');
+        $view = $this->charges->create(Controller::validated(ChargeSchemas::tenantCharge(), array_diff_key($input, ['chave' => true])), $key !== '' ? $key : null);
         $group = $input['installmentCount'] > 1 && Js::truthy($view['installment'] ?? null) ? 'carnet:'.$view['installment'] : null;
         $slip = in_array($input['billingType'], ['BOLETO', 'CARNET'], true);
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CaptainToolCall;
 use App\Models\Contact;
 use App\Models\FinancialAccount;
 use Tests\TestCase;
@@ -94,6 +95,42 @@ class CaptainCobrancasTest extends TestCase
         $lines = self::lines($p['card']);
         $this->assertArrayNotHasKey('Multa', $lines);
         $this->assertArrayNotHasKey('Juros ao mês', $lines);
+    }
+
+    public function test_emissao_pelo_assistente_leva_chave_de_repeticao(): void
+    {
+        $t = $this->charging();
+        $p = $this->card($t['client'], 'criar_cobranca', ['contatoId' => $t['contact']->id, 'forma' => 'boleto', 'valor' => 300, 'vencimento' => $t['due']]);
+        $input = CaptainToolCall::admin()->where('tenantId', $t['tenant']->id)->sole()->arguments;
+        $this->assertMatchesRegularExpression('/^[0-9a-f-]{36}$/', (string) ($input['chave'] ?? ''));
+        $this->answer($t['client'], $p);
+
+        // A mesma solicitação pela tela, com a chave do cartão, devolve a cobrança já emitida.
+        $body = array_diff_key($input, ['chave' => 1]);
+        $again = $t['client']->post('/financial/charges', $body, ['Idempotency-Key' => $input['chave']])->assertStatus(201)->json('id');
+        $list = $t['client']->get('/financial/charges?accountId='.$t['account']->id)->json();
+        $this->assertSame([1, $again], [$list['total'], $list['items'][0]['id']]);
+    }
+
+    public function test_pedir_de_novo_a_emissao_que_falhou_reaproveita_a_chave(): void
+    {
+        $t = $this->charging();
+        $in = ['contatoId' => $t['contact']->id, 'forma' => 'boleto', 'valor' => 300, 'vencimento' => $t['due'], 'descricao' => 'Consulta'];
+        $key = static fn () => CaptainToolCall::admin()->where('tenantId', $t['tenant']->id)->orderByDesc('createdAt')->orderByDesc('id')->firstOrFail()->arguments['chave'];
+        $this->answer($t['client'], $this->card($t['client'], 'criar_cobranca', $in));
+        $first = $key();
+        // A cobrança saiu, mas a resposta do provedor se perdeu: para o Orvya, a emissão falhou.
+        CaptainToolCall::admin()->where('tenantId', $t['tenant']->id)->update(['status' => 'FAILED', 'createdAt' => now()->subMinutes(5)]);
+
+        $again = $this->card($t['client'], 'criar_cobranca', $in);
+        $this->assertSame($first, $key());
+        $this->assertSame('done', $this->answer($t['client'], $again)[0]['state']);
+        $this->assertSame(1, $t['client']->get('/financial/charges?accountId='.$t['account']->id)->json('total'));
+
+        CaptainToolCall::admin()->where('tenantId', $t['tenant']->id)->update(['status' => 'FAILED', 'createdAt' => now()->subMinutes(5)]);
+        $other = $this->card($t['client'], 'criar_cobranca', ['descricao' => 'Consulta de dezembro'] + $in);
+        $this->assertNotSame($first, $key());
+        $this->assertStringContainsString('confira em Cobranças antes de emitir de novo', (string) $other['card']['warning']);
     }
 
     public function test_cartoes_dizem_de_quem_e_a_cobranca(): void
