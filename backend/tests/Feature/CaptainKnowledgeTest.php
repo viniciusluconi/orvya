@@ -8,6 +8,7 @@ use App\Core\Services\SettingsService;
 use App\Models\CaptainAssistant;
 use App\Models\CaptainDocument;
 use App\Models\CaptainResponse;
+use App\Models\CaptainUsage;
 use App\Modules\Captain\CaptainSettings;
 use App\Modules\Captain\Knowledge\DocumentService;
 use App\Modules\Captain\Knowledge\DocumentSource;
@@ -291,12 +292,27 @@ class CaptainKnowledgeTest extends TestCase
         app(JobsService::class)->runNow(DocumentService::JOB, ['documentId' => $doc->json('id'), '__tenantId' => $t['tenant']->id]);
         $firstId = CaptainResponse::admin()->where('documentId', $doc->json('id'))->value('id');
 
-        // Sem `force` e com o mesmo texto, as FAQs de antes continuam valendo (nem o modelo é consultado de novo
-        // para gravar outras).
-        $this->scriptFaqs([['Quando há reunião presencial?', 'De terça a quinta.']]);
-        app(JobsService::class)->runNow(DocumentService::JOB, ['documentId' => $doc->json('id'), '__tenantId' => $t['tenant']->id]);
-        $this->assertSame($firstId, CaptainResponse::admin()->where('documentId', $doc->json('id'))->value('id'));
-        $this->assertSame(1, CaptainResponse::admin()->where('documentId', $doc->json('id'))->count());
+        // Sem `force` e com o mesmo texto, as FAQs de antes continuam valendo e o modelo nem é consultado: reler a
+        // página que não mudou não gasta crédito.
+        $lida = CaptainDocument::admin()->find($doc->json('id'))->lastSyncedAt;
+        Carbon::setTestNow(Carbon::now()->addDay());
+        try {
+            $result = app(JobsService::class)->runNow(DocumentService::JOB, ['documentId' => $doc->json('id'), '__tenantId' => $t['tenant']->id]);
+        } finally {
+            Carbon::setTestNow();
+        }
+        $this->assertCount(1, $this->llm->calls, 'o modelo só leu o documento uma vez');
+        $this->assertSame(1, CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->count());
+        $this->assertSame(['status' => 'UNCHANGED', 'faqs' => 1], $result);
+        $this->assertSame($firstId, CaptainResponse::admin()->where('documentId', $doc->json('id'))->sole()->id);
+        $d = CaptainDocument::admin()->find($doc->json('id'));
+        $this->assertSame(['READY', 1], [$d->status, $d->responseCount]);
+        $this->assertTrue($d->lastSyncedAt->gt($lida), 'a tela mostra que a página foi conferida');
+
+        // "Ler de novo" é um pedido explícito: regera as perguntas mesmo com o conteúdo igual.
+        $this->scriptFaqs([['Em que dias há reunião presencial?', 'De terça a quinta.']]);
+        app(JobsService::class)->runNow(DocumentService::JOB, ['documentId' => $doc->json('id'), 'force' => true, '__tenantId' => $t['tenant']->id]);
+        $this->assertSame('Em que dias há reunião presencial?', CaptainResponse::admin()->where('documentId', $doc->json('id'))->sole()->question);
     }
 
     public function test_documento_sem_conteudo_aproveitavel_falha_com_recado_claro(): void
@@ -567,6 +583,41 @@ class CaptainKnowledgeTest extends TestCase
         // Sem isto, cada execução deixaria mais três páginas vencidas no banco de testes e o lote do cron encheria.
         CaptainDocument::admin()->whereIn('id', [$acompanhada->id, $deUmaVez->id, $recemLida->id])->delete();
     }
+
+    public function test_pagina_acompanhada_e_relida_todo_dia_e_nenhuma_fica_para_tras(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $desligada = $this->createTenantWithOwner();
+        $assistantOff = $desligada['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $desligada['client']->put('/captain/account', ['features' => ['knowledge' => false]])->assertOk();
+        $page = static fn (string $tenantId, string $assistant, array $data) => CaptainDocument::admin()->create($data + [
+            'tenantId' => $tenantId, 'assistantId' => $assistant, 'title' => 'Página', 'kind' => 'URL', 'sourceUrl' => 'https://exemplo.adv.br/'.uniqid(), 'syncEnabled' => true, 'status' => 'READY',
+        ])->id;
+        // A volta das 4h23 enfileira; a leitura de cada página termina alguns minutos depois. No dia seguinte, faz
+        // menos de 24 horas.
+        $ontem = Carbon::now()->subDay()->addMinutes(4);
+        $ids = [];
+        for ($i = 0; $i < DocumentService::SYNC_BATCH + 5; $i++) {
+            $ids[] = $page($t['tenant']->id, $assistantId, ['lastSyncAttemptedAt' => $ontem]);
+        }
+        // Leitura que ficou presa no meio (o servidor reiniciou): volta a ser lida no dia seguinte.
+        $ids[] = $page($t['tenant']->id, $assistantId, ['lastSyncAttemptedAt' => $ontem, 'status' => 'PROCESSING']);
+        // Com a base desligada, a página não é relida (e não vira "Falhou").
+        $off = $page($desligada['tenant']->id, $assistantOff, ['lastSyncAttemptedAt' => $ontem]);
+
+        $jobs = app(JobsService::class);
+        $jobs->runNow(DocumentService::SYNC_JOB);
+        CaptainDocument::admin()->whereIn('id', [...$ids, $off])->delete();
+
+        $fila = array_values(array_filter($jobs->records(), static fn (array $j) => ($j['name'] ?? '') === DocumentService::JOB && in_array($j['data']['documentId'] ?? null, [...$ids, $off], true)));
+        $this->assertEqualsCanonicalizing($ids, array_column(array_column($fila, 'data'), 'documentId'));
+        // Todas no mesmo dia, em levas: não disparam de uma vez.
+        $this->assertNotEmpty(array_filter($fila, static fn (array $j) => ($j['opts']['delay'] ?? 0) > 0));
+    }
+
+
 
     public function test_texto_longo_vai_ao_modelo_em_partes_e_a_pergunta_repetida_entra_uma_vez(): void
     {
