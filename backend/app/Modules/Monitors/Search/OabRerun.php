@@ -86,9 +86,11 @@ class OabRerun
                         $new = array_values(array_filter($fresh, static fn ($item) => ! in_array($item['cnjNumber'], $known, true)));
                         // A releitura concluída apaga o aviso da falha anterior.
                         $cleared = $current->errorCode === self::OAB_RERUN_FAILED ? ['errorCode' => null, 'errorMessage' => null] : [];
+                        // Na busca das boas-vindas, a pendência faz o cron `monitors.auto-import.recover` cadastrar os novos.
+                        $pending = $current->autoImport && AutoImport::hasOpen([...$previous, ...$new]) ? ['autoImportPending' => true] : [];
                         LawsuitMonitor::query()->where('id', $row->id)->where('tenantId', $row->tenantId)->update(($new !== []
                             ? ['result' => JsonValue::encode([...$previous, ...$new]), 'status' => 'FOUND', 'lastSyncAt' => $startedAt]
-                            : ['lastSyncAt' => $startedAt]) + $cleared);
+                            : ['lastSyncAt' => $startedAt]) + $cleared + $pending);
 
                         return $new;
                     });
@@ -106,8 +108,12 @@ class OabRerun
             // Os resultados já estão gravados: uma falha no aviso não vira falha da releitura.
             try {
                 Ctx::runAsTenant($row->tenantId, function () use ($row, $discovered) {
-                    $this->alerts->notify($row->createdById, ['tenantId' => $row->tenantId, 'category' => 'MOVEMENT', 'prefKey' => 'movements', 'title' => count($discovered).' novo(s) processo(s) encontrado(s) pela OAB', 'link' => Schemas::lawsuitSearchResultsPath($row->id, $row->mode)]);
-                    $this->audit->log(['action' => 'lawsuitMonitor.oab.rerun', 'entity' => 'LawsuitMonitor', 'entityId' => $row->id, 'after' => ['added' => count($discovered)]]);
+                    $count = count($discovered);
+                    $this->alerts->notify($row->createdById, ['tenantId' => $row->tenantId, 'category' => 'MOVEMENT', 'prefKey' => 'movements',
+                        'title' => $count === 1 ? '1 novo processo encontrado pela OAB' : "$count novos processos encontrados pela OAB",
+                        ...($row->autoImport ? ['body' => SearchRunner::AUTO_IMPORT_NOTICE] : []),
+                        'link' => Schemas::lawsuitSearchResultsPath($row->id, $row->mode)]);
+                    $this->audit->log(['action' => 'lawsuitMonitor.oab.rerun', 'entity' => 'LawsuitMonitor', 'entityId' => $row->id, 'after' => ['added' => $count]]);
                 });
             } catch (Throwable $error) {
                 Log::warning("Aviso da releitura OAB {$row->id} não entregue: ".$error::class);

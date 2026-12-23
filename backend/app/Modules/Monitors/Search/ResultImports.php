@@ -392,7 +392,7 @@ class ResultImports
         if (! $this->attempt->searchIsActive($id, $mon->searchAttempt)) {
             return [...$final, 'interrupted' => true];
         }
-        $body = "$done de $total processo(s) importado(s)".($errors ? '; '.count($errors).' não puderam ser importados' : '').($unmonitored ? "; $unmonitored sem monitoramento por falta de vagas" : '').'.';
+        $body = "$done de $total ".($total === 1 ? 'processo importado' : 'processos importados').($errors ? '; '.count($errors).(count($errors) === 1 ? ' não pôde ser importado' : ' não puderam ser importados') : '').($unmonitored ? "; $unmonitored sem monitoramento por falta de vagas" : '').'.';
         try {
             $this->alerts->notify(Ctx::userId(), ['tenantId' => $mon->tenantId, 'category' => 'LAWSUIT', 'title' => 'Importação em lote concluída', 'body' => $body, 'link' => Schemas::lawsuitSearchResultsPath($mon->id, $mon->mode)]);
         } catch (Throwable) {

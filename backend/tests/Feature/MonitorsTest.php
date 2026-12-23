@@ -750,7 +750,7 @@ class MonitorsTest extends TestCase
         $view = $client->get("/lawsuit-monitors/$id")->json();
         $this->assertSame(['FOUND', 'OAB_RERUN_FAILED'], [$view['status'], $view['errorCode']]);
         $this->assertStringContainsString('releitura semanal da OAB não foi concluída', $view['errorMessage']);
-        $this->assertSame(0, Alert::admin()->where('tenantId', $tenant->id)->where('title', 'like', '%encontrado(s) pela OAB')->count());
+        $this->assertSame(0, Alert::admin()->where('tenantId', $tenant->id)->where('title', 'like', '%pela OAB')->count());
 
         // A releitura seguinte consulta o mesmo período, grava o novo processo e apaga o aviso.
         $fresh = $this->lawsuit(self::number());
@@ -768,7 +768,41 @@ class MonitorsTest extends TestCase
         $this->assertSame(['FOUND', null, null], [$done->status, $done->errorCode, $done->errorMessage]);
         $this->assertSame([$known['cnjNumber'], $fresh['cnjNumber']], array_column($done->result, 'cnjNumber'));
         $this->assertTrue($done->lastSyncAt->gt($lastSync));
-        $this->assertSame(1, Alert::admin()->where('tenantId', $tenant->id)->where('userId', $user->id)->where('title', '1 novo(s) processo(s) encontrado(s) pela OAB')->count());
+        $this->assertSame(1, Alert::admin()->where('tenantId', $tenant->id)->where('userId', $user->id)->where('title', '1 novo processo encontrado pela OAB')->count());
+    }
+
+    /** A busca das boas-vindas cadastra sozinha o que acha; o processo da releitura entra pelo mesmo caminho. */
+    public function test_releitura_oab_adiciona_os_processos_novos_na_busca_das_boas_vindas(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $oab = (string) random_int(10000000, 99999999);
+        $complete = ['provenance' => ['source' => 'ODJUD', 'complete' => true], 'movements' => [self::HISTORY]];
+        $known = $this->lawsuit(self::number(), ['importedMatterId' => 'processo-antigo']);
+        // Achado por uma releitura anterior, que gravava sem marcar a pendência.
+        $stuck = $this->lawsuit(self::number(), $complete);
+        $id = $this->seedFound($tenant->id, $user->id, [$known, $stuck], ['oabNumber' => $oab, 'status' => 'FOUND', 'autoImport' => true, 'autoImportPending' => false, 'lastSyncAt' => Carbon::now()->subWeek()]);
+        $fresh = $this->lawsuit(self::number(), $complete);
+        $stale = $this->lawsuit(self::number(), ['stale' => true]);
+        Http::swap(new Factory);
+        Http::fake(['*/v1/court/admin/weeklyOabRerun' => Http::response(['result' => true])]);
+        $this->court->oab = static fn ($n) => $n === $oab ? [$known, $fresh, $stale] : [];
+        $this->jobs()->runNow('monitors.oab.weekly');
+
+        $this->assertTrue((bool) LawsuitMonitor::admin()->find($id)->autoImportPending);
+        $this->jobs()->runNow('monitors.auto-import.recover');
+        $this->assertNull($this->jobs()->find("monitor-auto-$id-0-3"), 'O processo parado fica fora da importação automática.');
+        foreach ([1, 2] as $index) {
+            $job = $this->jobs()->find("monitor-auto-$id-0-$index");
+            $this->assertSame($user->id, $job['data']['__userId'] ?? null);
+            $this->jobs()->runNow('monitors.auto-import', $job['data']);
+        }
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertFalse((bool) $saved->autoImportPending);
+        $this->assertNotEmpty($saved->result[1]['importedMatterId']);
+        $this->assertTrue((bool) Matter::admin()->find($saved->result[2]['importedMatterId'])->isMonitored);
+        $alert = Alert::admin()->where('userId', $user->id)->where('title', '2 novos processos encontrados pela OAB')->sole();
+        $this->assertSame('Os processos elegíveis estão sendo adicionados ao escritório e monitorados até o limite do plano.', $alert->body);
+        $this->assertSame([3, 0], [$client->get("/lawsuit-monitors/$id")->json('importedCount'), $client->get("/lawsuit-monitors/$id")->json('importFailedCount')]);
     }
 
     public function test_releitura_oab_nao_consulta_a_fonte_sem_a_busca_no_plano(): void

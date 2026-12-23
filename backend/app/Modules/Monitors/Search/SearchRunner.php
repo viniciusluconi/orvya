@@ -30,6 +30,9 @@ use Throwable;
  */
 class SearchRunner
 {
+    /** Texto do aviso quando os processos achados entram sozinhos (busca das boas-vindas e a releitura dela). */
+    public const AUTO_IMPORT_NOTICE = 'Os processos elegíveis estão sendo adicionados ao escritório e monitorados até o limite do plano.';
+
     public function __construct(
         private AlertsService $alerts,
         private JobsService $jobs,
@@ -204,7 +207,11 @@ class SearchRunner
         }
         if ($saved) {
             $count = count(CourtLink::monitorResults($saved->result));
-            $this->notifyFinished($row, 'Busca de processos concluída', $saved->autoImport ? 'Os processos elegíveis estão sendo adicionados ao escritório e monitorados até o limite do plano.' : ($count ? "$count processo(s) encontrado(s)." : 'Nenhum processo encontrado.'));
+            $this->notifyFinished($row, 'Busca de processos concluída', match (true) {
+                $saved->autoImport => self::AUTO_IMPORT_NOTICE,
+                $count === 0 => 'Nenhum processo encontrado.',
+                default => $count === 1 ? '1 processo encontrado.' : "$count processos encontrados.",
+            });
 
             return ['status' => $saved->status, 'count' => $count];
         }
