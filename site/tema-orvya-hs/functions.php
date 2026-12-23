@@ -10,7 +10,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('ORVYA_TR_VERSION', '2.3.5');
+define('ORVYA_TR_VERSION', '2.3.6');
 define('ORVYA_TR_DIR', __DIR__);
 
 require_once ORVYA_TR_DIR . '/inc/helpers.php';
@@ -87,7 +87,7 @@ add_action('wp_enqueue_scripts', function () {
         wp_enqueue_script('orvya-planos', $js . 'orvya/planos.js', [], $ver, ['in_footer' => true, 'strategy' => 'defer']);
     }
 
-    $modules = ['orvya-privacy' => 'SitePrivacy.astro_astro_type_script_index_0_lang.Md14dz02.js'];
+    $modules = ['orvya-privacy' => 'SitePrivacy.astro_astro_type_script_index_0_lang.Md14dz03.js'];
     if (in_array('video', $scripts, true)) {
         $modules['orvya-video'] = 'ProductVideo.astro_astro_type_script_index_0_lang.CKDT5a5b.js';
     }

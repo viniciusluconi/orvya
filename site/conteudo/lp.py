@@ -18,7 +18,7 @@ def plans(title='Planos para cada fase do escritório'):
 </div>'''
     return f'''<section class="hs-section hs-bg-white" id="planos" aria-labelledby="hs-plans-title">
 <div class="hs-container">
-{section_head('Planos e preços', f'<span id="hs-plans-title">{title}</span>', 'Todos os planos incluem armazenamento ilimitado, app para iPhone e Android, publicações do DJEN, financeiro completo e o Captain (IA) com 100 créditos gratuitos por mês durante o Beta.', ('Comparar todos os recursos', '/planos/'))}
+{section_head('Planos e preços', f'<span id="hs-plans-title">{title}</span>', 'Todos os planos incluem armazenamento ilimitado, app para iPhone e Android, publicações do DJEN, financeiro completo e o Assistente (IA) com 100 créditos gratuitos por mês durante o Beta.', ('Comparar todos os recursos', '/planos/'))}
 <div class="hs-plans">{cols}</div>
 <p class="hs-plans__note">Valores mensais regulares. Teste o plano Escritório por 14 dias, sem cartão de crédito. Pix, boleto ou cartão na contratação.</p>
 </div>
@@ -61,9 +61,9 @@ def rows(items):
 def captain_strip():
     return f'''<section class="hs-section hs-ai" aria-labelledby="hs-ai-title">
 <div class="hs-container">
-<div class="hs-head__rule hs-head__rule--ai"><span class="hs-ai__badge">{icon('oi-inteligencia', 26)}</span><span aria-hidden="true"></span>{btn('Conhecer o Captain', '/recursos/captain/', 'secondary')}</div>
-<div class="hs-head__body"><h2 class="hs-h2" id="hs-ai-title">Com o Captain, a IA do Orvya, o escritório anda mais rápido.</h2>
-<p class="hs-lede">Pergunte o que vence na semana, peça o resumo de um processo ou a triagem das publicações do dia. O Captain usa os dados do seu escritório e só executa uma ação depois da sua confirmação. 100 créditos gratuitos por mês em todos os planos, por tempo limitado durante o Beta.</p></div>
+<div class="hs-head__rule hs-head__rule--ai"><span class="hs-ai__badge">{icon('oi-inteligencia', 26)}</span><span aria-hidden="true"></span>{btn('Conhecer o Assistente', '/recursos/captain/', 'secondary')}</div>
+<div class="hs-head__body"><h2 class="hs-h2" id="hs-ai-title">Com o Assistente, a IA do Orvya, o escritório anda mais rápido.</h2>
+<p class="hs-lede">Pergunte o que vence na semana, peça o resumo de um processo ou a triagem das publicações do dia. O Assistente usa os dados do seu escritório e só executa uma ação depois da sua confirmação. 100 créditos gratuitos por mês em todos os planos, por tempo limitado durante o Beta.</p></div>
 </div>
 </section>'''
 
@@ -112,7 +112,7 @@ PUB_FAQ = [
     ('O que faço com cada publicação?', 'Leia o ato no contexto do processo e registre a providência como atividade, com data e responsável. Publicações que não pedem ação podem ser dispensadas e continuam disponíveis para consulta.'),
     ('Posso importar publicações de outro serviço?', 'Sim. O Orvya importa publicações em arquivo compatível. Confira o formato e verifique uma amostra antes de importar o lote.'),
     ('Preciso de cartão para testar?', 'Não. Teste o plano Escritório por 14 dias, sem cartão de crédito.'),
-    ('A IA ajuda na triagem?', 'Sim. O Captain, a IA do Orvya (Beta), resume as publicações do dia e sugere o que precisa de atenção. Toda ação depende da sua confirmação.'),
+    ('A IA ajuda na triagem?', 'Sim. O Assistente, a IA do Orvya (Beta), resume as publicações do dia e sugere o que precisa de atenção. Toda ação depende da sua confirmação.'),
 ]
 
 def publicacoes():

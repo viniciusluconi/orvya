@@ -1,0 +1,16 @@
+/*
+Theme Name: Orvya HS
+Theme URI: https://orvya.net/
+Author: Orvya Digital Ltda.
+Author URI: https://orvya.net/
+Description: Tema do site institucional do Orvya, com o conteúdo, a marca e os pontos de conversão do orvya.net e um layout inspirado em truora.com (header com mega menu, heróis escuros, cards, abas, marquee e animações de entrada).
+Version: 1.1.7
+Requires at least: 6.5
+Tested up to: 7.0
+Requires PHP: 8.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+Text Domain: orvya-tr
+*/
+
+/* Os estilos ficam em assets/css (orvya-base.css + tr.css). */

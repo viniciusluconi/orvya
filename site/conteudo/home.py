@@ -10,7 +10,7 @@ MODULES = [
     ('oi-portal-do-cliente', 'Portal do cliente', '/recursos/portal-do-cliente/', ['Acesso individual para o cliente.', 'Processos, andamentos e pagamentos liberados por você.']),
     ('oi-workflows', 'Workflows', '/recursos/workflows/', ['Etapas, datas e responsáveis padronizados.', 'Rotinas recorrentes replicadas pela equipe.']),
     ('oi-calculos', 'Cálculos jurídicos', '/recursos/calculos/', ['Atualização monetária e cálculos previdenciários.', 'Documentos dos cálculos prontos para anexar.']),
-    ('oi-inteligencia', 'Captain, a IA do Orvya', '/recursos/captain/', ['Resume processos e publicações com o contexto do escritório.', 'Redige textos e organiza a semana, com a sua confirmação.']),
+    ('oi-inteligencia', 'Assistente, a IA do Orvya', '/recursos/captain/', ['Resume processos e publicações com o contexto do escritório.', 'Redige textos e organiza a semana, com a sua confirmação.']),
 ]
 
 AI = [
@@ -56,7 +56,7 @@ def hero():
 <div class="hs-container hs-hero__inner">
 <p class="hs-eyebrow">Software jurídico com IA para advogados e escritórios</p>
 <h1 class="hs-h1" id="hs-hero-title">Processos, prazos e publicações do DJEN em um só lugar<span class="hs-dot">.</span></h1>
-<p class="hs-hero__lede">Acompanhe processos, receba as publicações do DJEN pela OAB e distribua prazos com responsável — com o Captain, a IA que conhece o seu escritório.</p>
+<p class="hs-hero__lede">Acompanhe processos, receba as publicações do DJEN pela OAB e distribua prazos com responsável — com o Assistente, a IA que conhece o seu escritório.</p>
 {ctas(center=True)}
 <p class="hs-fine">Teste grátis por 14 dias, sem cartão de crédito · Planos a partir de R$ 119/mês</p>
 </div>
@@ -81,7 +81,7 @@ def platform():
     return f'''<section class="hs-section hs-platform hs-bg-soft" aria-labelledby="hs-platform-title">
 <div class="hs-container hs-platform__grid">
 <div class="hs-platform__aside"><div class="hs-sticky">
-<p class="hs-chip hs-chip--ai">{icon('oi-inteligencia', 14)}Com IA Captain</p>
+<p class="hs-chip hs-chip--ai">{icon('oi-inteligencia', 14)}Com IA Assistente</p>
 <h2 class="hs-h2" id="hs-platform-title">Gerir um escritório é trabalhoso. O Orvya simplifica.</h2>
 <p class="hs-body">Planilhas, agendas separadas e a conferência manual do diário deixam tudo mais lento. O Orvya reúne processos, publicações, prazos e honorários em um só lugar.</p>
 {ctas()}
@@ -97,9 +97,9 @@ def ai():
 </article>''' for n, q, d in AI)
     return f'''<section class="hs-section hs-ai" aria-labelledby="hs-ai-title">
 <div class="hs-container">
-<div class="hs-head__rule hs-head__rule--ai"><span class="hs-ai__badge">{icon('oi-inteligencia', 26)}</span><span aria-hidden="true"></span>{btn('Conhecer o Captain', '/recursos/captain/', 'secondary')}</div>
+<div class="hs-head__rule hs-head__rule--ai"><span class="hs-ai__badge">{icon('oi-inteligencia', 26)}</span><span aria-hidden="true"></span>{btn('Conhecer o Assistente', '/recursos/captain/', 'secondary')}</div>
 <div class="hs-head__body"><h2 class="hs-h2" id="hs-ai-title">Uma IA jurídica que trabalha com você, a qualquer hora.</h2>
-<p class="hs-lede">O Captain lê os seus processos, resume publicações, redige textos e organiza a semana da equipe — sempre com a sua confirmação antes de agir. São 100 créditos gratuitos por mês em todos os planos, por tempo limitado durante o Beta.</p></div>
+<p class="hs-lede">O Assistente lê os seus processos, resume publicações, redige textos e organiza a semana da equipe — sempre com a sua confirmação antes de agir. São 100 créditos gratuitos por mês em todos os planos, por tempo limitado durante o Beta.</p></div>
 <div class="hs-carousel" data-hs-carousel>
 <button class="hs-carousel__nav hs-carousel__nav--prev" type="button" aria-label="Anterior" data-hs-prev>{icon('oi-chevron-esquerda', 20)}</button>
 <div class="hs-carousel__track" data-hs-track>{cards}</div>
@@ -109,7 +109,7 @@ def ai():
 </section>'''
 
 def integrations():
-    tiles = [('oi-publicacoes', 'DJEN'), ('oi-busca-automatica', 'Tribunais'), ('oi-assinatura', 'ODSign'), ('oi-agenda', 'Agenda'), ('oi-cobrancas', 'Pix e boleto'), ('oi-portal-do-cliente', 'Portal'), ('oi-inteligencia', 'Captain'), (('oi-escritorio', 'Workflows')), ('oi-usuario', 'iPhone e Android')]
+    tiles = [('oi-publicacoes', 'DJEN'), ('oi-busca-automatica', 'Tribunais'), ('oi-assinatura', 'ODSign'), ('oi-agenda', 'Agenda'), ('oi-cobrancas', 'Pix e boleto'), ('oi-portal-do-cliente', 'Portal'), ('oi-inteligencia', 'Assistente'), (('oi-escritorio', 'Workflows')), ('oi-usuario', 'iPhone e Android')]
     t = ''.join(f'<span class="hs-tile">{icon(i, 26)}<small>{n}</small></span>' for i, n in tiles)
     return f'''<section class="hs-section hs-section--tight">
 <div class="hs-container">

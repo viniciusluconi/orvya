@@ -22,8 +22,13 @@ e os logotipos do Orvya. O Assistente usa o azul primário com degradê até o a
   tabela de comparação dos planos.
 - O chat de atendimento (Libredesk) carrega depois da primeira interação ou de 12 s, para não cobrir o herói.
 
-No servidor, o tema também tem arquivos que não estão aqui e não mudaram: `style.css`, os módulos compilados
-em `assets/js/orvya/*.astro_*.js`, as fontes Inter/Host Grotesk e `assets/img/ilustracoes/`.
+Os módulos compilados que as páginas carregam (`assets/js/orvya/*.astro_*.js` e as dependências deles; o ALTCHA é MIT,
+licença em `/licencas/altcha.txt` do site) também ficam aqui, porque são eles que rodam no site. No servidor há ainda
+arquivos que não entram neste repositório: as fontes proprietárias, Inter e Host Grotesk, `screenshot.png`,
+`assets/img/ilustracoes/`, o plugin `orvya-site` e as versões antigas dos módulos.
+
+A fonte da verdade é o servidor: antes de mudar o tema, compare `ORVYA_TR_VERSION` (`functions.php`) dos dois lados e
+traga para cá o que estiver só lá.
 
 ## Conteúdo das páginas
 
@@ -31,7 +36,7 @@ Gerado por `conteudo/home.py` (página inicial, ID 8) e `conteudo/lp.py` (campan
 monitoramento de publicações, ID 227, criada nesta mudança). O HTML gerado está em `conteudo/gerado/`.
 `conteudo/golive.php` publica o conteúdo e os metadados (SEO e FAQ em JSON-LD) com `wp eval-file`.
 
-Recursos e soluções (25 páginas e os 2 índices, exceto o Captain) são convertidos do HTML anterior por
+Recursos e soluções (25 páginas e os 2 índices, exceto a do Assistente) são convertidos do HTML anterior por
 `conteudo/convert.py` (`python3 convert.py <export-das-páginas.json> <saída>`); o resultado está em
 `conteudo/gerado/recursos-solucoes/`, nomeado pelo ID da página.
 
