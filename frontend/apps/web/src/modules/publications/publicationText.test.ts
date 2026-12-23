@@ -87,6 +87,13 @@ describe('highlightSegments', () => {
       ['date', '11/03/2027 no horário das 14:30'],
       ['date', '12/03/2027'],
     ]);
+    // Duração e antecedência não são o horário da audiência.
+    for (const rest of [
+      ', comparecer com 1 hora de antecedência, às 14h30',
+      ', comparecendo a parte 1 hora e 30 minutos antes do horário marcado',
+      ' (sala com 2 horas reservadas), às 14h',
+    ])
+      expect(marked(`Audiência em 10/03/2027${rest}.`, { rules: true })).toEqual([['date', '10/03/2027']]);
     // "Prazo de manifestação" não diz quantos dias: não é um prazo contável.
     expect(marked('Aguarde o prazo de manifestação.', { rules: true })).toEqual([]);
   });

@@ -186,7 +186,9 @@ final class PublicationRules
     {
         $s = self::JS_SPACE;
         $date = '\\d{2}\\/\\d{2}\\/\\d{4}';
-        $time = "(?<!\\d)([01]?\\d|2[0-3])[$s]*(?::[$s]*([0-5]\\d)(?!\\d)|h(?:oras?|rs|s)?(?:[$s:]*(?:e[$s]+)?([0-5]\\d)(?:[$s]*m(?:in(?:utos)?)?)?)?(?![a-z0-9]))";
+        // "1 hora de antecedência", "2 horas reservadas": não é o horário.
+        $length = "(?:[$s]*(?:e[$s]+)?(?:\\d{1,2}|meia))?(?:[$s]*m(?:in(?:utos)?)?)?[$s]+(?:de[$s]+(?:anteced|dura[çc])|antes|mais[$s]+cedo|reservad)";
+        $time = "(?<!\\d)([01]?\\d|2[0-3])[$s]*(?::[$s]*([0-5]\\d)(?!\\d)|h(?:oras?|rs|s)?(?:[$s:]*(?:e[$s]+)?([0-5]\\d)(?:[$s]*m(?:in(?:utos)?)?)?)?(?![a-z0-9]))(?!$length)";
         $link = "(?:[$s]*h(?:oras?|rs|s)?)?[$s,]+(?:(?:do|no|de|em)[$s]+(?:dia[$s]+)?|dia[$s]+)$";
         $before = mb_substr(substr($text, 0, $start), -100);
         $found = preg_match("/$time$link/iu", $before, $m, PREG_OFFSET_CAPTURE) && ! preg_match("/{$date}[^\\d]{1,40}$/u", substr($before, 0, $m[0][1]));
@@ -194,7 +196,7 @@ final class PublicationRules
             $after = preg_split("/$date|(?<!\\bav|\\bn|\\bdr|\\bdra|\\bart|\\bfls)[.;](?=[$s]+(?!(?:[àa]s|hora|hor[áa]rio)\\b))/iu", mb_substr(substr($text, $end), 0, 120), 2)[0] ?? '';
             // "..., e às 15h do dia" pertence à data seguinte.
             $after = (string) preg_replace("/$time$link/iu", '', $after);
-            $found = preg_match("/^(?:(?!anteced|prazo|dura[çc])[^\\d]){1,40}?$time/iu", $after, $m, PREG_OFFSET_CAPTURE)
+            $found = preg_match("/^(?:(?!anteced|prazo|dura[çc]|toler)[^\\d]){1,40}?$time/iu", $after, $m, PREG_OFFSET_CAPTURE)
                 || preg_match("/\\b(?:[àa]s|das|horas?|hor[áa]rio)[$s:]+$time/iu", $after, $m, PREG_OFFSET_CAPTURE);
         }
 

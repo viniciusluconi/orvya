@@ -139,6 +139,28 @@ class Lote03RegrasTest extends TestCase
         $this->assertSame(['2027-03-10T17:00:00.000Z', '2027-03-17T18:00:00.000Z'], array_column($two, 'startAt'));
     }
 
+    public function test_duracao_ou_antecedencia_nao_vira_o_horario(): void
+    {
+        foreach ([
+            'Perícia em 10/03/2027, comparecer com 1 hora de antecedência, às 14h30.' => '2027-03-10T17:30:00.000Z',
+            'Perícia em 10/03/2027, comparecer 1h30min antes, no horário das 14:30.' => '2027-03-10T17:30:00.000Z',
+            'Audiência em 10/03/2027 (sala com 2 horas reservadas), às 14h.' => '2027-03-10T17:00:00.000Z',
+            'Audiência em 10/03/2027 (sessão de 2 horas de duração), às 14h.' => '2027-03-10T17:00:00.000Z',
+            'Audiência em 10/03/2027 14:00 às 15:00' => '2027-03-10T17:00:00.000Z',
+        ] as $text => $start) {
+            $this->assertSame($start, self::suggest($text)[0]['startAt'], $text);
+        }
+        foreach ([
+            'Audiência em 10/03/2027, comparecendo a parte 1 hora antes do horário marcado.',
+            'Audiência em 10/03/2027, comparecendo a parte 1 hora e 30 minutos antes do início.',
+            'Audiência em 10/03/2027, com tolerância de 1 hora.',
+        ] as $text) {
+            $found = self::suggest($text)[0];
+            $this->assertSame('2027-03-10T12:00:00.000Z', $found['startAt'], $text);
+            $this->assertStringEndsWith('sem o horário: 9h é só uma sugestão, confira a hora.', $found['reason'], $text);
+        }
+    }
+
     public function test_sem_horario_no_texto_o_motivo_avisa_que_a_hora_e_sugerida(): void
     {
         foreach ([
