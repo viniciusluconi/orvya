@@ -65,3 +65,11 @@ test('com menos movimento, a faixa de diretórios mostra todos os logotipos, sem
   assert.equal(estilo(doc.querySelector('.hs-pause'), 'display', calmo), 'none');
   assert.equal(estilo(faixa, 'width', { largura: 390 }), 'max-content', 'com movimento, nada muda');
 });
+
+test('no celular, a faixa de telas do aplicativo mostra todas e respeita a margem do layout', () => {
+  const doc = pagina('<article class="prose"><ol class="app-telas app-telas-6"><li></li></ol></article>');
+  doc.body.className = 'hs-site';
+  assert.match(ler('site/tema-orvya-hs/assets/css/orvya-base.css'), /\.prose \.app-telas\{scroll-snap-type:x mandatory;margin-inline:calc\(-1 \* var\(--gutter,16px\)\)/);
+  assert.equal(estilo(doc.querySelector('.app-telas'), '--gutter', { largura: 375 }), 'var(--hs-gutter)');
+  assert.equal(estilo(doc.querySelector('.app-telas'), 'grid-template-columns', { largura: 375 }), 'none', 'senão as três primeiras telas ficam sem largura');
+});
