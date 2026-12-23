@@ -51,6 +51,9 @@ export interface Expense {
   matter: Ref | null;
   consultation: Ref | null;
 }
+/** Percentual da API ("12.5") como se escreve no Brasil ("12,5"). */
+export const percentText = (value: string | number | null) => String(Number(value)).replace('.', ',');
+
 export interface Page<T> {
   items: T[];
   nextCursor: string | null;

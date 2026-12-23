@@ -48,21 +48,7 @@ const success = {
   value: null,
   successPct: '12.5',
 };
-const expense = {
-  ...links,
-  id: 'x1',
-  kind: 'CLIENT_EXPENSE',
-  status: 'TO_REIMBURSE',
-  description: 'Custas',
-  date: '2026-11-10T00:00:00.000Z',
-  value: '100',
-  billId: null,
-  attachments: [
-    { id: 'a'.repeat(64), index: 0, name: 'guia.pdf' },
-    { id: 'b'.repeat(64), index: 1, name: 'planilha.xlsx' },
-  ],
-};
-type Row = { id: string };
+type Row = { id: string } & Record<string, unknown>;
 
 function mount(kind: QuickAddKind, row?: Row, context: QuickAddContext = {}) {
   vi.spyOn(api, 'get').mockImplementation(
@@ -120,4 +106,12 @@ it('edição do honorário com % no êxito: percentual apagado não diz que salv
   click('Salvar');
   await waitFor(() => expect(screen.getAllByText(/Obrigatório/).length).toBeGreaterThan(0));
   expect(put).not.toHaveBeenCalled();
+});
+
+it('a quantidade de linhas a adicionar sai no singular e no plural', async () => {
+  mount('HONORARY');
+  const count = await screen.findByLabelText('Quantidade de linhas');
+  expect(screen.getByText('linha')).toBeTruthy();
+  fireEvent.change(count, { target: { value: '3' } });
+  expect(screen.getByText('linhas')).toBeTruthy();
 });

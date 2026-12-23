@@ -33,7 +33,15 @@ import type { QuickAddProps } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { useMembers } from '@/lib/lookups';
 import { todayIso } from '@/lib/format';
-import { LinkFields, linkIds, linkOption, useContextLinks, type Expense, type Ref } from './shared';
+import {
+  LinkFields,
+  linkIds,
+  linkOption,
+  percentText,
+  useContextLinks,
+  type Expense,
+  type Ref,
+} from './shared';
 import { useFormErrors } from '@/lib/forms';
 import { canViewDocument, viewApiFile } from '@/components/document-viewer';
 
@@ -139,7 +147,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       ]);
     if (kind === 'HONORARY_SUCCESS')
       setSuccess({
-        successPct: r.successPct ? String(Number(r.successPct)) : '',
+        successPct: r.successPct ? percentText(r.successPct) : '',
         alertOnClose: !!r.alertOnClose,
         description: r.description,
       });
@@ -324,7 +332,8 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       ? viewApiFile(`/expenses/${editId}/attachments/${index}`, {
           name,
           // Word (.docx): botão Editar no visualizador (desde 17/12/2026).
-          edit: editId && /\.docx$/i.test(name) ? { type: 'expenseAttachment', id: editId, index } : undefined,
+          edit:
+            editId && /\.docx$/i.test(name) ? { type: 'expenseAttachment', id: editId, index } : undefined,
           onSaved: () => void qc.invalidateQueries({ queryKey: ['billing'] }),
         })
       : downloadAttachment(index, name);
@@ -349,7 +358,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
           onChange={(e) => setAddCount(e.target.value.replace(/\D/g, '').slice(0, 2))}
           style={{ width: 56 }}
         />
-        <span className="muted">linha(s)</span>
+        <span className="muted">{(Number(addCount) || 1) === 1 ? 'linha' : 'linhas'}</span>
       </div>
     );
 

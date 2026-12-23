@@ -37,6 +37,7 @@ import { useMembers } from '@/lib/lookups';
 import { usePerms } from '@/lib/auth';
 import {
   caseClient,
+  percentText,
   STATUS_TONE,
   type BillingSummary,
   type Expense,
@@ -238,7 +239,7 @@ function HonorariesTab({ summary }: { summary?: BillingSummary }) {
       render: (h) => (
         <>
           <span className="font-medium">{h.description}</span>
-          {h.kind === 'SUCCESS_PERCENTAGE' && <Sub>{Number(h.successPct)}% no êxito</Sub>}
+          {h.kind === 'SUCCESS_PERCENTAGE' && <Sub>{percentText(h.successPct)}% no êxito</Sub>}
         </>
       ),
     },
