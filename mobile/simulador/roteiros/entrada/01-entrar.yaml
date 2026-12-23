@@ -20,6 +20,13 @@ name: Entrada
 - takeScreenshot: 02-entrada-com-teclado
 - tapOn:
     id: entrar
+# Se o teclado cobrir o botão, a tecla "Ir" também entra; a captura acima mostra se cobriu.
+- runFlow:
+    when:
+      visible:
+        id: entrar
+    commands:
+      - pressKey: Enter
 # O iPhone oferece guardar a senha no app Senhas.
 - extendedWaitUntil:
     visible: Agora Não

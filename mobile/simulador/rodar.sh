@@ -37,5 +37,10 @@ xcrun simctl install "$id" "$app"
 
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true MAESTRO_DISABLE_UPDATE_CHECK=true
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
-maestro --device "$id" test --format junit --output "$output/resultado.xml" --test-output-dir "$output" \
-  --debug-output "$output/detalhes" "$here/roteiros"
+flows() {
+  maestro --device "$id" test --format junit --output "$output/$1.xml" --test-output-dir "$output" \
+    --debug-output "$output/detalhes" "$2"
+}
+# Sem entrar, nenhum outro roteiro anda: para aqui, em vez de esperar cada um falhar.
+flows entrada "$here/roteiros/entrada"
+flows resultado "$here/roteiros"
