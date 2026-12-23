@@ -7,7 +7,7 @@ import {
 } from '@orvya/ui/shadcn/table';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@orvya/ui/lib/utils';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AddLink,
@@ -42,12 +42,18 @@ import type {
 } from '@orvya/shared/calc/engine/types';
 import type { ComputeResponse } from '@orvya/shared/calc/contracts';
 import { defaultInput } from '@orvya/shared/calc/presentation/defaults';
+import { currencySymbol } from '@orvya/shared/calc/engine/currency';
 import { INDEX_CODES } from '@orvya/shared/calc/engine/types';
-import { INDEX_LABELS } from '@orvya/shared/calc/presentation/messages';
-import { plusMonthsClamped } from '@orvya/shared/calc/engine/local-date';
+import {
+  INDEX_LABELS,
+  UI_TEXT,
+  warningMessage,
+  warningNotes,
+} from '@orvya/shared/calc/presentation/messages';
+import { isValidLocalDate, plusMonthsClamped } from '@orvya/shared/calc/engine/local-date';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { date } from '@/lib/format';
+import { date, plural } from '@/lib/format';
 import { suggest } from '@/lib/lookups';
 import { usePerms } from '@/lib/auth';
 import { useEditorGuard } from '@/lib/useEditorGuard';
@@ -119,6 +125,20 @@ type IndexInfo = {
 };
 type SectionProps = { input: CalculationInput; change: (patch: Partial<CalculationInput>) => void };
 
+/**
+ * Motivos que o servidor detalha, um por linha. A mensagem já começa por "Parcela N" quando o erro é de uma parcela: o
+ * número só entra quando ela não o traz.
+ */
+const reasons = (e: unknown): string =>
+  e instanceof ApiError
+    ? [
+        ...((e.details?.errors ?? []) as { message: string; seq?: number }[]).map(({ message, seq }) =>
+          seq && /^Parcela (\d+)/.exec(message)?.[1] !== String(seq) ? `Parcela ${seq}: ${message}` : message,
+        ),
+        ...Object.values(e.fieldErrors),
+      ].join('\n')
+    : '';
+
 const row = (): CalculationItemInput => ({
   seq: 1,
   date: null,
@@ -133,6 +153,7 @@ export default function CalculationPage() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
@@ -141,7 +162,7 @@ export default function CalculationPage() {
   const [matter, setMatter] = useState<AcOption | null>(null);
   const [contact, setContact] = useState<AcOption | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => (location.state as { error?: string } | null)?.error ?? '');
   const detail = useQuery({
     queryKey: ['calculation', id],
     enabled: !!id,
@@ -153,6 +174,12 @@ export default function CalculationPage() {
   });
   const loadedId = useRef<string | undefined>(undefined);
   const editor = useEditorGuard({ input, matter, contact }, busy, !id || !!detail.data, detail.data);
+  const latest = useRef(editor);
+  latest.current = editor;
+  useEffect(() => {
+    // O motivo trazido do cálculo novo vale só para esta abertura: recarregar a página ou voltar a ela não o repete.
+    if (location.state) navigate(`${location.pathname}${location.search}`, { replace: true });
+  }, []);
   useEffect(() => {
     if (!detail.data || (editor.dirty && loadedId.current === id)) return;
     loadedId.current = id;
@@ -164,29 +191,25 @@ export default function CalculationPage() {
   useEffect(() => {
     if (id) return;
     let active = true;
+    // O vínculo do endereço não conta como alteração, mas também não apaga o aviso do que já foi digitado.
+    const link = (apply: () => void) => {
+      if (!active) return;
+      if (!latest.current.dirty) latest.current.hydrate();
+      apply();
+    };
     const matterId = params.get('matterId');
     const contactId = params.get('contactId');
     if (matterId)
       void api
         .get<{ id: string; title: string }>(`/matters/${matterId}`)
-        .then((r) => {
-          if (active) {
-            editor.hydrate();
-            setMatter({ id: r.id, label: r.title });
-          }
-        })
+        .then((r) => link(() => setMatter({ id: r.id, label: r.title })))
         .catch((e) => {
           if (active) setError(errorMessage(e));
         });
     if (contactId)
       void api
         .get<{ id: string; name: string }>(`/contacts/${contactId}`)
-        .then((r) => {
-          if (active) {
-            editor.hydrate();
-            setContact({ id: r.id, label: r.name });
-          }
-        })
+        .then((r) => link(() => setContact({ id: r.id, label: r.name })))
         .catch((e) => {
           if (active) setError(errorMessage(e));
         });
@@ -205,22 +228,8 @@ export default function CalculationPage() {
     try {
       toast.success(await fn(toastId), { id: toastId });
     } catch (e) {
-      const errors =
-        e instanceof ApiError
-          ? (e.details?.errors as { message: string; seq?: number }[] | undefined)
-          : undefined;
-      // Os erros de cada parcela ficam junto ao formulário; o aviso informa a falha da ação. A mensagem do servidor já
-      // começa por "Parcela N" quando o erro é de uma parcela: o número só entra quando ela não o traz.
-      if (errors?.length)
-        setError(
-          errors
-            .map((e) =>
-              e.seq && /^Parcela (\d+)/.exec(e.message)?.[1] !== String(e.seq)
-                ? `Parcela ${e.seq}: ${e.message}`
-                : e.message,
-            )
-            .join('\n'),
-        );
+      // Os motivos ficam junto ao formulário; o aviso informa a falha da ação.
+      setError(reasons(e));
       toast.error(errorMessage(e), { id: toastId });
     } finally {
       setBusy(false);
@@ -239,16 +248,29 @@ export default function CalculationPage() {
       : await api.post<{ id: string }>('/calculations', body);
     editor.commit();
     await qc.invalidateQueries({ queryKey: ['calculations'] });
-    if (!id && !stay) navigate(`/app/calculos/${r.id}`, { replace: true });
+    // Cada gravação muda a versão: sem relê-la, a seguinte levaria a antiga e seria recusada como de outra sessão.
+    if (id) await detail.refetch();
+    else if (!stay) navigate(`/app/calculos/${r.id}`, { replace: true });
     return r.id;
   };
-  const duplicate = () =>
-    action('Duplicando cálculo…', async () => {
+  const duplicate = async () => {
+    if (editor.dirty) {
+      const ok = await confirm({
+        title: 'Duplicar sem as alterações?',
+        message:
+          'A cópia sai do cálculo como ele está salvo. As alterações não salvas desta tela serão perdidas.',
+        confirmLabel: 'Duplicar',
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    await action('Duplicando cálculo…', async () => {
       const r = await api.post<{ id: string }>(`/calculations/${id}/duplicate`);
       editor.commit();
       navigate(`/app/calculos/${r.id}`);
       return 'Cálculo duplicado.';
     });
+  };
   const remove = async () => {
     const ok = await confirm({
       title: 'Excluir cálculo?',
@@ -267,17 +289,26 @@ export default function CalculationPage() {
   const saveDraft = () =>
     action('Salvando cálculo…', async () => {
       await save();
-      if (id) await detail.refetch();
       return 'Cálculo salvo.';
     });
   const saveAndRun = () =>
     action('Salvando cálculo…', async (toastId) => {
       const savedId = await save(true);
       toast.loading('Cálculo salvo. Calculando os valores…', { id: toastId });
-      await api.post<ComputeResponse>(`/calculations/${savedId}/run`);
+      const { result } = await api.post<ComputeResponse>(`/calculations/${savedId}/run`).catch((e) => {
+        // O cálculo novo já existe: segue para a tela dele, com o motivo, para a próxima tentativa não criar outro.
+        if (!id) {
+          latest.current.commit();
+          navigate(`/app/calculos/${savedId}`, { replace: true, state: { error: reasons(e) } });
+        } else void detail.refetch(); // a resposta pode ter se perdido com o cálculo já gravado
+        throw e;
+      });
       await qc.invalidateQueries({ queryKey: ['calculation', savedId] });
+      latest.current.commit();
       navigate(`/app/calculos/${savedId}/memoria`, { replace: !id });
-      return 'Cálculo salvo e calculado.';
+      return warningNotes(result.warnings).length
+        ? 'Cálculo salvo e calculado. Confira os avisos na memória.'
+        : 'Cálculo salvo e calculado.';
     });
 
   if (id && detail.isPending) return <PageLoading />;
@@ -456,6 +487,12 @@ function CalculationDataCard({
 /** Modalidade de juros e os parâmetros de cada uma. */
 function InterestCard({ input, change }: SectionProps) {
   const interest = input.interest;
+  const hint =
+    interest.kind === 'SELIC_DAILY' && input.index !== 'NONE'
+      ? warningMessage({ code: 'SELIC_WITH_CORRECTION' })
+      : interest.kind === 'SAVINGS'
+        ? 'Uma taxa mensal a cada virada de mês, sem proporcional aos dias. Início nos dias 29 a 31 conta do dia 1º do mês seguinte.'
+        : undefined;
   const switchInterest = (kind: InterestKind) =>
     change({
       interest:
@@ -469,7 +506,7 @@ function InterestCard({ input, change }: SectionProps) {
     <Card title="Juros">
       <FormStack>
         <FormRow cols={3}>
-          <Field label="Modalidade" htmlFor="calc-interest">
+          <Field label="Modalidade" htmlFor="calc-interest" hint={hint}>
             <Select
               id="calc-interest"
               value={interest.kind}
@@ -539,6 +576,10 @@ function InterestCard({ input, change }: SectionProps) {
 /** Multa, art. 523, honorários e o ajuste livre. */
 function AdjustmentsCard({ input, change }: SectionProps) {
   const { penalty, attorneyFee, freeField } = input;
+  const changeFree = (patch: Partial<NonNullable<CalculationInput['freeField']>>) => {
+    const next = { description: '', value: '', ...freeField, ...patch };
+    change({ freeField: next.description || next.value ? next : null });
+  };
   return (
     <Card title="Multas, honorários e ajustes">
       <FormStack>
@@ -615,19 +656,23 @@ function AdjustmentsCard({ input, change }: SectionProps) {
               id="calc-free-label"
               maxLength={100}
               value={freeField?.description ?? ''}
-              onChange={(e) =>
-                change({ freeField: { description: e.target.value, value: freeField?.value ?? '0' } })
-              }
+              onChange={(e) => changeFree({ description: e.target.value })}
             />
           </Field>
-          <Field label="Valor do ajuste livre" htmlFor="calc-free-value">
+          <Field
+            label="Valor do ajuste livre"
+            htmlFor="calc-free-value"
+            hint={
+              freeField?.description && !Number(freeField.value)
+                ? 'Sem valor, o ajuste não é salvo.'
+                : undefined
+            }
+          >
             <MoneyInput
               id="calc-free-value"
               allowNegative
               value={freeField?.value ?? ''}
-              onChange={(value) =>
-                change({ freeField: value ? { description: freeField?.description ?? '', value } : null })
-              }
+              onChange={(value) => changeFree({ value: value ?? '' })}
             />
           </Field>
         </FormRow>
@@ -638,20 +683,52 @@ function AdjustmentsCard({ input, change }: SectionProps) {
 
 /** Parcelas, pagamentos (valores negativos) e custas, com geração de parcelas mensais a partir da primeira. */
 function InstallmentsCard({ input, change }: SectionProps) {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [count, setCount] = useState(12);
   const items = input.items;
+  /** Símbolo da moeda da parcela anterior ao Real; `undefined` em reais ou sem data válida. */
+  const oldCurrency = (it: CalculationItemInput) => {
+    const symbol = it.date && isValidLocalDate(it.date) ? currencySymbol(it.date) : 'R$';
+    return symbol === 'R$' ? undefined : symbol;
+  };
   const first = items[0];
-  const canGenerate = !!first?.date && Number.isInteger(count) && count >= 1 && count <= MAX_ITEMS;
   const changeItem = (n: number, patch: Partial<CalculationItemInput>) =>
     change({ items: items.map((it, i) => (i === n ? { ...it, ...patch } : it)) });
-  const generate = () =>
+  const generate = async () => {
+    const start = first?.date;
+    const from = first?.interestFrom;
+    if (!start || !isValidLocalDate(start)) {
+      toast.error('Informe uma data válida na parcela 1 para gerar as demais.');
+      return;
+    }
+    if (from && !isValidLocalDate(from)) {
+      toast.error('Corrija a data de “Juros a partir de” da parcela 1 para gerar as demais.');
+      return;
+    }
+    if (!Number.isInteger(count) || count < 1 || count > MAX_ITEMS) {
+      toast.error(`Informe de 1 a ${MAX_ITEMS} parcelas.`);
+      return;
+    }
+    if (items.slice(1).some((it) => it.date || it.value || it.interestFrom || it.description)) {
+      const ok = await confirm({
+        title: 'Substituir as parcelas?',
+        message: `A lista atual, com os pagamentos e as custas, será trocada por ${plural(count, 'parcela mensal', 'parcelas mensais')} a partir da primeira.`,
+        confirmLabel: 'Substituir',
+        danger: true,
+      });
+      if (!ok) return;
+    }
     change({
-      items: Array.from({ length: count }, (_, i) => ({
-        ...first,
-        seq: i + 1,
-        date: plusMonthsClamped(first.date!, i),
-      })),
+      items: Array.from({ length: count }, (_, i) => {
+        const date = plusMonthsClamped(start, i);
+        // Os juros das parcelas geradas não começam antes do vencimento de cada uma: a data digitada (citação, por
+        // exemplo) só vale nelas enquanto for posterior a ele.
+        const interestFrom = !from || i === 0 || from > date ? from : date;
+        return { ...first, seq: i + 1, date, interestFrom: interestFrom ?? null };
+      }),
     });
+  };
   return (
     <Card
       title="Parcelas, pagamentos e custas"
@@ -690,6 +767,11 @@ function InstallmentsCard({ input, change }: SectionProps) {
                   <MoneyInput
                     aria-label={`Valor da parcela ${n + 1}`}
                     allowNegative
+                    leadingIcon={
+                      oldCurrency(it) && (
+                        <span className="text-sm text-muted-foreground">{oldCurrency(it)}</span>
+                      )
+                    }
                     value={it.value}
                     onChange={(value) => changeItem(n, { value })}
                   />
@@ -731,6 +813,7 @@ function InstallmentsCard({ input, change }: SectionProps) {
           </MatrixBody>
         </TableSurface>
       </div>
+      {items.some(oldCurrency) && <Banner className="mt-3">{UI_TEXT.currencyHelp}</Banner>}
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <AddLink disabled={items.length >= MAX_ITEMS} onClick={() => change({ items: [...items, row()] })}>
           Adicionar parcela
@@ -746,7 +829,7 @@ function InstallmentsCard({ input, change }: SectionProps) {
               onChange={(e) => setCount(Number(e.target.value))}
             />
           </Field>
-          <Button variant="outline" disabled={!canGenerate} onClick={generate}>
+          <Button variant="outline" onClick={generate}>
             Gerar parcelas mensais
           </Button>
         </div>
