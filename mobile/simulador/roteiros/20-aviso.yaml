@@ -1,0 +1,31 @@
+appId: net.orvya.ios
+name: Aviso no iPhone
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 60000
+- tapOn: 'Notificações, .*'
+- extendedWaitUntil:
+    visible: 'Todas, .*'
+    timeout: 30000
+# O Maestro pode já ter liberado os avisos ao abrir o app; sem isso, a pessoa liga aqui e o iPhone pergunta.
+- tapOn:
+    text: Ativar notificações
+    optional: true
+- tapOn:
+    text: Permitir
+    optional: true
+- waitForAnimationToEnd
+- pressKey: Home
+- evalScript: ${http.get('http://localhost:8099/_aviso')}
+- extendedWaitUntil:
+    visible: '.*Novo andamento em Letícia.*'
+    timeout: 20000
+- takeScreenshot: 45-aviso
+- tapOn: '.*Novo andamento em Letícia.*'
+- extendedWaitUntil:
+    visible: 'Andamentos, .*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 46-aviso-aberto

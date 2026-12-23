@@ -12,11 +12,11 @@ output=${3:-build/capturas}
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$output"
 
-node "$here/servidor.mjs" > "$output/servidor.log" 2>&1 &
-server=$!
 # O teclado do iPhone precisa aparecer nas capturas dos formulários.
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
 id=$(xcrun simctl create "Orvya $model" "$model")
+APARELHO=$id node "$here/servidor.mjs" > "$output/servidor.log" 2>&1 &
+server=$!
 clean() {
   kill "$server" 2> /dev/null || true
   xcrun simctl delete "$id" 2> /dev/null || true

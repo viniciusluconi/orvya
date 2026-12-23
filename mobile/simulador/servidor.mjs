@@ -5,12 +5,16 @@
 //
 // As respostas vêm de simulador/dados.json, gravado por scripts/previa.mjs. As datas andam junto com o dia de hoje: o que
 // era "hoje" na gravação continua sendo hoje.
+import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 
 const port = Number(process.env.PORT ?? 8099);
 const file = new URL(process.env.DADOS ?? './dados.json', import.meta.url);
 const { recordedOn, answers } = JSON.parse(await readFile(file, 'utf8'));
+
+const CSRF = 'protecao-ficticia';
+const SESSION = 'sessao-ficticia-do-simulador-123456';
 
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 const days = Math.round((Date.parse(today) - Date.parse(recordedOn)) / 86_400_000);
@@ -50,6 +54,31 @@ function find(method, url, sent) {
   return best;
 }
 
+/** Aviso no simulador (APARELHO), com o conteúdo que o servidor manda ao iPhone pela Apple: PushService::payload. */
+function sendPush(done) {
+  const { tenant } = find('GET', new URL('http://servidor/auth/me'), '').body;
+  const payload = {
+    aps: {
+      alert: {
+        title: 'Andamento atualizado',
+        body: 'Novo andamento em Letícia Lima Dias x Eduardo Martins Rocha',
+      },
+      sound: 'default',
+      badge: 25,
+      'thread-id': 'MOVEMENT',
+    },
+    alertId: 'aviso-do-simulador',
+    tenantId: tenant.id,
+    link: null,
+    movementMatterId: 'cmxz7b44zaobp08mws53mib99',
+  };
+  const push = execFile('xcrun', ['simctl', 'push', process.env.APARELHO, 'net.orvya.ios', '-'], (error) => {
+    if (error) console.log(`aviso não enviado: ${error.message}`);
+    done(error);
+  });
+  push.stdin.end(JSON.stringify(payload));
+}
+
 const read = (request) =>
   new Promise((resolve) => {
     let body = '';
@@ -68,11 +97,26 @@ http
       response.end(body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body));
     };
 
+    const refuse = (status, code) => {
+      console.log(`recusado (${code}): ${request.method} ${path}`);
+      return reply(status, { error: { code, message: 'Sua sessão terminou.' } });
+    };
+
+    if (path === '/_aviso') return sendPush((error) => reply(error ? 500 : 204));
     if (path === '/auth/csrf')
-      return reply(200, { csrfToken: 'protecao' }, { 'Set-Cookie': 'orvya_csrf=protecao; Path=/' });
+      return reply(200, { csrfToken: CSRF }, { 'Set-Cookie': `orvya_csrf=${CSRF}; Path=/; SameSite=Strict` });
+    // Como no servidor de verdade: envio só com o token de proteção, e o resto só com o cookie da sessão.
+    const cookies = request.headers.cookie ?? '';
+    if (
+      request.method !== 'GET' &&
+      !(cookies.includes(`orvya_csrf=${CSRF}`) && request.headers['x-csrf-token'] === CSRF)
+    )
+      return refuse(403, 'CSRF_INVALID');
+    if (!/^\/(?:auth\/login|public\/)/.test(path) && !cookies.includes(`orvya_sid=${SESSION}`))
+      return refuse(401, 'UNAUTHENTICATED');
     if (path === '/auth/login')
       return reply(200, find('GET', new URL('/auth/me', url), '')?.body, {
-        'Set-Cookie': 'orvya_sid=sessao-ficticia-do-simulador-123456; Path=/; HttpOnly',
+        'Set-Cookie': `orvya_sid=${SESSION}; Path=/; HttpOnly`,
       });
     if (path === '/auth/logout') return reply(204);
     if (path === '/events/stream') {
