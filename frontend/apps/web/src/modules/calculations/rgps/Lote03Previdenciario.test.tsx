@@ -150,6 +150,7 @@ const keys = (label: string | RegExp, text: string) => {
   return field;
 };
 const settle = (ms = 0) => act(async () => void (await new Promise((resolve) => setTimeout(resolve, ms))));
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const BENEFITS = '/app/calculos/rgps/beneficios';
 const ARREARS = '/app/calculos/rgps/atrasados';
 
@@ -248,5 +249,34 @@ describe('aviso de edição em outra sessão', () => {
     });
     await act(() => vi.advanceTimersByTimeAsync(4000));
     expect(await screen.findByText(/mudou em outra sessão/)).toBeTruthy();
+  });
+});
+
+describe('cálculo parado na fila', () => {
+  const states = async () => {
+    await screen.findByRole('button', { name: 'Excluir' });
+    await settle(20);
+    return ['Salvar e calcular', 'Salvar rascunho', 'Excluir'].map(
+      (name) => (screen.getByRole('button', { name }) as HTMLButtonElement).disabled,
+    );
+  };
+
+  it('depois de 20 minutos pode ser enviado de novo ou excluído', async () => {
+    server.rows.c1 = row({ status: 'RUNNING', queuedAt: minutesAgo(21) });
+    show(`${BENEFITS}/c1`);
+    await waitFor(async () => expect(await states()).toEqual([false, false, false]));
+    expect(screen.getByText(/parado na fila há mais de 20 minutos/)).toBeTruthy();
+    expect(screen.queryByText(/o resultado fica salvo aqui/)).toBeNull();
+  });
+
+  it('antes disso, segue esperando; a tela aberta se libera sozinha quando o prazo passa', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    server.rows.c1 = row({ status: 'QUEUED', queuedAt: minutesAgo(19) });
+    show(`${BENEFITS}/c1`);
+    expect(await screen.findByText(/o resultado fica salvo aqui/)).toBeTruthy();
+    expect(await states()).toEqual([true, true, true]);
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    expect(await screen.findByText(/parado na fila há mais de 20 minutos/)).toBeTruthy();
+    expect(await states()).toEqual([false, false, false]);
   });
 });

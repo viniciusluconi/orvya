@@ -23,11 +23,13 @@ import { suggest } from '@/lib/lookups';
 import { contentSignature, useEditorGuard } from '@/lib/useEditorGuard';
 import {
   isRunning,
+  isStalled,
   RGPS_STATUS_LABEL,
   RGPS_STATUS_TONE,
   rgpsPath,
   useReading,
   useRgpsIntegration,
+  useStalled,
   type ReadingType,
   type RgpsDetail,
   type RgpsKind,
@@ -68,7 +70,8 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
     queryKey: ['rgps-calculation', id],
     enabled: !!id,
     queryFn: ({ signal }) => api.get<RgpsDetail<I>>(`/rgps-calculations/${id}`, undefined, { signal }),
-    refetchInterval: (query) => (isRunning(query.state.data?.status) ? 3000 : false),
+    refetchInterval: ({ state: { data } }) =>
+      isRunning(data?.status) ? (isStalled(data) ? 30_000 : 3000) : false,
   });
   const loadedId = useRef<string | undefined>(undefined);
   // Só o que a pessoa edita conta como mudança de outra sessão: a fila também muda a versão (updatedAt) ao calcular.
@@ -138,7 +141,8 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
 
   const currentKind = detail.data?.kind ?? kind;
   const editable = !perms.readOnly && (!id || detail.data?.canManage === true);
-  const running = isRunning(detail.data?.status);
+  const stalled = useStalled(detail.data);
+  const running = isRunning(detail.data?.status) && !stalled;
 
   const action = async (loading: string, fn: () => Promise<string>) => {
     setBusy(true);
@@ -241,6 +245,7 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
     errors,
     editable,
     running,
+    stalled,
     editor,
     currentKind,
     saveDraft,
@@ -288,9 +293,14 @@ export function RgpsNotices<I extends object>({ editor }: { editor: RgpsEditor<I
           O cálculo mudou em outra sessão. Suas alterações foram mantidas; confira antes de salvar.
         </Banner>
       )}
-      {d && isRunning(d.status) && (
+      {d && editor.running && (
         <Banner tone="progress" title={RGPS_STATUS_LABEL[d.status]}>
           {d.error?.message ?? 'Pode sair desta tela: o resultado fica salvo aqui.'}
+        </Banner>
+      )}
+      {editor.stalled && (
+        <Banner tone="warning" title="Cálculo parado na fila há mais de 20 minutos">
+          Os dados estão salvos, mas o resultado não chegou. Envie o cálculo de novo.
         </Banner>
       )}
       {d?.status === 'FAILED' && d.error && (
