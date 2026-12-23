@@ -45,6 +45,9 @@ class OfficeService
 {
     private const OFFICE_FIELDS = ['id', 'name', 'document', 'oabNumber', 'ccm', 'email', 'phone', 'website', 'address', 'practiceAreas', 'deadlineRecessSuspension', 'consultationWaitDays', 'legalName', 'piecesCity', 'legalProfile', 'timezone', 'status', 'createdAt'];
 
+    /** Situações em que o cliente ainda pode pagar a cobrança. */
+    private const OPEN_CHARGE = ['PENDING', 'AWAITING_RISK_ANALYSIS', 'OVERDUE', 'DUNNING_REQUESTED'];
+
     public function __construct(
         private AuditService $audit,
         private PlanLimitsService $limits,
@@ -217,6 +220,26 @@ class OfficeService
         }
     }
 
+    /**
+     * Cobrança que o cliente ainda pode pagar: apagar o lançamento ou a fatura a deixaria viva no provedor, sem ninguém para
+     * dar a baixa. Como na exclusão de um lançamento, primeiro se cancela a cobrança. A de conta desconectada não impede:
+     * não há como cancelá-la por aqui, e ela já não dá baixa sozinha.
+     */
+    private static function assertNoOpenCharges(string $tenantId, string $connection): void
+    {
+        $open = static fn ($q) => $q->where('tenantId', $tenantId)->whereNotNull('chargeExternalId')
+            ->where(static fn ($w) => $w->whereNull('chargeStatus')->orWhereIn('chargeStatus', self::OPEN_CHARGE));
+        $connected = static fn ($q) => $q->select('id')->from('FinancialAccount')->where('tenantId', $tenantId)->where('chargeEnabled', true);
+        $entries = $open(FinancialEntry::on($connection))->whereNull('deletedAt')->whereIn('accountId', $connected)->pluck('chargeExternalId');
+        $bills = $open(Bill::on($connection))->where('status', '!=', 'CANCELED')
+            ->whereIn('entryId', static fn ($q) => $q->select('id')->from('FinancialEntry')->where('tenantId', $tenantId)->whereIn('accountId', $connected))->pluck('chargeExternalId');
+        $count = $entries->merge($bills)->unique()->count();
+        if ($count) {
+            throw Errors::conflict('CLEANUP_OPEN_CHARGES', ($count === 1 ? 'Há 1 cobrança em aberto no provedor de cobrança. Cancele-a' : "Há $count cobranças em aberto no provedor de cobrança. Cancele-as")
+                .' no Financeiro antes da limpeza, para o cliente não pagar uma cobrança que sumiu daqui.');
+        }
+    }
+
     /** "LIMPAR DADOS DO FINANCEIRO": lançamentos, transferências e faturas; itens faturados voltam a "a faturar". */
     public function cleanupFinancial(string $confirm): array
     {
@@ -226,6 +249,7 @@ class OfficeService
         $tenantId = Ctx::tenantId();
         $storageKeys = [];
         $counts = Db::tx(function () use ($tenantId, &$storageKeys) {
+            self::assertNoOpenCharges($tenantId, 'pgsql');
             $attached = FinancialEntry::query()->where('tenantId', $tenantId)->whereRaw('cardinality("attachmentKeys") > 0')->get(['attachmentKeys']);
             $storageKeys = $attached->flatMap(static fn ($e) => $e->attachmentKeys)->all();
             $entries = FinancialEntry::query()->where('tenantId', $tenantId)->delete();
@@ -264,6 +288,7 @@ class OfficeService
         $storageKeys = [];
         // Administrativo: o contador do espaço usado fica em Tenant, que o papel do escritório não altera.
         $counts = Db::adminTx(function () use ($tenantId, &$storageKeys) {
+            self::assertNoOpenCharges($tenantId, 'admin');
             // Os vínculos abaixo somem por cascata ou junto do dono: sem coletar agora, a chave se perde.
             // Vias assinadas compartilham o arquivo com o arquivo de evidências da assinatura descontinuada: só o expurgo o remove.
             $docs = Document::admin()->where('tenantId', $tenantId)->whereNotNull('storageKey')->where('storageKey', 'not like', "tenants/$tenantId/signatures/%")->pluck('storageKey')->all();
