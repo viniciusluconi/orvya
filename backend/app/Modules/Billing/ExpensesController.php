@@ -41,7 +41,7 @@ class ExpensesController extends Controller
         };
         $walk($request->allFiles(), '');
         if (count($found) > $maxFiles) {
-            throw new HttpException(400, 'Too many files');
+            throw Errors::field('files', "Envie até $maxFiles arquivos por vez.");
         }
 
         return array_map(static fn (array $f) => ['fieldname' => $f[0], 'file' => self::wrap($f[1])], $found);

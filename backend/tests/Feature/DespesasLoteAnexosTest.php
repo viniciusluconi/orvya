@@ -182,4 +182,13 @@ class DespesasLoteAnexosTest extends TestCase
         $o['client']->post('/doc-editor/sessions', $body + ['attachmentId' => $list[0]['id']])->assertStatus(404);
         $o['client']->post('/doc-editor/sessions', $body)->assertOk()->assertJsonPath('config.document.title', 'c.docx');
     }
+
+    public function test_mais_de_trinta_arquivos_no_envio_explica_o_limite(): void
+    {
+        $o = $this->office();
+        $many = fn (int $n) => array_map(static fn (int $i) => self::arquivo("$i.pdf", 'x'), range(1, $n));
+        $res = $this->lote($o['client'], $o, 2, ['files_0' => $many(16), 'files_1' => $many(15)])->assertStatus(422);
+        $this->assertSame('Envie até 30 arquivos por vez.', $res->json('error.details.fieldErrors.0.message'));
+        $this->assertSame(0, Expense::admin()->where('tenantId', $o['tenant']->id)->count());
+    }
 }
