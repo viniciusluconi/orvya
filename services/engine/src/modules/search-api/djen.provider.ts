@@ -7,6 +7,7 @@ import type {
   RawPublication,
 } from '../publications/publication.provider';
 import { forEachCommunicationPage } from './engine/server/cnj/djen';
+import { ufsOf } from './engine/server/admin/publicCoverage';
 import { APP_TIMEZONE, isDateKey } from './engine/lib/dates';
 import { SearchApiService } from './search-api.service';
 import { PrismaService } from '../../core/prisma.service';
@@ -25,7 +26,9 @@ export class DjenPublicationProvider implements PublicationProvider {
     const normalize = (code: string) =>
       code === 'TJDF' ? 'TJDFT' : /^TRE[A-Z]{2}$/.test(code) ? code.replace('TRE', 'TRE-') : code;
     // Abrangência por estado: os tribunais dos estados escolhidos e os superiores (sem UF no cadastro), como o
-    // cadastro da pesquisa informa ("Todas as opções incluem os tribunais superiores").
+    // cadastro da pesquisa informa ("Todas as opções incluem os tribunais superiores"). Os regionais (TRT e TRF) vêm do
+    // mapa de atendimento: no catálogo, cada um está só no estado da sede e com outra sigla ("TRF-4").
+    const regional = DJEN_QUERY_COURTS.filter((c) => /^TR[TF]\d/.test(c) && ufsOf(c).some((uf) => search.states.includes(uf)));
     const selected =
       search.scope !== 'ALL'
         ? (
@@ -36,7 +39,7 @@ export class DjenPublicationProvider implements PublicationProvider {
           ).map((c) => c.code)
         : [];
     const courts = selected.length
-      ? [...new Set(selected.map(normalize).filter((c) => DJEN_QUERY_COURTS.includes(c)))]
+      ? [...new Set([...selected.map(normalize).filter((c) => DJEN_QUERY_COURTS.includes(c)), ...regional])]
       : search.scope === 'ALL'
         ? [undefined]
         : [];

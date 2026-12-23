@@ -133,7 +133,7 @@ entra em nenhuma): o Laravel grava `PublicationSearch.lastError`/`lastErrorAt` n
 (`SearchApiJobs::capturePublications`). A falha não avança `lastSyncAt`, então o período é lido de novo na rodada
 seguinte. Depois que as publicações e o `lastSyncAt` são gravados, uma falha no vínculo automático, no aviso da ilegível ou na
 auditoria só vai ao log: a pesquisa conta como lida (`synced`), não como falha do DJEN. Na abrangência por estado (`ONE_STATE`, `MANY_STATES`), a consulta inclui os tribunais superiores
-(`Court.kind = 'SUPERIOR'`, sem o STF, que não é consultado no DJEN).
+(`Court.kind = 'SUPERIOR'`, sem o STF, que não é consultado no DJEN) e os TRTs e TRFs que atendem o estado, mesmo com a sede em outro.
 
 ### `POST /v1/court/admin/<método>` (`SearchApiService`, painel API Buscas)
 

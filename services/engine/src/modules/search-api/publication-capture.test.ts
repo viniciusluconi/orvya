@@ -81,14 +81,14 @@ it('falha no aviso de comunicação ilegível, depois de gravar, não marca a pe
 });
 
 it('abrangência por estado consulta os tribunais do estado e os superiores', async () => {
-  const findMany = vi.fn(async () => [{ code: 'TJSP' }, { code: 'TRESP' }, { code: 'STF' }, { code: 'STJ' }, { code: 'TST' }, { code: 'TSE' }, { code: 'STM' }, { code: 'MPSP' }]);
+  const findMany = vi.fn(async () => [{ code: 'TJSP' }, { code: 'TRESP' }, { code: 'STF' }, { code: 'STJ' }, { code: 'TST' }, { code: 'TSE' }, { code: 'STM' }, { code: 'MPSP' }, { code: 'TRF-3' }, { code: 'TRT-2' }, { code: 'TRT-15' }]);
   vi.mocked(forEachCommunicationPage).mockImplementation(async () => {});
   const provider = new DjenPublicationProvider({} as SearchApiService, { admin: { court: { findMany } } } as unknown as PrismaService);
   await provider.fetchNew({ id: 's', kind: 'DIARIO', name: 'Ana', oabNumber: '1', oabUf: 'SP', scope: 'ONE_STATE', states: ['SP'], personKind: 'PF' }, null);
   expect(findMany).toHaveBeenCalledWith({ where: { OR: [{ uf: { in: ['SP'] } }, { kind: 'SUPERIOR' }] }, select: { code: true } });
   const courts = vi.mocked(forEachCommunicationPage).mock.calls.map(([parameters]) => (parameters as { siglaTribunal?: string }).siglaTribunal);
   // O STF não é consultado no DJEN; órgãos fora da lista do DJEN (MP) ficam de fora.
-  expect(courts).toEqual(['TJSP', 'TRE-SP', 'STJ', 'TST', 'TSE', 'STM']);
+  expect(courts).toEqual(['TJSP', 'TRE-SP', 'STJ', 'TST', 'TSE', 'STM', 'TRF3', 'TRT2', 'TRT15']);
 });
 
 it('OAB das boas-vindas: a primeira leitura pede ao DJEN os últimos 15 dias; as seguintes, os últimos 7', async () => {
