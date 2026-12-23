@@ -49,4 +49,20 @@ class FluxoDeCaixaTest extends TestCase
         $center = $o['client']->get('/financial/cost-centers')->json('0.id');
         $this->assertSame('0.00', $this->flow($o, $year + 1, "&costCenterIds=$center")['openingBalance'][0]['forecast']);
     }
+
+    public function test_o_saldo_inicial_entra_no_mes_do_inicio_da_conta(): void
+    {
+        $o = $this->office();
+        $year = (int) substr(self::today(), 0, 4);
+        $account = $o['client']->post('/financial/accounts', ['name' => 'Banco', 'kind' => 'OTHER', 'openingBalance' => '5000', 'startDate' => "$year-06-15"])->assertStatus(201)->json();
+        $o['client']->post('/financial/accounts', ['name' => 'Sem início', 'kind' => 'OTHER', 'openingBalance' => '10'])->assertStatus(201);
+        $realized = fn (int $y, string $filter = '') => array_column($this->flow($o, $y, $filter)['openingBalance'], 'realized');
+
+        $this->assertSame(array_fill(0, 12, '10.00'), $realized($year - 1), 'antes do início só a conta sem data');
+        $this->assertSame([...array_fill(0, 5, '10.00'), ...array_fill(0, 7, '5010.00')], $realized($year));
+        $this->assertSame([...array_fill(0, 5, '0.00'), ...array_fill(0, 7, '5000.00')], $realized($year, "&accountIds={$account['id']}"));
+        $this->assertSame('5010.00', $realized($year + 1)[0]);
+        $this->assertSame('5010.00', $this->flow($o, $year)['closingBalance'][11]['forecast']);
+        $this->assertSame('5000.00', $account['balance'], 'o saldo da conta não depende do início');
+    }
 }

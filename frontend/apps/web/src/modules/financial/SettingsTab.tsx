@@ -716,7 +716,11 @@ function AccountForm({ account, onClose }: { account: Account | null; onClose: (
           />
         </Field>
         <FormRow>
-          <Field label="Início" error={errors.startDate}>
+          <Field
+            label="Início"
+            error={errors.startDate}
+            hint="O saldo inicial entra no fluxo de caixa neste mês. Em branco, vale para todos os anos."
+          >
             <DateInput
               value={f.startDate}
               onChange={(v) => setF({ ...f, startDate: v })}

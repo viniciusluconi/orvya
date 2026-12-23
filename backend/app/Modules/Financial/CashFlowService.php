@@ -70,7 +70,7 @@ class CashFlowService
             $before->whereNull('transferId');
         }
         $before = $before->groupBy('direction', 'settled')->get(['direction', 'settled', Database::raw('sum("value") as "total"')]);
-        $accounts = $costCenterIds !== [] ? collect() : FinancialAccount::query()->when($byAccount, static fn ($a) => $a->whereIn('id', $accountIds))->get(['openingBalance']);
+        $accounts = $costCenterIds !== [] ? collect() : FinancialAccount::query()->when($byAccount, static fn ($a) => $a->whereIn('id', $accountIds))->get(['openingBalance', 'startDate']);
         $catMap = FinancialCategory::query()->get(['id', 'name', 'color', 'parentId'])->keyBy('id');
 
         $inflows = [];
@@ -105,8 +105,14 @@ class CashFlowService
             unset($target);
         }
         $opening = 0;
+        // O saldo inicial entra no mês do Início da conta; sem a data, vale desde sempre.
+        $startsAt = array_fill(0, 12, 0);
         foreach ($accounts as $account) {
-            $opening += Money::toCents($account->openingBalance);
+            if ($account->startDate === null || $account->startDate < $start) {
+                $opening += Money::toCents($account->openingBalance);
+            } elseif ($account->startDate < $end) {
+                $startsAt[(int) $account->startDate->format('n') - 1] += Money::toCents($account->openingBalance);
+            }
         }
         $pending = 0;
         foreach ($before as $s) {
@@ -156,6 +162,8 @@ class CashFlowService
         $accR = $opening;
         $accF = $opening + $pending;
         for ($i = 0; $i < 12; $i++) {
+            $accR += $startsAt[$i];
+            $accF += $startsAt[$i];
             $openingRow[] = self::cell($accR, $accF);
             $pr = $inT[$i]['r'] - $outT[$i]['r'] + $transfers[$i]['r'];
             $pf = $inT[$i]['f'] - $outT[$i]['f'] + $transfers[$i]['f'];
