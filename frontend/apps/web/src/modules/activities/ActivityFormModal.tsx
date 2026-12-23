@@ -1,7 +1,7 @@
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useDraftGuard, ModalActions } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
   activityCreateSchema,
@@ -234,8 +234,18 @@ function ActivityForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existing]);
 
-  const { register, control, handleSubmit, setValue, getValues, resetField, watch, setError, formState } =
-    useForm<FormValues>({ defaultValues: defaults });
+  const {
+    register,
+    control,
+    handleSubmit,
+    setValue,
+    getValues,
+    resetField,
+    watch,
+    setError,
+    clearErrors,
+    formState,
+  } = useForm<FormValues>({ defaultValues: defaults });
   // Os campos ficam com a versão que os preencheu: um refetch posterior não pode trocar só o If-Match e sobrescrever alterações alheias.
   const seededVersion = useRef(existing?.version);
   const lastGeneratedDescription = useRef(defaults.description);
@@ -258,7 +268,7 @@ function ActivityForm({
   const startClock = {
     label: 'Hora de início',
     value: watch('startTime'),
-    required: type === 'HEARING',
+    required: true,
     onChange: (time: string) => setValue('startTime', time, { shouldDirty: true, shouldValidate: true }),
   };
   const recurrenceRule = watch('recurrenceRule');
@@ -350,12 +360,12 @@ function ActivityForm({
   };
 
   const runSubmit = useSingleFlight();
-  const onSubmit = handleSubmit((v) =>
+  const submit = handleSubmit((v) =>
     runSubmit(async () => {
       if (attachmentsPending) return;
       const missingTitleItem =
         !v.titleItemId && !(existing && !existing.titleItemId && v.title === existing.title);
-      const missingStartTime = type === 'HEARING' && !v.startTime;
+      const missingStartTime = !v.startTime && (type === 'HEARING' || (type === 'EVENT' && !v.allDay));
       let payload: ReturnType<typeof toPayload>;
       try {
         payload = toPayload(v);
@@ -368,7 +378,8 @@ function ActivityForm({
         if (!parsed.success)
           for (const i of parsed.error.issues) fail(String(i.path[0] ?? 'title'), i.message);
         if (missingTitleItem) setError('titleItemId', { message: 'Selecione um título cadastrado.' });
-        if (missingStartTime) setError('startTime', { message: 'Informe o horário da audiência.' });
+        if (missingStartTime)
+          setError('startTime', { message: `Informe o horário d${noun.art} ${noun.noun}.` });
         toast.error('Revise os campos indicados');
         return;
       }
@@ -432,6 +443,11 @@ function ActivityForm({
       }
     }),
   );
+  // Erro de campo sem registro próprio (hora, recorrência) não sai sozinho e travaria a nova tentativa.
+  const onSubmit = (event: FormEvent) => {
+    clearErrors();
+    return submit(event);
+  };
 
   const createList = async () => {
     if (!newList?.trim()) return setNewList(null);
@@ -748,7 +764,11 @@ function ActivityForm({
                   />
                 </Field>
                 <FormRow cols={2} style={cols('11.5rem max-content')}>
-                  <Field label={allDay ? 'Data' : 'Data e hora'} required error={err('startDate')}>
+                  <Field
+                    label={allDay ? 'Data' : 'Data e hora'}
+                    required
+                    error={err('startDate') ?? (allDay ? undefined : err('startTime'))}
+                  >
                     <Controller
                       control={control}
                       name="startDate"
@@ -757,7 +777,7 @@ function ActivityForm({
                           value={field.value}
                           onChange={field.onChange}
                           aria-label={allDay ? 'Data' : 'Data e hora'}
-                          invalid={!!err('startDate')}
+                          invalid={!!err('startDate') || (!allDay && !!err('startTime'))}
                           timeFields={allDay ? undefined : [startClock]}
                         />
                       )}

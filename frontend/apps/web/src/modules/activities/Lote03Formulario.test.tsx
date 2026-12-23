@@ -210,3 +210,16 @@ it.each([
     expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
   },
 );
+
+// ---------------- Hora e recorrência ----------------
+
+it('evento com hora exige a hora em vez de ir para a meia-noite', async () => {
+  edit(activity);
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Dia inteiro' }));
+  save();
+  await screen.findByText('Informe o horário do evento.');
+  expect(api.put).not.toHaveBeenCalled();
+  fireEvent.change(await field('Data e hora'), { target: { value: '281220260900' } });
+  save();
+  expect((await sent())[1]).toMatchObject({ allDay: false, startAt: '2026-12-28T12:00:00.000Z' });
+});
