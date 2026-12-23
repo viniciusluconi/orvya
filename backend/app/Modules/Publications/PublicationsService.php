@@ -286,6 +286,20 @@ class PublicationsService
         return $publication;
     }
 
+    /**
+     * Publicação que já está num processo que a pessoa não vê (para ela, aparece sem processo): trocar o vínculo ou
+     * excluí-la tiraria o andamento do processo sem ninguém saber. Dentro da transação que altera a publicação: a linha
+     * fica travada, e um vínculo automático simultâneo também é visto.
+     */
+    private static function assertLinkVisible(string $id): void
+    {
+        $matterId = Publication::query()->where('id', $id)->lockForUpdate()->value('matterId');
+        $matter = Js::truthy($matterId) ? Matter::query()->where('id', $matterId)->first() : null;
+        if ($matter && ! Permissions::canViewMatter(Ctx::member(), $matter)) {
+            throw Errors::conflict('PUBLICATION_MATTER_RESTRICTED', 'Esta publicação já está em um processo com acesso restrito. Quem tem acesso a ele precisa tratá-la.');
+        }
+    }
+
     public function get(string $id): array
     {
         return $this->decorate([$this->findActive($id)])[0];
@@ -352,6 +366,7 @@ class PublicationsService
             throw Errors::field('matterId', 'Processo não encontrado.');
         }
         Db::tx(static function () use ($id, $matter) {
+            self::assertLinkVisible($id);
             $linked = Publication::query()->where('id', $id)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])->update(['matterId' => $matter->id]);
             if (! $linked) {
                 throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Esta publicação já foi concluída no processo.');
@@ -540,6 +555,7 @@ class PublicationsService
         $listBy = TaskList::query()->whereIn('ownerId', array_values(array_unique(array_column($toCreate, 'responsibleId'))))->where('isDefault', true)->pluck('id', 'ownerId')->all();
         $now = Carbon::now();
         $created = Db::tx(static function () use ($pub, $tenantId, $matter, $me, $now, $toCreate, $listBy) {
+            self::assertLinkVisible($pub->id);
             // Reserva a transição antes de qualquer efeito: requisições simultâneas precisam
             // ver o status gravado, não a leitura feita acima.
             $assigned = Publication::query()->where('id', $pub->id)->where('tenantId', $tenantId)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])
@@ -638,6 +654,7 @@ class PublicationsService
             throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações concluídas não podem ser excluídas.');
         }
         Db::tx(static function () use ($id) {
+            self::assertLinkVisible($id);
             $removed = Publication::query()->where('id', $id)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])
                 ->update(['status' => 'EXCLUDED', 'content' => '', 'journal' => null, 'cnjNumber' => null, 'matterId' => null, 'treatedById' => Ctx::userId(), 'treatedAt' => Carbon::now()]);
             if (! $removed) {
