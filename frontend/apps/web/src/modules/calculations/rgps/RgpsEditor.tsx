@@ -60,6 +60,7 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
   const [options, setOptions] = useState<Options>({});
   const [matter, setMatter] = useState<AcOption | null>(null);
   const [contact, setContact] = useState<AcOption | null>(null);
+  const [linkErrors, setLinkErrors] = useState<{ matter?: string; contact?: string }>({});
   const [busy, setBusy] = useState(false);
   // O que faltava no cálculo recém-criado vem com a troca de rota; ao recarregar ou voltar, a lista não reaparece.
   const [errors, setErrors] = useState<string[]>(
@@ -95,32 +96,33 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
     setMatter(detail.data.matter ? { id: detail.data.matter.id, label: detail.data.matter.title } : null);
     setContact(detail.data.contact ? { id: detail.data.contact.id, label: detail.data.contact.name } : null);
   }, [detail.data]);
+  const dirty = useRef(false);
+  dirty.current = editor.dirty;
   // Vínculos vindos do processo ou da pessoa ("Novo cálculo" a partir deles).
   useEffect(() => {
     if (id) return;
     let active = true;
     const matterId = params.get('matterId');
     const contactId = params.get('contactId');
+    // O vínculo entra na base do formulário, a não ser que a pessoa já tenha digitado: aí nada pode passar por salvo.
+    const link = (set: typeof setMatter, option: AcOption) => {
+      if (!active) return;
+      if (!dirty.current) editor.hydrate();
+      set((chosen) => chosen ?? option);
+    };
+    const failed = (key: 'matter' | 'contact') => (e: unknown) => {
+      if (active) setLinkErrors((current) => ({ ...current, [key]: errorMessage(e) }));
+    };
     if (matterId)
       void api
         .get<{ id: string; title: string }>(`/matters/${matterId}`)
-        .then((r) => {
-          if (active) {
-            editor.hydrate();
-            setMatter({ id: r.id, label: r.title });
-          }
-        })
-        .catch(() => undefined);
+        .then((r) => link(setMatter, { id: r.id, label: r.title }))
+        .catch(failed('matter'));
     if (contactId)
       void api
         .get<{ id: string; name: string }>(`/contacts/${contactId}`)
-        .then((r) => {
-          if (active) {
-            editor.hydrate();
-            setContact({ id: r.id, label: r.name });
-          }
-        })
-        .catch(() => undefined);
+        .then((r) => link(setContact, { id: r.id, label: r.name }))
+        .catch(failed('contact'));
     return () => {
       active = false;
     };
@@ -255,6 +257,7 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
     setMatter,
     contact,
     setContact,
+    linkErrors,
     busy,
     errors,
     readOnly: perms.readOnly,
@@ -306,6 +309,16 @@ export function RgpsNotices<I extends object>({ editor }: { editor: RgpsEditor<I
       {editor.editor.remoteChanged && (
         <Banner tone="warning">
           O cálculo mudou em outra sessão. Suas alterações foram mantidas; confira antes de salvar.
+        </Banner>
+      )}
+      {editor.linkErrors.matter && !editor.matter && (
+        <Banner tone="warning">
+          O processo não foi vinculado: {editor.linkErrors.matter} Escolha-o no campo Processo.
+        </Banner>
+      )}
+      {editor.linkErrors.contact && !editor.contact && (
+        <Banner tone="warning">
+          A pessoa não foi vinculada: {editor.linkErrors.contact} Escolha-a no campo Pessoa.
         </Banner>
       )}
       {d && editor.running && (

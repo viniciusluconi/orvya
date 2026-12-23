@@ -338,3 +338,38 @@ describe('modo somente leitura', () => {
       expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe('cálculo novo a partir do processo ou da pessoa', () => {
+  it('avisa quando o vínculo não pôde ser trazido', async () => {
+    server.other = (path) => {
+      throw new ApiError(
+        404,
+        'NOT_FOUND',
+        path.startsWith('/matters') ? 'Processo não encontrado.' : 'Pessoa não encontrada.',
+      );
+    };
+    show(`${BENEFITS}?matterId=m1&contactId=p1`);
+    expect(await screen.findByText(/O processo não foi vinculado: Processo não encontrado\./)).toBeTruthy();
+    expect(await screen.findByText(/A pessoa não foi vinculada: Pessoa não encontrada\./)).toBeTruthy();
+  });
+
+  it('o processo que chega depois não apaga o aviso de alterações não salvas', async () => {
+    let arrive = (_: unknown) => undefined as void;
+    server.other = () => new Promise((resolve) => (arrive = resolve));
+    const router = show(`${BENEFITS}?matterId=m1`);
+    fireEvent.change(await screen.findByLabelText('Descrição'), { target: { value: 'Digitado antes' } });
+    await act(async () => arrive({ id: 'm1', title: 'Ação previdenciária' }));
+    expect(await screen.findByDisplayValue('Ação previdenciária')).toBeTruthy();
+    await act(() => router.navigate('/app/outra'));
+    expect(await screen.findByText('Descartar alterações?')).toBeTruthy();
+    expect(router.state.location.pathname).toBe(BENEFITS);
+  });
+
+  it('só com o vínculo trazido, a tela não acusa alteração', async () => {
+    server.other = () => ({ id: 'm1', title: 'Ação previdenciária' });
+    const router = show(`${BENEFITS}?matterId=m1`);
+    expect(await screen.findByDisplayValue('Ação previdenciária')).toBeTruthy();
+    await act(() => router.navigate('/app/outra'));
+    expect(await screen.findByText('Outra tela')).toBeTruthy();
+  });
+});
