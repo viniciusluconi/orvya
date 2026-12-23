@@ -57,7 +57,9 @@ export function hiddenFieldErrors(
   const texts = Object.entries(errors).flatMap(([path, message]) => {
     const root = path.split(/[.[]/)[0];
     const key = SHOWN_WITH[root] ?? root;
-    const group = Object.values(MATTER_EDIT_GROUPS).find((g) => (g.fields as readonly string[]).includes(key));
+    const group = Object.values(MATTER_EDIT_GROUPS).find((g) =>
+      (g.fields as readonly string[]).includes(key),
+    );
     return group && message && !(shown as readonly string[]).includes(key)
       ? [`Corrija antes em “${group.title}”: ${message.replace(/\.$/, '')}.`]
       : [];

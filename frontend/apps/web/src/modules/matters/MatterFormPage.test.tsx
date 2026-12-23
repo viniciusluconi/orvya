@@ -508,7 +508,12 @@ it('avisa quando o atendimento não carrega e só abre o cadastro depois de traz
   vi.mocked(api.post).mockImplementation(async (path) => {
     if (path !== '/consultations/atendimento/convert') return { id: 'saved' };
     if (fail) throw new ApiError(503, 'UNAVAILABLE', 'Serviço temporariamente indisponível.');
-    return { title: 'x', clients: [{ id: 'c1', name: 'Ana Cliente' }], responsibleId: 'owner', notes: 'Relato inicial' };
+    return {
+      title: 'x',
+      clients: [{ id: 'c1', name: 'Ana Cliente' }],
+      responsibleId: 'owner',
+      notes: 'Relato inicial',
+    };
   });
   open('/app/matters/new?type=LAWSUIT&fromConsultation=atendimento');
   const alert = within(await screen.findByRole('alert'));
