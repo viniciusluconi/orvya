@@ -10,6 +10,7 @@ import { JobsService } from '../../core/jobs.service';
 import { PrismaService } from '../../core/prisma.service';
 import { RateLimitService } from '../../core/rate-limit.service';
 import { bindSearchRuntime } from './engine/server/runtime';
+import { logServerFailure } from './engine/server/securityLog';
 import {
   clearIntegration,
   getIntegration,
@@ -19,6 +20,7 @@ import {
 import * as courts from './engine/server/publicCourts/admin';
 import { PUBLIC_COURT_DEFS, PUBLIC_COURTS, type PublicGrade } from './engine/server/publicCourts/courts';
 import {
+  courtAccountView,
   deleteCourtAccount,
   isAccountCourt,
   keepCourtSessionsAlive,
@@ -35,7 +37,7 @@ import { CertificateFileError, readPfx } from './engine/server/jusbr/certificate
 import { jusbrPanelInfo, resetJusbrClient, testJusbr } from './engine/server/jusbr/admin';
 import { listPlatformCredentials } from './engine/server/admin/credentials';
 import { coverageOverview } from './engine/server/quality/coverage';
-import { publicStatusBoard, statusBoard } from './engine/server/admin/statusBoard';
+import { downCourts, publicStatusBoard, statusBoard } from './engine/server/admin/statusBoard';
 import { publicCoverage } from './engine/server/admin/publicCoverage';
 import { egressStatus } from './engine/server/publicCourts/egress';
 
@@ -56,6 +58,7 @@ export class SearchApiService {
     jobs.cron('searchApi.captcha.balance', '0 */6 * * *', () => checkCaptchaBalance());
     jobs.cron('searchApi.dailyList', '35 * * * *', () => this.readDailyList());
     jobs.cron('searchApi.probes', '0 4 * * 1', () => this.probeCourts());
+    jobs.cron('searchApi.probes.retry', '0 11,15 * * 1-5', () => this.retryDownCourts());
     jobs.cron('searchApi.metrics', '15 3 * * *', () => this.recordMetrics());
     jobs.cron('searchApi.cleanup', '30 3 * * *', () => cleanupPublicEvents());
   }
@@ -395,12 +398,28 @@ export class SearchApiService {
     }
     return result;
   }
-  async probeCourts() {
+  /**
+   * Os tribunais em vermelho são testados de novo em horário comercial: de madrugada, muitos estão em manutenção, e a
+   * falha ficava no painel até a semana seguinte. Conta recusada fica de fora: repetir a senha poderia bloqueá-la.
+   */
+  async retryDownCourts() {
+    const down: PublicCourt[] = [];
+    for (const court of await downCourts()) {
+      const account = isAccountCourt(court) ? await courtAccountView(court) : null;
+      if (!account?.useAccount || !account.refused) down.push(court);
+    }
+    return this.probeCourts(down);
+  }
+  async probeCourts(selected: readonly PublicCourt[] = PUBLIC_COURTS) {
     let tested = 0;
     const day = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
-    for (const court of PUBLIC_COURTS) {
+    for (const court of selected) {
       if (!(await getIntegration(PUBLIC_COURT_DEFS[court].integration)).enabled) continue;
-      const result = await courts.testPublicCourt(court);
+      const result = await courts.testPublicCourt(court).catch((error) => {
+        logServerFailure(`publicCourts:probe/${court}`, error);
+        return null;
+      });
+      if (!result) continue;
       const data = {
         day,
         scope: 'COURT',

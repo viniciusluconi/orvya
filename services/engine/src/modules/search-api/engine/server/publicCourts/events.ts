@@ -121,6 +121,15 @@ export type PublicCourtStatus = 'WORKING' | 'UNSTABLE' | 'ERROR' | 'DISABLED' | 
 const STATUS_WINDOW = 10;
 const STATUS_DAYS = 7;
 
+/**
+ * Validade do teste de conexão. O que funcionou vale até a verificação da semana seguinte, com um dia de folga; o que
+ * falhou é repetido nos dias úteis (`searchApi.probes.retry`) e vale três dias, para atravessar o fim de semana.
+ */
+const TEST_OK_MS = 8 * 86_400_000;
+const TEST_FAILED_MS = 3 * 86_400_000;
+export const testIsCurrent = (at: Date, ok: boolean): boolean =>
+  Date.now() - at.getTime() <= (ok ? TEST_OK_MS : TEST_FAILED_MS);
+
 type StatusEvent = Pick<PublicLookupEvent, 'outcome' | 'errorCode' | 'message' | 'createdAt' | 'kind'>;
 
 /**
@@ -195,6 +204,7 @@ export async function recentStatusEvents(
       court,
       createdAt: { gte: new Date(Date.now() - STATUS_DAYS * 86_400_000) },
       OR: [{ errorCode: null }, { errorCode: { notIn: ignoredCodes } }],
+      NOT: { kind: 'TEST', outcome: 'ERROR', createdAt: { lt: new Date(Date.now() - TEST_FAILED_MS) } },
     },
     orderBy: { createdAt: 'desc' },
     take: STATUS_WINDOW,
