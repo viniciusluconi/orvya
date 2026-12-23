@@ -128,6 +128,24 @@ class DocumentacaoTest extends TestCase
         }
     }
 
+    public function test_documentos_nao_mandam_apagar_os_volumes(): void
+    {
+        // `down -v` apaga os volumes do projeto inteiro, mesmo com `--profile`: banco e arquivos de quem segue o roteiro.
+        $destructive = [];
+        foreach (self::files('/\.md$/') as $path) {
+            foreach (explode("\n", self::read($path)) as $n => $line) {
+                if (preg_match('/\bcompose\b.*\bdown\b.*\s(?:-\w*v\w*|--volumes)\b/', $line) === 1) {
+                    $destructive[] = "$path:".($n + 1);
+                }
+            }
+        }
+        $this->assertSame([], $destructive);
+
+        preg_match_all('/^  (checks-[\w-]+):$/m', self::read('docker-compose.yml'), $services);
+        $this->assertSame(1, preg_match('/^docker compose --profile checks rm -sfv (.+)$/m', self::read('README.md'), $m), 'README sem o encerramento das verificações');
+        $this->assertEqualsCanonicalizing($services[1], explode(' ', $m[1]), 'serviços de teste que o README encerra');
+    }
+
     public function test_documento_citado_no_codigo_existe(): void
     {
         $missing = [];

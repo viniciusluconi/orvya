@@ -103,8 +103,10 @@ Comandos operacionais do Artisan: `orvya:cli monitoring:verify`, `orvya:cli moni
 git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf /tmp/repo.tar
 docker compose --profile checks build checks engine checks-postgres
 docker compose --profile checks run --rm -v /tmp/repo.tar:/tmp/repo.tar:ro checks /tmp/repo.tar backend-style backend-tests
-docker compose --profile checks down -v
+docker compose --profile checks rm -sfv checks-engine checks-postgres checks-redis checks-minio checks-mailpit
 ```
+
+A última linha remove só os serviços de teste, que guardam tudo em memória. **Não use `down -v` para isso:** mesmo com `--profile checks`, ele apaga também o banco e os arquivos do ambiente.
 
 Para rodar um teste do backend no ambiente de desenvolvimento, prepare o banco `orvya_test` uma vez e use o filtro:
 
