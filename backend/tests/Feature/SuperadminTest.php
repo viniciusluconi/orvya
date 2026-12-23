@@ -228,7 +228,8 @@ class SuperadminTest extends TestCase
     public function test_exclusao_confirmacao_exportacao_e_purge(): void
     {
         $sa = $this->createSuperAdmin();
-        $t = $this->createTenantWithOwner(['name' => 'Silva & Associados '.self::uid()]);
+        // Só letras: a busca também procura os algarismos do texto no CNPJ e, por acaso, acharia outros escritórios.
+        $t = $this->createTenantWithOwner(['name' => 'Silva & Associados '.strtr(self::uid(), '0123456789', 'ghijklmnop')]);
         $id = $t['tenant']->id;
         $name = $t['tenant']->name;
         $reason = 'Solicitação do titular por e-mail';
