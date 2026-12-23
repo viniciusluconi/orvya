@@ -276,7 +276,7 @@ class BillsService
         if ($term !== '') {
             $like = '%'.Db::likeEscape($term).'%';
             $query->where(static function ($w) use ($term, $like) {
-                $w->whereHas('client', static fn ($c) => $c->where('name', 'ilike', $like));
+                $w->whereHas('client', static fn ($c) => $c->whereRaw(Db::textLike('name'), [$like]));
                 if (preg_match('/^\d+$/D', $term)) {
                     $w->orWhere('number', Js::number($term));
                 }

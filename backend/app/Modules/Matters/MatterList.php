@@ -136,20 +136,20 @@ class MatterList
         $recordNumber = Matters::parseMatterRecordNumber($term);
         $like = '%'.Db::likeEscape($term).'%';
         $q->where(static function ($or) use ($like, $digits, $recordNumber) {
-            $or->where('title', 'ilike', $like);
+            $or->whereRaw(Db::textLike('title'), [$like]);
             if ($recordNumber !== null) {
                 $or->orWhere('recordNumber', $recordNumber);
             }
             if (strlen($digits) >= 4) {
                 $or->orWhere('cnjNumber', 'like', "%$digits%");
             }
-            $or->orWhere('actionType', 'ilike', $like)
-                ->orWhere('courtDivision', 'ilike', $like)
-                ->orWhere('courtBranch', 'ilike', $like)
-                ->orWhere('courtForum', 'ilike', $like)
-                ->orWhere('subject', 'ilike', $like)
-                ->orWhereHas('folder', static fn ($f) => $f->where('name', 'ilike', $like)->orWhere('number', 'ilike', $like))
-                ->orWhereHas('parties', static fn ($p) => $p->whereHas('contact', static fn ($c) => $c->where('name', 'ilike', $like)));
+            $or->orWhereRaw(Db::textLike('actionType'), [$like])
+                ->orWhereRaw(Db::textLike('courtDivision'), [$like])
+                ->orWhereRaw(Db::textLike('courtBranch'), [$like])
+                ->orWhereRaw(Db::textLike('courtForum'), [$like])
+                ->orWhereRaw(Db::textLike('subject'), [$like])
+                ->orWhereHas('folder', static fn ($f) => $f->whereRaw(Db::textLike('name'), [$like])->orWhereRaw(Db::textLike('number'), [$like]))
+                ->orWhereHas('parties', static fn ($p) => $p->whereHas('contact', static fn ($c) => $c->whereRaw(Db::textLike('name'), [$like])));
         });
     }
 

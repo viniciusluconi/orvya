@@ -51,6 +51,12 @@ final class Db
         return Casts\PgArray::literal(array_values($values));
     }
 
+    /** Condição "contém", sem diferenciar maiúsculas nem acentos, para `whereRaw` com o termo de LIKE. `$column` é nome fixo do código. */
+    public static function textLike(string $column): string
+    {
+        return "f_unaccent(lower(\"$column\")) LIKE f_unaccent(lower(?))";
+    }
+
     /** Escapa curingas de um termo usado em LIKE. */
     public static function likeEscape(string $term): string
     {

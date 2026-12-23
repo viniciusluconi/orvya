@@ -108,7 +108,7 @@ class BillingService
             }
             $term = Js::trim((string) ($q['q'] ?? ''));
             if ($term !== '') {
-                $w->where('description', 'ilike', '%'.Db::likeEscape($term).'%');
+                $w->whereRaw(Db::textLike('description'), ['%'.Db::likeEscape($term).'%']);
             }
         };
     }

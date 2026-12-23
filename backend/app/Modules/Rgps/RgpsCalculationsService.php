@@ -115,7 +115,7 @@ class RgpsCalculationsService
         $this->assertAccess();
         $where = RgpsCalculation::query()->where($this->visible());
         if (Js::truthy($q['q'] ?? null)) {
-            $where->where('description', 'ilike', '%'.Db::likeEscape($q['q']).'%');
+            $where->whereRaw(Db::textLike('description'), ['%'.Db::likeEscape($q['q']).'%']);
         }
         foreach (['kind', 'status', 'matterId', 'contactId'] as $field) {
             if (array_key_exists($field, $q) && $q[$field] !== null) {
@@ -161,7 +161,7 @@ class RgpsCalculationsService
         $term = Js::truthy($q['q'] ?? null) ? '%'.Db::likeEscape((string) $q['q']).'%' : null;
         $filter = static function ($builder) use ($q, $term) {
             if ($term !== null) {
-                $builder->where('description', 'ilike', $term);
+                $builder->whereRaw(Db::textLike('description'), [$term]);
             }
             foreach (['matterId', 'contactId'] as $field) {
                 if (($q[$field] ?? null) !== null) {

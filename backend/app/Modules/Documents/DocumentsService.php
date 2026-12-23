@@ -163,7 +163,7 @@ class DocumentsService
         $term = isset($q['q']) ? Js::trim($q['q']) : '';
         if ($term !== '') {
             $like = '%'.Db::likeEscape($term).'%';
-            $query->where(static fn ($w) => $w->where('description', 'ilike', $like)->orWhere('fileName', 'ilike', $like));
+            $query->where(static fn ($w) => $w->whereRaw(Db::textLike('description'), [$like])->orWhereRaw(Db::textLike('fileName'), [$like]));
         }
         foreach (['createdAt' => ['createdFrom', 'createdTo'], 'updatedAt' => ['updatedFrom', 'updatedTo']] as $column => [$from, $to]) {
             if (Js::truthy($q[$from] ?? null)) {

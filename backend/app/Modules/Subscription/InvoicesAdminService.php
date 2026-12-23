@@ -117,8 +117,8 @@ class InvoicesAdminService
         $term = isset($q['q']) ? Js::trim($q['q']) : '';
         if (Js::length($term) >= 2) {
             $like = '%'.Db::likeEscape($term).'%';
-            $w->where(static fn ($o) => $o->where('asaasPaymentId', 'like', $like)->orWhere('id', $term)->orWhere('description', 'ilike', $like)
-                ->orWhereHas('subscription.tenant', static fn ($t) => $t->where('name', 'ilike', $like)));
+            $w->where(static fn ($o) => $o->where('asaasPaymentId', 'like', $like)->orWhere('id', $term)->orWhereRaw(Db::textLike('description'), [$like])
+                ->orWhereHas('subscription.tenant', static fn ($t) => $t->whereRaw(Db::textLike('name'), [$like])));
         }
 
         return $w;

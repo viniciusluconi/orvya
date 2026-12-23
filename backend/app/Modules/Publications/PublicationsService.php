@@ -239,7 +239,7 @@ class PublicationsService
             $like = '%'.Db::likeEscape($q['q']).'%';
             $digits = Validators::onlyDigits($q['q']);
             $query->where(static function ($w) use ($like, $digits) {
-                $w->where('content', 'ilike', $like)->orWhere('journal', 'ilike', $like);
+                $w->whereRaw(Db::textLike('content'), [$like])->orWhereRaw(Db::textLike('journal'), [$like]);
                 if (strlen($digits) >= 4) {
                     $w->orWhere('cnjNumber', 'like', "%$digits%");
                 }
