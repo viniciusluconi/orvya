@@ -28,6 +28,7 @@ import {
   Spinner,
   Textarea,
   TextInput,
+  useConfirm,
   useToast,
 } from '@orvya/ui';
 import {
@@ -40,7 +41,7 @@ import {
   onlyDigits,
   type ContactFormValues,
 } from '@orvya/shared';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { applyApiErrors, fieldError } from '@/lib/forms';
 import { useBackendSince } from '@/lib/lookups';
 import type { Address, Contact } from './types';
@@ -292,6 +293,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
   const [sp] = useSearchParams();
   const navigate = useNavigate();
   const toast = useToast();
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const [docKind, setDocKind] = useState<'CPF' | 'CNPJ'>('CPF');
 
@@ -318,11 +320,15 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
   // A inscrição estadual só é gravada pela API a partir da 1.1.4; antes dela o campo ficaria sem efeito.
   const stateRegistration = useBackendSince('1.1.4');
 
+  // Versão da ficha que está no formulário: a gravação só vale se ninguém a alterou depois.
+  const version = useRef<string | undefined>(undefined);
+  const load = (c: Contact) => {
+    version.current = c.updatedAt;
+    reset(toForm(c));
+    setDocKind(c.documents?.cnpj && !c.documents?.cpf ? 'CNPJ' : 'CPF');
+  };
   useEffect(() => {
-    if (existing.data && !formState.isDirty) {
-      reset(toForm(existing.data));
-      setDocKind(existing.data.documents?.cnpj && !existing.data.documents?.cpf ? 'CNPJ' : 'CPF');
-    }
+    if (existing.data && !formState.isDirty) load(existing.data);
   }, [existing.data, reset]);
 
   const intent = useRequestIntent();
@@ -330,7 +336,11 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
   const save = useMutation({
     mutationFn: (v: unknown) =>
       editing
-        ? api.put<Contact>(`/contacts/${id}`, v)
+        ? api.put<Contact>(
+            `/contacts/${id}`,
+            v,
+            version.current ? { 'If-Match': version.current } : undefined,
+          )
         : api.post<Contact>('/contacts', v, undefined, { headers: intent.headers(v) }),
     onMutate: () => toast.loading('Salvando contato…'),
     onSuccess: (c, _v, id) => {
@@ -347,7 +357,19 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
       const back = sp.get('returnTo');
       navigate(back && back.startsWith('/app/') ? back : `/app/contacts/${c.id}/data`);
     },
-    onError: (e, _v, id) => applyApiErrors(e, setError, toast, id),
+    onError: async (e, _v, toastId) => {
+      applyApiErrors(e, setError, toast, toastId);
+      if (!(e instanceof ApiError) || e.code !== 'VERSION_CONFLICT') return;
+      const reload = await confirm({
+        title: 'Contato alterado por outra pessoa',
+        message:
+          'Alguém salvou este contato enquanto você editava. Carregar a versão atual descarta o que você digitou aqui.',
+        confirmLabel: 'Carregar a versão atual',
+        cancelLabel: 'Continuar editando',
+      });
+      const fresh = reload ? (await existing.refetch()).data : undefined;
+      if (fresh) load(fresh);
+    },
   });
 
   // O `isDirty` também acusa os campos vazios que passam a `''` ao aparecer; só conta o que muda o conteúdo.

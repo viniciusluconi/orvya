@@ -239,4 +239,21 @@ class ContactsTest extends TestCase
             $this->assertSame(['items' => [], 'nextCursor' => null, 'total' => 0], $t['client']->get("/contacts/$id/related/$kind?limit=30")->assertOk()->json());
         }
     }
+
+    public function test_edicao_de_ficha_que_outra_pessoa_alterou_avisa_em_vez_de_sobrescrever(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $colleague = $this->addMember($t['tenant']->id, 'COORDINATOR')['client'];
+        $opened = $t['client']->post('/contacts', $this->payload(['name' => 'Ana', 'profession' => 'Médica']))->json();
+        $url = "/contacts/{$opened['id']}";
+        // As duas pessoas abriram a mesma versão; a primeira grava.
+        $colleague->put($url, $this->payload(['name' => 'Ana Lima', 'profession' => 'Dentista']), ['If-Match' => $opened['updatedAt']])->assertOk();
+        $t['client']->put($url, $this->payload(['name' => 'Ana', 'nickname' => 'Aninha']), ['If-Match' => $opened['updatedAt']])
+            ->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        $now = $t['client']->get($url)->json();
+        $this->assertSame(['Ana Lima', 'Dentista', null], [$now['name'], $now['profession'], $now['nickname']]);
+        $t['client']->put($url, $this->payload(['name' => 'Ana Lima', 'nickname' => 'Aninha']), ['If-Match' => $now['updatedAt']])->assertOk();
+        // Aplicativos antigos não mandam a versão e continuam gravando.
+        $t['client']->put($url, $this->payload(['name' => 'Ana Lima Costa']))->assertOk();
+    }
 }

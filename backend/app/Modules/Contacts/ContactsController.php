@@ -112,9 +112,10 @@ class ContactsController extends Controller
         return app(RecordPeek::class)->contact($id);
     }
 
-    public function update(string $id)
+    /** `If-Match` leva o `updatedAt` da ficha aberta: se alguém a alterou depois, responde 409 em vez de sobrescrever. */
+    public function update(Request $request, string $id)
     {
-        return $this->svc->update($id, $this->body(Schemas::contact()));
+        return $this->svc->update($id, $this->body(Schemas::contact()), $request->header('if-match'));
     }
 
     #[HttpCode(204)]

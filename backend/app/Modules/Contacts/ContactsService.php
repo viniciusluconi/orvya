@@ -216,14 +216,22 @@ class ContactsService
         return $this->get($receipt['ids'][0]);
     }
 
-    public function update(string $id, array $input): Contact
+    public function update(string $id, array $input, ?string $ifMatch = null): Contact
     {
-        $before = $this->findOr404($id);
-        if (! Permissions::canEditRecord(Ctx::member(), ['createdById' => $before->createdById])) {
-            throw Errors::forbidden('Você não tem permissão para editar este contato.');
-        }
-        $previous = FieldHistory::snapshot('Contact', $before);
-        $before->update($this->data($input));
+        [$before, $previous] = Db::tx(function () use ($id, $input, $ifMatch) {
+            // Travada entre conferir a versão e gravar: de duas edições ao mesmo tempo, a segunda recebe o aviso.
+            $before = Contact::query()->where('id', $id)->whereNull('deletedAt')->lockForUpdate()->first() ?? throw Errors::notFound('Contato não encontrado.');
+            if (! Permissions::canEditRecord(Ctx::member(), ['createdById' => $before->createdById])) {
+                throw Errors::forbidden('Você não tem permissão para editar este contato.');
+            }
+            if ($ifMatch !== null && $ifMatch !== '' && $ifMatch !== $before->updatedAt->copy()->utc()->format('Y-m-d\TH:i:s.v\Z')) {
+                throw Errors::conflict('VERSION_CONFLICT', 'Este contato foi alterado por outra pessoa enquanto você editava. Carregue a versão atual e refaça as suas alterações.');
+            }
+            $previous = FieldHistory::snapshot('Contact', $before);
+            $before->update($this->data($input));
+
+            return [$before, $previous];
+        });
         // Antes e depois de cada campo alterado, para o histórico da ficha.
         [$old, $new] = FieldHistory::changes('Contact', $previous, FieldHistory::snapshot('Contact', $before->refresh()));
         if ($new !== []) {
