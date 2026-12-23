@@ -43,6 +43,16 @@ describe('documentos', () => {
     expect(isValidCnpj(cnpjFromBase('112223330001'))).toBe(true);
     expect(isValidCpfCnpj('123')).toBe(false);
   });
+  it('rótulo grudado no CPF não vira CNPJ alfanumérico', () => {
+    for (const typed of ['CPF52998224725', 'cpf529.982.247-25', 'Doc529.982.247-25', 'CP.F52.998/2247-25']) {
+      expect(cleanCpfCnpj(typed)).toBe('52998224725');
+      expect(isValidCpfCnpj(typed)).toBe(true);
+      expect(isValidCnpj(typed)).toBe(false);
+    }
+    expect(cleanCpfCnpj('CP.F12.345/0001-31')).toBe('CPF12345000131');
+    expect(isValidCnpj('CPF12345000131')).toBe(true);
+    expect(isValidCpfCnpj('CPF52998224724')).toBe(false);
+  });
   it('valida, limpa e formata o CNPJ alfanumérico (exemplo da Receita Federal)', () => {
     expect(isValidCnpj('12.ABC.345/01DE-35')).toBe(true);
     expect(isValidCpfCnpj('12abc34501de35')).toBe(true);

@@ -46,6 +46,20 @@ class ValidatorsTest extends TestCase
         $this->assertSame('não informado', Validators::formatCpfCnpj('não informado'));
     }
 
+    /** "CPF52998224725" tem 14 caracteres e 2 dígitos no fim, como o CNPJ novo; quem decide é o dígito verificador. */
+    public function test_rotulo_grudado_no_cpf_nao_vira_cnpj(): void
+    {
+        foreach (['CPF52998224725', 'cpf529.982.247-25', 'Doc529.982.247-25', 'CP.F52.998/2247-25'] as $typed) {
+            $this->assertSame('52998224725', Validators::cleanCpfCnpj($typed), $typed);
+            $this->assertTrue(Validators::isValidCpfCnpj($typed), $typed);
+            $this->assertFalse(Validators::isValidCnpj($typed), $typed);
+        }
+        // CNPJ válido que começa com três letras e CPF errado com o rótulo: nada muda.
+        $this->assertSame('CPF12345000131', Validators::cleanCpfCnpj('CP.F12.345/0001-31'));
+        $this->assertTrue(Validators::isValidCnpj('CPF12345000131'));
+        $this->assertFalse(Validators::isValidCpfCnpj('CPF52998224724'));
+    }
+
     /** Pedaço de documento digitado na busca: com letra e número juntos, só pode ser do CNPJ novo. */
     public function test_pedaco_de_documento_na_busca(): void
     {

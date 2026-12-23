@@ -12,14 +12,18 @@ final class Validators
 
     /**
      * CPF ou CNPJ sem máscara, como o Orvya guarda. O CNPJ alfanumérico (IN RFB 2.229/2024) tem letras maiúsculas ou
-     * números nas 12 primeiras posições e 2 dígitos no fim; qualquer outro texto fica só com os dígitos.
+     * números nas 12 primeiras posições e 2 dígitos no fim; qualquer outro texto fica só com os dígitos. "CPF52998224725"
+     * tem esse mesmo formato: três letras antes de um CPF válido são o rótulo, salvo se o conjunto for um CNPJ válido.
      */
     public static function cleanCpfCnpj(?string $value): string
     {
         $text = (string) preg_replace('/^\s*(?:CPF\s*\/\s*CNPJ|CPF|CNPJ)\b/i', '', $value ?? '');
         $clean = strtoupper((string) preg_replace('/[^0-9A-Za-z]/', '', $text));
+        if (! preg_match('/^[0-9A-Z]{12}\d{2}$/D', $clean)) {
+            return self::onlyDigits($text);
+        }
 
-        return preg_match('/^[0-9A-Z]{12}\d{2}$/D', $clean) ? $clean : self::onlyDigits($text);
+        return preg_match('/^[A-Z]{3}(\d{11})$/D', $clean, $m) && self::isValidCpf($m[1]) && ! self::cnpjDigitsMatch($clean) ? $m[1] : $clean;
     }
 
     /**
@@ -65,6 +69,11 @@ final class Validators
             return false;
         }
 
+        return self::cnpjDigitsMatch($cnpj);
+    }
+
+    private static function cnpjDigitsMatch(string $cnpj): bool
+    {
         return self::cnpjDigit(substr($cnpj, 0, 12)) === (int) $cnpj[12] && self::cnpjDigit(substr($cnpj, 0, 13)) === (int) $cnpj[13];
     }
 

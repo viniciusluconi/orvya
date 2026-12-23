@@ -51,6 +51,14 @@ class CnpjAlfanumericoTest extends TestCase
         $this->assertSame($contact->id, Matter::admin()->where('tenantId', $tenant->id)->with('parties')->sole()->parties->sole()->contactId);
     }
 
+    public function test_planilha_com_o_rotulo_grudado_no_cpf(): void
+    {
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $c->upload('/contacts/import', 'file', "nome,cpf_cnpj\nMaria,CPF52998224725\n", 'contatos.csv')->assertOk()->assertJsonPath('created', 1);
+        $contact = Contact::admin()->where('tenantId', $tenant->id)->sole();
+        $this->assertSame(['PERSON', '52998224725'], [$contact->kind, $contact->documents['cpf']]);
+    }
+
     public function test_escritorio_cobranca_e_partes_do_tribunal(): void
     {
         ['tenant' => $tenant] = $this->createTenantWithOwner();
