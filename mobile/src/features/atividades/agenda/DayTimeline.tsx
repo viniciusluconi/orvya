@@ -1,6 +1,7 @@
 import { useRef, type ComponentRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL } from '@orvya/shared';
+import { useBottomSpace } from '@/components/BottomSpace';
 import { Text } from '@/components/Text';
 import { useMinute } from '@/features/notificacoes/useMinute';
 import { plural, splitDateTime } from '@/lib/format';
@@ -40,6 +41,7 @@ export function DayTimeline({
   onCreate?: (time: string) => void;
   onRefresh: () => Promise<unknown>;
 }) {
+  const bottom = useBottomSpace();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const placed = useRef(false);
   const minute = useMinute();
@@ -70,11 +72,13 @@ export function DayTimeline({
         ref={scroll}
         testID="day-hours"
         style={styles.fill}
+        contentContainerStyle={{ paddingBottom: bottom }}
+        scrollIndicatorInsets={{ bottom }}
         refreshControl={<RefreshControl {...refresh} tintColor={colors.muted} />}
         onLayout={({ nativeEvent: { layout } }) => {
           if (placed.current) return;
           placed.current = true;
-          scroll.current?.scrollTo({ y: Math.max(0, focus - layout.height / 2), animated: false });
+          scroll.current?.scrollTo({ y: Math.max(0, focus - (layout.height - bottom) / 2), animated: false });
         }}
       >
         <Pressable

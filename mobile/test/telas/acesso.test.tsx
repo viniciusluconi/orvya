@@ -36,11 +36,11 @@ const fill = async (email: string, password: string) => {
 };
 const enter = () => fireEvent.press(screen.getByTestId('entrar'));
 
-/** Abre o app com a sessão guardada e vai à aba Mais. */
+/** Abre o app com a sessão guardada e abre o menu lateral. */
 const openMore = async (answers = {}) => {
   await openApp(answers, { signedIn: true });
   await waitFor(() => expect(screen).toHavePathname('/inicio'));
-  await testRouter.push('/mais');
+  await testRouter.push('/menu');
 };
 
 beforeEach(() => {

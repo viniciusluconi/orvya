@@ -1,12 +1,14 @@
 import { renderRouter } from 'expo-router/testing-library';
 import { useState } from 'react';
 import { Text } from 'react-native';
+import { State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import * as AppRoot from '@/app/_layout';
 import OpeningScreen from '@/app/index';
 import SignInScreen from '@/app/entrar';
 import * as AppStack from '@/app/(app)/_layout';
 import * as AppTabs from '@/app/(app)/(abas)/_layout';
-import MoreScreen from '@/app/(app)/(abas)/mais';
+import { TabHeader } from '@/components/Screen';
 import { api } from '@/lib/api';
 import { secureStore } from '@/lib/secure-store';
 import { storage } from '@/lib/storage';
@@ -17,11 +19,31 @@ jest.mock('@/features/notificacoes/AppBackground', () => ({ AppBackground: () =>
 
 const Blank = () => null;
 
+/** O cabeçalho de verdade, com o botão do menu. */
+const Home = () => <TabHeader title="Boa noite, Carla" />;
+
 /** Aba que guarda uma escolha da pessoa, como os filtros da Agenda. */
 function Agenda() {
   const [filter, setFilter] = useState('todos');
   return <Text onPress={() => setFilter('Carla')}>{`Responsável: ${filter}`}</Text>;
 }
+
+/** A barra mede a própria largura para posicionar a marca da aba. */
+const showBar = async () =>
+  fireEvent(await screen.findByLabelText(/^Início, aba/), 'layout', {
+    nativeEvent: { layout: { width: 360, height: 62, x: 0, y: 0 } },
+  });
+
+/** Arrasta a tela a partir da borda, até `x`, e solta com essa velocidade. */
+const drag = (x: number, velocityX: number) =>
+  act(async () =>
+    fireGestureHandler(getByGestureTestId('menu-lateral') as never, [
+      { state: State.BEGAN, translationX: 0 },
+      { state: State.ACTIVE, translationX: 20 },
+      { state: State.ACTIVE, translationX: x },
+      { state: State.END, translationX: x, velocityX },
+    ]),
+  );
 
 /** O app com a raiz, a pilha e as abas de verdade, e as telas das abas em branco. */
 async function openTabs(received: number, me = ME) {
@@ -44,11 +66,11 @@ async function openTabs(received: number, me = ME) {
       '(app)/_layout': AppStack as never,
       '(app)/(abas)/_layout': AppTabs as never,
       '(app)/(abas)/agenda': Agenda,
-      '(app)/(abas)/inicio': Blank,
-      '(app)/(abas)/mais': MoreScreen,
+      '(app)/(abas)/inicio': Home,
       '(app)/(abas)/processos': Blank,
       '(app)/(abas)/publicacoes': Blank,
       '(app)/(cheia)/prazos': Blank,
+      '(app)/contatos/index': Blank,
       '(app)/contatos/(folha)/novo': Blank,
       '(app)/processos/[id]': Blank,
     },
@@ -59,20 +81,50 @@ async function openTabs(received: number, me = ME) {
 
 test('o app abre no Início, e as abas têm nome e posição em português', async () => {
   await openTabs(12);
-  expect(await screen.findByLabelText('Publicações, 12 a tratar, aba 4 de 5')).toBeTruthy();
+  await showBar();
+  expect(await screen.findByLabelText('Publicações, 12 a tratar, aba 4 de 4')).toBeTruthy();
   expect(screen.getByText('12')).toBeTruthy();
-  for (const name of ['Início, aba 1 de 5', 'Agenda, aba 2 de 5', 'Processos, aba 3 de 5'])
+  for (const name of ['Início, aba 1 de 4', 'Processos, aba 3 de 4'])
     expect(screen.getByLabelText(name)).toBeTruthy();
-  await fireEvent.press(screen.getByLabelText('Mais, aba 5 de 5'));
-  expect(screen).toHavePathname('/mais');
+  await fireEvent.press(screen.getByLabelText('Agenda, aba 2 de 4'));
+  expect(screen).toHavePathname('/agenda');
   expect(server.missing).toEqual([]);
 });
 
 test('sem publicações no plano, a aba some e nada é pedido ao servidor', async () => {
   await openTabs(12, person({ features: { ...ME.features, publications: false } }));
-  expect(await screen.findByLabelText('Mais, aba 4 de 4')).toBeTruthy();
+  expect(await screen.findByLabelText('Processos, aba 3 de 3')).toBeTruthy();
   expect(screen.queryByText('Publicações')).toBeNull();
   expect(server.sent('GET /publications/counts')).toEqual([]);
+});
+
+describe('menu lateral', () => {
+  test('abre pelo botão, tira a tela do alcance do VoiceOver e fecha tocando nela', async () => {
+    await openTabs(0);
+    expect(screen.queryByText('Contatos')).toBeNull();
+    await fireEvent.press(await screen.findByLabelText('Abrir o menu'));
+    expect(await screen.findByText('Contatos')).toBeTruthy();
+    expect(screen.queryByText('Boa noite, Carla')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Fechar o menu'));
+    await waitFor(() => expect(screen.queryByText('Contatos')).toBeNull());
+    expect(screen.getByText('Boa noite, Carla')).toBeTruthy();
+  });
+
+  test('puxar da borda abre, e a escolha leva à tela e recolhe o menu', async () => {
+    await openTabs(0);
+    await drag(260, 300);
+    await fireEvent.press(await screen.findByText('Contatos'));
+    expect(screen).toHavePathname('/contatos');
+    await testRouter.back();
+    expect(screen).toHavePathname('/inicio');
+    await waitFor(() => expect(screen.queryByText('Atendimentos')).toBeNull());
+  });
+
+  test('puxar pouco não abre', async () => {
+    await openTabs(0);
+    await drag(60, 0);
+    expect(screen.queryByText('Contatos')).toBeNull();
+  });
 });
 
 test('por cima de uma folha ou da tela inteira, a tela comum ganha o botão Fechar', async () => {
@@ -106,7 +158,8 @@ describe('troca de escritório', () => {
     await fireEvent.press(await screen.findByText('Responsável: todos'));
     expect(screen.getByText('Responsável: Carla')).toBeTruthy();
 
-    await testRouter.push('/mais');
+    await testRouter.push('/inicio');
+    await fireEvent.press(await screen.findByLabelText('Abrir o menu'));
     await fireEvent.press(await screen.findByText('Trocar de escritório'));
     await fireEvent.press(await screen.findByText('Lima Advocacia'));
     expect(await screen.findByText('Escritório alterado.')).toBeTruthy();

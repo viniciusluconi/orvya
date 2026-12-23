@@ -2,7 +2,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import { Stack } from 'expo-router';
 import { ActionSheetIOS, Alert, type AlertButton } from 'react-native';
 import RootLayout from '@/app/_layout';
-import MoreScreen from '@/app/(app)/(abas)/mais';
+import { SideMenu } from '@/features/menu/SideMenu';
 import RestrictedLayout from '@/app/acesso-restrito/_layout';
 import RestrictedScreen from '@/app/acesso-restrito';
 import SignInScreen from '@/app/entrar';
@@ -54,7 +54,7 @@ export async function openApp(
       'acesso-restrito/excluir-conta': DeleteAccountScreen,
       '(app)/_layout': { default: Stack, unstable_settings: { anchor: 'inicio' } } as never,
       '(app)/inicio': Blank,
-      '(app)/mais': MoreScreen,
+      '(app)/menu': SideMenu,
       '(app)/perfil/index': ProfileScreen,
       '(app)/perfil/excluir-conta': DeleteAccountScreen,
       '(app)/suporte': Blank,

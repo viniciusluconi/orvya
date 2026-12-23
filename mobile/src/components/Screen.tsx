@@ -13,14 +13,21 @@ import {
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRefresh, type CursorList } from '@/lib/lists';
-import { colors, hairline, size, space } from '@/theme';
+import { alpha, colors, hairline, radius, size, space } from '@/theme';
+import { useBottomSpace } from './BottomSpace';
 import { Button } from './Button';
+import { Glass } from './Glass';
 import { KeyboardScroll } from './KeyboardScroll';
 import { SkeletonRows } from './Loading';
+import { MenuIcon } from './MenuIcon';
+import { PressScale } from './PressScale';
+import { useSideDrawer } from './SideDrawer';
 import { ErrorState } from './States';
 import { Text } from './Text';
 
-/** Cabeçalho das telas de abertura das abas: título como no web, à esquerda, e as ações à direita. */
+/**
+ * Cabeçalho das telas de abertura das abas: o botão do menu lateral, o título como no web e as ações, em botões de vidro.
+ */
 export function TabHeader({
   title,
   subtitle,
@@ -33,9 +40,22 @@ export function TabHeader({
   actions?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const drawer = useSideDrawer();
   return (
     <View style={[styles.header, { paddingTop: insets.top + space.xs }]}>
       <View style={styles.headerRow}>
+        {drawer && !leading && (
+          <Glass interactive style={styles.headerMenu}>
+            <PressScale
+              accessibilityRole="button"
+              accessibilityLabel="Abrir o menu"
+              onPress={drawer.open}
+              style={styles.headerMenuButton}
+            >
+              <MenuIcon />
+            </PressScale>
+          </Glass>
+        )}
         {leading}
         <View style={styles.headerTitles}>
           <Text
@@ -44,6 +64,7 @@ export function TabHeader({
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.8}
+            style={styles.headerTitle}
           >
             {title}
           </Text>
@@ -53,8 +74,13 @@ export function TabHeader({
             </Text>
           )}
         </View>
-        {actions && <View style={styles.headerActions}>{actions}</View>}
+        {actions && (
+          <Glass interactive style={styles.headerActions}>
+            {actions}
+          </Glass>
+        )}
       </View>
+      <View pointerEvents="none" style={styles.headerFade} />
     </View>
   );
 }
@@ -85,7 +111,7 @@ export function ScrollScreen({
   contentStyle,
   testID,
 }: ScrollScreenProps) {
-  const insets = useSafeAreaInsets();
+  const bottom = useBottomSpace();
   const refresh = useRefresh(onRefresh ?? (async () => undefined));
   return (
     <View style={styles.screen}>
@@ -98,7 +124,7 @@ export function ScrollScreen({
         refreshControl={onRefresh && <RefreshControl {...refresh} tintColor={colors.muted} />}
         contentContainerStyle={[
           styles.content,
-          { gap, padding: flush ? 0 : space.lg, paddingBottom: (footer ? 0 : insets.bottom) + space.xxl },
+          { gap, padding: flush ? 0 : space.lg, paddingBottom: (footer ? 0 : bottom) + space.xxl },
           contentStyle,
         ]}
       >
@@ -119,6 +145,7 @@ export function Footer({ children, style }: { children: ReactNode; style?: Style
   return (
     <KeyboardStickyView offset={{ closed: 0, opened: bottom - space.md }}>
       <View style={[styles.footerBar, { paddingBottom: bottom }]}>
+        <View pointerEvents="none" style={styles.footerFade} />
         <View style={[styles.footer, style]}>{children}</View>
       </View>
     </KeyboardStickyView>
@@ -152,7 +179,7 @@ export function PagedList<T extends { id: string }>({
   /** No lugar de recarregar só a lista, quando o cabeçalho também mostra dados (totais, contagens). */
   onRefresh?: () => Promise<unknown>;
 } & Pick<FlatListProps<T>, 'extraData' | 'ItemSeparatorComponent' | 'onScrollToIndexFailed'>) {
-  const insets = useSafeAreaInsets();
+  const bottom = useBottomSpace();
   const { items, query, loadMore } = list;
   const refresh = useRefresh(onRefresh ?? (() => query.refetch()));
   const waiting = query.data === undefined;
@@ -164,7 +191,8 @@ export function PagedList<T extends { id: string }>({
       keyExtractor={(item) => item.id}
       renderItem={({ item, index }) => renderItem(item, index)}
       style={styles.fill}
-      contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + space.xxl }, contentStyle]}
+      contentContainerStyle={[styles.list, { paddingBottom: bottom + space.xxl }, contentStyle]}
+      scrollIndicatorInsets={{ bottom }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       refreshControl={<RefreshControl {...refresh} tintColor={colors.muted} />}
@@ -238,7 +266,7 @@ export function GroupedList<T extends { id: string }>({
   /** Para rolar a lista de fora (ex.: `useScrollToTop`, na abertura de uma aba). */
   ref?: Ref<ComponentRef<typeof SectionList>>;
 }) {
-  const insets = useSafeAreaInsets();
+  const bottom = useBottomSpace();
   const refresh = useRefresh(onRefresh);
   return (
     <SectionList<T, ListSection<T>>
@@ -257,7 +285,8 @@ export function GroupedList<T extends { id: string }>({
       }
       stickySectionHeadersEnabled
       style={styles.fill}
-      contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + space.xxl }, contentStyle]}
+      contentContainerStyle={[styles.list, { paddingBottom: bottom + space.xxl }, contentStyle]}
+      scrollIndicatorInsets={{ bottom }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       refreshControl={<RefreshControl {...refresh} tintColor={colors.muted} />}
@@ -302,29 +331,45 @@ export function ListHeader({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   screen: { flex: 1, backgroundColor: colors.background },
-  header: {
-    backgroundColor: colors.background,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
+  // Sem linha embaixo: o conteúdo some aos poucos por trás do cabeçalho, como nas barras do iOS.
+  header: { zIndex: 1, backgroundColor: colors.background },
+  headerFade: {
+    position: 'absolute',
+    top: '100%',
+    left: 0,
+    right: 0,
+    height: space.md,
+    experimental_backgroundImage: `linear-gradient(${colors.background}, ${alpha(colors.background, 0)})`,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.sm,
-    minHeight: 52,
-    paddingLeft: space.lg,
-    paddingRight: space.sm,
+    gap: space.md,
+    minHeight: 56,
+    paddingHorizontal: space.lg,
   },
   headerTitles: { flex: 1, minWidth: 0 },
-  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  // Divide a linha com os botões: um pouco menor que o título das telas do web.
+  headerTitle: { fontSize: 21, lineHeight: 28 },
+  headerMenu: { width: size.touch, height: size.touch, borderRadius: radius.pill },
+  headerMenuButton: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: size.touch,
+    paddingHorizontal: 3,
+    borderRadius: radius.pill,
+  },
   content: { flexGrow: 1, width: '100%', maxWidth: size.content, alignSelf: 'center' },
   list: { flexGrow: 1, width: '100%', maxWidth: 900, alignSelf: 'center' },
-  footerBar: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.md,
-    borderTopWidth: hairline,
-    borderTopColor: colors.border,
-    backgroundColor: colors.background,
+  footerBar: { paddingHorizontal: space.lg, paddingTop: space.md, backgroundColor: colors.background },
+  footerFade: {
+    position: 'absolute',
+    bottom: '100%',
+    left: 0,
+    right: 0,
+    height: space.lg,
+    experimental_backgroundImage: `linear-gradient(${alpha(colors.background, 0)}, ${colors.background})`,
   },
   // No iPad, os botões acompanham a largura do conteúdo.
   footer: {

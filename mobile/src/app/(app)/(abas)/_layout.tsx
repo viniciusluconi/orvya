@@ -1,74 +1,66 @@
-import { Tabs } from 'expo-router';
-import { Icon, type IconName } from '@/components/Icon';
+import { Tabs, usePathname } from 'expo-router';
+import { useEffect } from 'react';
+import { SideDrawer, useSideDrawer } from '@/components/SideDrawer';
+import { TabBar, TabBarSpace, type TabBarItem } from '@/components/TabBar';
+import { SideMenu } from '@/features/menu/SideMenu';
 import { useReceivedBadge } from '@/features/publicacoes/queries';
 import { usePerms } from '@/lib/auth';
 import { haptics } from '@/lib/haptics';
-import { colors, fonts, hairline } from '@/theme';
-
-const icon = (name: IconName) =>
-  function TabIcon({ focused }: { focused: boolean }) {
-    return <Icon name={name} size={26} color={focused ? colors.primary : colors.muted} />;
-  };
+import { colors } from '@/theme';
 
 /** O app abre no Início; sem isto, o roteador escolheria a primeira aba pela própria ordem. */
 export const unstable_settings = { anchor: 'inicio' };
 
-/** Abas inferiores, com os ícones do menu do web. Publicações depende do plano e do perfil da pessoa. */
+/**
+ * Abas numa barra de vidro, com os ícones do menu do web, e o menu lateral, com as outras áreas. Publicações depende do plano
+ * e do perfil da pessoa.
+ */
 export default function TabsLayout() {
   const perms = usePerms();
   const publications = perms.feature('publications') && perms.can('publications.access');
   const received = useReceivedBadge(publications);
-  const names = ['Início', 'Agenda', 'Processos', ...(publications ? ['Publicações'] : []), 'Mais'];
-  // Sem isto, o VoiceOver leria a posição da aba em inglês.
-  const named = (title: string, detail?: string) => ({
-    title,
-    tabBarAccessibilityLabel: [title, detail, `aba ${names.indexOf(title) + 1} de ${names.length}`]
+  const tabs: Omit<TabBarItem, 'spoken'>[] = [
+    { name: 'inicio', label: 'Início', icon: 'home' },
+    { name: 'agenda', label: 'Agenda', icon: 'calendar-alt' },
+    { name: 'processos', label: 'Processos', icon: 'folder' },
+  ];
+  if (publications)
+    tabs.push({ name: 'publicacoes', label: 'Publicações', icon: 'bullhorn', badge: received });
+  const items = tabs.map((tab, index) => ({
+    ...tab,
+    // Sem isto, o VoiceOver leria a posição da aba em inglês.
+    spoken: [tab.label, tab.badge && `${tab.badge} a tratar`, `aba ${index + 1} de ${tabs.length}`]
       .filter(Boolean)
       .join(', '),
-  });
+  }));
   return (
-    <Tabs
-      backBehavior="initialRoute"
-      screenListeners={{ tabPress: () => haptics.selection() }}
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.muted,
-        // Sem a área segura do fim (iPhone SE), a barra tem 49 de altura, e o nome da aba precisa de 13.
-        tabBarIconStyle: { height: 25 },
-        // A folga dos lados cortaria "Publicações" numa tela de 320 de largura.
-        tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 10, lineHeight: 13, marginHorizontal: -5 },
-        // Também no iPad: ao lado do ícone, o nome ficaria embaixo da etiqueta.
-        tabBarLabelPosition: 'below-icon',
-        // A etiqueta fica mais para fora, para não cobrir o ícone.
-        tabBarBadgeStyle: {
-          backgroundColor: colors.danger,
-          fontFamily: fonts.regular,
-          fontSize: 11,
-          marginEnd: -10,
-        },
-        tabBarStyle: {
-          backgroundColor: colors.background,
-          borderTopWidth: hairline,
-          borderTopColor: colors.border,
-        },
-        tabBarHideOnKeyboard: true,
-        sceneStyle: { backgroundColor: colors.background },
-      }}
-    >
-      <Tabs.Screen name="inicio" options={{ ...named('Início'), tabBarIcon: icon('home') }} />
-      <Tabs.Screen name="agenda" options={{ ...named('Agenda'), tabBarIcon: icon('calendar-alt') }} />
-      <Tabs.Screen name="processos" options={{ ...named('Processos'), tabBarIcon: icon('folder') }} />
-      <Tabs.Screen
-        name="publicacoes"
-        options={{
-          ...named('Publicações', received && `${received} a tratar`),
-          tabBarIcon: icon('bullhorn'),
-          tabBarBadge: received,
-          href: publications ? undefined : null,
-        }}
-      />
-      <Tabs.Screen name="mais" options={{ ...named('Mais'), tabBarIcon: icon('bars') }} />
-    </Tabs>
+    <SideDrawer menu={<SideMenu />}>
+      <CloseOnLeave />
+      <TabBarSpace>
+        <Tabs
+          backBehavior="initialRoute"
+          screenListeners={{ tabPress: () => haptics.selection() }}
+          screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}
+          tabBar={(props) => <TabBar {...props} items={items} />}
+        >
+          <Tabs.Screen name="inicio" options={{ title: 'Início' }} />
+          <Tabs.Screen name="agenda" options={{ title: 'Agenda' }} />
+          <Tabs.Screen name="processos" options={{ title: 'Processos' }} />
+          <Tabs.Screen
+            name="publicacoes"
+            options={{ title: 'Publicações', href: publications ? undefined : null }}
+          />
+        </Tabs>
+      </TabBarSpace>
+    </SideDrawer>
   );
+}
+
+/** Um aviso tocado ou um link pode trocar de tela com o menu aberto: ele se recolhe junto. */
+function CloseOnLeave() {
+  const drawer = useSideDrawer();
+  const pathname = usePathname();
+  const close = drawer?.close;
+  useEffect(() => close?.(), [pathname, close]);
+  return null;
 }

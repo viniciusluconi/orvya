@@ -1,10 +1,10 @@
 import { fireEvent, openScreen, person, screen, server } from '../telas';
-import MoreScreen from '@/app/(app)/(abas)/mais';
+import { SideMenu } from '@/features/menu/SideMenu';
 
 test('mostra só as áreas liberadas para a pessoa', async () => {
   await openScreen(
-    '/mais',
-    { mais: MoreScreen },
+    '/menu',
+    { menu: SideMenu },
     {},
     {
       me: person({

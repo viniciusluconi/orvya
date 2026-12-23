@@ -1,4 +1,4 @@
-import MoreScreen from '@/app/(app)/(abas)/mais';
+import { SideMenu } from '@/features/menu/SideMenu';
 import { useMatterMenus } from '@/features/processos/useMatterMenus';
 import type { MatterDetail } from '@/features/processos/types';
 import { Text } from '@/components/Text';
@@ -11,16 +11,16 @@ const LIGADO = {
   features: { copilot: true, matters: true },
 };
 
-test('em Mais, o Assistente some quando o escritório não o tem', async () => {
-  await openScreen('/mais', { mais: MoreScreen }, { 'GET /captain/status': { available: false } });
+test('no menu, o Assistente some quando o escritório não o tem', async () => {
+  await openScreen('/menu', { menu: SideMenu }, { 'GET /captain/status': { available: false } });
   expect(await screen.findByText('Contatos')).toBeTruthy();
   await waitFor(() => expect(screen.queryByText('Assistente')).toBeNull());
 });
 
-test('em Mais, o Assistente aparece quando o escritório o tem', async () => {
+test('no menu, o Assistente aparece quando o escritório o tem', async () => {
   await openScreen(
-    '/mais',
-    { mais: MoreScreen },
+    '/menu',
+    { menu: SideMenu },
     { 'GET /captain/status': LIGADO },
     { others: ['assistente'] },
   );

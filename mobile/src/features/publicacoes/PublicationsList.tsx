@@ -1,12 +1,14 @@
 import { router, useIsFocused } from 'expo-router';
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, IconButton } from '@/components/Button';
 import { Field, RadioGroup } from '@/components/Field';
 import { SkeletonCards } from '@/components/Loading';
 import { ListHeader, PagedList } from '@/components/Screen';
 import { OptionSheet } from '@/components/Select';
 import { Banner, EmptyState } from '@/components/States';
+import { useHiddenTabBar } from '@/components/TabBar';
 import { useToast } from '@/components/Toast';
 import { FilterSheet, SearchToolbar } from '@/components/Toolbar';
 import { api } from '@/lib/api';
@@ -128,7 +130,6 @@ export function PublicationsList({
         list={list}
         testID="publicacoes"
         onRefresh={onRefresh}
-        contentStyle={styles.list}
         ItemSeparatorComponent={Separator}
         extraData={[selected, busy, analyses]}
         skeleton={
@@ -302,7 +303,10 @@ function SelectionLink({
   );
 }
 
-/** Ações das publicações marcadas, fixas acima das abas do app. */
+/** Distância normal dos avisos até o fim da tela. */
+const TOAST_GAP = 52;
+
+/** Ações das publicações marcadas, no lugar da barra de abas. */
 function SelectionBar({
   received,
   disabled,
@@ -314,11 +318,20 @@ function SelectionBar({
 }) {
   const { raise } = useToast();
   const focused = useIsFocused();
+  const insets = useSafeAreaInsets();
   const [height, setHeight] = useState(0);
+  // Esta barra ocupa o lugar da barra de abas enquanto a pessoa escolhe.
+  useHiddenTabBar(focused);
   // O aviso do que falhou fica acima da barra, para a pessoa poder tentar de novo.
-  useEffect(() => (focused && height ? raise(height) : undefined), [focused, height, raise]);
+  useEffect(
+    () => (focused && height ? raise(height - insets.bottom - TOAST_GAP) : undefined),
+    [focused, height, insets.bottom, raise],
+  );
   return (
-    <View style={styles.bar} onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}>
+    <View
+      style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.md) }]}
+      onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
+    >
       <View style={styles.barContent}>
         {received ? (
           <>
@@ -365,7 +378,6 @@ function SelectionBar({
 }
 
 const styles = StyleSheet.create({
-  list: { paddingBottom: space.xxl },
   side: { paddingHorizontal: space.lg },
   separator: { height: space.md },
   situation: {
@@ -377,7 +389,7 @@ const styles = StyleSheet.create({
   },
   bar: {
     paddingHorizontal: space.lg,
-    paddingVertical: space.sm + 2,
+    paddingTop: space.md,
     borderTopWidth: hairline,
     borderTopColor: colors.border,
     backgroundColor: colors.background,
