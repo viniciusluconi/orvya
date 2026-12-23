@@ -24,12 +24,6 @@ add_action('after_setup_theme', function () {
     add_theme_support('automatic-feed-links');
     add_theme_support('responsive-embeds');
     add_theme_support('html5', ['search-form', 'comment-form', 'comment-list', 'gallery', 'caption', 'style', 'script', 'navigation-widgets']);
-    register_nav_menus([
-        'primary' => 'Menu principal (mega menu)',
-        'utility' => 'Barra superior',
-        'footer'  => 'Rodapé: colunas de links',
-        'legal'   => 'Rodapé: links legais',
-    ]);
 });
 
 /* O texto do Orvya já vem com a tipografia certa: não converter aspas e traços. */
