@@ -80,6 +80,10 @@ class DocEditorService
             throw Errors::rule('DOC_EDITOR_UNAVAILABLE', 'A edição de documentos não está disponível no momento.');
         }
         $target = self::target($input);
+        if ($target['type'] === 'expenseAttachment' && isset($input['attachmentId'])) {
+            // A lista pode ter mudado desde que a tela carregou: vale a posição atual do anexo escolhido.
+            $target['index'] = $this->billing->attachmentIndex($target['id'], $input['attachmentId']);
+        }
         $file = $this->file($target);
         if (! $file['canEdit']) {
             throw Errors::forbidden('Você não tem permissão para editar este arquivo.');

@@ -12,6 +12,7 @@ use App\Core\Services\StorageService;
 use App\Core\Shared\Money;
 use App\Core\Support\Js;
 use App\Core\Support\Pagination;
+use App\Models\Bill;
 use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\Expense;
@@ -51,6 +52,38 @@ class BillingService
         $q->whereNull('billId')->whereNotIn('status', ['BILLED', 'REIMBURSED']);
     }
 
+    /** Campos de honorário e despesa que a auditoria guarda. */
+    private const AUDITED = ['kind', 'description', 'dueDate', 'date', 'value', 'successPct', 'alertOnClose', 'recurringMonthly', 'matterId', 'consultationId', 'clientId', 'responsibleId', 'status'];
+
+    /** Retrato do item para a auditoria, com a data pura como aparece na tela. @return array<string, mixed> */
+    private static function auditView(Honorary|Expense $row): array
+    {
+        $view = array_intersect_key($row->attributesToArray(), array_flip(self::AUDITED));
+        foreach (['dueDate', 'date'] as $field) {
+            if (isset($view[$field])) {
+                $view[$field] = BillingUtil::isoOf($view[$field]);
+            }
+        }
+
+        return $view;
+    }
+
+    /** Registra só o que a edição mudou; salvar sem mudar nada não deixa registro. */
+    private function auditChange(string $action, Honorary|Expense $before, Honorary|Expense $after): void
+    {
+        [$old, $new] = [self::auditView($before), self::auditView($after)];
+        $changed = array_filter($new, static fn ($value, string $field) => $value !== ($old[$field] ?? null), ARRAY_FILTER_USE_BOTH);
+        if ($changed !== []) {
+            $this->audit->log(['action' => $action, 'entity' => class_basename($after), 'entityId' => $after->id, 'before' => array_intersect_key($old, $changed), 'after' => $changed], 'pgsql');
+        }
+    }
+
+    /** @param Collection<int, covariant Honorary|Expense> $rows */
+    private function auditCreated(string $action, Collection $rows): void
+    {
+        $this->audit->logMany($rows->map(static fn ($row) => ['action' => $action, 'entity' => class_basename($row), 'entityId' => $row->id, 'after' => self::auditView($row)])->all(), 'pgsql');
+    }
+
     // ------------------------------------------------------------------ comuns
 
     /** Valida vínculos (processo/caso, atendimento, cliente, responsável) no escritório. */
@@ -71,6 +104,21 @@ class BillingService
                 throw Errors::field('responsibleId', 'Responsável não encontrado');
             }
         }
+    }
+
+    /**
+     * Só os vínculos que a edição troca: o formulário manda todos de volta, e o processo restrito, o cliente na lixeira
+     * ou o responsável que saiu do escritório, já gravados no item, não impedem corrigir o resto.
+     *
+     * @return array<string, mixed>
+     */
+    private static function changedLinks(Honorary|Expense $row, array $input): array
+    {
+        return array_filter(
+            array_intersect_key($input, array_flip(['matterId', 'consultationId', 'clientId', 'responsibleId'])),
+            static fn ($id, string $field) => $id !== $row->{$field},
+            ARRAY_FILTER_USE_BOTH,
+        );
     }
 
     /** Nomes de cliente, processo e atendimento para as listas. @param iterable<Honorary|Expense> $rows @return Closure(Honorary|Expense): array<string, mixed> */
@@ -131,15 +179,6 @@ class BillingService
         }
     }
 
-    /** @return array{rules: list<array<string, mixed>>, simplesNacional: bool} */
-    public function taxSettings(): array
-    {
-        $s = OfficeBillingSettings::query()->first();
-        $rules = is_array($s?->taxes) && array_is_list($s->taxes) ? $s->taxes : Money::DEFAULT_TAX_RULES;
-
-        return ['rules' => $rules, 'simplesNacional' => (bool) $s?->simplesNacional];
-    }
-
     // ------------------------------------------------------------------ honorários
 
     public function listHonoraries(array $q): array
@@ -192,11 +231,38 @@ class BillingService
                 }
             }
         }
-        Honorary::insertRows($data);
-        $rows = Honorary::query()->whereIn('id', array_column($data, 'id'))->orderBy('dueDate')->get();
+        $rows = Db::tx(function () use ($data) {
+            Honorary::insertRows($data);
+            $rows = Honorary::query()->whereIn('id', array_column($data, 'id'))->orderBy('dueDate')->get();
+            $this->auditCreated('honorary.create', $rows);
+
+            return $rows;
+        });
         $lab = $this->labels($rows);
 
         return $rows->map(static fn (Honorary $h) => array_merge($h->toArray(), $lab($h)))->all();
+    }
+
+    /**
+     * O que o cadastro exige, a edição não apaga. Sem processo nem atendimento, o honorário de processo restrito ficaria
+     * visível a quem não vê o processo. O que já estava sem vínculo ou sem data continua editável.
+     */
+    private static function assertRequired(Honorary $h, array $input): void
+    {
+        $lost = static fn (string $field) => array_key_exists($field, $input) && ! Js::truthy($input[$field]) && Js::truthy($h->{$field});
+        $kept = static fn (string $field) => Js::truthy(array_key_exists($field, $input) ? $input[$field] : $h->{$field});
+        $errors = [];
+        if (($lost('matterId') || $lost('consultationId')) && ! $kept('matterId') && ! $kept('consultationId')) {
+            $errors[] = 'matterId';
+        }
+        foreach ($h->kind === 'SUCCESS_PERCENTAGE' ? ['successPct'] : ['dueDate', 'value'] as $field) {
+            if ($lost($field)) {
+                $errors[] = $field;
+            }
+        }
+        if ($errors !== []) {
+            throw Errors::validation(array_map(static fn (string $path) => ['path' => $path, 'message' => 'Obrigatório'], $errors));
+        }
     }
 
     public function updateHonorary(string $id, array $input): array
@@ -208,7 +274,8 @@ class BillingService
         if (Js::truthy($h->billId) || $h->status === 'BILLED' || $h->status === 'RECEIVED') {
             throw Errors::conflict('HONORARY_BILLED', 'Honorário já faturado não pode ser alterado. Cancele a fatura antes.');
         }
-        $this->assertLinks(['matterId' => $input['matterId'] ?? null, 'consultationId' => $input['consultationId'] ?? null, 'clientId' => $input['clientId'] ?? null, 'responsibleId' => $input['responsibleId'] ?? null]);
+        self::assertRequired($h, $input);
+        $this->assertLinks(self::changedLinks($h, $input));
         $data = [];
         if (array_key_exists('description', $input)) {
             $data['description'] = $input['description'];
@@ -235,10 +302,13 @@ class BillingService
         $value = array_key_exists('value', $input) ? $input['value'] : $h->value;
         $data['status'] = Js::truthy($value) && Js::number($value) > 0 ? 'TO_BILL' : ($h->kind === 'SUCCESS_PERCENTAGE' ? 'PENDING_SUCCESS' : 'TO_BILL');
         // Condicional: uma fatura criada entre a leitura e a gravação não pode receber o item alterado.
-        $changed = Honorary::query()->where('id', $id)->whereNull('deletedAt')->where(self::unbilledHonorary(...))->update($data);
-        if (! $changed) {
-            throw Errors::conflict('HONORARY_BILLED', 'Honorário já faturado não pode ser alterado. Cancele a fatura antes.');
-        }
+        Db::tx(function () use ($h, $id, $data) {
+            $changed = Honorary::query()->where('id', $id)->whereNull('deletedAt')->where(self::unbilledHonorary(...))->update($data);
+            if (! $changed) {
+                throw Errors::conflict('HONORARY_BILLED', 'Honorário já faturado não pode ser alterado. Cancele a fatura antes.');
+            }
+            $this->auditChange('honorary.update', $h, Honorary::query()->findOrFail($id));
+        });
 
         return $this->getHonorary($id);
     }
@@ -305,26 +375,44 @@ class BillingService
         if ($files === []) {
             return [];
         }
-        $total = array_sum(array_map(static fn (UploadFile $f) => $f->size, $files));
-        $this->limits->reserveStorage($total);
+        $this->limits->reserveStorage(self::totalSize($files));
         $keys = [];
-        $stored = 0;
         try {
             foreach ($files as $f) {
                 $name = Files::fixFileName($f->originalname);
                 $key = $this->storage->key(Ctx::tenantId(), 'expenses').'/'.rawurlencode(Files::safeName($name));
                 $this->storage->put($key, $f->buffer, $f->mimetype !== '' ? $f->mimetype : 'application/octet-stream');
-                $stored += $f->size;
                 $keys[] = $key;
             }
-        } finally {
-            // Devolve o que foi reservado e não chegou ao armazenamento.
-            if ($stored < $total) {
-                $this->limits->addStorage($stored - $total);
-            }
+        } catch (Throwable $error) {
+            $this->discardAttachments($keys, $files);
+            throw $error;
         }
 
         return $keys;
+    }
+
+    /** @param list<UploadFile> $files */
+    private static function totalSize(array $files): int
+    {
+        return array_sum(array_map(static fn (UploadFile $f) => $f->size, $files));
+    }
+
+    /** Desfaz um envio que não foi gravado: apaga os arquivos e devolve o espaço reservado. @param list<string> $keys @param list<UploadFile> $files */
+    private function discardAttachments(array $keys, array $files): void
+    {
+        foreach ($keys as $key) {
+            try {
+                $this->storage->remove($key);
+            } catch (Throwable) {
+                // A limpeza não esconde o erro principal.
+            }
+        }
+        try {
+            $this->limits->addStorage(-self::totalSize($files));
+        } catch (Throwable $cleanup) {
+            Log::warning('Falha ao reverter uso de armazenamento: '.$cleanup->getMessage());
+        }
     }
 
     /**
@@ -349,28 +437,42 @@ class BillingService
         return $map;
     }
 
-    /** @param list<array{fieldname: string, file: UploadFile}> $files @return list<array<string, mixed>> */
+    /** Grava todas as linhas ou nenhuma: a tela mantém o formulário e reenvia tudo. @param list<array{fieldname: string, file: UploadFile}> $files @return list<array<string, mixed>> */
     public function createExpenses(array $input, array $files = []): array
     {
         $this->assertLinks($input);
-        $byRow = self::filesByRow($files);
+        $byRow = array_intersect_key(self::filesByRow($files), $input['items']);
+        // Um envio só: ou todos os arquivos chegam ao armazenamento, ou nenhum fica.
+        $sent = array_merge(...array_values($byRow));
+        $keys = $this->storeAttachments($sent);
         $ids = [];
-        foreach ($input['items'] as $i => $row) {
-            $keys = $this->storeAttachments($byRow[$i] ?? []);
-            $e = Expense::query()->create([
-                'tenantId' => Ctx::tenantId(),
-                'kind' => $input['kind'],
-                'date' => BillingUtil::dateOf($row['date']),
-                'value' => $row['value'],
-                'description' => $row['description'],
-                'attachmentKeys' => $keys,
-                'status' => $input['kind'] === 'ADVANCE' ? 'ADVANCED' : 'TO_REIMBURSE',
-                'matterId' => $input['matterId'],
-                'consultationId' => $input['consultationId'],
-                'clientId' => $input['clientId'],
-                'responsibleId' => $input['responsibleId'],
-            ]);
-            $ids[] = $e->id;
+        try {
+            Db::tx(function () use ($input, $byRow, $keys, &$ids) {
+                $offsets = [];
+                foreach ($byRow as $i => $rowFiles) {
+                    $offsets[$i] = array_splice($keys, 0, count($rowFiles));
+                }
+                foreach ($input['items'] as $i => $row) {
+                    $e = Expense::query()->create([
+                        'tenantId' => Ctx::tenantId(),
+                        'kind' => $input['kind'],
+                        'date' => BillingUtil::dateOf($row['date']),
+                        'value' => $row['value'],
+                        'description' => $row['description'],
+                        'attachmentKeys' => $offsets[$i] ?? [],
+                        'status' => $input['kind'] === 'ADVANCE' ? 'ADVANCED' : 'TO_REIMBURSE',
+                        'matterId' => $input['matterId'],
+                        'consultationId' => $input['consultationId'],
+                        'clientId' => $input['clientId'],
+                        'responsibleId' => $input['responsibleId'],
+                    ]);
+                    $ids[] = $e->id;
+                }
+                $this->auditCreated('expense.create', Expense::query()->whereIn('id', $ids)->get());
+            });
+        } catch (Throwable $error) {
+            $this->discardAttachments($keys, $sent);
+            throw $error;
         }
         $rows = Expense::query()->whereIn('id', $ids)->orderBy('date')->get();
         $lab = $this->labels($rows);
@@ -387,7 +489,7 @@ class BillingService
         if (Js::truthy($e->billId) || $e->status === 'BILLED' || $e->status === 'REIMBURSED') {
             throw Errors::conflict('EXPENSE_BILLED', 'Despesa já faturada não pode ser alterada. Cancele a fatura antes.');
         }
-        $this->assertLinks(['matterId' => $input['matterId'] ?? null, 'consultationId' => $input['consultationId'] ?? null, 'clientId' => $input['clientId'] ?? null, 'responsibleId' => $input['responsibleId'] ?? null]);
+        $this->assertLinks(self::changedLinks($e, $input));
         $data = [];
         if (Js::truthy($input['kind'] ?? null)) {
             $data['kind'] = $input['kind'];
@@ -413,11 +515,14 @@ class BillingService
             }
         }
         // Prisma aceita `data` vazio e conta a linha; sem campos, o UPDATE não existe em SQL.
-        $query = Expense::query()->where('id', $id)->whereNull('deletedAt')->where(self::unbilledExpense(...));
-        $changed = $data === [] ? $query->count() : $query->update($data);
-        if (! $changed) {
-            throw Errors::conflict('EXPENSE_BILLED', 'Despesa já faturada não pode ser alterada. Cancele a fatura antes.');
-        }
+        Db::tx(function () use ($e, $id, $data) {
+            $query = Expense::query()->where('id', $id)->whereNull('deletedAt')->where(self::unbilledExpense(...));
+            $changed = $data === [] ? $query->count() : $query->update($data);
+            if (! $changed) {
+                throw Errors::conflict('EXPENSE_BILLED', 'Despesa já faturada não pode ser alterada. Cancele a fatura antes.');
+            }
+            $this->auditChange('expense.update', $e, Expense::query()->findOrFail($id));
+        });
 
         return $this->getExpense($id);
     }
@@ -449,37 +554,84 @@ class BillingService
             throw Errors::field('files', 'Selecione ao menos um arquivo');
         }
         $keys = $this->storeAttachments($files);
-        $e->update(['attachmentKeys' => [...$e->attachmentKeys, ...$keys]]);
+        try {
+            Db::tx(function () use ($id, $keys, $files) {
+                // Acrescenta à lista atual no banco: dois envios ao mesmo tempo não perdem anexo um do outro.
+                $updated = Db::app()->update(
+                    'UPDATE "Expense" SET "attachmentKeys" = array_cat("attachmentKeys", ?::text[]) WHERE id = ? AND "tenantId" = ? AND "deletedAt" IS NULL',
+                    [Db::arrayParam($keys), $id, Ctx::tenantId()],
+                );
+                if (! $updated) {
+                    throw Errors::notFound('Despesa não encontrada.');
+                }
+                $this->audit->log(['action' => 'expense.attachments', 'entity' => 'Expense', 'entityId' => $id, 'after' => ['files' => array_map(static fn (UploadFile $f) => ['name' => Files::fixFileName($f->originalname), 'size' => $f->size], $files)]], 'pgsql');
+            });
+        } catch (Throwable $error) {
+            $this->discardAttachments($keys, $files);
+            throw $error;
+        }
 
         return $this->getExpense($id);
     }
 
-    /** `$expectedId`: o anexo que a pessoa viu na posição; se a lista mudou desde então, a remoção é recusada (§10.7). */
-    public function removeAttachment(string $id, int $index, ?string $expectedId = null): array
+    /**
+     * Despesa e posição do anexo, achado pela identidade ou, nos apps antigos, pela posição, que muda quando outra pessoa
+     * exclui um da lista.
+     *
+     * @return array{0: Expense, 1: int}
+     */
+    private function attachment(string $id, string|int $ref): array
     {
         $e = Expense::query()->where($this->visibleOne($id))->first();
-        $key = $e?->attachmentKeys[$index] ?? null;
-        if (! Js::truthy($key)) {
-            throw Errors::notFound('Anexo não encontrado.');
+        foreach ($e->attachmentKeys ?? [] as $index => $key) {
+            if (Js::truthy($key) && (is_int($ref) ? $index === $ref : EntriesService::attachmentId($key) === $ref)) {
+                return [$e, $index];
+            }
         }
+        throw Errors::notFound('Anexo não encontrado.');
+    }
+
+    /**
+     * Anexo para abrir, baixar ou editar: a identidade lida antes de uma gravação do editor leva ao arquivo gravado.
+     *
+     * @return array{0: Expense, 1: int}
+     */
+    private function currentAttachment(string $id, string|int $ref): array
+    {
+        return $this->attachment($id, is_int($ref) ? $ref : BillingUtil::latestAttachmentId(Ctx::tenantId(), $ref));
+    }
+
+    /** Posição atual do anexo escolhido na tela, para o editor de .docx. */
+    public function attachmentIndex(string $id, string $attachmentId): int
+    {
+        return $this->currentAttachment($id, $attachmentId)[1];
+    }
+
+    /** `$expectedId`: o anexo que a pessoa viu na posição; se a lista mudou desde então, a remoção é recusada (§10.7). */
+    public function removeAttachment(string $id, string|int $ref, ?string $expectedId = null): array
+    {
+        [$e, $index] = $this->attachment($id, $ref);
+        $key = $e->attachmentKeys[$index];
         $changed = Errors::conflict('ATTACHMENTS_CHANGED', 'Os anexos foram alterados. Atualize a lista e tente novamente.');
         if (Js::truthy($expectedId) && ! hash_equals(EntriesService::attachmentId($key), (string) $expectedId)) {
             throw $changed;
         }
         // Grava só se a lista ainda é a lida: não sobrescreve um envio ou uma exclusão concorrente.
         $remaining = array_values(array_filter($e->attachmentKeys, static fn ($k, $i) => $i !== $index, ARRAY_FILTER_USE_BOTH));
-        $updated = Db::app()->update(
-            'UPDATE "Expense" SET "attachmentKeys" = ?::text[] WHERE id = ? AND "tenantId" = ? AND "attachmentKeys" = ?::text[]',
-            [Db::arrayParam($remaining), $e->id, Ctx::tenantId(), Db::arrayParam($e->attachmentKeys)],
-        );
-        if (! $updated) {
-            throw $changed;
-        }
+        $size = $this->storage->size($key);
+        Db::tx(function () use ($e, $key, $remaining, $size, $changed) {
+            $updated = Db::app()->update(
+                'UPDATE "Expense" SET "attachmentKeys" = ?::text[] WHERE id = ? AND "tenantId" = ? AND "attachmentKeys" = ?::text[]',
+                [Db::arrayParam($remaining), $e->id, Ctx::tenantId(), Db::arrayParam($e->attachmentKeys)],
+            );
+            if (! $updated) {
+                throw $changed;
+            }
+            $this->audit->log(['action' => 'expense.attachment.remove', 'entity' => 'Expense', 'entityId' => $e->id, 'before' => ['id' => EntriesService::attachmentId($key), 'name' => BillingUtil::attachmentName($key), 'sizeBytes' => $size]], 'pgsql');
+        });
         try {
-            $head = $this->storage->get($key);
-            $head['body']->close();
-            if (Js::truthy($head['size'])) {
-                $this->limits->addStorage(-$head['size']);
+            if (Js::truthy($size)) {
+                $this->limits->addStorage(-$size);
             }
             $this->storage->remove($key);
         } catch (Throwable) {
@@ -496,13 +648,10 @@ class BillingService
      */
     public function editorFile(string $id, int $index): array
     {
-        $e = Expense::query()->where($this->visibleOne($id))->first();
-        $key = $e?->attachmentKeys[$index] ?? null;
-        if (! Js::truthy($key)) {
-            throw Errors::notFound('Anexo não encontrado.');
-        }
+        [$e, $index] = $this->attachment($id, $index);
+        $key = $e->attachmentKeys[$index];
 
-        return ['key' => (string) $key, 'name' => BillingUtil::attachmentName($key), 'canEdit' => true];
+        return ['key' => $key, 'name' => BillingUtil::attachmentName($key), 'canEdit' => true];
     }
 
     /**
@@ -542,6 +691,7 @@ class BillingService
             }
             throw $error;
         }
+        BillingUtil::rememberAttachmentReplaced($tenantId, EntriesService::attachmentId($key), EntriesService::attachmentId($newKey));
         if ($growth < 0) {
             $this->limits->addStorage($growth);
         }
@@ -554,13 +704,10 @@ class BillingService
         return $newKey;
     }
 
-    public function downloadAttachment(string $id, int $index): Response
+    public function downloadAttachment(string $id, string|int $ref): Response
     {
-        $e = Expense::query()->where($this->visibleOne($id))->first();
-        $key = $e?->attachmentKeys[$index] ?? null;
-        if (! Js::truthy($key)) {
-            throw Errors::notFound('Anexo não encontrado.');
-        }
+        [$e, $index] = $this->currentAttachment($id, $ref);
+        $key = $e->attachmentKeys[$index];
         try {
             $file = $this->storage->get($key);
         } catch (Throwable) {
@@ -571,6 +718,67 @@ class BillingService
     }
 
     // ------------------------------------------------------------------ KPIs
+
+    /** @param iterable<Honorary> $honoraries */
+    private static function sumCents(iterable $honoraries): int
+    {
+        $total = 0;
+        foreach ($honoraries as $h) {
+            $total += Money::toCents($h->value);
+        }
+
+        return $total;
+    }
+
+    /**
+     * Líquido, em centavos, dos honorários a faturar: a mesma retenção da fatura (BillsService), calculada por cliente,
+     * porque o Simples Nacional do cliente e o mínimo de cada imposto valem para a fatura de cada um.
+     *
+     * @param  Collection<int, Honorary>  $honoraries  com `clientId` e `value`
+     */
+    public static function toBillNetCents(Collection $honoraries): int
+    {
+        if ($honoraries->isEmpty()) {
+            return 0;
+        }
+        $s = OfficeBillingSettings::query()->first();
+        $rules = is_array($s?->taxes) && array_is_list($s->taxes) ? $s->taxes : ($s ? [] : Money::DEFAULT_TAX_RULES);
+        $byClient = $honoraries->groupBy('clientId');
+        $simples = Contact::query()->whereIn('id', $byClient->keys())->where('simplesNacional', true)->pluck('id')->flip();
+        $net = 0;
+        foreach ($byClient as $clientId => $rows) {
+            $cents = self::sumCents($rows);
+            $net += $cents - Money::computeRetentions($cents, $rules, (bool) $s?->simplesNacional || $simples->has($clientId))['totalRetainedCents'];
+        }
+
+        return $net;
+    }
+
+    /**
+     * Líquido, em centavos, dos honorários faturados ou recebidos: a parte de cada um no líquido da sua fatura, antes e
+     * depois do pagamento.
+     *
+     * @param  Collection<int, Honorary>  $honoraries  com `id`, `billId`, `value` e `receivedValue`
+     */
+    public static function billedNetCents(Collection $honoraries): int
+    {
+        $billIds = $honoraries->pluck('billId')->filter(Js::truthy(...))->unique()->values()->all();
+        $shares = [];
+        if ($billIds !== []) {
+            $taxes = Bill::query()->whereIn('id', $billIds)->get(['id', 'taxes'])->keyBy('id');
+            // A fatura inteira, mesmo com a lista filtrada: a divisão da sobra depende de todos os honorários dela.
+            $rows = Honorary::query()->whereIn('billId', $billIds)->whereNull('deletedAt')->orderBy('id')->get(['id', 'billId', 'value'])->groupBy('billId');
+            foreach ($rows as $billId => $items) {
+                $shares += BillingUtil::netShares($items->mapWithKeys(static fn (Honorary $h) => [$h->id => Money::toCents($h->value)])->all(), $taxes->get($billId)?->taxes);
+            }
+        }
+        $net = 0;
+        foreach ($honoraries as $h) {
+            $net += $shares[$h->id] ?? Money::toCents($h->receivedValue ?? $h->value);
+        }
+
+        return $net;
+    }
 
     public function summary(array $q): array
     {
@@ -583,22 +791,13 @@ class BillingService
                 }
             }
         };
-        $hons = Honorary::query()->where($where)->get(['status', 'value', 'receivedValue']);
+        $hons = Honorary::query()->where($where)->get(['id', 'status', 'value', 'receivedValue', 'clientId', 'billId']);
         $exps = Expense::query()->where($where)->get(['kind', 'status', 'value']);
-        $tax = $this->taxSettings();
-        $gross = 0;
-        $billedReceived = 0;
-        $toBill = 0;
-        foreach ($hons as $h) {
-            $v = Money::toCents($h->value);
-            $gross += $v;
-            if ($h->status === 'TO_BILL') {
-                $toBill += $v;
-            } elseif ($h->status === 'BILLED' || $h->status === 'RECEIVED') {
-                $billedReceived += $h->receivedValue !== null ? Money::toCents($h->receivedValue) : $v;
-            }
-        }
-        $toBillNet = $toBill - Money::computeRetentions($toBill, $tax['rules'], $tax['simplesNacional'])['totalRetainedCents'];
+        $gross = self::sumCents($hons);
+        $open = $hons->where('status', 'TO_BILL');
+        $toBill = self::sumCents($open);
+        $toBillNet = self::toBillNetCents($open);
+        $billedReceived = self::billedNetCents($hons->whereIn('status', ['BILLED', 'RECEIVED']));
         $reimbursed = 0;
         $toReimburse = 0;
         $advanced = 0;
