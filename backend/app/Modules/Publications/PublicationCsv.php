@@ -132,7 +132,7 @@ final class PublicationCsv
         }, array_slice($rows, $hasHeader ? 1 : 0));
     }
 
-    /** "DD/MM/AAAA" | "AAAA-MM-DD" | ISO → instante (datas puras às 12h de Brasília). */
+    /** "DD/MM/AAAA" | "AAAA-MM-DD" | ISO → instante (datas puras às 12h de Brasília; a meia-noite UTC é uma data pura). */
     public static function parsePubDate(string $v): ?Carbon
     {
         $s = Js::trim($v);
@@ -140,8 +140,8 @@ final class PublicationCsv
             if (preg_match('/^(\d{2})\/(\d{2})\/(\d{4})$/D', $s, $m)) {
                 return Carbon::parse("{$m[3]}-{$m[2]}-{$m[1]}T12:00:00-03:00")->utc();
             }
-            if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $s)) {
-                return Carbon::parse("{$s}T12:00:00-03:00")->utc();
+            if (preg_match('/^(\d{4}-\d{2}-\d{2})(?:T00:00(?::00(?:\.0+)?)?(?:Z|[+-]00:?00))?$/D', $s, $m)) {
+                return Carbon::parse("{$m[1]}T12:00:00-03:00")->utc();
             }
 
             return Carbon::parse($s)->utc();

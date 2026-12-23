@@ -344,4 +344,24 @@ class Lote03RegrasTest extends TestCase
         $this->assertSame('Campo entre aspas não foi fechado (linha 3).', $message("{$head}21/10/2026;DJE;\"Segunda;\n22/10/2026;DJE;\"Terceira\";\n"));
         $this->assertNull($message("{$head}21/10/2026;DJE;\"Segunda\";\n"));
     }
+
+    public function test_importacao_a_meia_noite_utc_e_o_dia_escrito(): void
+    {
+        $iso = static fn (string $v) => PublicationCsv::parsePubDate($v)?->format('Y-m-d\TH:i:s\Z');
+        // Data exportada como meia-noite UTC: o mesmo dia da data pura, ao meio-dia de Brasília.
+        foreach (['2026-10-22T00:00:00Z', '2026-10-22T00:00:00.000Z', '2026-10-22T00:00:00+00:00', '2026-10-22'] as $v) {
+            $this->assertSame('2026-10-22T15:00:00Z', $iso($v), $v);
+        }
+        // Com hora ou fuso de verdade, fica o instante recebido.
+        $this->assertSame('2026-10-22T03:00:00Z', $iso('2026-10-22T00:00:00-03:00'));
+        $this->assertSame('2026-10-22T10:30:00Z', $iso('2026-10-22T10:30:00Z'));
+
+        $this->travelTo(Carbon::parse('2026-10-23T15:00:00Z'));
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $c->post('/publications/import', ['items' => [['publishedAt' => '2026-10-22T00:00:00Z', 'content' => 'Manifeste-se no prazo de 5 dias.']]])->assertStatus(201);
+        $found = $c->get('/publications/'.Publication::admin()->where('tenantId', $tenant->id)->value('id').'/suggestions')->json('suggestions.0');
+        // Quinta 22/10: contada a partir de 23/10, vence na quinta 29/10.
+        $this->assertSame('2026-10-29', $found['dueDate']);
+        $this->assertStringContainsString('Data informada (22/10/2026)', $found['reason']);
+    }
 }
