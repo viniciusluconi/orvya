@@ -153,6 +153,8 @@ class Office
             'canAccessFinancial' => Z::boolean()->optional(),
             'canAccessHonoraries' => Z::boolean()->optional(),
             'status' => Z::enum(['ACTIVE', 'INACTIVE'])->optional(),
+            // Com `status` INACTIVE: a pessoa que recebe as atividades em aberto de quem é desativado.
+            'transferTo' => Z::string()->optional(),
         ]);
     }
 

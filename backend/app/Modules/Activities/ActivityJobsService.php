@@ -11,6 +11,7 @@ use App\Core\Shared\Dates;
 use App\Core\Shared\Enums;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
+use App\Core\Support\MemberRemoval;
 use App\Core\Support\Reports;
 use App\Models\Activity;
 use App\Models\ActivityAttachment;
@@ -116,6 +117,82 @@ class ActivityJobsService
         return $a->responsibleTeam ? $a->responsibleTeam->members->pluck('userId')->all() : [];
     }
 
+    /** O primeiro de `$userIds` que o aviso da atividade alcança: entra no escritório e a vê. @param list<string> $userIds */
+    public static function firstReachable(Activity $a, array $userIds): ?string
+    {
+        $members = MemberRemoval::activeMembers($a->tenantId)->whereIn('userId', $userIds)->get()->keyBy('userId');
+        foreach ($userIds as $userId) {
+            if (! isset($members[$userId])) {
+                continue;
+            }
+            $teams = TeamMember::admin()->where('tenantId', $a->tenantId)->where('userId', $userId)->pluck('teamId')->all();
+            if (Activity::admin()->where('tenantId', $a->tenantId)->where('id', $a->id)->where(ActivityUtils::visibleActivityWhere(MemberCtx::from($members[$userId], $teams)))->exists()) {
+                return $userId;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Administrador avisado de cada atividade sem responsável ativo: o primeiro que a vê. A que nenhum deles vê fica com o
+     * primeiro da ordem, para não se perder.
+     *
+     * @param  list<string>  $activityIds
+     * @return array<string, string> administrador por atividade; vazio sem administrador ativo
+     */
+    private static function adminsFor(string $tenantId, array $activityIds): array
+    {
+        $admins = $activityIds === [] ? [] : MemberRemoval::activeAdmins($tenantId);
+        $members = Membership::admin()->where('tenantId', $tenantId)->whereIn('userId', $admins)->get()->keyBy('userId');
+        $teams = TeamMember::admin()->where('tenantId', $tenantId)->whereIn('userId', $admins)->get(['userId', 'teamId'])->groupBy('userId');
+        $byActivity = [];
+        foreach ($admins as $userId) {
+            $rest = array_values(array_diff($activityIds, array_keys($byActivity)));
+            if ($rest === []) {
+                break;
+            }
+            $sees = MemberCtx::from($members[$userId], ($teams[$userId] ?? collect())->pluck('teamId')->all());
+            $byActivity += array_fill_keys(Activity::admin()->where('tenantId', $tenantId)->whereIn('id', $rest)->where(ActivityUtils::visibleActivityWhere($sees))->pluck('id')->all(), $userId);
+        }
+
+        return $admins === [] ? [] : $byActivity + array_fill_keys($activityIds, $admins[0]);
+    }
+
+    /**
+     * Quem recebe o lembrete da atividade. Prazo e audiência avisam também quem segue o processo ou o atendimento (o
+     * aviso confere se a pessoa os vê).
+     *
+     * @return list<string>
+     */
+    public static function reminderRecipients(Activity $a): array
+    {
+        $followers = in_array($a->type, ['DEADLINE', 'HEARING'], true)
+            ? [...Followers::ofMatter($a->tenantId, $a->matterId), ...Followers::ofConsultation($a->tenantId, $a->consultationId)]
+            : [];
+
+        return array_values(array_unique([...self::responsibleOf($a), ...$a->participants->pluck('userId')->all(), ...$followers]));
+    }
+
+    /** O lembrete de antecedência. @return array<string, mixed> */
+    public static function reminder(Activity $a, string $note = ''): array
+    {
+        $when = $a->startAt ? Reports::fmtDateTime($a->startAt) : Reports::fmtDate($a->dueDate);
+        $label = Enums::ACTIVITY_TYPE_LABEL[$a->type];
+
+        return [
+            'tenantId' => $a->tenantId,
+            'category' => ActivityUtils::ALERT_CATEGORY_OF[$a->type],
+            'title' => "$label se aproximando: ".mb_substr($a->title, 0, 120),
+            'body' => "$label em $when.$note",
+            'link' => ActivityUtils::activityLink($a->id, $a->type),
+            'prefKey' => ActivityUtils::PREF_KEY_OF[$a->type],
+            'important' => $a->type === 'DEADLINE' || $a->type === 'HEARING',
+            'email' => true,
+            'activityId' => $a->id,
+        ];
+    }
+
     private const RESPONSIBLE_TEAM = ['participants:activityId,userId', 'responsibleTeam:id', 'responsibleTeam.members:teamId,userId'];
 
     /** Materializa ocorrências de séries recorrentes (janela de 90 dias). */
@@ -144,22 +221,26 @@ class ActivityJobsService
         $today = ActivityUtils::pureDate(ActivityUtils::spToday($now));
         $notified = 0;
         $failed = $this->eachTenant('activities.overdue', $onlyTenant, function (string $tenantId) use ($today, &$notified) {
-            $groups = Activity::admin()->where('tenantId', $tenantId)->whereNull('deletedAt')->where('status', 'OPEN')->where('dueDate', '<', $today)
-                ->select('responsibleId', 'responsibleTeamId', Database::raw('count(*) as n'))->groupBy('responsibleId', 'responsibleTeamId')->toBase()->get();
+            $overdue = static fn () => Activity::admin()->where('tenantId', $tenantId)->whereNull('deletedAt')->where('status', 'OPEN')->where('dueDate', '<', $today);
+            $groups = $overdue()->select('responsibleId', 'responsibleTeamId', Database::raw('count(*) as n'))->groupBy('responsibleId', 'responsibleTeamId')->toBase()->get();
             if ($groups->isEmpty()) {
                 return;
             }
             // Atividades de equipe contam para cada membro.
             $teamIds = $groups->pluck('responsibleTeamId')->filter()->values()->all();
             $teamMembers = $teamIds ? TeamMember::admin()->where('tenantId', $tenantId)->whereIn('teamId', $teamIds)->get(['teamId', 'userId']) : collect();
+            $active = MemberRemoval::activeMembers($tenantId)->pluck('userId')->flip();
             $byUser = [];
+            $unattended = [];
             foreach ($groups as $g) {
                 $users = $g->responsibleId ? [$g->responsibleId] : $teamMembers->where('teamId', $g->responsibleTeamId)->pluck('userId')->all();
+                if (array_filter($users, static fn ($u) => isset($active[$u])) === []) {
+                    array_push($unattended, ...$overdue()->where('responsibleId', $g->responsibleId)->where('responsibleTeamId', $g->responsibleTeamId)->pluck('id')->all());
+                }
                 foreach ($users as $u) {
                     $byUser[$u] = ($byUser[$u] ?? 0) + (int) $g->n;
                 }
             }
-            $active = Membership::admin()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->whereIn('userId', array_keys($byUser))->pluck('userId')->flip();
             foreach ($byUser as $userId => $n) {
                 if (! isset($active[$userId])) {
                     continue;
@@ -176,6 +257,19 @@ class ActivityJobsService
                     'email' => true,
                     // O e-mail lista as atrasadas (AlertMail): as em aberto com data anterior a hoje.
                     'overdueBefore' => $today->format('Y-m-d'),
+                ]);
+                $notified++;
+            }
+            // Responsável que saiu ou foi desativado não recebe nada: um administrador fica sabendo.
+            foreach (array_count_values(self::adminsFor($tenantId, $unattended)) as $admin => $n) {
+                $this->alerts->notify((string) $admin, [
+                    'tenantId' => $tenantId,
+                    'category' => 'TASK',
+                    'title' => 'Tarefas atrasadas',
+                    'body' => ($n === 1 ? '1 atividade atrasada está' : "$n atividades atrasadas estão").' com quem não tem mais acesso ao escritório. Defina outro responsável.',
+                    'link' => '/app/calendar?status=OVERDUE&view=list',
+                    'prefKey' => 'overdueTasks',
+                    'email' => true,
                 ]);
                 $notified++;
             }
@@ -261,29 +355,27 @@ class ActivityJobsService
      */
     private function sendAlert(Activity $a, Carbon $now): bool
     {
-        $when = $a->startAt ? Reports::fmtDateTime($a->startAt) : Reports::fmtDate($a->dueDate);
-        $label = Enums::ACTIVITY_TYPE_LABEL[$a->type];
         $afterCommit = [];
-        $claimed = Db::adminTx(function () use ($a, $now, $when, $label, &$afterCommit) {
+        $claimed = Db::adminTx(function () use ($a, $now, &$afterCommit) {
             $claim = Activity::admin()->where('id', $a->id)->where('status', 'OPEN')->whereNull('deletedAt')->whereNull('alertSentAt')->where('alertAt', $a->alertAt)->update(['alertSentAt' => $now]);
             if (! $claim) {
                 return false;
             }
-            // Prazo e audiência avisam também quem segue o processo ou o atendimento (o aviso confere se a pessoa os vê).
-            $followers = in_array($a->type, ['DEADLINE', 'HEARING'], true)
-                ? [...Followers::ofMatter($a->tenantId, $a->matterId), ...Followers::ofConsultation($a->tenantId, $a->consultationId)]
-                : [];
-            $this->alerts->notifyInTransaction(array_values(array_unique([...self::responsibleOf($a), ...$a->participants->pluck('userId')->all(), ...$followers])), [
-                'tenantId' => $a->tenantId,
-                'category' => ActivityUtils::ALERT_CATEGORY_OF[$a->type],
-                'title' => "$label se aproximando: ".mb_substr($a->title, 0, 120),
-                'body' => "$label em $when.",
-                'link' => ActivityUtils::activityLink($a->id, $a->type),
-                'prefKey' => ActivityUtils::PREF_KEY_OF[$a->type],
-                'important' => $a->type === 'DEADLINE' || $a->type === 'HEARING',
-                'email' => true,
-                'activityId' => $a->id,
-            ], 'admin', $afterCommit);
+            $recipients = self::reminderRecipients($a);
+            // Ninguém da lista recebe (saiu, foi desativado ou não vê o processo): o lembrete vai a um administrador.
+            $unattended = self::firstReachable($a, $recipients) === null;
+            if ($unattended) {
+                $admin = self::firstReachable($a, MemberRemoval::activeAdmins($a->tenantId));
+                if ($admin === null) {
+                    // Sem ninguém para avisar, o lembrete não se gasta: sai quando alguém assumir a atividade.
+                    Activity::admin()->where('id', $a->id)->update(['alertSentAt' => null]);
+
+                    return false;
+                }
+                $recipients = [$admin];
+            }
+            $note = $unattended ? ' Quem responde por esta atividade não recebe mais os avisos dela. Defina outro responsável.' : '';
+            $this->alerts->notifyInTransaction($recipients, self::reminder($a, $note), 'admin', $afterCommit);
 
             return true;
         });
@@ -338,9 +430,13 @@ class ActivityJobsService
             }
             $tenantName = Tenant::admin()->where('id', $tenantId)->value('name');
             $byUser = [];
+            $active = MemberRemoval::activeMembers($tenantId)->pluck('userId')->all();
+            $recipientsOf = static fn (Activity $a) => array_unique([...self::responsibleOf($a), ...$a->participants->pluck('userId')->all()]);
+            // Só gente que saiu ou foi desativada: a atividade entra no resumo de um administrador.
+            $admins = self::adminsFor($tenantId, $acts->filter(static fn (Activity $a) => array_intersect($recipientsOf($a), $active) === [])->pluck('id')->values()->all());
             foreach ($acts as $a) {
                 $a->setAttribute('participantIds', $a->participants->pluck('userId')->all());
-                foreach (array_unique([...self::responsibleOf($a), ...$a->participants->pluck('userId')->all()]) as $u) {
+                foreach (isset($admins[$a->id]) ? [$admins[$a->id]] : $recipientsOf($a) as $u) {
                     $byUser[$u][] = $a;
                 }
             }
