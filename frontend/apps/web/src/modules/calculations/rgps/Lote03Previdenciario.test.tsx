@@ -280,3 +280,29 @@ describe('cálculo parado na fila', () => {
     expect(await states()).toEqual([false, false, false]);
   });
 });
+
+describe('duplicar', () => {
+  it('com alterações não salvas, pergunta antes de descartar', async () => {
+    server.rows.c1 = row();
+    const router = show(`${BENEFITS}/c1`);
+    await button('Salvar rascunho');
+    type('Descrição', 'Variação digitada');
+    await press('Duplicar');
+    expect(await screen.findByText('Duplicar sem as alterações?')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await settle(50);
+    expect(Object.keys(server.rows)).toEqual(['c1']);
+    expect(screen.getByDisplayValue('Variação digitada')).toBeTruthy();
+    await press('Duplicar');
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Duplicar' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${BENEFITS}/n2`));
+  });
+
+  it('sem alterações, duplica direto', async () => {
+    server.rows.c1 = row();
+    const router = show(`${BENEFITS}/c1`);
+    await press('Duplicar');
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${BENEFITS}/n2`));
+  });
+});

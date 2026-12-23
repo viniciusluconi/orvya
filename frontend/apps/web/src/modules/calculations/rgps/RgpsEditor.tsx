@@ -201,13 +201,25 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
       if (!id) openCreated(savedId);
       return 'Cálculo enviado. O resultado aparece aqui assim que a Fábrica responder.';
     });
-  const duplicate = () =>
-    action('Duplicando cálculo…', async () => {
+  const duplicate = async () => {
+    if (
+      editor.dirty &&
+      !(await confirm({
+        title: 'Duplicar sem as alterações?',
+        message:
+          'A cópia sai do cálculo como ele está salvo. As alterações não salvas desta tela serão perdidas.',
+        confirmLabel: 'Duplicar',
+        danger: true,
+      }))
+    )
+      return;
+    await action('Duplicando cálculo…', async () => {
       const r = await api.post<{ id: string }>(`/rgps-calculations/${id}/duplicate`);
       editor.commit();
       navigate(rgpsPath(currentKind, r.id));
       return 'Cálculo duplicado.';
     });
+  };
   const remove = async () => {
     const ok = await confirm({
       title: 'Excluir cálculo?',
