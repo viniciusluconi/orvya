@@ -160,3 +160,12 @@ test('o selo de economia usa o mesmo catálogo dos cartões', async () => {
   assert.equal(t.economia(), 'Economize R$ 428,00/ano');
   t.p.window.close();
 });
+
+test('o preço escrito na página, que vale até o catálogo chegar, é o mesmo dos cartões', async () => {
+  const t = await abrirPlanos();
+  const cartoes = [...t.p.document.querySelectorAll('.plan-card')].map((c) => ['price', 'total'].map((f) => c.querySelector(`[data-f=${f}]`).textContent));
+  t.p.window.close();
+  const trocas = JSON.parse(ler('site/conteudo/textos/2026-12-23.json')).find((p) => p.caminho === '/planos/').pares
+    .filter((x) => x.antes.includes('data-f="total"'));
+  assert.deepEqual(trocas.map((x) => [x.depois.split('<')[0], x.depois.split('>').pop()]), cartoes);
+});

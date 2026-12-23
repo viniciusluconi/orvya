@@ -56,7 +56,7 @@
   {
     "id": 20,
     "caminho": "/planos/",
-    "motivo": "Concordância. Ícones das lojas livres, iguais aos do rodapé. A conta ODSign nasce com o cadastro do escritório; a tela se chama Assinatura digital.",
+    "motivo": "Concordância. Ícones das lojas livres, iguais aos do rodapé. A conta ODSign nasce com o cadastro do escritório; a tela se chama Assinatura digital. Preço anual com o desconto de 20% também antes de o catálogo carregar.",
     "pares": [
       {
         "antes": "Processos cadastrados ilimitado<",
@@ -76,6 +76,26 @@
       {
         "antes": "A assinatura eletrônica exige uma conta ODSign vinculada.",
         "depois": "A assinatura eletrônica usa a conta ODSign do escritório, criada junto com o cadastro.",
+        "conteudo": 1
+      },
+      {
+        "antes": "R$ 119,00</strong><span>/mês</span></div><p class=\"plan-total\" data-f=\"total\">R$ 1.428,00 em uma cobrança anual",
+        "depois": "R$ 95,20</strong><span>/mês</span></div><p class=\"plan-total\" data-f=\"total\">R$ 1.142,40 em uma cobrança anual",
+        "conteudo": 2
+      },
+      {
+        "antes": "R$ 219,00</strong><span>/mês</span></div><p class=\"plan-total\" data-f=\"total\">R$ 2.628,00 em uma cobrança anual",
+        "depois": "R$ 175,20</strong><span>/mês</span></div><p class=\"plan-total\" data-f=\"total\">R$ 2.102,40 em uma cobrança anual",
+        "conteudo": 1
+      },
+      {
+        "antes": "R$ 389,00</strong><span>/mês</span></div><p class=\"plan-total\" data-f=\"total\">R$ 4.668,00 em uma cobrança anual",
+        "depois": "R$ 311,20</strong><span>/mês</span></div><p class=\"plan-total\" data-f=\"total\">R$ 3.734,40 em uma cobrança anual",
+        "conteudo": 1
+      },
+      {
+        "antes": "R$ 699,00</strong><span>/mês</span></div><p class=\"plan-total\" data-f=\"total\">R$ 8.388,00 em uma cobrança anual",
+        "depois": "R$ 559,20</strong><span>/mês</span></div><p class=\"plan-total\" data-f=\"total\">R$ 6.710,40 em uma cobrança anual",
         "conteudo": 1
       }
     ]
