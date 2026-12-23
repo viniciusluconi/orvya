@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Core\Services\SettingsService;
 use App\Core\Shared\Validators;
 use App\Models\Activity;
 use App\Models\Alert;
@@ -11,6 +12,7 @@ use App\Models\OutboundMessage;
 use App\Models\Publication;
 use App\Models\PublicationSearch;
 use App\Models\RecordFollower;
+use App\Models\ServiceHeartbeat;
 use App\Models\UserPreference;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\SearchApi\SearchApiJobs;
@@ -236,5 +238,78 @@ class Lote03CapturaTest extends TestCase
         $this->round();
         $this->assertSame(['Publicação cancelada no DJEN'], $this->titles($owner->id));
         $this->assertSame('Cancelada em 11/12/2026.', Alert::admin()->where('userId', $owner->id)->value('body'));
+    }
+
+    /** @return list<string> assuntos dos e-mails de alerta mandados ao Super Admin */
+    private function opsMails(string $email): array
+    {
+        return OutboundMessage::admin()->where('to', $email)->where('template', 'ops.alert')->orderBy('createdAt')->orderBy('id')->pluck('subject')->all();
+    }
+
+    private function beat(string $service, bool $ok, ?string $message = null): void
+    {
+        ServiceHeartbeat::admin()->updateOrCreate(['service' => $service], ['ok' => $ok, 'message' => $message, 'lastSeenAt' => Carbon::now()]);
+    }
+
+    /** JUS.BR ligado e nenhum alerta em curso; no fim, as configurações globais voltam a não existir. */
+    private function sources(): SettingsService
+    {
+        $settings = app(SettingsService::class);
+        $clean = static function () use ($settings) {
+            foreach (['ops.alert.searchApi.DJEN', 'ops.alert.searchApi.JUSBR', 'searchApi.integration.JUSBR'] as $key) {
+                $settings->remove($key);
+            }
+            ServiceHeartbeat::admin()->whereIn('service', ['DJEN', 'JUSBR'])->delete();
+        };
+        $clean();
+        $this->beforeApplicationDestroyed($clean);
+        $settings->set('searchApi.integration.JUSBR', ['enabled' => true]);
+
+        return $settings;
+    }
+
+    public function test_djen_parado_avisa_os_super_admins_uma_vez_e_avisa_a_volta(): void
+    {
+        $this->sources();
+        $email = $this->createSuperAdmin()['email'];
+        $jobs = app(SearchApiJobs::class);
+        $this->travelTo('2026-12-18T11:01:00Z');
+        $this->beat('JUSBR', true);
+        $this->beat('DJEN', false, 'O DJEN recusou o acesso (HTTP 403). Nova tentativa a partir das 08:31:00.');
+        $jobs->alertSourceHealth();
+        // Só depois de uma rodada inteira sem volta: a captura é de 2 em 2 horas, e a falha de minutos se resolve na seguinte.
+        $this->travelTo('2026-12-18T13:00:00Z');
+        $jobs->alertSourceHealth();
+        $this->assertSame([], $this->opsMails($email));
+        $this->travelTo('2026-12-18T13:21:00Z');
+        $this->assertSame(['JUSBR' => ['failing' => false], 'DJEN' => ['failing' => true, 'since' => '2026-12-18T11:01:00+00:00']], $jobs->alertSourceHealth());
+        $jobs->alertSourceHealth();
+        $this->assertSame(['DJEN parado — Orvya'], $this->opsMails($email));
+        $html = OutboundMessage::admin()->where('to', $email)->firstOrFail()->payload['html'];
+        $this->assertStringContainsString('parada desde 18/12/2026 às 08:01', $html);
+        $this->assertStringContainsString('O DJEN recusou o acesso (HTTP 403).', $html);
+        $this->assertStringContainsString('Super Admin › Integrações › Consultas judiciais › Fontes do CNJ', $html);
+        $this->beat('DJEN', true);
+        $jobs->alertSourceHealth();
+        $jobs->alertSourceHealth();
+        $this->assertSame(['DJEN parado — Orvya', 'DJEN voltou a funcionar — Orvya'], $this->opsMails($email));
+    }
+
+    public function test_jusbr_suspenso_continua_avisando_em_vinte_minutos_e_so_ligado(): void
+    {
+        $settings = $this->sources();
+        $email = $this->createSuperAdmin()['email'];
+        $jobs = app(SearchApiJobs::class);
+        $this->beat('DJEN', true);
+        $this->travelTo('2026-12-18T11:00:00Z');
+        $this->beat('JUSBR', false, 'Certificado recusado.');
+        $jobs->alertSourceHealth();
+        $this->travelTo('2026-12-18T11:20:00Z');
+        $jobs->alertSourceHealth();
+        $this->assertSame(['JUS.BR suspenso — Orvya'], $this->opsMails($email));
+        $settings->set('searchApi.integration.JUSBR', ['enabled' => false]);
+        $jobs->alertSourceHealth();
+        $this->assertSame(['JUS.BR suspenso — Orvya', 'JUS.BR voltou a funcionar — Orvya'], $this->opsMails($email));
+        $this->assertStringContainsString('ou foi desligada no painel', OutboundMessage::admin()->where('to', $email)->where('subject', 'like', 'JUS.BR voltou%')->firstOrFail()->payload['html']);
     }
 }
