@@ -150,6 +150,51 @@ it('salvar as observações manda só elas e volta a ficar sem mudança', async 
   expect(saveNotes().disabled).toBe(false);
 });
 
+it('as observações não mudam enquanto são salvas, e o que se digita logo depois fica', async () => {
+  const { get } = open(office('A', { internalNotes: 'Antiga' }));
+  let finish!: (saved: TenantDetail) => void;
+  let fail!: (e: Error) => void;
+  vi.spyOn(api, 'patch').mockImplementation(
+    () =>
+      new Promise((resolve, reject) => {
+        finish = resolve as never;
+        fail = reject;
+      }),
+  );
+  const field = await notes();
+  fireEvent.change(field, { target: { value: 'Primeira parte' } });
+  fireEvent.click(saveNotes());
+  await waitFor(() => expect(field.readOnly).toBe(true));
+  // A falha devolve o campo com o texto por salvar.
+  fail(new Error('sem rede'));
+  await waitFor(() => expect(field.readOnly).toBe(false));
+  expect(field.value).toBe('Primeira parte');
+  fireEvent.click(saveNotes());
+  await waitFor(() => expect(field.readOnly).toBe(true));
+
+  // Salvo, com a releitura da ficha ainda a caminho.
+  const saved = office('A', { internalNotes: 'Primeira parte' });
+  let reread!: () => void;
+  const read = get.getMockImplementation()!;
+  get.mockImplementation((path: string) =>
+    path === '/superadmin/tenants/A'
+      ? new Promise((resolve) => {
+          reread = () => resolve({ ...saved, website: 'https://relida.adv.br' } as never);
+        })
+      : read(path),
+  );
+  finish(saved);
+  await waitFor(() => expect(field.readOnly).toBe(false));
+  expect(saveNotes().disabled).toBe(true);
+  fireEvent.change(field, { target: { value: 'Primeira parte e mais um trecho' } });
+  await waitFor(() => expect(reread).toBeTruthy());
+  reread();
+  await screen.findByText('https://relida.adv.br');
+  expect(field.value).toBe('Primeira parte e mais um trecho');
+  expect(saveNotes().disabled).toBe(false);
+  expect(screen.queryByText(/Os dados salvos foram atualizados durante sua edição/)).toBeNull();
+});
+
 it('mostra o CEP que o escritório cadastrou e o devolve ao salvar o cadastro', async () => {
   const address = { zipCode: '01310-100', street: 'Avenida Paulista', city: 'São Paulo', state: 'SP' };
   open(office('A', { address }));

@@ -25,7 +25,8 @@ export function OverviewTab({ t, onEdit }: { t: TenantDetail; onEdit: () => void
     onMutate: () => toast.loading('Salvando observações…'),
     onSuccess: (saved, _v, id) => {
       editor.commit();
-      editor.adoptRemote(saved.internalNotes ?? '');
+      // O campo volta a aceitar texto antes da releitura: o que ela trouxer já não é novidade.
+      qc.setQueryData(['sa', 'tenant', t.id], saved);
       toast.success('Observações salvas.', { id });
       qc.invalidateQueries({ queryKey: ['sa', 'tenant', t.id] });
     },
@@ -91,6 +92,7 @@ export function OverviewTab({ t, onEdit }: { t: TenantDetail; onEdit: () => void
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             disabled={!perms.canWrite}
+            readOnly={saveNotes.isPending}
             maxLength={2000}
           />
           {perms.canWrite && (
