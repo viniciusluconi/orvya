@@ -458,6 +458,25 @@ function ActivityForm({
     }
   };
 
+  // A tarefa delegada fica na lista de quem a criou, que não vem entre as da pessoa: sem a opção, o campo mostraria outra.
+  const listOptions = (lists.data ?? []).map((l) => ({
+    value: l.id,
+    label: l.isQueue ? `Fila: ${l.name}` : l.name,
+  }));
+  if (existing?.taskListId && !listOptions.some((l) => l.value === existing.taskListId)) {
+    const { queueName, ownerId } = existing.taskList ?? {};
+    listOptions.unshift({
+      value: existing.taskListId,
+      label: queueName
+        ? `Fila: ${queueName}`
+        : ownerId && ownerId !== me.user.id
+          ? `Lista de ${memberName(ownerId)}`
+          : lists.isPending
+            ? 'Carregando…'
+            : 'Lista de outra pessoa',
+    });
+  }
+
   const matterLoader =
     type === 'TASK' || type === 'EVENT' ? suggest('matter-or-consultation') : suggest('matter');
   const err = (k: keyof FormValues) => (errors[k]?.message as string | undefined) ?? undefined;
@@ -695,11 +714,9 @@ function ActivityForm({
                         <Select
                           id="af-list"
                           {...register('taskListId')}
+                          value={watch('taskListId')}
                           invalid={!!err('taskListId')}
-                          options={(lists.data ?? []).map((l) => ({
-                            value: l.id,
-                            label: l.isQueue ? `Fila: ${l.name}` : l.name,
-                          }))}
+                          options={listOptions}
                         />
                         <Button
                           variant="link"

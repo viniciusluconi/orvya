@@ -94,6 +94,8 @@ export interface ActivityDetail extends Activity {
   breadcrumbs: { id: string; title: string; type: string }[];
   permissions: Perms;
   seriesId: string | null;
+  /** De quem é a lista da tarefa (a de outra pessoa não vem em `/task-lists`); `queueName` só na fila da equipe. */
+  taskList?: { id: string; ownerId: string; queueName: string | null } | null;
 }
 
 export interface TaskList {

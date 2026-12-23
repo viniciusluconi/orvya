@@ -46,4 +46,13 @@ class Lote03FormularioTest extends TestCase
         $c->post('/activity-title-items/TASK', ['name' => 'pagar 50% DA GUIA'])->assertStatus(422)
             ->assertJsonPath('error.details.fieldErrors.0.message', 'Já existe um item com este nome nesta tabela.');
     }
+
+    public function test_detalhe_diz_de_quem_e_a_lista_da_tarefa(): void
+    {
+        ['client' => $c, 'user' => $owner, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['client' => $ana, 'user' => $anaUser] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $list = $this->defaultList($c);
+        $id = $c->post('/activities', $this->catalogTitle($c, 'TASK', 'Conferir') + ['taskListId' => $list, 'responsibleId' => $anaUser->id])->assertCreated()->json('id');
+        $this->assertSame(['id' => $list, 'ownerId' => $owner->id, 'queueName' => null], $ana->get("/activities/$id")->assertOk()->json('taskList'));
+    }
 }

@@ -750,7 +750,11 @@ class ActivitiesService
             $out['matter'] = null;
         }
 
+        $list = $a->taskListId ? TaskList::query()->where('id', $a->taskListId)->first(['id', 'ownerId', 'teamId', 'name']) : null;
+
         return $out + [
+            // De quem é a lista: a da tarefa delegada não está entre as de quem a recebe. O nome só vai o da fila, que é da equipe.
+            'taskList' => $list ? ['id' => $list->id, 'ownerId' => $list->ownerId, 'queueName' => $list->teamId ? $list->name : null] : null,
             'breadcrumbs' => $breadcrumbs,
             'attachments' => $attachments,
             // Documentos do Orvya anexados sem novo envio: só os que quem pede vê.

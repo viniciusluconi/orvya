@@ -211,6 +211,34 @@ it.each([
   },
 );
 
+// ---------------- Lista de tarefas ----------------
+
+it('tarefa na lista de outra pessoa mostra de quem é a lista e pode vir para a minha', async () => {
+  edit({
+    ...task,
+    taskListId: 'lista-da-ana',
+    taskList: { id: 'lista-da-ana', ownerId: 'ana', queueName: null },
+  });
+  const select = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Lista de tarefas' });
+  await waitFor(() =>
+    expect([...select.options].map((o) => o.label)).toEqual(['Lista de Ana', 'Minha lista', 'Segunda lista']),
+  );
+  expect(select.selectedOptions[0].label).toBe('Lista de Ana');
+  fireEvent.change(select, { target: { value: 'list' } });
+  save();
+  expect((await sent())[1]).toMatchObject({ taskListId: 'list' });
+});
+
+it('lista escolhida continua escolhida quando as listas chegam depois do formulário', async () => {
+  let arrive!: () => void;
+  listsAnswer = new Promise((resolve) => (arrive = () => resolve(lists)));
+  edit({ ...task, taskListId: 'list2' });
+  const select = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Lista de tarefas' });
+  arrive();
+  await waitFor(() => expect(select.options.length).toBe(2));
+  expect(select.selectedOptions[0].label).toBe('Segunda lista');
+});
+
 // ---------------- O que o formulário não pode apagar ----------------
 
 it('tarefa antiga com lembrete mostra o lembrete e o mantém ao salvar', async () => {
