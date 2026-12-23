@@ -48,15 +48,12 @@ class ActivityDocumentsService
     }
 
     /**
-     * O documento no histórico, que é um só para todos que veem a atividade: o nome entra quando ele não tem vínculo ou tem
-     * o mesmo da atividade; o de outro processo ou atendimento fica sem nome aqui (a auditoria guarda qual foi).
+     * O documento no histórico, que é um só para todos que veem a atividade, hoje ou depois que ela mudar de processo ou de
+     * responsável: o nome só entra quando ele não tem processo nem atendimento (a auditoria guarda qual foi).
      */
-    private static function nameFor(?Document $document, Activity $activity): string
+    private static function nameFor(?Document $document): string
     {
-        $open = $document !== null;
-        foreach (['matterId', 'restrictedMatterId', 'consultationId'] as $link) {
-            $open = $open && ($document->$link === null || $document->$link === $activity->$link);
-        }
+        $open = $document && ! $document->matterId && ! $document->restrictedMatterId && ! $document->consultationId;
 
         return $open ? "o documento {$document->description}" : 'um documento do Orvya';
     }
@@ -106,7 +103,7 @@ class ActivityDocumentsService
             Comment::query()->create([
                 'tenantId' => $tenantId, 'activityId' => $activityId, 'authorId' => $member->userId, 'kind' => 'AUTOMATIC', 'mentions' => [],
                 'text' => (Ctx::get()->userName ?? 'Usuário').($fresh->count() === 1
-                    ? ' anexou '.self::nameFor($fresh->first(), $current).'.'
+                    ? ' anexou '.self::nameFor($fresh->first()).'.'
                     : ' anexou '.$fresh->count().' documentos do Orvya.'),
             ]);
             $this->audit->log([
@@ -126,7 +123,7 @@ class ActivityDocumentsService
             throw Errors::forbidden();
         }
         $tenantId = Ctx::tenantId();
-        Db::tx(function () use ($activityId, $documentId, $activity, $tenantId, $member) {
+        Db::tx(function () use ($activityId, $documentId, $tenantId, $member) {
             $link = ActivityDocument::query()->where('activityId', $activityId)->where('documentId', $documentId)->where('tenantId', $tenantId)->first();
             if (! $link) {
                 throw Errors::notFound('Documento não encontrado na atividade.');
@@ -135,7 +132,7 @@ class ActivityDocumentsService
             $link->delete();
             Comment::query()->create([
                 'tenantId' => $tenantId, 'activityId' => $activityId, 'authorId' => $member->userId, 'kind' => 'AUTOMATIC', 'mentions' => [],
-                'text' => (Ctx::get()->userName ?? 'Usuário').' removeu '.self::nameFor($document, $activity).' da atividade.',
+                'text' => (Ctx::get()->userName ?? 'Usuário').' removeu '.self::nameFor($document).' da atividade.',
             ]);
             $this->audit->log([
                 'action' => 'activity.documents.unlink', 'entity' => 'Activity', 'entityId' => $activityId,

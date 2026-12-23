@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Activity;
+use App\Models\AuditLog;
 use Tests\TestCase;
 
 /** O que o formulário de atividade pede ao servidor: títulos, documentos no histórico, recorrência e lista. */
@@ -31,10 +32,15 @@ class Lote03FormularioTest extends TestCase
         $this->assertStringContainsString('removeu um documento do Orvya da atividade.', $text);
         $this->assertStringContainsString('anexou o documento Procuração padrão.', $text);
 
-        // Na atividade do mesmo processo, quem a vê também vê o documento: o nome fica.
+        // A atividade pode sair do processo depois: o histórico já gravado passa a outras pessoas.
         $id = $c->post('/activities', $task + ['responsibleId' => $owner->id, 'matterId' => $matter->id])->assertCreated()->json('id');
         $c->post("/activities/$id/documents", ['documentIds' => [$secret]])->assertSuccessful();
-        $this->assertStringContainsString('anexou o documento Acordo sigiloso Fulano.', $history($c, $id));
+        $c->put("/activities/$id", ['matterId' => null, 'responsibleId' => $anaUser->id])->assertOk();
+        $this->assertSame([], $ana->get("/activities/$id")->assertOk()->json('documents'));
+        $this->assertStringContainsString('anexou um documento do Orvya.', $history($ana, $id));
+        $this->assertStringNotContainsString('Acordo sigiloso', $history($ana, $id));
+        $audit = AuditLog::admin()->where('tenantId', $tenant->id)->where('action', 'activity.documents.link')->where('entityId', $id)->sole();
+        $this->assertSame('Acordo sigiloso Fulano', $audit->after[0]['description']);
     }
 
     public function test_titulo_com_porcentagem_ou_sublinhado_so_repete_o_igual(): void
