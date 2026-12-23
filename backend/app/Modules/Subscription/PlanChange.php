@@ -102,10 +102,11 @@ class PlanChange
         if ($newPrice === null) {
             throw Errors::field('cycle', 'Este plano não está disponível neste ciclo.');
         }
-        if ($actor === 'TENANT' && ! $s->isComplimentary && ! Js::truthy($s->asaasSubscriptionId) && $newPrice > 0) {
+        $curPrice = B::subscriptionValue($s, $s->plan);
+        // No plano gratuito não há período pago nem recorrência a alterar, mesmo que a antiga ainda esteja gravada.
+        if ($actor === 'TENANT' && ! $s->isComplimentary && (! Js::truthy($s->asaasSubscriptionId) || $curPrice == 0) && $newPrice > 0) {
             throw Errors::conflict('CHECKOUT_REQUIRED', 'Conclua a contratação e o pagamento deste plano pelo checkout.');
         }
-        $curPrice = B::subscriptionValue($s, $s->plan);
         if ($s->planId === $plan->id && $s->cycle === $cycle && $newPrice == $curPrice && $customPrice === B::money2($s->customPrice)) {
             throw Errors::conflict('SAME_PLAN', 'Este já é o plano e valor atuais.');
         }
@@ -336,7 +337,7 @@ class PlanChange
                     $this->gateway->updateRemoteValue($this->gateway->asaas()->platform(), $s, $newPrice, $cycle, $plan, B::isoOf($at));
                 }
                 Db::adminTx(function () use ($s, $plan, $cycle, $at, $newPrice, $customPrice, $auditAction, $tenantId, $before, $when) {
-                    SubscriptionRows::saveSub($s->id, ['pendingPlanId' => $plan->id, 'pendingCycle' => $cycle, 'pendingChangeAt' => $at, 'pendingPrice' => B::fixed2($newPrice), 'pendingCustomPrice' => $customPrice]);
+                    SubscriptionRows::saveSub($s->id, ['pendingPlanId' => $plan->id, 'pendingCycle' => $cycle, 'pendingChangeAt' => $at, 'pendingPrice' => B::fixed2($newPrice), 'pendingCustomPrice' => $customPrice, 'lastAsaasOpAt' => Carbon::now()]);
                     $this->audit->log(['action' => $auditAction, 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => $before, 'after' => ['pendingPlan' => $plan->code, 'pendingCycle' => $cycle, 'at' => $at, 'when' => $when]]);
                 });
 

@@ -87,7 +87,7 @@ class Checkout
                     return ['subscription' => $this->views->subscriptionView($this->lookup->load($tenantId)), 'invoice' => self::invoiceSummary($first), 'simulated' => $gw->mode === 'SIMULATED'];
                 }
             }
-            if (in_array($s->status, ['ACTIVE', 'PAST_DUE', 'SUSPENDED'], true) && ! $s->isComplimentary && Js::truthy($s->asaasSubscriptionId)) {
+            if (in_array($s->status, ['ACTIVE', 'PAST_DUE', 'SUSPENDED'], true) && ! $s->isComplimentary && Js::truthy($s->asaasSubscriptionId) && B::subscriptionValue($s, $s->plan) > 0) {
                 throw Errors::conflict('ALREADY_SUBSCRIBED', $s->planId === $plan->id ? 'Você já assina este plano.' : 'Você já possui uma assinatura ativa. Use "Alterar plano".');
             }
             $basePrice = $s->status === 'PENDING_PAYMENT' ? B::subscriptionValue($s, $s->plan) : $this->quote->checkoutPrice($s, $plan, $cycle);

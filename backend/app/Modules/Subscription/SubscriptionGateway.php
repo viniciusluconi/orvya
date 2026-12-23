@@ -243,7 +243,8 @@ class SubscriptionGateway
         if (($remote['billingType'] ?? null) === 'CREDIT_CARD') {
             $gw->updateSubscription($remote['id'], ['billingType' => 'UNDEFINED', 'updatePendingPayments' => false]);
         }
-        $next = $keep !== [] ? B::isoOf(B::addCycle(B::dateOf(max(array_column($keep, 'dueDate'))), $cycle)) : $boundary;
+        // Recorrência parada há tempos (plano gratuito, por exemplo) tem o fim do período no passado: a cobrança recomeça hoje.
+        $next = $keep !== [] ? B::isoOf(B::addCycle(B::dateOf(max(array_column($keep, 'dueDate'))), $cycle)) : max($boundary, B::todaySP());
         $payload = ['billingType' => $billingType];
         if ($value > 0) {
             $payload += ['value' => $value, 'cycle' => $cycle, 'description' => SubscriptionRows::description($plan, $cycle), 'status' => 'ACTIVE'];
@@ -271,6 +272,11 @@ class SubscriptionGateway
                     $this->invoices->upsertInvoiceFromPayment(['id' => $s->id, 'tenantId' => $s->tenantId, 'cycle' => $cycle], $updated);
                     $open->update(['cycle' => $cycle, 'description' => SubscriptionRows::description($plan, $cycle), 'updatedAt' => Carbon::now()]);
                 }
+            }
+            // O plano gratuito agendado passou a valer: não há mais o que cobrar, e voltar a pagar é uma contratação nova.
+            if ($value <= 0 && $s->pendingPlanId === $plan->id && $s->pendingChangeAt?->lte(Carbon::now())) {
+                $gw->deleteSubscription($remote['id']);
+                SubscriptionRows::saveSub($s->id, ['asaasSubscriptionId' => null, 'asaasStatus' => null]);
             }
         } catch (Throwable $e) {
             $this->restoreRemote($gw, $s, array_intersect_key($remote, $payload + ['id' => true]), $touched);
