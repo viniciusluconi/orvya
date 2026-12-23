@@ -128,6 +128,23 @@ class Lote03DebitosTest extends TestCase
         ];
     }
 
+    public function test_pagamento_maior_que_a_divida_nao_gera_honorarios_nem_encargos_do_art_523(): void
+    {
+        $fee = ['type' => 'PERCENT', 'value' => '10', 'onPenalty' => true];
+        $items = [self::item('1000.00'), self::item('-3000.00')];
+        [$result] = self::sheet(['article523' => 'FINE_AND_FEES', 'attorneyFee' => $fee, 'items' => $items]);
+        $this->assertSame(
+            ['-2000.00', '0.00', '0.00', '0.00', '-2000.00'],
+            [$result['summary']['subtotalDisplay'], $result['summary']['attorneyFee'], $result['summary']['art523Fine'], $result['summary']['art523Fees'], $result['summary']['grandTotalDisplay']],
+        );
+        // Honorários sem a multa na base: o subtotal ainda é positivo, mas a base (principal e juros) não.
+        [$result] = self::sheet(['attorneyFee' => ['onPenalty' => false] + $fee, 'penalty' => ['percent' => '50', 'onInterest' => false, 'onFutureInstallments' => false], 'items' => [self::item('1000.00'), self::item('-1200.00')]]);
+        $this->assertSame(['300.00', '0.00'], [$result['summary']['subtotalDisplay'], $result['summary']['attorneyFee']]);
+        // Com saldo a receber, nada muda: 700 + 70 de honorários, e 77 + 77 do art. 523.
+        [$result] = self::sheet(['article523' => 'FINE_AND_FEES', 'attorneyFee' => $fee, 'items' => [self::item('1000.00'), self::item('-300.00')]]);
+        $this->assertSame('924.00', $result['summary']['grandTotalDisplay']);
+    }
+
     public function test_a_planilha_diz_como_a_poupanca_conta_os_meses(): void
     {
         $this->assertSame('Juros de mora: juros da poupança (sem TR), uma taxa mensal a cada virada de mês', Messages::interestHeader(['kind' => 'SAVINGS']));

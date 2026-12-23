@@ -138,6 +138,27 @@ describe('parcela anterior ao Real', () => {
   });
 });
 
+it('pagamento maior que a dívida não gera honorários nem encargos do art. 523', () => {
+  const attorneyFee = { type: 'PERCENT', value: '10', onPenalty: true } as const;
+  const over = sheetOf({
+    article523: 'FINE_AND_FEES',
+    attorneyFee,
+    items: [item('1000.00'), item('-3000.00')],
+  }).result.summary;
+  expect([over.attorneyFee, over.art523Fine, over.art523Fees, over.grandTotalDisplay]).toEqual([
+    '0.00',
+    '0.00',
+    '0.00',
+    '-2000.00',
+  ]);
+  const due = sheetOf({
+    article523: 'FINE_AND_FEES',
+    attorneyFee,
+    items: [item('1000.00'), item('-300.00')],
+  }).result.summary;
+  expect(due.grandTotalDisplay).toBe('924.00');
+});
+
 it('a planilha diz como a poupança conta os meses', () => {
   expect(interestHeader({ kind: 'SAVINGS' })).toBe(
     'Juros de mora: juros da poupança (sem TR), uma taxa mensal a cada virada de mês',
