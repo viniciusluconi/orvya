@@ -255,7 +255,9 @@ class OfficeAccountService
             throw Errors::rule('CAPTAIN_UNAVAILABLE', 'O Assistente não está disponível no plano do escritório.');
         }
         $a = $this->account();
-        if (! $system && $a->members === 'ADMINS' && ! Ctx::member()->isAdmin) {
+        // O documento da base é lido no job, sem pessoa no contexto; quem o cadastra é sempre administrador.
+        $job = $feature === 'knowledge' && Ctx::get()->member === null;
+        if (! $system && ! $job && $a->members === 'ADMINS' && ! Ctx::member()->isAdmin) {
             throw Errors::forbidden('Só os administradores do escritório usam o Assistente.');
         }
         if (! self::features($a)[$feature] || ($system && ! self::features($a)['triage'])) {

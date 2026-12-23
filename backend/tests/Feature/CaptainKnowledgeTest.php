@@ -617,6 +617,23 @@ class CaptainKnowledgeTest extends TestCase
         $this->assertNotEmpty(array_filter($fila, static fn (array $j) => ($j['opts']['delay'] ?? 0) > 0));
     }
 
+    public function test_com_o_uso_so_para_administradores_o_documento_e_lido_no_job(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $t['client']->put('/captain/account', ['members' => 'ADMINS'])->assertOk();
+        $doc = $t['client']->post('/captain/knowledge/assistants/'.$assistantId.'/documents', ['kind' => 'TEXT', 'content' => 'As reuniões presenciais são de terça a quinta.'])->assertStatus(201);
+        $this->scriptFaqs([['Quando há reunião presencial?', 'De terça a quinta.']]);
+
+        // Como na fila: o contexto tem o escritório e nenhuma pessoa.
+        $result = Ctx::asSystem(static fn () => Ctx::runAsTenant($t['tenant']->id, static fn () => app(JobsService::class)->runNow(DocumentService::JOB, ['documentId' => $doc->json('id')])));
+        $this->assertSame('READY', $result['status']);
+
+        // As outras funcionalidades seguem exigindo a pessoa.
+        $lawyer = $this->addMember($t['tenant']->id, 'SUPERVISED_LAWYER');
+        $lawyer['client']->post('/captain/copilot', ['message' => 'bom dia'])->assertStatus(403);
+    }
 
 
     public function test_texto_longo_vai_ao_modelo_em_partes_e_a_pergunta_repetida_entra_uma_vez(): void
