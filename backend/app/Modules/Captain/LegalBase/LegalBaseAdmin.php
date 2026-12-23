@@ -169,7 +169,9 @@ class LegalBaseAdmin
         $sections = $r['parsed']['sections'];
         $id = Cuid::generate();
         DB::connection('admin')->transaction(function () use ($id, $r, $file, $sha, $sections) {
-            $next = ((int) LegalKnowledgeVersion::admin()->lockForUpdate()->max('version')) + 1;
+            // O PostgreSQL não aceita FOR UPDATE com max(): a trava faz dois envios ao mesmo tempo receberem números diferentes.
+            DB::connection('admin')->statement("SELECT pg_advisory_xact_lock(hashtextextended('captain-legal-base-version', 0))");
+            $next = ((int) LegalKnowledgeVersion::admin()->max('version')) + 1;
             LegalKnowledgeVersion::admin()->create([
                 'id' => $id, 'version' => $next, 'label' => $r['parsed']['label'], 'baseDate' => $r['baseDate'], 'isActive' => false,
                 'fileName' => mb_substr((string) $file?->originalname, 0, 200), 'sha256' => $sha, 'source' => $r['source'],
