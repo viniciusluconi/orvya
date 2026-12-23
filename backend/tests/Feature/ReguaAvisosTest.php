@@ -54,4 +54,28 @@ class ReguaAvisosTest extends TestCase
         $p = $sa->get('/superadmin/dunning/policy')->assertOk();
         $this->assertSame([[2, 4, 7], 20, 45], [$p->json('overdueNoticeDays'), $p->json('suspendAfterDays'), $p->json('cancelAfterDays')]);
     }
+
+    public function test_so_o_titular_recebe_quando_a_regra_manda(): void
+    {
+        $t = $this->ativo();
+        $socio = User::admin()->create(['email' => 'socio-'.self::uid().'@teste.local', 'name' => 'Sócio', 'passwordHash' => '!x']);
+        Membership::admin()->create(['tenantId' => $t['tenant']->id, 'userId' => $socio->id, 'profile' => 'COORDINATOR', 'isAdmin' => true, 'status' => 'ACTIVE']);
+        $inv = $this->renovacao($t);
+        $para = fn (string $modelo) => OutboundMessage::admin()->where('tenantId', $t['tenant']->id)->where('template', $modelo)->orderBy('to')->pluck('to')->all();
+
+        $this->politica();
+        $this->vencer($inv->id, 2);
+        $this->regua()->run();
+        $this->assertEqualsCanonicalizing([$t['email'], $socio->email], $para('dunning-overdue-1'));
+
+        $this->politica(['notifyAllAdmins' => false]);
+        $this->vencer($inv->id, 6);
+        $this->regua()->run();
+        $this->assertSame([$t['email']], $para('dunning-overdue-2'));
+        // Titular sem acesso: o aviso não se perde.
+        Membership::admin()->where('tenantId', $t['tenant']->id)->where('userId', $t['user']->id)->update(['status' => 'INACTIVE']);
+        $this->vencer($inv->id, 11);
+        $this->regua()->run();
+        $this->assertSame([$socio->email], $para('dunning-overdue-3'));
+    }
 }

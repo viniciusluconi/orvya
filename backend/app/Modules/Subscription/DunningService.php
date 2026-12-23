@@ -199,12 +199,12 @@ class DunningService
             $due = B::brDate($oldest->dueDate);
             if ($stage <= 3) {
                 $title = $stage === 3 ? 'Regularize sua assinatura para evitar a suspensão' : ($stage === 1 ? 'Há uma fatura vencida' : 'Lembrete de fatura em aberto');
-                $this->lifecycle->notifyTenantAdmins($s->tenantId, "dunning-overdue-$stage", "$title — Orvya", $title, "<p>Consta em aberto uma fatura de <strong>$value</strong>, com vencimento em <strong>$due</strong>.</p><p>Regularize a pendência para evitar restrições de acesso. A política atual prevê suspensão após <strong>{$p['suspendAfterDays']} dias de atraso</strong>.</p><p>Se já realizou o pagamento ou deseja contestar a cobrança, confira a situação no painel ou fale com o suporte antes de pagar novamente.</p>", $cta, $delivery);
+                $this->lifecycle->notifyTenantAdmins($s->tenantId, "dunning-overdue-$stage", "$title — Orvya", $title, "<p>Consta em aberto uma fatura de <strong>$value</strong>, com vencimento em <strong>$due</strong>.</p><p>Regularize a pendência para evitar restrições de acesso. A política atual prevê suspensão após <strong>{$p['suspendAfterDays']} dias de atraso</strong>.</p><p>Se já realizou o pagamento ou deseja contestar a cobrança, confira a situação no painel ou fale com o suporte antes de pagar novamente.</p>", $cta, $delivery, allAdmins: $p['notifyAllAdmins']);
                 $result['notices']++;
             } else {
                 $s->update(['status' => 'SUSPENDED']);
                 $this->lifecycle->transition($s->tenantId, 'SUSPENDED', 'DUNNING', ['suspendedReason' => 'DELINQUENCY', 'strict' => false]);
-                $this->lifecycle->notifyTenantAdmins($s->tenantId, 'dunning-suspended', 'Atualização do acesso ao escritório — Orvya', 'Acesso suspenso por pendência financeira', "<p>O acesso ao escritório foi suspenso porque consta em aberto uma fatura de <strong>$value</strong>, com vencimento em <strong>$due</strong>.</p><p>Consulte a cobrança para regularizar a assinatura. O restabelecimento depende da confirmação do pagamento e da situação da conta.</p><p>Se já pagou ou não reconhece a cobrança, fale com o suporte para verificar a pendência.</p>", $cta, $delivery);
+                $this->lifecycle->notifyTenantAdmins($s->tenantId, 'dunning-suspended', 'Atualização do acesso ao escritório — Orvya', 'Acesso suspenso por pendência financeira', "<p>O acesso ao escritório foi suspenso porque consta em aberto uma fatura de <strong>$value</strong>, com vencimento em <strong>$due</strong>.</p><p>Consulte a cobrança para regularizar a assinatura. O restabelecimento depende da confirmação do pagamento e da situação da conta.</p><p>Se já pagou ou não reconhece a cobrança, fale com o suporte para verificar a pendência.</p>", $cta, $delivery, allAdmins: $p['notifyAllAdmins']);
                 $result['suspended']++;
             }
             $before = $s->dunningStage;
@@ -221,7 +221,7 @@ class DunningService
         // gravados depois, de novo sob FOR UPDATE, uma única vez mesmo com execuções simultâneas.
         $this->subs->applyCancellation($id, "Cancelamento automático por inadimplência ({$cancel['days']} dias)");
         $done = new ArrayObject;
-        $canceled = Db::adminTx(function () use ($id, $done, $cancel) {
+        $canceled = Db::adminTx(function () use ($id, $done, $cancel, $p) {
             Db::admin()->select('SELECT id FROM "Subscription" WHERE id = ? FOR UPDATE', [$id]);
             $s = Subscription::admin()->find($id);
             if (! $s || $s->status !== 'CANCELED' || $s->dunningStage >= 5) {
