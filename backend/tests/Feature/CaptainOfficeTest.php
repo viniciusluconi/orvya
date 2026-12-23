@@ -11,6 +11,7 @@ use App\Models\CaptainAccount;
 use App\Models\CaptainUsage;
 use App\Models\GlobalSetting;
 use App\Models\Matter;
+use App\Models\OutboundMessage;
 use App\Models\Publication;
 use App\Models\PublicationSearch;
 use App\Models\Subscription;
@@ -423,6 +424,23 @@ class CaptainOfficeTest extends TestCase
         $usage = $t['client']->get('/captain/usage')->assertOk();
         $this->assertSame(2, $usage->json('failed'));
         $this->assertEquals(['EDITOR' => 1], $usage->json('byFeature'));
+    }
+
+    /** Ninguém fica olhando a tela de configurações: a chave recusada para o Assistente de todos os escritórios, e a equipe precisa saber. */
+    public function test_chave_recusada_avisa_os_super_admins_por_email_uma_vez_por_ocorrencia(): void
+    {
+        $sa = $this->enable();
+        $t = $this->createTenantWithOwner();
+        $recusa = ['throw' => ['AUTH', 'authentication_error: invalid x-api-key']];
+        $this->llm->script = [$recusa, $recusa, ['text' => 'ok'], $recusa];
+        $pede = static fn () => $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a']);
+        $avisos = static fn () => OutboundMessage::admin()->where('to', $sa['email'])->where('template', 'ops.alert')->pluck('subject')->all();
+        $pede()->assertStatus(502);
+        $pede()->assertStatus(502);
+        $this->assertSame(['Assistente parado: chave recusada — Orvya'], $avisos());
+        $pede()->assertOk();
+        $pede()->assertStatus(502);
+        $this->assertCount(2, $avisos());
     }
 
     public function test_super_admin_ve_os_creditos_por_escritorio_e_o_gasto_por_rota(): void

@@ -5,11 +5,13 @@ namespace App\Modules\Captain\Office;
 use App\Core\Context\Ctx;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
+use App\Core\Services\MailTemplates;
 use App\Models\CaptainAccount;
 use App\Models\CaptainUsage;
 use App\Models\User;
 use App\Modules\Captain\CaptainSettings;
 use App\Modules\Captain\Tools\RunService;
+use App\Modules\Subscription\TenantLifecycleService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -53,6 +55,7 @@ class OfficeAccountService
         private OfficeLlmCli $cli,
         private CaptainSettings $platform,
         private AuditService $audit,
+        private TenantLifecycleService $lifecycle,
     ) {}
 
     public function account(): CaptainAccount
@@ -402,8 +405,19 @@ class OfficeAccountService
     {
         if ($e->kind === 'AUTH') {
             Log::error('Assistente: a Anthropic recusou o token da assinatura do Claude', ['mensagem' => $e->getMessage()]);
-            $this->platform->recordFailure($e->getMessage(), true);
+            $this->refused($e, true);
         }
+    }
+
+    /** Sem a chave, o Assistente para em todos os escritórios que dependem dela: os Super Admins recebem um e-mail por ocorrência. */
+    private function refused(OfficeLlmException $e, bool $subscription = false): void
+    {
+        if (! $this->platform->recordFailure($e->getMessage(), $subscription)) {
+            return;
+        }
+        $this->lifecycle->notifySuperAdmins('ops.alert', 'Assistente parado: '.($subscription ? 'token recusado' : 'chave recusada').' — Orvya', 'Assistente indisponível para os escritórios',
+            '<p>A Anthropic recusou '.($subscription ? 'o token da assinatura' : 'a chave de API').' do Assistente. Até a troca, os escritórios que dependem '.($subscription ? 'dele' : 'dela').' leem que o Assistente está indisponível no momento.</p>'
+            .'<p>Motivo informado: '.MailTemplates::escapeHtml($e->getMessage()).'</p><p>Confira em Super Admin › Assistente › Configurações.</p>');
     }
 
     /** Falha do motor como erro da API do Orvya; chave (ou token da assinatura) recusada fica registrada para a plataforma. */
@@ -415,7 +429,7 @@ class OfficeAccountService
         }
         if ($e->kind === 'AUTH') {
             Log::error('Assistente: a Anthropic recusou a chave de API da plataforma', ['mensagem' => $e->getMessage()]);
-            $this->platform->recordFailure($e->getMessage());
+            $this->refused($e);
             throw Errors::upstream('O Assistente está indisponível no momento. Tente mais tarde.');
         }
         throw $e->kind === 'LIMIT' ? Errors::rateLimited($e->getMessage()) : Errors::upstream($e->getMessage());

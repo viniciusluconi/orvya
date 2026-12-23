@@ -129,6 +129,8 @@ it('fora do plano, explica que o Assistente não está disponível', async () =>
 it('com o Assistente indisponível, avisa sem detalhe técnico', async () => {
   open({ ready: false });
   expect(
-    await screen.findByText('O Assistente está indisponível no momento. A equipe do Orvya já foi avisada.'),
+    await screen.findByText(
+      'O Assistente está indisponível no momento. Tente mais tarde. Se continuar, fale com o suporte do Orvya.',
+    ),
   ).toBeTruthy();
 });
