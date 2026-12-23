@@ -305,6 +305,9 @@ export function RecipientCard({
     : value.authMethods.includes('whatsapp')
       ? 'Celular que recebe o código pelo WhatsApp'
       : 'Celular que recebe o código para abrir';
+  /** Código para abrir fora do plano: não dá para marcar; o que já veio marcado de uma cópia ainda sai. */
+  const openBlocked = (method: 'sms' | 'whatsapp', chosen: boolean) =>
+    !chosen && planAvailability(plan, 'auth_methods', method)?.available === false;
   // A janela dos documentos pedidos fica fechada: o que há de errado neles também aparece no cartão.
   const prefix = `recipients.${index}.`;
   const attachmentIssues = Object.fromEntries(
@@ -669,14 +672,18 @@ export function RecipientCard({
             </p>
             <Checkbox
               checked={value.smsAuth}
+              disabled={openBlocked('sms', value.smsAuth)}
               onCheckedChange={(c) => onChange({ smsAuth: c === true })}
               label="Exigir código por SMS para abrir o documento"
             />
+            <PlanReason plan={plan} kind="auth_methods" value="sms" />
             <Checkbox
               checked={value.whatsappAuth}
+              disabled={openBlocked('whatsapp', value.whatsappAuth)}
               onCheckedChange={(c) => onChange({ whatsappAuth: c === true })}
               label="Exigir código pelo WhatsApp para abrir o documento"
             />
+            <PlanReason plan={plan} kind="auth_methods" value="whatsapp" />
           </div>
         </Disclosure>
       )}

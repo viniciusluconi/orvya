@@ -533,3 +533,32 @@ describe('Configurar envelope › uso do plano', () => {
     );
   });
 });
+
+describe('Configurar envelope › código para abrir o documento', () => {
+  const sms = () =>
+    screen.getByRole<HTMLButtonElement>('checkbox', { name: 'Exigir código por SMS para abrir o documento' });
+  const open = async (recipient: Partial<Recipient> = {}) => {
+    await compose('?copiar=e1', { '/odsign/envelopes/e1': envelope({}, recipient) }, plan('Starter', 0, 5));
+    click('Código para abrir o documento (opção antiga)');
+  };
+
+  it('a forma fora do plano fica desabilitada, com o motivo', async () => {
+    await open();
+    expect(sms().disabled).toBe(true);
+    expect(screen.getByText(noSms)).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>('checkbox', {
+        name: 'Exigir código pelo WhatsApp para abrir o documento',
+      }).disabled,
+    ).toBe(false);
+  });
+
+  it('já marcada numa cópia, ainda pode ser desmarcada', async () => {
+    await open({ smsAuth: true, phone: '5511987654321' });
+    expect(sms().disabled).toBe(false);
+    expect(screen.getByText(noSms)).toBeTruthy();
+    fireEvent.click(sms());
+    expect(sms().getAttribute('data-state')).toBe('unchecked');
+    expect(sms().disabled).toBe(true);
+  });
+});
