@@ -1731,10 +1731,21 @@ model Publication {
   cnjNumber    String?
   /// Tipo da comunicação informado pelo DJEN ("Intimação", "Citação", "Edital"…); nulo nas importadas e nas antigas.
   communicationType String?
+  /// Órgão que expediu a comunicação e endereço do documento oficial, como o DJEN informa.
+  courtUnit    String?
+  sourceUrl    String?
+  /// Cancelada no DJEN depois de capturada: quando e por quê.
+  canceledAt   DateTime?
+  cancelReason String?
   status       String    @default("RECEIVED")
   matterId     String?
   treatedById  String?
   treatedAt    DateTime?
+  /// Fila do aviso da captura (índice parcial na migração): há aviso a entregar, quem deve saber da publicação e quem já
+  /// foi avisado. Listas nulas nas importadas e nas anteriores à fila, que não geram aviso novo.
+  alertPending   Boolean  @default(false)
+  alertUserIds   String[]
+  alertedUserIds String[]
   createdAt    DateTime  @default(now())
 
   @@index([tenantId, status, publishedAt])
@@ -2398,7 +2409,7 @@ model ApiRateState {
   circuitOpenUntil    DateTime?   @db.Timestamptz(3) // 5 falhas seguidas: circuito aberto por 5 min
   inFlight            Json        @default("[]") // vagas em uso: [{ id, until, generation, probe, diagnostic, recover }] (expiram sozinhas)
   highWaitUntil       DateTime?   @db.Timestamptz(3) // ação do usuário esperando: a rotina cede a vaga
-  accessBlockedStatus Int? // 401/403: suspensão global até diagnóstico e teste administrativo
+  accessBlockedStatus Int? // 401/403: consultas suspensas (DJEN: nova tentativa 30 min depois de accessBlockedAt; JUS.BR: até o teste no painel)
   accessBlockedAt     DateTime?   @db.Timestamptz(3)
   circuitGeneration   Int         @default(0) // respostas antigas não fecham um circuito novo
   lastResetAt         DateTime?   @db.Timestamptz(3) // reset informado em header padronizado

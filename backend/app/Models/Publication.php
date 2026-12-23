@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Core\Database\Casts\PgArray;
 use App\Core\Database\Model;
 
 /**
@@ -16,10 +17,17 @@ use App\Core\Database\Model;
  * @property string $content
  * @property string|null $cnjNumber
  * @property string|null $communicationType
+ * @property string|null $courtUnit
+ * @property string|null $sourceUrl
+ * @property \Illuminate\Support\Carbon|null $canceledAt
+ * @property string|null $cancelReason
  * @property string $status
  * @property string|null $matterId
  * @property string|null $treatedById
  * @property \Illuminate\Support\Carbon|null $treatedAt
+ * @property bool $alertPending
+ * @property array $alertUserIds
+ * @property array $alertedUserIds
  * @property \Illuminate\Support\Carbon $createdAt
  */
 class Publication extends Model
@@ -36,7 +44,11 @@ class Publication extends Model
 
     protected $casts = [
         'publishedAt' => 'datetime',
+        'canceledAt' => 'datetime',
         'treatedAt' => 'datetime',
+        'alertPending' => 'boolean',
+        'alertUserIds' => PgArray::class,
+        'alertedUserIds' => PgArray::class,
         'createdAt' => 'datetime',
     ];
 }
