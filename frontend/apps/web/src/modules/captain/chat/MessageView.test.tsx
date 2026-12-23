@@ -12,12 +12,12 @@ vi.mock('@/lib/auth', () => ({
 
 afterEach(cleanup);
 
-function show(approval: ChatApproval) {
+function show(approval: ChatApproval, name = 'excluir_cobranca') {
   const message: ChatMessage = {
     id: 'm1',
     role: 'ASSISTANT',
     content: '',
-    parts: [{ type: 'tool', name: 'excluir_cobranca', label: 'Preparando', summary: null, approval }],
+    parts: [{ type: 'tool', name, label: 'Preparando', summary: null, approval }],
     mentions: [],
     skill: null,
     proposals: [],
@@ -28,7 +28,7 @@ function show(approval: ChatApproval) {
   render(
     <MemoryRouter>
       <FeedbackProvider>
-        <AssistantMessage message={message} onDecide={vi.fn()} />
+        <AssistantMessage message={message} last onDecide={vi.fn()} />
       </FeedbackProvider>
     </MemoryRouter>,
   );
@@ -70,4 +70,16 @@ it('o que ficou por fazer aparece no cartão pronto', () => {
   });
   expect(screen.getByText('1 cobrança não foi removida: Maria: já foi paga.')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Abrir Cobranças' }).getAttribute('href')).toBe('/app/charges');
+});
+
+it('cada tipo de alteração tem o ícone do assunto', () => {
+  const icon = (name: string) => {
+    show({ state: 'requested', runId: 'r1', callId: name, title: name, changes: [] }, name);
+    const svg = screen.getByRole('group', { name }).querySelector('svg, i');
+    const key = svg?.outerHTML ?? '';
+    cleanup();
+    return key;
+  };
+  const icons = ['salvar_documento', 'criar_envelope', 'criar_cobranca', 'criar_atividade'].map(icon);
+  expect(new Set(icons).size).toBe(4);
 });

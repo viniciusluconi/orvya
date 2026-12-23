@@ -19,6 +19,7 @@ import {
 } from '@/components/ai-elements/message';
 import { useQuickAdd } from '@/app/quickAdd';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
+import { APP_NAV_ICONS } from '@/layouts/navIcons';
 import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
 import {
@@ -277,6 +278,9 @@ function StillWorking() {
 /** Ícone do cartão de confirmação pelo que a alteração mexe. */
 function approvalIcon(name: string): IconName {
   if (name.startsWith('excluir_')) return 'trash-alt';
+  if (name.endsWith('_documento')) return mentionIcon('document');
+  if (name.endsWith('_envelope')) return APP_NAV_ICONS.signatures;
+  if (/cobranca|_nota_fiscal$/.test(name)) return APP_NAV_ICONS.charges;
   if (name.endsWith('_processo')) return mentionIcon('matter');
   if (name.endsWith('_contato')) return name.startsWith('criar_') ? 'user-plus' : mentionIcon('contact');
   return 'calendar-check';
