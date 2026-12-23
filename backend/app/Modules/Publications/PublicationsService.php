@@ -550,34 +550,16 @@ class PublicationsService
     }
 
     /**
-     * Linha do arquivo em que começa cada uma das `$count` publicações do CSV: o cabeçalho, as linhas em branco e as
-     * quebras dentro das aspas também contam, como no editor em que a pessoa vai corrigir.
+     * Linha do arquivo em que começa cada uma das `$count` publicações do CSV.
      *
      * @return list<int>
      */
     private static function csvLines(string $csv, int $count): array
     {
-        $physical = (array) preg_split('/\r\n|\r|\n/', $csv);
-        // Uma linha só com o separador do arquivo: a leitura o detecta nela e a ignora por estar em branco.
-        $blank = substr_count($physical[0], ';') >= substr_count($physical[0], ',') ? ';' : ',';
-        $starts = [];
-        $record = '';
-        $start = 1;
-        foreach ($physical as $i => $line) {
-            $record .= ($record === '' ? '' : "\n").$line;
-            // Aspas ímpares: o campo continua na linha seguinte.
-            if (substr_count($record, '"') % 2 === 1 && $i < count($physical) - 1) {
-                continue;
-            }
-            if (PublicationCsv::parseCsv("$blank\n$record") !== []) {
-                $starts[] = $start;
-            }
-            $record = '';
-            $start = $i + 2;
-        }
+        PublicationCsv::parseCsv($csv, $lines);
 
         // Com cabeçalho reconhecido, a leitura descarta a primeira.
-        return array_slice($starts, -$count);
+        return array_slice($lines, -$count);
     }
 
     /**

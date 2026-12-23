@@ -364,6 +364,15 @@ class Lote03RegrasTest extends TestCase
         $this->assertNull($message("{$head}21/10/2026;DJE;\"Segunda\";\n"));
     }
 
+    public function test_erro_da_importacao_indica_a_linha_mesmo_com_aspas_soltas_antes(): void
+    {
+        ['client' => $c] = $this->createTenantWithOwner();
+        $csv = "data;diario;conteudo;cnj\n20/10/2026;DJE;Monitor de 5\" penhorado;\n21/10/2026;DJE;\"Intimação em\nduas linhas\";\n22/10/2026;DJE;oi;\n23/10/2026;DJE;Manifeste-se no prazo de 5 dias.;\n";
+        $r = $c->post('/publications/import', ['csv' => $csv]);
+        $r->assertStatus(201);
+        $this->assertSame([3, [5]], [$r->json('imported'), array_column($r->json('errors'), 'line')]);
+    }
+
     public function test_importacao_a_meia_noite_utc_e_o_dia_escrito(): void
     {
         $iso = static fn (string $v) => PublicationCsv::parsePubDate($v)?->format('Y-m-d\TH:i:s\Z');

@@ -22,11 +22,14 @@ final class PublicationCsv
     /**
      * Parser CSV mínimo (RFC 4180): separador detectado (`;` ou `,`), aspas duplas e quebras de linha dentro de campos. Só abre
      * aspas o campo que começa com elas: no meio do texto (5") são texto, e as que ficam abertas até o fim recusam o arquivo, em
-     * vez de juntar as linhas seguintes num campo só.
+     * vez de juntar as linhas seguintes num campo só. $lines recebe a linha do arquivo em que cada registro começa: o cabeçalho,
+     * as linhas em branco e as quebras dentro das aspas também contam, como no editor em que a pessoa vai corrigir.
+     *
+     * @param-out list<int> $lines
      *
      * @return list<list<string>>
      */
-    public static function parseCsv(string $text): array
+    public static function parseCsv(string $text, ?array &$lines = null): array
     {
         $src = (string) preg_replace('/^\x{FEFF}/u', '', $text);
         $firstLine = preg_split('/\r?\n/', $src, 2)[0];
@@ -35,7 +38,10 @@ final class PublicationCsv
         $row = [];
         $cur = '';
         $quoted = false;
+        // Linha em que se abriram as aspas do campo atual, linha da leitura e linha em que o registro começa.
         $openedAt = null;
+        $lines = [];
+        $line = $start = 1;
         $blank = static fn (array $cells) => array_filter($cells, static fn (string $c) => Js::trim($c) !== '') === [];
         $length = strlen($src);
         for ($i = 0; $i < $length; $i++) {
@@ -54,11 +60,12 @@ final class PublicationCsv
                     }
                 } else {
                     $cur .= $ch;
+                    $line += $ch === "\n" || ($ch === "\r" && ($src[$i + 1] ?? '') !== "\n") ? 1 : 0;
                 }
             } elseif ($ch === '"' && ($openedAt !== null || strspn($cur, " \t") === strlen($cur))) {
                 $quoted = true;
                 $cur .= $openedAt === null ? '' : '"';
-                $openedAt ??= $i;
+                $openedAt ??= $line;
             } elseif ($ch === $sep) {
                 $row[] = $cur;
                 $cur = '';
@@ -70,7 +77,9 @@ final class PublicationCsv
                 $row[] = $cur;
                 if (! $blank($row)) {
                     $rows[] = $row;
+                    $lines[] = $start;
                 }
+                $start = ++$line;
                 $row = [];
                 $cur = '';
                 $openedAt = null;
@@ -79,11 +88,12 @@ final class PublicationCsv
             }
         }
         if ($quoted) {
-            throw Errors::field('csv', 'Campo entre aspas não foi fechado (linha '.(substr_count($src, "\n", 0, (int) $openedAt) + 1).').');
+            throw Errors::field('csv', 'Campo entre aspas não foi fechado (linha '.$openedAt.').');
         }
         $row[] = $cur;
         if (! $blank($row)) {
             $rows[] = $row;
+            $lines[] = $start;
         }
 
         return $rows;
