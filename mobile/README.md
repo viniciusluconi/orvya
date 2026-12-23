@@ -48,8 +48,10 @@ Mudou `app.config.ts`, um ícone, uma fonte ou uma biblioteca nativa: rode
 
 ## Simulador e capturas
 
-O workflow **App móvel** abre o app no simulador, percorre `simulador/roteiros` e guarda as capturas no resultado da
-execução (`capturas`). As respostas são de `simulador/dados.json`, gravadas da base de demonstração, que é fictícia:
+`simulador/rodar.sh` abre o app no simulador, percorre `simulador/roteiros` (Maestro) e guarda as capturas. Roda no
+workflow **App móvel** do GitHub, a cada mudança num PR, e em **iOS – Capturas no simulador** do Codemagic, à mão; as
+imagens ficam no resultado da execução. As respostas são de `simulador/dados.json`, gravadas da base de demonstração, que
+é fictícia:
 
 ```bash
 GRAVAR=simulador/dados.json node scripts/previa.mjs   # percorra as telas do roteiro em http://localhost:8090
@@ -57,16 +59,21 @@ GRAVAR=simulador/dados.json node scripts/previa.mjs   # percorra as telas do rot
 
 ## Enviar ao TestFlight
 
-O envio é do workflow **App móvel** e vale só para teste interno: o build sai marcado para não poder ir à revisão nem à App
-Store. Dois caminhos:
+O envio vale só para teste interno: o build sai marcado para não poder ir à revisão nem à App Store. A versão e o build são
+sempre maiores que os últimos do App Store Connect.
+
+**Pelo Codemagic** (o caminho em uso): app `orvya_ios`, **Start new build**, a branch e o workflow **iOS – TestFlight**,
+descritos em `codemagic.yaml`. A chave da Apple fica na integração `Orvya ASC` da equipe, e a chave do certificado, no
+grupo de variáveis `orvya_ios`; o certificado e o perfil vêm direto da Apple. **iOS – Situação na Apple** diz, em um
+minuto, se o último envio já foi processado, quem o recebe e o que o perfil permite.
+
+**Pelo GitHub Actions**, depois de atualizar os segredos abaixo:
 
 - criar a tag `ios-v<versão>` (ex.: `ios-v2.0.0`);
 - em **Actions › App móvel › Run workflow**, marcar "Enviar ao TestFlight" (disponível com o arquivo na `main`).
 
-A versão e o build são sempre maiores que os últimos do App Store Connect. A etiqueta `ensaio-testflight` num PR monta e
-assina o app do mesmo jeito, sem enviar.
-
-Segredos do repositório, em **Settings › Secrets and variables › Actions**:
+A etiqueta `ensaio-testflight` num PR monta e assina o app do mesmo jeito, sem enviar. Segredos, em **Settings › Secrets
+and variables › Actions**:
 
 | Segredo                                              | O que é                                                              |
 | ---------------------------------------------------- | -------------------------------------------------------------------- |
@@ -76,3 +83,5 @@ Segredos do repositório, em **Settings › Secrets and variables › Actions**:
 
 O perfil precisa ter **Push Notifications**. Com **Sign in with Apple** no perfil, o botão "Continuar com a Apple" aparece
 sozinho no envio seguinte; sem ela, o app sai sem o botão.
+
+A partir de abril de 2027, a Apple só aceita envios feitos com o Xcode 27.
