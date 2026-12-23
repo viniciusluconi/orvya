@@ -9,6 +9,7 @@ use App\Core\Shared\Matters;
 use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Models\StakeholderRole;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /** Antes e depois do processo para o histórico da ficha, com as partes, que ficam em outra tabela. */
 class MatterHistory
@@ -18,16 +19,29 @@ class MatterHistory
     /** @return array<string, mixed> campos com histórico e as partes, cada uma pela própria chave */
     public static function snapshot(string $id): array
     {
-        $rows = MatterParty::query()->where('matterId', $id)->orderBy('id')->get(['contactId', 'roleId', 'pole', 'isClient', 'isMainClient']);
-        $roles = StakeholderRole::query()->whereIn('id', $rows->pluck('roleId')->filter()->unique()->all())->pluck('name', 'id');
-        $parties = [];
-        foreach ($rows as $p) {
+        return self::snapshots([$id])[$id] ?? throw (new ModelNotFoundException)->setModel(Matter::class, [$id]);
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, array<string, mixed>> por processo, como em `snapshot`
+     */
+    private static function snapshots(array $ids): array
+    {
+        $parties = MatterParty::query()->whereIn('matterId', $ids)->orderBy('id')->get(['matterId', 'contactId', 'roleId', 'pole', 'isClient', 'isMainClient']);
+        $roles = StakeholderRole::query()->whereIn('id', $parties->pluck('roleId')->filter()->unique()->all())->pluck('name', 'id');
+        $byMatter = [];
+        foreach ($parties as $p) {
             // Polo como na ficha: o gravado ou, nos registros antigos, o da qualificação.
             $party = ['contactId' => $p->contactId, 'roleId' => $p->roleId, 'pole' => $p->pole ?? Matters::matterPartyPole($roles[$p->roleId] ?? null), 'isClient' => $p->isClient, 'isMainClient' => $p->isMainClient];
-            $parties[json_encode($party)] = $party;
+            $byMatter[$p->matterId][json_encode($party)] = $party;
+        }
+        $out = [];
+        foreach (Matter::query()->whereIn('id', $ids)->get() as $matter) {
+            $out[$matter->id] = ['parties' => $byMatter[$matter->id] ?? []] + FieldHistory::snapshot('Matter', $matter);
         }
 
-        return ['parties' => $parties] + FieldHistory::snapshot('Matter', Matter::query()->findOrFail($id));
+        return $out;
     }
 
     /**
@@ -49,15 +63,36 @@ class MatterHistory
     /** Executa a alteração do processo numa transação e grava no histórico o que ela mudou. */
     public function record(string $id, callable $change): void
     {
-        [$old, $new] = Db::tx(static function () use ($id, $change) {
-            Matter::query()->where('id', $id)->lockForUpdate()->first(['id']);
-            $before = self::snapshot($id);
-            $change();
+        $this->recordMany([$id], $change);
+    }
 
-            return self::changes($before, self::snapshot($id));
+    /**
+     * O mesmo para uma rotina que muda vários processos de uma vez.
+     *
+     * @template T
+     *
+     * @param  list<string>  $ids
+     * @param  callable(): T  $change
+     * @return T
+     */
+    public function recordMany(array $ids, callable $change): mixed
+    {
+        [$result, $rows] = Db::tx(static function () use ($ids, $change) {
+            Matter::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get(['id']);
+            $before = self::snapshots($ids);
+            $result = $change();
+            $rows = [];
+            foreach (self::snapshots($ids) as $id => $after) {
+                [$old, $new] = self::changes($before[$id], $after);
+                if ($new !== []) {
+                    $rows[] = ['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $id, 'before' => $old, 'after' => $new];
+                }
+            }
+
+            return [$result, $rows];
         });
-        if ($new !== []) {
-            $this->audit->log(['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $id, 'before' => $old, 'after' => $new]);
-        }
+        $this->audit->logMany($rows);
+
+        return $result;
     }
 }

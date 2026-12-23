@@ -5,15 +5,18 @@ namespace Tests\Feature;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
 use App\Models\AuditLog;
+use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\Court;
+use App\Models\LawsuitMonitor;
 use App\Models\Matter;
 use App\Models\MatterParty;
+use App\Models\Membership;
 use App\Models\StakeholderRole;
 use App\Modules\Contacts\PartyDocuments;
 use Tests\TestCase;
 
-/** Toda mudança na ficha do processo entra no histórico, venha da edição, do lote, das partes ou da instância. */
+/** Toda mudança na ficha do processo entra no histórico, venha da edição, do lote, das partes, da instância ou de outra rotina. */
 class HistoricoDoProcessoTest extends TestCase
 {
     private const CNJ = '10001236420268260100';
@@ -44,11 +47,11 @@ class HistoricoDoProcessoTest extends TestCase
         return Contact::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => $name, 'createdById' => $t['user']->id]);
     }
 
-    /** @return array<string, array<string, mixed>> mudanças do processo por campo, da mais nova para a mais antiga */
-    private function changes(array $t, string $id): array
+    /** @return array<string, array<string, mixed>> mudanças da ficha por campo, da mais nova para a mais antiga */
+    private function changes(array $t, string $id, string $entity = 'MATTER'): array
     {
         $out = [];
-        foreach ($t['client']->get("/history/MATTER/$id")->assertOk()->json() as $item) {
+        foreach ($t['client']->get("/history/$entity/$id")->assertOk()->json() as $item) {
             if ($item['kind'] === 'CHANGE') {
                 $out[$item['field']] ??= $item;
             }
@@ -172,6 +175,77 @@ class HistoricoDoProcessoTest extends TestCase
         $t['client']->del("/matters/$id/attach")->assertSuccessful();
         $change = $this->changes($t, $id)['parentMatterId'];
         $this->assertSame(['Inventário', null], [$change['beforeText'], $change['afterText']]);
+    }
+
+    public function test_responsavel_que_saiu_do_escritorio(): void
+    {
+        [$t, $id] = $this->scenario();
+        $left = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        Matter::admin()->where('id', $id)->update(['responsibleId' => $left['user']->id]);
+        $consultation = Consultation::admin()->create(['tenantId' => $t['tenant']->id, 'subject' => 'Rescisão', 'clientIds' => [], 'responsibleId' => $left['user']->id, 'createdById' => $t['user']->id]);
+        $membershipId = Membership::admin()->where('tenantId', $t['tenant']->id)->where('userId', $left['user']->id)->value('id');
+        $t['client']->del("/office/members/$membershipId")->assertOk();
+        $change = $this->changes($t, $id)['responsibleId'] ?? null;
+        $this->assertNotNull($change, 'A troca do responsável que saiu não entrou no histórico');
+        $this->assertSame([$left['user']->name, $t['user']->name, $t['user']->id], [$change['beforeText'], $change['afterText'], $change['actorId']]);
+        $change = $this->changes($t, $consultation->id, 'CONSULTATION')['responsibleId'] ?? null;
+        $this->assertSame([$left['user']->name, $t['user']->name], [$change['beforeText'] ?? null, $change['afterText'] ?? null]);
+    }
+
+    public function test_equipe_excluida(): void
+    {
+        [$t, $id] = $this->scenario();
+        $team = $t['client']->post('/office/teams', ['name' => 'Cível', 'memberIds' => [$t['user']->id]])->assertSuccessful()->json('id');
+        Matter::admin()->where('id', $id)->update(['status' => 'CLOSED', 'responsibleId' => null, 'responsibleTeamId' => $team, 'visibility' => 'TEAM', 'teamId' => $team]);
+        $t['client']->del("/office/teams/$team")->assertStatus(204);
+        $changes = $this->changes($t, $id);
+        $this->assertSame([null, $t['user']->name], [$changes['responsibleId']['beforeText'] ?? null, $changes['responsibleId']['afterText'] ?? null]);
+        foreach (['responsibleTeamId', 'teamId'] as $field) {
+            $this->assertSame([$team, null], [$changes[$field]['before'] ?? null, $changes[$field]['after'] ?? null], $field);
+        }
+    }
+
+    public function test_contatos_mesclados(): void
+    {
+        [$t, $id, $roles, $client] = $this->scenario();
+        $other = $t['client']->post('/matters', ['type' => 'CASE', 'responsibleId' => $t['user']->id, 'parties' => [['contactId' => $client->id, 'roleId' => $roles['Autor'], 'isClient' => true, 'isMainClient' => true]]])->assertStatus(201)->json('id');
+        $keep = $this->contact($t, 'Ana Maria Autora');
+        $t['client']->post('/contacts/merge', ['keepId' => $keep->id, 'mergeIds' => [$client->id]])->assertOk();
+        foreach ([$id, $other] as $matterId) {
+            $change = $this->changes($t, $matterId)['parties'] ?? null;
+            $this->assertNotNull($change, 'A parte mesclada não entrou no histórico');
+            $this->assertSame(
+                ['Ana Autora (Autor, polo ativo, cliente principal)', 'Ana Maria Autora (Autor, polo ativo, cliente principal)'],
+                [$change['beforeText'], $change['afterText']],
+            );
+        }
+        $this->assertSame('Ana Maria Autora x Rita Ré', $this->changes($t, $id)['title']['afterText']);
+    }
+
+    public function test_processo_principal_excluido_e_restaurado(): void
+    {
+        [$t, $id] = $this->scenario();
+        $parent = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'CASE', 'title' => 'Inventário', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id, 'visibility' => 'PUBLIC']);
+        $t['client']->post("/matters/$id/attach-to", ['parentId' => $parent->id])->assertSuccessful();
+        $t['client']->del("/matters/{$parent->id}")->assertSuccessful();
+        $change = $this->changes($t, $id)['parentMatterId'];
+        $this->assertSame([$parent->id, null], [$change['before'], $change['after']], 'A exclusão do principal não entrou no histórico do apenso');
+        $t['client']->post("/trash/MATTER/{$parent->id}/restore")->assertSuccessful();
+        $change = $this->changes($t, $id)['parentMatterId'];
+        $this->assertSame([null, $parent->id], [$change['before'], $change['after']], 'A restauração do principal não entrou no histórico do apenso');
+    }
+
+    public function test_tribunal_trazido_pela_importacao_da_busca(): void
+    {
+        [$t, $id] = $this->scenario();
+        $court = Court::admin()->firstOrCreate(['code' => 'TJSP'], ['name' => 'Tribunal de Justiça de São Paulo', 'kind' => 'JUSTICA_ESTADUAL']);
+        $monitor = LawsuitMonitor::admin()->create([
+            'tenantId' => $t['tenant']->id, 'mode' => 'CNJ', 'status' => 'FOUND', 'cnjNumber' => self::CNJ, 'createdById' => $t['user']->id,
+            'result' => [['cnjNumber' => self::CNJ, 'courtCode' => 'TJSP', 'title' => 'x', 'parties' => [], 'movements' => []]],
+        ]);
+        $t['client']->post("/lawsuit-monitors/{$monitor->id}/import", ['resultIndex' => 0])->assertOk();
+        $change = $this->changes($t, $id)['courtId'] ?? null;
+        $this->assertSame([null, $court->code, 'IMPORT'], [$change['beforeText'] ?? null, $change['afterText'] ?? null, $change['source'] ?? null]);
     }
 
     public function test_escolhas_do_contato_aparecem_pelo_nome(): void

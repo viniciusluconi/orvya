@@ -147,11 +147,18 @@ class TeamsService
             throw Errors::rule('TEAM_HAS_ACTIVE_MATTERS', 'A equipe é responsável por '.($active === 1 ? '1 processo ativo' : "$active processos ativos").'. Transfira-os para outro responsável antes de excluir a equipe.');
         }
         Db::tx(function () use ($id, $tenantId, $before) {
+            $matters = Matter::query()->where('tenantId', $tenantId)->where(static fn ($q) => $q->where('teamId', $id)->orWhere('responsibleTeamId', $id))
+                ->orderBy('id')->lockForUpdate()->get(['id', 'teamId', 'responsibleId', 'responsibleTeamId', 'createdById']);
             Matter::query()->where('tenantId', $tenantId)->where('teamId', $id)->update(['teamId' => null]);
             // Processos encerrados e os da lixeira passam para quem os criou.
             Db::app()->update('UPDATE "Matter" SET "responsibleId" = "createdById", "responsibleTeamId" = NULL WHERE "tenantId" = ? AND "responsibleTeamId" = ?', [$tenantId, $id]);
             // Concluídas, canceladas e as da lixeira passam para quem as criou.
             Db::app()->update('UPDATE "Activity" SET "responsibleId" = "createdById", "responsibleTeamId" = NULL WHERE "tenantId" = ? AND "responsibleTeamId" = ?', [$tenantId, $id]);
+            $this->audit->logMany($matters->map(static function (Matter $m) use ($id) {
+                $old = ($m->teamId === $id ? ['teamId' => $id] : []) + ($m->responsibleTeamId === $id ? ['responsibleId' => $m->responsibleId, 'responsibleTeamId' => $id] : []);
+
+                return ['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $m->id, 'before' => $old, 'after' => array_intersect_key(['teamId' => null, 'responsibleId' => $m->createdById, 'responsibleTeamId' => null], $old)];
+            })->values()->all(), 'pgsql');
             Team::query()->where('id', $id)->delete();
             $this->audit->log(['action' => 'team.delete', 'entity' => 'Team', 'entityId' => $id, 'before' => $before], 'pgsql');
         });

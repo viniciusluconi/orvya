@@ -184,6 +184,7 @@ class TrashService
         foreach ($children as $child) {
             if (! self::inAncestry($child, $id)) {
                 Matter::query()->where('id', $child)->whereNull('parentMatterId')->update(['parentMatterId' => $id]);
+                $this->audit->log(['action' => 'matter.attach', 'entity' => 'Matter', 'entityId' => $child, 'before' => ['parentMatterId' => null], 'after' => ['parentMatterId' => $id]], 'pgsql');
             }
         }
 

@@ -83,6 +83,7 @@ class MatterRemoval
             Consultation::query()->where('matterId', $id)->update(['matterId' => null] + $restricted);
             Document::query()->where('matterId', $id)->update(['matterId' => null] + $restricted);
             Matter::query()->where('parentMatterId', $id)->update(['parentMatterId' => null]);
+            $this->audit->logMany(array_map(static fn (string $child) => ['action' => 'matter.detach', 'entity' => 'Matter', 'entityId' => $child, 'before' => ['parentMatterId' => $id], 'after' => ['parentMatterId' => null]], $unlinked['children']), 'pgsql');
             Honorary::query()->where('matterId', $id)->whereNull('deletedAt')->update(['deletedAt' => $now]);
             Expense::query()->where('matterId', $id)->whereNull('deletedAt')->update(['deletedAt' => $now]);
             MatterRows::updateMatter($id, ['deletedAt' => $now, 'parentMatterId' => null, 'isMonitored' => false, 'version' => MatterRows::bumpVersion()]);

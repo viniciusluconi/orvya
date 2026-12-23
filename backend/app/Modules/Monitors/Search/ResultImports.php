@@ -164,8 +164,9 @@ class ResultImports
                 throw Errors::forbidden();
             }
             if ($existing) {
-                if ($resultCourt) {
+                if ($resultCourt && $resultCourt->id !== $existing->courtId) {
                     Matter::query()->where('id', $existing->id)->where('tenantId', $tenantId)->update(['courtId' => $resultCourt->id]);
+                    $this->audit->log(['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $existing->id, 'before' => ['courtId' => $existing->courtId], 'after' => ['courtId' => $resultCourt->id], 'source' => 'IMPORT'], 'pgsql');
                 }
                 $matterId = $existing->id;
             } else {
