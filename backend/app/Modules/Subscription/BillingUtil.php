@@ -264,6 +264,12 @@ final class BillingUtil
         return Carbon::parse("{$iso}T00:00:00Z")->utc();
     }
 
+    /** Data de um filtro vindo do endereço; texto ou dia inexistente vale como filtro ausente. */
+    public static function filterDate(?string $iso): ?Carbon
+    {
+        return $iso !== null && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $iso, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? self::dateOf($iso) : null;
+    }
+
     public static function addCycle(DateTimeInterface $d, ?string $cycle): Carbon
     {
         $x = Carbon::instance($d)->utc()->copy();

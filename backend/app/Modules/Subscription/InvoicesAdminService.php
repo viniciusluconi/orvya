@@ -76,6 +76,12 @@ class InvoicesAdminService
         return $v === null ? '' : str_replace('.', ',', B::fixed2($v));
     }
 
+    /** O mesmo rótulo da tela (`invoiceBillingTypeLabel`): `UNDEFINED` é a fatura paga na página do provedor. */
+    public static function billingTypeLabel(?string $type): string
+    {
+        return Schemas::BILLING_TYPE_LABEL[$type ?? ''] ?? ($type === 'UNDEFINED' ? 'Página de pagamento' : (string) $type);
+    }
+
     /** @param array<string, string> $q */
     private function where(Builder $w, array $q): Builder
     {
@@ -103,17 +109,11 @@ class InvoicesAdminService
         if ($plan !== null) {
             $w->whereHas('subscription.plan', static fn ($p) => $p->whereIn('code', $plan));
         }
-        if (Js::truthy($q['dueFrom'] ?? null)) {
-            $w->where('dueDate', '>=', B::dateOf($q['dueFrom']));
-        }
-        if (Js::truthy($q['dueTo'] ?? null)) {
-            $w->where('dueDate', '<=', B::dateOf($q['dueTo']));
-        }
-        if (Js::truthy($q['paidFrom'] ?? null)) {
-            $w->where('paidAt', '>=', B::dateOf($q['paidFrom']));
-        }
-        if (Js::truthy($q['paidTo'] ?? null)) {
-            $w->where('paidAt', '<', B::dateOf($q['paidTo'])->addDay());
+        foreach (['dueFrom' => ['dueDate', '>='], 'dueTo' => ['dueDate', '<='], 'paidFrom' => ['paidAt', '>='], 'paidTo' => ['paidAt', '<']] as $key => [$column, $operator]) {
+            $day = B::filterDate($q[$key] ?? null);
+            if ($day) {
+                $w->where($column, $operator, $key === 'paidTo' ? $day->addDay() : $day);
+            }
         }
         $term = isset($q['q']) ? Js::trim($q['q']) : '';
         if (Js::length($term) >= 2) {
@@ -136,7 +136,8 @@ class InvoicesAdminService
         }
         $rows = $rows->offset($skip)->limit($take)->get();
         $total = $this->where(PlatformInvoice::admin(), $q)->count();
-        $gross = $this->where(PlatformInvoice::admin(), $q)->sum('value');
+        // A cancelada não foi cobrada (contratação desistida, emissão recusada).
+        $gross = $this->where(PlatformInvoice::admin(), $q)->where('status', '!=', 'CANCELED')->sum('value');
         // Pago de fato: o recebido em dinheiro pode ser outro valor, e o estornado sai, como em MetricsService::received.
         $paid = $this->where(PlatformInvoice::admin(), $q)->whereIn('status', B::PAID_STATUSES)->sum(Database::raw('COALESCE("receivedValue", "value") - "refundedValue"'));
         $open = $this->where(PlatformInvoice::admin(), $q)->whereIn('status', B::OPEN_STATUSES)->sum('value');
@@ -161,7 +162,7 @@ class InvoicesAdminService
 
         return self::toCsv(
             ['Vencimento', 'Escritório', 'Descrição', 'Tipo', 'Valor', 'Líquido', 'Status', 'Forma', 'Pago em', 'ID no provedor'],
-            $rows->map(static fn (PlatformInvoice $r) => [self::brDate($r->dueDate), $r->subscription?->tenant?->name, $r->description, $r->kind, self::brNum($r->value), self::brNum($r->netValue), Schemas::INVOICE_STATUS_LABEL[$r->status] ?? $r->status, $r->billingType, self::brDate($r->paidAt), $r->asaasPaymentId])->values()->all(),
+            $rows->map(static fn (PlatformInvoice $r) => [self::brDate($r->dueDate), $r->subscription?->tenant?->name, $r->description, Schemas::INVOICE_KIND_LABEL[$r->kind] ?? $r->kind, self::brNum($r->value), self::brNum($r->netValue), Schemas::INVOICE_STATUS_LABEL[$r->status] ?? $r->status, self::billingTypeLabel($r->billingType), self::brDate($r->paidAt), $r->asaasPaymentId])->values()->all(),
         );
     }
 
