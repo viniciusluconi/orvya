@@ -36,11 +36,19 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { api, errorMessage } from '@/lib/api';
 import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
-import { date, money } from '@/lib/format';
+import { date, money, plural } from '@/lib/format';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { PlanCards, planCardsGrid, planPrice, priceView, type Cycle, type PlanCardData } from './PlanCards';
-import { usePlans, useSubscription, type PlanInvoice, type SubscriptionView } from './shared';
+import {
+  accessEnd,
+  cancelEnd,
+  periodAhead,
+  usePlans,
+  useSubscription,
+  type PlanInvoice,
+  type SubscriptionView,
+} from './shared';
 import { PlanChangeSummary } from './components/PlanChangeSummary';
 import { PaymentMethods } from './components/PaymentMethods';
 import { InvoicePayment, InvoicePayModal, PixModal } from './components/InvoicePayment';
@@ -142,12 +150,15 @@ export default function PlanPage() {
   });
   const reactivate = useMutation({
     mutationFn: () => api.post('/subscription/reactivate'),
-    onMutate: () => toast.loading('Reativando assinatura…'),
+    onMutate: () => toast.loading('Desfazendo o cancelamento…'),
     onSuccess: (_r, _v, id) => {
       invalidate();
-      toast.success('Assinatura reativada.', { id });
+      toast.success(current?.status === 'TRIAL' ? 'Teste reativado.' : 'Assinatura reativada.', { id });
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => {
+      toast.error(errorMessage(e), { id });
+      invalidate();
+    },
   });
   const cancelScheduled = useMutation({
     mutationFn: () => api.del('/subscription/scheduled-change'),
@@ -299,8 +310,8 @@ export default function PlanPage() {
           }
         >
           {me.tenant.readOnly
-            ? 'O escritório está em modo somente leitura. Contrate um plano para voltar a usar todos os recursos.'
-            : `Restam ${me.tenant.trialDaysLeft ?? 0} ${me.tenant.trialDaysLeft === 1 ? 'dia' : 'dias'} de teste. Contrate um plano para continuar usando o Orvya sem interrupções.`}
+            ? 'Os administradores estão em modo somente leitura, e a equipe e os clientes do portal estão sem acesso. Contrate um plano para voltar a usar todos os recursos.'
+            : `${me.tenant.trialDaysLeft === 1 ? 'Resta' : 'Restam'} ${plural(me.tenant.trialDaysLeft ?? 0, 'dia', 'dias')} de teste. Contrate um plano para continuar usando o Orvya sem interrupções.`}
         </Banner>
       )}
       {view?.overdueInvoice && (
@@ -371,7 +382,7 @@ export default function PlanPage() {
                 <div>
                   <p className="text-xs text-muted-foreground">
                     {current.cancelAt
-                      ? 'Acesso até'
+                      ? 'Acesso termina em'
                       : current.status === 'TRIAL'
                         ? 'Fim do teste'
                         : current.status === 'CANCELED'
@@ -392,7 +403,8 @@ export default function PlanPage() {
                   </p>
                   {current.currentPeriodStart && !pending && (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Período: {date(current.currentPeriodStart)} a {date(current.currentPeriodEnd)}
+                      {periodAhead(current.currentPeriodStart) ? 'Período já pago' : 'Período'}:{' '}
+                      {date(current.currentPeriodStart)} a {date(current.currentPeriodEnd)}
                     </p>
                   )}
                 </div>
@@ -429,8 +441,10 @@ export default function PlanPage() {
               {current.cancelAt && current.status !== 'CANCELED' && (
                 <div className="mt-5">
                   <Banner tone="warning" title="Cancelamento agendado">
-                    O acesso continua até {date(current.cancelAt)}. Reative a assinatura antes dessa data para
-                    manter a recorrência.
+                    O acesso termina {accessEnd(current.cancelAt)}.{' '}
+                    {current.status === 'TRIAL'
+                      ? 'Reative o teste antes disso para continuar usando o Orvya.'
+                      : 'Reative a assinatura antes disso para manter a recorrência.'}
                   </Banner>
                 </div>
               )}
@@ -487,14 +501,14 @@ export default function PlanPage() {
                         void singleFlight(() => reactivate.mutateAsync().catch(() => undefined));
                       }}
                     >
-                      Reativar assinatura
+                      {current.status === 'TRIAL' ? 'Reativar teste' : 'Reativar assinatura'}
                     </Button>
                   ) : pending ? (
                     <Button variant="ghost" disabled={busy} onClick={() => setAbandon({})}>
                       Desistir da contratação
                     </Button>
                   ) : (
-                    ['ACTIVE', 'PAST_DUE', 'TRIAL'].includes(current.status) &&
+                    ['ACTIVE', 'PAST_DUE', 'SUSPENDED', 'TRIAL'].includes(current.status) &&
                     !current.isComplimentary && (
                       <Button variant="ghost" disabled={busy} onClick={() => setCancelOpen(true)}>
                         Cancelar assinatura
@@ -692,9 +706,9 @@ export default function PlanPage() {
           onFailed={invalidate}
         />
       )}
-      {cancelOpen && current && (
+      {cancelOpen && view && current && (
         <CancelModal
-          periodEnd={current.currentPeriodEnd ?? view?.tenant.trialEndsAt ?? null}
+          view={view}
           onClose={() => setCancelOpen(false)}
           onDone={() => {
             setCancelOpen(false);
@@ -827,12 +841,12 @@ function PaymentMethodModal({
 }
 
 function CancelModal({
-  periodEnd,
+  view,
   onClose,
   onDone,
   onFailed,
 }: {
-  periodEnd: string | null;
+  view: SubscriptionView;
   onClose: () => void;
   onDone: () => void;
   onFailed: () => void;
@@ -841,17 +855,22 @@ function CancelModal({
   const singleFlight = useSingleFlight();
   const [reason, setReason] = useState('');
   const [detail, setDetail] = useState('');
+  const trial = view.subscription?.status === 'TRIAL';
+  const label = trial ? 'Cancelar teste' : 'Cancelar assinatura';
+  const end = cancelEnd(view);
   const m = useMutation({
     mutationFn: () =>
       api.post<{ status: string; cancelAt: string | null }>('/subscription/cancel', {
         reason,
         detail: detail || null,
       }),
-    onMutate: () => toast.loading('Cancelando assinatura…'),
+    onMutate: () => toast.loading(trial ? 'Cancelando teste…' : 'Cancelando assinatura…'),
     onSuccess: (response, _v, id) => {
       toast.success(
         response.status === 'CANCELED'
-          ? 'Assinatura cancelada.'
+          ? trial
+            ? 'Teste cancelado.'
+            : 'Assinatura cancelada.'
           : `Cancelamento agendado para ${date(response.cancelAt)}.`,
         { id },
       );
@@ -869,14 +888,14 @@ function CancelModal({
     <Modal
       open
       onClose={requestClose}
-      title="Cancelar assinatura?"
+      title={`${label}?`}
       accent="var(--destructive)"
       footer={
         <ModalActions
           onCancel={requestClose}
           cancelLabel="Voltar"
           cancelDisabled={m.isPending}
-          confirmLabel="Cancelar assinatura"
+          confirmLabel={label}
           onConfirm={() => {
             void singleFlight(() => m.mutateAsync().catch(() => undefined));
           }}
@@ -888,8 +907,9 @@ function CancelModal({
     >
       <div className="stack-sm">
         <p style={{ margin: 0 }}>
-          O acesso continua normal até {periodEnd ? date(periodEnd) : 'o fim do período atual'}. Depois disso
-          o escritório fica em modo somente leitura. Você pode reativar antes dessa data.
+          {end
+            ? `${view.tenant.readOnly ? 'O período contratado' : 'O acesso continua normal e'} termina ${accessEnd(end)}. Depois disso, os administradores ficam em modo somente leitura, e a equipe e os clientes do portal perdem o acesso. Você pode reativar antes disso.`
+            : `${trial ? 'O período de teste já terminou: o teste é encerrado agora' : 'O período pago já terminou: a assinatura é encerrada agora'}. Os administradores ficam em modo somente leitura, e a equipe e os clientes do portal ficam sem acesso. Não dá para desfazer: para voltar a usar todos os recursos, contrate um plano.${view.overdueInvoice ? ' Faturas já vencidas continuam em aberto.' : ''}`}
         </p>
         <Field label="Motivo" required>
           <Select

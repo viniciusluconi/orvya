@@ -18,6 +18,7 @@ import {
 } from '@orvya/ui';
 import { BILLING_TYPE_LABEL, INVOICE_KIND_LABEL, invoiceBillingTypeLabel } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
+import { periodAhead } from '@/modules/plan/shared';
 import { date, money } from '@/lib/format';
 import { ErrorCard, StatusBadge, useSaPerms, type AdminPage } from '../../ui';
 import type { TenantDetail } from '../../components/TenantActionModal';
@@ -154,7 +155,7 @@ export function BillingTab({ t }: { t: TenantDetail }) {
                     : '—',
                 ],
                 [
-                  'Período atual',
+                  periodAhead(s.currentPeriodStart) ? 'Período já pago' : 'Período atual',
                   s.currentPeriodStart ? `${date(s.currentPeriodStart)} – ${date(s.currentPeriodEnd)}` : '—',
                 ],
                 ['Próximo vencimento', date(t.billingSummary?.nextDueAt ?? s.currentPeriodEnd) || '—'],

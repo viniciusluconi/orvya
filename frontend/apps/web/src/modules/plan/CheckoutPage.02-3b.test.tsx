@@ -254,3 +254,28 @@ describe('02-3b-17: cupom sugerido que a API recusa', () => {
     expect(await within(aside).findByText('Este cupom já foi usado por este escritório.')).toBeTruthy();
   });
 });
+
+describe('264.a, 264.e e 02-3b-10: o que acontece com o acesso até o pagamento', () => {
+  it('não promete que o teste se estende até a confirmação', async () => {
+    fakeApi();
+    renderPlan('/app/plan/checkout?plan=A&cycle=MONTHLY');
+    const aside = await summary();
+    expect(within(aside).queryByText(/continua valendo até a confirmação/)).toBeNull();
+    expect(within(aside).getByText(/Seu período de teste vale até 10\/01\/2099/)).toBeTruthy();
+  });
+
+  it('com o teste já vencido, não fala em teste valendo', async () => {
+    fakeApi({ tenant: { readOnly: true, trialEndsAt: '2026-12-01T15:30:00.000Z', trialDaysLeft: 0 } });
+    renderPlan('/app/plan/checkout?plan=A&cycle=MONTHLY');
+    expect(within(await summary()).queryByText(/período de teste/)).toBeNull();
+  });
+
+  it('saindo de um plano ativo, avisa que a equipe e o portal ficam sem acesso', async () => {
+    fakeApi({
+      tenant: { status: 'ACTIVE' },
+      subscription: subscriptionOf('ACTIVE', { asaasSubscriptionId: null }),
+    });
+    renderPlan('/app/plan/checkout?plan=B&cycle=MONTHLY');
+    expect(await screen.findByText(/a equipe e os clientes do portal ficam sem acesso/)).toBeTruthy();
+  });
+});

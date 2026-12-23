@@ -106,3 +106,98 @@ describe('264.c: Pix da renovação', () => {
     expect(within(dialog).getByLabelText(/Número do cartão/)).toBeTruthy();
   });
 });
+
+describe('264.d e 02-3b-18: o que a janela de cancelamento promete', () => {
+  const open = async (label: string) => {
+    fireEvent.click(await screen.findByRole('button', { name: label }));
+    return screen.findByRole('dialog', { name: `${label}?` });
+  };
+
+  it('com período pago pela frente, diz quando o acesso termina e que dá para voltar atrás', async () => {
+    fakeApi({ subscription: subscriptionOf('ACTIVE', { currentPeriodEnd: '2099-01-23T00:00:00.000Z' }) });
+    renderPlan('/app/plan');
+    const dialog = await open('Cancelar assinatura');
+    expect(within(dialog).getByText(/termina no começo do dia 23\/01\/2099/)).toBeTruthy();
+    expect(within(dialog).getByText(/a equipe e os clientes do portal perdem o acesso/)).toBeTruthy();
+    expect(within(dialog).getByText(/reativar antes disso/)).toBeTruthy();
+  });
+
+  it('em atraso, com o período já terminado, avisa que encerra na hora e sem volta', async () => {
+    fakeApi({
+      subscription: subscriptionOf('PAST_DUE', { currentPeriodEnd: '2026-12-01T00:00:00.000Z' }),
+      invoices: [invoiceOf({ status: 'OVERDUE', dueDate: '2026-12-01T00:00:00.000Z' })],
+    });
+    renderPlan('/app/plan');
+    const dialog = await open('Cancelar assinatura');
+    expect(within(dialog).queryByText(/continua normal|reativar antes/)).toBeNull();
+    expect(within(dialog).getByText(/a assinatura é encerrada agora/)).toBeTruthy();
+    expect(within(dialog).getByText(/Não dá para desfazer/)).toBeTruthy();
+    expect(within(dialog).getByText(/Faturas já vencidas continuam em aberto/)).toBeTruthy();
+  });
+
+  it('teste em andamento: fala em teste, com o dia e a hora em que termina', async () => {
+    me.tenant = { status: 'TRIAL', trialDaysLeft: 5, readOnly: false };
+    fakeApi({ subscription: subscriptionOf('TRIAL') });
+    renderPlan('/app/plan');
+    const dialog = await open('Cancelar teste');
+    expect(within(dialog).getByText(/termina em 10\/01\/2099, às 12:30/)).toBeTruthy();
+    expect(within(dialog).queryByText(/assinatura/i)).toBeNull();
+  });
+
+  it('teste vencido: avisa que encerra na hora', async () => {
+    me.tenant = { status: 'TRIAL', trialDaysLeft: 0, readOnly: true };
+    fakeApi({
+      subscription: subscriptionOf('TRIAL'),
+      tenant: { trialEndsAt: '2026-12-20T15:30:00.000Z', readOnly: true, trialDaysLeft: 0 },
+    });
+    renderPlan('/app/plan');
+    const dialog = await open('Cancelar teste');
+    expect(within(dialog).queryByText(/continua normal|reativar antes/)).toBeNull();
+    expect(within(dialog).getByText(/o teste é encerrado agora/)).toBeTruthy();
+  });
+
+  it('cancelamento agendado: o acesso termina no começo do dia mostrado', async () => {
+    fakeApi({
+      subscription: subscriptionOf('ACTIVE', {
+        cancelAt: '2099-01-23T00:00:00.000Z',
+        currentPeriodEnd: '2099-01-23T00:00:00.000Z',
+      }),
+    });
+    renderPlan('/app/plan');
+    const box = await card();
+    expect(within(box).getByText(/O acesso termina no começo do dia 23\/01\/2099/)).toBeTruthy();
+    expect(within(box).getByText('Acesso termina em')).toBeTruthy();
+  });
+});
+
+it('264.e: teste vencido diz que a equipe e o portal também ficam sem acesso', async () => {
+  me.tenant = { status: 'TRIAL', trialDaysLeft: 0, readOnly: true };
+  fakeApi({ subscription: subscriptionOf('TRIAL') });
+  renderPlan('/app/plan');
+  expect(await screen.findByText(/a equipe e os clientes do portal estão sem acesso/)).toBeTruthy();
+});
+
+it('02-3b-11: assinatura suspensa por atraso também pode ser cancelada aqui', async () => {
+  const { state, post } = fakeApi({
+    subscription: subscriptionOf('SUSPENDED', { currentPeriodEnd: '2026-11-01T00:00:00.000Z' }),
+    tenant: { status: 'SUSPENDED', readOnly: true, suspendedReason: 'DELINQUENCY' },
+  });
+  state.post = (path) =>
+    path === '/subscription/cancel' ? { status: 'CANCELED', cancelAt: null } : undefined;
+  renderPlan('/app/plan');
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancelar assinatura' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Cancelar assinatura?' });
+  expect(within(dialog).getByText(/a assinatura é encerrada agora/)).toBeTruthy();
+  expect(post.mock.calls.some(([path]) => path === '/subscription/cancel')).toBe(false);
+});
+
+it('renovação paga adiantada não aparece como o período atual', async () => {
+  fakeApi({
+    subscription: subscriptionOf('ACTIVE', {
+      currentPeriodStart: '2099-01-23T00:00:00.000Z',
+      currentPeriodEnd: '2099-02-23T00:00:00.000Z',
+    }),
+  });
+  renderPlan('/app/plan');
+  expect(within(await card()).getByText('Período já pago: 23/01/2099 a 23/02/2099')).toBeTruthy();
+});

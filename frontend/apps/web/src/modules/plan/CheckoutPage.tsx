@@ -750,8 +750,8 @@ function Checkout({
           {plan && <IncludedFunctions plan={plan} />}
           <p className="m-0 flex items-start gap-2 border-t pt-5 text-xs leading-5 text-muted-foreground">
             <Icon name="shield-check" size="xs" className="mt-0.5 shrink-0" />
-            {view.tenant.status === 'TRIAL' && !paid
-              ? 'Pagamento processado pelo Asaas. Seu período de teste continua valendo até a confirmação.'
+            {view.tenant.status === 'TRIAL' && view.tenant.trialEndsAt && !view.tenant.readOnly && !paid
+              ? `Pagamento processado pelo Asaas. Seu período de teste vale até ${date(view.tenant.trialEndsAt)}, mesmo com a contratação em aberto. Se o pagamento for confirmado depois, o acesso completo volta na confirmação.`
               : 'Pagamento processado pelo Asaas, instituição de pagamento autorizada pelo Banco Central.'}
           </p>
           {registered && !paid && (
@@ -871,9 +871,9 @@ function Checkout({
             <FormErrorSummary errors={{ ...billing.formState.errors, ...card.formState.errors }} />
             {leavingActivePlan && (
               <Banner tone="warning" title="Ativação após a confirmação do pagamento">
-                Até o pagamento ser confirmado, o escritório fica em modo somente leitura. Com cartão ou Pix a
-                confirmação costuma levar poucos segundos. Se desistir, você volta ao plano atual sem perder
-                dados.
+                Até o pagamento ser confirmado, os administradores ficam em modo somente leitura, e a equipe e
+                os clientes do portal ficam sem acesso. Com cartão ou Pix, a confirmação costuma levar poucos
+                segundos. Se desistir, você volta ao plano atual sem perder dados.
               </Banner>
             )}
             {stuck && (

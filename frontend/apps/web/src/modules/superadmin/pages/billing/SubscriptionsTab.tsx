@@ -27,6 +27,7 @@ import {
 } from '@orvya/ui';
 import { planBillingType, SUBSCRIPTION_STATUS_LABEL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
+import { periodAhead } from '@/modules/plan/shared';
 import { date, money } from '@/lib/format';
 import {
   adminListing,
@@ -238,9 +239,18 @@ export function SubscriptionsTab() {
             {
               key: 'period',
               width: 216,
-              header: 'Período atual',
+              header: 'Período',
               render: (r) =>
-                r.currentPeriodStart ? `${date(r.currentPeriodStart)} – ${date(r.currentPeriodEnd)}` : '—',
+                r.currentPeriodStart ? (
+                  <>
+                    {date(r.currentPeriodStart)} – {date(r.currentPeriodEnd)}
+                    {periodAhead(r.currentPeriodStart) && (
+                      <span className="block text-xs text-muted-foreground">Já pago, ainda vai começar</span>
+                    )}
+                  </>
+                ) : (
+                  '—'
+                ),
             },
             {
               key: 'pending',
