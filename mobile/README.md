@@ -43,7 +43,7 @@ endereço. Avisos e links do servidor chegam com os endereços do web (`/app/...
 
 ### Projeto nativo
 
-Mudou `app.config.ts`, um ícone, uma fonte ou uma biblioteca nativa: rode
+Mudou `app.config.ts`, um ícone ou uma biblioteca nativa: rode
 `npx expo prebuild --platform ios --no-install --clean`, confira a diferença em `ios/` e versione.
 
 ## Simulador e capturas

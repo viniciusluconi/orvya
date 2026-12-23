@@ -59,14 +59,6 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     [
-      'expo-font',
-      {
-        fonts: ['Light', 'Regular', 'Medium', 'SemiBold', 'Italic'].map(
-          (style) => `./assets/fontes/Inter-${style}.ttf`,
-        ),
-      },
-    ],
-    [
       'expo-splash-screen',
       {
         image: './assets/imagens/abertura.png',
