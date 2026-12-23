@@ -526,7 +526,8 @@ class ContactsService
         foreach ($rows->groupBy(static fn (ContactNotification $n) => $n->type.'|'.mb_strtolower($n->email)) as $same) {
             $first = $same->firstOrFail();
             ContactNotification::query()->whereIn('id', $same->skip(1)->pluck('id')->all())->delete();
-            $first->update(['contactId' => $keepId, 'isActive' => $same->every('isActive', true), 'lastSentAt' => $same->pluck('lastSentAt')->filter()->max()]);
+            $first->update(['contactId' => $keepId, 'isActive' => $same->every('isActive', true), 'lastSentAt' => $same->pluck('lastSentAt')->filter()->max(),
+                'sentHearings' => $same->contains(static fn ($n) => $n->sentHearings !== null) ? Js::obj($same->reverse()->reduce(static fn (array $all, $n) => array_merge($all, (array) $n->sentHearings), [])) : null]);
         }
 
         return $moved;
@@ -687,7 +688,7 @@ class ContactsService
     {
         $this->findOr404($id);
 
-        return ContactNotification::query()->where('contactId', $id)->orderBy('createdAt')->get();
+        return ContactNotification::query()->where('contactId', $id)->orderBy('createdAt')->get()->makeHidden('sentHearings');
     }
 
     public function addNotification(string $id, array $input): ContactNotification

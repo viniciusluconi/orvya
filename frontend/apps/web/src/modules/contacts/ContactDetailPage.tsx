@@ -894,7 +894,7 @@ interface NotifRow {
 const NOTIFICATION_HINT: Record<string, string> = {
   MOVEMENTS:
     'Os andamentos novos dos tribunais e os marcados para o cliente, nos processos em que ele é cliente.',
-  HEARINGS: 'As audiências marcadas nos processos em que ele é cliente.',
+  HEARINGS: 'As audiências marcadas ou remarcadas nos processos em que ele é cliente.',
   BILLS: 'As faturas emitidas em nome dele, com o link de pagamento.',
 };
 const NOTIFICATION_SCHEDULE = 'Um e-mail por dia, às 7h30, só quando há novidade.';
