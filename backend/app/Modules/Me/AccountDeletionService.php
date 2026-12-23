@@ -58,7 +58,7 @@ class AccountDeletionService
             $others = Membership::admin()->where('tenantId', $m->tenantId)->where('userId', '!=', $user->id)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
                 ->whereHas('user', static fn ($q) => $q->where('isActive', true));
             if ($m->isAdmin && ! (clone $others)->where('isAdmin', true)->exists()) {
-                $reasons[] = ['code' => 'LAST_ADMIN', 'message' => "Você é o único administrador ativo de {$m->tenant->name}. Defina outro administrador em Configurações › Usuários antes de excluir a conta.", 'tenantId' => $m->tenantId, 'tenantName' => $m->tenant->name];
+                $reasons[] = ['code' => 'LAST_ADMIN', 'message' => "Você é o único administrador ativo de {$m->tenant->name}. Defina outro administrador em Configurações › Acesso antes de excluir a conta.", 'tenantId' => $m->tenantId, 'tenantName' => $m->tenant->name];
             } elseif ($m->profile === 'COORDINATOR' && ! (clone $others)->where('profile', 'COORDINATOR')->exists()) {
                 $reasons[] = ['code' => 'LAST_COORDINATOR', 'message' => "Você é o único coordenador ativo de {$m->tenant->name}. Defina outro coordenador antes de excluir a conta.", 'tenantId' => $m->tenantId, 'tenantName' => $m->tenant->name];
             }
@@ -129,7 +129,7 @@ class AccountDeletionService
         $this->mail->send(['to' => MailTemplates::MAIL_SUPPORT, 'template' => 'account.deletion.requested', 'subject' => 'Pedido de exclusão de conta — Orvya', 'html' => MailTemplates::mailTemplate('account.deletion.requested', 'Pedido de exclusão de conta',
             '<p>'.$rows.'</p>'.($reason !== '' ? '<p>Motivo informado: '.MailTemplates::escapeHtml($reason).'</p>' : '').'<p>Conclua pelo Super Admin › Contas e usuários: exporte ou transfira os escritórios conforme o combinado com o titular e exclua a conta.</p>')]);
         $this->mail->send(['to' => $user->email, 'template' => 'account.deletion.requested', 'subject' => 'Recebemos seu pedido de exclusão de conta — Orvya', 'html' => MailTemplates::mailTemplate('account.deletion.requested', 'Pedido de exclusão recebido',
-            '<p>Olá, '.MailTemplates::escapeHtml($user->name).'.</p><p>Recebemos o seu pedido de exclusão da conta no Orvya. Como você é titular de '.MailTemplates::escapeHtml($names).', a equipe de suporte vai confirmar com você o destino dos dados do escritório (exportação, transferência da titularidade ou encerramento) e concluir a exclusão em até 15 dias.</p><p>Se não fez este pedido, responda a este e-mail ou escreva para '.MailTemplates::MAIL_SUPPORT.'.</p>')]);
+            '<p>Olá, '.MailTemplates::escapeHtml($user->name).'.</p><p>Recebemos o seu pedido de exclusão da conta no Orvya. Como você é titular de '.MailTemplates::escapeHtml($names).', a equipe de suporte vai confirmar com você o destino dos dados do escritório (exportação, transferência da titularidade ou encerramento) e concluir a exclusão em até 15 dias.</p><p>Se não fez este pedido, escreva para '.MailTemplates::MAIL_SUPPORT.'.</p>')]);
 
         return ['status' => 'REQUESTED'];
     }

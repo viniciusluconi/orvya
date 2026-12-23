@@ -15,12 +15,13 @@ type Invite = {
   tenantName: string;
   hasPassword: boolean;
   requiresGoogle: boolean;
+  requiresApple?: boolean;
 };
 type Problems = Partial<Record<'name' | 'password' | 'confirm' | 'form', string>>;
 
 /**
  * Convite de um escritório (`/invite/:token`). Quem ainda não tem senha define o nome e a senha; quem já usa o Orvya
- * confirma a senha atual; contas só do Google aceitam pelo Google.
+ * confirma a senha atual; contas só do Google aceitam pelo Google; contas só da Apple definem antes uma senha por e-mail.
  */
 export function InvitePage() {
   const { token = '' } = useParams();
@@ -116,16 +117,18 @@ export function InvitePage() {
         <AccessHeading id="invite-title" title={`Bem-vindo(a) ao ${invite.tenantName}`}>
           {invite.requiresGoogle
             ? 'Esta conta entra pelo Google. Confirme com ele para aceitar o convite.'
-            : invite.hasPassword
-              ? 'Você já usa o Orvya: confirme sua senha para entrar no escritório.'
-              : 'Falta pouco: defina seu nome e uma senha para começar.'}{' '}
+            : invite.requiresApple
+              ? 'Esta conta entra pela Apple e ainda não tem senha. Para aceitar o convite, defina uma senha por e-mail.'
+              : invite.hasPassword
+                ? 'Você já usa o Orvya: confirme sua senha para entrar no escritório.'
+                : 'Falta pouco: defina seu nome e uma senha para começar.'}{' '}
           Conta: <strong className="text-foreground">{invite.email}</strong>
         </AccessHeading>
         <GoogleErrorBanner />
         {google && <GoogleButton purpose="INVITE" invite={token} label="Continuar com o Google" />}
-        {invite.requiresGoogle ? (
+        {invite.requiresGoogle || invite.requiresApple ? (
           <p className="access-legal">
-            Prefere usar uma senha?{' '}
+            {invite.requiresGoogle && 'Prefere usar uma senha? '}
             <Link className="access-inline-link" to="/forgot-password" state={{ email: invite.email }}>
               Defina uma senha por e-mail
             </Link>{' '}

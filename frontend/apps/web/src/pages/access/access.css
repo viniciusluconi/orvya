@@ -1139,30 +1139,6 @@
   --icon-size: 0.875rem;
 }
 
-/* Situação dos tribunais no rodapé. */
-.access-footer-start {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 1.25rem;
-}
-.access-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.access-status-dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 999px;
-  background: var(--warning);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--warning) 20%, transparent);
-}
-.access-status[data-ok] .access-status-dot {
-  background: var(--success);
-  box-shadow: 0 0 0 3px var(--success-soft);
-}
-
 /* ==========================================================================================================================
    Modelo do login e do cadastro do Cloudflare (17/12/2026, pedido do dono), medido no próprio dash.cloudflare.com:
    fundo #fafafa, coluna de 352 px (login) e 448 px (cadastro), título de 24/32 px (login, centralizado) e 30/36 px lint-allow-hex

@@ -62,6 +62,15 @@ beforeEach(() => {
         hasPassword: false,
         requiresGoogle: false,
       } as never;
+    if (url === '/auth/invite/so-apple')
+      return {
+        email: 'ana@example.com',
+        name: 'Ana Souza',
+        tenantName: 'Costa Advogados',
+        hasPassword: true,
+        requiresGoogle: false,
+        requiresApple: true,
+      } as never;
     if (url === '/lawsuit-monitors/welcome-oab') return { search: null } as never;
     throw new Error(`GET sem simulação: ${url}`);
   });
@@ -157,10 +166,13 @@ it('cria a conta em etapas e segue para a configuração inicial com a OAB do si
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
   fireEvent.click(await screen.findByRole('button', { name: 'De 51 a 150 processos' }));
   fireEvent.change(await screen.findByLabelText(/Crie uma senha/), { target: { value: 'Senha@2026' } });
+  expect(screen.getByText('Etapa 3 de 4')).toBeTruthy();
+  expect(screen.queryByText(/Última etapa/)).toBeNull();
   const submit = screen.getByRole('button', { name: 'Começar meu teste grátis' });
   fireEvent.click(submit);
   fireEvent.click(submit);
   await screen.findByRole('heading', { name: 'Confirme o seu e-mail' });
+  expect(screen.getByText('Etapa 4 de 4')).toBeTruthy();
   expect(vi.mocked(api.post).mock.calls.filter(([url]) => url === '/auth/signup')).toEqual([
     [
       '/auth/signup',
@@ -221,7 +233,9 @@ it('celular recusado pela API volta à etapa da identidade com o aviso', async (
   fireEvent.click(await screen.findByRole('button', { name: 'Até 50 processos' }));
   fireEvent.change(await screen.findByLabelText(/Crie uma senha/), { target: { value: 'abc123' } });
   fireEvent.click(screen.getByRole('button', { name: 'Começar meu teste grátis' }));
-  expect(await screen.findByText('Informe um celular válido com DDD, como (45) 99999-9999.')).toBeTruthy();
+  expect(
+    await screen.findByText('Informe um celular válido com DDD, como (45) 99999-9999.'),
+  ).toBeTruthy();
   expect((screen.getByLabelText(/Celular com DDD/) as HTMLInputElement).value).toBe('(45) 99999-1234');
 });
 
@@ -257,6 +271,12 @@ it('celular em branco não vai no cadastro e o número digitado torto trava ante
   );
 });
 
+it('o rodapé do acesso não consulta nem anuncia a situação dos tribunais', async () => {
+  open('/login');
+  expect(await screen.findByText(/Todos os direitos reservados/)).toBeTruthy();
+  expect(vi.mocked(api.get).mock.calls.map(([url]) => url)).not.toContain('/public/status');
+});
+
 it('cadastro desligado mostra o aviso e o caminho do login', async () => {
   settings = { ...settings, signupEnabled: false };
   open('/signup');
@@ -278,6 +298,8 @@ it('recupera a senha em três etapas e cria a nova senha pelo link do e-mail', a
   fireEvent.change(screen.getByLabelText(/Confirmar senha/), { target: { value: 'nova-senha' } });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar nova senha' }));
   expect(((await screen.findByLabelText(/^E-mail/)) as HTMLInputElement).value).toBe('mariana@example.com');
+  // A senha nova troca o link da agenda assinada em outro calendário: a pessoa precisa saber que ela parou.
+  expect(await screen.findByText(/copie o novo link em Meu perfil › Agenda/)).toBeTruthy();
   expect(api.post).toHaveBeenCalledWith('/auth/reset-password/code', {
     token: 'r'.repeat(43),
     code: '654321',
@@ -307,6 +329,14 @@ it('aceita o convite com nome e senha', async () => {
     name: 'João Pereira',
     password: 'Senha@2026',
   });
+});
+
+it('convite de conta só da Apple manda definir a senha por e-mail em vez de pedir uma que não existe', async () => {
+  open('/invite/so-apple');
+  expect(await screen.findByText(/Esta conta entra pela Apple e ainda não tem senha/)).toBeTruthy();
+  expect(screen.queryByLabelText(/Sua senha do Orvya/)).toBeNull();
+  fireEvent.click(screen.getByRole('link', { name: 'Defina uma senha por e-mail' }));
+  expect(await screen.findByLabelText(/E-mail/)).toHaveProperty('value', 'ana@example.com');
 });
 
 it('configuração inicial: OAB conferida antes da busca, objetivo, convite e o atalho do objetivo', async () => {

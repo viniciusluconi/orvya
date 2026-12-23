@@ -155,6 +155,16 @@ class AtendeToolsTest extends TestCase
         $this->assertStringContainsString('login', $this->tool('esquecer_identidade', [], $this->contact('contact', ['X-Libredesk-Contact-External-Id' => $signed]))->json('resultado.orientacao'));
     }
 
+    public function test_quem_abre_o_chat_logado_no_app_ja_chega_identificado(): void
+    {
+        config(['orvya.support_libredesk' => ['url' => 'https://atende.exemplo.com', 'inbox_id' => 'caixa-1', 'secret' => 'segredo']]);
+        $owner = $this->createTenantWithOwner();
+        [, $payload] = explode('.', $owner['client']->get('/auth/me')->assertOk()->json('supportChat.userJwt'));
+        $external = json_decode(base64_decode(strtr($payload, '-_', '+/')), true)['external_user_id'];
+        $this->tool('resumo_da_conta', [], $this->contact('contact', ['X-Libredesk-Contact-External-Id' => $external]))
+            ->assertJsonPath('ok', true)->assertJsonPath('resultado.pessoa.email', $owner['email']);
+    }
+
     public function test_a_equipe_do_orvya_nao_e_atendida_mesmo_com_login_assinado(): void
     {
         $staff = $this->createSuperAdmin();
