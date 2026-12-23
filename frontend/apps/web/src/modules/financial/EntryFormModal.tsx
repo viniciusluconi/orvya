@@ -2,7 +2,7 @@ import { FormErrorSummary, ModalActions } from '@orvya/ui';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -46,11 +46,37 @@ import {
 } from './api';
 import { ChargeResultModal } from './ChargeResult';
 import { EntryAttachments } from './EntryAttachments';
+import { linkOption } from '../billing/shared';
 
 const DEFAULT_FOR: Record<string, string> = {
   HONORARY: 'HONORARY',
   ADVANCE: 'ADVANCE_EXPENSE',
   CLIENT_EXPENSE: 'EXPENSE',
+};
+
+/** O lançamento no formato do envio: a edição manda só o que difere disto. */
+const savedValues = (e: Entry) => ({
+  kind: e.kind,
+  settled: e.settled,
+  dueDate: e.dueDate.slice(0, 10),
+  settledAt: e.settled ? (e.settledAt?.slice(0, 10) ?? todayIso()) : null,
+  counterpartId: e.counterpartId ?? '',
+  description: e.description,
+  value: e.value,
+  documentNumber: e.documentNumber || null,
+  categoryId: e.categoryId,
+  costCenterId: e.costCenterId,
+  accountId: e.accountId,
+  matterId: e.matterId,
+});
+
+/** Recebido ou pago tem data: sem ela, o servidor manteria a antiga ou usaria o vencimento sem avisar. */
+const settledNeedsDate = (
+  v: { settled?: boolean; settledAt?: string | null },
+  ctx: { addIssue: (issue: { code: 'custom'; path: string[]; message: string }) => void },
+) => {
+  if (v.settled && !v.settledAt)
+    ctx.addIssue({ code: 'custom', path: ['settledAt'], message: 'Obrigatório' });
 };
 
 /** Lançamentos: Entrada, Saída e Transferência (doc 01 §3.12; crawl parte 10). */
@@ -103,16 +129,20 @@ function EntryForm({
   const [charge, setCharge] = useState<ChargeResult | null>(null);
   const { errors, validate, apiError, clear } = useFormErrors();
 
+  // O que estava salvo quando o formulário foi preenchido.
+  const loaded = useRef<Entry | null>(null);
+
   const existing = useQuery({
     queryKey: ['financial', 'entry', editId],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<Entry>(`/financial/entries/${editId}`, undefined, { signal }),
+      api.get<Entry & { chargeDetached?: boolean }>(`/financial/entries/${editId}`, undefined, { signal }),
     enabled: !!editId,
   });
   useEffect(() => {
     const e = existing.data;
     if (!e || editor.dirty) return;
     editor.hydrate();
+    loaded.current = e;
     setDirection(e.direction);
     setSettled(e.settled);
     setDueDate(e.dueDate.slice(0, 10));
@@ -125,7 +155,7 @@ function EntryForm({
     setCategoryId(e.categoryId);
     setCostCenterId(e.costCenterId ?? '');
     setAccountId(e.accountId);
-    setMatter(e.matter ? { id: e.matter.id, label: e.matter.title } : null);
+    setMatter(linkOption(e));
   }, [existing.data]);
 
   // Padrões: conta padrão e categoria padrão do tipo.
@@ -213,9 +243,14 @@ function EntryForm({
     onError: (e, _v, id) => apiError(e, id),
   });
   const validBody = () => {
-    if (!editId) return validate(entrySchema, payload());
-    const { direction: _d, recurringMonthly: _r, ...rest } = payload();
-    return validate(entryUpdateSchema, { ...rest, scope });
+    if (!editId || !loaded.current) return validate(entrySchema.superRefine(settledNeedsDate), payload());
+    // Só o que a pessoa mudou: o resto pode ter sido alterado por outra pessoa enquanto o formulário estava aberto.
+    const saved = savedValues(loaded.current);
+    const now = payload();
+    const keys = (Object.keys(saved) as (keyof typeof saved)[]).filter((key) => now[key] !== saved[key]);
+    if (keys.includes('settledAt') && !keys.includes('settled')) keys.push('settled');
+    const changed = Object.fromEntries(keys.map((key) => [key, now[key]]));
+    return validate(entryUpdateSchema.superRefine(settledNeedsDate), { ...changed, scope });
   };
   const submit = async (withCharge: boolean) => {
     if (attachmentsPending) return;
@@ -346,6 +381,16 @@ function EntryForm({
           {fromBill && (
             <Banner tone="gray">
               Lançamento gerado pela fatura nº {existing.data?.bill?.number}. Valor e contato seguem a fatura.
+              {existing.data?.settled
+                ? ' Para voltar a deixá-lo em aberto, use “Desfazer baixa”.'
+                : ' Marcá-lo como recebido também paga a fatura.'}
+            </Banner>
+          )}
+          {existing.data?.chargeDetached && (
+            <Banner tone="warning">
+              A conta deste lançamento não usa mais o provedor que emitiu a cobrança. O cliente ainda pode
+              pagar o boleto ou Pix antigo: cancele-o no site do provedor antes de dar a baixa, alterar o
+              valor ou excluir.
             </Banner>
           )}
           <Segmented
@@ -374,10 +419,11 @@ function EntryForm({
               />
             </Field>
             {settled && (
-              <Field label={isIn ? 'Recebida em' : 'Paga em'} error={errors.settledAt}>
+              <Field label={isIn ? 'Recebida em' : 'Paga em'} required error={errors.settledAt}>
                 <DateInput
                   value={settledAt}
-                  onChange={setSettledAt}
+                  onChange={(v) => (clear('settledAt'), setSettledAt(v))}
+                  invalid={!!errors.settledAt}
                   aria-label={isIn ? 'Recebida em' : 'Paga em'}
                 />
               </Field>
@@ -493,7 +539,7 @@ function EntryForm({
               Serão criadas 12 ocorrências mensais; as próximas são geradas automaticamente.
             </p>
           )}
-          {editId && existing.data?.recurrenceGroupId && (
+          {editId && existing.data?.recurrenceGroupId && existing.data.recurringMonthly && (
             <Field label="Aplicar alteração a">
               <RadioGroup
                 value={scope}
