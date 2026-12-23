@@ -14,6 +14,7 @@ import { CourtSession, type PageResponse } from './session';
 import {
   PUBLIC_SEALED_MESSAGE,
   PublicCourtError,
+  unreadableReason,
   type PublicMovement,
   type PublicParty,
   type PublicProcess,
@@ -218,10 +219,11 @@ export function parsePjeJtDetail(
     ...partiesOf(detail.poloPassivo, 'PASSIVE'),
     ...partiesOf(detail.outrosParticipantes ?? detail.terceiros, 'THIRD'),
   ];
-  const items = detail.itensProcesso ?? detail.movimentos ?? [];
+  const items = detail.itensProcesso ?? detail.movimentos;
   if (!Array.isArray(items)) throw new PublicCourtError('INVALID_RESPONSE');
   const occurrences = new Map<string, number>();
   const movements: PublicMovement[] = [];
+  let unreadable = 0;
   for (const item of items) {
     if (!record(item)) throw new PublicCourtError('INVALID_RESPONSE');
     // Peças (itens com documento) ficam fora; itens não públicos ou sigilosos, omitidos.
@@ -234,7 +236,10 @@ export function parsePjeJtDetail(
       continue;
     const at = publicCourtDate(item.data ?? item.dataHora, deps.court);
     const description = text(item.titulo ?? item.descricao);
-    if (!at || !description) throw new PublicCourtError('INVALID_RESPONSE');
+    if (!at || !description) {
+      unreadable++;
+      continue;
+    }
     // O movimento não traz id estável: chave pela data e o resumo do título, como no PJe dos TJs.
     const base = `${at}:${createHash('sha256').update(description).digest('hex').slice(0, 16)}`;
     const occurrence = (occurrences.get(base) ?? 0) + 1;
@@ -248,6 +253,7 @@ export function parsePjeJtDetail(
     });
   }
   movements.sort((a, b) => b.at.localeCompare(a.at));
+  const partialReason = unreadableReason(movements.length, unreadable);
   const subjects = Array.isArray(detail.assuntos)
     ? detail.assuntos
         .flatMap((item) => {
@@ -284,7 +290,8 @@ export function parsePjeJtDetail(
     parties,
     claimAmount: amountOf(detail.valorDaCausa ?? detail.valorCausa),
     movements,
-    movementsComplete: detail.hasNext !== true && detail.truncado !== true,
+    movementsComplete: !partialReason && detail.hasNext !== true && detail.truncado !== true,
+    partialReason,
   };
 }
 
@@ -337,7 +344,8 @@ export async function runPjeJt(digits: string, deps: ConnectorDeps): Promise<Pub
   });
   if (basic.status === 204) throw new PublicCourtError('NOT_FOUND');
   const list = json(basic);
-  if (list === null) throw new PublicCourtError('NOT_FOUND');
+  // "Não encontrado" é o 204 (ou a lista vazia); corpo em branco com 200 é falha da API.
+  if (list === null) throw new PublicCourtError('INVALID_RESPONSE');
   const items = Array.isArray(list) ? list : [list];
   const item = items.find((entry): entry is Json => record(entry) && digitsOf(entry.numero) === digits);
   if (!item) {

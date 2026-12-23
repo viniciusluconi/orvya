@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { PUBLIC_COURTS, PUBLIC_GRADES, PUBLIC_SYSTEMS } from './courts';
 import { isDateKey } from '../../lib/dates';
-import type { PublicProcess } from './types';
+import { PUBLIC_ERROR_MESSAGES, type PublicCourtErrorCode, type PublicProcess } from './types';
 
 const localAt = z
   .string()
@@ -68,6 +68,14 @@ export const publicProcessSchema = z.object({
     )
     .max(100000),
   movementsComplete: z.boolean(),
+  partialReason: z.string().max(300).nullable().optional(),
+  movementsCursor: z.string().max(600).nullable().optional(),
+  movementsRetry: z.boolean().optional(),
+  appealError: z
+    .string()
+    .refine((code): code is PublicCourtErrorCode => code in PUBLIC_ERROR_MESSAGES)
+    .nullable()
+    .optional(),
   grade: z.enum(PUBLIC_GRADES).optional(),
   appellate: z
     .object({

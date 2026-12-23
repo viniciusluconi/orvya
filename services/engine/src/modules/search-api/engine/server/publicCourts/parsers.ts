@@ -17,7 +17,13 @@ import {
   tableRows,
   textById,
 } from './html';
-import { PublicCourtError, type PublicMovement, type PublicParty, type PublicProcess } from './types';
+import {
+  PublicCourtError,
+  unreadableReason,
+  type PublicMovement,
+  type PublicParty,
+  type PublicProcess,
+} from './types';
 
 /**
  * Páginas públicas → `PublicProcess`. Contratos observados em 12/10/2026 (fixtures em
@@ -321,6 +327,13 @@ export function classifyEprocResult(html: string, digits: string): EprocResult {
   return { kind: 'LIST', links };
 }
 
+/** "Não encontrado" escrito na página (consulta do TRF4 e pesquisa da conta), fora do `txaInfraValidacao`. */
+export function eprocSaysNotFound(html: string): boolean {
+  return /n[aã]o\s+(?:foi\s+|foram\s+)?(?:encontrad|localizad)|nenhum\s+(?:processo|registro)|processo\s+inexistente|n[aã]o\s+corresponde\s+a\s+(?:um\s+)?processo\s+cadastrado/i.test(
+    htmlText(html),
+  );
+}
+
 function eprocParties(html: string): PublicParty[] {
   const section = elementById(html, 'fldPartes');
   if (section === null) return [];
@@ -429,11 +442,25 @@ function eprocSubjects(html: string): PublicProcess['subjects'] {
   return subjects.sort((a, b) => Number(b.main) - Number(a.main));
 }
 
-function eprocMovements(html: string, court: PublicCourt): PublicMovement[] {
+/** Tabela de eventos do eproc; a página seguinte pode vir só com as linhas (`trEvento…`), sem o cabeçalho. */
+export function eprocEventTable(html: string): string | null {
   const tables = html.match(/<table\b[\s\S]*?<\/table>/gi) ?? [];
-  const table = tables.find((item) => /<th[^>]*>\s*Evento\s*<\/th>/i.test(item));
-  if (!table) return [];
+  return (
+    tables.find((item) => /<th[^>]*>\s*Evento\s*<\/th>/i.test(item)) ??
+    (/<tr\b[^>]*\bid=["']?trEvento/i.test(html) ? html : null)
+  );
+}
+
+/** Tabela de eventos do eproc, do mais recente ao mais antigo, e o motivo da leitura parcial (evento ilegível). */
+export function parseEprocEvents(
+  html: string,
+  court: PublicCourt,
+): { movements: PublicMovement[]; partialReason: string | null } {
+  const table = eprocEventTable(html);
+  // Todo processo tem ao menos a distribuição: capa sem a tabela é outro formato, não histórico vazio.
+  if (!table) throw new PublicCourtError('INVALID_RESPONSE', 'O eproc não mostrou a tabela de eventos do processo.');
   const movements: PublicMovement[] = [];
+  const unreadable: string[] = [];
   const seen = new Set<string>();
   for (const row of tableRows(table)) {
     if (row.cells.length < 3) continue;
@@ -446,7 +473,10 @@ function eprocMovements(html: string, court: PublicCourt): PublicMovement[] {
       .map((part) => htmlText(part))
       .filter(Boolean)
       .flatMap(eprocLines);
-    if (!at || !description) throw new PublicCourtError('INVALID_RESPONSE');
+    if (!at || !description) {
+      unreadable.push(sequenceText);
+      continue;
+    }
     const sequence = Number(sequenceText);
     const key = movementKey(court, 'EPROC', String(sequence));
     if (seen.has(key)) continue;
@@ -459,11 +489,53 @@ function eprocMovements(html: string, court: PublicCourt): PublicMovement[] {
       detail: lines.join('\n').slice(0, 8_000) || null,
     });
   }
-  // Linhas de evento (`trEvento…`) sem nenhum andamento lido: formato novo, não histórico vazio.
+  const partialReason = unreadableReason(
+    movements.length,
+    unreadable.length,
+    `${unreadable.length === 1 ? 'evento' : 'eventos'} ${unreadable.slice(0, 10).join(', ')}`,
+  );
+  // Tabela sem nenhum andamento lido: formato novo ou página cortada, não histórico vazio.
   // Antes, a coleta voltava vazia e completa, e o processo ficava sem andamentos.
-  if (!movements.length && /<tr\b[^>]*\bid=["']?trEvento/i.test(table))
+  if (!movements.length)
     throw new PublicCourtError('INVALID_RESPONSE', 'O eproc mudou o formato da tabela de eventos.');
-  return movements.sort((a, b) => (b.sequence ?? 0) - (a.sequence ?? 0));
+  return { movements: movements.sort((a, b) => (b.sequence ?? 0) - (a.sequence ?? 0)), partialReason };
+}
+
+/**
+ * O histórico do eproc está inteiro quando chega ao evento 1 (a distribuição): processo grande vem com os 100 eventos
+ * mais recentes. `movements` do mais recente ao mais antigo; `unreadable`, o motivo de `parseEprocEvents`.
+ */
+export function eprocCompleteness(
+  movements: PublicMovement[],
+  unreadable: string | null,
+): Pick<PublicProcess, 'movementsComplete' | 'partialReason'> {
+  const oldest = movements.at(-1)?.sequence ?? 1;
+  const partialReason = unreadable ?? (oldest > 1 ? `os eventos anteriores ao ${oldest} não foram lidos` : null);
+  return { movementsComplete: !partialReason, partialReason };
+}
+
+/**
+ * Endereço dos demais eventos na capa do eproc: o link (ou o endereço do `onclick`) com o rótulo "todos os eventos",
+ * "mais eventos", "próxima página"… Tudo sai da própria página; sem ele, `null`.
+ */
+export function eprocMoreEventsLink(html: string): string | null {
+  for (const match of withoutComments(html).matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
+    const tag = /^<[^>]*>/.exec(match[0])![0];
+    const label = `${htmlText(match[2])} ${attribute(tag, 'title') ?? ''} ${attribute(tag, 'aria-label') ?? ''}`;
+    if (
+      !/(?:tod[oa]s|demais|mais|outr[oa]s|pr[oó]xim[oa]s?|anterior(?:es)?)\s+(?:\S+\s+){0,2}?(?:eventos?|fases|p[aá]ginas?|movimenta)|eventos\s+anteriores/i.test(
+        label,
+      )
+    )
+      continue;
+    const href = attribute(tag, 'href');
+    const target =
+      href && !/^(?:#|javascript:)/i.test(href)
+        ? href
+        : /['"]([^'"]*controlador\.php\?acao=[^'"]+)['"]/.exec(attribute(tag, 'onclick') ?? href ?? '')?.[1];
+    if (target && /controlador\.php\?/i.test(target)) return target;
+  }
+  return null;
 }
 
 /** Detalhe do processo no eproc (`processo_seleciona_publica`). */
@@ -473,6 +545,7 @@ export function parseEprocDetail(html: string, court: PublicCourt, digits: strin
   if (onlyDigits(number) !== digits)
     throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal devolveu outro processo.');
   const extra = elementById(html, 'fldInformacoesAdicionais') ?? '';
+  const events = parseEprocEvents(html, court);
   const claim = extra.match(/Valor da Causa:\s*<\/strong>\s*<span[^>]*>([^<]*)</i);
   return {
     court,
@@ -487,8 +560,8 @@ export function parseEprocDetail(html: string, court: PublicCourt, digits: strin
     subjects: eprocSubjects(html),
     parties: eprocParties(html),
     claimAmount: claim ? brMoney(claim[1]) : null,
-    movements: eprocMovements(html, court),
-    movementsComplete: true,
+    movements: events.movements,
+    ...eprocCompleteness(events.movements, events.partialReason),
   };
 }
 
@@ -655,6 +728,10 @@ export type EsajMovementPage = {
   movements: Omit<PublicMovement, 'key'>[];
   /** Cursor da página seguinte (`null` na última). */
   cursor: string | null;
+  /** Linhas sem data ou texto, deixadas de fora. */
+  unreadable: number;
+  /** Há outra página, mas o cursor dela não foi reconhecido. */
+  brokenCursor: boolean;
 };
 
 /**
@@ -664,6 +741,7 @@ export type EsajMovementPage = {
  */
 export function parseEsajMovements(html: string): EsajMovementPage {
   const movements: Omit<PublicMovement, 'key'>[] = [];
+  let unreadable = 0;
   const rowPattern =
     /<tr\b[^>]*class\s*=\s*["'][^"']*(?:containerMovimentacao|movimentacaoProcesso)[^"']*["'][^>]*>([\s\S]*?)<\/tr>/gi;
   for (let row = rowPattern.exec(html); row; row = rowPattern.exec(html)) {
@@ -671,12 +749,14 @@ export function parseEsajMovements(html: string): EsajMovementPage {
     const descriptionCell = row[1].match(
       /class\s*=\s*["'][^"']*descricaoMovimentacao[^"']*["'][^>]*>([\s\S]*?)<\/td>/i,
     );
-    if (!dateCell || !descriptionCell) throw new PublicCourtError('INVALID_RESPONSE');
-    const at = brDateTime(htmlText(dateCell[1]));
-    const [titleHtml, ...rest] = descriptionCell[1].split(/<br\s*\/?>/i);
+    const at = brDateTime(htmlText(dateCell?.[1] ?? ''));
+    const [titleHtml, ...rest] = (descriptionCell?.[1] ?? '').split(/<br\s*\/?>/i);
     const title = htmlText(titleHtml ?? '');
     const detail = htmlText(rest.join(' ')) || null;
-    if (!at || !title) throw new PublicCourtError('INVALID_RESPONSE');
+    if (!at || !title) {
+      unreadable++;
+      continue;
+    }
     movements.push({
       at,
       description: title.slice(0, 2_000),
@@ -691,16 +771,20 @@ export function parseEsajMovements(html: string): EsajMovementPage {
     meta && /data-tem-mais-paginas\s*=\s*["']true["']/i.test(meta)
       ? meta.match(/data-cursor\s*=\s*["']([^"']+)["']/i)?.[1]
       : null;
-  const cursor = (first?.[1] ?? next?.[1] ?? more ?? null)?.trim() || null;
+  const cursor = decodeEntities(first?.[1] ?? next?.[1] ?? more ?? '').trim() || null;
   if (
     movements.length === 0 &&
-    !/nenhum(?:a)? movimenta|sem movimenta|tabelaTodasMovimentacoes|tabelaUltimasMovimentacoes|tabelaMovimentacoesAjax/i.test(
+    unreadable === 0 &&
+    (!/nenhum(?:a)? movimenta|sem movimenta|tabelaTodasMovimentacoes|tabelaUltimasMovimentacoes|tabelaMovimentacoesAjax/i.test(
       html,
-    )
+    ) ||
+      // A tabela conhecida com linhas datadas que não foram lidas.
+      /<td\b[^>]*>\s*\d{2}\/\d{2}\/\d{4}/i.test(html))
   )
     throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal mudou o formato dos andamentos.');
-  if (cursor && !/^[A-Za-z0-9_\-=.]{8,600}$/.test(cursor)) throw new PublicCourtError('INVALID_RESPONSE');
-  return { movements, cursor };
+  // Um cursor fora do formato não descarta a página que o trouxe.
+  const brokenCursor = cursor !== null && !/^[\w\-=.+/%:~]{8,600}$/.test(cursor);
+  return { movements, cursor: brokenCursor ? null : cursor, unreadable, brokenCursor };
 }
 
 /**
@@ -812,7 +896,9 @@ export type ProjudiResult =
   | { kind: 'CAPTCHA_REJECTED' }
   /** Outra recusa do formulário ("Alguns erros foram encontrados: …"). */
   | { kind: 'REFUSED'; message: string }
-  | { kind: 'LIST'; links: string[] };
+  | { kind: 'LIST'; links: string[] }
+  /** Página que não é nenhuma das anteriores: nunca "não encontrado". */
+  | { kind: 'UNKNOWN' };
 
 /** Endereço do item da lista: o `href` ou, com `href="#"`, o endereço no `onclick`. */
 function linkTarget(tag: string): string | null {
@@ -874,7 +960,9 @@ export function classifyProjudiResult(source: string, digits: string): ProjudiRe
   }
   if (htmlText(html).includes(number) && /Movimenta[cç][oõ]es|Classe Processual/i.test(html))
     return { kind: 'DETAIL' };
-  return { kind: 'NOT_FOUND' };
+  // A mensagem que sobrou até aqui é a de "não encontrado".
+  if (message || /Nenhum registro encontrado/i.test(htmlText(html))) return { kind: 'NOT_FOUND' };
+  return { kind: 'UNKNOWN' };
 }
 
 /** Rótulo → valor das linhas "Rótulo: | valor" das tabelas do detalhe (sem acentos, maiúsculas). */
@@ -962,7 +1050,7 @@ function projudiParties(html: string): PublicParty[] {
 }
 
 /** Tabela de movimentações: cabeçalho com "Data" e "Evento"/"Movimentação"/"Descrição". */
-function projudiMovements(html: string): PublicMovement[] {
+function projudiMovements(html: string): { movements: PublicMovement[]; partialReason: string | null } {
   const tables = html.match(/<table\b[\s\S]*?<\/table>/gi) ?? [];
   for (const table of tables) {
     const rows = tableRows(table);
@@ -979,6 +1067,7 @@ function projudiMovements(html: string): PublicMovement[] {
     const byColumn = column(/MOVIMENTADO POR|USUARIO|RESPONSAVEL/);
     if (dateColumn < 0 || titleColumn < 0) continue;
     const collected: (Omit<PublicMovement, 'key'> & { hashText: string })[] = [];
+    const unreadable: string[] = [];
     for (const row of rows.slice(headerIndex + 1)) {
       const at = brDateTime(htmlText(row.cells[dateColumn] ?? ''), {
         seconds: true,
@@ -987,8 +1076,12 @@ function projudiMovements(html: string): PublicMovement[] {
         .split(/<br\s*\/?>/i)
         .map((part) => htmlText(part))
         .filter(Boolean);
-      if (!at || !parts.length) continue;
       const sequenceText = sequenceColumn >= 0 ? htmlText(row.cells[sequenceColumn] ?? '') : '';
+      if (!at || !parts.length) {
+        // Linha numerada é andamento; as demais são de apoio (menu e lista de arquivos).
+        if (/^\d{1,9}$/.test(sequenceText)) unreadable.push(sequenceText);
+        continue;
+      }
       const sequence = /^\d{1,9}$/.test(sequenceText) ? Number(sequenceText) : null;
       const movedBy = byColumn >= 0 ? htmlText(row.cells[byColumn] ?? '') : '';
       const by = movedBy ? `Movimentado por: ${movedBy}` : '';
@@ -1007,8 +1100,13 @@ function projudiMovements(html: string): PublicMovement[] {
       });
     }
     if (!collected.length) continue;
+    const partialReason = unreadableReason(
+      collected.length,
+      unreadable.length,
+      `${unreadable.length === 1 ? 'sequência' : 'sequências'} ${unreadable.slice(0, 10).join(', ')}`,
+    );
     const occurrences = new Map<string, number>();
-    return collected.map(({ hashText, ...movement }) => {
+    const movements = collected.map(({ hashText, ...movement }) => {
       let id: string;
       if (movement.sequence !== null) id = String(movement.sequence);
       else {
@@ -1020,15 +1118,16 @@ function projudiMovements(html: string): PublicMovement[] {
       }
       return { ...movement, key: movementKey('TJPR', 'PROJUDI', id) };
     });
+    return { movements, partialReason };
   }
-  return [];
+  return { movements: [], partialReason: null };
 }
 
 /**
  * Detalhe público do processo no Projudi, lido pelos rótulos ("Classe Processual:", "Assunto
  * Principal:", "Juízo:", "Comarca:", "Valor da Causa:", "Distribuição:"…), pelas partes depois de
  * "Polo Ativo"/"Polo Passivo" e pela tabela de movimentações (cabeçalho com data e evento). Sem
- * classe nem movimentações reconhecidas, a página não é tratada como lida (`INVALID_RESPONSE`): a
+ * movimentações reconhecidas, a página não é tratada como lida (`INVALID_RESPONSE`): a
  * consulta passa ao JUS.BR em vez de cadastrar dados incompletos.
  */
 export function parseProjudiDetail(source: string, digits: string): PublicProcess {
@@ -1039,8 +1138,10 @@ export function parseProjudiDetail(source: string, digits: string): PublicProces
   const values = labelValues(html);
   const classe = codeAndName(pick(values, ['CLASSE PROCESSUAL', 'CLASSE']));
   const subject = codeAndName(pick(values, ['ASSUNTO PRINCIPAL', 'ASSUNTO']));
-  const movements = projudiMovements(html);
-  if (!classe && !movements.length) throw new PublicCourtError('INVALID_RESPONSE');
+  const { movements, partialReason } = projudiMovements(html);
+  // Todo processo tem ao menos a distribuição: sem andamentos, a tabela mudou ou a página veio cortada.
+  if (!movements.length)
+    throw new PublicCourtError('INVALID_RESPONSE', 'Página do processo do Projudi sem andamentos reconhecidos.');
   return {
     court: 'TJPR_PROJUDI',
     system: 'PROJUDI',
@@ -1054,7 +1155,9 @@ export function parseProjudiDetail(source: string, digits: string): PublicProces
     movements: movements.sort((a, b) =>
       b.at > a.at ? 1 : b.at < a.at ? -1 : (b.sequence ?? 0) - (a.sequence ?? 0),
     ),
-    movementsComplete: true,
+    // Seta "Próxima página" dos andamentos (`projudiMovementPages`): há mais do que esta página mostra.
+    movementsComplete: !partialReason && !/arrowNextOn/.test(html),
+    partialReason,
   };
 }
 

@@ -62,6 +62,7 @@ import { accountKeyFor, courtAccountView, isAccountCourt, testCourtLogin } from 
 import { browserHostsOfProfiles, createBrowserFetch } from './browserFetch';
 import { CourtSession, type FetchLike } from './session';
 import { courtFetch } from './egress';
+import { logServerFailure } from '../securityLog';
 import { PUBLIC_ERROR_MESSAGES, PublicCourtError } from './types';
 
 /**
@@ -587,7 +588,8 @@ export async function testPublicCourt(court: PublicCourt, requested?: PublicGrad
       }`,
     });
   } catch (error) {
-    const failure = error instanceof PublicCourtError ? error : new PublicCourtError('UNAVAILABLE');
+    if (!(error instanceof PublicCourtError)) logServerFailure(`publicCourts/admin:test/${court}`, error);
+    const failure = error instanceof PublicCourtError ? error : new PublicCourtError('INTERNAL');
     // Portal principal recusado: a consulta passa aos outros sistemas do tribunal (`service.ts`).
     const alternative = failure.code === 'BLOCKED' ? await reachableAlternative(court, browser.fetch) : null;
     steps.push(
