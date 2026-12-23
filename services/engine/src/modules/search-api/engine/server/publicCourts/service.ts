@@ -59,6 +59,8 @@ export type PublicQueryContext = {
   /** Espera máxima pela vez no tribunal (ms). */
   waitMs?: number;
   knownKeys?: ReadonlySet<string>;
+  /** Andamentos já gravados do 1º grau: a leitura para neles, e a remessa ao recurso pode ser um deles. */
+  knownOrigin?: PublicProcess['movements'];
   /** Coleta anterior que parou no meio do histórico (`PublicProcess.movementsCursor`); `grade`: no do recurso. */
   resume?: NonNullable<ConnectorDeps['resume']> & { grade?: AppealGrade };
   signal?: AbortSignal;
@@ -265,7 +267,9 @@ async function externalPublicQuery(digits: string, context: PublicQueryContext):
   if (first.process.movementsCursor) return first;
   const appealCourt = appealCourtOf(route.court);
   const grade =
-    context.appealGrade ?? appealFromMovements(first.process.movements) ?? (await appealHint(digits));
+    context.appealGrade ??
+    appealFromMovements([...first.process.movements, ...(context.knownOrigin ?? [])]) ??
+    (await appealHint(digits));
   if (!grade) return first;
   const appealConfig = appealCourt === route.court ? config : await courtConfigFor(appealCourt, context);
   if (!appealConfig.enabled || (!appealConfig.appellate && courtGrade(appealCourt) === 'G1')) return first;
@@ -736,6 +740,7 @@ export async function queryPublicCourt(
               }
             : undefined,
           knownKeys: known ? new Set(known.movements.map((movement) => movement.key)) : undefined,
+          knownOrigin: known?.movements.filter(ofOrigin),
         });
         if (!value.ok) return { ...value, shareable: value.shareable !== false };
         const process = readPublicProcess(value.process);

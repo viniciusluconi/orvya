@@ -101,6 +101,25 @@ describe('recurso lido pela primeira vez', () => {
   });
 });
 
+describe('recurso já conhecido', () => {
+  it('continua lido quando a remessa saiu das páginas novas do 1º grau', async () => {
+    const day = (n: number) => `${String(n).padStart(2, '0')}/05/2026`;
+    let appeal = ['Distribuído'];
+    const origin = [...Array.from({ length: 8 }, (_, index) => line(day(20 - index), 'Juntada')), line(day(2), 'Remetidos os Autos para o Tribunal de Justiça')];
+    const portal = (url: URL) => {
+      if (url.pathname.endsWith('search.do')) return html(detail);
+      if (!url.pathname.startsWith('/cpopg/')) return html(table(appeal.map((text, index) => line(day(25 - index), text)).join('')));
+      return url.searchParams.has('cursor')
+        ? html(table(origin.slice(5).join('')))
+        : html(`${table(origin.slice(0, 5).join(''))}<table><tr id="trCursorMovimentacoes" data-cursor="cursor-dois"></tr></table>`);
+    };
+    await collect(portal);
+    appeal = ['Acórdão', 'Distribuído'];
+    const process = ((await collect(portal)) as { process: PublicProcess }).process;
+    expect(process.movements.map((movement) => movement.description)).toContain('Acórdão');
+  });
+});
+
 describe('registro da coleta parcial', () => {
   it('diz o que ficou de fora', async () => {
     await collect((url) =>
