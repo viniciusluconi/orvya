@@ -584,7 +584,7 @@ final class OfficeCharges
     private function requestKey(array $payload): array
     {
         $earlier = CaptainToolCall::query()->where('name', 'criar_cobranca')->whereIn('status', ['FAILED', 'APPROVED'])->where('createdAt', '>=', Carbon::now()->subDay())
-            ->whereIn('runId', CaptainRun::query()->where('userId', Ctx::userId())->select('id'))->orderByDesc('createdAt')->limit(50)->get(['id', 'arguments']);
+            ->whereIn('runId', CaptainRun::query()->where('userId', Ctx::userId())->select('id'))->orderByDesc('createdAt')->limit(50)->get(['id', 'arguments', 'error']);
         $core = array_flip(['accountId', 'contactId', 'billingType', 'value', 'dueDate', 'installmentCount']);
         $similar = false;
         foreach ($earlier as $call) {
@@ -594,7 +594,8 @@ final class OfficeCharges
             if ($key !== '' && $args == $payload) {
                 return [$key, false];
             }
-            $similar = $similar || array_intersect_key($args, $core) == array_intersect_key($payload, $core);
+            // Dado inválido é recusado antes de chegar ao provedor.
+            $similar = $similar || ! str_starts_with((string) $call->error, 'Dados inválidos') && array_intersect_key($args, $core) == array_intersect_key($payload, $core);
         }
 
         return [(string) Str::uuid(), $similar];
