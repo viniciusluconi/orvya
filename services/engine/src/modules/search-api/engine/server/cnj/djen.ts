@@ -34,7 +34,7 @@ export type DjenErrorCode = 'FORBIDDEN' | 'PAUSED' | 'INVALID' | 'UNAVAILABLE' |
 
 const ERROR_MESSAGES: Record<DjenErrorCode, string> = {
   FORBIDDEN:
-    'O DJEN recusou o acesso. Investigue a resposta e as condições de acesso antes de testar novamente.',
+    'O DJEN recusou o acesso. Novas consultas em 30 minutos; se a recusa continuar, investigue a causa.',
   PAUSED: 'O DJEN pediu uma pausa. Tente de novo em 1 minuto.',
   INVALID: 'O DJEN recusou os parâmetros da consulta.',
   UNAVAILABLE: 'O DJEN não respondeu.',
@@ -71,7 +71,7 @@ function limitError(error: unknown): DjenError {
   if (error instanceof CnjAccessError)
     return new DjenError(
       'FORBIDDEN',
-      `O DJEN recusou o acesso (HTTP ${error.status}). Investigue a causa antes de testar novamente.`,
+      `O DJEN recusou o acesso (HTTP ${error.status}). Novas consultas em 30 minutos; se a recusa continuar, investigue a causa.`,
     );
   if (error instanceof CnjLimitError) {
     if (error.code === 'CIRCUIT_OPEN')

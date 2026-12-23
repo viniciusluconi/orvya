@@ -11,7 +11,7 @@ export class CnjLimitError extends Error {
   }
 }
 
-/** Acesso suspenso em todas as instâncias; somente o diagnóstico administrativo pode sondar. */
+/** Acesso suspenso em todas as instâncias, até o prazo da nova tentativa (DJEN) ou o teste do painel. */
 export class CnjAccessError extends Error {
   constructor(readonly status: number) {
     super('Acesso ao CNJ suspenso após recusa.');
