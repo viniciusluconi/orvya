@@ -1053,7 +1053,9 @@ class ActivitiesTest extends TestCase
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
         $w = $c->post('/workflows', ['title' => 'Modelo', 'steps' => [['title' => '  Protocolar  ', 'days' => 1]]])->json('id');
         $d = $c->post('/activities', $this->catalogTitle($c, 'DEADLINE', 'Contestação') + ['dueDate' => '2027-02-10', 'responsibleId' => $user->id])->json('id');
-        $c->post("/activities/$d/apply-workflow", ['workflowId' => $w])->assertOk();
+        $first = $c->post("/activities/$d/apply-workflow", ['workflowId' => $w])->assertOk()->json('ids.0');
+        // Com a primeira em aberto, a repetição é recusada (Lote03AtividadesTest).
+        $c->post("/activities/$first/complete")->assertOk();
         $c->post("/activities/$d/apply-workflow", ['workflowId' => $w])->assertOk();
         $this->assertSame(['Protocolar'], array_column($c->get('/activity-title-items/TASK')->json(), 'name'));
         $this->assertSame(2, Activity::admin()->where('tenantId', $tenant->id)->where('title', 'Protocolar')->whereNotNull('titleItemId')->count());

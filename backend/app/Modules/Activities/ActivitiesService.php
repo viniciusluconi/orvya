@@ -29,6 +29,7 @@ use App\Models\Publication;
 use App\Models\StakeholderRole;
 use App\Models\TaskList;
 use App\Models\Team;
+use App\Models\TeamMember;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Modules\Alerts\AlertsService;
@@ -40,6 +41,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Str;
+use Ramsey\Uuid\Uuid;
 
 /** Regras de domínio das atividades (activities.service.ts). */
 class ActivitiesService
@@ -241,6 +243,38 @@ class ActivitiesService
         if (! $ok) {
             throw Errors::field($path, 'Usuário não encontrado no escritório.');
         }
+    }
+
+    /**
+     * Dos usuários informados, os integrantes ativos que veem uma atividade com estes vínculos: aos outros não chega aviso,
+     * lembrete nem resumo, e a atividade nem abre.
+     *
+     * @param  list<string|null>  $userIds
+     * @return array<string, true>
+     */
+    private function whoSees(array $userIds, ?string $matterId, ?string $consultationId): array
+    {
+        $userIds = array_values(array_unique(array_filter($userIds, Js::truthy(...))));
+        if ($userIds === []) {
+            return [];
+        }
+        $matter = $matterId ? Matter::query()->where('id', $matterId)->first() : null;
+        $teams = TeamMember::query()->whereIn('userId', $userIds)->get(['userId', 'teamId']);
+        $members = Membership::admin()->where('tenantId', Ctx::tenantId())->whereIn('userId', $userIds)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
+            ->whereHas('user', static fn ($q) => $q->where('isActive', true))->get();
+        $sees = [];
+        foreach ($members as $member) {
+            $ctx = MemberCtx::from($member, $teams->where('userId', $member->userId)->pluck('teamId')->values()->all());
+            if ($matter && ! Permissions::canViewMatter($ctx, $matter)) {
+                continue;
+            }
+            if ($consultationId && ! Consultation::query()->where('id', $consultationId)->where(ActivityUtils::visibleConsultationWhere($ctx))->exists()) {
+                continue;
+            }
+            $sees[$member->userId] = true;
+        }
+
+        return $sees;
     }
 
     /**
@@ -1308,6 +1342,10 @@ class ActivitiesService
 
     // ---------------------------------------------------------------- workflows
 
+    /**
+     * Cria as atividades do workflow de uma vez só (ou nenhuma). Enquanto as da aplicação anterior estiverem em aberto, o
+     * mesmo workflow não se aplica de novo à mesma atividade: é clique repetido ou nova tentativa depois de queda da rede.
+     */
     public function applyWorkflow(string $id, string $workflowId): array
     {
         $m = Ctx::member();
@@ -1321,50 +1359,85 @@ class ActivitiesService
             $wf->steps->map(static fn ($s) => ['offsetSign' => $s->offsetSign, 'offsetDays' => $s->offsetDays, 'businessDays' => $s->businessDays, 'baseDate' => $s->baseDate])->all(),
             ActivityUtils::isoOf($a->dueDate),
         );
-        $defaultLists = TaskList::query()->where('isDefault', true)->pluck('id', 'ownerId')->all();
-        $created = [];
-        foreach ($wf->steps as $i => $s) {
-            $responsibleId = match (true) {
-                $s->responsibleMode === 'CREATOR' => $m->userId,
-                $s->responsibleMode === 'SPECIFIC_USER' && Js::truthy($s->responsibleUserId) => $s->responsibleUserId,
-                default => $a->responsibleId,
-            };
-            // Sem usuário definido pelo passo, a atividade criada fica com a equipe responsável da atividade de origem.
-            $responsibleTeamId = $responsibleId ? null : $a->responsibleTeamId;
-            $type = $s->type;
-            if ($type === 'HEARING' && ! $a->matterId) {
-                $type = 'TASK';
+        // Quem saiu do escritório ou não vê a atividade não recebe aviso, lembrete nem resumo: a etapa vai para o
+        // responsável da atividade de origem, a equipe dela ou, por fim, quem aplicou.
+        $team = ActivityUtils::responsibleUserIds(null, $a->responsibleTeamId);
+        $able = $this->whoSees([$a->responsibleId, ...$wf->steps->pluck('responsibleUserId')->all(), ...$team], $a->matterId ?? $a->restrictedMatterId, $a->consultationId);
+        $teamAble = array_intersect($team, array_keys($able)) !== [];
+        [$created, $reassigned] = Db::tx(function () use ($a, $wf, $m, $dates, $able, $teamAble) {
+            Db::app()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [Ctx::tenantId().":workflow:{$a->id}:{$wf->id}"]);
+            // Os ids nascem da atividade, do workflow e da vez: é por eles que a repetição é reconhecida.
+            for ($round = 1; ; $round++) {
+                $ids = $wf->steps->map(static fn ($s, $i) => Uuid::uuid5(Uuid::NAMESPACE_OID, "{$a->id}:{$wf->id}:$round:$i")->toString())->all();
+                $previous = Activity::query()->whereIn('id', $ids)->get(['id', 'status', 'deletedAt']);
+                if ($previous->contains(static fn (Activity $p) => $p->status === 'OPEN' && $p->deletedAt === null)) {
+                    throw Errors::conflict('WORKFLOW_ALREADY_APPLIED', 'Este workflow já foi aplicado a esta atividade, e há atividades dele em aberto. Conclua, cancele ou exclua essas atividades antes de aplicar de novo.');
+                }
+                if ($previous->isEmpty()) {
+                    break;
+                }
             }
-            if (! Permissions::canCreateActivity($m, $type)) {
-                $type = 'TASK';
+            $defaultLists = TaskList::query()->where('isDefault', true)->pluck('id', 'ownerId')->all();
+            $created = [];
+            $reassigned = 0;
+            foreach ($wf->steps as $i => $s) {
+                $wanted = $s->responsibleMode === 'SPECIFIC_USER' && Js::truthy($s->responsibleUserId) ? $s->responsibleUserId : $a->responsibleId;
+                $responsibleId = $s->responsibleMode === 'CREATOR'
+                    ? $m->userId
+                    : array_find([$wanted, $a->responsibleId], static fn (?string $userId) => $userId !== null && isset($able[$userId]));
+                // Sem usuário definido pelo passo, a atividade criada fica com a equipe responsável da atividade de origem.
+                $responsibleTeamId = $responsibleId === null && $teamAble ? $a->responsibleTeamId : null;
+                if ($responsibleId === null && $responsibleTeamId === null) {
+                    $responsibleId = $m->userId;
+                }
+                $moved = $s->responsibleMode !== 'CREATOR' && ($wanted ?? $a->responsibleTeamId) !== null && $responsibleId !== $wanted;
+                $reassigned += (int) $moved;
+                $type = $s->type;
+                if ($type === 'HEARING' && ! $a->matterId) {
+                    $type = 'TASK';
+                }
+                if (! Permissions::canCreateActivity($m, $type)) {
+                    $type = 'TASK';
+                }
+                $date = $dates[$i];
+                $startAt = $type === 'EVENT' || $type === 'HEARING' ? ActivityUtils::spDayStart($date)->addHours(9) : null;
+                $child = Activity::query()->create(array_merge(
+                    ['id' => $ids[$i], 'type' => $type, 'title' => $s->title],
+                    $type === 'TASK' ? TaskTitle::registerTaskTitle(Ctx::tenantId(), $s->title) : [],
+                    [
+                        'priority' => $s->priority,
+                        'status' => 'OPEN',
+                        'dueDate' => ActivityUtils::pureDate($date),
+                        'startAt' => $startAt,
+                        'endAt' => $startAt ? $startAt->copy()->addHour() : null,
+                        'responsibleId' => $responsibleId,
+                        'responsibleTeamId' => $responsibleTeamId,
+                        'createdById' => $m->userId,
+                        'taskListId' => ($responsibleId ? ($defaultLists[$responsibleId] ?? null) : null) ?? $a->taskListId ?? ($defaultLists[$m->userId] ??= self::defaultTaskList($m->userId)),
+                        'matterId' => $a->matterId,
+                        'restrictedMatterId' => $a->restrictedMatterId,
+                        'consultationId' => $a->consultationId,
+                    ],
+                ));
+                $created[] = $child;
+                $this->history($child->id, $this->actorName().' criou '.self::ARTICLE[$type]." pelo workflow \"{$wf->title}\".".($moved ? ' O responsável previsto não está ativo ou não vê a atividade; confira quem ficou com ela.' : ''));
             }
-            $date = $dates[$i];
-            $startAt = $type === 'EVENT' || $type === 'HEARING' ? ActivityUtils::spDayStart($date)->addHours(9) : null;
-            $child = Activity::query()->create(array_merge(
-                ['type' => $type, 'title' => $s->title],
-                $type === 'TASK' ? TaskTitle::registerTaskTitle(Ctx::tenantId(), $s->title) : [],
-                [
-                    'priority' => $s->priority,
-                    'status' => 'OPEN',
-                    'dueDate' => ActivityUtils::pureDate($date),
-                    'startAt' => $startAt,
-                    'endAt' => $startAt ? $startAt->copy()->addHour() : null,
-                    'responsibleId' => $responsibleId,
-                    'responsibleTeamId' => $responsibleTeamId,
-                    'createdById' => $m->userId,
-                    'taskListId' => ($responsibleId ? ($defaultLists[$responsibleId] ?? null) : null) ?? $a->taskListId ?? ($defaultLists[$m->userId] ?? null),
-                    'matterId' => $a->matterId,
-                    'restrictedMatterId' => $a->restrictedMatterId,
-                    'consultationId' => $a->consultationId,
-                ],
-            ));
-            $created[] = $child->id;
-            $this->history($child->id, $this->actorName()." criou a tarefa pelo workflow \"{$wf->title}\".");
+            $count = count($created);
+            $this->history($a->id, $this->actorName()." aplicou o workflow \"{$wf->title}\" (".($count === 1 ? '1 atividade' : "$count atividades").').');
+
+            return [$created, $reassigned];
+        });
+        foreach ($created as $child) {
             $this->notifyResponsible($child, 'Uma atividade foi delegada a você');
         }
-        $this->history($a->id, $this->actorName()." aplicou o workflow \"{$wf->title}\" (".count($created).' atividade(s)).');
 
-        return ['created' => count($created), 'ids' => $created, 'dates' => $dates];
+        return ['created' => count($created), 'ids' => array_map(static fn (Activity $child) => $child->id, $created), 'dates' => $dates, 'reassigned' => $reassigned];
+    }
+
+    /** Lista padrão da pessoa, criada quando falta: tarefa sem lista recusa qualquer alteração rápida. */
+    private static function defaultTaskList(string $userId): string
+    {
+        return TaskList::query()->create(['ownerId' => $userId, 'name' => 'Lista de tarefas', 'isDefault' => true, 'sortOrder' => 0])->id;
     }
 
     // ---------------------------------------------------------------- relatórios
