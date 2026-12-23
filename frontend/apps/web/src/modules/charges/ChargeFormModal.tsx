@@ -170,14 +170,16 @@ export function ChargeFormModal({
     };
   });
   const printable = billingType === 'BOLETO' || billingType === 'UNDEFINED' || carnet;
+  // O link de cartão da Efí expira no vencimento: não tem juros nem multa.
+  const noLateFees = settings.data?.provider === 'EFI' && billingType === 'CREDIT_CARD';
 
   const payload = () => ({
     accountId,
     billingType,
     value: value ?? '',
     dueDate: dueDate ?? '',
-    interestPct: num(interest),
-    fine: { type: fineType, value: num(fine) },
+    interestPct: noLateFees ? 0 : num(interest),
+    fine: noLateFees ? { type: 'PERCENTAGE', value: 0 } : { type: fineType, value: num(fine) },
     discount: {
       type: discountType,
       value: carnet ? 0 : num(discount),
@@ -368,45 +370,51 @@ export function ChargeFormModal({
 
         <Heading>Juros e multa</Heading>
         {/* Um só campo de valor por ajuste: percentual (%) ou valor fixo (R$), conforme o tipo escolhido ao lado. */}
-        <FormRow cols={3}>
-          <Field label="Juros ao mês" error={errors.interestPct} htmlFor="ch-interest">
-            <PercentInput
-              id="ch-interest"
-              disabled={locked}
-              value={interest}
-              onChange={(v) => (clear('interestPct'), setInterest(v))}
-              invalid={!!errors.interestPct}
-            />
-          </Field>
-          <Field label="Multa por atraso" htmlFor="ch-fine-type">
-            <Select
-              id="ch-fine-type"
-              disabled={locked}
-              value={fineType}
-              onChange={(e) => (clear('fine.value'), setFineType(e.target.value))}
-              options={caps.fixedFine ? ADJUST_TYPES : ADJUST_TYPES.filter((t) => t.value === 'PERCENTAGE')}
-            />
-          </Field>
-          <Field label="Valor da multa" error={errors['fine.value']} htmlFor="ch-fine">
-            {fineType === 'FIXED' ? (
-              <MoneyInput
-                id="ch-fine"
-                value={fine}
-                onChange={(v) => (clear('fine.value'), setFine(v))}
-                disabled={locked}
-                invalid={!!errors['fine.value']}
-              />
-            ) : (
+        {noLateFees ? (
+          <p className="m-0 text-sm text-muted-foreground">
+            O link de pagamento não cobra juros nem multa: ele expira no vencimento.
+          </p>
+        ) : (
+          <FormRow cols={3}>
+            <Field label="Juros ao mês" error={errors.interestPct} htmlFor="ch-interest">
               <PercentInput
-                id="ch-fine"
-                value={fine}
-                onChange={(v) => (clear('fine.value'), setFine(v))}
+                id="ch-interest"
                 disabled={locked}
-                invalid={!!errors['fine.value']}
+                value={interest}
+                onChange={(v) => (clear('interestPct'), setInterest(v))}
+                invalid={!!errors.interestPct}
               />
-            )}
-          </Field>
-        </FormRow>
+            </Field>
+            <Field label="Multa por atraso" htmlFor="ch-fine-type">
+              <Select
+                id="ch-fine-type"
+                disabled={locked}
+                value={fineType}
+                onChange={(e) => (clear('fine.value'), setFineType(e.target.value))}
+                options={caps.fixedFine ? ADJUST_TYPES : ADJUST_TYPES.filter((t) => t.value === 'PERCENTAGE')}
+              />
+            </Field>
+            <Field label="Valor da multa" error={errors['fine.value']} htmlFor="ch-fine">
+              {fineType === 'FIXED' ? (
+                <MoneyInput
+                  id="ch-fine"
+                  value={fine}
+                  onChange={(v) => (clear('fine.value'), setFine(v))}
+                  disabled={locked}
+                  invalid={!!errors['fine.value']}
+                />
+              ) : (
+                <PercentInput
+                  id="ch-fine"
+                  value={fine}
+                  onChange={(v) => (clear('fine.value'), setFine(v))}
+                  disabled={locked}
+                  invalid={!!errors['fine.value']}
+                />
+              )}
+            </Field>
+          </FormRow>
+        )}
 
         <Heading>Desconto</Heading>
         {carnet && (

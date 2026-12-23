@@ -149,6 +149,37 @@ it('02-T2-38: o prazo de desconto da conta fora da lista aparece e é o que vai'
   expect(post.mock.calls[0][1]).toMatchObject({ discount: { value: 5, dueDateLimitDays: 0 } });
 });
 
+it('02-1b-20: link de cartão da Efí não oferece nem envia juros e multa', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  provider = { provider: 'EFI', settings: SETTINGS, capabilities: EFI_CAPABILITIES };
+  open(<ChargeFormModal accountId="acc" template={template} onClose={vi.fn()} />);
+  await fill();
+  fireEvent.change(field('ch-type'), { target: { value: 'CREDIT_CARD' } });
+  expect(field('ch-interest')).toBeNull();
+  expect(field('ch-fine')).toBeNull();
+  expect(
+    screen.getByText('O link de pagamento não cobra juros nem multa: ele expira no vencimento.'),
+  ).toBeTruthy();
+  submit();
+  await waitFor(() => expect(post).toHaveBeenCalled());
+  expect(post.mock.calls[0][1]).toMatchObject({ interestPct: 0, fine: { type: 'PERCENTAGE', value: 0 } });
+  // Voltar ao boleto traz de volta os padrões da conta.
+  fireEvent.change(field('ch-type'), { target: { value: 'BOLETO' } });
+  expect(field('ch-interest').value).toBe('1,00');
+});
+
+it('02-1b-20: no Asaas o cartão continua com juros e multa', async () => {
+  open(
+    <ChargeFormModal
+      accountId="acc"
+      template={{ ...template, billingType: 'CREDIT_CARD' }}
+      onClose={vi.fn()}
+    />,
+  );
+  await fill();
+  expect(field('ch-interest')).toBeTruthy();
+});
+
 it('02-T2-21: ao editar, não promete que o cliente recebe a cobrança atualizada', async () => {
   const { unmount } = open(<ChargeFormModal accountId="acc" charge={row('a')} onClose={vi.fn()} />);
   expect(
