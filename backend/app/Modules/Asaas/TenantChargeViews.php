@@ -51,6 +51,7 @@ class TenantChargeViews
             'interestPct' => Js::truthy($interest) ? TenantChargeFormat::num($interest['value'] ?? 0) : null,
             'discount' => Js::truthy($discount) ? ['value' => TenantChargeFormat::num($discount['value'] ?? 0), 'type' => $discount['type'] ?? 'PERCENTAGE', 'dueDateLimitDays' => $discount['dueDateLimitDays'] ?? 0] : null,
             'origin' => $origin['kind'] ?? null,
+            'originId' => $origin['id'] ?? null,
             'source' => TenantChargeFormat::sourceOf($p),
             'editable' => TenantChargeFormat::isEditable($status) && ! $origin,
             'removable' => TenantChargeFormat::isEditable($status),

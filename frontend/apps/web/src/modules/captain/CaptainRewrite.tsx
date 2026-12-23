@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button, Dropdown, Modal, Textarea, useToast } from '@orvya/ui';
 import { CaptainMark } from '@/modules/captain/icons';
@@ -45,15 +45,19 @@ export function textToHtml(text: string): string {
  * Botão Captain dos textos (porte das tarefas do editor do Chatwoot): linguagem simples, mais formal, mais curto,
  * cordial, melhorar, corrigir e traduzir. A resposta aparece para conferir; só substitui o texto ao confirmar.
  * `format="html"` lê e devolve o HTML do editor rico (a formatação vira parágrafos).
+ * `matterId` é o processo do texto (`null` enquanto a pessoa não o escolhe): em segredo de justiça, o Assistente fica
+ * desligado; o servidor confere de novo.
  */
 export function CaptainRewriteButton({
   value,
   onApply,
+  matterId,
   format = 'text',
   disabled,
 }: {
   value: string;
   onApply: (next: string) => void;
+  matterId: string | null;
   format?: 'text' | 'html';
   disabled?: boolean;
 }) {
@@ -62,13 +66,28 @@ export function CaptainRewriteButton({
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{ op: RewriteOperation; text: string } | null>(null);
+  const matter = useQuery({
+    queryKey: ['matters', matterId, 'secrecy'],
+    queryFn: ({ signal }) =>
+      api.get<{ judicialSecrecy?: boolean }>(`/matters/${matterId}`, undefined, { signal }),
+    enabled: feature.visible && !!matterId,
+    retry: false,
+  });
   if (!feature.visible) return null;
+  if (matterId && matter.data?.judicialSecrecy)
+    return (
+      <span className="text-xs text-muted-foreground">Segredo de justiça: o Assistente fica desligado</span>
+    );
   const plain = format === 'html' ? htmlToText(value) : value.trim();
   const run = async (op: RewriteOperation) => {
     if (!plain) return toast.error('Escreva o texto antes de usar o Assistente.');
     setBusy(true);
     try {
-      const r = await api.post<{ text: string }>('/captain/tasks/rewrite', { operation: op, text: plain });
+      const r = await api.post<{ text: string }>('/captain/tasks/rewrite', {
+        operation: op,
+        text: plain,
+        matterId,
+      });
       setPreview({ op, text: r.text });
     } catch (e) {
       toast.error(errorMessage(e));
@@ -95,8 +114,14 @@ export function CaptainRewriteButton({
             size="sm"
             className="captain-link"
             loading={busy}
-            disabled={disabled || busy}
-            title={feature.usable ? undefined : (feature.reason ?? undefined)}
+            disabled={disabled || busy || !matterId || matter.isPending}
+            title={
+              !matterId
+                ? 'Escolha o processo para usar o Assistente.'
+                : feature.usable
+                  ? undefined
+                  : (feature.reason ?? undefined)
+            }
           >
             {busy ? (
               <Shimmer as="span" className="text-sm">

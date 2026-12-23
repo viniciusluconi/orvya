@@ -175,16 +175,20 @@ class ContactInsights
         $lines = [OfficeContext::today(), '<cliente>', 'Nome: '.$contact->name, 'Pessoa '.($contact->kind === 'PERSON' ? 'física' : 'jurídica').'; '.($contact->isClient ? 'cliente' : 'contato').' desde '.OfficeContext::date($contact->createdAt), '</cliente>'];
 
         $matterIds = MatterParty::query()->where('contactId', $contact->id)->pluck('matterId')->unique()->values()->all();
-        /** @var Collection<int, Matter> $matters */
-        $matters = $matterIds === [] ? collect() : Matter::query()->whereIn('id', $matterIds)->where(ActivityUtils::visibleMatterWhere($member))
-            ->orderByRaw("status = 'ACTIVE' desc")->orderByDesc('updatedAt')->limit(self::MAX_MATTERS + 50)->get();
-        $secretCount = $matters->where('judicialSecrecy', true)->count();
+        $visible = Matter::query()->whereIn('id', $matterIds)->where(ActivityUtils::visibleMatterWhere($member));
+        $secretCount = (clone $visible)->where('judicialSecrecy', true)->count();
         if ($secretCount > 0) {
             $notes[] = $secretCount === 1 ? '1 processo em segredo de justiça ficou de fora.' : "$secretCount processos em segredo de justiça ficaram de fora.";
         }
-        $matters = $matters->where('judicialSecrecy', false)->take(self::MAX_MATTERS)->values();
+        $visible->where('judicialSecrecy', false);
+        $matterCount = (clone $visible)->count();
+        /** @var Collection<int, Matter> $matters */
+        $matters = $visible->orderByRaw("status = 'ACTIVE' desc")->orderByDesc('updatedAt')->limit(self::MAX_MATTERS)->get();
         if ($matters->isNotEmpty()) {
-            $lines[] = '<processos>';
+            $lines[] = '<processos total="'.$matterCount.'" enviados="'.$matters->count().'">';
+            if ($matterCount > $matters->count()) {
+                $notes[] = "O cliente tem $matterCount processos: o Assistente considerou {$matters->count()}, os ativos e os atualizados mais recentemente primeiro.";
+            }
             foreach ($matters as $i => $m) {
                 $ref = 'P'.($i + 1);
                 $refs[$ref] = ['type' => 'MATTER', 'id' => $m->id, 'label' => $m->title, 'link' => "/app/matters/{$m->id}"];
@@ -196,13 +200,15 @@ class ContactInsights
         }
 
         // Segredo de justiça: nem o processo, nem o atendimento ligado a ele, nem as atividades deles vão para o modelo.
-        $secret = static fn () => Matter::query()->select('id')->where('judicialSecrecy', true);
-        $notSecret = static fn (string $column) => static fn ($q) => $q->whereNull($column)->orWhereNotIn($column, $secret());
-        $consultations = Consultation::query()->whereNull('deletedAt')->whereRaw('"clientIds" @> ARRAY[?]::text[]', [$contact->id])
-            ->where($notSecret('matterId'))->where($notSecret('restrictedMatterId'))
-            ->where(ActivityUtils::visibleConsultationWhere($member))->orderByRaw("status = 'ACTIVE' desc")->orderByDesc('updatedAt')->limit(self::MAX_CONSULTATIONS)->get();
+        $mine = Consultation::query()->whereNull('deletedAt')->whereRaw('"clientIds" @> ARRAY[?]::text[]', [$contact->id])
+            ->where(OfficeSecrecy::openConsultations())->where(ActivityUtils::visibleConsultationWhere($member));
+        $consultationCount = (clone $mine)->count();
+        $consultations = $mine->orderByRaw("status = 'ACTIVE' desc")->orderByDesc('updatedAt')->limit(self::MAX_CONSULTATIONS)->get();
         if ($consultations->isNotEmpty()) {
-            $lines[] = '<atendimentos>';
+            $lines[] = '<atendimentos total="'.$consultationCount.'" enviados="'.$consultations->count().'">';
+            if ($consultationCount > $consultations->count()) {
+                $notes[] = "O cliente tem $consultationCount atendimentos: o Assistente considerou {$consultations->count()}, os ativos e os atualizados mais recentemente primeiro.";
+            }
             foreach ($consultations as $i => $c) {
                 $ref = 'A'.($i + 1);
                 $refs[$ref] = ['type' => 'CONSULTATION', 'id' => $c->id, 'label' => $c->subject, 'link' => "/app/consultations/{$c->id}"];
@@ -220,13 +226,17 @@ class ContactInsights
         $matterIds = $matters->pluck('id')->all();
         $consultationIds = $consultations->pluck('id')->all();
         if ($matterIds !== [] || $consultationIds !== []) {
-            $activities = Activity::query()->where(ActivityUtils::visibleActivityWhere($member))->whereNull('deletedAt')->where('status', 'OPEN')
+            $open = Activity::query()->where(ActivityUtils::visibleActivityWhere($member))->whereNull('deletedAt')->where('status', 'OPEN')
                 ->where(static fn ($q) => $q->whereIn('matterId', $matterIds)->orWhereIn('consultationId', $consultationIds))
-                ->where($notSecret('matterId'))->where($notSecret('restrictedMatterId'))
-                ->orderByRaw('coalesce("dueDate", "startAt"::date) asc nulls last')->limit(self::MAX_ACTIVITIES)->get(['id', 'type', 'title', 'dueDate', 'startAt', 'endAt', 'allDay', 'matterId', 'consultationId']);
+                ->where(OfficeSecrecy::openItems());
+            $activityCount = (clone $open)->count();
+            $activities = $open->orderByRaw('coalesce("dueDate", "startAt"::date) asc nulls last')->limit(self::MAX_ACTIVITIES)->get(['id', 'type', 'title', 'dueDate', 'startAt', 'endAt', 'allDay', 'matterId', 'consultationId']);
             $today = ActivityUtils::spToday();
             if ($activities->isNotEmpty()) {
-                $lines[] = '<atividades_em_aberto>';
+                $lines[] = '<atividades_em_aberto total="'.$activityCount.'" enviadas="'.$activities->count().'">';
+                if ($activityCount > $activities->count()) {
+                    $notes[] = "Há $activityCount atividades em aberto nesses processos e atendimentos: o Assistente considerou as {$activities->count()} mais próximas.";
+                }
             }
             foreach ($activities as $i => $a) {
                 $ref = 'T'.($i + 1);

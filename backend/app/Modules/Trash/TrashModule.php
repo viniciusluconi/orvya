@@ -13,5 +13,8 @@ class TrashModule extends ServiceProvider
     public function boot(): void
     {
         $this->app->make(JobsService::class)->cron(self::CRON, '45 4 * * *', [TrashService::class, 'purgeJob']);
+        if ($this->app->runningInConsole()) {
+            $this->commands([SecretMatterLinksCommand::class]);
+        }
     }
 }

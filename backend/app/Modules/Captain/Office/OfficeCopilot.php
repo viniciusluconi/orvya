@@ -138,6 +138,9 @@ class OfficeCopilot
 
     private const DEADLINE_LIMIT = 40;
 
+    /** Publicações por página: num dia só costumam chegar mais do que isso. */
+    private const PUBLICATION_LIMIT = 20;
+
     /** Prazos vencidos e audiências passadas, ainda abertos, listados junto do período que começa hoje. */
     private const OVERDUE_LIMIT = 10;
 
@@ -189,7 +192,7 @@ class OfficeCopilot
         $tenantId = Ctx::tenantId();
         $obj = static fn (array $props, array $required = []) => ['type' => 'object', 'properties' => (object) $props, 'required' => $required];
         $tools = [
-            ['name' => 'buscar_processos', 'description' => 'Busca processos e casos do escritório pelo título, número CNJ, ficha (número interno, como "Ficha 0042" ou "42") ou nome de uma parte, sem diferenciar acentos. Devolve até 10, com o id, a ficha e o responsável. Para contar ou listar sem termo, use panorama_processos.', 'schema' => $obj(['termo' => ['type' => 'string', 'description' => 'Texto a buscar']], ['termo'])],
+            ['name' => 'buscar_processos', 'description' => 'Busca processos e casos do escritório pelo título, número CNJ, ficha (número interno, como "Ficha 0042" ou "42") ou nome de uma parte, sem diferenciar acentos. Devolve o total e até 10, com o id, a ficha e o responsável. Para contar ou listar sem termo, use panorama_processos.', 'schema' => $obj(['termo' => ['type' => 'string', 'description' => 'Texto a buscar']], ['termo'])],
             ['name' => 'panorama_processos', 'description' => 'Carteira de processos e casos que a pessoa vê, sem precisar de termo: quantos são (ativos, encerrados, por tipo e em segredo de justiça), em quantos ela ou a equipe dela é responsável e os 15 atualizados mais recentemente, com o id e o responsável. Use para "quantos processos tenho", "quais são os meus processos", "processos da equipe X" ou "processos ativos". meus=true conta e lista só aqueles de que a pessoa (ou uma equipe dela) é responsável; responsavel faz o mesmo para outra pessoa (direto ou pelas equipes dela) ou para uma equipe ("Equipe <nome>"); situacao filtra a lista: ativo (padrão), encerrado ou todos; tipo: processo ou caso.', 'schema' => $obj([
                 'meus' => ['type' => 'boolean'], 'responsavel' => ['type' => 'string', 'description' => 'Nome de uma pessoa do escritório ou "Equipe <nome>"'],
                 'situacao' => ['type' => 'string', 'enum' => ['ativo', 'encerrado', 'todos']], 'tipo' => ['type' => 'string', 'enum' => ['processo', 'caso']],
@@ -199,17 +202,17 @@ class OfficeCopilot
                 'de' => ['type' => 'string'], 'ate' => ['type' => 'string'], 'processoId' => ['type' => 'string'], 'minhas' => ['type' => 'boolean'],
                 'responsavel' => ['type' => 'string', 'description' => 'Nome de uma pessoa do escritório ou "Equipe <nome>"'],
             ])],
-            ['name' => 'buscar_contatos', 'description' => 'Busca clientes e contatos pelo nome, apelido, CPF ou CNPJ, sem diferenciar acentos. Devolve até 10.', 'schema' => $obj(['termo' => ['type' => 'string']], ['termo'])],
-            ['name' => 'ver_contato', 'description' => 'Ficha de um contato pelo id: dados de qualificação (documentos, estado civil, profissão, endereço, telefones, e-mails), processos em que é parte e próximas atividades desses processos.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
+            ['name' => 'buscar_contatos', 'description' => 'Busca clientes e contatos pelo nome, apelido, CPF ou CNPJ, sem diferenciar acentos. Devolve o total e até 10.', 'schema' => $obj(['termo' => ['type' => 'string']], ['termo'])],
+            ['name' => 'ver_contato', 'description' => 'Ficha de um contato pelo id: dados de qualificação (documentos, estado civil, profissão, endereço, telefones, e-mails), processos em que é parte (o total e os 15 atualizados mais recentemente) e as 10 próximas atividades deles, com o total.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
             ['name' => 'buscar_atividades', 'description' => 'Busca tarefas, prazos, audiências e eventos por texto (no título, na descrição, no local e no título do processo, sem diferenciar acentos), tipo, situação (padrão: abertas), período (AAAA-MM-DD), processo e responsável. minhas=true traz só as de quem pergunta e das equipes dela; responsavel, as de outra pessoa (direto ou pelas equipes dela) ou de uma equipe ("Equipe <nome>"). Cada item traz o responsável (pessoa ou "Equipe <nome>"). Devolve o total e até 30: abertas da mais próxima à mais distante; concluídas da mais recente à mais antiga.', 'schema' => $obj([
                 'termo' => ['type' => 'string'], 'tipo' => ['type' => 'string', 'enum' => ['DEADLINE', 'TASK', 'HEARING', 'EVENT']], 'situacao' => ['type' => 'string', 'enum' => ['abertas', 'concluidas', 'canceladas', 'todas']],
                 'de' => ['type' => 'string'], 'ate' => ['type' => 'string'], 'processoId' => ['type' => 'string'], 'minhas' => ['type' => 'boolean'],
                 'responsavel' => ['type' => 'string', 'description' => 'Nome de uma pessoa do escritório ou "Equipe <nome>"'],
             ])],
             ['name' => 'ver_atividade', 'description' => 'Detalhes de uma atividade (prazo, tarefa, audiência ou evento) pelo id: data, situação, descrição, local ou link, processo, responsável (pessoa ou equipe, com os membros), envolvidos, prioridade e quem criou.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
-            ['name' => 'buscar_documentos', 'description' => 'Busca documentos do escritório pelo título, opcionalmente de um processo. Devolve até 15, com o id.', 'schema' => $obj(['termo' => ['type' => 'string'], 'processoId' => ['type' => 'string']])],
+            ['name' => 'buscar_documentos', 'description' => 'Busca documentos do escritório pelo título, opcionalmente de um processo. Devolve o total e até 15, com o id.', 'schema' => $obj(['termo' => ['type' => 'string'], 'processoId' => ['type' => 'string']])],
             ['name' => 'ver_documento', 'description' => 'Conteúdo de um documento do escritório pelo id: o texto do documento redigido no Orvya ou o arquivo enviado (PDF, inclusive digitalizado, Word .docx, imagem ou texto), para ler, resumir ou usar como base. Arquivo acima de 10 MB, PDF com mais de 100 páginas e Word antigo (.doc) voltam só com os dados do arquivo.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
-            ['name' => 'buscar_andamentos', 'description' => 'Busca os andamentos (movimentações) dos processos que a pessoa vê, pelo texto do andamento, por processo e por período (AAAA-MM-DD). Use para "o que andou no processo X", "teve despacho esta semana" ou para achar o andamento que originou um prazo. Devolve até 30, do mais recente para o mais antigo; documentosNoTribunal=true marca os que podem ter arquivos para ler (listar_documentos_dos_andamentos).', 'schema' => $obj([
+            ['name' => 'buscar_andamentos', 'description' => 'Busca os andamentos (movimentações) dos processos que a pessoa vê, pelo texto do andamento, por processo e por período (AAAA-MM-DD). Use para "o que andou no processo X", "teve despacho esta semana" ou para achar o andamento que originou um prazo. Devolve o total e até 30, do mais recente para o mais antigo; documentosNoTribunal=true marca os que podem ter arquivos para ler (listar_documentos_dos_andamentos).', 'schema' => $obj([
                 'termo' => ['type' => 'string', 'description' => 'Texto a procurar no andamento'], 'processoId' => ['type' => 'string'], 'de' => ['type' => 'string'], 'ate' => ['type' => 'string'],
             ])],
             ['name' => 'listar_documentos_dos_andamentos', 'description' => 'Documentos juntados aos andamentos de um processo no tribunal (certidão, mandado, despacho, decisão, petição, comprovante), os mesmos links que aparecem abaixo de cada andamento na tela. Não estão em buscar_documentos, que só traz os arquivos guardados no Orvya. Sem andamentoIds, traz os dos 20 andamentos mais recentes que podem ter arquivo; para os mais antigos, mande os ids vindos de buscar_andamentos. Funciona nos processos do TJPR (Projudi e eproc). Devolve andamentoId e o id de cada documento, para ler_documento_do_andamento.', 'schema' => $obj([
@@ -218,7 +221,7 @@ class OfficeCopilot
             ['name' => 'ler_documento_do_andamento', 'description' => 'Abre no tribunal um documento de um andamento e entrega o conteúdo para leitura (PDF, inclusive digitalizado, HTML, Word ou imagem). Use os ids de listar_documentos_dos_andamentos. Cada leitura leva alguns segundos: leia primeiro o último ato e os documentos de que o pedido depende.', 'schema' => $obj([
                 'processoId' => ['type' => 'string'], 'andamentoId' => ['type' => 'string'], 'documentoId' => ['type' => 'string'],
             ], ['processoId', 'andamentoId', 'documentoId'])],
-            ['name' => 'calcular_prazo', 'description' => 'Calcula o vencimento de um prazo processual com os feriados nacionais e do escritório (CPC, arts. 219, 220 e 224). marco: "disponibilizacao" (data em que saiu no Diário, a publicação é o dia útil seguinte) ou "publicacao" (data da publicação, intimação ou ciência; padrão).', 'schema' => $obj([
+            ['name' => 'calcular_prazo', 'description' => 'Calcula o vencimento de um prazo processual com os feriados nacionais e do escritório (CPC, arts. 219, 220 e 224). marco: "disponibilizacao" (data em que saiu no Diário, a publicação é o dia útil seguinte) ou "publicacao" (data da publicação, intimação ou ciência; padrão). Para a data de uma publicação do Orvya, use o marco que ela traz (marco em listar_publicacoes, ver_publicacao e buscar_andamentos).', 'schema' => $obj([
                 'data' => ['type' => 'string', 'description' => 'AAAA-MM-DD'], 'dias' => ['type' => 'integer'], 'diasUteis' => ['type' => 'boolean', 'description' => 'Padrão: true'], 'marco' => ['type' => 'string', 'enum' => ['disponibilizacao', 'publicacao']],
             ], ['data', 'dias'])],
             ['name' => 'propor_atividade', 'description' => 'Propõe criar um prazo, tarefa, audiência ou evento. Não cria: a pessoa confere no formulário e salva. O título vem da tabela de títulos do escritório: use o nome exato de um dos cadastrados para o tipo, o que melhor descreve o pedido, sem acrescentar palavras. O que for específico do caso (assunto, parte, peça, documento) vai na descrição. Os títulos cadastrados estão nas instruções, em «Títulos de atividade do escritório».', 'schema' => $obj([
@@ -240,8 +243,8 @@ class OfficeCopilot
             ['name' => 'ver_modelo', 'description' => 'Texto de um modelo do escritório pelo id, com as variáveis ${...}, para usar como base da peça (o modelo do escritório vale sobre os modelos-base da base jurídica).', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
         ];
         if (Permissions::can($member, 'publications.access') && FeatureAccess::enabled('publications', $tenantId)) {
-            $tools[] = ['name' => 'listar_publicacoes', 'description' => 'Publicações recebidas nos últimos dias (padrão 7, até 60), com trecho do texto.', 'schema' => $obj(['dias' => ['type' => 'integer'], 'somenteNaoTratadas' => ['type' => 'boolean']])];
-            $tools[] = ['name' => 'ver_publicacao', 'description' => 'Texto completo de uma publicação, pelo id.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])];
+            $tools[] = ['name' => 'listar_publicacoes', 'description' => 'Publicações recebidas nos últimos dias (padrão 7, até 60), da mais nova para a mais antiga, com o total e trecho do texto: 20 por página. marco diz o que é a data: "disponibilizacao" (saiu no DJEN, a publicação é o dia útil seguinte) ou "publicacao"; é o marco de calcular_prazo.', 'schema' => $obj(['dias' => ['type' => 'integer'], 'somenteNaoTratadas' => ['type' => 'boolean'], 'pagina' => ['type' => 'integer', 'description' => 'Página, a partir de 1 (padrão)']])];
+            $tools[] = ['name' => 'ver_publicacao', 'description' => 'Texto completo de uma publicação, pelo id, com o marco da data dela para calcular_prazo.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])];
         }
         if ($member->canAccessFinancial && FeatureAccess::enabled('financial', $tenantId)) {
             $tools[] = ['name' => 'resumo_financeiro', 'description' => 'Totais a receber e a pagar de um mês (AAAA-MM; padrão: mês atual), recebidos/pagos e em aberto, e os 10 maiores lançamentos em aberto.', 'schema' => $obj(['mes' => ['type' => 'string']])];
@@ -251,7 +254,7 @@ class OfficeCopilot
         // Assinatura digital (ODSign): envelopes, detalhes e o PDF assinado, para o escritório com o ODSign no plano.
         array_push($tools, ...$this->signatures->readTools());
         if (FeatureAccess::enabled('calculations', $tenantId)) {
-            $tools[] = ['name' => 'listar_calculos', 'description' => 'Cálculos de dívida e atualização de valores do escritório, com o total já calculado de cada um. Filtra por texto da descrição e por processo. Devolve até 15, com o id.', 'schema' => $obj(['termo' => ['type' => 'string'], 'processoId' => ['type' => 'string']])];
+            $tools[] = ['name' => 'listar_calculos', 'description' => 'Cálculos de dívida e atualização de valores do escritório, com o total já calculado de cada um. Filtra por texto da descrição e por processo. Devolve o total e até 15, com o id.', 'schema' => $obj(['termo' => ['type' => 'string'], 'processoId' => ['type' => 'string']])];
             $tools[] = ['name' => 'ver_calculo', 'description' => 'Um cálculo pelo id: descrição, data de atualização, situação, processo, cliente e o total do último resultado calculado. Não refaz o cálculo nem altera nada.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])];
         }
         // A base de conhecimento é do escritório todo e só tem o que o escritório cadastrou: não depende de permissão
@@ -354,11 +357,6 @@ class OfficeCopilot
         return ['text' => $r['text'], 'tools' => $r['tools'], 'proposals' => $proposals];
     }
 
-    private static function secretMatterIds(): \Closure
-    {
-        return static fn ($q) => $q->select('id')->from('Matter')->where('judicialSecrecy', true);
-    }
-
     /**
      * @param  array<string, mixed>  $in
      * @param  list<array<string, mixed>>  $proposals
@@ -389,7 +387,7 @@ class OfficeCopilot
             'ver_atividade' => $this->activity($str('id')),
             'buscar_documentos' => $this->documents($str('termo'), $str('processoId')),
             'ver_documento' => $this->document($str('id')),
-            'listar_publicacoes' => $this->publications(is_numeric($in['dias'] ?? null) ? (int) $in['dias'] : 7, ($in['somenteNaoTratadas'] ?? false) === true),
+            'listar_publicacoes' => $this->publications(is_numeric($in['dias'] ?? null) ? (int) $in['dias'] : 7, ($in['somenteNaoTratadas'] ?? false) === true, is_numeric($in['pagina'] ?? null) ? (int) $in['pagina'] : 1),
             'ver_publicacao' => $this->publication($str('id')),
             'resumo_financeiro' => $this->finance($str('mes')),
             'buscar_na_base' => $this->searchKnowledge($str('pergunta')),
@@ -411,7 +409,7 @@ class OfficeCopilot
     /**
      * Andamentos dos processos que a pessoa vê. Processo em segredo de justiça fica fora, como no resto do Copilot.
      *
-     * @return list<array<string, mixed>>|array<string, string>
+     * @return array<string, mixed>
      */
     private function movements(string $term, string $matterId, string $from, string $to): array
     {
@@ -429,11 +427,13 @@ class OfficeCopilot
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) {
             $q->where('occurredAt', '<=', Carbon::parse($to, OfficeContext::TZ)->endOfDay()->utc());
         }
+        $total = (clone $q)->count();
         $rows = $q->with('matter:id,title,cnjNumber')
             ->orderByDesc('occurredAt')->orderByDesc('createdAt')->orderByDesc('id')
             ->limit(self::MOVEMENT_LIMIT)->get(['id', 'matterId', 'occurredAt', 'contentHtml', 'source', 'sourceKey', 'provenance']);
+        $marks = OfficeContext::movementMarks($rows);
 
-        return $rows->map(static function (Movement $mv) {
+        $items = $rows->map(static function (Movement $mv) use ($marks) {
             $text = PublicationRules::stripHtml((string) $mv->contentHtml);
 
             return [
@@ -442,10 +442,13 @@ class OfficeCopilot
                 'processo' => $mv->matter?->title, 'processoId' => $mv->matter?->id,
                 'cnj' => Js::truthy($mv->matter?->cnjNumber) ? Validators::formatCnj((string) $mv->matter->cnjNumber) : null,
                 'origem' => $mv->source,
+                ...(isset($marks[$mv->id]) ? ['marco' => $marks[$mv->id]] : []),
                 'texto' => mb_strlen($text) > self::MOVEMENT_CHARS ? mb_substr($text, 0, self::MOVEMENT_CHARS).' [cortado]' : $text,
                 ...(CourtDocuments::supports($mv) ? ['documentosNoTribunal' => true] : []),
             ];
         })->all();
+
+        return self::listing($total, $items, 'refine por texto, processo ou período para ver o resto.');
     }
 
     /**
@@ -505,7 +508,9 @@ class OfficeCopilot
         if (is_array($m)) {
             return $m;
         }
-        $rows = self::courtMovements($m->id, $ids, self::COURT_LIST_LIMIT);
+        $rows = self::courtMovements($m->id, $ids, self::COURT_LIST_LIMIT + 1);
+        $more = $rows->count() > self::COURT_LIST_LIMIT;
+        $rows = $rows->take(self::COURT_LIST_LIMIT);
         if ($rows->isEmpty()) {
             return ['total' => 0, 'itens' => [], 'observacao' => 'Nenhum destes andamentos tem documento que o Orvya consiga abrir no tribunal: hoje isso vale para os andamentos do TJPR (Projudi e eproc). Os arquivos guardados no Orvya estão em buscar_documentos.'];
         }
@@ -527,9 +532,16 @@ class OfficeCopilot
             }
         }
         $out = ['total' => $total, 'itens' => $items];
+        $notes = [];
         if ($failed !== []) {
             $out['semResposta'] = $failed;
-            $out['observacao'] = 'O tribunal não respondeu sobre os andamentos em semResposta: eles podem ter documentos. Diga isso se fizer falta; não afirme que não há.';
+            $notes[] = 'O tribunal não respondeu sobre os andamentos em semResposta: eles podem ter documentos. Diga isso se fizer falta; não afirme que não há.';
+        }
+        if ($more) {
+            $notes[] = 'Só os '.self::COURT_LIST_LIMIT.' andamentos mais recentes que podem ter documento foram consultados: para os outros, mande os ids em andamentoIds.';
+        }
+        if ($notes !== []) {
+            $out['observacao'] = implode(' ', $notes);
         }
 
         return $out;
@@ -560,22 +572,23 @@ class OfficeCopilot
     /**
      * Cálculos de dívida do escritório, só leitura: o Copilot não recalcula nem altera um cálculo.
      *
-     * @return list<array<string, mixed>>
+     * @return array<string, mixed>
      */
     private function calculations(string $term, string $matterId): array
     {
-        $q = DebtCalculation::query()->where(static fn ($w) => $w->whereNull('matterId')->orWhereHas('matter', ActivityUtils::visibleMatterWhere(Ctx::member())));
+        $q = DebtCalculation::query()->where(static fn ($w) => $w->whereNull('matterId')->orWhereHas('matter', ActivityUtils::visibleMatterWhere(Ctx::member())))->where(OfficeSecrecy::open());
         if ($term !== '') {
             $q->where('description', 'ilike', '%'.self::like($term).'%');
         }
         if ($matterId !== '') {
             $q->where('matterId', $matterId);
         }
+        $total = (clone $q)->count();
         $rows = $q->with(['matter:id,title', 'contact:id,name'])->orderByDesc('updatedAt')->orderBy('id')
             ->limit(15)->get(['id', 'description', 'updateDate', 'status', 'matterId', 'contactId']);
         $totals = self::calculationTotals($rows->pluck('id')->all());
 
-        return $rows->map(static fn (DebtCalculation $c) => [
+        $items = $rows->map(static fn (DebtCalculation $c) => [
             'id' => $c->id,
             'descricao' => $c->description,
             'dataAtualizacao' => OfficeContext::day($c->updateDate),
@@ -584,15 +597,20 @@ class OfficeCopilot
             'cliente' => $c->contact?->name, 'clienteId' => $c->contact?->id,
             'total' => $totals[$c->id] ?? null,
         ])->all();
+
+        return self::listing($total, $items, 'refine pela descrição ou pelo processo para ver o resto.');
     }
 
     /** @return array<string, mixed> */
     private function calculation(string $id): array
     {
         $c = DebtCalculation::query()->where('id', $id)->where(static fn ($w) => $w->whereNull('matterId')->orWhereHas('matter', ActivityUtils::visibleMatterWhere(Ctx::member())))
-            ->with(['matter:id,title,cnjNumber', 'contact:id,name'])->first();
+            ->with(['matter:id,title,cnjNumber,judicialSecrecy', 'contact:id,name'])->first();
         if ($c === null) {
             return ['erro' => 'Cálculo não encontrado ou sem acesso.'];
+        }
+        if ($c->matter?->judicialSecrecy) {
+            return ['erro' => OfficeContext::SECRECY];
         }
 
         return [
@@ -659,6 +677,23 @@ class OfficeCopilot
         return $this->knowledge->formatted($assistant->id, $question);
     }
 
+    /**
+     * Lista com o total e, quando ela corta, o aviso: sem ele, o modelo trata o que veio como se fosse tudo.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @return array{total: int, itens: list<array<string, mixed>>, observacao?: string}
+     */
+    private static function listing(int $total, array $items, string $hint): array
+    {
+        return ['total' => $total, 'itens' => $items, ...($total > count($items) ? ['observacao' => 'Mostrando '.count($items).' de '.$total.': '.$hint] : [])];
+    }
+
+    /** Texto livre até o teto, com a marca do corte. */
+    private static function cut(string $text, int $max): string
+    {
+        return mb_strlen($text) > $max ? mb_substr($text, 0, $max).' [cortado]' : $text;
+    }
+
     private static function like(string $s): string
     {
         return addcslashes(mb_substr($s, 0, 100), '%_\\');
@@ -695,7 +730,7 @@ class OfficeCopilot
         }
     }
 
-    /** @return list<array<string, mixed>>|array<string, string> */
+    /** @return array<string, mixed> */
     private function searchMatters(string $term): array
     {
         if ($term === '') {
@@ -704,7 +739,7 @@ class OfficeCopilot
         $digits = (string) preg_replace('/\D/', '', $term);
         $record = MatterRules::parseMatterRecordNumber($term);
         $like = '%'.self::like($term).'%';
-        $rows = Matter::query()->where($this->visibleMatters())->where('judicialSecrecy', false)
+        $q = Matter::query()->where($this->visibleMatters())->where('judicialSecrecy', false)
             ->where(static function ($w) use ($like, $digits, $record) {
                 $w->whereRaw(self::unaccent('"title"'), [$like])->orWhereHas('parties.contact', static fn ($c) => $c->whereRaw(self::unaccent('"name"'), [$like]));
                 if (strlen($digits) >= 4) {
@@ -713,18 +748,21 @@ class OfficeCopilot
                 if ($record !== null) {
                     $w->orWhere('recordNumber', $record);
                 }
-            })
-            // A ficha pedida vem primeiro; depois, os atualizados mais recentemente.
-            ->when($record !== null, static fn ($q) => $q->orderByRaw('case when "recordNumber" = ? then 0 else 1 end', [$record]))
+            });
+        $total = (clone $q)->count();
+        // A ficha pedida vem primeiro; depois, os atualizados mais recentemente.
+        $rows = $q->when($record !== null, static fn ($q) => $q->orderByRaw('case when "recordNumber" = ? then 0 else 1 end', [$record]))
             ->orderByDesc('updatedAt')->limit(self::LIMIT)->get(['id', 'recordNumber', 'title', 'cnjNumber', 'status', 'type', 'responsibleId', 'responsibleTeamId']);
         $this->people->prime($rows->pluck('responsibleId'));
 
-        return $rows->map(fn (Matter $m) => [
+        $items = $rows->map(fn (Matter $m) => [
             'id' => $m->id, 'titulo' => $m->title, 'ficha' => MatterRules::formatMatterRecordNumber((int) $m->recordNumber),
             'cnj' => Js::truthy($m->cnjNumber) ? Validators::formatCnj((string) $m->cnjNumber) : null,
             'situacao' => $m->status === 'CLOSED' ? 'encerrado' : 'ativo', 'tipo' => $m->type === 'CASE' ? 'caso' : 'processo',
             'responsavel' => $this->people->label($m->responsibleId, $m->responsibleTeamId),
         ])->all();
+
+        return self::listing($total, $items, 'refine o termo (título, parte, número CNJ ou ficha) para ver o resto.');
     }
 
     /**
@@ -812,26 +850,27 @@ class OfficeCopilot
         }
         $notes = [];
         $movements = OfficeContext::movementLines($m, 10, 800, 8000, $notes);
-        $next = self::openActivities()->where('matterId', $m->id)->where(ActivityUtils::visibleActivityWhere(Ctx::member()))
-            ->orderByRaw('coalesce("dueDate", "startAt") asc nulls last')->orderBy('id')->limit(10)
+        $open = self::openActivities()->where('matterId', $m->id)->where(ActivityUtils::visibleActivityWhere(Ctx::member()));
+        $total = (clone $open)->count();
+        $next = $open->orderByRaw('coalesce("dueDate", "startAt") asc nulls last')->orderBy('id')->limit(10)
             ->get(['id', 'type', 'title', 'status', 'dueDate', 'startAt', 'endAt', 'allDay', 'responsibleId', 'responsibleTeamId', 'priority']);
 
         return [
             'cadastro' => OfficeContext::matterLines($m, true),
             'ficha' => MatterRules::formatMatterRecordNumber((int) $m->recordNumber),
             'responsavel' => $this->people->label($m->responsibleId, $m->responsibleTeamId),
-            'observacoes' => Js::truthy($m->notes) ? mb_substr((string) $m->notes, 0, 3000) : null,
+            'observacoes' => Js::truthy($m->notes) ? self::cut((string) $m->notes, 3000) : null,
             'andamentos' => $movements,
             // O ato do tribunal costuma estar no arquivo, e não no texto do andamento ("mandado devolvido").
             ...(($court = self::courtMovements($m->id, [], 10))->isNotEmpty() ? ['andamentosQuePodemTerDocumentosNoTribunal' => $court->map(self::courtMovement(...))->all()] : []),
-            'proximasAtividades' => $this->activityItems($next, false),
+            'proximasAtividades' => self::listing($total, $this->activityItems($next, false), 'use buscar_atividades com o processoId para ver o resto.'),
         ];
     }
 
     /** Atividades abertas (prazo, tarefa, audiência e evento; os registros de andamento ficam de fora). */
     private static function openActivities(): Builder
     {
-        return Activity::query()->whereNull('deletedAt')->where('status', 'OPEN')->whereIn('type', array_keys(self::ACTIVITY_TYPES));
+        return Activity::query()->whereNull('deletedAt')->where('status', 'OPEN')->whereIn('type', array_keys(self::ACTIVITY_TYPES))->where(OfficeSecrecy::openItems());
     }
 
     /**
@@ -906,7 +945,7 @@ class OfficeCopilot
         $base = static function () use ($member, $matterId, $mine, $who) {
             $q = Activity::query()->whereNull('deletedAt')->where('status', 'OPEN')
                 ->where(ActivityUtils::visibleActivityWhere($member))
-                ->where(static fn ($w) => $w->whereNull('matterId')->orWhereNotIn('matterId', self::secretMatterIds()));
+                ->where(OfficeSecrecy::openItems());
             if ($matterId !== '') {
                 $q->where('matterId', $matterId);
             }
@@ -940,29 +979,35 @@ class OfficeCopilot
             $lateTotal = (clone $late)->count();
             if ($lateTotal > 0) {
                 $lateRows = $late->with('matter:id,title')->orderBy('dueDate')->orderBy('id')->limit(self::OVERDUE_LIMIT)->get($columns);
-                $out['atrasados'] = ['total' => $lateTotal, 'itens' => $this->activityItems($lateRows)];
+                $out['atrasados'] = self::listing($lateTotal, $this->activityItems($lateRows), 'refine com buscar_atividades (ate = ontem) para ver o resto.');
             }
         }
 
         return $out;
     }
 
-    /** @return list<array<string, mixed>> */
-    private function publications(int $days, bool $untreated): array
+    /** @return array<string, mixed> */
+    private function publications(int $days, bool $untreated, int $page): array
     {
         $days = max(1, min(60, $days));
         $q = Publication::query()->where('status', '!=', 'EXCLUDED')->where('publishedAt', '>=', Carbon::now()->subDays($days))
-            ->where(static fn ($w) => $w->whereNull('matterId')->orWhereNotIn('matterId', self::secretMatterIds()));
+            ->where(OfficeSecrecy::openPublications());
         if ($untreated) {
             $q->whereNull('treatedAt');
         }
 
-        return $q->orderByDesc('publishedAt')->limit(20)->get(['id', 'publishedAt', 'journal', 'cnjNumber', 'content', 'status'])
+        $total = (clone $q)->count();
+        $page = max(1, $page);
+        $items = $q->orderByDesc('publishedAt')->orderByDesc('id')->offset(($page - 1) * self::PUBLICATION_LIMIT)->limit(self::PUBLICATION_LIMIT)->get(['id', 'source', 'publishedAt', 'journal', 'cnjNumber', 'content', 'status'])
             ->map(static fn (Publication $p) => [
-                'id' => $p->id, 'data' => OfficeContext::date($p->publishedAt), 'diario' => $p->journal, 'situacao' => $p->status,
+                'id' => $p->id, 'data' => OfficeContext::date($p->publishedAt), 'marco' => OfficeContext::publicationMark($p), 'diario' => $p->journal, 'situacao' => $p->status,
                 'cnj' => Js::truthy($p->cnjNumber) ? Validators::formatCnj((string) $p->cnjNumber) : null,
                 'trecho' => mb_substr(PublicationRules::stripHtml($p->content), 0, 400),
             ])->all();
+        $first = ($page - 1) * self::PUBLICATION_LIMIT + 1;
+        $last = $first + count($items) - 1;
+
+        return ['total' => $total, 'itens' => $items, ...($last < $total && $items !== [] ? ['observacao' => "Mostrando de $first a $last de $total: chame de novo com pagina=".($page + 1).' para ver o resto.'] : [])];
     }
 
     /** @return array<string, mixed> */
@@ -973,13 +1018,15 @@ class OfficeCopilot
         $end = $start->copy()->endOfMonth();
         $base = FinancialEntry::query()->whereNull('deletedAt')->whereNull('transferId')->whereBetween('dueDate', [$start->toDateString(), $end->toDateString()]);
         $sum = static fn ($q) => round((float) $q->sum('value'), 2);
-        $open = (clone $base)->where('settled', false)->orderByDesc('value')->limit(10)->get(['direction', 'description', 'value', 'dueDate']);
+        $open = (clone $base)->where('settled', false)->orderByDesc('value')->limit(10)->get(['id', 'direction', 'description', 'value', 'dueDate']);
+        // Os valores entram; a descrição do que é de processo em segredo de justiça, não.
+        $shown = array_fill_keys(FinancialEntry::query()->whereIn('id', $open->pluck('id'))->where(OfficeSecrecy::openEntries())->pluck('id')->all(), true);
 
         return [
             'mes' => $m,
             'aReceber' => ['total' => $sum((clone $base)->where('direction', 'IN')), 'recebido' => $sum((clone $base)->where('direction', 'IN')->where('settled', true)), 'emAberto' => $sum((clone $base)->where('direction', 'IN')->where('settled', false))],
             'aPagar' => ['total' => $sum((clone $base)->where('direction', 'OUT')), 'pago' => $sum((clone $base)->where('direction', 'OUT')->where('settled', true)), 'emAberto' => $sum((clone $base)->where('direction', 'OUT')->where('settled', false))],
-            'maioresEmAberto' => $open->map(static fn (FinancialEntry $e) => ['tipo' => $e->direction === 'IN' ? 'receber' : 'pagar', 'descricao' => $e->description, 'valor' => (float) $e->value, 'vencimento' => OfficeContext::day($e->dueDate)])->all(),
+            'maioresEmAberto' => $open->map(static fn (FinancialEntry $e) => ['tipo' => $e->direction === 'IN' ? 'receber' : 'pagar', 'descricao' => isset($shown[$e->id]) ? $e->description : OfficeSecrecy::ENTRY, 'valor' => (float) $e->value, 'vencimento' => OfficeContext::day($e->dueDate)])->all(),
         ];
     }
 
@@ -998,7 +1045,7 @@ class OfficeCopilot
     /**
      * Clientes e contatos pelo nome ou apelido (sem acento nem caixa) e pelo CPF ou CNPJ (os dígitos), como a busca global.
      *
-     * @return list<array<string, mixed>>|array<string, string>
+     * @return array<string, mixed>
      */
     private function searchContacts(string $term): array
     {
@@ -1007,16 +1054,17 @@ class OfficeCopilot
         }
         $like = '%'.self::like($term).'%';
         $digits = (string) preg_replace('/\D/', '', $term);
-        $rows = Contact::query()->whereNull('deletedAt')
+        $q = Contact::query()->whereNull('deletedAt')
             ->where(static function ($w) use ($like, $digits) {
                 $w->whereRaw(self::unaccent('"name"'), [$like])->orWhereRaw(self::unaccent('"nickname"'), [$like]);
                 if (strlen($digits) >= 5) {
                     $w->orWhereRaw("documents->>'cpf' LIKE ?", ["%$digits%"])->orWhereRaw("documents->>'cnpj' LIKE ?", ["%$digits%"]);
                 }
-            })
-            ->orderBy('name')->limit(self::LIMIT)->get(['id', 'name', 'nickname', 'kind', 'isClient', 'documents']);
+            });
+        $total = (clone $q)->count();
+        $rows = $q->orderBy('name')->limit(self::LIMIT)->get(['id', 'name', 'nickname', 'kind', 'isClient', 'documents']);
 
-        return $rows->map(static function (Contact $c) {
+        $items = $rows->map(static function (Contact $c) {
             $docs = is_array($c->documents) ? $c->documents : [];
             $doc = Js::truthy($docs['cpf'] ?? null) ? (string) $docs['cpf'] : (Js::truthy($docs['cnpj'] ?? null) ? (string) $docs['cnpj'] : null);
 
@@ -1025,6 +1073,8 @@ class OfficeCopilot
                 'documento' => $doc !== null ? Validators::formatCpfCnpj($doc) : null,
             ], static fn ($v) => $v !== null && $v !== '');
         })->all();
+
+        return self::listing($total, $items, 'refine o termo (nome completo, CPF ou CNPJ) para ver o resto.');
     }
 
     /** @return array<string, mixed> */
@@ -1038,10 +1088,14 @@ class OfficeCopilot
         $address = collect(is_array($c->addresses) ? $c->addresses : [])->filter(static fn ($a) => is_array($a))->map(static fn (array $a) => trim(implode(', ', array_filter([
             trim(($a['street'] ?? '').' '.($a['number'] ?? '')), $a['complement'] ?? null, $a['district'] ?? null, trim(($a['city'] ?? '').'/'.($a['state'] ?? ''), '/'), isset($a['zipCode']) ? 'CEP '.$a['zipCode'] : null,
         ], Js::truthy(...)))))->filter()->values()->all();
-        $matters = Matter::query()->where($this->visibleMatters())->where('judicialSecrecy', false)
-            ->whereHas('parties', static fn ($p) => $p->where('contactId', $c->id))->orderByDesc('updatedAt')->limit(15)->get(['id', 'title', 'cnjNumber', 'status']);
-        $next = $matters->isEmpty() ? collect() : self::openActivities()->whereIn('matterId', $matters->pluck('id')->all())
-            ->where(ActivityUtils::visibleActivityWhere(Ctx::member()))->with('matter:id,title')->orderByRaw('coalesce("dueDate", "startAt") asc nulls last')->orderBy('id')->limit(10)
+        $mine = Matter::query()->where($this->visibleMatters())->where('judicialSecrecy', false)
+            ->whereHas('parties', static fn ($p) => $p->where('contactId', $c->id));
+        $matterTotal = (clone $mine)->count();
+        $matters = $mine->orderByDesc('updatedAt')->limit(15)->get(['id', 'title', 'cnjNumber', 'status']);
+        // De todos os processos do contato, e não só dos que couberam na lista.
+        $open = self::openActivities()->whereHas('matter.parties', static fn ($p) => $p->where('contactId', $c->id))->where(ActivityUtils::visibleActivityWhere(Ctx::member()));
+        $openTotal = (clone $open)->count();
+        $next = $open->with('matter:id,title')->orderByRaw('coalesce("dueDate", "startAt") asc nulls last')->orderBy('id')->limit(10)
             ->get(['id', 'type', 'title', 'status', 'dueDate', 'startAt', 'endAt', 'allDay', 'matterId', 'responsibleId', 'responsibleTeamId', 'priority']);
 
         return [
@@ -1053,9 +1107,9 @@ class OfficeCopilot
             'empresa' => $c->company, 'enderecos' => $address,
             'telefones' => collect(is_array($c->phones) ? $c->phones : [])->map(static fn ($p) => is_array($p) ? ($p['number'] ?? null) : null)->filter()->values()->all(),
             'emails' => collect(is_array($c->emails) ? $c->emails : [])->map(static fn ($e) => is_array($e) ? ($e['address'] ?? null) : null)->filter()->values()->all(),
-            'observacoes' => Js::truthy($c->comments) ? mb_substr((string) $c->comments, 0, 1500) : null,
-            'processos' => $matters->map(static fn (Matter $m) => ['id' => $m->id, 'titulo' => $m->title, 'cnj' => Js::truthy($m->cnjNumber) ? Validators::formatCnj((string) $m->cnjNumber) : null, 'situacao' => $m->status === 'CLOSED' ? 'encerrado' : 'ativo'])->all(),
-            'proximasAtividades' => $this->activityItems($next),
+            'observacoes' => Js::truthy($c->comments) ? self::cut((string) $c->comments, 1500) : null,
+            'processos' => self::listing($matterTotal, $matters->map(static fn (Matter $m) => ['id' => $m->id, 'titulo' => $m->title, 'cnj' => Js::truthy($m->cnjNumber) ? Validators::formatCnj((string) $m->cnjNumber) : null, 'situacao' => $m->status === 'CLOSED' ? 'encerrado' : 'ativo'])->all(), 'estes são os atualizados mais recentemente; procure os outros pelo título ou número em buscar_processos.'),
+            'proximasAtividades' => self::listing($openTotal, $this->activityItems($next), 'estas são as mais próximas; use buscar_atividades com o processoId para ver as de cada processo.'),
         ];
     }
 
@@ -1069,7 +1123,7 @@ class OfficeCopilot
     {
         $member = Ctx::member();
         $q = Activity::query()->whereNull('deletedAt')->whereIn('type', array_keys(self::ACTIVITY_TYPES))->where(ActivityUtils::visibleActivityWhere($member))
-            ->where(static fn ($w) => $w->whereNull('matterId')->orWhereNotIn('matterId', self::secretMatterIds()));
+            ->where(OfficeSecrecy::openItems());
         if ($term !== '') {
             $like = '%'.self::like($term).'%';
             $q->where(static fn ($w) => $w->whereRaw(self::unaccent('"title"'), [$like])->orWhereRaw(self::unaccent('"description"'), [$like])
@@ -1129,11 +1183,11 @@ class OfficeCopilot
     private function activity(string $id): array
     {
         $a = $id !== '' ? Activity::query()->whereNull('deletedAt')->where(ActivityUtils::visibleActivityWhere(Ctx::member()))
-            ->with(['matter:id,title,judicialSecrecy', 'participants:activityId,userId', 'consultation:id,subject'])->find($id) : null;
+            ->with(['matter:id,title', 'participants:activityId,userId', 'consultation:id,subject'])->find($id) : null;
         if (! $a) {
             return ['erro' => 'Atividade não encontrada ou sem acesso.'];
         }
-        if ($a->matter?->judicialSecrecy) {
+        if (OfficeSecrecy::covers($a)) {
             return ['erro' => OfficeContext::SECRECY];
         }
         $involved = array_values(array_map('strval', $a->participants->pluck('userId')->all()));
@@ -1147,7 +1201,7 @@ class OfficeCopilot
             ...$item,
             'membrosDaEquipe' => Js::truthy($a->responsibleTeamId) ? $this->people->teamMembers((string) $a->responsibleTeamId) : null,
             'envolvidos' => array_map(fn (string $u) => $this->people->userName($u), $involved),
-            'descricao' => Js::truthy($a->description) ? mb_substr(PublicationRules::stripHtml((string) $a->description), 0, 4000) : null,
+            'descricao' => Js::truthy($a->description) ? self::cut(PublicationRules::stripHtml((string) $a->description), 4000) : null,
             'local' => Js::truthy($a->location) ? $a->location : null,
             'modalidade' => Enums::MODALITY_LABEL[$a->modality ?? ''] ?? null,
             'link' => $a->meetingUrl,
@@ -1158,11 +1212,11 @@ class OfficeCopilot
         ], static fn ($v) => $v !== null && $v !== '' && $v !== []);
     }
 
-    /** @return list<array<string, mixed>> */
+    /** @return array<string, mixed> */
     private function documents(string $term, string $matterId): array
     {
         $q = Document::query()->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere(Ctx::member()))
-            ->where(static fn ($w) => $w->whereNull('matterId')->orWhereNotIn('matterId', self::secretMatterIds()));
+            ->where(OfficeSecrecy::openItems());
         if ($term !== '') {
             $like = '%'.self::like($term).'%';
             $q->where(static fn ($w) => $w->whereRaw(self::unaccent('"description"'), [$like])->orWhereRaw(self::unaccent('"fileName"'), [$like]));
@@ -1171,23 +1225,26 @@ class OfficeCopilot
             $q->where('matterId', $matterId);
         }
 
-        return $q->with('matter:id,title')->orderByDesc('updatedAt')->limit(15)->get(['id', 'kind', 'description', 'fileName', 'matterId', 'updatedAt', 'contentHtml'])
+        $total = (clone $q)->count();
+        $items = $q->with('matter:id,title')->orderByDesc('updatedAt')->limit(15)->get(['id', 'kind', 'description', 'fileName', 'matterId', 'updatedAt', 'contentHtml'])
             ->map(static fn (Document $d) => [
                 'id' => $d->id, 'titulo' => $d->description, 'tipo' => match (true) {
                     $d->kind === 'LINK' => 'link', $d->kind === 'STANDARD' && ! $d->fileName => 'documento redigido no Orvya', default => 'arquivo'
                 },
                 'arquivo' => $d->fileName, 'processo' => $d->matter?->title, 'processoId' => $d->matter?->id, 'atualizado' => OfficeContext::date($d->updatedAt),
             ])->all();
+
+        return self::listing($total, $items, 'refine pelo título ou pelo processo para ver o resto.');
     }
 
     /** @return array<string, mixed> */
     private function document(string $id): array
     {
-        $d = $id !== '' ? Document::query()->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere(Ctx::member()))->with('matter:id,title,judicialSecrecy')->find($id) : null;
+        $d = $id !== '' ? Document::query()->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere(Ctx::member()))->with('matter:id,title')->find($id) : null;
         if (! $d) {
             return ['erro' => 'Documento não encontrado ou sem acesso.'];
         }
-        if ($d->matter?->judicialSecrecy) {
+        if (OfficeSecrecy::covers($d)) {
             return ['erro' => OfficeContext::SECRECY];
         }
         $base = ['id' => $d->id, 'titulo' => $d->description, 'processo' => $d->matter?->title, 'processoId' => $d->matter?->id, 'atualizado' => OfficeContext::date($d->updatedAt)];
@@ -1322,15 +1379,17 @@ class OfficeCopilot
         if (! $p) {
             return ['erro' => 'Publicação não encontrada.'];
         }
-        $matter = Js::truthy($p->matterId) ? Matter::query()->whereNull('deletedAt')->find($p->matterId, ['id', 'title', 'judicialSecrecy']) : null;
-        if ($matter?->judicialSecrecy) {
+        if (OfficeSecrecy::covers($p)) {
             return ['erro' => OfficeContext::SECRECY];
         }
+        // A publicação é de quem tem acesso às publicações; o processo dela, só de quem o vê.
+        $matter = Js::truthy($p->matterId) ? Matter::query()->where($this->visibleMatters())->find($p->matterId, ['id', 'title']) : null;
+        $restricted = $matter === null && Js::truthy($p->matterId) && Matter::query()->whereNull('deletedAt')->where('id', $p->matterId)->exists();
         $text = PublicationRules::stripHtml($p->content);
 
         return [
-            'id' => $p->id, 'data' => OfficeContext::date($p->publishedAt), 'diario' => $p->journal, 'origem' => $p->source, 'situacao' => $p->treatedAt ? 'tratada' : 'não tratada',
-            'cnj' => Js::truthy($p->cnjNumber) ? Validators::formatCnj((string) $p->cnjNumber) : null, 'processo' => $matter?->title, 'processoId' => $matter?->id,
+            'id' => $p->id, 'data' => OfficeContext::date($p->publishedAt), 'marco' => OfficeContext::publicationMark($p), 'diario' => $p->journal, 'origem' => $p->source, 'situacao' => $p->treatedAt ? 'tratada' : 'não tratada',
+            'cnj' => Js::truthy($p->cnjNumber) ? Validators::formatCnj((string) $p->cnjNumber) : null, 'processo' => $restricted ? 'processo sem acesso para quem pergunta' : $matter?->title, 'processoId' => $matter?->id,
             'texto' => mb_substr($text, 0, 15000), 'cortado' => mb_strlen($text) > 15000,
         ];
     }

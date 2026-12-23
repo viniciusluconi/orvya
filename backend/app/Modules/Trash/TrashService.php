@@ -8,9 +8,11 @@ use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Permissions;
+use App\Core\Shared\Validators;
 use App\Models\Activity;
 use App\Models\ActivityAttachment;
 use App\Models\AuditLog;
+use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\DebtCalculation;
@@ -28,6 +30,8 @@ use App\Models\Membership;
 use App\Models\Movement;
 use App\Models\OdsignEnvelope;
 use App\Models\ProviderCharge;
+use App\Models\Publication;
+use App\Models\RecordFollower;
 use App\Models\RgpsCalculation;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
@@ -167,10 +171,14 @@ class TrashService
         $after = is_array($log?->after) ? $log->after : [];
         $before = is_array($log?->before) ? $log->before : [];
         $unlinked = is_array($after['unlinked'] ?? null) ? $after['unlinked'] : [];
-        // Só reata o que continua solto (ninguém o ligou a outro processo enquanto este estava na lixeira).
-        $relink = static fn (string $model, array $ids) => $ids === [] ? 0 : $model::query()->whereIn('id', $ids)->whereNull('matterId')
-            ->where(static fn ($q) => $q->whereNull('restrictedMatterId')->orWhere('restrictedMatterId', $id))
-            ->update(['matterId' => $id, 'restrictedMatterId' => null]);
+        // Só reata o que continua solto (ninguém o ligou a outro processo enquanto este estava na lixeira). A origem de um
+        // processo excluído antes deste já estava no item quando ele era deste: não impede, e continua guardada.
+        $relink = static fn (string $model, array $ids) => $ids === [] ? 0
+            : $model::query()->whereIn('id', $ids)->whereNull('matterId')->where(static fn ($q) => $q->whereNull('restrictedMatterId')->orWhere('restrictedMatterId', $id))
+                ->update(['matterId' => $id, 'restrictedMatterId' => null])
+            + $model::query()->whereIn('id', $ids)->whereNull('matterId')
+                ->whereHas('restrictedMatter', static fn ($r) => $r->whereNull('deletedAt')->orWhere('deletedAt', '<', $deletedAt))
+                ->update(['matterId' => $id]);
         $relinked = $relink(Activity::class, (array) ($unlinked['activities'] ?? []))
             + $relink(Consultation::class, (array) ($unlinked['consultations'] ?? []))
             + $relink(Document::class, (array) ($unlinked['documents'] ?? []));
@@ -234,9 +242,13 @@ class TrashService
                         }
                         $this->purgeMatterData($row->id);
                     }
+                    $gone = false;
                     try {
                         $gone = Db::adminTx(static function () use ($type, $model, $row) {
                             if ($type === 'CONSULTATION' && ! self::releaseConsultation($row->id)) {
+                                return false;
+                            }
+                            if ($type === 'MATTER' && self::secrecyKeptBy($row->tenantId, $row->id)) {
                                 return false;
                             }
                             if ($type === 'CONTACT' && (self::contactInConsultations($row->tenantId, $row->id) || self::contactKeptBy($row->tenantId, $row->id))) {
@@ -245,10 +257,12 @@ class TrashService
 
                             return $model::admin()->where('id', $row->id)->delete() > 0;
                         });
-                        $gone ? $purged++ : $kept++;
                     } catch (Throwable) {
                         // Ainda referenciado (lançamento, parte de processo encerrado): fica oculto, sem os dados.
-                        $kept++;
+                    }
+                    $gone ? $purged++ : $kept++;
+                    if (! $gone && $type === 'MATTER') {
+                        $this->stripMatter($row->id);
                     }
                 }
             } while ($rows->count() === self::BATCH);
@@ -295,6 +309,25 @@ class TrashService
         return true;
     }
 
+    /**
+     * Processo em segredo de justiça com publicação ou envelope de assinatura: o registro fica, oculto e sem os dados,
+     * porque é ele que diz que os dois são sigilosos e os mantém fora do Assistente.
+     */
+    private static function secrecyKeptBy(string $tenantId, string $matterId): bool
+    {
+        $m = Matter::admin()->where('tenantId', $tenantId)->where('id', $matterId)->where('judicialSecrecy', true)->first(['id', 'cnjNumber']);
+        if ($m === null) {
+            return false;
+        }
+        // O número dele e os dos recursos e desdobramentos: por eles a publicação sem vínculo é reconhecida.
+        $numbers = [$m->cnjNumber, ...MatterInstance::admin()->where('tenantId', $tenantId)->where('matterId', $matterId)->pluck('cnjNumber')->all()];
+        $numbers = array_values(array_filter(array_map(Validators::onlyDigits(...), $numbers)));
+
+        return OdsignEnvelope::admin()->where('tenantId', $tenantId)->where('matterId', $matterId)->exists()
+            || Publication::admin()->where('tenantId', $tenantId)->where('status', '!=', 'EXCLUDED')
+                ->where(static fn ($q) => $q->where('matterId', $matterId)->orWhereIn('cnjNumber', $numbers))->exists();
+    }
+
     /** `Consultation.clientIds` é lista, sem chave estrangeira: o contato citado num atendimento não sai de vez. */
     private static function contactInConsultations(string $tenantId, string $contactId): bool
     {
@@ -321,17 +354,21 @@ class TrashService
     }
 
     /**
-     * Apaga os dados do processo que sai de vez: partes, andamentos, instâncias, demandas, buscas e as atividades que
-     * ficaram presas a ele (prazos e audiências da lixeira e os registros). Os registros saem junto: soltos do processo,
+     * Apaga os dados do processo que sai de vez: partes, andamentos, instâncias, demandas, buscas, comentários e as atividades
+     * que ficaram presas a ele (prazos e audiências da lixeira e os registros). Os registros saem junto: soltos do processo,
      * ficariam visíveis a todo o escritório mesmo vindo de processo privado.
      */
     private function purgeMatterData(string $matterId): void
     {
         try {
             $files = Db::adminTx(static function () use ($matterId) {
-                foreach ([Movement::class, Demand::class, MatterInstance::class, MatterParty::class, LawsuitMonitor::class] as $child) {
+                foreach ([Movement::class, Demand::class, MatterParty::class, LawsuitMonitor::class, Comment::class, RecordFollower::class] as $child) {
                     $child::admin()->where('matterId', $matterId)->delete();
                 }
+                // Em segredo de justiça, os números dos recursos ficam com o registro, para reconhecer as publicações deles;
+                // quando ele sai, o banco os apaga junto.
+                MatterInstance::admin()->where('matterId', $matterId)
+                    ->where(static fn ($q) => $q->whereNull('cnjNumber')->orWhereHas('matter', static fn ($m) => $m->where('judicialSecrecy', false)))->delete();
                 $ids = Activity::admin()->where('matterId', $matterId)->pluck('id')->all();
                 $files = $ids === [] ? collect() : ActivityAttachment::admin()->whereIn('activityId', $ids)->get(['storageKey', 'sizeBytes', 'tenantId']);
                 if ($ids !== []) {
@@ -352,6 +389,22 @@ class TrashService
             } catch (Throwable $e) {
                 Log::error('trash.purge: anexo de atividade não removido: '.$e->getMessage());
             }
+        }
+    }
+
+    /**
+     * O registro do processo que fica depois dos 30 dias perde o que identifica o caso: seguem só o número, as marcas de
+     * sigilo e de visibilidade e os responsáveis, que dizem quem pode ver o que ainda aponta para ele.
+     */
+    private function stripMatter(string $matterId): void
+    {
+        try {
+            Matter::admin()->where('id', $matterId)->update([
+                'title' => 'Processo excluído', 'tagIds' => '{}',
+            ] + array_fill_keys(['notes', 'subject', 'actionType', 'folderId', 'instance', 'courtId', 'courtDivision', 'courtBranch', 'courtForum', 'tribunalUrl',
+                'claimValue', 'convictionValue', 'distributedAt', 'fromConsultationId'], null));
+        } catch (Throwable $e) {
+            Log::error('trash.purge: processo '.$matterId.': '.$e->getMessage());
         }
     }
 
