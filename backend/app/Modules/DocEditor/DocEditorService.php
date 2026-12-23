@@ -93,6 +93,11 @@ class DocEditorService
         // Quem abre o mesmo arquivo durante uma sessão entra nela (edição em conjunto); depois que a sessão fecha, o
         // arquivo novo tem chave nova e a próxima abertura começa outra.
         $key = Cache::get(self::aliasKey($tenantId, $file['key'])) ?: substr(hash('sha256', $tenantId.'|'.$file['key']), 0, 32);
+        // A sessão que passou a gravar em outro documento (este estava excluído ou trocado) não serve mais para este: ao
+        // voltar da lixeira ele tem o mesmo arquivo, e a edição iria para o outro. Começa uma sessão própria.
+        while (is_string($copy = Cache::get(self::copyKey($tenantId, $key))) && $copy !== $target['id']) {
+            $key = substr(hash('sha256', "$key|{$file['key']}"), 0, 32);
+        }
         $token = self::sign(['t' => $tenantId, 'u' => $userId, 'g' => $target, 'k' => $file['key'], 'n' => mb_substr($file['name'], 0, 120), 'x' => time() + self::TTL]);
         $app = rtrim((string) config('orvya.doc_editor.app_url'), '/');
         $config = [
@@ -366,9 +371,12 @@ class DocEditorService
                 $copyKey = self::copyKey($session['t'], $key);
                 $current = (string) (Cache::get($copyKey) ?: $target['id']);
                 $saved = $this->documents->replaceFromEditor($current, $this->currentKey($session, $key), $bytes);
+                if ($saved !== $target['id']) {
+                    // A cada salvamento, para o desvio durar tanto quanto a sessão.
+                    Cache::put($copyKey, $saved, self::TTL);
+                }
                 if ($saved !== $current) {
                     // O original mudou no meio: a sessão passa a gravar no documento à parte.
-                    Cache::put($copyKey, $saved, self::TTL);
                     $this->alert($session, [
                         'title' => "Sua edição de “{$this->fileLabel($session)}” ficou em outro documento",
                         'body' => 'O arquivo original foi substituído ou excluído por outra pessoa enquanto você editava. Nada foi sobrescrito: confira os dois e fique com o certo.',

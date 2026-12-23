@@ -14,6 +14,7 @@ use App\Models\Tenant;
 use App\Modules\DocEditor\DocEditorJwt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\ApiClient;
 use Tests\TestCase;
 
@@ -202,6 +203,65 @@ class DocEditorTest extends TestCase
         $this->saved($session, 'trabalho de horas', 2)->assertExactJson(['error' => 0]);
         $copy = Document::admin()->where('tenantId', $t['tenant']->id)->whereNull('deletedAt')->sole();
         $this->assertStringContainsString('trabalho de horas', $this->text($copy->id));
+    }
+
+    /**
+     * O documento que volta da lixeira tem o mesmo arquivo de antes, e a edição de quando ele estava excluído ficou em
+     * outro documento: editar o restaurado grava nele mesmo, sem tocar no outro. Vale com a edição anterior já fechada
+     * (2) ou ainda aberta (6), e com ou sem salvamento antes da exclusão.
+     */
+    #[TestWith([2, false])]
+    #[TestWith([6, false])]
+    #[TestWith([2, true])]
+    #[TestWith([6, true])]
+    public function test_documento_restaurado_da_lixeira_recebe_a_edicao_nova(int $status, bool $savedBefore): void
+    {
+        $t = $this->createTenantWithOwner();
+        $c = $t['client'];
+        $id = $this->upload($c);
+        $target = ['type' => 'document', 'id' => $id];
+        $first = $this->open($c, $target);
+        if ($savedBefore) {
+            $this->saved($first, 'original revisado')->assertExactJson(['error' => 0]);
+        }
+        $c->del("/documents/$id")->assertNoContent();
+        $this->saved($first, 'edição guardada à parte', $status)->assertExactJson(['error' => 0]);
+        $copy = Document::admin()->where('tenantId', $t['tenant']->id)->where('id', '<>', $id)->sole();
+        $c->post("/trash/DOCUMENT/$id/restore")->assertOk();
+
+        $second = $this->open($c, $target);
+        $this->assertNotSame($first['key'], $second['key']);
+        // A sessão anterior continua dizendo em que documento a edição dela ficou.
+        $this->commandError = 1;
+        $c->post("/doc-editor/sessions/{$first['key']}/finish")->assertOk()->assertExactJson(['saved' => true, 'documentId' => $copy->id]);
+        $this->saved($second, 'segunda edição')->assertExactJson(['error' => 0]);
+        $this->assertSame($second['key'], $this->open($c, $target)['key']);
+        $this->saved($second, 'segunda edição, no restaurado', 2)->assertExactJson(['error' => 0]);
+
+        $this->assertStringContainsString('segunda edição, no restaurado', $this->text($id));
+        $this->assertStringContainsString('edição guardada à parte', $this->text($copy->id));
+        $this->assertSame(2, Document::admin()->where('tenantId', $t['tenant']->id)->count());
+        $this->assertSame(1, Alert::admin()->where('tenantId', $t['tenant']->id)->count());
+        $c->post("/doc-editor/sessions/{$second['key']}/finish")->assertOk()->assertExactJson(['saved' => true]);
+    }
+
+    /** Excluir, editar e restaurar mais de uma vez: cada volta grava no restaurado, e cada edição à parte fica guardada. */
+    public function test_documento_restaurado_mais_de_uma_vez(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $c = $t['client'];
+        $id = $this->upload($c);
+        foreach (['primeira', 'segunda'] as $round) {
+            $session = $this->open($c, ['type' => 'document', 'id' => $id]);
+            $c->del("/documents/$id")->assertNoContent();
+            $this->saved($session, "$round edição à parte", 2)->assertExactJson(['error' => 0]);
+            $c->post("/trash/DOCUMENT/$id/restore")->assertOk();
+        }
+        $this->saved($this->open($c, ['type' => 'document', 'id' => $id]), 'edição no restaurado', 2)->assertExactJson(['error' => 0]);
+        $this->assertStringContainsString('edição no restaurado', $this->text($id));
+        $copies = Document::admin()->where('tenantId', $t['tenant']->id)->where('id', '<>', $id)->pluck('id')->map(fn ($copy) => $this->text($copy))->implode('|');
+        $this->assertStringContainsString('primeira edição à parte', $copies);
+        $this->assertStringContainsString('segunda edição à parte', $copies);
     }
 
     /** O anexo é aberto pela posição na lista: excluir outro anexo no meio não pode perder a edição deste. */
