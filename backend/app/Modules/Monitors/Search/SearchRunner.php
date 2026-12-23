@@ -158,7 +158,7 @@ class SearchRunner
                     throw $stopped();
                 }
                 if ($row->autoImport) {
-                    $this->autoImport->enqueueAutoImports($saved, array_map(static fn ($item) => $item['cnjNumber'], $items));
+                    $this->autoImport->enqueueAsCreator($saved, array_map(static fn ($item) => $item['cnjNumber'], $items));
                 }
             },
             'onGaps' => static function (array $found) use (&$gaps) {
@@ -208,7 +208,7 @@ class SearchRunner
         $eligible = $row->autoImport ? array_values(array_filter($result, static fn ($item) => CourtDataUtils::hasRegistrablePoles($item['parties'] ?? []))) : $result;
         $saved = $this->persistSearchResults($id, $attempt, $eligible, true, $gaps);
         if ($saved?->autoImport) {
-            $this->autoImport->enqueueAutoImports($saved);
+            $this->autoImport->enqueueAsCreator($saved);
         }
         if ($saved) {
             $count = count(CourtLink::monitorResults($saved->result));

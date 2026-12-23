@@ -501,6 +501,40 @@ class MonitorsTest extends TestCase
         $this->assertSame(5, $job['opts']['attempts']);
     }
 
+    /** Quem coordena gerencia a busca de outra pessoa (`canManage`): repetir os pendentes também, sem trocar o responsável. */
+    public function test_coordenacao_adiciona_os_pendentes_da_busca_de_outra_pessoa(): void
+    {
+        ['client' => $owner, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $lawyer = $this->addMember($tenant->id, 'COLLABORATOR');
+        $colleague = $this->addMember($tenant->id, 'COLLABORATOR');
+        $id = $this->seedFound($tenant->id, $lawyer['user']->id, [$this->lawsuit(self::number(), ['importError' => 'Não foi possível adicionar este processo.'])], ['autoImport' => true]);
+        $this->assertTrue($owner->get("/lawsuit-monitors/$id")->json('canManage'));
+        $this->assertSame(403, $colleague['client']->post("/lawsuit-monitors/$id/retry-auto-import")->status());
+        $this->assertSame(202, $owner->post("/lawsuit-monitors/$id/retry-auto-import")->status());
+        $job = $this->jobs()->find("monitor-auto-$id-0-0");
+        $this->assertSame($lawyer['user']->id, $job['data']['__userId']);
+        $this->jobs()->runNow('monitors.auto-import', $job['data']);
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertSame($lawyer['user']->id, Matter::admin()->find($saved->result[0]['importedMatterId'])->responsibleId);
+    }
+
+    public function test_coordenacao_assume_a_busca_de_quem_saiu_ao_adicionar_os_pendentes(): void
+    {
+        ['client' => $owner, 'tenant' => $tenant, 'user' => $coordinator] = $this->createTenantWithOwner();
+        $gone = $this->addMember($tenant->id, 'COLLABORATOR');
+        $id = $this->seedFound($tenant->id, $gone['user']->id, [$this->lawsuit(self::number())], ['autoImport' => true, 'autoImportPending' => true]);
+        Membership::admin()->where('tenantId', $tenant->id)->where('userId', $gone['user']->id)->update(['status' => 'INACTIVE']);
+        $this->jobs()->runNow('monitors.auto-import.recover');
+        $this->assertSame(1, $owner->get("/lawsuit-monitors/$id")->json('importFailedCount'));
+        $this->assertSame(202, $owner->post("/lawsuit-monitors/$id/retry-auto-import")->status());
+        // O cron seguinte não encerra de novo a pendência: a busca agora é de quem repetiu.
+        $this->jobs()->runNow('monitors.auto-import.recover');
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertSame([$coordinator->id, true], [$saved->createdById, (bool) $saved->autoImportPending]);
+        $this->jobs()->runNow('monitors.auto-import', $this->jobs()->find("monitor-auto-$id-0-0")['data']);
+        $this->assertNotEmpty(LawsuitMonitor::admin()->find($id)->result[0]['importedMatterId']);
+    }
+
     public function test_recuperacao_encerra_pendencia_sem_autor_valido(): void
     {
         ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
