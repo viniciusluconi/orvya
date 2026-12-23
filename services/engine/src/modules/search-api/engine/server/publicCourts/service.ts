@@ -18,8 +18,10 @@ import {
   type AppealGrade,
   type PublicGrade,
   type PublicRoute,
+  type PublicSystem,
 } from './courts';
 import { recordPublicEvent, stoppedBefore, todayCount } from './events';
+import { recordedUntil } from './recorded';
 import { acquireCourtSlot } from './limiter';
 import {
   CAPTCHA_REFUSAL_MESSAGES,
@@ -452,6 +454,7 @@ async function gradeQuery(
         throw new PublicCourtError('DAILY_LIMIT');
       // Perfil que recusou o acesso ou está fora do ar: o "não encontrado" dos seguintes não prova que o número não existe.
       let skipped: PublicCourtError | null = null;
+      let skippedSystem: PublicSystem | null = null;
       for (const [index, definition] of definitions.entries()) {
         const last = index === definitions.length - 1;
         try {
@@ -460,12 +463,17 @@ async function gradeQuery(
           );
           if (!process || process.court !== court || process.digits !== digits)
             throw new PublicCourtError('INVALID_RESPONSE');
-          if (/migrad/i.test(process.status ?? '') && !last) continue;
+          const migrated = /migrad/i.test(process.status ?? '');
+          if (migrated && !last) continue;
+          // O sistema onde o processo está é o que caiu: esta é a cópia antiga dele, e valer como coleta completa esconderia
+          // os andamentos novos e gravaria o histórico de novo, com as chaves deste sistema.
+          if (skipped && (migrated || (await staleCopy(process, skippedSystem, grade)))) throw skipped;
           return process;
         } catch (error) {
           const code = error instanceof PublicCourtError ? error.code : null;
           if ((code === 'BLOCKED' || code === 'UNAVAILABLE' || code === 'TIMEOUT') && !last && !context.signal?.aborted) {
             skipped ??= error as PublicCourtError;
+            skippedSystem ??= definition.system;
             continue;
           }
           // Fora do ar é passageiro: vale a nova tentativa, seja qual for a falha do outro sistema.
@@ -573,6 +581,13 @@ async function gradeQuery(
       responses ? responseMs / responses : null,
     );
   }
+}
+
+/** O processo já é acompanhado no sistema que caiu, e o lido agora não tem nenhum andamento mais novo que os gravados. */
+async function staleCopy(process: PublicProcess, system: PublicSystem | null, grade: PublicGrade): Promise<boolean> {
+  if (!system || system === process.system) return false;
+  const recorded = await recordedUntil(process.digits, process.court, system, grade);
+  return recorded !== null && !process.movements.some((movement) => movement.at.slice(0, 10) > recorded);
 }
 
 /**

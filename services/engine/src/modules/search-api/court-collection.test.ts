@@ -18,9 +18,21 @@ const events: Record<string, unknown>[] = [];
 const released: unknown[] = [];
 const cache = new Map<string, unknown>();
 let courtConfig: Record<string, unknown> = {};
+/** Dia do andamento mais recente já gravado no sistema que caiu (`recordedUntil`). */
+let recorded: string | null = null;
+const recordedQueries: unknown[][] = [];
 
 vi.mock('./engine/server/integrationConfig', () => ({
   getIntegration: vi.fn(async (kind: string) => ({ kind, exists: true, enabled: true, config: courtConfig, secrets: {} })),
+}));
+vi.mock('./engine/server/db', () => ({
+  db: {
+    $queryRaw: vi.fn(async (sql: TemplateStringsArray, ...values: unknown[]) => {
+      if (!sql.join('?').includes('"Movement"')) return [];
+      recordedQueries.push(values);
+      return [{ day: recorded }];
+    }),
+  },
 }));
 vi.mock('./engine/server/publicCourts/events', () => ({
   todayCount: vi.fn(async () => 0),
@@ -61,6 +73,8 @@ beforeEach(() => {
   released.length = 0;
   cache.clear();
   courtConfig = {};
+  recorded = null;
+  recordedQueries.length = 0;
 });
 
 describe('recurso que não abre', () => {
@@ -306,6 +320,37 @@ describe('tribunal com mais de um sistema', () => {
   it('com um sistema fora do ar, "não encontrado" no outro não vale como resposta', async () => {
     const result = await read(() => html('<textarea id="txaInfraValidacao">Processo não encontrado.</textarea>'));
     expect(result).toMatchObject({ ok: false, error: { code: 'UNAVAILABLE', message: 'O tribunal interrompeu a conexão.' } });
+  });
+
+  // TJAC: o eproc vai primeiro, e o e-SAJ depois.
+  const TJAC = '07001238120228010001';
+  const copy = (status: string) =>
+    queryPublicCourt(TJAC, {
+      kind: 'MONITORING',
+      tenantId: 't',
+      fetch: (async (url: URL) => {
+        if (url.hostname.startsWith('eproc')) throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } });
+        return html(
+          url.pathname.endsWith('search.do')
+            ? `${detail.replace(NUMBER, '0700123-81.2022.8.01.0001')}<span id="labelSituacaoProcesso">${status}</span>`
+            : table(line('24/05/2026', 'Conclusos')),
+        );
+      }) as never,
+    });
+  const DOWN = { ok: false, error: { code: 'UNAVAILABLE', message: 'O tribunal interrompeu a conexão.' } };
+
+  it('com o eproc fora do ar, a cópia antiga de um processo migrado não vale como coleta', async () => {
+    expect(await copy('Migrado para o eproc')).toMatchObject(DOWN);
+    expect(ttl).toBe(60_000);
+  });
+
+  it('processo já acompanhado no sistema fora do ar não troca de sistema por uma cópia sem nada mais novo', async () => {
+    recorded = '2026-05-24';
+    expect(await copy('Em andamento')).toMatchObject(DOWN);
+    expect(recordedQueries[0]).toEqual(expect.arrayContaining(['TJAC:EPROC:']));
+    // Andamento mais novo que os gravados: o processo passou mesmo para o outro sistema.
+    recorded = '2026-05-23';
+    expect(await copy('Em andamento')).toMatchObject({ ok: true, process: { system: 'ESAJ' } });
   });
 });
 
