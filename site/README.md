@@ -20,10 +20,26 @@ e os logotipos do Orvya. O Assistente usa o azul primário com degradê até o a
   existia nas páginas (heróis claros, cartões, perguntas, faixa final e planos).
 - `tema-orvya-hs/assets/js/hs.js`: menu, gaveta do celular, carrossel, abas, faixa de logos, chamada fixa no celular,
   tabela de comparação dos planos.
-- O chat de atendimento (Libredesk) carrega depois da primeira interação ou de 12 s, para não cobrir o herói.
+- O botão do chat aparece depois da primeira interação ou de 12 s, para não cobrir o herói. O atendimento (Libredesk)
+  grava cookies ao carregar e por isso só é buscado no clique, ou quando a pessoa já conversou naquele navegador.
 
-No servidor, o tema também tem arquivos que não estão aqui e não mudaram: `style.css`, os módulos compilados
-em `assets/js/orvya/*.astro_*.js`, as fontes Inter/Host Grotesk e `assets/img/ilustracoes/`.
+Os módulos compilados que as páginas carregam (`assets/js/orvya/*.astro_*.js` e as dependências deles; o ALTCHA é MIT,
+licença em `/licencas/altcha.txt` do site) também ficam aqui, porque são eles que rodam no site. No servidor há ainda
+arquivos que não entram neste repositório: as fontes proprietárias, Inter e Host Grotesk, `screenshot.png`,
+`assets/img/ilustracoes/`, o plugin `orvya-site` e as versões antigas dos módulos.
+
+A fonte da verdade é o servidor: antes de mudar o tema, compare `ORVYA_TR_VERSION` (`functions.php`) dos dois lados e
+traga para cá o que estiver só lá.
+
+## Regras do servidor (`htaccess`)
+
+`site/htaccess` é o `.htaccess` da raiz do site. O bloco entre `BEGIN WordPress` e `END WordPress` é do WordPress e não se
+edita à mão.
+
+## Testes
+
+`node --test site/testes/*.test.mjs` (também roda em `scripts/checks.sh frontend-tests`): privacidade, chat, planos, tema,
+regras do servidor e textos. Precisa das dependências de `frontend/`.
 
 ## Conteúdo das páginas
 
@@ -34,6 +50,11 @@ monitoramento de publicações, ID 227, criada nesta mudança). O HTML gerado es
 Recursos e soluções (25 páginas e os 2 índices, exceto a do Assistente) são convertidos do HTML anterior por
 `conteudo/convert.py` (`python3 convert.py <export-das-páginas.json> <saída>`); o resultado está em
 `conteudo/gerado/recursos-solucoes/`, nomeado pelo ID da página.
+
+Correções de trecho nas páginas e nos artigos ficam em `conteudo/textos/<data>.json`, com o antes, o depois e quantas vezes
+o trecho aparece. `conteudo/textos.php` confere e só simula por padrão; com `aplicar`, guarda a cópia do que muda e grava
+no conteúdo, no resumo e nos metadados (SEO e dados estruturados). Texto jurídico só entra com a palavra `juridico`.
+Não use «Ferramentas › Importar Orvya» no site: ele regrava as páginas com o conteúdo de 10/12/2026.
 
 ## Páginas dos anúncios (Google Ads)
 

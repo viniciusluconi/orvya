@@ -35,11 +35,6 @@ function orvya_tr_arrow(int $size = 18): string
     return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }
 
-function orvya_tr_chevron(int $size = 16): string
-{
-    return '<svg class="tr-chevron" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-}
-
 /** Lê um metadado do Orvya do objeto atual (ou de um post informado). */
 function orvya_tr_meta(string $key, ?int $post_id = null): string
 {
@@ -86,12 +81,6 @@ function orvya_tr_page_scripts(): array
         return ['video', 'home'];
     }
     return array_values(array_intersect(orvya_tr_json_meta('orvya_scripts'), ['video', 'tools', 'pricing', 'home']));
-}
-
-/** Páginas que abrem com herói escuro usam o header transparente com texto claro. */
-function orvya_tr_dark_head(): bool
-{
-    return is_singular() && get_post_meta(get_queried_object_id(), 'orvya_dark_head', true) === '1';
 }
 
 /** Links internos importados do orvya.net apontam para a raiz do site atual. */
