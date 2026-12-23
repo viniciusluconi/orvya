@@ -5,18 +5,15 @@ stack do Orvya (PHP/Laravel + React) e com os nomes do Chatwoot: o módulo é **
 que ajuda quem atende é o **Copilot**.
 
 O inventário, a tabela de equivalência, o modelo de dados novo e a ordem de execução estão em
-[`captain-migracao.md`](captain-migracao.md). Este arquivo acompanha o andamento.
+[`captain-migracao.md`](captain-migracao.md). Este arquivo acompanhou o andamento, encerrado em
+09/12/2026.
 
 ## Regras que valem para todas as etapas
 
-- Tudo é aplicado **direto na instalação de testes** em `/root/orvya`: mesmo banco, mesmos
-  containers, mesmo `.env`. Sem cópia, branch nem ambiente paralelo.
-- A instalação de testes responde em **`http://127.0.0.1:8088`** (nginx em modo HMR encaminhando
-  para o Vite). `app.orvya.net` é **outra máquina**, a de produção: não é onde se confere o
-  trabalho. Ver a correção de premissa na seção 0 de `captain-migracao.md`.
+- O trabalho é conferido na instalação de testes (`http://127.0.0.1:8088`), nunca em `app.orvya.net`.
 - O frontend é formatado pelo prettier (`pnpm format`), decidido em 08/12/2026. Mantenha o código
   formatado: `prettier --check .` tem de passar.
-- O Chatwoot oficial em `/root/ref/chatwoot` é **só leitura**.
+- O código oficial do Chatwoot é só referência de leitura.
 - Um motor de IA só: a **API da Anthropic** com **uma chave global**, em
   Super Admin › Assistente › Configurações.
 - Embeddings rodam **no servidor**, em container próprio (TEI com `multilingual-e5-small`), porque
@@ -26,7 +23,7 @@ O inventário, a tabela de equivalência, o modelo de dados novo e a ordem de ex
 - As ferramentas do Assistente **só leem** e respeitam as permissões de quem pergunta. Qualquer ação
   que crie ou altere dados passa por **confirmação explícita na interface**.
 - Processos em segredo de justiça ficam sempre de fora.
-- O banco está em fase de testes: **sem backup e sem migração de dados antigos**.
+- Sem migração de dados do assistente antigo.
 - A base de conhecimento indexa a **FAQ** (pergunta e resposta), não trechos do documento: é o que o
   Captain do Chatwoot faz, e é o que torna a base revisável pela equipe.
 - Cada etapa termina com a instalação de pé.
@@ -49,8 +46,7 @@ O inventário, a tabela de equivalência, o modelo de dados novo e a ordem de ex
 | 10  | Verificação e aplicação na instalação                            | **Feito** — pint, phpstan, typecheck, lint de tokens, prettier e build passam, e as suítes rodaram: 1540 testes no backend e 902 no frontend, todos passando (ver §6.10 da migração) |
 | 11  | Documentação e resumo final                                      | **Feito**                                                                                                                                                                            |
 
-No ar em produção (app.orvya.net) desde a versão 2.5.0, publicada em 09/12/2026 a partir do commit
-`67154c57` — ver `captain-migracao.md` §6.11.
+No ar desde a versão 2.5.0, de 09/12/2026 — ver `captain-migracao.md` §6.11.
 
 ## O que quem cuida da plataforma precisa preencher
 

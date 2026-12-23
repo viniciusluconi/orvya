@@ -220,4 +220,24 @@ class DocumentacaoTest extends TestCase
         ksort($registered);
         $this->assertSame($registered, $documented, 'jobs e horários');
     }
+
+    public function test_documento_publico_nao_traz_dado_do_servidor(): void
+    {
+        $found = [];
+        foreach (self::files('/\.md$/') as $path) {
+            foreach (explode("\n", self::read($path)) as $n => $line) {
+                preg_match_all('/(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])/', $line, $ips);
+                // 203.0.113.0/24 é a faixa reservada para documentação (RFC 5737).
+                foreach (preg_grep('/^203\.0\.113\./', $ips[0], PREG_GREP_INVERT) as $ip) {
+                    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false) {
+                        $found[] = "$path:".($n + 1).' traz um IP público';
+                    }
+                }
+                if (preg_match('~(?<![\w.])/(?:root|opt)/~', $line) === 1) {
+                    $found[] = "$path:".($n + 1).' traz uma pasta do servidor';
+                }
+            }
+        }
+        $this->assertSame([], $found);
+    }
 }
