@@ -8,6 +8,7 @@ use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Shared\CourtNames;
 use App\Core\Shared\Dates;
+use App\Core\Shared\Enums;
 use App\Core\Support\Js;
 use App\Models\Court;
 use App\Models\Holiday;
@@ -64,6 +65,9 @@ class HolidaysService
             ...(($b['scope'] !== 'FORENSE' || $b['city'] !== '') && $b['uf'] === '' ? [['path' => 'uf', 'message' => 'Informe o estado']] : []),
             ...($b['scope'] === 'MUNICIPAL' && $b['city'] === '' ? [['path' => 'city', 'message' => 'Informe a cidade']] : []),
         ];
+        if ($missing === [] && $b['uf'] !== '' && ! in_array($b['uf'], Enums::UFS, true)) {
+            $missing[] = ['path' => 'uf', 'message' => 'Informe um estado válido'];
+        }
         if ($missing !== []) {
             throw Errors::validation($missing);
         }

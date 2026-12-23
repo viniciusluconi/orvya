@@ -313,6 +313,7 @@ class Lote03RegrasTest extends TestCase
         $this->assertSame(['uf' => 'Informe o estado', 'city' => 'Informe a cidade'], $paths(['scope' => 'MUNICIPAL']));
         $this->assertSame(['uf' => 'Informe o estado'], $paths(['scope' => 'ESTADUAL']));
         $this->assertSame(['uf' => 'Informe o estado'], $paths(['scope' => 'FORENSE', 'city' => 'Bom Jesus']));
+        $this->assertSame(['uf' => 'Informe um estado válido'], $paths(['scope' => 'MUNICIPAL', 'uf' => 'ZZ', 'city' => 'Bom Jesus']));
         $this->assertSame([], $paths(['scope' => 'FORENSE']));
     }
 
