@@ -2,7 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Core\Shared\Money;
+use App\Models\Bill;
 use App\Models\Contact;
+use App\Models\FinancialEntry;
+use App\Models\Honorary;
+use App\Modules\Asaas\TenantAsaasService;
+use App\Modules\Asaas\WebhooksService;
 use App\Modules\Billing\BillingUtil;
 use Tests\TestCase;
 
@@ -79,5 +85,25 @@ class HonorariosTotaisTest extends TestCase
         $this->assertSame(['x' => 100], BillingUtil::netShares(['x' => 100], null));
         $this->assertSame([], BillingUtil::netShares([], $taxes));
         $this->assertSame(['z' => 0], BillingUtil::netShares(['z' => 0], ['taxableBase' => '0', 'totalRetained' => '0']));
+    }
+
+    public function test_recebidos_da_fatura_paga_somam_o_liquido_na_baixa_manual_e_na_do_provedor(): void
+    {
+        foreach (['manual', 'provedor'] as $baixa) {
+            $o = $this->office();
+            $hons = $this->honoraries($o, $o['contact']->id, ['500.04', '500.04', '500.04']);
+            $bill = $o['client']->post('/financial/bills', ['clientId' => $o['contact']->id, 'honoraryIds' => array_column($hons, 'id'), 'dueDate' => self::today()])->assertStatus(201)->json();
+            if ($baixa === 'manual') {
+                $o['client']->post("/financial/bills/{$bill['id']}/mark-paid", ['date' => self::today()])->assertSuccessful();
+            } else {
+                Bill::admin()->where('id', $bill['id'])->update(['chargeProvider' => 'ASAAS', 'chargeExternalId' => 'pay_1', 'chargeStatus' => 'PENDING']);
+                FinancialEntry::admin()->where('id', $bill['entryId'])->update(['chargeProvider' => 'ASAAS', 'chargeExternalId' => 'pay_1', 'chargeStatus' => 'PENDING']);
+                app(WebhooksService::class)->ingest(['scope' => 'TENANT', 'provider' => 'ASAAS', 'tenantId' => $o['tenant']->id, 'accountId' => FinancialEntry::admin()->findOrFail($bill['entryId'])->accountId,
+                    'payload' => TenantAsaasService::simulatedPayload('PAYMENT_RECEIVED', ['id' => 'pay_1', 'status' => 'RECEIVED', 'value' => 1407.86, 'externalReference' => "bill:{$bill['id']}"])], ['inline' => 'await']);
+            }
+            $this->assertSame('PAID', Bill::admin()->findOrFail($bill['id'])->status, $baixa);
+            $cents = Honorary::admin()->where('billId', $bill['id'])->pluck('receivedValue')->map(static fn ($v) => Money::toCents($v))->sum();
+            $this->assertSame(Money::toCents($bill['netValue']), $cents, $baixa);
+        }
     }
 }

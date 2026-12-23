@@ -748,6 +748,15 @@ class BillingService
         return $net;
     }
 
+    /** Baixa dos honorários da fatura paga, à mão ou pelo provedor: cada um recebe a sua parte do líquido, e a soma é exata. */
+    public static function receiveHonoraries(string $tenantId, string $billId, mixed $taxes): void
+    {
+        $values = Honorary::query()->where('tenantId', $tenantId)->where('billId', $billId)->orderBy('id')->pluck('value', 'id');
+        foreach (BillingUtil::netShares($values->map(static fn ($value) => Money::toCents($value))->all(), $taxes) as $id => $cents) {
+            Honorary::query()->where('id', $id)->where('tenantId', $tenantId)->update(['status' => 'RECEIVED', 'receivedValue' => Money::fromCents($cents)]);
+        }
+    }
+
     /**
      * Líquido, em centavos, dos honorários faturados ou recebidos: a parte de cada um no líquido da sua fatura, antes e
      * depois do pagamento.

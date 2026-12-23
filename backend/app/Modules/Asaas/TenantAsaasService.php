@@ -24,7 +24,7 @@ use App\Models\ProviderCustomerLink;
 use App\Models\ProviderStatementLine;
 use App\Models\WebhookEvent;
 use App\Modules\Alerts\AlertsService;
-use App\Modules\Billing\BillingUtil as BillingRules;
+use App\Modules\Billing\BillingService;
 use App\Modules\Charges\ChargeGatewayUtils;
 use App\Modules\Charges\ChargeProviderRegistry;
 use App\Modules\Charges\ProviderChargeMirrorService;
@@ -1393,10 +1393,7 @@ class TenantAsaasService
             }
             if ($bill) {
                 Bill::query()->where('id', $bill->id)->where('tenantId', $tenantId)->update(['status' => 'PAID', 'paidAt' => self::dateOf($paidDate)] + $statusField + $mark);
-                $ratio = BillingRules::netRatio($bill->taxes);
-                foreach (Honorary::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->get(['id', 'value']) as $h) {
-                    Honorary::query()->where('id', $h->id)->where('tenantId', $tenantId)->update(['status' => 'RECEIVED', 'receivedValue' => BillingRules::receivedValue($h->value, $ratio)]);
-                }
+                BillingService::receiveHonoraries($tenantId, $bill->id, $bill->taxes);
                 Expense::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->update(['status' => 'REIMBURSED']);
             }
             $account = $entry ? FinancialAccount::query()->where('id', $entry->accountId)->where('tenantId', $tenantId)->first() : null;

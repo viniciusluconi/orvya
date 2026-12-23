@@ -44,12 +44,6 @@ final class BillingUtil
         return $shares;
     }
 
-    /** Valor recebido de um honorário da fatura paga: mesma regra na baixa manual e no webhook do provedor. */
-    public static function receivedValue(mixed $value, float $ratio): string
-    {
-        return Money::fromCents((int) Money::round(Money::toCents($value) * $ratio));
-    }
-
     /** "aaaa-mm-dd" → meia-noite UTC (formato das colunas @db.Date). */
     public static function dateOf(string $iso): Carbon
     {
