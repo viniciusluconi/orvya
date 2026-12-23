@@ -4,20 +4,20 @@ name: Documentos
 - launchApp
 - extendedWaitUntil:
     visible: 'Hoje: .*'
-    timeout: 60000
+    timeout: 120000
 - tapOn: 'Abrir o menu'
 - extendedWaitUntil:
     visible: 'Contatos'
-    timeout: 30000
+    timeout: 60000
 - tapOn: 'Documentos'
 - extendedWaitUntil:
     visible: 'Novo documento'
-    timeout: 30000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 28-documentos
 - tapOn: 'Novo documento'
 - extendedWaitUntil:
     visible: 'Câmera.*'
-    timeout: 30000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 29-novo-documento

@@ -4,25 +4,25 @@ name: Contatos
 - launchApp
 - extendedWaitUntil:
     visible: 'Hoje: .*'
-    timeout: 60000
+    timeout: 120000
 # O menu também abre puxando da borda esquerda.
 - swipe:
     start: 0%, 50%
     end: 85%, 50%
 - extendedWaitUntil:
     visible: 'Contatos'
-    timeout: 30000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 23-menu
 - tapOn: 'Contatos'
 - extendedWaitUntil:
     visible: 'Aline Almeida Pereira.*'
-    timeout: 30000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 24-contatos
 - tapOn: 'Aline Almeida Pereira.*'
 - extendedWaitUntil:
     visible: 'WhatsApp'
-    timeout: 30000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 25-contato

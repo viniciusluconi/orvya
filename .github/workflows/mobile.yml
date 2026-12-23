@@ -93,7 +93,7 @@ jobs:
     if: github.ref_type != 'tag'
     # Intel: os Macs com chip Apple do GitHub vivem lotados, e o trabalho era cancelado sem começar.
     runs-on: macos-26-intel
-    timeout-minutes: 110
+    timeout-minutes: 150
     env:
       EXPO_PUBLIC_ORVYA_URL: http://localhost:8099
       EXPO_PUBLIC_APPLE_SIGN_IN: '1'

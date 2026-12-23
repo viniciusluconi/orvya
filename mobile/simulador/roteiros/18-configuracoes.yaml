@@ -4,23 +4,23 @@ name: Configurações
 - launchApp
 - extendedWaitUntil:
     visible: 'Hoje: .*'
-    timeout: 60000
+    timeout: 120000
 - tapOn: 'Abrir o menu'
 - extendedWaitUntil:
     visible: 'Contatos'
-    timeout: 30000
+    timeout: 60000
 - scrollUntilVisible:
     element: Configurações
     centerElement: true
 - tapOn: 'Configurações'
 - extendedWaitUntil:
     visible: 'Usuários e acessos'
-    timeout: 30000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 42-configuracoes
 - tapOn: 'Usuários e acessos'
 - extendedWaitUntil:
     visible: 'Carla Mendes.*'
-    timeout: 30000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 43-usuarios

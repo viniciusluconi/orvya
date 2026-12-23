@@ -4,11 +4,11 @@ name: Agenda
 - launchApp
 - extendedWaitUntil:
     visible: 'Hoje: .*'
-    timeout: 60000
+    timeout: 120000
 - tapOn: 'Agenda, aba.*'
 - extendedWaitUntil:
     visible: 'Semana'
-    timeout: 30000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 06-agenda-semana
 - tapOn: 'Mês'
@@ -17,13 +17,13 @@ name: Agenda
 - tapOn: 'Lista'
 - extendedWaitUntil:
     visible: 'Tarefa: Conferir prazo de contestação.*'
-    timeout: 30000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 08-agenda-lista
 - tapOn: 'Tarefa: Conferir prazo de contestação.*'
 - extendedWaitUntil:
     visible: 'Compartilhar lembrete'
-    timeout: 30000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 09-atividade
 # O gesto de voltar do iPhone, a partir da borda esquerda.
@@ -32,4 +32,4 @@ name: Agenda
     end: 90%, 50%
 - extendedWaitUntil:
     visible: 'Tarefa: Conferir prazo de contestação.*'
-    timeout: 30000
+    timeout: 60000

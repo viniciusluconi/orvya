@@ -4,17 +4,17 @@ name: Aviso no iPhone
 - launchApp
 - extendedWaitUntil:
     visible: 'Hoje: .*'
-    timeout: 60000
+    timeout: 120000
 - tapOn: 'Notificações, .*'
 - extendedWaitUntil:
     visible: 'Todas, .*'
-    timeout: 30000
+    timeout: 60000
 # O Maestro pode já ter liberado os avisos ao abrir o app; sem isso, a pessoa liga aqui e o iPhone pergunta.
 - tapOn:
     text: Ativar notificações
     optional: true
 - tapOn:
-    text: Permitir
+    text: Permitir|Allow
     optional: true
 - waitForAnimationToEnd
 - pressKey: Home
@@ -26,6 +26,6 @@ name: Aviso no iPhone
 - tapOn: '.*Novo andamento em Letícia.*'
 - extendedWaitUntil:
     visible: 'Andamentos, .*'
-    timeout: 30000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 46-aviso-aberto

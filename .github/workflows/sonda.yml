@@ -1,0 +1,24 @@
+# Temporário: diz quais Macs do GitHub estão livres agora e a velocidade de cada um. Sai assim que responder.
+name: Sonda dos Macs
+on:
+  pull_request:
+    paths: ['.github/workflows/sonda.yml']
+permissions:
+  contents: read
+concurrency: { group: sonda, cancel-in-progress: true }
+jobs:
+  mac:
+    strategy: { fail-fast: false, matrix: { mac: [macos-26, macos-15, macos-latest] } }
+    name: ${{ matrix.mac }}
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 15
+    steps:
+      - name: Máquina
+        run: |
+          sw_vers; uname -m; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          ls /Applications | grep Xcode
+          xcrun simctl list runtimes
+      - name: Tempo de ligar um iPhone
+        run: |
+          id=$(xcrun simctl create sonda 'iPhone 17 Pro' || xcrun simctl create sonda 'iPhone 16 Pro')
+          time (xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b > /dev/null)
