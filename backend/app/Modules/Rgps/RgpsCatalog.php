@@ -8,7 +8,7 @@ namespace App\Modules\Rgps;
  */
 final class RgpsCatalog
 {
-    /** Chave do /auth/me (features.rgpsCalculations): esconde as telas novas até a liberação pelo Super Admin. */
+    /** Função do plano (features.rgpsCalculations no /auth/me): sem ela, as telas previdenciárias não aparecem. */
     public const FEATURE = 'rgpsCalculations';
 
     /** RGPS Benefícios (tempo de contribuição, análise de benefícios e RMI), RGPS Atrasados e valor da causa. */

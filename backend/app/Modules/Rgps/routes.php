@@ -4,7 +4,7 @@ use App\Modules\Rgps\RgpsAdminController as A;
 use App\Modules\Rgps\RgpsController as C;
 use Illuminate\Support\Facades\Route;
 
-// Cálculos previdenciários (RGPS) pela Fábrica de Cálculos e Meus cálculos (docs/modulos/calculos-previdenciarios.md).
+// Cálculos previdenciários (RGPS) pela Fábrica de Cálculos e Meus cálculos.
 Route::get('rgps/status', [C::class, 'status']);
 Route::get('rgps/special-time', [C::class, 'specialTime']);
 Route::get('rgps/tables/{table}', [C::class, 'table']);

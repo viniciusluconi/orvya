@@ -111,9 +111,4 @@ final class Schemas
             'apiKey' => Z::string()->min(1, 'Informe a chave de API.')->max(600),
         ]);
     }
-
-    public static function enabled(): Schema
-    {
-        return Z::object(['enabled' => Z::boolean()]);
-    }
 }
