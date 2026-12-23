@@ -509,7 +509,8 @@ class EntriesService
             }
             $future = static fn () => FinancialEntry::query()->where('tenantId', $tenantId)->where('recurrenceGroupId', $e->recurrenceGroupId)->whereNull('deletedAt')->where('settled', false)->where('dueDate', '>', $e->dueDate);
             if ($series) {
-                if ($future()->with('account')->whereNotNull('chargeExternalId')->get()->contains(self::chargeLocks(...))) {
+                $charged = $future()->with('account')->whereNotNull('chargeExternalId')->get();
+                if ($charged->contains(self::chargeLocks(...))) {
                     throw Errors::conflict('ENTRY_HAS_CHARGE', 'Há lançamentos futuros com cobrança ativa no provedor de cobrança. Cancele as cobranças antes de excluir a série.');
                 }
             }
