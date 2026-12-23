@@ -6,19 +6,23 @@ use App\Core\Context\Ctx;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\FieldHistory;
+use App\Core\Shared\Enums;
 use App\Core\Shared\Permissions;
 use App\Models\AuditLog;
 use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\CostCenter;
+use App\Models\Court;
 use App\Models\FinancialAccount;
 use App\Models\FinancialCategory;
 use App\Models\FinancialEntry;
 use App\Models\Matter;
 use App\Models\Membership;
+use App\Models\StakeholderRole;
 use App\Models\Team;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Contacts\PartyDocuments;
 use App\Modules\Financial\EntriesService;
 use App\Modules\Matters\MatterAccess;
 use App\Modules\Matters\MatterRows;
@@ -100,6 +104,9 @@ class HistoryService
         $canEdit = $this->canEdit($model, $id);
         $prefix = self::PREFIX[$model];
         $actions = [$prefix.'.create', ...array_map(static fn ($a) => "$prefix.$a", self::CHANGES)];
+        if ($model === 'Matter') {
+            $actions[] = PartyDocuments::PARTY_ADDED;
+        }
         $rows = AuditLog::query()->where('entity', $model)->where('entityId', $record->getKey())->whereIn('action', $actions)
             ->orderByDesc('createdAt')->orderByDesc('id')->limit(self::LIMIT)->get();
         $items = [];
@@ -118,7 +125,12 @@ class HistoryService
 
                 continue;
             }
-            [$old, $new] = FieldHistory::changes($model, is_array($row->before) ? $row->before : [], is_array($row->after) ? $row->after : []);
+            $after = is_array($row->after) ? $row->after : [];
+            if ($row->action === PartyDocuments::PARTY_ADDED) {
+                // Parte que o monitoramento incluiu: o registro guarda a própria parte.
+                $after = ['parties' => [$after]];
+            }
+            [$old, $new] = FieldHistory::changes($model, is_array($row->before) ? $row->before : [], $after);
             foreach ($new as $key => $value) {
                 if ($field !== null && $key !== $field) {
                     continue;
@@ -172,7 +184,7 @@ class HistoryService
      */
     private function decorate(string $model, array $items): array
     {
-        $ids = ['user' => [], 'team' => [], 'matter' => [], 'contact' => [], 'category' => [], 'account' => [], 'cost' => []];
+        $ids = ['user' => [], 'team' => [], 'matter' => [], 'contact' => [], 'category' => [], 'account' => [], 'cost' => [], 'court' => [], 'role' => []];
         $kindOf = static fn (?string $f): ?string => match ($f) {
             'responsibleId' => 'user',
             'responsibleTeamId', 'teamId' => 'team',
@@ -181,11 +193,20 @@ class HistoryService
             'categoryId' => 'category',
             'accountId' => 'account',
             'costCenterId' => 'cost',
+            'courtId' => 'court',
             default => null,
         };
         foreach ($items as $item) {
             if ($item['actorId']) {
                 $ids['user'][] = $item['actorId'];
+            }
+            if ($item['field'] === 'parties') {
+                foreach ([...(array) $item['before'], ...(array) $item['after']] as $party) {
+                    $ids['contact'][] = $party['contactId'];
+                    if ($party['roleId'] ?? null) {
+                        $ids['role'][] = $party['roleId'];
+                    }
+                }
             }
             $kind = $kindOf($item['field']);
             if ($kind) {
@@ -207,10 +228,15 @@ class HistoryService
             'category' => $ids['category'] ? FinancialCategory::query()->whereIn('id', array_unique($ids['category']))->pluck('name', 'id')->all() : [],
             'account' => $ids['account'] ? FinancialAccount::query()->whereIn('id', array_unique($ids['account']))->pluck('name', 'id')->all() : [],
             'cost' => $ids['cost'] ? CostCenter::query()->whereIn('id', array_unique($ids['cost']))->pluck('name', 'id')->all() : [],
+            'court' => $ids['court'] ? Court::admin()->whereIn('id', array_unique($ids['court']))->pluck('code', 'id')->all() : [],
+            'role' => $ids['role'] ? StakeholderRole::query()->whereIn('id', array_unique($ids['role']))->pluck('name', 'id')->all() : [],
         ];
         $text = function (?string $field, mixed $v) use ($names, $kindOf): ?string {
             if ($v === null || $v === [] || $v === '') {
                 return null;
+            }
+            if ($field === 'parties') {
+                return implode('; ', array_map(static fn ($party) => self::partyText($party, $names['contact'], $names['role']), (array) $v));
             }
             $kind = $kindOf($field);
             if ($kind) {
@@ -229,13 +255,31 @@ class HistoryService
         ], $items);
     }
 
+    /**
+     * Uma parte por extenso: "Ana Souza (Autor, polo ativo, cliente principal)".
+     *
+     * @param  array<string, mixed>  $party
+     * @param  array<string, string>  $contacts
+     * @param  array<string, string>  $roles
+     */
+    private static function partyText(array $party, array $contacts, array $roles): string
+    {
+        $details = array_filter([
+            $roles[$party['roleId'] ?? ''] ?? $party['role'] ?? null,
+            ['ACTIVE' => 'polo ativo', 'PASSIVE' => 'polo passivo'][$party['pole'] ?? ''] ?? null,
+            ($party['isMainClient'] ?? false) ? 'cliente principal' : (($party['isClient'] ?? false) ? 'cliente' : null),
+        ]);
+
+        return ($contacts[$party['contactId'] ?? ''] ?? 'Registro removido').($details !== [] ? ' ('.implode(', ', $details).')' : '');
+    }
+
     private const ENUMS = [
         'kind' => ['PERSON' => 'Pessoa física', 'COMPANY' => 'Pessoa jurídica'],
         'status' => ['ACTIVE' => 'Ativo', 'CLOSED' => 'Encerrado', 'ARCHIVED' => 'Arquivado'],
-        'type' => ['LAWSUIT' => 'Judicial', 'CASE' => 'Caso'],
+        'type' => Enums::MATTER_TYPE_LABEL,
         'visibility' => ['PUBLIC' => 'Todos do escritório', 'PRIVATE' => 'Privado', 'TEAM' => 'Equipe'],
         'waitingOn' => ['CLIENT' => 'Aguardando o cliente', 'OFFICE' => 'Aguardando o escritório'],
-        'instance' => ['FIRST' => '1ª instância', 'SECOND' => '2ª instância', 'SUPERIOR' => 'Tribunais superiores'],
+        'instance' => Enums::INSTANCE_LABEL,
     ];
 
     private static function display(?string $field, mixed $v): string
@@ -249,7 +293,7 @@ class HistoryService
         if (is_string($v) && preg_match('/^(\d{4})-(\d{2})-(\d{2})(T|$)/', $v, $m)) {
             return "$m[3]/$m[2]/$m[1]";
         }
-        if (in_array($field, ['value', 'claimValue'], true) && is_numeric($v)) {
+        if (in_array($field, ['value', 'claimValue', 'convictionValue'], true) && is_numeric($v)) {
             return 'R$ '.number_format((float) $v, 2, ',', '.');
         }
         if (is_array($v)) {
