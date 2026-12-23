@@ -314,6 +314,8 @@ function Checkout({
   const lastQuote = useRef<Record<string, string>>({});
   useEffect(() => {
     if (!quote.data) return;
+    // Sugestão aceita: o desconto está no resumo, e uma recusa daqui em diante precisa dizer o motivo.
+    if (quote.data.coupon) suggestedCoupon.current = null;
     const key = `${quote.data.cycle}:${quote.data.coupon?.code ?? ''}`;
     const previous = lastQuote.current[key];
     if (previous && previous !== quote.data.quoteToken) setPriceChanged(true);

@@ -368,6 +368,40 @@ describe('02-3b-17: cupom sugerido que a API recusa', () => {
     expect(await within(aside).findByText('R$ 100,00', { exact: false, selector: 'strong' })).toBeTruthy();
   });
 
+  it('já aplicado no resumo, mostra o motivo quando deixa de valer no outro período', async () => {
+    const reason = 'Este cupom não vale para o ciclo escolhido.';
+    fakeApi({
+      suggestedCoupon: 'BEMVINDO',
+      post: (path, body) => {
+        if (path !== '/subscription/checkout/preview' || !body.couponCode) return undefined;
+        if (body.cycle === 'YEARLY')
+          throw new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+            fieldErrors: [{ path: 'couponCode', message: reason }],
+          });
+        return {
+          planCode: 'A',
+          planName: 'PlanoA',
+          cycle: 'MONTHLY',
+          subtotal: '100.00',
+          discount: '50.00',
+          value: '50.00',
+          dueDate: '2027-01-10',
+          mode: 'PRODUCTION',
+          quoteToken: 'b'.repeat(64),
+          coupon: { code: 'BEMVINDO', discount: '50.00' },
+        };
+      },
+    });
+    renderPlan('/app/plan/checkout?plan=A&cycle=MONTHLY');
+    const aside = await summary();
+    expect(await within(aside).findByText('Cupom BEMVINDO')).toBeTruthy();
+    fireEvent.click(within(aside).getByRole('button', { name: /^Anual/ }));
+    expect(await within(aside).findByText(reason)).toBeTruthy();
+    fireEvent.click(within(aside).getByRole('button', { name: /^Mensal/ }));
+    expect(await within(aside).findByText('Cupom BEMVINDO')).toBeTruthy();
+    expect(within(aside).queryByText(reason)).toBeNull();
+  });
+
   it('digitado pela própria pessoa, o mesmo cupom mostra o motivo', async () => {
     const { post } = fakeApi({ suggestedCoupon: 'BEMVINDO', post: refuse });
     renderPlan('/app/plan/checkout?plan=A&cycle=MONTHLY');
