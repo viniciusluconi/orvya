@@ -74,7 +74,7 @@
     if (!open || open.contains(e.target)) { return; }
     if (desktop.matches) {
       if (!e.target.closest('[data-hs-mega]')) { closeMega(open); }
-    } else if (nav.contains(e.target)) {
+    } else if (e.target !== nav && nav.contains(e.target)) {
       closeMega(open, true);
     }
   });

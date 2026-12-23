@@ -48,6 +48,8 @@ test('no celular, o menu aberto recebe o foco e a página de trás fica fora do 
   recursos.focus();
   recursos.click();
   assert.equal(p.document.activeElement, p.$('#hs-mega-recursos [data-hs-back]'), 'o subnível também recebe o foco');
+  p.$('#hs-nav').focus(); // é para onde vai o foco de um toque no título ou num espaço vazio do subnível
+  assert.ok(p.$('.hs-nav__item.is-open'), 'tocar fora dos links não fecha o subnível');
   p.document.querySelectorAll('[data-hs-mega]')[1].focus();
   assert.equal(p.$('.hs-nav__item.is-open'), null, 'o foco que volta à lista de trás recolhe o subnível');
 
