@@ -426,7 +426,7 @@ const PREFS: Pref[] = [
     key: 'financial',
     icon: 'dollar-sign',
     label: 'Financeiro',
-    hint: 'Faturas vencidas e honorários de êxito a cobrar quando o processo é encerrado.',
+    hint: 'Faturas vencidas, honorários de êxito a cobrar quando o processo é encerrado e, nas cobranças, valor alterado no provedor, estorno e contestação.',
     ...toggle('financial'),
   },
   {

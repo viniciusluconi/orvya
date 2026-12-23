@@ -90,6 +90,7 @@ it('as preferências de notificação mostram só avisos que existem, com o padr
   expect(
     screen.getByText('Resumo diário, às 19h, das atividades do dia cumpridas, não cumpridas e pendentes.'),
   ).toBeTruthy();
+  expect(screen.getByText(/valor alterado no provedor, estorno e contestação/)).toBeTruthy();
   // A dica diz tudo o que a opção liga ou desliga, e onde o aviso não existe.
   expect(
     screen.getByText(
