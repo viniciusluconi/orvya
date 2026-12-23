@@ -182,8 +182,10 @@ class BillingEventsService
                     $this->reviewDelinquency($sub->id, $before);
                 }
             }
-            if ($isNew || $event === 'PAYMENT_CREATED') {
-                $this->maybeInvoiceEmail($invoice, $tenantId, $isNew, $delivery);
+            // A avulsa e a proporcional já estão gravadas quando a criação chega. A primeira da contratação segue sem e-mail: a
+            // pessoa está na tela de pagamento.
+            if ($isNew || ($event === 'PAYMENT_CREATED' && $invoice->kind !== 'SUBSCRIPTION')) {
+                $this->maybeInvoiceEmail($invoice->fresh(), $tenantId, $afterCommit);
             }
 
             return 'PROCESSED';
@@ -191,7 +193,7 @@ class BillingEventsService
 
         $target = self::targetStatus($event, $p, $isNew ? null : $invoice);
         if ($event === 'PAYMENT_CREATED') {
-            $this->maybeInvoiceEmail($invoice, $tenantId, true, $delivery);
+            $this->maybeInvoiceEmail($invoice, $tenantId, $afterCommit);
 
             return 'PROCESSED';
         }
@@ -414,20 +416,22 @@ class BillingEventsService
         }
     }
 
-    private function maybeInvoiceEmail(PlatformInvoice $inv, string $tenantId, bool $isNew, ?NotificationTransaction $delivery = null): void
+    /** Aviso de fatura nova, uma vez por fatura. @param ArrayObject<int, callable> $afterCommit */
+    private function maybeInvoiceEmail(PlatformInvoice $inv, string $tenantId, ArrayObject $afterCommit): void
     {
-        if (! $isNew || ! B::isOpen($inv->status)) {
+        if (! B::isOpen($inv->status)) {
             return;
         }
         if (! $this->subs->billingGeneral()['sendInvoiceEmails']) {
             return;
         }
-        $details = [['Escritório', (string) Tenant::admin()->where('id', $tenantId)->value('name')], ['Valor', $this->subs->brl((string) $inv->value)], ['Vencimento', B::brDate($inv->dueDate)]];
+        $about = $inv->kind !== 'SUBSCRIPTION' && Js::truthy($inv->description) ? [['Referente a', (string) $inv->description]] : [];
+        $details = [['Escritório', (string) Tenant::admin()->where('id', $tenantId)->value('name')], ...$about, ['Valor', $this->subs->brl((string) $inv->value)], ['Vencimento', B::brDate($inv->dueDate)]];
         $this->lifecycle->notifyTenantAdmins(
             $tenantId, 'invoice-created', 'Nova fatura disponível — Orvya', 'Nova fatura disponível',
             '<p>Uma nova fatura da assinatura do escritório está disponível.</p>'.MailTemplates::mailDetails($details).'<p>Confira o favorecido, o valor e as condições antes de confirmar o pagamento. Se já pagou, aguarde a confirmação do provedor antes de pagar novamente.</p>',
             Js::truthy($inv->invoiceUrl) ? ['label' => 'Consultar fatura', 'url' => $inv->invoiceUrl] : null,
-            $delivery,
+            new NotificationTransaction($afterCommit, json_encode(['PLATFORM', $tenantId, 'invoice-created', $inv->id])),
             officeLine: false,
         );
     }

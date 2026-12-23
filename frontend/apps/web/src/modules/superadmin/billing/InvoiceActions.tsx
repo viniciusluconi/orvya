@@ -253,7 +253,11 @@ export function InvoiceActionModal({
         (!to.trim() && !recipients.data.recipients.length);
       body = (
         <>
-          <p className="m-0">Enviaremos um e-mail com o link da fatura e a linha digitável.</p>
+          <p className="m-0">
+            {invoice.billingType === 'BOLETO'
+              ? 'Enviaremos um e-mail com o link da fatura e a linha digitável do boleto.'
+              : 'Enviaremos um e-mail com o link da fatura.'}
+          </p>
           {recipients.isError ? (
             <ErrorCard error={recipients.error} onRetry={recipients.refetch} />
           ) : recipients.data ? (

@@ -341,6 +341,19 @@ class InvoicesAdminService
         return ['recipients' => $this->defaultRecipients($inv), 'environment' => $this->asaas()->platformConfig()['mode']];
     }
 
+    /** Linha digitável de quem paga por boleto. Sem ela o e-mail sai do mesmo jeito: o link leva ao boleto. */
+    private function slipLine(PlatformInvoice $inv): ?string
+    {
+        if ($inv->billingType !== 'BOLETO') {
+            return null;
+        }
+        try {
+            return $this->subs->invoiceBoleto($inv->id)['identificationField'];
+        } catch (AppError) {
+            return null;
+        }
+    }
+
     /** @param list<string>|null $to */
     public function resend(string $id, ?array $to = null): array
     {
@@ -353,13 +366,18 @@ class InvoicesAdminService
         if ($recipients === []) {
             throw Errors::conflict('BILLING_RECIPIENT_REQUIRED', 'Cadastre um destinatário de cobrança antes de enviar a fatura.');
         }
+        $details = [['Escritório', $inv->subscription->tenant->name], ['Valor', Money::formatBRL((string) $inv->value)], ['Vencimento', self::brDate($inv->dueDate)]];
+        $slip = $this->slipLine($inv);
+        if ($slip !== null) {
+            $details[] = ['Linha digitável do boleto', $slip];
+        }
         $outboundIds = [];
         foreach ($recipients as $r) {
             $out = $this->mail->persist([
                 'to' => $r, 'template' => 'invoice-resend', 'tenantId' => $inv->tenantId, 'subject' => 'Sua fatura Orvya',
                 'html' => MailTemplates::mailTemplate(
                     'invoice-resend', 'Sua fatura está disponível',
-                    '<p>Uma cópia da cobrança da sua assinatura foi solicitada.</p>'.MailTemplates::mailDetails([['Escritório', $inv->subscription->tenant->name], ['Valor', Money::formatBRL((string) $inv->value)], ['Vencimento', self::brDate($inv->dueDate)]]).'<p>Confira o favorecido, o valor e as condições na página de pagamento antes de confirmar. Se já pagou, aguarde a confirmação do provedor antes de pagar novamente.</p>',
+                    '<p>Uma cópia da cobrança da sua assinatura foi solicitada.</p>'.MailTemplates::mailDetails($details).'<p>Confira o favorecido, o valor e as condições na página de pagamento antes de confirmar. Se já pagou, aguarde a confirmação do provedor antes de pagar novamente.</p>',
                     Js::truthy($inv->invoiceUrl) ? ['label' => 'Consultar fatura', 'url' => $inv->invoiceUrl] : null,
                 ),
             ], 'admin');

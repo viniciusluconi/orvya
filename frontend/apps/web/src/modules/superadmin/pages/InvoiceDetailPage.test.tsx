@@ -79,3 +79,14 @@ it('mostra o valor recebido em dinheiro quando ele difere do valor da fatura', a
   const label = await screen.findByText('Recebido em dinheiro');
   expect(label.parentElement?.textContent).toMatch(/R\$\s100,00/);
 });
+
+it('só promete a linha digitável quando a fatura aceita boleto', async () => {
+  open(invoice({ billingType: 'BOLETO' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Reenviar link' }));
+  expect(await screen.findByText(/link da fatura e a linha digitável do boleto/)).toBeTruthy();
+  cleanup();
+  open(invoice({ billingType: 'PIX' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Reenviar link' }));
+  const texto = await screen.findByText(/Enviaremos um e-mail/);
+  expect(texto.textContent).not.toContain('linha digitável');
+});
