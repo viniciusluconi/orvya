@@ -36,15 +36,16 @@ const PROBE_TTL_MS = 60_000;
 const PROBE_URL = 'https://www.cnj.jus.br/';
 /** Hosts que o filtro das VMs aceita (`/etc/tinyproxy/filter`). */
 const EXIT_HOST = /(^|\.)jus\.br$/i;
-/** Erros de conexão em que o pedido não chegou ao tribunal (repetir por outra saída é seguro). */
+/** Conexão cortada no meio: o pedido pode ter chegado ao tribunal. */
+const CUT_ERRORS = new Set(['UND_ERR_SOCKET', 'ECONNRESET']);
+/** Erros de conexão que valem outra saída (`mayResend`). */
 const CONNECT_ERRORS = new Set([
   'ECONNREFUSED',
   'EHOSTUNREACH',
   'ENETUNREACH',
   'EAI_AGAIN',
   'UND_ERR_CONNECT_TIMEOUT',
-  'UND_ERR_SOCKET',
-  'ECONNRESET',
+  ...CUT_ERRORS,
 ]);
 
 type Exit = {
@@ -140,6 +141,17 @@ function isConnectFailure(error: unknown): boolean {
   return /Proxy response|tunnel/i.test(message);
 }
 
+/**
+ * O pedido pode ir por outra saída: não chegou ao tribunal ou, com a conexão cortada no meio, é só leitura. Um POST que
+ * pode ter chegado (senha, código do segundo fator, formulário com CAPTCHA pago) nunca se repete.
+ */
+function mayResend(error: unknown, init: RequestInit): boolean {
+  if (!isConnectFailure(error)) return false;
+  if (!CUT_ERRORS.has(errorCode(error)) || (init.method ?? 'GET').toUpperCase() === 'GET') return true;
+  const message = String((error as { cause?: { message?: string } }).cause?.message ?? '');
+  return /before secure TLS connection/i.test(message);
+}
+
 function markOk(exit: Exit) {
   exit.failures = 0;
   exit.downUntil = 0;
@@ -175,7 +187,7 @@ async function viaExit(exit: Exit, input: URL, init: RequestInit): Promise<Respo
 }
 
 /**
- * Pelas VMs na ordem do host: falha de conexão numa (o pedido não chegou) ou 403 do tribunal pelo IP
+ * Pelas VMs na ordem do host: falha de conexão numa (`mayResend`) ou 403 do tribunal pelo IP
  * dela passa à seguinte; a última resposta volta como veio.
  */
 async function throughExits(input: URL, init: RequestInit): Promise<Response> {
@@ -196,7 +208,7 @@ async function throughExits(input: URL, init: RequestInit): Promise<Response> {
       return response;
     } catch (error) {
       last = error;
-      if (init.signal?.aborted || !isConnectFailure(error) || index === exits.length - 1 || !replayable(init))
+      if (init.signal?.aborted || !mayResend(error, init) || index === exits.length - 1 || !replayable(init))
         throw error;
     }
   }
@@ -224,7 +236,7 @@ export const courtFetch: FetchLike = async (input, init) => {
     } catch (error) {
       // As VMs falharam: o host volta a sair direto.
       sticky.delete(host);
-      if (init.signal?.aborted || !isConnectFailure(error)) throw error;
+      if (init.signal?.aborted || !mayResend(error, init)) throw error;
     }
   }
   const helpless = (noHelp.get(host) ?? 0) > now;
@@ -232,7 +244,7 @@ export const courtFetch: FetchLike = async (input, init) => {
   try {
     direct = await fetch(input, init);
   } catch (error) {
-    if (helpless || init.signal?.aborted || !isConnectFailure(error)) throw error;
+    if (helpless || init.signal?.aborted || !mayResend(error, init)) throw error;
     return fallBack(host, input, init, () => Promise.reject(error));
   }
   if (direct.status !== 403 || helpless) return direct;
@@ -249,8 +261,9 @@ async function fallBack(
   let response: Response;
   try {
     response = await throughExits(input, init);
-  } catch {
+  } catch (error) {
     noHelp.set(host, Date.now() + NO_HELP_MS);
+    if (!mayResend(error, init)) throw error;
     return otherwise();
   }
   const exit = exitsFor(host)[0];
