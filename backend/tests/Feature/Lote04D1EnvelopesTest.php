@@ -11,10 +11,14 @@ use App\Models\Document;
 use App\Models\Matter;
 use App\Models\OdsignConnection;
 use App\Models\OdsignEnvelope;
+use App\Models\Team;
+use App\Models\TeamMember;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WebhookEvent;
 use App\Modules\Odsign\OdsignEnvelopesService;
+use App\Modules\Odsign\OdsignWebhooksService;
+use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use Tests\ApiClient;
 use Tests\TestCase;
@@ -183,5 +187,105 @@ class Lote04D1EnvelopesTest extends TestCase
         $new = $this->matter($o);
         $o['client']->patch("/odsign/envelopes/$id", ['matterId' => $new->id])->assertOk();
         $this->assertSame($new->id, Document::admin()->findOrFail($docId)->matterId);
+    }
+
+    public function test_envelope_segue_a_visibilidade_do_processo(): void
+    {
+        $o = $this->connected();
+        $tenantId = $o['tenant']->id;
+        $colleague = $this->addMember($tenantId, 'COLLABORATOR');
+        $teammate = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $team = Team::admin()->create(['tenantId' => $tenantId, 'name' => 'Equipe do caso']);
+        TeamMember::admin()->create(['tenantId' => $tenantId, 'teamId' => $team->id, 'userId' => $teammate['user']->id]);
+        $matter = $this->matter($o, ['visibility' => 'TEAM', 'teamId' => $team->id]);
+        [$id, $odsignId] = $this->imported($o, ['subject' => 'Acordo reservado']);
+        [$open] = $this->imported($o, ['subject' => 'Contrato comum']);
+        $o['client']->patch("/odsign/envelopes/$id", ['matterId' => $matter->id])->assertOk();
+
+        // Leitura: lista, pastas, exportação, detalhes, trilha e arquivos.
+        $subjects = static fn (ApiClient $c, string $q = '') => collect($c->get("/odsign/envelopes?period=all$q")->assertOk()->json('items'))->pluck('subject')->sort()->values()->all();
+        $this->assertSame(['Contrato comum'], $subjects($colleague['client']));
+        $this->assertSame([], $subjects($colleague['client'], '&matterId='.$matter->id));
+        $colleague['client']->get('/odsign/envelopes/counts')->assertOk()->assertJson(['all' => 1, 'progress' => 1]);
+        $this->assertStringNotContainsString('Acordo reservado', (string) $colleague['client']->get('/odsign/envelopes/export?period=all')->assertOk()->getContent());
+        $colleague['client']->get("/odsign/envelopes/$open")->assertOk();
+        $colleague['client']->get("/odsign/envelopes/$id")->assertNotFound();
+        $colleague['client']->get("/odsign/envelopes/$id/events")->assertNotFound();
+        foreach ([$o, $teammate] as $who) {
+            $this->assertSame(['Acordo reservado', 'Contrato comum'], $subjects($who['client']));
+            $who['client']->get('/odsign/envelopes/counts')->assertOk()->assertJson(['all' => 2]);
+            $who['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('matterRestricted', false);
+        }
+
+        // Ações.
+        $colleague['client']->patch("/odsign/envelopes/$id", ['matterId' => null])->assertNotFound();
+        foreach (['send' => [], 'resend' => [], 'void' => ['reason' => 'Motivo.'], 'restore' => []] as $action => $body) {
+            $colleague['client']->post("/odsign/envelopes/$id/$action", $body)->assertNotFound();
+        }
+        $colleague['client']->del("/odsign/envelopes/$id", ['reason' => 'Motivo.'])->assertNotFound();
+        $this->assertSame([$matter->id, null, 'sent'], [self::envelope($id)->matterId, self::envelope($id)->deletedAt, $this->fake->envelopes[$odsignId]['status']]);
+
+        // Concluído: o arquivo e a cópia do original também.
+        $this->fake->complete($odsignId);
+        $o['client']->get("/odsign/envelopes/$id")->assertOk();
+        $colleague['client']->get("/odsign/envelopes/$id/documents/signed")->assertNotFound();
+        $teammate['client']->get("/odsign/envelopes/$id/documents/signed")->assertOk();
+        $this->create($colleague['client'], ['documents' => ["odsign:$id"]])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'documents.0');
+
+        // Processo na lixeira: o envelope segue com quem via o processo, e o excluído também.
+        $matter->update(['deletedAt' => Carbon::now()]);
+        $this->assertSame(['Contrato comum'], $subjects($colleague['client']));
+        $teammate['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('matterRestricted', true)->assertJsonPath('matter', null);
+        $o['client']->del("/odsign/envelopes/$id")->assertOk();
+        $colleague['client']->get('/odsign/envelopes/counts')->assertOk()->assertJson(['deleted' => 0]);
+        $o['client']->get('/odsign/envelopes/counts')->assertOk()->assertJson(['deleted' => 1]);
+    }
+
+    public function test_avisos_do_envelope_so_para_quem_ve_o_processo(): void
+    {
+        $o = $this->connected();
+        $tenantId = $o['tenant']->id;
+        $colleague = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $teammate = $this->addMember($tenantId, 'COLLABORATOR');
+        $team = Team::admin()->create(['tenantId' => $tenantId, 'name' => 'Equipe do caso']);
+        TeamMember::admin()->create(['tenantId' => $tenantId, 'teamId' => $team->id, 'userId' => $teammate['user']->id]);
+        $viewers = collect([$o['user']->id, $teammate['user']->id])->sort()->values()->all();
+        $matter = $this->matter($o, ['visibility' => 'PRIVATE', 'responsibleId' => null, 'responsibleTeamId' => $team->id]);
+
+        // Recusado, pelo evento em fila (sem pessoa no contexto).
+        [$id, $odsignId] = $this->imported($o, ['subject' => 'Acordo reservado']);
+        $o['client']->patch("/odsign/envelopes/$id", ['matterId' => $matter->id])->assertOk();
+        $this->becomes($odsignId, 'declined');
+        $this->assertSame('PROCESSED', app(OdsignWebhooksService::class)->process($this->receive($o, 'envelope.declined', $odsignId)));
+        $this->assertSame($viewers, self::noticed($id));
+
+        // Anulado, visto pela conferência, com o processo na lixeira.
+        [$second, $secondOdsign] = $this->imported($o);
+        $o['client']->patch("/odsign/envelopes/$second", ['matterId' => $matter->id])->assertOk();
+        $matter->update(['deletedAt' => Carbon::now()]);
+        $this->becomes($secondOdsign, 'voided');
+        $this->sync($o);
+        $this->assertSame($viewers, self::noticed($second));
+        $matter->update(['deletedAt' => null]);
+
+        // "Visualizou o envelope" a quem enviou e perdeu o acesso ao processo.
+        $created = $this->create($colleague['client'])->assertCreated();
+        $o['client']->patch('/odsign/envelopes/'.$created->json('id'), ['matterId' => $matter->id])->assertOk();
+        $this->fake->envelopes[$created->json('odsignId')]['recipients'][0]['status'] = 'delivered';
+        $o['client']->get('/odsign/envelopes/'.$created->json('id'))->assertOk();
+        $this->assertSame([], self::noticed($created->json('id')));
+
+        // Avisado antes do vínculo: o aviso e o contador do menu acompanham o processo do envelope.
+        [$late, $lateOdsign] = $this->imported($o, ['subject' => 'Contrato aberto']);
+        $this->becomes($lateOdsign, 'expired');
+        $this->sync($o);
+        $this->assertContains($colleague['user']->id, self::noticed($late));
+        $colleague['client']->get('/odsign/envelopes/counts')->assertOk()->assertJsonPath('unseen', 1);
+        $o['client']->patch("/odsign/envelopes/$late", ['matterId' => $matter->id])->assertOk();
+        $colleague['client']->get('/odsign/envelopes/counts')->assertOk()->assertJsonPath('unseen', 0);
+        $this->assertStringNotContainsString('Contrato aberto', (string) $colleague['client']->get('/alerts')->assertOk()->getContent());
+        $o['client']->get('/odsign/envelopes/counts')->assertOk()->assertJsonPath('unseen', 3);
+        $o['client']->patch("/odsign/envelopes/$late", ['matterId' => null])->assertOk();
+        $this->assertStringContainsString('Contrato aberto', (string) $colleague['client']->get('/alerts')->assertOk()->getContent());
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Modules\Odsign;
 
 use App\Core\Context\Ctx;
+use App\Core\Context\MemberCtx;
 use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
@@ -11,7 +12,9 @@ use App\Core\Http\UploadFile;
 use App\Core\Services\AuditService;
 use App\Core\Services\EventsService;
 use App\Core\Services\StorageService;
+use App\Core\Shared\Permissions;
 use App\Core\Support\Js;
+use App\Core\Support\MatterAccess;
 use App\Core\Support\Pagination;
 use App\Models\Alert;
 use App\Models\Contact;
@@ -20,6 +23,7 @@ use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\OdsignConnection;
 use App\Models\OdsignEnvelope;
+use App\Models\TeamMember;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Alerts\AlertsService;
@@ -28,6 +32,7 @@ use App\Modules\Documents\Files;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -51,7 +56,7 @@ class OdsignEnvelopesService
     /** Sobreposição da conferência incremental, para alterações gravadas no mesmo instante da anterior. */
     public const SYNC_OVERLAP_MINUTES = 10;
 
-    /** Situações avisadas a todo o escritório (preferência `odsign`), com o início do título do aviso. */
+    /** Situações avisadas a quem vê o envelope no escritório (preferência `odsign`), com o início do título do aviso. */
     private const STATUS_NOTICE = [
         'completed' => 'Envelope concluído', 'declined' => 'Envelope recusado', 'voided' => 'Envelope anulado', 'expired' => 'Envelope expirado',
     ];
@@ -340,16 +345,22 @@ class OdsignEnvelopesService
 
     // ---------- Lista ----------
 
+    /** Envelopes que a pessoa vê: como os documentos, seguem o processo. Nas rotinas, sem pessoa, usa-se o modelo direto. */
+    private static function visible(): Builder
+    {
+        return OdsignEnvelope::query()->where(ActivityUtils::visibleEnvelopeWhere(Ctx::member()));
+    }
+
     /** Envelope fora da pasta Excluídos: as ações (enviar, anular, vincular…) só valem para ele. */
     private function find(string $id): OdsignEnvelope
     {
-        return OdsignEnvelope::query()->where('id', $id)->whereNull('deletedAt')->first() ?? throw Errors::notFound('Envelope não encontrado.', 'ODSIGN_ENVELOPE_NOT_FOUND');
+        return self::visible()->where('id', $id)->whereNull('deletedAt')->first() ?? throw Errors::notFound('Envelope não encontrado.', 'ODSIGN_ENVELOPE_NOT_FOUND');
     }
 
     /** Também o excluído do Orvya: detalhes, histórico e downloads continuam disponíveis, como no app do ODSign. */
     private function findAny(string $id): OdsignEnvelope
     {
-        return OdsignEnvelope::query()->where('id', $id)->first() ?? throw Errors::notFound('Envelope não encontrado.', 'ODSIGN_ENVELOPE_NOT_FOUND');
+        return self::visible()->where('id', $id)->first() ?? throw Errors::notFound('Envelope não encontrado.', 'ODSIGN_ENVELOPE_NOT_FOUND');
     }
 
     /**
@@ -366,7 +377,7 @@ class OdsignEnvelopesService
     /** @param array<string, mixed> $q */
     private function filtered(array $q): Builder
     {
-        $query = OdsignEnvelope::query();
+        $query = self::visible();
         ($q['folder'] ?? 'all') === 'deleted' ? $query->whereNotNull('deletedAt') : $query->whereNull('deletedAt');
         $now = Carbon::now();
         match ($q['folder'] ?? 'all') {
@@ -462,7 +473,7 @@ class OdsignEnvelopesService
     public function counts(): array
     {
         $now = Carbon::now();
-        $base = static fn () => OdsignEnvelope::query()->whereNull('deletedAt');
+        $base = static fn () => self::visible()->whereNull('deletedAt');
 
         return [
             'all' => $base()->count(),
@@ -472,9 +483,10 @@ class OdsignEnvelopesService
             'completed' => $base()->where('status', 'completed')->count(),
             'expiring' => $base()->whereIn('status', OdsignCatalog::IN_PROGRESS)->whereNotNull('expiresAt')->whereBetween('expiresAt', [$now, $now->copy()->addDays(7)])->count(),
             'closed' => $base()->whereIn('status', OdsignCatalog::CLOSED)->count(),
-            'deleted' => OdsignEnvelope::query()->whereNotNull('deletedAt')->count(),
+            'deleted' => self::visible()->whereNotNull('deletedAt')->count(),
             // Contador do menu: avisos de envelopes (concluído, recusado…) que a pessoa ainda não abriu.
-            'unseen' => Ctx::userId() ? Alert::query()->where('userId', Ctx::userId())->whereNull('readAt')->where('link', 'like', self::NOTICE_LINK.'%')->count() : 0,
+            'unseen' => Ctx::userId() ? Alert::query()->where('userId', Ctx::userId())->whereNull('readAt')->where('link', 'like', self::NOTICE_LINK.'%')
+                ->whereIn(Database::raw('substr("link", '.(strlen(self::NOTICE_LINK) + 1).')'), self::visible()->select('id'))->count() : 0,
         ];
     }
 
@@ -781,7 +793,7 @@ class OdsignEnvelopesService
      */
     private function envelopeOriginal(string $id, int $index): array
     {
-        $e = OdsignEnvelope::query()->where('id', $id)->first();
+        $e = self::visible()->where('id', $id)->first();
         if (! $e) {
             throw Errors::field("documents.$index", 'Envelope não encontrado.');
         }
@@ -1152,6 +1164,8 @@ class OdsignEnvelopesService
                 $e->update($update);
                 $this->audit->log(['action' => 'odsign.envelope.link', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'before' => $before, 'after' => $update], 'pgsql');
                 $this->linkSigned($e, $before, $update);
+                // Os avisos já dados também seguem o processo do envelope.
+                Alert::query()->where('link', self::NOTICE_LINK.$e->id)->update(['matterId' => $e->matterId]);
 
                 return $e;
             });
@@ -1230,7 +1244,7 @@ class OdsignEnvelopesService
 
     /**
      * Processa um evento recebido: atualiza o envelope pelo detalhe do ODSign (a ordem de chegada não é garantida, e o
-     * detalhe é sempre o estado atual) e, na conclusão, recusa, anulação ou expiração, avisa todo o escritório. Na
+     * detalhe é sempre o estado atual) e, na conclusão, recusa, anulação ou expiração, avisa quem vê o envelope. Na
      * conclusão, arquiva o PDF assinado quando o envelope tem contato ou processo e o arquivamento está ligado.
      */
     public function handleEvent(string $event, string $odsignId): string
@@ -1335,9 +1349,31 @@ class OdsignEnvelopesService
     }
 
     /**
-     * Avisa todos os usuários ativos do escritório, e não só quem enviou (categoria Documentos, preferência `odsign`, que
-     * vem ligada). Um aviso por envelope e situação: o webhook repetido, a conferência e a abertura dos detalhes não
-     * avisam de novo. O envelope excluído do Orvya não avisa (o webhook da anulação de "Anular e excluir" chega depois).
+     * Quem pode receber aviso do envelope: usuários ativos que veem o processo dele, inclusive na lixeira. Os avisos saem
+     * das rotinas, sem pessoa no contexto: a regra é conferida em cada vínculo.
+     *
+     * @param  ?list<string>  $only  só entre estes
+     * @return array{0: list<string>, 1: array<string, string>} usuários e o processo do aviso, que a caixa reconfere na leitura
+     */
+    private static function audience(OdsignEnvelope $e, string $tenantId, ?array $only = null): array
+    {
+        $members = Membership::admin()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
+            ->when($only !== null, static fn ($q) => $q->whereIn('userId', $only))->get(['userId', 'profile', 'isAdmin', 'canAccessFinancial', 'canAccessHonoraries']);
+        $matter = $e->matterId ? Matter::admin()->where('tenantId', $tenantId)->where('id', $e->matterId)->first(['id', 'deletedAt', ...MatterAccess::MATTER_ACCESS_SELECT]) : null;
+        if (! $matter) {
+            return [$members->pluck('userId')->all(), []];
+        }
+        $teams = TeamMember::admin()->where('tenantId', $tenantId)->whereIn('teamId', array_filter([$matter->teamId, $matter->responsibleTeamId]))->get(['userId', 'teamId'])->groupBy('userId');
+        $users = $members->filter(static fn ($m) => Permissions::canViewMatter(MemberCtx::from($m, ($teams[$m->userId] ?? collect())->pluck('teamId')->all()), $matter))->pluck('userId')->values()->all();
+
+        return [$users, $matter->deletedAt === null ? ['matterId' => $matter->id] : []];
+    }
+
+    /**
+     * Avisa os usuários ativos do escritório que veem o envelope, e não só quem enviou (categoria Documentos, preferência
+     * `odsign`, que vem ligada). Um aviso por envelope e situação: o webhook repetido, a conferência e a abertura dos
+     * detalhes não avisam de novo. O envelope excluído do Orvya não avisa (o webhook da anulação de "Anular e excluir"
+     * chega depois).
      */
     private function notifyAll(OdsignEnvelope $e, string $status, ?string $body = null): void
     {
@@ -1351,8 +1387,8 @@ class OdsignEnvelopesService
             if (Alert::admin()->where('tenantId', $tenantId)->where('link', $link)->where('title', 'like', "$prefix:%")->exists()) {
                 return;
             }
-            $users = Membership::admin()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->pluck('userId')->all();
-            app(AlertsService::class)->notify($users, [
+            [$users, $scope] = self::audience($e, $tenantId);
+            app(AlertsService::class)->notify($users, $scope + [
                 'tenantId' => $tenantId, 'category' => 'DOCUMENT', 'title' => mb_substr("$prefix: {$e->subject}", 0, 200),
                 'body' => $body ?? $this->noticeBody($e, $status), 'link' => $link, 'prefKey' => 'odsign',
             ]);
@@ -1393,11 +1429,13 @@ class OdsignEnvelopesService
         if (! Js::truthy($e->createdById) || $e->deletedAt !== null) {
             return;
         }
+        $tenantId = $e->tenantId ?? Ctx::tenantId();
         foreach ($recipients as $r) {
             try {
                 $name = Js::truthy($r['name'] ?? null) ? $r['name'] : ($r['email'] ?? 'Signatário');
-                app(AlertsService::class)->notify($e->createdById, [
-                    'tenantId' => $e->tenantId ?? Ctx::tenantId(), 'category' => 'DOCUMENT',
+                [$users, $scope] = self::audience($e, $tenantId, [$e->createdById]);
+                app(AlertsService::class)->notify($users, $scope + [
+                    'tenantId' => $tenantId, 'category' => 'DOCUMENT',
                     'title' => mb_substr("$name visualizou o envelope: {$e->subject}", 0, 200),
                     'link' => self::NOTICE_LINK.$e->id, 'prefKey' => 'clientViewed',
                     'dedupeKey' => "envelope-viewed:{$e->id}:{$r['id']}",
