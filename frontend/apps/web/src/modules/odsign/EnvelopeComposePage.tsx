@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -451,6 +451,8 @@ export default function EnvelopeComposePage() {
     lostFields?: boolean;
   }>({ loading: false });
   const [dirty, setDirty] = useState(false);
+  /** Rascunho que o ODSign guardou na última tentativa recusada desta tela. */
+  const pendingDraft = useRef<string | null>(null);
   const draft = useDraftGuard(dirty, !!submitting);
   const touch = () => setDirty(true);
 
@@ -763,6 +765,24 @@ export default function EnvelopeComposePage() {
     return out;
   };
 
+  /**
+   * Com o novo envelope já no ODSign, tira do Orvya o rascunho que a tentativa anterior deixou, para não sobrar um por
+   * tentativa. A API do ODSign não exclui: lá ele continua, e a pessoa fica sabendo.
+   */
+  const dropPreviousDraft = async () => {
+    const previous = pendingDraft.current;
+    if (!previous) return undefined;
+    pendingDraft.current = null;
+    try {
+      await api.del(`/odsign/envelopes/${previous}`);
+      return 'O rascunho anterior saiu do Orvya, mas continua na conta do ODSign.';
+    } catch (error) {
+      // Já excluído por outra pessoa: não há o que avisar. Enviado nesse meio-tempo, ele fica, e vale conferir.
+      if (error instanceof ApiError && error.status === 404) return undefined;
+      return 'O rascunho anterior não saiu do Orvya: confira-o na lista de envelopes.';
+    }
+  };
+
   const submit = async (send: boolean) => {
     const found = validate();
     setErrors(found);
@@ -815,8 +835,12 @@ export default function EnvelopeComposePage() {
       const created = await api.upload<EnvelopeDetail>('/odsign/envelopes', form);
       draft.commit();
       setDirty(false);
+      const description = await dropPreviousDraft();
       qc.invalidateQueries({ queryKey: ODSIGN_KEY });
-      toast.success(send ? 'Envelope enviado para assinatura.' : 'Rascunho salvo no ODSign.', { id });
+      toast.success(send ? 'Envelope enviado para assinatura.' : 'Rascunho salvo no ODSign.', {
+        id,
+        description,
+      });
       navigate(envelopePath(created.id));
     } catch (error) {
       const fieldErrors = error instanceof ApiError ? error.fieldErrors : {};
@@ -825,10 +849,12 @@ export default function EnvelopeComposePage() {
       if (draftId) {
         draft.commit();
         setDirty(false);
+        const dropped = await dropPreviousDraft();
+        pendingDraft.current = draftId;
         qc.invalidateQueries({ queryKey: ODSIGN_KEY });
         toast.warning('O ODSign salvou o envelope como rascunho, com pendências.', {
           id,
-          description: errorMessage(error),
+          description: [errorMessage(error), dropped].filter(Boolean).join(' '),
           label: 'Abrir rascunho',
           onClick: () => navigate(envelopePath(draftId)),
         });
