@@ -10,6 +10,7 @@ use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\PlanChange;
+use App\Modules\Subscription\SubscriptionService;
 use App\Modules\Superadmin\OverviewService;
 use App\Modules\Superadmin\TenantsAdminService;
 use App\Modules\Tenants\PlanLimitsService;
@@ -169,6 +170,23 @@ class SuperadminFichaTest extends TestCase
                 $this->assertSame($esperado === 50 ? 'CUSTOM' : 'PLAN', app(TenantsAdminService::class)->detail($id)['limitSources']['maxUsers'], "origem até $ate, às $hora");
             }
         }
+    }
+
+    public function test_rotina_da_madrugada_so_retira_a_excecao_no_dia_seguinte_ao_ultimo(): void
+    {
+        ['id' => $id] = $this->escritorio();
+        $excecao = ['maxUsers' => ['value' => 50, 'expiresAt' => '2030-03-10'], 'publicationNames' => ['value' => 7]];
+        Tenant::admin()->findOrFail($id)->update(['customLimits' => $excecao]);
+        $rotina = function (string $quando) use ($id): array {
+            Carbon::setTestNow(Carbon::parse($quando, 'America/Sao_Paulo')->utc());
+            $this->assertSame(0, app(SubscriptionService::class)->expireCustomLimits()['failed']);
+
+            return array_keys(Tenant::admin()->findOrFail($id)->customLimits);
+        };
+        $this->assertEqualsCanonicalizing(['maxUsers', 'publicationNames'], $rotina('2030-03-10 00:40'));
+        $this->relogio('23:50');
+        $this->assertSame(50, app(PlanLimitsService::class)->limits($id)['maxUsers']);
+        $this->assertSame(['publicationNames'], $rotina('2030-03-11 00:40'));
     }
 
     public function test_troca_de_plano_conta_a_excecao_no_dia_em_que_passa_a_valer(): void
