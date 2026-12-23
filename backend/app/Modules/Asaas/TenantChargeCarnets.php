@@ -129,7 +129,8 @@ class TenantChargeCarnets
 
     /**
      * O lançamento e a fatura de origem acompanham o vencimento da cobrança em vigor deles. A fatura vencida volta a
-     * ficar em aberto: a data nova é sempre posterior a hoje.
+     * ficar em aberto: a data nova é sempre posterior a hoje. Na série mensal, a data do lançamento é a âncora dos meses
+     * seguintes: fica.
      */
     private function moveOrigin(string $id, array $before, array $updated, string $dueDate): void
     {
@@ -145,6 +146,11 @@ class TenantChargeCarnets
                 ->where('id', $origin['kind'] === 'bill' ? $origin['id'] : $entry?->billId)->lockForUpdate()->first();
             foreach (['FinancialEntry' => $entry, 'Bill' => $bill] as $entity => $row) {
                 if (! $row) {
+                    continue;
+                }
+                if ($row instanceof FinancialEntry && $row->recurringMonthly) {
+                    $row->update(array_diff_key($data, ['dueDate' => true]));
+
                     continue;
                 }
                 $old = ['dueDate' => BillingUtil::isoOf($row->dueDate)];

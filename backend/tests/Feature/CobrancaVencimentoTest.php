@@ -76,4 +76,14 @@ class CobrancaVencimentoTest extends TestCase
         $this->moveTo($t, $id, self::day(41))->assertStatus(200);
         $this->assertSame(self::day(5), $entry->fresh()->dueDate->format('Y-m-d'));
     }
+
+    /** Na série mensal a data do lançamento é a âncora dos meses seguintes: fica a combinada, como na prorrogação feita no provedor. */
+    public function test_a_serie_mensal_continua_no_dia_combinado(): void
+    {
+        $t = $this->office();
+        $entry = $this->entry($t, ['recurringMonthly' => true]);
+        $id = $t['client']->post("/financial/entries/{$entry->id}/charge", ['billingType' => 'BOLETO'])->assertStatus(201)->json('chargeExternalId');
+        $this->moveTo($t, $id, self::day(40))->assertStatus(200)->assertJsonPath('charge.dueDate', self::day(40));
+        $this->assertSame(self::day(5), $entry->fresh()->dueDate->format('Y-m-d'));
+    }
 }
