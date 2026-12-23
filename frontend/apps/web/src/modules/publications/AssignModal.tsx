@@ -42,7 +42,19 @@ interface Row {
   reason?: string | null;
 }
 
+/** Dia de Brasília de um instante: a base das etapas no servidor (PublicationsService::assign). */
+const brasiliaDay = (iso: string) => new Date(Date.parse(iso) - 3 * 3_600_000).toISOString().slice(0, 10);
 const isTimed = (type: ActivityType) => type === 'HEARING' || type === 'EVENT';
+function rowDay(r?: Row) {
+  if (!r?.date || !isCivilDate(r.date)) return null;
+  if (!isTimed(r.type)) return r.date;
+  try {
+    return brasiliaDay(combineDateTime(r.date, r.time));
+  } catch {
+    // Hora ainda incompleta.
+    return r.date;
+  }
+}
 const suggestedDay = (x: PublicationSuggestion) => x.dueDate ?? x.startAt?.slice(0, 10) ?? '';
 
 /**
@@ -126,6 +138,20 @@ export function AssignModal({
     enabled: perms.feature('workflows'),
   });
 
+  // Como no servidor: as etapas partem da data da primeira atividade marcada ou, sem ela, do dia da publicação.
+  const baseDate = rowDay((rows ?? []).find((r) => r.checked)) ?? brasiliaDay(publication.publishedAt);
+  const preview = useQuery({
+    queryKey: ['workflows', 'preview', workflowId, baseDate],
+    queryFn: () =>
+      api.post<{ steps: { id: string; type: ActivityType; title: string; date: string }[] }>(
+        `/workflows/${workflowId}/preview`,
+        { baseDate },
+      ),
+    enabled: !!workflowId,
+    retry: false,
+  });
+  const steps = preview.data?.steps.filter((st) => st.type !== 'RECORD' && perms.canCreateActivity(st.type));
+
   useEffect(() => {
     if (rows !== null) return;
     if (sug.data || (sug.isError && captainSuggestions?.length)) {
@@ -166,11 +192,14 @@ export function AssignModal({
             alertUnit: 'DAYS',
           };
         });
-      return api.post<{ createdActivities: unknown[] }>(`/publications/${publication.id}/assign`, {
-        matterId: matter?.id ?? '',
-        createActivities,
-        workflowId: workflowId || null,
-      });
+      return api.post<{ createdActivities: unknown[]; reassignedActivities?: number }>(
+        `/publications/${publication.id}/assign`,
+        {
+          matterId: matter?.id ?? '',
+          createActivities,
+          workflowId: workflowId || null,
+        },
+      );
     },
     onMutate: () => toast.loading('Concluindo publicação no processo…'),
     onSuccess: (r, _v, id) => {
@@ -178,7 +207,12 @@ export function AssignModal({
         r.createdActivities.length
           ? `${plural(r.createdActivities.length, 'atividade criada', 'atividades criadas')} e publicação concluída.`
           : 'Publicação concluída no processo.',
-        { id },
+        {
+          id,
+          description: r.reassignedActivities
+            ? `${plural(r.reassignedActivities, 'atividade do workflow ficou', 'atividades do workflow ficaram')} com outro responsável: o previsto saiu do escritório ou não vê este processo.`
+            : undefined,
+        },
       );
       editor.commit();
       onDone();
@@ -394,7 +428,10 @@ export function AssignModal({
           )}
         </div>
         {perms.feature('workflows') && (
-          <Field label="Aplicar workflow" hint="As datas partem da primeira atividade (ou da publicação).">
+          <Field
+            label="Aplicar workflow"
+            hint="As datas partem da primeira atividade marcada (ou da publicação)."
+          >
             {workflows.isError && <ErrorCard error={workflows.error} onRetry={() => workflows.refetch()} />}
             <Select
               placeholder="Nenhum"
@@ -409,6 +446,17 @@ export function AssignModal({
               onChange={(e) => setWorkflowId(e.target.value)}
             />
           </Field>
+        )}
+        {preview.isError && <ErrorCard error={preview.error} onRetry={() => preview.refetch()} />}
+        {preview.isLoading && <Skeleton count={1} height={40} />}
+        {!!steps?.length && (
+          <ul aria-label="Atividades do workflow" className="m-0 list-disc pl-5 text-sm">
+            {steps.map((st) => (
+              <li key={st.id}>
+                {st.title} · {ACTIVITY_TYPE_LABEL[st.type]} · {date(st.date)}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </Modal>

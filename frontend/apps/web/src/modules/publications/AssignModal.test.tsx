@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -175,4 +175,43 @@ it('envia a antecedência do aviso nas atividades marcadas', async () => {
   expect(post.mock.calls[0][1]).toMatchObject({
     createActivities: [{ title: 'Prazo para manifestação', alertAmount: 3, alertUnit: 'DAYS' }],
   });
+});
+
+it('mostra as datas do workflow antes de salvar, a partir da primeira atividade marcada', async () => {
+  const { post } = setup({ rules: [deadline('2026-11-05')] });
+  const box = await screen.findByRole('checkbox', { name: 'Criar atividade 1' });
+  const select = screen.getByLabelText('Aplicar workflow');
+  await within(select).findByText('Contestação (1 atividade)');
+  within(select).getByText('Recurso (2 atividades)');
+  post.mockImplementation((async (path: string, body: { baseDate: string }) => {
+    expect(path).toBe('/workflows/w1/preview');
+    return {
+      steps: [
+        { id: 's1', type: 'TASK', title: 'Separar documentos', date: body.baseDate },
+        { id: 's2', type: 'RECORD', title: 'Registro', date: body.baseDate },
+      ],
+    };
+  }) as typeof api.post);
+  fireEvent.change(select, { target: { value: 'w1' } });
+  const list = await screen.findByRole('list', { name: 'Atividades do workflow' });
+  await within(list).findByText(/05\/11\/2026/);
+  expect(
+    within(list)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toEqual(['Separar documentos · Tarefa · 05/11/2026']);
+  // Sem atividade marcada, a base é o dia da publicação.
+  fireEvent.click(box);
+  await screen.findByText(/20\/10\/2026/);
+});
+
+it('avisa quando uma etapa ficou com outro responsável', async () => {
+  const { post } = setup();
+  post.mockResolvedValue({ createdActivities: [{}, {}], reassignedActivities: 1 } as never);
+  await screen.findByText('Nenhum prazo ou audiência encontrado no texto.');
+  save();
+  await screen.findByText('2 atividades criadas e publicação concluída.');
+  await screen.findByText(
+    '1 atividade do workflow ficou com outro responsável: o previsto saiu do escritório ou não vê este processo.',
+  );
 });
