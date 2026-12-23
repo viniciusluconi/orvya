@@ -93,7 +93,16 @@ export function SettleDialog({
       }
     >
       <fieldset disabled={pending} className="stack-sm m-0 min-w-0 border-0 p-0">
-        <Field label="Data" required error={date ? undefined : 'Obrigatório'}>
+        <Field
+          label="Data"
+          required
+          error={date ? undefined : 'Obrigatório'}
+          hint={
+            date && date > todayIso()
+              ? 'Esta data está no futuro, mas o valor já entra no saldo de hoje. Confira o dia e o ano.'
+              : undefined
+          }
+        >
           <DateInput value={date} onChange={setDate} aria-label="Data" />
         </Field>
         <Field label="Conta" htmlFor="settle-acc">
