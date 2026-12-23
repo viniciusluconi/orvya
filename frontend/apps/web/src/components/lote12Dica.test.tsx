@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { Button, TextInput, Tooltip } from '@orvya/ui';
@@ -34,6 +34,38 @@ it('o botão que passa a explicar por que está desabilitado continua com o foco
   fireEvent.click(screen.getByRole('button', { name: 'Alterar' }));
   expect(button.getAttribute('aria-disabled')).toBeNull();
   expect(document.activeElement).toBe(button);
+});
+
+it('a dica que chega com o clique aparece no movimento seguinte do mouse, sem precisar sair do botão', async () => {
+  function Restore() {
+    const [clean, setClean] = useState(false);
+    return (
+      <Button
+        disabled={clean}
+        title={clean ? 'Nenhum filtro alterado para restaurar.' : undefined}
+        onClick={() => setClean(true)}
+      >
+        Restaurar padrão
+      </Button>
+    );
+  }
+  render(<Restore />);
+  const button = screen.getByRole('button', { name: 'Restaurar padrão' });
+  fireEvent.pointerMove(button, { pointerType: 'mouse' });
+  fireEvent.click(button);
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  // O jsdom não tem PointerEvent: o tipo do ponteiro entra à mão.
+  fireEvent(button, Object.assign(createEvent.pointerMove(button), { pointerType: 'touch' }));
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  fireEvent.pointerMove(button, { pointerType: 'mouse' });
+  expect((await screen.findByRole('tooltip')).textContent).toContain(
+    'Nenhum filtro alterado para restaurar.',
+  );
+  // Fechada pelo Escape, não volta a cada movimento sobre o mesmo botão.
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  fireEvent.pointerMove(button, { pointerType: 'mouse' });
+  expect(screen.queryByRole('tooltip')).toBeNull();
 });
 
 it('sem texto, a dica não abre nem muda o elemento', () => {

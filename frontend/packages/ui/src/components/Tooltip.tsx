@@ -1,4 +1,13 @@
-import { cloneElement, useId, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  cloneElement,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type PointerEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import {
   Tooltip as TooltipRoot,
   TooltipContent,
@@ -37,6 +46,19 @@ export function Tooltip({
 } & Record<string, unknown>) {
   const id = useId();
   const [open, setOpen] = useState(false);
+  const hasContent = !!content;
+  // O Radix só abre no primeiro movimento desde a entrada do mouse. Se ele já estava sobre o elemento quando o texto
+  // chegou (o clique que desabilita o botão), esse movimento passou sem dica: o seguinte a abre aqui.
+  const arriving = useRef(false);
+  useEffect(() => {
+    if (!hasContent) arriving.current = true;
+  }, [hasContent]);
+  const onPointerMove = (event: PointerEvent<HTMLElement>) => {
+    (rest.onPointerMove as ((event: PointerEvent<HTMLElement>) => void) | undefined)?.(event);
+    if (!hasContent || !arriving.current || event.pointerType === 'touch') return;
+    arriving.current = false;
+    setOpen(true);
+  };
   const props = children.props as { tabIndex?: number; 'aria-hidden'?: boolean; 'aria-describedby'?: string };
   const staticElement =
     typeof children.type === 'string' && ['span', 'time', 'h2', 'label', 'div'].includes(children.type);
@@ -61,7 +83,7 @@ export function Tooltip({
         onOpenChange={(next) => setOpen(next && !!content)}
         delayDuration={content ? undefined : NEVER}
       >
-        <TooltipTrigger asChild {...triggerProps}>
+        <TooltipTrigger asChild {...triggerProps} onPointerMove={onPointerMove}>
           {trigger}
         </TooltipTrigger>
         {content && (
