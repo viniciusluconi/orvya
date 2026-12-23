@@ -7,7 +7,7 @@ namespace App\Modules\Efi;
  *
  * EfiChargeMeta: description?, invoiceUrl?, billingType?, payer? { name, document?, email? }, fine? { value, type? },
  * interest? { value }, discount? { value, dueDateLimitDays?, type? }, carnetId?, parcel?, parcels? (parcela de carnê:
- * identificador do carnê, número da parcela e total de parcelas), barcode?, pix? { qrcode?, qrcode_image? }, bankSlipUrl?
+ * identificador do carnê, número da parcela e total de parcelas), dueDate? (link de pagamento), barcode?, pix? { qrcode?, qrcode_image? }, bankSlipUrl?
  * (dados do boleto da parcela, caso a consulta da cobrança não os devolva).
  */
 interface EfiMetaStore

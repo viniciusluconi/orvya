@@ -87,6 +87,17 @@ final class EfiGateway
     }
 
     /**
+     * Dados do link de pagamento (`link`: vencimento, forma aceita e endereço) no detalhe e na listagem. No boleto, o
+     * mesmo nome traz só o endereço, em texto.
+     *
+     * @return array<string, mixed>
+     */
+    public static function linkOf(mixed $raw): array
+    {
+        return is_array($raw['link'] ?? null) ? $raw['link'] : [];
+    }
+
+    /**
      * Pagador no formato da Efí: CPF (pessoa física) ou `juridical_person` (CNPJ).
      *
      * @param  array<string, mixed>  $p  ChargePayer
@@ -128,8 +139,9 @@ final class EfiGateway
         $today ??= EfiStatus::todaySP();
         $pay = is_array($raw['payment'] ?? null) ? $raw['payment'] : [];
         $billet = self::billetOf($raw);
-        $method = $pay['method'] ?? $pay['payment_method'] ?? (is_string($raw['payment'] ?? null) ? $raw['payment'] : null);
-        $dueDate = substr(self::str($billet['expire_at'] ?? $raw['expire_at'] ?? ''), 0, 10);
+        $link = self::linkOf($raw);
+        $method = $pay['method'] ?? $pay['payment_method'] ?? (is_string($raw['payment'] ?? null) ? $raw['payment'] : null) ?? $link['payment_method'] ?? null;
+        $dueDate = substr(self::str($billet['expire_at'] ?? $raw['expire_at'] ?? $link['expire_at'] ?? $meta['dueDate'] ?? ''), 0, 10);
         $cust = is_array($raw['customer'] ?? null) ? $raw['customer'] : [];
         $jp = is_array($cust['juridical_person'] ?? null) ? $cust['juridical_person'] : [];
         $payerMeta = is_array($meta['payer'] ?? null) ? $meta['payer'] : null;
@@ -166,7 +178,7 @@ final class EfiGateway
             'dueDate' => $dueDate,
             'paymentDate' => $paidDate,
             'clientPaymentDate' => $paidDate,
-            'invoiceUrl' => $billet['parcel_link'] ?? $billet['link'] ?? $raw['link'] ?? $raw['payment_url'] ?? $meta['invoiceUrl'] ?? null,
+            'invoiceUrl' => $billet['parcel_link'] ?? $billet['link'] ?? $link['payment_url'] ?? (is_string($raw['link'] ?? null) ? $raw['link'] : null) ?? $raw['payment_url'] ?? $meta['invoiceUrl'] ?? null,
             'bankSlipUrl' => $billet['pdf']['charge'] ?? $raw['pdf']['charge'] ?? $raw['billet_link'] ?? $meta['bankSlipUrl'] ?? null,
             'externalReference' => self::fromEfiRef($raw['custom_id'] ?? null),
             'description' => $description,

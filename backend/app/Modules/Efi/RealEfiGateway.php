@@ -203,7 +203,7 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
                 'fine' => $input['fine'] ?? null,
                 'interest' => $input['interest'] ?? null,
                 'discount' => $input['discount'] ?? null,
-            ];
+            ] + ($card ? ['dueDate' => $input['dueDate']] : []);
             $this->meta()->set($id, $meta);
 
             return EfiGateway::fromEfi(array_merge($data, ['custom_id' => $data['custom_id'] ?? $b['metadata']['custom_id'] ?? null, 'expire_at' => $data['expire_at'] ?? $input['dueDate'], 'total' => $data['total'] ?? $b['value']]), $meta);
@@ -432,7 +432,7 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
             'customer' => EfiGateway::efiCustomerInfo($raw['customer'] ?? null, $meta['payer'] ?? null),
             'history' => EfiGateway::efiHistory($raw['history'] ?? null),
             'items' => EfiGateway::efiItems($raw['items'] ?? null),
-            'links' => ['view' => $billet['parcel_link'] ?? $billet['link'] ?? $raw['payment_url'] ?? $meta['invoiceUrl'] ?? null, 'pdf' => $billet['pdf']['charge'] ?? $meta['bankSlipUrl'] ?? null],
+            'links' => ['view' => $billet['parcel_link'] ?? $billet['link'] ?? EfiGateway::linkOf($raw)['payment_url'] ?? $raw['payment_url'] ?? $meta['invoiceUrl'] ?? null, 'pdf' => $billet['pdf']['charge'] ?? $meta['bankSlipUrl'] ?? null],
             'carnet' => Js::truthy($carnetId) ? ['id' => (string) $carnetId, 'parcel' => $payment['installmentNumber'] ?? null, 'parcels' => $meta['parcels'] ?? null] : null,
             'createdAt' => $raw['created_at'] ?? null,
         ];
