@@ -159,7 +159,7 @@ class MattersFlowsTest extends TestCase
         $this->assertSame(1, $c->get('/movements?q='.urlencode($private['title']))->json('total'));
     }
 
-    public function test_valores_recalculo_por_quem_ve_e_escrita_por_quem_edita(): void
+    public function test_valores_so_grava_quem_edita_e_exportacao(): void
     {
         $t = $this->createTenantWithOwner();
         $matter = $this->matter($t);
@@ -171,7 +171,10 @@ class MattersFlowsTest extends TestCase
         $this->assertSame(1, $created->json('interestType'));
         $this->assertFalse($created->json('calc.indexMissing'));
         $collaborator['client']->post("/matters/$id/demands", ['subject' => 'x', 'originalValue' => '1.00', 'baseDate' => '2025-01-01'])->assertStatus(403);
-        $collaborator['client']->post("/matters/$id/demands/recalculate")->assertOk();
+        // "Atualizar valores" regrava o corrigido de cada linha: é edição, como criar ou alterar.
+        $collaborator['client']->post("/matters/$id/demands/recalculate")->assertStatus(403);
+        $collaborator['client']->get("/matters/$id/demands")->assertOk();
+        $t['client']->post("/matters/$id/demands/recalculate")->assertOk();
         $t['client']->put("/matters/$id/demands/inexistente", ['subject' => 'x', 'originalValue' => '1.00', 'baseDate' => '2025-01-01'])->assertStatus(404);
         $other = $this->matter($t);
         $t['client']->put("/matters/{$other['id']}/demands/{$created->json('id')}", ['subject' => 'x', 'originalValue' => '1.00', 'baseDate' => '2025-01-01'])->assertStatus(404);

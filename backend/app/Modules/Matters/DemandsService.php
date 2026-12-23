@@ -225,7 +225,7 @@ class DemandsService
     /** "Atualizar valores": recalcula e grava o valor corrigido de todas as matérias. */
     public function recalculate(string $matterId): array
     {
-        $this->matters->getVisible($matterId);
+        $this->matters->getEditable($matterId);
         $rows = Demand::query()->where('matterId', $matterId)->orderBy('baseDate')->orderBy('id')->get();
         $now = Carbon::now();
         $items = [];
