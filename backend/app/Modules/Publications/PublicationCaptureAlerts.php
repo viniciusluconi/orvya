@@ -5,7 +5,6 @@ namespace App\Modules\Publications;
 use App\Core\Context\Ctx;
 use App\Core\Context\MemberCtx;
 use App\Core\Database\Db;
-use App\Core\Services\MailTemplates;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
 use App\Models\Activity;
@@ -55,7 +54,7 @@ class PublicationCaptureAlerts
             $rows = Publication::admin()->where('tenantId', $tenantId)->where('alertPending', true)->orderBy('id')->lockForUpdate()
                 ->get(['id', 'status', 'searchId', 'matterId', 'cnjNumber', 'treatedById', 'canceledAt', 'cancelReason', 'alertUserIds', 'alertedUserIds']);
             $told = $this->announce($tenantId, $rows->where('status', 'RECEIVED')->whereNull('canceledAt'), $afterCommit);
-            foreach ($rows->whereIn('status', ['RECEIVED', 'ASSIGNED'])->whereNotNull('canceledAt') as $row) {
+            foreach ($rows->where('status', '!=', 'EXCLUDED')->whereNotNull('canceledAt') as $row) {
                 $this->announceCancellation($tenantId, $row, $afterCommit);
             }
             foreach ($rows as $row) {
@@ -151,7 +150,8 @@ class PublicationCaptureAlerts
     /**
      * Cancelada no DJEN depois de capturada: avisa quem já sabia dela e quem responde pelas atividades em aberto que ela
      * originou, e registra o cancelamento nessas atividades e no andamento do processo. Nada é excluído nem concluído: se o
-     * prazo ainda vale, quem decide é o advogado.
+     * prazo ainda vale, quem decide é o advogado. A dispensada só avisa pelas atividades: quem a dispensou já a tirou do
+     * caminho, mas o andamento continua no processo.
      *
      * @param  list<callable>  $afterCommit
      */
@@ -160,13 +160,13 @@ class PublicationCaptureAlerts
         $date = $row->canceledAt->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y');
         $reason = rtrim(trim((string) $row->cancelReason), '.');
         $cause = $reason !== '' ? " Motivo: $reason." : '';
-        $note = "<p><strong>Publicação cancelada no DJEN em $date.</strong>".MailTemplates::escapeHtml($cause).'</p>';
+        $note = (string) Db::admin()->selectOne('SELECT publication_cancel_note("canceledAt", "cancelReason") AS n FROM "Publication" WHERE id = ? AND "tenantId" = ?', [$row->id, $tenantId])->n;
         $notice = ['tenantId' => $tenantId, 'important' => true, 'email' => true];
         // Gravada antes da fila de avisos: sem o registro de quem soube, vale quem recebe pela pesquisa.
         $known = $row->alertUserIds === null
             ? (PublicationSearch::admin()->where('tenantId', $tenantId)->where('id', $row->searchId)->first(['recipientIds'])->recipientIds ?? [])
             : array_intersect($row->alertedUserIds ?? [], $row->alertUserIds);
-        $direct = [...$known, $row->treatedById];
+        $direct = $row->status === 'REJECTED' ? [] : [...$known, $row->treatedById];
         $notice += [
             'category' => 'PUBLICATION',
             'prefKey' => 'publications',
@@ -175,7 +175,7 @@ class PublicationCaptureAlerts
         ];
         $this->alerts->notifyInTransaction($direct, ['link' => "/app/publications/{$row->id}"] + $notice, 'admin', $afterCommit);
         // Quem soube por seguir o processo recebe pelo processo: o acesso a ele é conferido de novo na entrega.
-        $followers = array_values(array_diff($row->alertedUserIds ?? [], $direct));
+        $followers = $row->status === 'REJECTED' ? [] : array_values(array_diff($row->alertedUserIds ?? [], $direct));
         if ($row->matterId && $followers !== []) {
             $this->alerts->notifyInTransaction($followers, ['link' => "/app/matters/{$row->matterId}?tab=events", 'matterId' => $row->matterId] + $notice, 'admin', $afterCommit);
         }
@@ -193,6 +193,9 @@ class PublicationCaptureAlerts
             ] + $notice, 'admin', $afterCommit);
         }
         $movement = Movement::admin()->where('tenantId', $tenantId)->where('source', 'PUBLICATION')->where('sourceKey', "publication:{$row->id}")->first(['id', 'contentHtml']);
-        $movement?->update(['contentHtml' => $note.$movement->contentHtml]);
+        // O andamento criado já com o cancelamento, no vínculo feito depois dele, traz a nota.
+        if ($movement && ! str_contains($movement->contentHtml, $note)) {
+            $movement->update(['contentHtml' => $note.$movement->contentHtml]);
+        }
     }
 }

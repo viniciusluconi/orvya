@@ -274,6 +274,47 @@ class Lote03CapturaTest extends TestCase
         $this->assertCount(3, $this->titles($owner->id));
     }
 
+    public function test_cancelamento_fica_no_andamento_da_vinculada_depois_e_da_dispensada(): void
+    {
+        ['user' => $owner, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['user' => $lawyer] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $canceled = ['canceledAt' => Carbon::parse('2026-12-12T01:30:00Z'), 'cancelReason' => ' Publicada em <duplicidade> & erro. ', 'alertPending' => true];
+        $note = '<p><strong>Publicação cancelada no DJEN em 11/12/2026.</strong> Motivo: Publicada em &lt;duplicidade&gt; &amp; erro.</p>';
+        $matter = fn (string $cnj) => Matter::admin()->create(['tenantId' => $tenant->id, 'type' => 'LAWSUIT', 'title' => 'Prado x Seguradora', 'cnjNumber' => $cnj, 'responsibleId' => $owner->id, 'createdById' => $owner->id]);
+        $movement = static fn (Publication $pub) => (string) Movement::admin()->where('sourceKey', "publication:{$pub->id}")->value('contentHtml');
+
+        // Cancelada e entregue sem processo; o processo é cadastrado depois.
+        $linked = $this->captured($tenant->id, [$owner->id], ['cnjNumber' => self::cnj()]);
+        $this->round();
+        $linked->refresh()->update($canceled);
+        $this->round();
+        $matter($linked->cnjNumber);
+        // A mesma situação com o vínculo e o cancelamento na mesma rodada.
+        $same = $this->captured($tenant->id, [$owner->id], ['cnjNumber' => self::cnj()] + $canceled);
+        $matter($same->cnjNumber);
+        $valid = $this->captured($tenant->id, [$owner->id], ['cnjNumber' => self::cnj()]);
+        $matter($valid->cnjNumber);
+        $this->round();
+        $this->round();
+        foreach ([$linked, $same] as $pub) {
+            $this->assertStringStartsWith($note.'<p><strong>Publicação — TJSP</strong></p>', $movement($pub));
+            $this->assertSame(1, substr_count($movement($pub), 'cancelada no DJEN'));
+        }
+        $this->assertStringStartsWith('<p><strong>Publicação — TJSP</strong></p>', $movement($valid));
+
+        // Dispensada antes do cancelamento: ninguém é avisado dela, só quem responde pelo prazo que ela deixou em aberto.
+        $rejected = $this->captured($tenant->id, [$owner->id], ['cnjNumber' => self::cnj()]);
+        $matter($rejected->cnjNumber);
+        $this->round();
+        Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'DEADLINE', 'title' => 'Réplica', 'status' => 'OPEN', 'dueDate' => '2027-02-10', 'responsibleId' => $lawyer->id, 'createdById' => $owner->id, 'sourcePublicationId' => $rejected->id]);
+        Alert::admin()->where('tenantId', $tenant->id)->delete();
+        $rejected->refresh()->update(['status' => 'REJECTED', 'treatedById' => $owner->id] + $canceled);
+        $this->round();
+        $this->assertStringStartsWith($note, $movement($rejected));
+        $this->assertSame([], $this->titles($owner->id));
+        $this->assertSame(['Publicação cancelada no DJEN: confira “Réplica”'], $this->titles($lawyer->id));
+    }
+
     /** @return list<string> assuntos dos e-mails de alerta mandados ao Super Admin */
     private function opsMails(string $email): array
     {
