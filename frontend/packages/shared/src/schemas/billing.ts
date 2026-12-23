@@ -63,7 +63,7 @@ export const honoraryCreateSchema = z
       .optional()
       .nullable(),
     alertOnClose: z.boolean().optional().default(false),
-    description: z.string().trim().max(1000).optional().nullable(),
+    description: z.string().trim().max(1000, 'Máximo de 1000 caracteres').optional().nullable(),
     ...billingLinks,
   })
   .superRefine((v, ctx) => {
@@ -81,7 +81,12 @@ export const honoraryUpdateSchema = z.object({
   dueDate: bDate.optional().nullable(),
   value: bMoney.optional().nullable(),
   description: bDesc().optional(),
-  successPct: z.coerce.number().gt(0).max(100).optional().nullable(),
+  successPct: z.coerce
+    .number({ error: 'Percentual inválido' })
+    .gt(0, 'Informe o percentual')
+    .max(100, 'Percentual inválido')
+    .optional()
+    .nullable(),
   alertOnClose: z.boolean().optional(),
   recurringMonthly: z.boolean().optional(),
   matterId: bKeep,

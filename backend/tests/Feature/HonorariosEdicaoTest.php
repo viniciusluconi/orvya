@@ -98,4 +98,15 @@ class HonorariosEdicaoTest extends TestCase
         $this->assertSame(['20', '20% do proveito'], array_values(Honorary::admin()->find($id)->only(['successPct', 'description'])));
         $o['client']->put("/honoraries/$id", ['successPct' => 12.5, 'dueDate' => null, 'value' => null])->assertOk()->assertJsonPath('successPct', '12.5')->assertJsonPath('status', 'PENDING_SUCCESS');
     }
+
+    public function test_mensagens_do_percentual_e_da_descricao_sao_as_do_campo(): void
+    {
+        $o = $this->itens();
+        $id = $o['client']->post('/honoraries', ['kind' => 'SUCCESS_PERCENTAGE', 'successPct' => 20, 'description' => '20% do proveito'] + $o['links'])->assertStatus(201)->json('0.id');
+        $message = static fn ($response) => $response->assertStatus(422)->json('error.details.fieldErrors.0.message');
+        foreach ([['0', 'Informe o percentual'], ['150', 'Percentual inválido'], ['1.2.3', 'Percentual inválido']] as [$pct, $expected]) {
+            $this->assertSame($expected, $message($o['client']->put("/honoraries/$id", ['successPct' => $pct])), $pct);
+        }
+        $this->assertSame('Máximo de 1000 caracteres', $message($o['client']->post('/honoraries', ['kind' => 'SUCCESS_PERCENTAGE', 'successPct' => 20, 'description' => str_repeat('x', 1001)] + $o['links'])));
+    }
 }
