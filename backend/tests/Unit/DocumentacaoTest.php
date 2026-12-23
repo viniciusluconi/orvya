@@ -156,6 +156,16 @@ class DocumentacaoTest extends TestCase
         $this->assertStringContainsString('docker-compose.production-hmr.yml', $section[1], 'com HMR, a interface não volta com as imagens');
     }
 
+    public function test_servico_dito_desligado_no_readme_nao_sobe_sozinho(): void
+    {
+        preg_match_all('/^  ([\w-]+):\n((?:(?:    .*)?\n)+)/m', explode("\nservices:\n", self::read('docker-compose.yml'))[1], $m);
+        $services = array_combine($m[1], $m[2]);
+        $this->assertArrayHasKey('onlyoffice', $services, 'os serviços não foram lidos');
+        preg_match_all('/^\| `([\w-]+)` \| (.*\bdesligad[oa]\b.*) \|$/m', self::read('README.md'), $rows);
+        $wrong = array_filter($rows[1], static fn (string $name): bool => isset($services[$name]) && ! str_contains($services[$name], '    profiles:'));
+        $this->assertSame([], array_values($wrong), 'sem `profiles` no Compose, o contêiner sobe sempre');
+    }
+
     public function test_documento_citado_no_codigo_existe(): void
     {
         $missing = [];

@@ -88,7 +88,7 @@ Comandos operacionais do Artisan: `orvya:cli monitoring:verify`, `orvya:cli moni
 | `postgres` | Banco, com pgvector |
 | `redis`, `minio`, `mailpit` | Filas e cache, arquivos S3 e e-mail de desenvolvimento |
 | `embeddings` | Modelo local de embeddings da base de conhecimento do Assistente |
-| `onlyoffice` | Editor de .docx; desligado sem `ONLYOFFICE_JWT_SECRET` |
+| `onlyoffice` | Editor de .docx. Sem `ONLYOFFICE_JWT_SECRET`, o botão Editar não aparece, mas o contêiner sobe e ocupa memória do mesmo jeito |
 | `engine` | Node: PDF, DOCX e conectores judiciais ([rotas](services/engine/README.md)) |
 | `court-browser` | Chromium para os conectores que exigem navegador |
 | `realtime` | Node: eventos ao vivo (SSE) sem um processo PHP por conexão |
