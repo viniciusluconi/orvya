@@ -2,6 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Alert;
+use App\Models\FinancialAccount;
+use App\Models\Tenant;
+use App\Modules\Efi\EfiAccountService;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /** Certificado da conta Efí: remoção sem perder o extrato, aviso de vencimento, pesquisa por valor e trava da sincronização. */
@@ -38,5 +43,16 @@ class EfiCertificadoTest extends TestCase
     {
         $t = $this->office();
         self::assertSame('EFI_CERTIFICATE_MISSING', $t['client']->get("{$t['base']}/statement")->assertStatus(422)->json('error.code'));
+    }
+
+    public function test_aviso_de_vencimento_nao_vai_para_escritorio_excluido(): void
+    {
+        $alive = $this->office();
+        $gone = $this->office();
+        FinancialAccount::admin()->whereIn('id', [$alive['account']->id, $gone['account']->id])->update(['chargeCertificateEnc' => 'x', 'chargeCertificateExpiresAt' => Carbon::now()->addDays(3)]);
+        Tenant::admin()->where('id', $gone['tenant']->id)->update(['deletedAt' => Carbon::now()]);
+        app(EfiAccountService::class)->checkCertificates();
+        self::assertSame(1, Alert::admin()->where('tenantId', $alive['tenant']->id)->count());
+        self::assertSame(0, Alert::admin()->where('tenantId', $gone['tenant']->id)->count());
     }
 }

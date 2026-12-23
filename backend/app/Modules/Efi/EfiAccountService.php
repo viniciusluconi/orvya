@@ -100,11 +100,17 @@ class EfiAccountService
         return number_format($v, 2, '.', '');
     }
 
+    /** @return list<string> escritórios que não foram excluídos */
+    private static function liveTenants(): array
+    {
+        return Tenant::admin()->whereNull('deletedAt')->whereNull('purgedAt')->pluck('id')->all();
+    }
+
     /** Toda segunda-feira: avisa os administradores das contas com certificado vencido ou vencendo em até 30 dias. */
     public function checkCertificates(): array
     {
         $soon = Carbon::now()->addDays(30);
-        $accounts = FinancialAccount::admin()->where('chargeEnabled', true)->where('chargeProvider', 'EFI')->whereNotNull('chargeCertificateEnc')->where('chargeCertificateExpiresAt', '<=', $soon)->get();
+        $accounts = FinancialAccount::admin()->where('chargeEnabled', true)->where('chargeProvider', 'EFI')->whereNotNull('chargeCertificateEnc')->where('chargeCertificateExpiresAt', '<=', $soon)->whereIn('tenantId', self::liveTenants())->get();
         $notified = 0;
         foreach ($accounts as $a) {
             $admins = Membership::admin()->where('tenantId', $a->tenantId)->where('status', 'ACTIVE')->where('isAdmin', true)->where('isCustomerPortal', false)->pluck('userId')->all();
@@ -491,8 +497,7 @@ class EfiAccountService
 
     public function syncAll(): array
     {
-        $live = Tenant::admin()->whereNull('deletedAt')->whereNull('purgedAt')->pluck('id')->all();
-        $accounts = FinancialAccount::admin()->where('chargeEnabled', true)->where('chargeProvider', 'EFI')->whereNotNull('chargeCertificateEnc')->whereIn('tenantId', $live)->get();
+        $accounts = FinancialAccount::admin()->where('chargeEnabled', true)->where('chargeProvider', 'EFI')->whereNotNull('chargeCertificateEnc')->whereIn('tenantId', self::liveTenants())->get();
         $ok = 0;
         foreach ($accounts as $a) {
             try {
