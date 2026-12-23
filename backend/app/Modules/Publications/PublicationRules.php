@@ -39,7 +39,10 @@ final class PublicationRules
 
     private const NOT_CRIMINAL = '/\bcive(?:l|is)\b|\bprocesso civil\b|\bcpc\b|\bvaras? d[ae]s? familia\b|\bfamilia e sucessoes\b|\b(?:vara|justica|juiz|juiza) do trabalho\b|\btrabalhista\b|\bclt\b|\bfazenda publica\b|\bexecuc(?:ao|oes) fisca(?:l|is)\b|\bprevidenciari[oa]\b/';
 
-    private const CHILDHOOD = '/\binfancia\b.{0,12}\bjuventude\b|\bestatuto da crianca\b|\beca\b/';
+    private const CHILDHOOD = '/\binfancia\b.{0,12}\bjuventude\b|\bestatuto da crianca\b|\bato infracional\b/';
+
+    /** A sigla do Estatuto, no texto original: sem a cedilha e em minúsculas, "Rua Eça de Queiroz" seria igual. */
+    private const CHILDHOOD_ACT = '/\bECA\b(?!\s+DE\s+QUEIRO)/u';
 
     /** Réu preso e Lei Maria da Penha: o prazo penal não se suspende de 20/12 a 20/01 (CPP, art. 798-A). "Maria da Penha" sozinho é nome de pessoa. */
     private const NO_SUSPENSION = '/(?<!nao ha )(?<!sem )\b(?:reus?|re|acusad[oa]s?|denunciad[oa]s?|indiciad[oa]s?|apenad[oa]s?|sentenciad[oa]s?) pres[oa]s?\b(?!\W{0,3}nao\b)|\blei maria da penha\b|\blei[^\d]{0,8}11\.?340\b/';
@@ -296,7 +299,7 @@ final class PublicationRules
         $criminal = self::criminal($plain, $court, $class);
         $court = "$court $class";
         $noSuspension = preg_match(self::NO_SUSPENSION, "$court $plain") === 1;
-        $childhood = $criminal === false && preg_match(self::CHILDHOOD, "$court $plain") === 1;
+        $childhood = $criminal === false && (preg_match(self::CHILDHOOD, "$court $plain") || preg_match(self::CHILDHOOD_ACT, $text));
 
         preg_match_all("/\\bprazo(?:[$s,]+(?:e[$s]+)?(?:".self::DEADLINE_KINDS."))*[$s,]+de[$s]+(?:ate[$s]+)?(\\d{1,3}|[a-z]+(?:[$s]+e[$s]+[a-z]+){0,2})[$s]*(?:\\([$s]*(\\d{1,3}|[a-z$s]+)[$s]*\\)[$s]*)?dias?\\b/u", $n, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         $seen = [];

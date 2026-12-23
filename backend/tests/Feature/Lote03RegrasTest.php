@@ -222,6 +222,13 @@ class Lote03RegrasTest extends TestCase
         $child = self::suggest('Vara da Infância e Juventude. Manifeste-se no prazo de 10 dias.', '2026-11-10', '2026-11-11')[0];
         $this->assertSame('2026-11-26', $child['dueDate']);
         $this->assertStringStartsWith('Há indício de matéria da infância e juventude: nos procedimentos do Estatuto da Criança e do Adolescente, o prazo corre em dias corridos (ECA, art. 152, § 2º) e vence em 23/11/2026. ', $child['reason']);
+        foreach (['Nos termos do art. 152 do ECA, manifeste-se no prazo de 10 dias.', 'Apuração de ato infracional. Manifeste-se no prazo de 10 dias.'] as $text) {
+            $this->assertStringStartsWith('Há indício de matéria da infância e juventude', self::suggest($text)[0]['reason'], $text);
+        }
+        // O nome Eça não é a sigla do Estatuto.
+        foreach (['Rua Eça de Queiroz, 100.', 'RUA EÇA DE QUEIROZ, 100.', 'RUA ECA DE QUEIROZ, 100.', 'Rua Eca de Queiroz, 100.'] as $address) {
+            $this->assertStringStartsWith('Publicação menciona', self::suggest("Endereço: $address Manifeste-se no prazo de 10 dias.")[0]['reason'], $address);
+        }
         // Processo civil: "cláusula penal" e crime de desobediência não são indício.
         foreach (['Pague no prazo de 10 dias, sob pena de responsabilização civil e criminal.', '2ª Vara Cível. Cláusula penal. Pague no prazo de 10 dias, sob pena de crime de desobediência (art. 330 do Código Penal).', 'Manifeste-se no prazo de 10 dias.'] as $text) {
             $civil = self::suggest($text, '2026-11-10', '2026-11-11')[0];
