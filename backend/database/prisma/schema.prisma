@@ -884,6 +884,8 @@ model ContactNotification {
   type       String
   email      String
   lastSentAt DateTime?
+  /// Data e local de cada audiência futura já avisada (atividade => assinatura), para avisar de novo só quando mudam.
+  sentHearings Json?
   isActive   Boolean   @default(true)
   createdAt  DateTime  @default(now())
   contact    Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
@@ -1125,6 +1127,8 @@ model Movement {
   occurredAt      DateTime
   contentHtml     String
   shareWithClient Boolean  @default(false)
+  /// Quando o andamento manual passou a ser compartilhado com o cliente; nulo nos antigos (vale a criação).
+  sharedAt        DateTime?
   responsibleId   String?
   createdById     String?
   createdAt       DateTime @default(now())
