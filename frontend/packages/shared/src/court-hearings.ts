@@ -139,9 +139,22 @@ const DATE_CONTEXTS: { rule: string; score: number; pattern: RegExp }[] = [
 /** Datas de atos do processo (registro, publicação, intimação, prazo) e não da audiência. */
 const NOT_HEARING_DATE =
   /(?:(?:publicacao|disponibilizacao|assinatura|expedicao|intimacao|leitura|ciencia|juntada|registro|protocolo|envio|decurso|prazo|evento|movimentacao|cumprimento)\b[^\d\n]{0,35}|(?:expedid|juntad|publicad|disponibilizad|certificad|registrad|assinad|protocolad|enviad|lavrad|recebid|cumprid|lid|confirmad|decorrid|intimad|cientificad|realizad|ocorrid|encerrad|inserid|cadastrad)[ao]s?\s+em\s*|\bate\b[^\d\n]{0,20})$/;
+/** Minutos depois do "h"; em "14 horas e 15 horas" o 15 é outra hora. */
+const HOURS = String.raw`h(?:oras)?(?:\s*(?:e\s+(?!\d{2}\s*h))?(\d{2})(?:\s*min(?:utos)?)?)?`;
+/** Fim de um intervalo: "… às 15h", "… a 14:30", "… e 15h". */
+const RANGE_END = String.raw`\s*(?:as|a|ate(?:\s+as)?|e(?:\s+as)?|-|–)\s*\d{1,2}\s*(?::\s*\d{2}|h)`;
+/** Intervalo inteiro ("14h às 15h", "14 às 15h"): o horário da audiência é o do início. */
+const RANGE = String.raw`\d{1,2}\s*(?::\s*\d{2}|h(?:oras)?(?:\s*(?:e\s+)?\d{2}(?:\s*min(?:utos)?)?)?)?(?:\s*h(?:oras)?)?${RANGE_END}`;
 /** Horário que sucede a data ("às 16:30", ", 14h", " 9 horas"); horários com segundos são carimbos de registro. */
-const TIME_AFTER =
-  /^\s*(?:[,\-–]\s*)?(?:(?:as|a partir das|horario|hora|hs?)\s*:?\s*)?\d{1,2}\s*(?::\s*\d{2}|h)(?!\s*:\s*\d)/;
+const TIME_AFTER = new RegExp(
+  String.raw`^\s*(?:[,\-–]\s*)?(?:(?:(?:as|das|a partir das|horario|hora|hs?)\s*:?\s*)?\d{1,2}\s*(?::\s*\d{2}|h)(?!\s*:\s*\d)|(?:(?:as|das|de|entre(?:\s+as)?)\s+)?${RANGE})`,
+);
+const ANCHORED_TIME = new RegExp(
+  String.raw`^\s*(?:[,\-–]\s*)?(?:(?:as|a partir das|horario|hora|hs?)\s*:?\s*)?(\d{1,2})\s*(?::\s*(\d{2})(?::\d{2})?(?:\s*(?:h|horas))?|${HOURS}|(?=${RANGE_END}))\b`,
+);
+const LOOSE_TIME = new RegExp(
+  String.raw`(?:(?:\bas|\bdas|\bhorario(?:\s+(?:de|das))?|\bhora|a partir das)\s*:?\s*|\b(?:de|entre(?:\s+as)?)\s+(?=${RANGE}))(\d{1,2})\s*(?::\s*(\d{2})(?:\s*(?:h|horas))?|${HOURS}|(?=${RANGE_END}))\b(?!\s*:\s*\d)`,
+);
 const STAMP_AFTER = /^\s*\)?\s*\d{1,2}:\d{2}:\d{2}/;
 /** Trecho que só repete outro evento do processo: "Referente ao evento (seq. 50) …", "Referente à Mov. …". */
 const REFERENCE = /referente (?:ao|a|a\s+o)\s+(?:evento|mov(?:imentacao|imento)?\.?|seq)[^\n]*/g;
@@ -172,6 +185,16 @@ function detectEvent(n: string): CourtHearingDetection['event'] | null {
           )
         ? 'SCHEDULED'
         : null;
+}
+
+function readTime(value: string, anchored = false): string | null {
+  const match = value.match(anchored ? ANCHORED_TIME : LOOSE_TIME);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2] ?? match[3] ?? 0);
+  return hour < 24 && minute < 60
+    ? `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+    : null;
 }
 
 /**
@@ -247,17 +270,6 @@ export function detectCourtHearing(contentHtml: string): CourtHearingDetection |
     .sort((a, b) => b.score - a.score || a.index - b.index)[0];
   if (!ownEvent && !chosen?.strong) return null;
   const nextDate = dates.find((date) => chosen && date.index > chosen.index);
-  const readTime = (value: string, anchored = false) => {
-    const pattern = anchored
-      ? /^\s*(?:[,\-–]\s*)?(?:(?:as|a partir das|horario|hora|hs?)\s*:?\s*)?(\d{1,2})\s*(?::\s*(\d{2})(?::\d{2})?(?:\s*(?:h|horas))?|h(?:oras)?(?:\s*(?:e\s+)?(\d{2})(?:\s*min(?:utos)?)?)?)\b/
-      : /(?:\bas|\bhorario|\bhora|a partir das)\s*:?\s*(\d{1,2})\s*(?::\s*(\d{2})(?:\s*(?:h|horas))?|h(?:oras)?(?:\s*(?:e\s+)?(\d{2})(?:\s*min(?:utos)?)?)?)\b(?!\s*:\s*\d)/;
-    const match = value.match(pattern);
-    const hour = match ? Number(match[1]) : null;
-    const minute = match ? Number(match[2] ?? match[3] ?? 0) : null;
-    return hour !== null && minute !== null && hour < 24 && minute < 60
-      ? `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
-      : null;
-  };
   // O horário segue a data escolhida; sem data, só vale um horário apresentado como tal ("às 14h", "horário: 14:00").
   // Sem data, o horário que acompanha uma data descartada (registro, expedição) também é descartado.
   const timeText = chosen

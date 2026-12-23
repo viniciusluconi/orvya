@@ -1,0 +1,49 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Core\Shared\CourtHearings;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/** Audiências nos andamentos: horários, datas e atos (packages/shared/src/court-hearings-atos.test.ts). */
+class F1AudienciasDetectadasTest extends TestCase
+{
+    /** @param array<string, mixed> $expected */
+    private function assertDetected(string $text, array $expected): void
+    {
+        $detection = CourtHearings::detectCourtHearing($text);
+        $this->assertNotNull($detection, $text);
+        $this->assertSame($expected, array_intersect_key(array_replace($expected, $detection), $expected), $text);
+    }
+
+    /** @return list<array{string, array<string, mixed>}> */
+    public static function intervalo(): array
+    {
+        return [
+            ['Audiência de conciliação designada para 18/12/2026, das 14h às 15h, por videoconferência', ['date' => '2026-12-18', 'time' => '14:00']],
+            ['Audiência designada para 18/12/2026, das 14:00 às 14:30', ['time' => '14:00']],
+            ['Audiência designada para 18/12/2026, no horário de 9h às 10h', ['time' => '09:00']],
+            ['Audiência designada para 18/12/2026, no período das 13h30 às 14h', ['time' => '13:30']],
+            ['Audiência designada para 18/12/2026, de 14:00 a 14:30', ['time' => '14:00']],
+            ['Audiência designada para 18/12/2026, entre 14h e 15h', ['time' => '14:00']],
+            ['Audiência designada para 18/12/2026, entre as 14 horas e as 15 horas', ['time' => '14:00']],
+            ['Audiência designada para 18/12/2026, das 14 às 15h', ['time' => '14:00']],
+            ['Audiência designada para 18/12/2026, 14 às 15h', ['time' => '14:00']],
+            ['Audiência designada para 18/12/2026, das 14 horas e 30 minutos às 15 horas', ['time' => '14:30']],
+            ['Audiência de conciliação designada, em 18/12/2026, das 14h às 15h', ['date' => '2026-12-18', 'time' => '14:00']],
+            ['Audiência designada para 18/12/2026, com duração de 1h, às 14h', ['time' => '14:00']],
+            ['Audiência designada para 18/12/2026, com início às 14h e término às 15h', ['time' => '14:00']],
+            ['Audiência designada para 18/12/2026 14:00 às 14:30', ['time' => '14:00']],
+            ['Audiência designada para 18/12/2026 às 14h30 horas', ['time' => '14:30']],
+            ['Audiência redesignada de 10/11/2026, das 10h às 11h, para 20/11/2026, das 15h às 16h', ['date' => '2026-11-20', 'time' => '15:00', 'previousDate' => '2026-11-10', 'previousTime' => '10:00']],
+        ];
+    }
+
+    /** @param array<string, mixed> $expected */
+    #[DataProvider('intervalo')]
+    public function test_horario_de_intervalo_e_o_do_inicio(string $text, array $expected): void
+    {
+        $this->assertDetected($text, $expected);
+    }
+}

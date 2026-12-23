@@ -28,8 +28,17 @@ final class CourtHearings
     /** Datas de atos do processo (registro, publicação, intimação, prazo) e não da audiência. */
     private const NOT_HEARING_DATE = '(?:(?:publicacao|disponibilizacao|assinatura|expedicao|intimacao|leitura|ciencia|juntada|registro|protocolo|envio|decurso|prazo|evento|movimentacao|cumprimento)\b[^\d\n]{0,35}|(?:expedid|juntad|publicad|disponibilizad|certificad|registrad|assinad|protocolad|enviad|lavrad|recebid|cumprid|lid|confirmad|decorrid|intimad|cientificad|realizad|ocorrid|encerrad|inserid|cadastrad)[ao]s?\s+em\s*|\bate\b[^\d\n]{0,20})$';
 
+    /** Minutos depois do "h"; em "14 horas e 15 horas" o 15 é outra hora. */
+    private const HOURS = 'h(?:oras)?(?:\s*(?:e\s+(?!\d{2}\s*h))?(\d{2})(?:\s*min(?:utos)?)?)?';
+
+    /** Fim de um intervalo: "… às 15h", "… a 14:30", "… e 15h". */
+    private const RANGE_END = '\s*(?:as|a|ate(?:\s+as)?|e(?:\s+as)?|-|–)\s*\d{1,2}\s*(?::\s*\d{2}|h)';
+
+    /** Intervalo inteiro ("14h às 15h", "14 às 15h"): o horário da audiência é o do início. */
+    private const RANGE = '\d{1,2}\s*(?::\s*\d{2}|h(?:oras)?(?:\s*(?:e\s+)?\d{2}(?:\s*min(?:utos)?)?)?)?(?:\s*h(?:oras)?)?'.self::RANGE_END;
+
     /** Horário que sucede a data ("às 16:30", ", 14h", " 9 horas"); horários com segundos são carimbos de registro. */
-    private const TIME_AFTER = '^\s*(?:[,\-–]\s*)?(?:(?:as|a partir das|horario|hora|hs?)\s*:?\s*)?\d{1,2}\s*(?::\s*\d{2}|h)(?!\s*:\s*\d)';
+    private const TIME_AFTER = '^\s*(?:[,\-–]\s*)?(?:(?:(?:as|das|a partir das|horario|hora|hs?)\s*:?\s*)?\d{1,2}\s*(?::\s*\d{2}|h)(?!\s*:\s*\d)|(?:(?:as|das|de|entre(?:\s+as)?)\s+)?'.self::RANGE.')';
 
     private const STAMP_AFTER = '^\s*\)?\s*\d{1,2}:\d{2}:\d{2}';
 
@@ -38,9 +47,9 @@ final class CourtHearings
 
     private const DATE_PATTERN = '\b(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})\b|\b(\d{4})-(\d{2})-(\d{2})\b|\b(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+(\d{4})\b';
 
-    private const ANCHORED_TIME = '^\s*(?:[,\-–]\s*)?(?:(?:as|a partir das|horario|hora|hs?)\s*:?\s*)?(\d{1,2})\s*(?::\s*(\d{2})(?::\d{2})?(?:\s*(?:h|horas))?|h(?:oras)?(?:\s*(?:e\s+)?(\d{2})(?:\s*min(?:utos)?)?)?)\b';
+    private const ANCHORED_TIME = '^\s*(?:[,\-–]\s*)?(?:(?:as|a partir das|horario|hora|hs?)\s*:?\s*)?(\d{1,2})\s*(?::\s*(\d{2})(?::\d{2})?(?:\s*(?:h|horas))?|'.self::HOURS.'|(?='.self::RANGE_END.'))\b';
 
-    private const LOOSE_TIME = '(?:\bas|\bhorario|\bhora|a partir das)\s*:?\s*(\d{1,2})\s*(?::\s*(\d{2})(?:\s*(?:h|horas))?|h(?:oras)?(?:\s*(?:e\s+)?(\d{2})(?:\s*min(?:utos)?)?)?)\b(?!\s*:\s*\d)';
+    private const LOOSE_TIME = '(?:(?:\bas|\bdas|\bhorario(?:\s+(?:de|das))?|\bhora|a partir das)\s*:?\s*|\b(?:de|entre(?:\s+as)?)\s+(?='.self::RANGE.'))(\d{1,2})\s*(?::\s*(\d{2})(?:\s*(?:h|horas))?|'.self::HOURS.'|(?='.self::RANGE_END.'))\b(?!\s*:\s*\d)';
 
     private const ENTITIES = [
         'nbsp' => ' ', 'amp' => '&', 'lt' => '<', 'gt' => '>', 'quot' => '"', 'apos' => "'",
