@@ -146,6 +146,9 @@ export const UI_TEXT = {
   generatorRemove: (from: number, to: number) =>
     `As linhas ${from} a ${to} possuem dados e serão removidas. Continuar?`,
   futureNote: '(*) Parcela com vencimento posterior à data de atualização: sem correção e sem juros.',
+  oldCurrencyNote:
+    'Valores originais anteriores a 01/07/1994 estão na moeda da época e não são somados; ' +
+    'os corrigidos já estão convertidos para real.',
   currencyHelp:
     'Informe o valor na moeda vigente na data da parcela, sem converter nem cortar zeros; ' +
     'a conversão para real é automática.',

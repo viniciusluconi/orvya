@@ -3,16 +3,20 @@
 namespace Tests\Unit;
 
 use App\Core\Shared\Calc\Engine\Calculate;
+use App\Core\Shared\Calc\Engine\Currency;
 use App\Core\Shared\Calc\Engine\InMemoryProvider;
 use App\Core\Shared\Calc\Engine\Validate;
 use App\Core\Shared\Calc\Presentation\Defaults;
 use App\Core\Shared\Calc\Presentation\Messages;
 use App\Core\Shared\Calc\Presentation\Sheet;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /** Atualização de débitos: o que a planilha (tela da memória e PDF) diz a quem confere a conta. */
 class Lote03DebitosTest extends TestCase
 {
+    private const OLD_CURRENCY = 'Valores originais anteriores a 01/07/1994 estão na moeda da época e não são somados; os corrigidos já estão convertidos para real.';
+
     private static function item(string $value, ?string $date = '2026-01-01', array $extra = []): array
     {
         return $extra + ['value' => $value, 'date' => $date, 'description' => '', 'interestFrom' => null, 'kind' => 'DEBIT'];
@@ -76,6 +80,52 @@ class Lote03DebitosTest extends TestCase
         $this->assertSame([['code' => 'FUTURE_ITEMS']], $result['warnings']);
         $this->assertCount(2, $sheet['notes']);
         $this->assertStringStartsWith('(*) Parcela com vencimento posterior', $sheet['notes'][0]);
+    }
+
+    public function test_valor_anterior_ao_real_sai_na_moeda_da_epoca_e_sem_soma(): void
+    {
+        [$result, $sheet] = self::sheet(['index' => 'IPCA', 'items' => [
+            self::item('100000.00', '1993-09-01'),
+            self::item('1000.00'),
+            self::item('5000.00', '1990-01-10', ['kind' => 'COST', 'description' => 'Guia']),
+        ]]);
+        $this->assertSame('36.36', $result['items'][0]['updatedValue']);
+        $this->assertSame(['CR$ 100.000,00', '1.000,00'], array_map(static fn (array $r) => $r['cells']['value'], $sheet['rows']));
+        $this->assertSame('—', $sheet['totals']['value']);
+        $this->assertSame('1.036,36', $sheet['totals']['updatedValue']);
+        $this->assertSame('CR$ 100.000,00', $sheet['vertical'][0]['lines'][0]['value']);
+        $this->assertContains('10/01/1990 – Guia – valor original NCz$ 5.000,00', array_column($sheet['summary'], 'label'));
+        $this->assertContains(self::OLD_CURRENCY, $sheet['notes']);
+    }
+
+    public function test_so_custas_antigas_mantem_a_soma_das_parcelas_em_reais(): void
+    {
+        [, $sheet] = self::sheet(['index' => 'IPCA', 'items' => [self::item('1000.00'), self::item('5000.00', '1990-01-10', ['kind' => 'COST'])]]);
+        $this->assertSame('1.000,00', $sheet['totals']['value']);
+        $this->assertContains(self::OLD_CURRENCY, $sheet['notes']);
+    }
+
+    public function test_em_reais_a_planilha_nao_fala_de_moeda_antiga(): void
+    {
+        [, $sheet] = self::sheet(['index' => 'IPCA', 'items' => [self::item('1000.00', '1994-07-01')]]);
+        $this->assertSame('1.000,00', $sheet['totals']['value']);
+        $this->assertCount(1, $sheet['notes']);
+    }
+
+    #[DataProvider('moedasProvider')]
+    public function test_moeda_vigente_na_data(string $date, string $symbol): void
+    {
+        $this->assertSame($symbol, Currency::currencySymbol($date));
+    }
+
+    public static function moedasProvider(): array
+    {
+        return [
+            ['1942-10-31', 'Rs'], ['1942-11-01', 'Cr$'], ['1967-02-12', 'Cr$'], ['1967-02-13', 'NCr$'], ['1970-05-14', 'NCr$'],
+            ['1970-05-15', 'Cr$'], ['1986-02-27', 'Cr$'], ['1986-02-28', 'Cz$'], ['1989-01-15', 'Cz$'], ['1989-01-16', 'NCz$'],
+            ['1990-03-15', 'NCz$'], ['1990-03-16', 'Cr$'], ['1993-07-31', 'Cr$'], ['1993-08-01', 'CR$'], ['1994-06-30', 'CR$'],
+            ['1994-07-01', 'R$'], ['2026-10-01', 'R$'],
+        ];
     }
 
     public function test_a_planilha_diz_como_a_poupanca_conta_os_meses(): void

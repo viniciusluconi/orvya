@@ -327,6 +327,30 @@ it('mostra o motivo quando o servidor recusa o processo ou a pessoa', async () =
   expect((await screen.findByRole('alert')).textContent).toContain('Pessoa não encontrada.');
 });
 
+describe('parcela anterior ao Real', () => {
+  const HELP = /Informe o valor na moeda vigente na data da parcela/;
+  it('o campo mostra a moeda da época e a tela explica a conversão', async () => {
+    save(input({ items: [item({ date: '1994-05-10' }), item()] }));
+    open('/app/calculos/c1');
+    const field = await screen.findByLabelText('Valor da parcela 1');
+    expect(field.closest('[data-slot="input-group"]')?.textContent).toBe('CR$');
+    expect(
+      screen.getByLabelText('Valor da parcela 2').closest('[data-slot="input-group"]')?.textContent,
+    ).toBe('R$');
+    expect(screen.getByText(HELP)).toBeTruthy();
+  });
+
+  it('em reais, a explicação não aparece nem com a data pela metade', async () => {
+    save(input());
+    open('/app/calculos/c1');
+    fireEvent.change(await screen.findByLabelText('Data da parcela 1'), { target: { value: '10/0' } });
+    expect(screen.queryByText(HELP)).toBeNull();
+    expect(
+      screen.getByLabelText('Valor da parcela 1').closest('[data-slot="input-group"]')?.textContent,
+    ).toBe('R$');
+  });
+});
+
 it('SELIC com índice de correção avisa já no formulário', async () => {
   save(input({ index: 'IPCA' }));
   open('/app/calculos/c1');

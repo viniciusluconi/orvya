@@ -42,9 +42,15 @@ import type {
 } from '@orvya/shared/calc/engine/types';
 import type { ComputeResponse } from '@orvya/shared/calc/contracts';
 import { defaultInput } from '@orvya/shared/calc/presentation/defaults';
+import { currencySymbol } from '@orvya/shared/calc/engine/currency';
 import { INDEX_CODES } from '@orvya/shared/calc/engine/types';
-import { INDEX_LABELS, warningMessage, warningNotes } from '@orvya/shared/calc/presentation/messages';
-import { plusMonthsClamped } from '@orvya/shared/calc/engine/local-date';
+import {
+  INDEX_LABELS,
+  UI_TEXT,
+  warningMessage,
+  warningNotes,
+} from '@orvya/shared/calc/presentation/messages';
+import { isValidLocalDate, plusMonthsClamped } from '@orvya/shared/calc/engine/local-date';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { date } from '@/lib/format';
@@ -671,6 +677,11 @@ function AdjustmentsCard({ input, change }: SectionProps) {
 function InstallmentsCard({ input, change }: SectionProps) {
   const [count, setCount] = useState(12);
   const items = input.items;
+  /** Símbolo da moeda da parcela anterior ao Real; `undefined` em reais ou sem data válida. */
+  const oldCurrency = (it: CalculationItemInput) => {
+    const symbol = it.date && isValidLocalDate(it.date) ? currencySymbol(it.date) : 'R$';
+    return symbol === 'R$' ? undefined : symbol;
+  };
   const first = items[0];
   const canGenerate = !!first?.date && Number.isInteger(count) && count >= 1 && count <= MAX_ITEMS;
   const changeItem = (n: number, patch: Partial<CalculationItemInput>) =>
@@ -721,6 +732,11 @@ function InstallmentsCard({ input, change }: SectionProps) {
                   <MoneyInput
                     aria-label={`Valor da parcela ${n + 1}`}
                     allowNegative
+                    leadingIcon={
+                      oldCurrency(it) && (
+                        <span className="text-sm text-muted-foreground">{oldCurrency(it)}</span>
+                      )
+                    }
                     value={it.value}
                     onChange={(value) => changeItem(n, { value })}
                   />
@@ -762,6 +778,7 @@ function InstallmentsCard({ input, change }: SectionProps) {
           </MatrixBody>
         </TableSurface>
       </div>
+      {items.some(oldCurrency) && <Banner className="mt-3">{UI_TEXT.currencyHelp}</Banner>}
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <AddLink disabled={items.length >= MAX_ITEMS} onClick={() => change({ items: [...items, row()] })}>
           Adicionar parcela

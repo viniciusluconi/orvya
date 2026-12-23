@@ -2,6 +2,7 @@
 
 namespace App\Core\Shared\Calc\Presentation;
 
+use App\Core\Shared\Calc\Engine\Currency;
 use App\Core\Shared\Calc\Engine\Dec;
 use App\Core\Shared\Calc\Engine\LocalDate;
 
@@ -110,9 +111,14 @@ final class Sheet
 
         $rows = [];
         $vertical = [];
+        // Antes de 01/07/1994 o valor digitado está na moeda da época: sai com o símbolo dela e não entra na soma em reais.
+        $isOld = static fn (array $it): bool => Currency::currencySymbol($it['date']) !== 'R$';
+        $original = static fn (array $it): string => Currency::currencySymbol($it['date']).' '.Format::formatMoney($it['value']);
         $anyFuture = false;
+        $anyOld = false;
         foreach ($res['items'] as $it) {
             $anyFuture = $anyFuture || $it['isFuture'];
+            $anyOld = $anyOld || $isOld($it);
             $star = $it['isFuture'] ? '*' : '';
             $rows[] = [
                 'seq' => $it['seq'],
@@ -122,7 +128,7 @@ final class Sheet
                     'seq' => $star.$it['seq'],
                     'description' => $it['description'],
                     'date' => Format::formatDate($it['date']),
-                    'value' => Format::formatMoney($it['value']),
+                    'value' => $isOld($it) ? $original($it) : Format::formatMoney($it['value']),
                     'updatedValue' => Format::formatMoney($it['updatedValue']),
                     'interest' => Format::formatMoney($it['interest']),
                     'interestPeriod' => self::period($it['interestFrom'], $it['interestTo']) ?? '—',
@@ -134,7 +140,7 @@ final class Sheet
 
             // Layout vertical
             $lines = [
-                ['label' => 'Valor original em '.Format::formatDate($it['date']), 'sign' => '', 'value' => Format::formatBRL($it['value'])],
+                ['label' => 'Valor original em '.Format::formatDate($it['date']), 'sign' => '', 'value' => $original($it)],
                 ['label' => 'Valor corrigido', 'sign' => '', 'value' => Format::formatBRL($it['updatedValue'])],
             ];
             if ($interestCol !== null) {
@@ -153,7 +159,7 @@ final class Sheet
         $t = $res['columnTotals'];
         $totals = [
             'description' => 'TOTAIS',
-            'value' => Format::formatMoney($t['value']),
+            'value' => $anyOld ? '—' : Format::formatMoney($t['value']),
             'updatedValue' => Format::formatMoney($t['updatedValue']),
             'interest' => Format::formatMoney($t['interest']),
             'penalty' => Format::formatMoney($t['penaltyDisplay']),
@@ -188,7 +194,7 @@ final class Sheet
         }
         foreach ($res['costs'] as $c) {
             $addition(
-                Format::formatDate($c['date']).' – '.($c['description'] !== '' ? $c['description'] : 'Custa/despesa').' – valor original '.Format::formatBRL($c['value']),
+                Format::formatDate($c['date']).' – '.($c['description'] !== '' ? $c['description'] : 'Custa/despesa').' – valor original '.$original($c),
                 $c['updatedValue'],
             );
         }
@@ -205,6 +211,9 @@ final class Sheet
         $notes = Messages::warningNotes($res['warnings'] ?? []);
         if ($anyFuture) {
             $notes[] = Messages::UI_TEXT['futureNote'];
+        }
+        if ($anyOld || array_filter($res['costs'], $isOld) !== []) {
+            $notes[] = Messages::UI_TEXT['oldCurrencyNote'];
         }
         $series = [];
         foreach ($res['seriesCoverage'] as $c) {

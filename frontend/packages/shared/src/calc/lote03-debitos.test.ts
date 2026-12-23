@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculate } from './engine/calculate';
+import { currencySymbol } from './engine/currency';
 import { InMemoryProvider } from './engine/in-memory-provider';
 import type { CalculationInput } from './engine/types';
 import { validateInput } from './engine/validate';
@@ -91,6 +92,49 @@ describe('avisos do motor na planilha', () => {
     expect(result.warnings).toEqual([{ code: 'FUTURE_ITEMS' }]);
     expect(sheet.notes).toHaveLength(2);
     expect(sheet.notes[0]).toMatch(/^\(\*\) Parcela com vencimento posterior/);
+  });
+});
+
+describe('parcela anterior ao Real', () => {
+  const NOTE =
+    'Valores originais anteriores a 01/07/1994 estão na moeda da época e não são somados; os corrigidos já estão convertidos para real.';
+
+  it('sai com o símbolo da época, sem somar com reais', () => {
+    const { result, sheet } = sheetOf({
+      index: 'IPCA',
+      items: [
+        item('100000.00', '1993-09-01'),
+        item('1000.00'),
+        item('5000.00', '1990-01-10', { kind: 'COST', description: 'Guia' }),
+      ],
+    });
+    expect(result.items[0].updatedValue).toBe('36.36');
+    expect(sheet.rows.map((r) => r.cells.value)).toEqual(['CR$ 100.000,00', '1.000,00']);
+    expect(sheet.totals).toMatchObject({ value: '—', updatedValue: '1.036,36' });
+    expect(sheet.vertical[0].lines[0].value).toBe('CR$ 100.000,00');
+    expect(sheet.summary.map((l) => l.label)).toContain('10/01/1990 – Guia – valor original NCz$ 5.000,00');
+    expect(sheet.notes).toContain(NOTE);
+  });
+
+  it('em reais, nada muda', () => {
+    const { sheet } = sheetOf({ index: 'IPCA', items: [item('1000.00', '1994-07-01')] });
+    expect(sheet.totals.value).toBe('1.000,00');
+    expect(sheet.notes).toHaveLength(1);
+  });
+
+  it.each([
+    ['1942-10-31', 'Rs'],
+    ['1942-11-01', 'Cr$'],
+    ['1967-02-13', 'NCr$'],
+    ['1970-05-15', 'Cr$'],
+    ['1986-02-28', 'Cz$'],
+    ['1989-01-16', 'NCz$'],
+    ['1990-03-16', 'Cr$'],
+    ['1993-08-01', 'CR$'],
+    ['1994-06-30', 'CR$'],
+    ['1994-07-01', 'R$'],
+  ])('moeda vigente em %s: %s', (date, symbol) => {
+    expect(currencySymbol(date)).toBe(symbol);
   });
 });
 

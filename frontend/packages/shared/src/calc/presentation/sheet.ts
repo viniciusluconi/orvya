@@ -1,4 +1,5 @@
 // presentation/sheet.ts
+import { currencySymbol } from '../engine/currency';
 import { D } from '../engine/decimal';
 import { comp, compToYm, plusDays, type LocalDate } from '../engine/local-date';
 import type {
@@ -167,6 +168,10 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
       ? `Juros: ${it.interestDays} dias / ${it.interestMonths} meses · fator ${formatFactor(it.interestFactor)}`
       : 'Juros: não incidem';
 
+  // Antes de 01/07/1994 o valor digitado está na moeda da época: sai com o símbolo dela e não entra na soma em reais.
+  const isOld = (it: { date: LocalDate }) => currencySymbol(it.date) !== 'R$';
+  const original = (it: { date: LocalDate; value: DecimalString }) =>
+    `${currencySymbol(it.date)} ${formatMoney(it.value)}`;
   const rows: SheetRow[] = res.items.map((it) => ({
     seq: it.seq,
     isFuture: it.isFuture,
@@ -175,7 +180,7 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
       seq: `${it.isFuture ? '*' : ''}${it.seq}`,
       description: it.description,
       date: formatDate(it.date),
-      value: formatMoney(it.value),
+      value: isOld(it) ? original(it) : formatMoney(it.value),
       updatedValue: formatMoney(it.updatedValue),
       interest: formatMoney(it.interest),
       interestPeriod: period(it.interestFrom, it.interestTo) ?? '—',
@@ -187,7 +192,7 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
   const t = res.columnTotals;
   const totals = {
     description: 'TOTAIS',
-    value: formatMoney(t.value),
+    value: res.items.some(isOld) ? '—' : formatMoney(t.value),
     updatedValue: formatMoney(t.updatedValue),
     interest: formatMoney(t.interest),
     penalty: formatMoney(t.penaltyDisplay),
@@ -226,7 +231,7 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
   }
   for (const c of res.costs) {
     addition(
-      `${formatDate(c.date)} – ${c.description || 'Custa/despesa'} – valor original ${formatBRL(c.value)}`,
+      `${formatDate(c.date)} – ${c.description || 'Custa/despesa'} – valor original ${original(c)}`,
       c.updatedValue,
     );
   }
@@ -245,7 +250,7 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
       {
         label: `Valor original em ${formatDate(it.date)}`,
         sign: '',
-        value: formatBRL(it.value),
+        value: original(it),
       },
       { label: 'Valor corrigido', sign: '', value: formatBRL(it.updatedValue) },
     ];
@@ -272,6 +277,7 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
   // Notas e rodapé
   const notes = warningNotes(res.warnings ?? []);
   if (res.items.some((it) => it.isFuture)) notes.push(UI_TEXT.futureNote);
+  if ([...res.items, ...res.costs].some(isOld)) notes.push(UI_TEXT.oldCurrencyNote);
   const series = res.seriesCoverage.map((c) => {
     const until = isDailySeries(c.code) ? formatDate(c.coveredThrough) : formatMonth(c.coveredThrough);
     return `${seriesLabel(c.code)} até ${until}`;
