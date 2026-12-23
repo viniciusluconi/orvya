@@ -13,8 +13,23 @@ class FaturamentoConfiguracoesTest extends TestCase
     {
         $c = $this->office()['client'];
         $save = static fn (mixed $number) => $c->put('/office/billing-settings', ['nextInvoiceNumber' => $number, 'taxes' => [], 'simplesNacional' => false]);
-        $save(20261223001)->assertStatus(422)->assertJsonPath('error.details.fieldErrors', [['path' => 'nextInvoiceNumber', 'message' => 'Informe um número de até 2.147.483.647']]);
+        foreach ([20261223001, 2147483647] as $number) {
+            $save($number)->assertStatus(422)->assertJsonPath('error.details.fieldErrors', [['path' => 'nextInvoiceNumber', 'message' => 'Informe um número de até 2.147.483.646']]);
+        }
         $save(2026122301)->assertOk()->assertJsonPath('nextInvoiceNumber', 2026122301);
+    }
+
+    public function test_maior_numero_aceito_ainda_emite_a_fatura(): void
+    {
+        $o = $this->office();
+        $c = $o['client'];
+        $honoraries = $c->post('/honoraries', [
+            'items' => [['dueDate' => self::today(), 'value' => '100.00', 'description' => 'Honorário']],
+            'matterId' => $o['matter']->id, 'clientId' => $o['contact']->id, 'responsibleId' => $o['user']->id,
+        ])->assertStatus(201)->json();
+        $c->put('/office/billing-settings', ['nextInvoiceNumber' => 2147483646, 'taxes' => [], 'simplesNacional' => false])->assertOk();
+        $c->post('/financial/bills', ['clientId' => $o['contact']->id, 'honoraryIds' => array_column($honoraries, 'id'), 'dueDate' => self::today()])
+            ->assertStatus(201)->assertJsonPath('number', 2147483646);
     }
 
     public function test_percentual_ou_minimo_em_branco_e_recusado(): void

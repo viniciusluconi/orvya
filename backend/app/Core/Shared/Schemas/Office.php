@@ -117,7 +117,7 @@ class Office
     public static function billingSettings(): Schema
     {
         return Z::object([
-            'nextInvoiceNumber' => Z::coerceNumber('Obrigatório')->int('Número inválido')->min(1, 'Número inválido')->max(2147483647, 'Informe um número de até 2.147.483.647'),
+            'nextInvoiceNumber' => Z::coerceNumber('Obrigatório')->int('Número inválido')->min(1, 'Número inválido')->max(2147483646, 'Informe um número de até 2.147.483.646'),
             'serviceType' => Common::optStr(),
             'notes' => Z::string()->trim()->max(2000, 'Máximo de 2000 caracteres')->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? $v : null),
             'taxes' => Z::array(self::taxRule())->max(10)->default([]),

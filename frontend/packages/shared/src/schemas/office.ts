@@ -49,11 +49,12 @@ export const taxRuleSchema = z.object({
 });
 
 export const billingSettingsSchema = z.object({
+  // Um abaixo do limite da coluna: a emissão da fatura já guarda o número seguinte.
   nextInvoiceNumber: z.coerce
     .number({ error: 'Obrigatório' })
     .int('Número inválido')
     .min(1, 'Número inválido')
-    .max(2147483647, 'Informe um número de até 2.147.483.647'),
+    .max(2147483646, 'Informe um número de até 2.147.483.646'),
   serviceType: optStr.optional(),
   notes: z
     .string()
