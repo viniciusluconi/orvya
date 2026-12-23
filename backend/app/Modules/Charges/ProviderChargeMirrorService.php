@@ -120,13 +120,15 @@ class ProviderChargeMirrorService
     private function withLock(string $accountId, callable $fn): mixed
     {
         $key = self::lockKey($accountId);
+        $token = bin2hex(random_bytes(24));
         for ($i = 0; $i < 240; $i++) {
-            if (Redis::connection()->set($key, '1', 'EX', self::LOCK_TTL, 'NX')) {
+            if (Redis::connection()->set($key, $token, 'EX', self::LOCK_TTL, 'NX')) {
                 try {
                     return $fn();
                 } finally {
                     try {
-                        Redis::connection()->del($key);
+                        // Só o dono solta: depois do TTL, a trava pode ser de outra sincronização.
+                        Redis::connection()->eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", 1, $key, $token);
                     } catch (Throwable) {
                         // Redis fora: expira no TTL
                     }
