@@ -7,6 +7,7 @@ use App\Models\ActivitySeries;
 use App\Models\Alert;
 use App\Models\Comment;
 use App\Models\Membership;
+use App\Models\TeamMember;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
@@ -78,6 +79,38 @@ class Lote07EquipeDesativarTest extends TestCase
         $this->assertSame([["Atividades de {$ana->name} passaram para você", '1 atividade em aberto. Você também entrou na equipe Prazos, que ficaria sem ninguém ativo.']],
             Alert::admin()->where('userId', $bruno->id)->get()->map(static fn (Alert $x) => [$x->title, $x->body])->all());
         $this->assertSame(["Responsável alterado de \"{$ana->name}\" para \"{$bruno->name}\" com a desativação do acesso de {$ana->name}."], Comment::admin()->where('activityId', $aberta->id)->pluck('text')->all());
+    }
+
+    public function test_passar_as_atividades_nao_abre_processo_restrito_da_equipe(): void
+    {
+        ['user' => $titular, 'tenant' => $t, 'client' => $c] = $this->createTenantWithOwner();
+        $ana = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        ['user' => $bruno, 'client' => $cb] = $this->addMember($t->id, 'COLLABORATOR');
+        $acesso = $this->makeTeam($t->id, 'Acesso', [$ana->id]);
+        $responsavel = $this->makeTeam($t->id, 'Responsável', [$ana->id]);
+        $aberta = $this->makeTeam($t->id, 'Aberta', [$ana->id]);
+        $processos = [
+            $this->newMatter($t->id, $titular->id, ['visibility' => 'TEAM', 'teamId' => $acesso->id])->id,
+            $this->newMatter($t->id, $titular->id, ['visibility' => 'PRIVATE', 'responsibleId' => null, 'responsibleTeamId' => $responsavel->id])->id,
+        ];
+        $daAna = $this->tarefa($t->id, $titular->id, ['responsibleId' => $ana->id, 'matterId' => $processos[0]]);
+        foreach ([$acesso, $responsavel, $aberta] as $equipe) {
+            $this->tarefa($t->id, $titular->id, ['responsibleTeamId' => $equipe->id]);
+        }
+        $r = $c->patch('/office/members/'.$this->vinculo($t->id, $ana->id), ['status' => 'INACTIVE', 'transferTo' => $bruno->id])->assertOk()
+            ->assertJsonPath('transferredActivities', 0)->assertJsonPath('keptActivities', 1);
+        foreach ($processos as $id) {
+            $cb->get("/matters/$id")->assertStatus(404);
+        }
+        $this->assertSame($ana->id, Activity::admin()->find($daAna->id)->responsibleId);
+        $this->assertSame([['id' => $acesso->id, 'name' => 'Acesso'], ['id' => $responsavel->id, 'name' => 'Responsável']], $r->json('keptTeams'));
+        $this->assertSame([$aberta->id], TeamMember::admin()->where('tenantId', $t->id)->where('userId', $bruno->id)->pluck('teamId')->all());
+        $this->assertSame([['Você entrou na equipe Aberta, que ficaria sem ninguém ativo.']], Alert::admin()->where('userId', $bruno->id)->get()->map(static fn (Alert $x) => [$x->body])->all());
+
+        // Quem já vê os processos assume as equipes.
+        $c->patch('/office/members/'.$this->vinculo($t->id, $ana->id), ['status' => 'INACTIVE', 'transferTo' => $titular->id])->assertOk()
+            ->assertJsonPath('transferredActivities', 1)->assertJsonPath('keptActivities', 0)->assertJsonPath('keptTeams', []);
+        $this->assertEqualsCanonicalizing([$acesso->id, $responsavel->id], TeamMember::admin()->where('tenantId', $t->id)->where('userId', $titular->id)->pluck('teamId')->all());
     }
 
     public function test_serie_recorrente_continua_com_quem_recebeu_as_atividades(): void

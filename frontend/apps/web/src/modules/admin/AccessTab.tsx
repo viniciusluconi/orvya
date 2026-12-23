@@ -109,6 +109,32 @@ export default function AccessTab() {
   );
 }
 
+interface TransferResult {
+  transferredActivities?: number;
+  /** De processo restrito que quem recebe não vê: continuam com quem saiu. */
+  keptActivities?: number;
+  /** Equipes sem ninguém ativo em que quem recebe não entrou, porque veria processos restritos delas. */
+  keptTeams?: { id: string; name: string }[];
+}
+
+const listNames = (names: string[]) => new Intl.ListFormat('pt-BR').format(names);
+
+/** O que ficou para trás na transferência, para quem desativou decidir o resto. */
+function keptText(r: TransferResult | undefined, from: string, to: string) {
+  const kept = r?.keptActivities ?? 0;
+  const teams = (r?.keptTeams ?? []).map((team) => team.name);
+  return [
+    kept
+      ? `${plural(kept, 'atividade continua', 'atividades continuam')} com ${from}: ${to} não vê ${kept === 1 ? 'o processo restrito dela' : 'os processos restritos delas'}.`
+      : '',
+    teams.length
+      ? `${teams.length === 1 ? `A equipe ${teams[0]} continua` : `As equipes ${listNames(teams)} continuam`} sem ninguém ativo: ao entrar, ${to} veria os processos restritos ${teams.length === 1 ? 'dela' : 'delas'}.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 interface StatusChange {
   id: string;
   status: 'ACTIVE' | 'INACTIVE';
@@ -122,7 +148,7 @@ function useStatusMutation(kind: 'members' | 'portal-clients') {
   const refreshMe = useRefreshMe();
   return useMutation({
     mutationFn: ({ id, status, transfer }: StatusChange) =>
-      api.patch<{ transferredActivities?: number; keptActivities?: number } | undefined>(
+      api.patch<TransferResult | undefined>(
         `/office/${kind}/${id}`,
         transfer ? { status, transferTo: transfer.to.id } : { status },
       ),
@@ -140,19 +166,11 @@ function useStatusMutation(kind: 'members' | 'portal-clients') {
           ? 'Acesso reativado.'
           : 'Acesso desativado. As sessões do usuário foram encerradas.';
       if (v.transfer) {
-        const kept = r?.keptActivities ?? 0;
+        const kept = keptText(r, v.transfer.from, v.transfer.to.label);
         const moved = `${plural(r?.transferredActivities ?? 0, 'atividade passou', 'atividades passaram')} para ${v.transfer.to.label}.`;
         (kept ? toast.warning : toast.success)(v.transfer.only ? moved : done, {
           id: toastId,
-          description:
-            [
-              v.transfer.only ? '' : moved,
-              kept
-                ? `${plural(kept, 'atividade continua', 'atividades continuam')} com ${v.transfer.from}: ${v.transfer.to.label} não vê ${kept === 1 ? 'o processo restrito dela' : 'os processos restritos delas'}.`
-                : '',
-            ]
-              .filter(Boolean)
-              .join(' ') || undefined,
+          description: [v.transfer.only ? '' : moved, kept].filter(Boolean).join(' ') || undefined,
         });
       } else toast.success(done, { id: toastId });
       qc.invalidateQueries({ queryKey: ['office'] });
@@ -511,8 +529,8 @@ function LeavingModal({
             label="Passar as atividades em aberto para"
             hint={
               transferOnly
-                ? 'As de processo restrito que essa pessoa não vê ficam como estão.'
-                : 'Se ficar em branco, nada muda de responsável, e os avisos do que mais ninguém acompanha vão para o titular ou outro administrador. As de processo restrito que a pessoa escolhida não vê ficam como estão.'
+                ? 'Essa pessoa entra nas equipes que ficaram sem ninguém ativo. O que depende de processo restrito que ela não vê fica como está.'
+                : 'Se ficar em branco, nada muda de responsável, e os avisos do que mais ninguém acompanha vão para o titular ou outro administrador. A pessoa escolhida entra nas equipes que ficariam sem ninguém ativo. O que depende de processo restrito que ela não vê fica como está.'
             }
           >
             <Autocomplete

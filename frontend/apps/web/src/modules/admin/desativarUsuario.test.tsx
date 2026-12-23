@@ -28,7 +28,7 @@ const member = (id: string, name: string, extra: object = {}) => ({
   ...extra,
 });
 
-function open(rows: object[]) {
+function open(rows: object[], result: object = { transferredActivities: 2, keptActivities: 1 }) {
   vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/office/usage') return { seats: { used: 2, max: 5, available: 3 } } as never;
     if (path === '/suggest')
@@ -38,9 +38,7 @@ function open(rows: object[]) {
       ] as never;
     return rows as never;
   });
-  const patch = vi
-    .spyOn(api, 'patch')
-    .mockResolvedValue({ transferredActivities: 2, keptActivities: 1 } as never);
+  const patch = vi.spyOn(api, 'patch').mockResolvedValue(result as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(
@@ -130,5 +128,21 @@ it('quem já está desativado mostra as atividades que ficaram e dá para transf
       status: 'INACTIVE',
       transferTo: 'u-bia',
     }),
+  );
+});
+
+it('desativar diz antes que a pessoa entra nas equipes e, no fim, quais ficaram sem ninguém', async () => {
+  open([member('ana', 'Ana', { openActivities: 3 })], {
+    transferredActivities: 1,
+    keptActivities: 0,
+    keptTeams: [{ id: 't1', name: 'Sigilosos' }],
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Desativar' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Desativar usuário' });
+  expect(dialog.textContent).toContain('A pessoa escolhida entra nas equipes que ficariam sem ninguém ativo.');
+  await choose(dialog, 'Bia');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Desativar' }));
+  await screen.findByText(
+    /A equipe Sigilosos continua sem ninguém ativo: ao entrar, Bia veria os processos restritos dela\./,
   );
 });

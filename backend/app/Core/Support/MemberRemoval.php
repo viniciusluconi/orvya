@@ -29,6 +29,7 @@ use App\Models\Transfer;
 use App\Models\WorkflowStep;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Matters\MatterAccess;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -83,7 +84,7 @@ final class MemberRemoval
                 'activities' => self::handOverReminders($responsible(Activity::class), $name, $successor, "com a saída de $name do escritório"),
                 'matters' => $responsible(Matter::class)->where('status', 'ACTIVE')->whereNull('deletedAt')->count(),
                 'consultations' => $responsible(Consultation::class)->where('status', 'ACTIVE')->whereNull('deletedAt')->count(),
-                'teams' => self::joinTeamsLeftAlone($tenantId, $member->userId, $successor->userId),
+                'teams' => self::joinTeams($tenantId, self::teamsLeftAlone($tenantId, $member->userId, true), $successor->userId),
             ];
             $version = ['version' => Database::raw('"version" + 1')];
             $responsible(Activity::class)->update(['responsibleId' => $successor->userId] + $version);
@@ -175,16 +176,19 @@ final class MemberRemoval
 
     /**
      * Passa a outra pessoa, a pedido de quem desativa, as atividades em aberto que dependiam de `$fromId`. As que `$toId` não
-     * vê (processo restrito) ficam como estão: o aviso delas não chegaria. Chamar dentro de `Db::adminTx`.
+     * vê (processo restrito) ficam como estão: o aviso delas não chegaria. Também entra nas equipes que ficariam sem ninguém,
+     * menos nas que lhe abririam processo restrito. Chamar dentro de `Db::adminTx`.
      *
-     * @return array{transferred: int, kept: int}
+     * @return array{transferred: int, kept: int, keptTeams: list<array{id: string, name: string}>}
      */
     public static function transferOpenActivities(string $tenantId, string $fromId, string $toId, ?string $actorId = null): array
     {
         $from = Membership::admin()->where('tenantId', $tenantId)->where('userId', $fromId)->firstOrFail();
         $to = self::activeMembers($tenantId)->where('userId', $toId)->firstOrFail();
-        $teams = self::joinTeamsLeftAlone($tenantId, $fromId, $toId);
         $sees = MemberCtx::from($to, TeamMember::admin()->where('tenantId', $tenantId)->where('userId', $toId)->pluck('teamId')->all());
+        $alone = self::teamsLeftAlone($tenantId, $fromId, true);
+        $keptTeams = self::teamsThatReveal($tenantId, $alone, $sees);
+        $teams = self::joinTeams($tenantId, array_values(array_diff($alone, $keptTeams)), $toId);
         $mine = static fn () => Activity::admin()->where('tenantId', $tenantId)->where('responsibleId', $fromId)->where(self::openActivity(...));
         $ids = $mine()->where(ActivityUtils::visibleActivityWhere($sees))->pluck('id')->all();
         $name = MemberIdentity::memberName($from, $from->user);
@@ -196,7 +200,11 @@ final class MemberRemoval
             self::notifySuccessor($tenantId, $toId, "Atividades de $name passaram para você", ['activities' => $transferred, 'matters' => 0, 'consultations' => 0, 'teams' => $teams]);
         }
 
-        return ['transferred' => $transferred, 'kept' => $mine()->count()];
+        return [
+            'transferred' => $transferred,
+            'kept' => $mine()->count(),
+            'keptTeams' => Team::admin()->whereIn('id', $keptTeams)->orderBy('name')->get(['id', 'name'])->map(static fn (Team $t) => ['id' => $t->id, 'name' => $t->name])->all(),
+        ];
     }
 
     /**
@@ -220,12 +228,17 @@ final class MemberRemoval
 
     /**
      * Equipes da pessoa que respondem por atividade em aberto ou processo ativo e, sem ela, ficam sem ninguém que ainda
-     * entre no escritório: os avisos dessas equipes não chegariam a ninguém.
+     * entre no escritório: os avisos dessas equipes não chegariam a ninguém. Com `$lock`, o mesmo bloqueio da edição de
+     * equipes, que regrava os membros.
      *
      * @return list<string>
      */
-    private static function teamsLeftAlone(string $tenantId, string $userId): array
+    private static function teamsLeftAlone(string $tenantId, string $userId, bool $lock = false): array
     {
+        if ($lock) {
+            Db::admin()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["$tenantId:teams"]);
+        }
+
         return Team::admin()->where('tenantId', $tenantId)->whereHas('members', static fn ($m) => $m->where('userId', $userId))
             ->where(static fn ($w) => $w
                 ->whereExists(static fn ($q) => $q->selectRaw('1')->from('Activity')->whereColumn('Activity.responsibleTeamId', 'Team.id')->where(self::openActivity(...)))
@@ -234,13 +247,28 @@ final class MemberRemoval
             ->orderBy('name')->pluck('id')->all();
     }
 
-    /** Quem assume entra nas equipes que ficariam sem ninguém. @return list<string> nomes das equipes */
-    private static function joinTeamsLeftAlone(string $tenantId, string $userId, string $successorId): array
+    /**
+     * Equipes que abririam a `$sees` processo restrito que hoje não vê. Os da lixeira contam: podem ser restaurados.
+     *
+     * @param  list<string>  $teamIds
+     * @return list<string>
+     */
+    private static function teamsThatReveal(string $tenantId, array $teamIds, MemberCtx $sees): array
     {
-        // O mesmo bloqueio da edição de equipes, que regrava os membros.
-        Db::admin()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["$tenantId:teams"]);
+        $matters = static fn () => Matter::admin()->where('tenantId', $tenantId);
+        $hidden = $matters()->where('visibility', '!=', 'PUBLIC')
+            ->where(static fn ($w) => $w->whereIn('responsibleTeamId', $teamIds)->orWhere(static fn ($t) => $t->where('visibility', 'TEAM')->whereIn('teamId', $teamIds)))
+            ->whereNotIn('id', $matters()->where(app(MatterAccess::class)->visibilityWhere($sees))->select('id'))
+            ->get(['responsibleTeamId', 'teamId']);
+
+        return array_values(array_intersect($teamIds, [...$hidden->pluck('responsibleTeamId'), ...$hidden->pluck('teamId')]));
+    }
+
+    /** Quem assume entra nas equipes que ficariam sem ninguém. @param list<string> $teamIds @return list<string> nomes das equipes */
+    private static function joinTeams(string $tenantId, array $teamIds, string $successorId): array
+    {
         $names = [];
-        foreach (Team::admin()->with('members')->whereIn('id', self::teamsLeftAlone($tenantId, $userId))->orderBy('name')->get() as $team) {
+        foreach (Team::admin()->with('members')->whereIn('id', $teamIds)->orderBy('name')->get() as $team) {
             TeamMember::insertRows([['tenantId' => $tenantId, 'teamId' => $team->id, 'userId' => $successorId]], 'admin', true);
             Activity::admin()->where('responsibleTeamId', $team->id)->where(self::openActivity(...))->update(['alertSentAt' => null]);
             $before = $team->members->pluck('userId')->all();

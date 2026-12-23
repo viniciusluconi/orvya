@@ -427,7 +427,7 @@ class MembersService
         $moved = $transferTo === null ? null : Db::adminTx(static fn () => MemberRemoval::transferOpenActivities($m->tenantId, $m->userId, $transferTo, Ctx::userId()));
         $updated->setRelation('user', $m->user);
 
-        return $this->view($updated) + ($moved === null ? [] : ['transferredActivities' => $moved['transferred'], 'keptActivities' => $moved['kept']]);
+        return $this->view($updated) + ($moved === null ? [] : ['transferredActivities' => $moved['transferred'], 'keptActivities' => $moved['kept'], 'keptTeams' => $moved['keptTeams']]);
     }
 
     public function remove(string $id): array
