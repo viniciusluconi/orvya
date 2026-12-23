@@ -576,6 +576,10 @@ function InterestCard({ input, change }: SectionProps) {
 /** Multa, art. 523, honorários e o ajuste livre. */
 function AdjustmentsCard({ input, change }: SectionProps) {
   const { penalty, attorneyFee, freeField } = input;
+  const changeFree = (patch: Partial<NonNullable<CalculationInput['freeField']>>) => {
+    const next = { description: '', value: '', ...freeField, ...patch };
+    change({ freeField: next.description || next.value ? next : null });
+  };
   return (
     <Card title="Multas, honorários e ajustes">
       <FormStack>
@@ -652,19 +656,23 @@ function AdjustmentsCard({ input, change }: SectionProps) {
               id="calc-free-label"
               maxLength={100}
               value={freeField?.description ?? ''}
-              onChange={(e) =>
-                change({ freeField: { description: e.target.value, value: freeField?.value ?? '0' } })
-              }
+              onChange={(e) => changeFree({ description: e.target.value })}
             />
           </Field>
-          <Field label="Valor do ajuste livre" htmlFor="calc-free-value">
+          <Field
+            label="Valor do ajuste livre"
+            htmlFor="calc-free-value"
+            hint={
+              freeField?.description && !Number(freeField.value)
+                ? 'Sem valor, o ajuste não é salvo.'
+                : undefined
+            }
+          >
             <MoneyInput
               id="calc-free-value"
               allowNegative
               value={freeField?.value ?? ''}
-              onChange={(value) =>
-                change({ freeField: value ? { description: freeField?.description ?? '', value } : null })
-              }
+              onChange={(value) => changeFree({ value: value ?? '' })}
             />
           </Field>
         </FormRow>

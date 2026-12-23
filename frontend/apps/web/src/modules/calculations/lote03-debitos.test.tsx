@@ -430,6 +430,30 @@ describe('parcela anterior ao Real', () => {
   });
 });
 
+describe('ajuste livre', () => {
+  it('apagar o valor não apaga a descrição, e a tela diz que ajuste sem valor não é salvo', async () => {
+    save(input({ freeField: { description: 'Depósito judicial', value: '10.00' } }));
+    open('/app/calculos/c1');
+    const value = await screen.findByLabelText('Valor do ajuste livre');
+    const NOTE = 'Sem valor, o ajuste não é salvo.';
+    expect(screen.queryByText(NOTE)).toBeNull();
+    fireEvent.change(value, { target: { value: '' } });
+    expect((screen.getByLabelText('Descrição do ajuste livre') as HTMLInputElement).value).toBe(
+      'Depósito judicial',
+    );
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    fireEvent.change(value, { target: { value: '25000' } });
+    expect(screen.queryByText(NOTE)).toBeNull();
+    fireEvent.click(await button('Salvar rascunho'));
+    await waitFor(() =>
+      expect(server.saved.get('c1')!.input.freeField).toEqual({
+        description: 'Depósito judicial',
+        value: '250.00',
+      }),
+    );
+  });
+});
+
 it('SELIC com índice de correção avisa já no formulário', async () => {
   save(input({ index: 'IPCA' }));
   open('/app/calculos/c1');
