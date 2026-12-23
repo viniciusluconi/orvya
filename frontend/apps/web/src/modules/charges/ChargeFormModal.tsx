@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Autocomplete,
+  Banner,
   Button,
   Checkbox,
   DateInput,
@@ -235,7 +236,8 @@ export function ChargeFormModal({
               Pular cobrança
             </Button>
           )}
-          <Button loading={save.isPending} onClick={submit}>
+          {/* Sem os padrões da conta, a cobrança sairia com juros, multa e desconto zerados. */}
+          <Button loading={save.isPending} disabled={!editing && !s} onClick={submit}>
             {editing ? 'Salvar alterações' : 'Adicionar cobrança'}
           </Button>
         </>
@@ -243,6 +245,23 @@ export function ChargeFormModal({
     >
       <div className="flex flex-col gap-4">
         {review && <p className="m-0 text-sm text-muted-foreground">{review.label}</p>}
+        {!editing && !s && settings.isError && (
+          <Banner
+            tone="danger"
+            action={
+              <Button
+                variant="outline"
+                size="sm"
+                loading={settings.isFetching}
+                onClick={() => void settings.refetch()}
+              >
+                Tentar de novo
+              </Button>
+            }
+          >
+            Não foi possível carregar as configurações de cobrança da conta (juros, multa e desconto).
+          </Banner>
+        )}
         <Heading>Dados da cobrança</Heading>
         {editing && charge && (
           <p className="m-0 text-sm text-muted-foreground">

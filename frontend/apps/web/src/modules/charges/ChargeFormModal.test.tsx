@@ -114,6 +114,23 @@ it('253: tentar de novo depois de uma falha manda a mesma chave, e mudar os dado
   expect(keyOf(post.mock.calls[2])).not.toBe(first);
 });
 
+it('02-2-27: sem as configurações da conta, avisa e não emite com juros e multa zerados', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  provider = new ApiError(500, 'INTERNAL', 'Falhou');
+  open(<ChargeFormModal accountId="acc" template={template} onClose={vi.fn()} />);
+  expect(
+    await screen.findByText(/Não foi possível carregar as configurações de cobrança da conta/),
+  ).toBeTruthy();
+  const button = screen.getByRole('button', { name: 'Adicionar cobrança' }) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  provider = { provider: 'ASAAS', settings: SETTINGS, capabilities: FULL_CAPABILITIES };
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+  await fill();
+  submit();
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+  expect(post.mock.calls[0][1]).toMatchObject({ interestPct: 1, fine: { value: 2 } });
+});
+
 it('02-2-28: replicar em lote abre no fim os boletos marcados para imprimir', async () => {
   provider = { provider: 'EFI', settings: SETTINGS, capabilities: EFI_CAPABILITIES };
   let n = 0;
