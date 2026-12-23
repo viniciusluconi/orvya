@@ -32,6 +32,9 @@ class LibredeskSyncTest extends TestCase
 
     private bool $down = false;
 
+    /** Agente cuja consulta falha, com o resto do Libredesk no ar. */
+    private ?int $broken = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -70,6 +73,9 @@ class LibredeskSyncTest extends TestCase
         }
         if (preg_match('#^/api/v1/agents/(\d+)$#', $path, $m)) {
             $id = (int) $m[1];
+            if ($id === $this->broken) {
+                return Http::response(['message' => 'erro interno'], 500);
+            }
             if (! isset($this->agents[$id])) {
                 return Http::response(['message' => 'not found'], 404);
             }
@@ -395,6 +401,73 @@ class LibredeskSyncTest extends TestCase
         config(['orvya.libredesk.url' => null]);
         $servico->reconcile();
         $this->assertNull(app(SettingsService::class)->get('ops.alert.libredesk'));
+    }
+
+    /** O acesso dado com a chave recusada cria o vínculo sem agente; tirado o acesso, não há mais o que perguntar ao Libredesk. */
+    public function test_vinculo_sem_agente_nao_conta_como_resposta_do_libredesk(): void
+    {
+        app(SettingsService::class)->remove('ops.alert.libredesk');
+        // Só os vínculos deste caso: os de outros testes ficam no banco.
+        LibredeskAgent::admin()->delete();
+        User::admin()->where('libredeskAccess', true)->update(['libredeskAccess' => false]);
+        $admin = $this->createSuperAdmin();
+        $target = $this->createSuperAdmin();
+        $servico = app(LibredeskSyncService::class);
+        foreach ([$admin, $target] as $quem) {
+            $admin['client']->put("/superadmin/admins/{$quem['user']->id}/libredesk", ['access' => true])->assertOk();
+        }
+        $queda = 'Atendimento sem sincronizar com a Equipe — Orvya';
+        $volta = 'Atendimento voltou a sincronizar — Orvya';
+
+        config(['orvya.libredesk.api_key' => 'chave:excluida']);
+        $this->assertSame(['synced' => 0, 'failed' => 2], $servico->reconcile());
+        $admin['client']->put("/superadmin/admins/{$target['user']->id}/libredesk", ['access' => false])->assertOk();
+        $this->assertSame(['synced' => 0, 'failed' => 1], $servico->reconcile());
+        $this->assertNull(LibredeskAgent::admin()->where('userId', $target['user']->id)->firstOrFail()->agentId);
+
+        // Da recusa para a queda: nada voltou.
+        config(['orvya.libredesk.api_key' => 'chave:segredo']);
+        $this->down = true;
+        $servico->reconcile();
+        $this->assertSame([$queda], self::alertas($admin['email']));
+        $this->assertSame(1, self::pendencia($admin)['count'] ?? null);
+
+        $this->down = false;
+        $servico->reconcile();
+        $this->assertSame([$queda, $volta], self::alertas($admin['email']));
+        $this->assertNull(self::pendencia($admin));
+
+        // Outra queda, com o vínculo sem agente ainda lá: passada uma hora, avisa.
+        $this->down = true;
+        $servico->reconcile();
+        $this->travel(61)->minutes();
+        $servico->reconcile();
+        $this->assertSame([$queda, $volta, $queda], self::alertas($admin['email']));
+    }
+
+    public function test_aviso_de_volta_espera_a_rodada_sem_ninguem_fora_do_ar(): void
+    {
+        app(SettingsService::class)->remove('ops.alert.libredesk');
+        $admin = $this->createSuperAdmin();
+        $target = $this->createSuperAdmin();
+        foreach ([$admin, $target] as $quem) {
+            $admin['client']->put("/superadmin/admins/{$quem['user']->id}/libredesk", ['access' => true])->assertOk();
+            $this->sync($quem['user']->id);
+        }
+        $servico = app(LibredeskSyncService::class);
+        config(['orvya.libredesk.api_key' => 'chave:excluida']);
+        $servico->reconcile();
+
+        config(['orvya.libredesk.api_key' => 'chave:segredo']);
+        $this->broken = LibredeskAgent::admin()->where('userId', $target['user']->id)->value('agentId');
+        $servico->reconcile();
+        $this->assertCount(1, self::alertas($admin['email']));
+        $this->assertSame(1, self::pendencia($admin)['count'] ?? null);
+
+        $this->broken = null;
+        $servico->reconcile();
+        $this->assertSame('Atendimento voltou a sincronizar — Orvya', self::alertas($admin['email'])[1] ?? null);
+        $this->assertNull(self::pendencia($admin));
     }
 
     public function test_job_e_conferencia_a_cada_10_minutos_registrados(): void

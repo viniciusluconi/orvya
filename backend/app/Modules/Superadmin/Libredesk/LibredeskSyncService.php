@@ -114,7 +114,8 @@ class LibredeskSyncService
 
     /**
      * Cron `libredesk.reconcile`: todos os elegíveis, todos os vinculados e os vínculos de usuários excluídos. Um erro
-     * não para os demais; a próxima rodada tenta de novo.
+     * não para os demais; a próxima rodada tenta de novo. `synced` conta só quem teve resposta do Libredesk: o vínculo
+     * que nunca ganhou agente não tem o que perguntar lá, e não prova que ele voltou.
      *
      * @return array{synced: int, failed: int}|array{skipped: true}
      */
@@ -134,8 +135,7 @@ class LibredeskSyncService
         $failed = 0;
         foreach ($ids as $id) {
             try {
-                $this->syncUser((string) $id, $client);
-                $synced++;
+                $synced += $this->syncUser((string) $id, $client) ? 1 : 0;
             } catch (Throwable $e) {
                 $failed++;
                 $refused ??= self::failure($e, 'LIBREDESK_UNAUTHORIZED');
@@ -145,8 +145,7 @@ class LibredeskSyncService
         }
         foreach (LibredeskAgent::admin()->whereNull('userId')->get() as $orphan) {
             try {
-                $this->retire($orphan, $client);
-                $synced++;
+                $synced += $this->retire($orphan, $client) ? 1 : 0;
             } catch (Throwable $e) {
                 $failed++;
                 $refused ??= self::failure($e, 'LIBREDESK_UNAUTHORIZED');
@@ -156,7 +155,7 @@ class LibredeskSyncService
         }
 
         // Com alguém sincronizado, o Libredesk está no ar: a falha é daquele usuário, e a Equipe a mostra na linha dele.
-        $this->alert($refused ?? ($synced === 0 ? $down : null), $refused === null, $synced > 0);
+        $this->alert($refused ?? ($synced === 0 ? $down : null), $refused === null, $synced > 0, $down !== null);
 
         return ['synced' => $synced, 'failed' => $failed];
     }
@@ -167,12 +166,16 @@ class LibredeskSyncService
     }
 
     /** Um e-mail aos Super Admins por ocorrência, e outro na volta. */
-    private function alert(?string $reason, bool $mayRecover, bool $working): void
+    private function alert(?string $reason, bool $mayRecover, bool $working, bool $partial): void
     {
         $state = $this->settings->get(self::ALERT_KEY);
         $state = is_array($state) ? $state : null;
         if ($reason === null) {
             if ($state === null) {
+                return;
+            }
+            if (! empty($state['alertedAt']) && $partial) {
+                // Parte da Equipe ainda sem resposta: a pendência já avisada fica até a rodada em que todos respondem.
                 return;
             }
             if (! empty($state['alertedAt']) && $working) {
@@ -199,22 +202,28 @@ class LibredeskSyncService
         $this->settings->set(self::ALERT_KEY, $state);
     }
 
-    /** Deixa o agente do usuário como o Orvya manda. Erro passageiro sobe, para a fila tentar de novo. */
-    public function syncUser(string $userId, ?LibredeskClient $client = null): void
+    /**
+     * Deixa o agente do usuário como o Orvya manda. Erro passageiro sobe, para a fila tentar de novo. Devolve se o
+     * Libredesk foi consultado.
+     */
+    public function syncUser(string $userId, ?LibredeskClient $client = null): bool
     {
         $client ??= $this->client();
         if (! $client) {
-            return;
+            return false;
         }
+
         // Um job e a reconciliação ao mesmo tempo criariam o agente duas vezes.
-        Cache::lock('libredesk:sync:'.$userId, 60)->block(30, function () use ($userId, $client) {
+        return Cache::lock('libredesk:sync:'.$userId, 60)->block(30, function () use ($userId, $client): bool {
             $user = User::admin()->find($userId);
             $link = LibredeskAgent::admin()->where('userId', $userId)->first();
             if (self::eligible($user)) {
                 $this->upsert($user, $link, $client);
-            } elseif ($link) {
-                $this->disable($link, $client);
+
+                return true;
             }
+
+            return $link !== null && $this->disable($link, $client);
         });
     }
 
@@ -262,7 +271,8 @@ class LibredeskSyncService
         }
     }
 
-    private function disable(LibredeskAgent $link, LibredeskClient $client): void
+    /** Devolve se o Libredesk foi consultado: sem agente criado, não há o que desativar lá. */
+    private function disable(LibredeskAgent $link, LibredeskClient $client): bool
     {
         try {
             $agent = $link->agentId ? $client->agent($link->agentId) : null;
@@ -272,16 +282,20 @@ class LibredeskSyncService
                 $this->audit->log(['action' => 'libredesk.agent.disable', 'entity' => 'User', 'entityId' => $link->userId, 'tenantId' => null, 'after' => ['agentId' => (int) $agent['id']]]);
             }
             $link->update(['enabled' => false, 'syncedAt' => Carbon::now(), 'lastError' => null]);
+
+            return (bool) $link->agentId;
         } catch (Throwable $e) {
             $this->fail($link, $e);
         }
     }
 
     /** Vínculo de usuário excluído: desativa o agente e esquece o vínculo. */
-    private function retire(LibredeskAgent $link, LibredeskClient $client): void
+    private function retire(LibredeskAgent $link, LibredeskClient $client): bool
     {
-        $this->disable($link, $client);
+        $asked = $this->disable($link, $client);
         LibredeskAgent::admin()->where('id', $link->id)->delete();
+
+        return $asked;
     }
 
     private function fail(LibredeskAgent $link, Throwable $e): never
