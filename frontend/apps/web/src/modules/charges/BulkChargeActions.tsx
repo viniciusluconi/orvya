@@ -233,7 +233,7 @@ export function BulkChargeReview({
     onClose();
     if (ids.length)
       viewApiFile('/financial/charges/boletos', {
-        name: ids.length === 1 ? 'boleto.pdf' : 'boletos.pdf',
+        name: ids.length === 1 && !ids[0].startsWith('carnet:') ? 'boleto.pdf' : 'boletos.pdf',
         query: { accountId, ids: ids.join(',') },
         tab: true,
       });
@@ -294,7 +294,8 @@ export function BulkChargeReview({
       onClose={close}
       onSaved={(charge, print) => {
         onSaved();
-        if (print) toPrint.current.push(charge.id);
+        // A emissão do carnê devolve a 1ª parcela: `carnet:<id>` abre todas.
+        if (print) toPrint.current.push(charge.installment ? `carnet:${charge.installment}` : charge.id);
       }}
     />
   );

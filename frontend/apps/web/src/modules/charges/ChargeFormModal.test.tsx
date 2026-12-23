@@ -210,8 +210,9 @@ it('265.d: avisa que as instruções da conta entram na cobrança', async () => 
 
 it('02-2-28: replicar em lote abre no fim os boletos marcados para imprimir', async () => {
   provider = { provider: 'EFI', settings: SETTINGS, capabilities: EFI_CAPABILITIES };
+  // A emissão de um carnê devolve a 1ª parcela; o PDF precisa das demais.
   let n = 0;
-  vi.spyOn(api, 'post').mockImplementation(async () => row(`novo${++n}`) as never);
+  vi.spyOn(api, 'post').mockImplementation(async () => row(`parcela${++n}`, { installment: `c${n}` }) as never);
   const onClose = vi.fn();
   open(
     <BulkChargeReview
@@ -232,7 +233,7 @@ it('02-2-28: replicar em lote abre no fim os boletos marcados para imprimir', as
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   expect(getCurrentDocument()).toMatchObject({
     name: 'boletos.pdf',
-    tabUrl: '/api/v1/financial/charges/boletos?accountId=acc&ids=novo1%2Cnovo3',
+    tabUrl: '/api/v1/financial/charges/boletos?accountId=acc&ids=carnet%3Ac1%2Ccarnet%3Ac3',
   });
 });
 
