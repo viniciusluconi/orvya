@@ -947,19 +947,49 @@ class TenantAsaasService
             throw Errors::conflict('CHARGE_ALREADY_PAID', 'A cobrança já foi paga e não pode ser cancelada.');
         }
         if (! $t['account']?->chargeEnabled) {
-            throw Errors::rule('ACCOUNT_NOT_CREDENTIALED', 'Credencie esta conta para emitir boletos nas configurações de contas.');
+            throw Errors::rule('ACCOUNT_NOT_CREDENTIALED', 'Esta conta está sem credencial de cobrança, e a cobrança pode continuar valendo no provedor. Credencie-a de novo nas configurações de contas e repita o cancelamento.');
         }
-        $this->charges->forAccount($t['account'])->deletePayment($src->chargeExternalId);
         $tenantId = Ctx::tenantId();
-        Db::tx(function () use ($t, $tenantId, $src, $kind, $id) {
+        $found = $this->withdrawFromProvider($t['account'], $src, $tenantId);
+        Db::tx(function () use ($t, $tenantId, $src, $kind, $id, $found) {
             if ($t['entry']) {
                 FinancialEntry::query()->where('id', $t['entry']->id)->where('tenantId', $tenantId)->where('chargeExternalId', $src->chargeExternalId)->update(['chargeStatus' => 'CANCELED']);
             }
             if ($t['bill']) {
                 Bill::query()->where('id', $t['bill']->id)->where('tenantId', $tenantId)->update(['chargeStatus' => 'CANCELED']);
             }
-            $this->audit->log(['action' => 'financial.charge.cancel', 'entity' => $kind === 'bill' ? 'Bill' : 'FinancialEntry', 'entityId' => $id, 'before' => ['chargeExternalId' => $src->chargeExternalId]], 'pgsql');
+            $this->audit->log(['action' => 'financial.charge.cancel', 'entity' => $kind === 'bill' ? 'Bill' : 'FinancialEntry', 'entityId' => $id, 'before' => ['chargeExternalId' => $src->chargeExternalId]] + ($found ? [] : ['after' => ['notFoundAtProvider' => true]]), 'pgsql');
         });
+    }
+
+    /**
+     * Cancela a cobrança no provedor; falso quando ela não existe na conta credenciada hoje. Nesse caso o cancelamento não
+     * prova nada: ela pode ter sido emitida com outra credencial e continuar valendo. A primeira tentativa diz isso e para;
+     * repetida, libera o registro, porque daqui não há mais como cancelar. Cobrança de teste, sem valor real, sai direto.
+     */
+    private function withdrawFromProvider(FinancialAccount $account, FinancialEntry|Bill $src, string $tenantId): bool
+    {
+        $id = $src->chargeExternalId;
+        $gw = $this->charges->forAccount($account);
+        $simulated = str_starts_with($id, 'sim_');
+        if (($src->chargeProvider ?? 'ASAAS') === ChargeProviderRegistry::providerOf($account) && $simulated === (($gw->mode ?? null) === 'SIMULATED')) {
+            $remote = $gw->getPayment($id);
+            if ($remote !== null) {
+                if (! Js::truthy($remote['deleted'] ?? null)) {
+                    $gw->deletePayment($id);
+                }
+
+                return true;
+            }
+        }
+        $test = $simulated || str_contains((string) parse_url((string) ($src->chargeUrl ?? $src->boletoUrl), PHP_URL_HOST), 'sandbox');
+        $warned = "charge:cancel-unknown:$tenantId:$id";
+        if (! $test && ! Redis::connection()->get($warned)) {
+            Redis::connection()->setex($warned, 7 * 86400, '1');
+            throw Errors::conflict('CHARGE_NOT_FOUND_AT_PROVIDER', 'Esta cobrança não existe na conta de cobrança credenciada hoje: ela foi emitida com outra credencial e pode continuar valendo. Cancele-a no painel da conta em que foi emitida e repita o cancelamento aqui para liberar o registro.');
+        }
+
+        return false;
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Bill;
+use App\Models\FinancialAccount;
 use App\Models\FinancialEntry;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -153,5 +154,62 @@ class AsaasEmissaoTest extends TestCase
         $this->assertSame(self::todaySP(), $r->json('chargeDueDate'));
         // O vencimento do registro não muda.
         $this->assertSame(self::addDays(self::todaySP(), -20), $r->json('dueDate'));
+    }
+
+    public function test_cancelar_cobranca_de_outra_credencial_avisa_antes_de_liberar_o_registro(): void
+    {
+        $t = $this->ready();
+        $t['client']->post("/financial/entries/{$t['entry']->id}/charge", ['billingType' => 'BOLETO'])->assertStatus(201);
+        $this->credentialAsaas($t, '$aact_hmlg_outra');
+        $url = "/financial/entries/{$t['entry']->id}/charge";
+        $r = $t['client']->del($url)->assertStatus(409);
+        $this->assertSame('CHARGE_NOT_FOUND_AT_PROVIDER', $r->json('error.code'));
+        $this->assertStringContainsString('pode continuar valendo', $r->json('error.message'));
+        $this->assertSame('PENDING', $this->entry($t)->chargeStatus);
+        // Avisada, a pessoa repete e o registro fica livre: não é beco sem saída.
+        $t['client']->del($url)->assertStatus(204);
+        $this->assertSame('CANCELED', $this->entry($t)->chargeStatus);
+        $this->assertCount(1, $this->alive());
+
+        // Provedor diferente do que emitiu: a cobrança nem é procurada na conta de hoje.
+        FinancialEntry::admin()->where('id', $t['entry']->id)->update(['chargeStatus' => 'PENDING', 'chargeProvider' => 'EFI', 'chargeExternalId' => '12345']);
+        $this->asaasCalls = [];
+        $t['client']->del($url)->assertStatus(409);
+        $this->assertSame([], $this->asaasCalls);
+    }
+
+    public function test_cancelar_cobranca_de_teste_depois_de_ir_para_producao_continua_livre(): void
+    {
+        foreach (['sim_pay_1' => null, 'pay_1' => 'https://sandbox.asaas.com/i/pay_1'] as $id => $url) {
+            $t = $this->ready();
+            $this->credentialAsaas($t, '$aact_prod_b', 'PRODUCTION');
+            FinancialEntry::admin()->where('id', $t['entry']->id)->update(['chargeExternalId' => $id, 'chargeStatus' => 'PENDING', 'chargeProvider' => 'ASAAS', 'chargeUrl' => $url]);
+            $t['client']->del("/financial/entries/{$t['entry']->id}/charge")->assertStatus(204);
+            $this->assertSame('CANCELED', $this->entry($t)->chargeStatus);
+        }
+    }
+
+    public function test_cancelar_cobranca_viva_ou_ja_removida_no_provedor(): void
+    {
+        $t = $this->ready();
+        $url = "/financial/entries/{$t['entry']->id}/charge";
+        $id = $t['client']->post($url, ['billingType' => 'BOLETO'])->assertStatus(201)->json('chargeExternalId');
+        $this->asaas[self::CHAVE]['payments'][$id]['deleted'] = true;
+        $t['client']->del($url)->assertStatus(204);
+        $this->assertSame('CANCELED', $this->entry($t)->chargeStatus);
+        $id = $t['client']->post($url, ['billingType' => 'BOLETO'])->assertStatus(201)->json('chargeExternalId');
+        $t['client']->del($url)->assertStatus(204);
+        $this->assertTrue($this->asaas[self::CHAVE]['payments'][$id]['deleted']);
+    }
+
+    public function test_cancelar_sem_credencial_diz_o_que_fazer(): void
+    {
+        $t = $this->ready();
+        $url = "/financial/entries/{$t['entry']->id}/charge";
+        $t['client']->post($url, ['billingType' => 'BOLETO'])->assertStatus(201);
+        FinancialAccount::admin()->where('id', $t['account']->id)->update(['chargeEnabled' => false]);
+        $r = $t['client']->del($url)->assertStatus(422);
+        $this->assertSame('ACCOUNT_NOT_CREDENTIALED', $r->json('error.code'));
+        $this->assertStringContainsString('Credencie-a de novo', $r->json('error.message'));
     }
 }
