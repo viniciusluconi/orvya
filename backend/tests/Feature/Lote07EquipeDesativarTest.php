@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Core\Jobs\JobsService;
 use App\Models\Activity;
 use App\Models\ActivitySeries;
 use App\Models\Alert;
 use App\Models\Comment;
 use App\Models\Matter;
 use App\Models\Membership;
+use App\Models\RecordFollower;
 use App\Models\TeamMember;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -177,6 +179,43 @@ class Lote07EquipeDesativarTest extends TestCase
         Matter::admin()->where('id', $restrito->id)->update(['visibility' => 'PRIVATE']);
         $c->patch('/office/members/'.$this->vinculo($t->id, $ana->id), ['status' => 'INACTIVE', 'transferTo' => $bruno->id])->assertOk()->assertJsonPath('transferredActivities', 0);
         $this->assertSame([$ana->id], ActivitySeries::admin()->where('tenantId', $t->id)->pluck('responsibleId')->all());
+    }
+
+    private function lembretes(string $tenantId): array
+    {
+        app(JobsService::class)->runNow('activities.alerts', ['tenantId' => $tenantId, 'now' => Carbon::now()->toIso8601String()]);
+
+        return Alert::admin()->where('tenantId', $tenantId)->where('title', 'like', 'Prazo se aproximando%')->pluck('userId')->countBy()->all();
+    }
+
+    public function test_lembrete_ja_recebido_nao_se_repete_para_quem_continua(): void
+    {
+        ['user' => $titular, 'tenant' => $t, 'client' => $c] = $this->createTenantWithOwner();
+        [$ana, $envolvido, $segue, $bruno] = array_map(fn () => $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'], range(1, 4));
+        $equipe = $this->makeTeam($t->id, 'Prazos', [$ana->id]);
+        $processo = $this->newMatter($t->id, $titular->id);
+        RecordFollower::admin()->create(['tenantId' => $t->id, 'matterId' => $processo->id, 'userId' => $segue->id]);
+        $aviso = ['alertAmount' => 3, 'alertUnit' => 'DAYS', 'matterId' => $processo->id];
+        $this->tarefa($t->id, $titular->id, $aviso + ['responsibleId' => $ana->id])->participants()->create(['tenantId' => $t->id, 'userId' => $envolvido->id]);
+        $this->tarefa($t->id, $titular->id, $aviso + ['responsibleTeamId' => $equipe->id]);
+        $this->assertEquals([$ana->id => 2, $envolvido->id => 1, $segue->id => 2], $this->lembretes($t->id));
+
+        $c->patch('/office/members/'.$this->vinculo($t->id, $ana->id), ['status' => 'INACTIVE', 'transferTo' => $bruno->id])->assertOk();
+        $this->assertEquals([$ana->id => 2, $envolvido->id => 1, $segue->id => 2, $bruno->id => 2], $this->lembretes($t->id));
+        // Quem sai agora passa a quem já foi avisado: ninguém recebe de novo.
+        $c->patch('/office/members/'.$this->vinculo($t->id, $bruno->id), ['status' => 'INACTIVE', 'transferTo' => $segue->id])->assertOk()->assertJsonPath('transferredActivities', 1);
+        $this->assertEquals([$ana->id => 2, $envolvido->id => 1, $segue->id => 2, $bruno->id => 2], $this->lembretes($t->id));
+    }
+
+    public function test_administrador_ja_avisado_no_lugar_de_quem_saiu_nao_recebe_de_novo_ao_assumir(): void
+    {
+        ['user' => $titular, 'tenant' => $t, 'client' => $c] = $this->createTenantWithOwner();
+        $ana = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        $this->tarefa($t->id, $titular->id, ['alertAmount' => 3, 'alertUnit' => 'DAYS', 'responsibleId' => $ana->id]);
+        $c->patch('/office/members/'.$this->vinculo($t->id, $ana->id), ['status' => 'INACTIVE'])->assertOk();
+        $this->assertSame([$titular->id => 1], $this->lembretes($t->id));
+        $c->del('/office/members/'.$this->vinculo($t->id, $ana->id))->assertOk()->assertJsonPath('reassignedTo', $titular->id);
+        $this->assertSame([$titular->id => 1], $this->lembretes($t->id));
     }
 
     public function test_recusa_transferir_para_quem_nao_pode_receber_ou_sem_desativar(): void

@@ -118,7 +118,7 @@ class ActivityJobsService
     }
 
     /** O primeiro de `$userIds` que o aviso da atividade alcança: entra no escritório e a vê. @param list<string> $userIds */
-    private static function firstReachable(Activity $a, array $userIds): ?string
+    public static function firstReachable(Activity $a, array $userIds): ?string
     {
         $members = MemberRemoval::activeMembers($a->tenantId)->whereIn('userId', $userIds)->get()->keyBy('userId');
         foreach ($userIds as $userId) {
@@ -132,6 +132,40 @@ class ActivityJobsService
         }
 
         return null;
+    }
+
+    /**
+     * Quem recebe o lembrete da atividade. Prazo e audiência avisam também quem segue o processo ou o atendimento (o
+     * aviso confere se a pessoa os vê).
+     *
+     * @return list<string>
+     */
+    public static function reminderRecipients(Activity $a): array
+    {
+        $followers = in_array($a->type, ['DEADLINE', 'HEARING'], true)
+            ? [...Followers::ofMatter($a->tenantId, $a->matterId), ...Followers::ofConsultation($a->tenantId, $a->consultationId)]
+            : [];
+
+        return array_values(array_unique([...self::responsibleOf($a), ...$a->participants->pluck('userId')->all(), ...$followers]));
+    }
+
+    /** O lembrete de antecedência. @return array<string, mixed> */
+    public static function reminder(Activity $a, string $note = ''): array
+    {
+        $when = $a->startAt ? Reports::fmtDateTime($a->startAt) : Reports::fmtDate($a->dueDate);
+        $label = Enums::ACTIVITY_TYPE_LABEL[$a->type];
+
+        return [
+            'tenantId' => $a->tenantId,
+            'category' => ActivityUtils::ALERT_CATEGORY_OF[$a->type],
+            'title' => "$label se aproximando: ".mb_substr($a->title, 0, 120),
+            'body' => "$label em $when.$note",
+            'link' => ActivityUtils::activityLink($a->id, $a->type),
+            'prefKey' => ActivityUtils::PREF_KEY_OF[$a->type],
+            'important' => $a->type === 'DEADLINE' || $a->type === 'HEARING',
+            'email' => true,
+            'activityId' => $a->id,
+        ];
     }
 
     private const RESPONSIBLE_TEAM = ['participants:activityId,userId', 'responsibleTeam:id', 'responsibleTeam.members:teamId,userId'];
@@ -295,19 +329,13 @@ class ActivityJobsService
      */
     private function sendAlert(Activity $a, Carbon $now): bool
     {
-        $when = $a->startAt ? Reports::fmtDateTime($a->startAt) : Reports::fmtDate($a->dueDate);
-        $label = Enums::ACTIVITY_TYPE_LABEL[$a->type];
         $afterCommit = [];
-        $claimed = Db::adminTx(function () use ($a, $now, $when, $label, &$afterCommit) {
+        $claimed = Db::adminTx(function () use ($a, $now, &$afterCommit) {
             $claim = Activity::admin()->where('id', $a->id)->where('status', 'OPEN')->whereNull('deletedAt')->whereNull('alertSentAt')->where('alertAt', $a->alertAt)->update(['alertSentAt' => $now]);
             if (! $claim) {
                 return false;
             }
-            // Prazo e audiência avisam também quem segue o processo ou o atendimento (o aviso confere se a pessoa os vê).
-            $followers = in_array($a->type, ['DEADLINE', 'HEARING'], true)
-                ? [...Followers::ofMatter($a->tenantId, $a->matterId), ...Followers::ofConsultation($a->tenantId, $a->consultationId)]
-                : [];
-            $recipients = array_values(array_unique([...self::responsibleOf($a), ...$a->participants->pluck('userId')->all(), ...$followers]));
+            $recipients = self::reminderRecipients($a);
             // Ninguém da lista recebe (saiu, foi desativado ou não vê o processo): o lembrete vai a um administrador.
             $unattended = self::firstReachable($a, $recipients) === null;
             if ($unattended) {
@@ -320,17 +348,8 @@ class ActivityJobsService
                 }
                 $recipients = [$admin];
             }
-            $this->alerts->notifyInTransaction($recipients, [
-                'tenantId' => $a->tenantId,
-                'category' => ActivityUtils::ALERT_CATEGORY_OF[$a->type],
-                'title' => "$label se aproximando: ".mb_substr($a->title, 0, 120),
-                'body' => "$label em $when.".($unattended ? ' Quem responde por esta atividade não recebe mais os avisos dela. Defina outro responsável.' : ''),
-                'link' => ActivityUtils::activityLink($a->id, $a->type),
-                'prefKey' => ActivityUtils::PREF_KEY_OF[$a->type],
-                'important' => $a->type === 'DEADLINE' || $a->type === 'HEARING',
-                'email' => true,
-                'activityId' => $a->id,
-            ], 'admin', $afterCommit);
+            $note = $unattended ? ' Quem responde por esta atividade não recebe mais os avisos dela. Defina outro responsável.' : '';
+            $this->alerts->notifyInTransaction($recipients, self::reminder($a, $note), 'admin', $afterCommit);
 
             return true;
         });
