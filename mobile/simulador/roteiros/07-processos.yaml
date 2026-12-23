@@ -29,11 +29,17 @@ name: Processos
 - takeScreenshot: 21-processo-andamentos
 # A faixa das seções rola para o lado.
 - swipe:
-    start: 90%, 15%
-    end: 10%, 15%
+    from:
+      text: 'Atividades.*'
+    direction: LEFT
 - swipe:
-    start: 90%, 15%
-    end: 10%, 15%
+    from:
+      text: 'Documentos.*'
+    direction: LEFT
+- swipe:
+    from:
+      text: 'Mensagens.*'
+    direction: LEFT
 - tapOn: 'Comentários'
 - extendedWaitUntil:
     visible: 'Novo comentário'
