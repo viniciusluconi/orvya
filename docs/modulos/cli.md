@@ -18,6 +18,11 @@ O que ela tem:
 - **Terminais:** abas, divisão para os lados e para baixo, ampliar um, digitar em todos ao mesmo tempo, renomear e mudar de lugar.
 - **Texto:** busca (com maiúsculas, palavra inteira e expressão regular), copiar e colar com aviso quando são várias linhas, links,
   imagens no terminal (SIXEL e iTerm2, em Preferências), salvar a saída em texto ou HTML, gravar o terminal, ir de um comando ao outro e ver os que falharam na margem.
+- **Claude Code, vim e tmux:** eles capturam o mouse e copiam pelo próprio terminal (OSC 52), o que vem ligado (Preferências › Deixar os
+  programas copiarem) e mostra "Copiado pelo programa". No Claude Code, `Ctrl+C` ou `Ctrl+Shift+C` copia o que está selecionado nele; com Shift
+  (⌥ no Mac), a seleção é a do terminal.
+- **Colar imagem ou arquivo:** o programa roda no servidor e não alcança o que foi copiado no computador. A CLI envia o arquivo a
+  `~/.cache/orvya-cli` e cola o caminho, que o Claude Code troca pela imagem. Nada apaga essa pasta sozinho: ela pode ser esvaziada à vontade.
 - **Arquivos:** painel que acompanha a pasta do terminal, com enviar (também soltando na tela), baixar, criar pasta, renomear e excluir.
 - **Comandos guardados e histórico**, com pesquisa; a paleta (`Ctrl+Shift+P`) acha qualquer ação pelo nome.
 - **Preferências:** 13 esquemas de cores, letra, cursor, som, avisos, tempo sem uso e atalhos de teclado editáveis. Ficam no navegador.

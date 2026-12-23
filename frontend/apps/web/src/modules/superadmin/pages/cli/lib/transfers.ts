@@ -124,13 +124,19 @@ export function createTransfers(connection: Connection, clash: Clash, chooser: (
     left: number;
   }
 
-  function send(file: File, folder: string, batch: Batch): void {
-    add('up', file.name, folder, file.size, async (item) => {
+  function send(
+    file: File,
+    folder: string,
+    batch: Batch,
+    name = file.name,
+    sent?: (path: string) => void,
+  ): void {
+    add('up', name, folder, file.size, async (item) => {
       const ask = (replace: boolean) =>
         connection.request('upload', {
           id: item.id,
           path: folder,
-          name: file.name,
+          name,
           size: file.size,
           replace,
         });
@@ -139,7 +145,7 @@ export function createTransfers(connection: Connection, clash: Clash, chooser: (
         await ask(batch.all);
       } catch (e) {
         if (!(e instanceof Refused) || e.code !== 'exists') throw e;
-        const choice = await clash(file.name, batch.left > 0);
+        const choice = await clash(name, batch.left > 0);
         if (choice === 'skip') return void (item.state = 'canceled');
         batch.all ||= choice === 'all';
         await ask(true);
@@ -150,7 +156,8 @@ export function createTransfers(connection: Connection, clash: Clash, chooser: (
         if (item.state !== 'running') return;
         connection.data(FILE, item.id, piece);
       }
-      await connection.request('done', { id: item.id });
+      const { path } = await connection.request<{ path: string }>('done', { id: item.id });
+      sent?.(path);
     });
   }
 
@@ -158,6 +165,10 @@ export function createTransfers(connection: Connection, clash: Clash, chooser: (
     const batch = { all: false, left: files.length };
     files.forEach((file) => send(file, folder, batch));
   }
+
+  /** Um arquivo só, com o nome dado; `sent` recebe o caminho quando ele chega inteiro, também depois de tentar de novo. */
+  const put = (file: File, folder: string, name: string, sent: (path: string) => void): void =>
+    send(file, folder, { all: false, left: 1 }, name, sent);
 
   /** O que foi solto na página: arquivos e pastas, com tudo o que elas têm. */
   async function drop(dropped: Dropped[], folder: string): Promise<void> {
@@ -318,6 +329,7 @@ export function createTransfers(connection: Connection, clash: Clash, chooser: (
     list,
     running,
     upload,
+    put,
     drop,
     download,
     receive,

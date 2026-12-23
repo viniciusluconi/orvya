@@ -1,6 +1,6 @@
 import { computed, markRaw, nextTick, reactive, shallowReactive, shallowRef, watch } from './reactive';
 import type { MenuItem } from '../kit/UiDropdown';
-import { writeClipboard } from './clipboard';
+import { readClipboard, writeClipboard, type Pasted } from './clipboard';
 import { toast } from './toast';
 import { createActions, type Actions } from './actions';
 import type { Connection } from './connection';
@@ -22,6 +22,7 @@ import {
 import { fontOf, isMac, isTouch, preferences } from './preferences';
 import {
   TERMINAL,
+  Refused,
   type Attached,
   type Message,
   type Reason,
@@ -32,7 +33,7 @@ import {
 import { Session, type Command, type Host } from './session';
 import { canFullscreen, enterFullscreen, leaveFullscreen } from './screen';
 import { schemeOf } from './themes';
-import { nameOf, quoted, save, stamp, timeOf } from './text';
+import { join, nameOf, pastedName, quoted, save, stamp, timeOf } from './text';
 import { createTransfers, type Choice, type Dropped } from './transfers';
 
 const MOST_TERMINALS = 32;
@@ -189,8 +190,9 @@ export function createWorkspace(connection: Connection, closed: (reason: Reason)
       from.state.flash = true;
       setTimeout(() => (from.state.flash = false), 150);
     },
-    paste,
-    copied: (text) => void copy(text),
+    paste: insert,
+    fetch: (into) => void pasteClipboard(into),
+    copied: (text, program) => void copy(text, program ? 'Copiado pelo programa' : undefined),
     notified: (from, text) =>
       preferences.notify && document.hidden ? notify(from, text) : toast(text, 'info'),
     link(url, hidden) {
@@ -492,11 +494,57 @@ export function createWorkspace(connection: Connection, closed: (reason: Reason)
     });
   }
 
-  async function pasteClipboard(): Promise<void> {
-    const into = session.value;
+  /** Copia o que está selecionado no terminal em uso; com o mouse por conta do programa, a seleção pode ser dele. */
+  function copySelection(): void {
+    const from = session.value;
+    if (!from) return;
+    if (from.term.hasSelection()) return void copy(from.term.getSelection());
+    if (from.term.modes.mouseTrackingMode === 'none') return void copy('');
+    // O Claude Code copia a seleção dele com esta mesma tecla, que o terminal não teria como lhe mandar de outro jeito.
+    if (from.state.process === 'claude') {
+      if (online()) host.send(from, new TextEncoder().encode('\x1b[99;6u'));
+      return;
+    }
+    toast(`Este programa cuida do mouse. Para copiar, selecione segurando ${isMac ? '⌥' : 'Shift'}.`, 'info');
+  }
+
+  /** O que foi colado: o texto vai ao programa; o arquivo vai ao servidor, e o programa recebe o caminho dele. */
+  function insert(into: Session, { text, files }: Pasted): void {
+    if (files.length) void pasteFiles(into, files).catch(fail);
+    else if (text) paste(into, text);
+    else toast('Não há texto nem imagem para colar.', 'info');
+  }
+
+  /**
+   * O programa roda no servidor e não alcança a imagem copiada neste computador: ela é enviada a uma pasta só do root, e o caminho
+   * é colado. O Claude Code reconhece o caminho e anexa a imagem.
+   */
+  async function pasteFiles(into: Session, files: File[]): Promise<void> {
+    if (!state.server || !online()) return;
+    let folder = state.server.home;
+    for (const name of ['.cache', 'orvya-cli']) {
+      await connection.request('mkdir', { path: folder, name }).catch((e: unknown) => {
+        if (!(e instanceof Refused) || e.code !== 'exists') throw e;
+      });
+      folder = join(folder, name);
+    }
+    toast(
+      files.length > 1 ? `Enviando ${files.length} arquivos ao servidor…` : 'Enviando ao servidor…',
+      'info',
+    );
+    files.forEach((file) =>
+      transfers.put(file, folder, pastedName(file.name, crypto.randomUUID().slice(0, 8)), (path) => {
+        // O terminal pode ter sido fechado enquanto o arquivo subia.
+        if (sessions.get(into.id) === into && !into.state.ended)
+          paste(into, quoted(path) + (files.length > 1 ? ' ' : ''));
+      }),
+    );
+  }
+
+  async function pasteClipboard(into = session.value): Promise<void> {
     if (!into) return;
     try {
-      paste(into, await navigator.clipboard.readText());
+      insert(into, await readClipboard());
     } catch {
       toast(`O navegador não deixou ler o que foi copiado. Use ${isMac ? '⌘V' : 'Ctrl+Shift+V'}.`, 'info');
     }
@@ -816,6 +864,7 @@ export function createWorkspace(connection: Connection, closed: (reason: Reason)
     labelOf,
     focus,
     copy,
+    copySelection,
     paste,
     pasteClipboard,
     drop,

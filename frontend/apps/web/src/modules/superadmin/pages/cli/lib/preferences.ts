@@ -20,7 +20,8 @@ export interface Preferences {
   windowsKeys: boolean;
   rightClick: 'menu' | 'paste';
   warnPaste: boolean;
-  clipboard: boolean;
+  /** O nome mudou quando passou a nascer ligada: o `clipboard: false` já guardado era só o padrão antigo. */
+  programsCopy: boolean;
   bell: 'visual' | 'sound' | 'off';
   notify: boolean;
   marks: boolean;
@@ -63,7 +64,8 @@ const DEFAULTS: Preferences = {
   windowsKeys: isWindows,
   rightClick: 'menu',
   warnPaste: true,
-  clipboard: false,
+  // O Claude Code, o vim e o tmux capturam o mouse e copiam por aqui: desligada, a cópia deles se perde.
+  programsCopy: true,
   bell: 'visual',
   notify: false,
   marks: true,

@@ -157,7 +157,7 @@ export function createActions(cli: Workspace) {
       label: 'Copiar',
       group: 'Texto',
       icon: Copy,
-      run: () => void cli.copy(term()?.getSelection() ?? ''),
+      run: () => cli.copySelection(),
     },
     {
       key: 'text.paste',

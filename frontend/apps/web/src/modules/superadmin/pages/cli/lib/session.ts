@@ -6,6 +6,7 @@ import { SerializeAddon } from '@xterm/addon-serialize';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { WebglAddon } from '@xterm/addon-webgl';
+import { pastedOf, type Pasted } from './clipboard';
 import { fontOf, isMac, isTouch, preferences, type Preferences } from './preferences';
 import { ansi, mix, schemeOf, themeOf } from './themes';
 import type { Replay } from './protocol';
@@ -20,8 +21,11 @@ export interface Host {
   ended: (session: Session) => void;
   finished: (session: Session, command: Command) => void;
   rang: (session: Session) => void;
-  paste: (session: Session, text: string) => void;
-  copied: (text: string) => void;
+  paste: (session: Session, pasted: Pasted) => void;
+  /** Colar sem o evento do navegador: a página lê a área de transferência. */
+  fetch: (session: Session) => void;
+  /** `program`: quem copiou foi o programa, e não a pessoa pela seleção do terminal. */
+  copied: (text: string, program?: boolean) => void;
   notified: (session: Session, text: string) => void;
   /** Um endereço na saída: `hidden` quando o texto não é o próprio endereço. */
   link: (url: string, hidden: boolean) => void;
@@ -161,11 +165,18 @@ export class Session {
 
   /** Ctrl+C e Ctrl+V como no Terminal do Windows, para quem prefere: copiar quando há texto selecionado, e colar. */
   private allows(e: KeyboardEvent): boolean {
-    if (e.type !== 'keydown' || !preferences.windowsKeys || !e.ctrlKey || e.shiftKey || e.altKey || e.metaKey)
-      return true;
+    if (e.type !== 'keydown' || !e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return true;
     const key = e.key.toLowerCase();
-    if (key === 'v') return false; // o navegador cola, e o texto passa pela conferência da página
-    if (key !== 'c' || !this.term.hasSelection()) return true;
+    // No Claude Code, o Ctrl+V cola imagem, mas ele a procura no servidor: quem a tem é este navegador.
+    if (key === 'v' && (preferences.windowsKeys || this.state.process === 'claude')) {
+      if (isMac) {
+        // no Mac, o navegador só cola com ⌘V
+        e.preventDefault();
+        this.host.fetch(this);
+      }
+      return false; // o navegador cola, e o que veio passa pela conferência da página
+    }
+    if (!preferences.windowsKeys || key !== 'c' || !this.term.hasSelection()) return true;
     e.preventDefault();
     this.host.copied(this.term.getSelection());
     this.term.clearSelection();
@@ -220,13 +231,13 @@ export class Session {
     if (!this.term.element) {
       this.term.open(this.element);
       this.term.textarea?.setAttribute('aria-label', 'Terminal');
-      // Antes do xterm: o texto colado passa pela conferência da página.
+      // Antes do xterm: o que foi colado passa pela conferência da página.
       this.element.addEventListener(
         'paste',
         (e) => {
           e.preventDefault();
           e.stopPropagation();
-          this.host.paste(this, e.clipboardData?.getData('text/plain') ?? '');
+          this.host.paste(this, pastedOf(e.clipboardData));
         },
         true,
       );
@@ -429,12 +440,12 @@ export class Session {
       (data) =>
         data.startsWith('notify;') && this.notify(data.split(';').slice(1).filter(Boolean).join(': ')),
     );
-    // Copiar pelo programa (vim, tmux): só escreve, nunca lê, e só para quem liga.
+    // Copiar pelo programa (Claude Code, vim, tmux): só escreve, nunca lê, e a tela avisa.
     on(52, (data) => {
       const text = data.split(';')[1] ?? '';
-      if (this.replaying || !preferences.clipboard || text === '?' || text.length > 1_400_000) return;
+      if (this.replaying || !preferences.programsCopy || text === '?' || text.length > 1_400_000) return;
       try {
-        this.host.copied(new TextDecoder().decode(Uint8Array.from(atob(text), (c) => c.charCodeAt(0))));
+        this.host.copied(new TextDecoder().decode(Uint8Array.from(atob(text), (c) => c.charCodeAt(0))), true);
       } catch {
         // não é base64
       }

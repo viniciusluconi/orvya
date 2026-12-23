@@ -220,8 +220,8 @@ const Choices = observer(function Choices() {
         />
         <UiSwitch
           label="Deixar os programas copiarem"
-          description="O vim e o tmux do servidor podem escrever no que você copiou, sem nunca ler."
-          {...toggle('clipboard')}
+          description="O Claude Code, o vim e o tmux do servidor podem escrever no que você copiou, sem nunca ler."
+          {...toggle('programsCopy')}
         />
         <UiSwitch
           label="Mostrar imagens no terminal"

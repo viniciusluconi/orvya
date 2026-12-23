@@ -143,6 +143,23 @@ test('envia, renomeia, baixa e exclui um arquivo', async ({ browser }) => {
   await expect(page.getByRole('checkbox', { name: 'Selecionar outra.txt' })).toHaveCount(0);
 });
 
+test('cola a imagem copiada como arquivo no servidor e deixa o programa copiar', async ({ browser }) => {
+  const page = await open(browser);
+  await enter(page);
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(['imagem'], 'image.png', { type: 'image/png' }));
+    document
+      .querySelector('.ods-cli-terminal textarea')!
+      .dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(screen(page)).toContainText(/orvya-cli\/colado-[0-9a-f]{8}-image\.png/);
+  await page.keyboard.press('Control+c');
+  await run(page, "printf '\\033]52;c;%s\\007' $(printf copiado | base64)");
+  await expect(page.getByText('Copiado pelo programa.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('copiado');
+});
+
 test('a página recarrega ao entrar vindo de outra tela e ao sair', async ({ browser }) => {
   const page = await open(browser);
   await page.goto('/superadmin/profile');

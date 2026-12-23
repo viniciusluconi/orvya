@@ -64,6 +64,16 @@ export function stamp(date = new Date()): string {
   return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}-${two(date.getHours())}${two(date.getMinutes())}`;
 }
 
+/** O nome, no servidor, de um arquivo colado: sem espaço nem acento, para o caminho valer em qualquer programa sem aspas. */
+export function pastedName(name: string, key: string): string {
+  const safe = name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^\w.-]+/g, '-')
+    .slice(-80);
+  return `colado-${key}-${safe || 'arquivo'}`;
+}
+
 /** Entrega um arquivo montado na página. */
 export function save(content: Blob, name: string): void {
   const link = document.createElement('a');

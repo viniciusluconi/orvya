@@ -1,7 +1,8 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { pastedOf } from './clipboard';
 import { nextTick, observer, reactive, watch } from './reactive';
-import { dateAndTime, matches, parentOf, quoted, sizeOf } from './text';
+import { dateAndTime, matches, parentOf, pastedName, quoted, sizeOf } from './text';
 
 afterEach(cleanup);
 
@@ -48,5 +49,25 @@ describe('textos da CLI', () => {
     expect(dateAndTime(Date.UTC(2026, 11, 23, 3, 5) / 1000)).toBe('23/12/2026 às 00:05');
     expect(sizeOf(2048)).toMatch(/2.*KB|2.*KiB/i);
     expect(matches('Situação do serviço', 'situacao')).toBe(true);
+  });
+});
+
+describe('colar na CLI', () => {
+  const image = new File(['x'], 'image.png', { type: 'image/png' });
+  const data = (text: string, ...files: File[]) =>
+    ({ getData: () => text, files }) as unknown as DataTransfer;
+
+  it('a imagem copiada vai como arquivo, e o texto como texto', () => {
+    expect(pastedOf(data('', image))).toEqual({ text: '', files: [image] });
+    expect(pastedOf(data('ls -la'))).toEqual({ text: 'ls -la', files: [] });
+  });
+  it('o texto do Word ganha da imagem dele, e o arquivo ganha do próprio nome', () => {
+    expect(pastedOf(data('um parágrafo', image)).files).toEqual([]);
+    expect(pastedOf(data('image.png', image))).toEqual({ text: '', files: [image] });
+  });
+  it('o nome no servidor não precisa de aspas', () => {
+    const name = pastedName('Captura de tela às 10.30 (2).png', 'ab12');
+    expect(name).toBe('colado-ab12-Captura-de-tela-as-10.30-2-.png');
+    expect(quoted(name)).toBe(name);
   });
 });
