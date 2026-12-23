@@ -325,3 +325,23 @@ describe('Configurar envelope › erros que seguram o envio', () => {
     expect(screen.queryByText('Um dos contatos escolhidos não foi encontrado.')).toBeNull();
   });
 });
+
+describe('Configurar envelope › contato da ficha', () => {
+  const phone = async (phones: object[]) => {
+    await compose('?contato=c1', {
+      '/contacts/c1': { id: 'c1', name: 'Loja Sol', emails: [], phones },
+    });
+    return screen.getByRole<HTMLInputElement>('textbox', { name: 'Celular com DDD' }).value;
+  };
+  const landline = { type: 'PHONE_BUSINESS', number: '1133334444' };
+
+  it('o convite por WhatsApp vai para o celular cadastrado, mesmo com o fixo na primeira linha', async () => {
+    expect(await phone([landline, { type: 'MOBILE_PERSONAL', number: '11987654321' }])).toBe(
+      '(11) 98765-4321',
+    );
+  });
+
+  it('sem celular no cadastro, vem o telefone que houver', async () => {
+    expect(await phone([landline])).toBe('(11) 3333-4444');
+  });
+});

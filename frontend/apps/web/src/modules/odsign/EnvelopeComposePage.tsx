@@ -45,7 +45,7 @@ import {
   type RecipientDraft,
 } from './api';
 import { FIELD_TYPES, phoneNeeded, phoneValid, signs } from './labels';
-import { attachmentErrors, RecipientCard } from './RecipientCard';
+import { attachmentErrors, MOBILE, RecipientCard } from './RecipientCard';
 import { ConnectionBanner } from './ConnectionBanner';
 import { NotConnected } from './NotConnected';
 import { PlanUsageHint } from './PlanUsageHint';
@@ -546,13 +546,14 @@ export default function EnvelopeComposePage() {
           phones?: { number: string; type?: string }[];
         }>(`/contacts/${contactId}`);
         if (!alive) return;
+        const phone = c.phones?.find((p) => MOBILE.includes(p.type ?? '')) ?? c.phones?.[0];
         setContact({ id: c.id, label: c.name });
         setContactNames((n) => ({ ...n, [c.id]: c.name }));
         setRecipients([
           newRecipient({
             name: c.name,
             email: c.emails?.[0]?.address ?? '',
-            phone: c.phones?.[0]?.number ?? '',
+            phone: phone?.number ?? '',
             contactId: c.id,
           }),
         ]);

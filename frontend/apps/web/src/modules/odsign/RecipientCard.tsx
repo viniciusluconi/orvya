@@ -97,7 +97,8 @@ function ContactFill({ onPick }: { onPick: (c: ContactDetail) => void }) {
   );
 }
 
-const MOBILE = ['MOBILE_BUSINESS', 'MOBILE_PERSONAL', 'WHATSAPP'];
+/** Tipos de telefone do contato que recebem o convite por WhatsApp ou SMS, escolhidos antes do fixo. */
+export const MOBILE = ['MOBILE_BUSINESS', 'MOBILE_PERSONAL', 'WHATSAPP'];
 
 /** Assinatura presencial: mantida no campo Papel só para não perder a escolha de um envelope copiado. */
 const ROLE_IN_PERSON = 'type:in_person_signer';
