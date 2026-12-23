@@ -54,6 +54,13 @@ class PlatformInvoiceWrites
             if ($moved && ! $existing->originalDueDate) {
                 $data['originalDueDate'] = $existing->dueDate;
             }
+            // A emissão que estava em verificação chegou. Se a fatura já tinha sido dada como não emitida, a cobrança existe e volta a valer.
+            if (! Js::truthy($existing->asaasPaymentId) && empty($p['deleted'])) {
+                $data['failureReason'] = null;
+                if ($existing->status === 'CANCELED') {
+                    $data += ['status' => 'PENDING', 'canceledAt' => null];
+                }
+            }
             // Na recorrência, a descrição acompanha a do provedor: a mudança agendada troca o plano da renovação já emitida.
             if ($existing->kind === 'SUBSCRIPTION' && Js::truthy($p['description'] ?? null)) {
                 $data['description'] = $p['description'];

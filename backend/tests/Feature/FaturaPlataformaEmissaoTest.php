@@ -60,4 +60,23 @@ class FaturaPlataformaEmissaoTest extends TestCase
         $this->evento($pay, 'PAYMENT_CREATED');
         $this->assertSame('PENDING', $this->fatura($id)->status);
     }
+
+    public function test_proporcional_cancelada_sem_emissao_e_refeita_volta_a_ser_cobrada(): void
+    {
+        $t = $this->ativo();
+        $troca = ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY'];
+        ProvedorFatura::$antes['createPayment'] = true;
+        $t['client']->post('/subscription/change-plan', $troca)->assertStatus(502);
+        $id = PlatformInvoice::admin()->where('tenantId', $t['tenant']->id)->where('kind', 'PRORATION')->firstOrFail()->id;
+        PlatformInvoice::admin()->where('id', $id)->update(['createdAt' => Carbon::now()->subHour()]);
+        $t['sa']['client']->post("/superadmin/invoices/$id/cancel", ['reason' => 'Não saiu'])->assertOk();
+
+        $r = $t['client']->post('/subscription/change-plan', $troca);
+        $r->assertOk();
+        $this->assertSame(['BUSINESS', 'PENDING'], [$this->sub($t)->plan->code, $r->json('prorationInvoice.status')]);
+        $inv = $this->fatura($r->json('prorationInvoice.id'));
+        $this->assertSame([null, null], [$inv->canceledAt, $inv->failureReason]);
+        $this->vencer($inv->id, 2);
+        $this->assertSame(['PAST_DUE', 'PAST_DUE', 0], $this->situacao($t));
+    }
 }
