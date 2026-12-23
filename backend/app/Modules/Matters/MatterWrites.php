@@ -124,7 +124,9 @@ class MatterWrites
             if (! Permissions::canEditRecord(Ctx::member(), $found)) {
                 throw Errors::forbidden();
             }
-            if ($found->matterId || $found->restrictedMatterId) {
+            // Solto de processo público (em segredo de justiça), o atendimento não tem visibilidade a proteger: pode mudar.
+            $restricted = $found->restrictedMatterId && Matter::query()->where('id', $found->restrictedMatterId)->where('visibility', '!=', 'PUBLIC')->exists();
+            if ($found->matterId || $restricted) {
                 throw Errors::field('fromConsultationId', 'Atendimento já vinculado a um processo');
             }
             $consultation = $found->id;
@@ -133,7 +135,8 @@ class MatterWrites
             $m = Matter::query()->create(['tenantId' => $tenantId, 'type' => $b['type'], 'createdById' => Ctx::userId(), 'fromConsultationId' => $consultation] + $this->columns($b));
             $this->parties->writeParties($m->id, $b['parties']);
             if ($consultation) {
-                $linked = Consultation::query()->where('id', $consultation)->whereNull('matterId')->whereNull('restrictedMatterId')->update(['matterId' => $m->id]);
+                $linked = Consultation::query()->where('id', $consultation)->whereNull('matterId')
+                    ->where(static fn ($q) => $q->whereNull('restrictedMatterId')->orWhereHas('restrictedMatter', static fn ($r) => $r->where('visibility', 'PUBLIC')))->update(['matterId' => $m->id]);
                 if ($linked !== 1) {
                     throw Errors::field('fromConsultationId', 'Atendimento já vinculado a um processo');
                 }

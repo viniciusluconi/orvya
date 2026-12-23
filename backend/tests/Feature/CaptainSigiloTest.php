@@ -7,6 +7,7 @@ use App\Core\Services\SettingsService;
 use App\Models\Activity;
 use App\Models\CaptainPublicationTriage;
 use App\Models\Consultation;
+use App\Models\Contact;
 use App\Models\DebtCalculation;
 use App\Models\Document;
 use App\Models\FinancialAccount;
@@ -14,6 +15,7 @@ use App\Models\FinancialCategory;
 use App\Models\FinancialEntry;
 use App\Models\Matter;
 use App\Models\Publication;
+use App\Models\StakeholderRole;
 use App\Modules\Captain\Office\FakeOfficeLlm;
 use App\Modules\Captain\Office\OfficeContext;
 use App\Modules\Captain\Office\OfficeLlm;
@@ -116,6 +118,54 @@ class CaptainSigiloTest extends TestCase
         $this->assertStringNotContainsString('guarda', mb_strtolower(self::text([$list, $byMatter, $one])));
         $this->assertSame(OfficeContext::SECRECY, $one['erro'] ?? null);
         $this->assertSame('Cobrança comum', $ok['processo']);
+    }
+
+    public function test_item_solto_de_processo_em_segredo_excluido_fica_fora(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tid = $t['tenant']->id;
+        $u = $t['user']->id;
+        $secret = self::matter($t, 'Guarda reservada', ['judicialSecrecy' => true]);
+        $client = Contact::admin()->create(['tenantId' => $tid, 'kind' => 'PERSON', 'name' => 'Ana', 'isClient' => true, 'createdById' => $u]);
+        $task = Activity::admin()->create(['tenantId' => $tid, 'type' => 'TASK', 'title' => 'Estudo social da guarda', 'dueDate' => self::addDays(self::todaySP(), 2), 'matterId' => $secret->id, 'responsibleId' => $u, 'createdById' => $u]);
+        $doc = Document::admin()->create(['tenantId' => $tid, 'kind' => 'STANDARD', 'description' => 'Laudo da guarda', 'contentHtml' => '<p>Laudo da guarda</p>', 'matterId' => $secret->id, 'responsibleId' => $u, 'createdById' => $u]);
+        $cons = Consultation::admin()->create(['tenantId' => $tid, 'subject' => 'Atendimento da guarda', 'clientIds' => [$client->id], 'matterId' => $secret->id, 'responsibleId' => $u, 'createdById' => $u]);
+        $t['client']->del("/matters/{$secret->id}")->assertStatus(204);
+
+        // Solto, o item continua visível a quem o via, mas guarda de que processo veio.
+        $t['client']->get("/documents/{$doc->id}")->assertOk();
+        $this->assertSame([$secret->id, $secret->id, $secret->id], [Activity::admin()->findOrFail($task->id)->restrictedMatterId, Document::admin()->findOrFail($doc->id)->restrictedMatterId, Consultation::admin()->findOrFail($cons->id)->restrictedMatterId]);
+
+        $r = $this->ask($t['client'], [['buscar_atividades', []], ['ver_atividade', ['id' => $task->id]], ['buscar_documentos', []], ['ver_documento', ['id' => $doc->id]]]);
+        $this->assertStringNotContainsString('guarda', mb_strtolower(self::text($r)));
+        $this->assertSame([OfficeContext::SECRECY, OfficeContext::SECRECY], [$r[1]['erro'] ?? null, $r[3]['erro'] ?? null]);
+        $this->assertSame([], $t['client']->get('/captain/chat/mentions?q=guarda')->assertOk()->json());
+        foreach (["/app/workspace?activity={$task->id}", "/app/documents/{$doc->id}/edit", "/app/consultations/{$cons->id}"] as $path) {
+            $this->assertStringNotContainsString('da guarda', $this->page($t['client'], $path), $path);
+        }
+        // A alteração pelo chat também não o abre.
+        $this->llm->script = [['tools' => [['mudar_situacao_atividade', ['id' => $task->id, 'situacao' => 'concluida']]], 'text' => 'ok']];
+        $chat = $t['client']->post('/captain/chat/messages', ['content' => 'Conclua a tarefa'])->assertOk()->streamedContent();
+        $this->assertStringNotContainsString('da guarda', (string) $chat);
+
+        // Restaurado, tudo volta para o processo.
+        $t['client']->post("/trash/MATTER/{$secret->id}/restore")->assertSuccessful();
+        $this->assertSame([$secret->id, null], [Document::admin()->findOrFail($doc->id)->matterId, Document::admin()->findOrFail($doc->id)->restrictedMatterId]);
+    }
+
+    public function test_atendimento_solto_de_processo_publico_em_segredo_ainda_vira_processo(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $u = $t['user']->id;
+        $client = Contact::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => 'Ana '.self::uid(), 'isClient' => true, 'createdById' => $u]);
+        $secret = self::matter($t, 'Guarda reservada', ['judicialSecrecy' => true]);
+        $cons = Consultation::admin()->create(['tenantId' => $t['tenant']->id, 'subject' => 'Atendimento', 'clientIds' => [$client->id], 'matterId' => $secret->id, 'responsibleId' => $u, 'createdById' => $u]);
+        $t['client']->del("/matters/{$secret->id}")->assertStatus(204);
+
+        $role = StakeholderRole::admin()->create(['tenantId' => $t['tenant']->id, 'name' => 'Autor']);
+        $new = $t['client']->post('/matters', ['type' => 'CASE', 'title' => 'Novo caso', 'responsibleId' => $u, 'visibility' => 'PUBLIC', 'fromConsultationId' => $cons->id, 'parties' => [['contactId' => $client->id, 'roleId' => $role->id, 'isClient' => true]]]);
+        $new->assertStatus(201);
+        $this->assertSame($new->json('id'), Consultation::admin()->findOrFail($cons->id)->matterId);
     }
 
     public function test_item_do_atendimento_de_processo_em_segredo_fica_fora(): void

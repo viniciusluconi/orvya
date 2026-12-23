@@ -49,8 +49,9 @@ class MatterRemoval
 
         $now = Carbon::now();
         $notifyIds = [];
-        // O que sai de processo restrito continua restrito a quem via o processo, que fica na tabela por soft delete.
-        $restricted = $m->visibility === 'PUBLIC' ? [] : ['restrictedMatterId' => $id];
+        // O que sai de processo restrito continua restrito a quem via o processo, que fica na tabela por soft delete; o que
+        // sai de processo em segredo de justiça, mesmo público no escritório, continua fora do Assistente.
+        $restricted = $m->visibility === 'PUBLIC' && ! $m->judicialSecrecy ? [] : ['restrictedMatterId' => $id];
         $unlinked = [];
         $deletedActivities = Db::tx(function () use ($id, $now, $restricted, &$notifyIds, &$unlinked) {
             $this->limits->deactivateMonitoring($id);
