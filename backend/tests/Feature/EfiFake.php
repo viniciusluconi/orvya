@@ -35,6 +35,9 @@ final class EfiFake
 
     public int $authorizations = 0;
 
+    /** O detalhe do boleto volta sem a linha digitável e sem o PIX. */
+    public bool $withoutSlip = false;
+
     public bool $parcelsAsCharges = true;
 
     private int $nextId = 1000;
@@ -246,7 +249,7 @@ final class EfiFake
 
     private function detailView(array $c, bool $listing = false): array
     {
-        $billet = ['expire_at' => $c['expire_at'], 'link' => 'https://link.efipay.com.br/'.$c['charge_id'], 'pdf' => ['charge' => $this->pdf($c)], 'barcode' => '34191.'.$c['charge_id'], 'pix' => $this->pix($c), 'configurations' => $c['configurations']];
+        $billet = ['expire_at' => $c['expire_at'], 'link' => 'https://link.efipay.com.br/'.$c['charge_id'], 'pdf' => ['charge' => $this->pdf($c)], 'barcode' => $this->withoutSlip ? null : '34191.'.$c['charge_id'], 'pix' => $this->withoutSlip ? null : $this->pix($c), 'configurations' => $c['configurations']];
         $view = ['charge_id' => $c['charge_id'], 'status' => $c['status'], 'total' => $c['total'], 'custom_id' => $c['custom_id'], 'created_at' => $c['created_at'], 'customer' => $c['customer'], 'items' => $c['items']];
         if (! $listing) {
             $view['history'] = array_merge([['message' => 'Cobrança criada', 'created_at' => $c['created_at']]], array_map(static fn ($h) => ['message' => "Situação alterada para {$h['current']}", 'created_at' => $h['created_at']], $c['history']), $c['notes']);

@@ -201,8 +201,16 @@ export const api = {
     formBytes(form) > UPLOAD_MAX_TOTAL_BYTES
       ? Promise.reject<T>(new ApiError(413, 'PAYLOAD_TOO_LARGE', UPLOAD_TOO_LARGE_MESSAGE))
       : request<T>('POST', path, multipartForm(form), options),
-  /** Baixa um arquivo gerado pela API (PDF/XLSX/DOCX) e dispara o download no navegador. */
-  async download(path: string, query?: Query, fallbackName = 'arquivo') {
+  /**
+   * Baixa um arquivo gerado pela API (PDF/XLSX/DOCX) e dispara o download no navegador. `onHeaders` recebe os cabeçalhos
+   * da resposta, onde alguns arquivos dizem o que ficou de fora.
+   */
+  async download(
+    path: string,
+    query?: Query,
+    fallbackName = 'arquivo',
+    onHeaders?: (headers: Headers) => void,
+  ) {
     const { response: res, assertCurrent } = await request<DownloadResponse>('GET', path, undefined, {
       query,
       raw: true,
@@ -220,12 +228,19 @@ export const api = {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
+    onHeaders?.(res.headers);
   },
   /**
    * Lê um arquivo da API sem baixá-lo, para o visualizador de documentos: o conteúdo, o nome (do Content-Disposition,
    * senão `fallbackName`) e o tipo informado pelo servidor.
    */
-  async file(path: string, query?: Query, fallbackName = 'arquivo', signal?: AbortSignal) {
+  async file(
+    path: string,
+    query?: Query,
+    fallbackName = 'arquivo',
+    signal?: AbortSignal,
+    onHeaders?: (headers: Headers) => void,
+  ) {
     const { response: res, assertCurrent } = await request<DownloadResponse>('GET', path, undefined, {
       query,
       raw: true,
@@ -242,6 +257,7 @@ export const api = {
       }
     const blob = await res.blob();
     assertCurrent();
+    onHeaders?.(res.headers);
     return { blob, name, type: res.headers.get('Content-Type') };
   },
   async downloadPost(path: string, body: unknown, fileName = 'calculo.pdf') {
@@ -258,7 +274,7 @@ export const api = {
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   },
   /** Abre um PDF em nova aba (relatórios/impressão). */
-  openPdf(path: string, query?: Query) {
+  openPdf(path: string, query?: Query, onHeaders?: (headers: Headers) => void) {
     const key = `${sessionContext.generation()}:${path}${qs(query)}`;
     const current = pdfIntents.get(key);
     if (current) return current;
@@ -290,6 +306,7 @@ export const api = {
           link.remove();
         }
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        onHeaders?.(res.headers);
         return { status: tab && !tab.closed ? 'opened' : 'downloaded' } as const;
       } catch (error) {
         tab?.close();

@@ -3,6 +3,7 @@
 namespace App\Modules\Charges;
 
 use App\Core\Context\Ctx;
+use App\Core\Errors\AppError;
 use App\Core\Jobs\JobsService;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
@@ -34,10 +35,24 @@ class ProviderChargeMirrorService
     /** Sincronização rápida (a cada 30 min): cobranças criadas nos últimos 60 dias, inclusive as emitidas fora do Orvya. */
     public const QUICK_SYNC_DAYS = 60;
 
+    /** Até onde um período antigo leva a busca no provedor: 5 anos. */
+    public const MAX_COVER_DAYS = 1826;
+
     /** "Sincronizar" repetido em menos de 2 minutos só lê o espelho. */
     private const FRESH_THROTTLE_MS = 120000;
 
     private const LOCK_TTL = 600;
+
+    /** Esperas de 250 ms pela sincronização em andamento: 60 s em "Sincronizar" e nas rotinas, 5 s ao abrir a lista. */
+    private const LOCK_TRIES = 240;
+
+    private const READ_LOCK_TRIES = 20;
+
+    /** Depois de uma falha do provedor, as leituras servem o espelho por este tempo antes de tentar de novo. */
+    private const FAILURE_TTL = 60;
+
+    /** A cobrança paga que nem o detalhe do provedor data só volta a ser consultada depois de 7 dias. */
+    private const UNDATED_TTL = 604800;
 
     private const PAID = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];
 
@@ -97,6 +112,16 @@ class ProviderChargeMirrorService
         return "efi:mirror:lock:$accountId";
     }
 
+    private static function failureKey(string $accountId): string
+    {
+        return "efi:mirror:failed:$accountId";
+    }
+
+    private static function undatedKey(string $accountId, string $externalId): string
+    {
+        return "efi:mirror:undated:$accountId:$externalId";
+    }
+
     private static function redisGet(string $key): ?string
     {
         $value = Redis::connection()->get($key);
@@ -116,17 +141,19 @@ class ProviderChargeMirrorService
         return (bool) data_get($account, 'chargeEnabled') && ChargeProviderRegistry::providerOf($account) === 'EFI';
     }
 
-    /** Uma sincronização por conta de cada vez; quem chega depois espera a atual terminar (até 60 s). */
-    private function withLock(string $accountId, callable $fn): mixed
+    /** Uma sincronização por conta de cada vez; quem chega depois espera a atual terminar (`$tries` esperas de 250 ms). */
+    private function withLock(string $accountId, int $tries, callable $fn): mixed
     {
         $key = self::lockKey($accountId);
-        for ($i = 0; $i < 240; $i++) {
-            if (Redis::connection()->set($key, '1', 'EX', self::LOCK_TTL, 'NX')) {
+        $token = bin2hex(random_bytes(24));
+        for ($i = 0; $i < $tries; $i++) {
+            if (Redis::connection()->set($key, $token, 'EX', self::LOCK_TTL, 'NX')) {
                 try {
                     return $fn();
                 } finally {
                     try {
-                        Redis::connection()->del($key);
+                        // Só o dono solta: depois do TTL, a trava pode ser de outra sincronização.
+                        Redis::connection()->eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", 1, $key, $token);
                     } catch (Throwable) {
                         // Redis fora: expira no TTL
                     }
@@ -248,7 +275,8 @@ class ProviderChargeMirrorService
 
     /**
      * Cobranças pagas sem data de pagamento (a listagem da Efí não informa): usa a data já gravada no espelho ou, para as
-     * que acabaram de ser pagas, consulta o detalhe da cobrança (no máximo 50 por sincronização).
+     * que acabaram de ser pagas, consulta o detalhe da cobrança (no máximo 50 por sincronização). A que nem o detalhe
+     * data dá a vez às seguintes.
      *
      * @param  list<array<string, mixed>>  $payments
      * @return list<array<string, mixed>>
@@ -263,6 +291,8 @@ class ProviderChargeMirrorService
         $paidAt = ProviderCharge::admin()->where('tenantId', $account->tenantId)->where('accountId', $account->id)
             ->whereIn('externalId', array_map(static fn (array $p) => (string) $p['id'], array_values($missing)))->whereNotNull('paidAt')
             ->pluck('paidAt', 'externalId')->all();
+        $unknown = array_values(array_diff(array_map(static fn (array $p) => (string) $p['id'], $missing), array_map('strval', array_keys($paidAt))));
+        $undated = $unknown === [] ? [] : array_flip(array_keys(array_filter(array_combine($unknown, Redis::connection()->mget(array_map(static fn (string $id) => self::undatedKey($account->id, $id), $unknown))), Js::truthy(...))));
         $fetched = 0;
         $out = [];
         foreach ($payments as $index => $p) {
@@ -271,11 +301,14 @@ class ProviderChargeMirrorService
                 $out[] = $p;
             } elseif (array_key_exists($id, $paidAt)) {
                 $out[] = array_merge($p, ['paymentDate' => $paidAt[$id], 'clientPaymentDate' => $paidAt[$id]]);
-            } elseif ($fetched < self::MAX_DETAIL_FETCH) {
+            } elseif ($fetched < self::MAX_DETAIL_FETCH && ! isset($undated[$id])) {
                 $fetched++;
                 try {
                     $full = $gw->getPayment($id);
                     $full = $full === null ? null : self::payment($full);
+                    if (! Js::truthy($full['paymentDate'] ?? null)) {
+                        Redis::connection()->set(self::undatedKey($account->id, $id), '1', 'EX', self::UNDATED_TTL);
+                    }
                 } catch (Throwable) {
                     $full = null;
                 }
@@ -306,9 +339,9 @@ class ProviderChargeMirrorService
      *
      * @return array{listed: int, written: int, syncedAt: ?string, from: ?string, busy?: true}
      */
-    public function sync(FinancialAccount $account, int $days, ?string $coverFrom = null): array
+    public function sync(FinancialAccount $account, int $days, ?string $coverFrom = null, int $tries = self::LOCK_TRIES): array
     {
-        $result = $this->withLock($account->id, function () use ($account, $days, $coverFrom) {
+        $result = $this->withLock($account->id, $tries, function () use ($account, $days, $coverFrom) {
             $version = self::redisGet(self::versionKey($account->id)) ?? '0';
             $today = self::todaySP();
             $begin = self::addDays($today, -$days);
@@ -324,6 +357,7 @@ class ProviderChargeMirrorService
             FinancialAccount::admin()->where('id', $account->id)->where('tenantId', $account->tenantId)->update(['chargeSyncedAt' => Carbon::now(), 'chargeSyncFrom' => $from]);
             // Versão lida antes da listagem: uma escrita durante a sincronização deixa o espelho desatualizado de novo.
             Redis::connection()->set(self::mirrorVersionKey($account->id), $version);
+            Redis::connection()->del(self::failureKey($account->id));
             Log::debug("Conta {$account->id}: {$r['listed']} cobranças listadas, {$r['written']} gravadas ({$begin}…{$today}).");
 
             return $r + ['syncedAt' => Js::isoFromMs(Js::now()), 'from' => $from];
@@ -382,32 +416,89 @@ class ProviderChargeMirrorService
     // ------------------------------------------------------------------ leitura
 
     /**
-     * Cobranças da conta com vencimento no período, a partir do espelho. Sincroniza antes quando: nunca sincronizou,
-     * houve emissão/ação/notificação desde a última sincronização, o período pede cobranças mais antigas que as cobertas
-     * ou o usuário pediu "Sincronizar" (`fresh`).
+     * Deixa o espelho pronto para uma leitura. Sincroniza quando: nunca sincronizou, houve emissão/ação/notificação desde
+     * a última sincronização, o período pede cobranças mais antigas que as cobertas ou o usuário pediu "Sincronizar"
+     * (`fresh`). Com o espelho já preenchido, a falha do provedor (`UNAVAILABLE`) ou outra sincronização em andamento
+     * (`BUSY`) não impede a leitura: `problem` diz por que a lista pode estar incompleta. `limited`: o período pede
+     * cobranças anteriores ao limite da busca ou, sem data inicial, a busca já está nele e não há como trazer mais.
      *
-     * @param  array{from?: ?string, to?: ?string, fresh?: bool}  $q
-     * @return list<array{payment: mixed, contactId: ?string}>
+     * @param  array{from?: ?string, fresh?: bool}  $q
+     * @return array{syncedAt: ?string, from: ?string, problem: 'BUSY'|'UNAVAILABLE'|null, message: ?string, limited: bool}
      */
-    public function list(FinancialAccount $account, array $q): array
+    public function refresh(FinancialAccount $account, array $q): array
     {
         $today = self::todaySP();
+        $oldest = self::addDays($today, -self::MAX_COVER_DAYS);
         // A cobrança que vence no período pode ter sido criada até um ano antes.
-        $need = self::addDays($q['from'] ?? $today, -365);
+        $asked = Js::truthy($q['from'] ?? null) ? self::addDays($q['from'], -365) : null;
+        $state = $this->readiness($account, $q, max($asked ?? self::addDays($today, -365), $oldest));
+
+        return $state + ['limited' => $state['from'] !== null && ($asked === null ? $state['from'] <= $oldest : $asked < $oldest && $asked < $state['from'])];
+    }
+
+    /**
+     * @param  array{fresh?: bool}  $q
+     * @return array{syncedAt: ?string, from: ?string, problem: 'BUSY'|'UNAVAILABLE'|null, message: ?string}
+     */
+    private function readiness(FinancialAccount $account, array $q, string $need): array
+    {
         $cur = self::redisGet(self::versionKey($account->id));
         $synced = self::redisGet(self::mirrorVersionKey($account->id));
         $stale = ! $account->chargeSyncedAt || ($cur ?? '0') !== ($synced ?? '');
         $uncovered = ! Js::truthy($account->chargeSyncFrom) || strcmp($need, $account->chargeSyncFrom) < 0;
         $freshAllowed = Js::truthy($q['fresh'] ?? null) && (! $account->chargeSyncedAt || Js::now() - $account->chargeSyncedAt->getTimestampMs() > self::FRESH_THROTTLE_MS);
-        if ($stale || $uncovered || $freshAllowed) {
-            $this->sync($account, self::FULL_SYNC_DAYS, $need);
+        $state = ['syncedAt' => $account->chargeSyncedAt?->copy()->utc()->format('Y-m-d\TH:i:s.v\Z'), 'from' => $account->chargeSyncFrom, 'problem' => null, 'message' => null];
+        if (! $stale && ! $uncovered && ! $freshAllowed) {
+            return $state;
+        }
+        $failure = $account->chargeSyncedAt && ! $freshAllowed ? self::redisGet(self::failureKey($account->id)) : null;
+        if ($failure !== null) {
+            return ['problem' => 'UNAVAILABLE', 'message' => $failure] + $state;
+        }
+        try {
+            $r = $this->sync($account, self::FULL_SYNC_DAYS, $need, self::READ_LOCK_TRIES);
+        } catch (Throwable $e) {
+            if (! $account->chargeSyncedAt) {
+                throw $e;
+            }
+            Log::warning("Conta {$account->id}: cobranças lidas do espelho, sem sincronizar: {$e->getMessage()}");
+            $failure = $e instanceof AppError ? $e->getMessage() : 'Não foi possível consultar o provedor agora.';
+            Redis::connection()->set(self::failureKey($account->id), $failure, 'EX', self::FAILURE_TTL);
+
+            return ['problem' => 'UNAVAILABLE', 'message' => $failure] + $state;
+        }
+
+        return ['syncedAt' => $r['syncedAt'], 'from' => $r['from'], 'problem' => isset($r['busy']) ? 'BUSY' : null, 'message' => null];
+    }
+
+    /**
+     * Cobranças da conta com vencimento no período, a partir do espelho. `refreshed`: quem chama já passou por `refresh`.
+     * `wholeCarnets` traz também as demais parcelas dos carnês do período.
+     *
+     * @param  array{from?: ?string, to?: ?string, fresh?: bool, wholeCarnets?: bool, refreshed?: bool}  $q
+     * @return list<array{payment: mixed, contactId: ?string}>
+     */
+    public function list(FinancialAccount $account, array $q): array
+    {
+        if (! Js::truthy($q['refreshed'] ?? null)) {
+            $this->refresh($account, $q);
         }
         $rows = ProviderCharge::admin()->where('tenantId', $account->tenantId)->where('accountId', $account->id);
-        if (Js::truthy($q['from'] ?? null)) {
-            $rows->where('dueDate', '>=', $q['from']);
-        }
-        if (Js::truthy($q['to'] ?? null)) {
-            $rows->where('dueDate', '<=', $q['to']);
+        $inPeriod = static function ($w) use ($q) {
+            if (Js::truthy($q['from'] ?? null)) {
+                $w->where('dueDate', '>=', $q['from']);
+            }
+            if (Js::truthy($q['to'] ?? null)) {
+                $w->where('dueDate', '<=', $q['to']);
+            }
+
+            return $w;
+        };
+        if (Js::truthy($q['wholeCarnets'] ?? null) && (Js::truthy($q['from'] ?? null) || Js::truthy($q['to'] ?? null))) {
+            $carnets = $inPeriod((clone $rows)->whereNotNull('carnetId'))->distinct()->pluck('carnetId')->all();
+            $rows->where(static fn ($w) => $w->where(static fn ($x) => $inPeriod($x))->orWhereIn('carnetId', $carnets));
+        } else {
+            $inPeriod($rows);
         }
 
         return $rows->get(['payment', 'contactId', 'externalId'])->map(static fn (ProviderCharge $r) => ['payment' => $r->payment, 'contactId' => $r->contactId])->all();

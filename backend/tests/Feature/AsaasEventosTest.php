@@ -197,12 +197,23 @@ class AsaasEventosTest extends TestCase
         $this->asaasEvent($t, 'PAYMENT_OVERDUE', ['status' => 'OVERDUE'] + $p, self::at(1));
         $this->assertSame('OVERDUE', $bill->fresh()->status);
         $due = self::addDays(self::todaySP(), 30);
+        $this->fakeAsaas();
+        foreach ([$bill, $this->entry($t)] as $row) {
+            $row->newQueryWithoutScopes()->where('id', $row->id)->update(['identificationField' => 'LINHA ANTIGA', 'pixPayload' => 'PIX ANTIGO']);
+        }
         $this->asaasEvent($t, 'PAYMENT_UPDATED', ['dueDate' => $due, 'originalDueDate' => $p['dueDate'], 'invoiceUrl' => 'https://x/i', 'bankSlipUrl' => 'https://x/b'] + $p, self::at(2));
         $b = $bill->fresh();
         $e = $this->entry($t);
         $this->assertSame(['OPEN', 'PENDING', $due, 'https://x/i', 'https://x/b'], [$b->status, $b->chargeStatus, $b->dueDate->format('Y-m-d'), $b->chargeUrl, $b->boletoUrl]);
         $this->assertSame(['PENDING', $due], [$e->chargeStatus, $e->dueDate->format('Y-m-d')]);
         $this->assertSame([], $this->alerts($t));
+        // A linha digitável e o PIX levam o vencimento: vêm os atuais, e o que o provedor não entrega fica vazio.
+        $line = str_repeat('1', 47);
+        $this->assertSame([[$line, null], [$line, null]], [[$b->identificationField, $b->pixPayload], [$e->identificationField, $e->pixPayload]]);
+        // Sem outra mudança de vencimento ou de valor, não consulta de novo.
+        $calls = count($this->asaasCalls);
+        $this->asaasEvent($t, 'PAYMENT_UPDATED', ['dueDate' => $due, 'originalDueDate' => $p['dueDate'], 'description' => 'x'] + $p, self::at(3));
+        $this->assertCount($calls, $this->asaasCalls);
     }
 
     public function test_boleto_de_vencido_emitido_para_hoje_nao_muda_o_vencimento_do_registro(): void

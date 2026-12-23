@@ -883,8 +883,7 @@ class TenantAsaasService
             'interest' => ['value' => $settings['interestPct']],
         ] + (Js::truthy($discount) ? ['discount' => ['value' => $discount['value'] ?? null, 'dueDateLimitDays' => $discount['dueDateLimitDays'] ?? null, 'type' => $discount['type'] ?? null]] : []));
         // O pagamento já existe no provedor. Falhas nos dados auxiliares não podem permitir uma segunda emissão.
-        $idf = $input['billingType'] !== 'PIX' ? self::quiet(static fn () => $gw->identificationField($payment['id'])) : null;
-        $pix = $input['billingType'] !== 'BOLETO' || Js::truthy($gw->capabilities['pixOnBoleto'] ?? null) ? self::quiet(static fn () => $gw->pixQrCode($payment['id'])) : null;
+        ['pixExpiresAt' => $expires] = $slip = self::slipOf($gw, (string) $payment['id'], $input['billingType']);
         $billingType = $orphan['billingType'] ?? $input['billingType'];
         $common = [
             'chargeProvider' => ChargeProviderRegistry::providerOf($account),
@@ -892,17 +891,16 @@ class TenantAsaasService
             'chargeStatus' => $payment['status'] ?? 'PENDING',
             'chargeUrl' => $payment['invoiceUrl'] ?? null,
             'boletoUrl' => $payment['bankSlipUrl'] ?? null,
-            'identificationField' => $idf['identificationField'] ?? null,
-            'pixPayload' => $pix['payload'] ?? null,
+            'identificationField' => $slip['identificationField'],
+            'pixPayload' => $slip['pixPayload'],
             // Eventos da cobrança anterior (cancelada) não ordenam os da nova.
             'chargeLastEventAt' => null,
         ];
-        $saved = Db::tx(function () use ($t, $tenantId, $common, $billingType, $pix, $kind, $id, $payment, $value, $dueDate, $orphan) {
+        $saved = Db::tx(function () use ($t, $tenantId, $common, $billingType, $expires, $kind, $id, $payment, $value, $dueDate, $orphan) {
             if (! $this->stillIssuable($t, $tenantId)) {
                 return false;
             }
             if ($t['entry']) {
-                $expires = Js::truthy($pix['expirationDate'] ?? null) ? Carbon::parse(str_replace(' ', 'T', $pix['expirationDate']).'-03:00')->utc()->format(self::STAMP) : null;
                 FinancialEntry::query()->where('id', $t['entry']->id)->where('tenantId', $tenantId)->update($common + ['chargeBillingType' => $billingType, 'pixExpiresAt' => $expires]);
             }
             if ($t['bill']) {
@@ -987,6 +985,41 @@ class TenantAsaasService
             throw Errors::conflict('CHARGE_TARGET_CHANGED', 'O registro mudou enquanto a cobrança era emitida, e não foi possível cancelá-la no provedor. Cancele-a em Cobranças antes de emitir outra.');
         }
         throw Errors::conflict('CHARGE_TARGET_CHANGED', 'O registro mudou enquanto a cobrança era emitida, por isso ela foi cancelada. Atualize a página e confira antes de emitir de novo.');
+    }
+
+    /**
+     * Linha digitável e PIX atuais da cobrança: os dois mudam com o vencimento e com o valor. O que o provedor não
+     * entregar fica vazio, para o cliente não pagar pelos anteriores.
+     *
+     * @return array{identificationField: ?string, pixPayload: ?string, pixExpiresAt: ?string}
+     */
+    public static function slipOf(object $gw, string $id, ?string $billingType): array
+    {
+        $idf = $billingType !== 'PIX' ? self::quiet(static fn () => $gw->identificationField($id)) : null;
+        $pix = $billingType !== 'BOLETO' || Js::truthy($gw->capabilities['pixOnBoleto'] ?? null) ? self::quiet(static fn () => $gw->pixQrCode($id)) : null;
+
+        return [
+            'identificationField' => $idf['identificationField'] ?? null,
+            'pixPayload' => $pix['payload'] ?? null,
+            'pixExpiresAt' => Js::truthy($pix['expirationDate'] ?? null) ? Carbon::parse(str_replace(' ', 'T', $pix['expirationDate']).'-03:00')->utc()->format(self::STAMP) : null,
+        ];
+    }
+
+    /**
+     * Grava no lançamento e na fatura a linha digitável e o PIX da cobrança alterada no provedor.
+     *
+     * @param  array<string, mixed>  $p
+     */
+    private function refreshSlip(string $tenantId, ?string $accountId, array $p): void
+    {
+        $account = FinancialAccount::query()->where('id', $accountId)->where('tenantId', $tenantId)->first();
+        $gw = $account ? self::quiet(fn () => $this->charges->forAccount($account)) : null;
+        if (! $gw) {
+            return;
+        }
+        $slip = self::slipOf($gw, (string) $p['id'], $p['billingType'] ?? null);
+        FinancialEntry::query()->where('chargeExternalId', $p['id'])->where('tenantId', $tenantId)->update($slip);
+        Bill::query()->where('chargeExternalId', $p['id'])->where('tenantId', $tenantId)->update(array_diff_key($slip, ['pixExpiresAt' => true]));
     }
 
     /** `.catch(() => null)`. */
@@ -1284,7 +1317,7 @@ class TenantAsaasService
             // Na contestada, a atualização só vale quando diz que o pagamento foi mantido.
             $open = Js::truthy($current) && ! self::isPaid($current) && (! self::isContested($current) || self::isPaid($p['status'] ?? null));
             if ($event === 'PAYMENT_UPDATED' && $open && ! Js::truthy($p['deleted'] ?? null)) {
-                $this->applyUpdate($p, $statusField, $current, $bill, $entry, $tenantId, $afterCommit);
+                $this->applyUpdate($p, $statusField, $current, $bill, $entry, $tenantId, $evt->accountId, $afterCommit);
             }
 
             return 'PROCESSED';
@@ -1480,7 +1513,7 @@ class TenantAsaasService
      * @param  array<string, mixed>  $statusField
      * @param  list<callable>  $afterCommit
      */
-    private function applyUpdate(array $p, array $statusField, string $current, ?Bill $bill, ?FinancialEntry $entry, string $tenantId, array &$afterCommit): void
+    private function applyUpdate(array $p, array $statusField, string $current, ?Bill $bill, ?FinancialEntry $entry, string $tenantId, ?string $accountId, array &$afterCommit): void
     {
         $due = preg_match('/^\d{4}-\d{2}-\d{2}/', (string) ($p['dueDate'] ?? ''), $m) ? $m[0] : null;
         $status = $p['status'] ?? null;
@@ -1496,7 +1529,11 @@ class TenantAsaasService
             Bill::query()->where('id', $bill->id)->where('tenantId', $tenantId)->update($statusField + $links($bill) + ($extended ? ['dueDate' => self::dateOf($due)] : []) + $reopened);
         }
         $local = $bill ? $bill->netValue : $entry->value;
-        if (isset($p['value']) && Money::toCents($p['value']) !== Money::toCents($local)) {
+        $repriced = isset($p['value']) && Money::toCents($p['value']) !== Money::toCents($local);
+        if ($repriced || ($extended && $due !== self::isoOf(($entry ?? $bill)->dueDate))) {
+            $afterCommit[] = fn () => $this->refreshSlip($tenantId, $accountId ?? $entry?->accountId, $p);
+        }
+        if ($repriced) {
             $this->noticeFinance($tenantId, [
                 'title' => 'Valor da cobrança alterado no provedor: '.$this->payerName(null, $p, $bill, $entry).self::amount($p['value']),
                 'body' => ($bill ? 'A fatura' : 'O lançamento').' continua com '.Money::formatBRL(Js::number($local)).'. O cliente vai pagar o valor da cobrança.',
