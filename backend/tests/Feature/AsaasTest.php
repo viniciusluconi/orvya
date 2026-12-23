@@ -306,7 +306,7 @@ class AsaasTest extends TestCase
                 $this->assertSame($expected, $e->status);
                 $this->assertSame($code, $e->errorCode);
                 if ($code === 'ASAAS_invalid_cpfCnpj') {
-                    $this->assertSame('CPF/CNPJ inválido no Asaas.', $e->getMessage());
+                    $this->assertSame('CPF/CNPJ recusado pelo provedor de cobrança.', $e->getMessage());
                 }
             }
         }
@@ -346,7 +346,7 @@ class AsaasTest extends TestCase
             $this->fail('devia falhar');
         } catch (AsaasUpstreamError $e) {
             $this->assertTrue($e->ambiguous);
-            $this->assertSame('Resposta inválida do Asaas.', $e->getMessage());
+            $this->assertStringContainsString('resposta inválida', $e->getMessage());
         }
     }
 

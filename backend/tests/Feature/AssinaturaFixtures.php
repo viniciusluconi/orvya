@@ -82,6 +82,11 @@ class ProvedorRoteiro extends SimulatedAsaasGateway
         return $this->roteiro('updatePayment', fn () => parent::updatePayment($id, $input));
     }
 
+    public function payWithCreditCard(string $id, #[\SensitiveParameter] array $input): array
+    {
+        return $this->roteiro('payWithCreditCard', fn () => parent::payWithCreditCard($id, $input));
+    }
+
     public function deletePayment(string $id): void
     {
         $this->roteiro('deletePayment', fn () => parent::deletePayment($id));

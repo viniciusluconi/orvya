@@ -40,7 +40,7 @@ class RealAsaasGateway implements AsaasGateway
     private static function confirmedCreation(mixed $value): array
     {
         if (! is_array($value) || ! is_string($value['id'] ?? null) || $value['id'] === '') {
-            throw AsaasUpstreamError::make('O Asaas não confirmou o identificador da criação.', null, ambiguous: true);
+            throw AsaasUpstreamError::make('O provedor de cobrança não confirmou a emissão. Aguarde alguns minutos antes de tentar de novo.', null, ambiguous: true);
         }
 
         return $value;
@@ -317,7 +317,7 @@ class RealAsaasGateway implements AsaasGateway
             }
         }
         if ($invalid) {
-            throw Errors::upstream('Resposta de webhooks inválida do Asaas.');
+            throw Errors::upstream('O provedor de cobrança devolveu uma resposta inválida ao consultar os webhooks.');
         }
 
         return $data;
