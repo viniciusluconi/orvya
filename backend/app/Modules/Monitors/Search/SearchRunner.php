@@ -89,7 +89,7 @@ class SearchRunner
                 $data += [
                     'status' => $results !== [] ? ($row->autoImport && $allImported && $anyImported ? 'LINKED' : 'FOUND') : 'NOT_FOUND',
                     'autoImportPending' => $row->autoImport && $remaining, 'lastSyncAt' => Carbon::now(), 'finishedAt' => Carbon::now(),
-                    ...($gaps?->fields() ?? ['errorCode' => null, 'errorMessage' => null]),
+                    ...($gaps ?? OabGaps::of([]))->fields(),
                 ];
             }
             $row->update($data);

@@ -6,7 +6,8 @@ use App\Core\Shared\Validators;
 
 /**
  * O que ficou de fora de uma busca por OAB que terminou (`onGaps` do provedor judicial), no texto que a pessoa lê na
- * busca. O resultado e a situação da busca não mudam.
+ * busca. O resultado e a situação da busca não mudam. A mensagem cita os primeiros números; a lista completa fica em
+ * `withoutParties`.
  */
 final class OabGaps
 {
@@ -29,21 +30,33 @@ final class OabGaps
         return new self(($gaps['incomplete'] ?? null) === true, array_values(array_unique(array_filter($numbers, is_string(...)))));
     }
 
+    /** @param list<string> $previous números das leituras anteriores, que vêm primeiro */
+    public function after(array $previous): self
+    {
+        return new self($this->incomplete, array_values(array_unique([...$previous, ...$this->withoutParties])));
+    }
+
     /** @param list<string> $known processos que a pessoa já tem, fora do aviso */
     public function without(array $known): self
     {
         return new self($this->incomplete, array_values(array_diff($this->withoutParties, $known)));
     }
 
-    /** @return array{errorCode: ?string, errorMessage: ?string} */
+    /** A mesma lista, com a leitura original marcada como incompleta. */
+    public function asIncomplete(): self
+    {
+        return new self(true, $this->withoutParties);
+    }
+
+    /** @return array{errorCode: ?string, errorMessage: ?string, withoutParties: list<string>} */
     public function fields(): array
     {
         $message = implode(' ', array_filter([$this->incomplete ? 'Uma das fontes não terminou a consulta, e a lista pode estar incompleta. Faça uma nova busca por esta OAB mais tarde para completar.' : null, $this->withoutPartiesMessage()]));
 
-        return ['errorCode' => $this->incomplete ? self::PARTIAL : ($message !== '' ? self::WITHOUT_PARTIES : null), 'errorMessage' => $message !== '' ? $message : null];
+        return ['errorCode' => $this->incomplete ? self::PARTIAL : ($message !== '' ? self::WITHOUT_PARTIES : null), 'errorMessage' => $message !== '' ? $message : null, 'withoutParties' => $this->withoutParties];
     }
 
-    private function withoutPartiesMessage(): ?string
+    public function withoutPartiesMessage(): ?string
     {
         $count = count($this->withoutParties);
         if ($count === 0) {

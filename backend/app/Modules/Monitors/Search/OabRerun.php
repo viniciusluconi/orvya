@@ -89,7 +89,7 @@ class OabRerun
                         $previous = CourtLink::monitorResults($current->result);
                         $known = array_column($previous, 'cnjNumber');
                         $new = array_values(array_filter($fresh, static fn ($item) => ! in_array($item['cnjNumber'], $known, true)));
-                        $notice = $this->rerunNotice($current, $gaps, $known);
+                        $notice = $this->rerunNotice($current, $gaps, [...$known, ...array_column($new, 'cnjNumber')]);
                         // Leitura incompleta não avança a data: a próxima releitura procura de novo o mesmo período.
                         $synced = $gaps?->incomplete ? [] : ['lastSyncAt' => $startedAt];
                         // Na busca das boas-vindas, a pendência faz o cron `monitors.auto-import.recover` cadastrar os novos.
@@ -131,34 +131,37 @@ class OabRerun
     }
 
     /**
-     * Aviso da releitura que terminou: incompleta, fica como a que falhou; inteira, apaga o aviso de falha anterior e diz os
-     * processos novos sem as duas partes. O aviso da busca original incompleta continua, porque é de outro período.
+     * Aviso da releitura que terminou: incompleta, fica como a que falhou; inteira, apaga o aviso de falha anterior. Os números
+     * sem as duas partes se somam aos das leituras anteriores, menos os que já entraram na busca ou no escritório. O aviso da
+     * busca original incompleta continua, porque é de outro período.
      *
      * @param  list<string>  $known
      * @return array<string, ?string>
      */
     private function rerunNotice(LawsuitMonitor $current, ?OabGaps $gaps, array $known): array
     {
-        if ($current->errorCode === OabGaps::PARTIAL) {
-            return [];
-        }
-        if ($gaps?->incomplete) {
-            return ['errorCode' => self::OAB_RERUN_FAILED, 'errorMessage' => self::OAB_RERUN_FAILURE];
-        }
-        if ($gaps) {
-            $registered = Matter::query()->where('tenantId', $current->tenantId)->whereIn('cnjNumber', $gaps->withoutParties)->whereNull('deletedAt')->pluck('cnjNumber')->all();
-            $fields = $gaps->without([...$known, ...$registered])->fields();
-            if ($fields['errorCode'] !== null) {
-                return $fields;
-            }
-        }
+        $gaps = ($gaps ?? OabGaps::of([]))->after($current->withoutParties);
+        $registered = $gaps->withoutParties === [] ? [] : Matter::query()->where('tenantId', $current->tenantId)->whereIn('cnjNumber', $gaps->withoutParties)->whereNull('deletedAt')->pluck('cnjNumber')->all();
+        $gaps = $gaps->without([...$known, ...$registered]);
+        $fields = match (true) {
+            $current->errorCode === OabGaps::PARTIAL => $gaps->asIncomplete()->fields(),
+            $gaps->incomplete => [...$gaps->fields(), ...self::failure($gaps)],
+            default => $gaps->fields(),
+        };
 
-        return $current->errorCode === self::OAB_RERUN_FAILED ? ['errorCode' => null, 'errorMessage' => null] : [];
+        return ['withoutParties' => Db::arrayParam($fields['withoutParties'])] + $fields;
+    }
+
+    /** @return array{errorCode: string, errorMessage: string} */
+    private static function failure(OabGaps $gaps): array
+    {
+        return ['errorCode' => self::OAB_RERUN_FAILED, 'errorMessage' => trim(self::OAB_RERUN_FAILURE.' '.$gaps->withoutPartiesMessage())];
     }
 
     /**
      * Falha da fonte na releitura semanal: fica visível na busca (o resultado e a situação não mudam) e `lastSyncAt` não
-     * avança, então a próxima releitura procura de novo o mesmo período, sem perder processos.
+     * avança, então a próxima releitura procura de novo o mesmo período, sem perder processos. O aviso dos processos sem as
+     * duas partes continua junto.
      */
     private function markOabRerunFailure(LawsuitMonitor $row): void
     {
@@ -166,7 +169,7 @@ class OabRerun
             Ctx::runAsTenant($row->tenantId, fn () => LawsuitMonitor::query()->where('id', $row->id)->where('tenantId', $row->tenantId)
                 ->where('searchAttempt', $row->searchAttempt)->whereNull('pausedAt')->whereIn('status', ['FOUND', 'NOT_FOUND', 'LINKED'])
                 ->where(static fn ($w) => $w->whereNull('errorCode')->orWhere('errorCode', '<>', OabGaps::PARTIAL))
-                ->update(['errorCode' => self::OAB_RERUN_FAILED, 'errorMessage' => self::OAB_RERUN_FAILURE]));
+                ->update(self::failure(OabGaps::of(['withoutParties' => $row->withoutParties]))));
         } catch (Throwable $error) {
             Log::warning("Falha da releitura OAB {$row->id} não registrada: ".$error::class);
         }

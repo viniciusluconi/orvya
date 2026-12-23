@@ -232,7 +232,7 @@ class SearchQueries
         return [...$page, 'items' => array_map(function ($entry) use ($courtBy, $matterBy, $includeResults, $resultOffset, $resultPage, $member) {
             ['row' => $row, 'results' => $results] = $entry;
             $fields = $row->toArray();
-            unset($fields['providerSearchId'], $fields['result'], $fields['parameters']);
+            unset($fields['providerSearchId'], $fields['result'], $fields['parameters'], $fields['withoutParties']);
             $court = Js::truthy($row->courtId) ? ($courtBy[$row->courtId] ?? null) : null;
             $imported = static fn ($item) => Js::truthy($item['importedMatterId'] ?? null);
             $isCnj = Js::truthy($row->cnjNumber) && preg_match('/^\d{20}$/D', $row->cnjNumber);
@@ -255,6 +255,7 @@ class SearchQueries
                 'importWaitingCount' => $row->autoImport ? count(array_filter($results, AutoImport::awaitsImport(...))) : 0,
                 'importableCount' => count(array_filter($results, static fn ($item) => ! $imported($item))),
                 'resultNextCursor' => $includeResults ? Pagination::toPage(array_slice($results, $resultOffset, $resultPage + 1), $resultOffset, $resultPage, count($results))['nextCursor'] : null,
+                ...($includeResults ? ['withoutParties' => array_map(Validators::formatCnj(...), $row->withoutParties)] : []),
                 'result' => $includeResults ? array_map(static function ($item, $index) use ($resultOffset, $matterBy) {
                     unset($item['movements']);
                     $mid = $item['importedMatterId'] ?? null;

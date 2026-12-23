@@ -119,7 +119,14 @@ export function SearchResultModal({
             {search.mode === 'OAB_BATCH' &&
               search.errorMessage &&
               search.status !== 'FAILED' &&
-              !isPaused(search) && <Banner tone="warning">{search.errorMessage}</Banner>}
+              !isPaused(search) && (
+                <Banner tone="warning">
+                  <span>{search.errorMessage}</span>
+                  {search.withoutParties?.some((number) => !search.errorMessage!.includes(number)) && (
+                    <span className="mt-2 block">Lista completa: {search.withoutParties.join(', ')}.</span>
+                  )}
+                </Banner>
+              )}
             {search.mode === 'LINK' ? (
               <LinkDetail search={search} results={results} canCreate={canCreate} />
             ) : isPaused(search) ? (
@@ -500,8 +507,7 @@ function SearchDetail({
       exclude: number[];
       monitor: boolean;
       skipMonitoring?: boolean;
-    }) =>
-      api.post<{ jobId: string; total: number }>(`/lawsuit-monitors/${search.id}/import-batch`, body),
+    }) => api.post<{ jobId: string; total: number }>(`/lawsuit-monitors/${search.id}/import-batch`, body),
     onMutate: () => toast.loading('Enviando processos para importação…', { id: jobToastId(IMPORT_JOB_KEY) }),
     // O mesmo aviso segue com o andamento real do job até a conclusão.
     onSuccess: (result) =>

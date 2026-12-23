@@ -1035,6 +1035,9 @@ class MonitorsTest extends TestCase
         $this->assertStringContainsString('a lista pode estar incompleta', $item['errorMessage']);
         $this->assertStringContainsString('7 processos ficaram fora da lista', $item['errorMessage']);
         $this->assertStringContainsString(Validators::formatCnj($lost[4]).' e mais 2.', $item['errorMessage']);
+        // O aviso é curto; o detalhe da busca traz todos os números, para a pessoa buscar cada um.
+        $this->assertSame(array_map(Validators::formatCnj(...), $lost), $client->get("/lawsuit-monitors/{$item['id']}")->json('withoutParties'));
+        $this->assertArrayNotHasKey('withoutParties', $client->get('/lawsuit-monitors')->json('items.0'));
         $alert = Alert::admin()->where('userId', $client->userId)->where('title', 'Busca de processos concluída em parte')->sole();
         $this->assertSame('1 processo encontrado. '.$item['errorMessage'], $alert->body);
 
@@ -1094,6 +1097,58 @@ class MonitorsTest extends TestCase
         $this->assertSame('SEARCH_WITHOUT_PARTIES', $saved->errorCode);
         $this->assertStringContainsString(Validators::formatCnj($lost), $saved->errorMessage);
         $this->assertStringNotContainsString(Validators::formatCnj($known['cnjNumber']), $saved->errorMessage);
+    }
+
+    /** Os números sem as duas partes de cada leitura se somam, e a falha de uma releitura não os apaga. */
+    public function test_releitura_oab_com_falha_mantem_os_processos_sem_as_duas_partes(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $oab = (string) random_int(10000000, 99999999);
+        $id = $this->seedFound($tenant->id, $user->id, [$this->lawsuit(self::number())], ['lastSyncAt' => Carbon::parse('2026-11-01T12:00:00Z'), 'oabNumber' => $oab]);
+        Http::swap(new Factory);
+        Http::fake(['*/v1/court/admin/weeklyOabRerun' => Http::response(['result' => true])]);
+        [$first, $second, $third] = [self::number(), self::number(), self::number()];
+        $fresh = [];
+        $gaps = ['incomplete' => false, 'withoutParties' => [$first, $second]];
+        $this->court->oab = static function ($n, $uf, $court, $since, $options) use ($oab, &$gaps, &$fresh) {
+            if ($n !== $oab) {
+                return [];
+            }
+            if ($gaps === null) {
+                throw Errors::upstream('DJEN fora do ar.');
+            }
+            ($options['onGaps'])($gaps);
+
+            return $fresh;
+        };
+        $rerun = function () use ($client, $id) {
+            $this->jobs()->runNow('monitors.oab.weekly');
+            $view = $client->get("/lawsuit-monitors/$id")->json();
+
+            return [$view['errorCode'], $view['withoutParties'], $view['errorMessage']];
+        };
+        $numbers = static fn (string ...$cnjs) => array_map(Validators::formatCnj(...), $cnjs);
+        $this->assertSame(['SEARCH_WITHOUT_PARTIES', $numbers($first, $second)], array_slice($rerun(), 0, 2));
+
+        $gaps = null;
+        [$code, $list, $message] = $rerun();
+        $this->assertSame(['OAB_RERUN_FAILED', $numbers($first, $second)], [$code, $list]);
+        $this->assertStringContainsString('releitura semanal da OAB não foi concluída', $message);
+        $this->assertStringContainsString('2 processos ficaram fora da lista', $message);
+
+        // A releitura seguinte só procura o período novo: soma o que achou e tira o que passou a ter as partes.
+        $gaps = ['incomplete' => false, 'withoutParties' => [$third]];
+        $fresh = [$this->lawsuit($first)];
+        [$code, $list, $message] = $rerun();
+        $this->assertSame(['SEARCH_WITHOUT_PARTIES', $numbers($second, $third)], [$code, $list]);
+        $this->assertStringNotContainsString('releitura', $message);
+
+        // Os que o escritório cadastrou pelo número saem do aviso.
+        foreach ([$second, $third] as $cnj) {
+            Matter::admin()->create(['tenantId' => $tenant->id, 'type' => 'LAWSUIT', 'title' => 'Autor x Réu', 'cnjNumber' => $cnj, 'responsibleId' => $user->id, 'createdById' => $user->id]);
+        }
+        $gaps = ['incomplete' => false, 'withoutParties' => []];
+        $this->assertSame([null, [], null], $rerun());
     }
 
     /** `lastSyncAt` da busca por OAB é o ponto de partida da próxima releitura: importar não pode empurrá-lo. */

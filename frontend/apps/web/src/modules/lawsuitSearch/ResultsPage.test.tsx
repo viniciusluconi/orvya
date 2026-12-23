@@ -420,6 +420,34 @@ it('avisa na busca OAB concluída que a lista pode estar incompleta', async () =
   expect(within(modal).getByRole('button', { name: /^Importar processo/ })).toBeTruthy();
 });
 
+it('lista todos os números que ficaram fora da busca OAB quando o aviso só cita os primeiros', async () => {
+  const numbers = Array.from({ length: 7 }, (_, i) => `000000${i + 1}-00.2024.8.26.0001`);
+  const errorMessage = `7 processos ficaram fora da lista: ${numbers.slice(0, 5).join(', ')} e mais 2. Para incluí-los, busque pelo número.`;
+  monitor = {
+    ...monitor,
+    id: 'oab',
+    mode: 'OAB_BATCH',
+    status: 'FOUND',
+    monitoringStatus: undefined,
+    errorCode: 'SEARCH_WITHOUT_PARTIES',
+    errorMessage,
+    withoutParties: numbers,
+  };
+  let modal = await setup('/app/lawsuit-search/results?tab=batch&search=oab');
+  expect(within(modal).getByText(`Lista completa: ${numbers.join(', ')}.`)).toBeTruthy();
+  cleanup();
+
+  // O aviso já diz todos: a lista não se repete.
+  monitor = {
+    ...monitor,
+    errorMessage: `1 processo ficou fora da lista: ${numbers[0]}.`,
+    withoutParties: numbers.slice(0, 1),
+  };
+  modal = await setup('/app/lawsuit-search/results?tab=batch&search=oab');
+  expect(within(modal).getByText(/1 processo ficou fora da lista/)).toBeTruthy();
+  expect(within(modal).queryByText(/Lista completa/)).toBeNull();
+});
+
 it('não mostra aviso de releitura em busca concluída sem falha', async () => {
   monitor = {
     ...monitor,

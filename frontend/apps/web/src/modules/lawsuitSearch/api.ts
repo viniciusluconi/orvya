@@ -88,6 +88,8 @@ export interface LawsuitSearch {
    * semanal não terminou).
    */
   errorCode?: string | null;
+  /** No detalhe: todos os números que ficaram fora da lista por falta das partes (`errorMessage` cita só os primeiros). */
+  withoutParties?: string[];
   createdAt: string;
   finishedAt?: string | null;
 }
