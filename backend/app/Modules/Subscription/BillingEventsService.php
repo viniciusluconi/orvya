@@ -153,6 +153,10 @@ class BillingEventsService
         if ($inv) {
             Db::admin()->select('SELECT id FROM "PlatformInvoice" WHERE id = ? FOR UPDATE', [$inv->id]);
             $inv = PlatformInvoice::admin()->findOrFail($inv->id);
+            // Outra cobrança da mesma fatura (emissão repetida ou substituída) não muda a que vale. O dinheiro que entrou por ela conta.
+            if (Js::truthy($inv->asaasPaymentId) && $inv->asaasPaymentId !== $p['id'] && ! in_array($event, ['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED'], true)) {
+                return 'IGNORED';
+            }
         }
         $sub = $this->findSubscription($p, $inv);
         if (! $sub) {

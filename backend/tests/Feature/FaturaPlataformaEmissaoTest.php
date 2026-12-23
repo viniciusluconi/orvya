@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\PlatformInvoice;
+use App\Modules\Subscription\BillingUtil as B;
 use App\Modules\Subscription\InvoicesAdminService;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -79,5 +80,31 @@ class FaturaPlataformaEmissaoTest extends TestCase
         $this->assertSame([null, null], [$inv->canceledAt, $inv->failureReason]);
         $this->vencer($inv->id, 2);
         $this->assertSame(['PAST_DUE', 'PAST_DUE', 0], $this->situacao($t));
+    }
+
+    /** Cobrança repetida da mesma fatura (a resposta da primeira emissão se perdeu): o que acontece com ela não muda a que vale. */
+    public function test_aviso_de_outra_cobranca_da_mesma_fatura_nao_muda_a_que_esta_valendo(): void
+    {
+        $t = $this->ativo();
+        $id = $this->avulsa($t)->json('id');
+        $atual = $this->fatura($id)->asaasPaymentId;
+        $gw = $this->gateway();
+        $outra = $gw->createPayment(['customer' => $this->sub($t)->asaasCustomerId, 'billingType' => 'PIX', 'value' => 700, 'dueDate' => self::emDias(-2)])['id'];
+        $gw->mutateSilently($outra, ['externalReference' => "inv:$id"]);
+        $aviso = fn (string $evento, array $x = []) => $this->evento($x + $gw->getPayment($outra), $evento);
+        foreach ([['PAYMENT_CREATED', []], ['PAYMENT_UPDATED', []], ['PAYMENT_OVERDUE', ['status' => 'OVERDUE']], ['PAYMENT_DELETED', ['status' => 'DELETED', 'deleted' => true]]] as [$evento, $x]) {
+            $this->assertSame('IGNORED', $aviso($evento, $x), $evento);
+            $f = $this->fatura($id);
+            $this->assertSame([$atual, 'PENDING', '500.00'], [$f->asaasPaymentId, $f->status, B::fixed2($f->value)], $evento);
+        }
+        $this->assertSame('ACTIVE', $this->sub($t)->status);
+
+        // Cancelada pelo Super Admin, também não volta.
+        $t['sa']['client']->post("/superadmin/invoices/$id/cancel", ['reason' => 'Desistência'])->assertOk();
+        $aviso('PAYMENT_RESTORED');
+        $this->assertSame('CANCELED', $this->fatura($id)->status);
+        // O dinheiro que entrou por ela conta: o escritório pagou esta fatura.
+        $this->assertSame('PROCESSED', $aviso('PAYMENT_RECEIVED', ['status' => 'RECEIVED', 'paymentDate' => B::todaySP()]));
+        $this->assertSame([$atual, 'RECEIVED'], [$this->fatura($id)->asaasPaymentId, $this->fatura($id)->status]);
     }
 }
