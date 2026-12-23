@@ -12,7 +12,6 @@ use App\Modules\Asaas\TenantChargesService;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Facades\Redis;
 use Tests\TestCase;
 
 /** O boleto guardado nos documentos acompanha a cobrança: mudou, o antigo fica marcado e o novo entra; cancelou, fica marcado. */
@@ -93,9 +92,6 @@ class BoletoArquivadoTest extends TestCase
         $t = $this->setupOffice();
         $pix = $this->issue($t, ['billingType' => 'PIX'])['id'];
         $this->assertSame([], $this->documents($t));
-        // O provedor devolve o endereço do boleto ao trocar a forma de pagamento; o simulado só o cria na emissão.
-        $key = 'asaas:sim:'.app(AsaasService::class)->simulatedForAccount($t['account']->id)->scope.':payment';
-        Redis::hset($key, $pix, json_encode(['bankSlipUrl' => 'https://simulado.local/boleto'] + json_decode(Redis::hget($key, $pix), true)));
         $this->edit($t, $pix, 'BOLETO', 'Parecer');
         $this->assertSame(['Boleto: Parecer — vence '.self::br(9)], $this->documents($t));
         $this->assertSame($t['contact']->id, Document::admin()->where('sourceKey', "boleto:asaas:$pix")->value('contactId'));
