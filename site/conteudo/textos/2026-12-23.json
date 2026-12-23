@@ -408,5 +408,22 @@
         "conteudo": 1
       }
     ]
+  },
+  {
+    "id": 47,
+    "caminho": "/recursos/financeiro/",
+    "motivo": "O financeiro está em todos os planos.",
+    "pares": [
+      {
+        "antes": "A disponibilidade dos recursos também depende do plano do escritório.",
+        "depois": "O financeiro está em todos os planos do Orvya.",
+        "conteudo": 1
+      },
+      {
+        "antes": "Os recursos também dependem do plano.",
+        "depois": "O financeiro está em todos os planos.",
+        "conteudo": 2
+      }
+    ]
   }
 ]

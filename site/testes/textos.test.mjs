@@ -167,3 +167,9 @@ test('a página de publicações indica a ação certa para o que não é do esc
 test('nenhum parágrafo solto das páginas de recurso responde a uma pergunta que não está ali', () => {
   for (const [f, t] of geradores.filter(([f]) => f.endsWith('.html'))) assert.doesNotMatch(t, /<\/h2>\s*<p>(Sim|Não)[.,]/, f);
 });
+
+test('o financeiro aparece em todos os planos, em todas as páginas', () => {
+  assert.match(ler('site/conteudo/gerado/27.html'), /Todos os planos incluem [^<]*financeiro completo/);
+  assert.match(gerado(47), /O financeiro está em todos os planos/);
+  for (const [f, t] of geradores) assert.doesNotMatch(t, /também depende[m]? do plano/, f);
+});
