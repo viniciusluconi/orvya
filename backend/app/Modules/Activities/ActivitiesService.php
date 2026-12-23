@@ -750,7 +750,11 @@ class ActivitiesService
             $out['matter'] = null;
         }
 
+        $list = $a->taskListId ? TaskList::query()->where('id', $a->taskListId)->first(['id', 'ownerId', 'teamId', 'name']) : null;
+
         return $out + [
+            // De quem é a lista: a da tarefa delegada não está entre as de quem a recebe. O nome só vai o da fila, que é da equipe.
+            'taskList' => $list ? ['id' => $list->id, 'ownerId' => $list->ownerId, 'queueName' => $list->teamId ? $list->name : null] : null,
             'breadcrumbs' => $breadcrumbs,
             'attachments' => $attachments,
             // Documentos do Orvya anexados sem novo envio: só os que quem pede vê.
@@ -1192,7 +1196,10 @@ class ActivitiesService
         $merged = array_merge($current, $patch);
         // O que já faltava antes (tarefa antiga sem lista, por exemplo) não impede mudar outro campo.
         $known = array_column(Activities::validateActivityByType($a->type, $current), 'message', 'path');
-        $issues = array_values(array_filter(Activities::validateActivityByType($a->type, $merged), static fn (array $issue) => ($known[$issue['path']] ?? null) !== $issue['message'] || $changed($issue['path'])));
+        $issues = array_values(array_filter(Activities::validateActivityByType($a->type, $merged), static fn (array $issue) => $issue['path'] === 'recurrenceUntil'
+            // Uma ocorrência sozinha pode passar do fim da série: responde por ele quem mexe na recorrência ou leva a série.
+            ? $changed('recurrenceUntil') || $changed('recurrenceRule') || ($scope === 'following' && ! isset($known['recurrenceUntil']))
+            : ($known[$issue['path']] ?? null) !== $issue['message'] || $changed($issue['path'])));
         if ($issues !== []) {
             throw Errors::validation($issues);
         }

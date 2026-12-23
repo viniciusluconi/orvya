@@ -30,6 +30,7 @@ import {
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError } from '@/lib/api';
 import { useMe, useRefreshMe } from '@/lib/auth';
+import { brasiliaDateTime, toBrasilia } from '@/lib/brasilia';
 import { applyApiErrors } from '@/lib/forms';
 import { isCivilDate, splitDateTime, todayIso } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
@@ -56,7 +57,13 @@ export function MovementModal({
   const toast = useToast();
   const qc = useQueryClient();
   const { members } = useMembers();
-  const initial = movement ? splitDateTime(movement.occurredAt) : { date: todayIso(), time: '' };
+  // Sem hora, o andamento é gravado à meia-noite de Brasília: vale o dia, o mesmo em qualquer fuso.
+  const recorded = movement && brasiliaDateTime(movement.occurredAt);
+  const initial = !recorded
+    ? { date: todayIso(), time: '' }
+    : recorded.time === '00:00'
+      ? { date: recorded.date, time: '' }
+      : splitDateTime(movement!.occurredAt);
   const [matter, setMatter] = useState<AcOption | null>(
     matterId ? { id: matterId, label: matterLabel ?? movement?.matter?.title ?? 'Processo' } : null,
   );
@@ -85,11 +92,13 @@ export function MovementModal({
       setBusy(true);
       const toastId = toast.loading(movement ? 'Salvando andamento…' : 'Adicionando andamento…');
       try {
+        const when = toBrasilia(day!, time);
+        // 00:00 de Brasília vale como "sem hora": a hora de outro fuso que cai ali perderia a hora e mudaria de dia.
+        if (time !== '00:00' && when.time === '00:00') when.time = '00:01';
         const body = {
           contentHtml: html,
           responsibleId,
-          date: day,
-          time: time || null,
+          ...when,
           instanceId: movement?.instanceId ?? null,
           shareWithClient,
         };

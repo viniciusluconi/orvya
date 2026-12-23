@@ -157,6 +157,11 @@ class Activities
         if ($has('recurrenceUntil') && ! $has('recurrenceRule')) {
             $e[] = ['path' => 'recurrenceRule', 'message' => 'Obrigatório'];
         }
+        // Início ou data; o fim da repetição é um dia civil, comparado ao dia do início em Brasília.
+        $day = $start !== null ? $start->copy()->utc()->subHours(3)->format('Y-m-d') : ($has('dueDate') ? substr((string) $a['dueDate'], 0, 10) : null);
+        if ($has('recurrenceRule') && $has('recurrenceUntil') && $day !== null && substr((string) $a['recurrenceUntil'], 0, 10) < $day) {
+            $e[] = ['path' => 'recurrenceUntil', 'message' => 'A repetição não pode terminar antes da data da atividade.'];
+        }
 
         return $e;
     }

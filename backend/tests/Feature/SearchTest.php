@@ -241,6 +241,20 @@ class SearchTest extends TestCase
         $other['client']->post('/stakeholder-roles', ['name' => 'Perito'])->assertStatus(201);
     }
 
+    public function test_qualificacao_com_porcentagem_ou_sublinhado_so_repete_a_igual(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $t['client']->post('/stakeholder-roles', ['name' => 'Sócio 50% da empresa'])->assertCreated();
+        $t['client']->post('/stakeholder-roles', ['name' => 'Sócio A1'])->assertCreated();
+        $t['client']->post('/stakeholder-roles', ['name' => 'Sócio 50%'])->assertCreated();
+        $t['client']->post('/stakeholder-roles', ['name' => 'sócio 50%'])->assertStatus(422);
+        // Digitada na parte do processo, a qualificação também só reaproveita a de mesmo nome.
+        $matter = $this->matter($t);
+        $role = $t['client']->post("/matters/{$matter->id}/parties", ['contactName' => 'Ana', 'roleName' => 'Sócio A_', 'isClient' => true, 'isMainClient' => true])
+            ->assertSuccessful()->json('0.roleId');
+        $this->assertSame('Sócio A_', StakeholderRole::admin()->findOrFail($role)->name);
+    }
+
     public function test_termo_com_curingas_e_escapado(): void
     {
         $t = $this->createTenantWithOwner();
