@@ -92,10 +92,13 @@ export function MovementModal({
       setBusy(true);
       const toastId = toast.loading(movement ? 'Salvando andamento…' : 'Adicionando andamento…');
       try {
+        const when = toBrasilia(day!, time);
+        // 00:00 de Brasília vale como "sem hora": a hora de outro fuso que cai ali perderia a hora e mudaria de dia.
+        if (time !== '00:00' && when.time === '00:00') when.time = '00:01';
         const body = {
           contentHtml: html,
           responsibleId,
-          ...toBrasilia(day!, time),
+          ...when,
           instanceId: movement?.instanceId ?? null,
           shareWithClient,
         };
