@@ -54,6 +54,9 @@ class TenantAsaasService
     /** Certificado da API Pix da Efí e a marca do extrato, que saem com a credencial. */
     private const NO_CERTIFICATE = ['chargeCertificateEnc' => null, 'chargeCertificateExpiresAt' => null, 'chargeCertificateFingerprint' => null, 'statementSyncedAt' => null];
 
+    /** Marca das tarifas antigas no número do documento (`asaas-fee:<cobrança>`), que aparecia na tela. */
+    public const OLD_FEE_CODE = 'asaas-fee:';
+
     /** Formato de timestamp(3) ao gravar por query builder, sem perder os milissegundos. */
     private const STAMP = 'Y-m-d H:i:s.v';
 
@@ -1311,12 +1314,14 @@ class TenantAsaasService
             $settings = $account ? self::settingsOf($account) : self::DEFAULT_SETTINGS;
             $fee = Money::round(($value - $net) * 100) / 100;
             if ($entry && Js::truthy($settings['registerFees'] ?? null) && $fee > 0) {
-                $cat = FinancialCategory::query()->where('tenantId', $tenantId)->where('name', 'Tarifas Bancárias')->first()
-                    ?? FinancialCategory::query()->where('tenantId', $tenantId)->where('allowsEntries', true)->whereNull('defaultFor')->first();
-                $already = FinancialEntry::query()->where('tenantId', $tenantId)->where('documentNumber', "asaas-fee:$paymentId")->first();
-                if ($cat && ! $already) {
+                // Uma tarifa por pagamento, mesmo que a pessoa a edite ou exclua: o id sai da cobrança. As gravadas antes traziam
+                // um código no número do documento.
+                $feeId = self::feeId($tenantId, (string) $paymentId);
+                $already = FinancialEntry::query()->where('tenantId', $tenantId)->where(static fn ($q) => $q->where('id', $feeId)->orWhere('documentNumber', self::OLD_FEE_CODE.$paymentId))->exists();
+                if (! $already) {
                     $label = Schemas::CHARGE_PROVIDER_LABEL[ChargeProviderRegistry::providerOf($account)] ?? 'do provedor';
                     FinancialEntry::query()->create([
+                        'id' => $feeId,
                         'tenantId' => $tenantId,
                         'direction' => 'OUT',
                         'kind' => 'STANDALONE',
@@ -1325,8 +1330,7 @@ class TenantAsaasService
                         'dueDate' => self::dateOf($paidDate),
                         'description' => mb_substr("Tarifa $label — {$entry->description}", 0, 200),
                         'value' => number_format($fee, 2, '.', ''),
-                        'documentNumber' => "asaas-fee:$paymentId",
-                        'categoryId' => $cat->id,
+                        'categoryId' => self::feeCategory($tenantId),
                         'accountId' => $entry->accountId,
                         'createdById' => $entry->createdById,
                     ]);
@@ -1494,6 +1498,26 @@ class TenantAsaasService
     private static function amount(mixed $value): string
     {
         return $value === null ? '' : ' — '.Money::formatBRL(Js::number($value));
+    }
+
+    /** Id do lançamento da tarifa de uma cobrança (os demais são cuid, que começam por "c"). */
+    public static function feeId(string $tenantId, string $paymentId): string
+    {
+        return 'fee'.substr(hash('sha256', "$tenantId:$paymentId"), 0, 29);
+    }
+
+    /**
+     * Categoria das tarifas: "Tarifas Bancárias" ou, se foi renomeada ou desativada, a da última tarifa lançada. Sem
+     * nenhuma das duas ela é criada, em vez de a tarifa cair em uma categoria qualquer.
+     */
+    private static function feeCategory(string $tenantId): string
+    {
+        $open = static fn () => FinancialCategory::query()->where('tenantId', $tenantId)->where('allowsEntries', true)->where('status', 'ACTIVE');
+        $last = FinancialEntry::query()->where('tenantId', $tenantId)->where(static fn ($q) => $q->where('id', 'like', 'fee%')->orWhere('documentNumber', 'like', self::OLD_FEE_CODE.'%'))->orderByDesc('createdAt')->value('categoryId');
+
+        return $open()->where('name', 'Tarifas Bancárias')->value('id')
+            ?? ($last ? $open()->where('id', $last)->value('id') : null)
+            ?? FinancialCategory::query()->create(['tenantId' => $tenantId, 'name' => 'Tarifas Bancárias', 'color' => '#6563CF'])->id;
     }
 
     /** Onde o aviso abre: a fatura ou o lançamento, no mês do vencimento dele. */

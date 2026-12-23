@@ -511,7 +511,7 @@ class AsaasTest extends TestCase
         $entry = FinancialEntry::admin()->findOrFail($entryId);
         $this->assertTrue($entry->settled);
         $this->assertSame('1470.15', (string) $entry->chargeNetValue);
-        $fee = FinancialEntry::admin()->where('tenantId', $t['tenant']->id)->where('documentNumber', 'asaas-fee:'.$ch->json('chargeExternalId'))->firstOrFail();
+        $fee = FinancialEntry::admin()->where('tenantId', $t['tenant']->id)->where('id', TenantAsaasService::feeId($t['tenant']->id, $ch->json('chargeExternalId')))->firstOrFail();
         $this->assertSame('OUT', $fee->direction);
         $this->assertSame('29.85', (string) $fee->value);
         $this->assertStringStartsWith('Tarifa Asaas — ', $fee->description);
@@ -564,7 +564,7 @@ class AsaasTest extends TestCase
         $t['client']->post("/financial/bills/{$bill->id}/charge/simulate-payment", ['event' => 'PAYMENT_RECEIVED'])->assertStatus(200);
         $this->assertSame('PAID', Bill::admin()->findOrFail($bill->id)->status);
         $this->assertTrue(FinancialEntry::admin()->findOrFail($t['entry']->id)->settled);
-        $this->assertSame(0, FinancialEntry::admin()->where('tenantId', $t['tenant']->id)->where('documentNumber', 'like', 'asaas-fee:%')->count());
+        $this->assertSame(0, FinancialEntry::admin()->where('tenantId', $t['tenant']->id)->where('direction', 'OUT')->count());
     }
 
     public function test_cancela_cobranca_viva_e_404_quando_nao_ha_cobranca(): void
@@ -886,8 +886,8 @@ class AsaasTest extends TestCase
         $fresh = FinancialEntry::admin()->findOrFail($entry->id);
         $this->assertTrue($fresh->settled);
         $this->assertSame('RECEIVED', $fresh->chargeStatus);
-        $this->assertSame(1, FinancialEntry::admin()->where('tenantId', $t['tenant']->id)->where('documentNumber', "asaas-fee:$paymentId")->count());
-        $this->assertSame('5', (string) FinancialEntry::admin()->where('documentNumber', "asaas-fee:$paymentId")->where('tenantId', $t['tenant']->id)->value('value'));
+        $this->assertSame(1, FinancialEntry::admin()->where('tenantId', $t['tenant']->id)->where('direction', 'OUT')->count());
+        $this->assertSame('5', (string) FinancialEntry::admin()->where('id', TenantAsaasService::feeId($t['tenant']->id, $paymentId))->value('value'));
     }
 
     public function test_estorno_nao_e_desfeito_por_recebimento_antigo_e_nova_cobranca_e_outra_identidade(): void

@@ -18,6 +18,9 @@ class AsaasModule extends ServiceProvider
 
     public function boot(): void
     {
+        if ($this->app->runningInConsole()) {
+            $this->commands([FeeCodeCleanupCommand::class]);
+        }
         $jobs = $this->app->make(JobsService::class);
         $webhooks = fn (): WebhooksService => $this->app->make(WebhooksService::class);
         $tenantAsaas = fn (): TenantAsaasService => $this->app->make(TenantAsaasService::class);
