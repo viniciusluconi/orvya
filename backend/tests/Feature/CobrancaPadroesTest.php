@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Contact;
 use App\Models\FinancialAccount;
+use App\Models\FinancialCategory;
+use App\Models\FinancialEntry;
 use App\Modules\Asaas\Schemas;
 use App\Modules\Efi\EfiClient;
 use Illuminate\Support\Carbon;
@@ -161,5 +163,34 @@ class CobrancaPadroesTest extends TestCase
     public function test_notify_client_continua_aceito_e_nao_promete_aviso(): void
     {
         $this->assertTrue(Schemas::charge()->parse(['notifyClient' => true])['notifyClient']);
+    }
+
+    private function entryCharge(array $t, array $settings): TestResponse
+    {
+        FinancialAccount::admin()->where('id', $t['account']->id)->update(['chargeSettings' => json_encode($settings + ['finePct' => 2, 'interestPct' => 1, 'discount' => null, 'notifyPayer' => false, 'registerFees' => false])]);
+        $category = FinancialCategory::admin()->where('tenantId', $t['tenant']->id)->where('allowsEntries', true)->firstOrFail();
+        $entry = FinancialEntry::admin()->create(['tenantId' => $t['tenant']->id, 'direction' => 'IN', 'kind' => 'STANDALONE', 'dueDate' => self::addDays(self::todaySP(), 5), 'description' => 'Consulta', 'value' => '50.00', 'categoryId' => $category->id, 'accountId' => $t['account']->id, 'counterpartId' => $t['contact']->id, 'createdById' => $t['user']->id]);
+
+        return $t['client']->post("/financial/entries/{$entry->id}/charge", ['billingType' => 'BOLETO']);
+    }
+
+    public function test_boleto_de_lancamento_recusa_juros_e_desconto_padrao_que_o_boleto_nao_levaria(): void
+    {
+        $t = $this->connected('EFI', 'SANDBOX');
+        $r = $this->entryCharge($t, ['interestPct' => 10])->assertStatus(422)->assertJsonPath('error.code', 'CHARGE_INTEREST_LIMIT');
+        $this->assertStringContainsString('9,9%', $r->json('error.message'));
+        $this->assertSame([], $this->efi->charges);
+        $this->entryCharge($t, ['interestPct' => 9.9])->assertStatus(201);
+
+        $discount = static fn (float $value) => ['discount' => ['type' => 'FIXED', 'value' => $value, 'dueDateLimitDays' => 0]];
+        foreach (['EFI' => $t, 'ASAAS' => $this->connected('ASAAS')] as $provider => $office) {
+            foreach ([50, 80] as $value) {
+                $this->entryCharge($office, $discount($value))->assertStatus(422)->assertJsonPath('error.code', 'CHARGE_DISCOUNT_LIMIT');
+            }
+            $this->entryCharge($office, $discount(49.99))->assertStatus(201);
+        }
+        $this->entryCharge($t, ['discount' => ['type' => 'PERCENTAGE', 'value' => 100, 'dueDateLimitDays' => 0]])->assertStatus(422)->assertJsonPath('error.code', 'CHARGE_DISCOUNT_LIMIT');
+        // No Asaas os juros vão até 10%.
+        $this->entryCharge($this->connected('ASAAS'), ['interestPct' => 10])->assertStatus(201);
     }
 }

@@ -873,6 +873,9 @@ class TenantAsaasService
         $externalReference = "$kind:$id";
         $orphan = $this->liveCharge($gw, $externalReference, ['value' => $value, 'dueDate' => $dueDate, 'billingType' => $input['billingType']]);
         $discount = $settings['discount'] ?? null;
+        if (! $orphan) {
+            self::requireTerms($gw, $settings, $value);
+        }
         $payment = $orphan ?? $gw->createPayment([
             'customer' => $customer,
             'payer' => $payer,
@@ -925,6 +928,23 @@ class TenantAsaasService
         // `dueDate` é o do registro; o da cobrança difere quando ele já venceu (o provedor não aceita data passada).
         return $this->chargeView($this->target($kind, $id)) + ['chargeDueDate' => substr((string) ($payment['dueDate'] ?? $dueDate), 0, 10)]
             + (Js::truthy($payment['notice'] ?? null) ? ['notice' => $payment['notice']] : []);
+    }
+
+    /**
+     * Padrões da conta que o boleto não levaria como estão: juros acima do teto da Efí, que ela cortaria, e desconto que
+     * zera a cobrança. Os dois podem ter sido salvos antes de a tela recusá-los.
+     *
+     * @param  array<string, mixed>  $settings
+     */
+    private static function requireTerms(object $gw, array $settings, int|float $value): void
+    {
+        if ($gw->provider === 'EFI' && Js::number($settings['interestPct'] ?? 0) > Schemas::EFI_MAX_INTEREST_PCT) {
+            throw Errors::rule('CHARGE_INTEREST_LIMIT', 'Os juros padrão desta conta passam de 9,9% ao mês, o máximo nas cobranças da Efí. Ajuste os padrões de cobrança da conta e emita de novo.');
+        }
+        $discount = $settings['discount'] ?? null;
+        if (Js::truthy($discount) && (($discount['type'] ?? null) === 'FIXED' ? Money::toCents($discount['value'] ?? 0) >= Money::toCents($value) : Js::number($discount['value'] ?? 0) >= 100)) {
+            throw Errors::rule('CHARGE_DISCOUNT_LIMIT', 'O desconto padrão desta conta é igual ou maior que o valor da cobrança. Ajuste os padrões de cobrança da conta e emita de novo.');
+        }
     }
 
     /**
