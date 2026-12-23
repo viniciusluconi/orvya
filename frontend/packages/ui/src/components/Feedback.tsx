@@ -118,7 +118,10 @@ export function FeedbackProvider({
   );
   const toast = useMemo<ToastApi>(() => {
     const show = (tone: ToastTone, message: ReactNode, second?: ToastOptions | ToastAction): ToastId => {
-      const o: ToastOptions = isToastAction(second) ? { action: second } : (second ?? {});
+      // Com `label` e `onClick` direto nas opções, o resto delas (id, descrição, duração) continua valendo.
+      const o: ToastOptions = isToastAction(second)
+        ? { ...(second as ToastOptions), action: { label: second.label, onClick: second.onClick } }
+        : (second ?? {});
       const action = o.action ?? (o.retry ? { label: 'Tentar novamente', onClick: o.retry } : undefined);
       // As chaves vão sempre explícitas: ao reaproveitar o `id`, nada do aviso anterior (descrição, ação) fica para trás.
       return sonner[tone](message, {
