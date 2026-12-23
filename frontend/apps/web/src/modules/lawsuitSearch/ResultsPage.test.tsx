@@ -266,6 +266,119 @@ it('mostra resultados progressivos do primeiro acesso sem seleção ou importaç
   expect(within(modal).queryByRole('button', { name: /Importar/ })).toBeNull();
 });
 
+it('não promete adicionar o que a importação automática já encerrou, e oferece nova tentativa', async () => {
+  const [row] = monitor.result as object[];
+  monitor = {
+    ...monitor,
+    id: 'oab',
+    mode: 'OAB_BATCH',
+    status: 'FOUND',
+    monitoringStatus: undefined,
+    canManage: true,
+    errorMessage: null,
+    autoImport: true,
+    autoImportPending: false,
+    importedCount: 1,
+    importFailedCount: 0,
+    importWaitingCount: 1,
+    resultCount: 3,
+    result: [
+      row,
+      { ...row, resultIndex: 1, title: 'Novo processo', importedMatterId: null },
+      { ...row, resultIndex: 2, title: 'Processo parado', importedMatterId: null, stale: true },
+    ],
+  };
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ queued: true } as never);
+  const modal = await setup('/app/lawsuit-search/results?tab=batch&search=oab');
+  expect(within(modal).queryByText('Adicionando automaticamente…')).toBeNull();
+  expect(within(modal).getByText('Ainda não adicionado')).toBeTruthy();
+  expect(within(modal).getByText('Sem movimentação há mais de dois anos: não entra sozinho')).toBeTruthy();
+  expect(within(modal).queryByText('Os processos elegíveis foram adicionados ao escritório.')).toBeNull();
+  expect(within(modal).getByText('1 processo ainda não foi adicionado.')).toBeTruthy();
+  fireEvent.click(within(modal).getByRole('button', { name: 'Tentar adicionar pendentes' }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/lawsuit-monitors/oab/retry-auto-import'));
+});
+
+it.each([
+  ['CNJ', false, 'Tentar novamente'],
+  ['OAB_BATCH', true, 'Retomar busca'],
+])('não oferece repetir a busca %s de outra pessoa a quem não pode', async (mode, autoImport, action) => {
+  monitor = {
+    ...monitor,
+    id: 'search',
+    mode,
+    status: 'FAILED',
+    monitoringStatus: undefined,
+    canRetry: undefined,
+    canManage: false,
+    autoImport,
+    importedCount: 0,
+    importFailedCount: autoImport ? 1 : 0,
+  };
+  const modal = await setup(
+    `/app/lawsuit-search/results?tab=${mode === 'CNJ' ? 'individual' : 'batch'}&search=search`,
+  );
+  const names = autoImport ? [action, 'Tentar adicionar pendentes'] : [action];
+  for (const name of names)
+    expect((within(modal).getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
+  // O mesmo botão na linha da lista.
+  const listed = screen
+    .getAllByRole('button', { name: 'Tentar novamente', hidden: true })
+    .filter((button) => !modal.contains(button));
+  expect(listed).toHaveLength(1);
+  expect((listed[0] as HTMLButtonElement).disabled).toBe(true);
+});
+
+it('deixa importar da busca por CNJ sem monitorar, com a caixa marcada por padrão', async () => {
+  monitor = {
+    ...monitor,
+    id: 'search',
+    mode: 'CNJ',
+    status: 'FOUND',
+    monitoringStatus: undefined,
+    errorMessage: null,
+    canManage: true,
+    importableCount: 1,
+    result: (monitor.result as object[]).map((row) => ({ ...row, importedMatterId: null })),
+  };
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ id: 'matter', created: true, movements: 1, monitoring: false } as never);
+  const modal = await setup('/app/lawsuit-search/results?tab=individual&search=search');
+  expect(within(modal).queryByText(/quando houver vaga/)).toBeNull();
+  expect(within(modal).getByText(/Sem vaga no plano, o processo entra sem monitoramento/)).toBeTruthy();
+  const option = within(modal).getByRole('checkbox', { name: /Monitorar os processos importados/ });
+  expect(option.getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(option);
+  fireEvent.click(within(modal).getByRole('button', { name: /^Importar processo/ }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/lawsuit-monitors/search/import', {
+      resultIndex: 0,
+      monitor: false,
+      skipMonitoring: true,
+    }),
+  );
+});
+
+it('diz que o recurso não apareceu nas consultas, com o vínculo em dia', async () => {
+  monitor = {
+    ...monitor,
+    status: 'LINKED',
+    monitoringStatus: 'LINKED',
+    errorMessage: null,
+    lastSyncAt: '2026-11-04T12:00:00Z',
+    instancesNotFound: 1,
+  };
+  const modal = await setup();
+  expect(within(modal).getByText('Monitorando')).toBeTruthy();
+  expect(
+    within(modal).getByText(
+      /^1 recurso ou desdobramento cadastrado não apareceu nas consultas públicas\. O restante segue monitorado/,
+    ),
+  ).toBeTruthy();
+  expect(within(modal).queryByText(/Aguardando a próxima coleta/)).toBeNull();
+});
+
 it('mostra na busca OAB concluída a falha da última releitura semanal, mantendo os resultados', async () => {
   monitor = {
     ...monitor,
@@ -287,6 +400,52 @@ it('mostra na busca OAB concluída a falha da última releitura semanal, mantend
   expect(
     within(modal).getByRole('button', { name: 'Importar processo 0007082-27.2025.8.16.0021' }),
   ).toBeTruthy();
+});
+
+it('avisa na busca OAB concluída que a lista pode estar incompleta', async () => {
+  const errorMessage = 'Uma das fontes não terminou a consulta, e a lista pode estar incompleta.';
+  monitor = {
+    ...monitor,
+    id: 'oab',
+    mode: 'OAB_BATCH',
+    status: 'FOUND',
+    monitoringStatus: undefined,
+    errorCode: 'SEARCH_PARTIAL',
+    errorMessage,
+    importableCount: 1,
+    result: (monitor.result as object[]).map((row) => ({ ...row, importedMatterId: null })),
+  };
+  const modal = await setup('/app/lawsuit-search/results?tab=batch&search=oab');
+  expect(within(modal).getByText(errorMessage)).toBeTruthy();
+  expect(within(modal).getByRole('button', { name: /^Importar processo/ })).toBeTruthy();
+});
+
+it('lista todos os números que ficaram fora da busca OAB quando o aviso só cita os primeiros', async () => {
+  const numbers = Array.from({ length: 7 }, (_, i) => `000000${i + 1}-00.2024.8.26.0001`);
+  const errorMessage = `7 processos ficaram fora da lista: ${numbers.slice(0, 5).join(', ')} e mais 2. Para incluí-los, busque pelo número.`;
+  monitor = {
+    ...monitor,
+    id: 'oab',
+    mode: 'OAB_BATCH',
+    status: 'FOUND',
+    monitoringStatus: undefined,
+    errorCode: 'SEARCH_WITHOUT_PARTIES',
+    errorMessage,
+    withoutParties: numbers,
+  };
+  let modal = await setup('/app/lawsuit-search/results?tab=batch&search=oab');
+  expect(within(modal).getByText(`Lista completa: ${numbers.join(', ')}.`)).toBeTruthy();
+  cleanup();
+
+  // O aviso já diz todos: a lista não se repete.
+  monitor = {
+    ...monitor,
+    errorMessage: `1 processo ficou fora da lista: ${numbers[0]}.`,
+    withoutParties: numbers.slice(0, 1),
+  };
+  modal = await setup('/app/lawsuit-search/results?tab=batch&search=oab');
+  expect(within(modal).getByText(/1 processo ficou fora da lista/)).toBeTruthy();
+  expect(within(modal).queryByText(/Lista completa/)).toBeNull();
 });
 
 it('não mostra aviso de releitura em busca concluída sem falha', async () => {

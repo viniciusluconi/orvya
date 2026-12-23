@@ -37,6 +37,7 @@ import {
   canManageSearch,
   canPauseSearch,
   canResumeSearch,
+  canRetrySearch,
   RESULTS_TAB_GROUP,
   searchKindLabel,
   searchResultSummary,
@@ -134,8 +135,8 @@ export default function ResultsPage() {
       else if (search.status === 'FAILED')
         toast.warning(`Busca ${title} não concluída: ${search.errorMessage ?? 'tente novamente.'}`, view);
       else
-        toast.success(
-          `Busca ${title} concluída: ${search.status === 'NOT_FOUND' ? 'nenhum processo encontrado' : `${plural(search.resultCount, 'processo encontrado', 'processos encontrados')}`}.`,
+        toast[search.errorCode === 'SEARCH_PARTIAL' ? 'warning' : 'success'](
+          `Busca ${title} concluída${search.errorCode === 'SEARCH_PARTIAL' ? ' em parte' : ''}: ${search.status === 'NOT_FOUND' ? 'nenhum processo encontrado' : `${plural(search.resultCount, 'processo encontrado', 'processos encontrados')}`}.`,
           view,
         );
     }
@@ -232,7 +233,7 @@ export default function ResultsPage() {
               bulkActions={[
                 {
                   label: 'Tentar novamente',
-                  when: (row) => canCreate && row.status === 'FAILED' && row.canRetry !== false,
+                  when: (row) => canCreate && row.status === 'FAILED' && canRetrySearch(row),
                   run: (row) => api.post(`/lawsuit-monitors/${row.id}/retry`),
                 },
                 {
@@ -348,7 +349,7 @@ export default function ResultsPage() {
                       label={isLink(search) ? 'Tentar sincronizar novamente' : 'Tentar novamente'}
                       variant="ghost"
                       size="icon-sm"
-                      disabled={!canCreate || search.canRetry === false || retry.isPending}
+                      disabled={!canCreate || !canRetrySearch(search) || retry.isPending}
                       onClick={() => retry.mutate(search.id)}
                     >
                       <Icon name="sync-alt" />

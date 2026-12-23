@@ -185,7 +185,8 @@ const JUSBR_RETRY_CODES: ReadonlySet<string> = new Set([
 const BUSY_RETRY_MS = 30 * 60_000;
 /**
  * Coletas automáticas pelo JUS.BR por processo e dia: uma basta para a atualização diária. Conta só a
- * 1ª página de cada coleta (as seguintes da mesma coleta terminam o histórico sem nova cobrança).
+ * 1ª página de cada coleta (as seguintes da mesma coleta terminam o histórico sem nova cobrança), e as leituras
+ * dos dois graus de uma coleta (`idempotencyKey`) valem uma.
  */
 const PROCESS_DAILY_JUSBR_MONITORING = 1;
 
@@ -287,8 +288,9 @@ export class RealCourtDataProvider implements CourtDataProvider {
    * `MONITORING`: coleta automática. Para quando o dia já consumiu a parte da cota não reservada à
    * busca manual (`LOOKUP_RESERVE_SHARE`), para o monitoramento não deixar a busca da pessoa sem cota.
    */
-  private async jusbr<T>(task: () => Promise<T>, kind: 'LOOKUP' | 'MONITORING' = 'LOOKUP', digits = ''): Promise<T> {
+  private async jusbr<T>(task: () => Promise<T>, kind: 'LOOKUP' | 'MONITORING' = 'LOOKUP', digits = '', collection = ''): Promise<T> {
     const tenantId = Ctx.tenantId();
+    const collectionId = collection.slice(-64) || 'request';
     const cfg = await getJusbrConfig();
     if (!cfg.enabled || !cfg.account)
       throw Errors.rule(
@@ -316,9 +318,10 @@ export class RealCourtDataProvider implements CourtDataProvider {
       // Teto por processo na coleta automática: um número que falha sempre não esgota sozinho a cota
       // do escritório e atrasa a carteira inteira (03/12/2026: 46 sigilosos do Projudi gastavam as 140).
       // `digits` vem só na 1ª página da coleta; o processo espera o dia seguinte (adiamento, não falha).
+      // A mesma coleta lê o número uma vez por grau (1º e 2º no mesmo número): essas não contam entre si.
       if (kind === 'MONITORING' && digits) {
         const own = await tx.publicCollectionUse.count({
-          where: { source: 'JUSBR', tenantId, numberDigits: digits, reused: false, createdAt: { gte: day } },
+          where: { source: 'JUSBR', tenantId, numberDigits: digits, reused: false, createdAt: { gte: day }, ...(collection ? { collectionId: { not: collectionId } } : {}) },
         });
         if (own >= PROCESS_DAILY_JUSBR_MONITORING)
           throw Errors.rule('PROCESS_DAILY_LIMIT', 'Consulta diária deste processo já realizada.', { retryAt: nextDayStart().toISOString() });
@@ -328,7 +331,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
           source: 'JUSBR',
           tenantId,
           numberDigits: digits,
-          collectionId: 'request',
+          collectionId,
           kind,
           collectedAt: new Date(),
         },
@@ -531,6 +534,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
    * Prazos (`OAB_*_BUDGET_MS`) garantem que a busca termine com o que achou. Processos sem andamento
    * (JUS.BR ou tribunal) nem publicação há mais de dois anos saem marcados (`stale`), fora da
    * importação automática.
+   * O que ficou de fora (fonte que falhou, prazo ou processo sem as partes) sai em `onGaps`.
    * Na releitura semanal (`since`), o JUS.BR entra com a cota das rotinas e só traz processos com
    * andamento a partir de `since`.
    */
@@ -590,11 +594,13 @@ export class RealCourtDataProvider implements CourtDataProvider {
 
     // ---------- 1. Descoberta: JUS.BR e DJEN ao mesmo tempo ----------
     let jusbrUsable = true;
+    let jusbrRead = false;
     let jusbrPages = 0;
     const jusbrTask = (async () => {
       const cfg = await getJusbrConfig();
       if (!cfg.enabled || !cfg.account) {
         jusbrUsable = false;
+        jusbrRead = true;
         return;
       }
       const oab = `${uf}${oabNumber}`.toUpperCase().replace(/[^0-9A-Z]/g, '');
@@ -618,7 +624,10 @@ export class RealCourtDataProvider implements CourtDataProvider {
         }
         await publish(fresh);
         cursor = result.cursor;
-        if (!cursor || !result.pagination?.rawCount) break;
+        if (!cursor || !result.pagination?.rawCount) {
+          jusbrRead = !result.pagination?.invalidCursor;
+          break;
+        }
       }
     })().catch((error) => {
       if (isStop(error)) throw error;
@@ -738,6 +747,9 @@ export class RealCourtDataProvider implements CourtDataProvider {
       .map((digits) => view(digits))
       .filter((lawsuit): lawsuit is CourtLawsuit => !!lawsuit && hasRegistrablePoles(lawsuit.parties));
     await publish(registrable.map((lawsuit) => lawsuit.cnjNumber));
+    const incomplete = !jusbrRead || djenStopped || left > 0;
+    const withoutParties = residual.filter((digits) => !ready(digits));
+    if (incomplete || withoutParties.length) options?.onGaps?.({ incomplete, withoutParties });
     this.log.log({
       area: 'search/oab',
       rerun,
@@ -749,6 +761,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
       residual: residual.length,
       complemented,
       left,
+      jusbrRead,
       djenStopped,
       seconds: Math.round((Date.now() - started) / 1000),
     });
@@ -883,12 +896,17 @@ export class RealCourtDataProvider implements CourtDataProvider {
       if (!degrees.has(key)) degrees.set(key, normalizeDegree(grau, tribunal));
       return degrees.get(key)!;
     };
+    let found = false;
     for (let page = 0; page < 200; page++) {
+      // Quem pediu pode ter desistido (o Laravel espera 300 s): a página seguinte gastaria a cota à toa.
+      await options?.assertActive?.();
       const r: Awaited<ReturnType<typeof fetchMovementPage>> = await this.jusbr(
         () => fetchMovementPage(digits, cursor, { publicOnly: true }),
         options?.automatic ? 'MONITORING' : 'LOOKUP',
         cursor ? '' : digits,
+        options?.idempotencyKey,
       );
+      found ||= !!r.capa?.phaseList?.some((phase) => degreeOf(phase.degree, phase.court) === wanted);
       if (r.capa) options?.onSnapshot?.(this.mapJusbr(r.capa));
       out.push(
         ...r.movements
@@ -901,7 +919,12 @@ export class RealCourtDataProvider implements CourtDataProvider {
             provisional: false,
           })),
       );
-      if (r.complete) return out;
+      if (r.complete) {
+        // Sem a tramitação do grau pedido, uma lista vazia viraria coleta concluída.
+        if (filtered && !found && !out.length)
+          throw Errors.upstream('O processo não foi encontrado nesta instância nas consultas públicas.', { code: 'GRADE_NOT_FOUND' });
+        return out;
+      }
       if (!r.cursor || seen.has(r.cursor)) throw Errors.upstream('A paginação dos andamentos não avançou.');
       seen.add(r.cursor);
       cursor = r.cursor;

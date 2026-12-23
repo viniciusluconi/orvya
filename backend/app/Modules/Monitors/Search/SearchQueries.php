@@ -14,6 +14,7 @@ use App\Core\Support\Pagination;
 use App\Models\Court;
 use App\Models\LawsuitMonitor;
 use App\Models\Matter;
+use App\Models\MatterInstance;
 use App\Models\MonitoringTarget;
 use App\Models\ProcessMonitoring;
 use App\Modules\Activities\ActivityUtils;
@@ -78,11 +79,15 @@ class SearchQueries
             ->with(['targets' => static fn ($t) => $t->whereIn('matterId', $visibleIds)])
             ->orderByDesc('enabledAt')->orderByDesc('id')->offset($offset)->limit($q['limit'] + 1)->get()->all();
         $total = ProcessMonitoring::query()->where($where)->count();
+        $instanceIds = collect($rows)->flatMap(static fn (ProcessMonitoring $row) => $row->targets->pluck('instanceId'))->filter()->all();
+        $absent = $instanceIds !== [] ? MatterInstance::query()->whereIn('id', $instanceIds)->where('status', 'NOT_FOUND')->pluck('id')->flip() : collect();
         $page = Pagination::toPage($rows, $offset, $q['limit'], $total);
         $member = Ctx::member();
 
-        return [...$page, 'items' => array_map(static function (ProcessMonitoring $row) use ($byId, $member) {
+        return [...$page, 'items' => array_map(static function (ProcessMonitoring $row) use ($byId, $member, $absent) {
             $targets = $row->targets;
+            // A instância que as consultas não mostram não deixa o vínculo esperando: é informada à parte.
+            $notFound = $targets->filter(static fn ($item) => ! $item->initialized && $item->instanceId && $absent->has($item->instanceId));
             $matter = $byId[$targets[0]->matterId];
             $signaled = $row->signalAt && (! $row->lastCompleteAt || $row->signalAt->gt($row->lastCompleteAt));
             $queued = $signaled && (! $row->lastAttemptAt || $row->signalAt->gt($row->lastAttemptAt));
@@ -91,7 +96,7 @@ class SearchQueries
                 $queued => 'QUEUED',
                 $signaled => 'RUNNING',
                 Js::truthy($row->lastError) && ! MonitoringSchedule::isDeferralMessage($row->lastError) => 'FAILED',
-                $row->initialized && $targets->every(static fn ($item) => $item->initialized) => 'LINKED',
+                $row->initialized && $targets->diff($notFound)->every(static fn ($item) => $item->initialized) => 'LINKED',
                 default => 'PENDING',
             };
             $cnjFormatted = Validators::formatCnj($row->cnjNumber);
@@ -101,6 +106,7 @@ class SearchQueries
                 'mode' => 'LINK',
                 'status' => $status === 'FAILED' ? 'FAILED' : ($queued || $status === 'PENDING' ? 'QUEUED' : ($status === 'RUNNING' ? 'RUNNING' : 'LINKED')),
                 'monitoringStatus' => $status,
+                'instancesNotFound' => $notFound->count(),
                 'canRetry' => ! $row->suspended && $targets->contains(static fn ($item) => isset($byId[$item->matterId]) && Permissions::canEditRecord($member, $byId[$item->matterId])),
                 'cnjNumber' => $row->cnjNumber,
                 'cnjFormatted' => $cnjFormatted,
@@ -226,7 +232,7 @@ class SearchQueries
         return [...$page, 'items' => array_map(function ($entry) use ($courtBy, $matterBy, $includeResults, $resultOffset, $resultPage, $member) {
             ['row' => $row, 'results' => $results] = $entry;
             $fields = $row->toArray();
-            unset($fields['providerSearchId'], $fields['result'], $fields['parameters']);
+            unset($fields['providerSearchId'], $fields['result'], $fields['parameters'], $fields['withoutParties']);
             $court = Js::truthy($row->courtId) ? ($courtBy[$row->courtId] ?? null) : null;
             $imported = static fn ($item) => Js::truthy($item['importedMatterId'] ?? null);
             $isCnj = Js::truthy($row->cnjNumber) && preg_match('/^\d{20}$/D', $row->cnjNumber);
@@ -246,8 +252,10 @@ class SearchQueries
                 'resultCount' => count($results),
                 'importedCount' => count(array_filter($results, $imported)),
                 'importFailedCount' => count(array_filter($results, static fn ($item) => Js::truthy($item['importError'] ?? null))),
+                'importWaitingCount' => $row->autoImport ? count(array_filter($results, AutoImport::awaitsImport(...))) : 0,
                 'importableCount' => count(array_filter($results, static fn ($item) => ! $imported($item))),
                 'resultNextCursor' => $includeResults ? Pagination::toPage(array_slice($results, $resultOffset, $resultPage + 1), $resultOffset, $resultPage, count($results))['nextCursor'] : null,
+                ...($includeResults ? ['withoutParties' => array_map(Validators::formatCnj(...), $row->withoutParties)] : []),
                 'result' => $includeResults ? array_map(static function ($item, $index) use ($resultOffset, $matterBy) {
                     unset($item['movements']);
                     $mid = $item['importedMatterId'] ?? null;
@@ -286,7 +294,7 @@ class SearchQueries
             'id' => $row->id, 'status' => $row->pausedAt ? 'PAUSED' : $row->status, 'pending' => ! $row->pausedAt && $row->autoImportPending,
             'found' => count($results), 'imported' => $imported, 'monitored' => $monitored,
             'monitoringFull' => $monitored < $imported && $this->limits->monitoringQuotaView()['available'] === 0,
-            'failed' => count(array_filter($results, static fn ($i) => Js::truthy($i['importError'] ?? null))), 'errorMessage' => $row->errorMessage,
+            'failed' => count(array_filter($results, static fn ($i) => Js::truthy($i['importError'] ?? null))), 'errorCode' => $row->errorCode, 'errorMessage' => $row->errorMessage,
         ];
     }
 

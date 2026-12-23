@@ -15,7 +15,15 @@ import { WELCOME_GOAL_KEYS, WELCOME_GOALS } from './welcomeGoals';
 
 type Screen = 'goal' | 'goal-done' | 'oab' | 'confirm' | 'team' | 'done';
 type Oab = { oabNumber: string; oabUf: string };
-type SearchProgress = { id: string; status: string; pending: boolean; found: number; imported: number };
+type SearchProgress = {
+  id: string;
+  status: string;
+  pending: boolean;
+  found: number;
+  imported: number;
+  errorCode?: string | null;
+  errorMessage?: string | null;
+};
 
 /** Tempo mínimo da faixa "Preparando a sua conta…", para a confirmação não piscar. */
 const WORKING_MS = 900;
@@ -662,15 +670,17 @@ function DoneStep({ goal, oab }: { goal: SignupGoal | null; oab: Oab | null }) {
             </>
           ) : (
             <>
-              Busca concluída:{' '}
+              Busca concluída{progress.errorCode === 'SEARCH_PARTIAL' ? ' em parte' : ''}:{' '}
               <strong>
                 {progress.imported}{' '}
                 {progress.imported === 1 ? 'processo adicionado' : 'processos adicionados'}
               </strong>{' '}
               a partir da OAB {oab.oabNumber}/{oab.oabUf}.
+              {progress.errorMessage ? ` ${progress.errorMessage}` : ''}
             </>
           )}{' '}
-          As publicações do DJEN em seu nome, já com as dos últimos 15 dias, chegam em poucas horas, em Publicações.
+          As publicações do DJEN em seu nome, já com as dos últimos 15 dias, chegam em poucas horas, em
+          Publicações.
         </p>
       ) : (
         monitored > 0 && (
