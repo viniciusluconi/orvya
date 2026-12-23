@@ -116,4 +116,16 @@ describe('Meus cálculos', () => {
     expect(screen.getByText('23/12/2026')).toBeTruthy();
     expect(screen.queryByText('24/12/2026')).toBeNull();
   });
+
+  it('filtra pelo processo e pela pessoa do endereço', async () => {
+    const get = vi.spyOn(api, 'get').mockResolvedValue(page([saved]));
+    show(<SavedCalculationsPage />, '/app/calculos/meus?matterId=m1&contactId=p1');
+    await screen.findByText('Aposentadoria');
+    expect(get).toHaveBeenCalledWith(
+      '/saved-calculations',
+      expect.objectContaining({ matterId: 'm1', contactId: 'p1' }),
+      expect.anything(),
+    );
+    expect(screen.getByText(/^1 de 1 cálculo/)).toBeTruthy();
+  });
 });

@@ -48,7 +48,7 @@ export const CALCULATOR_CARDS: CalculatorCard[] = [
   },
 ];
 
-/** Filtros da lista de atualização judicial: com eles na URL, a lista abre direto (links antigos e dos processos). */
+/** Filtros da lista de atualização judicial: com eles na URL, a lista abre direto (endereços guardados). */
 const LIST_PARAMS = ['q', 'status', 'matterId', 'contactId'];
 
 /**
