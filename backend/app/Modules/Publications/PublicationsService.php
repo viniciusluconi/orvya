@@ -3,27 +3,34 @@
 namespace App\Modules\Publications;
 
 use App\Core\Context\Ctx;
+use App\Core\Context\MemberCtx;
 use App\Core\Database\Cuid;
 use App\Core\Database\Db;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
 use App\Core\Shared\Dates;
+use App\Core\Shared\Enums;
 use App\Core\Shared\Matters;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
 use App\Core\Support\Pagination;
 use App\Models\Activity;
+use App\Models\CaptainPublicationTriage;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Publication;
 use App\Models\PublicationSearch;
 use App\Models\TaskList;
+use App\Models\TeamMember;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Workflow;
+use App\Modules\Activities\ActivitiesService;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Activities\HolidaysService;
 use App\Modules\Activities\TaskTitle;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Comments\Followers;
@@ -37,6 +44,9 @@ use Illuminate\Support\Facades\DB as Database;
 /** Pesquisas em diários e tratamento das publicações: Recebidas → Atribuídas | Descartadas (publications.service.ts). */
 class PublicationsService
 {
+    /** Colunas da importação como a pessoa as conhece, nos erros por linha. */
+    private const IMPORT_LABELS = ['publishedAt' => 'Data', 'journal' => 'Diário', 'content' => 'Conteúdo', 'cnjNumber' => 'Número do processo'];
+
     private const PERIOD_DAYS = ['7d' => 7, '30d' => 30, '90d' => 90, '365d' => 365];
 
     /** Carência dos nomes criados ou com termos alterados à mão: a captura começa 48 horas depois. */
@@ -54,6 +64,7 @@ class PublicationsService
         private PlanLimitsService $limits,
         private AlertsService $alerts,
         private PublicationProvider $provider,
+        private HolidaysService $holidays,
     ) {}
 
     private static function spDate(Carbon $date): string
@@ -233,13 +244,19 @@ class PublicationsService
     {
         $query = self::ofKind(Publication::query()->where('status', $q['status']), $q['kind'] ?? 'ALL');
         if (isset(self::PERIOD_DAYS[$q['period']])) {
-            $query->where('publishedAt', '>=', Carbon::now()->subDays(self::PERIOD_DAYS[$q['period']]));
+            // Do começo do dia: as publicações são gravadas ao meio-dia, e o corte com hora perdia o dia mais antigo à tarde.
+            $query->where('publishedAt', '>=', ActivityUtils::spDayStart(ActivityUtils::addDaysIso(ActivityUtils::spToday(), -self::PERIOD_DAYS[$q['period']])));
         }
         if (Js::truthy($q['q'] ?? null)) {
             $like = '%'.Db::likeEscape($q['q']).'%';
-            $digits = Validators::onlyDigits($q['q']);
-            $query->where(static function ($w) use ($q, $like, $digits) {
+            // O texto capturado é HTML: "Silva & Cia" está gravado como "Silva &amp; Cia".
+            $html = htmlspecialchars($q['q'], ENT_NOQUOTES);
+            $digits = self::searchedNumber($q['q']);
+            $query->where(static function ($w) use ($q, $like, $html, $digits) {
                 $w->whereRaw(...Db::longTextLike('content', $q['q']))->orWhereRaw(Db::textLike('journal'), [$like]);
+                if ($html !== $q['q']) {
+                    $w->orWhereRaw(...Db::longTextLike('content', $html));
+                }
                 if (strlen($digits) >= 4) {
                     $w->orWhere('cnjNumber', 'like', "%$digits%");
                 }
@@ -247,6 +264,19 @@ class PublicationsService
         }
 
         return $query;
+    }
+
+    /**
+     * Dígitos do número de processo procurado: a busca só de números (inteiro ou parte dele) ou o número completo no meio
+     * do texto. Os de "Maria 2024" ou "art. 1023" são texto, não processo.
+     */
+    private static function searchedNumber(string $q): string
+    {
+        if (preg_match('/\d{7}-?\d{2}\.?\d{4}\.?\d\.?\d{2}\.?\d{4}/', $q, $m)) {
+            return Validators::onlyDigits($m[0]);
+        }
+
+        return preg_match('/\p{L}/u', $q) ? '' : Validators::onlyDigits($q);
     }
 
     /**
@@ -284,6 +314,25 @@ class PublicationsService
         }
 
         return $publication;
+    }
+
+    /**
+     * Publicação que já está num processo que a pessoa não vê (para ela, aparece sem processo): trocar o vínculo ou
+     * excluí-la tiraria o andamento do processo sem ninguém saber. Dentro da transação que altera a publicação: a linha
+     * fica travada, e um vínculo automático simultâneo também é visto.
+     */
+    private static function assertLinkVisible(string $id): void
+    {
+        $matterId = Publication::query()->where('id', $id)->lockForUpdate()->value('matterId');
+        $matter = Js::truthy($matterId) ? Matter::query()->where('id', $matterId)->first() : null;
+        if ($matter && ! Permissions::canViewMatter(Ctx::member(), $matter)) {
+            throw self::matterRestricted();
+        }
+    }
+
+    private static function matterRestricted(): AppError
+    {
+        return Errors::conflict('PUBLICATION_MATTER_RESTRICTED', 'Esta publicação já está em um processo com acesso restrito. Quem tem acesso a ele precisa tratá-la.');
     }
 
     public function get(string $id): array
@@ -352,6 +401,7 @@ class PublicationsService
             throw Errors::field('matterId', 'Processo não encontrado.');
         }
         Db::tx(static function () use ($id, $matter) {
+            self::assertLinkVisible($id);
             $linked = Publication::query()->where('id', $id)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])->update(['matterId' => $matter->id]);
             if (! $linked) {
                 throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Esta publicação já foi concluída no processo.');
@@ -439,27 +489,49 @@ class PublicationsService
         foreach ($raw as $i => $item) {
             $r = $schema->safeParse($item);
             if (! $r['success']) {
-                $errors[] = ['line' => $i + 1, 'message' => implode('; ', array_map(static function (array $x) {
-                    $path = implode('.', $x['path']);
+                $errors[$i] = implode('; ', array_map(static function (array $x) {
+                    $label = self::IMPORT_LABELS[$x['path'][0] ?? ''] ?? null;
 
-                    return ($path !== '' ? $path : 'linha').': '.$x['message'];
-                }, $r['error']->issues))];
+                    // "Data inválida" e "Conteúdo muito curto" já dizem a coluna.
+                    return $label === null || str_starts_with($x['message'], $label) ? $x['message'] : "$label: {$x['message']}";
+                }, $r['error']->issues));
 
                 continue;
             }
             $publishedAt = PublicationCsv::parsePubDate($r['data']['publishedAt']);
             if (! $publishedAt) {
-                $errors[] = ['line' => $i + 1, 'message' => 'publishedAt: Data inválida'];
+                $errors[$i] = 'Data inválida';
 
                 continue;
             }
             // O id sai daqui para o e-mail do aviso reproduzir as publicações importadas (AlertMail).
             $data[] = ['id' => Cuid::generate(), 'tenantId' => $tenantId, 'searchId' => $search?->id, 'source' => 'IMPORT', 'publishedAt' => $publishedAt, 'journal' => $r['data']['journal'], 'content' => $r['data']['content'], 'cnjNumber' => $r['data']['cnjNumber'], 'status' => 'RECEIVED'];
         }
+        $rejected = array_values(array_intersect_key($raw, $errors));
+        if ($errors !== []) {
+            $lines = empty($b['items']) ? self::csvLines($b['csv'], count($raw)) : range(1, count($raw));
+            $errors = array_map(static fn (int $i, string $message) => ['line' => $lines[$i] ?? $i + 1, 'message' => $message], array_keys($errors), $errors);
+        }
         if ($data === []) {
             throw Errors::rule('IMPORT_INVALID', 'Nenhuma publicação válida para importar.', ['errors' => $errors]);
         }
-        Publication::insertRows($data);
+        $valid = count($data);
+        $data = Db::tx(static function () use ($data, $tenantId) {
+            // Importações simultâneas do mesmo arquivo (duplo clique): a segunda espera e já vê as linhas da primeira.
+            Db::app()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["$tenantId:publication-import"]);
+            $fresh = self::notImported($data);
+            Publication::insertRows($fresh);
+
+            return $fresh;
+        });
+        $duplicated = $valid - count($data);
+        if ($data === [] && $errors === []) {
+            throw Errors::rule('IMPORT_DUPLICATED', $valid === 1 ? 'Esta publicação já foi importada.' : 'Estas publicações já foram importadas.', ['duplicated' => $duplicated]);
+        }
+        $result = ['imported' => count($data), 'duplicated' => $duplicated, 'rejected' => count($errors), 'errors' => $errors, 'rejectedItems' => $rejected];
+        if ($data === []) {
+            return $result;
+        }
         $this->autoLink($tenantId);
         // Alertas (categoria Publicações): destinatários da pesquisa (ou de todas as pesquisas ativas); sem pesquisas → quem importou.
         $recipients = $search?->recipientIds ?? PublicationSearch::query()->where('isActive', true)->get(['recipientIds'])->flatMap(static fn ($s) => $s->recipientIds)->all();
@@ -475,10 +547,113 @@ class PublicationsService
             'email' => true,
             'publicationIds' => array_column($data, 'id'),
         ]);
-        $this->audit->log(['action' => 'publication.import', 'entity' => 'Publication', 'after' => ['imported' => count($data), 'rejected' => count($errors)]]);
-        $rejected = array_column($errors, 'line');
+        $this->audit->log(['action' => 'publication.import', 'entity' => 'Publication', 'after' => ['imported' => count($data), 'duplicated' => $duplicated, 'rejected' => count($errors)]]);
 
-        return ['imported' => count($data), 'rejected' => count($errors), 'errors' => $errors, 'rejectedItems' => array_values(array_filter($raw, static fn (int $index) => in_array($index + 1, $rejected, true), ARRAY_FILTER_USE_KEY))];
+        return $result;
+    }
+
+    /**
+     * Linha do arquivo em que começa cada uma das `$count` publicações do CSV: o cabeçalho, as linhas em branco e as
+     * quebras dentro das aspas também contam, como no editor em que a pessoa vai corrigir.
+     *
+     * @return list<int>
+     */
+    private static function csvLines(string $csv, int $count): array
+    {
+        $physical = (array) preg_split('/\r\n|\r|\n/', $csv);
+        // Uma linha só com o separador do arquivo: a leitura o detecta nela e a ignora por estar em branco.
+        $blank = substr_count($physical[0], ';') >= substr_count($physical[0], ',') ? ';' : ',';
+        $starts = [];
+        $record = '';
+        $start = 1;
+        foreach ($physical as $i => $line) {
+            $record .= ($record === '' ? '' : "\n").$line;
+            // Aspas ímpares: o campo continua na linha seguinte.
+            if (substr_count($record, '"') % 2 === 1 && $i < count($physical) - 1) {
+                continue;
+            }
+            if (PublicationCsv::parseCsv("$blank\n$record") !== []) {
+                $starts[] = $start;
+            }
+            $record = '';
+            $start = $i + 2;
+        }
+
+        // Com cabeçalho reconhecido, a leitura descarta a primeira.
+        return array_slice($starts, -$count);
+    }
+
+    /**
+     * As publicações que ainda não estão no escritório: mesma data, diário, número e texto é a mesma publicação, tenha
+     * ela vindo de outra importação ou repetida no próprio arquivo. Sem o número do processo, o texto padrão pode ser de
+     * outro processo: cada linha só repete uma das já gravadas.
+     *
+     * @param  non-empty-list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function notImported(array $rows): array
+    {
+        $key = static fn (Carbon $at, ?string $journal, ?string $cnj, string $hash) => implode('|', [$at->getTimestampMs(), $journal, $cnj, $hash]);
+        $dates = array_column($rows, 'publishedAt');
+        $seen = [];
+        foreach (Publication::query()->whereBetween('publishedAt', [min($dates), max($dates)->copy()->addSecond()])->get(['publishedAt', 'journal', 'cnjNumber', Database::raw('md5("content") as "contentHash"')]) as $p) {
+            $k = $key($p->publishedAt, $p->journal, $p->cnjNumber, (string) $p->getAttribute('contentHash'));
+            $seen[$k] = ($seen[$k] ?? 0) + 1;
+        }
+        $fresh = [];
+        foreach ($rows as $row) {
+            $k = $key($row['publishedAt'], $row['journal'], $row['cnjNumber'], md5($row['content']));
+            $numbered = Js::truthy($row['cnjNumber']);
+            if (($seen[$k] ?? 0) === 0) {
+                $fresh[] = $row;
+                $seen[$k] = $numbered ? 1 : 0;
+            } elseif (! $numbered) {
+                $seen[$k]--;
+            }
+        }
+
+        return $fresh;
+    }
+
+    /**
+     * Dos usuários informados, os que podem responder por uma atividade do processo: integrantes ativos que o veem. Aos
+     * outros, nenhum aviso, lembrete ou resumo chegaria.
+     *
+     * @param  list<string>  $userIds
+     * @return array<string, true>
+     */
+    private static function ableToRespond(array $userIds, Matter $matter): array
+    {
+        $members = Membership::admin()->where('tenantId', Ctx::tenantId())->whereIn('userId', $userIds)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->get();
+        $teams = TeamMember::query()->whereIn('userId', $userIds)->get(['userId', 'teamId']);
+        $able = [];
+        foreach ($members as $member) {
+            $ctx = MemberCtx::from($member, $teams->where('userId', $member->userId)->pluck('teamId')->values()->all());
+            if (Permissions::canViewMatter($ctx, $matter)) {
+                $able[$member->userId] = true;
+            }
+        }
+
+        return $able;
+    }
+
+    /** Aviso a quem passou a responder pela atividade criada, como em POST /activities (ActivitiesService::notifyResponsible). */
+    private function notifyResponsible(Activity $a): void
+    {
+        $ids = array_values(array_filter(ActivityUtils::responsibleUserIds($a->responsibleId, $a->responsibleTeamId), static fn (string $userId) => $userId !== Ctx::userId()));
+        if ($ids === []) {
+            return;
+        }
+        $label = Enums::ACTIVITY_TYPE_LABEL[$a->type];
+        $this->alerts->notify($ids, [
+            'category' => ActivityUtils::ALERT_CATEGORY_OF[$a->type],
+            'prefKey' => ActivityUtils::PREF_KEY_OF[$a->type],
+            'title' => $label.(in_array($a->type, ['TASK', 'HEARING'], true) ? ' atribuída ' : ' atribuído ').($a->responsibleTeamId ? 'à sua equipe' : 'a você'),
+            'body' => "$label: {$a->title}",
+            'link' => ActivityUtils::activityLink($a->id, $a->type),
+            'email' => true,
+            'activityId' => $a->id,
+        ]);
     }
 
     public function assign(string $id, array $b): array
@@ -504,6 +679,9 @@ class PublicationsService
             if ($ok !== count($responsibleIds)) {
                 throw Errors::field('createActivities', 'Responsável não encontrado no escritório.');
             }
+            if (count(self::ableToRespond($responsibleIds, $matter)) !== count($responsibleIds)) {
+                throw Errors::field('createActivities', 'O responsável escolhido não tem acesso a este processo.');
+            }
         }
         if (Js::truthy($b['workflowId'])) {
             FeatureAccess::require('workflows', $tenantId);
@@ -513,33 +691,45 @@ class PublicationsService
             throw Errors::field('workflowId', 'Workflow não encontrado.');
         }
 
-        $toCreate = array_map(static fn (array $a) => ['type' => $a['type'], 'title' => $a['title'], 'dueDate' => $a['dueDate'], 'startAt' => $a['startAt'], 'responsibleId' => $a['responsibleId'], 'responsibleTeamId' => null], $b['createActivities']);
+        $toCreate = array_map(static fn (array $a) => ['type' => $a['type'], 'title' => $a['title'], 'dueDate' => $a['dueDate'], 'startAt' => $a['startAt'], 'responsibleId' => $a['responsibleId'], 'responsibleTeamId' => null, 'priority' => 0, 'alertAmount' => $a['alertAmount'] ?? null, 'alertUnit' => $a['alertUnit']], $b['createActivities']);
+        // Atividades do workflow que não puderam ficar com quem o modelo previa (saiu do escritório ou não vê o processo).
+        $reassigned = 0;
         if ($workflow) {
-            $year = (int) gmdate('Y');
-            $holidays = PublicationRules::holidaySet($tenantId, [$year - 1, $year, $year + 1, $year + 2]);
             $first = $toCreate[0] ?? null;
             $activityDate = $first ? ($first['dueDate'] ?? (Js::truthy($first['startAt']) ? self::spDate(Carbon::parse($first['startAt'])) : null)) : null;
-            $pubDate = self::spDate($pub->publishedAt);
-            foreach ($workflow->steps as $step) {
+            // As mesmas datas da simulação (WorkflowsService::preview), qualquer que seja o tamanho da etapa.
+            $dates = $this->holidays->computeDates($workflow->steps, $activityDate ?? self::spDate($pub->publishedAt));
+            // Sem pessoa definida na etapa: responsável da primeira atividade, do processo, a equipe dele ou quem trata.
+            $default = $first['responsibleId'] ?? $matter->responsibleId;
+            $team = ActivityUtils::responsibleUserIds(null, $matter->responsibleTeamId);
+            $able = self::ableToRespond(array_values(array_filter([$default, $matter->responsibleId, ...$workflow->steps->pluck('responsibleUserId')->all(), ...$team], Js::truthy(...))), $matter);
+            $teamAble = array_intersect($team, array_keys($able)) !== [];
+            foreach ($workflow->steps as $i => $step) {
                 if ($step->type === 'RECORD' || ! Permissions::canCreateActivity($me, $step->type)) {
                     continue;
                 }
-                $base = Dates::parseISODate($step->baseDate === 'CREATION_DATE' ? self::spDate(Carbon::now()) : ($activityDate ?? $pubDate));
-                $n = $step->offsetDays * ($step->offsetSign < 0 ? -1 : 1);
-                $date = Dates::toISODate($step->businessDays ? Dates::addBusinessDays($base, $n, $holidays) : Dates::addDays($base, $n));
-                $responsibleId = $step->responsibleMode === 'SPECIFIC_USER' && Js::truthy($step->responsibleUserId)
-                    ? $step->responsibleUserId
-                    : ($step->responsibleMode === 'CREATOR' ? $me->userId : ($first['responsibleId'] ?? $matter->responsibleId));
+                $date = $dates[$i];
+                $wanted = $step->responsibleMode === 'SPECIFIC_USER' && Js::truthy($step->responsibleUserId) ? $step->responsibleUserId : $default;
+                $responsibleId = $step->responsibleMode === 'CREATOR'
+                    ? $me->userId
+                    : array_find([$wanted, $default, $matter->responsibleId], static fn (?string $userId) => $userId !== null && isset($able[$userId]));
                 // Processo sob responsabilidade de uma equipe: a atividade também fica com a equipe.
-                $responsibleTeamId = $responsibleId === null ? $matter->responsibleTeamId : null;
+                $responsibleTeamId = $responsibleId === null && $teamAble ? $matter->responsibleTeamId : null;
+                if ($responsibleId === null && $responsibleTeamId === null) {
+                    $responsibleId = $me->userId;
+                }
+                if ($step->responsibleMode !== 'CREATOR' && ($wanted ?? $matter->responsibleTeamId) !== null && $responsibleId !== $wanted) {
+                    $reassigned++;
+                }
                 $timed = $step->type === 'HEARING' || $step->type === 'EVENT';
-                $toCreate[] = ['type' => $step->type, 'title' => $step->title, 'dueDate' => $timed ? null : $date, 'startAt' => $timed ? self::at9($date)->format('Y-m-d\TH:i:s.v\Z') : null, 'responsibleId' => $responsibleId, 'responsibleTeamId' => $responsibleTeamId];
+                $toCreate[] = ['type' => $step->type, 'title' => $step->title, 'dueDate' => $timed ? null : $date, 'startAt' => $timed ? self::at9($date)->format('Y-m-d\TH:i:s.v\Z') : null, 'responsibleId' => $responsibleId, 'responsibleTeamId' => $responsibleTeamId, 'priority' => $step->priority, 'alertAmount' => null, 'alertUnit' => null];
             }
         }
 
-        $listBy = TaskList::query()->whereIn('ownerId', array_values(array_unique(array_column($toCreate, 'responsibleId'))))->where('isDefault', true)->pluck('id', 'ownerId')->all();
+        $listBy = TaskList::query()->whereIn('ownerId', array_values(array_unique([$me->userId, ...array_filter(array_column($toCreate, 'responsibleId'))])))->where('isDefault', true)->pluck('id', 'ownerId')->all();
         $now = Carbon::now();
-        $created = Db::tx(static function () use ($pub, $tenantId, $matter, $me, $now, $toCreate, $listBy) {
+        $activities = Db::tx(static function () use ($pub, $tenantId, $matter, $me, $now, $toCreate, $listBy) {
+            self::assertLinkVisible($pub->id);
             // Reserva a transição antes de qualquer efeito: requisições simultâneas precisam
             // ver o status gravado, não a leitura feita acima.
             $assigned = Publication::query()->where('id', $pub->id)->where('tenantId', $tenantId)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])
@@ -553,25 +743,30 @@ class PublicationsService
             $publishedOn = $pub->publishedAt->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y');
             foreach ($toCreate as $a) {
                 $startAt = Js::truthy($a['startAt']) ? Carbon::parse($a['startAt'])->utc() : null;
-                $activity = Activity::query()->create([
+                // Com horário (audiência, evento), o dia é o de Brasília do início, como em POST /activities (§10.7).
+                $dueDate = Js::truthy($a['dueDate']) ? Dates::parseISODate($a['dueDate']) : ($startAt ? ActivityUtils::pureDate(ActivityUtils::spDateOf($startAt)) : null);
+                $acts[] = Activity::query()->create([
                     'tenantId' => $tenantId,
                     'type' => $a['type'],
                     'title' => $a['title'],
                     ...($a['type'] === 'TASK' ? TaskTitle::registerTaskTitle($tenantId, $a['title']) : []),
                     'status' => 'OPEN',
-                    // Com horário (audiência, evento), o dia é o de Brasília do início, como em POST /activities (§10.7).
-                    'dueDate' => Js::truthy($a['dueDate']) ? Dates::parseISODate($a['dueDate']) : ($startAt ? ActivityUtils::pureDate(ActivityUtils::spDateOf($startAt)) : null),
+                    'priority' => $a['priority'],
+                    'dueDate' => $dueDate,
                     'startAt' => $startAt,
                     'endAt' => $startAt?->copy()->addHour(),
+                    'alertAmount' => $a['alertAmount'],
+                    'alertUnit' => $a['alertAmount'] === null ? null : $a['alertUnit'],
+                    'alertAt' => ActivityUtils::computeAlertAt(['startAt' => $startAt, 'dueDate' => $dueDate, 'alertAmount' => $a['alertAmount'], 'alertUnit' => $a['alertUnit']]),
                     'responsibleId' => $a['responsibleId'],
                     'responsibleTeamId' => $a['responsibleTeamId'],
                     'createdById' => $me->userId,
                     'matterId' => $matter->id,
-                    'taskListId' => $a['type'] === 'TASK' ? ($listBy[$a['responsibleId']] ?? null) : null,
+                    // Tarefa sem lista (de equipe, por exemplo) recusa as alterações rápidas: fica na de quem trata.
+                    'taskListId' => $a['type'] === 'TASK' ? ($listBy[$a['responsibleId']] ?? $listBy[$me->userId] ?? null) : null,
                     'sourcePublicationId' => $pub->id,
                     'description' => "Criada a partir da publicação de $publishedOn".(Js::truthy($pub->journal) ? " ({$pub->journal})" : '').'.',
                 ]);
-                $acts[] = array_intersect_key($activity->toArray(), array_flip(['id', 'type', 'title', 'dueDate', 'startAt', 'responsibleId']));
             }
             // O andamento já existe desde o vínculo (automático ou manual): aqui ele é criado, ou levado ao processo escolhido.
             PublicationLink::syncMovement($tenantId, $pub->id);
@@ -579,9 +774,11 @@ class PublicationsService
             return $acts;
         });
 
+        $created = array_map(static fn (Activity $a) => array_intersect_key($a->toArray(), array_flip(['id', 'type', 'title', 'dueDate', 'startAt', 'responsibleId'])), $activities);
+        array_walk($activities, $this->notifyResponsible(...));
         $search = Js::truthy($pub->searchId) ? PublicationSearch::query()->where('id', $pub->searchId)->first(['recipientIds']) : null;
         $recipients = array_values(array_filter(
-            array_unique(array_merge($search?->recipientIds ?? [], ActivityUtils::responsibleUserIds($matter->responsibleId, $matter->responsibleTeamId), Followers::ofMatter($tenantId, $matter->id), array_values(array_filter(array_column($created, 'responsibleId'), Js::truthy(...))))),
+            array_unique(array_merge($search?->recipientIds ?? [], ActivityUtils::responsibleUserIds($matter->responsibleId, $matter->responsibleTeamId), Followers::ofMatter($tenantId, $matter->id))),
             static fn (string $userId) => $userId !== $me->userId,
         ));
         if ($recipients !== []) {
@@ -589,7 +786,11 @@ class PublicationsService
                 'category' => 'PUBLICATION',
                 'prefKey' => 'publications',
                 'title' => "Publicação atribuída ao processo {$matter->title}",
-                'body' => $created !== [] ? count($created).' atividade(s) criada(s) a partir da publicação.' : 'A publicação foi vinculada ao processo.',
+                'body' => match (count($created)) {
+                    0 => 'A publicação foi vinculada ao processo.',
+                    1 => '1 atividade criada a partir da publicação.',
+                    default => count($created).' atividades criadas a partir da publicação.',
+                },
                 'link' => "/app/matters/{$matter->id}",
                 // Quem segue o processo (ou recebe pela pesquisa) e não o vê fica de fora.
                 'matterId' => $matter->id,
@@ -597,7 +798,7 @@ class PublicationsService
         }
         $this->audit->log(['action' => 'publication.assign', 'entity' => 'Publication', 'entityId' => $pub->id, 'after' => ['matterId' => $matter->id, 'activities' => array_column($created, 'id'), 'workflowId' => $b['workflowId']]]);
 
-        return $this->get($pub->id) + ['createdActivities' => $created];
+        return $this->get($pub->id) + ['createdActivities' => $created, 'reassignedActivities' => $reassigned];
     }
 
     /**
@@ -630,25 +831,60 @@ class PublicationsService
      * "Não é do escritório": a publicação chegou por engano. O conteúdo e os dados são apagados, com o andamento que o
      * vínculo criou; fica só o registro mínimo (status `EXCLUDED`) com o mesmo id, que impede a captura de trazê-la de
      * novo. Não aparece em nenhuma lista nem contagem.
+     *
+     * Atividades em aberto criadas dela continuariam na agenda, com lembrete e sem origem: sem `cancelActivities`, a
+     * exclusão é recusada com a quantidade; `true` as cancela junto (se a pessoa puder cancelar todas) e `false` as mantém.
+     *
+     * @param  array{cancelActivities?: ?bool}  $b
      */
-    public function exclude(string $id): array
+    public function exclude(string $id, array $b = []): array
     {
         $pub = $this->findActive($id);
         if ($pub->status === 'ASSIGNED') {
             throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações concluídas não podem ser excluídas.');
         }
-        Db::tx(static function () use ($id) {
+        $cancel = $b['cancelActivities'] ?? null;
+        Db::tx(static function () use ($id, $cancel) {
+            self::assertLinkVisible($id);
+            $created = static fn () => Activity::query()->where('sourcePublicationId', $id)->where('status', 'OPEN')->where('type', '!=', 'RECORD')->whereNull('deletedAt');
+            $open = $created()->where(ActivityUtils::visibleActivityWhere(Ctx::member()))->with('participants')->get()->all();
+            // A publicação sem vínculo pode ter atividade em um processo que a pessoa não vê: excluir apagaria o texto dela.
+            if ($created()->whereNotIn('id', array_column($open, 'id'))->exists()) {
+                throw self::matterRestricted();
+            }
+            $activities = app(ActivitiesService::class);
+            $blocked = array_filter($open, static fn (Activity $a) => ! $activities->perms(Ctx::member(), $a)['canComplete']);
+            if ($open !== [] && ($cancel === null || ($cancel && $blocked !== []))) {
+                throw self::openActivities(count($open), count($blocked));
+            }
+            foreach ($cancel ? $open : [] as $activity) {
+                $activities->setStatus($activity->id, 'CANCELED', ['result' => 'A publicação de origem não era do escritório.']);
+            }
             $removed = Publication::query()->where('id', $id)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])
                 ->update(['status' => 'EXCLUDED', 'content' => '', 'journal' => null, 'cnjNumber' => null, 'matterId' => null, 'treatedById' => Ctx::userId(), 'treatedAt' => Carbon::now()]);
             if (! $removed) {
                 throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações concluídas não podem ser excluídas.');
             }
             PublicationLink::removeMovement(Ctx::tenantId(), $id);
+            // O resumo do Assistente repete partes, ato e prazo do texto apagado.
+            CaptainPublicationTriage::query()->where('publicationId', $id)->delete();
         });
         MarketingEvents::publicationTreated(Ctx::tenantId());
         $this->audit->log(['action' => 'publication.exclude', 'entity' => 'Publication', 'entityId' => $id, 'after' => ['reason' => 'NOT_OURS']]);
 
         return ['id' => $id, 'excluded' => true];
+    }
+
+    /** @param  int  $blocked  quantas das $open a pessoa não pode cancelar */
+    private static function openActivities(int $open, int $blocked): AppError
+    {
+        $message = 'Esta publicação tem '.($open === 1 ? '1 atividade' : "$open atividades").' em aberto na agenda';
+        $all = $open === 1 ? 'la' : 'las';
+        $message .= $blocked === 0
+            ? '. Cancele-'.substr($all, 1).' antes de excluir a publicação.'
+            : ', e você não tem permissão para '.($blocked === $open ? "cancelá-$all" : "cancelar $blocked delas").'. Peça ao responsável ou a um coordenador do escritório para cancelar antes de excluir a publicação.';
+
+        return Errors::conflict('PUBLICATION_HAS_OPEN_ACTIVITIES', $message, ['openActivities' => $open, 'blockedActivities' => $blocked]);
     }
 
     /** Dispensar só trata a publicação: o vínculo com o processo e o andamento dela continuam. */

@@ -69,7 +69,7 @@ class PublicationsController extends Controller
     #[HttpCode(200)]
     public function exclude(string $id)
     {
-        return $this->svc->exclude($id);
+        return $this->svc->exclude($id, $this->body(Schemas::publicationExclude()));
     }
 
     #[HttpCode(200)]
