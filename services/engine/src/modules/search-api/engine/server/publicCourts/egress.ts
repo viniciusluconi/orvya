@@ -141,13 +141,15 @@ function isConnectFailure(error: unknown): boolean {
   return /Proxy response|tunnel/i.test(message);
 }
 
+const isRead = (init: RequestInit) => (init.method ?? 'GET').toUpperCase() === 'GET';
+
 /**
  * O pedido pode ir por outra saída: não chegou ao tribunal ou, com a conexão cortada no meio, é só leitura. Um POST que
  * pode ter chegado (senha, código do segundo fator, formulário com CAPTCHA pago) nunca se repete.
  */
 function mayResend(error: unknown, init: RequestInit): boolean {
   if (!isConnectFailure(error)) return false;
-  if (!CUT_ERRORS.has(errorCode(error)) || (init.method ?? 'GET').toUpperCase() === 'GET') return true;
+  if (!CUT_ERRORS.has(errorCode(error)) || isRead(init)) return true;
   const message = String((error as { cause?: { message?: string } }).cause?.message ?? '');
   return /before secure TLS connection/i.test(message);
 }
@@ -263,7 +265,8 @@ async function fallBack(
     response = await throughExits(input, init);
   } catch (error) {
     noHelp.set(host, Date.now() + NO_HELP_MS);
-    if (!mayResend(error, init)) throw error;
+    // A leitura volta à saída direta em qualquer falha: a recusa do tribunal diz mais que a demora da VM.
+    if (!isRead(init) && !mayResend(error, init)) throw error;
     return otherwise();
   }
   const exit = exitsFor(host)[0];
