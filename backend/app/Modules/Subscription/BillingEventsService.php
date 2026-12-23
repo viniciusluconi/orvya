@@ -173,7 +173,7 @@ class BillingEventsService
         if ($event === 'PAYMENT_UPDATED' || ($event === 'PAYMENT_CREATED' && ! $isNew)) {
             if (! B::isPaid($invoice->status)) {
                 $before = $invoice->dueDate;
-                if (! Js::truthy($invoice->asaasPaymentId)) {
+                if (! Js::truthy($invoice->asaasPaymentId) && empty($p['deleted'])) {
                     // A emissão que estava em verificação chegou. Se já tinha sido dada como não emitida, a cobrança existe e volta a valer.
                     $invoice->update(['failureReason' => null] + ($invoice->status === 'CANCELED' ? ['status' => 'PENDING', 'canceledAt' => null] : []));
                 }

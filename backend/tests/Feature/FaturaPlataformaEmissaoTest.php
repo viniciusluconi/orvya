@@ -54,6 +54,9 @@ class FaturaPlataformaEmissaoTest extends TestCase
         PlatformInvoice::admin()->where('id', $id)->update(['createdAt' => Carbon::now()->subHour()]);
         $t['sa']['client']->post("/superadmin/invoices/$id/cancel", ['reason' => 'Não saiu'])->assertOk();
         $pay = $this->gateway()->createPayment(['customer' => $this->sub($t)->asaasCustomerId, 'billingType' => 'PIX', 'value' => 500, 'dueDate' => self::emDias(3), 'externalReference' => "inv:$id"]);
+        $this->evento(['deleted' => true] + $pay, 'PAYMENT_CREATED');
+        $this->assertSame('CANCELED', $this->fatura($id)->status);
+        PlatformInvoice::admin()->where('id', $id)->update(['asaasPaymentId' => null]);
         $this->evento($pay, 'PAYMENT_CREATED');
         $this->assertSame('PENDING', $this->fatura($id)->status);
     }
