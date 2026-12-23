@@ -3,6 +3,7 @@ import { ConfirmDialog, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { useSingleFlight } from '@/lib/useSingleFlight';
+import type { SubscriptionView } from '../shared';
 
 /**
  * Desiste da contratação aguardando pagamento: cancela a fatura em aberto e devolve o escritório à situação anterior
@@ -25,13 +26,20 @@ export function AbandonCheckoutModal({
   const refreshMe = useRefreshMe();
   const singleFlight = useSingleFlight();
   const abandon = useMutation({
-    mutationFn: () => api.del('/subscription/checkout'),
+    mutationFn: () => api.del<SubscriptionView['subscription']>('/subscription/checkout'),
     onMutate: () => toast.loading('Cancelando a contratação pendente…'),
-    onSuccess: (_r, _v, id) => {
+    onSuccess: (restored, _v, id) => {
       toast.success(
         switching ? 'Contratação anterior cancelada. Escolha o novo plano.' : 'Contratação cancelada.',
         { id },
       );
+      // A próxima tela abre antes da releitura: sem a assinatura já devolvida pelo servidor, o checkout continuaria no
+      // plano que acabou de ser cancelado.
+      if (restored)
+        qc.setQueryData<SubscriptionView>(
+          ['subscription'],
+          (view) => view && { ...view, subscription: restored, openInvoice: null },
+        );
       void qc.invalidateQueries({ queryKey: ['subscription'] });
       void refreshMe();
       onDone();

@@ -229,6 +229,9 @@ function Checkout({
         ? created.subscription
         : null;
   const registered = !!registeredSub;
+  // Ativa e com recorrência no provedor: foi paga. A desistência (daqui, de outra aba ou de outro administrador) devolve o
+  // plano anterior sem recorrência, e isso não é pagamento.
+  const confirmed = subscription?.status === 'ACTIVE' && !!subscription.asaasSubscriptionId;
   const existing =
     !!subscription &&
     ['ACTIVE', 'PAST_DUE', 'SUSPENDED'].includes(subscription.status) &&
@@ -366,8 +369,8 @@ function Checkout({
 
   // Pagamento confirmado com a página aberta (PIX, boleto ou cartão em análise): o polling da assinatura avisa.
   useEffect(() => {
-    if (sawPending.current && subscription?.status === 'ACTIVE' && !paid) setPaid('OTHER');
-  }, [subscription?.status, paid]);
+    if (sawPending.current && confirmed && !paid) setPaid('OTHER');
+  }, [confirmed, paid]);
   const inAnalysis = !paid && (analysis || openInvoice?.status === 'AWAITING_RISK_ANALYSIS');
   const stuck =
     registered &&
@@ -536,6 +539,22 @@ function Checkout({
           </p>
           <Button asChild>
             <Link to="/app/plan">Gerenciar assinatura</Link>
+          </Button>
+        </Card>
+      </>
+    );
+
+  if (sawPending.current && subscription?.status !== 'PENDING_PAYMENT' && !confirmed && !paid)
+    return (
+      <>
+        <CheckoutHeader cycle={cycle} />
+        <Card title="Contratação encerrada">
+          <p className="mb-4 text-muted-foreground">
+            Esta contratação não está mais aguardando pagamento. Confira o plano atual do escritório antes de
+            contratar de novo.
+          </p>
+          <Button asChild>
+            <Link to="/app/plan">Ver plano atual</Link>
           </Button>
         </Card>
       </>
