@@ -88,6 +88,19 @@ class AssinaturaTrocaDePlanoTest extends TestCase
         $this->assertSame([$r->json('prorationInvoice.asaasPaymentId')], array_column($this->vivas($t), 'id'));
     }
 
+    /** A cobrança foi criada, a resposta se perdeu e a exclusão também falhou: a tentativa seguinte ainda a encontra. */
+    public function test_ajuste_criado_sem_resposta_tambem_sai_do_provedor(): void
+    {
+        $t = $this->ativo();
+        ProvedorRoteiro::$depois['createPayment'][] = self::semRede();
+        ProvedorRoteiro::$antes['deletePayment'][] = self::semRede();
+        $this->trocar($t, 'ENTERPRISE')->assertStatus(502);
+        $this->assertCount(1, $this->vivas($t));
+        $r = $this->trocar($t, 'BUSINESS');
+        $r->assertOk();
+        $this->assertSame([$r->json('prorationInvoice.asaasPaymentId')], array_column($this->vivas($t), 'id'));
+    }
+
     public function test_refazer_com_outro_plano_cobra_um_ajuste_so(): void
     {
         $t = $this->ativo();
@@ -165,13 +178,13 @@ class AssinaturaTrocaDePlanoTest extends TestCase
         $this->assertSame('PENDING', PlatformInvoice::admin()->findOrFail($antiga->id)->status);
     }
 
-    public function test_emissao_que_nao_chegou_nao_impede_refazer_dias_depois_nem_cancelar(): void
+    public function test_emissao_que_nao_chegou_nao_impede_refazer_dias_depois(): void
     {
         $t = $this->ativo();
         ProvedorRoteiro::$antes['createPayment'][] = self::semRede();
         $this->trocar($t, 'BUSINESS')->assertStatus(502);
-        Carbon::setTestNow(Carbon::now()->addDays(5));
-        $t['client'] = $this->clientFor($t['user']->id, $t['tenant']->id);
+        // Dias depois, o vencimento gravado na primeira tentativa já passou, e o provedor recusa data passada.
+        $this->ajustes($t)->first()->update(['dueDate' => B::dateOf(B::addDaysIso(B::todaySP(), -4))]);
         $r = $this->trocar($t, 'BUSINESS');
         $r->assertOk();
         $this->assertSame(B::addDaysIso(B::todaySP(), 1), substr($r->json('prorationInvoice.dueDate'), 0, 10));

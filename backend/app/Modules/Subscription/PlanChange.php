@@ -20,9 +20,8 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Troca de plano (doc 06 §A.5.2), extraída de SubscriptionService sem alteração de comportamento. A derivação de
- * `when`, o cálculo do pro-rata, o operationId idempotente da fatura de ajuste, a ordem entre atualização remota e
- * transação local e a sincronia da cota de monitoramento ficam exatamente como estavam.
+ * Troca de plano (doc 06 §A.5.2). A cobrança do ajuste é emitida antes de alterar a recorrência e só fica em aberto na
+ * transação que troca o plano: a troca recusada ou interrompida a encerra aqui e no provedor.
  */
 class PlanChange
 {
@@ -264,6 +263,10 @@ class PlanChange
             ->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'failureReason' => self::UNFINISHED, 'updatedAt' => Carbon::now()]);
         $p = $this->remoteProration($gw, $inv);
         if ($p && empty($p['deleted']) && self::unpaid($p)) {
+            if (! Js::truthy($inv->asaasPaymentId)) {
+                // A resposta da emissão se perdeu: com o id, uma exclusão que falhar agora ainda acha a cobrança depois.
+                PlatformInvoice::admin()->where('id', $inv->id)->update(['asaasPaymentId' => $p['id'], 'updatedAt' => Carbon::now()]);
+            }
             // Sem a referência, o aviso atrasado desta exclusão não alcança a cobrança que uma nova tentativa puser no lugar.
             $gw->updatePayment($p['id'], ['externalReference' => "encerrada:{$inv->id}"]);
             $gw->deletePayment($p['id']);
@@ -291,7 +294,7 @@ class PlanChange
     private function dropUnfinished(Subscription $s, ?string $keep): void
     {
         $done = AuditLog::admin()->where('entityId', $s->id)->whereIn('action', ['subscription.plan.change', 'tenant.plan.change'])
-            ->whereRaw('"after"->>\'when\' = ?', ['NOW_PRORATA'])->orderBy('createdAt', 'desc')->first(['createdAt'])?->createdAt;
+            ->whereRaw('"after"->>\'planCode\' IS NOT NULL')->orderBy('createdAt', 'desc')->first(['createdAt'])?->createdAt;
         $rows = PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('kind', 'PRORATION')->where('id', '!=', (string) $keep)
             ->where(static fn ($w) => $w->where(static fn ($x) => $x->where('failureReason', self::UNFINISHED)->where('status', 'CANCELED'))
                 ->orWhere(static fn ($x) => $x->whereIn('status', ['PENDING', 'OVERDUE'])->when($done, static fn ($y) => $y->where('createdAt', '>', $done))))
