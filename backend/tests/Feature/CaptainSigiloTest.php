@@ -337,4 +337,33 @@ class CaptainSigiloTest extends TestCase
         $this->assertStringNotContainsString('Societário', self::text($hidden));
         $this->assertStringContainsString('sem acesso', $hidden['processo']);
     }
+
+    public function test_atendimento_solto_que_virou_caso_comum_e_documento_religado_voltam_ao_assistente(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tid = $t['tenant']->id;
+        $u = $t['user']->id;
+        $client = Contact::admin()->create(['tenantId' => $tid, 'kind' => 'PERSON', 'name' => 'Ana '.self::uid(), 'isClient' => true, 'createdById' => $u]);
+        $secret = self::matter($t, 'Guarda reservada', ['judicialSecrecy' => true]);
+        $cons = Consultation::admin()->create(['tenantId' => $tid, 'subject' => 'Atendimento', 'clientIds' => [$client->id], 'matterId' => $secret->id, 'responsibleId' => $u, 'createdById' => $u]);
+        $doc = Document::admin()->create(['tenantId' => $tid, 'kind' => 'STANDARD', 'description' => 'Contrato social', 'contentHtml' => '<p>Cláusula primeira</p>', 'matterId' => $secret->id, 'responsibleId' => $u, 'createdById' => $u]);
+        $t['client']->del("/matters/{$secret->id}")->assertStatus(204);
+
+        $role = StakeholderRole::admin()->create(['tenantId' => $tid, 'name' => 'Autor']);
+        $new = $t['client']->post('/matters', ['type' => 'CASE', 'title' => 'Novo caso', 'responsibleId' => $u, 'visibility' => 'PUBLIC', 'fromConsultationId' => $cons->id, 'parties' => [['contactId' => $client->id, 'roleId' => $role->id, 'isClient' => true]]])->assertStatus(201)->json('id');
+        $deadline = Activity::admin()->create(['tenantId' => $tid, 'type' => 'DEADLINE', 'title' => 'Prazo do novo caso', 'dueDate' => self::addDays(self::todaySP(), 2), 'matterId' => $new, 'consultationId' => $cons->id, 'responsibleId' => $u, 'createdById' => $u]);
+        $t['client']->put("/documents/{$doc->id}", ['matterId' => $new])->assertOk();
+
+        // O vínculo atual vale sobre a origem, como na visibilidade: o que é do processo comum não some do Assistente.
+        [$list, $matter, $one, $document] = $this->ask($t['client'], [['listar_prazos', []], ['ver_processo', ['id' => $new]], ['ver_atividade', ['id' => $deadline->id]], ['ver_documento', ['id' => $doc->id]]]);
+        $this->assertStringContainsString('Prazo do novo caso', self::text($list));
+        $this->assertStringContainsString('Prazo do novo caso', self::text($matter));
+        $this->assertStringContainsString('Prazo do novo caso', self::text($one));
+        $this->assertStringContainsString('Cláusula primeira', self::text($document));
+
+        // Excluído e restaurado o caso novo, o que era dele volta a ele, mesmo guardando a origem anterior.
+        $t['client']->del("/matters/$new")->assertStatus(204);
+        $t['client']->post("/trash/MATTER/$new/restore")->assertSuccessful();
+        $this->assertSame([$new, $new], [Document::admin()->findOrFail($doc->id)->matterId, Consultation::admin()->findOrFail($cons->id)->matterId]);
+    }
 }

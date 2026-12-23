@@ -30,10 +30,13 @@ final class OfficeSecrecy
         return static fn ($q) => $q->whereNull($column)->orWhereNotIn($column, self::matterIds());
     }
 
-    /** Atendimentos: o processo deles ou aquele de que a exclusão os soltou (`restrictedMatterId`). */
+    /**
+     * Atendimentos: o processo deles ou, soltos, aquele de que a exclusão os soltou (`restrictedMatterId`). Como na
+     * visibilidade, o vínculo atual vale sobre a origem: religado a um processo comum, o item é dele.
+     */
     public static function openConsultations(): Closure
     {
-        return static fn ($q) => $q->where(self::open())->where(self::open('restrictedMatterId'));
+        return static fn ($q) => $q->where(self::open())->where(static fn ($w) => $w->whereNotNull('matterId')->orWhere(self::open('restrictedMatterId')));
     }
 
     /** Atividades e documentos: como o atendimento e, ligados a um atendimento, pela regra dele também. */
@@ -41,7 +44,8 @@ final class OfficeSecrecy
     {
         return static fn ($q) => $q->where(self::openConsultations())
             ->where(static fn ($w) => $w->whereNull('consultationId')->orWhereNotIn('consultationId', static fn ($c) => $c->select('id')->from('Consultation')
-                ->where(static fn ($x) => $x->whereIn('matterId', self::matterIds())->orWhereIn('restrictedMatterId', self::matterIds()))));
+                ->where(static fn ($x) => $x->whereIn('matterId', self::matterIds())
+                    ->orWhere(static fn ($y) => $y->whereNull('matterId')->whereIn('restrictedMatterId', self::matterIds())))));
     }
 
     /** Publicações: a do processo e a que chegou sem vínculo com o número de um processo em segredo (na lixeira ou repetido). */

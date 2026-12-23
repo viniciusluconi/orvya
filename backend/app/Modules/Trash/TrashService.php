@@ -168,10 +168,14 @@ class TrashService
         $after = is_array($log?->after) ? $log->after : [];
         $before = is_array($log?->before) ? $log->before : [];
         $unlinked = is_array($after['unlinked'] ?? null) ? $after['unlinked'] : [];
-        // Só reata o que continua solto (ninguém o ligou a outro processo enquanto este estava na lixeira).
-        $relink = static fn (string $model, array $ids) => $ids === [] ? 0 : $model::query()->whereIn('id', $ids)->whereNull('matterId')
-            ->where(static fn ($q) => $q->whereNull('restrictedMatterId')->orWhere('restrictedMatterId', $id))
-            ->update(['matterId' => $id, 'restrictedMatterId' => null]);
+        // Só reata o que continua solto (ninguém o ligou a outro processo enquanto este estava na lixeira). A origem de um
+        // processo excluído antes deste já estava no item quando ele era deste: não impede, e continua guardada.
+        $relink = static fn (string $model, array $ids) => $ids === [] ? 0
+            : $model::query()->whereIn('id', $ids)->whereNull('matterId')->where(static fn ($q) => $q->whereNull('restrictedMatterId')->orWhere('restrictedMatterId', $id))
+                ->update(['matterId' => $id, 'restrictedMatterId' => null])
+            + $model::query()->whereIn('id', $ids)->whereNull('matterId')
+                ->whereHas('restrictedMatter', static fn ($r) => $r->whereNull('deletedAt')->orWhere('deletedAt', '<', $deletedAt))
+                ->update(['matterId' => $id]);
         $relinked = $relink(Activity::class, (array) ($unlinked['activities'] ?? []))
             + $relink(Consultation::class, (array) ($unlinked['consultations'] ?? []))
             + $relink(Document::class, (array) ($unlinked['documents'] ?? []));
