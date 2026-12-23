@@ -16,6 +16,8 @@ use App\Models\Publication;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB as Database;
+use Normalizer;
 use Tests\TestCase;
 
 /** Quem digita sem acento (ou em maiúsculas) acha o mesmo que quem digita com acento, em todas as listas. */
@@ -66,6 +68,34 @@ class BuscaSemAcentoTest extends TestCase
         $this->assertSame(1, $total('/documents?q=peticao%20de%20impugnacao'));
         $this->assertSame(1, $total('/publications?q=intimacao%20para%20replica'));
         $this->assertSame(1, $total('/activities?q=contrarrazoes'));
+    }
+
+    /** Texto longo não tem índice: a condição precisa achar o mesmo que `textLike` sem tirar o acento de cada linha. */
+    public function test_texto_longo_acha_o_mesmo_e_nao_tira_o_acento_linha_a_linha(): void
+    {
+        $text = '<p>EXECUÇÃO fiscal: art. 5º, § 2º (100% de R$ 1.500,00) [doc_1] – “Žofia Muñoz” D\'Ávila a|b c\\d ^x$ {2} é+</p>';
+        $terms = [
+            'execucao', 'Execução', 'execuçao FISCAL', "execuc\u{0327}a\u{0303}o", 'fiscal: art. 5º', '100%', '1.500,00', '1x500', '%', '_', 'doc_1', 'docx1', '[doc', '(100%', 'fiscal.*art', 'zofia', 'Žofia',
+            'munoz', '"zofia', "d'avila", 'd’avila', '- “', 'a|b', 'a|z', 'c\\d', '^x$', '{2}', 'e+', 'e+</p>', '***:exec', '(?i)exec', '\\y', 'fiscal  art', 'inexistente',
+        ];
+        $found = 0;
+        foreach ($terms as $term) {
+            $expected = Db::app()->selectOne('SELECT '.Db::textLike('t').' AS ok FROM (SELECT ?::text AS t) x', ['%'.Db::likeEscape(Normalizer::normalize($term)).'%', $text])->ok;
+            [$sql, $bindings] = Db::longTextLike('t', $term);
+            $this->assertSame($expected, Db::app()->selectOne("SELECT $sql AS ok FROM (SELECT ?::text AS t) x", [...$bindings, $text])->ok, $term);
+            $found += $expected ? 1 : 0;
+        }
+        $this->assertSame(25, $found);
+
+        [$t] = $this->matter();
+        $queries = [];
+        Database::listen(static function ($query) use (&$queries) {
+            $queries[] = $query->sql;
+        });
+        $t['client']->get('/movements?q=calculo')->assertOk();
+        $t['client']->get('/publications?q=calculo')->assertOk();
+        $this->assertNotEmpty($queries);
+        $this->assertSame([], preg_grep('/f_unaccent\(lower\("(contentHtml|content)"\)\)/', $queries));
     }
 
     public function test_faturas_honorarios_calculos_membros_e_super_admin(): void

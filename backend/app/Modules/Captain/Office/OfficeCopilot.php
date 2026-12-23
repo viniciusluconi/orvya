@@ -5,6 +5,7 @@ namespace App\Modules\Captain\Office;
 use Anthropic\Messages\WebFetchTool20260318;
 use Anthropic\Messages\WebSearchTool20260318;
 use App\Core\Context\Ctx;
+use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Services\FeatureAccess;
 use App\Core\Services\StorageService;
@@ -418,7 +419,7 @@ class OfficeCopilot
         $visible = $this->visibleMatters();
         $q = Movement::query()->whereHas('matter', static fn ($m) => $m->where($visible)->where('judicialSecrecy', false));
         if ($term !== '') {
-            $q->whereRaw(self::unaccent('"contentHtml"'), ['%'.self::like($term).'%']);
+            $q->whereRaw(...Db::longTextLike('contentHtml', $term));
         }
         if ($matterId !== '') {
             $q->where('matterId', $matterId);
