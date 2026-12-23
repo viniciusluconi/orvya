@@ -485,3 +485,51 @@ describe('Configurar envelope › campos de número', () => {
     });
   });
 });
+
+const noSms = 'O plano Starter não inclui envios por SMS.';
+const plan = (name: string | null, used: number, limit: number | null): OdsignPlan => ({
+  plan: {
+    id: 1,
+    name,
+    cycle: 'monthly',
+    free: false,
+    status: 'active',
+    status_label: 'Ativo',
+    until: null,
+  },
+  usage: { envelopes: { used, limit, remaining: limit === null ? null : limit - used } },
+  capabilities: {
+    auth_methods: [
+      { key: 'sms', label: 'Token por SMS', available: false, reason: noSms },
+      { key: 'whatsapp', label: 'Token pelo WhatsApp', available: true, reason: null },
+    ],
+  },
+  features: {},
+  links: {},
+  fetchedAt: null,
+});
+
+describe('Configurar envelope › uso do plano', () => {
+  it.each([
+    [plan('Corporate', 1, null), 'Plano Corporate do ODSign: 1 envelope no mês, sem limite.'],
+    [plan('Corporate', 2, null), 'Plano Corporate do ODSign: 2 envelopes no mês, sem limite.'],
+    [plan(null, 0, 1), 'Plano do ODSign: 0 de 1 envelope no mês.'],
+    [plan(null, 5, 5), 'O limite de envelopes do mês do plano do ODSign foi atingido'],
+  ])('%#: %s', async (odsignPlan, text) => {
+    await compose('', {}, odsignPlan);
+    expect((await screen.findAllByText((_, el) => el?.textContent?.trim() === text)).length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it('a forma de envio fora de um plano sem nome não deixa espaço sobrando', async () => {
+    const odsignPlan = plan(null, 0, 1);
+    odsignPlan.capabilities.channels = [
+      { key: 'whatsapp', label: 'WhatsApp', available: false, reason: null },
+    ];
+    await compose('', {}, odsignPlan);
+    expect(screen.getByText(/^Indisponível no plano/).textContent!.trim()).toBe(
+      'Indisponível no plano do ODSign.',
+    );
+  });
+});

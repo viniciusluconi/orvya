@@ -706,7 +706,7 @@ function PlanReason({
   if (!a || a.available) return null;
   return (
     <p className="m-0 text-xs text-warning-soft-foreground">
-      {a.reason ?? `Indisponível no plano ${plan?.plan.name ?? ''} do ODSign.`}{' '}
+      {a.reason ?? `Indisponível no plano${plan?.plan.name ? ` ${plan.plan.name}` : ''} do ODSign.`}{' '}
       {plan?.links.plan && <OdsignAppLink url={plan.links.plan}>Ver o plano no ODSign</OdsignAppLink>}
     </p>
   );
