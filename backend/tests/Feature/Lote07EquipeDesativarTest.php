@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Activity;
+use App\Models\ActivitySeries;
 use App\Models\Alert;
 use App\Models\Comment;
 use App\Models\Membership;
@@ -77,6 +78,18 @@ class Lote07EquipeDesativarTest extends TestCase
         $this->assertSame([["Atividades de {$ana->name} passaram para você", '1 atividade em aberto. Você também entrou na equipe Prazos, que ficaria sem ninguém ativo.']],
             Alert::admin()->where('userId', $bruno->id)->get()->map(static fn (Alert $x) => [$x->title, $x->body])->all());
         $this->assertSame(["Responsável alterado de \"{$ana->name}\" para \"{$bruno->name}\" com a desativação do acesso de {$ana->name}."], Comment::admin()->where('activityId', $aberta->id)->pluck('text')->all());
+    }
+
+    public function test_serie_recorrente_continua_com_quem_recebeu_as_atividades(): void
+    {
+        ['user' => $titular, 'tenant' => $t, 'client' => $c] = $this->createTenantWithOwner();
+        $ana = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        $bruno = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        $c->post('/activities', $this->catalogTitle($c, 'DEADLINE', 'Relatório mensal') + ['dueDate' => $this->addDays($this->spToday(), 2), 'responsibleId' => $ana->id, 'recurrenceRule' => 'MONTHLY'])->assertStatus(201);
+        $serie = ActivitySeries::admin()->where('tenantId', $t->id)->firstOrFail();
+        $this->assertSame($ana->id, $serie->responsibleId);
+        $c->patch('/office/members/'.$this->vinculo($t->id, $ana->id), ['status' => 'INACTIVE', 'transferTo' => $bruno->id])->assertOk();
+        $this->assertSame($bruno->id, ActivitySeries::admin()->find($serie->id)->responsibleId);
     }
 
     public function test_recusa_transferir_para_quem_nao_pode_receber_ou_sem_desativar(): void
