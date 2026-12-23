@@ -306,6 +306,24 @@ export function RgpsNotices<I extends object>({ editor }: { editor: RgpsEditor<I
       {editor.integration.data && !editor.integration.data.active && (
         <Banner tone="warning">{editor.integration.data.message}</Banner>
       )}
+      {editor.integration.isError && !editor.integration.data && (
+        <Banner
+          tone="warning"
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              loading={editor.integration.isFetching}
+              onClick={() => void editor.integration.refetch()}
+            >
+              Tentar novamente
+            </Button>
+          }
+        >
+          Não foi possível consultar a integração com a Fábrica de Cálculos. Sem ela, dá para salvar o
+          rascunho, mas não para calcular nem ler arquivos.
+        </Banner>
+      )}
       {editor.editor.remoteChanged && (
         <Banner tone="warning">
           O cálculo mudou em outra sessão. Suas alterações foram mantidas; confira antes de salvar.

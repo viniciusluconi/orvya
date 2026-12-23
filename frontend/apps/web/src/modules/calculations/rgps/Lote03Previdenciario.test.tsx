@@ -373,3 +373,21 @@ describe('cálculo novo a partir do processo ou da pessoa', () => {
     expect(await screen.findByText('Outra tela')).toBeTruthy();
   });
 });
+
+describe('situação da integração', () => {
+  it('quando não pode ser consultada, diz por que o cálculo está bloqueado e permite tentar de novo', async () => {
+    let down = true;
+    server.integration = () => {
+      if (down) throw new ApiError(403, 'X', 'Falhou.');
+      return { active: true, tables: true, message: null };
+    };
+    show(BENEFITS);
+    expect(
+      await screen.findByText(/Não foi possível consultar a integração com a Fábrica de Cálculos/),
+    ).toBeTruthy();
+    down = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    await button('Salvar e calcular');
+    expect(screen.queryByText(/Não foi possível consultar/)).toBeNull();
+  });
+});
