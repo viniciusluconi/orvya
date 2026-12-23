@@ -578,6 +578,7 @@ function TransferForm({ context, onClose }: { context: QuickAddProps['context'];
   const qc = useQueryClient();
   const me = useMe();
   const { members } = useMembers();
+  const active = members.filter((m) => m.status === 'ACTIVE');
   const accounts = useAccounts();
   const empty = () => ({
     fromAccountId: '',
@@ -716,8 +717,8 @@ function TransferForm({ context, onClose }: { context: QuickAddProps['context'];
               value={f.responsibleId}
               onChange={(e) => set({ responsibleId: e.target.value })}
               options={
-                members.length
-                  ? members.map((m) => ({ value: m.userId, label: m.name }))
+                active.length
+                  ? active.map((m) => ({ value: m.userId, label: m.name }))
                   : [{ value: me.user.id, label: me.user.name }]
               }
               invalid={!!errors.responsibleId}

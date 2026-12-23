@@ -198,3 +198,9 @@ it('não oferece "Este e os próximos" em série já encerrada', async () => {
   await carregado();
   expect(screen.queryByRole('radio', { name: 'Este e os próximos em aberto' })).toBeNull();
 });
+
+it('lista só quem está ativo como responsável da transferência', async () => {
+  abrir(undefined, 'TRANSFER');
+  await waitFor(() => expect(select('tr-resp').options.length).toBe(2));
+  expect([...select('tr-resp').options].map((option) => option.textContent)).toEqual(['Eu', 'Colega']);
+});
