@@ -9,6 +9,33 @@ class Lote03FormularioTest extends TestCase
 {
     use ActivitiesHelpers;
 
+    public function test_historico_nao_diz_o_nome_do_documento_de_processo_que_a_pessoa_nao_ve(): void
+    {
+        ['client' => $c, 'user' => $owner, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['client' => $ana, 'user' => $anaUser] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $matter = $this->newMatter($tenant->id, $owner->id, ['visibility' => 'PRIVATE']);
+        $document = static fn (string $name, array $links = []) => $c->post('/documents/link', ['description' => $name, 'url' => 'https://exemplo.com.br/doc'] + $links)->assertCreated()->json('id');
+        $secret = $document('Acordo sigiloso Fulano', ['matterId' => $matter->id]);
+        $open = $document('Procuração padrão');
+        $history = static fn ($client, string $id) => implode("\n", array_column($client->get("/activities/$id/history")->assertOk()->json(), 'text'));
+        $task = $this->catalogTitle($c, 'TASK', 'Conferir') + ['taskListId' => $this->defaultList($c)];
+
+        $id = $c->post('/activities', $task + ['responsibleId' => $anaUser->id])->assertCreated()->json('id');
+        $c->post("/activities/$id/documents", ['documentIds' => [$secret]])->assertSuccessful();
+        $c->post("/activities/$id/documents", ['documentIds' => [$open]])->assertSuccessful();
+        $c->del("/activities/$id/documents/$secret")->assertSuccessful();
+        $text = $history($ana, $id);
+        $this->assertStringNotContainsString('Acordo sigiloso', $text);
+        $this->assertStringContainsString('anexou um documento do Orvya.', $text);
+        $this->assertStringContainsString('removeu um documento do Orvya da atividade.', $text);
+        $this->assertStringContainsString('anexou o documento Procuração padrão.', $text);
+
+        // Na atividade do mesmo processo, quem a vê também vê o documento: o nome fica.
+        $id = $c->post('/activities', $task + ['responsibleId' => $owner->id, 'matterId' => $matter->id])->assertCreated()->json('id');
+        $c->post("/activities/$id/documents", ['documentIds' => [$secret]])->assertSuccessful();
+        $this->assertStringContainsString('anexou o documento Acordo sigiloso Fulano.', $history($c, $id));
+    }
+
     public function test_titulo_com_porcentagem_ou_sublinhado_so_repete_o_igual(): void
     {
         ['client' => $c] = $this->createTenantWithOwner();
