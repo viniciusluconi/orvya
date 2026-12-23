@@ -210,6 +210,37 @@ class MembersService
         return ['token' => $token, 'inviteTokenHash' => Crypto::sha256($token), 'inviteExpiresAt' => Carbon::now()->addMilliseconds(self::INVITE_DAYS * 86400000)];
     }
 
+    /**
+     * Acesso desativado do portal com o mesmo e-mail, que o convite novo reaproveita: o vínculo é um por pessoa no
+     * escritório. Qualquer outro vínculo recusa o convite. Chamar sob `withMembersLock`.
+     */
+    private static function reusableAccess(string $userId): ?Membership
+    {
+        $m = Membership::query()->where('userId', $userId)->first();
+        if ($m && ! ($m->isCustomerPortal && $m->status === 'INACTIVE')) {
+            throw Errors::field('email', 'Este e-mail já possui um vínculo com o escritório. Confira a lista de acessos.');
+        }
+
+        return $m;
+    }
+
+    /**
+     * Grava o convite pendente. No vínculo reaproveitado, o aceite anterior não vale: só o convite novo abre o acesso.
+     *
+     * @param  array{token: string, inviteTokenHash: string, inviteExpiresAt: Carbon}  $inv
+     * @param  array<string, mixed>  $data
+     */
+    private static function saveInvite(?Membership $previous, string $tenantId, string $userId, array $inv, array $data): Membership
+    {
+        $data += ['status' => 'INVITED', 'invitedById' => Ctx::userId(), 'inviteTokenHash' => $inv['inviteTokenHash'], 'inviteExpiresAt' => $inv['inviteExpiresAt']];
+        if (! $previous) {
+            return Membership::query()->create(['tenantId' => $tenantId, 'userId' => $userId] + $data);
+        }
+        $previous->forceFill($data + ['acceptedAt' => null, 'createdAt' => Carbon::now()])->save();
+
+        return $previous;
+    }
+
     private function sendInvite(string $userId, string $name, string $token, bool $portal): void
     {
         $tenantId = Ctx::tenantId();
@@ -242,13 +273,13 @@ class MembersService
         $existingUser = User::admin()->where('email', $input['email'])->first();
         if ($existingUser) {
             $m = Membership::query()->where('userId', $existingUser->id)->first();
-            if ($m?->isCustomerPortal) {
-                throw Errors::field('email', 'Este e-mail já está cadastrado como cliente do portal.');
+            if ($m?->isCustomerPortal && $m->status !== 'INACTIVE') {
+                throw Errors::field('email', 'Este e-mail já está cadastrado como cliente do portal. Desative o acesso dele em Clientes antes de convidar.');
             }
-            if ($m?->status === 'INACTIVE') {
+            if ($m?->status === 'INACTIVE' && ! $m->isCustomerPortal) {
                 throw Errors::field('email', $m->acceptedAt ? 'Este usuário está desativado. Reative-o na lista de usuários.' : 'Este convite foi cancelado. Reenvie-o na lista de usuários.');
             }
-            if ($m) {
+            if ($m && ! $m->isCustomerPortal) {
                 throw Errors::field('email', 'Este e-mail já possui acesso ao escritório.');
             }
         }
@@ -259,23 +290,18 @@ class MembersService
         $inv = $this->newInvite();
         $m = $this->withMembersLock(function () use ($tenantId, $user, $input, $inv) {
             $this->assertSeat();
-            if (Membership::query()->where('userId', $user->id)->exists()) {
-                throw Errors::field('email', 'Este e-mail já possui um vínculo com o escritório. Confira a lista de acessos.');
-            }
-            $row = Membership::query()->create([
-                'tenantId' => $tenantId,
-                'userId' => $user->id,
+            $previous = self::reusableAccess($user->id);
+            $before = $previous?->contactId;
+            $row = self::saveInvite($previous, $tenantId, $user->id, $inv, [
                 'inviteName' => $input['name'],
                 'profile' => $input['profile'],
+                'isCustomerPortal' => false,
+                'contactId' => null,
                 'isAdmin' => $input['profile'] === 'COLLABORATOR' ? false : $input['isAdmin'],
                 'canAccessFinancial' => $input['canAccessFinancial'],
                 'canAccessHonoraries' => $input['canAccessHonoraries'],
-                'status' => 'INVITED',
-                'invitedById' => Ctx::userId(),
-                'inviteTokenHash' => $inv['inviteTokenHash'],
-                'inviteExpiresAt' => $inv['inviteExpiresAt'],
             ]);
-            $this->audit->log(['action' => 'membership.invite', 'entity' => 'Membership', 'entityId' => $row->id, 'after' => ['email' => $user->email, 'profile' => $row->profile, 'isAdmin' => $row->isAdmin, 'canAccessFinancial' => $row->canAccessFinancial, 'canAccessHonoraries' => $row->canAccessHonoraries]], 'pgsql');
+            $this->audit->log(['action' => 'membership.invite', 'entity' => 'Membership', 'entityId' => $row->id, 'before' => $previous ? ['isCustomerPortal' => true, 'contactId' => $before] : null, 'after' => ['email' => $user->email, 'profile' => $row->profile, 'isAdmin' => $row->isAdmin, 'canAccessFinancial' => $row->canAccessFinancial, 'canAccessHonoraries' => $row->canAccessHonoraries]], 'pgsql');
 
             return $row;
         });
@@ -458,8 +484,8 @@ class MembersService
             if ($m && ! $m->isCustomerPortal) {
                 throw Errors::field('email', 'Este e-mail pertence a um usuário do escritório.');
             }
-            if ($m) {
-                throw Errors::field('email', 'Este e-mail já possui acesso ao portal.');
+            if ($m && $m->status !== 'INACTIVE') {
+                throw Errors::field('email', 'Este e-mail já possui acesso ao portal. Para mudar o contato, desative esse acesso em Clientes e convide de novo.');
             }
         }
         Suppressions::assertDeliverable($input['email'], 'portal.invite', 'email');
@@ -474,22 +500,15 @@ class MembersService
             if (Membership::query()->where('contactId', $contact->id)->where('isCustomerPortal', true)->where('status', '!=', 'INACTIVE')->exists()) {
                 throw Errors::field('contactId', 'Este contato já possui acesso ao portal.');
             }
-            if (Membership::query()->where('userId', $user->id)->exists()) {
-                throw Errors::field('email', 'Este e-mail já possui um vínculo com o escritório. Confira a lista de acessos.');
-            }
-            $row = Membership::query()->create([
-                'tenantId' => $tenantId,
-                'userId' => $user->id,
+            $previous = self::reusableAccess($user->id);
+            $before = $previous?->contactId;
+            $row = self::saveInvite($previous, $tenantId, $user->id, $inv, [
                 'inviteName' => $contact->name,
                 'profile' => 'COLLABORATOR',
                 'isCustomerPortal' => true,
                 'contactId' => $contact->id,
-                'status' => 'INVITED',
-                'invitedById' => Ctx::userId(),
-                'inviteTokenHash' => $inv['inviteTokenHash'],
-                'inviteExpiresAt' => $inv['inviteExpiresAt'],
             ]);
-            $this->audit->log(['action' => 'portal.invite', 'entity' => 'Membership', 'entityId' => $row->id, 'after' => ['email' => $user->email, 'contactId' => $contact->id]], 'pgsql');
+            $this->audit->log(['action' => 'portal.invite', 'entity' => 'Membership', 'entityId' => $row->id, 'before' => $previous ? ['contactId' => $before] : null, 'after' => ['email' => $user->email, 'contactId' => $contact->id]], 'pgsql');
 
             return $row;
         });
