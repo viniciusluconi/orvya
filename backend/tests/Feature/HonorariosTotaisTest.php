@@ -106,4 +106,17 @@ class HonorariosTotaisTest extends TestCase
             $this->assertSame(Money::toCents($bill['netValue']), $cents, $baixa);
         }
     }
+
+    public function test_ficha_do_contato_mostra_os_liquidos_de_honorarios(): void
+    {
+        $o = $this->office();
+        $hons = $this->honoraries($o, $o['contact']->id, ['1000', '500', '1500']);
+        $ficha = fn () => array_values($o['client']->get("/contacts/{$o['contact']->id}/summary")->assertOk()->json('honoraries'));
+        $this->assertSame(['3000.00', '0.00', '2815.50'], $ficha());
+        $bills = array_map(fn (array $ids) => $o['client']->post('/financial/bills', ['clientId' => $o['contact']->id, 'honoraryIds' => $ids, 'dueDate' => self::today()])->assertStatus(201)->json(), [[$hons[0]['id'], $hons[1]['id']], [$hons[2]['id']]]);
+        $this->assertSame(['3000.00', '2815.50', '0.00'], $ficha());
+        // O primeiro pagamento não derruba o total: as faturas em aberto continuam contando.
+        $o['client']->post("/financial/bills/{$bills[0]['id']}/mark-paid", ['date' => self::today()])->assertSuccessful();
+        $this->assertSame(['3000.00', '2815.50', '0.00'], $ficha());
+    }
 }
