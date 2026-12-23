@@ -76,6 +76,31 @@ function mount(tab: 'honoraries' | 'expenses', loadSummary: () => Promise<unknow
 }
 const ok = async () => summary;
 
+it.each([
+  ['honoraries', 'Total lançado (bruto)', 'Êxito'],
+  ['expenses', 'Total a reembolsar', 'Custas'],
+] as const)('totais de %s: a falha da consulta não vira R$ 0,00', async (tab, label, item) => {
+  let fail = true;
+  mount(tab, async () => {
+    if (fail) throw new Error('falha sintética de rede');
+    return summary;
+  });
+  expect(await screen.findByText('Não foi possível carregar os totais.')).toBeTruthy();
+  expect(await screen.findByText(item)).toBeTruthy();
+  expect(screen.queryByText(label)).toBeNull();
+  expect(screen.queryByText(/R\$\s0,00/)).toBeNull();
+  fail = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(await screen.findByText(label)).toBeTruthy();
+});
+
+it('totais ainda carregando não aparecem como R$ 0,00', async () => {
+  mount('honoraries', () => new Promise(() => undefined));
+  expect(await screen.findByText('Êxito')).toBeTruthy();
+  expect(screen.getByText('Total lançado (bruto)')).toBeTruthy();
+  expect(screen.queryByText(/R\$\s0,00/)).toBeNull();
+});
+
 it('percentual no êxito aparece com vírgula', async () => {
   mount('honoraries', ok);
   expect(await screen.findByText('12,5% no êxito')).toBeTruthy();
@@ -94,3 +119,10 @@ it.each(['honoraries', 'expenses'] as const)(
     expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
   },
 );
+
+it('adiantamentos: "Total utilizado" diz que soma também as despesas já reembolsadas', async () => {
+  mount('expenses', ok);
+  fireEvent.click(await screen.findByText('Adiantamentos'));
+  await waitFor(() => expect(screen.getByText('Total utilizado')).toBeTruthy());
+  expect(screen.getByText('Todas as despesas, inclusive as já reembolsadas')).toBeTruthy();
+});

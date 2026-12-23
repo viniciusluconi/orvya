@@ -83,6 +83,12 @@ function BillingPage({ embedded }: { embedded: boolean }) {
       api.get<BillingSummary>('/billing/summary', undefined, { signal }),
   });
   const s = summary.data;
+  const totals: Totals = {
+    data: s,
+    loading: summary.isPending,
+    error: summary.isError && !s ? summary.error : null,
+    retry: () => void summary.refetch(),
+  };
   const empty = s && s.honoraries.count + s.expenses.count + s.advances.count === 0;
   const add = (k: QuickAddKind) => quickAdd(k);
 
@@ -127,13 +133,37 @@ function BillingPage({ embedded }: { embedded: boolean }) {
             ariaLabel="Honorários"
           />
           <div className="stack" style={{ marginTop: 'var(--space-6)' }}>
-            {tab === 'honoraries' && <HonorariesTab summary={s} />}
-            {tab === 'expenses' && <ExpensesTab summary={s} />}
+            {tab === 'honoraries' && <HonorariesTab totals={totals} />}
+            {tab === 'expenses' && <ExpensesTab totals={totals} />}
           </div>
         </>
       )}
     </>
   );
+}
+
+interface Totals {
+  data?: BillingSummary;
+  loading: boolean;
+  error: unknown;
+  retry: () => void;
+}
+
+/** Totais da aba; sem a consulta, o aviso com a nova tentativa no lugar de valores zerados. */
+function TotalsRow({
+  label,
+  totals,
+  children,
+}: {
+  label: string;
+  totals: Totals;
+  children: (summary: BillingSummary | undefined) => ReactNode;
+}) {
+  if (totals.error)
+    return (
+      <ErrorCard title="Não foi possível carregar os totais." error={totals.error} onRetry={totals.retry} />
+    );
+  return <KpiRow label={label}>{children(totals.data)}</KpiRow>;
 }
 
 function useBillingList<T>(path: string, filters: Record<string, string | undefined>) {
@@ -212,7 +242,7 @@ function Filters({
   );
 }
 
-function HonorariesTab({ summary }: { summary?: BillingSummary }) {
+function HonorariesTab({ totals }: { totals: Totals }) {
   const quickAdd = useQuickAdd();
   const confirm = useConfirm();
   const members = useMembers();
@@ -279,15 +309,28 @@ function HonorariesTab({ summary }: { summary?: BillingSummary }) {
   ];
   return (
     <>
-      <KpiRow label="Totais dos honorários">
-        <Kpi label="Total lançado (bruto)" value={formatBRL(summary?.honoraries.gross)} />
-        <Kpi
-          label="Total faturado / recebido (líquido)"
-          value={formatBRL(summary?.honoraries.billedReceivedNet)}
-          tone="success"
-        />
-        <Kpi label="Total a faturar (líquido)" value={formatBRL(summary?.honoraries.toBillNet)} />
-      </KpiRow>
+      <TotalsRow label="Totais dos honorários" totals={totals}>
+        {(summary) => (
+          <>
+            <Kpi
+              label="Total lançado (bruto)"
+              value={formatBRL(summary?.honoraries.gross)}
+              loading={totals.loading}
+            />
+            <Kpi
+              label="Total faturado / recebido (líquido)"
+              value={formatBRL(summary?.honoraries.billedReceivedNet)}
+              tone="success"
+              loading={totals.loading}
+            />
+            <Kpi
+              label="Total a faturar (líquido)"
+              value={formatBRL(summary?.honoraries.toBillNet)}
+              loading={totals.loading}
+            />
+          </>
+        )}
+      </TotalsRow>
       <Filters
         title="Filtros dos honorários"
         q={q}
@@ -367,7 +410,7 @@ function HonorariesTab({ summary }: { summary?: BillingSummary }) {
   );
 }
 
-function ExpensesTab({ summary }: { summary?: BillingSummary }) {
+function ExpensesTab({ totals }: { totals: Totals }) {
   const quickAdd = useQuickAdd();
   const confirm = useConfirm();
   const members = useMembers();
@@ -398,20 +441,47 @@ function ExpensesTab({ summary }: { summary?: BillingSummary }) {
         ]}
       />
       {kind === 'CLIENT_EXPENSE' ? (
-        <KpiRow label="Totais das despesas">
-          <Kpi label="Total reembolsado" value={formatBRL(summary?.expenses.reimbursed)} tone="success" />
-          <Kpi label="Total a reembolsar" value={formatBRL(summary?.expenses.toReimburse)} />
-        </KpiRow>
+        <TotalsRow label="Totais das despesas" totals={totals}>
+          {(summary) => (
+            <>
+              <Kpi
+                label="Total reembolsado"
+                value={formatBRL(summary?.expenses.reimbursed)}
+                tone="success"
+                loading={totals.loading}
+              />
+              <Kpi
+                label="Total a reembolsar"
+                value={formatBRL(summary?.expenses.toReimburse)}
+                loading={totals.loading}
+              />
+            </>
+          )}
+        </TotalsRow>
       ) : (
-        <KpiRow label="Totais dos adiantamentos">
-          <Kpi label="Total adiantado" value={formatBRL(summary?.advances.advanced)} />
-          <Kpi label="Total utilizado" value={formatBRL(summary?.advances.used)} />
-          <Kpi
-            label="Saldo"
-            value={formatBRL(summary?.advances.balance)}
-            tone={Number(summary?.advances.balance ?? 0) < 0 ? 'danger' : 'success'}
-          />
-        </KpiRow>
+        <TotalsRow label="Totais dos adiantamentos" totals={totals}>
+          {(summary) => (
+            <>
+              <Kpi
+                label="Total adiantado"
+                value={formatBRL(summary?.advances.advanced)}
+                loading={totals.loading}
+              />
+              <Kpi
+                label="Total utilizado"
+                value={formatBRL(summary?.advances.used)}
+                hint="Todas as despesas, inclusive as já reembolsadas"
+                loading={totals.loading}
+              />
+              <Kpi
+                label="Saldo"
+                value={formatBRL(summary?.advances.balance)}
+                tone={Number(summary?.advances.balance ?? 0) < 0 ? 'danger' : 'success'}
+                loading={totals.loading}
+              />
+            </>
+          )}
+        </TotalsRow>
       )}
       <Filters
         title={kind === 'ADVANCE' ? 'Filtros dos adiantamentos' : 'Filtros das despesas'}
