@@ -796,7 +796,7 @@ export async function projudiAccountDetail(
   const signedIn = (html: string) => {
     if (!projudiLoggedIn(html)) throw new PublicCourtError('LOGIN_REQUIRED');
     if (projudiPageFailed(html))
-      throw new PublicCourtError('INVALID_RESPONSE', 'O Projudi falhou ao abrir a página do processo.');
+      throw new PublicCourtError('UNAVAILABLE', 'O Projudi falhou ao abrir a página do processo.');
   };
   const page = await session.get(PROJUDI_ACCOUNT_SEARCH_URL);
   signedIn(page.text);

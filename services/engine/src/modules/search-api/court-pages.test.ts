@@ -6,12 +6,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { createBrowserFetch } from './engine/server/publicCourts/browserFetch';
 import { readPublicCourtConfig } from './engine/server/publicCourts/config';
 import { connectorFor, eprocAccountDetailPage, projudiAccountDetail, projudiAccountSearch, type ConnectorDeps } from './engine/server/publicCourts/connectors';
 import { PUBLIC_COURT_DEFS, type PublicCourtDef } from './engine/server/publicCourts/courts';
 import { classifyProjudiResult, parseEprocDetail, parseEsajMovements, parseProjudiDetail } from './engine/server/publicCourts/parsers';
 import { parsePjeJtDetail } from './engine/server/publicCourts/pjeJt';
-import { CourtSession } from './engine/server/publicCourts/session';
+import { CourtSession, looksUnavailable } from './engine/server/publicCourts/session';
 import { parseStjPage } from './engine/server/publicCourts/stj';
 import { parseTjmtDetail } from './engine/server/publicCourts/tjmt';
 import { parseTjpaResponse } from './engine/server/publicCourts/tjpa';
@@ -311,5 +312,27 @@ describe('e-SAJ: cursor da página seguinte', () => {
     const process = await connectorFor('TJSP')(ESAJ, deps('TJSP', portal((url) => (url.pathname.endsWith('search.do') ? esajDetail : page('x y')))));
     expect(process).toMatchObject({ movementsComplete: false, partialReason: 'a página seguinte dos andamentos não foi reconhecida' });
     expect(process.movements).toHaveLength(1);
+  });
+});
+
+describe('instabilidade do portal', () => {
+  it('distingue manutenção e página em branco do portal que só tem script, aviso ou formulário', () => {
+    expect(looksUnavailable('<html><body></body></html>')).toBe(true);
+    expect(looksUnavailable('<p>Serviço fora do ar.</p>')).toBe(true);
+    expect(looksUnavailable('<html><script type="module" src="/assets/index-1.js"></script><div id="root"></div></html>')).toBe(false);
+    expect(looksUnavailable('<p>Sistema PUSH indisponível no fim de semana</p><form action="search.do"></form>')).toBe(false);
+  });
+  it('erro de processamento do Projudi é falha do tribunal, que se tenta de novo', async () => {
+    const session = new CourtSession('https://projudi.tjpr.jus.br', {
+      fetch: portal(() => '<a href="/projudi/logon.do?actionType=logout">Sair</a>Erro no processamento da página'),
+    });
+    expect(await failure(() => projudiAccountDetail(session, PROJUDI))).toMatchObject({ code: 'UNAVAILABLE' });
+  });
+  it('navegador do Orvya fora do ar não é culpa do tribunal', async () => {
+    const browser = createBrowserFetch(new Set(['x.jus.br']), fetch, 'http://127.0.0.1:1');
+    expect(await failure(() => browser.fetch(new URL('https://x.jus.br/'), {}))).toMatchObject({
+      code: 'UNAVAILABLE',
+      message: 'O navegador que consulta este tribunal não respondeu.',
+    });
   });
 });

@@ -108,6 +108,8 @@ export type PublicCourtErrorCode =
   | 'TIMEOUT'
   /** A página mudou de formato (o conector não reconheceu o resultado). */
   | 'INVALID_RESPONSE'
+  /** Erro do próprio Orvya ao ler a resposta: não diz nada do tribunal (fora do circuito). */
+  | 'INTERNAL'
   | 'CIRCUIT_OPEN'
   | 'BUSY'
   | 'DAILY_LIMIT'
@@ -133,6 +135,7 @@ export const PUBLIC_ERROR_MESSAGES: Record<PublicCourtErrorCode, string> = {
   UNAVAILABLE: 'Falha de conexão com o tribunal.',
   TIMEOUT: 'O tribunal demorou demais para responder.',
   INVALID_RESPONSE: 'A página do tribunal mudou de formato.',
+  INTERNAL: 'Falha do Orvya ao ler a resposta do tribunal.',
   CIRCUIT_OPEN: 'Consultas pausadas após falhas seguidas do tribunal.',
   BUSY: 'Muitas consultas a este tribunal agora.',
   DAILY_LIMIT: 'Limite diário de consultas do conector atingido.',

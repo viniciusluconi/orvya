@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseRegionalProcess } from './engine/server/publicCourts/regional';
-import { PUBLIC_SEALED_MESSAGE, type PublicProcess } from './engine/server/publicCourts/types';
+import { CIRCUIT_FAILURES, PUBLIC_SEALED_MESSAGE, type PublicProcess } from './engine/server/publicCourts/types';
 
 type Shared = {
   validate: (value: unknown) => unknown;
@@ -155,5 +155,59 @@ describe('segredo de justiça', () => {
   });
   it('TJRR: o processo sigiloso traz o motivo, não um "não encontrado" qualquer', () => {
     expect(() => parseRegionalProcess({ segredoJustica: true }, { court: 'TJRR' }, '1')).toThrow(PUBLIC_SEALED_MESSAGE);
+  });
+});
+
+describe('causa da falha', () => {
+  const failing = (fetch: () => Promise<unknown>) =>
+    queryPublicCourt(DIGITS, { kind: 'MONITORING', tenantId: 't', fetch: fetch as never });
+  const network = (code: string) => async () => {
+    throw Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error(code), { code }) });
+  };
+
+  it('erro do próprio Orvya não é "mudou de formato", não repete e não conta contra o tribunal', async () => {
+    const fetch = vi.fn(async () => ({}));
+    const result = await failing(fetch);
+    expect(result).toMatchObject({ ok: false, error: { code: 'INTERNAL', message: 'Falha do Orvya ao ler a resposta do tribunal.' } });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(events[0]).toMatchObject({ outcome: 'ERROR', errorCode: 'INTERNAL' });
+    expect(CIRCUIT_FAILURES.has('INTERNAL')).toBe(false);
+  });
+
+  it.each([
+    ['ENOTFOUND', 'O endereço do site do tribunal não foi encontrado.'],
+    ['CERT_HAS_EXPIRED', 'O certificado de segurança do site do tribunal está vencido ou não é confiável.'],
+    ['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'O certificado de segurança do site do tribunal está vencido ou não é confiável.'],
+    ['ECONNREFUSED', 'O site do tribunal não aceitou a conexão.'],
+    ['ECONNRESET', 'O tribunal interrompeu a conexão.'],
+    ['OUTRO', 'Falha de conexão com o tribunal.'],
+  ])('rede: %s', async (code, message) => {
+    expect(await failing(network(code))).toMatchObject({ ok: false, error: { code: 'UNAVAILABLE', message } });
+  });
+
+  it('erro do site (5xx) e manutenção têm mensagem própria', async () => {
+    expect(await failing(async () => html('', 500))).toMatchObject({ error: { code: 'UNAVAILABLE', message: 'O site do tribunal respondeu com erro.' } });
+    expect(await failing(async () => html('', 503))).toMatchObject({ error: { code: 'UNAVAILABLE', message: 'O site do tribunal está fora do ar ou em manutenção.' } });
+  });
+
+  it.each([
+    '<html><head><title>e-SAJ</title></head><body><h1>Sistema temporariamente indisponível.</h1><p>Tente mais tarde.</p></body></html>',
+    '<html><body>O portal está em manutenção programada até as 8h.</body></html>',
+    '',
+  ])('página de instabilidade com status 200 é nova tentativa, não mudança de formato: %s', async (page) => {
+    let calls = 0;
+    const result = await collect((url) => {
+      if (calls++ === 0) return html(page);
+      return html(url.pathname.endsWith('search.do') ? detail : table(line('24/05/2026', 'Conclusos')));
+    });
+    expect(result.ok).toBe(true);
+    cache.clear();
+    expect(await collect(() => html(page))).toMatchObject({ ok: false, error: { code: 'UNAVAILABLE' } });
+  });
+
+  it('andamento que fala em sistema indisponível não é instabilidade', async () => {
+    const result = await collect((url) =>
+      html(url.pathname.endsWith('search.do') ? detail : table(line('24/05/2026', 'Prazo prorrogado: sistema indisponível'))));
+    expect(result.ok).toBe(true);
   });
 });

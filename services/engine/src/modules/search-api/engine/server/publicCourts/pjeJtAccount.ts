@@ -6,7 +6,7 @@ import type { ConnectorDeps } from './connectors';
 import { courtFetch } from './egress';
 import { PUBLIC_COURT_DEFS } from './courts';
 import { parsePjeJtDetail, pjeJtInstance } from './pjeJt';
-import { BROWSER_USER_AGENT, CourtSession, looksBlocked, type FetchLike, type PageResponse } from './session';
+import { BROWSER_USER_AGENT, CourtSession, looksBlocked, networkFailure, serverFailure, type FetchLike, type PageResponse } from './session';
 import { PUBLIC_SEALED_MESSAGE, PublicCourtError, type PublicProcess } from './types';
 
 /**
@@ -116,7 +116,7 @@ async function enter(
       });
     } catch (error) {
       if (deps.signal?.aborted) throw error;
-      throw new PublicCourtError(timeout.aborted ? 'TIMEOUT' : 'UNAVAILABLE');
+      throw timeout.aborted ? new PublicCourtError('TIMEOUT') : networkFailure(error);
     }
     storeCookies(jar, response);
     const location = response.headers.get('location');
@@ -130,7 +130,7 @@ async function enter(
     }
     const text = await readLimitedText(response, MAX_HTML_BYTES).catch(() => '');
     if (looksBlocked(response.status, text, response.headers)) throw new PublicCourtError('BLOCKED');
-    if (response.status >= 500) throw new PublicCourtError('UNAVAILABLE');
+    if (response.status >= 500) throw serverFailure(response.status);
     // Página do próprio SSO: o formulário de login (ou outro passo da conta).
     if (url.hostname === SSO_HOST) return 'LOGIN';
     const cookies = Object.fromEntries(jars[trtHost]);

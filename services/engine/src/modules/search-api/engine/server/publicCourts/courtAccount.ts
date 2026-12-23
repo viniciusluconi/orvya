@@ -16,7 +16,7 @@ import { decodeBase32, msUntilNextStep, TOTP_STEP_SECONDS, totpCode, totpStep } 
 import { PUBLIC_COURT_DEFS, type PublicGrade } from './courts';
 import { attribute, decodeEntities, htmlText, inputTags } from './html';
 import { projudiLoggedIn, projudiLoggedOut } from './parsers';
-import { BROWSER_USER_AGENT, CourtSession, type FetchLike } from './session';
+import { BROWSER_USER_AGENT, CourtSession, networkFailure, serverFailure, type FetchLike } from './session';
 import { PUBLIC_ERROR_MESSAGES, PublicCourtError, type PublicCourtErrorCode } from './types';
 
 /**
@@ -755,12 +755,17 @@ class HostCookies {
 
 type Page = { url: URL; html: string };
 
+/** Antes do envio da senha: manutenção do login ou página nova. */
+const UNKNOWN_LOGIN_PAGE = 'A página de login do tribunal não abriu como esperado (manutenção ou mudança).';
+
 class LoginStepError extends Error {
   constructor(
     readonly code: PublicCourtErrorCode,
     readonly retryAfterMs: number | null = null,
+    /** Causa, quando difere da frase geral do código. */
+    reason?: string,
   ) {
-    super(PUBLIC_ERROR_MESSAGES[code]);
+    super(reason ?? PUBLIC_ERROR_MESSAGES[code]);
   }
 }
 
@@ -782,7 +787,7 @@ async function go(
   let body = init.body;
   let referer = init.referer;
   for (let hop = 0; hop < 12; hop++) {
-    if (!allowed(profile, url)) throw new LoginStepError('UNAVAILABLE');
+    if (!allowed(profile, url)) throw new LoginStepError('UNAVAILABLE', null, 'O login do tribunal levou a outro endereço.');
     let response: Response;
     try {
       response = await fetch(url, {
@@ -799,14 +804,14 @@ async function go(
         body: body?.toString(),
         signal: AbortSignal.timeout(STEP_TIMEOUT_MS),
       });
-    } catch {
-      throw new LoginStepError('UNAVAILABLE');
+    } catch (error) {
+      throw loginNetworkError(error);
     }
     jar.store(url, response);
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get('location');
       await response.body?.cancel().catch(() => undefined);
-      if (!location) throw new LoginStepError('UNAVAILABLE');
+      if (!location) throw new LoginStepError('UNAVAILABLE', null, UNKNOWN_LOGIN_PAGE);
       referer = url.toString();
       url = new URL(location, url);
       method = 'GET';
@@ -821,16 +826,25 @@ async function go(
           'RATE_LIMITED',
           readRateHeaders(Object.fromEntries(response.headers), Date.now(), Infinity).retryAfterMs,
         );
-      throw new LoginStepError('UNAVAILABLE');
+      throw new LoginStepError(
+        'UNAVAILABLE',
+        null,
+        response.status >= 500 ? serverFailure(response.status).message : UNKNOWN_LOGIN_PAGE,
+      );
     }
     try {
       const raw = await readLimitedText(response, MAX_HTML_BYTES);
       return { url, html: raw };
-    } catch {
-      throw new LoginStepError('UNAVAILABLE');
+    } catch (error) {
+      throw loginNetworkError(error);
     }
   }
-  throw new LoginStepError('UNAVAILABLE');
+  throw new LoginStepError('UNAVAILABLE', null, 'O login do tribunal redirecionou demais.');
+}
+
+function loginNetworkError(error: unknown): LoginStepError {
+  if ((error as Error | null)?.name === 'TimeoutError') return new LoginStepError('TIMEOUT');
+  return new LoginStepError('UNAVAILABLE', null, networkFailure(error).message);
 }
 
 type LoginField = { name: string; type: string; value: string; checked: boolean };
@@ -916,7 +930,10 @@ async function performNativeEprocLogin(
         (field) => field.type === 'password' && /^(?:pwdSenha|txtSenha|password|senha)$/i.test(field.name),
       );
     const form = forms.find((candidate) => otp(candidate) || (username(candidate) && password(candidate)));
-    if (!form) throw new LoginStepError(sentAccount || step !== null ? 'ACCOUNT_ACTION' : 'UNAVAILABLE');
+    if (!form)
+      throw sentAccount || step !== null
+        ? new LoginStepError('ACCOUNT_ACTION')
+        : new LoginStepError('UNAVAILABLE', null, UNKNOWN_LOGIN_PAGE);
     const body = new URLSearchParams();
     for (const field of form.fields)
       if (field.type === 'hidden' || (field.type === 'radio' && field.checked))
@@ -1001,7 +1018,7 @@ async function performLogin(
   )
     return;
   if (profile.loginLink && !link && entry.url.origin === profile.appOrigin)
-    throw new LoginStepError('UNAVAILABLE');
+    throw new LoginStepError('UNAVAILABLE', null, UNKNOWN_LOGIN_PAGE);
   let page = link
     ? await go(profile, jar, new URL(link, entry.url), { referer: entry.url.toString() })
     : entry;
@@ -1016,14 +1033,19 @@ async function performLogin(
         return;
       }
       if (!profile.loggedOut(page)) return;
-      throw new LoginStepError(sentAccount ? 'ACCOUNT_ACTION' : 'UNAVAILABLE');
+      throw sentAccount
+        ? new LoginStepError('ACCOUNT_ACTION')
+        : new LoginStepError('UNAVAILABLE', null, UNKNOWN_LOGIN_PAGE);
     }
     const form = loginForms(profile, page).find(
       (candidate) => candidate.fields.some((field) => field.name === 'password') || otpField(candidate),
     );
     // Página do SSO sem formulário conhecido: depois do envio dos dados, ação pedida na conta
     // (troca de senha, termo, cadastro do segundo fator, vínculo no broker); antes, manutenção.
-    if (!form) throw new LoginStepError(sentAccount || step !== null ? 'ACCOUNT_ACTION' : 'UNAVAILABLE');
+    if (!form)
+      throw sentAccount || step !== null
+        ? new LoginStepError('ACCOUNT_ACTION')
+        : new LoginStepError('UNAVAILABLE', null, UNKNOWN_LOGIN_PAGE);
     const body = new URLSearchParams();
     // Ocultos e a opção marcada (`selectedCredentialId`, com mais de um autenticador na conta).
     for (const field of form.fields)
@@ -1260,7 +1282,7 @@ async function login(
     if (error instanceof LoginStepError)
       throw code === 'ACCOUNT_REFUSED' || code === 'ACCOUNT_ACTION'
         ? refusalError(profile, { code, at: Date.now() })
-        : new PublicCourtError(error.code, undefined, error.retryAfterMs);
+        : new PublicCourtError(error.code, error.message, error.retryAfterMs);
     throw error;
   }
   const { [appHost]: appCookies = {}, ...sso } = jar.hosts;
@@ -1748,6 +1770,6 @@ export async function testCourtLogin(court: AccountKey): Promise<{ ok: boolean; 
     if (error instanceof PublicCourtError) return { ok: false, message: error.message };
     if (error instanceof AppError) return { ok: false, message: error.message };
     logServerFailure('publicCourts/courtAccount:test', error);
-    return { ok: false, message: PUBLIC_ERROR_MESSAGES.UNAVAILABLE };
+    return { ok: false, message: PUBLIC_ERROR_MESSAGES.INTERNAL };
   }
 }

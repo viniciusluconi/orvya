@@ -471,7 +471,7 @@ async function gradeQuery(
         }
         const known = error instanceof PublicCourtError ? error : null;
         if (!known) logServerFailure(`publicCourts/${court}`, error);
-        const current = known ?? new PublicCourtError('INVALID_RESPONSE');
+        const current = known ?? new PublicCourtError('INTERNAL');
         // Recusa do firewall também repete uma vez: no TJRJ, parte dos acessos ao eproc volta 403.
         if (
           solves === 0 &&
@@ -513,7 +513,7 @@ async function gradeQuery(
       });
       return { ok: true, court, process, eventId, captcha: trace.captcha, shareable: !account };
     }
-    const error = failure ?? new PublicCourtError('INVALID_RESPONSE');
+    const error = failure ?? new PublicCourtError('INTERNAL');
     const eventId = await recordPublicEvent({
       ...base,
       outcome: error.code === 'NOT_FOUND' ? 'NOT_FOUND' : 'ERROR',
