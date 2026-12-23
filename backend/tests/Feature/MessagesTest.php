@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Cuid;
 use App\Core\Database\Db;
 use App\Core\Services\MailService;
 use App\Core\Services\SettingsService;
@@ -10,6 +11,7 @@ use App\Models\Contact;
 use App\Models\ContactMessage;
 use App\Models\EmailSuppression;
 use App\Models\Matter;
+use App\Models\MatterParty;
 use App\Models\MessageTemplate;
 use App\Models\OutboundMessage;
 use App\Modules\Email\MailApiSettings;
@@ -269,5 +271,31 @@ class MessagesTest extends TestCase
 
         $this->assertSame([$ids['PUBLIC']], array_keys($seen($colleague)));
         $this->assertCount(2, $seen($t));
+    }
+
+    public function test_historico_pagina_e_a_janela_informa_quantos_processos_ha(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        $contact = Contact::admin()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => 'Cliente', 'createdById' => $u]);
+        $messages = $matters = $parties = [];
+        for ($i = 1; $i <= 210; $i++) {
+            $messages[] = ['tenantId' => $tenantId, 'contactId' => $contact->id, 'channel' => 'WHATSAPP', 'toAddress' => '11987654321', 'body' => "M $i", 'sentById' => $u];
+        }
+        for ($i = 1; $i <= 52; $i++) {
+            $id = Cuid::generate();
+            $matters[] = ['id' => $id, 'tenantId' => $tenantId, 'type' => 'CASE', 'title' => "P $i", 'recordNumber' => $i, 'responsibleId' => $u, 'createdById' => $u, 'visibility' => 'PUBLIC'];
+            $parties[] = ['tenantId' => $tenantId, 'matterId' => $id, 'contactId' => $contact->id];
+        }
+        ContactMessage::insertRows($messages, 'admin');
+        Matter::insertRows($matters, 'admin');
+        MatterParty::insertRows($parties, 'admin');
+
+        $page = $t['client']->get("/messages?contactId={$contact->id}&limit=100")->assertOk()->json();
+        $this->assertSame([210, 100, true], [$page['total'], count($page['items']), $page['nextCursor'] !== null]);
+        $this->assertCount(200, $t['client']->get("/messages?contactId={$contact->id}")->assertOk()->json());
+        $context = $t['client']->get("/messages/context?contactId={$contact->id}")->assertOk()->json();
+        $this->assertSame([52, 50], [$context['mattersTotal'], count($context['matters'])]);
     }
 }
