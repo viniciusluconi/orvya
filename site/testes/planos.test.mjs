@@ -10,8 +10,8 @@ const CARTAO = `<article class="plan-card"><h2 data-f="name"></h2>${[
 const CORPO = `<section class="pricing" data-pricing=""><script data-commercial-schema="" type="application/json">{}</script>
 <aside data-offer-banner="" hidden=""><strong data-offer-title=""></strong><p data-offer-terms=""></p></aside>
 <p data-trial="">${DO_SERVIDOR}</p><button data-cycle-toggle="YEARLY"></button><button data-cycle-toggle="MONTHLY"></button>
-<div class="plan-grid"></div><template data-plan-template="">${CARTAO}</template><p data-pricing-state=""></p>
-<table><thead><tr><th>Recurso</th></tr></thead><tbody>${'<tr><th></th></tr>'.repeat(11)}</tbody></table></section>`;
+<div class="plan-grid"></div><template data-plan-template="">${CARTAO}</template><p class="pricing-source" data-pricing-state=""></p>
+<table><thead><tr><th>Recurso</th></tr></thead><tbody>${'<tr><th></th></tr>'.repeat(11)}</tbody></table><p class="pricing-source">A contratação aceita Pix, boleto e cartão.</p></section>`;
 
 const respiro = () => new Promise((r) => setTimeout(r, 20));
 
@@ -89,6 +89,7 @@ async function abrirPlanos() {
     total: () => p.document.querySelector('.plan-card [data-f=total]').textContent.replace(/\s/g, ' '),
     economia: () => p.document.querySelector('.plan-card .plan-save:not([hidden])')?.textContent.replace(/\s/g, ' ') ?? '',
     avisoNaTela: () => (estilo(aviso, 'display', { folha: 'orvya-planos.css' }) === 'none' ? '' : aviso.textContent),
+    fraseFixa: () => estilo(p.document.querySelector('.pricing-source:not([data-pricing-state])'), 'display', { folha: 'orvya-planos.css' }),
     dados: () => JSON.parse(p.document.querySelector('[data-commercial-schema]').textContent).offers,
     responder: async (dados) => {
       while (buscas.length) {
@@ -110,6 +111,7 @@ test('antes de o catálogo responder e sem ele, o anual aparece com o desconto, 
   assert.equal(t.total(), ANUAL);
   assert.equal(t.economia(), ECONOMIA);
   assert.match(t.avisoNaTela(), /catálogo ao vivo está indisponível.*Confirme o preço no aplicativo/);
+  assert.equal(t.fraseFixa(), 'none', 'a frase fixa sobre pagamento, depois da tabela, segue escondida');
   assert.equal(t.dados(), undefined, 'sem catálogo, nenhum preço vai para os buscadores');
   t.p.window.close();
 });
