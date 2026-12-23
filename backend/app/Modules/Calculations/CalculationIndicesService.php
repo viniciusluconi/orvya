@@ -163,7 +163,7 @@ class CalculationIndicesService
         IndexSyncJob::admin()->where('status', 'RUNNING')->update([
             'status' => 'FAILED',
             'finishedAt' => Dates::dbTimestamp($now),
-            'error' => 'Execução interrompida; será retomada pela próxima atualização.',
+            'error' => Sync::INTERRUPTED_MESSAGE,
         ]);
     }
 

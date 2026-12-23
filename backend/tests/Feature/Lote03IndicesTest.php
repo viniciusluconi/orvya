@@ -12,10 +12,12 @@ use App\Core\Shared\Calc\Presentation\Defaults;
 use App\Core\Support\Crypto;
 use App\Models\Contact;
 use App\Models\GlobalSetting;
+use App\Models\IndexSyncJob;
 use App\Models\MonetaryIndex;
 use App\Models\MonetaryIndexValue;
 use App\Models\MonetaryIndexValueHistory;
 use App\Models\RgpsCalculation;
+use App\Modules\Calculations\CalculationCancellation;
 use App\Modules\Calculations\CalculationRuntime;
 use App\Modules\Calculations\Connectors\SourceHttp;
 use App\Modules\Calculations\Derive;
@@ -278,5 +280,29 @@ class Lote03IndicesTest extends TestCase
                 $this->assertSame('INDEX_SYNC_BUSY', $e->errorCode);
             }
         });
+    }
+
+    public function test_encerramento_do_worker_nao_aparece_como_fonte_fora_do_ar(): void
+    {
+        Http::fake(['*' => Http::response('[]', 200, ['content-type' => 'application/json'])]);
+        $sync = static function (int $abortAt): string {
+            $signal = new CalculationCancellation;
+            $checks = 0;
+            $assert = static function () use ($signal, &$checks, $abortAt) {
+                if (++$checks === $abortAt) {
+                    $signal->abort();
+                }
+            };
+            CalculationRuntime::withCalculationRuntime(['signal' => $signal, 'assert' => $assert], static fn () => Sync::syncSeries('IGP_M', 'SCHEDULE'));
+            $job = IndexSyncJob::admin()->where('indexCode', 'IGP_M')->orderByDesc('startedAt')->first();
+
+            return $job->status.': '.$job->error;
+        };
+        MonetaryIndex::admin()->where('code', 'IGP_M')->update(['coveredThrough' => '2026-10-31']);
+        try {
+            $this->assertSame('FAILED: Execução interrompida; será retomada pela próxima atualização.', $sync(1));
+        } finally {
+            MonetaryIndex::admin()->where('code', 'IGP_M')->update(['coveredThrough' => null]);
+        }
     }
 }
