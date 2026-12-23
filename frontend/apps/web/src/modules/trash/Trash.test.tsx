@@ -66,8 +66,41 @@ it('lixeira lista por tipo e restaura', async () => {
   // O tipo de registro fica numa lista suspensa (antes, abas).
   fireEvent.click(screen.getByRole('button', { name: 'Tipo de registro: Processos' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Contatos' }));
-  await waitFor(() => expect(get).toHaveBeenCalledWith('/trash', { type: 'CONTACT' }, expect.anything()));
+  await waitFor(() =>
+    expect(get).toHaveBeenCalledWith('/trash', { type: 'CONTACT', limit: 30 }, expect.anything()),
+  );
   expect(await screen.findByText('Nada na lixeira.')).toBeTruthy();
+});
+
+it('lixeira pagina e mostra o total', async () => {
+  const get = vi.spyOn(api, 'get').mockImplementation((async (
+    _url: string,
+    params?: { cursor?: string },
+  ) => ({
+    items: [
+      {
+        id: params?.cursor ? 'm31' : 'm1',
+        type: 'MATTER',
+        title: params?.cursor ? 'Processo antigo' : 'Processo recente',
+        subtitle: null,
+        deletedAt: '2026-12-10T12:00:00.000Z',
+        purgeAt: '2027-01-09T12:00:00.000Z',
+        deletedByName: null,
+      },
+    ],
+    nextCursor: params?.cursor ? null : 'x',
+    total: 526,
+  })) as typeof api.get);
+  renderAt(<TrashPage />, '/app/trash?type=MATTER');
+  expect(await screen.findByText('Processo recente')).toBeTruthy();
+  expect(document.body.textContent).toContain('526');
+  fireEvent.click(screen.getByRole('button', { name: 'Próxima página' }));
+  expect(await screen.findByText('Processo antigo')).toBeTruthy();
+  expect(get).toHaveBeenLastCalledWith(
+    '/trash',
+    { type: 'MATTER', limit: 30, cursor: expect.any(String) },
+    expect.anything(),
+  );
 });
 
 it('aviso de contato repetido com o link para o existente', async () => {

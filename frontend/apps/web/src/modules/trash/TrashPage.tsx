@@ -1,10 +1,11 @@
 import { useSearchParams } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Dropdown, EmptyState, Icon, PageHeader, Skeleton, useToast } from '@orvya/ui';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button, Dropdown, EmptyState, Icon, PageHeader, Pagination, Skeleton, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date, dateTime } from '@/lib/format';
+import { toCursorPage, usePagedQuery, type CursorPage } from '@/lib/usePagedQuery';
 
 export type TrashType = 'CONTACT' | 'MATTER' | 'CONSULTATION';
 interface TrashItem {
@@ -38,9 +39,18 @@ export default function TrashPage() {
   const perms = usePerms();
   const [sp, setSp] = useSearchParams();
   const type = (TABS.find((t) => t.key === sp.get('type'))?.key ?? 'CONTACT') as TrashType;
-  const q = useQuery({
+  const {
+    query: q,
+    rows: items,
+    pagination,
+  } = usePagedQuery({
     queryKey: ['trash', type],
-    queryFn: ({ signal }) => api.get<TrashItem[]>('/trash', { type }, { signal }),
+    queryFn: async (page, signal, offset) =>
+      toCursorPage(
+        await api.get<TrashItem[] | CursorPage<TrashItem>>('/trash', { type, ...page }, { signal }),
+        offset,
+        page.limit,
+      ),
   });
   const restore = useMutation({
     mutationFn: (item: TrashItem) =>
@@ -58,7 +68,6 @@ export default function TrashPage() {
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
-  const items = q.data ?? [];
   return (
     <>
       <PageHeader
@@ -91,39 +100,42 @@ export default function TrashPage() {
         ) : !items.length ? (
           <EmptyState compact illustration="empty" title="Nada na lixeira." />
         ) : (
-          <ul
-            className="m-0 flex list-none flex-col divide-y divide-border p-0"
-            aria-label="Itens na lixeira"
-          >
-            {items.map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <strong className="font-medium">{item.title}</strong>
-                  <span className="text-sm text-muted-foreground">
-                    {[
-                      item.subtitle,
-                      `Excluído em ${dateTime(item.deletedAt)}${item.deletedByName ? ` por ${item.deletedByName}` : ''}`,
-                      `apagado de vez em ${date(item.purgeAt)}`,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </div>
-                {!perms.readOnly && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    icon={<Icon name="undo" />}
-                    disabled={restore.isPending}
-                    aria-label={`Restaurar ${item.title}`}
-                    onClick={() => restore.mutate(item)}
-                  >
-                    Restaurar
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul
+              className="m-0 flex list-none flex-col divide-y divide-border p-0"
+              aria-label="Itens na lixeira"
+            >
+              {items.map((item) => (
+                <li key={item.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <strong className="font-medium">{item.title}</strong>
+                    <span className="text-sm text-muted-foreground">
+                      {[
+                        item.subtitle,
+                        `Excluído em ${dateTime(item.deletedAt)}${item.deletedByName ? ` por ${item.deletedByName}` : ''}`,
+                        `apagado de vez em ${date(item.purgeAt)}`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </div>
+                  {!perms.readOnly && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      icon={<Icon name="undo" />}
+                      disabled={restore.isPending}
+                      aria-label={`Restaurar ${item.title}`}
+                      onClick={() => restore.mutate(item)}
+                    >
+                      Restaurar
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <Pagination {...pagination} />
+          </>
         )}
       </div>
     </>

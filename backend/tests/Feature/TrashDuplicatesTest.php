@@ -296,4 +296,32 @@ class TrashDuplicatesTest extends TestCase
         $this->assertSame($portal->id, Membership::admin()->where('tenantId', $tenantId)->where('userId', $member['user']->id)->value('contactId'));
         $this->assertNull(Contact::admin()->find($loose->id));
     }
+
+    public function test_lixeira_paginada_mostra_todos_e_so_o_que_a_pessoa_via(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        $lawyer = $this->addMember($tenantId, 'COORDINATOR');
+        $rows = [];
+        for ($i = 1; $i <= 230; $i++) {
+            $rows[] = ['tenantId' => $tenantId, 'type' => 'CASE', 'title' => "Processo $i", 'recordNumber' => $i, 'responsibleId' => $u, 'createdById' => $u, 'visibility' => $i <= 5 ? 'PRIVATE' : 'PUBLIC', 'deletedAt' => Carbon::now()->subMinutes($i)->format('Y-m-d H:i:s.v')];
+        }
+        Matter::insertRows($rows, 'admin');
+
+        $seen = [];
+        $cursor = null;
+        do {
+            $page = $t['client']->get('/trash?'.http_build_query(array_filter(['type' => 'MATTER', 'limit' => 100, 'cursor' => $cursor])))->assertOk()->json();
+            $this->assertSame(230, $page['total']);
+            array_push($seen, ...array_column($page['items'], 'id'));
+            $cursor = $page['nextCursor'];
+        } while ($cursor !== null);
+        $this->assertCount(230, array_unique($seen));
+        // Coordenador sem administração não vê os processos privados dos outros, nem na contagem.
+        $page = $lawyer['client']->get('/trash?type=MATTER&limit=30')->assertOk()->json();
+        $this->assertSame([225, 30], [$page['total'], count($page['items'])]);
+        $hidden = Matter::admin()->where('tenantId', $tenantId)->where('visibility', 'PRIVATE')->value('id');
+        $lawyer['client']->post("/trash/MATTER/$hidden/restore")->assertStatus(404);
+    }
 }
