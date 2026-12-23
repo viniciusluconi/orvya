@@ -23,6 +23,8 @@ export interface CaptainStatus {
   canUse?: boolean;
   features?: Record<CaptainFeature, boolean>;
   credits?: CaptainCredits;
+  /** A triagem automática das publicações parou até o mês seguinte: acabou a parte dos créditos que ela pode usar. */
+  triagePaused?: boolean;
   reason?: string | null;
 }
 
@@ -38,6 +40,7 @@ export interface CaptainAccountView {
   members: 'ALL' | 'ADMINS';
   /** Teto do próprio escritório, em créditos por mês (null: só os do plano). */
   monthlyCreditLimit: number | null;
+  triagePaused?: boolean;
   usage: CaptainCredits & {
     month: string;
     /** Respostas do mês. */

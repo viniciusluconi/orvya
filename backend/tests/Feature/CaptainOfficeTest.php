@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Cuid;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
 use App\Models\Activity;
@@ -320,6 +321,76 @@ class CaptainOfficeTest extends TestCase
         $this->llm->script = [['text' => $json(15)]];
         $this->assertSame(['situacao' => 'OK', 'avisados' => 0], $run($publication('Vista ao autor para manifestação.')));
         $this->assertSame(1, Alert::admin()->where('tenantId', $tenantId)->count());
+    }
+
+    /** Uma publicação que chegou agora, ainda sem triagem. */
+    private function chegou(string $tenantId, string $content = 'Vista ao autor para manifestação em 15 dias.'): Publication
+    {
+        return Publication::admin()->create(['tenantId' => $tenantId, 'source' => 'IMPORT', 'publishedAt' => Carbon::now()->subHours(2), 'content' => $content, 'status' => 'RECEIVED']);
+    }
+
+    /** @return list<string> as publicações que a volta da triagem pôs na fila */
+    private static function naFila(): array
+    {
+        $ids = [];
+        foreach (app(JobsService::class)->records() as $job) {
+            if (($job['name'] ?? '') === OfficeTriage::JOB) {
+                $ids[] = (string) ($job['data']['publicationId'] ?? '');
+            }
+        }
+
+        return $ids;
+    }
+
+    public function test_triagem_automatica_que_para_aos_80_por_cento_avisa_na_tela_e_uma_vez_no_mes(): void
+    {
+        $this->enable(['defaultCredits' => 10, 'credit' => ['minPerQuestion' => 1]]);
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $lawyer = $this->addMember($tenantId, 'SUPERVISED_LAWYER');
+        PublicationSearch::admin()->create([
+            'tenantId' => $tenantId, 'personKind' => 'PF', 'name' => 'Ana Ribeiro Prado', 'homonymRisk' => false, 'oabNumber' => '123456', 'oabUf' => 'SP',
+            'scope' => 'ALL', 'states' => [], 'recipientIds' => [$lawyer['user']->id], 'isActive' => true, 'activeFrom' => Carbon::now()->subDay(),
+        ]);
+        $this->assertFalse($t['client']->get('/captain/status')->assertOk()->json('triagePaused'));
+
+        // O gasto do chat também conta: com 8 de 10 créditos usados, a triagem para, mas a equipe ainda pergunta.
+        CaptainUsage::admin()->create(['tenantId' => $tenantId, 'feature' => 'COPILOT', 'task' => 'chat', 'model' => 'claude-opus-5-5', 'route' => 'STANDARD', 'status' => 'OK', 'costUsd' => '0.1', 'credits' => '8']);
+        $p = $this->chegou($tenantId);
+        app(OfficeTriage::class)->due();
+        $this->assertNotContains($p->id, self::naFila());
+        $status = $t['client']->get('/captain/status')->assertOk();
+        $this->assertSame([true, true], [$status->json('triagePaused'), $status->json('canUse')]);
+        $this->assertTrue($t['client']->get('/captain/account')->assertOk()->json('triagePaused'));
+
+        // Quem recebe as publicações e quem administra o escritório ficam sabendo, uma vez no mês.
+        app(OfficeTriage::class)->due();
+        $alerts = Alert::admin()->where('tenantId', $tenantId)->get();
+        $this->assertEqualsCanonicalizing([$t['user']->id, $lawyer['user']->id], $alerts->pluck('userId')->all());
+        $this->assertSame(['Triagem automática das publicações parada'], $alerts->pluck('title')->unique()->values()->all());
+        $this->assertStringContainsString('80%', (string) $alerts[0]->body);
+
+        // Desligada pelo escritório, não está parada: ninguém é avisado de novo.
+        $t['client']->put('/captain/account', ['features' => ['triage' => false]])->assertOk()->assertJsonPath('triagePaused', false);
+    }
+
+    public function test_publicacoes_paradas_de_um_escritorio_nao_travam_a_triagem_dos_outros(): void
+    {
+        $this->enable();
+        $parado = $this->createTenantWithOwner();
+        $parado['client']->put('/captain/account', ['features' => ['triage' => false]])->assertOk();
+        $outro = $this->createTenantWithOwner();
+        $rows = [];
+        for ($i = 0; $i < 500; $i++) {
+            $rows[] = ['id' => Cuid::generate(), 'tenantId' => $parado['tenant']->id, 'source' => 'IMPORT', 'publishedAt' => Carbon::now()->subDay(), 'content' => 'Intimação.', 'status' => 'RECEIVED', 'createdAt' => Carbon::now()->subDays(2)];
+        }
+        Publication::insertRows($rows);
+        $p = $this->chegou($outro['tenant']->id);
+
+        app(OfficeTriage::class)->due();
+        // O banco de testes segue para outros cenários: as 500 saem antes da conferência.
+        Publication::admin()->where('tenantId', $parado['tenant']->id)->delete();
+        $this->assertContains($p->id, self::naFila());
     }
 
     public function test_resumo_do_processo_e_resposta_fora_do_formato(): void

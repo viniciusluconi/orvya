@@ -5,6 +5,7 @@ namespace App\Modules\Captain\Office;
 use App\Core\Context\Ctx;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
+use App\Core\Services\FeatureAccess;
 use App\Models\CaptainAccount;
 use App\Models\CaptainUsage;
 use App\Models\User;
@@ -153,6 +154,7 @@ class OfficeAccountService
             'canUse' => $allowed && ! $credits['blocked'],
             'features' => self::features($a),
             'credits' => $credits,
+            'triagePaused' => $ready && $this->triagePaused($tenantId, $a),
             'reason' => ! $ready
                 ? 'O Assistente está indisponível no momento. Tente mais tarde.'
                 : (! $allowed ? 'Só os administradores do escritório usam o Assistente.' : ($credits['blocked'] ? self::blockedMessage() : null)),
@@ -172,6 +174,7 @@ class OfficeAccountService
             'features' => self::features($a),
             'members' => $a->members,
             'monthlyCreditLimit' => $a->monthlyCreditLimit,
+            'triagePaused' => $this->triagePaused($tenantId, $a),
             'usage' => [
                 'month' => Carbon::now(self::TZ)->format('Y-m'),
                 'actions' => self::monthActions($tenantId),
@@ -224,6 +227,20 @@ class OfficeAccountService
         $each = max(0.001, $this->policy->credit()['minPerQuestion']);
 
         return max(0, (int) floor($room / $each));
+    }
+
+    /** A triagem automática das publicações está ligada nas preferências do escritório? */
+    public static function triageOn(CaptainAccount $a): bool
+    {
+        $f = self::features($a);
+
+        return $f['publications'] && $f['triage'];
+    }
+
+    /** O escritório usa a triagem automática, mas ela parou por falta de créditos até o mês seguinte? */
+    private function triagePaused(string $tenantId, CaptainAccount $a): bool
+    {
+        return self::triageOn($a) && FeatureAccess::enabled('publications', $tenantId) && $this->triageRoom($a) < 1;
     }
 
     /**

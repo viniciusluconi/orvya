@@ -28,6 +28,7 @@ const ACCOUNT: CaptainAccountView = {
   },
   members: 'ALL',
   monthlyCreditLimit: null,
+  triagePaused: false,
   usage: {
     month: '2026-12',
     actions: 12,
@@ -40,14 +41,14 @@ const ACCOUNT: CaptainAccountView = {
   },
 };
 
-function open(account: Partial<CaptainAccountView> = {}, path = '/app/config/captain') {
+function open(account: Partial<CaptainAccountView> = {}, path = '/app/config/captain', failed = 0) {
   vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
     if (path === '/captain/usage')
       return {
         month: '2026-12',
         byFeature: { EDITOR: 10, COPILOT: 2 },
         byUser: [{ userId: 'u1', name: 'Ana Souza', credits: 30.5, actions: 12 }],
-        failed: 0,
+        failed,
       } as never;
     return { ...ACCOUNT, ...account } as never;
   });
@@ -131,4 +132,32 @@ it('com o Assistente indisponível, avisa sem detalhe técnico', async () => {
   expect(
     await screen.findByText('O Assistente está indisponível no momento. A equipe do Orvya já foi avisada.'),
   ).toBeTruthy();
+});
+
+it('a triagem fala em créditos, não em respostas, e diz quando para e que não volta atrás', async () => {
+  open();
+  const hint = await screen.findByText(/Cada publicação que chega é lida sozinha/);
+  expect(hint.textContent).toMatch(/80% dos créditos do mês, somando o chat/);
+  expect(hint.textContent).toMatch(/mais de 3 dias/);
+  expect(hint.textContent).not.toMatch(/resposta/);
+  expect(screen.queryByText(/A triagem automática parou/)).toBeNull();
+});
+
+it('com a triagem parada pelos créditos, avisa em Funcionalidades e em Uso e consumo', async () => {
+  open({ triagePaused: true });
+  expect(await screen.findByText(/A triagem automática parou/)).toBeTruthy();
+  cleanup();
+  open({ triagePaused: true }, '/app/config/captain/usage');
+  expect(await screen.findByText(/A triagem automática parou/)).toBeTruthy();
+});
+
+it('conta os pedidos que falharam no singular e no plural', async () => {
+  for (const [failed, text] of [
+    [1, '1 pedido falhou e não gastou créditos.'],
+    [3, '3 pedidos falharam e não gastaram créditos.'],
+  ] as const) {
+    open({}, '/app/config/captain/usage', failed);
+    expect(await screen.findByText(text)).toBeTruthy();
+    cleanup();
+  }
 });
