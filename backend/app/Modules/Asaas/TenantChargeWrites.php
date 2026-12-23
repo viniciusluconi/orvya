@@ -185,8 +185,9 @@ class TenantChargeWrites
             throw Errors::conflict('CHARGE_NOT_REMOVABLE', 'Somente cobranças aguardando pagamento ou vencidas podem ser removidas.');
         }
         $origin = TenantChargeFormat::originOf($p);
-        // Cobrança de lançamento/fatura: o cancelamento também atualiza o registro de origem.
-        if ($origin) {
+        // Cobrança em vigor de um lançamento ou fatura: o cancelamento também atualiza o registro de origem. As outras com a
+        // mesma referência (repetidas, ou de um registro que não existe mais) saem direto do provedor.
+        if ($origin && $this->currentChargeOf($origin) === $id) {
             try {
                 $this->tenantAsaas->cancelCharge($origin['kind'], $origin['id']);
             } catch (AppError $e) {
@@ -200,6 +201,20 @@ class TenantChargeWrites
         }
         app(ChargeSlipArchive::class)->cancel([$id]);
         $this->audit->log(['action' => 'financial.charge.remove', 'entity' => 'Charge', 'entityId' => $id, 'before' => ['accountId' => $account->id, 'value' => $p['value'] ?? null, 'dueDate' => $p['dueDate'] ?? null, 'status' => $p['status'] ?? null, 'origin' => $origin['kind'] ?? null]]);
+    }
+
+    /** @param array{kind: string, id: string} $origin */
+    private function currentChargeOf(array $origin): ?string
+    {
+        try {
+            return $this->tenantAsaas->getCharge($origin['kind'], $origin['id'])['chargeExternalId'];
+        } catch (AppError $e) {
+            if ($e->status !== 404) {
+                throw $e;
+            }
+
+            return null;
+        }
     }
 
     private function removeCarnet(FinancialAccount $account, object $gw, string $id): void
