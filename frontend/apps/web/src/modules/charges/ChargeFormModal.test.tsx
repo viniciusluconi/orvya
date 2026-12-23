@@ -149,6 +149,24 @@ it('02-T2-38: o prazo de desconto da conta fora da lista aparece e é o que vai'
   expect(post.mock.calls[0][1]).toMatchObject({ discount: { value: 5, dueDateLimitDays: 0 } });
 });
 
+it('02-T2-21: ao editar, não promete que o cliente recebe a cobrança atualizada', async () => {
+  const { unmount } = open(<ChargeFormModal accountId="acc" charge={row('a')} onClose={vi.fn()} />);
+  expect(
+    await screen.findByText(
+      'O Orvya não avisa o cliente desta alteração. Envie a ele a cobrança atualizada.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText('O cliente recebe a cobrança atualizada.')).toBeNull();
+  unmount();
+  provider = {
+    provider: 'ASAAS',
+    settings: { ...SETTINGS, notifyPayer: true },
+    capabilities: FULL_CAPABILITIES,
+  };
+  open(<ChargeFormModal accountId="acc" charge={row('a')} onClose={vi.fn()} />);
+  expect(await screen.findByText(/^O Asaas envia notificações ao cliente, conforme/)).toBeTruthy();
+});
+
 it('02-2-28: replicar em lote abre no fim os boletos marcados para imprimir', async () => {
   provider = { provider: 'EFI', settings: SETTINGS, capabilities: EFI_CAPABILITIES };
   let n = 0;

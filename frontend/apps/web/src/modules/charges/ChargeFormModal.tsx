@@ -502,8 +502,12 @@ export function ChargeFormModal({
             </div>
           )}
         </div>
-        {editing && (
-          <p className="m-0 text-sm text-muted-foreground">O cliente recebe a cobrança atualizada.</p>
+        {editing && s && (
+          <p className="m-0 text-sm text-muted-foreground">
+            {settings.data?.provider !== 'EFI' && s.notifyPayer
+              ? `O ${providerName} envia notificações ao cliente, conforme os avisos ativos na conta.`
+              : 'O Orvya não avisa o cliente desta alteração. Envie a ele a cobrança atualizada.'}
+          </p>
         )}
       </div>
       {newContact && (
