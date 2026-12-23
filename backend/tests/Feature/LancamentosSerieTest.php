@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\FinancialEntry;
 use App\Modules\Financial\EntriesService;
 use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** Série "Repetir mensalmente": o que a edição arrasta, o que a rotina da 1h gera e o que ela não recria. */
@@ -106,6 +107,37 @@ class LancamentosSerieTest extends TestCase
         $group = $rows[0]['recurrenceGroupId'];
         app(EntriesService::class)->extendRecurring(Carbon::parse('2026-07-31T12:00:00Z'));
         $this->assertSame(['2027-02-28=1000', '2027-03-31=1000', '2027-04-30=1000', '2027-05-31=1000', '2027-06-30=1000'], self::linhas($group, '2027-02-01'));
+    }
+
+    /** O último vencimento serve para os dois dias, o antigo e o novo: vale o mais recente. */
+    #[DataProvider('trocasDeDia')]
+    public function test_a_rotina_segue_o_dia_novo_quando_a_serie_termina_em_mes_curto(string $start, int $index, string $due, array $expected): void
+    {
+        [$o, $rows] = $this->serie($start);
+        $group = $rows[0]['recurrenceGroupId'];
+        $o['client']->put("/financial/entries/{$rows[$index]['id']}", ['dueDate' => $due, 'scope' => 'following'])->assertOk();
+        app(EntriesService::class)->extendRecurring(Carbon::parse($expected[3])->subMonths(11)->addHours(12));
+        $last = array_slice(self::linhas($group, $start), 11);
+        $this->assertSame($expected, array_map(static fn ($l) => substr($l, 0, 10), $last));
+    }
+
+    /** @return array<string, array{string, int, string, list<string>}> */
+    public static function trocasDeDia(): array
+    {
+        return [
+            '31 para 28, última em fevereiro' => ['2026-03-31', 8, '2026-11-28', ['2027-02-28', '2027-03-28', '2027-04-28', '2027-05-28']],
+            '31 para 28 só um mês antes da última' => ['2026-03-31', 10, '2027-01-28', ['2027-02-28', '2027-03-28', '2027-04-28', '2027-05-28']],
+            '31 para 30, última em mês de 30 dias' => ['2026-07-31', 8, '2027-03-30', ['2027-06-30', '2027-07-30', '2027-08-30', '2027-09-30']],
+        ];
+    }
+
+    public function test_antecipar_so_um_mes_perto_do_fim_nao_muda_o_dia_da_serie(): void
+    {
+        [$o, $rows] = $this->serie('2026-03-31');
+        $group = $rows[0]['recurrenceGroupId'];
+        $o['client']->put("/financial/entries/{$rows[10]['id']}", ['dueDate' => '2027-01-28', 'scope' => 'this'])->assertOk();
+        app(EntriesService::class)->extendRecurring(Carbon::parse('2026-07-01T12:00:00Z'));
+        $this->assertSame(['2027-01-28=1000', '2027-02-28=1000', '2027-03-31=1000', '2027-04-30=1000', '2027-05-31=1000'], self::linhas($group, '2027-01-01'));
     }
 
     public function test_ultimos_meses_excluidos_um_a_um_nao_voltam(): void

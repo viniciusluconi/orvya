@@ -894,28 +894,6 @@ class EntriesService
     }
 
     /**
-     * Dia de vencimento da série (1 a 31): o que explica mais ocorrências, já que um mês curto esconde os dias 29 a 31.
-     * Em empate vale o dia de `$ref`; com `$matchRef`, só os dias que dão a data de `$ref` no mês dela.
-     *
-     * @param  list<string>  $dates
-     */
-    private static function seriesDay(array $dates, string $ref, bool $matchRef): int
-    {
-        $refDay = (int) substr($ref, 8, 2);
-        $fits = static fn (string $iso, int $day) => (int) substr($iso, 8, 2) === min($day, self::lastDay($iso));
-        $count = static fn (int $day) => count(array_filter($dates, static fn (string $iso) => $fits($iso, $day)));
-        $best = $refDay;
-        $most = $count($refDay);
-        for ($day = 1; $day <= 31; $day++) {
-            if ((! $matchRef || $fits($ref, $day)) && $count($day) > $most) {
-                [$best, $most] = [$day, $count($day)];
-            }
-        }
-
-        return $best;
-    }
-
-    /**
      * Dia de vencimento (1 a 31) que a série segue em cada ocorrência, das mais antigas para as mais novas. O dia muda
      * quando alguém altera "Este e os próximos"; a data adiada ou antecipada sozinha fica com null. Escolhe a leitura
      * com menos exceções e trocas: a exceção pesa mais que uma troca e menos que ir e voltar.
@@ -961,6 +939,18 @@ class EntriesService
         return $out;
     }
 
+    /**
+     * Dia dos próximos meses: o que a série segue na última ocorrência gerada.
+     *
+     * @param  Collection<int, FinancialEntry>  $tail
+     */
+    private static function modelDay(Collection $tail): int
+    {
+        $days = self::seriesDays($tail->reverse()->map(static fn (FinancialEntry $t) => BillingUtil::isoOf($t->dueDate))->values()->all());
+
+        return (int) end($days);
+    }
+
     /** Leva a alteração às ocorrências seguintes em aberto. As excluídas acompanham, porque são o modelo dos próximos meses. */
     private function updateFollowing(FinancialEntry $e, array $common, ?string $dueDate): void
     {
@@ -1001,12 +991,15 @@ class EntriesService
     /**
      * A última ocorrência gerada é o modelo dos próximos meses. Antes de mudar só ela (ou de adiar outra para depois
      * dela), gera a seguinte com os dados da série: a alteração de um mês não se repete nos que ainda vão nascer.
+     * O mesmo vale para a data que deixaria dúvida sobre o dia da série, como 28/01 antes de 28/02 na série do dia 31.
      */
     private function keepSeriesModel(FinancialEntry $e, ?string $dueDate = null): void
     {
-        $last = self::seriesTail($e->recurrenceGroupId)->first();
+        $tail = self::seriesTail($e->recurrenceGroupId);
+        $last = $tail->first();
         $passes = $dueDate !== null && $last && $e->createdAt->equalTo($last->createdAt) && strcmp($dueDate, BillingUtil::isoOf($last->dueDate)) >= 0;
-        if ($last?->id === $e->id || $passes) {
+        $moved = $dueDate === null ? $tail : $tail->map(static fn (FinancialEntry $t) => $t->id === $e->id ? (clone $t)->setAttribute('dueDate', BillingUtil::dateOf($dueDate)) : $t);
+        if ($last?->id === $e->id || $passes || self::modelDay($moved) !== self::modelDay($tail)) {
             $this->appendOccurrences($e->recurrenceGroupId);
         }
     }
@@ -1020,8 +1013,7 @@ class EntriesService
             return 0;
         }
         $lastDue = BillingUtil::isoOf($last->dueDate);
-        $day = self::seriesDay($tail->map(static fn (FinancialEntry $t) => BillingUtil::isoOf($t->dueDate))->all(), $lastDue, true);
-        $anchor = sprintf('%s-%02d', substr($lastDue, 0, 7), $day);
+        $anchor = sprintf('%s-%02d', substr($lastDue, 0, 7), self::modelDay($tail));
         $data = [];
         $next = BillingUtil::addMonthsIso($anchor, 1);
         while ($horizon === null ? $data === [] : strcmp($next, $horizon) <= 0 && count($data) < 120) {
