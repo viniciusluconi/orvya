@@ -59,7 +59,7 @@ class Lote04D1EnvelopesTest extends TestCase
     private function imported(array $o, array $overrides = []): array
     {
         $env = $this->fake->seed($overrides + ['subject' => 'Contrato '.self::uid()]);
-        $o['client']->post('/odsign/sync')->assertOk();
+        $this->sync($o, true);
 
         return [OdsignEnvelope::admin()->where('tenantId', $o['tenant']->id)->where('odsignId', $env['id'])->value('id'), $env['id']];
     }
@@ -435,5 +435,34 @@ class Lote04D1EnvelopesTest extends TestCase
         OdsignConnection::admin()->where('tenantId', $tenantId)->update(['createdById' => $gone['user']->id]);
         [$id, $odsignId] = $this->imported($o);
         $this->assertSame($o['user']->id, $archived($id, $odsignId));
+    }
+
+    public function test_conferencia_retoma_o_documento_assinado_que_nao_foi_guardado(): void
+    {
+        $o = $this->connected();
+        [$id, $odsignId] = $this->imported($o);
+        [$old] = $this->imported($o, ['status' => 'completed', 'completed_at' => '2026-12-01T10:00:00+00:00', 'updated_at' => '2026-12-01T10:00:00+00:00']);
+        [$deleted, $deletedOdsign] = $this->imported($o);
+        $this->fake->complete($deletedOdsign);
+        OdsignEnvelope::admin()->where('id', $deleted)->update(['status' => 'completed', 'completedAt' => Carbon::now(), 'deletedAt' => Carbon::now()]);
+        $this->fake->complete($odsignId);
+        $this->fake->failNext["GET /envelopes/$odsignId/documents/signed"] = ['status' => 503, 'times' => 3];
+        app(OdsignWebhooksService::class)->process($this->receive($o, 'envelope.completed', $odsignId));
+        $this->assertNull(self::envelope($id)->signedDocumentId);
+        $this->assertStringContainsString('próxima conferência', (string) Alert::admin()->where('link', "/app/odsign/envelopes/$id")->value('body'));
+
+        // A listagem não o traz mais: nada mudou nele desde a última conferência.
+        OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->update(['syncedUntil' => Carbon::now()->addHour()]);
+        $this->sync($o);
+        $this->assertNotNull(self::envelope($id)->signedDocumentId);
+        $this->assertCount(1, self::noticed($id));
+        // O histórico anterior à conta conectada e o que está em Excluídos não entram sozinhos.
+        $this->assertNull(self::envelope($old)->signedDocumentId);
+        $this->assertNull(self::envelope($deleted)->signedDocumentId);
+        // Quem excluiu o documento de propósito não o recebe de volta.
+        $o['client']->del('/documents/'.self::envelope($id)->signedDocumentId)->assertNoContent();
+        $this->sync($o);
+        $o['client']->get("/odsign/envelopes/$id")->assertOk();
+        $this->assertSame(0, Document::admin()->where('tenantId', $o['tenant']->id)->whereNull('deletedAt')->count());
     }
 }

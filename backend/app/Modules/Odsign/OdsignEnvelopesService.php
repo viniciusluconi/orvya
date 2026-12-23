@@ -57,6 +57,15 @@ class OdsignEnvelopesService
     /** Sobreposição da conferência incremental, para alterações gravadas no mesmo instante da anterior. */
     public const SYNC_OVERLAP_MINUTES = 10;
 
+    /**
+     * Início da regra de guardar todo documento assinado (17/12/2026, em São Paulo). O que terminou antes dela, ou antes de
+     * o escritório conectar a conta, não entra sozinho.
+     */
+    private const ARCHIVE_SINCE = '2026-12-17T03:00:00Z';
+
+    /** Documentos assinados que faltam, buscados a cada conferência. */
+    private const ARCHIVE_PER_SYNC = 5;
+
     /** Situações avisadas a quem vê o envelope no escritório (preferência `odsign`), com o início do título do aviso. */
     private const STATUS_NOTICE = [
         'completed' => 'Envelope concluído', 'declined' => 'Envelope recusado', 'voided' => 'Envelope anulado', 'expired' => 'Envelope expirado',
@@ -320,8 +329,37 @@ class OdsignEnvelopesService
             }
         }
         OdsignConnection::query()->where('id', $connection->id)->update(['lastSyncAt' => Carbon::now(), 'syncedUntil' => $newest]);
+        $this->archiveMissing($connection);
 
         return $counts;
+    }
+
+    /**
+     * Concluídos cujo documento assinado ainda não foi guardado (o ODSign não respondeu na hora, por exemplo): a listagem
+     * não os traz de novo, porque nada mudou neles. Quem falha outra vez vai para o fim da fila.
+     */
+    private function archiveMissing(OdsignConnection $connection): void
+    {
+        $since = Carbon::parse(self::ARCHIVE_SINCE)->max($connection->createdAt->copy()->subDay());
+        $rows = OdsignEnvelope::query()->where('status', 'completed')->whereNull('deletedAt')->whereNull('signedDocumentId')
+            ->whereRaw('COALESCE("completedAt", "odsignUpdatedAt") >= ?', [$since])->orderBy('updatedAt')->orderBy('id')->limit(self::ARCHIVE_PER_SYNC)->get();
+        foreach ($rows as $e) {
+            try {
+                if ($e->completedAt === null) {
+                    // Importado já concluído: a data só vem no detalhe, e pode ser anterior.
+                    $e = $this->upsertDetail($this->connections->call($connection, static fn (OdsignClient $c) => $c->getEnvelope($e->odsignId)));
+                    if ($e->completedAt?->lessThan($since)) {
+                        continue;
+                    }
+                }
+                $failed = $this->ensureArchived($e, $connection) === 'failed';
+            } catch (AppError) {
+                $failed = true;
+            }
+            if ($failed) {
+                OdsignEnvelope::query()->where('id', $e->id)->update(['updatedAt' => Carbon::now()]);
+            }
+        }
     }
 
     /**
