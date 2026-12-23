@@ -10,6 +10,7 @@ use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Shared\CourtHearings;
 use App\Core\Shared\Enums;
+use App\Core\Shared\Matters;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Schemas\Activities;
 use App\Core\Support\Js;
@@ -33,7 +34,9 @@ use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Models\UserPreference;
 use App\Models\Workflow;
+use App\Modules\Alerts\AlertMail;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Alerts\HearingFeedback;
 use App\Modules\Matters\MattersUtil;
@@ -650,14 +653,17 @@ class ActivitiesService
         };
     }
 
-    private function applyOrder(Builder $query, ?string $sort, string $view): Builder
+    /** @param bool $grouped abertas, concluídas e canceladas em blocos, como nas listas do Início; o relatório não os mostra */
+    private function applyOrder(Builder $query, ?string $sort, string $view, bool $grouped = true): Builder
     {
         if ($view === 'calendar') {
             return $query->orderByRaw('"dueDate" ASC NULLS LAST')->orderBy('allDay', 'desc')->orderByRaw('"startAt" ASC NULLS FIRST')->orderBy('title')->orderBy('id');
         }
         [$field, $dir] = array_pad(explode(':', $sort ?? ''), 2, null);
         $d = $dir === 'desc' ? 'desc' : 'asc';
-        $query->orderBy('status');
+        if ($grouped) {
+            $query->orderBy('status');
+        }
         switch ($field) {
             case 'priority':
                 return $query->orderBy('priority', $d)->orderByRaw('"dueDate" ASC NULLS LAST')->orderBy('createdAt', 'desc')->orderBy('id');
@@ -702,7 +708,7 @@ class ActivitiesService
         /** @var Activity $full */
         $full = Activity::query()->where('id', $a->id)
             ->with(self::listWith())
-            ->with(['matter.parties' => static fn ($q) => $q->orderBy('id')->select(['id', 'matterId', 'roleId', 'contactId']), 'matter.parties.contact:id,name'])
+            ->with(['matter.parties' => static fn ($q) => $q->orderBy('id')->select(['id', 'matterId', 'roleId', 'contactId', 'pole']), 'matter.parties.contact:id,name'])
             ->first();
         $parties = $full?->matter?->parties;
         $roleIds = $parties ? $parties->pluck('roleId')->filter()->unique()->values()->all() : [];
@@ -722,6 +728,7 @@ class ActivitiesService
             $matter['parties'] = $full->matter->parties->map(static fn ($party) => [
                 'contactName' => $party->contact->name,
                 'roleName' => $party->roleId ? ($roleNames[$party->roleId] ?? null) : null,
+                'pole' => $party->pole ?? Matters::matterPartyPole($roleNames[$party->roleId ?? ''] ?? null),
             ])->all();
             $out['matter'] = $matter;
         } else {
@@ -1854,35 +1861,90 @@ class ActivitiesService
 
     // ---------------------------------------------------------------- relatórios
 
-    /** Linhas da planilha de atividades (rowsForReport do controller original). @param array<string, mixed> $q @return list<array<string, string>> */
-    public function rowsForReport(array $q): array
+    /** Fuso em que a pessoa vê os horários na Agenda: planilha e PDF saem no mesmo. */
+    public static function reportZone(): string
     {
-        ['items' => $items] = $this->list(['view' => 'calendar'] + $q);
-        $ids = array_values(array_unique(array_filter(array_column($items, 'responsibleId'))));
-        $name = $ids ? User::admin()->whereIn('id', $ids)->pluck('name', 'id')->all() : [];
+        return AlertMail::zone(UserPreference::admin()->where('userId', Ctx::userId())->value('timezone'));
+    }
 
-        return array_map(static fn (array $a) => [
-            'type' => Enums::ACTIVITY_TYPE_LABEL[$a['type']],
-            'title' => $a['title'],
-            'start' => $a['startAt'] ? Reports::fmtDateTime($a['startAt']) : Reports::fmtDate($a['dueDate']),
-            'end' => $a['endAt'] ? Reports::fmtDateTime($a['endAt']) : '',
-            'responsible' => $a['responsibleTeam'] ? 'Equipe '.$a['responsibleTeam']['name'] : ($name[$a['responsibleId'] ?? ''] ?? ''),
-            'matter' => $a['matter']['title'] ?? $a['consultation']['subject'] ?? '',
-            'status' => $a['overdue'] ? 'Atrasada' : Enums::ACTIVITY_STATUS_LABEL[$a['status']],
-        ], $items);
+    /** Nome do fuso, quando o relógio dele não é o de Brasília. */
+    public static function reportZoneLabel(string $zone): ?string
+    {
+        $label = AlertMail::zoneLabel(Carbon::now(), $zone);
+
+        return $label === 'horário de Brasília' ? null : $label;
+    }
+
+    /**
+     * Atividades do relatório, na ordem pedida e em lotes, sem limite de quantidade.
+     *
+     * @param  array<string, mixed>  $q
+     * @return \Generator<int, array<string, mixed>>
+     */
+    public function reportItems(array $q, int $batch = 1000): \Generator
+    {
+        $sort = $q['sort'] ?? null;
+        $where = $this->buildWhere($q, Ctx::member());
+        $today = ActivityUtils::spToday();
+        for ($offset = 0; ; $offset += $batch) {
+            $rows = $this->applyOrder(self::listQuery()->where($where), $sort, Js::truthy($sort) ? 'list' : 'calendar', false)->offset($offset)->limit($batch)->get();
+            $people = $this->userNames([...$rows->pluck('responsibleId'), ...$rows->pluck('completedById')]);
+            foreach ($rows as $row) {
+                yield $this->out($row, $today) + [
+                    'responsibleName' => $row->responsibleTeam ? 'Equipe '.$row->responsibleTeam->name : ($people[$row->responsibleId ?? ''] ?? ''),
+                    'completedByName' => $people[$row->completedById ?? ''] ?? '',
+                ];
+            }
+            if ($rows->count() < $batch) {
+                return;
+            }
+        }
+    }
+
+    /** @param array<string, mixed> $q */
+    public function reportCount(array $q): int
+    {
+        return Activity::query()->where($this->buildWhere($q, Ctx::member()))->count();
+    }
+
+    /** Linhas da planilha de atividades (rowsForReport do controller original). @param array<string, mixed> $q @return \Generator<int, array<string, string>> */
+    public function rowsForReport(array $q, string $zone = ActivityPrint::ZONE): \Generator
+    {
+        foreach ($this->reportItems($q) as $a) {
+            [$start, $end] = ActivityPrint::span($a, $zone);
+            yield [
+                'type' => Enums::ACTIVITY_TYPE_LABEL[$a['type']],
+                'title' => $a['title'],
+                'start' => $start,
+                'end' => $end,
+                'responsible' => $a['responsibleName'],
+                'matter' => $a['matter']['title'] ?? $a['consultation']['subject'] ?? '',
+                'status' => $a['overdue'] ? 'Atrasada' : Enums::ACTIVITY_STATUS_LABEL[$a['status']],
+                'closedAt' => $a['completedAt'] ? ActivityPrint::instant($a['completedAt'], $zone) : '',
+                'closedBy' => $a['completedByName'],
+                'result' => $a['completionResult'] ?? '',
+            ];
+        }
     }
 
     /** @param array<string, mixed> $q */
     public function exportXlsx(array $q): string
     {
+        $zone = self::reportZone();
+        $label = self::reportZoneLabel($zone);
+        $in = $label === null ? '' : " ($label)";
+
         return Reports::buildXlsx('Atividades', [
             ['header' => 'Tipo', 'key' => 'type', 'width' => 12],
             ['header' => 'Título', 'key' => 'title', 'width' => 48],
-            ['header' => 'Início', 'key' => 'start', 'width' => 18],
-            ['header' => 'Fim', 'key' => 'end', 'width' => 18],
+            ['header' => "Início$in", 'key' => 'start', 'width' => $in === '' ? 18 : 30],
+            ['header' => "Fim$in", 'key' => 'end', 'width' => $in === '' ? 18 : 30],
             ['header' => 'Responsável', 'key' => 'responsible', 'width' => 26],
             ['header' => 'Processo', 'key' => 'matter', 'width' => 40],
             ['header' => 'Status', 'key' => 'status', 'width' => 14],
-        ], $this->rowsForReport($q));
+            ['header' => "Encerrada em$in", 'key' => 'closedAt', 'width' => $in === '' ? 18 : 36],
+            ['header' => 'Encerrada por', 'key' => 'closedBy', 'width' => 26],
+            ['header' => 'Resultado ou motivo', 'key' => 'result', 'width' => 48],
+        ], $this->rowsForReport($q, $zone));
     }
 }

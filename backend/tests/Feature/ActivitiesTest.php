@@ -132,7 +132,7 @@ class ActivitiesTest extends TestCase
         $this->assertSame('2026-11-20', $r->json('dueDate'));
         $this->assertSame($matter->id, $r->json('breadcrumbs.0.id'));
         $this->assertSame('LAWSUIT', $r->json('breadcrumbs.0.type'));
-        $parties = [['contactName' => 'Ana Silva', 'roleName' => 'Autor'], ['contactName' => 'Banco Alfa', 'roleName' => 'Réu']];
+        $parties = [['contactName' => 'Ana Silva', 'roleName' => 'Autor', 'pole' => 'ACTIVE'], ['contactName' => 'Banco Alfa', 'roleName' => 'Réu', 'pole' => 'PASSIVE']];
         $this->assertSame($parties, $r->json('matter.parties'));
         $this->assertSame($parties, $c->get('/activities/'.$r->json('id'))->json('matter.parties'));
     }
@@ -845,7 +845,7 @@ class ActivitiesTest extends TestCase
         $this->assertCount(1, $records);
         $this->assertSame([
             ['Tipo', 'Audiência'], ['Título', 'Audiência de Conciliação'], ['Início', '08/10/2026, 16:02'], ['Responsável', $user->name], ['Processo', 'Título resumido'], ['Status', 'Atrasada'],
-        ], array_values(array_filter($records[0]['items'], static fn (array $item) => $item[0] !== 'Fim')));
+        ], array_values(array_filter($records[0]['items'], static fn (array $item) => ! in_array($item[0], ['Fim', 'Encerrada em', 'Encerrada por', 'Resultado ou motivo'], true))));
     }
 
     // ---------------- Anexos ----------------

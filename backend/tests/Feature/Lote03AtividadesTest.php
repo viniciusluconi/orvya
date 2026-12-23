@@ -5,10 +5,16 @@ namespace Tests\Feature;
 use App\Models\Activity;
 use App\Models\Alert;
 use App\Models\Comment;
+use App\Models\Contact;
+use App\Models\MatterParty;
 use App\Models\Membership;
 use App\Models\TaskList;
 use App\Models\Workflow;
 use App\Models\WorkflowStep;
+use App\Modules\Reports\ReportData;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Tests\ApiClient;
 use Tests\TestCase;
 
 /** Atividades no servidor: fluxo de trabalho, responsáveis, fila, versão, conclusão, planilha e PDF. */
@@ -141,5 +147,103 @@ class Lote03AtividadesTest extends TestCase
         // O que já estava assim não trava a edição de outro campo.
         Activity::admin()->where('id', $id)->update(['responsibleId' => $ana->id]);
         $c->put("/activities/$id", ['description' => 'Conferir a guia.'])->assertOk();
+    }
+
+    // ---------------- Planilha e PDF ----------------
+
+    /** @return list<array<string, string>> linhas da planilha, por coluna */
+    private static function sheet(ApiClient $c, string $query): array
+    {
+        return array_map(static fn (array $r) => array_column($r['items'], 1, 0), ReportData::spreadsheetRecords($c->get("/activities/export?$query")->assertOk()->getContent()));
+    }
+
+    public function test_planilha_traz_todas_as_atividades_e_o_pdf_diz_a_saida(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        Activity::insertRows(array_map(static fn (int $i) => ['id' => "p-$i-".self::uid(), 'tenantId' => $tenant->id, 'type' => 'TASK', 'title' => "Tarefa $i", 'dueDate' => Carbon::parse('2026-10-28T00:00:00Z'), 'createdById' => $user->id, 'responsibleId' => $user->id], range(1, 3001)), 'admin');
+        $rows = self::sheet($c, 'from=2026-10-28&to=2026-10-28');
+        $this->assertCount(3001, array_unique(array_column($rows, 'Título')));
+        $this->assertStringContainsString('exporte a planilha', $c->get('/activities/print?from=2026-10-28&to=2026-10-28')->assertStatus(422)->json('error.message'));
+    }
+
+    public function test_planilha_e_pdf_trazem_quando_quem_e_como_encerrou(): void
+    {
+        $this->fakeEngine();
+        ['client' => $c, 'user' => $user] = $this->createTenantWithOwner();
+        ['user' => $ana] = $this->addMember($this->tenantOf($user->id), 'AUTONOMOUS_LAWYER');
+        $make = fn (string $title) => $c->post('/activities', $this->catalogTitle($c, 'DEADLINE', $title) + ['dueDate' => '2026-10-28', 'responsibleId' => $ana->id])->assertStatus(201)->json('id');
+        [$done, $canceled] = [$make('Contestar'), $make('Recorrer')];
+        $make('Em aberto');
+        $c->post("/activities/$done/complete", ['result' => 'Protocolo 123'])->assertOk();
+        $c->post("/activities/$canceled/cancel", ['result' => 'Acordo'])->assertOk();
+        Activity::admin()->whereIn('id', [$done, $canceled])->update(['completedAt' => '2026-10-20 13:05:00']);
+
+        $rows = array_column(self::sheet($c, 'from=2026-10-28&to=2026-10-28&status=ALL'), null, 'Título');
+        $this->assertSame(['20/10/2026, 10:05', $user->name, 'Protocolo 123'], [$rows['Contestar']['Encerrada em'], $rows['Contestar']['Encerrada por'], $rows['Contestar']['Resultado ou motivo']]);
+        $this->assertSame('Acordo', $rows['Recorrer']['Resultado ou motivo']);
+        $this->assertSame('', $rows['Em aberto']['Encerrada em'] ?? '');
+
+        $c->get('/activities/print?from=2026-10-28&to=2026-10-28&status=ALL')->assertOk();
+        Http::assertSent(static function ($request) use ($user) {
+            $cards = array_column(array_map(static fn (array $b) => array_column($b['items'], 1, 0), $request['blocks']), null, 'Atividade');
+
+            return $cards['Contestar']['Concluída em'] === "20/10/2026, 10:05, por {$user->name}" && $cards['Contestar']['Resultado'] === 'Protocolo 123'
+                && isset($cards['Recorrer']['Cancelada em']) && $cards['Recorrer']['Motivo'] === 'Acordo' && ! isset($cards['Em aberto']['Concluída em']);
+        });
+    }
+
+    private function tenantOf(string $userId): string
+    {
+        return (string) Membership::admin()->where('userId', $userId)->value('tenantId');
+    }
+
+    public function test_planilha_e_pdf_saem_no_fuso_do_perfil_e_dizem_qual(): void
+    {
+        $this->fakeEngine();
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $base = ['tenantId' => $tenant->id, 'type' => 'EVENT', 'createdById' => $user->id, 'responsibleId' => $user->id];
+        Activity::admin()->create($base + ['title' => 'Reunião', 'startAt' => '2026-10-08T19:00:00Z', 'endAt' => '2026-10-08T20:00:00Z', 'dueDate' => '2026-10-08']);
+        Activity::admin()->create($base + ['title' => 'Congresso', 'allDay' => true, 'startAt' => '2026-10-08T03:00:00Z', 'endAt' => '2026-10-09T03:00:00Z', 'dueDate' => '2026-10-08']);
+        $rows = array_column(self::sheet($c, 'from=2026-10-01&to=2026-10-31'), null, 'Título');
+        $this->assertSame(['08/10/2026, 16:00', '08/10/2026, 17:00'], [$rows['Reunião']['Início'], $rows['Reunião']['Fim']]);
+        $this->assertSame(['08/10/2026', '09/10/2026'], [$rows['Congresso']['Início'], $rows['Congresso']['Fim']]);
+
+        $c->put('/me/preferences', ['timezone' => 'America/Manaus'])->assertOk();
+        $rows = array_column(self::sheet($c, 'from=2026-10-01&to=2026-10-31'), null, 'Título');
+        $this->assertSame('08/10/2026, 15:00', $rows['Reunião']['Início (horário de Manaus)']);
+        $this->assertSame('08/10/2026', $rows['Congresso']['Início (horário de Manaus)']);
+        $c->get('/activities/print?from=2026-10-01&to=2026-10-31')->assertOk();
+        Http::assertSent(static function ($request) {
+            $cards = array_column(array_map(static fn (array $b) => array_column($b['items'], 1, 0), $request['blocks']), null, 'Atividade');
+
+            return $request['subtitle'] === 'Período: 01/10/2026 a 31/10/2026 · Horário de Manaus' && $cards['Reunião']['Data e hora'] === '08/10/2026, 15:00 - 16:00'
+                && $cards['Congresso']['Data e hora'] === '08/10/2026 - 09/10/2026 (dia inteiro)';
+        });
+    }
+
+    public function test_relatorio_com_todas_as_situacoes_segue_a_ordem_pedida(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        foreach ([['Aberta', 'OPEN', '2026-10-20'], ['Concluída', 'DONE', '2026-10-05'], ['Cancelada', 'CANCELED', '2026-10-10']] as [$title, $status, $due]) {
+            Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'DEADLINE', 'title' => $title, 'status' => $status, 'dueDate' => $due, 'createdById' => $user->id, 'responsibleId' => $user->id]);
+        }
+        $this->assertSame(['Concluída', 'Cancelada', 'Aberta'], array_column(self::sheet($c, 'status=ALL&sort=dueDate:asc'), 'Título'));
+        // As listas do Início continuam em blocos por situação.
+        $this->assertSame(['Aberta', 'Concluída', 'Cancelada'], array_column($c->get('/activities?status=ALL&sort=dueDate:asc')->json('items'), 'title'));
+    }
+
+    public function test_partes_seguem_o_polo_gravado_no_processo(): void
+    {
+        $this->fakeEngine();
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $matter = $this->newMatter($tenant->id, $user->id);
+        foreach ([['Ana', 'PASSIVE'], ['Banco', 'ACTIVE'], ['Perito', 'THIRD']] as [$name, $pole]) {
+            $contact = Contact::admin()->create(['tenantId' => $tenant->id, 'kind' => 'PERSON', 'name' => $name, 'createdById' => $user->id]);
+            MatterParty::admin()->create(['tenantId' => $tenant->id, 'matterId' => $matter->id, 'contactId' => $contact->id, 'pole' => $pole, 'isClient' => false]);
+        }
+        $id = $c->post('/activities', $this->catalogTitle($c, 'DEADLINE', 'Prazo') + ['dueDate' => '2026-10-28', 'responsibleId' => $user->id, 'matterId' => $matter->id])->json('id');
+        $this->assertEqualsCanonicalizing(['PASSIVE', 'ACTIVE', 'THIRD'], array_column($c->get("/activities/$id")->json('matter.parties'), 'pole'));
+        $c->get('/activities/print')->assertOk();
+        Http::assertSent(static fn ($request) => in_array(['Partes', 'Banco x Ana; Perito'], $request['blocks'][0]['items'], true));
     }
 }
