@@ -13,6 +13,12 @@ let transitionApproved = false;
 const key = 'orvya:session-context-change';
 export const identityOf = (me: SessionIdentity) =>
   JSON.stringify([me.user.id, me.tenant?.id ?? null, me.sessionKind, me.impersonation?.mode ?? null]);
+/** Marca curta da identidade para as outras abas saberem se é a mesma, sem guardar os identificadores. */
+const fingerprint = (identity: string | null) => {
+  let hash = 0x811c9dc5;
+  for (const char of identity ?? '') hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193);
+  return (hash >>> 0).toString(36);
+};
 export const sessionContext = {
   identity: () => accepted,
   approveTransition: () => {
@@ -41,7 +47,7 @@ export const sessionContext = {
     listeners.forEach((fn) => fn());
     if (broadcast) {
       try {
-        localStorage.setItem(key, `${Date.now()}:${Math.random()}`);
+        localStorage.setItem(key, `${fingerprint(next)}:${Date.now()}:${Math.random()}`);
       } catch {
         /* A conferência no servidor continua ativa. */
       }
@@ -49,10 +55,12 @@ export const sessionContext = {
   },
   listen(onChange: () => void) {
     const changed = (event: StorageEvent) => {
-      if (event.key === key) {
-        sessionContext.block('changed');
-        onChange();
-      }
+      if (event.key !== key) return;
+      // Outra aba aberta na mesma conta e no mesmo escritório: bloquear aqui descartaria o que está em curso.
+      const same = accepted !== null && event.newValue?.split(':')[0] === fingerprint(accepted);
+      if (same && !reason) return;
+      if (!same) sessionContext.block('changed');
+      onChange();
     };
     window.addEventListener('storage', changed);
     return () => window.removeEventListener('storage', changed);
