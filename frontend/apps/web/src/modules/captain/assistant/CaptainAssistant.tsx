@@ -54,16 +54,23 @@ export interface CaptainRequestEnvelope extends CaptainRequest {
   id: number;
 }
 
+interface OpenOptions extends CaptainRequest {
+  mode?: CaptainMode;
+  /** Abre aquela conversa (null: uma nova) antes de mostrar o painel. */
+  chat?: string | null;
+  /** Volta a barra lateral à largura padrão, sem a que a pessoa ajustou pela alça. */
+  resetWidth?: boolean;
+}
+
 interface PublicContext {
   /** O chat do Assistente está ligado no escritório e a pessoa pode vê-lo. */
   available: boolean;
   mode: CaptainMode;
   /** Painel à vista (barra lateral ou flutuante) ou a tela cheia aberta. */
   open: boolean;
-  /** Conversa em andamento (a barra do rodapé mostra "Continuar o chat"); null numa conversa nova. */
+  /** Conversa em andamento; null numa conversa nova. */
   chatId: string | null;
-  /** `chat` abre aquela conversa (null: uma nova) antes de mostrar o painel (o histórico da barra do rodapé). */
-  openCaptain: (request?: CaptainRequest & { mode?: CaptainMode; chat?: string | null }) => void;
+  openCaptain: (request?: OpenOptions) => void;
   close: () => void;
   toggle: () => void;
   setMode: (mode: CaptainMode) => void;
@@ -81,6 +88,8 @@ interface InternalContext extends PublicContext {
   node: HTMLDivElement | null;
   /** Muda a cada abertura do painel: a caixa recebe o foco. */
   focusKey: number;
+  /** Muda a cada pedido de largura padrão da barra lateral. */
+  widthKey: number;
 }
 
 const Ctx = createContext<InternalContext | null>(null);
@@ -144,6 +153,7 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
   const [chatId, setChatIdState] = useState<string | null>(readChat);
   const [request, setRequest] = useState<CaptainRequestEnvelope | null>(null);
   const [focusKey, setFocusKey] = useState(0);
+  const [widthKey, setWidthKey] = useState(0);
   const [node] = useState<HTMLDivElement | null>(() => {
     if (typeof document === 'undefined') return null;
     const el = document.createElement('div');
@@ -238,8 +248,12 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
   );
 
   const openCaptain = useCallback(
-    (opts: CaptainRequest & { mode?: CaptainMode; chat?: string | null } = {}) => {
-      const { mode: wanted, chat, ...req } = opts;
+    (opts: OpenOptions = {}) => {
+      const { mode: wanted, chat, resetWidth, ...req } = opts;
+      if (resetWidth) {
+        saveSideWidth(SIDE_DEFAULT);
+        setWidthKey((k) => k + 1);
+      }
       if (wanted) persistMode(wanted);
       if (chat !== undefined && chat !== chatIdRef.current) {
         chatIdRef.current = chat;
@@ -296,6 +310,7 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
       clearRequest,
       node,
       focusKey,
+      widthKey,
     }),
     [
       feature.visible,
@@ -313,6 +328,7 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
       clearRequest,
       node,
       focusKey,
+      widthKey,
     ],
   );
 
@@ -485,8 +501,10 @@ function SideResizer({
  * rola; no celular cobre a tela.
  */
 export function CaptainSideDock() {
-  const { panelOpen, mode, available } = useInternal();
+  const { panelOpen, mode, available, widthKey } = useInternal();
   const [width, setWidth] = useState(readSideWidth);
+  // O botão do cabeçalho pede a largura padrão, já gravada: a barra a relê, também quando já está aberta.
+  useLayoutEffect(() => setWidth(readSideWidth()), [widthKey]);
   const [resizing, setResizing] = useState(false);
   if (!available || !panelOpen || mode !== 'side') return null;
   return (

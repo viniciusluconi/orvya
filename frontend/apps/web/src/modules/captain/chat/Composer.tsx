@@ -875,8 +875,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
             onMouseDown={(e) => e.preventDefault()}
             onClick={toggleSkills}
           >
-            {/* A classe `size-*` tira o ícone da regra do InputGroup que o prende em 14 px. */}
-            <Icon name="briefcase" className="size-5.5" aria-hidden />
+            <Icon name="briefcase" size="md" aria-hidden />
           </PromptInputButton>
           {/* Análise profunda: ligada no "+" ou por /analisar, vale para a próxima mensagem; o clique desliga. */}
           {deep && (
@@ -890,9 +889,9 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
               }}
               className="captain-chip captain-deep"
             >
-              <Icon name="layer-group" className="size-3.5" aria-hidden />
+              <Icon name="layer-group" size="xs" aria-hidden />
               Análise profunda
-              <Icon name="times" className="size-3" aria-hidden />
+              <Icon name="times" size="xs" aria-hidden />
             </button>
           )}
         </PromptInputTools>
@@ -914,13 +913,27 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
 });
 
 /** O "+": anexar e as outras opções, no menu suspenso padrão do app (Dropdown, 22/12/2026). */
-function MoreOptions({ disabled, canAttach, items }: { disabled: boolean; canAttach: boolean; items: MenuItem[] }) {
+function MoreOptions({
+  disabled,
+  canAttach,
+  items,
+}: {
+  disabled: boolean;
+  canAttach: boolean;
+  items: MenuItem[];
+}) {
   const attachments = usePromptInputAttachments();
   return (
     <Dropdown
       trigger={(p) => (
-        <PromptInputButton {...p} aria-label="Mais opções" title="Mais opções" size="icon-xs" disabled={disabled}>
-          <Icon name="plus" className="size-5.5" aria-hidden />
+        <PromptInputButton
+          {...p}
+          aria-label="Mais opções"
+          title="Mais opções"
+          size="icon-xs"
+          disabled={disabled}
+        >
+          <Icon name="plus" size="md" aria-hidden />
         </PromptInputButton>
       )}
       items={[

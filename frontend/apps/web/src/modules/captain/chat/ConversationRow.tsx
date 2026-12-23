@@ -1,19 +1,16 @@
 import { useLayoutEffect, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
-import { Icon, IconSetProvider, Tooltip, type IconSet } from '@orvya/ui';
-import { CAPTAIN_SYMBOLS, CAPTAIN_SYMBOL_VIEWBOX } from './symbols';
+import { Icon, Tooltip } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 
-/** O alfinete preenchido: só o contorno de fora do desenho do catálogo do chat, sem o recorte de dentro. */
-const PINNED: IconSet = {
-  viewBox: CAPTAIN_SYMBOL_VIEWBOX,
-  paths: { pin: CAPTAIN_SYMBOLS.pin?.replace(/Z.*$/, 'Z') },
-};
-
-/** Conversa fixada: sempre à vista, ao lado do ⋯ (22/12/2026, a pedido do dono). */
+/** Conversa fixada: sempre à vista, no limite direito da linha; o ⋯ a empurra para a esquerda (.captain-chat-row). */
 export function PinnedMark() {
   return (
-    <IconSetProvider value={PINNED}>
-      <Icon name="pin" size="sm" aria-label="Fixada" className="shrink-0 text-muted-foreground" />
-    </IconSetProvider>
+    <Icon
+      name="pin"
+      size="sm"
+      aria-label="Fixada"
+      className="shrink-0 text-muted-foreground [&_path]:fill-current"
+    />
   );
 }
 
@@ -31,7 +28,7 @@ function openActions(e: MouseEvent<HTMLLIElement>) {
 /** Linha de uma conversa nas listas do chat (Recentes e Conversas). */
 export function ConversationItem({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <li className={className} onContextMenu={openActions}>
+    <li className={cn('captain-chat-row', className)} onContextMenu={openActions}>
       {children}
     </li>
   );

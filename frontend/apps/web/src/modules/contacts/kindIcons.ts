@@ -3,8 +3,8 @@ import type { IconSet } from '@orvya/ui';
 
 /**
  * Ícones do tipo de contato na lista (pessoa física e jurídica), na versão preenchida: `person` e `apartment` do
- * Material Symbols Rounded (peso 600, `fill1`), na mesma grade dos desenhos do chat do Assistente
- * (`apps/web/scripts/captain-symbols.mjs`), com 40 unidades recortadas de cada lado para terem o tamanho dos do catálogo.
+ * Material Symbols Rounded (peso 600, `fill1`), na grade de 960
+ * com 40 unidades recortadas de cada lado para terem o tamanho dos do catálogo.
  */
 export const CONTACT_KIND_ICONS: IconSet = {
   viewBox: '40 -920 880 880',
