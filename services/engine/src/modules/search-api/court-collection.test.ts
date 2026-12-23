@@ -115,7 +115,7 @@ describe('e-SAJ com histórico maior que o teto de páginas', () => {
   const day = (n: number) => `${String((n % 28) + 1).padStart(2, '0')}/${String((Math.floor(n / 28) % 12) + 1).padStart(2, '0')}/2025`;
   const history = (total: number) => Array.from({ length: total }, (_, index) => total - index).map((n) => ({ n, date: day(n) }));
   /** Portal de 5 em 5, como o real, com o cursor pelo número do próximo andamento. */
-  const esaj = (acts: { n: number; date: string }[], requests: string[], down?: (cursor: string | null) => Response | null) => (url: URL) => {
+  const esaj = (acts: { n: number; date: string; text?: string }[], requests: string[], down?: (cursor: string | null) => Response | null) => (url: URL) => {
     if (url.pathname.endsWith('search.do')) return html(detail);
     const cursor = url.searchParams.get('cursor');
     requests.push(cursor ?? 'início');
@@ -124,7 +124,7 @@ describe('e-SAJ com histórico maior que o teto de páginas', () => {
     const from = cursor ? acts.findIndex((act) => `cursor-antes-de-${act.n}` === cursor) : 0;
     const next = acts[from + 5];
     return html(
-      `${table(acts.slice(from, from + 5).map((act) => line(act.date, `Ato ${act.n}`)).join(''))}` +
+      `${table(acts.slice(from, from + 5).map((act) => line(act.date, act.text ?? `Ato ${act.n}`)).join(''))}` +
         (next ? `<table><tr id="trCursorMovimentacoes" data-cursor="cursor-antes-de-${next.n}"></tr></table>` : ''),
     );
   };
@@ -154,6 +154,19 @@ describe('e-SAJ com histórico maior que o teto de páginas', () => {
     courtConfig = {};
     const whole = await read(esaj(history(42), requests));
     expect(last.movements.map((item) => item.key)).toEqual(whole.movements.map((item) => item.key));
+  });
+
+  it('andamento novo igual ao último já lido, no mesmo dia, não se perde na emenda', async () => {
+    courtConfig = { maxMovementPages: 3 };
+    const old = history(20).map((act) => (act.n === 20 ? { ...act, text: 'Certidão' } : act));
+    await read(esaj(old, []));
+    const today = old[0].date;
+    const fresh = [25, 24, 23, 22].map((n) => ({ n, date: today })).concat({ ...old[0], n: 21 });
+    courtConfig = {};
+    const process = await read(esaj([...fresh, ...old], []));
+    expect(process.movements).toHaveLength(25);
+    expect(process.movements.filter((item) => item.description === 'Certidão')).toHaveLength(2);
+    expect(process.movementsComplete).toBe(true);
   });
 
   it('página fora do ar no meio: guarda as já lidas e continua dela', async () => {

@@ -680,7 +680,11 @@ export async function runEsaj(digits: string, deps: ConnectorDeps): Promise<Publ
   };
 }
 
-/** Quantos andamentos lidos agora são mais novos que os da coleta anterior (`null`: as duas ainda não se encontraram). */
+/**
+ * Quantos andamentos lidos agora são mais novos que os da coleta anterior (`null`: as duas ainda não se encontraram). O
+ * trecho comum precisa chegar a um dia anterior ao do mais recente já lido: no mesmo dia, um andamento novo pode ser
+ * igual a ele, e a emenda o perderia.
+ */
 function esajFreshCount(
   now: EsajMovementPage['movements'],
   before: Pick<PublicMovement, 'at' | 'description' | 'detail'>[],
@@ -689,6 +693,7 @@ function esajFreshCount(
     const overlap = now.slice(fresh);
     if (
       overlap.length <= before.length &&
+      overlap.at(-1)!.at.slice(0, 10) < before[0].at.slice(0, 10) &&
       overlap.every(
         (item, index) =>
           item.at === before[index].at &&
