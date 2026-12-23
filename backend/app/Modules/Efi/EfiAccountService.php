@@ -276,6 +276,11 @@ class EfiAccountService
         $still = array_values(array_intersect($refused, array_column(array_filter($probes, static fn ($p) => ! $p['ok']), 'scope')));
         if ($still !== $refused) {
             $this->rememberRefused($a->id, $still);
+            $mark = $this->historyMark($a->id);
+            if ($mark !== null) {
+                // Se a rotina passar antes da tarefa, é ela quem relê o histórico.
+                $this->saveHistoryMark($a->id, ['day' => '', 'since' => self::todaySP()] + $mark);
+            }
             $this->enqueueSync(['id' => $a->id, 'tenantId' => $a->tenantId]);
         }
 
@@ -552,16 +557,19 @@ class EfiAccountService
             $refused = [];
             $count = ['lines' => 0, 'written' => 0];
             $this->readWindow($a, $gw, self::startOf($recent), (int) $now->valueOf(), $refused, $count);
-            $this->rememberRefused($a->id, array_keys($refused));
+            // Permissão ativada na Efí desde a última vez: o histórico desse tipo de Pix ainda não veio.
+            $returned = array_diff($this->refusedScopes($a->id), array_keys($refused)) !== [];
             if (count($refused) === count(self::STATEMENT_SCOPES)) {
+                $this->rememberRefused($a->id, array_keys($refused));
                 throw reset($refused);
             }
-            if ($history || $mark === null || $lastDay !== $today || $mark['day'] !== $today) {
+            if ($history || $returned || $mark === null || $lastDay !== $today || $mark['day'] !== $today) {
                 $target = min(self::addDays($today, -self::HISTORY_DAYS), self::addDays($lastDay ?? $today, -1), self::historyPending($mark) ? $mark['target'] : $today);
-                $mark = ['day' => $today, 'reached' => $recent, 'target' => $target, 'since' => $mark['since'] ?? ($a->statementSyncedAt !== null ? $this->oldestKnown($a, $a->statementSyncedAt) : $recent)];
+                $mark = ['day' => $today, 'reached' => $recent, 'target' => $target, 'since' => $returned ? $recent : $mark['since'] ?? ($a->statementSyncedAt !== null ? $this->oldestKnown($a, $a->statementSyncedAt) : $recent)];
             }
             // O recente já vale: a marca do que falta vem antes, para uma interrupção não dar o extrato por completo.
             $this->saveHistoryMark($a->id, $mark);
+            $this->rememberRefused($a->id, array_keys($refused));
             FinancialAccount::admin()->where('id', $a->id)->where('tenantId', $a->tenantId)->update(['statementSyncedAt' => $now]);
             $this->readHistory($a, $gw, $mark, $refused, $count);
             $this->rememberRefused($a->id, array_keys($refused));

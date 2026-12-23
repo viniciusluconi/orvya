@@ -56,6 +56,45 @@ class EfiExtratoIncompletoTest extends TestCase
         self::assertSame('40.00', $t['client']->get("{$t['base']}/statement")->json('totals.out'));
     }
 
+    public function test_permissao_ativada_traz_o_historico_mesmo_quando_a_rotina_passa_antes_do_teste(): void
+    {
+        foreach (['rotina', 'testar'] as $first) {
+            $t = $this->officeWithCertificate();
+            $svc = app(EfiAccountService::class);
+            $this->pix['denied'] = ['/v2/gn/pix/enviados'];
+            $this->pix['enviados'] = [['endToEndId' => "S$first", 'valor' => '40.00', 'status' => 'REALIZADO', 'horario' => ['liquidacao' => gmdate('c', time() - 20 * 86400)]]];
+            $t['client']->post("{$t['base']}/statement/sync")->assertStatus(200);
+
+            // Permissão ativada: a rotina, sem pedido de histórico, é quem chega primeiro.
+            $this->pix['denied'] = [];
+            if ($first === 'testar') {
+                $t['client']->post("{$t['base']}/certificate/test")->assertStatus(200);
+            }
+            $svc->sync(self::account($t['account']->id));
+            $st = $t['client']->get("{$t['base']}/statement");
+            self::assertSame('40.00', $st->json('totals.out'), $first);
+            self::assertSame([], $st->json('warnings'));
+
+            // Uma vez trazido, a rotina volta a ser curta.
+            $this->pixCalls = [];
+            $svc->sync(self::account($t['account']->id));
+            self::assertCount(2, $this->pixCalls);
+        }
+    }
+
+    public function test_historico_da_permissao_ativada_que_falha_continua_avisado(): void
+    {
+        $t = $this->officeWithCertificate();
+        $this->pix['denied'] = ['/v2/gn/pix/enviados'];
+        $t['client']->post("{$t['base']}/statement/sync")->assertStatus(200);
+        $this->pix['denied'] = [];
+        $this->falhaAntiga = ['status' => 429, 'antes' => time() - 10 * 86400];
+        app(EfiAccountService::class)->sync(self::account($t['account']->id));
+        $warnings = $t['client']->get("{$t['base']}/statement")->json('warnings');
+        self::assertCount(1, $warnings);
+        self::assertStringContainsString('ainda não foram conferidos por completo', $warnings[0]);
+    }
+
     public function test_tudo_recusado_devolve_o_erro_e_nao_marca_como_sincronizado(): void
     {
         $t = $this->officeWithCertificate();
