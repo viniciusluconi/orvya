@@ -27,6 +27,9 @@ final class CleanDocument
 {
     private const MAX = 8;
 
+    /** Tamanho máximo de cada parte do .docx aberta na memória, já descompactada (um Word de 500 páginas fica bem abaixo). */
+    private const PART_MAX_BYTES = 25 * 1024 * 1024;
+
     private const PENDING_WORDS = ['A CONFIRMAR', 'CONFIRMAR', 'INSERIR', 'PREENCHER', 'CONFERIR', 'COMPLETAR', 'VERIFICAR', 'INFORMAR', 'PENDENTE', 'NOTA', 'OBS', 'COMENTARIO', 'ATENCAO', 'TODO', 'REVISAR', 'AJUSTAR', 'DEFINIR'];
 
     private const FIELDS = ['NOME', 'CPF', 'CNPJ', 'RG', 'ENDERECO', 'DATA', 'VALOR', 'NO', 'N', 'NUMERO', 'PROCESSO', 'PARTE', '●', ''];
@@ -134,6 +137,21 @@ final class CleanDocument
         return html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
+    /** Uma parte do .docx, conferindo o tamanho antes de trazê-la para a memória. */
+    public static function part(ZipArchive $zip, string $name): ?string
+    {
+        $stat = $zip->statName($name);
+        if ($stat === false) {
+            return null;
+        }
+        if ($stat['size'] > self::PART_MAX_BYTES) {
+            throw Errors::rule('DOCUMENT_TOO_LARGE', 'O texto deste arquivo Word é grande demais para ser lido.');
+        }
+        $data = $zip->getFromName($name);
+
+        return is_string($data) ? $data : null;
+    }
+
     /** Texto de um .docx, um parágrafo por linha (comentários do Word fora). */
     public static function docxText(string $bytes): string
     {
@@ -149,8 +167,8 @@ final class CleanDocument
             }
             $out = [];
             foreach (['word/document.xml', 'word/header1.xml', 'word/header2.xml', 'word/header3.xml', 'word/footer1.xml', 'word/footer2.xml', 'word/footer3.xml'] as $part) {
-                $xml = $zip->getFromName($part);
-                if (! is_string($xml)) {
+                $xml = self::part($zip, $part);
+                if ($xml === null) {
                     continue;
                 }
                 $xml = (string) preg_replace('#</w:p>#', "\n", $xml);
@@ -200,7 +218,7 @@ final class CleanDocument
                 return $bytes;
             }
             $author = htmlspecialchars(mb_substr(trim($author), 0, 200), ENT_XML1 | ENT_QUOTES, 'UTF-8');
-            $core = $zip->getFromName('docProps/core.xml');
+            $core = self::part($zip, 'docProps/core.xml');
             if (is_string($core)) {
                 foreach (['dc:title', 'dc:subject', 'dc:description', 'cp:keywords', 'cp:category', 'cp:contentStatus'] as $tag) {
                     $core = (string) preg_replace('#<'.$tag.'(\s[^>]*)?>[\s\S]*?</'.$tag.'>|<'.$tag.'(\s[^>]*)?/>#', '', $core);
@@ -211,13 +229,13 @@ final class CleanDocument
                 }
                 $zip->addFromString('docProps/core.xml', $core);
             }
-            $app = $zip->getFromName('docProps/app.xml');
+            $app = self::part($zip, 'docProps/app.xml');
             if (is_string($app)) {
                 $app = (string) preg_replace('#<(Company|Manager)>[\s\S]*?</\1>#', '<$1>'.$author.'</$1>', $app);
                 $zip->addFromString('docProps/app.xml', $app);
             }
             // Comentários do Word: as marcas no texto e o arquivo dos comentários.
-            $doc = $zip->getFromName('word/document.xml');
+            $doc = self::part($zip, 'word/document.xml');
             if (is_string($doc) && str_contains($doc, 'comment')) {
                 $doc = (string) preg_replace('#<w:commentRange(?:Start|End)\b[^>]*/>#', '', $doc);
                 $doc = (string) preg_replace('#<w:r\b[^>]*>(?:(?!</w:r>)[\s\S])*?<w:commentReference\b[^>]*/>(?:(?!</w:r>)[\s\S])*?</w:r>#', '', $doc);
@@ -229,11 +247,11 @@ final class CleanDocument
                     $zip->deleteName($part);
                 }
             }
-            $rels = $zip->getFromName('word/_rels/document.xml.rels');
+            $rels = self::part($zip, 'word/_rels/document.xml.rels');
             if (is_string($rels) && str_contains($rels, 'comments')) {
                 $zip->addFromString('word/_rels/document.xml.rels', (string) preg_replace('#<Relationship\b[^>]*Target="comments[^"]*"[^>]*/>#', '', $rels));
             }
-            $types = $zip->getFromName('[Content_Types].xml');
+            $types = self::part($zip, '[Content_Types].xml');
             if (is_string($types) && str_contains($types, 'comments')) {
                 $zip->addFromString('[Content_Types].xml', (string) preg_replace('#<Override\b[^>]*PartName="/word/comments[^"]*"[^>]*/>#', '', $types));
             }

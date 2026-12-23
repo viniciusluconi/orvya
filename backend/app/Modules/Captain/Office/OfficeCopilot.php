@@ -32,6 +32,7 @@ use App\Modules\Activities\ActivityUtils;
 use App\Modules\Captain\Knowledge\AssistantService;
 use App\Modules\Captain\Knowledge\KnowledgeSearch;
 use App\Modules\Captain\LegalBase\LegalBaseService;
+use App\Modules\Documents\CleanDocument;
 use App\Modules\Financial\EntryValue;
 use App\Modules\Matters\CourtDocuments;
 use App\Modules\Matters\MattersService;
@@ -1332,7 +1333,11 @@ class OfficeCopilot
         if (! $isDocx && ! $isHtml && ! in_array($mime, self::TEXT_TYPES, true) && ! preg_match('/\.(txt|md|csv|json|xml|rtf)$/', $lower)) {
             return $info + ['aviso' => 'O Assistente lê PDF, Word (.docx), imagem e texto. Este tipo de arquivo ele não abre.'];
         }
-        $text = $isDocx ? self::docxText($bytes) : self::plainText($bytes, $isHtml);
+        try {
+            $text = $isDocx ? self::docxText($bytes) : self::plainText($bytes, $isHtml);
+        } catch (AppError $e) {
+            return $info + ['aviso' => $e->getMessage().' Peça à pessoa o trecho que interessa.'];
+        }
         if ($text === null || trim($text) === '') {
             return $info + ['aviso' => 'Não foi encontrado texto neste arquivo.'];
         }
@@ -1353,7 +1358,7 @@ class OfficeCopilot
             if ($zip->open($path) !== true) {
                 return null;
             }
-            $xml = $zip->getFromName('word/document.xml');
+            $xml = CleanDocument::part($zip, 'word/document.xml');
             $zip->close();
         } finally {
             @unlink($path);
