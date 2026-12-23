@@ -53,7 +53,14 @@ import {
 import { usePlans, useSubscription, type PlanInvoice, type SubscriptionView } from './shared';
 import { usePlanPriceVersion } from './usePlanPriceVersion';
 import { AbandonCheckoutModal } from './components/AbandonCheckout';
-import { CardNoticeBanner, CardPaymentFields, useCardForm, useCardPayment } from './components/CardPayment';
+import {
+  CardNoticeBanner,
+  CardPaymentFields,
+  FailureBanner,
+  useCardForm,
+  useCardPayment,
+  useReviewRefused,
+} from './components/CardPayment';
 import { CheckoutCoupon } from './components/CheckoutCoupon';
 import { BoletoPanel, InvoicePaymentPanel, PixPanel } from './components/InvoicePayment';
 import { BoletoGlyph, PixLogo } from './components/PaymentBrands';
@@ -137,7 +144,8 @@ export default function CheckoutPage() {
   let body: ReactNode;
   if (!canManage)
     body = <Banner tone="gray">Somente administradores podem contratar um plano para o escritório.</Banner>;
-  else if (sub.isError || plans.isError)
+  // Só sem nada carregado: uma releitura que falha não tira da tela o QR Code nem os dados já digitados.
+  else if ((sub.isError && !sub.data) || (plans.isError && !plans.data))
     body = (
       <ErrorCard
         error={sub.error ?? plans.error}
@@ -229,11 +237,16 @@ function Checkout({
         ? created.subscription
         : null;
   const registered = !!registeredSub;
+  // Ativa e com recorrência no provedor: foi paga. A desistência (daqui, de outra aba ou de outro administrador) devolve o
+  // plano anterior sem recorrência, e isso não é pagamento.
+  const confirmed = subscription?.status === 'ACTIVE' && !!subscription.asaasSubscriptionId;
   const existing =
     !!subscription &&
     ['ACTIVE', 'PAST_DUE', 'SUSPENDED'].includes(subscription.status) &&
     (subscription.isComplimentary || !!subscription.asaasSubscriptionId);
   const [cycle, setCycle] = useState<Cycle>(registeredSub?.cycle ?? initialCycle);
+  // A contratação pode ter sido registrada por outra pessoa ou em outra aba, com outro período: vale o dela.
+  if (registeredSub && registeredSub.cycle !== cycle) setCycle(registeredSub.cycle);
   const [method, setMethod] = useState<BillingType>(() =>
     defaultMethod(subscription?.billingType, cardInApp),
   );
@@ -252,6 +265,8 @@ function Checkout({
   const [couponOpen, setCouponOpen] = useState(() => !!params.get('cupom'));
   // Último cupom pedido pelo usuário: recusado em um ciclo, volta a ser cotado ao trocar de ciclo.
   const requestedCoupon = useRef(coupon);
+  // Cupom aplicado por sugestão, sem a pessoa digitar.
+  const suggestedCoupon = useRef<string | null>(null);
   // Sem cupom no link: o do cadastro (`cupom` no link de chegada) ou o do convênio pelo qual o escritório chegou.
   const suggested = useQuery({
     queryKey: ['subscription', 'suggested-coupon'],
@@ -265,8 +280,8 @@ function Checkout({
     const parsed = couponCode.safeParse(suggested.data?.couponCode ?? '');
     if (!parsed.success || requestedCoupon.current !== null) return;
     requestedCoupon.current = parsed.data;
+    suggestedCoupon.current = parsed.data;
     setCoupon(parsed.data);
-    setCouponOpen(true);
   }, [suggested.data?.couponCode]);
   const snapshot = useRef<{ lines: [string, string, 'success'?][]; total: string | null } | null>(null);
   const priceVersion = usePlanPriceVersion(plan ? [plan] : []);
@@ -283,11 +298,14 @@ function Checkout({
   useEffect(() => {
     if (!refusedCoupon) return;
     setCoupon(null);
+    // Ninguém digitou este cupom: sem ele, o preço volta ao normal e não há erro a mostrar.
+    if (coupon === suggestedCoupon.current) return;
     setCouponError(refusedCoupon);
     setCouponOpen(true);
   }, [refusedCoupon]);
   const applyCoupon = (code: string | null) => {
     requestedCoupon.current = code;
+    suggestedCoupon.current = null;
     setCouponError(null);
     setPriceChanged(false);
     setCoupon(code);
@@ -296,6 +314,8 @@ function Checkout({
   const lastQuote = useRef<Record<string, string>>({});
   useEffect(() => {
     if (!quote.data) return;
+    // Sugestão aceita: o desconto está no resumo, e uma recusa daqui em diante precisa dizer o motivo.
+    if (quote.data.coupon) suggestedCoupon.current = null;
     const key = `${quote.data.cycle}:${quote.data.coupon?.code ?? ''}`;
     const previous = lastQuote.current[key];
     if (previous && previous !== quote.data.quoteToken) setPriceChanged(true);
@@ -352,9 +372,11 @@ function Checkout({
     queryKey: ['subscription', 'invoices'],
     queryFn: ({ signal }) => api.get<PlanInvoice[]>('/subscription/invoices', undefined, { signal }),
     enabled: registered && !paid,
-    refetchInterval: registered && !paid && (shown !== null || analysis) ? 10_000 : false,
+    refetchInterval: registered && !paid ? 10_000 : false,
   });
+  // Sem contratação registrada, uma fatura em aberto na memória é de outra, já encerrada.
   const openInvoice = useMemo<PlanInvoice | null>(() => {
+    if (!registered) return null;
     if (created?.invoice)
       return invoices.data?.find((i) => i.id === created.invoice!.id) ?? fromCheckout(created.invoice);
     const isOpen = (i: PlanInvoice) =>
@@ -362,20 +384,19 @@ function Checkout({
     return (
       invoices.data?.find(isOpen) ?? (view.openInvoice && isOpen(view.openInvoice) ? view.openInvoice : null)
     );
-  }, [created, invoices.data, view.openInvoice]);
+  }, [registered, created, invoices.data, view.openInvoice]);
 
   // Pagamento confirmado com a página aberta (PIX, boleto ou cartão em análise): o polling da assinatura avisa.
   useEffect(() => {
-    if (sawPending.current && subscription?.status === 'ACTIVE' && !paid) setPaid('OTHER');
-  }, [subscription?.status, paid]);
-  const inAnalysis = !paid && (analysis || openInvoice?.status === 'AWAITING_RISK_ANALYSIS');
-  const stuck =
-    registered &&
-    !created &&
-    !openInvoice &&
-    !registeredSub?.asaasSubscriptionId &&
-    !invoices.isLoading &&
-    !invoices.isError;
+    if (sawPending.current && confirmed && !paid) setPaid('OTHER');
+  }, [confirmed, paid]);
+  const refused = useReviewRefused(openInvoice?.status);
+  const inAnalysis = !paid && ((analysis && !refused) || openInvoice?.status === 'AWAITING_RISK_ANALYSIS');
+  const sawInvoice = useRef(false);
+  if (openInvoice) sawInvoice.current = true;
+  const stuck = registered && !openInvoice && !sawInvoice.current && !!invoices.data;
+  // Recorrência criada, mas o provedor ainda não listou a cobrança: verificar de novo traz a fatura.
+  const preparing = stuck && !!registeredSub?.asaasSubscriptionId;
 
   const free = !registered && quote.data?.value === '0.00';
   const payByCard = method === 'CREDIT_CARD' && cardInApp && !free;
@@ -406,6 +427,13 @@ function Checkout({
   };
   const leave = (to: string) => editor.close(() => navigate(to));
 
+  /** Depois de contratar, com ou sem resposta: a lista de faturas lida antes não conhece esta contratação. */
+  const reloadContract = () => {
+    void qc.invalidateQueries({ queryKey: ['subscription'], exact: true });
+    void qc.resetQueries({ queryKey: ['subscription', 'invoices'] });
+    void refreshMe();
+  };
+
   /** POST /subscription/checkout com os dados de cobrança; erros voltam para os campos, o cupom ou o resumo. */
   const createCheckout = async (): Promise<CheckoutResult | null> => {
     const parsed = checkoutSchema.safeParse({
@@ -425,11 +453,11 @@ function Checkout({
         ...(hasOrigin(origin) ? { origin } : {}),
       });
       setCreated(result);
-      void qc.invalidateQueries({ queryKey: ['subscription'], exact: true });
-      void qc.invalidateQueries({ queryKey: ['subscription', 'invoices'] });
-      void refreshMe();
+      reloadContract();
       return result;
     } catch (error) {
+      // A contratação é gravada antes da emissão no provedor: ela pode existir mesmo com a resposta de erro.
+      reloadContract();
       if (error instanceof ApiError && error.code === 'PREVIEW_CHANGED') {
         setPriceChanged(true);
         void quote.refetch();
@@ -493,7 +521,7 @@ function Checkout({
         if (payByCard) {
           const result = await pay(invoice.id, customer?.email);
           if (result?.outcome === 'PAID') setPaid('CARD');
-          else if (result) setAnalysis(true);
+          else if (result?.outcome === 'ANALYSIS') setAnalysis(true);
         } else {
           setShown(method);
         }
@@ -504,11 +532,12 @@ function Checkout({
       }
     });
 
-  // Contratação pendente sem recorrência no provedor (falha na criação): reenvia com os dados já gravados.
+  // Contratação pendente sem fatura: reenvia com os dados já gravados, o que emite a recorrência ou só busca a cobrança.
   const retry = () =>
     singleFlight(async () => {
       if (!registeredSub) return;
       setRetrying(true);
+      setStepError(null);
       try {
         const result = await api.post<CheckoutResult>('/subscription/checkout', {
           planCode: registeredSub.plan.code,
@@ -517,7 +546,8 @@ function Checkout({
           customer: registeredSub.billingCustomer ?? {},
         });
         setCreated(result);
-        toast.success('Fatura gerada.');
+        if (result.invoice) toast.success('Fatura gerada.');
+        else toast.info('A fatura ainda está sendo preparada. Aguarde alguns segundos e verifique de novo.');
         void qc.invalidateQueries({ queryKey: ['subscription'] });
       } catch (error) {
         toast.error(errorMessage(error));
@@ -536,6 +566,22 @@ function Checkout({
           </p>
           <Button asChild>
             <Link to="/app/plan">Gerenciar assinatura</Link>
+          </Button>
+        </Card>
+      </>
+    );
+
+  if (sawPending.current && subscription?.status !== 'PENDING_PAYMENT' && !confirmed && !paid)
+    return (
+      <>
+        <CheckoutHeader cycle={cycle} />
+        <Card title="Contratação encerrada">
+          <p className="mb-4 text-muted-foreground">
+            Esta contratação não está mais aguardando pagamento. Confira o plano atual do escritório antes de
+            contratar de novo.
+          </p>
+          <Button asChild>
+            <Link to="/app/plan">Ver plano atual</Link>
           </Button>
         </Card>
       </>
@@ -714,8 +760,8 @@ function Checkout({
           {plan && <IncludedFunctions plan={plan} />}
           <p className="m-0 flex items-start gap-2 border-t pt-5 text-xs leading-5 text-muted-foreground">
             <Icon name="shield-check" size="xs" className="mt-0.5 shrink-0" />
-            {view.tenant.status === 'TRIAL' && !paid
-              ? 'Pagamento processado pelo Asaas. Seu período de teste continua valendo até a confirmação.'
+            {view.tenant.status === 'TRIAL' && view.tenant.trialEndsAt && !view.tenant.readOnly && !paid
+              ? `Pagamento processado pelo Asaas. Seu período de teste vale até ${date(view.tenant.trialEndsAt)}, mesmo com a contratação em aberto. Se o pagamento for confirmado depois, o acesso completo volta na confirmação.`
               : 'Pagamento processado pelo Asaas, instituição de pagamento autorizada pelo Banco Central.'}
           </p>
           {registered && !paid && (
@@ -767,7 +813,11 @@ function Checkout({
     )
   ) : shown === method && openInvoice ? (
     <div className="space-y-5">
-      {method === 'PIX' ? <PixPanel invoiceId={openInvoice.id} /> : <BoletoPanel invoice={openInvoice} />}
+      {method === 'PIX' ? (
+        <PixPanel invoiceId={openInvoice.id} />
+      ) : (
+        <BoletoPanel invoice={openInvoice} activates />
+      )}
       {waiting}
     </div>
   ) : method === 'PIX' ? (
@@ -831,15 +881,15 @@ function Checkout({
             <FormErrorSummary errors={{ ...billing.formState.errors, ...card.formState.errors }} />
             {leavingActivePlan && (
               <Banner tone="warning" title="Ativação após a confirmação do pagamento">
-                Até o pagamento ser confirmado, o escritório fica em modo somente leitura. Com cartão ou Pix a
-                confirmação costuma levar poucos segundos. Se desistir, você volta ao plano atual sem perder
-                dados.
+                Até o pagamento ser confirmado, os administradores ficam em modo somente leitura, e a equipe e
+                os clientes do portal ficam sem acesso. Com cartão ou Pix, a confirmação costuma levar poucos
+                segundos. Se desistir, você volta ao plano atual sem perder dados.
               </Banner>
             )}
             {stuck && (
               <Banner
                 tone="warning"
-                title="Fatura não gerada"
+                title={preparing ? 'Fatura em preparação' : 'Fatura não gerada'}
                 action={
                   <Button
                     size="sm"
@@ -847,24 +897,27 @@ function Checkout({
                     loading={retrying}
                     onClick={() => void retry()}
                   >
-                    Gerar fatura novamente
+                    {preparing ? 'Verificar fatura' : 'Gerar fatura novamente'}
                   </Button>
                 }
               >
-                Não foi possível gerar a primeira fatura desta contratação. Gere novamente para concluir o
-                pagamento.
+                {preparing
+                  ? 'A fatura desta contratação ainda não ficou pronta. Aguarde alguns segundos e verifique de novo para concluir o pagamento.'
+                  : 'Não foi possível gerar a primeira fatura desta contratação. Gere novamente para concluir o pagamento.'}
               </Banner>
             )}
             <BillingDetails
               form={billing}
               editing={editingBilling && !registered}
               locked={registered || busy}
+              saved={registeredSub?.billingCustomer}
               onEdit={() => setEditingBilling(true)}
             />
             {!free && (
               <Card title="Forma de pagamento">
                 <div className="space-y-5">
                   <PaymentMethods value={method} onChange={changeMethod} disabled={busy} />
+                  {!busy && !notice && !shown && !inAnalysis && <FailureBanner invoice={openInvoice} />}
                   {paymentBody}
                 </div>
               </Card>
@@ -915,11 +968,14 @@ function BillingDetails({
   form,
   editing,
   locked,
+  saved,
   onEdit,
 }: {
   form: UseFormReturn<BillingForm>;
   editing: boolean;
   locked: boolean;
+  /** Dados gravados na contratação registrada, que podem não ser os digitados aqui. */
+  saved?: Subscription['billingCustomer'];
   onEdit: () => void;
 }) {
   const { register, control, setValue, getValues, formState, watch } = form;
@@ -963,6 +1019,7 @@ function BillingDetails({
         setCepState('Não foi possível consultar o CEP. Preencha o endereço manualmente.');
     }
   };
+  const shown = saved ?? values;
   if (!editing)
     return (
       <Card
@@ -978,15 +1035,15 @@ function BillingDetails({
         <dl className="m-0 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
           <div className="min-w-0">
             <dt className="text-muted-foreground">Conta</dt>
-            <dd className="m-0 mt-0.5 [overflow-wrap:anywhere]">{values?.name}</dd>
+            <dd className="m-0 mt-0.5 [overflow-wrap:anywhere]">{shown?.name}</dd>
           </div>
           <div className="min-w-0">
             <dt className="text-muted-foreground">CPF ou CNPJ</dt>
-            <dd className="m-0 mt-0.5 tabular-nums">{formatCpfCnpj(values?.cpfCnpj ?? '')}</dd>
+            <dd className="m-0 mt-0.5 tabular-nums">{formatCpfCnpj(shown?.cpfCnpj ?? '')}</dd>
           </div>
           <div className="min-w-0 sm:col-span-2">
             <dt className="text-muted-foreground">E-mail para as faturas</dt>
-            <dd className="m-0 mt-0.5 [overflow-wrap:anywhere]">{values?.email}</dd>
+            <dd className="m-0 mt-0.5 [overflow-wrap:anywhere]">{shown?.email}</dd>
           </div>
         </dl>
       </Card>

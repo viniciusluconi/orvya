@@ -3,7 +3,7 @@ import { Badge, EmptyState, Icon, Skeleton } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ADDON_LABEL, ADDON_TYPES } from '@orvya/shared';
 import { api } from '@/lib/api';
-import { money } from '@/lib/format';
+import { money, plural } from '@/lib/format';
 import type { PlanAdmin } from '../../billing/shared';
 import { ErrorCard } from '../../ui';
 import { EntityCard, ENTITY_CARD_GRID } from '../../kit';
@@ -71,7 +71,7 @@ export function AddonsTab({ onOpen }: { onOpen: (id: string) => void }) {
                           </span>
                         </span>
                         <span className="block text-sm text-muted-foreground">
-                          {addon.included} incluído(s) · até {addon.maxQuantity}
+                          {plural(addon.included, 'incluído', 'incluídos')} · até {addon.maxQuantity}
                         </span>
                       </li>
                     );

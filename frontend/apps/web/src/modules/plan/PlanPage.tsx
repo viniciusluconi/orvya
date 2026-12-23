@@ -1,5 +1,5 @@
 import { SearchBox, ModalActions } from '@orvya/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -20,6 +20,7 @@ import {
   useToast,
   COLUMN_WIDTH,
 } from '@orvya/ui';
+import { normalizeOption } from '@orvya/ui/shadcn/option-search';
 import {
   ADDON_LABEL,
   BILLING_TYPE_LABEL,
@@ -27,6 +28,7 @@ import {
   INVOICE_KIND_LABEL,
   INVOICE_OPEN,
   INVOICE_PAID,
+  INVOICE_STATUS_LABEL,
   invoiceBillingTypeLabel,
   planBillingType,
   type BillingType,
@@ -34,13 +36,21 @@ import {
 } from '@orvya/shared';
 import { ErrorCard } from '@/components/ErrorCard';
 import { StatusBadge } from '@/components/StatusBadge';
-import { api, ApiError, errorMessage } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
 import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
-import { date, money } from '@/lib/format';
+import { date, money, plural } from '@/lib/format';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { PlanCards, planCardsGrid, planPrice, priceView, type Cycle, type PlanCardData } from './PlanCards';
-import { usePlans, useSubscription, type PlanInvoice, type SubscriptionView } from './shared';
+import {
+  accessEnd,
+  cancelEnd,
+  periodAhead,
+  usePlans,
+  useSubscription,
+  type PlanInvoice,
+  type SubscriptionView,
+} from './shared';
 import { PlanChangeSummary } from './components/PlanChangeSummary';
 import { PaymentMethods } from './components/PaymentMethods';
 import { InvoicePayment, InvoicePayModal, PixModal } from './components/InvoicePayment';
@@ -56,6 +66,12 @@ const CANCEL_REASONS = [
 ].map((v) => ({ value: v, label: v }));
 const CYCLE_LABEL: Record<string, string> = { MONTHLY: 'Mensal', YEARLY: 'Anual' };
 
+/** A fatura da lista já não está em aberto (paga, cancelada ou estornada). */
+const settledIn = (list: PlanInvoice[] | undefined, id: string) => {
+  const invoice = list?.find((item) => item.id === id);
+  return !!invoice && !(INVOICE_OPEN as readonly string[]).includes(invoice.status);
+};
+
 export default function PlanPage() {
   const me = useMe();
   const canManage = usePerms().can('plan.manage');
@@ -65,6 +81,8 @@ export default function PlanPage() {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [pixFor, setPixFor] = useState<string | null>(null);
   const [payFor, setPayFor] = useState<PlanInvoice | null>(null);
+  // Última fatura aberta para pagar: a lista é relida até ela ser baixada, mesmo com a janela já fechada.
+  const [watched, setWatched] = useState<string | null>(null);
   const [abandon, setAbandon] = useState<{ next?: PlanCardData } | null>(null);
   const navigate = useNavigate();
   const [invoiceFilter, setInvoiceFilter] = useState<'ALL' | 'OPEN' | 'PAID'>('ALL');
@@ -79,12 +97,28 @@ export default function PlanPage() {
     queryKey: ['subscription', 'invoices'],
     queryFn: ({ signal }) => api.get<PlanInvoice[]>('/subscription/invoices', undefined, { signal }),
     enabled: canManage,
-    refetchInterval: sub.data?.subscription?.status === 'PENDING_PAYMENT' ? 10_000 : false,
+    refetchInterval: (q) =>
+      sub.data?.subscription?.status === 'PENDING_PAYMENT' || (watched && !settledIn(q.state.data, watched))
+        ? 10_000
+        : false,
   });
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ['subscription'] });
     void refreshMe();
   };
+  const watchedSettled = !!watched && settledIn(invoices.data, watched);
+  useEffect(() => {
+    if (watchedSettled) invalidate();
+  }, [watchedSettled]);
+  const openPix = (id: string) => {
+    setWatched(id);
+    setPixFor(id);
+  };
+  const openPay = (invoice: PlanInvoice) => {
+    setWatched(invoice.id);
+    setPayFor(invoice);
+  };
+  const live = (id: string) => invoices.data?.find((invoice) => invoice.id === id);
   const changePlan = useMutation({
     mutationFn: (p: { planCode: string; cycle: Cycle; quoteToken: string }) =>
       api.post<{ scheduled: boolean; effectiveAt: string | null; prorationInvoice: PlanInvoice | null }>(
@@ -104,7 +138,7 @@ export default function PlanPage() {
             label: 'Pagar diferença',
             onClick: () =>
               sub.data?.cardInApp
-                ? setPayFor(r.prorationInvoice)
+                ? openPay(r.prorationInvoice!)
                 : window.open(r.prorationInvoice!.invoiceUrl!, '_blank', 'noopener,noreferrer'),
           },
         });
@@ -112,18 +146,21 @@ export default function PlanPage() {
     },
     onError: (error, _v, id) => {
       toast.error(errorMessage(error), { id });
-      if (error instanceof ApiError && error.code === 'PREVIEW_CHANGED')
-        void qc.invalidateQueries({ queryKey: ['subscription', 'preview'] });
+      // Relê também a prévia, a assinatura e as faturas: a cobrança da diferença é registrada antes da emissão.
+      invalidate();
     },
   });
   const reactivate = useMutation({
     mutationFn: () => api.post('/subscription/reactivate'),
-    onMutate: () => toast.loading('Reativando assinatura…'),
+    onMutate: () => toast.loading('Desfazendo o cancelamento…'),
     onSuccess: (_r, _v, id) => {
       invalidate();
-      toast.success('Assinatura reativada.', { id });
+      toast.success(current?.status === 'TRIAL' ? 'Teste reativado.' : 'Assinatura reativada.', { id });
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => {
+      toast.error(errorMessage(e), { id });
+      invalidate();
+    },
   });
   const cancelScheduled = useMutation({
     mutationFn: () => api.del('/subscription/scheduled-change'),
@@ -132,7 +169,10 @@ export default function PlanPage() {
       invalidate();
       toast.success('Mudança agendada cancelada.', { id });
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => {
+      toast.error(errorMessage(e), { id });
+      invalidate();
+    },
   });
   const view = sub.data;
   const current = view?.subscription;
@@ -159,7 +199,7 @@ export default function PlanPage() {
   const busy = changePlan.isPending || reactivate.isPending || cancelScheduled.isPending;
   const action = (plan: PlanCardData) => {
     if (!canManage) return null;
-    if (!view || sub.isError)
+    if (!view)
       return (
         <Button block disabled>
           Assinatura indisponível
@@ -225,15 +265,27 @@ export default function PlanPage() {
       </Button>
     );
   };
+  // A busca acha pelo que a linha mostra: "1.428,00", "10/01/2027", "Vencida", "Boleto".
+  const plain = (text: string) => normalizeOption(text).replace(/\s+/g, ' ');
+  const shownText = (invoice: PlanInvoice) =>
+    plain(
+      [
+        invoice.description ?? INVOICE_KIND_LABEL[invoice.kind],
+        date(invoice.dueDate),
+        money(invoice.value),
+        invoice.value,
+        INVOICE_STATUS_LABEL[invoice.status],
+        invoiceBillingTypeLabel(invoice.billingType, current?.billingType),
+        date(invoice.paidAt),
+      ].join(' '),
+    );
   const rows = (invoices.data ?? []).filter(
     (invoice) =>
       (invoiceFilter === 'ALL' ||
         ((invoiceFilter === 'OPEN' ? INVOICE_OPEN : INVOICE_PAID) as readonly string[]).includes(
           invoice.status,
         )) &&
-      `${invoice.description ?? INVOICE_KIND_LABEL[invoice.kind] ?? ''} ${invoice.value}`
-        .toLocaleLowerCase('pt-BR')
-        .includes(search.toLocaleLowerCase('pt-BR')),
+      shownText(invoice).includes(plain(search)),
   );
   const monitored = me.plan?.usage.monitoredLawsuits ?? 0;
   const monitoredLimit = me.plan?.limits.monitoredLawsuits ?? 0;
@@ -244,9 +296,9 @@ export default function PlanPage() {
     <div className="w-full space-y-7">
       <AdminTabs active="plan" />
       <PageHeader title="Escolha o seu plano" />
-      {(view?.mode === 'SIMULATED' || params.get('simulada') === '1') && (
+      {view?.mode === 'SIMULATED' && (
         <Banner tone="info" title="Ambiente de demonstração">
-          Esta cobrança é simulada. O pagamento pode ser simulado pelo Super Admin em Cobranças.
+          As contratações neste ambiente são simuladas e não realizam cobranças reais.
         </Banner>
       )}
       {view?.mode === 'SANDBOX' && (
@@ -272,8 +324,8 @@ export default function PlanPage() {
           }
         >
           {me.tenant.readOnly
-            ? 'O escritório está em modo somente leitura. Contrate um plano para voltar a usar todos os recursos.'
-            : `Restam ${me.tenant.trialDaysLeft ?? 0} ${me.tenant.trialDaysLeft === 1 ? 'dia' : 'dias'} de teste. Contrate um plano para continuar usando o Orvya sem interrupções.`}
+            ? 'Os administradores estão em modo somente leitura, e a equipe e os clientes do portal estão sem acesso. Contrate um plano para voltar a usar todos os recursos.'
+            : `${me.tenant.trialDaysLeft === 1 ? 'Resta' : 'Restam'} ${plural(me.tenant.trialDaysLeft ?? 0, 'dia', 'dias')} de teste. Contrate um plano para continuar usando o Orvya sem interrupções.`}
         </Banner>
       )}
       {view?.overdueInvoice && (
@@ -282,7 +334,7 @@ export default function PlanPage() {
           title={`Há uma fatura vencida desde ${date(view.overdueInvoice.dueDate)} (${money(view.overdueInvoice.value)})`}
           action={
             view.cardInApp ? (
-              <Button size="sm" onClick={() => setPayFor(view.overdueInvoice)}>
+              <Button size="sm" onClick={() => openPay(view.overdueInvoice!)}>
                 Pagar agora
               </Button>
             ) : view.overdueInvoice.invoiceUrl ? (
@@ -304,7 +356,7 @@ export default function PlanPage() {
         </Banner>
       )}
       {canManage &&
-        (sub.isError ? (
+        (sub.isError && !view ? (
           <ErrorCard error={sub.error} onRetry={sub.refetch} />
         ) : sub.isLoading ? (
           <Card>
@@ -344,7 +396,7 @@ export default function PlanPage() {
                 <div>
                   <p className="text-xs text-muted-foreground">
                     {current.cancelAt
-                      ? 'Acesso até'
+                      ? 'Acesso termina em'
                       : current.status === 'TRIAL'
                         ? 'Fim do teste'
                         : current.status === 'CANCELED'
@@ -365,17 +417,18 @@ export default function PlanPage() {
                   </p>
                   {current.currentPeriodStart && !pending && (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Período: {date(current.currentPeriodStart)} a {date(current.currentPeriodEnd)}
+                      {periodAhead(current.currentPeriodStart) ? 'Período já pago' : 'Período'}:{' '}
+                      {date(current.currentPeriodStart)} a {date(current.currentPeriodEnd)}
                     </p>
                   )}
                 </div>
               </div>
               {showUsage && (
                 <p className="mt-4 text-sm text-muted-foreground tabular-nums">
-                  {monitored.toLocaleString('pt-BR')} de {monitoredLimit.toLocaleString('pt-BR')} processos
-                  monitorados
-                  {suspended > 0 ? ` · ${suspended.toLocaleString('pt-BR')} suspensos` : ''} ·{' '}
-                  {Math.max(0, monitoredLimit - monitored).toLocaleString('pt-BR')} vagas disponíveis
+                  {monitored.toLocaleString('pt-BR')} de{' '}
+                  {plural(monitoredLimit, 'processo monitorado', 'processos monitorados')}
+                  {suspended > 0 ? ` · ${plural(suspended, 'suspenso', 'suspensos')}` : ''} ·{' '}
+                  {plural(Math.max(0, monitoredLimit - monitored), 'vaga disponível', 'vagas disponíveis')}
                 </p>
               )}
               {pending && (
@@ -402,8 +455,10 @@ export default function PlanPage() {
               {current.cancelAt && current.status !== 'CANCELED' && (
                 <div className="mt-5">
                   <Banner tone="warning" title="Cancelamento agendado">
-                    O acesso continua até {date(current.cancelAt)}. Reative a assinatura antes dessa data para
-                    manter a recorrência.
+                    O acesso termina {accessEnd(current.cancelAt)}.{' '}
+                    {current.status === 'TRIAL'
+                      ? 'Reative o teste antes disso para continuar usando o Orvya.'
+                      : 'Reative a assinatura antes disso para manter a recorrência.'}
                   </Banner>
                 </div>
               )}
@@ -437,8 +492,8 @@ export default function PlanPage() {
                   <InvoicePayment
                     invoice={view.openInvoice}
                     preferred={current?.billingType}
-                    onPix={setPixFor}
-                    onPay={view.cardInApp ? setPayFor : undefined}
+                    onPix={openPix}
+                    onPay={view.cardInApp ? openPay : undefined}
                   />
                 )}
                 {subscribed && !current.isComplimentary && (
@@ -460,17 +515,17 @@ export default function PlanPage() {
                         void singleFlight(() => reactivate.mutateAsync().catch(() => undefined));
                       }}
                     >
-                      Reativar assinatura
+                      {current.status === 'TRIAL' ? 'Reativar teste' : 'Reativar assinatura'}
                     </Button>
                   ) : pending ? (
                     <Button variant="ghost" disabled={busy} onClick={() => setAbandon({})}>
                       Desistir da contratação
                     </Button>
                   ) : (
-                    ['ACTIVE', 'PAST_DUE', 'TRIAL'].includes(current.status) &&
+                    ['ACTIVE', 'PAST_DUE', 'SUSPENDED', 'TRIAL'].includes(current.status) &&
                     !current.isComplimentary && (
                       <Button variant="ghost" disabled={busy} onClick={() => setCancelOpen(true)}>
-                        Cancelar assinatura
+                        {current.status === 'TRIAL' ? 'Cancelar teste' : 'Cancelar assinatura'}
                       </Button>
                     )
                   )}
@@ -508,7 +563,7 @@ export default function PlanPage() {
               <Skeleton key={i} height={420} />
             ))}
           </div>
-        ) : plans.isError ? (
+        ) : plans.isError && !plans.data ? (
           <ErrorCard
             error={plans.error}
             onRetry={plans.refetch}
@@ -520,7 +575,8 @@ export default function PlanPage() {
           <PlanCards
             plans={list}
             cycle={cycle}
-            currentCode={currentCode}
+            // Contratação sem pagamento ainda não é o plano atual.
+            currentCode={subscribed ? currentCode : undefined}
             currentCycle={current?.cycle}
             renderAction={action}
           />
@@ -550,7 +606,7 @@ export default function PlanPage() {
               />
               <SearchBox inputLabel="Buscar faturas" value={search} onChange={(value) => setSearch(value)} />
             </div>
-            {invoices.isError ? (
+            {invoices.isError && !invoices.data ? (
               <ErrorCard error={invoices.error} onRetry={invoices.refetch} />
             ) : invoices.isLoading ? (
               <Skeleton count={3} />
@@ -634,8 +690,8 @@ export default function PlanPage() {
                     compact
                     invoice={r}
                     preferred={current?.billingType}
-                    onPix={setPixFor}
-                    onPay={view?.cardInApp ? setPayFor : undefined}
+                    onPix={openPix}
+                    onPay={view?.cardInApp ? openPay : undefined}
                   />
                 )}
               />
@@ -662,22 +718,24 @@ export default function PlanPage() {
           cardInApp={!!view?.cardInApp}
           onClose={() => setPaymentOpen(false)}
           onDone={invalidate}
+          onFailed={invalidate}
         />
       )}
-      {cancelOpen && current && (
+      {cancelOpen && view && current && (
         <CancelModal
-          periodEnd={current.currentPeriodEnd ?? view?.tenant.trialEndsAt ?? null}
+          view={view}
           onClose={() => setCancelOpen(false)}
           onDone={() => {
             setCancelOpen(false);
             invalidate();
           }}
+          onFailed={invalidate}
         />
       )}
-      {pixFor && <PixModal invoiceId={pixFor} onClose={() => setPixFor(null)} />}
+      {pixFor && <PixModal invoiceId={pixFor} invoice={live(pixFor)} onClose={() => setPixFor(null)} />}
       {payFor && (
         <InvoicePayModal
-          invoice={payFor}
+          invoice={live(payFor.id) ?? payFor}
           preferred={current?.billingType}
           cardInApp={!!view?.cardInApp}
           holder={{
@@ -723,8 +781,8 @@ function AddonsSection({ source }: { source: PlanCardData }) {
             <small>/unidade/mês</small>
           </p>
           <p className="mt-3 text-sm text-muted-foreground">
-            {addon.included > 0 ? `${addon.included} incluído(s). ` : ''}Até{' '}
-            {addon.maxQuantity.toLocaleString('pt-BR')} por mês.
+            {addon.included > 0 ? `${plural(addon.included, 'incluído', 'incluídos')}. ` : ''}Até{' '}
+            {addon.maxQuantity.toLocaleString('pt-BR')} por escritório.
           </p>
           <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
             Para contratar complementos, fale com o suporte.
@@ -740,11 +798,13 @@ function PaymentMethodModal({
   cardInApp,
   onClose,
   onDone,
+  onFailed,
 }: {
   current: NonNullable<SubscriptionView['subscription']>;
   cardInApp: boolean;
   onClose: () => void;
   onDone: () => void;
+  onFailed: () => void;
 }) {
   const [value, setValue] = useState<BillingType>(planBillingType(current.billingType));
   const toast = useToast();
@@ -758,7 +818,10 @@ function PaymentMethodModal({
       onClose();
       toast.success('Forma de pagamento alterada. Válida para cobranças pendentes e próximas.', { id });
     },
-    onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
+    onError: (error, _v, id) => {
+      toast.error(errorMessage(error), { id });
+      onFailed();
+    },
   });
   const editor = useEditorGuard(value, mutation.isPending);
   return (
@@ -793,36 +856,46 @@ function PaymentMethodModal({
 }
 
 function CancelModal({
-  periodEnd,
+  view,
   onClose,
   onDone,
+  onFailed,
 }: {
-  periodEnd: string | null;
+  view: SubscriptionView;
   onClose: () => void;
   onDone: () => void;
+  onFailed: () => void;
 }) {
   const toast = useToast();
   const singleFlight = useSingleFlight();
   const [reason, setReason] = useState('');
   const [detail, setDetail] = useState('');
+  const trial = view.subscription?.status === 'TRIAL';
+  const label = trial ? 'Cancelar teste' : 'Cancelar assinatura';
+  const end = cancelEnd(view);
   const m = useMutation({
     mutationFn: () =>
       api.post<{ status: string; cancelAt: string | null }>('/subscription/cancel', {
         reason,
         detail: detail || null,
       }),
-    onMutate: () => toast.loading('Cancelando assinatura…'),
+    onMutate: () => toast.loading(trial ? 'Cancelando teste…' : 'Cancelando assinatura…'),
     onSuccess: (response, _v, id) => {
       toast.success(
         response.status === 'CANCELED'
-          ? 'Assinatura cancelada.'
+          ? trial
+            ? 'Teste cancelado.'
+            : 'Assinatura cancelada.'
           : `Cancelamento agendado para ${date(response.cancelAt)}.`,
         { id },
       );
       editor.commit();
       onDone();
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => {
+      toast.error(errorMessage(e), { id });
+      onFailed();
+    },
   });
   const editor = useEditorGuard({ reason, detail }, m.isPending);
   const requestClose = () => editor.close(onClose);
@@ -830,14 +903,14 @@ function CancelModal({
     <Modal
       open
       onClose={requestClose}
-      title="Cancelar assinatura?"
+      title={`${label}?`}
       accent="var(--destructive)"
       footer={
         <ModalActions
           onCancel={requestClose}
           cancelLabel="Voltar"
           cancelDisabled={m.isPending}
-          confirmLabel="Cancelar assinatura"
+          confirmLabel={label}
           onConfirm={() => {
             void singleFlight(() => m.mutateAsync().catch(() => undefined));
           }}
@@ -849,8 +922,9 @@ function CancelModal({
     >
       <div className="stack-sm">
         <p style={{ margin: 0 }}>
-          O acesso continua normal até {periodEnd ? date(periodEnd) : 'o fim do período atual'}. Depois disso
-          o escritório fica em modo somente leitura. Você pode reativar antes dessa data.
+          {end
+            ? `${view.tenant.readOnly ? 'O período contratado' : 'O acesso continua normal e'} termina ${accessEnd(end)}. Depois disso, os administradores ficam em modo somente leitura, e a equipe e os clientes do portal perdem o acesso. Você pode reativar antes disso.`
+            : `${trial ? 'O período de teste já terminou: o teste é encerrado agora' : 'O período pago já terminou: a assinatura é encerrada agora'}. Os administradores ficam em modo somente leitura, e a equipe e os clientes do portal ficam sem acesso. Não dá para desfazer: para voltar a usar todos os recursos, contrate um plano.${view.overdueInvoice ? ' Faturas já vencidas continuam em aberto.' : ''}`}
         </p>
         <Field label="Motivo" required>
           <Select
