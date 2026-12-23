@@ -20,7 +20,8 @@ e os logotipos do Orvya. O Assistente usa o azul primário com degradê até o a
   existia nas páginas (heróis claros, cartões, perguntas, faixa final e planos).
 - `tema-orvya-hs/assets/js/hs.js`: menu, gaveta do celular, carrossel, abas, faixa de logos, chamada fixa no celular,
   tabela de comparação dos planos.
-- O chat de atendimento (Libredesk) carrega depois da primeira interação ou de 12 s, para não cobrir o herói.
+- O botão do chat aparece depois da primeira interação ou de 12 s, para não cobrir o herói. O atendimento (Libredesk)
+  grava cookies ao carregar e por isso só é buscado no clique, ou quando a pessoa já conversou naquele navegador.
 
 Os módulos compilados que as páginas carregam (`assets/js/orvya/*.astro_*.js` e as dependências deles; o ALTCHA é MIT,
 licença em `/licencas/altcha.txt` do site) também ficam aqui, porque são eles que rodam no site. No servidor há ainda

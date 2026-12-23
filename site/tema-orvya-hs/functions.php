@@ -70,7 +70,7 @@ add_action('wp_enqueue_scripts', function () {
 
     wp_enqueue_script('orvya-tr', $js . 'tr.js', [], $ver, ['in_footer' => true, 'strategy' => 'defer']);
     wp_enqueue_script('orvya-hs', $js . 'hs.js', [], $ver, ['in_footer' => true, 'strategy' => 'defer']);
-    /* O chat de atendimento carrega depois da primeira interação (ou de 12 s): não cobre o herói nem pesa no carregamento. */
+    /* O botão do chat aparece depois da primeira interação (ou de 12 s), para não cobrir o herói; o atendimento só carrega no clique. */
     wp_register_script('orvya-chat-lazy', false, [], $ver, ['in_footer' => true]);
     wp_enqueue_script('orvya-chat-lazy');
     wp_add_inline_script('orvya-chat-lazy', '(function(){var d=false,s=' . wp_json_encode($js . 'orvya/chat.js?ver=' . $ver) . ';function l(){if(d)return;d=true;var e=document.createElement("script");e.src=s;e.defer=true;document.body.appendChild(e);["scroll","pointerdown","keydown"].forEach(function(t){removeEventListener(t,w)})}function w(){setTimeout(l,4000)}["scroll","pointerdown","keydown"].forEach(function(t){addEventListener(t,w,{once:true,passive:true})});setTimeout(l,12000)})();');
