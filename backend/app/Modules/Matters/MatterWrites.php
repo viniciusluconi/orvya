@@ -37,7 +37,8 @@ class MatterWrites
         private MatterAlerts $alerts,
     ) {}
 
-    private function validateRefs(array $b): void
+    /** `$matterId`: o processo em edição; a parte que ele já tinha continua valendo com o contato na lixeira. */
+    private function validateRefs(array $b, ?string $matterId = null): void
     {
         $tenantId = Ctx::tenantId();
         if (Js::truthy($b['responsibleId'] ?? null)) {
@@ -54,8 +55,9 @@ class MatterWrites
         if (Js::truthy($b['courtId'] ?? null) && ! Court::admin()->where('id', $b['courtId'])->exists()) {
             throw Errors::field('courtId', 'Tribunal inválido');
         }
+        $stored = $matterId !== null ? MatterParty::query()->where('matterId', $matterId)->pluck('contactId')->all() : [];
         foreach ($b['parties'] as $i => $p) {
-            if (Js::truthy($p['contactId'] ?? null) && ! Contact::query()->where('id', $p['contactId'])->whereNull('deletedAt')->exists()) {
+            if (Js::truthy($p['contactId'] ?? null) && ! in_array($p['contactId'], $stored, true) && ! Contact::query()->where('id', $p['contactId'])->whereNull('deletedAt')->exists()) {
                 throw Errors::field("parties[$i].contactId", 'Contato não encontrado');
             }
             if (Js::truthy($p['roleId'] ?? null) && ! $this->parties->roleExists($p['roleId'])) {
@@ -71,12 +73,7 @@ class MatterWrites
     private function columns(array $b): array
     {
         $isCase = $b['type'] === 'CASE';
-        $courtDivision = $isCase ? '' : (string) CourtNames::normalizeMatter([$b['courtDivision'] ?? null, $b['courtBranch'] ?? null, $b['courtForum'] ?? null], [
-            'actionType' => $b['actionType'] ?? null,
-            'cnjNumber' => $b['cnjNumber'] ?? null,
-            'courtCode' => Js::truthy($b['courtId'] ?? null) ? Court::admin()->where('id', $b['courtId'])->value('code') : null,
-            'instance' => $b['instance'] ?? null,
-        ]);
+        $courtDivision = $isCase ? '' : self::courtDivision($b);
         $columns = [
             'title' => $b['title'],
             'instance' => $isCase ? null : ($b['instance'] ?? 'FIRST'),
@@ -105,6 +102,25 @@ class MatterWrites
         }
 
         return $columns;
+    }
+
+    /** O juízo como fica gravado. @param array<string, mixed> $b */
+    public static function courtDivision(array $b): string
+    {
+        return (string) CourtNames::normalizeMatter([$b['courtDivision'] ?? null, $b['courtBranch'] ?? null, $b['courtForum'] ?? null], [
+            'actionType' => $b['actionType'] ?? null,
+            'cnjNumber' => $b['cnjNumber'] ?? null,
+            'courtCode' => Js::truthy($b['courtId'] ?? null) ? Court::admin()->where('id', $b['courtId'])->value('code') : null,
+            'instance' => $b['instance'] ?? null,
+        ]);
+    }
+
+    /** O processo ligado a um tribunal não troca de número nem de tribunal. @param array<string, mixed> $b */
+    public static function requireUnlinked(Matter $current, array $b): void
+    {
+        if ($current->isMonitored && ($current->cnjNumber !== $b['cnjNumber'] || $current->courtId !== $b['courtId'])) {
+            throw Errors::field($current->cnjNumber !== $b['cnjNumber'] ? 'cnjNumber' : 'courtId', 'Desvincule o processo do tribunal antes de alterar o número CNJ ou o tribunal.');
+        }
     }
 
     public function create(array $b): array
@@ -159,10 +175,8 @@ class MatterWrites
         if ($b['type'] !== $current->type && $b['type'] === 'CASE' && ($current->isMonitored || MatterInstance::query()->where('matterId', $id)->count() > 0)) {
             throw Errors::field('type', 'Processos com monitoramento, recursos ou desdobramentos devem permanecer como judiciais.');
         }
-        if ($current->isMonitored && ($current->cnjNumber !== $b['cnjNumber'] || $current->courtId !== $b['courtId'])) {
-            throw Errors::field($current->cnjNumber !== $b['cnjNumber'] ? 'cnjNumber' : 'courtId', 'Desvincule o processo do tribunal antes de alterar o número CNJ ou o tribunal.');
-        }
-        $this->validateRefs($b);
+        self::requireUnlinked($current, $b);
+        $this->validateRefs($b, $id);
         $before = MatterHistory::snapshot($id);
         Db::tx(function () use ($id, $b, $current) {
             $updated = Matter::query()->where('id', $id)->where('version', $current->version)->whereNull('deletedAt')

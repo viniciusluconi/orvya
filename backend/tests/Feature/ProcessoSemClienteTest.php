@@ -51,6 +51,19 @@ class ProcessoSemClienteTest extends TestCase
         $this->assertSame(2, MatterParty::admin()->where('matterId', $matter->id)->count());
     }
 
+    public function test_parte_na_lixeira_nao_impede_editar_os_demais_dados(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $matter = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'x', 'instance' => 'FIRST', 'status' => 'CLOSED', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id, 'visibility' => 'PUBLIC']);
+        $contact = static fn (string $name) => Contact::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => $name, 'createdById' => $t['user']->id, 'deletedAt' => now()]);
+        $kept = $contact('Maria Beta');
+        MatterParty::admin()->create(['tenantId' => $t['tenant']->id, 'matterId' => $matter->id, 'contactId' => $kept->id]);
+        $body = static fn (string $id) => ['type' => 'LAWSUIT', 'instance' => 'FIRST', 'responsibleId' => $t['user']->id, 'notes' => 'Caixa 12', 'parties' => [['contactId' => $id, 'isClient' => false]]];
+        $t['client']->put("/matters/{$matter->id}", $body($kept->id))->assertOk()->assertJsonPath('notes', 'Caixa 12');
+        // Contato excluído não entra como parte nova.
+        $t['client']->put("/matters/{$matter->id}", $body($contact('Outro')->id))->assertStatus(422);
+    }
+
     public function test_assistente_avisa_que_a_exclusao_vai_para_a_lixeira(): void
     {
         $t = $this->createTenantWithOwner();
