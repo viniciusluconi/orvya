@@ -431,6 +431,7 @@ const pick = async (name: string) => {
   const picker = (await button(name)).parentElement!.querySelector('input')!;
   fireEvent.change(picker, { target: { files: [new File(['x'], 'arquivo.pdf')] } });
 };
+const readings = () => vi.mocked(api.get).mock.calls.filter(([path]) => path.startsWith('/rgps/readings/'));
 const cnis = {
   periodosContribuicao: [{ dataInicial: '2001-01-01', dataFinal: '2002-01-01', descricao: 'LIDA' }],
 };
@@ -491,4 +492,58 @@ describe('leitura de arquivo', () => {
       expect(await screen.findByText('Arquivo lido e dados importados.')).toBeTruthy();
     },
   );
+});
+
+describe('acompanhamento da leitura', () => {
+  it('interrompida ao sair da tela, avisa e não anuncia importação', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let sent = (_: unknown) => undefined as void;
+    vi.spyOn(api, 'upload').mockReturnValue(new Promise((resolve) => (sent = resolve)) as never);
+    server.other = () => ({ state: 'done', result: cnis });
+    const router = show(BENEFITS);
+    await pick('Importar CNIS');
+    await press('Salvar rascunho');
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${BENEFITS}/n1`));
+    expect(await screen.findByText(/A leitura de arquivo\.pdf foi interrompida/)).toBeTruthy();
+    await act(async () => sent({ id: 'r1' }));
+    await act(() => vi.advanceTimersByTimeAsync(4000));
+    expect(readings()).toHaveLength(0);
+    expect(screen.queryByText('Arquivo lido e dados importados.')).toBeNull();
+  });
+
+  it('uma falha passageira de conexão não encerra a leitura', async () => {
+    let calls = 0;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.spyOn(api, 'upload').mockResolvedValue({ id: 'r1' } as never);
+    server.other = () => {
+      calls++;
+      if (calls === 1) throw new TypeError('Failed to fetch');
+      if (calls === 2) throw new ApiError(502, 'HTTP_ERROR', 'Falhou.');
+      return { state: 'done', result: cnis };
+    };
+    show(BENEFITS);
+    await pick('Importar CNIS');
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+    expect(await screen.findByDisplayValue('LIDA')).toBeTruthy();
+  });
+
+  it('sem conexão por várias consultas seguidas ou com a leitura recusada, para e explica', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.spyOn(api, 'upload').mockResolvedValue({ id: 'r1' } as never);
+    server.other = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    show(BENEFITS);
+    await pick('Importar CNIS');
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(await screen.findByText(/Sem conexão com o servidor/)).toBeTruthy();
+    const before = readings().length;
+    server.other = () => {
+      throw new ApiError(404, 'NOT_FOUND', 'Leitura não encontrada. Envie o arquivo de novo.');
+    };
+    await pick('Importar CNIS');
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(await screen.findByText('Leitura não encontrada. Envie o arquivo de novo.')).toBeTruthy();
+    expect(readings()).toHaveLength(before + 1);
+  });
 });

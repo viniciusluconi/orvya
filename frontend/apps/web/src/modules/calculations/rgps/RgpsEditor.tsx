@@ -442,6 +442,18 @@ export function ReadingButton<T>({
       toast.warning('O arquivo não traz dados para este cálculo. Confira se é o arquivo certo.');
   });
   const running = reading.state === 'running';
+  const readingFile = useRef<string | null>(null);
+  readingFile.current = running ? reading.fileName : null;
+  // Salvar o cálculo novo ou sair da tela para a leitura no meio: sem o aviso, os dados pareceriam importados.
+  useEffect(
+    () => () => {
+      if (readingFile.current)
+        toast.warning(
+          `A leitura de ${readingFile.current} foi interrompida porque a tela mudou. Envie o arquivo de novo.`,
+        );
+    },
+    [],
+  );
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <input
