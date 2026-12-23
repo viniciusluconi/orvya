@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { gradeProfiles } from './courts';
 import { getPublicCourtConfig, courtConcurrency } from './config';
-import { eprocAccountDetailPage, projudiAccountDetail, type ProjudiAccountDetail } from './connectors';
+import { eprocAccountDetailPage, eprocEventPages, projudiAccountDetail, type ProjudiAccountDetail } from './connectors';
 import { accountKeyFor, withCourtAccount } from './courtAccount';
 import { decodeEntities, htmlText, tableRows } from './html';
 import { acquireCourtSlot } from './limiter';
+import { eprocEventTable } from './parsers';
 import { withProjudiAccount } from './projudiAccount';
 import type { CourtSession, PageResponse } from './session';
 import { PublicCourtError } from './types';
@@ -46,6 +47,8 @@ const SLOT_WAIT_MS = 30_000;
 
 /** Teto de páginas de andamentos do Projudi percorridas para achar a sequência (500 por página). */
 const PROJUDI_PAGES = 20;
+/** Teto de páginas de eventos do eproc depois da capa. */
+const EPROC_PAGES = 20;
 
 function itemId(index: number, name: string): string {
   return createHash('sha256').update(`${index}\u0000${name}`).digest('hex').slice(0, 16);
@@ -212,8 +215,7 @@ type EprocLink = { doc: string; name: string; type: string | null; href: string 
 
 /** Documentos do evento na capa do eproc: links `acessar_documento` da linha do número do evento. */
 export function eprocEventDocuments(html: string, sequence: number): EprocLink[] | null {
-  const tables = html.match(/<table\b[\s\S]*?<\/table>/gi) ?? [];
-  const table = tables.find((item) => /<th[^>]*>\s*Evento\s*<\/th>/i.test(item));
+  const table = eprocEventTable(html);
   if (!table) return null;
   const row = tableRows(table).find((item) => htmlText(item.cells[0] ?? '') === String(sequence));
   if (!row) return null;
@@ -255,11 +257,30 @@ function eprocLocated(detail: PageResponse, links: EprocLink[]): Located[] {
   }));
 }
 
-async function eprocFind(session: CourtSession, ref: CourtDocumentRef): Promise<Located[]> {
+/** Documentos dos eventos pedidos: na capa e, só para os que faltarem, nas demais páginas de eventos. */
+async function eprocEvents(
+  session: CourtSession,
+  ref: Pick<CourtDocumentRef, 'digits' | 'grade'>,
+  sequences: readonly number[],
+): Promise<Map<number, Located[]>> {
+  const found = new Map<number, Located[]>();
+  const collect = (page: PageResponse) => {
+    for (const sequence of sequences) {
+      const links = found.has(sequence) ? null : eprocEventDocuments(page.text, sequence);
+      if (links) found.set(sequence, eprocLocated(page, links));
+    }
+    return found.size === new Set(sequences).size;
+  };
   const detail = await eprocDetail(session, ref);
-  const links = eprocEventDocuments(detail.text, ref.sequence);
-  if (links === null) throw new PublicCourtError('NOT_FOUND', 'O evento não foi encontrado no eproc.');
-  return eprocLocated(detail, links);
+  if (collect(detail)) return found;
+  for await (const page of eprocEventPages(session, detail, EPROC_PAGES)) if (collect(page)) break;
+  return found;
+}
+
+async function eprocFind(session: CourtSession, ref: CourtDocumentRef): Promise<Located[]> {
+  const documents = (await eprocEvents(session, ref, [ref.sequence])).get(ref.sequence);
+  if (!documents) throw new PublicCourtError('NOT_FOUND', 'O evento não foi encontrado no eproc.');
+  return documents;
 }
 
 // ---------- Entrada ----------
@@ -335,11 +356,8 @@ export async function listCourtDocumentsBatch(batch: CourtDocumentBatch): Promis
   const ref: CourtDocumentRef = { ...batch, sequence: sequences[0] };
   return inCourt(ref, async (session) => {
     if (batch.system === 'EPROC') {
-      const detail = await eprocDetail(session, ref);
-      return sequences.map((sequence) => {
-        const links = eprocEventDocuments(detail.text, sequence);
-        return { sequence, items: links === null ? null : eprocLocated(detail, links).map(plain) };
-      });
+      const found = await eprocEvents(session, ref, sequences);
+      return sequences.map((sequence) => ({ sequence, items: found.get(sequence)?.map(plain) ?? null }));
     }
     const { detail, found } = await projudiRows(session, ref, sequences);
     const result: CourtDocumentBatchItem[] = [];

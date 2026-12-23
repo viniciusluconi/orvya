@@ -9,6 +9,7 @@ use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\MailService;
 use App\Core\Shared\Validators;
+use App\Core\Support\Pagination;
 use App\Models\Contact;
 use App\Models\ContactMessage;
 use App\Models\Matter;
@@ -132,8 +133,9 @@ class MessagesService
         if ($matterId !== null && $matterId !== '') {
             $matterIds[] = $this->matters->getVisible($matterId)->id;
         }
-        $matters = $matterIds === [] ? [] : Matter::query()->whereIn('id', array_values(array_unique($matterIds)))->whereNull('deletedAt')
-            ->where($this->matters->visibilityWhere())->orderByDesc('updatedAt')->limit(50)->get(['id', 'title', 'cnjNumber'])
+        $query = Matter::query()->whereIn('id', array_values(array_unique($matterIds)))->whereNull('deletedAt')->where($this->matters->visibilityWhere());
+        $mattersTotal = (clone $query)->count();
+        $matters = $query->orderByDesc('updatedAt')->orderBy('id')->limit(50)->get(['id', 'title', 'cnjNumber'])
             ->map(static fn (Matter $m) => ['id' => $m->id, 'title' => $m->title, 'cnjNumber' => $m->cnjNumber ? Validators::formatCnj($m->cnjNumber) : null])->all();
 
         return [
@@ -142,6 +144,8 @@ class MessagesService
             'emails' => $emails,
             'phones' => $phones,
             'matters' => $matters,
+            // A lista traz os 50 atualizados por último; a tela avisa quando há mais.
+            'mattersTotal' => $mattersTotal,
         ];
     }
 
@@ -257,7 +261,7 @@ class MessagesService
 
     // ---------------------------------------------------------------- histórico
 
-    /** @param array{contactId?: string, matterId?: string} $q @return list<array<string, mixed>> */
+    /** @param array{contactId?: string, matterId?: string, limit?: int, cursor?: string} $q @return array<mixed> lista, ou página com `limit` */
     public function list(array $q): array
     {
         $query = ContactMessage::query();
@@ -271,7 +275,12 @@ class MessagesService
         $visible = Matter::query()->select('id')->where($this->matters->visibilityWhere());
         $query->where(static fn ($w) => $w->whereNull('matterId')->orWhereIn('matterId', $visible));
 
-        return $this->present($query->orderByDesc('createdAt')->orderByDesc('id')->limit(200)->get()->all());
+        $limit = $q['limit'] ?? null;
+        $offset = $limit ? Pagination::decodeCursor($q['cursor'] ?? null) : 0;
+        $total = $limit ? (clone $query)->count() : null;
+        $rows = $this->present($query->orderByDesc('createdAt')->orderByDesc('id')->offset($offset)->limit($limit ? $limit + 1 : 200)->get()->all());
+
+        return $limit ? Pagination::toPage($rows, $offset, $limit, $total) : $rows;
     }
 
     /** @param list<ContactMessage> $rows @return list<array<string, mixed>> */
@@ -284,7 +293,7 @@ class MessagesService
         $outIds = array_values(array_filter(array_map(static fn ($r) => $r->outboundMessageId, $rows)));
         $outs = $outIds === [] ? collect() : OutboundMessage::admin()->whereIn('id', $outIds)->get(['id', 'status', 'sentAt'])->keyBy('id');
         $matterIds = array_values(array_unique(array_filter(array_map(static fn ($r) => $r->matterId, $rows))));
-        $matters = $matterIds === [] ? collect() : Matter::query()->whereIn('id', $matterIds)->get(['id', 'title'])->keyBy('id');
+        $matters = $matterIds === [] ? collect() : Matter::query()->whereIn('id', $matterIds)->whereNull('deletedAt')->get(['id', 'title'])->keyBy('id');
         $contactIds = array_values(array_unique(array_map(static fn ($r) => $r->contactId, $rows)));
         $contacts = Contact::query()->whereIn('id', $contactIds)->pluck('name', 'id');
 

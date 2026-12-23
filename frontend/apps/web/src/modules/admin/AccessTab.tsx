@@ -785,6 +785,12 @@ function PortalClientModal({ onClose }: { onClose: () => void }) {
           />
         </Field>
         <p className="muted">O cliente recebe por e-mail o link para criar a senha.</p>
+        <p className="muted">
+          No portal, aparecem sem liberação os processos em que ele é o cliente (ou em que é parte, quando
+          ninguém está marcado como cliente), as próximas audiências desses processos e as faturas em nome
+          dele. Documentos e andamentos manuais, só os compartilhados. Andamentos recebidos do tribunal não
+          aparecem.
+        </p>
       </form>
     </Modal>
   );

@@ -1194,7 +1194,7 @@ function PdfSplitter() {
 const PATTERNS: { key: string; label: string; regex: RegExp }[] = [
   { key: 'nb', label: 'Número de benefício (NB)', regex: /\b\d{3}\.?\d{3}\.?\d{3}-?\d\b/g },
   { key: 'cpf', label: 'CPF', regex: /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g },
-  { key: 'cnpj', label: 'CNPJ', regex: /\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/g },
+  { key: 'cnpj', label: 'CNPJ', regex: /\b[\dA-Z]{2}\.[\dA-Z]{3}\.[\dA-Z]{3}\/[\dA-Z]{4}-\d{2}\b/g },
   { key: 'nit', label: 'NIT/PIS/PASEP', regex: /\b\d{3}\.\d{5}\.\d{2}-\d\b/g },
   { key: 'cnj', label: 'Número do processo (CNJ)', regex: /\b\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}\b/g },
   {

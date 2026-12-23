@@ -96,6 +96,7 @@ export interface Contact extends ContactListItem {
     pix?: string | null;
   } | null;
   createdByName: string | null;
+  updatedAt?: string;
   canEdit: boolean;
   canDelete: boolean;
 }

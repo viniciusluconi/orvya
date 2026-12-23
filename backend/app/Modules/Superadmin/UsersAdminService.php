@@ -88,7 +88,7 @@ class UsersAdminService
         }
         $term = isset($q['q']) ? Js::trim($q['q']) : '';
         if (mb_strlen($term) >= 2) {
-            $w->where(static fn ($x) => $x->where('name', 'ilike', '%'.Db::likeEscape($term).'%')->orWhere('email', 'like', '%'.Db::likeEscape(mb_strtolower($term)).'%'));
+            $w->where(static fn ($x) => $x->whereRaw(Db::textLike('name'), ['%'.Db::likeEscape($term).'%'])->orWhere('email', 'like', '%'.Db::likeEscape(mb_strtolower($term)).'%'));
         }
 
         return $w;

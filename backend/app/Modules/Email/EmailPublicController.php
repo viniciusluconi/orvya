@@ -8,10 +8,12 @@ use App\Core\Http\Attributes\SkipCsrf;
 use App\Core\Http\Controller;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
+use App\Core\Services\MailTemplates;
 use App\Models\Contact;
 use App\Models\ContactNotification;
 use App\Models\Tenant;
 use App\Modules\Contacts\ContactNotificationMail;
+use App\Modules\Contacts\ContactNotifications;
 use App\Modules\Contacts\ContactUnsubscribe;
 use App\Modules\Messages\MessageUnsubscribe;
 use Illuminate\Http\Request;
@@ -86,8 +88,11 @@ class EmailPublicController extends Controller
     /** Confirmação do descadastro de um aviso ao cliente (aba Notificações do contato no escritório). */
     private function contactUnsubscribeForm(string $token, string $notificationId): Response
     {
-        $n = ContactNotification::admin()->where('id', $notificationId)->first(['id', 'tenantId', 'type', 'isActive']);
-        if (! $n || ! $n->isActive) {
+        $n = ContactNotifications::current($notificationId);
+        if (! $n) {
+            return $this->contactNoticeGone();
+        }
+        if (! $n->isActive) {
             return $this->page('Pronto', '<p>Você já não recebe mais estes e-mails. Para voltar a receber, fale com o escritório.</p>');
         }
         $office = e((string) Tenant::admin()->where('id', $n->tenantId)->value('name'));
@@ -101,8 +106,11 @@ class EmailPublicController extends Controller
     /** Desliga o aviso ao cliente (`isActive = false`); a aba do contato mostra o descadastro ao escritório. */
     private function contactUnsubscribe(string $notificationId): Response
     {
-        $n = ContactNotification::admin()->where('id', $notificationId)->first(['id', 'tenantId', 'type', 'email', 'isActive']);
-        if ($n && $n->isActive) {
+        $n = ContactNotifications::current($notificationId);
+        if (! $n) {
+            return $this->contactNoticeGone();
+        }
+        if ($n->isActive) {
             ContactNotification::admin()->where('id', $n->id)->update(['isActive' => false]);
             try {
                 $this->audit->log(['action' => 'contact.notification.unsubscribe', 'entity' => 'ContactNotification', 'entityId' => $n->id, 'tenantId' => $n->tenantId, 'before' => ['isActive' => true], 'after' => ['isActive' => false, 'type' => $n->type]]);
@@ -110,10 +118,16 @@ class EmailPublicController extends Controller
                 // O descadastro já valeu; a auditoria não pode desfazê-lo.
             }
         }
-        $office = $n ? (string) Tenant::admin()->where('id', $n->tenantId)->value('name') : '';
-        $label = e($n ? (ContactNotificationMail::LABEL[$n->type] ?? 'estes avisos') : 'estes avisos');
+        $office = (string) Tenant::admin()->where('id', $n->tenantId)->value('name');
+        $label = e(ContactNotificationMail::LABEL[$n->type] ?? 'estes avisos');
 
         return $this->page('Pronto', '<p>Você não vai mais receber os e-mails '.($office !== '' ? 'do escritório <strong>'.e($office).'</strong> ' : '').'com '.$label.'. Para voltar a receber, fale com o escritório.</p>');
+    }
+
+    /** O escritório removeu o aviso do cadastro: nada a desligar, e o mesmo e-mail pode ter sido cadastrado de novo. */
+    private function contactNoticeGone(): Response
+    {
+        return $this->page('Aviso não encontrado', '<p>Este aviso não existe mais no cadastro do escritório. Se ainda recebe estes e-mails, use o link do e-mail mais recente ou fale com o escritório.</p>');
     }
 
     /** Confirmação do descadastro das mensagens do escritório (enviadas da ficha do contato ou do processo). */
@@ -170,9 +184,10 @@ class EmailPublicController extends Controller
     private function page(string $title, string $body, int $status = 200): Response
     {
         $t = e($title);
+        $colors = MailTemplates::theme();
         $html = <<<HTML
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>{$t} · Orvya</title>
-<style>body{margin:0;background:#f5f5f5;font-family:Inter,-apple-system,Segoe UI,Roboto,sans-serif;color:#2b2b2b}main{max-width:460px;margin:12vh auto;padding:32px;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}h1{font-size:22px;font-weight:600;margin:0 0 16px}p{font-size:15px;line-height:24px;margin:0 0 16px}.muted{color:#747474;font-size:13px;line-height:20px}a{color:#2781F6}button{background:#2781F6;color:#fff;border:0;border-radius:8px;padding:12px 20px;font:500 14px Inter,sans-serif;cursor:pointer;margin:0 0 16px}button:hover{background:#206ACA}.brand{font-weight:600;color:#2781F6;margin:0 0 24px;font-size:18px}</style></head>
+<style>body{margin:0;background:#f5f5f5;font-family:Inter,-apple-system,Segoe UI,Roboto,sans-serif;color:{$colors['text']}}main{max-width:460px;margin:12vh auto;padding:32px;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}h1{font-size:22px;font-weight:600;margin:0 0 16px}p{font-size:15px;line-height:24px;margin:0 0 16px}.muted{color:{$colors['muted']};font-size:13px;line-height:20px}a{color:#2781F6}button{background:#2781F6;color:#fff;border:0;border-radius:8px;padding:12px 20px;font:500 14px Inter,sans-serif;cursor:pointer;margin:0 0 16px}button:hover{background:#206ACA}.brand{font-weight:600;color:#2781F6;margin:0 0 24px;font-size:18px}</style></head>
 <body><main><p class="brand">Orvya</p><h1>{$t}</h1>{$body}</main></body></html>
 HTML;
 

@@ -307,17 +307,17 @@ class PublicationsTest extends TestCase
         ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
         $r = $c->post('/publications/import', ['csv' => "data;diario;conteudo;cnj\nxx;DJE;curto;123\n"]);
         $r->assertStatus(422)->assertJsonPath('error.code', 'IMPORT_INVALID');
-        $this->assertSame(1, $r->json('error.details.errors.0.line'));
-        $this->assertSame('publishedAt: Data inválida (use AAAA-MM-DD ou DD/MM/AAAA); content: Conteúdo muito curto; cnjNumber: Número CNJ inválido', $r->json('error.details.errors.0.message'));
+        $this->assertSame(2, $r->json('error.details.errors.0.line'));
+        $this->assertSame('Data inválida (use AAAA-MM-DD ou DD/MM/AAAA); Conteúdo muito curto; Número do processo: Número CNJ inválido', $r->json('error.details.errors.0.message'));
         $c->post('/publications/import', [])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0', ['path' => 'csv', 'message' => 'Informe o arquivo ou as publicações']);
         $c->post('/publications/import', ['csv' => "data;diario;conteudo;cnj\n"])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Nenhuma publicação encontrada no arquivo.');
         $c->post('/publications/import', ['csv' => "20/10/2026;DJE;Publicação válida para importar.;\n", 'searchId' => 'inexistente'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'searchId');
 
-        // Linhas válidas entram; as recusadas voltam para correção, com o número da linha.
+        // Linhas válidas entram; as recusadas voltam para correção, com o número da linha do arquivo (o cabeçalho é a primeira).
         $mixed = $c->post('/publications/import', ['csv' => "data;diario;conteudo;cnj\n20/10/2026;DJE;Publicação válida para importar.;\n31/02/2026;DJE;Publicação com data que não existe.;\n"]);
         $mixed->assertStatus(201);
         $this->assertSame([1, 1], [$mixed->json('imported'), $mixed->json('rejected')]);
-        $this->assertSame(2, $mixed->json('errors.0.line'));
+        $this->assertSame(3, $mixed->json('errors.0.line'));
         $this->assertSame('31/02/2026', $mixed->json('rejectedItems.0.publishedAt'));
         $this->assertSame(1, Publication::admin()->where('tenantId', $tenant->id)->count());
         $this->assertSame(1, AuditLog::admin()->where('tenantId', $tenant->id)->where('action', 'publication.import')->count());

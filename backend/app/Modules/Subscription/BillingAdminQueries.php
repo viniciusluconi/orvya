@@ -36,7 +36,7 @@ class BillingAdminQueries
         $w->whereHas('tenant', static function ($t) use ($term) {
             $t->whereNull('deletedAt');
             if (mb_strlen($term) >= 2) {
-                $t->where(static fn ($o) => $o->where('name', 'ilike', '%'.Db::likeEscape($term).'%')
+                $t->where(static fn ($o) => $o->whereRaw(Db::textLike('name'), ['%'.Db::likeEscape($term).'%'])
                     ->orWhere('slug', 'like', '%'.Db::likeEscape(mb_strtolower($term)).'%'));
             }
         });
@@ -48,7 +48,7 @@ class BillingAdminQueries
         if ($plan !== null) {
             $w->whereHas('plan', static fn ($p) => $p->whereIn('code', $plan));
         }
-        if (Js::truthy($q['cycle'] ?? null)) {
+        if (isset(B::CYCLE_LABEL[$q['cycle'] ?? ''])) {
             $w->where('cycle', $q['cycle']);
         }
         $billingType = self::list($q['billingType'] ?? null);
@@ -129,8 +129,8 @@ class BillingAdminQueries
         return InvoicesAdminService::toCsv(
             ['Escritório', 'Plano', 'Ciclo', 'Valor', 'Cortesia', 'Status', 'Forma', 'Início', 'Fim', 'ID no provedor'],
             $rows->map(static fn (Subscription $s) => [
-                $s->tenant?->name, $s->plan->code, $s->cycle === 'YEARLY' ? 'Anual' : 'Mensal', InvoicesAdminService::brNum(B::subscriptionValue($s, $s->plan)), $s->isComplimentary ? 'Sim' : 'Não',
-                Schemas::SUBSCRIPTION_STATUS_LABEL[$s->status] ?? $s->status, $s->billingType ?? '', InvoicesAdminService::brDate($s->currentPeriodStart), InvoicesAdminService::brDate($s->currentPeriodEnd), $s->asaasSubscriptionId ?? '',
+                $s->tenant?->name, $s->plan->name, $s->cycle === 'YEARLY' ? 'Anual' : 'Mensal', InvoicesAdminService::brNum(B::subscriptionValue($s, $s->plan)), $s->isComplimentary ? 'Sim' : 'Não',
+                Schemas::SUBSCRIPTION_STATUS_LABEL[$s->status] ?? $s->status, InvoicesAdminService::billingTypeLabel($s->billingType), InvoicesAdminService::brDate($s->currentPeriodStart), InvoicesAdminService::brDate($s->currentPeriodEnd), $s->asaasSubscriptionId ?? '',
             ])->values()->all(),
         );
     }

@@ -20,14 +20,22 @@ use App\Models\StakeholderRole;
 use App\Models\Team;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use Closure;
 use Collator;
 
 /** Autocompletes (`GET /suggest`) e listas de membros e equipes. */
 class SuggestService
 {
-    private static function like(string $term): string
+    /** Contém o termo em alguma das colunas, sem diferenciar acento nem maiúscula, como a lista de contatos e a busca geral. */
+    private static function contains(string $term, string ...$columns): Closure
     {
-        return '%'.Db::likeEscape($term).'%';
+        $like = '%'.Db::likeEscape($term).'%';
+
+        return static fn ($q) => $q->where(static function ($w) use ($like, $columns) {
+            foreach ($columns as $column) {
+                $w->orWhereRaw("f_unaccent(lower(\"$column\")) LIKE f_unaccent(lower(?))", [$like]);
+            }
+        });
     }
 
     /** @return list<array<string, mixed>> */
@@ -42,8 +50,10 @@ class SuggestService
                     $query->where('isClient', true);
                 }
                 if ($term !== '') {
-                    $like = self::like($term);
-                    $query->where(static fn ($o) => $o->where('name', 'ilike', $like)->orWhere('nickname', 'ilike', $like));
+                    // CPF ou CNPJ, como na busca de contatos: há campos que pedem "Nome, CPF ou CNPJ".
+                    $document = Validators::documentTerm($term);
+                    $query->where(static fn ($o) => $o->where(self::contains($term, 'name', 'nickname'))
+                        ->when(strlen($document) >= 5, static fn ($d) => $d->orWhereRaw("documents->>'cpf' LIKE ?", ["%$document%"])->orWhereRaw("documents->>'cnpj' LIKE ?", ["%$document%"])));
                 }
 
                 return $query->orderBy('name')->limit($limit)->get()
@@ -57,11 +67,10 @@ class SuggestService
                 }
                 if ($term !== '') {
                     $recordNumber = Matters::parseMatterRecordNumber($term);
-                    $like = self::like($term);
                     $digits = (string) preg_replace('/[^0-9]/', '', $term);
                     $cnj = '%'.Db::likeEscape($digits !== '' ? $digits : $term).'%';
-                    $query->where(static function ($o) use ($like, $cnj, $recordNumber) {
-                        $o->where('title', 'ilike', $like)->orWhere('cnjNumber', 'like', $cnj);
+                    $query->where(static function ($o) use ($term, $cnj, $recordNumber) {
+                        $o->where(self::contains($term, 'title'))->orWhere('cnjNumber', 'like', $cnj);
                         if ($recordNumber !== null) {
                             $o->orWhere('recordNumber', $recordNumber);
                         }
@@ -79,7 +88,7 @@ class SuggestService
             case 'consultation':
                 $query = Consultation::query()->whereNull('deletedAt')->where(ActivityUtils::visibleConsultationWhere(Ctx::member()));
                 if ($term !== '') {
-                    $query->where('subject', 'ilike', self::like($term));
+                    $query->where(self::contains($term, 'subject'));
                 }
 
                 return $query->orderByDesc('updatedAt')->limit($limit)->get()
@@ -94,8 +103,7 @@ class SuggestService
             case 'user':
                 $query = Membership::admin()->where('tenantId', Ctx::tenantId())->where('status', 'ACTIVE')->where('isCustomerPortal', false);
                 if ($term !== '') {
-                    $like = self::like($term);
-                    $query->whereHas('user', static fn ($u) => $u->where('name', 'ilike', $like));
+                    $query->whereHas('user', self::contains($term, 'name'));
                 }
 
                 return $query->with('user:id,name,email')
@@ -108,7 +116,7 @@ class SuggestService
                 $users = $this->suggest('user', $term, $limit, $extra);
                 $query = Team::query()->whereHas('members')->withCount('members as membersCount');
                 if ($term !== '') {
-                    $query->where('name', 'ilike', self::like($term));
+                    $query->where(self::contains($term, 'name'));
                 }
                 $teams = $query->orderBy('name')->limit($limit)->get();
 
@@ -120,7 +128,7 @@ class SuggestService
             case 'team':
                 $query = Team::query();
                 if ($term !== '') {
-                    $query->where('name', 'ilike', self::like($term));
+                    $query->where(self::contains($term, 'name'));
                 }
 
                 return $query->orderBy('name')->limit($limit)->get()->map(static fn (Team $t) => ['id' => $t->id, 'label' => $t->name])->all();
@@ -128,7 +136,7 @@ class SuggestService
             case 'stakeholder-role':
                 $query = StakeholderRole::query();
                 if ($term !== '') {
-                    $query->where('name', 'ilike', self::like($term));
+                    $query->where(self::contains($term, 'name'));
                 }
 
                 return $query->orderBy('name')->limit($limit)->get()->map(static fn (StakeholderRole $r) => ['id' => $r->id, 'label' => $r->name, 'oppositeId' => $r->oppositeId])->all();
@@ -136,10 +144,8 @@ class SuggestService
             case 'court':
                 $query = Court::admin();
                 if ($term !== '') {
-                    $like = self::like($term);
                     // "TRF4" e "trf 4" acham o "TRF-4" do catálogo.
-                    $code = self::like((string) CourtCodes::normalize($term));
-                    $query->where(static fn ($o) => $o->where('name', 'ilike', $like)->orWhere('code', 'ilike', $like)->orWhere('code', 'ilike', $code));
+                    $query->where(static fn ($o) => $o->where(self::contains($term, 'name', 'code'))->orWhere(self::contains((string) CourtCodes::normalize($term), 'code')));
                 }
 
                 return $query->orderBy('code')->limit($limit)->get()->map(static fn (Court $c) => ['id' => $c->id, 'label' => $c->code, 'sublabel' => $c->name, 'code' => $c->code])->all();
@@ -147,8 +153,7 @@ class SuggestService
             case 'folder':
                 $query = Folder::query();
                 if ($term !== '') {
-                    $like = self::like($term);
-                    $query->where(static fn ($o) => $o->where('name', 'ilike', $like)->orWhere('number', 'ilike', $like));
+                    $query->where(self::contains($term, 'name', 'number'));
                 }
 
                 return $query->orderBy('name')->limit($limit)->get()->map(static fn (Folder $f) => ['id' => $f->id, 'label' => Js::truthy($f->number) ? "{$f->number} — {$f->name}" : $f->name])->all();
@@ -156,7 +161,7 @@ class SuggestService
             case 'action-type':
                 $query = Matter::query()->where(ActivityUtils::visibleMatterWhere(Ctx::member()));
                 if ($term !== '') {
-                    $query->where('actionType', 'ilike', self::like($term));
+                    $query->where(self::contains($term, 'actionType'));
                 } else {
                     $query->whereNotNull('actionType');
                 }

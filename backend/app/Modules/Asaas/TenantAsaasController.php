@@ -24,6 +24,25 @@ class TenantAsaasController extends Controller
         }
     }
 
+    private static function requireInterest(?string $provider, ?array $settings): void
+    {
+        if ($provider === 'EFI') {
+            Schemas::requireEfiInterest($settings['interestPct'] ?? 0);
+        }
+    }
+
+    /** Sem juros no pedido, valem os já salvos na conta, que podem ser de quando o limite era outro. */
+    private function requireConnectInterest(string $id, array $b): void
+    {
+        $settings = $b['settings'] ?? null;
+        if ($b['provider'] === 'EFI' && ! isset($settings['interestPct'])) {
+            $current = $this->svc->view($id);
+            // Credenciada em outro provedor, a conta é recusada por isso em connect().
+            $settings = $current['enabled'] && $current['provider'] !== 'EFI' ? null : $current['settings'];
+        }
+        self::requireInterest($b['provider'], $settings);
+    }
+
     public function view(string $id)
     {
         return $this->svc->view($id);
@@ -43,6 +62,7 @@ class TenantAsaasController extends Controller
     {
         $b = $this->body(Schemas::connectBody());
         self::requireAdmin();
+        $this->requireConnectInterest($id, $b);
 
         return $this->svc->connect($id, $b);
     }
@@ -51,6 +71,7 @@ class TenantAsaasController extends Controller
     {
         $b = $this->body(Schemas::connectBody());
         self::requireAdmin();
+        $this->requireConnectInterest($id, $b);
 
         return $this->svc->connect($id, $b);
     }
@@ -59,6 +80,7 @@ class TenantAsaasController extends Controller
     {
         $b = $this->body(Schemas::chargeAccountSettings());
         self::requireAdmin();
+        self::requireInterest($this->svc->view($id)['provider'], $b);
 
         return $this->svc->updateSettings($id, $b);
     }
@@ -78,6 +100,12 @@ class TenantAsaasController extends Controller
         $this->svc->disconnect($id);
     }
 
+    private function cancelCharge(string $kind, string $id): void
+    {
+        $this->svc->cancelCharge($kind, $id);
+        app(ChargeSlipArchive::class)->cancel([$this->svc->getCharge($kind, $id)['chargeExternalId']]);
+    }
+
     // --- emissão (lançamento / fatura); `asaas-charge` é sinônimo de `charge` (doc 06 §A.12.2) ---
 
     public function chargeEntry(string $id)
@@ -93,7 +121,7 @@ class TenantAsaasController extends Controller
     #[HttpCode(204)]
     public function cancelEntry(string $id)
     {
-        $this->svc->cancelCharge('entry', $id);
+        $this->cancelCharge('entry', $id);
     }
 
     #[HttpCode(200)]
@@ -115,7 +143,7 @@ class TenantAsaasController extends Controller
     #[HttpCode(204)]
     public function cancelBill(string $id)
     {
-        $this->svc->cancelCharge('bill', $id);
+        $this->cancelCharge('bill', $id);
     }
 
     #[HttpCode(200)]

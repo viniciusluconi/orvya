@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Ctx } from '../../core/context';
 import { AppError } from '../../core/errors';
+import { JusbrError } from './engine/server/jusbr/errors';
 import { PublicCourtError } from './engine/server/publicCourts/types';
 
 const queryPublicCourt = vi.fn();
@@ -27,7 +28,7 @@ const tx = {
 const prisma = {
   admin: {
     processChangeSignal: { findFirst: vi.fn(async () => null) },
-    publicCollectionUse: { deleteMany: vi.fn() },
+    publicCollectionUse: { deleteMany: vi.fn(async () => undefined) },
     $transaction: vi.fn(async (work: (client: typeof tx) => unknown) => work(tx)),
   },
 };
@@ -85,5 +86,109 @@ describe('reserva da cota do JUS.BR para a busca manual', () => {
     expect(fetchMovementPage).toHaveBeenCalledOnce();
     used = 200;
     await expect(run(() => provider.fetchMovements(CNJ, null, null))).rejects.toMatchObject({ code: 'JUSBR_QUOTA' });
+  });
+});
+
+const movement = (key: string, at: string, description = 'Conclusos') => ({ key, at, description, detail: null, sequence: null });
+const partial = (extra: Record<string, unknown> = {}) => ({
+  ok: true, court: 'TJPR_PROJUDI', eventId: null, captcha: 'NONE', collectedAt: new Date('2026-12-20T12:00:00Z'),
+  process: {
+    court: 'TJPR_PROJUDI', system: 'PROJUDI', number: '', digits: CNJ, filedAt: null, status: null, division: null, judge: null, classe: null,
+    subjects: [], parties: [], claimAmount: null, movementsComplete: false,
+    movements: [movement('TJPR:PROJUDI:2', '2026-12-10T10:00'), movement('TJPR:PROJUDI:1', '2026-12-01T10:00')], ...extra,
+  },
+});
+/** Última coleta completa: o processo já tem a carga inicial. */
+const LAST = new Date('2026-12-05T00:00:00Z');
+
+describe('coleta parcial do tribunal', () => {
+  const jusbrMovement = (key: string, degree: string) => ({ key, at: '2026-12-15T10:00', description: 'Acórdão', degree, tribunal: 'TJPR' });
+
+  it('grava o que o tribunal mostrou em vez de falhar, sem gastar a cota do JUS.BR', async () => {
+    queryPublicCourt.mockResolvedValue(partial({ partialReason: '1 andamento sem data ou texto' }));
+    const onSnapshot = vi.fn();
+    const moves = await run(() => provider.fetchMovements(CNJ, null, null, { automatic: true, onSnapshot }));
+    expect(moves.map((item) => item.sourceKey)).toEqual(['TJPR:PROJUDI:2', 'TJPR:PROJUDI:1']);
+    expect(onSnapshot).toHaveBeenCalledWith(expect.objectContaining({ provenance: expect.objectContaining({ complete: false }) }));
+    expect(fetchMovementPage).not.toHaveBeenCalled();
+  });
+
+  it('recurso ilegível: 1º grau do tribunal e 2º grau do JUS.BR', async () => {
+    queryPublicCourt.mockResolvedValue(partial({ appealError: 'INVALID_RESPONSE' }));
+    fetchMovementPage.mockResolvedValue({ movements: [jusbrMovement('PDPJ:2', 'G2'), jusbrMovement('PDPJ:1', 'G1')], complete: true, cursor: null, capa: null });
+    const onSnapshot = vi.fn();
+    const moves = await run(() => provider.fetchMovements(CNJ, null, null, { automatic: true, onSnapshot }));
+    expect(moves.map((item) => item.sourceKey)).toEqual(['PDPJ:2', 'TJPR:PROJUDI:2', 'TJPR:PROJUDI:1']);
+    expect(onSnapshot).toHaveBeenCalledOnce();
+  });
+
+  it('recurso ilegível e JUS.BR sem cota ou fora do ar: o 1º grau fica', async () => {
+    queryPublicCourt.mockResolvedValue(partial({ appealError: 'INVALID_RESPONSE' }));
+    used = 200;
+    expect(await run(() => provider.fetchMovements(CNJ, null, LAST, { automatic: true }))).toHaveLength(2);
+    used = 0;
+    fetchMovementPage.mockRejectedValue(new JusbrError('UNAVAILABLE'));
+    expect(await run(() => provider.fetchMovements(CNJ, null, LAST, { automatic: true }))).toHaveLength(2);
+  });
+
+  it('recurso com falha passageira (ou fonte escolhida pela pessoa): só o tribunal', async () => {
+    queryPublicCourt.mockResolvedValue(partial({ appealError: 'TIMEOUT' }));
+    expect(await run(() => provider.fetchMovements(CNJ, null, LAST, { automatic: true }))).toHaveLength(2);
+    queryPublicCourt.mockResolvedValue(partial({ appealError: 'INVALID_RESPONSE' }));
+    expect(await run(() => provider.fetchMovements(CNJ, 'TJPR_PROJUDI', null, { selectedSource: true }))).toHaveLength(2);
+    expect(fetchMovementPage).not.toHaveBeenCalled();
+  });
+
+  it('nenhum andamento legível: vale o JUS.BR, como na falha do tribunal', async () => {
+    queryPublicCourt.mockResolvedValue(partial({ movements: [] }));
+    fetchMovementPage.mockResolvedValue({ movements: [jusbrMovement('PDPJ:1', 'G1')], complete: true, cursor: null, capa: null });
+    expect((await run(() => provider.fetchMovements(CNJ, null, null, { automatic: true }))).map((item) => item.sourceKey)).toEqual(['PDPJ:1']);
+  });
+});
+
+describe('primeira carga: o que a próxima coleta costuma trazer não pode virar novidade depois', () => {
+  const first = () => run(() => provider.fetchMovements(CNJ, null, null, { automatic: true }));
+  it.each(['UNAVAILABLE', 'TIMEOUT', 'RATE_LIMITED', 'CIRCUIT_OPEN'])('recurso com falha passageira (%s): tenta de novo', async (appealError) => {
+    queryPublicCourt.mockResolvedValue(partial({ appealError }));
+    await expect(first()).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
+    expect(fetchMovementPage).not.toHaveBeenCalled();
+  });
+  it.each(['BUSY', 'DAILY_LIMIT', 'LOGIN_COOLDOWN'])('recurso sem vaga no conector (%s): a coleta é adiada, sem contar como falha', async (appealError) => {
+    queryPublicCourt.mockResolvedValue(partial({ appealError }));
+    await expect(first()).rejects.toMatchObject({ code: 'COURT_CAPACITY', details: { daily: appealError === 'DAILY_LIMIT' } });
+  });
+  it('leitura que parou no meio: tenta de novo', async () => {
+    queryPublicCourt.mockResolvedValue(partial({ movementsRetry: true }));
+    await expect(first()).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
+    expect(await run(() => provider.fetchMovements(CNJ, null, LAST, { automatic: true }))).toHaveLength(2);
+  });
+  it('recurso ilegível: espera a cota ou a volta do JUS.BR, mas não a recusa dele ao processo', async () => {
+    queryPublicCourt.mockResolvedValue(partial({ appealError: 'INVALID_RESPONSE' }));
+    used = 200;
+    await expect(first()).rejects.toMatchObject({ code: 'JUSBR_QUOTA' });
+    used = 0;
+    fetchMovementPage.mockRejectedValue(new JusbrError('UNAVAILABLE'));
+    await expect(first()).rejects.toMatchObject({ code: 'UPSTREAM_ERROR', details: { code: 'UNAVAILABLE' } });
+    fetchMovementPage.mockRejectedValue(new JusbrError('NOT_FOUND'));
+    expect(await first()).toHaveLength(2);
+  });
+});
+
+describe('histórico longo que continua na próxima coleta', () => {
+  const movements = ['2026-12-10T10:00', '2026-12-01T10:00'].map((at, index) => ({ key: `K${index}`, at, description: 'Ato', detail: null, sequence: null }));
+  const process = {
+    court: 'TJSP', system: 'ESAJ', number: '', digits: CNJ, filedAt: null, status: null, division: null, judge: null, classe: null,
+    subjects: [], parties: [], claimAmount: null, movementsComplete: false, movementsCursor: 'cursor-guardado', movements,
+  };
+  const collect = (since: Date | null) => run(() => provider.fetchMovements(CNJ, null, since, { automatic: true }));
+  it('primeira carga: espera o resto, para os antigos não virarem novidade', async () => {
+    queryPublicCourt.mockResolvedValue({ ok: true, court: 'TJSP', process, eventId: null, captcha: 'NONE' });
+    await expect(collect(null)).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
+    await expect(collect(new Date('2026-11-01T00:00:00Z'))).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
+    expect(fetchMovementPage).not.toHaveBeenCalled();
+  });
+  it('já lido além da última coleta completa: os novos são gravados na hora', async () => {
+    queryPublicCourt.mockResolvedValue({ ok: true, court: 'TJSP', process, eventId: null, captcha: 'NONE' });
+    expect(await collect(new Date('2026-12-05T00:00:00Z'))).toHaveLength(2);
   });
 });

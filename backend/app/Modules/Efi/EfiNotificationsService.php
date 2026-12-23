@@ -29,28 +29,25 @@ class EfiNotificationsService
         return is_string($token) && preg_match('/^[A-Za-z0-9_-]{1,200}$/D', $token) === 1;
     }
 
-    /** Consulta já; se a Efí não responder, a fila repete com backoff (a notificação não se perde). */
+    /**
+     * Só confirma o recebimento. A consulta à Efí roda na fila e se repete com backoff: com a Efí lenta, cada notificação
+     * prenderia um processo do servidor web por mais de um minuto.
+     */
     public function receive(string $tenantId, string $accountId, string $token): array
     {
         try {
-            return $this->fetch($tenantId, $accountId, $token);
-        } catch (Throwable $e) {
-            Log::warning("[EfiNotifications] Notificação Efí da conta $accountId será repetida: ".$e->getMessage());
-            try {
-                $this->jobs->enqueue('efi.notification.fetch', ['tenantId' => $tenantId, 'accountId' => $accountId, 'token' => $token, '__tenantId' => $tenantId], [
-                    'jobId' => "efi-$accountId-$token-".Js::now(),
-                    'delay' => 30000,
-                    'attempts' => 8,
-                    'backoff' => ['type' => 'exponential', 'delay' => 60000],
-                ]);
-            } catch (Throwable $err) {
-                // Efí e fila fora ao mesmo tempo: sem 2xx a própria Efí repete; responder sucesso perderia o evento.
-                Log::warning('[EfiNotifications] Falha ao enfileirar notificação Efí: '.$err->getMessage());
-                throw new AppError(503, 'NOTIFICATION_RETRY', 'Notificação não processada. Reenvie.');
-            }
-
-            return ['queued' => true];
+            $this->jobs->enqueue('efi.notification.fetch', ['tenantId' => $tenantId, 'accountId' => $accountId, 'token' => $token, '__tenantId' => $tenantId], [
+                'jobId' => "efi-$accountId-$token-".Js::now(),
+                'attempts' => 8,
+                'backoff' => ['type' => 'exponential', 'delay' => 60000],
+            ]);
+        } catch (Throwable $err) {
+            // Fila fora: sem 2xx a própria Efí repete; responder sucesso perderia o evento.
+            Log::warning('[EfiNotifications] Falha ao enfileirar notificação Efí: '.$err->getMessage());
+            throw new AppError(503, 'NOTIFICATION_RETRY', 'Notificação não processada. Reenvie.');
         }
+
+        return ['queued' => true];
     }
 
     public function fetch(string $tenantId, string $accountId, string $token): array
@@ -80,6 +77,9 @@ class EfiNotificationsService
         $ingested = 0;
         foreach ($latest as $chargeId => $e) {
             $chargeId = (string) $chargeId;
+            if (in_array($e['status']['current'] ?? null, ['paid', 'approved'], true) && is_numeric($e['value'] ?? null) && $e['value'] > 0) {
+                $gw->rememberPaidValue($chargeId, (int) $e['value']);
+            }
             $p = $gw->getPayment($chargeId);
             if ($p === null) {
                 continue;

@@ -43,8 +43,7 @@ export function CaptainChatLink({
         e.preventDefault();
         assistant.openCaptain({ prefill });
       }}
-      // O desenho do "Experimente o Assistente" do menu lateral (a marca, o nome em degradê com brilho no hover e o rastro
-      // que contorna o item), na altura compacta dos botões (11/12/2026; antes, um link azul com o ícone de conversa).
+      // O desenho do item do Assistente no menu lateral (a marca e o nome, com brilho no hover), na altura compacta dos botões (11/12/2026; antes, um link azul com o ícone de conversa).
       className={cn(
         'captain-nav-item relative inline-flex h-(--control-h-sm) items-center gap-2 self-start rounded-md px-2.5 text-sm no-underline',
         className,

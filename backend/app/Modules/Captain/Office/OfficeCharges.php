@@ -265,7 +265,7 @@ final class OfficeCharges
 
         return [
             'conta' => $account->name, 'total' => (int) $r['total'], 'valorTotal' => $r['totalValue'] ?? null, 'pagina' => $page,
-            'itens' => array_map(self::row(...), $r['items']), 'link' => self::LINK,
+            'itens' => array_map(self::row(...), self::shield($r['items'])), 'link' => self::LINK,
         ];
     }
 
@@ -279,24 +279,26 @@ final class OfficeCharges
             if (! ChargeGatewayUtils::hasDetails($gw)) {
                 $parcels = $this->installmentParcels($account, substr($id, 7));
 
-                return $parcels === [] ? ['erro' => 'Carnê não encontrado.'] : ['carne' => substr($id, 7), 'parcelas' => array_map(self::row(...), $parcels), 'link' => self::LINK];
+                return $parcels === [] ? ['erro' => 'Carnê não encontrado.'] : ['carne' => substr($id, 7), 'parcelas' => array_map(self::row(...), self::shield($parcels)), 'link' => self::LINK];
             }
             $c = $this->charges->carnet(substr($id, 7), $account->id);
+            $parcels = self::shield($c['parcels']);
 
             return [
                 'id' => $id, 'situacao' => $c['statusLabel'], 'valorTotal' => $c['value'], 'parcelas' => $c['parcelsCount'], 'pagas' => $c['paid'], 'proximoVencimento' => $c['nextDueDate'],
-                'cliente' => $c['customer'] ?? null, 'links' => $c['links'] ?? null, 'historico' => self::history($c['history'] ?? null),
-                'itens' => array_map(static fn ($p) => self::row($p) + ['cancelada' => (bool) ($p['canceled'] ?? false)], $c['parcels']), 'link' => self::LINK,
+                'cliente' => $c['customer'] ?? null, 'links' => $c['links'] ?? null, 'historico' => in_array(true, array_column($parcels, 'secret'), true) ? null : self::history($c['history'] ?? null),
+                'itens' => array_map(static fn ($p) => self::row($p) + ['cancelada' => (bool) ($p['canceled'] ?? false)], $parcels), 'link' => self::LINK,
             ];
         }
         if (ChargeGatewayUtils::hasDetails($gw)) {
             $d = $this->charges->detail($id, $account->id);
+            [$charge] = self::shield([$d['charge']]);
 
-            return self::row($d['charge']) + ['cliente' => $d['customer'] ?? null, 'links' => $d['links'] ?? null, 'historico' => self::history($d['history'] ?? null), 'carne' => $d['carnet'] ?? null, 'link' => self::LINK];
+            return self::row($charge) + ['cliente' => $d['customer'] ?? null, 'links' => $d['links'] ?? null, 'historico' => isset($charge['secret']) ? null : self::history($d['history'] ?? null), 'carne' => $d['carnet'] ?? null, 'link' => self::LINK];
         }
         $p = $this->rules->payment($gw, $id);
 
-        return self::row($this->views->view($p, [], [])) + ['link' => self::LINK];
+        return self::row(self::shield([$this->views->view($p, [], [])])[0]) + ['link' => self::LINK];
     }
 
     /** @return array<string, mixed> */
@@ -310,7 +312,8 @@ final class OfficeCharges
 
         return [
             'contato' => $contact->name, 'total' => count($r['items']),
-            'itens' => array_map(static fn ($i) => self::row($i) + (isset($i['accountName']) ? ['conta' => $i['accountName']] : []), array_slice($r['items'], 0, 50)),
+            ...(count($r['items']) > 50 ? ['observacao' => 'Mostrando 50 de '.count($r['items']).': use buscar_cobrancas com o nome do cliente para ver o resto.'] : []),
+            'itens' => array_map(static fn ($i) => self::row($i) + (isset($i['accountName']) ? ['conta' => $i['accountName']] : []), self::shield(array_slice($r['items'], 0, 50))),
             'contasComFalha' => array_values(array_map(static fn ($a) => ($a['name'] ?? $a['accountName'] ?? '').': '.$a['error'], array_filter($r['accounts'] ?? [], static fn ($a) => Js::truthy($a['error'] ?? null)))),
         ];
     }
@@ -373,7 +376,7 @@ final class OfficeCharges
         $account = $this->account($in);
         $rows = $this->charges->municipalServices($account->id, mb_substr(self::str($in, 'termo'), 0, 120));
 
-        return ['servicos' => array_slice($rows, 0, 20)];
+        return ['total' => count($rows), 'servicos' => array_slice($rows, 0, 20), ...(count($rows) > 20 ? ['observacao' => 'Mostrando 20 de '.count($rows).': refine o termo para ver o resto.'] : [])];
     }
 
     // ================================================================ alterações
@@ -590,7 +593,7 @@ final class OfficeCharges
         }
 
         return [
-            'card' => ['title' => 'Alterar cobrança', 'item' => ($p['description'] ?? null) ?: 'Cobrança '.$id, 'changes' => $rows],
+            'card' => ['title' => 'Alterar cobrança', 'item' => self::shield([$this->views->view($p, [], [])])[0]['description'] ?: 'Cobrança '.$id, 'changes' => $rows],
             'input' => ['id' => $id, 'payload' => $valid],
         ];
     }
@@ -715,7 +718,7 @@ final class OfficeCharges
         if (! TenantChargeFormat::isEditable($p['status'] ?? null)) {
             return ['erro' => 'Só cobranças aguardando pagamento ou vencidas podem ser marcadas como pagas.'];
         }
-        $view = $this->views->view($p, [], []);
+        [$view] = self::shield([$this->views->view($p, [], [])]);
 
         return [
             'card' => [
@@ -966,6 +969,23 @@ final class OfficeCharges
     }
 
     /**
+     * Troca a descrição das cobranças de lançamento de processo em segredo de justiça (`secret`) antes de irem ao modelo.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function shield(array $rows): array
+    {
+        $secret = FinancialEntry::query()->whereIn('matterId', OfficeSecrecy::matterIds())
+            ->where(static fn ($q) => $q->whereIn('id', array_filter(array_column($rows, 'originId')))->orWhereIn('chargeExternalId', array_filter(array_column($rows, 'id'))))
+            ->get(['id', 'chargeExternalId']);
+        $entries = $secret->pluck('id', 'id');
+        $charges = $secret->whereNotNull('chargeExternalId')->pluck('id', 'chargeExternalId');
+
+        return array_map(static fn (array $r) => isset($entries[$r['originId'] ?? '']) || isset($charges[$r['id'] ?? '']) ? ['description' => OfficeSecrecy::ENTRY, 'secret' => true] + $r : $r, $rows);
+    }
+
+    /**
      * A linha da cobrança para o Assistente, com os nomes em português.
      *
      * @param  array<string, mixed>  $r
@@ -1001,7 +1021,12 @@ final class OfficeCharges
     /** @return list<mixed>|null */
     private static function history(mixed $h): ?array
     {
-        return is_array($h) ? array_slice(array_values($h), 0, 15) : null;
+        if (! is_array($h)) {
+            return null;
+        }
+        $shown = array_slice(array_values($h), 0, 15);
+
+        return count($h) > count($shown) ? [...$shown, ['aviso' => 'Mostrando '.count($shown).' de '.count($h).' registros do histórico.']] : $shown;
     }
 
     /** @return list<string> */

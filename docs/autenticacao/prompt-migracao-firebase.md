@@ -1,7 +1,7 @@
 # Prompt: migração total do login do Orvya para o Firebase Authentication
 
-> Cole o bloco abaixo numa sessão nova do Claude Code em `/opt/orvya`. Ele descreve o estado atual (levantado em
-> 16/12/2026), a arquitetura alvo, as armadilhas já conhecidas e as fases com pontos de parada para aprovação.
+> Roteiro de uma migração que não foi feita. Descreve o estado de 16/12/2026, a arquitetura alvo, as armadilhas já
+> conhecidas e as fases com pontos de parada para aprovação.
 
 ---
 
@@ -41,8 +41,7 @@ Não comece a escrever código antes de me apresentar o plano detalhado da Fase 
 - Quem depende da sessão além do Auth: `AuthGuard`, `RequestContext`, streams (`Alerts/EventStream`,
   `RealtimeController`), Horizon, `SupportMcp/AppAsPerson`, Super Admin (`UsersAdminService`,
   `TenantsAdminService`), exclusão de conta (`Me/AccountDeletionController`), `MemberRemoval`,
-  `TenantLifecycleService`, `OfficeService`, `InstallService` e o `auth_request` do nginx
-  (`/etc/nginx/sites-available/orvya-php`, `/__orvya_superadmin_check`, que protege `/plano_de_marketing`).
+  `TenantLifecycleService`, `OfficeService` e `InstallService`.
 - O cadastro de escritório também cria a conta no ODSign (`OdsignProvisioningService::enqueue` em
   `verifySignup` e `completeProviderOfficeSignup`). Isso precisa continuar igual.
 
@@ -57,8 +56,7 @@ Não comece a escrever código antes de me apresentar o plano detalhado da Fase 
   do projeto vinda das variáveis do CI.
 - Os dois usam os mesmos cookies de sessão do web.
 
-**Firebase hoje**: só FCM no Android, e as variáveis `FCM_*` **não estão** no `.env` da produção (push do Android
-desligado).
+**Firebase hoje**: só FCM no Android.
 
 ## Arquitetura alvo
 
@@ -124,8 +122,7 @@ desligado).
 
 ## Regras do projeto que valem aqui
 
-- **A interface da produção está em HMR**: salvar em `frontend/` de `/opt/orvya` publica na hora. Trabalhe num
-  worktree separado (ex.: `/opt/orvya-firebase`, branch `auth/firebase`) e só leve para a main com meu OK.
+- Trabalhe num worktree separado (branch `auth/firebase`) e só leve para a main com meu OK.
 - Backend vai para a produção pelo ReleaseService (versão nova + CHANGELOG), nunca editando a produção direto.
 - Testes: pergunte antes de rodar; ao fim de cada fase, diga quais testes cobrem o que mudou.
 - Segredos (conta de serviço do Firebase, chaves da Apple) só no `.env` do servidor e nas variáveis do CI, nunca no

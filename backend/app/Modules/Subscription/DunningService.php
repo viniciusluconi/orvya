@@ -176,7 +176,9 @@ class DunningService
             if ($stage === 5) {
                 return ['days' => $days];
             }
-            $delivery = new NotificationTransaction($afterCommit, "dunning:{$s->id}:{$oldest->id}:$stage");
+            // Vencimento e início do atraso identificam a rodada: a mesma fatura, prorrogada ou com o recebimento desfeito, avisa de novo.
+            $round = B::isoOf($oldest->dueDate).':'.B::ms($s->pastDueSince);
+            $delivery = new NotificationTransaction($afterCommit, "dunning:{$s->id}:{$oldest->id}:$round:$stage");
             $cta = Js::truthy($oldest->invoiceUrl) ? ['label' => 'Consultar fatura', 'url' => $oldest->invoiceUrl] : null;
             $value = $this->subs->brl((string) $oldest->value);
             $due = B::brDate($oldest->dueDate);

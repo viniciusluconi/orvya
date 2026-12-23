@@ -1533,7 +1533,7 @@ const NO_PUBLIC_RETRY_CODES: ReadonlySet<PublicCourtError['code']> = new Set([
 
 /**
  * Depois da conta da plataforma não concluir, a consulta pública do mesmo tribunal com o 2Captcha
- * (2º passo de `docs/API_BUSCAS.md`) só vale quando pode trazer algo: não no tribunal que só a conta
+ * (2º passo da busca) só vale quando pode trazer algo: não no tribunal que só a conta
  * lê (`accountOnly`) nem no processo em segredo de justiça, que a consulta pública nunca mostra.
  */
 export function publicRetryAfterAccount(court: PublicCourt, error: PublicCourtError): boolean {

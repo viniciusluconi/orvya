@@ -108,15 +108,24 @@ final class EfiFake
             (bool) preg_match('#^/v1/carnet/(\d+)/resend$#', $path, $m) && $method === 'POST' => $this->resendRecord(['carnet' => (int) $m[1], 'email' => $body['email'] ?? null]),
             (bool) preg_match('#^/v1/carnet/(\d+)/history$#', $path, $m) && $method === 'POST' => $this->ok(['ok' => true]),
             (bool) preg_match('#^/v1/charge/(\d+)$#', $path, $m) && $method === 'GET' => $this->detail((int) $m[1]),
-            (bool) preg_match('#^/v1/charge/(\d+)/billet$#', $path, $m) && $method === 'PUT' => $this->setDue((int) $m[1], $body),
+            (bool) preg_match('#^/v1/charge/(\d+)/billet$#', $path, $m) && $method === 'PUT' => $this->refuseOther((int) $m[1], 'banking_billet') ?? $this->setDue((int) $m[1], $body),
+            (bool) preg_match('#^/v1/charge/(\d+)/link$#', $path, $m) && $method === 'PUT' => $this->refuseOther((int) $m[1], 'link') ?? $this->setDue((int) $m[1], $body),
             (bool) preg_match('#^/v1/charge/(\d+)/cancel$#', $path, $m) && $method === 'PUT' => $this->mutate((int) $m[1], 'canceled'),
             (bool) preg_match('#^/v1/charge/(\d+)/settle$#', $path, $m) && $method === 'PUT' => $this->mutate((int) $m[1], 'settled'),
             (bool) preg_match('#^/v1/charge/(\d+)/metadata$#', $path, $m) && $method === 'PUT' => $this->setMetadata((int) $m[1], $body),
             (bool) preg_match('#^/v1/charge/(\d+)/history$#', $path, $m) && $method === 'POST' => $this->addNote((int) $m[1], $body),
-            (bool) preg_match('#^/v1/charge/(\d+)/billet/resend$#', $path, $m) && $method === 'POST' => $this->resendRecord(['charge' => (int) $m[1], 'email' => $body['email'] ?? null]),
+            (bool) preg_match('#^/v1/charge/(\d+)/(billet|link)/resend$#', $path, $m) && $method === 'POST' => $this->refuseOther((int) $m[1], $m[2] === 'link' ? 'link' : 'banking_billet') ?? $this->resendRecord(['charge' => (int) $m[1], 'email' => $body['email'] ?? null]),
             (bool) preg_match('#^/v1/notification/(.+)$#', $path, $m) && $method === 'GET' => $this->notification($m[1]),
             default => Http::response(['error' => 'route_not_found', 'error_description' => "$method $path"], 404),
         };
+    }
+
+    /** A Efí só aceita as rotas de boleto em boleto e as de link em link de pagamento. */
+    private function refuseOther(int $id, string $method): ?PromiseInterface
+    {
+        return isset($this->charges[$id]) && $this->charges[$id]['method'] !== $method
+            ? Http::response(['code' => 3500034, 'error' => 'invalid_operation', 'error_description' => 'Operação não permitida para esta forma de pagamento.'], 400)
+            : null;
     }
 
     private function resendRecord(array $r): PromiseInterface
@@ -246,7 +255,11 @@ final class EfiFake
             $view['carnet'] = ['carnet_id' => $c['carnet']['id']];
             $view['payment'] = ['method' => 'carnet', 'carnet' => ['parcel' => $c['carnet']['parcel'], 'pdf' => ['charge' => "https://download.efipay.com.br/carne/{$c['charge_id']}.pdf"], 'barcode' => '34191.'.$c['charge_id'], 'pix' => $this->pix($c), 'expire_at' => $c['expire_at'], 'configurations' => $c['configurations']]];
         } elseif ($c['method'] === 'link') {
-            $view['payment'] = ['method' => 'credit_card'];
+            // Como na Efí: os dados do link vêm em `link`, e o pagamento só existe depois de pago.
+            $view['link'] = ['message' => null, 'expire_at' => $c['expire_at'], 'request_delivery_address' => false, 'payment_method' => 'credit_card', 'payment_url' => 'https://pagamento.efipay.com.br/'.$c['charge_id']];
+            if (in_array($c['status'], ['paid', 'approved', 'settled'], true)) {
+                $view['payment'] = [$listing ? 'payment_method' : 'method' => 'credit_card'];
+            }
         } else {
             $view['payment'] = ['method' => 'banking_billet', 'banking_billet' => $billet];
         }

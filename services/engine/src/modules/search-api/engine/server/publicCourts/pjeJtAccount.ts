@@ -6,7 +6,7 @@ import type { ConnectorDeps } from './connectors';
 import { courtFetch } from './egress';
 import { PUBLIC_COURT_DEFS } from './courts';
 import { parsePjeJtDetail, pjeJtInstance } from './pjeJt';
-import { BROWSER_USER_AGENT, CourtSession, looksBlocked, type FetchLike, type PageResponse } from './session';
+import { BROWSER_USER_AGENT, CourtSession, looksBlocked, networkFailure, serverFailure, type FetchLike, type PageResponse } from './session';
 import { PUBLIC_SEALED_MESSAGE, PublicCourtError, type PublicProcess } from './types';
 
 /**
@@ -116,7 +116,7 @@ async function enter(
       });
     } catch (error) {
       if (deps.signal?.aborted) throw error;
-      throw new PublicCourtError(timeout.aborted ? 'TIMEOUT' : 'UNAVAILABLE');
+      throw timeout.aborted ? new PublicCourtError('TIMEOUT') : networkFailure(error);
     }
     storeCookies(jar, response);
     const location = response.headers.get('location');
@@ -130,7 +130,7 @@ async function enter(
     }
     const text = await readLimitedText(response, MAX_HTML_BYTES).catch(() => '');
     if (looksBlocked(response.status, text, response.headers)) throw new PublicCourtError('BLOCKED');
-    if (response.status >= 500) throw new PublicCourtError('UNAVAILABLE');
+    if (response.status >= 500) throw serverFailure(response.status);
     // Página do próprio SSO: o formulário de login (ou outro passo da conta).
     if (url.hostname === SSO_HOST) return 'LOGIN';
     const cookies = Object.fromEntries(jars[trtHost]);
@@ -247,7 +247,7 @@ export async function runPjeJtAccount(digits: string, deps: ConnectorDeps): Prom
   if (basic.status === 204) throw new PublicCourtError('NOT_FOUND');
   if (basic.status >= 400) throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal recusou o pedido da consulta.');
   const list = json(basic);
-  if (list === null) throw new PublicCourtError('NOT_FOUND');
+  if (list === null) throw new PublicCourtError('INVALID_RESPONSE');
   const items = Array.isArray(list) ? list : [list];
   const item = items.find(
     (entry): entry is Json => record(entry) && String(entry.numero ?? '').replace(/\D/g, '') === digits,
@@ -277,7 +277,7 @@ export async function runPjeJtAccount(digits: string, deps: ConnectorDeps): Prom
   const timeline = await read(
     `/pje-comum-api/api/processos/id/${id}/timeline?buscarMovimentos=true&buscarDocumentos=false&somenteDocumentosAssinados=false`,
   );
-  if ((parties !== null && !record(parties)) || (timeline !== null && !Array.isArray(timeline)))
+  if ((parties !== null && !record(parties)) || !Array.isArray(timeline))
     throw new PublicCourtError('INVALID_RESPONSE');
   const poles = parties ?? {};
 
@@ -296,7 +296,7 @@ export async function runPjeJtAccount(digits: string, deps: ConnectorDeps): Prom
       poloAtivo: poles.ATIVO,
       poloPassivo: poles.PASSIVO,
       outrosParticipantes: poles.TERCEIROS ?? poles.OUTROS,
-      itensProcesso: (timeline ?? []).filter((entry) => !(record(entry) && entry.ativo === false)),
+      itensProcesso: timeline.filter((entry) => !(record(entry) && entry.ativo === false)),
     },
     digits,
     deps,

@@ -190,14 +190,16 @@ final class Calculate
             $pctH = Dec::of($fee['value']);
             if ($pctH->gt(0)) {
                 $base = $fee['onPenalty'] ? $S1 : self::sum(array_map(static fn (Dec $a, Dec $j) => $a->add($j), $rowsA, $rowsJ));
-                $H = Dec::roundInternal($base->mul($pctH)->div(100));
+                $H = $base->gt(0) ? Dec::roundInternal($base->mul($pctH)->div(100)) : $zero; // nada devido, nada de honorários
             }
         } else {
             $H = Dec::of($fee['value']);
         }
         $S2 = $S1->add($H);
-        $M523 = $input['article523'] !== 'NONE' ? Dec::roundInternal($S2->mul('0.10')) : $zero; // R-050
-        $H523 = $input['article523'] === 'FINE_AND_FEES' ? Dec::roundInternal($S2->mul('0.10')) : $zero;
+        // R-050; só sobre saldo a receber: pagamento maior que a dívida não gera multa nem honorários contra o credor.
+        $on523 = $S2->gt(0) ? Dec::roundInternal($S2->mul('0.10')) : $zero;
+        $M523 = $input['article523'] !== 'NONE' ? $on523 : $zero;
+        $H523 = $input['article523'] === 'FINE_AND_FEES' ? $on523 : $zero;
         $S3 = $S2->add($M523)->add($H523);
         $C = self::sum($costsA);
         $freeField = $input['freeField'] ?? null;

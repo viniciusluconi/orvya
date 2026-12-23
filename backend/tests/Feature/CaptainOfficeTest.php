@@ -348,7 +348,7 @@ class CaptainOfficeTest extends TestCase
         $r = $t['client']->post('/captain/copilot', ['message' => 'Crie o prazo da réplica na revisional', 'history' => [['role' => 'assistant', 'content' => 'Olá!']]])->assertOk();
         $this->assertSame('Encontrei o processo e propus o prazo.', $r->json('text'));
         $found = $this->llm->toolResults[0]['result'];
-        $this->assertSame(['Revisional Silva'], array_column($found, 'titulo'));
+        $this->assertSame([1, ['Revisional Silva']], [$found['total'], array_column($found['itens'], 'titulo')]);
         $this->assertSame([['type' => 'DEADLINE', 'title' => 'Réplica', 'date' => '2026-12-20', 'time' => null, 'matterId' => $open->id, 'matterTitle' => 'Revisional Silva', 'description' => null]], $r->json('proposals'));
         $this->assertContains('Título: Revisional Silva', $this->llm->toolResults[2]['result']['cadastro']);
         $this->assertSame(0, Activity::admin()->where('tenantId', $t['tenant']->id)->where('title', 'Réplica')->count());

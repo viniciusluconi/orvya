@@ -72,10 +72,29 @@ class AuditService
      */
     public function log(array $input, string $connection = 'admin'): AuditLog
     {
+        return AuditLog::on($connection)->create(self::row($input));
+    }
+
+    /**
+     * Vários registros de uma vez, para rotinas que mudam muitas fichas.
+     *
+     * @param  list<array{action: string, entity?: string|null, entityId?: string|null, before?: mixed, after?: mixed, reason?: string|null, tenantId?: string|null, source?: string|null}>  $inputs
+     */
+    public function logMany(array $inputs, string $connection = 'admin'): void
+    {
+        AuditLog::insertRows(array_map(self::row(...), $inputs), $connection);
+    }
+
+    /**
+     * @param  array{action: string, entity?: string|null, entityId?: string|null, before?: mixed, after?: mixed, reason?: string|null, tenantId?: string|null, source?: string|null}  $input
+     * @return array<string, mixed>
+     */
+    private static function row(array $input): array
+    {
         $c = Ctx::get();
         $tenantId = array_key_exists('tenantId', $input) ? $input['tenantId'] : $c->tenantId;
 
-        return AuditLog::on($connection)->create([
+        return [
             'tenantId' => $tenantId,
             'actorId' => $c->userId,
             'actorRole' => $c->platformRole && $c->platformRole !== 'NONE' ? $c->platformRole : $c->member?->profile,
@@ -90,6 +109,6 @@ class AuditService
             'ip' => $c->ip,
             'userAgent' => $c->userAgent !== null ? mb_substr($c->userAgent, 0, 300) : null,
             'source' => $input['source'] ?? self::$source ?? ($c->userId ? 'PERSON' : 'SYSTEM'),
-        ]);
+        ];
     }
 }

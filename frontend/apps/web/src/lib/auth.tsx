@@ -28,7 +28,7 @@ export interface Me {
     platformAreas: PlatformArea[];
     isPrimarySuperAdmin: boolean;
     hasPhoto: boolean;
-    /** Conta com senha própria (contas só do Google não têm). */
+    /** Conta com senha própria (contas criadas só com o Google ou só com a Apple não têm). */
     hasPassword?: boolean;
     /** Celular só com dígitos (DDD + número) e a data da confirmação por SMS, anterior à remoção do SMS (11/2026). */
     phone?: string | null;

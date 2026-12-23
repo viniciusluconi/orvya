@@ -12,6 +12,7 @@ use App\Core\Services\MailService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Permissions;
+use App\Core\Shared\Validators;
 use App\Core\Support\Js;
 use App\Core\Support\Pagination;
 use App\Models\AuditLog;
@@ -73,7 +74,7 @@ class OverviewService
 
     private static function contains($q, string $term): void
     {
-        $q->where('name', 'ilike', '%'.Db::likeEscape($term).'%');
+        $q->whereRaw(Db::textLike('name'), ['%'.Db::likeEscape($term).'%']);
     }
 
     public function planOptions(array $q): mixed
@@ -254,7 +255,7 @@ class OverviewService
             throw Errors::field('q', 'Digite ao menos 2 caracteres.');
         }
         $lower = '%'.Db::likeEscape(mb_strtolower($term)).'%';
-        $digits = preg_replace('/\D/', '', $term);
+        $digits = Validators::documentTerm($term);
         $tenants = Tenant::admin()->where(static function ($w) use ($term, $lower, $digits) {
             self::contains($w, $term);
             $w->orWhere('slug', 'like', $lower)->orWhere('document', 'like', '%'.($digits !== '' ? $digits : '__').'%');
@@ -417,7 +418,7 @@ class OverviewService
         $term = isset($q['q']) ? Js::trim($q['q']) : '';
         if ($term !== '') {
             $like = '%'.Db::likeEscape($term).'%';
-            $where->where(static fn ($x) => $x->where('to', 'ilike', $like)->orWhere('subject', 'ilike', $like));
+            $where->where(static fn ($x) => $x->where('to', 'ilike', $like)->orWhereRaw(Db::textLike('subject'), [$like]));
         }
         $total = (clone $where)->count();
         $rows = $where->orderBy('createdAt', 'desc')->orderBy('id', 'desc')->offset($paging['skip'])->limit($paging['take'])->get(['id', 'tenantId', 'to', 'template', 'subject', 'status', 'error', 'attempts', 'lastAttemptAt', 'sentAt', 'createdAt']);

@@ -29,19 +29,22 @@ type BaseProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange
 };
 
 /**
- * Campo com máscara (CPF, CNPJ, CEP, telefone, CNJ...): formata enquanto se digita ou ao colar. Valor recebido só com
- * dígitos (CPF/CNPJ gravados sem pontuação) também aparece formatado; textos antigos em outro formato ficam como estão.
- * Telefone abre o teclado de telefone do celular; as demais máscaras, o numérico.
+ * Campo com máscara (CPF, CNPJ, CEP, telefone, CNJ...): formata enquanto se digita ou ao colar. Valor recebido sem
+ * pontuação (CPF/CNPJ gravados) também aparece formatado; textos antigos em outro formato ficam como estão. Telefone abre
+ * o teclado de telefone do celular; CNPJ, o de texto (o CNPJ novo tem letras); as demais máscaras, o numérico.
  */
 export const MaskedInput = forwardRef<
   HTMLInputElement,
   BaseProps & { mask: MaskName; value: string; onChange: (v: string) => void }
 >(function MaskedInput({ mask, value, onChange, ...rest }, ref) {
-  const shown = value && /^\d+$/.test(value) ? masks[mask](value) : (value ?? '');
+  const cnpj = mask === 'cnpj' || mask === 'cpfCnpj';
+  const raw = /^\d+$/.test(value) || (cnpj && /^[0-9A-Z]{12}\d{2}$/.test(value));
+  const shown = value && raw ? masks[mask](value) : (value ?? '');
   return (
     <TextInput
       ref={ref}
-      inputMode={mask === 'phone' || mask === 'phoneWithDdi' ? 'tel' : 'numeric'}
+      inputMode={cnpj ? 'text' : mask === 'phone' || mask === 'phoneWithDdi' ? 'tel' : 'numeric'}
+      autoCapitalize={cnpj ? 'characters' : undefined}
       value={shown}
       onChange={(e) => onChange(masks[mask](e.target.value))}
       {...rest}

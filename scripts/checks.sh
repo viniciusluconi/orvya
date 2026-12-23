@@ -57,7 +57,7 @@ run() {
     frontend-lint)
       tokens && (cd "$ROOT/frontend" && pnpm -r lint) ;;
     frontend-tests)
-      tokens && (cd "$ROOT/frontend" && pnpm test) ;;
+      tokens && (cd "$ROOT/frontend" && pnpm test) && (cd "$ROOT" && node --test site/testes/*.test.mjs) ;;
     frontend-build)
       tokens && (cd "$ROOT/frontend" && pnpm --filter @orvya/shared build && cd apps/web && pnpm exec tsc --noEmit -p tsconfig.json \
         && pnpm exec vite build --outDir "$TMP_DIR/web-build" --emptyOutDir) ;;

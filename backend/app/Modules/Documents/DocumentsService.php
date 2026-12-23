@@ -4,6 +4,7 @@ namespace App\Modules\Documents;
 
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Http\Http;
 use App\Core\Http\UploadFile;
@@ -21,6 +22,7 @@ use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Tenant;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Portal\PortalVisibility;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
 use Illuminate\Support\Carbon;
@@ -32,6 +34,9 @@ use Throwable;
 /** Documentos: arquivos, links e documentos padrão, com vínculos, armazenamento e exportação (documents.service.ts). */
 class DocumentsService
 {
+    /** O arquivo do documento mudou (ou saiu) enquanto alguém o editava. */
+    private const FILE_CHANGED = 'DOCUMENT_FILE_CHANGED';
+
     private const MATTER = 'matter:id,title,cnjNumber,type';
 
     public function __construct(
@@ -101,7 +106,9 @@ class DocumentsService
         $consultations = $consultationIds !== [] ? Consultation::query()->whereIn('id', $consultationIds)->get(['id', 'subject'])->keyBy('id') : collect();
         $templates = $templateIds !== [] ? DocumentTemplate::query()->whereIn('id', $templateIds)->get(['id', 'title'])->keyBy('id') : collect();
 
-        return array_map(function (Document $r) use ($contacts, $consultations, $templates, $withContent) {
+        $seen = PortalVisibility::visibleDocuments($rows);
+
+        return array_map(function (Document $r) use ($contacts, $consultations, $templates, $withContent, $seen) {
             $row = $r->toArray();
             $template = Js::truthy($r->templateId) ? $templates->get($r->templateId) : null;
             $consultation = Js::truthy($r->consultationId) ? $consultations->get($r->consultationId) : null;
@@ -127,6 +134,8 @@ class DocumentsService
                 'responsibleId' => $r->responsibleId,
                 'createdById' => $r->createdById,
                 'shareWithClient' => $r->shareWithClient,
+                // Compartilhado e visto por algum cliente com acesso ao portal (sem cliente ou sem portal, ninguém vê).
+                'clientCanView' => isset($seen[$r->id]),
                 'canEdit' => $this->canEdit($r),
                 'createdAt' => $row['createdAt'],
                 'updatedAt' => $row['updatedAt'],
@@ -163,7 +172,7 @@ class DocumentsService
         $term = isset($q['q']) ? Js::trim($q['q']) : '';
         if ($term !== '') {
             $like = '%'.Db::likeEscape($term).'%';
-            $query->where(static fn ($w) => $w->where('description', 'ilike', $like)->orWhere('fileName', 'ilike', $like));
+            $query->where(static fn ($w) => $w->whereRaw(Db::textLike('description'), [$like])->orWhereRaw(Db::textLike('fileName'), [$like]));
         }
         foreach (['createdAt' => ['createdFrom', 'createdTo'], 'updatedAt' => ['updatedFrom', 'updatedTo']] as $column => [$from, $to]) {
             if (Js::truthy($q[$from] ?? null)) {
@@ -308,7 +317,7 @@ class DocumentsService
         $this->audit->log(['action' => 'document.generate', 'entity' => 'Document', 'entityId' => $document->id, 'after' => ['templateId' => $input['templateId'], 'format' => $input['format']]]);
         $document->load(self::MATTER);
 
-        return $this->decorate([$document])[0];
+        return $this->decorate([$document])[0] + ['missing' => $generated['missing']];
     }
 
     public function batch(array $input): array
@@ -335,7 +344,13 @@ class DocumentsService
             }
         }
 
-        return ['updated' => $updated, 'failed' => $failed];
+        $out = ['updated' => $updated, 'failed' => $failed];
+        if ($input['action'] === 'SHARE') {
+            $seen = PortalVisibility::visibleDocuments(Document::query()->whereIn('id', $updated)->get(['id', 'shareWithClient', 'contactId', 'matterId'])->all());
+            $out['unseen'] = array_values(array_filter($updated, static fn (string $id) => ! isset($seen[$id])));
+        }
+
+        return $out;
     }
 
     public function createDraft(array $input): array
@@ -396,7 +411,8 @@ class DocumentsService
         $document->save();
     }
 
-    public function replaceFile(string $id, ?UploadFile $file, array $input): array
+    /** Com `$expectedKey` (editor), só troca se o arquivo ainda for aquele: não apaga o que outra pessoa enviou no meio. */
+    public function replaceFile(string $id, ?UploadFile $file, array $input, ?string $expectedKey = null): array
     {
         $before = $this->find($id);
         if (! $this->canEdit($before)) {
@@ -412,9 +428,9 @@ class DocumentsService
             throw Errors::field('file', 'Selecione um arquivo');
         }
         $this->assertLinks($input);
-        $previousKey = $before->storageKey;
         $previousName = $before->fileName;
-        $growth = $file->size - (int) ($before->sizeBytes ?? 0);
+        $previousSize = (int) ($before->sizeBytes ?? 0);
+        $growth = $file->size - $previousSize;
         $this->limits->reserveStorage($growth);
         $fileName = Files::fixFileName($file->originalname);
         $key = $this->storage->key(Ctx::tenantId(), 'documents', $fileName);
@@ -430,7 +446,18 @@ class DocumentsService
             if (($input['responsibleId'] ?? null) !== null) {
                 $data['responsibleId'] = $input['responsibleId'];
             }
-            self::persist($before, $data);
+            $replaced = Db::tx(static function () use ($id, $before, $data, $expectedKey) {
+                $row = Document::query()->where('id', $id)->whereNull('deletedAt')->lockForUpdate()->first(['id', 'storageKey', 'sizeBytes']);
+                if (! $row) {
+                    throw Errors::notFound('Documento não encontrado.');
+                }
+                if ($expectedKey !== null && $row->storageKey !== $expectedKey) {
+                    throw Errors::conflict(self::FILE_CHANGED, 'O arquivo foi substituído por outra pessoa enquanto era editado.');
+                }
+                self::persist($before, $data);
+
+                return $row;
+            });
         } catch (Throwable $error) {
             try {
                 $this->storage->remove($key);
@@ -441,12 +468,14 @@ class DocumentsService
             }
             throw $error;
         }
-        if ($growth < 0) {
-            $this->limits->addStorage($growth);
+        // Outra troca pode ter entrado entre a leitura e a gravação: a cota e a limpeza seguem o arquivo que saiu.
+        $correction = $previousSize - (int) ($replaced->sizeBytes ?? 0) + min($growth, 0);
+        if ($correction !== 0) {
+            $this->limits->addStorage($correction);
         }
-        if (Js::truthy($previousKey)) {
+        if (Js::truthy($replaced->storageKey)) {
             try {
-                $this->storage->remove($previousKey);
+                $this->storage->remove($replaced->storageKey);
             } catch (Throwable) {
             }
         }
@@ -521,12 +550,73 @@ class DocumentsService
         ];
     }
 
-    /** Grava por cima do documento o .docx salvo no editor, pelo mesmo caminho do "Substituir arquivo". */
-    public function replaceFromEditor(string $id, string $bytes): void
+    /**
+     * Grava por cima do documento o .docx salvo no editor, pelo mesmo caminho do "Substituir arquivo". `$expectedKey` é o
+     * arquivo que a pessoa estava editando: se outra o trocou ou excluiu o documento no meio, nada é sobrescrito e a
+     * edição fica num documento à parte. Devolve o documento em que a edição ficou.
+     */
+    public function replaceFromEditor(string $id, string $expectedKey, string $bytes): string
     {
-        $document = $this->find($id);
+        $document = Document::query()->where('id', $id)->where(ActivityUtils::visibleDocumentWhere(Ctx::member()))->first();
+        if (! $document) {
+            throw Errors::notFound('Documento não encontrado.');
+        }
+        if (! $this->canEdit($document)) {
+            throw Errors::forbidden();
+        }
         $name = (string) ($document->fileName ?: self::fileBase($document->description).'.docx');
-        $this->replaceFile($id, new UploadFile($bytes, $name, Http::DOCX, strlen($bytes)), []);
+        try {
+            if ($document->deletedAt !== null) {
+                throw Errors::conflict(self::FILE_CHANGED, 'O documento foi excluído enquanto era editado.');
+            }
+            $this->replaceFile($id, new UploadFile($bytes, $name, Http::DOCX, strlen($bytes)), [], $expectedKey);
+
+            return $id;
+        } catch (AppError $error) {
+            if ($error->errorCode !== self::FILE_CHANGED) {
+                throw $error;
+            }
+        }
+
+        return $this->keepEditedCopy($document, $name, $bytes);
+    }
+
+    /** Edição que não pode entrar no documento original: vira outro documento, com os mesmos vínculos. */
+    private function keepEditedCopy(Document $original, string $name, string $bytes): string
+    {
+        $size = strlen($bytes);
+        $suffix = ' (edição de '.(Ctx::get()->userName ?? 'Usuário').' em '.Carbon::now('America/Sao_Paulo')->format('d/m/Y H:i').')';
+        $this->limits->reserveStorage($size);
+        $key = $this->storage->key((string) $original->tenantId, 'documents', $name);
+        try {
+            $this->storage->put($key, $bytes, Http::DOCX);
+            $copy = Document::query()->create([
+                'tenantId' => $original->tenantId,
+                'kind' => 'FILE',
+                'description' => mb_substr((string) $original->description, 0, Schemas::DOCUMENT_DESCRIPTION_MAX - mb_strlen($suffix)).$suffix,
+                'storageKey' => $key,
+                'fileName' => $name,
+                'mimeType' => Http::DOCX,
+                'sizeBytes' => $size,
+                'matterId' => $original->matterId,
+                'restrictedMatterId' => $original->restrictedMatterId,
+                'consultationId' => $original->consultationId,
+                'contactId' => $original->contactId,
+                'responsibleId' => Ctx::userId(),
+                'createdById' => Ctx::userId(),
+                'shareWithClient' => false,
+            ]);
+        } catch (Throwable $error) {
+            try {
+                $this->storage->remove($key);
+            } catch (Throwable) {
+            }
+            $this->limits->addStorage(-$size);
+            throw $error;
+        }
+        $this->audit->log(['action' => 'document.create', 'entity' => 'Document', 'entityId' => $copy->id, 'after' => ['kind' => 'FILE', 'description' => $copy->description, 'fileName' => $name, 'editedFrom' => $original->id]]);
+
+        return $copy->id;
     }
 
     public function update(string $id, array $input): array

@@ -6,14 +6,20 @@ use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Controller;
 use App\Core\Validation\Z;
 
-/** Lixeira de contatos, processos e atendimentos. */
+/** Lixeira de contatos, processos, atendimentos e documentos. */
 class TrashController extends Controller
 {
     public function __construct(private TrashService $svc) {}
 
     public function list()
     {
-        return $this->svc->list($this->query(Z::object(['type' => Z::enum(TrashService::TYPES)]))['type']);
+        $q = $this->query(Z::object([
+            'type' => Z::enum(TrashService::TYPES),
+            'limit' => Z::coerceNumber()->int()->min(1)->max(100)->optional(),
+            'cursor' => Z::string()->optional(),
+        ]));
+
+        return $this->svc->list($q['type'], $q['limit'] ?? null, $q['cursor'] ?? null);
     }
 
     #[HttpCode(200)]

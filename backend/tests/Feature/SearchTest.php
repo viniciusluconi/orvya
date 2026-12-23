@@ -13,6 +13,7 @@ use App\Models\Membership;
 use App\Models\StakeholderRole;
 use App\Models\Team;
 use App\Models\TeamMember;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -60,7 +61,7 @@ class SearchTest extends TestCase
         $this->assertStringContainsString("Privado $word", $byType['deadline']['subtitle']);
         $this->assertSame('Cliente', $byType['contact']['subtitle']);
         $this->assertSame("/app/matters/{$pub->id}?instance=", substr($byType['appeal']['link'], 0, strlen("/app/matters/{$pub->id}?instance=")));
-        $this->assertSame('SECOND', $byType['appeal']['subtitle']);
+        $this->assertSame('2º Grau', $byType['appeal']['subtitle']);
 
         $onlyLawsuits = $client->get('/search?q='.urlencode($plain).'&type=lawsuit');
         $this->assertSame(['lawsuit'], array_values(array_unique(array_column($onlyLawsuits->json(), 'type'))));
@@ -255,5 +256,69 @@ class SearchTest extends TestCase
         $found = $t['client']->get('/search?q=52998&type=contact')->json();
         $this->assertSame('Documentado', $found[0]['title']);
         $this->assertSame([], Contact::admin()->where('tenantId', $t['tenant']->id)->where('name', 'Inexistente')->get()->all());
+    }
+
+    public function test_equipe_responsavel_acha_o_processo_e_o_corte_vem_depois_do_filtro(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        $lawyer = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $team = Team::admin()->create(['tenantId' => $tenantId, 'name' => 'Equipe da busca']);
+        TeamMember::admin()->create(['tenantId' => $tenantId, 'teamId' => $team->id, 'userId' => $lawyer['user']->id]);
+        $word = 'busca'.self::uid();
+        $hidden = $visible = [];
+        for ($i = 1; $i <= 330; $i++) {
+            $hidden[] = ['tenantId' => $tenantId, 'type' => 'LAWSUIT', 'title' => "Oculto $word $i", 'recordNumber' => $i, 'responsibleId' => $u, 'createdById' => $u, 'visibility' => 'PRIVATE'];
+        }
+        for ($i = 331; $i <= 460; $i++) {
+            $visible[] = ['tenantId' => $tenantId, 'type' => 'LAWSUIT', 'title' => "Da equipe $word $i", 'recordNumber' => $i, 'responsibleId' => null, 'responsibleTeamId' => $team->id, 'createdById' => $u, 'visibility' => 'PRIVATE', 'updatedAt' => Carbon::now()->subDays(2)->format('Y-m-d H:i:s.v')];
+        }
+        Matter::insertRows($hidden, 'admin');
+        Matter::insertRows($visible, 'admin');
+
+        // Os 330 mais recentes são de outra pessoa: o corte antes do filtro escondia tudo.
+        $this->assertCount(100, $lawyer['client']->get("/search?q=$word&type=lawsuit")->assertOk()->json());
+        $page = $lawyer['client']->get("/search?q=$word&type=lawsuit&totals=1&limit=100")->assertOk()->json();
+        $this->assertSame([130, ['lawsuit' => 130], 100], [$page['total'], $page['totals'], count($page['items'])]);
+        $next = $lawyer['client']->get("/search?q=$word&type=lawsuit&totals=1&limit=100&cursor=".$page['nextCursor'])->assertOk()->json();
+        $this->assertSame([30, null], [count($next['items']), $next['nextCursor']]);
+        $this->assertCount(130, array_unique(array_column([...$page['items'], ...$next['items']], 'id')));
+    }
+
+    public function test_aba_todos_informa_o_total_de_cada_tipo(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $u = $t['user']->id;
+        $word = 'total'.self::uid();
+        $rows = array_map(static fn ($i) => ['tenantId' => $t['tenant']->id, 'type' => 'TASK', 'title' => "Tarefa $word $i", 'responsibleId' => $u, 'createdById' => $u], range(1, 25));
+        Activity::insertRows($rows, 'admin');
+        Consultation::admin()->create(['tenantId' => $t['tenant']->id, 'subject' => "Atendimento $word", 'responsibleId' => $u, 'createdById' => $u, 'createdAt' => Carbon::parse('2026-12-11T01:30:00Z')]);
+        $page = $t['client']->get("/search?q=$word&totals=1")->assertOk()->json();
+        $this->assertSame([21, 26, null], [count($page['items']), $page['total'], $page['nextCursor']]);
+        $this->assertEquals(['task' => 25, 'consultation' => 1], $page['totals']);
+        // O dia do atendimento é o de Brasília, não o de UTC.
+        $this->assertSame('10/12/2026', collect($page['items'])->firstWhere('type', 'consultation')['subtitle']);
+        $this->assertSame('{"items":[],"nextCursor":null,"total":0,"totals":{}}', $t['client']->get('/search?q=nada'.self::uid().'&totals=1')->getContent());
+    }
+
+    public function test_sugestoes_acham_com_ou_sem_acento(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        Contact::admin()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => 'João Conceição', 'nickname' => 'Açaí', 'isClient' => true, 'createdById' => $u]);
+        $this->matter($t, ['title' => 'Execução fiscal', 'actionType' => 'Execução']);
+        Consultation::admin()->create(['tenantId' => $tenantId, 'subject' => 'Pensão alimentícia', 'responsibleId' => $u, 'createdById' => $u]);
+        Team::admin()->create(['tenantId' => $tenantId, 'name' => 'Família']);
+        Folder::admin()->create(['tenantId' => $tenantId, 'name' => 'Sucessões', 'number' => '10']);
+        StakeholderRole::admin()->create(['tenantId' => $tenantId, 'name' => 'Curador à lide']);
+        foreach (['contact' => 'conceicao', 'client' => 'acai', 'matter' => 'EXECUCAO', 'lawsuit' => 'execução', 'consultation' => 'pensao', 'team' => 'familia', 'folder' => 'sucessoes', 'stakeholder-role' => 'curador a', 'action-type' => 'execucao', 'court' => 'justica'] as $type => $term) {
+            $this->assertNotSame([], $t['client']->get("/suggest?type=$type&q=".urlencode($term))->assertOk()->json(), "$type: $term");
+        }
+        // Pessoa: só quem tem o nome, com ou sem acento.
+        $member = $this->addMember($tenantId, 'COLLABORATOR')['user'];
+        User::admin()->where('id', $member->id)->update(['name' => 'Áurea Muniz']);
+        $this->assertSame([$member->id], array_column($t['client']->get('/suggest?type=user&q=aurea')->json(), 'id'));
     }
 }

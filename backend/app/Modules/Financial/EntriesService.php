@@ -171,7 +171,7 @@ class EntriesService
             $term = Js::trim((string) ($q['q'] ?? ''));
             if ($term !== '') {
                 $like = '%'.Db::likeEscape($term).'%';
-                $w->where(static fn ($t) => $t->where('description', 'ilike', $like)->orWhere('documentNumber', 'ilike', $like)->orWhereHas('counterpart', static fn ($c) => $c->where('name', 'ilike', $like)));
+                $w->where(static fn ($t) => $t->whereRaw(Db::textLike('description'), [$like])->orWhereRaw(Db::textLike('documentNumber'), [$like])->orWhereHas('counterpart', static fn ($c) => $c->whereRaw(Db::textLike('name'), [$like])));
             }
         };
     }

@@ -8,6 +8,7 @@ use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
 use App\Core\Http\Http;
+use Illuminate\Support\Carbon;
 
 /** Conta Efí pela API Pix (doc 11 §11.10): certificado, saldo e extrato da conta financeira credenciada. */
 #[RequireOffice('financial.access')]
@@ -70,7 +71,7 @@ class EfiAccountController extends Controller
     {
         $csv = $this->svc->exportCsv($accountId, $this->query(Schemas::statementQuery()));
 
-        return Http::sendFile($csv, 'extrato-efi-'.gmdate('Y-m-d').'.csv', Http::CSV);
+        return Http::sendFile($csv, 'extrato-efi-'.Carbon::now('America/Sao_Paulo')->format('Y-m-d').'.csv', Http::CSV);
     }
 
     public function line(string $accountId, string $lineId)

@@ -7,7 +7,7 @@ use App\Core\Http\Attributes\RequirePlatform;
 use App\Core\Http\Attributes\RequirePlatformAreas;
 use App\Core\Http\Controller;
 
-/** Super Admin › Integrações › Fábrica de Cálculos (área Plataforma): chave de API, liga e desliga e teste. */
+/** Super Admin › Integrações › Fábrica de Cálculos (área Plataforma): chave de API (salva, vale na hora para todos os escritórios) e teste. */
 #[RequirePlatformAreas('PLATFORM')]
 class RgpsAdminController extends Controller
 {

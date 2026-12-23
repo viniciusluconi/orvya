@@ -712,7 +712,7 @@ function PublicationListItem({
         {((onAction && actions.length > 0) || (unlinked && onFindMatter) || onSuggested) && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {/* Com sugestão do Assistente: o botão na cor do Assistente (o .captain-chip), com a marca dele, primeiro. No hover, o
-                mesmo roxo um pouco mais escuro (8% do roxo do Assistente); ao clicar, encolhe a 97% como os demais botões.
+                mesmo azul um pouco mais escuro (8% do azul do Assistente); ao clicar, encolhe a 97% como os demais botões.
                 O `!` vence o fundo do .captain-chip, que fica fora das camadas. */}
             {onSuggested && (
               <button

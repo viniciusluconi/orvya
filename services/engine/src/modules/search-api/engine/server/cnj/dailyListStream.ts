@@ -4,11 +4,13 @@ import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 const MAX_LINE_BYTES = 2 * 1024 * 1024;
+/** Entregue no lugar do registro acima do teto: quem lê o conta como ilegível, sem guardar o conteúdo. */
+const OVERSIZED_LINE = '{registro acima do teto}';
 
 /**
- * Descompacta sem guardar o arquivo, com backpressure, teto por registro e encerramento de todos
- * os recursos. Erro de download, bzip2 ausente, arquivo truncado e saída por sinal são falhas.
- * Interromper o consumidor também fecha o download e aguarda o descompactador terminar.
+ * Descompacta sem guardar o arquivo, com backpressure, teto por registro (o maior vira ilegível, e a
+ * leitura segue) e encerramento de todos os recursos. Erro de download, bzip2 ausente, arquivo truncado
+ * e saída por sinal são falhas. Interromper o consumidor também fecha o download e aguarda o descompactador terminar.
  */
 export async function* decompressDailyList(compressed: Readable): AsyncIterable<string> {
   const child = spawn('bzip2', ['-dc'], { stdio: ['pipe', 'pipe', 'ignore'] });
@@ -32,6 +34,8 @@ export async function* decompressDailyList(compressed: Readable): AsyncIterable<
   timer.unref();
   const decoder = new StringDecoder('utf8');
   let pending = '';
+  let oversized = false;
+  const overLimit = (text: string) => Buffer.byteLength(text) > MAX_LINE_BYTES;
   try {
     for await (const chunk of child.stdout) {
       pending += decoder.write(chunk as Buffer);
@@ -39,17 +43,18 @@ export async function* decompressDailyList(compressed: Readable): AsyncIterable<
       let end: number;
       while ((end = pending.indexOf('\n', start)) >= 0) {
         const line = pending.slice(start, end).replace(/\r$/, '');
-        if (Buffer.byteLength(line) > MAX_LINE_BYTES)
-          throw new Error('Registro da lista diária acima do teto.');
-        yield line;
+        yield oversized || overLimit(line) ? OVERSIZED_LINE : line;
+        oversized = false;
         start = end + 1;
       }
       pending = pending.slice(start);
-      if (Buffer.byteLength(pending) > MAX_LINE_BYTES)
-        throw new Error('Registro da lista diária acima do teto.');
+      if (oversized || overLimit(pending)) {
+        oversized = true;
+        pending = '';
+      }
     }
     pending += decoder.end();
-    if (pending) yield pending.replace(/\r$/, '');
+    if (pending || oversized) yield oversized ? OVERSIZED_LINE : pending.replace(/\r$/, '');
     await input;
     const code = await exit;
     if (code !== 0) throw new Error(`bzip2 não concluiu a lista diária (código ${code ?? 'sinal'}).`);

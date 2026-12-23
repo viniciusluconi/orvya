@@ -68,7 +68,8 @@ class AppleAuthService
     /** `POST /auth/apple/app/start`: nonce de uso único para o pedido ao ID Apple (login ou vínculo). */
     public function start(Request $req): array
     {
-        $this->rate->hit('apple:start:ip:'.$req->ip(), 20, 300);
+        // Um nonce a cada entrada, certa ou não: o mesmo limite do navegador.
+        $this->rate->hit('apple:start:ip:'.$req->ip(), 60, 300);
 
         return ['nonce' => $this->issueNonce(), 'clientId' => $this->apple->clientId()];
     }
@@ -124,7 +125,10 @@ class AppleAuthService
 
         // O iPhone mantém a sessão (como "Lembrar de mim"); no navegador vale a caixa "Manter conectado". Expiração e
         // revogação seguem no servidor.
-        return $this->auth->startSession($req, $user, $web ? $remember : true, 'APPLE');
+        $started = $this->auth->startSession($req, $user, $web ? $remember : true, 'APPLE');
+        $this->rate->refund('apple:verify:ip:'.$req->ip());
+
+        return $started;
     }
 
     /**
@@ -148,7 +152,10 @@ class AppleAuthService
                     throw new AppleFlowError('desativado');
                 }
 
-                return $this->auth->startSession($req, $user, false, 'APPLE');
+                $started = $this->auth->startSession($req, $user, false, 'APPLE');
+                $this->rate->refund('apple:verify:ip:'.$req->ip());
+
+                return $started;
             }
             $email = $identity['email'] ? mb_strtolower($identity['email'], 'UTF-8') : null;
             if ($email === null) {
@@ -208,7 +215,10 @@ class AppleAuthService
         }
         if ($user) {
             // O iPhone mantém a sessão (como "Lembrar de mim"), como no login pelo app.
-            return $this->auth->startSession($req, $user, true, 'APPLE');
+            $started = $this->auth->startSession($req, $user, true, 'APPLE');
+            $this->rate->refund('apple:verify:ip:'.$req->ip());
+
+            return $started;
         }
         $pending = ['v' => 1, 'iat' => Js::now(), 'sub' => $identity['sub'], 'email' => $email, 'name' => $name !== null ? mb_substr(trim($name), 0, 120) : ''];
 
@@ -310,7 +320,7 @@ class AppleAuthService
         $this->auth->limitPasswordCheck($c->userId);
         $user = User::admin()->findOrFail($c->userId);
         if (! AuthService::verifyPassword($user->passwordHash, $password)) {
-            throw Errors::field('password', $user->passwordChangedAt ? 'Senha incorreta.' : 'Sua conta ainda não tem senha. Defina uma em "Esqueci minha senha" antes de conectar a Apple.');
+            throw Errors::field('password', AuthService::hasOwnPassword($user) ? 'Senha incorreta.' : 'Sua conta ainda não tem senha. Defina uma em "Esqueceu a senha?" antes de conectar a Apple.');
         }
         try {
             // Vale o token do iPhone ou o do navegador; o código é trocado pelo mesmo cliente que o emitiu.
@@ -336,6 +346,8 @@ class AppleAuthService
                 'appleEmail' => $identity['email'] ?? ($sameApple ? $current->appleEmail : null),
                 'appleLinkedAt' => $sameApple ? ($current->appleLinkedAt ?? $now) : $now,
                 'appleRefreshTokenEnc' => $refresh !== null ? $this->apple->sealRefreshToken($refresh, $identity['aud']) : ($sameApple ? $current->appleRefreshTokenEnc : null),
+                // Como no Google: a senha acabou de ser conferida, e a data distingue esta conta do cadastro só com a Apple.
+                'passwordChangedAt' => $current->passwordChangedAt ?? $now,
             ]);
             // Como no Google: as outras sessões não sobrevivem a um novo meio de entrar na conta.
             Session::admin()->where('userId', $user->id)->whereNull('revokedAt')->where('id', '!=', $session->id)->update(['revokedAt' => $now]);
@@ -363,7 +375,7 @@ class AppleAuthService
             return;
         }
         if (! AuthService::verifyPassword($user->passwordHash, $password)) {
-            throw Errors::field('password', $user->passwordChangedAt ? 'Senha incorreta.' : 'Sua conta ainda não tem senha. Defina uma em "Esqueci minha senha" antes de desconectar a Apple.');
+            throw Errors::field('password', AuthService::hasOwnPassword($user) ? 'Senha incorreta.' : 'Sua conta ainda não tem senha. Defina uma em "Esqueceu a senha?" antes de desconectar a Apple.');
         }
         [$email, $refresh] = Db::adminTx(function () use ($user, $c) {
             $current = $this->auth->lockIdentity($user->id);

@@ -23,7 +23,8 @@ const TRF_UF: Record<string, string[]> = {
   TRF6: ['MG'],
 };
 
-function ufsOf(acronym: string): string[] {
+/** UFs atendidas pelo tribunal ("TRF4" → RS, SC e PR), e não só a da sede, que é a do catálogo do banco. */
+export function ufsOf(acronym: string): string[] {
   if (TRT_UF[acronym]) return TRT_UF[acronym];
   if (TRF_UF[acronym]) return TRF_UF[acronym];
   if (acronym === 'TJDFT') return ['DF'];
