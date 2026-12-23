@@ -51,6 +51,11 @@ Recursos e soluções (25 páginas e os 2 índices, exceto a do Assistente) são
 `conteudo/convert.py` (`python3 convert.py <export-das-páginas.json> <saída>`); o resultado está em
 `conteudo/gerado/recursos-solucoes/`, nomeado pelo ID da página.
 
+Correções de trecho nas páginas e nos artigos ficam em `conteudo/textos/<data>.json`, com o antes, o depois e quantas vezes
+o trecho aparece. `conteudo/textos.php` confere e só simula por padrão; com `aplicar`, guarda a cópia do que muda e grava
+no conteúdo, no resumo e nos metadados (SEO e dados estruturados). Texto jurídico só entra com a palavra `juridico`.
+Não use «Ferramentas › Importar Orvya» no site: ele regrava as páginas com o conteúdo de 10/12/2026.
+
 ## Páginas dos anúncios (Google Ads)
 
 | Grupo de anúncios | Página final |
