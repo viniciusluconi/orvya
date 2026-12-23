@@ -7,9 +7,12 @@ use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
+use App\Core\Services\MailTemplates;
+use App\Core\Services\SettingsService;
 use App\Core\Support\Js;
 use App\Models\LibredeskAgent;
 use App\Models\User;
+use App\Modules\Subscription\TenantLifecycleService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -32,7 +35,8 @@ use Throwable;
  * - Só os agentes em "LibredeskAgent" são tocados, e nunca o dono da chave de API.
  *
  * Gatilhos: o job `libredesk.sync` logo depois de cada mudança na Equipe Superadmin (enqueue) e a reconciliação
- * `libredesk.reconcile` a cada 10 minutos, que corrige falhas e mudanças feitas por outros caminhos.
+ * `libredesk.reconcile` a cada 10 minutos, que corrige falhas e mudanças feitas por outros caminhos. Quando o Libredesk
+ * recusa a chave (ou passa uma hora fora do ar), os Super Admins recebem um e-mail e a pendência fica no Painel até voltar.
  */
 class LibredeskSyncService
 {
@@ -44,9 +48,15 @@ class LibredeskSyncService
 
     public const DEFAULT_ROLE = 'Agent';
 
+    /** Situação da falha em GlobalSetting: `since` (primeira vista) e `alertedAt` (e-mail enviado). */
+    public const ALERT_KEY = 'ops.alert.libredesk';
+
+    /** Minutos fora do ar antes do e-mail. A chave recusada não se resolve sozinha e avisa na hora. */
+    private const ALERT_AFTER_MINUTES = 60;
+
     private ?int $selfId = null;
 
-    public function __construct(private JobsService $jobs, private AuditService $audit) {}
+    public function __construct(private JobsService $jobs, private AuditService $audit, private SettingsService $settings, private TenantLifecycleService $lifecycle) {}
 
     public function client(): ?LibredeskClient
     {
@@ -112,8 +122,11 @@ class LibredeskSyncService
     {
         $client = $this->client();
         if (! $client) {
+            $this->settings->get(self::ALERT_KEY) === null || $this->settings->remove(self::ALERT_KEY);
+
             return ['skipped' => true];
         }
+        $refused = $down = null;
         $ids = User::admin()->where('platformRole', 'SUPER_ADMIN')->where('isActive', true)->where('libredeskAccess', true)->pluck('id')
             ->merge(LibredeskAgent::admin()->whereNotNull('userId')->pluck('userId'))
             ->unique()->values();
@@ -125,6 +138,8 @@ class LibredeskSyncService
                 $synced++;
             } catch (Throwable $e) {
                 $failed++;
+                $refused ??= self::failure($e, 'LIBREDESK_UNAUTHORIZED');
+                $down ??= self::failure($e, 'LIBREDESK_UNAVAILABLE');
                 Log::warning("[Libredesk] Usuário $id não sincronizado: ".$e->getMessage());
             }
         }
@@ -134,11 +149,54 @@ class LibredeskSyncService
                 $synced++;
             } catch (Throwable $e) {
                 $failed++;
+                $refused ??= self::failure($e, 'LIBREDESK_UNAUTHORIZED');
+                $down ??= self::failure($e, 'LIBREDESK_UNAVAILABLE');
                 Log::warning("[Libredesk] Agente {$orphan->agentId} de usuário excluído não desativado: ".$e->getMessage());
             }
         }
 
+        // Com alguém sincronizado, o Libredesk está no ar: a falha é daquele usuário, e a Equipe a mostra na linha dele.
+        $this->alert($refused ?? ($synced === 0 ? $down : null), $refused === null, $synced > 0);
+
         return ['synced' => $synced, 'failed' => $failed];
+    }
+
+    private static function failure(Throwable $e, string $code): ?string
+    {
+        return $e instanceof AppError && $e->errorCode === $code ? $e->getMessage() : null;
+    }
+
+    /** Um e-mail aos Super Admins por ocorrência, e outro na volta. */
+    private function alert(?string $reason, bool $mayRecover, bool $working): void
+    {
+        $state = $this->settings->get(self::ALERT_KEY);
+        $state = is_array($state) ? $state : null;
+        if ($reason === null) {
+            if ($state === null) {
+                return;
+            }
+            if (! empty($state['alertedAt']) && $working) {
+                $this->lifecycle->notifySuperAdmins('ops.alert', 'Atendimento voltou a sincronizar — Orvya', 'Atendimento normalizado',
+                    '<p>O Libredesk (atende.orvya.net) voltou a aceitar o Orvya. Os acessos e as senhas da Equipe Superadmin foram conferidos.</p>');
+            }
+            $this->settings->remove(self::ALERT_KEY);
+
+            return;
+        }
+        $since = isset($state['since']) ? Carbon::parse($state['since']) : Carbon::now();
+        $state ??= ['since' => $since->toIso8601String()];
+        if (empty($state['alertedAt']) && (! $mayRecover || $since->lte(Carbon::now()->subMinutes(self::ALERT_AFTER_MINUTES)))) {
+            $active = LibredeskAgent::admin()->where('enabled', true)->pluck('userId');
+            $entitled = User::admin()->whereIn('id', $active->filter())->get()->filter(static fn (User $u) => self::eligible($u))->count();
+            $kept = $active->count() - $entitled;
+            $this->lifecycle->notifySuperAdmins('ops.alert', 'Atendimento sem sincronizar com a Equipe — Orvya', 'Atendimento sem sincronizar',
+                '<p>Desde '.$since->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y \à\s H:i').', o Orvya não consegue atualizar os agentes do Libredesk (atende.orvya.net).</p>'
+                .'<p>Enquanto isso, quem perde o acesso de Super Admin continua ativo no atendimento, e a senha trocada no Orvya não chega lá.'
+                .($kept === 0 ? '' : ($kept === 1 ? ' Há 1 pessoa nessa situação agora: desative o agente dela no Libredesk.' : " Há $kept pessoas nessa situação agora: desative os agentes delas no Libredesk.")).'</p>'
+                .'<p>Motivo: '.MailTemplates::escapeHtml($reason).'</p>');
+            $state['alertedAt'] = Carbon::now()->toIso8601String();
+        }
+        $this->settings->set(self::ALERT_KEY, $state);
     }
 
     /** Deixa o agente do usuário como o Orvya manda. Erro passageiro sobe, para a fila tentar de novo. */

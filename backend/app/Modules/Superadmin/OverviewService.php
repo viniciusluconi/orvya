@@ -28,6 +28,7 @@ use App\Models\WebhookEvent;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\MetricsService;
+use App\Modules\Superadmin\Libredesk\LibredeskSyncService;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -206,6 +207,7 @@ class OverviewService
             ['kind' => 'mail', 'label' => 'E-mails que não foram entregues', 'count' => $failedMail, 'link' => '/superadmin/integrations/smtp'],
             ['kind' => 'exports', 'label' => 'Exportações em andamento', 'count' => $pendingExports, 'link' => '/superadmin/accounts?status=deleted'],
             ['kind' => 'purge', 'label' => 'Escritórios aguardando exclusão definitiva', 'count' => $purgeSoon, 'link' => '/superadmin/accounts?status=deleted'],
+            ['kind' => 'libredesk', 'label' => 'Atendimento sem sincronizar os acessos e as senhas da Equipe', 'count' => empty(((array) $this->settings->get(LibredeskSyncService::ALERT_KEY))['alertedAt']) ? 0 : 1, 'link' => '/superadmin/settings?tab=team'],
             ['kind' => 'integrations', 'label' => 'Integrações com erro no último teste', 'count' => count($integrationErrors), 'link' => '/superadmin/integrations'],
         ], $smtp ? [] : [['kind' => 'smtp', 'label' => 'E-mail não configurado: convites e redefinições de senha não serão enviados', 'count' => 1, 'link' => '/superadmin/integrations/smtp']]), static fn ($p) => $p['count'] > 0));
         $pastDueAndSusp = $c('PAST_DUE') + $c('SUSPENDED');

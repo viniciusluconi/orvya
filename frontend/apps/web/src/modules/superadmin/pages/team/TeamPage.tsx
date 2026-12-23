@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Avatar,
   Badge,
+  Banner,
   Button,
   Checkbox,
   Disclosure,
@@ -202,6 +203,14 @@ export default function TeamPanel() {
         <p className="m-0 text-sm text-muted-foreground">Quem entra neste painel e o que pode fazer.</p>
         {perms.canManageAdmins && <AddButton label="Adicionar membro" onClick={() => setAdd(true)} />}
       </div>
+      {libredesk.configured && libredesk.error && (
+        <div className="mb-4">
+          <Banner tone="warning">
+            Os acessos e as senhas da equipe não estão chegando ao Libredesk. Quem perdeu o acesso de Super Admin
+            pode continuar ativo no atendimento: desative o agente lá. Motivo: {libredesk.error}
+          </Banner>
+        </div>
+      )}
       <Table
         caption="Equipe Superadmin"
         columns={columns}
