@@ -3,10 +3,14 @@
 namespace Tests\Feature;
 
 use App\Core\Errors\AppError;
+use App\Models\Coupon;
+use App\Models\CouponRedemption;
 use App\Models\OutboundMessage;
 use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Modules\Subscription\BillingUtil as B;
+use App\Modules\Subscription\SubscriptionService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Tests\ApiClient;
 use Tests\TestCase;
@@ -64,6 +68,45 @@ class AssinaturaContratacaoTest extends TestCase
         $primeira = $t['client']->post('/subscription/checkout', $this->corpo())->assertOk()->json('invoice.id');
         $this->assertNotSame($t['divida']->id, $primeira);
         $this->assertSame($primeira, $t['client']->post('/subscription/checkout', $this->corpo())->assertOk()->json('invoice.id'));
+    }
+
+    /** O plano nunca valeu: nenhuma fatura da contratação cancelada continua pagável, a qualquer hora e mesmo vencida. */
+    public function test_cancelar_contratacao_pendente_encerra_a_fatura_dela_em_qualquer_horario(): void
+    {
+        $t = $this->comDivida();
+        $id = $t['client']->post('/subscription/checkout', $this->corpo())->assertOk()->json('invoice.id');
+        $inv = PlatformInvoice::admin()->findOrFail($id);
+        $due = B::isoOf($inv->dueDate);
+        Carbon::setTestNow(Carbon::parse("{$due}T22:00:00-03:00"));
+        app(SubscriptionService::class)->cancel($t['tenant']->id, ['when' => 'PERIOD_END', 'reason' => 'x']);
+        $this->assertSame(['CANCELED', 'CANCELED'], [$this->sub($t)->status, $inv->fresh()->status]);
+        $this->assertFalse($this->vivaNoProvedor($inv));
+        $this->assertSame('OVERDUE', $t['divida']->fresh()->status);
+        $this->assertTrue($this->vivaNoProvedor($t['divida']));
+
+        Carbon::setTestNow();
+        $v = $this->trial();
+        $id = $v['client']->post('/subscription/checkout', $this->corpo())->assertOk()->json('invoice.id');
+        Carbon::setTestNow(Carbon::now()->addDays(4));
+        app(SubscriptionService::class)->cancel($v['tenant']->id, ['when' => 'PERIOD_END', 'reason' => 'x']);
+        $this->assertSame('CANCELED', PlatformInvoice::admin()->findOrFail($id)->status);
+    }
+
+    public function test_cancelar_contratacao_pendente_devolve_o_cupom(): void
+    {
+        $id = $this->createSuperAdmin()['client']->post('/superadmin/coupons', ['code' => 'V'.strtoupper(self::uid()), 'discountType' => 'PERCENT', 'discountValue' => 20, 'maxRedemptions' => 1])->assertStatus(201)->json('id');
+        $cupom = Coupon::admin()->findOrFail($id);
+        $t = $this->trial();
+        $corpo = $this->corpo() + ['couponCode' => $cupom->code];
+        $t['client']->post('/subscription/checkout', $corpo)->assertOk();
+        $this->assertSame(1, $cupom->fresh()->redeemedCount);
+        $t['client']->post('/subscription/cancel', ['reason' => 'x'])->assertOk();
+        $this->assertSame(0, $cupom->fresh()->redeemedCount);
+        $this->assertNotNull(CouponRedemption::admin()->where('couponId', $cupom->id)->firstOrFail()->releasedAt);
+        $this->assertNull($this->sub($t)->customPrice);
+
+        $r = $t['client']->post('/subscription/checkout', $corpo)->assertOk();
+        $this->assertSame('175.20', $r->json('invoice.value'));
     }
 
     public function test_plano_fora_da_vitrine_pode_ser_retomado_mas_nao_contratado(): void

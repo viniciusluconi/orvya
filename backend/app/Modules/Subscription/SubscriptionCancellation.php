@@ -9,6 +9,7 @@ use App\Core\Services\AuditService;
 use App\Core\Support\Js;
 use App\Models\PlatformInvoice;
 use App\Models\Subscription;
+use App\Modules\Coupons\CouponsService;
 use App\Modules\Subscription\BillingUtil as B;
 use Illuminate\Support\Carbon;
 use Throwable;
@@ -29,6 +30,7 @@ class SubscriptionCancellation
         private SubscriptionViews $views,
         private PlatformInvoiceWrites $invoices,
         private SubscriptionGateway $gateway,
+        private CouponsService $coupons,
     ) {}
 
     private static function today(): string
@@ -141,19 +143,25 @@ class SubscriptionCancellation
                 $this->gateway->applyRemotePayment($remote);
             }
         }
-        $limit = B::isoOf($s->cancelAt) ?? B::todaySP();
+        // Cancelado na hora, vale o dia de São Paulo: à noite, a data em UTC já é a do dia seguinte.
+        $limit = $s->cancelAt?->gt(Carbon::now()) ? B::isoOf($s->cancelAt) : min(B::isoOf($s->cancelAt) ?? self::today(), self::today());
+        // Contratação que nunca valeu: nenhuma fatura dela vira dívida, e as do contrato anterior ficam.
+        $pending = $s->status === 'PENDING_PAYMENT' && ! $cancelDebts;
+        $remoteIds = [];
         // Assinatura e cobranças de outro ambiente (`sim_…` × real) não existem nesta conta: só o registro local é cancelado.
         if (SubscriptionGateway::inEnvironment($gw, $s->asaasSubscriptionId)) {
             foreach (B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) as $p) {
-                if (empty($p['deleted']) && in_array($p['status'] ?? null, ['PENDING', 'OVERDUE'], true) && ($cancelDebts || strcmp((string) $p['dueDate'], $limit) >= 0)) {
+                $remoteIds[] = $p['id'];
+                if (empty($p['deleted']) && in_array($p['status'] ?? null, ['PENDING', 'OVERDUE'], true) && ($cancelDebts || $pending || strcmp((string) $p['dueDate'], $limit) >= 0)) {
                     $gw->deletePayment($p['id']);
                     PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'updatedAt' => Carbon::now()]);
                 }
             }
             $gw->deleteSubscription($s->asaasSubscriptionId);
         }
-        $openQuery = PlatformInvoice::admin()->where('subscriptionId', $s->id)->whereIn('status', ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS']);
-        if (! $cancelDebts) {
+        $openQuery = $pending ? $this->lookup->contractInvoices($s, $remoteIds)
+            : PlatformInvoice::admin()->where('subscriptionId', $s->id)->whereIn('status', ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS']);
+        if (! $cancelDebts && ! $pending) {
             $openQuery->where('dueDate', '>=', B::dateOf($limit));
         }
         $open = $openQuery->get();
@@ -165,7 +173,7 @@ class SubscriptionCancellation
 
                     continue;
                 }
-                if (! $cancelDebts && $remote && empty($remote['deleted']) && strcmp((string) $remote['dueDate'], $limit) < 0) {
+                if (! $cancelDebts && ! $pending && $remote && empty($remote['deleted']) && strcmp((string) $remote['dueDate'], $limit) < 0) {
                     $this->invoices->upsertInvoiceFromPayment($s, $remote);
 
                     continue;
@@ -174,11 +182,17 @@ class SubscriptionCancellation
             }
             PlatformInvoice::admin()->findOrFail($inv->id)->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now()]);
         }
-        Db::adminTx(function () use ($s, $reason, $open) {
+        // Contratação que não chegou a valer devolve o uso do cupom, como na desistência. O preço dele sai junto: valeria na próxima.
+        $before = $s->status === 'PENDING_PAYMENT' ? $this->lookup->checkoutStart($s)?->before : null;
+        $coupon = $s->status === 'PENDING_PAYMENT' && $s->customPrice !== null && B::money2($s->customPrice) !== (is_array($before) ? ($before['customPrice'] ?? null) : null);
+        Db::adminTx(function () use ($s, $reason, $open, $coupon) {
+            if ($coupon) {
+                $this->coupons->release($s->tenantId, $s->customPrice);
+            }
             SubscriptionRows::saveSub($s->id, [
                 'status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'cancelAt' => null, 'cancelReason' => $reason,
                 'asaasStatus' => Js::truthy($s->asaasSubscriptionId) ? 'INACTIVE' : null, 'lastAsaasOpAt' => Carbon::now(),
-            ] + SubscriptionRows::PENDING_CLEAR);
+            ] + ($coupon ? ['customPrice' => null] : []) + SubscriptionRows::PENDING_CLEAR);
             $this->lifecycle->transition($s->tenantId, 'CANCELED', 'SUBSCRIPTION_CANCELED', ['reason' => $reason, 'strict' => false]);
             $this->audit->log([
                 'action' => 'subscription.cancel', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $s->tenantId, 'before' => ['status' => $s->status],
