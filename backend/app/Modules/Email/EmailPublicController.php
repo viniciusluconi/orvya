@@ -12,6 +12,7 @@ use App\Models\Contact;
 use App\Models\ContactNotification;
 use App\Models\Tenant;
 use App\Modules\Contacts\ContactNotificationMail;
+use App\Modules\Contacts\ContactNotifications;
 use App\Modules\Contacts\ContactUnsubscribe;
 use App\Modules\Messages\MessageUnsubscribe;
 use Illuminate\Http\Request;
@@ -86,8 +87,11 @@ class EmailPublicController extends Controller
     /** Confirmação do descadastro de um aviso ao cliente (aba Notificações do contato no escritório). */
     private function contactUnsubscribeForm(string $token, string $notificationId): Response
     {
-        $n = ContactNotification::admin()->where('id', $notificationId)->first(['id', 'tenantId', 'type', 'isActive']);
-        if (! $n || ! $n->isActive) {
+        $n = ContactNotifications::current($notificationId);
+        if (! $n) {
+            return $this->contactNoticeGone();
+        }
+        if (! $n->isActive) {
             return $this->page('Pronto', '<p>Você já não recebe mais estes e-mails. Para voltar a receber, fale com o escritório.</p>');
         }
         $office = e((string) Tenant::admin()->where('id', $n->tenantId)->value('name'));
@@ -101,8 +105,11 @@ class EmailPublicController extends Controller
     /** Desliga o aviso ao cliente (`isActive = false`); a aba do contato mostra o descadastro ao escritório. */
     private function contactUnsubscribe(string $notificationId): Response
     {
-        $n = ContactNotification::admin()->where('id', $notificationId)->first(['id', 'tenantId', 'type', 'email', 'isActive']);
-        if ($n && $n->isActive) {
+        $n = ContactNotifications::current($notificationId);
+        if (! $n) {
+            return $this->contactNoticeGone();
+        }
+        if ($n->isActive) {
             ContactNotification::admin()->where('id', $n->id)->update(['isActive' => false]);
             try {
                 $this->audit->log(['action' => 'contact.notification.unsubscribe', 'entity' => 'ContactNotification', 'entityId' => $n->id, 'tenantId' => $n->tenantId, 'before' => ['isActive' => true], 'after' => ['isActive' => false, 'type' => $n->type]]);
@@ -110,10 +117,16 @@ class EmailPublicController extends Controller
                 // O descadastro já valeu; a auditoria não pode desfazê-lo.
             }
         }
-        $office = $n ? (string) Tenant::admin()->where('id', $n->tenantId)->value('name') : '';
-        $label = e($n ? (ContactNotificationMail::LABEL[$n->type] ?? 'estes avisos') : 'estes avisos');
+        $office = (string) Tenant::admin()->where('id', $n->tenantId)->value('name');
+        $label = e(ContactNotificationMail::LABEL[$n->type] ?? 'estes avisos');
 
         return $this->page('Pronto', '<p>Você não vai mais receber os e-mails '.($office !== '' ? 'do escritório <strong>'.e($office).'</strong> ' : '').'com '.$label.'. Para voltar a receber, fale com o escritório.</p>');
+    }
+
+    /** O escritório removeu o aviso do cadastro: nada a desligar, e o mesmo e-mail pode ter sido cadastrado de novo. */
+    private function contactNoticeGone(): Response
+    {
+        return $this->page('Aviso não encontrado', '<p>Este aviso não existe mais no cadastro do escritório. Se ainda recebe estes e-mails, use o link do e-mail mais recente ou fale com o escritório.</p>');
     }
 
     /** Confirmação do descadastro das mensagens do escritório (enviadas da ficha do contato ou do processo). */

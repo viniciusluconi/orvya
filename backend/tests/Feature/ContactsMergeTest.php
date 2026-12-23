@@ -12,6 +12,8 @@ use App\Models\MatterParty;
 use App\Models\OdsignEnvelope;
 use App\Models\RgpsCalculation;
 use App\Models\StakeholderRole;
+use App\Modules\Contacts\ContactNotifications;
+use App\Modules\Contacts\ContactUnsubscribe;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
@@ -158,5 +160,32 @@ class ContactsMergeTest extends TestCase
         $rows = ContactNotification::admin()->where('tenantId', $t['tenant']->id)->orderBy('type')->get();
         $this->assertSame([[$keep->id, 'BILLS', false], [$keep->id, 'HEARINGS', true], [$keep->id, 'MOVEMENTS', true]], $rows->map(static fn ($n) => [$n->contactId, $n->type, $n->isActive])->all());
         $this->assertTrue($rows[2]->lastSentAt->equalTo($sent));
+    }
+
+    public function test_link_de_descadastro_do_aviso_que_saiu_na_mescla_desliga_o_que_ficou(): void
+    {
+        $t = $this->createTenantWithOwner();
+        [$keep, $dup, $last] = [$this->contact($t, 'José da Silva'), $this->contact($t, 'Jose da Silva'), $this->contact($t, 'J. Silva')];
+        $notify = static fn (Contact $c) => ContactNotification::admin()->create(['tenantId' => $t['tenant']->id, 'contactId' => $c->id, 'type' => 'BILLS', 'email' => 'jose@exemplo.com.br']);
+        [$first, $second, $kept] = [$notify($dup), $notify($keep), $notify($last)];
+        // Duas mesclas seguidas: o link do primeiro aviso ainda vale.
+        $this->merge($t, $keep, [$dup]);
+        $this->merge($t, $last, [$keep]);
+        $this->assertSame([$kept->id], ContactNotification::admin()->where('tenantId', $t['tenant']->id)->pluck('id')->all());
+        $this->assertTrue(ContactNotifications::stillActive($first->id), 'O e-mail que já estava na fila ainda sai');
+        $this->assertArrayNotHasKey('mergedIds', $t['client']->get("/contacts/{$last->id}/notifications")->assertOk()->json('0'));
+
+        $link = static fn (string $id) => '/api/v1/email/unsubscribe?t='.rawurlencode(ContactUnsubscribe::token($id));
+        $this->get($link($first->id))->assertOk()->assertSee('<button', false);
+        $this->post($link($first->id))->assertOk()->assertSee('Você não vai mais receber');
+        $this->assertFalse(ContactNotification::admin()->findOrFail($kept->id)->isActive);
+        $this->assertSame($kept->id, AuditLog::admin()->where('tenantId', $t['tenant']->id)->where('action', 'contact.notification.unsubscribe')->sole()->entityId);
+        $this->get($link($second->id))->assertOk()->assertSee('Você já não recebe mais estes e-mails');
+        $this->assertFalse(ContactNotifications::stillActive($second->id));
+
+        // Aviso que o escritório removeu do cadastro: a página não promete um descadastro que não aconteceu.
+        $t['client']->del("/contacts/{$last->id}/notifications/{$kept->id}");
+        $this->get($link($first->id))->assertOk()->assertSee('não existe mais')->assertDontSee('já não recebe');
+        $this->post($link($first->id))->assertOk()->assertSee('não existe mais')->assertDontSee('não vai mais receber');
     }
 }

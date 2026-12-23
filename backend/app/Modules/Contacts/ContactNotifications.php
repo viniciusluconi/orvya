@@ -82,12 +82,19 @@ final class ContactNotifications
         return $result;
     }
 
+    /** O cadastro do aviso ou, se ele saiu na mescla de contatos, o igual que ficou no lugar dele. */
+    public static function current(string $notificationId): ?ContactNotification
+    {
+        return ContactNotification::admin()->where('id', $notificationId)->first()
+            ?? ContactNotification::admin()->whereRaw('? = ANY("mergedIds")', [$notificationId])->first();
+    }
+
     /** Ainda vale enviar? O cadastro pode ter sido removido ou descadastrado depois de o e-mail entrar na fila. */
     public static function stillActive(string $notificationId): bool
     {
-        $n = ContactNotification::admin()->where('id', $notificationId)->where('isActive', true)->first(['id', 'tenantId', 'contactId']);
+        $n = self::current($notificationId);
 
-        return $n !== null && Contact::admin()->where('id', $n->contactId)->where('tenantId', $n->tenantId)->whereNull('deletedAt')->exists();
+        return $n !== null && $n->isActive && Contact::admin()->where('id', $n->contactId)->where('tenantId', $n->tenantId)->whereNull('deletedAt')->exists();
     }
 
     /** @param array{sent: int, empty: int, failed: int, preview: list<array<string, mixed>>} $result */

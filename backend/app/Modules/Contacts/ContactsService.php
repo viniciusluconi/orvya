@@ -521,7 +521,7 @@ class ContactsService
 
     /**
      * Avisos ao cliente: o mesmo tipo para o mesmo e-mail vira um só, para o cliente não receber em dobro. O descadastro
-     * de qualquer um deles vale, e a janela continua do último envio.
+     * de qualquer um deles vale, inclusive pelo link dos e-mails já enviados (`mergedIds`), e a janela continua do último envio.
      *
      * @param  list<string>  $mergeIds
      */
@@ -532,8 +532,9 @@ class ContactsService
         $moved = $rows->whereIn('contactId', $mergeIds)->count();
         foreach ($rows->groupBy(static fn (ContactNotification $n) => $n->type.'|'.mb_strtolower($n->email)) as $same) {
             $first = $same->firstOrFail();
-            ContactNotification::query()->whereIn('id', $same->skip(1)->pluck('id')->all())->delete();
-            $first->update(['contactId' => $keepId, 'isActive' => $same->every('isActive', true), 'lastSentAt' => $same->pluck('lastSentAt')->filter()->max(),
+            $gone = $same->skip(1)->pluck('id');
+            ContactNotification::query()->whereIn('id', $gone->all())->delete();
+            $first->update(['contactId' => $keepId, 'mergedIds' => $same->flatMap(static fn ($n) => $n->mergedIds)->concat($gone)->all(), 'isActive' => $same->every('isActive', true), 'lastSentAt' => $same->pluck('lastSentAt')->filter()->max(),
                 'sentHearings' => $same->contains(static fn ($n) => $n->sentHearings !== null) ? Js::obj($same->reverse()->reduce(static fn (array $all, $n) => array_merge($all, (array) $n->sentHearings), [])) : null]);
         }
 
@@ -695,7 +696,7 @@ class ContactsService
     {
         $this->findOr404($id);
 
-        return ContactNotification::query()->where('contactId', $id)->orderBy('createdAt')->get()->makeHidden('sentHearings');
+        return ContactNotification::query()->where('contactId', $id)->orderBy('createdAt')->get()->makeHidden(['sentHearings', 'mergedIds']);
     }
 
     public function addNotification(string $id, array $input): ContactNotification
