@@ -16,7 +16,8 @@ export interface RgpsDetail<I = Record<string, unknown>, R = unknown> {
   description: string;
   status: RgpsStatus;
   input: I;
-  options: { calcularRmi?: boolean; porGrupos?: boolean };
+  /** acessoriosSeparados: nos atrasados, os acessórios não seguem o principal nem quando os critérios coincidem. */
+  options: { calcularRmi?: boolean; porGrupos?: boolean; acessoriosSeparados?: boolean };
   result: R | null;
   messages: string[];
   error: { code: string | null; message: string } | null;

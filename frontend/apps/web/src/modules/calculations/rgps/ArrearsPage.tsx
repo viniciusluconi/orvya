@@ -287,8 +287,6 @@ export default function ArrearsPage() {
   const [kind, setKind] = useState<'ATRASADOS' | 'VALOR_CAUSA'>(
     params.get('tipo') === 'valor-causa' ? 'VALOR_CAUSA' : 'ATRASADOS',
   );
-  // Critérios separados podem coincidir por um tempo; sem guardar a escolha, voltariam a seguir o principal.
-  const [separateAccessories, setSeparateAccessories] = useState(false);
   const editor = useRgpsEditor<ArrearsInput>(kind, defaults, relevantInput);
   const confirm = useConfirm();
   const { input, patch } = editor;
@@ -308,8 +306,11 @@ export default function ArrearsPage() {
   const o = input.opcoesCalculo;
   const setO = (value: Partial<ArrearsInput['opcoesCalculo']>) =>
     patch({ opcoesCalculo: { ...o, ...value } });
+  // Critérios separados podem coincidir por um tempo; sem guardar a escolha, voltariam a seguir o principal.
+  const setSeparateAccessories = (separate: boolean) =>
+    editor.setOptions((current) => ({ ...current, acessoriosSeparados: separate || undefined }));
   const sameAccessories =
-    !separateAccessories &&
+    editor.options.acessoriosSeparados !== true &&
     JSON.stringify(o.consectariosPrincipal) === JSON.stringify(o.consectariosAcessorios);
   const setPrincipal = (value: Partial<Consectarios>) => {
     const principal = { ...o.consectariosPrincipal, ...value };

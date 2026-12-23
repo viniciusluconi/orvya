@@ -743,6 +743,37 @@ describe('atrasados: índices e critérios', () => {
   });
 });
 
+describe('atrasados: critérios separados dos acessórios', () => {
+  const box = () => screen.findByRole('checkbox', { name: /Acessórios com os mesmos critérios/ });
+  const interest = () =>
+    (screen.getAllByLabelText('Juros de mora') as HTMLSelectElement[]).map((field) => field.value);
+
+  it('continuam separados depois de salvar e reabrir, mesmo iguais aos do principal', async () => {
+    const router = show(ARREARS);
+    await button('Salvar rascunho');
+    type('Juros de mora', 'SEM_JUROS');
+    fireEvent.click(await box());
+    await press('Salvar rascunho');
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${ARREARS}/n1`));
+    await button('Salvar rascunho');
+    expect((await box()).getAttribute('aria-checked')).toBe('false');
+    cleanup();
+    show(`${ARREARS}/n1`);
+    await button('Salvar rascunho');
+    fireEvent.change(screen.getAllByLabelText('Juros de mora')[0], { target: { value: 'FIXO_UM' } });
+    expect(interest()).toEqual(['FIXO_UM', 'SEM_JUROS']);
+  });
+
+  it('marcar de novo desfaz a escolha, sem acusar alteração', async () => {
+    const router = show(ARREARS);
+    fireEvent.click(await box());
+    fireEvent.click(await box());
+    expect(interest()).toHaveLength(1);
+    await act(() => router.navigate('/app/outra'));
+    expect(await screen.findByText('Outra tela')).toBeTruthy();
+  });
+});
+
 describe('salários do período', () => {
   it('três casas depois do ponto são milhar, com ou sem centavos', () => {
     expect(parseSalaries('01/2020 2.500\n02/2020 R$ 12.500\n03/2020 1.250.000\n04/2020 2600.5')).toEqual({

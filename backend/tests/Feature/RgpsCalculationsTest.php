@@ -287,9 +287,10 @@ class RgpsCalculationsTest extends TestCase
             self::BASE.'/rgps/api/v1/calculos-atrasados/valor-causa' => Http::response(self::ok(['situacao' => 'acima', 'valor' => 97000.12, 'limite' => 91080.0, 'excedente' => 5920.12])),
             self::BASE.'/rgps/api/v1/calculos-atrasados?*' => Http::response(self::ok(['dataAtualizacao' => '2026-10', 'totalDevido' => ['principal' => 50000, 'jurosMora' => 0, 'selic' => 4000.5, 'somaJuros' => 4000.5, 'total' => 54000.5]], ['demonstrativoPdf' => self::pdf('atrasados.pdf'), 'demonstrativoAlcadaPdf' => self::pdf('alcada.pdf')])),
         ]);
-        $arrears = $this->create($this->a, 'ATRASADOS', self::arrears());
+        $arrears = $this->create($this->a, 'ATRASADOS', self::arrears(), ['options' => ['acessoriosSeparados' => true]]);
         $this->execute($this->runQueued($this->a, $arrears));
-        $detail = $this->a['client']->get("/rgps-calculations/$arrears")->assertOk()->assertJsonPath('summary.value', '54000.50')->json();
+        $detail = $this->a['client']->get("/rgps-calculations/$arrears")->assertOk()->assertJsonPath('summary.value', '54000.50')
+            ->assertJsonPath('options.acessoriosSeparados', true)->json();
         $this->assertSame(['atrasados', 'alcada'], array_column($detail['pdfs'], 'part'));
         Http::assertSent(function (Request $request) {
             if (! str_contains($request->url(), '/calculos-atrasados?')) {
