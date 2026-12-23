@@ -8,8 +8,10 @@ import { CIRCUIT_FAILURES, PUBLIC_SEALED_MESSAGE, type PublicProcess } from './e
 
 type Shared = {
   validate: (value: unknown) => unknown;
+  ttl: (value: unknown) => number;
   task: (signal: AbortSignal, previous: unknown, id: string) => Promise<unknown>;
 };
+let ttl = 0;
 const events: Record<string, unknown>[] = [];
 const released: unknown[] = [];
 const cache = new Map<string, unknown>();
@@ -32,6 +34,7 @@ vi.mock('./engine/server/publicCourts/shared', async (original) => ({
     const previous = cache.has('row') ? options.validate(cache.get('row')) : null;
     const value = await options.task(new AbortController().signal, previous, 'id');
     cache.set('row', JSON.parse(JSON.stringify(value)));
+    ttl = options.ttl(value);
     return { value: options.validate(cache.get('row')), collectedAt: new Date(), reused: false, collectionId: 'id' };
   }),
 }));
@@ -81,6 +84,8 @@ describe('registro da coleta parcial', () => {
     await collect((url) =>
       html(url.pathname.endsWith('search.do') ? detail : table(line('24/05/2026', 'Conclusos') + line('', 'Sem data'))));
     expect(events[0].message).toBe('Coleta parcial dos andamentos públicos: 1 andamento sem data ou texto.');
+    // Outro escritório aproveita a coleta por 15 minutos, como na falha: repetir na hora não traria o que faltou.
+    expect(ttl).toBe(900_000);
   });
 });
 
@@ -112,6 +117,7 @@ describe('e-SAJ com histórico maior que o teto de páginas', () => {
     const requests: string[] = [];
     const first = await read(esaj(history(40), requests));
     expect(first).toMatchObject({ movementsComplete: false, movementsCursor: 'cursor-antes-de-25' });
+    expect(ttl).toBe(60_000);
     expect(events.at(-1)!.message).toBe('Coleta parcial dos andamentos públicos: histórico longo, 15 andamentos lidos.');
     requests.length = 0;
     const second = await read(esaj(history(42), requests));

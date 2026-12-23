@@ -662,7 +662,9 @@ export async function queryPublicCourt(
         value.ok
           ? value.process.movementsComplete
             ? SHARED_TIMING.monitoringAgeMs
-            : 60_000
+            : value.process.movementsCursor
+              ? 60_000
+              : 900_000
           : Math.max(
               60_000,
               Math.min(
