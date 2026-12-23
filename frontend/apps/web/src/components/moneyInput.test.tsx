@@ -107,6 +107,41 @@ it('CNPJ alfanumérico: aceita letras, passa a maiúsculas e só dígitos no fim
   expect(field.inputMode).toBe('text');
 });
 
+it.each([
+  ['CNPJ 11.222.333/0001-81', '11.222.333/0001-81'],
+  ['CNPJ: 11.222.333/0001-81', '11.222.333/0001-81'],
+  ['CNPJ nº 11.222.333/0001-81', '11.222.333/0001-81'],
+  ['CPF/CNPJ: 11222333000181', '11.222.333/0001-81'],
+  ['CNPJ11222333000181', '11.222.333/0001-81'],
+  ['CNPJ11.222.333/0001-81', '11.222.333/0001-81'],
+  ['Empresa Exemplo Ltda., CNPJ 11.222.333/0001-81, com sede', '11.222.333/0001-81'],
+  ['CNPJ nº 12.abc.345/01de-35', '12.ABC.345/01DE-35'],
+  ['CNPJ nº 12abc34501de35', '12.ABC.345/01DE-35'],
+])('colar "%s" no campo de CNPJ deixa só o documento', (pasted, shown) => {
+  expect(masks.cnpj(pasted)).toBe(shown);
+  expect(masks.cpfCnpj(pasted)).toBe(shown);
+});
+
+it.each([
+  'CPF 529.982.247-25',
+  'CPF nº 529.982.247-25',
+  'CPF: 52998224725',
+  'CPF529.982.247-25',
+  'Maria, 529.982.247-25',
+])('colar "%s" no campo de CPF ou CNPJ deixa só o CPF', (pasted) =>
+  expect(masks.cpfCnpj(pasted)).toBe('529.982.247-25'),
+);
+
+it('CNPJ alfanumérico que começa com as letras do rótulo pode ser digitado tecla a tecla ou colado', () => {
+  for (const letters of ['CPF', 'CNPJ']) {
+    const typed = `${letters}12345678`.slice(0, 12).padEnd(12, '0') + '99';
+    let shown = '';
+    for (const key of typed) shown = masks.cpfCnpj(shown + key);
+    expect(shown.replace(/[^0-9A-Z]/g, '')).toBe(typed);
+  }
+  expect(masks.cnpj('CPF12345000131')).toBe('CP.F12.345/0001-31');
+});
+
 it('a máscara com DDI aceita + como primeira tecla sem truncar números de outros países', () => {
   function Phone() {
     const [value, setValue] = useState('11987654321');

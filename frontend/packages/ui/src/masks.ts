@@ -25,6 +25,27 @@ function formatCnpj(v: string) {
     .join('');
 }
 
+const CNPJ_IN_TEXT =
+  /(?:^|[^0-9A-Z])([0-9A-Z]{2}\.[0-9A-Z]{3}\.[0-9A-Z]{3}\/[0-9A-Z]{4}-\d{2}|\d{14})(?![0-9A-Z])/i;
+const CPF_IN_TEXT = /(?:^|[^0-9A-Z])(\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11})(?![0-9A-Z])/i;
+
+/**
+ * Texto colado com o rótulo ou dentro de uma frase ("CNPJ nº 11.222.333/0001-81"): só o documento interessa, senão as
+ * letras do rótulo entrariam no CNPJ, que agora aceita letras.
+ */
+function documentInText(v: string, ...patterns: RegExp[]) {
+  const text = v ?? '';
+  for (const pattern of patterns) {
+    const found = pattern.exec(text);
+    if (found) return found[1];
+  }
+  // Quem digita um CNPJ que começa com essas letras nunca passa por aqui: a máscara já pôs os pontos ("CP.F").
+  return text.replace(
+    /^\s*(?:CPF\s*\/\s*CNPJ|CPF|CNPJ)(?=[^0-9A-Z]|\d{2,3}\.|[0-9A-Z]{14})(?:\s*n[º°o.]+)?/i,
+    '',
+  );
+}
+
 /** Telefone colado com DDI (+55) ou prefixo de operadora (0): fica só DDD + número, com 8 ou 9 dígitos. */
 function phoneDigits(v: string) {
   const d = digits(v).replace(/^0+/, '');
@@ -42,9 +63,13 @@ export const masks = {
   cnj: (v: string) => apply('0000000-00.0000.0.00.0000', v),
   cep: (v: string) => apply('00000-000', v),
   cpf: (v: string) => apply('000.000.000-00', v),
-  cnpj: formatCnpj,
-  cpfCnpj: (v: string) =>
-    digits(v).length <= 11 && !/[a-z]/i.test(v) ? apply('000.000.000-00', v) : formatCnpj(v),
+  cnpj: (v: string) => formatCnpj(documentInText(v, CNPJ_IN_TEXT)),
+  cpfCnpj: (v: string) => {
+    const text = documentInText(v, CNPJ_IN_TEXT, CPF_IN_TEXT);
+    return digits(text).length <= 11 && !/[a-z]/i.test(text)
+      ? apply('000.000.000-00', text)
+      : formatCnpj(text);
+  },
   phone: (v: string) => formatNationalPhone(phoneDigits(v)),
   /** Quando a tela aceita outros países, o + já vale como primeira tecla. Não trunca DDI nem converte
    * um número longo em um telefone brasileiro diferente e válido: a validação continua no formulário. */
