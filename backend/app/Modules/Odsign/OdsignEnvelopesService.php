@@ -497,7 +497,9 @@ class OdsignEnvelopesService
             $term = '%'.Db::likeEscape(trim((string) $q['q'])).'%';
             $exact = trim((string) $q['q']);
             $query->where(static fn ($w) => $w->whereRaw(Db::textLike('subject'), [$term])->orWhereRaw(Db::textLike('recipientsText'), [$term])
-                ->orWhereRaw('f_unaccent(lower("recipients"::text)) LIKE f_unaccent(lower(?))', [$term])->orWhere('odsignId', $exact));
+                // Só o que a tela mostra de cada destinatário: o JSON inteiro traria os nomes dos campos, as datas e os códigos.
+                ->orWhereRaw('EXISTS (SELECT 1 FROM jsonb_array_elements("recipients") AS r WHERE f_unaccent(lower(concat_ws(chr(10), r->>\'name\', r->>\'email\', r->>\'phone\'))) LIKE f_unaccent(lower(?)))', [$term])
+                ->orWhere('odsignId', $exact));
         }
 
         return $query;

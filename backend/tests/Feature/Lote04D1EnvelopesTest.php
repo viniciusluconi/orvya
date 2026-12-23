@@ -577,4 +577,18 @@ class Lote04D1EnvelopesTest extends TestCase
         $this->assertSame(Carbon::parse($seeded['updated_at'])->timestamp, $until()->timestamp);
         $this->assertFalse($this->sync($o)['partial']);
     }
+
+    public function test_pesquisa_so_no_nome_email_e_celular_dos_destinatarios(): void
+    {
+        $o = $this->connected();
+        [, $odsignId] = $this->imported($o, ['subject' => 'Contrato', 'recipients' => [['name' => 'João Antônio', 'email' => 'joao@exemplo.com.br', 'phone' => '5511987654321', 'status' => 'signed', 'signed_at' => '2026-12-20T10:00:00+00:00']]]);
+        $o['client']->get('/odsign/envelopes/'.OdsignEnvelope::admin()->where('odsignId', $odsignId)->value('id'))->assertOk();
+        $total = fn (string $q) => $o['client']->get('/odsign/envelopes?period=all&q='.urlencode($q))->assertOk()->json('total');
+        foreach (['Nel', 'signer', 'null', '2026', 'type', 'sign', 'Zulmira'] as $q) {
+            $this->assertSame(0, $total($q), $q);
+        }
+        foreach (['joao', 'ANTONIO', 'exemplo.com', '98765', 'contrato', $odsignId] as $q) {
+            $this->assertSame(1, $total($q), $q);
+        }
+    }
 }
