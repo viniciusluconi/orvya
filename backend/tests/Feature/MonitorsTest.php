@@ -592,6 +592,20 @@ class MonitorsTest extends TestCase
         $this->assertSame(2, Movement::admin()->where('matterId', $matter->id)->count());
     }
 
+    public function test_comeco_do_historico_lido_depois_nao_e_novidade(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter, , $collect] = $this->monitored($owner);
+        $this->court->moves = static fn () => [self::HISTORY];
+        $collect();
+        // O tribunal só mostrava os andamentos mais recentes; agora vem também o começo do processo.
+        $older = static fn (int $n) => [...self::HISTORY, 'occurredAt' => "2020-01-0{$n}T12:00:00Z", 'text' => "Ato antigo $n", 'sourceKey' => "antigo-$n"];
+        $this->court->moves = static fn () => [self::FRESH, self::HISTORY, $older(2), $older(1)];
+        $this->assertSame(3, $collect()['movementsAdded']);
+        $this->assertSame(4, Movement::admin()->where('matterId', $matter->id)->count());
+        $this->assertSame(['Novo andamento recebido'], Alert::admin()->where('tenantId', $owner['tenant']->id)->where('category', 'MOVEMENT')->pluck('title')->all());
+    }
+
     public function test_falha_do_alerta_desfaz_andamentos_e_watermark(): void
     {
         $owner = $this->createTenantWithOwner();

@@ -179,10 +179,12 @@ class ResultImports
             }
             // Processo já monitorado e com a carga histórica feita: o que esta importação trouxer de novo é novidade.
             $historyLoaded = $existing && MonitoringTarget::query()->where('tenantId', $tenantId)->where('matterId', $matterId)->whereNull('instanceId')->where('initialized', true)->exists();
-            $knownAt = $existing && ! $historyLoaded ? Movement::query()->where('tenantId', $tenantId)->where('matterId', $matterId)->whereNull('instanceId')->where('source', 'AUTOMATIC')->max('occurredAt') : null;
+            $stored = Movement::query()->where('tenantId', $tenantId)->where('matterId', $matterId)->whereNull('instanceId')->where('source', 'AUTOMATIC');
+            $knownAt = $existing && ! $historyLoaded ? $stored->max('occurredAt') : null;
+            $firstAt = $historyLoaded ? $stored->min('occurredAt') : null;
             $known = $knownAt ? Carbon::parse($knownAt, 'UTC') : null;
             $fresh = AutomaticMovements::persistCourtMovements($tenantId, $matterId, $movements);
-            $news = $historyLoaded ? $fresh : ($known ? MovementAlerts::freshSinceKnown($fresh, $known) : []);
+            $news = $historyLoaded ? MovementAlerts::freshSinceFirst($fresh, $firstAt) : ($known ? MovementAlerts::freshSinceKnown($fresh, $known) : []);
             if ($existing && $news !== []) {
                 usort($news, static fn ($a, $b) => Carbon::parse($b['occurredAt'])->getTimestampMs() <=> Carbon::parse($a['occurredAt'])->getTimestampMs());
                 $notice = ['matter' => $existing, 'count' => count($news), 'body' => MovementAlerts::movementNoticeBody($news), 'movementIds' => array_column($news, 'id')];

@@ -188,6 +188,7 @@ class MonitoringCollector
                     $knownQuery = Movement::admin()->where('tenantId', $tenantId)->where('matterId', $matter->id)->where('source', 'AUTOMATIC');
                     $target->instanceId ? $knownQuery->where('instanceId', $target->instanceId) : $knownQuery->whereNull('instanceId');
                     $knownAt = $target->initialized ? null : $knownQuery->max('occurredAt');
+                    $firstAt = $target->initialized ? $knownQuery->min('occurredAt') : null;
                     $known = $knownAt ? Carbon::parse($knownAt, 'UTC') : null;
                     $fresh = AutomaticMovements::persistCourtMovements($tenantId, $matter->id, $route->moves, $target->instanceId, 'admin');
                     $added += count($fresh);
@@ -231,7 +232,7 @@ class MonitoringCollector
                             $this->audit->log(['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $matter->id, 'tenantId' => $tenantId, 'before' => $old, 'after' => $new, 'source' => 'MONITOR']);
                         }
                     }
-                    $news = $target->initialized ? $fresh : ($known ? MovementAlerts::freshSinceKnown($fresh, $known) : []);
+                    $news = $target->initialized ? MovementAlerts::freshSinceFirst($fresh, $firstAt) : ($known ? MovementAlerts::freshSinceKnown($fresh, $known) : []);
                     if ($news !== []) {
                         $notices[$matter->id] ??= ['matter' => $matter, 'fresh' => []];
                         array_push($notices[$matter->id]['fresh'], ...$news);
