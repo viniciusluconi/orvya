@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Core\Services\SettingsService;
 use App\Models\User;
 use App\Models\UserPreference;
+use App\Modules\Email\ReachSync;
 use App\Modules\Email\Unsubscribe;
 use App\Modules\Subscription\TrialMessagesService;
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -64,5 +68,78 @@ class EmailsDaContaTest extends TestCase
         User::admin()->where('id', $tenant->ownerUserId)->update(['isActive' => false]);
         $reasons = collect($admin->get('/me/account-deletion')->assertOk()->json('reasons'));
         $this->assertStringContainsString('em Configurações › Acesso antes', $reasons->firstWhere('code', 'LAST_ADMIN')['message']);
+    }
+
+    /** Todos os usuários já são contatos do Reach, com a situação guardada em `$status` (padrão: inscrito). @param array<string, string> $status */
+    private function simularReach(array &$status): void
+    {
+        app(SettingsService::class)->set(ReachSync::KEY, ['tokenEnc' => app(SettingsService::class)->enc('token'), 'profileUuid' => 'perfil', 'enabled' => true]);
+        Http::fake(function (ClientRequest $request) use (&$status) {
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+            if ($request->method() === 'PATCH') {
+                $status[rawurldecode(basename((string) parse_url($request->url(), PHP_URL_PATH)))] = $request['subscription_status'];
+
+                return Http::response([]);
+            }
+            if ($request->method() !== 'GET' || isset($query['tag_uuid'])) {
+                return Http::response([]);
+            }
+            $page = User::admin()->orderBy('id')->forPage((int) $query['page'], 100)->pluck('email')->map(static fn ($e) => mb_strtolower(trim($e)));
+
+            return Http::response(['data' => $page->map(static fn ($e) => ['uuid' => $e, 'email' => $e, 'subscription_status' => $status[$e] ?? 'subscribed'])->all()]);
+        });
+    }
+
+    public function test_religar_novidades_e_dicas_volta_a_inscrever_no_reach(): void
+    {
+        ['user' => $user, 'agent' => $agent] = $this->escritorio();
+        $status = [];
+        $this->simularReach($status);
+        $news = static fn (): ?bool => UserPreference::admin()->where('userId', $user->id)->first()->notificationPrefs['email']['news'] ?? null;
+        $sync = static fn () => app(ReachSync::class)->run();
+
+        try {
+            // Desligou no Orvya: descadastra no Reach. Religou: volta a receber, em vez de a preferência cair sozinha.
+            $agent->put('/me/preferences', ['notificationPrefs' => ['email' => ['news' => false]]])->assertSuccessful();
+            $sync();
+            $this->assertSame('unsubscribed', $status[$user->email]);
+            $agent->put('/me/preferences', ['notificationPrefs' => ['email' => ['news' => true]]])->assertSuccessful();
+            $sync();
+            $this->assertSame([true, 'subscribed'], [$news(), $status[$user->email]]);
+
+            // Saiu pelo link do e-mail: a preferência cai no Orvya e fica assim nas rodadas seguintes.
+            $status[$user->email] = 'unsubscribed';
+            $sync();
+            $sync();
+            $this->assertSame([false, 'unsubscribed'], [$news(), $status[$user->email]]);
+
+            // E religar em Meu perfil também vale para quem saiu pelo link.
+            $agent->put('/me/preferences', ['notificationPrefs' => ['email' => ['news' => true]]])->assertSuccessful();
+            $sync();
+            $this->assertSame([true, 'subscribed'], [$news(), $status[$user->email]]);
+
+            // Endereço que voltou ou reclamou não é reinscrito.
+            $status[$user->email] = 'complained';
+            $sync();
+            $this->assertSame('complained', $status[$user->email]);
+        } finally {
+            app(SettingsService::class)->remove(ReachSync::KEY);
+        }
+    }
+
+    public function test_quem_nao_tem_preferencias_gravadas_e_sai_pelo_reach_continua_fora(): void
+    {
+        ['user' => $user] = $this->escritorio();
+        UserPreference::admin()->where('userId', $user->id)->delete();
+        $status = [$user->email => 'unsubscribed'];
+        $this->simularReach($status);
+        try {
+            app(ReachSync::class)->run();
+            app(ReachSync::class)->run();
+            $this->assertSame('unsubscribed', $status[$user->email]);
+            $this->assertFalse(UserPreference::admin()->where('userId', $user->id)->first()?->notificationPrefs['email']['news'] ?? null);
+        } finally {
+            app(SettingsService::class)->remove(ReachSync::KEY);
+        }
     }
 }
