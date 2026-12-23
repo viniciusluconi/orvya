@@ -30,6 +30,7 @@ use App\Modules\Calculations\Stale;
 use App\Modules\Calculations\Sync;
 use App\Modules\Rgps\FabricaSettings;
 use App\Modules\Rgps\RgpsCalculationsService;
+use App\Modules\Rgps\RgpsCatalog;
 use App\Modules\Rgps\RgpsToolsService;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
@@ -544,5 +545,16 @@ class Lote03IndicesTest extends TestCase
         $this->a['client']->get("/rgps-calculations/$id")->assertJsonPath('status', 'COMPUTED')->assertJsonPath('summary.value', '3456.78')->assertJsonCount(2, 'pdfs');
         $sent = Http::recorded()->map(static fn (array $pair) => str_contains($pair[0]->url(), 'calculos-tempo') ? 'tempo' : 'rmi')->countBy()->all();
         $this->assertSame(['tempo' => 1, 'rmi' => 3], $sent);
+    }
+
+    public function test_entrada_grande_demais_explica_o_limite_do_calculo(): void
+    {
+        $body = fn (int $size) => ['kind' => 'BENEFICIOS', 'input' => ['observacao' => str_repeat('x', $size)]];
+        // Acima do limite e ainda dentro do corpo aceito pela API: a explicação é a do cálculo.
+        $r = $this->a['client']->post('/rgps-calculations', $body(2_050_000));
+        $this->assertSame(422, $r->status(), substr($r->getContent(), 0, 300));
+        $this->assertSame('Os dados do cálculo passam do tamanho aceito (2 MB).', $r->json('error.details.fieldErrors.0.message'));
+        $this->a['client']->post('/rgps-calculations', $body(1_900_000))->assertCreated();
+        $this->assertLessThan(2 * 1024 * 1024, RgpsCatalog::INPUT_MAX_BYTES);
     }
 }

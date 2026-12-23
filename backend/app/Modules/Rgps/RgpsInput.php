@@ -32,9 +32,8 @@ final class RgpsInput
      */
     public static function assert(string $kind, array $input): void
     {
-        $encoded = json_encode($input);
-        if ($encoded === false || strlen($encoded) > RgpsCatalog::INPUT_MAX_BYTES) {
-            throw Errors::field('input', 'Os dados do cálculo passam do tamanho aceito (4 MB). Divida o cálculo ou remova salários repetidos.');
+        if (self::tooLarge($input)) {
+            throw Errors::field('input', 'Os dados do cálculo passam do tamanho aceito (2 MB). Divida o cálculo ou remova salários repetidos.');
         }
         $check = new self($input);
         if ($kind === 'BENEFICIOS') {
@@ -45,6 +44,14 @@ final class RgpsInput
         if ($check->errors !== []) {
             throw Errors::validation(array_slice($check->errors, 0, 40), 'Confira os dados do cálculo.');
         }
+    }
+
+    /** Mede como o texto chega da tela: com o escape padrão do PHP, cada letra acentuada contaria seis bytes. @param array<string, mixed> $input */
+    public static function tooLarge(array $input): bool
+    {
+        $encoded = json_encode($input, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return $encoded === false || strlen($encoded) > RgpsCatalog::INPUT_MAX_BYTES;
     }
 
     private function get(string $path): mixed

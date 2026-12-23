@@ -298,9 +298,8 @@ class RgpsCalculationsService
             throw Errors::field('contactId', 'Pessoa não encontrada.');
         }
         $input = (array) $data['input'];
-        $encoded = json_encode($input);
-        if ($encoded === false || strlen($encoded) > RgpsCatalog::INPUT_MAX_BYTES) {
-            throw Errors::field('input', 'Os dados do cálculo passam do tamanho aceito (4 MB).');
+        if (RgpsInput::tooLarge($input)) {
+            throw Errors::field('input', 'Os dados do cálculo passam do tamanho aceito (2 MB).');
         }
 
         return [
