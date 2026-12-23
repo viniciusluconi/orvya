@@ -516,6 +516,9 @@ class Lote03RegrasTest extends TestCase
         $this->assertSame(['Monitor de 5" penhorado', 'Segunda publicação', 'Terceira'], $contents("20/10/2026;DJE;Monitor de 5\" penhorado;\n21/10/2026;DJE;Segunda publicação;\n22/10/2026;DJE;Terceira;\n"));
         // Dentro do campo entre aspas, as que não foram dobradas também: só fecham as que vêm antes do separador ou do fim da linha.
         $this->assertSame(['Intimação de "Fulano"; prazo de 15 dias', 'Segunda'], $contents("20/10/2026;DJE;\"Intimação de \"Fulano\"; prazo de 15 dias\";\n21/10/2026;DJE;\"Segunda\";\n"));
+        // A citação que começa o campo fica com as duas aspas, também quando outra o termina.
+        $this->assertSame(['"SENTENÇA" Vistos etc.', '"Autor" x "Réu"'], $contents("20/10/2026;DJE;\"SENTENÇA\" Vistos etc.;\n21/10/2026;DJE;\"Autor\" x \"Réu\";\n"));
+        $this->assertSame([['  "Autor" x "Réu" ', 'Autor: "Fulano"', '"Autor", brasileiro; e outros']], PublicationCsv::parseCsv('  "Autor" x "Réu" ;"Autor: "Fulano"";"""Autor"", brasileiro; e outros"'));
         // O que já era lido certo continua: aspas dobradas, quebra de linha no campo, campo vazio e espaço em volta das aspas.
         $this->assertSame([['a', "b;\n\"c\"", '', ' d;e ']], PublicationCsv::parseCsv("a;\"b;\n\"\"c\"\"\";\"\"; \"d;e\" "));
     }

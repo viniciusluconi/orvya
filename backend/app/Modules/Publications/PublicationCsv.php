@@ -22,8 +22,9 @@ final class PublicationCsv
     /**
      * Parser CSV mínimo (RFC 4180): separador detectado (`;` ou `,`), aspas duplas e quebras de linha dentro de campos. Só abre
      * aspas o campo que começa com elas: no meio do texto (5") são texto, e as que ficam abertas até o fim recusam o arquivo, em
-     * vez de juntar as linhas seguintes num campo só. $lines recebe a linha do arquivo em que cada registro começa: o cabeçalho,
-     * as linhas em branco e as quebras dentro das aspas também contam, como no editor em que a pessoa vai corrigir.
+     * vez de juntar as linhas seguintes num campo só. O campo sem as aspas dobradas que começa por uma citação ("Autor" x "Réu")
+     * fica com as dela. $lines recebe a linha do arquivo em que cada registro começa: o cabeçalho, as linhas em branco e as
+     * quebras dentro das aspas também contam, como no editor em que a pessoa vai corrigir.
      *
      * @param-out list<int> $lines
      *
@@ -40,6 +41,12 @@ final class PublicationCsv
         $quoted = false;
         // Linha em que se abriram as aspas do campo atual, linha da leitura e linha em que o registro começa.
         $openedAt = null;
+        // Posições no campo das aspas que o abriram e fecharam, e se elas são de uma citação no começo do texto.
+        $opener = $closer = 0;
+        $cited = null;
+        $field = static function () use (&$cur, &$cited, &$opener, &$closer): string {
+            return $cited ? substr($cur, 0, $opener).'"'.($closer === null ? substr($cur, $opener) : substr($cur, $opener, $closer - $opener).'"'.substr($cur, $closer)) : $cur;
+        };
         $lines = [];
         $line = $start = 1;
         $blank = static fn (array $cells) => array_filter($cells, static fn (string $c) => Js::trim($c) !== '') === [];
@@ -55,7 +62,11 @@ final class PublicationCsv
                         $quoted = false;
                         // Seguida de mais texto, não fecha o campo: é a citação dentro dele, sem as aspas dobradas.
                         if (! in_array($src[$i + 1 + strspn($src, " \t", $i + 1)] ?? '', [$sep, "\r", "\n", ''], true)) {
+                            // Fecha uma palavra ("SENTENÇA" Vistos) ou abre outra (Intimação de "Fulano").
+                            $cited ??= strlen($cur) > $opener && trim(substr($cur, -1)) !== '' && preg_match('/[\s[:punct:]]/', $src[$i + 1]) === 1;
                             $cur .= '"';
+                        } else {
+                            $closer = strlen($cur);
                         }
                     }
                 } else {
@@ -64,17 +75,20 @@ final class PublicationCsv
                 }
             } elseif ($ch === '"' && ($openedAt !== null || strspn($cur, " \t") === strlen($cur))) {
                 $quoted = true;
-                $cur .= $openedAt === null ? '' : '"';
-                $openedAt ??= $line;
+                if ($openedAt === null) {
+                    [$openedAt, $opener, $closer, $cited] = [$line, strlen($cur), null, null];
+                } else {
+                    $cur .= '"';
+                }
             } elseif ($ch === $sep) {
-                $row[] = $cur;
+                $row[] = $field();
                 $cur = '';
-                $openedAt = null;
+                $openedAt = $cited = null;
             } elseif ($ch === "\n" || $ch === "\r") {
                 if ($ch === "\r" && ($src[$i + 1] ?? '') === "\n") {
                     $i++;
                 }
-                $row[] = $cur;
+                $row[] = $field();
                 if (! $blank($row)) {
                     $rows[] = $row;
                     $lines[] = $start;
@@ -82,7 +96,7 @@ final class PublicationCsv
                 $start = ++$line;
                 $row = [];
                 $cur = '';
-                $openedAt = null;
+                $openedAt = $cited = null;
             } else {
                 $cur .= $ch;
             }
@@ -90,7 +104,7 @@ final class PublicationCsv
         if ($quoted) {
             throw Errors::field('csv', 'Campo entre aspas não foi fechado (linha '.$openedAt.').');
         }
-        $row[] = $cur;
+        $row[] = $field();
         if (! $blank($row)) {
             $rows[] = $row;
             $lines[] = $start;
