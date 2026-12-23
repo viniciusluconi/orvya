@@ -6,6 +6,8 @@ use App\Models\Activity;
 use App\Models\AuditLog;
 use App\Models\Matter;
 use App\Models\Membership;
+use App\Models\SavedView;
+use App\Models\TaskList;
 use Tests\TestCase;
 
 /** Exclusão de equipe: o que já terminou passa a quem criou ou, se essa pessoa saiu, a quem está excluindo. */
@@ -38,5 +40,20 @@ class Lote07EquipeExclusaoTest extends TestCase
         $this->assertSame($esperado, array_map(static fn ($id) => Activity::admin()->find($id)->responsibleId, $tarefas));
         $this->assertSame($esperado, array_map(static fn ($id) => Matter::admin()->find($id)->responsibleId, $processos));
         $this->assertSame($esperado, array_map(static fn ($id) => AuditLog::admin()->where('action', 'matter.update')->where('entityId', $id)->firstOrFail()->after['responsibleId'], $processos));
+    }
+
+    public function test_ficha_da_equipe_conta_o_que_muda_para_os_membros_com_a_exclusao(): void
+    {
+        ['user' => $titular, 'tenant' => $t, 'client' => $c] = $this->createTenantWithOwner();
+        $equipe = $this->makeTeam($t->id, 'Cível', [$titular->id])->id;
+        $outra = $this->makeTeam($t->id, 'Outra', [$titular->id])->id;
+        $this->newMatter($t->id, $titular->id, ['visibility' => 'TEAM', 'teamId' => $equipe]);
+        $this->newMatter($t->id, $titular->id, ['visibility' => 'TEAM', 'teamId' => $equipe, 'status' => 'CLOSED']);
+        $this->newMatter($t->id, $titular->id, ['visibility' => 'PUBLIC', 'teamId' => $equipe]);
+        $this->newMatter($t->id, $titular->id, ['visibility' => 'TEAM', 'teamId' => $outra]);
+        TaskList::admin()->create(['tenantId' => $t->id, 'ownerId' => $titular->id, 'name' => 'Triagem', 'teamId' => $equipe]);
+        SavedView::admin()->create(['tenantId' => $t->id, 'ownerId' => $titular->id, 'module' => 'TASKS', 'name' => 'Da equipe', 'visibility' => 'TEAM', 'teamId' => $equipe, 'config' => ['params' => ['a' => 'b']]]);
+        $c->get("/office/teams/$equipe")->assertOk()->assertJsonPath('name', 'Cível')->assertJsonPath('usage', ['restrictedMatters' => 1, 'queues' => 1, 'sharedViews' => 1]);
+        $c->get("/office/teams/$outra")->assertOk()->assertJsonPath('usage', ['restrictedMatters' => 1, 'queues' => 0, 'sharedViews' => 0]);
     }
 }

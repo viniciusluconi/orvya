@@ -10,6 +10,8 @@ use App\Core\Support\MemberIdentity;
 use App\Models\Activity;
 use App\Models\Matter;
 use App\Models\Membership;
+use App\Models\SavedView;
+use App\Models\TaskList;
 use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\Tenant;
@@ -53,7 +55,17 @@ class TeamsService
         })->all();
     }
 
+    /** Equipe com o que os membros deixam de ver se ela for excluída. */
     public function get(string $id): array
+    {
+        return $this->find($id) + ['usage' => [
+            'restrictedMatters' => Matter::query()->where('teamId', $id)->where('visibility', 'TEAM')->where('status', 'ACTIVE')->whereNull('deletedAt')->count(),
+            'queues' => TaskList::query()->where('teamId', $id)->count(),
+            'sharedViews' => SavedView::query()->where('teamId', $id)->where('visibility', 'TEAM')->count(),
+        ]];
+    }
+
+    private function find(string $id): array
     {
         foreach ($this->list() as $team) {
             if ($team['id'] === $id) {
@@ -117,12 +129,12 @@ class TeamsService
             return $t;
         });
 
-        return $this->get($team->id);
+        return $this->find($team->id);
     }
 
     public function update(string $id, array $input): array
     {
-        $before = $this->get($id);
+        $before = $this->find($id);
         $tenantId = Ctx::tenantId();
         $this->withTeamsLock(function () use ($id, $tenantId, $input, $before) {
             $ids = $this->validate($input, $id);
@@ -132,12 +144,12 @@ class TeamsService
             $this->audit->log(['action' => 'team.update', 'entity' => 'Team', 'entityId' => $id, 'before' => $before, 'after' => ['name' => $input['name'], 'memberIds' => $ids]], 'pgsql');
         });
 
-        return $this->get($id);
+        return $this->find($id);
     }
 
     public function remove(string $id): void
     {
-        $before = $this->get($id);
+        $before = $this->find($id);
         $tenantId = Ctx::tenantId();
         $open = Activity::query()->where('responsibleTeamId', $id)->where('status', 'OPEN')->whereNull('deletedAt')->count();
         if ($open) {
