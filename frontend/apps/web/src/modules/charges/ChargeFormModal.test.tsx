@@ -1,0 +1,106 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { FeedbackProvider } from '@orvya/ui';
+import { api, ApiError } from '@/lib/api';
+import { closeDocumentViewer } from '@/components/document-viewer/viewerStore';
+import { FULL_CAPABILITIES, type ChargeRow } from './api';
+import { ChargeFormModal } from './ChargeFormModal';
+
+const clients: QueryClient[] = [];
+const SETTINGS = {
+  finePct: 2,
+  interestPct: 1,
+  discount: null as null | { value: number; type: string; dueDateLimitDays: number },
+  instructions: null as string | null,
+  notifyPayer: false,
+  registerFees: true,
+};
+let provider: Record<string, unknown> | Error;
+beforeEach(() => {
+  provider = { provider: 'ASAAS', settings: SETTINGS, capabilities: FULL_CAPABILITIES };
+  vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url.endsWith('/charge-provider')) {
+      if (provider instanceof Error) throw provider;
+      return provider as never;
+    }
+    if (url === '/suggest') return [{ id: 'maria', label: 'Maria Souza' }] as never;
+    if (url === '/contacts/maria')
+      return { id: 'maria', name: 'Maria Souza', documents: { cpf: '52998224725' } } as never;
+    return [] as never;
+  });
+});
+afterEach(() => {
+  cleanup();
+  closeDocumentViewer();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+});
+
+const template = { billingType: 'BOLETO', value: '100.00', installmentCount: 1, description: 'Consulta' };
+const row = (id: string, extra = {}) =>
+  ({
+    id,
+    kind: 'CHARGE',
+    customerName: `Cliente ${id}`,
+    customerEmail: null,
+    billingType: 'BOLETO',
+    value: '100.00',
+    dueDate: '2099-01-10',
+    status: 'PENDING',
+    editable: true,
+    removable: true,
+    printable: true,
+    fine: null,
+    interestPct: null,
+    discount: null,
+    description: 'Consulta',
+    postalService: false,
+    ...extra,
+  }) as ChargeRow;
+
+function open(children: React.ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <FeedbackProvider>{children}</FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+const field = (id: string) => document.getElementById(id) as HTMLInputElement & HTMLSelectElement;
+/** Espera os padrões da conta, escolhe o cliente e preenche o vencimento. */
+async function fill() {
+  await waitFor(() => expect(field('ch-interest').value).toBe('1,00'));
+  fireEvent.click(field('ch-client'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Maria Souza' }));
+  fireEvent.change(screen.getByLabelText('Vencimento'), { target: { value: '10/01/2099' } });
+  fireEvent.blur(screen.getByLabelText('Vencimento'));
+}
+const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Adicionar cobrança' }));
+const keyOf = (call: unknown[]) =>
+  (call[3] as { headers: Record<string, string> })?.headers['Idempotency-Key'];
+
+it('253: tentar de novo depois de uma falha manda a mesma chave, e mudar os dados manda outra', async () => {
+  const post = vi.spyOn(api, 'post').mockRejectedValue(new ApiError(502, 'UPSTREAM', 'Sem resposta'));
+  open(<ChargeFormModal accountId="acc" template={template} onClose={vi.fn()} />);
+  await fill();
+  submit();
+  submit();
+  await waitFor(() => expect(screen.getByText('Sem resposta')).toBeTruthy());
+  expect(post).toHaveBeenCalledTimes(1);
+  submit();
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+  const [first, second] = post.mock.calls.map(keyOf);
+  expect(first).toMatch(/^[0-9a-f-]{36}$/);
+  expect(second).toBe(first);
+  fireEvent.change(field('ch-desc'), { target: { value: 'Outra consulta' } });
+  await waitFor(() => {
+    submit();
+    expect(post).toHaveBeenCalledTimes(3);
+  });
+  expect(keyOf(post.mock.calls[2])).not.toBe(first);
+});

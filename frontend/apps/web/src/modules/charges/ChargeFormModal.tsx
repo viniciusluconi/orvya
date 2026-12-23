@@ -1,4 +1,5 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
+import { useRequestIntent } from '@/lib/useRequestIntent';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -76,6 +77,7 @@ export function ChargeFormModal({
   const caps = { ...FULL_CAPABILITIES, ...(settings.data?.capabilities ?? {}) };
   const providerName = chargeProviderLabel(settings.data?.provider);
   const locked = editing && !caps.editableFields.includes('value');
+  const intent = useRequestIntent();
   const { errors, validate, apiError, clear } = useFormErrors();
   const [client, setClient] = useState<AcOption | null>(null);
   const [billingType, setBillingType] = useState(
@@ -182,7 +184,7 @@ export function ChargeFormModal({
     mutationFn: (body: unknown) =>
       editing
         ? api.put<ChargeRow>(`/financial/charges/${charge!.id}`, body)
-        : api.post<ChargeRow>('/financial/charges', body),
+        : api.post<ChargeRow>('/financial/charges', body, undefined, { headers: intent.headers(body) }),
     // A cobrança só é anunciada depois que o provedor confirma a emissão/alteração.
     onMutate: () =>
       toast.loading(
@@ -194,6 +196,7 @@ export function ChargeFormModal({
       ),
     onSuccess: (c, _v, id) => {
       editor.commit();
+      intent.commit();
       toast.success(
         editing
           ? 'Cobrança atualizada.'
