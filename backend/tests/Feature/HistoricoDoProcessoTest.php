@@ -158,6 +158,31 @@ class HistoricoDoProcessoTest extends TestCase
         $this->assertSame([null, 'Banco do Tribunal (Réu, polo passivo)', 'MONITOR'], [$change['beforeText'], $change['afterText'], $change['source']]);
     }
 
+    public function test_apensar_e_desapensar_com_o_processo_restrito_sem_nome(): void
+    {
+        [$t, $id] = $this->scenario();
+        $parent = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'CASE', 'title' => 'Inventário', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id, 'visibility' => 'PRIVATE']);
+        $t['client']->post("/matters/$id/attach-to", ['parentId' => $parent->id])->assertSuccessful();
+        $change = $this->changes($t, $id)['parentMatterId'] ?? null;
+        $this->assertNotNull($change, 'O apenso não entrou no histórico');
+        $this->assertSame(['Apensado a', null, 'Inventário', false], [$change['label'], $change['beforeText'], $change['afterText'], $change['restorable']]);
+        $other = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $this->assertSame('Processo restrito', $this->changes($other, $id)['parentMatterId']['afterText']);
+
+        $t['client']->del("/matters/$id/attach")->assertSuccessful();
+        $change = $this->changes($t, $id)['parentMatterId'];
+        $this->assertSame(['Inventário', null], [$change['beforeText'], $change['afterText']]);
+    }
+
+    public function test_escolhas_do_contato_aparecem_pelo_nome(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $contact = $this->contact($t, 'Ana Souza');
+        $t['client']->put("/contacts/{$contact->id}", ['name' => 'Ana Souza', 'kind' => 'PERSON', 'gender' => 'F', 'maritalStatus' => 'SINGLE'])->assertOk();
+        $text = array_column($t['client']->get("/history/CONTACT/{$contact->id}")->assertOk()->json(), 'afterText', 'field');
+        $this->assertSame(['Feminino', 'Solteiro(a)'], [$text['gender'], $text['maritalStatus']]);
+    }
+
     public function test_titulo_nao_oferece_restaurar_porque_vem_das_partes(): void
     {
         [$t, $id] = $this->scenario();

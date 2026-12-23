@@ -23,6 +23,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Contacts\PartyDocuments;
+use App\Modules\Contacts\Schemas as ContactSchemas;
 use App\Modules\Financial\EntriesService;
 use App\Modules\Matters\MatterAccess;
 use App\Modules\Matters\MatterRows;
@@ -39,8 +40,8 @@ class HistoryService
     /** Prefixo das ações auditadas de cada ficha. */
     private const PREFIX = ['Contact' => 'contact', 'Matter' => 'matter', 'Consultation' => 'consultation', 'FinancialEntry' => 'financial.entry'];
 
-    /** Ações que entram no histórico (além de `<prefixo>.create`); encerrar e reabrir também mudam a situação. */
-    private const CHANGES = ['update', 'restore', 'waiting', 'close', 'reopen'];
+    /** Ações que entram no histórico (além de `<prefixo>.create`); encerrar, reabrir e apensar também mudam campos da ficha. */
+    private const CHANGES = ['update', 'restore', 'waiting', 'close', 'reopen', 'attach', 'detach'];
 
     /** Cobrança emitida e ainda ativa no provedor (mesma regra de EntriesService). */
     private const INACTIVE_CHARGE = ['CANCELED', 'DELETED', 'REFUNDED'];
@@ -188,7 +189,7 @@ class HistoryService
         $kindOf = static fn (?string $f): ?string => match ($f) {
             'responsibleId' => 'user',
             'responsibleTeamId', 'teamId' => 'team',
-            'matterId' => 'matter',
+            'matterId', 'parentMatterId' => 'matter',
             'counterpartId', 'clientIds' => 'contact',
             'categoryId' => 'category',
             'accountId' => 'account',
@@ -276,6 +277,9 @@ class HistoryService
     private const ENUMS = [
         'kind' => ['PERSON' => 'Pessoa física', 'COMPANY' => 'Pessoa jurídica'],
         'status' => ['ACTIVE' => 'Ativo', 'CLOSED' => 'Encerrado', 'ARCHIVED' => 'Arquivado'],
+        'gender' => ['F' => 'Feminino', 'M' => 'Masculino', 'O' => 'Outro'],
+        'maritalStatus' => ['SINGLE' => 'Solteiro(a)', 'MARRIED' => 'Casado(a)', 'STABLE_UNION' => 'União estável', 'DIVORCED' => 'Divorciado(a)', 'SEPARATED' => 'Separado(a)', 'WIDOWED' => 'Viúvo(a)'],
+        'treatment' => ContactSchemas::CONTACT_TREATMENT_LABEL,
         'type' => Enums::MATTER_TYPE_LABEL,
         'visibility' => ['PUBLIC' => 'Todos do escritório', 'PRIVATE' => 'Privado', 'TEAM' => 'Equipe'],
         'waitingOn' => ['CLIENT' => 'Aguardando o cliente', 'OFFICE' => 'Aguardando o escritório'],

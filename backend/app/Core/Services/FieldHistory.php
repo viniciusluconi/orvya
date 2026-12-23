@@ -30,6 +30,7 @@ final class FieldHistory
             'convictionValue' => 'Valor da condenação', 'tribunalUrl' => 'Link no tribunal', 'notes' => 'Observações', 'parties' => 'Partes',
             'distributedAt' => 'Distribuição', 'responsibleId' => 'Responsável', 'responsibleTeamId' => 'Equipe responsável',
             'visibility' => 'Visibilidade', 'teamId' => 'Equipe', 'judicialSecrecy' => 'Segredo de justiça', 'courtId' => 'Tribunal',
+            'parentMatterId' => 'Apensado a',
         ],
         'Consultation' => [
             'subject' => 'Assunto', 'status' => 'Situação', 'responsibleId' => 'Responsável', 'matterId' => 'Processo',
@@ -51,7 +52,7 @@ final class FieldHistory
      */
     public const NOT_RESTORABLE = [
         'Contact' => ['kind'],
-        'Matter' => ['title', 'parties', 'type', 'status', 'cnjNumber', 'courtId', 'instance', 'visibility', 'teamId', 'judicialSecrecy'],
+        'Matter' => ['title', 'parties', 'type', 'status', 'cnjNumber', 'courtId', 'instance', 'visibility', 'teamId', 'judicialSecrecy', 'parentMatterId'],
         'Consultation' => ['status', 'waitingOn', 'clientIds', 'matterId'],
         'FinancialEntry' => ['value', 'dueDate', 'accountId', 'matterId'],
     ];
