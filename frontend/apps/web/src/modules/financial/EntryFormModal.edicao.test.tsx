@@ -168,6 +168,31 @@ it('mantém a categoria escolhida quando a lista de categorias é recarregada', 
   expect(select('en-cat').value).toBe('k2');
 });
 
+it.each([
+  ['sem cobrança', {}],
+  ['com a cobrança cancelada', { chargeExternalId: 'pay_1', chargeStatus: 'CANCELED' }],
+])('emite o boleto de um lançamento já salvo, %s', async (_nome, over) => {
+  const { put, post } = abrir(over);
+  await carregado();
+  await waitFor(() =>
+    expect(
+      (screen.getByRole('button', { name: 'Salvar e emitir boleto' }) as HTMLButtonElement).disabled,
+    ).toBe(false),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar e emitir boleto' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/financial/entries/e1/charge', { billingType: 'UNDEFINED' }),
+  );
+  expect(put).toHaveBeenCalledTimes(1);
+});
+
+it('não oferece outra emissão com a cobrança viva e avisa quando a conta perdeu o provedor dela', async () => {
+  abrir({ chargeExternalId: 'pay_1', chargeStatus: 'PENDING', chargeDetached: true });
+  await carregado();
+  expect(screen.queryByRole('button', { name: 'Salvar e emitir boleto' })).toBeNull();
+  expect(screen.getByText(/O cliente ainda pode pagar o boleto ou Pix antigo/)).toBeTruthy();
+});
+
 it('não oferece "Este e os próximos" em série já encerrada', async () => {
   abrir({ recurrenceGroupId: 'g1', recurringMonthly: false });
   await carregado();

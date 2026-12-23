@@ -54,6 +54,9 @@ const DEFAULT_FOR: Record<string, string> = {
   CLIENT_EXPENSE: 'EXPENSE',
 };
 
+/** Cobrança que não impede outra emissão (mesma regra do servidor). */
+const DEAD_CHARGE = ['CANCELED', 'DELETED', 'REFUNDED'];
+
 /** O lançamento no formato do envio: a edição manda só o que difere disto. */
 const savedValues = (e: Entry) => ({
   kind: e.kind,
@@ -178,6 +181,11 @@ function EntryForm({
   const isIn = direction === 'IN';
   const kinds = isIn ? ENTRY_IN_KIND_LABEL : ENTRY_OUT_KIND_LABEL;
   const fromBill = !!existing.data?.billId;
+  const canCharge =
+    isIn &&
+    !settled &&
+    !existing.data?.isTransfer &&
+    (!existing.data?.chargeExternalId || DEAD_CHARGE.includes(existing.data.chargeStatus ?? ''));
 
   const payload = () => ({
     direction,
@@ -342,12 +350,12 @@ function EntryForm({
           <Button variant="cancel" onClick={requestClose}>
             Cancelar
           </Button>
-          {isIn && !settled && !editId && (
+          {canCharge && (
             <Button
               variant="outline"
               onClick={() => run(() => submit(true))}
               loading={save.isPending}
-              disabled={!account?.chargeEnabled || (!!editId && !existing.data)}
+              disabled={!account?.chargeEnabled || attachmentsPending || (!!editId && !existing.data)}
               title={account?.chargeEnabled ? undefined : 'Credencie esta conta para emitir boletos'}
             >
               Salvar e emitir boleto
