@@ -94,6 +94,18 @@ async function setup(url = '/?month=2026-11') {
   await screen.findAllByText('Lançamento e1');
 }
 
+it('desfazer baixas em lote pede confirmação antes de mexer nos lançamentos', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  await setup();
+  fireEvent.click(screen.getAllByRole('checkbox')[0]);
+  fireEvent.click(await screen.findByRole('button', { name: /Desfazer baixas/ }));
+  const dialog = await screen.findByRole('dialog', { name: 'Desfazer baixas: 2 registros?' });
+  expect(within(dialog).getByText(/datas de recebimento e de pagamento serão apagadas/)).toBeTruthy();
+  expect(post).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Desfazer baixas' }));
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+});
+
 it('mostra o valor recebido quando o cliente pagou com juros, multa ou desconto', async () => {
   entries = [
     entry('e1', { chargeStatus: 'RECEIVED', chargePaidValue: '103.50' }),

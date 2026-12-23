@@ -296,6 +296,8 @@ export default function EntriesTab() {
                 },
                 {
                   label: 'Desfazer baixas',
+                  confirmation:
+                    'Os lançamentos voltam a ficar em aberto e as datas de recebimento e de pagamento serão apagadas. O saldo das contas será recalculado; esta ação não estorna pagamentos no provedor.',
                   when: (row) => row.status === 'settled' && !row.billId && !row.isTransfer,
                   run: (row) => api.post(`/financial/entries/${row.id}/unsettle`),
                 },
