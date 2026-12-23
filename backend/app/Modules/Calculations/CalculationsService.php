@@ -116,6 +116,14 @@ class CalculationsService
         ]);
     }
 
+    /** Só o que entra na conta e na memória, com os valores nas duas casas em que voltam do banco. @param array<string, mixed> $input @return array<string, mixed> */
+    private static function accountData(array $input): array
+    {
+        $amount = static fn (?array $v) => $v === null || $v['value'] === null ? $v : array_replace($v, ['value' => Dec::of($v['value'])->toFixed(2)]);
+
+        return array_replace($input, ['description' => '', 'freeField' => $amount($input['freeField']), 'items' => array_map($amount, $input['items'])]);
+    }
+
     public function assertFeature(): void
     {
         if (self::featureOff($this->limits->limits()['features'], 'calculations')) {
@@ -284,13 +292,13 @@ class CalculationsService
         });
     }
 
-    /** @return array<string, mixed>|null */
-    private function result(string $id): ?array
+    /** Último resultado, com a descrição atual: ela não entra na conta e pode mudar sem recalcular. @return array<string, mixed>|null */
+    private function result(DebtCalculation $row): ?array
     {
-        $r = DebtCalculationResult::query()->where('calculationId', $id)->orderByDesc('computedAt')->orderByDesc('id')->first();
+        $r = DebtCalculationResult::query()->where('calculationId', $row->id)->orderByDesc('computedAt')->orderByDesc('id')->first();
 
         return $r === null ? null : [
-            'input' => $r->inputSnapshot,
+            'input' => ['description' => $row->description] + $r->inputSnapshot,
             'result' => $r->resultJson,
             'computedAt' => Dates::iso($r->computedAt),
             'indexVersions' => $r->indexVersions,
@@ -310,7 +318,7 @@ class CalculationsService
             'matter' => $r->matter,
             'contact' => $r->contact,
             'canManage' => $this->canManage($r->createdById),
-            'lastResult' => $r->status === 'DRAFT' ? null : $this->result($id),
+            'lastResult' => $r->status === 'DRAFT' ? null : $this->result($r),
         ];
     }
 
@@ -325,13 +333,14 @@ class CalculationsService
         $envelope = $this->envelope($body, $r);
         $input = $envelope['input'];
         $stamp = $r->getRawOriginal('updatedAt');
+        // Mudar só a descrição ou os vínculos não mexe na conta: o resultado (e a situação) continua valendo.
+        $status = self::accountData(self::inputOf($r)) === self::accountData($input) ? [] : ['status' => 'DRAFT'];
 
-        return Db::tx(function () use ($id, $envelope, $input, $stamp) {
+        return Db::tx(function () use ($id, $envelope, $input, $stamp, $status) {
             $updated = DebtCalculation::query()->where('id', $id)->where('updatedAt', $stamp)->update(self::rawColumns($input) + [
                 'matterId' => $envelope['matterId'],
                 'contactId' => $envelope['contactId'],
-                'status' => 'DRAFT',
-            ]);
+            ] + $status);
             if ($updated === 0) {
                 throw Errors::conflict('CALCULATION_CHANGED', 'O cálculo foi alterado. Reabra e tente novamente.');
             }
@@ -413,7 +422,7 @@ class CalculationsService
         $this->rate->hit(($saved ? 'calculations:pdf-saved:' : 'calculations:pdf:').Ctx::userId(), $saved ? 120 : 10, 60);
         if ($saved) {
             $row = $this->find($id);
-            $response = $row->status === 'DRAFT' ? null : $this->result($id);
+            $response = $row->status === 'DRAFT' ? null : $this->result($row);
             if ($response === null) {
                 throw Errors::conflict('CALCULATION_DRAFT', 'Calcule antes de gerar o PDF.');
             }

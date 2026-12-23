@@ -330,19 +330,17 @@ class RgpsCalculationsService
         }
         $columns = $this->columns($data, $row);
         $stamp = $row->getRawOriginal('updatedAt');
-        // Editar devolve o cálculo a rascunho: o resultado e os demonstrativos anteriores deixam de valer, e um job em
-        // andamento perde a vez (o `runToken` some).
+        $data = ['input' => JsonValue::encode($columns['input']), 'options' => JsonValue::encode($columns['options'])];
+        // Descrição e vínculos não vão para a Fábrica: mudar só eles mantém o resultado de um cálculo pronto.
+        $sameData = $row->status === 'COMPUTED'
+            && RgpsCalculation::query()->where('id', $id)->whereRaw('"input" = ?::jsonb and "options" = ?::jsonb', array_values($data))->exists();
+        // Editar os dados devolve o cálculo a rascunho: o resultado e os demonstrativos anteriores deixam de valer, e um
+        // job em andamento perde a vez (o `runToken` some).
         $updated = RgpsCalculation::query()->where('id', $id)->where('updatedAt', $stamp)->update([
             'description' => $columns['description'],
             'matterId' => $columns['matterId'],
             'contactId' => $columns['contactId'],
-            'input' => JsonValue::encode($columns['input']),
-            'options' => JsonValue::encode($columns['options']),
-            'status' => 'DRAFT',
-            'runToken' => null,
-            'errorCode' => null,
-            'errorMessage' => null,
-        ]);
+        ] + ($sameData ? [] : $data + ['status' => 'DRAFT', 'runToken' => null, 'errorCode' => null, 'errorMessage' => null]));
         if ($updated === 0) {
             throw Errors::conflict('CALCULATION_CHANGED', 'O cálculo foi alterado em outra sessão. Reabra antes de salvar.');
         }

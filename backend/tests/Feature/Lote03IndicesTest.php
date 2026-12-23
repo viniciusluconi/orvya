@@ -376,4 +376,73 @@ class Lote03IndicesTest extends TestCase
         $new->indexVersions = ['IPCA' => 1];
         $new->save();
     }
+
+    public function test_mudar_so_a_descricao_ou_o_vinculo_mantem_o_resultado_da_atualizacao_judicial(): void
+    {
+        $c = $this->a['client'];
+        $contact = $this->trashedContact();
+        $id = $this->debtId();
+        $c->post("/calculations/$id/run")->assertCreated();
+        $c->put("/calculations/$id", ['input' => self::debt(['description' => 'Novo título']), 'contactId' => $contact->id])->assertOk();
+        $c->get("/calculations/$id")->assertJsonPath('status', 'COMPUTED')->assertJsonPath('contact.id', $contact->id)
+            ->assertJsonPath('input.description', 'Novo título')->assertJsonPath('lastResult.result.summary.grandTotalDisplay', '1000.00')
+            // A memória e o PDF saem com o título atual.
+            ->assertJsonPath('lastResult.input.description', 'Novo título');
+        $this->assertStringContainsString(rawurlencode('Novo título'), (string) $c->get("/calculations/$id/pdf")->headers->get('content-disposition'));
+        // Desatualizado pela revisão do índice continua desatualizado.
+        $this->usesIpca($id);
+        Db::adminTx(static fn () => Stale::markStale('IPCA', '2026-01-01'));
+        $c->put("/calculations/$id", ['input' => self::debt(['description' => 'Outro título'])])->assertOk();
+        $c->get("/calculations/$id")->assertJsonPath('status', 'STALE');
+        // Dado do cálculo alterado, mesmo que só o texto de uma parcela (sai na memória): volta a rascunho.
+        $changed = self::debt(['description' => 'Outro título']);
+        $changed['items'][0]['description'] = '01';
+        $c->put("/calculations/$id", ['input' => $changed])->assertOk();
+        $c->get("/calculations/$id")->assertJsonPath('status', 'DRAFT')->assertJsonPath('lastResult', null);
+        $c->post("/calculations/$id/run")->assertCreated();
+        $changed['items'][0]['description'] = '1';
+        $c->put("/calculations/$id", ['input' => $changed])->assertOk();
+        $c->get("/calculations/$id")->assertJsonPath('status', 'DRAFT');
+    }
+
+    public function test_regras_completas_relidas_do_banco_contam_como_os_mesmos_dados(): void
+    {
+        $c = $this->a['client'];
+        $input = self::debt([
+            'interest' => ['kind' => 'COUNTING', 'ratePct' => '1.5', 'period' => 'MONTH', 'proRata' => true],
+            'penalty' => ['percent' => '2.0', 'onInterest' => true],
+            'attorneyFee' => ['type' => 'PERCENT', 'value' => '10', 'onPenalty' => true],
+            'freeField' => ['description' => 'Custas', 'value' => '35.5'],
+            'items' => [
+                ['date' => '2026-03-01', 'value' => '200', 'interestFrom' => '2026-04-01', 'description' => '', 'kind' => 'COST'],
+                ['date' => '2026-01-01', 'value' => '1000.5', 'interestFrom' => null, 'description' => 'Principal', 'kind' => 'DEBIT'],
+            ],
+        ]);
+        $r = $c->post('/calculations', ['input' => $input]);
+        $this->assertSame(201, $r->status(), $r->getContent());
+        $id = $r->json('id');
+        $run = $c->post("/calculations/$id/run");
+        $this->assertSame(201, $run->status(), $run->getContent());
+        // A tela reenvia o que recebeu do servidor, com a descrição nova.
+        $saved = $c->get("/calculations/$id")->json('input');
+        foreach ([$input, $saved] as $same) {
+            $c->put("/calculations/$id", ['input' => ['description' => 'Título '.self::uid()] + $same])->assertOk();
+            $c->get("/calculations/$id")->assertJsonPath('status', 'COMPUTED');
+        }
+    }
+
+    public function test_mudar_so_a_descricao_ou_o_vinculo_mantem_o_resultado_do_beneficio(): void
+    {
+        $c = $this->a['client'];
+        $contact = $this->trashedContact();
+        $id = $this->computedRgps();
+        $saved = $c->get("/rgps-calculations/$id")->json();
+        $body = ['kind' => 'BENEFICIOS', 'description' => 'Novo título', 'contactId' => $contact->id, 'input' => $saved['input'], 'options' => $saved['options']];
+        $c->put("/rgps-calculations/$id", $body)->assertOk();
+        $c->get("/rgps-calculations/$id")->assertJsonPath('status', 'COMPUTED')->assertJsonPath('description', 'Novo título')
+            ->assertJsonPath('contact.id', $contact->id)->assertJsonPath('summary.value', '3456.78')->assertJsonCount(2, 'pdfs');
+        // Opção do cálculo alterada: volta a rascunho.
+        $c->put("/rgps-calculations/$id", ['options' => ['calcularRmi' => false]] + $body)->assertOk();
+        $c->get("/rgps-calculations/$id")->assertJsonPath('status', 'DRAFT')->assertJsonPath('result', null);
+    }
 }
