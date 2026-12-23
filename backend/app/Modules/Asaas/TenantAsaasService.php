@@ -1401,8 +1401,8 @@ class TenantAsaasService
     }
 
     /**
-     * Evento a aplicar: a recuperada por negativação é um recebimento, a negativação pedida só muda a situação, e a contestação que chega como atualização (evento
-     * perdido, conciliação) é tratada como contestação.
+     * Evento a aplicar: a recuperada por negativação é um recebimento, a negativação pedida só muda a situação, e a
+     * contestação que chega como atualização (evento perdido, conciliação) é tratada como contestação.
      */
     private static function eventOf(string $event, mixed $status): string
     {
