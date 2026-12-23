@@ -201,16 +201,17 @@ export const useCostCenters = () =>
       api.get<CostCenter[]>('/financial/cost-centers', undefined, { signal }),
   });
 
-/** Opções de categoria para selects: só ativas que permitem lançamento, filhas indentadas sob o pai. */
+/** Opções de categoria para selects: só ativas que permitem lançamento, e a já escolhida (`current`); filhas indentadas sob o pai. */
 export function categoryOptions(items: Category[] | undefined, current?: string | null) {
   const out: { value: string; label: string; disabled?: boolean }[] = [];
   for (const c of items ?? []) {
     const visible = c.status === 'ACTIVE' || c.id === current;
     const kids = (c.children ?? []).filter((k) => k.status === 'ACTIVE' || k.id === current);
     if (!visible && !kids.length) continue;
-    if (c.allowsEntries && visible) out.push({ value: c.id, label: c.name });
+    if (visible && (c.allowsEntries || c.id === current)) out.push({ value: c.id, label: c.name });
     else if (kids.length) out.push({ value: `__${c.id}`, label: c.name, disabled: true });
-    for (const k of kids) if (k.allowsEntries) out.push({ value: k.id, label: `   ${k.name}` });
+    for (const k of kids)
+      if (k.allowsEntries || k.id === current) out.push({ value: k.id, label: `   ${k.name}` });
   }
   return out;
 }
