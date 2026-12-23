@@ -158,6 +158,7 @@ export function ChargesList({
 }) {
   const toast = useToast();
   const perms = usePerms();
+  const readOnlyTitle = perms.readOnly ? 'Escritório em modo somente leitura' : undefined;
   const confirm = useConfirm();
   const qc = useQueryClient();
   // Busca, ordenação e a aba "Meus" na URL, com os demais filtros: a visão salva guarda e restaura todos.
@@ -575,6 +576,7 @@ export function ChargesList({
         detail: () => openDetail(r),
       });
       const link =
+        !perms.readOnly &&
         r.source === 'PROVIDER' &&
         !r.installment &&
         (r.removable || r.group === 'RECEIVED' || r.group === 'CONFIRMED')
@@ -614,6 +616,7 @@ export function ChargesList({
       {
         label: 'Replicar carnê',
         icon: <Icon name="copy" />,
+        hidden: perms.readOnly,
         onClick: () => (
           setTemplate({
             billingType: 'CARNET',
@@ -628,7 +631,7 @@ export function ChargesList({
         label: 'Cancelar carnê',
         icon: <Icon name="times-circle" />,
         danger: true,
-        hidden: !r.removable,
+        hidden: perms.readOnly || !r.removable,
         onClick: () => askRemove([r]),
       },
       { separator: true },
@@ -636,7 +639,7 @@ export function ChargesList({
       {
         label: 'Enviar por e-mail',
         icon: <Icon name="envelope" />,
-        hidden: !r.removable,
+        hidden: perms.readOnly || !r.removable,
         onClick: () =>
           rowActions.setEmailFor({
             path: `/financial/charges/carnets/${encodeURIComponent(r.carnet!.id)}/resend`,
@@ -998,6 +1001,8 @@ export function ChargesList({
                     }
                     variant="ghost"
                     size="icon-sm"
+                    disabled={perms.readOnly && !r.invoice}
+                    title={readOnlyTitle}
                     onClick={() => setInvoicing(r)}
                     className={
                       r.invoice && !['CANCELED', 'ERROR'].includes(r.invoice.status)
@@ -1018,7 +1023,8 @@ export function ChargesList({
                   }
                   variant="ghost"
                   size="icon-sm"
-                  disabled={!r.editable}
+                  disabled={perms.readOnly || !r.editable}
+                  title={readOnlyTitle}
                   onClick={() => setEditing(r)}
                 >
                   <Icon name="edit" />
@@ -1038,7 +1044,8 @@ export function ChargesList({
                   }
                   variant="ghost"
                   size="icon-sm"
-                  disabled={!r.removable}
+                  disabled={perms.readOnly || !r.removable}
+                  title={readOnlyTitle}
                   onClick={() => askRemove([r])}
                 >
                   <Icon name="trash-alt" />
@@ -1053,7 +1060,12 @@ export function ChargesList({
                 illustration="charges"
                 title="Nenhuma cobrança emitida"
                 action={
-                  <Button icon={<Icon name="plus" />} onClick={() => setCreating(true)}>
+                  <Button
+                    icon={<Icon name="plus" />}
+                    disabled={perms.readOnly}
+                    title={readOnlyTitle}
+                    onClick={() => setCreating(true)}
+                  >
                     Adicionar cobrança
                   </Button>
                 }

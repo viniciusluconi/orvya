@@ -218,6 +218,44 @@ it('02-2-23: período ou "Minhas cobranças" sem resultado não dizem que a cont
   expect(await screen.findByText('Nenhuma cobrança emitida')).toBeTruthy();
 });
 
+it('02-2-25: em somente leitura as ações que alteram a cobrança ficam desligadas', async () => {
+  perms.readOnly = true;
+  mockCharges('ASAAS', () => chargesPage([chargeRow('1')]));
+  openList();
+  await screen.findByText('Cliente 1');
+  // Desligado com o motivo na dica: o botão continua alcançável pelo teclado (aria-disabled).
+  const off = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-disabled') === 'true';
+  for (const name of ['Emitir nota fiscal', 'Editar cobrança', 'Remover cobrança']) {
+    expect(off(name), name).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name }));
+  }
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(off('Imprimir boleto')).toBe(false);
+  cleanup();
+  mockCharges('ASAAS', () => chargesPage([]));
+  openList();
+  await screen.findByText('Nenhuma cobrança emitida');
+  expect(off('Adicionar cobrança')).toBe(true);
+});
+
+it('02-2-25: em somente leitura o menu da Efí fica só com a consulta e o compartilhamento', async () => {
+  perms.readOnly = true;
+  mockCharges('EFI', () => chargesPage([carnetRow('7'), chargeRow('b1', { source: 'PROVIDER' })]));
+  openList();
+  const writes =
+    /Marcar como pago|Alterar vencimento|Cancelar|Replicar|Enviar por e-mail|Vincular a lançamento/;
+  for (const name of ['Ações de Cliente carnet:7', 'Ações de Cliente b1']) {
+    const trigger = await screen.findByRole('button', { name });
+    fireEvent.click(trigger);
+    const labels = (await screen.findAllByRole('menuitem')).map((item) => item.textContent ?? '');
+    expect(labels).toContain('Detalhar');
+    expect(labels.filter((label) => writes.test(label))).toEqual([]);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  }
+});
+
 it('02-2-26: sem saber o provedor da conta, a lista mostra o erro em vez da tabela do outro provedor', async () => {
   let fail = true;
   const get = vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
