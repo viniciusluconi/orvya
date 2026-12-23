@@ -828,7 +828,7 @@ class PublicationsService
      * novo. Não aparece em nenhuma lista nem contagem.
      *
      * Atividades em aberto criadas dela continuariam na agenda, com lembrete e sem origem: sem `cancelActivities`, a
-     * exclusão é recusada com a quantidade; `true` as cancela junto e `false` as mantém.
+     * exclusão é recusada com a quantidade; `true` as cancela junto (se a pessoa puder cancelar todas) e `false` as mantém.
      *
      * @param  array{cancelActivities?: ?bool}  $b
      */
@@ -842,17 +842,18 @@ class PublicationsService
         Db::tx(static function () use ($id, $cancel) {
             self::assertLinkVisible($id);
             $created = static fn () => Activity::query()->where('sourcePublicationId', $id)->where('status', 'OPEN')->where('type', '!=', 'RECORD')->whereNull('deletedAt');
-            $open = $created()->where(ActivityUtils::visibleActivityWhere(Ctx::member()))->pluck('id')->all();
+            $open = $created()->where(ActivityUtils::visibleActivityWhere(Ctx::member()))->with('participants')->get()->all();
             // A publicação sem vínculo pode ter atividade em um processo que a pessoa não vê: excluir apagaria o texto dela.
-            if ($created()->whereNotIn('id', $open)->exists()) {
+            if ($created()->whereNotIn('id', array_column($open, 'id'))->exists()) {
                 throw self::matterRestricted();
             }
-            if ($open !== [] && $cancel === null) {
-                $one = count($open) === 1;
-                throw Errors::conflict('PUBLICATION_HAS_OPEN_ACTIVITIES', 'Esta publicação tem '.($one ? '1 atividade' : count($open).' atividades').' em aberto na agenda. '.($one ? 'Cancele-a' : 'Cancele-as').' antes de excluir a publicação.', ['openActivities' => count($open)]);
+            $activities = app(ActivitiesService::class);
+            $blocked = array_filter($open, static fn (Activity $a) => ! $activities->perms(Ctx::member(), $a)['canComplete']);
+            if ($open !== [] && ($cancel === null || ($cancel && $blocked !== []))) {
+                throw self::openActivities(count($open), count($blocked));
             }
-            foreach ($cancel ? $open : [] as $activityId) {
-                app(ActivitiesService::class)->setStatus($activityId, 'CANCELED', ['result' => 'A publicação de origem não era do escritório.']);
+            foreach ($cancel ? $open : [] as $activity) {
+                $activities->setStatus($activity->id, 'CANCELED', ['result' => 'A publicação de origem não era do escritório.']);
             }
             $removed = Publication::query()->where('id', $id)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])
                 ->update(['status' => 'EXCLUDED', 'content' => '', 'journal' => null, 'cnjNumber' => null, 'matterId' => null, 'treatedById' => Ctx::userId(), 'treatedAt' => Carbon::now()]);
@@ -867,6 +868,18 @@ class PublicationsService
         $this->audit->log(['action' => 'publication.exclude', 'entity' => 'Publication', 'entityId' => $id, 'after' => ['reason' => 'NOT_OURS']]);
 
         return ['id' => $id, 'excluded' => true];
+    }
+
+    /** @param  int  $blocked  quantas das $open a pessoa não pode cancelar */
+    private static function openActivities(int $open, int $blocked): AppError
+    {
+        $message = 'Esta publicação tem '.($open === 1 ? '1 atividade' : "$open atividades").' em aberto na agenda';
+        $all = $open === 1 ? 'la' : 'las';
+        $message .= $blocked === 0
+            ? '. Cancele-'.substr($all, 1).' antes de excluir a publicação.'
+            : ', e você não tem permissão para '.($blocked === $open ? "cancelá-$all" : "cancelar $blocked delas").'. Peça ao responsável ou a um coordenador do escritório para cancelar antes de excluir a publicação.';
+
+        return Errors::conflict('PUBLICATION_HAS_OPEN_ACTIVITIES', $message, ['openActivities' => $open, 'blockedActivities' => $blocked]);
     }
 
     /** Dispensar só trata a publicação: o vínculo com o processo e o andamento dela continuam. */

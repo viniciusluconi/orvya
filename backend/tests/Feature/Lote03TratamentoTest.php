@@ -236,6 +236,38 @@ class Lote03TratamentoTest extends TestCase
         $this->assertSame('CANCELED', Activity::admin()->find($hidden->id)->status);
     }
 
+    public function test_quem_nao_pode_cancelar_as_atividades_da_publicacao_sabe_a_quem_pedir(): void
+    {
+        ['client' => $owner, 'user' => $me, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['client' => $lawyer, 'user' => $other] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        ['client' => $supervised] = $this->addMember($tenant->id, 'SUPERVISED_LAWYER');
+        $pub = $this->publication($tenant->id);
+        $activity = static fn (string $userId, Publication $p) => Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'DEADLINE', 'title' => 'Prazo', 'status' => 'OPEN', 'createdById' => $userId, 'responsibleId' => $userId, 'dueDate' => Carbon::parse('2027-01-25'), 'sourcePublicationId' => $p->id]);
+        $foreign = $activity($me->id, $pub);
+        $refused = function (string $message, int $open, int $blocked, array $clients) use ($pub) {
+            foreach ($clients as $client) {
+                foreach ([[], ['cancelActivities' => true]] as $body) {
+                    $client->post("/publications/{$pub->id}/exclude", $body)->assertStatus(409)->assertJsonPath('error.code', 'PUBLICATION_HAS_OPEN_ACTIVITIES')
+                        ->assertJsonPath('error.message', $message)->assertJsonPath('error.details', ['openActivities' => $open, 'blockedActivities' => $blocked]);
+                }
+            }
+        };
+        $ask = 'Peça ao responsável ou a um coordenador do escritório para cancelar antes de excluir a publicação.';
+        $refused("Esta publicação tem 1 atividade em aberto na agenda, e você não tem permissão para cancelá-la. $ask", 1, 1, [$lawyer, $supervised]);
+        // Uma dele e uma de outra pessoa: nenhuma é cancelada pela metade.
+        $own = $activity($other->id, $pub);
+        $refused("Esta publicação tem 2 atividades em aberto na agenda, e você não tem permissão para cancelar 1 delas. $ask", 2, 1, [$lawyer]);
+        $refused("Esta publicação tem 2 atividades em aberto na agenda, e você não tem permissão para cancelá-las. $ask", 2, 2, [$supervised]);
+        $this->assertSame(['OPEN', 'OPEN'], [Activity::admin()->find($foreign->id)->status, Activity::admin()->find($own->id)->status]);
+        // Quem responde por ela cancela, e a exclusão segue; manter não depende da permissão de cancelar.
+        $owner->post("/activities/{$foreign->id}/cancel")->assertSuccessful();
+        $lawyer->post("/publications/{$pub->id}/exclude", ['cancelActivities' => true])->assertOk();
+        $this->assertSame('CANCELED', Activity::admin()->find($own->id)->status);
+        $kept = $activity($me->id, $second = $this->publication($tenant->id));
+        $lawyer->post("/publications/{$second->id}/exclude", ['cancelActivities' => false])->assertOk();
+        $this->assertSame('OPEN', Activity::admin()->find($kept->id)->status);
+    }
+
     public function test_excluir_a_publicacao_apaga_o_resumo_do_assistente(): void
     {
         ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
