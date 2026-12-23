@@ -62,12 +62,7 @@ GRAVAR=simulador/dados.json node scripts/previa.mjs   # percorra as telas do rot
 O envio vale só para teste interno: o build sai marcado para não poder ir à revisão nem à App Store. A versão e o build são
 sempre maiores que os últimos do App Store Connect.
 
-**Pelo Codemagic** (o caminho em uso): app `orvya_ios`, **Start new build**, a branch e o workflow **iOS – TestFlight**,
-descritos em `codemagic.yaml`. A chave da Apple fica na integração `Orvya ASC` da equipe, e a chave do certificado, no
-grupo de variáveis `orvya_ios`; o certificado e o perfil vêm direto da Apple. **iOS – Situação na Apple** diz, em um
-minuto, se o último envio já foi processado, quem o recebe e o que o perfil permite.
-
-**Pelo GitHub Actions**, sem gastar minutos do Codemagic, depois de atualizar a chave da Apple nos segredos abaixo:
+**Pelo GitHub Actions** (o caminho em uso, sem custo), com os segredos abaixo:
 
 - criar a tag `ios-v<versão>` (ex.: `ios-v2.0.0`);
 - em **Actions › App móvel › Run workflow**, marcar "Enviar ao TestFlight" (disponível com o arquivo na `main`).
@@ -83,5 +78,10 @@ and variables › Actions**:
 O perfil da App Store vem da Apple, com essa chave; o segredo `IOS_APPSTORE_PROFILE_BASE64` só vale quando ela não responde.
 Ele precisa ter **Push Notifications**. Com **Sign in with Apple** no perfil, o botão "Continuar com a Apple" aparece
 sozinho no envio seguinte; sem ela, o app sai sem o botão.
+
+**Pelo Codemagic** (gasta minutos da conta): app `orvya_ios`, **Start new build**, a branch e o workflow **iOS – TestFlight**,
+descritos em `codemagic.yaml`. A chave da Apple fica na integração `Orvya ASC` da equipe, e a chave do certificado, no
+grupo de variáveis `orvya_ios`; o certificado e o perfil vêm direto da Apple. **iOS – Situação na Apple** diz, em um
+minuto, se o último envio já foi processado, quem o recebe e o que o perfil permite.
 
 A partir de abril de 2027, a Apple só aceita envios feitos com o Xcode 27.
