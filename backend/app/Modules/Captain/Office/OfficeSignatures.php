@@ -298,6 +298,9 @@ final class OfficeSignatures
                     'quando' => self::when($e['createdAt'] ?? null), 'evento' => $e['actionLabel'] ?? $e['action'] ?? null, 'descricao' => $e['description'] ?? null,
                     'quem' => $e['actorName'] ?? $e['actorEmail'] ?? null,
                 ], static fn ($x) => $x !== null && $x !== ''), array_slice($events, -40));
+                if (count($events) > 40) {
+                    array_unshift($history, ['aviso' => 'Mostrando os 40 mais recentes de '.count($events).' eventos.']);
+                }
             } catch (Throwable) {
                 $history = null;
             }

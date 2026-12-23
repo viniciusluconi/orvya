@@ -68,6 +68,7 @@ final class OfficeDocuments
     public function listTemplates(): array
     {
         $letterhead = $this->letterhead();
+        $total = DocumentTemplate::query()->count();
         $rows = DocumentTemplate::query()->orderBy('position')->orderBy('title')->limit(self::TEMPLATE_LIST_MAX)->get(['id', 'title', 'storageKey']);
 
         return [
@@ -76,6 +77,8 @@ final class OfficeDocuments
                 'id' => $t->id, 'titulo' => $t->title, 'tipo' => Js::truthy($t->storageKey) ? 'Word' : 'texto do editor',
                 'timbrado' => $letterhead !== null && $letterhead->id === $t->id,
             ])->all(),
+            'total' => $total,
+            ...($total > $rows->count() ? ['observacao' => 'Mostrando '.$rows->count().' de '.$total.' modelos, na ordem da tela: se o que a pessoa pediu não estiver aqui, diga isso em vez de concluir que não existe.'] : []),
         ];
     }
 
@@ -91,7 +94,7 @@ final class OfficeDocuments
 
         return [
             'id' => $t->id, 'titulo' => $t->title,
-            'texto' => mb_substr($text, 0, 30000),
+            'texto' => mb_substr($text, 0, 30000), 'cortado' => mb_strlen($text) > 30000,
             'aviso' => 'Texto do modelo, com as variáveis ${...} do escritório. Para entregar o modelo como está, use gerar_documento com modeloId. Para adaptar, escreva a peça na marcação da Parte 11.3 com os dados reais no lugar das variáveis.',
         ];
     }

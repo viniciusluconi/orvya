@@ -369,14 +369,19 @@ final class OfficePage
         if (OfficeSecrecy::covers($c)) {
             return OfficeContext::SECRECY;
         }
-        $clients = Contact::query()->whereIn('id', $c->clientIds ?? [])->whereNull('deletedAt')->limit(5)->get(['id', 'name'])
-            ->map(static fn (Contact $x) => '«'.$x->name.'» (contato id '.$x->id.')')->implode(', ');
+        $people = Contact::query()->whereIn('id', $c->clientIds ?? [])->whereNull('deletedAt')->orderBy('name')->get(['id', 'name']);
+        $clients = $people->take(5)->map(static fn (Contact $x) => '«'.$x->name.'» (contato id '.$x->id.')')->implode(', ').($people->count() > 5 ? ' e mais '.($people->count() - 5) : '');
+        $total = ConsultationNote::query()->where('consultationId', $c->id)->count();
         $notes = ConsultationNote::query()->where('consultationId', $c->id)->orderByDesc('occurredAt')->orderByDesc('id')->limit(5)->get(['occurredAt', 'contentHtml'])
-            ->map(static fn (ConsultationNote $n) => OfficeContext::date($n->occurredAt).': '.mb_substr(trim(PublicationRules::stripHtml((string) $n->contentHtml)), 0, 1000))->all();
+            ->map(static function (ConsultationNote $n) {
+                $text = trim(PublicationRules::stripHtml((string) $n->contentHtml));
+
+                return OfficeContext::date($n->occurredAt).': '.mb_substr($text, 0, 1000).(mb_strlen($text) > 1000 ? ' [cortado]' : '');
+            })->all();
 
         return ['label' => $c->subject, 'details' => [
             $c->status === 'CLOSED' ? 'encerrado' : 'em andamento', $clients !== '' ? 'cliente: '.$clients : null, $this->linked($c->matterId),
-            $notes !== [] ? "últimos registros:\n- ".implode("\n- ", $notes) : null,
+            $notes !== [] ? ($total > count($notes) ? 'últimos '.count($notes)." de $total registros" : 'registros').":\n- ".implode("\n- ", $notes) : null,
         ]];
     }
 

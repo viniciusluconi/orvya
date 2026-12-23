@@ -312,6 +312,7 @@ final class OfficeCharges
 
         return [
             'contato' => $contact->name, 'total' => count($r['items']),
+            ...(count($r['items']) > 50 ? ['observacao' => 'Mostrando 50 de '.count($r['items']).': use buscar_cobrancas com o nome do cliente para ver o resto.'] : []),
             'itens' => array_map(static fn ($i) => self::row($i) + (isset($i['accountName']) ? ['conta' => $i['accountName']] : []), self::shield(array_slice($r['items'], 0, 50))),
             'contasComFalha' => array_values(array_map(static fn ($a) => ($a['name'] ?? $a['accountName'] ?? '').': '.$a['error'], array_filter($r['accounts'] ?? [], static fn ($a) => Js::truthy($a['error'] ?? null)))),
         ];
@@ -375,7 +376,7 @@ final class OfficeCharges
         $account = $this->account($in);
         $rows = $this->charges->municipalServices($account->id, mb_substr(self::str($in, 'termo'), 0, 120));
 
-        return ['servicos' => array_slice($rows, 0, 20)];
+        return ['total' => count($rows), 'servicos' => array_slice($rows, 0, 20), ...(count($rows) > 20 ? ['observacao' => 'Mostrando 20 de '.count($rows).': refine o termo para ver o resto.'] : [])];
     }
 
     // ================================================================ alterações
@@ -1020,7 +1021,12 @@ final class OfficeCharges
     /** @return list<mixed>|null */
     private static function history(mixed $h): ?array
     {
-        return is_array($h) ? array_slice(array_values($h), 0, 15) : null;
+        if (! is_array($h)) {
+            return null;
+        }
+        $shown = array_slice(array_values($h), 0, 15);
+
+        return count($h) > count($shown) ? [...$shown, ['aviso' => 'Mostrando '.count($shown).' de '.count($h).' registros do histórico.']] : $shown;
     }
 
     /** @return list<string> */
