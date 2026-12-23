@@ -1,14 +1,26 @@
+/** Etiquetas do conteúdo. As de trecho valem pelo fechamento: "<a definir>" num texto importado não é um link. */
+const HTML =
+  /<\/?(?:p|div|span|br|table|td|tr|ul|ol|li|h[1-6]|script|style)\b|<\/(?:b|strong|em|i|u|s|mark|a|blockquote)>/i;
+
 /** Converte o conteúdo importado em texto e elimina linhas vazias acumuladas. */
 export function publicationText(value: string): string {
   let text = value;
-  if (/<\/?(?:p|div|span|br|table|td|tr|ul|ol|li|h[1-6]|script|style)\b/i.test(text)) {
+  if (HTML.test(text)) {
     const template = document.createElement('template');
     template.innerHTML = text;
     const fragment = template.content;
     fragment.querySelectorAll('script, style, template').forEach((node) => node.remove());
     fragment.querySelectorAll('br').forEach((node) => node.replaceWith('\n'));
-    fragment.querySelectorAll('p, div, tr, li, h1, h2, h3, h4, h5, h6').forEach((node) => node.append('\n'));
+    fragment.querySelectorAll('td, th').forEach((node) => node.append(' '));
+    fragment
+      .querySelectorAll('p, div, tr, li, blockquote, h1, h2, h3, h4, h5, h6')
+      .forEach((node) => node.append('\n'));
     text = fragment.textContent ?? '';
+  } else if (/&(?:#\d+|#x[\da-f]+|[a-z]+\d*);/i.test(text)) {
+    // Texto puro guardado com os sinais escapados ("SILVA &amp; CIA"): só eles mudam.
+    const template = document.createElement('template');
+    template.innerHTML = text.replace(/</g, '&lt;');
+    text = template.content.textContent ?? '';
   }
   return text
     .replace(/\r\n?/g, '\n')

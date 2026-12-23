@@ -13,6 +13,35 @@ describe('publicationText', () => {
     ).toBe('Intimação\n\nPrazo: 15 dias');
     expect(publicationText('Linha 1  \r\n\r\n\r\nLinha 2')).toBe('Linha 1\n\nLinha 2');
   });
+
+  it('sem etiqueta de bloco, também mostra o texto em vez do código', () => {
+    // A limpeza do servidor guarda os sinais escapados, mesmo no texto puro.
+    expect(publicationText('Autor: SILVA &amp; CIA LTDA. Valor &lt; R$ 10 &quot;sic&quot;')).toBe(
+      'Autor: SILVA & CIA LTDA. Valor < R$ 10 "sic"',
+    );
+    expect(
+      publicationText('<b>Intimação</b> de <strong>SILVA &amp; CIA</strong>: <em>prazo</em> de 15 dias'),
+    ).toBe('Intimação de SILVA & CIA: prazo de 15 dias');
+    expect(publicationText('Veja <a href="https://exemplo.com.br" target="_blank">o edital</a>')).toBe(
+      'Veja o edital',
+    );
+    expect(publicationText('Despacho:<blockquote>Defiro.</blockquote>Intime-se.')).toBe(
+      'Despacho:Defiro.\nIntime-se.',
+    );
+    // O que parece etiqueta mas é texto continua: e-mail, comparação e lacuna.
+    expect(publicationText('Envie a <cartorio@exemplo.com.br> &amp; aguarde; valor <a definir>')).toBe(
+      'Envie a <cartorio@exemplo.com.br> & aguarde; valor <a definir>',
+    );
+    expect(publicationText('Silva & Cia, 5 < 10')).toBe('Silva & Cia, 5 < 10');
+  });
+
+  it('as células da tabela não ficam coladas', () => {
+    expect(
+      publicationText(
+        '<table><tr><th>Autor</th><td>SILVA</td></tr><tr><td>Réu</td><td>LIMA</td></tr></table>',
+      ),
+    ).toBe('Autor SILVA\nRéu LIMA');
+  });
 });
 
 describe('highlightSegments', () => {
