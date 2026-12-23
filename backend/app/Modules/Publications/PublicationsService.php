@@ -413,10 +413,19 @@ class PublicationsService
         return $this->detail($id);
     }
 
-    /** Atividades sugeridas por regras ("prazo de N dias", datas futuras) para revisão antes da atribuição. */
-    public function suggestions(string $id): array
+    /**
+     * Atividades sugeridas por regras ("prazo de N dias", datas futuras) para revisão antes da atribuição. $matterId é o processo
+     * escolhido no formulário, no lugar do vinculado: a contagem depende do juízo, da classe e da comarca dele.
+     */
+    public function suggestions(string $id, ?string $matterId = null): array
     {
         $p = $this->findActive($id);
+        if (Js::truthy($matterId)) {
+            if (! Matter::query()->where('id', $matterId)->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->exists()) {
+                throw Errors::field('matterId', 'Processo não encontrado.');
+            }
+            $p->matterId = $matterId;
+        }
         $suspension = Tenant::admin()->where('id', Ctx::tenantId())->value('deadlineRecessSuspension') ?? true;
 
         return ['suggestions' => PublicationRules::suggestFor($p, (bool) $suspension)];

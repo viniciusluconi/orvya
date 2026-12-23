@@ -121,13 +121,13 @@ export default function PublicationDetailPage() {
     retry: false,
   });
 
+  // O prazo sugerido depende do processo (juízo, classe e comarca): muda com o vínculo e com o cadastro dele.
   const suggestionsQuery = useQuery({
-    queryKey: ['publications', 'suggestions', id],
+    queryKey: ['publications', 'suggestions', id, p?.matter?.id ?? p?.matterSuggestion?.id ?? null],
     queryFn: ({ signal }) =>
       api.get<SuggestionsResponse>(`/publications/${id}/suggestions`, undefined, { signal }),
     enabled: canAccess && p?.status === 'RECEIVED',
     retry: false,
-    staleTime: Infinity,
   });
   const suggestions = useMemo<SuggestionItem[]>(
     () => suggestionsQuery.data?.suggestions ?? [],
@@ -453,6 +453,7 @@ export default function PublicationDetailPage() {
             onLinked={(updated) => {
               qc.setQueryData(['publications', 'detail', id], updated);
               void qc.invalidateQueries({ queryKey: ['publications', 'neighbors', id] });
+              void qc.invalidateQueries({ queryKey: ['publications', 'suggestions', id] });
             }}
           />
           <PublicationActivitiesCard

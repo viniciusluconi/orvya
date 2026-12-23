@@ -458,6 +458,22 @@ class Lote03RegrasTest extends TestCase
         $this->assertSame('2026-11-05', $this->suggested($owner, '4ª Vara Criminal de Cascavel/PR', self::cnj('16', '0021'))['dueDate']);
     }
 
+    public function test_sugestao_para_o_processo_escolhido_antes_de_vincular(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-21T15:00:00Z'));
+        $owner = $this->createTenantWithOwner();
+        $matter = static fn (array $o, string $court) => Matter::admin()->create(['tenantId' => $o['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Processo '.self::uid(), 'responsibleId' => $o['user']->id, 'createdById' => $o['user']->id, 'courtDivision' => $court]);
+        $criminal = $matter($owner, '1ª Vara Criminal de Cascavel/PR');
+        $publication = Publication::admin()->create(['tenantId' => $owner['tenant']->id, 'source' => 'DJEN', 'content' => 'Manifeste-se no prazo de 15 (quinze) dias.', 'publishedAt' => Carbon::parse('2026-10-20T15:00:00Z'), 'status' => 'RECEIVED', 'matterId' => $matter($owner, '2ª Vara Cível de Cascavel/PR')->id]);
+        $url = "/publications/{$publication->id}/suggestions";
+        $this->assertSame('2026-11-12', $owner['client']->get($url)->json('suggestions.0.dueDate'));
+        $this->assertSame('2026-11-05', $owner['client']->get("$url?matterId={$criminal->id}")->json('suggestions.0.dueDate'));
+        // Processo de outro escritório não é encontrado.
+        $foreign = $owner['client']->get("$url?matterId={$matter($this->createTenantWithOwner(), '1ª Vara Criminal de Cascavel/PR')->id}");
+        $foreign->assertStatus(422);
+        $this->assertSame('Processo não encontrado.', $foreign->json('error.details.fieldErrors.0.message'));
+    }
+
     public function test_orgao_que_o_djen_informa_diz_a_comarca_e_a_materia(): void
     {
         $this->travelTo(Carbon::parse('2026-10-21T15:00:00Z'));
