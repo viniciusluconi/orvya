@@ -915,18 +915,68 @@ class EntriesService
         return $best;
     }
 
+    /**
+     * Dia de vencimento (1 a 31) que a série segue em cada ocorrência, das mais antigas para as mais novas. O dia muda
+     * quando alguém altera "Este e os próximos"; a data adiada ou antecipada sozinha fica com null. Escolhe a leitura
+     * com menos exceções e trocas: a exceção pesa mais que uma troca e menos que ir e voltar.
+     *
+     * @param  list<string>  $dates
+     * @return list<int|null>
+     */
+    private static function seriesDays(array $dates): array
+    {
+        $fits = static fn (string $iso, int $day) => (int) substr($iso, 8, 2) === min($day, self::lastDay($iso));
+        $cost = array_fill(1, 31, 0);
+        $previous = [];
+        foreach ($dates as $i => $iso) {
+            $cheapest = (int) array_search(min($cost), $cost, true);
+            $next = [];
+            foreach ($cost as $day => $stay) {
+                $switch = $cost[$cheapest] + 2;
+                $previous[$i][$day] = $stay <= $switch ? $day : $cheapest;
+                $next[$day] = min($stay, $switch) + ($fits($iso, $day) ? 0 : 3);
+            }
+            $cost = $next;
+        }
+        $days = [];
+        $day = (int) array_search(min($cost), $cost, true);
+        for ($i = count($dates) - 1; $i >= 0; $i--) {
+            $days[$i] = $day;
+            $day = $previous[$i][$day];
+        }
+        ksort($days);
+        // Um trecho de um mês só é data escolhida à mão, menos o último, que é o modelo dos próximos meses. O mês
+        // vizinho conta quando também serve para o dia, como 28/02 depois de 31/01.
+        $out = [];
+        for ($start = 0; $start < count($dates); $start = $end) {
+            for ($end = $start; $end < count($dates) && $days[$end] === $days[$start]; $end++) {
+                $out[$end] = $fits($dates[$end], $days[$end]) ? $days[$end] : null;
+            }
+            $count = count(array_filter(array_slice($out, $start)));
+            if ($end < count($dates) && $count === 1 && ! $fits($dates[$end], $days[$start]) && ! ($start > 0 && $fits($dates[$start - 1], $days[$start]))) {
+                array_splice($out, $start, null, array_fill(0, $end - $start, null));
+            }
+        }
+
+        return $out;
+    }
+
     /** Leva a alteração às ocorrências seguintes em aberto. As excluídas acompanham, porque são o modelo dos próximos meses. */
     private function updateFollowing(FinancialEntry $e, array $common, ?string $dueDate): void
     {
         $following = FinancialEntry::query()->where('recurrenceGroupId', $e->recurrenceGroupId)->where('settled', false)
             ->where('dueDate', '>', $e->dueDate)->where('id', '<>', $e->id)->with('account')->orderBy('dueDate')->get();
         $from = BillingUtil::isoOf($e->dueDate);
-        $day = $dueDate === null ? null : self::seriesDay([$from, ...$following->map(static fn (FinancialEntry $f) => BillingUtil::isoOf($f->dueDate))->all()], $from, false);
+        $days = [];
+        if ($dueDate !== null) {
+            $all = FinancialEntry::query()->where('recurrenceGroupId', $e->recurrenceGroupId)->orderBy('createdAt')->orderBy('dueDate')->get(['id', 'dueDate']);
+            $days = array_combine($all->pluck('id')->all(), self::seriesDays($all->map(static fn (FinancialEntry $a) => BillingUtil::isoOf($a->dueDate))->all()));
+        }
         foreach ($following as $f) {
             $data = $common;
             $current = BillingUtil::isoOf($f->dueDate);
-            // A ocorrência adiada ou antecipada sozinha (fora do dia da série) fica na data que a pessoa escolheu.
-            if ($day !== null && (int) substr($current, 8, 2) === min($day, self::lastDay($current))) {
+            // A ocorrência adiada ou antecipada sozinha fica na data que a pessoa escolheu.
+            if ($dueDate !== null && $days[$f->id] !== null) {
                 $data['dueDate'] = BillingUtil::dateOf(BillingUtil::addMonthsIso($dueDate, self::monthsBetween($from, $current)));
             }
             if ($data === []) {

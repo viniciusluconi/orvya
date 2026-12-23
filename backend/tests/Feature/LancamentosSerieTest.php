@@ -65,6 +65,32 @@ class LancamentosSerieTest extends TestCase
         $this->assertSame(['2027-01-31', '2027-02-20', '2027-03-20', '2027-04-20', '2027-05-20', '2027-07-02', '2027-07-20', '2027-08-20', '2027-09-20', '2027-10-20', '2027-11-20', '2027-12-20'], array_map(static fn ($l) => substr($l, 0, 10), self::linhas($group, '2027-01-01')));
     }
 
+    public function test_mudar_o_dia_alcanca_todos_os_meses_da_serie_que_ja_teve_outros_dias(): void
+    {
+        [$o, $rows] = $this->serie('2027-01-05');
+        $group = $rows[0]['recurrenceGroupId'];
+        $move = static fn (int $i, string $due, string $scope) => $o['client']->put("/financial/entries/{$rows[$i]['id']}", ['dueDate' => $due, 'scope' => $scope])->assertOk();
+        $dias = static fn () => array_map(static fn ($l) => substr($l, 5, 5), self::linhas($group, '2027-01-01'));
+        $move(4, '2027-05-10', 'following');
+        $move(8, '2027-09-15', 'following');
+        // Adiadas sozinhas: uma dentro de um trecho e outra na virada entre dois.
+        $move(2, '2027-03-12', 'this');
+        $move(7, '2027-08-25', 'this');
+        $this->assertSame(['01-05', '02-05', '03-12', '04-05', '05-10', '06-10', '07-10', '08-25', '09-15', '10-15', '11-15', '12-15'], $dias());
+
+        $move(1, '2027-02-20', 'following');
+        $this->assertSame(['01-05', '02-20', '03-12', '04-20', '05-20', '06-20', '07-20', '08-25', '09-20', '10-20', '11-20', '12-20'], $dias());
+    }
+
+    public function test_trecho_curto_que_termina_em_fevereiro_tambem_acompanha(): void
+    {
+        [$o, $rows] = $this->serie('2026-09-30');
+        foreach ([4 => '2027-01-31', 6 => '2027-03-29', 1 => '2026-10-17'] as $i => $due) {
+            $o['client']->put("/financial/entries/{$rows[$i]['id']}", ['dueDate' => $due, 'scope' => 'following'])->assertOk();
+        }
+        $this->assertSame(['2026-12-17=1000', '2027-01-17=1000', '2027-02-17=1000', '2027-03-17=1000'], array_slice(self::linhas($rows[0]['recurrenceGroupId'], '2026-12-01'), 0, 4));
+    }
+
     public function test_a_rotina_segue_o_dia_novo_da_serie(): void
     {
         [$o, $rows] = $this->serie('2026-01-31');
