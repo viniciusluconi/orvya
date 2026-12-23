@@ -30,6 +30,7 @@ use App\Modules\Calculations\Stale;
 use App\Modules\Calculations\Sync;
 use App\Modules\Rgps\FabricaSettings;
 use App\Modules\Rgps\RgpsCalculationsService;
+use App\Modules\Rgps\RgpsToolsService;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -482,6 +483,37 @@ class Lote03IndicesTest extends TestCase
             $r = $this->a['client']->post("/rgps-calculations/$id/run");
             $this->assertSame(422, $r->status(), $r->getContent());
             $this->assertSame(['path' => 'input.periodosContribuicao.0.salarios', 'message' => 'Período 1: lista de salários inválida.'], $r->json('error.details.fieldErrors.0'));
+        }
+    }
+
+    public function test_documento_de_leitura_que_nao_rodou_sai_do_armazenamento(): void
+    {
+        $this->integration();
+        Queue::fake();
+        $send = function (string $name): string {
+            $this->assertSame(202, $this->a['client']->upload('/rgps/readings/cnis', 'file', "%PDF-1.4\n% cnis\n", $name)->status());
+            $key = null;
+            Queue::assertPushed(HandlerJob::class, function (HandlerJob $j) use ($name, &$key) {
+                return $j->jobName === RgpsToolsService::READING_JOB && $j->data['name'] === $name && ($key = $j->data['key']);
+            });
+
+            return $key;
+        };
+        $key = $send('cnis.pdf');
+        $storage = app(StorageService::class);
+        $other = $storage->key($this->a['tenant']->id, 'documents', 'guardado.pdf');
+        $storage->put($other, '%PDF-1.4', 'application/pdf');
+        try {
+            $this->assertContains(['name' => 'rgps.readings.sweep', 'pattern' => '25 4 * * *'], app(JobsService::class)->listCrons());
+            // A leitura recente pode estar na fila: fica.
+            app(JobsService::class)->runNow('rgps.readings.sweep');
+            $this->assertNotNull($storage->size($key));
+            Carbon::setTestNow(Carbon::now()->addHours(25));
+            app(JobsService::class)->runNow('rgps.readings.sweep');
+            $this->assertNull($storage->size($key));
+            $this->assertNotNull($storage->size($other));
+        } finally {
+            $storage->remove($other);
         }
     }
 }
