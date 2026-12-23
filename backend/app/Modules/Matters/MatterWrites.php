@@ -210,9 +210,9 @@ class MatterWrites
             MatterRows::updateMatter($id, ['status' => $status, 'closedAt' => $status === 'CLOSED' ? Carbon::now() : null, 'version' => MatterRows::bumpVersion()]);
         });
         $this->audit->log(['action' => $status === 'CLOSED' ? 'matter.close' : 'matter.reopen', 'entity' => 'Matter', 'entityId' => $id, 'before' => ['status' => $m->status], 'after' => ['status' => $status]]);
-        // Honorários "% no êxito" com alerta ao encerrar: avisa o responsável.
+        // Honorários "% no êxito" com alerta ao encerrar: avisa o responsável, salvo se já faturado, recebido ou cancelado.
         if ($status === 'CLOSED' && FeatureAccess::enabled('billing', Ctx::tenantId())) {
-            $honoraries = Honorary::query()->where('matterId', $id)->where('alertOnClose', true)->whereNull('deletedAt')->get();
+            $honoraries = Honorary::query()->where('matterId', $id)->where('alertOnClose', true)->whereNotIn('status', ['BILLED', 'RECEIVED', 'CANCELED'])->whereNull('deletedAt')->get();
             if ($honoraries->isNotEmpty()) {
                 $this->alerts->createAlerts(array_values(array_unique($honoraries->pluck('responsibleId')->all())), ['category' => 'FINANCIAL', 'title' => "Processo encerrado: {$m->title}", 'body' => 'Há honorário com % no êxito a ser cobrado.', 'link' => "/app/matters/$id", 'prefKey' => 'financial'], $m);
             }
