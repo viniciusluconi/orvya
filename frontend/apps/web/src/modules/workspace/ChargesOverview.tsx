@@ -240,7 +240,7 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
               key={t.label}
               label={t.label}
               value={showValues ? formatBRL(t.value) : HIDDEN_VALUE}
-              hint={lancamentos(t.count)}
+              hint={[lancamentos(t.count), t.period].filter(Boolean).join(' ')}
               srLabel={`${t.label}: ${lancamentos(t.count)}, ${showValues ? formatBRL(t.value) : 'valor oculto'}`}
               share={t.total ? t.count / t.total : 0}
               tone={t.tone}

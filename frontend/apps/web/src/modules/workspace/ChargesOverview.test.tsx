@@ -156,7 +156,10 @@ it('abre no Financeiro com os mesmos totais de Lançamentos: realizado, a recebe
     </QueryClientProvider>,
   );
   const hidden = await screen.findByRole('link', { name: 'Realizado: 3 lançamentos, valor oculto' });
-  expect(within(hidden).getByText('3 lançamentos', { ignore: '.sr-only' })).toBeTruthy();
+  // Realizado soma o que vence no mês, não o que foi baixado nele: o indicador diz isso, como em Lançamentos.
+  expect(within(hidden).getByText('3 lançamentos com vencimento no mês', { ignore: '.sr-only' })).toBeTruthy();
+  const receivable = screen.getByRole('link', { name: 'A receber: 4 lançamentos, valor oculto' });
+  expect(within(receivable).getByText('4 lançamentos', { ignore: '.sr-only' })).toBeTruthy();
   expect(screen.queryByText(/-R\$\s300,00/)).toBeNull();
   expect(screen.getByRole('link', { name: 'Saldo: 1 conta, valor oculto' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Mostrar valores em reais' }));
