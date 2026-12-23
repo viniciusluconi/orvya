@@ -104,10 +104,13 @@ class Office
 
     public static function taxRule(): Schema
     {
+        // Campo em branco viraria 0 no coerce; o imposto de 0% tem de ser digitado.
+        $filled = static fn (Schema $number) => Z::preprocess(static fn ($v) => $v === null || (is_string($v) && Js::trim($v) === '') ? Z::undefined() : $v, $number);
+
         return Z::object([
             'name' => self::required(),
-            'pct' => Z::coerceNumber('Obrigatório')->min(0, 'Valor inválido')->max(100, 'Valor inválido'),
-            'minRetention' => Z::coerceNumber('Obrigatório')->min(0, 'Valor inválido'),
+            'pct' => $filled(Z::coerceNumber('Obrigatório')->min(0, 'Valor inválido')->max(100, 'Valor inválido')),
+            'minRetention' => $filled(Z::coerceNumber('Obrigatório')->min(0, 'Valor inválido')),
         ]);
     }
 

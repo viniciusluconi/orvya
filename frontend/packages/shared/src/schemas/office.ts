@@ -34,10 +34,18 @@ export const officeSchema = z.object({
   practiceAreas: z.array(z.string().trim().min(1)).max(30).default([]),
 });
 
+// Campo em branco viraria 0 no coerce; o imposto de 0% tem de ser digitado.
+const blankAsMissing = (v: unknown) => (v === null || (typeof v === 'string' && !v.trim()) ? undefined : v);
 export const taxRuleSchema = z.object({
   name: z.string().trim().min(1, 'Obrigatório'),
-  pct: z.coerce.number({ error: 'Obrigatório' }).min(0, 'Valor inválido').max(100, 'Valor inválido'),
-  minRetention: z.coerce.number({ error: 'Obrigatório' }).min(0, 'Valor inválido'),
+  pct: z.preprocess(
+    blankAsMissing,
+    z.coerce.number({ error: 'Obrigatório' }).min(0, 'Valor inválido').max(100, 'Valor inválido'),
+  ),
+  minRetention: z.preprocess(
+    blankAsMissing,
+    z.coerce.number({ error: 'Obrigatório' }).min(0, 'Valor inválido'),
+  ),
 });
 
 export const billingSettingsSchema = z.object({

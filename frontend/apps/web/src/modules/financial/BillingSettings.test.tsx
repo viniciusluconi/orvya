@@ -108,3 +108,13 @@ it('número da fatura grande demais é recusado no campo', async () => {
   expect(await dialog.findByText('Informe um número de até 2.147.483.647')).toBeTruthy();
   expect(save).not.toHaveBeenCalled();
 });
+
+it('imposto sem percentual ou sem mínimo não é gravado como zero', async () => {
+  const save = vi.spyOn(api, 'put').mockResolvedValue({});
+  const dialog = await editBilling([]);
+  fireEvent.click(dialog.getByRole('button', { name: 'Adicionar imposto' }));
+  fireEvent.change(dialog.getByLabelText('Nome do imposto'), { target: { value: 'ISS' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(dialog.getAllByText('Obrigatório')).toHaveLength(2));
+  expect(save).not.toHaveBeenCalled();
+});
