@@ -703,9 +703,12 @@ export function ChargesList({
               <IconButton
                 label="Sincronizar com a Efí"
                 className={REFRESH_BUTTON}
-                title={`Sincronizar com a Efí · ${sync.status.data?.syncedAt ? `sincronizado ${relative(sync.status.data.syncedAt)}` : 'ainda não sincronizado'}`}
+                title={
+                  readOnlyTitle ??
+                  `Sincronizar com a Efí · ${sync.status.data?.syncedAt ? `sincronizado ${relative(sync.status.data.syncedAt)}` : 'ainda não sincronizado'}`
+                }
                 variant="ghost"
-                disabled={sync.run.isPending}
+                disabled={perms.readOnly || sync.run.isPending}
                 onClick={runSync}
               >
                 <Icon
@@ -842,7 +845,13 @@ export function ChargesList({
         <MirrorNotice
           mirror={data?.mirror}
           action={
-            <Button variant="outline" size="sm" disabled={sync.run.isPending} onClick={runSync}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={perms.readOnly || sync.run.isPending}
+              title={readOnlyTitle}
+              onClick={runSync}
+            >
               Sincronizar agora
             </Button>
           }

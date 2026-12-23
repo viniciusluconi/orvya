@@ -256,6 +256,21 @@ it('02-2-25: em somente leitura o menu da Efí fica só com a consulta e o compa
   }
 });
 
+it('02-2-25: em somente leitura não oferece sincronizar com a Efí, que seria recusado', async () => {
+  perms.readOnly = true;
+  const mirror = { syncedAt: null, from: '2025-08-10', problem: 'UNAVAILABLE' as const, message: null };
+  mockCharges('EFI', () => chargesPage([chargeRow('1')], { mirror }));
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ written: 0 } as never);
+  openList();
+  await screen.findByText('Lista sem as últimas mudanças da Efí');
+  for (const name of ['Sincronizar agora', 'Sincronizar com a Efí']) {
+    const button = screen.getByRole('button', { name });
+    expect(button.getAttribute('aria-disabled'), name).toBe('true');
+    fireEvent.click(button);
+  }
+  expect(post).not.toHaveBeenCalled();
+});
+
 it('02-2-26: sem saber o provedor da conta, a lista mostra o erro em vez da tabela do outro provedor', async () => {
   let fail = true;
   const get = vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
