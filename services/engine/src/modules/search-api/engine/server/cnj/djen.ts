@@ -164,6 +164,8 @@ export type DjenCommunication = {
   link: string | null;
   active: boolean;
   canceled: boolean;
+  /** `data_cancelamento`, como veio (dia ou dia e hora de Brasília). */
+  canceledAt: string | null;
   cancelReason: string | null;
   recipients: DjenRecipient[];
   lawyers: DjenLawyer[];
@@ -263,6 +265,7 @@ function parseCommunication(value: unknown): DjenCommunication | null {
     link: str(value.link),
     active,
     canceled: !active || Boolean(cancelReason) || Boolean(canceledAt),
+    canceledAt,
     cancelReason,
     recipients,
     lawyers,

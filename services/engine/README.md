@@ -126,6 +126,8 @@ A captura do DJEN roda pelo cron `searchApi.publications` (`POST /v1/court/jobs/
 resposta: a captura grava, no mesmo commit, `Publication.alertPending` e quem deve saber dela (`alertUserIds`), e o
 Laravel entrega a partir do banco, mesmo que a rodada caia (`PublicationCaptureAlerts`). `alerts` traz só as comunicações
 que o DJEN devolveu ilegíveis, entregues com `AlertsService::notify($a['userIds'], $a['input'])`.
+A comunicação que o DJEN cancela depois de capturada (vista na releitura dos últimos 7 dias) não é excluída: ganha
+`canceledAt` e `cancelReason` e volta à fila de avisos.
 `synced` e `failed` são os ids das pesquisas lidas e das que falharam (pesquisa ocupada por outra captura, `BUSY`, não
 entra em nenhuma): o Laravel grava `PublicationSearch.lastError`/`lastErrorAt` nas que falharam e limpa nas lidas
 (`SearchApiJobs::capturePublications`). A falha não avança `lastSyncAt`, então o período é lido de novo na rodada

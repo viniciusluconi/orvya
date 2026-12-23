@@ -1,4 +1,5 @@
 import { AlertsService, type NotifyInput } from '../alerts/alerts.service';
+import type { CanceledPublication } from '../publications/publication.provider';
 import { cleanHtml } from '../../core/sanitize';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma.service';
@@ -96,8 +97,10 @@ export class PublicationCaptureService {
               if (features && typeof features === 'object' && !Array.isArray(features) && features.publications === false) return null;
               const startedAt = new Date();
               const unreadable: string[] = [];
+              const canceled: CanceledPublication[] = [];
               const rows = await this.provider.fetchNew(search, captureSince(search), {
                 onUnreadable: (keys) => void unreadable.push(...keys),
+                onCanceled: (items) => void canceled.push(...items),
               });
               const publicationId = (p: { externalId?: string | null }) => `djen_${this.crypto.sha256(search.tenantId + ':' + p.externalId)}`;
               const result = await this.prisma.tx(async (tx) => {
@@ -131,9 +134,16 @@ export class PublicationCaptureService {
                       id: { in: rows.map(publicationId) },
                       tenantId: search.tenantId,
                       status: 'RECEIVED',
+                      canceledAt: null,
                       NOT: { alertUserIds: { has: userId } },
                     },
                     data: { alertUserIds: { push: userId }, alertPending: true },
+                  });
+                // Cancelada depois de capturada: marcada e de volta à fila, para o Laravel avisar quem já sabia dela.
+                for (const item of canceled)
+                  await tx.publication.updateMany({
+                    where: { id: publicationId(item), tenantId: search.tenantId, status: { not: 'EXCLUDED' }, canceledAt: null },
+                    data: { canceledAt: item.canceledAt ?? startedAt, cancelReason: item.reason, alertPending: true },
                   });
                 await tx.publicationSearch.updateMany({
                   where: { id: search.id, tenantId: search.tenantId, isActive: true },

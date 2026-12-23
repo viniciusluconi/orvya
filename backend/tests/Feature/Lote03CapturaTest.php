@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Core\Shared\Validators;
+use App\Models\Activity;
 use App\Models\Alert;
 use App\Models\Matter;
+use App\Models\Movement;
 use App\Models\OutboundMessage;
 use App\Models\Publication;
 use App\Models\PublicationSearch;
@@ -174,5 +176,65 @@ class Lote03CapturaTest extends TestCase
         $this->app->offsetUnset(AlertsService::class);
         $this->round();
         $this->assertSame(['1 nova publicação recebida'], $this->titles($a->id));
+    }
+
+    public function test_cancelada_no_djen_avisa_quem_ja_sabia_e_sinaliza_o_prazo_criado_dela(): void
+    {
+        ['client' => $c, 'user' => $owner, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['user' => $lawyer] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        ['user' => $late] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $cnj = self::cnj();
+        $matter = Matter::admin()->create(['tenantId' => $tenant->id, 'type' => 'LAWSUIT', 'title' => 'Prado x Seguradora', 'cnjNumber' => $cnj, 'responsibleId' => $owner->id, 'createdById' => $owner->id]);
+        $pub = $this->captured($tenant->id, [$owner->id], ['cnjNumber' => $cnj]);
+        $this->round();
+        $c->post("/publications/{$pub->id}/assign", ['matterId' => $matter->id, 'createActivities' => [
+            ['type' => 'DEADLINE', 'title' => 'Réplica', 'dueDate' => '2027-02-10', 'responsibleId' => $lawyer->id],
+            ['type' => 'DEADLINE', 'title' => 'Já cumprido', 'dueDate' => '2027-02-10', 'responsibleId' => $lawyer->id],
+        ]])->assertStatus(200);
+        $deadline = Activity::admin()->where('sourcePublicationId', $pub->id)->where('title', 'Réplica')->firstOrFail();
+        $done = Activity::admin()->where('sourcePublicationId', $pub->id)->where('title', 'Já cumprido')->firstOrFail();
+        $done->update(['status' => 'DONE']);
+        Alert::admin()->where('tenantId', $tenant->id)->delete();
+
+        // A releitura do DJEN traz a publicação como cancelada, e outra pesquisa passou a incluir mais uma pessoa.
+        $canceled = ['canceledAt' => Carbon::parse('2026-12-11T15:00:00Z'), 'cancelReason' => 'Publicada em <duplicidade>', 'alertPending' => true];
+        $pub->refresh()->update($canceled + ['alertUserIds' => [$owner->id, $late->id]]);
+        $this->round();
+
+        $formatted = Validators::formatCnj($cnj);
+        $this->assertSame(["Publicação cancelada no DJEN: processo $formatted"], $this->titles($owner->id));
+        $alert = Alert::admin()->where('userId', $owner->id)->firstOrFail();
+        $this->assertSame(["/app/publications/{$pub->id}", true, 'Cancelada em 11/12/2026. Motivo: Publicada em <duplicidade>.'], [$alert->link, $alert->important, $alert->body]);
+        $this->assertSame([], $this->titles($late->id), 'quem não soube da publicação não precisa saber do cancelamento');
+        // O prazo em aberto avisa o responsável, abre o prazo e fica com o registro; o concluído não muda.
+        $this->assertSame(['Publicação cancelada no DJEN: confira “Réplica”'], $this->titles($lawyer->id));
+        $this->assertSame([$deadline->id, "/app/calendar?activity={$deadline->id}"], array_values(Alert::admin()->where('userId', $lawyer->id)->firstOrFail(['activityId', 'link'])->only(['activityId', 'link'])));
+        $note = '<p><strong>Publicação cancelada no DJEN em 11/12/2026.</strong> Motivo: Publicada em &lt;duplicidade&gt;.</p>';
+        $this->assertSame($deadline->description.$note, $deadline->refresh()->description);
+        $this->assertSame(2, $deadline->version, 'quem está com o prazo aberto na tela não grava por cima do registro');
+        $this->assertStringNotContainsString('cancelada', (string) $done->refresh()->description);
+        $this->assertStringStartsWith($note, Movement::admin()->where('matterId', $matter->id)->where('sourceKey', "publication:{$pub->id}")->value('contentHtml'));
+        // Página da publicação: data e motivo saem na API.
+        $detail = $c->get("/publications/{$pub->id}");
+        $this->assertSame(['2026-12-11T15:00:00.000Z', 'Publicada em <duplicidade>'], [$detail->json('canceledAt'), $detail->json('cancelReason')]);
+        // Uma vez só.
+        $this->round();
+        $this->assertSame([1, 1], [count($this->titles($owner->id)), count($this->titles($lawyer->id))]);
+        $this->assertSame($deadline->description, $deadline->refresh()->description);
+    }
+
+    public function test_cancelada_antes_de_avisar_nao_e_anunciada_como_nova_e_a_antiga_avisa_a_pesquisa(): void
+    {
+        ['user' => $owner, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $search = $this->search($tenant->id, [$owner->id]);
+        $canceled = ['searchId' => $search->id, 'canceledAt' => Carbon::parse('2026-12-11T15:00:00Z'), 'cancelReason' => null];
+        $this->captured($tenant->id, [$owner->id], $canceled);
+        $this->round();
+        $this->assertSame([], $this->titles($owner->id));
+        // Gravada antes da fila de avisos: não há registro de quem soube, então vale quem recebe pela pesquisa.
+        $this->captured($tenant->id, [], ['alertUserIds' => null, 'alertedUserIds' => null] + $canceled);
+        $this->round();
+        $this->assertSame(['Publicação cancelada no DJEN'], $this->titles($owner->id));
+        $this->assertSame('Cancelada em 11/12/2026.', Alert::admin()->where('userId', $owner->id)->value('body'));
     }
 }

@@ -4,8 +4,14 @@ namespace App\Modules\Publications;
 
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
+use App\Core\Services\MailTemplates;
+use App\Core\Shared\Validators;
+use App\Models\Activity;
 use App\Models\Matter;
+use App\Models\Movement;
 use App\Models\Publication;
+use App\Models\PublicationSearch;
+use App\Modules\Activities\ActivityUtils;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Comments\Followers;
 use Illuminate\Support\Collection;
@@ -43,8 +49,11 @@ class PublicationCaptureAlerts
         $afterCommit = [];
         Db::adminTx(function () use ($tenantId, &$afterCommit) {
             $rows = Publication::admin()->where('tenantId', $tenantId)->where('alertPending', true)->orderBy('id')->lockForUpdate()
-                ->get(['id', 'status', 'matterId', 'alertUserIds', 'alertedUserIds']);
-            $told = $this->announce($tenantId, $rows->where('status', 'RECEIVED'), $afterCommit);
+                ->get(['id', 'status', 'searchId', 'matterId', 'cnjNumber', 'treatedById', 'canceledAt', 'cancelReason', 'alertUserIds', 'alertedUserIds']);
+            $told = $this->announce($tenantId, $rows->where('status', 'RECEIVED')->whereNull('canceledAt'), $afterCommit);
+            foreach ($rows->whereIn('status', ['RECEIVED', 'ASSIGNED'])->whereNotNull('canceledAt') as $row) {
+                $this->announceCancellation($tenantId, $row, $afterCommit);
+            }
             foreach ($rows as $row) {
                 $row->update(['alertPending' => false, 'alertedUserIds' => array_values(array_unique([...($row->alertedUserIds ?? []), ...($told[$row->id] ?? [])]))]);
             }
@@ -113,5 +122,47 @@ class PublicationCaptureAlerts
         }
 
         return $told;
+    }
+
+    /**
+     * Cancelada no DJEN depois de capturada: avisa quem já sabia dela e quem responde pelas atividades em aberto que ela
+     * originou, e registra o cancelamento nessas atividades e no andamento do processo. Nada é excluído nem concluído: se o
+     * prazo ainda vale, quem decide é o advogado.
+     *
+     * @param  list<callable>  $afterCommit
+     */
+    private function announceCancellation(string $tenantId, Publication $row, array &$afterCommit): void
+    {
+        $date = $row->canceledAt->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y');
+        $reason = rtrim(trim((string) $row->cancelReason), '.');
+        $cause = $reason !== '' ? " Motivo: $reason." : '';
+        $note = "<p><strong>Publicação cancelada no DJEN em $date.</strong>".MailTemplates::escapeHtml($cause).'</p>';
+        $notice = ['tenantId' => $tenantId, 'important' => true, 'email' => true];
+        // Gravada antes da fila de avisos: sem o registro de quem soube, vale quem recebe pela pesquisa.
+        $known = $row->alertUserIds === null
+            ? (PublicationSearch::admin()->where('tenantId', $tenantId)->where('id', $row->searchId)->first(['recipientIds'])->recipientIds ?? [])
+            : ($row->alertedUserIds ?? []);
+        $this->alerts->notifyInTransaction([...$known, $row->treatedById], $notice + [
+            'category' => 'PUBLICATION',
+            'prefKey' => 'publications',
+            'title' => 'Publicação cancelada no DJEN'.($row->cnjNumber ? ': processo '.Validators::formatCnj($row->cnjNumber) : ''),
+            'body' => "Cancelada em $date.$cause",
+            'link' => "/app/publications/{$row->id}",
+        ], 'admin', $afterCommit);
+        $activities = Activity::admin()->where('tenantId', $tenantId)->where('sourcePublicationId', $row->id)->where('status', 'OPEN')->whereNull('deletedAt')->lockForUpdate()
+            ->get(['id', 'type', 'title', 'description', 'version', 'responsibleId', 'responsibleTeamId']);
+        foreach ($activities as $activity) {
+            $activity->update(['description' => $activity->description.$note, 'version' => $activity->version + 1]);
+            $this->alerts->notifyInTransaction(ActivityUtils::responsibleUserIds($activity->responsibleId, $activity->responsibleTeamId), $notice + [
+                'category' => ActivityUtils::ALERT_CATEGORY_OF[$activity->type],
+                'prefKey' => ActivityUtils::PREF_KEY_OF[$activity->type],
+                'title' => 'Publicação cancelada no DJEN: confira “'.mb_substr($activity->title, 0, 120).'”',
+                'body' => "A publicação que originou esta atividade foi cancelada em $date.$cause Confira se ela ainda é necessária.",
+                'link' => ActivityUtils::activityLink($activity->id, $activity->type),
+                'activityId' => $activity->id,
+            ], 'admin', $afterCommit);
+        }
+        $movement = Movement::admin()->where('tenantId', $tenantId)->where('source', 'PUBLICATION')->where('sourceKey', "publication:{$row->id}")->first(['id', 'contentHtml']);
+        $movement?->update(['contentHtml' => $note.$movement->contentHtml]);
     }
 }

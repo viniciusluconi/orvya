@@ -16,8 +16,16 @@ export interface RawPublication {
   externalId?: string | null;
 }
 
+/** Comunicação cancelada na fonte: não é capturada, só marca a que já tinha sido. */
+export interface CanceledPublication {
+  externalId: string;
+  canceledAt: Date | null;
+  reason: string | null;
+}
+
 /** O que a leitura encontra além das publicações. */
 export interface CaptureHooks {
+  onCanceled?: (items: CanceledPublication[]) => void;
   /** Comunicações que o provedor não conseguiu ler, por chave estável (a mesma em toda releitura). */
   onUnreadable?: (keys: string[]) => void;
 }

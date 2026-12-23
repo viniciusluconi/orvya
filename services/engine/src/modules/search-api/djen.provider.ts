@@ -7,7 +7,7 @@ import type {
   RawPublication,
 } from '../publications/publication.provider';
 import { forEachCommunicationPage } from './engine/server/cnj/djen';
-import { APP_TIMEZONE } from './engine/lib/dates';
+import { APP_TIMEZONE, isDateKey } from './engine/lib/dates';
 import { SearchApiService } from './search-api.service';
 import { PrismaService } from '../../core/prisma.service';
 import { DJEN_QUERY_COURTS } from './engine/lib/publications';
@@ -41,6 +41,8 @@ export class DjenPublicationProvider implements PublicationProvider {
         ? [undefined]
         : [];
     if (!courts.length) return [];
+    // Datas do DJEN são dias: gravadas às 12h de Brasília, para não mudarem de dia em nenhum fuso.
+    const noon = (day: string) => new Date(day + 'T12:00:00-03:00');
 
     for (const court of courts)
       await forEachCommunicationPage(
@@ -61,10 +63,19 @@ export class DjenPublicationProvider implements PublicationProvider {
         // avançar `lastSyncAt`). Antes, qualquer aviso (inclusive o do teto) encerrava a captura.
         { priority: 'LOW', waitPause: true, includeUnnumbered: true, onUnreadable: hooks.onUnreadable },
         async (items) => {
+          hooks.onCanceled?.(
+            items
+              .filter((p) => p.canceled)
+              .map((p) => ({
+                externalId: String(p.id),
+                canceledAt: p.canceledAt && isDateKey(p.canceledAt.slice(0, 10)) ? noon(p.canceledAt.slice(0, 10)) : null,
+                reason: p.cancelReason,
+              })),
+          );
           for (const p of items)
             if (p.active && !p.canceled)
               result.push({
-                publishedAt: new Date(p.availableAt + 'T12:00:00-03:00'),
+                publishedAt: noon(p.availableAt),
                 journal: p.court,
                 content: p.text,
                 cnjNumber: p.processNumber || null,
