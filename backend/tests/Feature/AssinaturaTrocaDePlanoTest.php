@@ -250,6 +250,23 @@ class AssinaturaTrocaDePlanoTest extends TestCase
         $this->assertSame('200.00', $previa->json('prorationAmount'));
     }
 
+    /** A fatura prorrogada paga os dias da data original dela: prorrogar não aumenta o crédito da troca. */
+    public function test_fatura_prorrogada_conta_os_dias_pagos_da_data_original(): void
+    {
+        $t = $this->ativo();
+        $dia = static fn (int $n) => B::dateOf(B::addDaysIso(B::todaySP(), $n));
+        $meio = B::addCycle($dia(-20), 'MONTHLY');
+        $this->sub($t)->update(['currentPeriodStart' => $meio, 'currentPeriodEnd' => B::addCycle($meio, 'MONTHLY')]);
+        $previa = fn () => $t['client']->post('/subscription/change-plan/preview', ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY'])->assertOk()->json('prorationAmount');
+        $fatura = PlatformInvoice::admin()->findOrFail($t['first']);
+        $fatura->update(['dueDate' => $dia(-20), 'cycle' => 'MONTHLY']);
+        $esperado = $previa();
+        foreach ([-5, 20] as $prorrogada) {
+            $fatura->update(['dueDate' => $dia($prorrogada), 'originalDueDate' => $dia(-20)]);
+            $this->assertSame($esperado, $previa(), "prorrogada para $prorrogada dias");
+        }
+    }
+
     /** Só quem paga entra em expansão e perda: teste, cortesia e suspenso não têm receita que mude. */
     public function test_mudar_o_plano_de_quem_nao_paga_nao_conta_como_receita(): void
     {

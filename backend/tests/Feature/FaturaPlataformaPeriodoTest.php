@@ -77,6 +77,18 @@ class FaturaPlataformaPeriodoTest extends TestCase
         $this->assertSame('Implantação', $this->fatura($avulsa->json('id'))->description);
     }
 
+    public function test_mudar_o_ciclo_com_a_renovacao_prorrogada_em_aberto_mantem_a_data_da_recorrencia(): void
+    {
+        $t = $this->ativo();
+        $inv = $this->renovacao($t);
+        $sa = $t['sa']['client'];
+        $sa->post("/superadmin/invoices/{$inv->id}/due-date", ['dueDate' => B::addDaysIso(B::isoOf($inv->dueDate), 15)])->assertOk();
+        $sa->post("/superadmin/subscriptions/{$this->sub($t)->id}/change-plan", ['planCode' => 'PROFISSIONAL', 'cycle' => 'YEARLY', 'when' => 'NEXT_RENEWAL'])->assertOk();
+        $proxima = $this->gateway()->getSubscription($this->sub($t)->asaasSubscriptionId)['nextDueDate'];
+        $this->pagar($this->fatura($inv->id));
+        $this->assertSame(B::isoOf($this->sub($t)->currentPeriodEnd), $proxima);
+    }
+
     /** Renovação prorrogada em 10 dias e paga, com a cobrança seguinte já gerada na data original da recorrência. */
     private function prorrogadaEPaga(string $via): array
     {

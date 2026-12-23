@@ -250,8 +250,11 @@ class SubscriptionGateway
         if (($remote['billingType'] ?? null) === 'CREDIT_CARD') {
             $gw->updateSubscription($remote['id'], ['billingType' => 'UNDEFINED', 'updatePendingPayments' => false]);
         }
+        // A cobrança prorrogada continua sendo a da data original: a seguinte e o período contam dela.
+        $original = PlatformInvoice::admin()->whereIn('asaasPaymentId', $keepIds)->whereNotNull('originalDueDate')->get()->keyBy('asaasPaymentId');
+        $dates = array_map(static fn ($p) => B::isoOf($original->get($p['id'])?->originalDueDate) ?? $p['originalDueDate'] ?? $p['dueDate'], $keep);
         // Recorrência parada há tempos (plano gratuito, por exemplo) tem o fim do período no passado: a cobrança recomeça hoje.
-        $next = $keep !== [] ? B::isoOf(B::addCycle(B::dateOf(max(array_column($keep, 'dueDate'))), $cycle)) : max($boundary, B::todaySP());
+        $next = $dates !== [] ? B::isoOf(B::addCycle(B::dateOf(max($dates)), $cycle)) : max($boundary, B::todaySP());
         $payload = ['billingType' => $billingType];
         if ($value > 0) {
             $payload += ['value' => $value, 'cycle' => $cycle, 'description' => SubscriptionRows::description($plan, $cycle), 'status' => 'ACTIVE'];

@@ -185,10 +185,12 @@ class PlanChange
             return $periods;
         }
         $contract = $this->lookup->checkoutStart($s)?->createdAt;
-        $paid = PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('kind', 'SUBSCRIPTION')->whereIn('status', B::PAID_STATUSES)->where('dueDate', '<', $start)
-            ->when($contract, static fn ($q) => $q->where('createdAt', '>=', $contract))->orderBy('dueDate', 'desc')->get(['dueDate', 'cycle']);
+        // A fatura prorrogada paga os dias da data original dela, não da nova.
+        $due = 'COALESCE("originalDueDate", "dueDate")';
+        $paid = PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('kind', 'SUBSCRIPTION')->whereIn('status', B::PAID_STATUSES)->whereRaw("$due < ?", [$start])
+            ->when($contract, static fn ($q) => $q->where('createdAt', '>=', $contract))->orderByRaw("$due desc")->get(['dueDate', 'originalDueDate', 'cycle']);
         foreach ($paid as $inv) {
-            $from = B::dateOf(B::isoOf($inv->dueDate));
+            $from = B::dateOf(B::isoOf($inv->originalDueDate ?? $inv->dueDate));
             // A fatura que não alcança o período seguinte não pagou os dias até ele.
             if ($start->lte($today) || B::addCycle($from, $inv->cycle ?? $s->cycle)->lt($start)) {
                 break;
