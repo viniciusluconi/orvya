@@ -21,6 +21,7 @@ async function openTabs(received: number, me = ME) {
     'GET /public/settings': { googleLoginEnabled: false },
     'GET /alerts/counts': { unread: 0 },
     'GET /publications/counts': { RECEIVED: received },
+    'GET /captain/status': { available: false },
   });
   storage.set('instalado', true);
   await secureStore.set('sessao', 'sessao-ficticia-para-os-testes-123');

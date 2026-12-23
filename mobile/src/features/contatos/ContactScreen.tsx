@@ -8,6 +8,7 @@ import { EmptyState, QueryView } from '@/components/States';
 import { Tabs } from '@/components/Tabs';
 import { ContactSignaturesPanel } from '@/features/assinaturas/ContactSignaturesPanel';
 import { ContactAssistantCard } from '@/features/assistente/cards';
+import { useAskAssistant } from '@/features/assistente/open';
 import { ContactConsultationsPanel } from '@/features/atendimentos/ContactConsultationsPanel';
 import { ContactChargesPanel } from '@/features/cobrancas/ContactChargesPanel';
 import { CommentsPanel } from '@/features/comentarios/CommentsPanel';
@@ -80,11 +81,13 @@ function ContactDetail({ contact, onRefresh }: { contact: Contact; onRefresh: ()
   const [asked, open] = useSection(SECTIONS, 'cadastro');
   // Um aviso pode pedir uma seção que a pessoa não vê: abre o cadastro.
   const section = sections.some(({ value }) => value === asked) ? asked : 'cadastro';
+  const askAssistant = useAskAssistant();
   const [tagging, setTagging] = useState(false);
 
   const more = () =>
     showMenu(
       [
+        askAssistant({ type: 'contact', id: contact.id, label: contact.name }),
         { label: 'Etiquetas', hidden: perms.readOnly, onPress: () => setTagging(true) },
         {
           label: 'Excluir contato',

@@ -1,6 +1,7 @@
 import { INSTANCE_LABEL, INSTANCES } from '@orvya/shared';
 import { useState } from 'react';
 import { OptionSheet } from '@/components/Select';
+import { useAskAssistant } from '@/features/assistente/open';
 import { useFollow } from '@/features/comentarios/useFollow';
 import { addActions } from '@/features/comum/addActions';
 import { TagsSheet } from '@/features/etiquetas/Tags';
@@ -22,6 +23,7 @@ export function useMatterMenus(matter: MatterDetail, onRemoved: () => void) {
   const perms = usePerms();
   const commands = useMatterCommands();
   const follow = useFollow('MATTER', matter.id);
+  const askAssistant = useAskAssistant();
   const [sheet, setSheet] = useState<'tags' | 'instance' | 'attach' | null>(null);
   const [attachAs, setAttachAs] = useState<'child' | 'parent'>('child');
 
@@ -43,6 +45,11 @@ export function useMatterMenus(matter: MatterDetail, onRemoved: () => void) {
   ];
 
   const more: MenuAction[] = [
+    {
+      ...askAssistant({ type: 'matter', id: matter.id, label: matter.title }),
+      // Em segredo de justiça, o Assistente não lê o processo.
+      ...(matter.judicialSecrecy && { hidden: true }),
+    },
     {
       label: matter.isImportant ? 'Desmarcar como importante' : 'Marcar como importante',
       onPress: () => void commands.toggleImportant(matter),

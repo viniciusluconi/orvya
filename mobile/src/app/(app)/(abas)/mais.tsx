@@ -11,6 +11,7 @@ import { ScrollScreen, TabHeader } from '@/components/Screen';
 import { OptionSheet } from '@/components/Select';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
+import { useAssistant } from '@/features/assistente/status';
 import { useUnreadCount } from '@/features/notificacoes/useUnreadCount';
 import { useAuth, useMe, usePerms } from '@/lib/auth';
 import { SITE_LINKS } from '@/lib/config';
@@ -35,9 +36,16 @@ export default function MoreScreen() {
   const unread = useUnreadCount();
   const [choosing, setChoosing] = useState(false);
   const financial = perms.can('financial.access');
+  const assistant = useAssistant();
 
   const work: Entry[] = [
-    { icon: 'sparkles', label: 'Assistente', href: '/assistente' as Href },
+    {
+      icon: 'sparkles',
+      label: 'Assistente',
+      href: '/assistente' as Href,
+      // Até a situação chegar, o item fica: some só quando se sabe que o escritório não tem o Assistente.
+      hidden: !assistant.loading && !assistant.error && !assistant.visible('copilot'),
+    },
     { icon: 'user', label: 'Contatos', href: '/contatos' as Href },
     { icon: 'user-sound', label: 'Atendimentos', href: '/atendimentos' as Href },
     { icon: 'file-alt', label: 'Documentos', href: '/documentos' as Href },

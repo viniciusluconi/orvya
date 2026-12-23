@@ -5,6 +5,7 @@ import { HeaderIcons } from '@/components/Header';
 import { Skeleton, SkeletonCards } from '@/components/Loading';
 import { EmptyState, ErrorState } from '@/components/States';
 import { Tabs } from '@/components/Tabs';
+import { useAskAssistant } from '@/features/assistente/open';
 import { CommentsPanel } from '@/features/comentarios/CommentsPanel';
 import { useFollow } from '@/features/comentarios/useFollow';
 import { addActions } from '@/features/comum/addActions';
@@ -85,6 +86,7 @@ function Consultation({
   const [tagging, setTagging] = useState(false);
   const { id, subject, matter, clients, permissions } = consultation;
   const canEdit = permissions.canEdit && !perms.readOnly;
+  const askAssistant = useAskAssistant();
   const openTags = perms.readOnly ? undefined : () => setTagging(true);
 
   const add = addActions(perms, ['TASK', 'EVENT', 'DEADLINE', 'DOCUMENT', 'HONORARY'], {
@@ -93,6 +95,7 @@ function Consultation({
     contact: clients[0] && { id: clients[0].id, label: clients[0].name },
   });
   const more: MenuAction[] = [
+    askAssistant({ type: 'consultation', id, label: subject }),
     { label: 'Editar', onPress: () => router.push(`/atendimentos/${id}/editar` as Href), hidden: !canEdit },
     { label: follow.label, onPress: follow.toggle, hidden: !follow.available },
     { label: 'Etiquetas', onPress: () => openTags?.(), hidden: !openTags },

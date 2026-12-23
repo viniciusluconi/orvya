@@ -1,4 +1,5 @@
 import { useToast } from '@/components/Toast';
+import { useAskAssistant } from '@/features/assistente/open';
 import { openForm } from '@/features/comum/context';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -20,6 +21,7 @@ export function useDocumentActions() {
   const toast = useToast();
   const refresh = useRefreshAreas();
   const { openingId, deliver } = useFileOpener();
+  const askAssistant = useAskAssistant();
 
   const canManage = (document: DocumentItem) => document.canEdit && !perms.readOnly;
 
@@ -96,6 +98,7 @@ export function useDocumentActions() {
     const portal = manage && perms.feature('customerPortal');
     return [
       { label: link ? 'Abrir link' : 'Abrir', onPress: () => void open(document) },
+      askAssistant({ type: 'document', id: document.id, label: document.description }),
       { label: 'Baixar', hidden: link, onPress: () => void download(document, shareFile) },
       { label: 'Editar', hidden: !manage, onPress: () => edit(document) },
       {

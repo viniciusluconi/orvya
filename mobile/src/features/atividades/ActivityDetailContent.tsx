@@ -12,6 +12,7 @@ import { RichTextView } from '@/components/RichText';
 import { ScrollScreen } from '@/components/Screen';
 import { EmptyState, ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
+import { useAskAssistant } from '@/features/assistente/open';
 import { useMembers } from '@/features/comum/lookups';
 import { usePerms } from '@/lib/auth';
 import { confirmDiscard, showMenu } from '@/lib/dialogs';
@@ -56,6 +57,7 @@ export function ActivityDetailContent(props: ActivityDetailContentProps) {
 function Content({ id, onAdvance, header = true }: ActivityDetailContentProps) {
   const perms = usePerms();
   const { nameOf } = useMembers();
+  const askAssistant = useAskAssistant();
   const query = useActivity(id);
   const activity = query.data;
   const notes = useNotes(activity);
@@ -99,9 +101,11 @@ function Content({ id, onAdvance, header = true }: ActivityDetailContentProps) {
     notes.clear();
     action();
   };
+  const ask = askAssistant({ type: 'activity', id: activity.id, label: activity.title });
   const more = () =>
     showMenu(
       [
+        { ...ask, onPress: () => void leaving(ask.onPress)() },
         {
           label: 'Editar',
           hidden: !can.canEdit,
@@ -140,7 +144,7 @@ function Content({ id, onAdvance, header = true }: ActivityDetailContentProps) {
                   {
                     icon: 'ellipsis-h',
                     label: 'Mais ações',
-                    hidden: !can.canEdit && !can.canComplete && !can.canDelete,
+                    hidden: ask.hidden && !can.canEdit && !can.canComplete && !can.canDelete,
                     onPress: more,
                   },
                 ]}

@@ -33,6 +33,7 @@ export async function openApp(
     'GET /public/settings': { googleLoginEnabled: false },
     'GET /alerts/counts': { unread: 0 },
     'GET /me/privacy': privacy,
+    'GET /captain/status': { available: false },
     'POST /auth/logout': undefined,
     ...answers,
   });
