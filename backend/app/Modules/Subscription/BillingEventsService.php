@@ -276,6 +276,17 @@ class BillingEventsService
         return 'PROCESSED';
     }
 
+    /**
+     * Data da recorrência que a fatura paga. Prorrogar o vencimento muda só aquela cobrança: a seguinte continua na data
+     * original, e é dela que sai o período. `originalDueDate` do provedor cobre a prorrogação que o Orvya não registrou.
+     */
+    private static function recurrenceDate(PlatformInvoice $invoice, array $p): Carbon
+    {
+        $remote = $p['originalDueDate'] ?? null;
+
+        return $invoice->originalDueDate ?? (is_string($remote) && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $remote) ? B::dateOf($remote) : $invoice->dueDate);
+    }
+
     /** Reutilizada por eventos novos e por reconciliações de pagamentos já registrados. */
     private function reconcilePaidAccess(PlatformInvoice $invoice, array $p): void
     {
@@ -288,9 +299,14 @@ class BillingEventsService
         $paymentSub = $p['subscription'] ?? null;
         $currentRecurring = $invoice->kind === 'SUBSCRIPTION' && (! Js::truthy($paymentSub) || ! Js::truthy($s->asaasSubscriptionId) || $paymentSub === $s->asaasSubscriptionId);
         if ($currentRecurring) {
-            $start = $invoice->dueDate;
-            $cycle = $invoice->cycle ?? ($s->pendingChangeAt && $start->gte($s->pendingChangeAt) ? $s->pendingCycle : null) ?? $s->cycle;
+            $start = self::recurrenceDate($invoice, $p);
+            $cycle = (PlatformInvoiceWrites::afterScheduledChange($s, $start) ? $s->pendingCycle : null) ?? $invoice->cycle ?? $s->cycle;
             $end = B::addCycle($start, $cycle);
+            // Primeira fatura prorrogada por mais de um ciclo: o acesso conta do vencimento combinado, senão já nasceria encerrado.
+            if (in_array($s->status, ['PENDING_PAYMENT', 'TRIAL'], true) && $end->lt(B::dateOf(B::todaySP()))) {
+                $start = $invoice->dueDate;
+                $end = B::addCycle($start, $cycle);
+            }
             if (! $s->currentPeriodEnd || $end->gt($s->currentPeriodEnd) || $s->status === 'PENDING_PAYMENT' || $s->status === 'TRIAL') {
                 $subData += ['currentPeriodStart' => $start, 'currentPeriodEnd' => $end];
             }

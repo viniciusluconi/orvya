@@ -456,7 +456,7 @@ class InvoicesAdminService
         $p = B::arr($this->asaas()->platform($inv->asaasPaymentId)->updatePayment($inv->asaasPaymentId, ['dueDate' => $dueDate]));
         $before = ['dueDate' => B::isoOf($inv->dueDate), 'status' => $inv->status];
         // Outro vencimento muda o código de barras: a linha digitável guardada é descartada, como em upsertInvoiceFromPayment.
-        PlatformInvoice::admin()->findOrFail($id)->update(['dueDate' => B::dateOf($dueDate)] + ($inv->status === 'OVERDUE' ? ['status' => 'PENDING'] : []) + ($before['dueDate'] !== $dueDate ? ['identificationField' => null] : []));
+        PlatformInvoice::admin()->findOrFail($id)->update(['dueDate' => B::dateOf($dueDate)] + ($inv->status === 'OVERDUE' ? ['status' => 'PENDING'] : []) + ($before['dueDate'] !== $dueDate ? ['identificationField' => null, 'originalDueDate' => $inv->originalDueDate ?? $inv->dueDate] : []));
         $this->audit->log(['action' => 'billing.invoice.due_date', 'entity' => 'PlatformInvoice', 'entityId' => $id, 'tenantId' => $inv->tenantId, 'before' => $before, 'after' => ['dueDate' => $dueDate, 'status' => $p['status'] ?? null]]);
 
         return $this->detail($id)['invoice'];
