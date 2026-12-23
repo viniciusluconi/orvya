@@ -74,8 +74,9 @@ class ChargeSlipArchive
      * documentos, marcado como substituído, e o atual é gravado com os mesmos vínculos.
      *
      * @param  array<string, mixed>  $payment  a cobrança já alterada
+     * @param  array{string, string}|null  $labels  a descrição de antes e a de agora, quando ela pode ter mudado
      */
-    public function replace(string $accountId, array $payment): void
+    public function replace(string $accountId, array $payment, ?array $labels = null): void
     {
         $id = (string) ($payment['id'] ?? '');
         foreach ($this->mark([$id], 'substituído') as $old) {
@@ -84,9 +85,31 @@ class ChargeSlipArchive
             }
             $this->push($id, 'charge-slip-'.$old['documentId'], [
                 'accountId' => $accountId, 'paymentId' => $id, 'contactId' => $old['contactId'], 'matterId' => $old['matterId'],
-                'title' => preg_replace('/ — vence \d{2}\/\d{2}\/\d{4}$/u', '', $old['description']),
+                'title' => self::title($old['description'], $labels),
             ]);
         }
+    }
+
+    /**
+     * Nome do boleto gravado de novo, sem o vencimento. A descrição nova da cobrança entra no lugar da antiga; o nome que
+     * a pessoa deu ao documento fica.
+     *
+     * @param  array{string, string}|null  $labels
+     */
+    private static function title(string $description, ?array $labels): string
+    {
+        $title = (string) preg_replace('/ — vence \d{2}\/\d{2}\/\d{4}$/u', '', $description);
+        [$from, $to] = array_map(self::label(...), $labels ?? ['', '']);
+        if ($from === $to || ! preg_match('/^(Boleto(?: \(parcela \d+ de \d+\))?)(?:: (.+))?$/us', $title, $m) || ($m[2] ?? '') !== $from) {
+            return $title;
+        }
+
+        return $m[1].($to !== '' ? ": $to" : '');
+    }
+
+    private static function label(string $text): string
+    {
+        return trim(mb_substr($text, 0, 120));
     }
 
     /**

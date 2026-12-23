@@ -110,6 +110,26 @@ class BoletoArquivadoTest extends TestCase
         }
     }
 
+    public function test_boleto_regravado_leva_a_descricao_nova_no_nome(): void
+    {
+        $t = $this->setupOffice();
+        FinancialAccount::admin()->where('id', $t['account']->id)->update(['chargeSettings' => ['instructions' => 'Não receber após 30 dias.']]);
+        $id = $this->issue($t, ['description' => 'Texto velho'])['id'];
+        $current = static fn () => Document::admin()->where('sourceKey', "boleto:asaas:$id")->value('description');
+        // O formulário de alteração traz a descrição já com as instruções da conta, que não entram no nome.
+        $this->edit($t, $id, 'BOLETO', 'Texto novo — Não receber após 30 dias.');
+        $this->assertSame('Boleto: Texto novo — vence '.self::br(9), $current());
+        $this->edit($t, $id, 'BOLETO', '');
+        $this->assertSame("Boleto: {$t['contact']->name} — vence ".self::br(9), $current());
+        $this->edit($t, $id, 'BOLETO', 'Parecer');
+        $this->assertSame('Boleto: Parecer — vence '.self::br(9), $current());
+
+        // O nome que a pessoa deu ao documento fica.
+        Document::admin()->where('sourceKey', "boleto:asaas:$id")->update(['description' => 'Cobrança da Maria']);
+        $this->edit($t, $id, 'BOLETO', 'Outro texto');
+        $this->assertSame('Cobrança da Maria — vence '.self::br(9), $current());
+    }
+
     public function test_remover_a_cobranca_marca_o_boleto_como_cancelado(): void
     {
         $t = $this->setupOffice();

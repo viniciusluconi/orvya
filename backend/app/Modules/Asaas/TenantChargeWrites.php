@@ -112,7 +112,7 @@ class TenantChargeWrites
         ]);
         $cus = [($payment['customer'] ?? '') => ['name' => $contact->name, 'email' => $contact->emails[0]['address'] ?? null, 'contactId' => $contact->id]];
         // O boleto (ou cada parcela do carnê) vai sozinho para os documentos do cliente.
-        app(ChargeSlipArchive::class)->schedule($account, $payment + ['billingType' => $input['billingType'], 'externalReference' => $externalReference], $contact->id, null, (string) ($input['description'] ?? $contact->name));
+        app(ChargeSlipArchive::class)->schedule($account, $payment + ['billingType' => $input['billingType'], 'externalReference' => $externalReference], $contact->id, null, self::label($account, $input['description'] ?? null, $contact->name));
 
         return $this->views->view($payment, $cus, []);
     }
@@ -128,6 +128,21 @@ class TenantChargeWrites
         $parts = array_filter([$text, str_ends_with($text, $instructions) ? '' : $instructions], static fn ($part) => $part !== '');
 
         return mb_substr(implode(' — ', $parts), 0, 500);
+    }
+
+    /**
+     * Nome da cobrança no documento do boleto: a descrição sem o número da parcela e sem as instruções da conta ou, na
+     * falta dela, o cliente.
+     */
+    private static function label(FinancialAccount $account, ?string $description, string $customer): string
+    {
+        $text = Js::trim((string) preg_replace('/^Parcela \d+ de \d+(\.\s*|$)/', '', (string) $description));
+        $instructions = Js::trim((string) (((array) ($account->chargeSettings ?? []))['instructions'] ?? ''));
+        if ($instructions !== '' && ($text === $instructions || str_ends_with($text, " — $instructions"))) {
+            $text = Js::trim((string) preg_replace('/ —$/u', '', Js::trim(substr($text, 0, -strlen($instructions)))));
+        }
+
+        return $text !== '' ? $text : $customer;
     }
 
     /**
@@ -198,12 +213,13 @@ class TenantChargeWrites
             'before' => ['value' => $p['value'] ?? null, 'dueDate' => $p['dueDate'] ?? null, 'billingType' => $p['billingType'] ?? null, 'description' => $p['description'] ?? null],
             'after' => ['value' => Js::number($input['value']), 'dueDate' => $input['dueDate'], 'billingType' => $input['billingType'], 'description' => $input['description'] ?? null],
         ]);
-        if ($fullUpdate || $input['dueDate'] !== ($p['dueDate'] ?? null)) {
-            app(ChargeSlipArchive::class)->replace($account->id, $updated);
-        }
         $cus = $this->data->customers($account, $gw, [$updated['customer'] ?? '']);
         $customer = $cus[$updated['customer'] ?? ''] ?? null;
-        app(ChargeSlipArchive::class)->gained($account, $p['billingType'] ?? null, $updated, $customer['contactId'] ?? null, (string) ($input['description'] ?? $customer['name'] ?? ''));
+        $labels = array_map(static fn (?string $text) => self::label($account, $text, (string) ($customer['name'] ?? '')), [$p['description'] ?? null, $input['description'] ?? null]);
+        if ($fullUpdate || $input['dueDate'] !== ($p['dueDate'] ?? null)) {
+            app(ChargeSlipArchive::class)->replace($account->id, $updated, $labels);
+        }
+        app(ChargeSlipArchive::class)->gained($account, $p['billingType'] ?? null, $updated, $customer['contactId'] ?? null, $labels[1]);
         $inv = $this->data->invoices($account, $gw, false);
 
         return $this->views->view($updated, $cus, $inv);
