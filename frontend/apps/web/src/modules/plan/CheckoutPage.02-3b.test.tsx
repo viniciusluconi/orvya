@@ -40,7 +40,7 @@ describe('02-3b-01: trocar a contratação em aberto', () => {
   };
 
   it.each(['TRIAL', 'ACTIVE'])('abre o plano escolhido, e não o antigo (antes %s)', async (before) => {
-    await swap('/app/plan', before);
+    await swap('/app/plan?cycle=MONTHLY', before);
     expect(within(await summary()).getByRole('heading', { name: 'Plano PlanoB' })).toBeTruthy();
     expect(screen.queryByText('Pagamento confirmado')).toBeNull();
     expect(screen.getByRole('button', { name: /^Pagar R\$\s200,00/ })).toBeTruthy();
@@ -191,7 +191,7 @@ describe('fatura da contratação cancelada no checkout da próxima', () => {
       state.invoicesDelay = invoicesDelay;
       return state.subscription;
     };
-    renderPlan('/app/plan');
+    renderPlan('/app/plan?cycle=MONTHLY');
     await screen.findByRole('table');
     fireEvent.click((await screen.findAllByRole('button', { name: 'Trocar para este plano' })).at(-1)!);
     fireEvent.click(await screen.findByRole('button', { name: 'Cancelar e escolher outro' }));

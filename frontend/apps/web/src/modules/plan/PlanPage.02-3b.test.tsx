@@ -223,7 +223,7 @@ describe('02-3b-15: busca de faturas', () => {
 describe('02-3b-16: selo do plano atual', () => {
   it('não aparece no plano que ainda falta pagar', async () => {
     fakeApi({ subscription: subscriptionOf('PENDING_PAYMENT'), invoices: [invoiceOf()] });
-    renderPlan('/app/plan');
+    renderPlan('/app/plan?cycle=MONTHLY');
     await screen.findByText('Falta concluir o pagamento');
     expect(await screen.findByRole('link', { name: 'Concluir pagamento' })).toBeTruthy();
     expect(screen.queryByText('Plano atual')).toBeNull();
@@ -231,7 +231,7 @@ describe('02-3b-16: selo do plano atual', () => {
 
   it('continua no plano contratado', async () => {
     fakeApi({ subscription: subscriptionOf('ACTIVE') });
-    renderPlan('/app/plan');
+    renderPlan('/app/plan?cycle=MONTHLY');
     expect(await screen.findByText('Plano atual')).toBeTruthy();
   });
 });
