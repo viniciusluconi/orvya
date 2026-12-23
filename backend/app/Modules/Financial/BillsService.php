@@ -287,7 +287,8 @@ class BillsService
             $like = '%'.Db::likeEscape($term).'%';
             $query->where(static function ($w) use ($term, $like) {
                 $w->whereHas('client', static fn ($c) => $c->where('name', 'ilike', $like));
-                if (preg_match('/^\d+$/D', $term)) {
+                // A coluna é integer: um CPF ou telefone não cabe nela e não é número de fatura.
+                if (preg_match('/^\d+$/D', $term) && Js::number($term) <= 2147483647) {
                     $w->orWhere('number', Js::number($term));
                 }
             });
