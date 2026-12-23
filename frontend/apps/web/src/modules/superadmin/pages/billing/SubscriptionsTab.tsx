@@ -462,6 +462,12 @@ function SubActionModal({
           </Field>
         </div>
       )}
+      {action === 'reactivate' && sub.status === 'CANCELED' && !sub.isComplimentary && (
+        <p className="m-0">
+          Uma nova fatura do plano escolhido é emitida. Se o escritório não tem dados de cobrança, use “Enviar
+          contratação” na página dele.
+        </p>
+      )}
       {action === 'abandon' && (
         <p className="m-0">
           A recorrência e as faturas em aberto no provedor serão canceladas, e o escritório volta à situação

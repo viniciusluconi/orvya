@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Checkbox, Field, FormModal, Select, TextInput, Textarea, useToast } from '@orvya/ui';
 import { SUSPEND_REASON_LABEL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
+import { plural } from '@/lib/format';
 
 export interface BulkResult {
   ok: number;
@@ -77,7 +78,7 @@ export function OfficeBulkModal({
       onClose={onClose}
       title={TITLES[action]}
       danger={action === 'suspend' || action === 'revoke-sessions'}
-      confirmLabel={`${TITLES[action].split(' ')[0]} ${ids.length} escritório(s)`}
+      confirmLabel={`${TITLES[action].split(' ')[0]} ${plural(ids.length, 'escritório', 'escritórios')}`}
       loading={m.isPending}
       disabled={action === 'trial-extension' && !(Number(days) >= 1 && Number(days) <= 90)}
       onConfirm={() => m.mutate(body())}
@@ -86,7 +87,7 @@ export function OfficeBulkModal({
         {action === 'suspend' &&
           'Os escritórios selecionados ficam em modo somente leitura para os administradores; os demais membros perdem o acesso.'}
         {action === 'reactivate' &&
-          'Os escritórios selecionados voltam a ter acesso normal. Os que não estiverem suspensos ou cancelados são ignorados.'}
+          'Os escritórios selecionados voltam à situação de antes da suspensão: quem estava em teste grátis volta ao teste, com o prazo que tinha. Os cancelados recebem uma nova fatura, e os que não têm dados de cobrança aparecem como falha no resultado.'}
         {action === 'trial-extension' &&
           'Vale para escritórios em teste grátis, em andamento ou já encerrado (o encerrado volta a usar a partir de hoje); os demais aparecem como falha no resultado.'}
         {action === 'revoke-sessions' &&
