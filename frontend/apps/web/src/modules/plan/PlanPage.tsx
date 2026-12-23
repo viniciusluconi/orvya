@@ -20,6 +20,7 @@ import {
   useToast,
   COLUMN_WIDTH,
 } from '@orvya/ui';
+import { normalizeOption } from '@orvya/ui/shadcn/option-search';
 import {
   ADDON_LABEL,
   BILLING_TYPE_LABEL,
@@ -27,6 +28,7 @@ import {
   INVOICE_KIND_LABEL,
   INVOICE_OPEN,
   INVOICE_PAID,
+  INVOICE_STATUS_LABEL,
   invoiceBillingTypeLabel,
   planBillingType,
   type BillingType,
@@ -263,15 +265,27 @@ export default function PlanPage() {
       </Button>
     );
   };
+  // A busca acha pelo que a linha mostra: "1.428,00", "10/01/2027", "Vencida", "Boleto".
+  const plain = (text: string) => normalizeOption(text).replace(/\s+/g, ' ');
+  const shownText = (invoice: PlanInvoice) =>
+    plain(
+      [
+        invoice.description ?? INVOICE_KIND_LABEL[invoice.kind],
+        date(invoice.dueDate),
+        money(invoice.value),
+        invoice.value,
+        INVOICE_STATUS_LABEL[invoice.status],
+        invoiceBillingTypeLabel(invoice.billingType, current?.billingType),
+        date(invoice.paidAt),
+      ].join(' '),
+    );
   const rows = (invoices.data ?? []).filter(
     (invoice) =>
       (invoiceFilter === 'ALL' ||
         ((invoiceFilter === 'OPEN' ? INVOICE_OPEN : INVOICE_PAID) as readonly string[]).includes(
           invoice.status,
         )) &&
-      `${invoice.description ?? INVOICE_KIND_LABEL[invoice.kind] ?? ''} ${invoice.value}`
-        .toLocaleLowerCase('pt-BR')
-        .includes(search.toLocaleLowerCase('pt-BR')),
+      shownText(invoice).includes(plain(search)),
   );
   const monitored = me.plan?.usage.monitoredLawsuits ?? 0;
   const monitoredLimit = me.plan?.limits.monitoredLawsuits ?? 0;
@@ -282,9 +296,9 @@ export default function PlanPage() {
     <div className="w-full space-y-7">
       <AdminTabs active="plan" />
       <PageHeader title="Escolha o seu plano" />
-      {(view?.mode === 'SIMULATED' || params.get('simulada') === '1') && (
+      {view?.mode === 'SIMULATED' && (
         <Banner tone="info" title="Ambiente de demonstração">
-          Esta cobrança é simulada. O pagamento pode ser simulado pelo Super Admin em Cobranças.
+          As contratações neste ambiente são simuladas e não realizam cobranças reais.
         </Banner>
       )}
       {view?.mode === 'SANDBOX' && (
@@ -411,10 +425,10 @@ export default function PlanPage() {
               </div>
               {showUsage && (
                 <p className="mt-4 text-sm text-muted-foreground tabular-nums">
-                  {monitored.toLocaleString('pt-BR')} de {monitoredLimit.toLocaleString('pt-BR')} processos
-                  monitorados
-                  {suspended > 0 ? ` · ${suspended.toLocaleString('pt-BR')} suspensos` : ''} ·{' '}
-                  {Math.max(0, monitoredLimit - monitored).toLocaleString('pt-BR')} vagas disponíveis
+                  {monitored.toLocaleString('pt-BR')} de{' '}
+                  {plural(monitoredLimit, 'processo monitorado', 'processos monitorados')}
+                  {suspended > 0 ? ` · ${plural(suspended, 'suspenso', 'suspensos')}` : ''} ·{' '}
+                  {plural(Math.max(0, monitoredLimit - monitored), 'vaga disponível', 'vagas disponíveis')}
                 </p>
               )}
               {pending && (
@@ -511,7 +525,7 @@ export default function PlanPage() {
                     ['ACTIVE', 'PAST_DUE', 'SUSPENDED', 'TRIAL'].includes(current.status) &&
                     !current.isComplimentary && (
                       <Button variant="ghost" disabled={busy} onClick={() => setCancelOpen(true)}>
-                        Cancelar assinatura
+                        {current.status === 'TRIAL' ? 'Cancelar teste' : 'Cancelar assinatura'}
                       </Button>
                     )
                   )}
@@ -561,7 +575,8 @@ export default function PlanPage() {
           <PlanCards
             plans={list}
             cycle={cycle}
-            currentCode={currentCode}
+            // Contratação sem pagamento ainda não é o plano atual.
+            currentCode={subscribed ? currentCode : undefined}
             currentCycle={current?.cycle}
             renderAction={action}
           />
@@ -766,8 +781,8 @@ function AddonsSection({ source }: { source: PlanCardData }) {
             <small>/unidade/mês</small>
           </p>
           <p className="mt-3 text-sm text-muted-foreground">
-            {addon.included > 0 ? `${addon.included} incluído(s). ` : ''}Até{' '}
-            {addon.maxQuantity.toLocaleString('pt-BR')} por mês.
+            {addon.included > 0 ? `${plural(addon.included, 'incluído', 'incluídos')}. ` : ''}Até{' '}
+            {addon.maxQuantity.toLocaleString('pt-BR')} por escritório.
           </p>
           <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
             Para contratar complementos, fale com o suporte.

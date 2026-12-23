@@ -75,7 +75,7 @@ it('F03/F09: acordo é preservado, tabela é uma escolha explícita e monitorame
       onDone={vi.fn()}
     />,
   );
-  await screen.findByText('Os mais antigos permanecem ativos;', { exact: false });
+  await screen.findByText('Os mais antigos continuam ativos.', { exact: false });
   expect(screen.getByRole('radio', { name: 'Manter o acordo atual' }).getAttribute('aria-checked')).toBe(
     'true',
   );
@@ -85,7 +85,7 @@ it('F03/F09: acordo é preservado, tabela é uma escolha explícita e monitorame
       expect.objectContaining({ customPrice: '77.00' }),
     ),
   );
-  expect(screen.getByText('7 monitoramentos ficarão suspensos.', { exact: false })).toBeTruthy();
+  expect(screen.getByText('7 monitoramentos ficarão suspensos: os mais recentes.', { exact: false })).toBeTruthy();
   fireEvent.click(screen.getByRole('radio', { name: 'Usar o novo preço de tabela (remover acordo)' }));
   await waitFor(() =>
     expect(post).toHaveBeenCalledWith(

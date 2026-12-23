@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
+import { AddonsTab } from '../plans/AddonsTab';
 import { BillingTab } from '../tenant/BillingTab';
 import { SubscriptionsTab } from './SubscriptionsTab';
 
@@ -77,4 +78,18 @@ it.each([
 ])('a ficha do escritório dá o nome certo ao período', async (s, label) => {
   show(<BillingTab t={{ id: 't1', subscription: s, billingSummary: null } as never} />, []);
   expect(await screen.findByText(label)).toBeTruthy();
+});
+
+it('adicionais do plano sem "(s)"', async () => {
+  show(<AddonsTab onOpen={vi.fn()} />, [
+    {
+      id: 'p1',
+      name: 'PlanoA',
+      isActive: true,
+      isPublic: true,
+      subscribers: 0,
+      addons: [{ type: 'EXTRA_USER', unitPrice: '10.00', included: 1, maxQuantity: 5 }],
+    },
+  ]);
+  expect(await screen.findByText('1 incluído · até 5')).toBeTruthy();
 });

@@ -1,6 +1,8 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PlanChangePreview } from '@orvya/shared';
 import { ApiError } from '@/lib/api';
+import { PlanChangeSummary } from './components/PlanChangeSummary';
 import { fakeApi, invoiceOf, pause, renderPlan, subscriptionOf } from './planTestKit';
 
 const me = vi.hoisted(() => ({ tenant: {} as Record<string, unknown>, plan: null as unknown }));
@@ -189,6 +191,104 @@ it('02-3b-11: assinatura suspensa por atraso também pode ser cancelada aqui', a
   const dialog = await screen.findByRole('dialog', { name: 'Cancelar assinatura?' });
   expect(within(dialog).getByText(/a assinatura é encerrada agora/)).toBeTruthy();
   expect(post.mock.calls.some(([path]) => path === '/subscription/cancel')).toBe(false);
+});
+
+describe('02-3b-15: busca de faturas', () => {
+  it.each(['1.428,00', 'R$ 1.428,00', '1428', '10/01/2027', 'em aberto', 'pix', 'anual'])(
+    'acha a fatura por "%s", como aparece na tela',
+    async (term) => {
+      fakeApi({
+        subscription: subscriptionOf('ACTIVE'),
+        invoices: [
+          invoiceOf({ description: 'Plano ANUAL', value: '1428.00' }),
+          invoiceOf({
+            id: 'inv2',
+            description: 'Outra fatura',
+            value: '77.00',
+            billingType: 'BOLETO',
+            status: 'OVERDUE',
+            dueDate: '2026-11-05T00:00:00.000Z',
+          }),
+        ],
+      });
+      renderPlan('/app/plan');
+      await screen.findByText('Plano ANUAL');
+      fireEvent.change(screen.getByLabelText('Buscar faturas'), { target: { value: term } });
+      await waitFor(() => expect(screen.queryByText('Outra fatura')).toBeNull());
+      expect(screen.getByText('Plano ANUAL')).toBeTruthy();
+    },
+  );
+});
+
+describe('02-3b-16: selo do plano atual', () => {
+  it('não aparece no plano que ainda falta pagar', async () => {
+    fakeApi({ subscription: subscriptionOf('PENDING_PAYMENT'), invoices: [invoiceOf()] });
+    renderPlan('/app/plan');
+    await screen.findByText('Falta concluir o pagamento');
+    expect(await screen.findByRole('link', { name: 'Concluir pagamento' })).toBeTruthy();
+    expect(screen.queryByText('Plano atual')).toBeNull();
+  });
+
+  it('continua no plano contratado', async () => {
+    fakeApi({ subscription: subscriptionOf('ACTIVE') });
+    renderPlan('/app/plan');
+    expect(await screen.findByText('Plano atual')).toBeTruthy();
+  });
+});
+
+describe('02-3b-23: concordância', () => {
+  it('uma unidade fica no singular', async () => {
+    me.tenant = { status: 'TRIAL', trialDaysLeft: 1, readOnly: false };
+    me.plan = {
+      limits: { monitoredLawsuits: 10 },
+      usage: { monitoredLawsuits: 9, suspendedMonitorings: 1 },
+    };
+    fakeApi({ subscription: subscriptionOf('ACTIVE') });
+    renderPlan('/app/plan');
+    const box = await card();
+    expect(
+      within(box).getByText(/9 de 10 processos monitorados · 1 suspenso · 1 vaga disponível/),
+    ).toBeTruthy();
+    expect(screen.getByText(/^Resta 1 dia de teste\./)).toBeTruthy();
+    expect(await screen.findByText('2 incluídos. Até 5 por escritório.')).toBeTruthy();
+    expect(screen.getAllByText('Processos cadastrados ilimitados')).toHaveLength(2);
+  });
+
+  it('resumo da mudança de plano com um monitoramento a mais', () => {
+    const plan = { planCode: 'A', planName: 'PlanoA', price: '1.00', cycle: 'MONTHLY' };
+    render(
+      <PlanChangeSummary
+        quote={
+          {
+            when: 'IMMEDIATE',
+            effectiveAt: '2026-12-23',
+            renewalAt: null,
+            prorationAmount: '0.00',
+            current: plan,
+            next: plan,
+            excess: [{ key: 'monitoredLawsuits', label: 'Processos monitorados', used: 11, max: 10 }],
+          } as unknown as PlanChangePreview
+        }
+      />,
+    );
+    expect(screen.getByText(/1 monitoramento ficará suspenso: o mais recente/)).toBeTruthy();
+  });
+});
+
+describe('02-3b-24: aviso de cobrança simulada', () => {
+  it('depende do ambiente, não do endereço', async () => {
+    fakeApi({ subscription: subscriptionOf('ACTIVE') });
+    renderPlan('/app/plan?simulada=1');
+    await card();
+    expect(screen.queryByText('Ambiente de demonstração')).toBeNull();
+  });
+
+  it('no ambiente simulado, não traz instrução interna', async () => {
+    fakeApi({ mode: 'SIMULATED', subscription: subscriptionOf('ACTIVE') });
+    renderPlan('/app/plan');
+    expect(await screen.findByText('Ambiente de demonstração')).toBeTruthy();
+    expect(screen.queryByText(/Super Admin/)).toBeNull();
+  });
 });
 
 it('renovação paga adiantada não aparece como o período atual', async () => {
