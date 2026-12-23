@@ -45,6 +45,7 @@ import {
   INSTANCES,
   MATTER_TYPE_LABEL,
   MATTER_TYPES,
+  matterFieldsSchema,
   matterSchema,
   type MatterLookupResult,
   type MatterPartyPole,
@@ -252,10 +253,11 @@ export default function MatterFormPage({
   // Falha ao trazer o atendimento ou o contato de origem: sem o aviso, o cadastro abria vazio e salvava sem o vínculo.
   const [prefillError, setPrefillError] = useState<unknown>(null);
   const [prefillAttempt, setPrefillAttempt] = useState(0);
+  const partiesUntouched = field ? field !== 'parties' : !!fields && !fields.includes('parties');
 
   const form = useForm<FormValues>({
     resolver: (values, context, options) =>
-      zodResolver(matterSchema)(
+      zodResolver(partiesUntouched ? matterFieldsSchema : matterSchema)(
         values.type === 'CASE'
           ? {
               ...values,

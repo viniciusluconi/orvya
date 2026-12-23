@@ -529,3 +529,30 @@ it('avisa quando o contato do cadastro não carrega', async () => {
     within(await screen.findByRole('alert')).getByText('Não foi possível carregar o contato.'),
   ).toBeTruthy();
 });
+
+it('edita as observações de processo sem cliente marcado, sem exigir mexer nas partes', async () => {
+  const imported = {
+    ...existing,
+    subject: null,
+    notes: null,
+    parties: [{ ...existing.parties[0], roleId: null, roleName: null, isClient: false, isMainClient: false }],
+  } as unknown as MatterDetail;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <FeedbackProvider>
+          <MatterFormPage inline fields={['subject', 'notes']} initialMatter={imported} onSaved={vi.fn()} />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.change(await screen.findByLabelText('Observações'), { target: { value: 'Nova observação' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(api.put).toHaveBeenCalled());
+  expect(vi.mocked(api.put).mock.calls[0][1]).toMatchObject({
+    notes: 'Nova observação',
+    parties: [{ contactId: 'client', isClient: false }],
+  });
+});

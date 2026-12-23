@@ -27,7 +27,17 @@ class MatterParties
     }
 
     /**
-     * Resolve contatos/qualificações "creatable" e grava as partes do processo. Chame dentro de `Db::tx`.
+     * Partes gravadas, no formato da validação da ficha (`Schemas::matter`).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function stored(string $matterId): array
+    {
+        return MatterParty::query()->where('matterId', $matterId)->get(['contactId', 'roleId', 'isClient', 'isMainClient'])->toArray();
+    }
+
+    /**
+     * Resolve contatos/qualificações "creatable" e grava as partes do processo. Chame dentro de uma transação.
      * O polo vem do cadastro; sem ele (clientes antigos da API, edição pelo detalhe), segue a qualificação e, se ela não
      * tiver polo conhecido, mantém `$keepPole` (o polo anterior da parte editada).
      */

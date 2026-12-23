@@ -138,7 +138,7 @@ class MattersController extends Controller
 
     public function update(Request $request, string $id)
     {
-        return $this->svc->update($id, self::zb(Schemas::matter()), MattersUtil::parseIfMatch($request->header('if-match')));
+        return $this->svc->update($id, self::zb(Schemas::matter(MatterParties::stored($id))), MattersUtil::parseIfMatch($request->header('if-match')));
     }
 
     #[HttpCode(204)]

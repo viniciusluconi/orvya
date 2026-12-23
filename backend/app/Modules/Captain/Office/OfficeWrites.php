@@ -718,7 +718,7 @@ class OfficeWrites
             return ['erro' => 'Nada a mudar: o que foi pedido já está assim no processo.'];
         }
         if ($patch !== []) {
-            MattersUtil::zb(MatterSchemas::matter(), array_merge($current, $patch));
+            MattersUtil::zb(MatterSchemas::matter($current['parties']), array_merge($current, $patch));
         }
 
         return [
@@ -737,7 +737,8 @@ class OfficeWrites
                 throw self::no('O processo foi alterado por outra pessoa depois do pedido. Consulte de novo e peça a alteração outra vez.');
             }
             // A edição do processo substitui o cadastro inteiro: vai o atual com o que mudou.
-            $this->matters->update($m->id, MattersUtil::zb(MatterSchemas::matter(), array_merge($this->matterPayload($m), $patch)), (int) $m->version);
+            $current = $this->matterPayload($m);
+            $this->matters->update($m->id, MattersUtil::zb(MatterSchemas::matter($current['parties']), array_merge($current, $patch)), (int) $m->version);
         }
         if (Js::truthy($input['status'] ?? null)) {
             $this->matters->setStatus($m->id, (string) $input['status']);
