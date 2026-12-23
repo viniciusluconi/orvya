@@ -389,10 +389,16 @@ async function gradeQuery(
               context.kind,
               context.previousCollectionIds,
             ),
-      // As chaves gravadas do 2º grau trazem o grau; o leitor compara com as que monta, sem ele.
+      // As chaves gravadas do 2º grau trazem o grau; o leitor compara com as que monta, sem ele. As do 1º grau ficam de
+      // fora: um andamento igual ao dele encerraria a leitura do recurso antes do fim.
       knownKeys:
         context.knownKeys && grade !== 'G1'
-          ? new Set([...context.knownKeys].map((key) => stripGradeMovementKey(key, grade)))
+          ? new Set(
+              [...context.knownKeys].flatMap((key) => {
+                const own = stripGradeMovementKey(key, grade);
+                return own === key ? [] : [own];
+              }),
+            )
           : context.knownKeys,
       resume: context.resume,
       signal: context.signal,

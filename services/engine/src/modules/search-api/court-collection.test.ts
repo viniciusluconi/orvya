@@ -81,6 +81,26 @@ describe('recurso que não abre', () => {
   });
 });
 
+describe('recurso lido pela primeira vez', () => {
+  it('andamento igual a um já gravado do 1º grau não encerra a leitura', async () => {
+    const days = Array.from({ length: 12 }, (_, index) => `${String(24 - index).padStart(2, '0')}/05/2026`);
+    let appeal = false;
+    const portal = (url: URL) => {
+      const first = url.pathname.startsWith('/cpopg/');
+      if (url.pathname.endsWith('search.do')) return html(first || appeal ? detail : 'Não existem informações disponíveis para os parâmetros informados.');
+      const rows = (from: string[], before = '') => table(before + from.map((day) => line(day, 'Conclusos')).join(''));
+      if (first) return html(rows(days, line('25/05/2026', 'Remetidos os Autos para o Tribunal de Justiça')));
+      return url.searchParams.has('cursor')
+        ? html(rows(days.slice(6)))
+        : html(`${rows(days.slice(0, 6))}<table><tr id="trCursorMovimentacoes" data-cursor="cursor-dois"></tr></table>`);
+    };
+    await collect(portal);
+    appeal = true;
+    const process = ((await collect(portal)) as { process: PublicProcess }).process;
+    expect(process.movements.filter((movement) => movement.grade === 'G2')).toHaveLength(12);
+  });
+});
+
 describe('registro da coleta parcial', () => {
   it('diz o que ficou de fora', async () => {
     await collect((url) =>
