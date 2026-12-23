@@ -1302,9 +1302,29 @@ class OdsignEnvelopesService
         if ($changes === []) {
             return;
         }
-        $old = array_intersect_key(['contactId' => $document->contactId, 'matterId' => $document->matterId], $changes);
+        if (array_key_exists('matterId', $changes) && isset($after['restrictedMatterId'])) {
+            $changes['restrictedMatterId'] = $after['restrictedMatterId'];
+        }
+        $old = array_intersect_key($document->only(['contactId', 'matterId', 'restrictedMatterId']), $changes);
         $document->update($changes);
         $this->audit->log(['action' => 'document.update', 'entity' => 'Document', 'entityId' => $document->id, 'before' => $old, 'after' => $changes], 'pgsql');
+    }
+
+    /**
+     * Vínculos do envelope como o documento assinado os recebe: com o processo na lixeira, solto e, se o processo não é
+     * aberto a todos, com a marca dele, como a exclusão deixa os documentos (MatterRemoval).
+     *
+     * @return array{contactId: ?string, matterId: ?string, restrictedMatterId: ?string}
+     */
+    private static function documentLinks(OdsignEnvelope $e): array
+    {
+        $trashed = $e->matterId ? Matter::query()->where('id', $e->matterId)->whereNotNull('deletedAt')->first(['id', 'visibility', 'judicialSecrecy']) : null;
+
+        return [
+            'contactId' => $e->contactId,
+            'matterId' => $trashed ? null : $e->matterId,
+            'restrictedMatterId' => $trashed && ($trashed->visibility !== 'PUBLIC' || $trashed->judicialSecrecy) ? $trashed->id : null,
+        ];
     }
 
     /**
@@ -1314,13 +1334,13 @@ class OdsignEnvelopesService
     private function storeSigned(OdsignEnvelope $e, string $userId): Document
     {
         $file = $this->fetchFile($e, 'signed');
-        $links = ['contactId' => $e->contactId, 'matterId' => $e->matterId];
+        $links = self::documentLinks($e);
         $document = app(DocumentsService::class)->storeGenerated($file['body'], $file['name'], 'Assinado: '.$e->subject, $links, $userId, 'odsign:'.$e->odsignId);
         Db::tx(function () use ($e, $document, $links) {
             $current = OdsignEnvelope::query()->lockForUpdate()->findOrFail($e->id);
             if ($current->signedDocumentId === null) {
                 $current->update(['signedDocumentId' => $document->id]);
-                $this->linkSigned($current, $links, ['contactId' => $current->contactId, 'matterId' => $current->matterId]);
+                $this->linkSigned($current, $links, self::documentLinks($current));
             }
         });
 
@@ -1426,7 +1446,7 @@ class OdsignEnvelopesService
             return;
         }
         $body = match ($this->ensureArchived($e, $connection)) {
-            'stored' => 'O documento assinado foi guardado nos documentos do Orvya'.($e->matterId ? ', no processo vinculado.' : ($e->contactId ? ', no contato vinculado.' : '.')),
+            'stored' => 'O documento assinado foi guardado nos documentos do Orvya'.(self::documentLinks($e)['matterId'] ? ', no processo vinculado.' : ($e->contactId ? ', no contato vinculado.' : '.')),
             'failed' => 'O documento assinado está pronto para baixar. Ele vai para os documentos do Orvya na próxima conferência com o ODSign.',
             default => 'O documento assinado está pronto para baixar.',
         };

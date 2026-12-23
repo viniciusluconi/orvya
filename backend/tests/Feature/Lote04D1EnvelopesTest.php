@@ -688,4 +688,30 @@ class Lote04D1EnvelopesTest extends TestCase
         $this->assertSame(['sent', 'expired', 'sent'], [self::envelope($open)->status, self::envelope($expired)->status, self::envelope($deleted)->status]);
         $this->assertSame([], [...self::noticed($open), ...self::noticed($expired), ...self::noticed($deleted)]);
     }
+
+    public function test_concluido_com_o_processo_na_lixeira_guarda_o_documento_solto_dele(): void
+    {
+        $o = $this->connected();
+        $colleague = $this->addMember($o['tenant']->id, 'AUTONOMOUS_LAWYER');
+        foreach (['PUBLIC', 'PRIVATE'] as $visibility) {
+            [$id, $odsignId] = $this->imported($o);
+            $matter = $this->matter($o, ['visibility' => $visibility]);
+            $o['client']->patch("/odsign/envelopes/$id", ['matterId' => $matter->id])->assertOk();
+            $o['client']->del("/matters/{$matter->id}")->assertSuccessful();
+            $this->fake->complete($odsignId);
+            app(OdsignWebhooksService::class)->process($this->receive($o, 'envelope.completed', $odsignId));
+
+            // Como a exclusão deixa os documentos do processo: solto e, se restrito, só para quem o via.
+            $docId = self::envelope($id)->signedDocumentId;
+            $doc = fn () => Document::admin()->findOrFail($docId)->only(['matterId', 'restrictedMatterId']);
+            $this->assertSame(['matterId' => null, 'restrictedMatterId' => $visibility === 'PRIVATE' ? $matter->id : null], $doc());
+            $o['client']->get("/documents/$docId")->assertOk();
+            $colleague['client']->get("/documents/$docId")->assertStatus($visibility === 'PRIVATE' ? 404 : 200);
+            $this->assertSame('O documento assinado foi guardado nos documentos do Orvya.', Alert::admin()->where('link', "/app/odsign/envelopes/$id")->value('body'));
+
+            // Restaurado, o processo leva o documento.
+            $o['client']->post("/trash/MATTER/{$matter->id}/restore")->assertSuccessful();
+            $this->assertSame(['matterId' => $matter->id, 'restrictedMatterId' => null], $doc());
+        }
+    }
 }
