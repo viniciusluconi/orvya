@@ -142,6 +142,40 @@ it('mostra que o responsável saiu do escritório em vez do campo vazio', async 
   await loaded(/^Responsável/, 'Fora da equipe');
 });
 
+it('honorário com % no êxito: informar o valor do êxito leva para "A faturar"', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
+  mount('HONORARY_SUCCESS', success);
+  await loaded(/^% de honorário/, '12,5');
+  fireEvent.change(screen.getByLabelText(/^Valor do honorário/), { target: { value: '500000' } });
+  // Valor sem vencimento não salva: todo honorário a faturar tem data.
+  click('Salvar');
+  await waitFor(() => expect(screen.getAllByText('Obrigatório').length).toBeGreaterThan(0));
+  expect(put).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText(/^Vencimento/), { target: { value: '10/12/2026' } });
+  fireEvent.blur(screen.getByLabelText(/^Vencimento/));
+  click('Salvar');
+  await waitFor(() => expect(put).toHaveBeenCalledOnce());
+  expect(put.mock.calls[0]).toEqual([
+    '/honoraries/h2',
+    expect.objectContaining({ value: '5000.00', dueDate: '2026-12-10', successPct: 12.5 }),
+  ]);
+});
+
+it('honorário com % no êxito: sem valor continua aguardando o êxito', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
+  mount('HONORARY_SUCCESS', success);
+  await loaded(/^% de honorário/, '12,5');
+  click('Salvar');
+  await waitFor(() => expect(put).toHaveBeenCalledOnce());
+  expect(put.mock.calls[0][1]).toMatchObject({ value: null, dueDate: null });
+});
+
+it('cadastro com % no êxito não pede o valor do êxito', async () => {
+  mount('HONORARY_SUCCESS');
+  await screen.findByLabelText(/^% de honorário/);
+  expect(screen.queryByLabelText(/^Valor do honorário/)).toBeNull();
+});
+
 it('anexo da despesa abre e baixa pela identidade, não só pela posição', async () => {
   const download = vi.spyOn(api, 'download').mockResolvedValue(undefined as never);
   const file = vi.spyOn(api, 'file').mockResolvedValue({ blob: new Blob() } as never);

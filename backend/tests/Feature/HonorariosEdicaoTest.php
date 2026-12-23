@@ -111,6 +111,23 @@ class HonorariosEdicaoTest extends TestCase
         $this->assertSame('Máximo de 1000 caracteres', $message($o['client']->post('/honoraries', ['kind' => 'SUCCESS_PERCENTAGE', 'successPct' => 20, 'description' => str_repeat('x', 1001)] + $o['links'])));
     }
 
+    /** Êxito confirmado: o valor informado na edição leva o honorário para "A faturar" e, depois, para a fatura. */
+    public function test_honorario_de_exito_com_valor_entra_na_fatura(): void
+    {
+        $o = $this->itens();
+        $c = $o['client'];
+        $id = $c->post('/honoraries', ['kind' => 'SUCCESS_PERCENTAGE', 'successPct' => 20, 'description' => '20% do proveito'] + $o['links'])->assertStatus(201)->json('0.id');
+        $toBill = fn () => array_column($c->get("/financial/to-bill/{$o['contact']->id}")->assertOk()->json('honoraries'), 'id');
+        $this->assertNotContains($id, $toBill());
+        $c->put("/honoraries/$id", ['value' => '5000.00', 'dueDate' => self::today()])->assertOk()->assertJsonPath('status', 'TO_BILL')->assertJsonPath('successPct', '20');
+        $this->assertContains($id, $toBill());
+        // Valor apagado antes de faturar: volta a aguardar o êxito.
+        $c->put("/honoraries/$id", ['value' => null, 'dueDate' => null])->assertOk()->assertJsonPath('status', 'PENDING_SUCCESS');
+        $c->put("/honoraries/$id", ['value' => '5000.00', 'dueDate' => self::today()])->assertOk();
+        $c->post('/financial/bills', ['clientId' => $o['contact']->id, 'honoraryIds' => [$id], 'dueDate' => self::today()])->assertStatus(201);
+        $c->get("/honoraries/$id")->assertJsonPath('status', 'BILLED');
+    }
+
     public function test_repeticao_mensal_mantem_o_ano_com_quatro_digitos(): void
     {
         $this->assertSame('0026-12-10', BillingUtil::addMonthsIso('0026-12-10', 0));

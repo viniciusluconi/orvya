@@ -71,6 +71,14 @@ type HonRow = {
   description: string;
   recurringMonthly: boolean;
 };
+/** Honorário com % no êxito; `value` e `dueDate` só existem depois de confirmado o êxito. */
+type SuccessForm = {
+  successPct: string;
+  alertOnClose: boolean;
+  description: string;
+  value: string | null;
+  dueDate: string | null;
+};
 type ExpRow = { date: string | null; value: string | null; description: string; files: File[] };
 
 /** Títulos do formulário: cadastro, edição e consulta (item já faturado). */
@@ -120,10 +128,12 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
   const [responsible, setResponsible] = useState<AcOption | null>(defaults.responsible);
   const [hon, setHon] = useState<HonRow[]>([emptyHon()]);
   const [addCount, setAddCount] = useState('1');
-  const [success, setSuccess] = useState<{ successPct: string; alertOnClose: boolean; description: string }>({
+  const [success, setSuccess] = useState<SuccessForm>({
     successPct: '',
     alertOnClose: false,
     description: '',
+    value: null,
+    dueDate: null,
   });
   const [expKind, setExpKind] = useState<'CLIENT_EXPENSE' | 'ADVANCE'>('CLIENT_EXPENSE');
   const [exp, setExp] = useState<ExpRow[]>([emptyExp()]);
@@ -164,6 +174,8 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
         successPct: r.successPct ? percentText(r.successPct) : '',
         alertOnClose: !!r.alertOnClose,
         description: r.description,
+        value: r.value ?? null,
+        dueDate: r.dueDate?.slice(0, 10) ?? null,
       });
     if (kind === 'EXPENSE') {
       setExpKind(r.kind as 'CLIENT_EXPENSE' | 'ADVANCE');
@@ -194,7 +206,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
   const honoraryEditSchema = honoraryUpdateSchema.superRefine((v, ctx) => {
     const missing = {
       matterId: hadLink && !v.matterId && !v.consultationId,
-      dueDate: kind === 'HONORARY' && !v.dueDate,
+      dueDate: (kind === 'HONORARY' || !!v.value) && !v.dueDate,
       successPct: kind === 'HONORARY_SUCCESS' && !v.successPct,
     };
     for (const [field, empty] of Object.entries(missing))
@@ -227,7 +239,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
         ...common(),
       };
       return editId
-        ? validate(honoraryEditSchema, raw)
+        ? validate(honoraryEditSchema, { ...raw, value: success.value, dueDate: success.dueDate })
         : validate(honoraryCreateSchema, { kind: 'SUCCESS_PERCENTAGE', ...raw });
     }
     if (kind === 'EXPENSE') {
@@ -601,6 +613,47 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                   invalid={!!errors.description}
                 />
               </Field>
+              {/* No cadastro ainda não há valor: ele vem na edição, quando o êxito é confirmado. */}
+              {editId && (
+                <>
+                  <FormRow
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '180px 150px',
+                      gap: 'var(--space-3)',
+                      alignItems: 'end',
+                    }}
+                  >
+                    <Field label="Valor do honorário" error={errors.value} htmlFor="bf-value">
+                      <MoneyInput
+                        id="bf-value"
+                        value={success.value}
+                        onChange={(value) => (clear('value'), setSuccess({ ...success, value }))}
+                        invalid={!!errors.value}
+                      />
+                    </Field>
+                    <Field
+                      label="Vencimento"
+                      required={!!success.value}
+                      error={errors.dueDate}
+                      htmlFor="bf-due"
+                    >
+                      <DateInput
+                        id="bf-due"
+                        value={success.dueDate}
+                        onChange={(dueDate) => (clear('dueDate'), setSuccess({ ...success, dueDate }))}
+                        invalid={!!errors.dueDate}
+                      />
+                    </Field>
+                  </FormRow>
+                  {!billed && (
+                    <p className="muted" style={{ margin: 0 }}>
+                      Informe o valor quando o êxito for confirmado: o honorário passa de "Aguardando êxito"
+                      para "A faturar" e pode entrar na fatura do cliente.
+                    </p>
+                  )}
+                </>
+              )}
             </fieldset>
           )}
 
