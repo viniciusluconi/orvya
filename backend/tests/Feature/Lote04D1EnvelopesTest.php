@@ -24,6 +24,7 @@ use App\Models\TeamMember;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WebhookEvent;
+use App\Modules\Documents\DocumentsService;
 use App\Modules\Odsign\OdsignEnvelopesService;
 use App\Modules\Odsign\OdsignWebhooksService;
 use Illuminate\Support\Carbon;
@@ -713,5 +714,29 @@ class Lote04D1EnvelopesTest extends TestCase
             $o['client']->post("/trash/MATTER/{$matter->id}/restore")->assertSuccessful();
             $this->assertSame(['matterId' => $matter->id, 'restrictedMatterId' => null], $doc());
         }
+    }
+
+    public function test_documento_de_arquivamento_interrompido_acompanha_o_vinculo_feito_depois(): void
+    {
+        $o = $this->connected();
+        $colleague = $this->addMember($o['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $private = $this->matter($o, ['visibility' => 'PRIVATE']);
+        $chosen = $this->matter($o);
+        $docs = [];
+        foreach (['segue', 'mudado'] as $case) {
+            [$id, $odsignId] = $this->imported($o);
+            $this->fake->complete($odsignId);
+            // O arquivo foi gravado, e a tentativa parou antes de ligá-lo ao envelope.
+            $docs[$case] = Ctx::runAsTenant($o['tenant']->id, static fn () => app(DocumentsService::class)->storeGenerated("%PDF-1.7\n%%EOF", 'a.pdf', 'Assinado: x', ['contactId' => null, 'matterId' => null], $o['user']->id, "odsign:$odsignId"))->id;
+            if ($case === 'mudado') {
+                $o['client']->put("/documents/{$docs[$case]}", ['matterId' => $chosen->id])->assertOk();
+            }
+            $o['client']->patch("/odsign/envelopes/$id", ['matterId' => $private->id])->assertOk();
+            $this->sync($o);
+            $this->assertSame($docs[$case], self::envelope($id)->signedDocumentId);
+        }
+        $this->assertSame([$private->id, $chosen->id], array_map(static fn ($doc) => Document::admin()->findOrFail($doc)->matterId, array_values($docs)));
+        $colleague['client']->get("/documents/{$docs['segue']}")->assertNotFound();
+        $colleague['client']->get("/documents/{$docs['mudado']}")->assertOk();
     }
 }

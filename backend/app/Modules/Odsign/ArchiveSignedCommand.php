@@ -3,9 +3,6 @@
 namespace App\Modules\Odsign;
 
 use App\Core\Context\Ctx;
-use App\Models\AuditLog;
-use App\Models\Document;
-use App\Models\Matter;
 use App\Models\OdsignConnection;
 use App\Models\OdsignEnvelope;
 use App\Models\Tenant;
@@ -45,7 +42,7 @@ class ArchiveSignedCommand extends Command
             }
         }
         foreach ((clone $rows)->whereNotNull('signedDocumentId')->lazyById(100, 'id') as $e) {
-            [$before, $after, $manual] = self::gap($e);
+            [$before, $after, $manual] = Ctx::runAsTenant($e->tenantId, static fn () => OdsignEnvelopesService::signedGap($e));
             $counts['links'] += (int) ($after !== []);
             $counts['manual'] += (int) $manual;
             if ($write && $after !== []) {
@@ -63,36 +60,5 @@ class ArchiveSignedCommand extends Command
             : 'Simulação. Nada foi gravado; para gravar, use --executar.');
 
         return self::SUCCESS;
-    }
-
-    /**
-     * O que falta levar do envelope ao documento. O documento nasce com os vínculos do envelope: se ainda tem o que o
-     * envelope tinha antes do primeiro vínculo seguinte (na auditoria), ninguém o mudou e ele acompanha.
-     *
-     * @return array{0: array<string, ?string>, 1: array<string, ?string>, 2: bool} de, para, e se há vínculo mudado à mão
-     */
-    private static function gap(OdsignEnvelope $e): array
-    {
-        $document = Document::admin()->where('tenantId', $e->tenantId)->where('id', $e->signedDocumentId)->whereNull('deletedAt')->first();
-        $before = ['contactId' => $document?->contactId, 'matterId' => $document?->matterId];
-        $fields = $document ? array_filter(array_keys($before), static fn ($field) => $before[$field] !== $e->{$field}) : [];
-        // Processo na lixeira: a exclusão soltou o documento, e a restauração o traz de volta.
-        if (in_array('matterId', $fields, true) && $e->matterId && Matter::admin()->where('id', $e->matterId)->whereNotNull('deletedAt')->exists()) {
-            $fields = array_diff($fields, ['matterId']);
-        }
-        if ($fields === []) {
-            return [$before, [], false];
-        }
-        $links = AuditLog::admin()->where('tenantId', $e->tenantId)->where('entity', 'OdsignEnvelope')->where('entityId', $e->id)->where('action', 'odsign.envelope.link')
-            ->where('createdAt', '>=', $document->createdAt)->orderBy('createdAt')->get(['before', 'after']);
-        $after = [];
-        foreach ($fields as $field) {
-            $first = $links->first(static fn ($log) => array_key_exists($field, (array) $log->after));
-            if ($first && ($first->before[$field] ?? null) === $before[$field]) {
-                $after[$field] = $e->{$field};
-            }
-        }
-
-        return [$before, $after, count($after) < count($fields)];
     }
 }

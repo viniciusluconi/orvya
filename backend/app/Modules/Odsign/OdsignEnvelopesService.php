@@ -19,6 +19,7 @@ use App\Core\Support\Js;
 use App\Core\Support\MatterAccess;
 use App\Core\Support\Pagination;
 use App\Models\Alert;
+use App\Models\AuditLog;
 use App\Models\Contact;
 use App\Models\Document;
 use App\Models\Matter;
@@ -1311,6 +1312,37 @@ class OdsignEnvelopesService
     }
 
     /**
+     * O que falta levar do envelope ao documento assinado já guardado. O documento nasce com os vínculos do envelope: se
+     * ainda tem o que o envelope tinha antes do primeiro vínculo seguinte (na auditoria), ninguém o mudou e ele acompanha.
+     *
+     * @return array{0: array<string, ?string>, 1: array<string, ?string>, 2: bool} de, para, e se há vínculo mudado à mão
+     */
+    public static function signedGap(OdsignEnvelope $e): array
+    {
+        $document = Document::query()->where('id', $e->signedDocumentId)->whereNull('deletedAt')->first();
+        $before = ['contactId' => $document?->contactId, 'matterId' => $document?->matterId];
+        $fields = $document ? array_filter(array_keys($before), static fn ($field) => $before[$field] !== $e->{$field}) : [];
+        // Processo na lixeira: a exclusão soltou o documento, e a restauração o traz de volta.
+        if (in_array('matterId', $fields, true) && $e->matterId && Matter::query()->where('id', $e->matterId)->whereNotNull('deletedAt')->exists()) {
+            $fields = array_diff($fields, ['matterId']);
+        }
+        if ($fields === []) {
+            return [$before, [], false];
+        }
+        $links = AuditLog::query()->where('entity', 'OdsignEnvelope')->where('entityId', $e->id)->where('action', 'odsign.envelope.link')
+            ->where('createdAt', '>=', $document->createdAt)->orderBy('createdAt')->get(['before', 'after']);
+        $after = [];
+        foreach ($fields as $field) {
+            $first = $links->first(static fn ($log) => array_key_exists($field, (array) $log->after));
+            if ($first && ($first->before[$field] ?? null) === $before[$field]) {
+                $after[$field] = $e->{$field};
+            }
+        }
+
+        return [$before, $after, count($after) < count($fields)];
+    }
+
+    /**
      * Vínculos do envelope como o documento assinado os recebe: com o processo na lixeira, solto e, se o processo não é
      * aberto a todos, com a marca dele, como a exclusão deixa os documentos (MatterRemoval).
      *
@@ -1341,6 +1373,11 @@ class OdsignEnvelopesService
             if ($current->signedDocumentId === null) {
                 $current->update(['signedDocumentId' => $document->id]);
                 $this->linkSigned($current, $links, self::documentLinks($current));
+                if (! $document->wasRecentlyCreated) {
+                    // Guardado numa tentativa interrompida: os vínculos dele são os daquela hora, e não os lidos agora.
+                    [$before, $after] = self::signedGap($current);
+                    $this->linkSigned($current, $before, $after);
+                }
             }
         });
 
