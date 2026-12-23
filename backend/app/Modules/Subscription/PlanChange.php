@@ -7,12 +7,17 @@ use App\Core\Errors\Errors;
 use App\Core\Http\Controller;
 use App\Core\Services\AuditService;
 use App\Core\Support\Js;
+use App\Models\AuditLog;
 use App\Models\Plan;
 use App\Models\PlatformInvoice;
+use App\Models\Subscription;
 use App\Models\Tenant;
+use App\Modules\Asaas\AsaasGateway;
 use App\Modules\Subscription\BillingUtil as B;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Troca de plano (doc 06 §A.5.2), extraída de SubscriptionService sem alteração de comportamento. A derivação de
@@ -21,6 +26,9 @@ use Illuminate\Support\Carbon;
  */
 class PlanChange
 {
+    /** Motivo da fatura do ajuste enquanto a troca não se conclui: ela só fica em aberto junto com o plano novo. */
+    private const UNFINISHED = 'Mudança de plano não concluída.';
+
     public function __construct(
         private AuditService $audit,
         private PlanLimitsService $limits,
@@ -139,9 +147,12 @@ class PlanChange
             }
         }
         $operationId = 'pc_'.substr(hash('sha256', json_encode([$s->id, $s->planVersion, $plan->id, $cycle, $customPrice, $when], Controller::JSON_FLAGS)), 0, 40);
-        $previousInvoice = $paid && $when === 'NOW_PRORATA' ? PlatformInvoice::admin()->find($operationId) : null;
-        if ($previousInvoice && $previousInvoice->status !== 'CANCELED') {
-            $charge = (float) Js::number($previousInvoice->value);
+        $previousInvoice = null;
+        if ($paid && $when === 'NOW_PRORATA') {
+            [$operationId, $previousInvoice] = $this->prorationRow($operationId);
+            if ($previousInvoice && $previousInvoice->status !== 'CANCELED' && Js::truthy($previousInvoice->asaasPaymentId)) {
+                $charge = (float) Js::number($previousInvoice->value);
+            }
         }
         $quote = [
             'current' => ['planCode' => $s->plan->code, 'planName' => $s->plan->name, 'cycle' => $s->cycle, 'price' => B::fixed2($curPrice)],
@@ -156,8 +167,107 @@ class PlanChange
 
         return [
             's' => $s, 'plan' => $plan, 'cycle' => $cycle, 'customPrice' => $customPrice, 'newPrice' => $newPrice, 'curPrice' => $curPrice, 'newMonthly' => $newMonthly, 'curMonthly' => $curMonthly,
-            'paid' => $paid, 'when' => $when, 'now' => $now, 'operationId' => $operationId, 'quote' => $quote + ['quoteToken' => $quoteToken],
+            'paid' => $paid, 'when' => $when, 'now' => $now, 'operationId' => $operationId, 'previousInvoice' => $previousInvoice, 'quote' => $quote + ['quoteToken' => $quoteToken],
         ];
+    }
+
+    /**
+     * Fatura do ajuste desta troca. A que foi cancelada, estornada ou contestada encerrou aquela cobrança: a nova
+     * tentativa ganha outra, em vez de trocar o plano com uma fatura que ninguém mais vai pagar.
+     *
+     * @return array{0: string, 1: ?PlatformInvoice}
+     */
+    private function prorationRow(string $operationId): array
+    {
+        for ($n = 1; ; $n++) {
+            $id = $n === 1 ? $operationId : "{$operationId}_$n";
+            $inv = PlatformInvoice::admin()->find($id);
+            if (! $inv || B::isOpen($inv->status) || B::isPaid($inv->status) || $inv->failureReason === self::UNFINISHED) {
+                return [$id, $inv];
+            }
+        }
+    }
+
+    /** Emite, ou reaproveita, a cobrança do ajuste. A fatura nasce encerrada: uma falha no meio não vira dívida. */
+    private function issueProration(AsaasGateway $gw, Subscription $s, Plan $plan, string $id, ?PlatformInvoice $inv, float $charge): PlatformInvoice
+    {
+        if ($inv && B::isPaid($inv->status)) {
+            return $inv;
+        }
+        $billingType = B::hostedBillingType($s->billingType);
+        $due = B::addDaysIso(B::todaySP(), 1);
+        $inv ??= PlatformInvoice::admin()->create([
+            'id' => $id, 'externalReference' => "inv:$id", 'subscriptionId' => $s->id, 'tenantId' => $s->tenantId, 'kind' => 'PRORATION',
+            'description' => "Ajuste pro-rata — Plano {$plan->name}", 'value' => B::fixed2($charge), 'dueDate' => B::dateOf($due),
+            'status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'failureReason' => self::UNFINISHED, 'billingType' => $billingType,
+        ]);
+        $p = $this->remoteProration($gw, $inv);
+        if (! $p || ! empty($p['deleted'])) {
+            $p = B::arr($gw->createPayment([
+                'customer' => $s->asaasCustomerId, 'billingType' => $billingType, 'value' => $charge, 'dueDate' => $due,
+                'description' => $inv->description, 'externalReference' => "inv:{$inv->id}",
+            ]));
+        } elseif (self::unpaid($p) && (strcmp((string) $p['dueDate'], B::todaySP()) < 0 || B::cents($p['value'] ?? 0) !== B::cents($charge))) {
+            $p = B::arr($gw->updatePayment($p['id'], ['value' => $charge, 'dueDate' => $due]));
+        }
+
+        return $this->invoices->upsertInvoiceFromPayment($s, $p, 'PRORATION', $inv->description);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function remoteProration(AsaasGateway $gw, PlatformInvoice $inv): ?array
+    {
+        return B::arr(Js::truthy($inv->asaasPaymentId) ? $gw->getPayment($inv->asaasPaymentId) : $gw->findPaymentByExternalReference("inv:{$inv->id}"));
+    }
+
+    /** @param array<string, mixed> $p */
+    private static function unpaid(array $p): bool
+    {
+        return in_array($p['status'] ?? null, ['PENDING', 'OVERDUE'], true);
+    }
+
+    /** Encerra o ajuste de uma troca que não valeu: primeiro aqui, para nunca virar atraso, e depois no provedor. */
+    private function dropProration(AsaasGateway $gw, PlatformInvoice $inv): void
+    {
+        PlatformInvoice::admin()->where('id', $inv->id)->whereIn('status', ['PENDING', 'OVERDUE'])
+            ->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'failureReason' => self::UNFINISHED, 'updatedAt' => Carbon::now()]);
+        $p = $this->remoteProration($gw, $inv);
+        if ($p && empty($p['deleted']) && self::unpaid($p)) {
+            // Sem a referência, o aviso atrasado desta exclusão não alcança a cobrança que uma nova tentativa puser no lugar.
+            $gw->updatePayment($p['id'], ['externalReference' => "encerrada:{$inv->id}"]);
+            $gw->deletePayment($p['id']);
+        }
+    }
+
+    /** A troca falhou: encerra o ajuste dela. O que o provedor recusar agora sai na próxima mudança de plano. */
+    private function undoProration(AsaasGateway $gw, string $id): void
+    {
+        $inv = PlatformInvoice::admin()->find($id);
+        if (! $inv) {
+            return;
+        }
+        try {
+            $this->dropProration($gw, $inv);
+        } catch (Throwable $e) {
+            Log::warning("Ajuste $id encerrado no Orvya e ainda no provedor: ".$e->getMessage());
+        }
+    }
+
+    /**
+     * Encerra as sobras das trocas anteriores que não se concluíram, menos a que está sendo refeita. A troca concluída
+     * registra a auditoria depois de criar a fatura; em aberto e mais nova que a última conclusão, a fatura é sobra.
+     */
+    private function dropUnfinished(Subscription $s, ?string $keep): void
+    {
+        $done = AuditLog::admin()->where('entityId', $s->id)->whereIn('action', ['subscription.plan.change', 'tenant.plan.change'])
+            ->whereRaw('"after"->>\'when\' = ?', ['NOW_PRORATA'])->orderBy('createdAt', 'desc')->first(['createdAt'])?->createdAt;
+        $rows = PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('kind', 'PRORATION')->where('id', '!=', (string) $keep)
+            ->where(static fn ($w) => $w->where(static fn ($x) => $x->where('failureReason', self::UNFINISHED)->where('status', 'CANCELED'))
+                ->orWhere(static fn ($x) => $x->whereIn('status', ['PENDING', 'OVERDUE'])->when($done, static fn ($y) => $y->where('createdAt', '>', $done))))
+            ->get();
+        foreach ($rows as $inv) {
+            $this->dropProration($this->gateway->asaas()->platform(), $inv);
+        }
     }
 
     /** @param array<string, mixed> $input */
@@ -177,12 +287,15 @@ class PlanChange
     {
         return $this->lock->withLock($tenantId, function () use ($tenantId, $input, $actor) {
             ['s' => $s, 'plan' => $plan, 'cycle' => $cycle, 'customPrice' => $customPrice, 'newPrice' => $newPrice, 'newMonthly' => $newMonthly, 'curMonthly' => $curMonthly,
-                'paid' => $paid, 'when' => $when, 'now' => $now, 'operationId' => $operationId, 'quote' => $quote] = $this->preparePlanChange($tenantId, $input, $actor);
+                'paid' => $paid, 'when' => $when, 'now' => $now, 'operationId' => $operationId, 'previousInvoice' => $previousInvoice, 'quote' => $quote] = $this->preparePlanChange($tenantId, $input, $actor);
             if (Js::truthy($input['quoteToken'] ?? null) && $input['quoteToken'] !== $quote['quoteToken']) {
                 throw Errors::conflict('PREVIEW_CHANGED', 'A assinatura ou os valores mudaram. Atualize a prévia antes de confirmar.');
             }
             // O uso acima dos limites do novo plano não impede a mudança: os itens existentes são preservados,
             // novas inclusões ficam bloqueadas até o uso voltar ao limite e os monitoramentos excedentes são suspensos.
+
+            $charge = $paid && $when === 'NOW_PRORATA' ? (float) Js::number($quote['prorationAmount']) : 0.0;
+            $this->dropUnfinished($s, $charge > 0 ? $operationId : null);
 
             $before = ['planCode' => $s->plan->code, 'cycle' => $s->cycle, 'customPrice' => B::money2($s->customPrice)];
             $auditAction = $actor === 'ADMIN' ? 'tenant.plan.change' : 'subscription.plan.change';
@@ -204,26 +317,22 @@ class PlanChange
             $periodData = [];
             if ($paid && $when === 'NOW_PRORATA') {
                 $gw = $this->gateway->asaas()->platform();
-                $charge = (float) Js::number($quote['prorationAmount']);
-                if ($charge > 0 && Js::truthy($s->asaasCustomerId)) {
-                    $inv = PlatformInvoice::upsertOne(['id' => $operationId], [
-                        'externalReference' => "inv:$operationId", 'subscriptionId' => $s->id, 'tenantId' => $tenantId, 'kind' => 'PRORATION',
-                        'description' => "Ajuste pro-rata — Plano {$plan->name}", 'value' => B::fixed2($charge), 'dueDate' => B::dateOf(B::addDaysIso(B::todaySP(), 1)),
-                        'status' => 'PENDING', 'billingType' => B::hostedBillingType($s->billingType),
-                    ], [], 'admin');
-                    $p = B::arr(Js::truthy($inv->asaasPaymentId) ? $gw->getPayment($inv->asaasPaymentId) : $gw->findPaymentByExternalReference("inv:{$inv->id}"))
-                        ?? B::arr($gw->createPayment([
-                            'customer' => $s->asaasCustomerId, 'billingType' => B::hostedBillingType($s->billingType), 'value' => $charge, 'dueDate' => B::isoOf($inv->dueDate),
-                            'description' => $inv->description, 'externalReference' => "inv:{$inv->id}",
-                        ]));
-                    $prorationInvoice = $this->invoices->upsertInvoiceFromPayment($s, $p, 'PRORATION', $inv->description);
-                }
-                if ($s->cycle === 'MONTHLY' && $cycle === 'YEARLY') {
-                    $end = B::addCycle(B::dateOf(B::todaySP()), 'YEARLY');
-                    $this->gateway->updateRemoteValue($gw, $s, $newPrice, $cycle, $plan, B::isoOf($end), true);
-                    $periodData = ['currentPeriodStart' => B::dateOf(B::todaySP()), 'currentPeriodEnd' => $end];
-                } else {
-                    $this->gateway->updateRemoteValue($gw, $s, $newPrice, $cycle, $plan);
+                // A troca que o provedor vai recusar é recusada antes de emitir a cobrança do ajuste.
+                $this->gateway->assertChangeable($gw, $s);
+                try {
+                    if ($charge > 0) {
+                        $prorationInvoice = $this->issueProration($gw, $s, $plan, $operationId, $previousInvoice, $charge);
+                    }
+                    if ($s->cycle === 'MONTHLY' && $cycle === 'YEARLY') {
+                        $end = B::addCycle(B::dateOf(B::todaySP()), 'YEARLY');
+                        $this->gateway->updateRemoteValue($gw, $s, $newPrice, $cycle, $plan, B::isoOf($end), true);
+                        $periodData = ['currentPeriodStart' => B::dateOf(B::todaySP()), 'currentPeriodEnd' => $end];
+                    } else {
+                        $this->gateway->updateRemoteValue($gw, $s, $newPrice, $cycle, $plan);
+                    }
+                } catch (Throwable $e) {
+                    $this->undoProration($gw, $operationId);
+                    throw $e;
                 }
             } elseif (Js::truthy($s->asaasSubscriptionId) && ! $s->isComplimentary) {
                 $this->gateway->updateRemoteValue($this->gateway->asaas()->platform(), $s, $newPrice, $cycle, $plan);
@@ -234,6 +343,10 @@ class PlanChange
                     'planId' => $plan->id, 'cycle' => $cycle, 'contractedPrice' => B::fixed2($newPrice), 'planVersion' => SubscriptionRows::planVersionUp(),
                     'billingType' => Js::truthy($s->billingType) ? Schemas::planBillingType($s->billingType) : null, 'lastAsaasOpAt' => Carbon::now(), 'customPrice' => $customPrice,
                 ] + SubscriptionRows::PENDING_CLEAR + $periodData);
+                if ($prorationInvoice) {
+                    PlatformInvoice::admin()->where('id', $prorationInvoice->id)->whereIn('status', ['CANCELED', 'OVERDUE'])
+                        ->update(['status' => 'PENDING', 'canceledAt' => null, 'failureReason' => null, 'updatedAt' => Carbon::now()]);
+                }
                 $this->audit->log([
                     'action' => $auditAction, 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => $before,
                     'after' => ['planCode' => $plan->code, 'cycle' => $cycle, 'when' => $when, 'proration' => $prorationInvoice ? B::money2($prorationInvoice->value) : null, 'deltaMrr' => B::round2($newMonthly - $curMonthly)],
@@ -243,7 +356,7 @@ class PlanChange
 
             return [
                 'subscription' => $this->views->subscriptionView($this->lookup->load($tenantId)),
-                'prorationInvoice' => $prorationInvoice ? SubscriptionViews::invoiceView($prorationInvoice) : null, 'scheduled' => false, 'effectiveAt' => $now,
+                'prorationInvoice' => $prorationInvoice ? SubscriptionViews::invoiceView($prorationInvoice->refresh()) : null, 'scheduled' => false, 'effectiveAt' => $now,
             ];
         });
     }

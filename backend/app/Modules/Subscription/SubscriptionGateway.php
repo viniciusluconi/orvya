@@ -14,6 +14,7 @@ use App\Modules\Asaas\TenantAsaasService;
 use App\Modules\Asaas\WebhooksService;
 use App\Modules\Subscription\BillingUtil as B;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -199,6 +200,29 @@ class SubscriptionGateway
         return $this->lookup->load($s->tenantId);
     }
 
+    /**
+     * A assinatura existe no provedor e nenhuma renovação está em análise: conferido antes de emitir o ajuste e de novo
+     * ao alterar o valor.
+     *
+     * @return array{0: array<string, mixed>, 1: list<array<string, mixed>>} assinatura e cobranças no provedor
+     */
+    public function assertChangeable(mixed $gw, Subscription $s, ?string $from = null): array
+    {
+        $from ??= B::isoOf($s->currentPeriodEnd) ?? B::todaySP();
+        $remote = B::arr($gw->getSubscription($s->asaasSubscriptionId));
+        if (! $remote || ! empty($remote['deleted'])) {
+            throw Errors::conflict('REMOTE_SUBSCRIPTION_MISSING', 'A assinatura não foi encontrada no provedor de pagamentos. Fale com o suporte para regularizar a cobrança antes de alterar o plano.');
+        }
+        $payments = B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId));
+        foreach ($payments as $p) {
+            if (strcmp((string) $p['dueDate'], $from) >= 0 && ($p['status'] ?? null) === 'AWAITING_RISK_ANALYSIS') {
+                throw Errors::conflict('PAYMENT_IN_ANALYSIS', 'Há um pagamento de renovação em análise. Aguarde a confirmação antes de alterar o plano.');
+            }
+        }
+
+        return [$remote, $payments];
+    }
+
     /** Altera a recorrência aberta e somente as cobranças da próxima renovação. */
     public function updateRemoteValue(mixed $gw, Subscription $s, float $value, string $cycle, Plan $plan, ?string $boundary = null, bool $resetPeriod = false): void
     {
@@ -206,18 +230,9 @@ class SubscriptionGateway
         if (! Js::truthy($s->asaasSubscriptionId)) {
             return;
         }
-        $remote = B::arr($gw->getSubscription($s->asaasSubscriptionId));
-        if (! $remote || ! empty($remote['deleted'])) {
-            throw Errors::conflict('REMOTE_SUBSCRIPTION_MISSING', 'A assinatura não foi encontrada no Asaas. Sincronize a cobrança antes de alterar o plano.');
-        }
-        $payments = B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId));
         $from = $resetPeriod ? (B::isoOf($s->currentPeriodEnd) ?? B::todaySP()) : $boundary;
+        [$remote, $payments] = $this->assertChangeable($gw, $s, $from);
         $future = array_values(array_filter($payments, static fn ($p) => empty($p['deleted']) && strcmp((string) $p['dueDate'], $from) >= 0 && in_array($p['status'] ?? null, ['PENDING', 'OVERDUE'], true)));
-        foreach ($payments as $p) {
-            if (strcmp((string) $p['dueDate'], $from) >= 0 && ($p['status'] ?? null) === 'AWAITING_RISK_ANALYSIS') {
-                throw Errors::conflict('PAYMENT_IN_ANALYSIS', 'Há um pagamento de renovação em análise. Aguarde a confirmação antes de alterar o plano.');
-            }
-        }
         $keep = array_values(array_filter($future, static fn ($p) => $value > 0 && (! $resetPeriod || strcmp((string) $p['dueDate'], $boundary) >= 0)));
         $keepIds = array_column($keep, 'id');
         $billingType = B::hostedBillingType($s->billingType);
@@ -235,21 +250,49 @@ class SubscriptionGateway
         } else {
             $payload['status'] = 'INACTIVE';
         }
-        $changed = B::arr($gw->updateSubscription($remote['id'], $payload + ['updatePendingPayments' => false])) ?? [];
-        $changedValue = (float) Js::number($changed['value'] ?? null);
-        if ($value > 0 && (! is_finite($changedValue) || abs($changedValue - $value) > 0.004 || ($changed['cycle'] ?? null) !== $cycle || ($changed['billingType'] ?? null) === 'CREDIT_CARD')) {
-            throw Errors::upstream('O Asaas não confirmou as novas condições da assinatura. Sincronize a cobrança antes de tentar novamente.');
-        }
-        foreach ($future as $p) {
-            $open = PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->whereIn('status', ['PENDING', 'OVERDUE']);
-            if (! in_array($p['id'], $keepIds, true)) {
-                $gw->deletePayment($p['id']);
-                $open->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'updatedAt' => Carbon::now()]);
-            } else {
-                $updated = B::arr($gw->updatePayment($p['id'], ['value' => $value, 'billingType' => $billingType, 'description' => SubscriptionRows::description($plan, $cycle)]));
-                $this->invoices->upsertInvoiceFromPayment(['id' => $s->id, 'tenantId' => $s->tenantId, 'cycle' => $cycle], $updated);
-                $open->update(['cycle' => $cycle, 'updatedAt' => Carbon::now()]);
+        $touched = [];
+        try {
+            $changed = B::arr($gw->updateSubscription($remote['id'], $payload + ['updatePendingPayments' => false])) ?? [];
+            $changedValue = (float) Js::number($changed['value'] ?? null);
+            if ($value > 0 && (! is_finite($changedValue) || abs($changedValue - $value) > 0.004 || ($changed['cycle'] ?? null) !== $cycle || ($changed['billingType'] ?? null) === 'CREDIT_CARD')) {
+                throw Errors::upstream('O provedor de pagamentos não confirmou as novas condições da assinatura. Tente de novo em alguns minutos; se continuar, fale com o suporte.');
             }
+            foreach ($future as $p) {
+                $open = PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->whereIn('status', ['PENDING', 'OVERDUE']);
+                if (! in_array($p['id'], $keepIds, true)) {
+                    $gw->deletePayment($p['id']);
+                    $open->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'updatedAt' => Carbon::now()]);
+                } else {
+                    $touched[] = $p + ['localCycle' => (clone $open)->value('cycle')];
+                    $updated = B::arr($gw->updatePayment($p['id'], ['value' => $value, 'billingType' => $billingType, 'description' => SubscriptionRows::description($plan, $cycle)]));
+                    $this->invoices->upsertInvoiceFromPayment(['id' => $s->id, 'tenantId' => $s->tenantId, 'cycle' => $cycle], $updated);
+                    $open->update(['cycle' => $cycle, 'updatedAt' => Carbon::now()]);
+                }
+            }
+        } catch (Throwable $e) {
+            $this->restoreRemote($gw, $s, array_intersect_key($remote, $payload + ['id' => true]), $touched);
+            throw $e;
+        }
+    }
+
+    /**
+     * A alteração parou no meio e o plano não mudou: a recorrência e as cobranças voltam às condições anteriores, para a
+     * próxima renovação não sair com o valor de uma mudança que não valeu.
+     *
+     * @param  array<string, mixed>  $remote
+     * @param  list<array<string, mixed>>  $payments
+     */
+    private function restoreRemote(mixed $gw, Subscription $s, array $remote, array $payments): void
+    {
+        try {
+            $gw->updateSubscription($remote['id'], ['billingType' => B::hostedBillingType($remote['billingType'] ?? null), 'updatePendingPayments' => false] + array_diff_key($remote, ['id' => true]));
+            foreach ($payments as $p) {
+                $restored = B::arr($gw->updatePayment($p['id'], ['value' => $p['value'], 'billingType' => B::hostedBillingType($p['billingType'] ?? null), 'description' => $p['description'] ?? null]));
+                $this->invoices->upsertInvoiceFromPayment($s, $restored);
+                PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->whereIn('status', ['PENDING', 'OVERDUE'])->update(['cycle' => $p['localCycle'], 'updatedAt' => Carbon::now()]);
+            }
+        } catch (Throwable $e) {
+            Log::error("Assinatura {$s->id}: a mudança falhou e as condições anteriores não voltaram ao provedor. Confira o valor da recorrência. ".$e->getMessage());
         }
     }
 }

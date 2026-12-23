@@ -1,0 +1,177 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\PlatformInvoice;
+use App\Modules\Subscription\BillingUtil as B;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+require_once __DIR__.'/AssinaturaFixtures.php';
+
+/** Mudança de plano: só a troca que valeu cobra o ajuste, e o provedor nunca fica com as condições de uma que falhou. */
+class AssinaturaTrocaDePlanoTest extends TestCase
+{
+    use AssinaturaFixtures;
+
+    /** @return Collection<int, PlatformInvoice> */
+    private function ajustes(array $t): Collection
+    {
+        return PlatformInvoice::admin()->where('tenantId', $t['tenant']->id)->where('kind', 'PRORATION')->orderBy('createdAt')->get();
+    }
+
+    private function trocar(array $t, string $plano, string $ciclo = 'MONTHLY')
+    {
+        return $t['client']->post('/subscription/change-plan', ['planCode' => $plano, 'cycle' => $ciclo]);
+    }
+
+    private function vivas(array $t): array
+    {
+        $cliente = $this->sub($t)->asaasCustomerId;
+
+        return array_values(array_filter($this->gateway()->listPayments([]), static fn ($p) => $p['customer'] === $cliente && empty($p['deleted']) && $p['status'] === 'PENDING' && str_starts_with((string) $p['description'], 'Ajuste')));
+    }
+
+    public function test_renovacao_em_analise_recusa_a_troca_sem_emitir_o_ajuste(): void
+    {
+        $t = $this->ativo();
+        $this->gateway()->mutateSilently($this->aberta($t)->asaasPaymentId, ['status' => 'AWAITING_RISK_ANALYSIS']);
+        $this->assertSame('PAYMENT_IN_ANALYSIS', $this->trocar($t, 'BUSINESS')->assertStatus(409)->json('error.code'));
+        $this->assertCount(0, $this->ajustes($t));
+        $this->assertCount(0, $this->vivas($t));
+    }
+
+    public static function falhas(): array
+    {
+        return [
+            'ao alterar a recorrência' => [['updateSubscription']],
+            'ao alterar a próxima cobrança' => [['updatePayment']],
+            'ao emitir o ajuste' => [['createPayment']],
+        ];
+    }
+
+    /** @param list<string> $falham */
+    #[DataProvider('falhas')]
+    public function test_troca_que_falha_nao_deixa_divida_nem_valor_novo_no_provedor(array $falham): void
+    {
+        $t = $this->ativo();
+        foreach ($falham as $metodo) {
+            ProvedorRoteiro::$antes[$metodo][] = self::semRede();
+        }
+        $this->trocar($t, 'BUSINESS')->assertStatus(502);
+
+        $this->assertSame('PROFISSIONAL', $t['client']->get('/subscription')->json('subscription.plan.code'));
+        $this->assertSame(['CANCELED'], $this->ajustes($t)->pluck('status')->all());
+        $this->assertCount(0, $this->vivas($t));
+        $this->assertEquals(219, $this->remota($t)['value']);
+        $this->assertEquals(219, $this->gateway()->getPayment($this->aberta($t)->asaasPaymentId)['value']);
+    }
+
+    /** Provedor fora também para desfazer: a sobra não vira atraso e sai do provedor na tentativa seguinte. */
+    public function test_ajuste_que_nao_deu_para_excluir_nao_leva_ao_atraso_e_sai_na_tentativa_seguinte(): void
+    {
+        $t = $this->ativo();
+        ProvedorRoteiro::$antes['updateSubscription'][] = self::semRede();
+        ProvedorRoteiro::$antes['deletePayment'][] = self::semRede();
+        $this->trocar($t, 'ENTERPRISE')->assertStatus(502);
+        $this->assertCount(1, $this->vivas($t));
+        $this->assertSame('IGNORED_STALE', $this->evento(['status' => 'OVERDUE'] + $this->vivas($t)[0], 'PAYMENT_OVERDUE'));
+        $this->assertSame(['ACTIVE', 'ACTIVE'], [$this->sub($t)->status, $this->tenantRow($t)->status]);
+
+        $r = $this->trocar($t, 'BUSINESS');
+        $r->assertOk();
+        $this->assertSame([$r->json('prorationInvoice.asaasPaymentId')], array_column($this->vivas($t), 'id'));
+    }
+
+    public function test_refazer_com_outro_plano_cobra_um_ajuste_so(): void
+    {
+        $t = $this->ativo();
+        ProvedorRoteiro::$antes['updateSubscription'][] = self::semRede();
+        $this->trocar($t, 'ENTERPRISE')->assertStatus(502);
+        $r = $this->trocar($t, 'BUSINESS');
+        $r->assertOk();
+        $this->assertSame(['200.00', 'PENDING'], [$r->json('prorationInvoice.value'), $r->json('prorationInvoice.status')]);
+        $abertas = $this->ajustes($t)->where('status', 'PENDING');
+        $this->assertSame([$r->json('prorationInvoice.id')], $abertas->pluck('id')->all());
+        $this->assertCount(1, $this->vivas($t));
+    }
+
+    /** Ajuste em aberto de uma troca que falhou antes deste controle: qualquer mudança seguinte o encerra. */
+    public function test_sobra_antiga_em_aberto_e_encerrada_mas_o_ajuste_devido_continua(): void
+    {
+        $t = $this->ativo('ESSENCIAL');
+        $devido = $this->trocar($t, 'PROFISSIONAL')->assertOk()->json('prorationInvoice.id');
+        Carbon::setTestNow(Carbon::now()->addMinute());
+        $sobra = $this->ajusteAntigo($t, true);
+        $r = $this->trocar($t, 'BUSINESS');
+        $r->assertOk();
+        $this->assertSame('CANCELED', $sobra->fresh()->status);
+        $this->assertTrue($this->gateway()->getPayment($sobra->asaasPaymentId)['deleted'] ?? false);
+        $this->assertSame('PENDING', PlatformInvoice::admin()->findOrFail($devido)->status);
+        $this->assertCount(2, $this->vivas($t));
+    }
+
+    private function ajusteAntigo(array $t, bool $emitido): PlatformInvoice
+    {
+        $s = $this->sub($t);
+        $id = 'pc_'.self::uid();
+        $p = $emitido ? $this->gateway()->createPayment(['customer' => $s->asaasCustomerId, 'billingType' => 'PIX', 'value' => 879, 'dueDate' => B::addDaysIso(B::todaySP(), 1), 'description' => 'Ajuste pro-rata — Plano Corporativo', 'externalReference' => "inv:$id"]) : null;
+
+        return PlatformInvoice::admin()->create(['id' => $id, 'externalReference' => "inv:$id", 'subscriptionId' => $s->id, 'tenantId' => $s->tenantId, 'kind' => 'PRORATION', 'description' => 'Ajuste pro-rata — Plano Corporativo', 'value' => '879.00', 'dueDate' => B::dateOf(B::addDaysIso(B::todaySP(), 1)), 'status' => 'PENDING', 'billingType' => 'PIX', 'asaasPaymentId' => $p['id'] ?? null]);
+    }
+
+    public function test_ajuste_cancelado_pelo_suporte_e_cobrado_de_novo_na_nova_tentativa(): void
+    {
+        $t = $this->ativo();
+        ProvedorRoteiro::$antes['updateSubscription'][] = self::semRede();
+        $this->trocar($t, 'BUSINESS')->assertStatus(502);
+        // Como a fatura fica depois de "Cancelar fatura" no Super Admin.
+        $antiga = $this->ajustes($t)->first();
+        $antiga->update(['status' => 'CANCELED', 'failureReason' => null]);
+        foreach ($this->vivas($t) as $p) {
+            $this->gateway()->deletePayment($p['id']);
+        }
+
+        $this->assertSame('200.00', $t['client']->post('/subscription/change-plan/preview', ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY'])->json('prorationAmount'));
+        $r = $this->trocar($t, 'BUSINESS');
+        $r->assertOk();
+        $this->assertSame(['BUSINESS', 'PENDING', '200.00'], [$r->json('subscription.plan.code'), $r->json('prorationInvoice.status'), $r->json('prorationInvoice.value')]);
+        $this->assertNotSame($antiga->id, $r->json('prorationInvoice.id'));
+        $this->assertSame([$r->json('prorationInvoice.asaasPaymentId')], array_column($this->vivas($t), 'id'));
+        $this->assertSame('CANCELED', $antiga->fresh()->status);
+    }
+
+    /** O aviso da exclusão da cobrança anterior pode chegar depois da nova: não pode cancelar o que está valendo. */
+    public function test_refazer_o_mesmo_plano_reaproveita_a_fatura_e_ignora_o_aviso_atrasado_da_exclusao(): void
+    {
+        $t = $this->ativo();
+        ProvedorRoteiro::$antes['updateSubscription'][] = self::semRede();
+        $this->trocar($t, 'BUSINESS')->assertStatus(502);
+        $antiga = $this->ajustes($t)->first();
+        $r = $this->trocar($t, 'BUSINESS');
+        $r->assertOk();
+        $this->assertSame($antiga->id, $r->json('prorationInvoice.id'));
+        $this->assertNotSame($antiga->asaasPaymentId, $r->json('prorationInvoice.asaasPaymentId'));
+        $this->assertNull($r->json('prorationInvoice.failureReason'));
+
+        $excluida = $this->gateway()->getPayment($antiga->asaasPaymentId);
+        $this->assertTrue($excluida['deleted']);
+        $this->evento(['status' => 'DELETED'] + $excluida, 'PAYMENT_DELETED');
+        $this->assertSame('PENDING', PlatformInvoice::admin()->findOrFail($antiga->id)->status);
+    }
+
+    public function test_emissao_que_nao_chegou_nao_impede_refazer_dias_depois_nem_cancelar(): void
+    {
+        $t = $this->ativo();
+        ProvedorRoteiro::$antes['createPayment'][] = self::semRede();
+        $this->trocar($t, 'BUSINESS')->assertStatus(502);
+        Carbon::setTestNow(Carbon::now()->addDays(5));
+        $t['client'] = $this->clientFor($t['user']->id, $t['tenant']->id);
+        $r = $this->trocar($t, 'BUSINESS');
+        $r->assertOk();
+        $this->assertSame(B::addDaysIso(B::todaySP(), 1), substr($r->json('prorationInvoice.dueDate'), 0, 10));
+        $this->assertSame('PENDING', $r->json('prorationInvoice.status'));
+    }
+}
