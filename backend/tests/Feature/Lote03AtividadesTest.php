@@ -274,4 +274,39 @@ class Lote03AtividadesTest extends TestCase
         $this->assertSame([], $c->get('/activities?mine=true')->json('items'));
         $this->assertSame([$id], array_column($ana->get('/activities?mine=true')->json('items'), 'id'));
     }
+
+    // ---------------- Edição, versão e conclusão ----------------
+
+    public function test_tarefa_sem_lista_aceita_mudanca_de_outro_campo(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $id = Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'TASK', 'title' => 'Antiga', 'createdById' => $user->id, 'responsibleId' => $user->id])->id;
+        $c->post("/activities/$id/reschedule", ['preset' => 'TOMORROW'])->assertOk();
+        $c->patch("/activities/$id/quick", ['priority' => 2])->assertOk();
+        $c->put("/activities/$id", ['description' => 'Ligar antes.'])->assertOk();
+        // O campo alterado continua conferido.
+        $c->put("/activities/$id", ['responsibleId' => null])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'responsibleId');
+        $c->put("/activities/$id", ['taskListId' => $this->defaultList($c)])->assertOk();
+        $c->put("/activities/$id", ['taskListId' => null])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'taskListId');
+    }
+
+    public function test_tarefa_levada_para_a_fila_fica_sem_responsavel_e_volta_para_o_dono_da_lista(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['client' => $ana, 'user' => $anaUser] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $team = $this->makeTeam($tenant->id, 'Triagem', [$anaUser->id]);
+        $queue = $c->post('/task-lists/queues', ['name' => 'Triagem', 'teamId' => $team->id])->assertSuccessful()->json('id');
+        $list = $this->defaultList($c);
+        $id = $c->post('/activities', $this->catalogTitle($c, 'TASK', 'Responder') + ['taskListId' => $list, 'responsibleId' => $user->id])->json('id');
+        // Como a tela envia: a lista nova com o responsável de antes.
+        $r = $c->put("/activities/$id", ['taskListId' => $queue, 'responsibleId' => $user->id])->assertOk();
+        $this->assertSame([null, $team->id], [$r->json('responsibleId'), $r->json('responsibleTeamId')]);
+        $this->assertSame(1, collect($ana->get('/task-lists')->json())->firstWhere('id', $queue)['unassignedCount']);
+        $this->assertSame(1, Alert::admin()->where('userId', $anaUser->id)->count());
+        // Fora da fila antes de alguém pegar: é de quem é a lista.
+        $r = $c->put("/activities/$id", ['taskListId' => $list, 'responsibleId' => null, 'responsibleTeamId' => $team->id])->assertOk();
+        $this->assertSame([$user->id, null], [$r->json('responsibleId'), $r->json('responsibleTeamId')]);
+        $c->put("/activities/$id", ['taskListId' => $queue])->assertOk();
+        $ana->post("/activities/$id/claim")->assertOk();
+    }
 }

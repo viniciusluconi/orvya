@@ -1140,14 +1140,19 @@ class ActivitiesService
         } elseif (Js::truthy($patch['responsibleTeamId'] ?? null)) {
             $patch['responsibleId'] = null;
         }
-        $merged = array_merge($current, $patch);
-        $issues = Activities::validateActivityByType($a->type, $merged);
-        if ($issues !== []) {
-            throw Errors::validation($issues);
+        if ($a->type === 'TASK' && Js::truthy($patch['taskListId'] ?? null) && $patch['taskListId'] !== $a->taskListId) {
+            $patch = array_merge($patch, $this->queueMove($a, $patch));
         }
         $changed = static function (string $k) use (&$patch, $current) {
             return array_key_exists($k, $patch) && json_encode($patch[$k]) !== json_encode($current[$k] ?? null);
         };
+        $merged = array_merge($current, $patch);
+        // O que já faltava antes (tarefa antiga sem lista, por exemplo) não impede mudar outro campo.
+        $known = array_column(Activities::validateActivityByType($a->type, $current), 'message', 'path');
+        $issues = array_values(array_filter(Activities::validateActivityByType($a->type, $merged), static fn (array $issue) => ($known[$issue['path']] ?? null) !== $issue['message'] || $changed($issue['path'])));
+        if ($issues !== []) {
+            throw Errors::validation($issues);
+        }
         // Registros antigos podem manter seu título; alterações exigem um item do catálogo.
         if (Js::truthy($patch['titleItemId'] ?? null) || $changed('titleItemId') || $changed('title')) {
             $this->resolveTitle($a->type, $merged);
@@ -1219,6 +1224,27 @@ class ActivitiesService
         }
 
         return $this->detail($updated->id) + ($following ? ['following' => $following] : []);
+    }
+
+    /**
+     * Mudança de lista que entra ou sai de uma fila da equipe: ao entrar, a tarefa fica sem responsável e com a equipe,
+     * como na criação; ao sair sem que ninguém a tenha pegado, passa para o dono da lista.
+     *
+     * @param  array<string, mixed>  $patch
+     * @return array<string, mixed>
+     */
+    private function queueMove(Activity $a, array $patch): array
+    {
+        $lists = TaskList::query()->whereIn('id', array_filter([$patch['taskListId'], $a->taskListId]))->get(['id', 'teamId', 'ownerId'])->keyBy('id');
+        $to = $lists->get($patch['taskListId']);
+        if ($to?->teamId) {
+            return ['responsibleId' => null, 'responsibleTeamId' => $to->teamId];
+        }
+        $from = $a->taskListId ? $lists->get($a->taskListId) : null;
+        $waiting = $from?->teamId && $a->responsibleId === null && $a->responsibleTeamId === $from->teamId;
+        $chosen = Js::truthy($patch['responsibleId'] ?? null) || ($patch['responsibleTeamId'] ?? $a->responsibleTeamId) !== $a->responsibleTeamId;
+
+        return $to && $waiting && ! $chosen ? ['responsibleId' => $to->ownerId, 'responsibleTeamId' => null] : [];
     }
 
     /** @return array<string, mixed> */
