@@ -260,6 +260,8 @@ async function captchaItem(since: Date | null): Promise<BoardItem> {
   return { key: 'TWOCAPTCHA', name: 'CAPTCHA (2Captcha)', group: 'AUXILIARY', state, message: status.message, total, errors, path: '2captcha' };
 }
 
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+
 /** Saídas alternativas (VMs da AWS): uma linha por VM, só no painel (fora da página pública). */
 async function egressItems(): Promise<BoardItem[]> {
   const status = await egressStatus();
@@ -267,8 +269,8 @@ async function egressItems(): Promise<BoardItem[]> {
     const state: BoardState = !exit.ok ? 'DOWN' : (exit.latencyMs ?? 0) > 3_000 ? 'SLOW' : 'OPERATIONAL';
     const detail = [
       exit.latencyMs != null ? `${exit.latencyMs} ms` : null,
-      `${exit.requests} pedido(s) desde o último reinício`,
-      exit.fallbacks ? `${exit.fallbacks} reserva(s)` : null,
+      `${plural(exit.requests, 'pedido')} desde o último reinício`,
+      exit.fallbacks ? plural(exit.fallbacks, 'reserva') : null,
       exit.refusedBy.length ? `recusada por ${exit.refusedBy.join(', ')}` : null,
     ].filter(Boolean);
     return {

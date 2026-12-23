@@ -151,3 +151,9 @@ describe('nova verificação de dia', () => {
     expect(testPublicCourt).toHaveBeenCalledTimes(2);
   });
 });
+
+it('saídas alternativas: singular e plural por extenso', async () => {
+  const messages = (await statusBoard('24h')).items.filter((row) => row.path === 'saidas').map((row) => row.message);
+  expect(messages[0]).toContain('1 pedido desde o último reinício · 1 reserva.');
+  expect(messages[1]).toContain('2 pedidos desde o último reinício · 3 reservas.');
+});
