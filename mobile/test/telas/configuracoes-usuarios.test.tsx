@@ -276,7 +276,7 @@ describe('usuário', () => {
     expect(screen.getByText('Acesso aos honorários')).toBeTruthy();
     expect(screen.queryByText('Administrador do escritório')).toBeNull();
     expect(screen.getByText('Avançado')).toBeTruthy();
-    expect(screen.getByText('Adicionar prazos e audiências')).toBeTruthy();
+    expect(screen.getByText('Adicionar prazos e audiências e editar os criados por ele')).toBeTruthy();
     expect(server.missing).toEqual([]);
   });
 
