@@ -90,7 +90,7 @@ describe('reserva da cota do JUS.BR para a busca manual', () => {
 
 describe('mesmo número em mais de um grau pelo JUS.BR', () => {
   type Use = { collectionId: string; numberDigits: string };
-  const collect = (grade: 'G1' | 'G2' | undefined, key: string) =>
+  const collect = (grade: 'G1' | 'G2' | 'SUP' | undefined, key: string) =>
     run(() =>
       provider.fetchMovements(CNJ, null, null, { automatic: true, idempotencyKey: key, ...(grade ? { grade } : {}) }),
     );
@@ -130,6 +130,8 @@ describe('mesmo número em mais de um grau pelo JUS.BR', () => {
       complete: true, cursor: null, capa: null,
     });
     await expect(collect('G2', 'coleta-1')).rejects.toMatchObject({ code: 'UPSTREAM_ERROR', details: { code: 'GRADE_NOT_FOUND' } });
+    uses = [];
+    await expect(collect('SUP', 'coleta-1')).rejects.toMatchObject({ code: 'UPSTREAM_ERROR', details: { code: 'GRADE_NOT_FOUND' } });
     // A tramitação existe e ainda não tem andamento: aí o histórico é mesmo vazio.
     const phase = { degree: 'G2', court: 'TJPR', division: null, classe: null, active: true, distributedAt: null, lastMovementAt: null };
     const capa = { digits: CNJ, number: CNJ, court: { acronym: 'TJPR' }, degree: 'G2', subjects: [], parties: [], phaseList: [phase] };

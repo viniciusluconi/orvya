@@ -574,6 +574,15 @@ class MonitorsTest extends TestCase
         return [$matter, $monitoring, $collect];
     }
 
+    /** Instância com o mesmo número do processo, monitorada na mesma coleta. */
+    private function monitoredInstance(array $owner, Matter $matter, string $grade, ?string $courtId = null): MatterInstance
+    {
+        $instance = MatterInstance::admin()->create(['tenantId' => $owner['tenant']->id, 'matterId' => $matter->id, 'kind' => 'APPEAL', 'instance' => $grade, 'courtId' => $courtId, 'cnjNumber' => $matter->cnjNumber]);
+        Ctx::runAsTenant($owner['tenant']->id, fn () => DB::transaction(fn () => $this->app->make(PlanLimitsService::class)->activateMonitoring(['matterId' => $matter->id, 'instanceId' => $instance->id, 'cnjNumber' => $matter->cnjNumber])));
+
+        return $instance;
+    }
+
     public function test_coleta_carrega_historico_sem_alertar_e_avisa_o_novo_sem_duplicar(): void
     {
         $owner = $this->createTenantWithOwner();
@@ -602,8 +611,7 @@ class MonitorsTest extends TestCase
     {
         $owner = $this->createTenantWithOwner();
         [$matter, $monitoring, $collect] = $this->monitored($owner);
-        $instance = MatterInstance::admin()->create(['tenantId' => $owner['tenant']->id, 'matterId' => $matter->id, 'kind' => 'APPEAL', 'instance' => 'SECOND', 'cnjNumber' => $matter->cnjNumber]);
-        Ctx::runAsTenant($owner['tenant']->id, fn () => DB::transaction(fn () => $this->app->make(PlanLimitsService::class)->activateMonitoring(['matterId' => $matter->id, 'instanceId' => $instance->id, 'cnjNumber' => $matter->cnjNumber])));
+        $instance = $this->monitoredInstance($owner, $matter, 'SECOND');
         $appeal = static fn () => (bool) MonitoringTarget::admin()->where('instanceId', $instance->id)->sole()->initialized;
         $keys = [];
         $found = false;
@@ -632,6 +640,79 @@ class MonitorsTest extends TestCase
         MonitoringTarget::admin()->where('monitoringId', $monitoring->id)->whereNull('instanceId')->delete();
         $found = false;
         $this->assertSame('FAILED', $collect()['outcome']);
+    }
+
+    /** Processo cadastrado em tribunal superior que as consultas não mostram lá: vale a origem, sem travar as instâncias. */
+    public function test_processo_em_tribunal_superior_ausente_le_a_origem_sem_travar_as_instancias(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter, $monitoring, $collect] = $this->monitored($owner);
+        $superior = Court::admin()->where('code', 'STJ')->firstOrFail()->id;
+        Matter::admin()->where('id', $matter->id)->update(['instance' => 'SUPERIOR', 'courtId' => $superior]);
+        $instance = $this->monitoredInstance($owner, $matter, 'FIRST');
+        // Coletas da versão anterior: o grau ausente contava como lido, com histórico vazio.
+        ProcessMonitoring::admin()->where('id', $monitoring->id)->update(['initialized' => true]);
+        MonitoringTarget::admin()->where('monitoringId', $monitoring->id)->update(['initialized' => true]);
+        $code = 'GRADE_NOT_FOUND';
+        $moves = [self::HISTORY];
+        $origins = [];
+        $this->court->moves = static function ($n, $court, $since, $options) use (&$code, &$moves, &$origins) {
+            if (($options['grade'] ?? null) === 'SUP') {
+                throw Errors::upstream('O processo não foi encontrado nesta instância nas consultas públicas.', ['code' => $code]);
+            }
+            $origins[] = $court;
+
+            return $moves;
+        };
+        $first = $collect();
+        $this->assertSame(['COMPLETED', 1], [$first['outcome'], $first['movementsAdded']]);
+        $this->assertSame([null, null], $origins, 'A origem é o tribunal do número, e não o superior.');
+        $this->assertSame('LINKED', Matter::admin()->find($matter->id)->monitorStatus);
+        // O andamento fica na instância que o tribunal mostrou.
+        $this->assertSame(1, Movement::admin()->where('matterId', $matter->id)->where('instanceId', $instance->id)->count());
+
+        // Falha da fonte no tribunal superior continua sendo falha.
+        $code = 'UNAVAILABLE';
+        $this->assertSame('FAILED', $collect()['outcome']);
+
+        // O recurso no mesmo tribunal superior, também cadastrado, fica como não lido e não impede a leitura da origem.
+        $code = 'GRADE_NOT_FOUND';
+        $appeal = $this->monitoredInstance($owner, $matter, 'SUPERIOR', $superior);
+        $this->assertSame('COMPLETED', $collect()['outcome']);
+        $this->assertSame([false, true], [(bool) MonitoringTarget::admin()->where('instanceId', $appeal->id)->sole()->initialized, (bool) MonitoringTarget::admin()->where('matterId', $matter->id)->whereNull('instanceId')->sole()->initialized]);
+        MonitoringTarget::admin()->where('instanceId', $appeal->id)->delete();
+
+        // Sem a instância cadastrada, o histórico da origem entra sem virar aviso; o que sai depois avisa.
+        MonitoringTarget::admin()->where('instanceId', $instance->id)->delete();
+        Movement::admin()->where('matterId', $matter->id)->delete();
+        Alert::admin()->where('tenantId', $owner['tenant']->id)->delete();
+        $alerts = static fn () => Alert::admin()->where('tenantId', $owner['tenant']->id)->where('category', 'MOVEMENT')->count();
+        $code = 'NOT_FOUND';
+        $this->assertSame(['COMPLETED', 1], [($origin = $collect())['outcome'], $origin['movementsAdded']]);
+        $this->assertSame(0, $alerts());
+        $moves[] = self::FRESH;
+        $this->assertSame(1, $collect()['movementsAdded']);
+        $this->assertSame(1, $alerts());
+    }
+
+    /** O conector lê o 1º grau, não acha o recurso, e o JUS.BR não tem o processo: a resposta vale só para o recurso. */
+    public function test_recurso_que_nenhuma_consulta_mostra_nao_trava_o_1o_grau(): void
+    {
+        foreach (['NOT_FOUND', 'REFUSED'] as $code) {
+            $owner = $this->createTenantWithOwner();
+            [$matter, , $collect] = $this->monitored($owner);
+            $instance = $this->monitoredInstance($owner, $matter, 'SECOND');
+            $this->court->moves = static fn ($n, $court, $since, $options) => ($options['grade'] ?? null) === 'G2'
+                ? throw Errors::upstream('O processo não foi encontrado nas consultas públicas.', ['code' => $code]) : [self::HISTORY];
+            $result = $collect();
+            $this->assertSame(['COMPLETED', 1], [$result['outcome'], $result['movementsAdded']], $code);
+            $this->assertFalse((bool) MonitoringTarget::admin()->where('instanceId', $instance->id)->sole()->initialized);
+
+            // Queda da fonte na leitura do recurso não é ausência.
+            $this->court->moves = static fn ($n, $court, $since, $options) => ($options['grade'] ?? null) === 'G2'
+                ? throw Errors::upstream('O serviço de consulta judicial não concluiu a operação.', ['code' => 'UNAVAILABLE']) : [self::HISTORY];
+            $this->assertSame('FAILED', $collect()['outcome']);
+        }
     }
 
     public function test_recurso_sem_tramitacao_no_grau_pedido_entra_como_nao_encontrado(): void

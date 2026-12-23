@@ -104,7 +104,7 @@ class MonitoringCollector
                 $grade = $record->instance === 'SECOND' ? 'G2' : (in_array($record->instance ?? '', ['SUPERIOR', 'SUPREME'], true) ? 'SUP' : null);
                 $courtCode = $link->instanceId || $grade ? ($record->courtId ? ($byCourt[$record->courtId] ?? null) : null) : null;
                 $key = ($courtCode ?? '').':'.($grade ?? 'AUTO');
-                $routes[$key] ??= (object) ['courtCode' => $courtCode, 'grade' => $grade, 'targets' => [], 'moves' => [], 'snapshot' => null, 'snapshotCourtId' => null, 'parties' => [], 'claimValue' => null, 'missing' => null];
+                $routes[$key] ??= (object) ['courtCode' => $courtCode, 'grade' => $grade, 'targets' => [], 'moves' => [], 'snapshot' => null, 'snapshotCourtId' => null, 'parties' => [], 'claimValue' => null, 'missing' => null, 'fromOrigin' => false];
                 $routes[$key]->targets[] = $link;
             }
             if ($routes === []) {
@@ -130,12 +130,20 @@ class MonitoringCollector
                 try {
                     $route->moves = $this->court->fetchMovements($row->cnjNumber, $route->courtCode, $initial ? null : $row->lastCompleteAt, $options);
                 } catch (Throwable $error) {
-                    // Processo cadastrado no 2º grau cujo recurso não aparece mais (os autos voltaram à origem):
-                    // vale o 1º grau. Só no vínculo do próprio processo; a instância cadastrada não recebe outro grau.
+                    if ($absent = self::splitAbsentInstances($route, $error)) {
+                        $routes[] = $absent;
+                        foreach ($absent->targets as $target) {
+                            $byTarget[$target->id] = $absent;
+                        }
+                    }
+                    // Processo cadastrado no 2º grau cujo recurso não aparece mais (os autos voltaram à origem), ou em
+                    // tribunal superior que não o mostra: vale a origem, que no superior é o tribunal do número. Só no
+                    // vínculo do próprio processo; a instância cadastrada não recebe outro grau.
                     if (self::readsOriginInstead($route, $error)) {
                         unset($options['grade']);
+                        $route->fromOrigin = true;
                         try {
-                            $route->moves = $this->court->fetchMovements($row->cnjNumber, $route->courtCode, $initial ? null : $row->lastCompleteAt, $options);
+                            $route->moves = $this->court->fetchMovements($row->cnjNumber, $route->grade === 'SUP' ? null : $route->courtCode, $initial ? null : $row->lastCompleteAt, $options);
                         } catch (Throwable $fallback) {
                             throw MonitoringSchedule::isMonitoringDeferral($fallback) ? $fallback : $error;
                         }
@@ -168,7 +176,9 @@ class MonitoringCollector
                 if (! $current || ! self::usableOffice($office)) {
                     return 0;
                 }
-                $targets = MonitoringTarget::admin()->where('tenantId', $tenantId)->where('monitoringId', $row->id)->orderBy('matterId')->get();
+                $targets = MonitoringTarget::admin()->where('tenantId', $tenantId)->where('monitoringId', $row->id)->orderBy('matterId')->get()
+                    // O andamento da origem fica na instância que o tribunal mostrou, quando ela também é monitorada.
+                    ->sortBy(static fn ($target) => (int) ($byTarget[$target->id]->fromOrigin ?? false));
                 $notices = [];
                 $isProvisional = static fn (array $moves) => (bool) array_filter($moves, static fn ($m) => Js::truthy($m['provisional'] ?? null));
                 $provisional = false;
@@ -195,7 +205,7 @@ class MonitoringCollector
                     // Partes do tribunal no processo (CPF/CNPJ nos contatos e as que faltam, pelo vínculo do próprio processo;
                     // no do recurso, só o documento), uma vez por processo; num ponto de salvamento, para uma falha aqui
                     // não desfazer os andamentos.
-                    if ($route->parties !== [] && ! isset($documented[$matter->id])) {
+                    if ($route->parties !== [] && ($route->fromOrigin || ! isset($documented[$matter->id]))) {
                         $documented[$matter->id] = true;
                         try {
                             Db::admin()->transaction(fn () => $target->instanceId
@@ -208,6 +218,10 @@ class MonitoringCollector
                     // Só o que é anterior ao último andamento conhecido é carga histórica.
                     $knownQuery = Movement::admin()->where('tenantId', $tenantId)->where('matterId', $matter->id)->where('source', 'AUTOMATIC');
                     $target->instanceId ? $knownQuery->where('instanceId', $target->instanceId) : $knownQuery->whereNull('instanceId');
+                    // Processo que só tinha leituras vazias do grau cadastrado: o histórico da origem é carga inicial, não novidade.
+                    if ($route->fromOrigin && ! $knownQuery->exists()) {
+                        $target->initialized = false;
+                    }
                     $knownAt = $target->initialized ? null : $knownQuery->max('occurredAt');
                     $known = $knownAt ? Carbon::parse($knownAt, 'UTC') : null;
                     $fresh = AutomaticMovements::persistCourtMovements($tenantId, $matter->id, $route->moves, $target->instanceId, 'admin');
@@ -339,32 +353,48 @@ class MonitoringCollector
         return ['monitors' => 1, 'movementsAdded' => $movementsAdded, 'outcome' => $outcome];
     }
 
+    /** As consultas responderam que não mostram o processo, ou que não o mostram neste grau. */
+    private static function notShown(Throwable $error): bool
+    {
+        return $error instanceof AppError && in_array($error->details['code'] ?? null, ['GRADE_NOT_FOUND', ...self::PROCESS_NOT_SHOWN], true);
+    }
+
     /**
-     * O vínculo do processo (sem instância cadastrada) no 2º grau falhou sem ser adiamento nem segredo de
-     * justiça: a coleta tenta o 1º grau antes de registrar a falha.
+     * A coleta tenta a origem antes de registrar a falha do vínculo do processo (sem instância cadastrada): no 2º grau, em
+     * qualquer falha que não seja adiamento nem segredo de justiça; no tribunal superior, só quando as consultas não o mostram.
      */
     private static function readsOriginInstead(object $route, Throwable $error): bool
     {
-        if ($route->grade !== 'G2' || MonitoringSchedule::isMonitoringDeferral($error)) {
+        if (array_filter($route->targets, static fn ($target) => (bool) $target->instanceId)) {
             return false;
         }
-        if ($error instanceof AppError && $error->errorCode === 'SEARCH_SEALED') {
-            return false;
-        }
-        foreach ($route->targets as $target) {
-            if ($target->instanceId) {
-                return false;
-            }
+        if ($route->grade === 'SUP') {
+            return self::notShown($error);
         }
 
-        return true;
+        return $route->grade === 'G2' && ! MonitoringSchedule::isMonitoringDeferral($error)
+            && ! ($error instanceof AppError && $error->errorCode === 'SEARCH_SEALED');
+    }
+
+    /** Processo e instância cadastrados no mesmo grau ausente: a instância sai da rota, como não encontrada, e o processo segue. */
+    private static function splitAbsentInstances(object $route, Throwable $error): ?object
+    {
+        [$instances, $own] = collect($route->targets)->partition(static fn ($target) => (bool) $target->instanceId);
+        if (! self::notShown($error) || $instances->isEmpty() || $own->isEmpty()) {
+            return null;
+        }
+        $absent = clone $route;
+        $absent->targets = $instances->all();
+        $absent->missing = $error;
+        $route->targets = $own->all();
+
+        return $absent;
     }
 
     /** O grau de uma instância cadastrada (recurso, por exemplo) não aparece nas consultas públicas do processo. */
     private static function instanceNotFound(object $route, Throwable $error): bool
     {
-        return $error instanceof AppError && ($error->details['code'] ?? null) === 'GRADE_NOT_FOUND'
-            && ! array_filter($route->targets, static fn ($target) => ! $target->instanceId);
+        return self::notShown($error) && ! array_filter($route->targets, static fn ($target) => ! $target->instanceId);
     }
 
     /** Todos os processos ativos ligados à coleta são de execução da pena (SEEU). */
