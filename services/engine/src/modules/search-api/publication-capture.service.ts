@@ -120,6 +120,8 @@ export class PublicationCaptureService {
                     content: cleanHtml(p.content),
                     cnjNumber: p.cnjNumber,
                     communicationType: p.communicationType ?? null,
+                    courtUnit: p.courtUnit ?? null,
+                    sourceUrl: p.sourceUrl ?? null,
                     alertPending: true,
                     alertUserIds: current.recipientIds,
                     alertedUserIds: [],

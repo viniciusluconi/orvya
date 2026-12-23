@@ -80,6 +80,9 @@ export class DjenPublicationProvider implements PublicationProvider {
                 content: p.text,
                 cnjNumber: p.processNumber || null,
                 communicationType: p.communicationType,
+                courtUnit: p.organ || null,
+                // O endereço vira link na tela: só uma página da internet.
+                sourceUrl: p.link && /^https?:\/\//i.test(p.link) ? p.link : null,
                 externalId: String(p.id),
               });
         },

@@ -13,6 +13,10 @@ export interface RawPublication {
   cnjNumber: string | null;
   /** Tipo da comunicação no DJEN ("Intimação", "Citação", "Edital"…); separa as abas Intimação e Publicação da lista. */
   communicationType?: string | null;
+  /** Órgão que expediu a comunicação (vara, câmara, gabinete). */
+  courtUnit?: string | null;
+  /** Endereço do documento oficial: o caminho para ler a comunicação publicada sem o texto. */
+  sourceUrl?: string | null;
   externalId?: string | null;
 }
 
