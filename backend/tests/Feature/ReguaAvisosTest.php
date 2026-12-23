@@ -124,4 +124,30 @@ class ReguaAvisosTest extends TestCase
         $this->regua()->run();
         $this->assertSame([$socio->email], $para('dunning-overdue-3'));
     }
+
+    public function test_cada_cancelamento_avisa_o_escritorio(): void
+    {
+        $this->politica();
+        $t = $this->ativo();
+        foreach ([1, 2] as $vez) {
+            $this->vencer($this->renovacao($t)->id, 61);
+            $this->regua()->run();
+            $this->assertSame(['CANCELED', 'CANCELED', 5], $this->situacao($t));
+            $this->assertCount($vez, $this->emails($t, 'dunning-canceled'));
+            OutboundMessage::admin()->where('tenantId', $t['tenant']->id)->update(['status' => 'SENT']);
+            $t['sa']['client']->post("/superadmin/tenants/{$t['tenant']->id}/reactivate", ['graceDays' => 0])->assertOk();
+            $this->assertSame(['ACTIVE', 'ACTIVE', 0], $this->situacao($t));
+        }
+    }
+
+    public function test_cortesia_que_entra_na_regua_recebe_os_avisos(): void
+    {
+        $this->politica(['skipComplimentary' => false]);
+        $t = $this->ativo();
+        $this->sub($t)->update(['isComplimentary' => true]);
+        $this->vencer($this->renovacao($t)->id, 2);
+        $this->assertNull($this->sub($t)->pastDueSince);
+        $this->regua()->run();
+        $this->assertSame(['dunning-overdue-1'], $this->emails($t, 'dunning%'));
+    }
 }

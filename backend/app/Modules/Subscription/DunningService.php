@@ -212,7 +212,7 @@ class DunningService
                 return ['days' => $days];
             }
             // Vencimento e início do atraso identificam a rodada: a mesma fatura, prorrogada ou com o recebimento desfeito, avisa de novo.
-            $round = B::isoOf($oldest->dueDate).':'.B::ms($s->pastDueSince);
+            $round = B::isoOf($oldest->dueDate).':'.B::ms($s->pastDueSince ?? $oldest->dueDate);
             $delivery = new NotificationTransaction($afterCommit, "dunning:{$s->id}:{$oldest->id}:$round:$stage");
             $cta = Js::truthy($oldest->invoiceUrl) ? ['label' => 'Consultar fatura', 'url' => $oldest->invoiceUrl] : null;
             $value = $this->subs->brl((string) $oldest->value);
@@ -251,7 +251,9 @@ class DunningService
                 $s->tenantId, 'dunning-canceled', 'Assinatura cancelada — Orvya', 'Sua assinatura foi cancelada',
                 '<p>A assinatura do escritório foi cancelada por pendência de pagamento, conforme a política de cobrança aplicável.</p><p>Acesse a gestão do plano com uma conta de administrador para consultar a situação. Para solicitar exportação dos dados ou esclarecer a contratação, fale com o suporte.</p><p>O cancelamento não equivale à eliminação imediata dos dados. A conservação e a eliminação seguem os critérios da Política de Privacidade e as obrigações aplicáveis.</p>',
                 ['label' => 'Consultar assinatura', 'url' => $this->lifecycle->planUrl()],
-                new NotificationTransaction($done, "dunning:{$s->id}:5"),
+                // Cada cancelamento avisa: quem foi reativado e volta a ser cancelado recebe outro.
+                new NotificationTransaction($done, "dunning:{$s->id}:5:".SubscriptionRows::iso($s->canceledAt)),
+                allAdmins: $p['notifyAllAdmins'],
             );
             $before = $s->dunningStage;
             $s->update(['dunningStage' => 5]);
