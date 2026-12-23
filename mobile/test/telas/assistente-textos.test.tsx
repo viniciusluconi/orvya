@@ -17,14 +17,8 @@ import { addMention, canSend, EMPTY, putBack } from '@/features/assistente/draft
 import { assistantError, streamError } from '@/features/assistente/errors';
 import { itemIcon, parseItems, settleItems, showsKind } from '@/features/assistente/itemBlock';
 import { safeHref } from '@/features/assistente/links';
-import {
-  markdownToHtml,
-  markdownToText,
-  parseBlocks,
-  parseInline,
-  plainText,
-  settleMarkdown,
-} from '@/features/assistente/markdown';
+import { parseBlocks, parseInline, plainText, settleMarkdown } from '@/features/assistente/markdown';
+import { markdownToHtml, markdownToText } from '@/features/assistente/markdownOutput';
 import {
   activityOf,
   answerText,

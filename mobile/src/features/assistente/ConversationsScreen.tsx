@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useToday } from '@/components/Calendar';
 import { SearchField } from '@/components/Field';
 import { HeaderIcons } from '@/components/Header';
 import { Icon } from '@/components/Icon';
@@ -9,7 +10,6 @@ import { RowMeta } from '@/components/Row';
 import { GroupedList, GroupTitle, ListHeader } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
-import { useToday } from '@/components/Calendar';
 import { ActionRow } from '@/features/documentos/ActionRow';
 import { usePerms } from '@/lib/auth';
 import { showMenu } from '@/lib/dialogs';

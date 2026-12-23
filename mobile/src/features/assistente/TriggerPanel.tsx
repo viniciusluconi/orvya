@@ -3,13 +3,13 @@ import { useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from '@/components/Button';
 import { Text } from '@/components/Text';
+import { colors, floatingShadow, hairline, radius, space } from '@/theme';
 import { useChatConfig } from './api';
 import { assistantError } from './errors';
 import { DeepRow, MentionRow, PickerMessage, SkillRow, useMentionSearch } from './PickerRows';
 import { MENTIONS } from './RecordChip';
 import { matchSkills, type Trigger } from './triggers';
 import type { Mention, MentionType, Skill } from './types';
-import { colors, floatingShadow, hairline, radius, space } from '@/theme';
 
 /** O que divide a tela com a lista, além da caixa e do teclado: a barra do alto, o título da lista e o aviso do fim. */
 const AROUND = 150;

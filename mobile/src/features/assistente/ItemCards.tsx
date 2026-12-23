@@ -4,7 +4,7 @@ import { Text } from '@/components/Text';
 import { alpha, colors, hairline, radius, space } from '@/theme';
 import { Inlines, type Base } from './Inline';
 import { itemIcon, parseItems, settleItems, showsKind, type Item } from './itemBlock';
-import { LabeledRow } from './LabeledRow';
+import { LabeledRow, labelWidth } from './LabeledRow';
 import { openAnswerLink } from './links';
 import { parseInline, plainText, type Inline } from './markdown';
 
@@ -15,10 +15,11 @@ const NOTE: Base = { ...VALUE, color: colors.muted };
 export function ItemCards({ code, partial }: { code: string; partial?: boolean }) {
   const items = parseItems(partial ? settleItems(code) : code);
   if (!items.length) return null;
+  const width = labelWidth(items.flatMap((item) => item.rows.map((row) => row.label)));
   return (
     <View style={styles.card}>
       {items.map((item, index) => (
-        <ItemCard key={index} item={item} divided={index > 0} />
+        <ItemCard key={index} item={item} width={width} divided={index > 0} />
       ))}
     </View>
   );
@@ -26,7 +27,7 @@ export function ItemCards({ code, partial }: { code: string; partial?: boolean }
 
 const linkIn = (nodes: Inline[]) => nodes.find((node) => node.t === 'link')?.href ?? null;
 
-function ItemCard({ item, divided }: { item: Item; divided: boolean }) {
+function ItemCard({ item, width, divided }: { item: Item; width: number; divided: boolean }) {
   const title = parseInline(item.title);
   const name = plainText(title);
   const href = linkIn(title);
@@ -54,7 +55,7 @@ function ItemCard({ item, divided }: { item: Item; divided: boolean }) {
             <Inlines nodes={row.value} base={NOTE} />
           </Text>
         ) : (
-          <LabeledRow key={index} label={row.label}>
+          <LabeledRow key={index} label={row.label} width={width}>
             <Text>
               <Inlines nodes={row.value} base={VALUE} />
             </Text>

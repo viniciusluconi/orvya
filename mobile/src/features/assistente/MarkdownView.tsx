@@ -6,7 +6,8 @@ import { CopyButton } from './CopyButton';
 import { Inlines, type Base } from './Inline';
 import { ITEM_LANGUAGE } from './itemBlock';
 import { ItemCards } from './ItemCards';
-import { parseSourceBlocks, plainText, settleMarkdown, tableText, type Block, type Inline } from './markdown';
+import { parseSourceBlocks, plainText, settleMarkdown, type Block, type Inline } from './markdown';
+import { tableText } from './markdownOutput';
 
 const BODY: Base = { fontSize: typography.reading.fontSize, lineHeight: typography.reading.lineHeight };
 /** Títulos do web nas molduras estreitas. Daí para baixo, o tamanho do texto. */

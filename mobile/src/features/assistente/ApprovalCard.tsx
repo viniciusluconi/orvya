@@ -5,7 +5,7 @@ import { Text } from '@/components/Text';
 import { alpha, colors, radius, space } from '@/theme';
 import { changedLines, isCleared } from './changes';
 import { cleanNotice, isTechnical } from './cleanText';
-import { LabeledRow } from './LabeledRow';
+import { LabeledRow, labelWidth } from './LabeledRow';
 import { openAnswerLink, safeHref } from './links';
 import type { Approval, Change } from './types';
 
@@ -83,6 +83,7 @@ export function ApprovalCard({
   const { state, danger, item, changes } = approval;
   const title = cleanNotice(approval.title);
   const asking = state === 'requested';
+  const width = labelWidth(changes.map((change) => change.label));
   return (
     <View style={[styles.card, asking && danger && styles.dangerous]}>
       <View style={styles.head}>
@@ -98,7 +99,7 @@ export function ApprovalCard({
         </Text>
       </View>
       {changes.map((change, index) => (
-        <LabeledRow key={index} label={change.label}>
+        <LabeledRow key={index} label={change.label} width={width}>
           <NewValue change={change} />
         </LabeledRow>
       ))}

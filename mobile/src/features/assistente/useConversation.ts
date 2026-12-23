@@ -158,5 +158,3 @@ export function useConversation(initialId: string | null, subject: Subject | nul
     stop: () => conversation.stop(),
   };
 }
-
-export type ConversationControls = ReturnType<typeof useConversation>;

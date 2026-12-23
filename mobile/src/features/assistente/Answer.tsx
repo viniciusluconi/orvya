@@ -13,7 +13,8 @@ import { CopyButton } from './CopyButton';
 import { DocumentCard } from './DocumentCard';
 import { NO_ANSWER } from './errors';
 import { Markdown } from './MarkdownView';
-import { markdownToText, settleMarkdown } from './markdown';
+import { settleMarkdown } from './markdown';
+import { markdownToText } from './markdownOutput';
 import {
   activityOf,
   answerText,

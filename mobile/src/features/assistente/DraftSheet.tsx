@@ -11,7 +11,7 @@ import { CopyButton } from './CopyButton';
 import { openSavedDocument, useRememberDraft, useSavedDraft } from './documents';
 import { assistantError } from './errors';
 import { Markdown } from './MarkdownView';
-import { markdownToHtml, markdownToText } from './markdown';
+import { markdownToHtml, markdownToText } from './markdownOutput';
 import type { DraftProposal } from './types';
 
 /** Minuta em texto, das conversas antigas: ler, copiar, compartilhar e guardar nos documentos do Orvya. */
