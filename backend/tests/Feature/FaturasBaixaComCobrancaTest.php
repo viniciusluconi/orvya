@@ -36,7 +36,8 @@ class FaturasBaixaComCobrancaTest extends TestCase
         $url = "/financial/bills/{$s['bill']['id']}/mark-paid";
         $failed = $s['client']->post($url, ['date' => self::today(), 'cancelCharge' => true]);
         $failed->assertStatus(409)->assertJsonPath('error.code', 'BILL_CHARGE_CANCEL_FAILED');
-        $this->assertStringContainsString('Credencie esta conta', $failed->json('error.message'));
+        // A baixa não saiu, e o motivo dado pela cobrança vem junto.
+        $this->assertMatchesRegularExpression('/não pôde ser cancelada\. \S.{20,}/u', $failed->json('error.message'));
         $this->assertSame('OPEN', $this->billOf($s)->status);
         $s['client']->post($url, ['date' => self::today(), 'cancelCharge' => false])->assertOk()->assertJsonPath('status', 'PAID')->assertJsonPath('chargeStatus', 'PENDING');
     }
