@@ -268,15 +268,26 @@ export function RecipientCard({
         ? { authMethods: value.authMethods.filter((m) => m !== 'email') }
         : {}),
     });
+  // E-mail e celular que o cartão trouxe prontos (cópia, contato anterior): são de outra pessoa quando o contato muda.
+  const ready = useRef({ email: value.email, phone: value.phone });
   const fill = (c: ContactDetail) => {
-    const email = c.emails?.[0]?.address ?? '';
+    // Sem o dado no cadastro do contato, só fica o que foi digitado à mão antes de escolhê-lo.
+    const typed = (field: 'email' | 'phone') =>
+      !value.contactId && value[field] !== ready.current[field] ? value[field] : '';
+    const email = c.emails?.[0]?.address || typed('email');
     const phone =
-      (c.phones ?? []).find((p) => MOBILE.includes(p.type ?? ''))?.number ?? c.phones?.[0]?.number ?? '';
-    onChange(
-      { name: c.name, email: email || value.email, phone: phone || value.phone, contactId: c.id },
-      c.name,
-    );
+      ((c.phones ?? []).find((p) => MOBILE.includes(p.type ?? ''))?.number ?? c.phones?.[0]?.number) ||
+      typed('phone');
+    ready.current = { email, phone };
+    onChange({ name: c.name, email, phone, contactId: c.id }, c.name);
   };
+  const unlink =
+    onUnlinkContact &&
+    (() => {
+      // Também é da pessoa que sai o que foi digitado enquanto o contato dela estava ligado.
+      ready.current = { email: value.email, phone: value.phone };
+      onUnlinkContact();
+    });
 
   /**
    * Campo Papel da tela Preparar do ODSign: um só campo com "Assinar" (sem papel), as qualificações, as ações e, no
@@ -534,11 +545,7 @@ export function RecipientCard({
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         {value.contactId ? (
           // A etiqueta removível do design system, com o "x" nomeado pela ação.
-          <Chip
-            icon={<Icon name="user" aria-hidden />}
-            onRemove={onUnlinkContact}
-            removeLabel="Desvincular o contato"
-          >
+          <Chip icon={<Icon name="user" aria-hidden />} onRemove={unlink} removeLabel="Desvincular o contato">
             {`Contato do Orvya: ${contactName ?? 'vinculado'}`}
           </Chip>
         ) : (

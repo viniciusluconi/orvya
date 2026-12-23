@@ -767,8 +767,8 @@ class OdsignTest extends TestCase
         ], 'recipient' => null];
         $this->webhook($url, $event)->assertOk()->assertJsonPath('received', true);
         $this->webhook($url, $event)->assertOk()->assertJsonPath('duplicate', true);
-        // A recepção já grava o estado do corpo; o processamento em fila confere o detalhe no ODSign.
-        $this->assertSame('completed', OdsignEnvelope::admin()->findOrFail($id)->status);
+        // A recepção grava o estado em curso; o final fica para o processamento em fila, que avisa e arquiva junto.
+        $this->assertSame('delivered', OdsignEnvelope::admin()->findOrFail($id)->status);
         $evt = WebhookEvent::admin()->where('provider', 'ODSIGN')->where('tenantId', $o['tenant']->id)->where('eventType', 'envelope.completed')->firstOrFail();
         $this->assertSame('PROCESSED', app(OdsignWebhooksService::class)->process($evt->id));
         $this->assertSame('PROCESSED', WebhookEvent::admin()->findOrFail($evt->id)->status);

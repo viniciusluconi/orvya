@@ -194,6 +194,8 @@ class TrashService
         $after = is_array($log?->after) ? $log->after : [];
         $before = is_array($log?->before) ? $log->before : [];
         $unlinked = is_array($after['unlinked'] ?? null) ? $after['unlinked'] : [];
+        // Documento assinado do envelope deste processo, guardado enquanto ele estava na lixeira: nasceu solto.
+        $signed = Document::query()->where('createdAt', '>=', $deletedAt)->whereIn('id', OdsignEnvelope::query()->where('matterId', $id)->whereNotNull('signedDocumentId')->select('signedDocumentId'))->pluck('id')->all();
         // Só reata o que continua solto (ninguém o ligou a outro processo enquanto este estava na lixeira). A origem de um
         // processo excluído antes deste já estava no item quando ele era deste: não impede, e continua guardada.
         $relink = static fn (string $model, array $ids) => $ids === [] ? 0
@@ -204,7 +206,7 @@ class TrashService
                 ->update(['matterId' => $id]);
         $relinked = $relink(Activity::class, (array) ($unlinked['activities'] ?? []))
             + $relink(Consultation::class, (array) ($unlinked['consultations'] ?? []))
-            + $relink(Document::class, (array) ($unlinked['documents'] ?? []));
+            + $relink(Document::class, [...(array) ($unlinked['documents'] ?? []), ...$signed]);
         // Apensos: o pai e os filhos voltam só se não fecharem um ciclo com o que mudou enquanto o processo estava na
         // lixeira (ex.: o antigo pai apensado a um antigo filho), como confere `MatterAttachments::attach()`.
         $parent = $before['parentMatterId'] ?? null;

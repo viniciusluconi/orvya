@@ -23,8 +23,8 @@ use Throwable;
  * minúsculo); o escritório sai de `connection.id` (a conexão no ODSign), com o papel administrativo. Conexão
  * desconhecida responde 2xx com `ignored`, para o ODSign não repetir. Os eventos de envelope são gravados em
  * `WebhookEvent` (único por evento, envelope, destinatário e `sent_at`, porque a mesma entrega pode chegar mais de uma
- * vez), o estado vai na hora e o resto em fila: a resposta 2xx sai em poucos segundos. `connection.revoked` desfaz a
- * conexão e avisa os administradores; `account.plan_changed` relê a conta.
+ * vez), o estado em curso vai na hora e o resto em fila: a resposta 2xx sai em poucos segundos. `connection.revoked`
+ * desfaz a conexão e avisa os administradores; `account.plan_changed` relê a conta.
  */
 class OdsignWebhooksService
 {
@@ -117,7 +117,7 @@ class OdsignWebhooksService
                 'jobId' => "odsign-whk-{$evt->id}", 'attempts' => self::MAX_ATTEMPTS, 'backoff' => ['type' => 'exponential', 'delay' => 15000],
             ]);
         } catch (Throwable $e) {
-            // A conferência periódica (`odsign.sync`) alcança o envelope mesmo sem a fila.
+            // A conferência periódica alcança o envelope que ainda está na conta: a situação final não foi gravada.
             Log::warning("[ODSignWebhooks] Falha ao enfileirar o evento {$evt->id}: {$e->getMessage()}");
         }
 
@@ -135,7 +135,7 @@ class OdsignWebhooksService
         $payload = is_array($evt->payload) ? $evt->payload : [];
         $odsignId = (string) ($payload['envelope']['id'] ?? '');
         try {
-            $result = Ctx::runAsTenant((string) $evt->tenantId, fn () => $this->envelopes->handleEvent($evt->eventType, $odsignId));
+            $result = Ctx::runAsTenant((string) $evt->tenantId, fn () => $this->envelopes->handleEvent($evt->eventType, $odsignId, (array) ($payload['envelope'] ?? [])));
             WebhookEvent::admin()->where('id', $id)->update(['status' => $result, 'processedAt' => Carbon::now(), 'error' => null]);
 
             return $result;

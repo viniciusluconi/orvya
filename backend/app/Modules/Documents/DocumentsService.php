@@ -491,7 +491,7 @@ class DocumentsService
      * no escritório (índice único): com a mesma chave, devolve o documento que já existe. Conta no espaço usado, como
      * os demais documentos, e fica na auditoria.
      *
-     * @param  array{contactId?: ?string, matterId?: ?string}  $links
+     * @param  array{contactId?: ?string, matterId?: ?string, restrictedMatterId?: ?string}  $links
      */
     public function storeGenerated(string $bytes, string $fileName, string $description, array $links, string $userId, string $sourceKey): Document
     {
@@ -510,7 +510,7 @@ class DocumentsService
             $document = Db::tx(fn () => Document::query()->create([
                 'tenantId' => $tenantId, 'kind' => 'FILE', 'description' => mb_substr($description, 0, 200),
                 'storageKey' => $key, 'fileName' => $name, 'mimeType' => $mime, 'sizeBytes' => $size,
-                'contactId' => $links['contactId'] ?? null, 'matterId' => $links['matterId'] ?? null,
+                'contactId' => $links['contactId'] ?? null, 'matterId' => $links['matterId'] ?? null, 'restrictedMatterId' => $links['restrictedMatterId'] ?? null,
                 'responsibleId' => $userId, 'createdById' => $userId, 'shareWithClient' => false, 'sourceKey' => $sourceKey,
             ]));
         } catch (Throwable $error) {
