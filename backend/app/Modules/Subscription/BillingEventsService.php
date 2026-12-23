@@ -31,6 +31,8 @@ class BillingEventsService
         private DunningService $dunning,
     ) {}
 
+    private const RECEIVED_EVENTS = ['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED'];
+
     /** Evento → status alvo da PlatformInvoice (doc 06 §A.4.2, §A.6.3). `null` = sem mudança de status. */
     private static function targetStatus(string $event, array $p, ?PlatformInvoice $inv): ?string
     {
@@ -104,11 +106,12 @@ class BillingEventsService
     {
         $afterCommit = new ArrayObject;
         $paidNow = $this->paidNow($evt, $p);
-        $result = Db::adminTx(function () use ($evt, $p, $afterCommit, $paidNow) {
+        $paidBy = $paidNow ? null : $this->paidByOther($evt, $p);
+        $result = Db::adminTx(function () use ($evt, $p, $afterCommit, $paidNow, $paidBy) {
             // Eventos distintos de um mesmo pagamento compartilham o estado; a trava cobre também a criação da fatura.
             Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["asaas:platform:payment:{$p['id']}"]);
 
-            return $this->applyPayment($evt, $p, $afterCommit, $paidNow);
+            return $this->applyPayment($evt, $p, $afterCommit, $paidNow, $paidBy);
         });
         foreach ($afterCommit as $notify) {
             $notify();
@@ -117,20 +120,65 @@ class BillingEventsService
         return $result;
     }
 
+    /** Fatura da cobrança: a que a tem como válida ou a da referência externa, que também está nas cobranças repetidas. */
+    private static function findInvoice(array $p): ?PlatformInvoice
+    {
+        $ref = (string) ($p['externalReference'] ?? '');
+
+        return PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->first()
+            ?? (str_starts_with($ref, 'inv:') ? PlatformInvoice::admin()->find(substr($ref, 4)) : null);
+    }
+
+    /** A cobrança é repetida: a fatura vale por outra (emissão em dobro ou substituída). */
+    private static function isRepeated(?PlatformInvoice $inv, array $p): bool
+    {
+        return Js::truthy($inv?->asaasPaymentId) && $inv->asaasPaymentId !== $p['id'];
+    }
+
     /**
-     * Confere no provedor se a cobrança está paga agora, nos dois casos em que o evento sozinho não basta: recebimento de
-     * uma fatura em disputa (contestação ganha ou aviso antigo?) e contestação ou estorno em andamento mais antigo que o
-     * último evento de uma fatura paga (já resolvido ou só fora de ordem?). Se a consulta falhar, o evento fica para a
-     * próxima tentativa.
+     * Confere no provedor se a cobrança está paga agora, nos casos em que o evento sozinho não basta: recebimento de uma
+     * fatura em disputa (contestação ganha ou aviso antigo?), recebimento de uma cobrança repetida (já devolvida?) e
+     * contestação ou estorno em andamento mais antigo que o último evento de uma fatura paga (já resolvido ou só fora de
+     * ordem?). Se a consulta falhar, o evento fica para a próxima tentativa.
      */
     private function paidNow(WebhookEvent $evt, array $p): bool
     {
-        $inv = PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->first();
-        $won = in_array($inv?->status, B::DISPUTED_STATUSES, true) && in_array($evt->eventType, ['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED'], true);
+        $inv = self::findInvoice($p);
+        $repeated = self::isRepeated($inv, $p);
+        $received = in_array($evt->eventType, self::RECEIVED_EVENTS, true);
+        $remote = static fn () => B::mapRemoteStatus(B::arr(app(AsaasService::class)->platform($p['id'])->getPayment($p['id']))['status'] ?? null);
+        if ($repeated) {
+            return $received && ! B::isPaid($inv->status) && ! self::givesBack($remote());
+        }
+        $won = $received && in_array($inv?->status, B::DISPUTED_STATUSES, true);
         $late = B::isPaid($inv?->status) && $inv->lastEventAt && ($evt->eventCreatedAt ?? $evt->receivedAt)->lt($inv->lastEventAt)
             && self::reopens(self::targetStatus($evt->eventType, $p, $inv));
 
-        return ($won || $late) && B::isPaid(B::mapRemoteStatus(B::arr(app(AsaasService::class)->platform($p['id'])->getPayment($p['id']))['status'] ?? null));
+        return ($won || $late) && B::isPaid($remote());
+    }
+
+    /**
+     * Outra cobrança paga da mesma fatura, quando o pagamento da que vale é estornado, contestado ou desfeito: com as duas
+     * pagas, a fatura continua paga pela que sobrou.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function paidByOther(WebhookEvent $evt, array $p): ?array
+    {
+        $ref = (string) ($p['externalReference'] ?? '');
+        $inv = self::findInvoice($p);
+        $target = self::targetStatus($evt->eventType, $p, $inv);
+        if (! str_starts_with($ref, 'inv:') || ! B::isPaid($inv?->status) || self::isRepeated($inv, $p)
+            || ! (self::givesBack($target) || $evt->eventType === 'PAYMENT_RECEIVED_IN_CASH_UNDONE')) {
+            return null;
+        }
+        foreach (B::arrList(app(AsaasService::class)->platform($p['id'])->listPayments(['externalReference' => $ref])) as $other) {
+            if (($other['id'] ?? null) !== $p['id'] && empty($other['deleted']) && B::isPaid(B::mapRemoteStatus($other['status'] ?? null))) {
+                return $other;
+            }
+        }
+
+        return null;
     }
 
     /** Situação que tira a fatura de paga e que ainda pode voltar atrás: contestação ou estorno em andamento. */
@@ -139,24 +187,25 @@ class BillingEventsService
         return $target === 'REFUND_IN_PROGRESS' || in_array($target, B::DISPUTED_STATUSES, true);
     }
 
+    /** O dinheiro voltou, está voltando ou é contestado. */
+    private static function givesBack(?string $status): bool
+    {
+        return $status === 'REFUNDED' || self::reopens($status);
+    }
+
     private static function lastEventAt(PlatformInvoice $invoice, Carbon $evtAt): Carbon
     {
         return ! $invoice->lastEventAt || $evtAt->gt($invoice->lastEventAt) ? $evtAt : $invoice->lastEventAt;
     }
 
-    private function applyPayment(WebhookEvent $evt, array $p, ArrayObject $afterCommit, bool $paidNow): string
+    private function applyPayment(WebhookEvent $evt, array $p, ArrayObject $afterCommit, bool $paidNow, ?array $paidBy): string
     {
         $event = $evt->eventType;
         $ref = (string) ($p['externalReference'] ?? '');
-        $inv = PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->first()
-            ?? (str_starts_with($ref, 'inv:') ? PlatformInvoice::admin()->find(substr($ref, 4)) : null);
+        $inv = self::findInvoice($p);
         if ($inv) {
             Db::admin()->select('SELECT id FROM "PlatformInvoice" WHERE id = ? FOR UPDATE', [$inv->id]);
             $inv = PlatformInvoice::admin()->findOrFail($inv->id);
-            // Outra cobrança da mesma fatura (emissão repetida ou substituída) não muda a que vale. O dinheiro que entrou por ela conta.
-            if (Js::truthy($inv->asaasPaymentId) && $inv->asaasPaymentId !== $p['id'] && ! in_array($event, ['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED'], true)) {
-                return 'IGNORED';
-            }
         }
         $sub = $this->findSubscription($p, $inv);
         if (! $sub) {
@@ -169,6 +218,17 @@ class BillingEventsService
         $tenantId = $sub->tenantId;
         $delivery = new NotificationTransaction($afterCommit, json_encode(['PLATFORM', $tenantId, $evt->id]));
         $isNew = ! $inv;
+        // A cobrança repetida não muda a que vale; o dinheiro que entrou por ela conta, e ela passa a ser a da fatura.
+        $repeated = self::isRepeated($inv, $p);
+        if ($repeated) {
+            $target = self::targetStatus($event, $p, $inv);
+            if (! in_array($event, self::RECEIVED_EVENTS, true)) {
+                return $this->moneyBack($inv, $target, $delivery, ', em uma cobrança repetida. A situação da fatura não mudou') ? 'PROCESSED' : 'IGNORED';
+            }
+            if (B::isPaid($inv->status) || ! $paidNow) {
+                return B::isPaid($inv->status) ? 'PROCESSED' : 'IGNORED_STALE';
+            }
+        }
         if (! $inv) {
             $plan = Plan::admin()->find($sub->planId);
             $inv = $this->subs->upsertInvoiceFromPayment($sub, $p, str_starts_with($ref, 'inv:') ? 'MANUAL' : 'SUBSCRIPTION', $plan ? "Orvya — Plano {$plan->name} (".($sub->cycle === 'YEARLY' ? 'anual' : 'mensal').')' : null);
@@ -231,15 +291,24 @@ class BillingEventsService
             return 'IGNORED';
         }
 
-        // Guarda de ordem (doc 06 §A.6.4).
         $cur = $invoice->status;
-        $disputeWon = $paidNow && B::isPaid($target) && in_array($cur, B::DISPUTED_STATUSES, true);
-        $reset = $disputeWon || in_array($event, ['PAYMENT_RESTORED', 'PAYMENT_REFUND_DENIED', 'PAYMENT_RECEIVED_IN_CASH_UNDONE', 'PAYMENT_REPROVED_BY_RISK_ANALYSIS', 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED'], true);
+        if ($paidBy && B::isPaid($cur)) {
+            $status = B::mapRemoteStatus($paidBy['status'] ?? null);
+            $invoice->update(['status' => $status, 'lastEventAt' => self::lastEventAt($invoice, $evtAt), 'receivedInCashById' => null, 'receivedValue' => null] + self::paidFields($invoice, $paidBy) + self::chargeFields($paidBy));
+            $this->audit->log(['action' => 'billing.invoice.charge_replaced', 'entity' => 'PlatformInvoice', 'entityId' => $invoice->id, 'tenantId' => $tenantId, 'before' => ['asaasPaymentId' => $p['id'], 'status' => $target], 'after' => ['asaasPaymentId' => $paidBy['id'], 'status' => $status]]);
+            $this->moneyBack($invoice, $target, $delivery, '. A fatura continua paga por outra cobrança');
+
+            return 'PROCESSED';
+        }
+
+        // Guarda de ordem (doc 06 §A.6.4). Confirmado no provedor, o recebimento encerra a disputa ou vem da cobrança repetida.
+        $confirmed = $paidNow && B::isPaid($target) && ($repeated || in_array($cur, B::DISPUTED_STATUSES, true));
+        $reset = $confirmed || in_array($event, ['PAYMENT_RESTORED', 'PAYMENT_REFUND_DENIED', 'PAYMENT_RECEIVED_IN_CASH_UNDONE', 'PAYMENT_REPROVED_BY_RISK_ANALYSIS', 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED'], true);
         $precTarget = B::PRECEDENCE[$target] ?? 0;
         $precCur = B::PRECEDENCE[$cur] ?? 0;
         // A exclusão vale para a cobrança em aberto (pendente, vencida ou em análise) e é obsoleta depois de paga, estornada
         // ou contestada. CANCELED não entra na precedência: por ela (0 < 1), a fatura vencida nunca era cancelada.
-        $stale = (! $disputeWon && $invoice->lastEventAt && $evtAt->lt($invoice->lastEventAt) && $target !== 'CANCELED' && $precTarget <= $precCur && $event !== 'PAYMENT_RECEIVED_IN_CASH_UNDONE')
+        $stale = (! $confirmed && $invoice->lastEventAt && $evtAt->lt($invoice->lastEventAt) && $target !== 'CANCELED' && $precTarget <= $precCur && $event !== 'PAYMENT_RECEIVED_IN_CASH_UNDONE')
             || ($paidNow && B::isPaid($cur) && self::reopens($target))
             || ($target === 'CANCELED' && ! B::isOpen($cur) && $cur !== 'CANCELED')
             || (! $reset && $target !== 'CANCELED' && $precTarget < $precCur)
@@ -262,15 +331,9 @@ class BillingEventsService
             return 'PROCESSED';
         }
 
-        $paidAt = $p['clientPaymentDate'] ?? $p['paymentDate'] ?? $p['confirmedDate'] ?? null;
         $data = ['status' => $target, 'asaasRawStatus' => $p['status'] ?? null, 'lastEventAt' => self::lastEventAt($invoice, $evtAt)];
         if (B::isPaid($target)) {
-            $data += [
-                'paidAt' => Js::truthy($paidAt) ? B::dateOf(substr((string) $paidAt, 0, 10)) : ($invoice->paidAt ?? Carbon::now()),
-                'billingType' => $p['billingType'] ?? $invoice->billingType,
-                'netValue' => isset($p['netValue']) ? B::fixed2($p['netValue']) : $invoice->netValue,
-                'failureReason' => null,
-            ];
+            $data += self::paidFields($invoice, $p) + ($repeated ? self::chargeFields($p) : []);
         }
         if ($target === 'CANCELED') {
             $data['canceledAt'] = Carbon::now();
@@ -323,13 +386,47 @@ class BillingEventsService
                 $inCash = $target === 'RECEIVED_IN_CASH';
                 $this->lifecycle->notifyTenantAdmins($tenantId, 'invoice-paid', 'Pagamento confirmado — Orvya', 'Pagamento confirmado', '<p>O pagamento de <strong>'.$this->subs->brl($updated->receivedValue ?? $updated->value).'</strong> referente à assinatura do escritório foi '.($inCash ? 'registrado pela equipe do Orvya' : 'confirmado pelo provedor').'.</p><p>Você pode conferir a situação da fatura e da assinatura na gestão do plano. Se não reconhecer este pagamento, fale com o suporte.</p>', null, $delivery);
             }
-        } elseif ($target === 'REFUNDED' || str_starts_with($target, 'CHARGEBACK') || $target === 'AWAITING_CHARGEBACK_REVERSAL') {
-            $this->lifecycle->notifySuperAdmins('invoice-alert', 'Fatura '.($target === 'REFUNDED' ? 'estornada' : 'com contestação de pagamento').' — Orvya', 'Confira a situação de uma fatura', '<p>O provedor informou '.($target === 'REFUNDED' ? 'um estorno' : 'uma atualização de contestação de pagamento').' para a fatura <strong>'.$this->lifecycle->esc($invoice->id).'</strong>, no valor de <strong>'.$this->subs->brl((string) $invoice->value).'</strong>.</p><p>Confira a situação atual, os registros do evento e as providências disponíveis no painel administrativo.</p>', $delivery);
+        } elseif ($this->moneyBack($invoice, $target, $delivery)) {
+            return 'PROCESSED';
         } elseif ($refused) {
             $this->lifecycle->notifyTenantAdmins($tenantId, 'invoice-failed', 'Pagamento não aprovado — Orvya', 'Não foi possível confirmar o pagamento', '<p>O provedor não aprovou a tentativa de pagamento da assinatura.</p><p>Confira a situação da fatura e as formas de pagamento disponíveis. Se necessário, consulte a instituição responsável pelo meio de pagamento ou fale com o suporte.</p><p>Não envie dados completos de cartão ou senhas por e-mail.</p>', Js::truthy($invoice->invoiceUrl) ? ['label' => 'Consultar fatura', 'url' => $invoice->invoiceUrl] : null, $delivery);
         }
 
         return 'PROCESSED';
+    }
+
+    /** @return array<string, mixed> o que a fatura guarda do pagamento recebido */
+    private static function paidFields(PlatformInvoice $invoice, array $p): array
+    {
+        $paidAt = $p['clientPaymentDate'] ?? $p['paymentDate'] ?? $p['confirmedDate'] ?? null;
+
+        return [
+            'paidAt' => Js::truthy($paidAt) ? B::dateOf(substr((string) $paidAt, 0, 10)) : ($invoice->paidAt ?? Carbon::now()),
+            'billingType' => $p['billingType'] ?? $invoice->billingType,
+            'netValue' => isset($p['netValue']) ? B::fixed2($p['netValue']) : $invoice->netValue,
+            'failureReason' => null,
+        ];
+    }
+
+    /** @return array<string, mixed> identificação e links da cobrança que passa a valer; o estorno registrado era da anterior */
+    private static function chargeFields(array $p): array
+    {
+        return [
+            'asaasPaymentId' => $p['id'], 'asaasRawStatus' => $p['status'] ?? null, 'invoiceUrl' => $p['invoiceUrl'] ?? null, 'bankSlipUrl' => $p['bankSlipUrl'] ?? null,
+            'identificationField' => null, 'refundedValue' => B::fixed2($p['refundedValue'] ?? 0),
+        ];
+    }
+
+    /** Avisa os Super Admins do estorno ou da contestação; `$note` diz por que a fatura não mudou. Falso quando a situação não é nenhum dos dois. */
+    private function moneyBack(PlatformInvoice $invoice, ?string $target, NotificationTransaction $delivery, string $note = ''): bool
+    {
+        $refunded = $target === 'REFUNDED';
+        if (! $refunded && ! in_array($target, B::DISPUTED_STATUSES, true)) {
+            return false;
+        }
+        $this->lifecycle->notifySuperAdmins('invoice-alert', ($note === '' ? 'Fatura ' : 'Cobrança repetida ').($refunded ? 'estornada' : 'com contestação de pagamento').' — Orvya', 'Confira a situação de uma fatura', '<p>O provedor informou '.($refunded ? 'um estorno' : 'uma atualização de contestação de pagamento').' para a fatura <strong>'.$this->lifecycle->esc($invoice->id).'</strong>, no valor de <strong>'.$this->subs->brl((string) $invoice->value).'</strong>'.$note.'.</p><p>Confira a situação atual, os registros do evento e as providências disponíveis no painel administrativo.</p>', $delivery);
+
+        return true;
     }
 
     /**
