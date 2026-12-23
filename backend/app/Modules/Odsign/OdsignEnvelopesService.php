@@ -1321,25 +1321,31 @@ class OdsignEnvelopesService
     {
         $document = Document::query()->where('id', $e->signedDocumentId)->whereNull('deletedAt')->first();
         $before = ['contactId' => $document?->contactId, 'matterId' => $document?->matterId];
+        $target = self::documentLinks($e);
+        // Guardado preso a processo que já estava na lixeira: ninguém o abre até se soltar.
+        $stuck = $before['matterId'] !== null && $before['matterId'] === $e->matterId && $target['matterId'] === null;
+        $after = $stuck ? array_intersect_key($target, ['matterId' => true, 'restrictedMatterId' => true]) : [];
         $fields = $document ? array_filter(array_keys($before), static fn ($field) => $before[$field] !== $e->{$field}) : [];
         // Processo na lixeira: a exclusão soltou o documento, e a restauração o traz de volta.
         if (in_array('matterId', $fields, true) && $e->matterId && Matter::query()->where('id', $e->matterId)->whereNotNull('deletedAt')->exists()) {
             $fields = array_diff($fields, ['matterId']);
         }
         if ($fields === []) {
-            return [$before, [], false];
+            return [$before, $after, false];
         }
+        $missing = 0;
         $links = AuditLog::query()->where('entity', 'OdsignEnvelope')->where('entityId', $e->id)->where('action', 'odsign.envelope.link')
             ->where('createdAt', '>=', $document->createdAt)->orderBy('createdAt')->get(['before', 'after']);
-        $after = [];
         foreach ($fields as $field) {
             $first = $links->first(static fn ($log) => array_key_exists($field, (array) $log->after));
             if ($first && ($first->before[$field] ?? null) === $before[$field]) {
                 $after[$field] = $e->{$field};
+            } else {
+                $missing++;
             }
         }
 
-        return [$before, $after, count($after) < count($fields)];
+        return [$before, $after, $missing > 0];
     }
 
     /**
@@ -1585,6 +1591,18 @@ class OdsignEnvelopesService
         } catch (Throwable $error) {
             Log::warning("[ODSign] Aviso do envelope {$e->id} não criado: {$error->getMessage()}");
         }
+    }
+
+    /**
+     * Avisos dados antes de guardarem o processo do envelope: recebem o processo, que a caixa reconfere na leitura. Com ele
+     * na lixeira, só os de quem não o via: o processo excluído esconderia o aviso de todos. Devolve quantos são.
+     */
+    public function scopeNotices(OdsignEnvelope $e, bool $write): int
+    {
+        [$users, $scope] = self::audience($e, (string) $e->tenantId);
+        $notices = Alert::query()->where('link', self::NOTICE_LINK.$e->id)->whereNull('matterId')->when($scope === [], static fn ($q) => $q->whereNotIn('userId', $users));
+
+        return $write ? $notices->update(['matterId' => $e->matterId]) : $notices->count();
     }
 
     /**

@@ -471,6 +471,16 @@ class Lote04D1EnvelopesTest extends TestCase
         $this->assertSame(0, Document::admin()->where('tenantId', $o['tenant']->id)->whereNull('deletedAt')->count());
     }
 
+    /** @return list<array{0: string, 1: int}> contagem que o comando do acervo mostra */
+    private static function archiveTable(int $connected, int $disconnected, int $links, int $manual, int $notices = 0): array
+    {
+        return [
+            ['Concluídos sem o PDF, conta conectada', $connected], ['Concluídos sem o PDF, conta desconectada', $disconnected],
+            ['Documentos com vínculo diferente do envelope', $links], ['Documentos com vínculo mudado em Documentos', $manual],
+            ['Avisos de envelope sem o processo dele', $notices],
+        ];
+    }
+
     public function test_comando_conta_e_so_com_a_opcao_guarda_os_concluidos_antigos(): void
     {
         $o = $this->connected();
@@ -503,9 +513,8 @@ class Lote04D1EnvelopesTest extends TestCase
         $off['client']->del('/odsign/connection')->assertOk();
 
         $run = fn (array $o, bool $write = false) => $this->artisan('orvya:odsign-arquivar', ['--escritorio' => $o['tenant']->id] + ($write ? ['--executar' => true] : []));
-        $table = static fn (int $connected, int $disconnected, int $links, int $manual) => [['Concluídos sem o PDF, conta conectada', $connected], ['Concluídos sem o PDF, conta desconectada', $disconnected], ['Documentos com vínculo diferente do envelope', $links], ['Documentos com vínculo mudado em Documentos', $manual]];
-        $run($o)->expectsTable(['Situação', 'Quantidade'], $table(1, 0, 1, 1))->expectsOutputToContain('Nada foi gravado')->assertSuccessful()->execute();
-        $run($off)->expectsTable(['Situação', 'Quantidade'], $table(0, 1, 0, 0))->assertSuccessful()->execute();
+        $run($o)->expectsTable(['Situação', 'Quantidade'], self::archiveTable(1, 0, 1, 1, 2))->expectsOutputToContain('Nada foi gravado')->assertSuccessful()->execute();
+        $run($off)->expectsTable(['Situação', 'Quantidade'], self::archiveTable(0, 1, 0, 0))->assertSuccessful()->execute();
         $this->assertNull(self::envelope($old)->signedDocumentId);
         $this->assertNull($docOf($linked)->matterId);
 
@@ -513,7 +522,7 @@ class Lote04D1EnvelopesTest extends TestCase
         $this->assertNotNull(self::envelope($old)->signedDocumentId);
         $this->assertNull(self::envelope($deleted)->signedDocumentId);
         $this->assertSame([$matter->id, $chosen->id], [$docOf($linked)->matterId, $docOf($byHand)->matterId]);
-        $run($o)->expectsTable(['Situação', 'Quantidade'], $table(0, 0, 0, 1))->assertSuccessful()->execute();
+        $run($o)->expectsTable(['Situação', 'Quantidade'], self::archiveTable(0, 0, 0, 1))->assertSuccessful()->execute();
         $run($off, true)->assertSuccessful()->execute();
         $this->assertNull(self::envelope($unreachable)->signedDocumentId);
     }
@@ -738,5 +747,53 @@ class Lote04D1EnvelopesTest extends TestCase
         $this->assertSame([$private->id, $chosen->id], array_map(static fn ($doc) => Document::admin()->findOrFail($doc)->matterId, array_values($docs)));
         $colleague['client']->get("/documents/{$docs['segue']}")->assertNotFound();
         $colleague['client']->get("/documents/{$docs['mudado']}")->assertOk();
+    }
+
+    public function test_comando_leva_o_processo_aos_avisos_antigos_do_envelope(): void
+    {
+        $o = $this->connected();
+        $tenantId = $o['tenant']->id;
+        $colleague = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $matters = [$this->matter($o, ['visibility' => 'PRIVATE']), $this->matter($o, ['visibility' => 'PRIVATE', 'deletedAt' => Carbon::now()])];
+        foreach (['Acordo reservado', 'Acordo na lixeira'] as $i => $subject) {
+            [$id] = $this->imported($o, ['subject' => $subject]);
+            OdsignEnvelope::admin()->where('id', $id)->update(['matterId' => $matters[$i]->id]);
+            foreach ([$o, $colleague] as $who) {
+                Alert::admin()->create(['tenantId' => $tenantId, 'userId' => $who['user']->id, 'category' => 'DOCUMENT', 'title' => "Envelope recusado: $subject", 'link' => "/app/odsign/envelopes/$id"]);
+            }
+        }
+        $titles = static fn (array $who) => collect($who['client']->get('/alerts')->assertOk()->json('items'))->pluck('title')->filter(static fn ($t) => str_starts_with($t, 'Envelope recusado:'))->sort()->values()->all();
+        $both = ['Envelope recusado: Acordo na lixeira', 'Envelope recusado: Acordo reservado'];
+        $run = fn (array $options, int $count) => $this->artisan('orvya:odsign-arquivar', ['--escritorio' => $tenantId] + $options)->expectsTable(['Situação', 'Quantidade'], self::archiveTable(0, 0, 0, 0, $count))->assertSuccessful()->execute();
+        $run([], 3);
+        $this->assertSame($both, $titles($colleague));
+        $run(['--executar' => true], 3);
+        $this->assertSame([], $titles($colleague));
+        $colleague['client']->get('/alerts/counts')->assertOk()->assertJsonPath('unread', 0);
+        // Quem vê o processo continua com os avisos, também com ele na lixeira.
+        $this->assertSame($both, $titles($o));
+        $run([], 0);
+    }
+
+    public function test_comando_solta_o_documento_preso_a_processo_excluido(): void
+    {
+        $o = $this->connected();
+        $tenantId = $o['tenant']->id;
+        [$id, $odsignId] = $this->imported($o);
+        $matter = $this->matter($o, ['visibility' => 'PRIVATE']);
+        $o['client']->patch("/odsign/envelopes/$id", ['matterId' => $matter->id])->assertOk();
+        $o['client']->del("/matters/{$matter->id}")->assertSuccessful();
+        $this->fake->complete($odsignId);
+        $this->sync($o);
+        // Como ficava o documento guardado com o processo já na lixeira.
+        $doc = Document::admin()->findOrFail(self::envelope($id)->signedDocumentId);
+        $doc->update(['matterId' => $matter->id, 'restrictedMatterId' => null]);
+        $o['client']->get("/documents/{$doc->id}")->assertNotFound();
+        $run = fn (array $options, int $count) => $this->artisan('orvya:odsign-arquivar', ['--escritorio' => $tenantId] + $options)->expectsTable(['Situação', 'Quantidade'], self::archiveTable(0, 0, $count, 0))->assertSuccessful()->execute();
+        $run([], 1);
+        $run(['--executar' => true], 1);
+        $this->assertSame(['matterId' => null, 'restrictedMatterId' => $matter->id], $doc->refresh()->only(['matterId', 'restrictedMatterId']));
+        $o['client']->get("/documents/{$doc->id}")->assertOk();
+        $run([], 0);
     }
 }
