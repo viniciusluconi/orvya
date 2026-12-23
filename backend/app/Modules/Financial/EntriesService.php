@@ -639,19 +639,31 @@ class EntriesService
         return $this->get($id);
     }
 
+    /** Chave do anexo pela identidade ou, nos apps antigos, pela posição, que muda quando outra pessoa exclui um. */
+    private static function attachmentKey(FinancialEntry $e, string|int|null $ref): ?string
+    {
+        foreach ($e->attachmentKeys as $index => $key) {
+            if (Js::truthy($key) && (is_int($ref) ? $index === $ref : self::attachmentId($key) === $ref)) {
+                return $key;
+            }
+        }
+
+        return null;
+    }
+
     /**
-     * Anexo que o editor de .docx (DocEditor) abre, pela posição na lista. Quem vê o financeiro pode editar, como no envio.
+     * Anexo que o editor de .docx (DocEditor) abre. Quem vê o financeiro pode editar, como no envio.
      *
      * @return array{key: string, name: string, canEdit: bool}
      */
-    public function editorFile(string $id, int $index): array
+    public function editorFile(string $id, string|int|null $ref): array
     {
-        $key = $this->find($id)->attachmentKeys[$index] ?? null;
-        if (! Js::truthy($key)) {
+        $key = self::attachmentKey($this->find($id), $ref);
+        if ($key === null) {
             throw Errors::notFound('Anexo não encontrado.');
         }
 
-        return ['key' => (string) $key, 'name' => BillingUtil::attachmentName($key), 'canEdit' => true];
+        return ['key' => $key, 'name' => BillingUtil::attachmentName($key), 'canEdit' => true];
     }
 
     /**
@@ -700,11 +712,10 @@ class EntriesService
         return $newKey;
     }
 
-    public function downloadAttachment(string $id, int $index): Response
+    public function downloadAttachment(string $id, string|int $ref): Response
     {
-        $entry = $this->find($id);
-        $key = $entry->attachmentKeys[$index] ?? null;
-        if (! Js::truthy($key)) {
+        $key = self::attachmentKey($this->find($id), $ref);
+        if ($key === null) {
             throw Errors::notFound('Anexo não encontrado.');
         }
 
@@ -714,13 +725,7 @@ class EntriesService
     public function removeAttachment(string $id, string $fileId): array
     {
         $entry = $this->find($id);
-        $key = null;
-        foreach ($entry->attachmentKeys as $item) {
-            if (self::attachmentId($item) === $fileId) {
-                $key = $item;
-                break;
-            }
-        }
+        $key = self::attachmentKey($entry, $fileId);
         if ($key === null) {
             throw Errors::notFound('Anexo não encontrado.');
         }

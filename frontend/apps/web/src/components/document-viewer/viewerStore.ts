@@ -21,7 +21,7 @@ export interface DocumentViewerSource {
 export type DocEditTarget =
   | { type: 'document'; id: string }
   | { type: 'activityAttachment'; id: string; attachmentId: string }
-  | { type: 'entryAttachment' | 'expenseAttachment'; id: string; index: number };
+  | { type: 'entryAttachment' | 'expenseAttachment'; id: string; index: number; attachmentId?: string };
 
 export type Kind = 'pdf' | 'docx' | 'image' | 'other';
 

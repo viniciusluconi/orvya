@@ -87,7 +87,7 @@ class DocEditorService
         $userId = Ctx::member()->userId;
         // Quem abre o mesmo arquivo durante uma sessão entra nela (edição em conjunto); depois que a sessão fecha, o
         // arquivo novo tem chave nova e a próxima abertura começa outra.
-        $key = Cache::get(self::aliasKey($tenantId, $file['key'])) ?: substr(hash('sha256', $tenantId.'|'.$file['key']), 0, 32);
+        $key = self::docKey($tenantId, $file['key']);
         $token = self::sign(['t' => $tenantId, 'u' => $userId, 'g' => $target, 'k' => $file['key'], 'x' => time() + self::TTL]);
         $app = rtrim((string) config('orvya.doc_editor.app_url'), '/');
         $config = [
@@ -185,7 +185,7 @@ class DocEditorService
         }
 
         return $this->asMember($session, function () use ($session) {
-            $file = $this->file($session['g']);
+            $file = $this->file($this->sessionTarget($session, self::docKey($session['t'], $session['k'])));
             try {
                 $stream = $this->storage->get($file['key']);
             } catch (Throwable) {
@@ -248,7 +248,7 @@ class DocEditorService
     private function save(array $session, string $key, string $bytes): void
     {
         self::assertWritableTenant($session['t']);
-        $target = $session['g'];
+        $target = $this->sessionTarget($session, $key);
         $file = $this->file($target);
         if (! $file['canEdit']) {
             throw Errors::forbidden();
@@ -277,6 +277,14 @@ class DocEditorService
     private function currentKey(array $session, string $key): string
     {
         return (string) (Cache::get(self::currentFileKey($session['t'], $key)) ?: $session['k']);
+    }
+
+    /** O anexo do lançamento é achado pela identidade do arquivo desta sessão: a posição muda se outra pessoa excluir um. */
+    private function sessionTarget(array $session, string $key): array
+    {
+        $target = $session['g'];
+
+        return $target['type'] === 'entryAttachment' ? ['attachmentId' => EntriesService::attachmentId($this->currentKey($session, $key))] + $target : $target;
     }
 
     private function closeSession(array $session, string $key): void
@@ -327,7 +335,7 @@ class DocEditorService
             'document' => $this->documents->editorFile($target['id']),
             'activityAttachment' => $this->activityAttachments->editorFile($target['id'], (string) $target['attachmentId']),
             'entryAttachment' => Permissions::can($member, 'financial.access')
-                ? $this->entries->editorFile($target['id'], (int) $target['index'])
+                ? $this->entries->editorFile($target['id'], $target['attachmentId'] ?? $target['index'])
                 : throw Errors::forbidden(),
             'expenseAttachment' => Permissions::can($member, 'honoraries.access')
                 ? (function () use ($target) {
@@ -384,8 +392,8 @@ class DocEditorService
         if (! in_array($type, self::TYPES, true)) {
             throw Errors::field('type', 'Tipo de arquivo inválido');
         }
-        $attachmentId = $type === 'activityAttachment' ? (string) ($input['attachmentId'] ?? '') : null;
-        $index = in_array($type, ['entryAttachment', 'expenseAttachment'], true) ? (int) ($input['index'] ?? -1) : null;
+        $attachmentId = $type === 'activityAttachment' || ($type === 'entryAttachment' && isset($input['attachmentId'])) ? (string) ($input['attachmentId'] ?? '') : null;
+        $index = in_array($type, ['entryAttachment', 'expenseAttachment'], true) && $attachmentId === null ? (int) ($input['index'] ?? -1) : null;
         if ($attachmentId === '' || ($index !== null && $index < 0)) {
             throw Errors::field('attachmentId', 'Anexo não informado');
         }
@@ -442,6 +450,12 @@ class DocEditorService
     private static function ownerKey(string $key): string
     {
         return "docEditor:owner:$key";
+    }
+
+    /** Chave do ONLYOFFICE para um arquivo: a da sessão aberta nele ou, sem sessão, a do próprio arquivo. */
+    private static function docKey(string $tenantId, string $storageKey): string
+    {
+        return (string) (Cache::get(self::aliasKey($tenantId, $storageKey)) ?: substr(hash('sha256', $tenantId.'|'.$storageKey), 0, 32));
     }
 
     private static function aliasKey(string $tenantId, string $storageKey): string

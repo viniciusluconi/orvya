@@ -71,7 +71,10 @@ class FinancialEntriesController extends Controller
 
     public function downloadAttachment(string $id, string $index)
     {
-        return $this->entries->downloadAttachment($id, $this->param(Schemas::attachmentIndex(), $index));
+        // Aceita também a identidade do anexo, que não muda quando a lista muda; a posição fica para os apps antigos.
+        $byId = preg_match('/^[a-f0-9]{64}$/', $index) === 1;
+
+        return $this->entries->downloadAttachment($id, $byId ? $index : $this->param(Schemas::attachmentIndex(), $index));
     }
 
     public function removeAttachment(string $id, string $attachmentId)
