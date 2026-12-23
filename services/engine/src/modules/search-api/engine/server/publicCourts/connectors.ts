@@ -25,6 +25,7 @@ import {
   projudiPageFailed,
   type CaptchaChallenge,
   type EsajMovementPage,
+  type ProjudiResult,
 } from './parsers';
 import { CourtSession, type FetchLike, type PageResponse } from './session';
 import { PUBLIC_SEALED_MESSAGE, PublicCourtError, type CaptchaTrace, type PublicProcess } from './types';
@@ -632,11 +633,6 @@ async function projudiAccountSearch(session: CourtSession, digits: string): Prom
   const info = await tab(view.infoTab);
   const parties = await tab('tabPartes');
   const process = parseProjudiAccountDetail(detail.text, { info, parties }, digits);
-  if (!process.movements.length)
-    throw new PublicCourtError(
-      'INVALID_RESPONSE',
-      'Página do processo do Projudi sem andamentos reconhecidos.',
-    );
   const pageSize = Number(tabFields?.find(([name]) => name === `${view.pages}PageSize`)?.[1]);
   if (Number.isFinite(pageSize) && pageSize > 0 && process.movements.length >= pageSize)
     process.movementsComplete = await projudiMovementPages(session, detail, tabFields!, digits, process, signedIn, view);
@@ -684,7 +680,7 @@ export async function projudiAccountDetail(
     ['numeroProcesso', formatCnjNumber(digits)],
   );
   let result: PageResponse | null = null;
-  let outcome: ReturnType<typeof classifyProjudiResult> = { kind: 'NOT_FOUND' };
+  let outcome: ProjudiResult = { kind: 'NOT_FOUND' };
   if (options.grade !== 'G2') {
     result = await session.post(new URL(form.action || PROJUDI_ACCOUNT_SEARCH_URL, page.url), fields, {
       Referer: page.url,
@@ -695,18 +691,22 @@ export async function projudiAccountDetail(
   // Recurso com número próprio (agravo, originária do 2º grau, turma recursal): a busca de processos só
   // vê o 1º grau; o recurso está na "Buscar Recursos" da mesma página.
   let appeal = false;
-  if (outcome.kind === 'NOT_FOUND' && options.grade !== 'G1') {
+  if ((outcome.kind === 'NOT_FOUND' || outcome.kind === 'UNKNOWN') && options.grade !== 'G1') {
     const found = await projudiAppealSearch(session, page.url, digits, signedIn);
-    if (found) {
+    const other: ProjudiResult = found ? classifyProjudiResult(found.text, digits) : { kind: 'UNKNOWN' };
+    // Recurso inexistente não prova nada sobre a página desconhecida da primeira busca.
+    if (other.kind !== 'NOT_FOUND') {
       result = found;
-      outcome = classifyProjudiResult(result.text, digits);
+      outcome = other;
       appeal = true;
     }
   }
   if (outcome.kind === 'REFUSED')
     throw new PublicCourtError('INVALID_RESPONSE', `O tribunal recusou a consulta: ${outcome.message}`);
   if (outcome.kind === 'SEALED') throw new PublicCourtError('NOT_FOUND', PUBLIC_SEALED_MESSAGE);
-  if (!result || (outcome.kind !== 'LIST' && outcome.kind !== 'DETAIL')) throw new PublicCourtError('NOT_FOUND');
+  if (outcome.kind === 'NOT_FOUND') throw new PublicCourtError('NOT_FOUND');
+  if (!result || (outcome.kind !== 'LIST' && outcome.kind !== 'DETAIL'))
+    throw new PublicCourtError('INVALID_RESPONSE', 'O Projudi devolveu uma página não reconhecida na busca pelo número.');
   let detail: PageResponse = result;
   if (outcome.kind === 'LIST') {
     const link =
@@ -869,6 +869,8 @@ async function projudiSearch(
           )
         : new PublicCourtError('NOT_FOUND');
     if (outcome.kind === 'SEALED') throw new PublicCourtError('NOT_FOUND', PUBLIC_SEALED_MESSAGE);
+    if (outcome.kind === 'UNKNOWN')
+      throw new PublicCourtError('INVALID_RESPONSE', 'O Projudi devolveu uma página não reconhecida na busca pelo número.');
     if (outcome.kind === 'DETAIL') return parseProjudiDetail(result.text, digits);
     const detail = await session.get(new URL(outcome.links[0], result.url), { Referer: result.url });
     if (classifyProjudiResult(detail.text, digits).kind !== 'DETAIL')

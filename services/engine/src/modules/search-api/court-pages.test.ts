@@ -7,14 +7,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readPublicCourtConfig } from './engine/server/publicCourts/config';
-import { eprocAccountDetailPage, type ConnectorDeps } from './engine/server/publicCourts/connectors';
+import { eprocAccountDetailPage, projudiAccountDetail, type ConnectorDeps } from './engine/server/publicCourts/connectors';
 import { PUBLIC_COURT_DEFS, type PublicCourtDef } from './engine/server/publicCourts/courts';
-import { parseEprocDetail } from './engine/server/publicCourts/parsers';
+import { classifyProjudiResult, parseEprocDetail, parseProjudiDetail } from './engine/server/publicCourts/parsers';
 import { CourtSession } from './engine/server/publicCourts/session';
 import type { PublicCourt } from '@prisma/client';
 
 const fixture = (name: string) => readFileSync(join(__dirname, '../../../test/fixtures/search-api', name), 'utf8');
 const EPROC = '60012342020268160021';
+const PROJUDI = '00350000620258160021';
 const html = (body: string, init: ResponseInit = {}) =>
   new Response(body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, ...init });
 
@@ -65,5 +66,46 @@ describe('eproc com a conta', () => {
   it('"nenhum registro" e "processo não encontrado" continuam "não encontrado"', async () => {
     expect(await search(`${menu}<div id="infraLabelTabelaNenhumRegistro">Nenhum registro encontrado.</div>`)).toMatchObject({ code: 'NOT_FOUND' });
     expect(await search(`${menu}<div class="infraAviso">Processo não encontrado.</div>`)).toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('Projudi: página não reconhecida é erro', () => {
+  const number = '0035000-06.2025.8.16.0021';
+  it('só é "não encontrado" quando o portal o diz', () => {
+    expect(classifyProjudiResult('<html><body><h1>Bem-vindo</h1></body></html>', PROJUDI).kind).toBe('UNKNOWN');
+    expect(classifyProjudiResult('', PROJUDI).kind).toBe('UNKNOWN');
+    expect(classifyProjudiResult('<table class="resultTable"><tr><td>Nenhum registro encontrado</td></tr></table>', PROJUDI).kind).toBe('NOT_FOUND');
+    // A tabela com outra aninhada termina antes do aviso; a frase da página basta.
+    expect(classifyProjudiResult('<table class="resultTable"><tr><td><table></table>Nenhum registro encontrado</td></tr></table>', PROJUDI).kind).toBe('NOT_FOUND');
+    expect(classifyProjudiResult('<ul id="ulMensErros"><li>Processo não encontrado</li></ul>', PROJUDI).kind).toBe('NOT_FOUND');
+  });
+  it('página do processo sem andamentos não vira histórico vazio e completo', async () => {
+    const page = fixture('projudi-detail-sintetico.html').replace(/<tbody>[\s\S]*?<\/tbody>/, '<tbody></tbody>');
+    expect(page).toContain(number);
+    expect(await failure(() => parseProjudiDetail(page, PROJUDI))).toMatchObject({ code: 'INVALID_RESPONSE' });
+  });
+
+  const logout = '<a href="/projudi/logon.do?actionType=logout">Sair</a>';
+  const form = (field: string) =>
+    `${logout}<form id="buscaProcessosQualquerInstanciaForm" action="/projudi/processo/buscaProcessosQualquerInstancia.do?actionType=pesquisar"><input type="text" name="${field}" value=""><input type="hidden" name="numeroProcesso" value=""></form>`;
+  const none = `${logout}<table class="resultTable"><tr><td>Nenhum registro encontrado</td></tr></table>`;
+  /** Busca da conta: 1º a de processos, depois a troca para "Buscar Recursos" e a busca do recurso. */
+  const search = (first: string, switched: string, appeal: string) => {
+    const session = new CourtSession('https://projudi.tjpr.jus.br', {
+      fetch: portal((_url, init) => {
+        if (init.method !== 'POST') return form('x');
+        const body = String(init.body);
+        return /instanciaSuperior=true/.test(body) ? switched : /numeroRecurso=\d/.test(body) ? appeal : first;
+      }),
+    });
+    return failure(() => projudiAccountDetail(session, PROJUDI));
+  };
+  it('conta: página desconhecida na busca não é "não encontrado", nem quando o recurso não existe', async () => {
+    const unknown = `${logout}<h1>Mesa do Advogado</h1>`;
+    expect(await search(unknown, form('numeroRecurso'), none)).toMatchObject({ code: 'INVALID_RESPONSE' });
+    expect(await search(none, form('numeroRecurso'), unknown)).toMatchObject({ code: 'INVALID_RESPONSE' });
+    // Sem o formulário da "Buscar Recursos" ninguém procurou o recurso.
+    expect(await search(none, unknown, none)).toMatchObject({ code: 'INVALID_RESPONSE' });
+    expect(await search(none, form('numeroRecurso'), none)).toMatchObject({ code: 'NOT_FOUND' });
   });
 });

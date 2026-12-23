@@ -820,7 +820,9 @@ export type ProjudiResult =
   | { kind: 'CAPTCHA_REJECTED' }
   /** Outra recusa do formulário ("Alguns erros foram encontrados: …"). */
   | { kind: 'REFUSED'; message: string }
-  | { kind: 'LIST'; links: string[] };
+  | { kind: 'LIST'; links: string[] }
+  /** Página que não é nenhuma das anteriores: nunca "não encontrado". */
+  | { kind: 'UNKNOWN' };
 
 /** Endereço do item da lista: o `href` ou, com `href="#"`, o endereço no `onclick`. */
 function linkTarget(tag: string): string | null {
@@ -882,7 +884,9 @@ export function classifyProjudiResult(source: string, digits: string): ProjudiRe
   }
   if (htmlText(html).includes(number) && /Movimenta[cç][oõ]es|Classe Processual/i.test(html))
     return { kind: 'DETAIL' };
-  return { kind: 'NOT_FOUND' };
+  // A mensagem que sobrou até aqui é a de "não encontrado".
+  if (message || /Nenhum registro encontrado/i.test(htmlText(html))) return { kind: 'NOT_FOUND' };
+  return { kind: 'UNKNOWN' };
 }
 
 /** Rótulo → valor das linhas "Rótulo: | valor" das tabelas do detalhe (sem acentos, maiúsculas). */
@@ -1036,7 +1040,7 @@ function projudiMovements(html: string): PublicMovement[] {
  * Detalhe público do processo no Projudi, lido pelos rótulos ("Classe Processual:", "Assunto
  * Principal:", "Juízo:", "Comarca:", "Valor da Causa:", "Distribuição:"…), pelas partes depois de
  * "Polo Ativo"/"Polo Passivo" e pela tabela de movimentações (cabeçalho com data e evento). Sem
- * classe nem movimentações reconhecidas, a página não é tratada como lida (`INVALID_RESPONSE`): a
+ * movimentações reconhecidas, a página não é tratada como lida (`INVALID_RESPONSE`): a
  * consulta passa ao JUS.BR em vez de cadastrar dados incompletos.
  */
 export function parseProjudiDetail(source: string, digits: string): PublicProcess {
@@ -1048,7 +1052,9 @@ export function parseProjudiDetail(source: string, digits: string): PublicProces
   const classe = codeAndName(pick(values, ['CLASSE PROCESSUAL', 'CLASSE']));
   const subject = codeAndName(pick(values, ['ASSUNTO PRINCIPAL', 'ASSUNTO']));
   const movements = projudiMovements(html);
-  if (!classe && !movements.length) throw new PublicCourtError('INVALID_RESPONSE');
+  // Todo processo tem ao menos a distribuição: sem andamentos, a tabela mudou ou a página veio cortada.
+  if (!movements.length)
+    throw new PublicCourtError('INVALID_RESPONSE', 'Página do processo do Projudi sem andamentos reconhecidos.');
   return {
     court: 'TJPR_PROJUDI',
     system: 'PROJUDI',
