@@ -136,6 +136,64 @@ class OfficeLlmCli implements OfficeLlm
     }
 
     /**
+     * O que o Claude Code instalado conhece: a resposta dele ao `initialize` do protocolo de controle, sem enviar pergunta.
+     * Um modelo mais novo que o CLI só aparece aqui depois de atualizar a versão na imagem (`CLAUDE_CODE_VERSION`).
+     */
+    public function models(string $key): array
+    {
+        $home = self::tempHome();
+        try {
+            $cmd = [self::bin(), '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--no-session-persistence'];
+            $proc = @proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, $home, self::env($key, $home));
+            if (! is_resource($proc)) {
+                throw new OfficeLlmException('UPSTREAM', 'O Claude Code não está instalado no servidor.');
+            }
+            @fwrite($pipes[0], json_encode(['type' => 'control_request', 'request_id' => 'models', 'request' => ['subtype' => 'initialize']])."\n");
+            @fflush($pipes[0]);
+            stream_set_blocking($pipes[1], false);
+            $out = '';
+            $found = null;
+            $limit = microtime(true) + 30;
+            while ($found === null && microtime(true) < $limit) {
+                $out .= (string) stream_get_contents($pipes[1]);
+                while (($end = strpos($out, "\n")) !== false) {
+                    $o = json_decode(substr($out, 0, $end), true);
+                    $out = substr($out, $end + 1);
+                    if (is_array($o) && ($o['type'] ?? null) === 'control_response') {
+                        $found = (array) ($o['response']['response']['models'] ?? []);
+                        break;
+                    }
+                }
+                if ($found === null) {
+                    if (feof($pipes[1])) {
+                        break;
+                    }
+                    usleep(50_000);
+                }
+            }
+            fclose($pipes[0]);
+            fclose($pipes[1]);
+            proc_terminate($proc);
+            proc_close($proc);
+            if ($found === null) {
+                throw new OfficeLlmException('UPSTREAM', 'O Claude Code não devolveu os modelos da assinatura. Tente de novo.');
+            }
+            $models = [];
+            foreach ($found as $m) {
+                // `value` é o apelido ("opus"); o identificador vem em `resolvedModel`, às vezes com a janela entre colchetes.
+                $id = is_array($m) ? (string) preg_replace('/\[.*$/', '', (string) ($m['resolvedModel'] ?? $m['value'] ?? '')) : '';
+                if ($id !== '') {
+                    $models[$id] = ['id' => $id, 'name' => (string) ($m['displayName'] ?? $id)];
+                }
+            }
+
+            return array_values($models);
+        } finally {
+            self::removeDir($home);
+        }
+    }
+
+    /**
      * Uma mensagem (texto ou blocos da Messages API) como texto para o histórico.
      *
      * @param  string|list<mixed>  $content

@@ -81,6 +81,29 @@ class OfficeLlmClient implements OfficeLlm
         return true;
     }
 
+    public function models(string $key): array
+    {
+        try {
+            $r = Http::timeout(15)->withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01'])->get('https://api.anthropic.com/v1/models', ['limit' => 1000]);
+        } catch (ConnectionException) {
+            throw new OfficeLlmException('UPSTREAM', 'Não foi possível falar com a Anthropic para buscar os modelos. Tente de novo.');
+        }
+        if ($r->status() === 401 || $r->status() === 403) {
+            throw new OfficeLlmException('AUTH', 'A Anthropic recusou a chave de API.');
+        }
+        if (! $r->successful()) {
+            throw new OfficeLlmException('UPSTREAM', 'A Anthropic não devolveu os modelos agora (HTTP '.$r->status().'). Tente de novo.');
+        }
+        $models = [];
+        foreach ((array) $r->json('data') as $m) {
+            if (is_array($m) && is_string($m['id'] ?? null)) {
+                $models[] = ['id' => $m['id'], 'name' => (string) ($m['display_name'] ?? $m['id'])];
+            }
+        }
+
+        return $models;
+    }
+
     /**
      * Conteúdo de uma mensagem na Messages API: o texto puro, ou os anexos (imagem, PDF) antes do texto.
      *

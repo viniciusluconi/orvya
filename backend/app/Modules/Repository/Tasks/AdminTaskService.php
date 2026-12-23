@@ -11,6 +11,7 @@ use App\Core\Services\RateLimitService;
 use App\Core\Services\SettingsService;
 use App\Models\AdminTask;
 use App\Models\User;
+use App\Modules\Repository\Git\CommitMessageWriter;
 use App\Modules\Repository\Git\GitAssistant;
 use App\Modules\Repository\Git\GitHubService;
 use App\Modules\Repository\Git\GitRepository;
@@ -22,12 +23,12 @@ use Throwable;
 
 /**
  * Tarefas pedidas por um administrador e executadas pelo executor (serviço reviewer), que tem o repositório: estado do
- * repositório, commit, envio ao GitHub e pull do GitHub (sempre por ação explícita), teste do token do GitHub e
+ * repositório, mensagem do commit escrita pela IA, commit, envio ao GitHub e pull do GitHub (sempre por ação explícita), teste do token do GitHub e
  * salvamento das notas de versão no CHANGELOG.md.
  */
 class AdminTaskService
 {
-    public const KINDS = ['git.status', 'git.commit', 'git.push', 'git.pull', 'github.test', 'release.changelog'];
+    public const KINDS = ['git.status', 'git.message', 'git.commit', 'git.push', 'git.pull', 'github.test', 'release.changelog'];
 
     /** Tarefas que alteram o repositório. */
     public const WRITES = ['git.commit', 'git.push', 'git.pull'];
@@ -173,6 +174,7 @@ class AdminTaskService
 
         return match ($task->kind) {
             'git.status' => $this->refreshStatus($repo) + ['message' => 'Estado do repositório atualizado.'],
+            'git.message' => app(CommitMessageWriter::class)->write($repo),
             'git.commit' => $this->afterWrite($task, (new GitAssistant($repo))->commit($author, (string) ($input['message'] ?? '')), $repo),
             'git.push' => $this->afterWrite($task, (new GitAssistant($repo))->sync($author), $repo),
             'git.pull' => $this->afterWrite($task, (new GitAssistant($repo))->pull($author), $repo),

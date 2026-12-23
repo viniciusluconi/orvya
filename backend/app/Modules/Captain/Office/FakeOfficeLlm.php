@@ -30,6 +30,9 @@ class FakeOfficeLlm implements OfficeLlm
 
     public bool $validKey = true;
 
+    /** @var list<string>|null identificadores que a busca de modelos devolve; nulo: a busca falha */
+    public ?array $models = ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-fable-5-2'];
+
     /** Resposta da checagem da rota: PADRAO ou FORTE. */
     public string $route = 'PADRAO';
 
@@ -38,6 +41,15 @@ class FakeOfficeLlm implements OfficeLlm
 
     /** @var list<array{kind: string, model: string, effort: ?string, content: string}> */
     public array $lightCalls = [];
+
+    public function models(string $key): array
+    {
+        if ($this->models === null) {
+            throw new OfficeLlmException('UPSTREAM', 'A Anthropic não devolveu os modelos agora.');
+        }
+
+        return array_map(static fn (string $id) => ['id' => $id, 'name' => $id], $this->models);
+    }
 
     public function run(string $apiKey, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, ?string $effort = null): array
     {

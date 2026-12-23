@@ -57,6 +57,7 @@ class CaptainOfficeTest extends TestCase
     protected function tearDown(): void
     {
         app(SettingsService::class)->remove(OfficePolicy::KEY);
+        app(SettingsService::class)->remove(OfficePolicy::CATALOG_KEY);
         // A chave de API do Assistente também é global.
         app(SettingsService::class)->remove(CaptainSettings::KEY);
         parent::tearDown();
@@ -69,6 +70,51 @@ class CaptainOfficeTest extends TestCase
         $sa['client']->put('/superadmin/captain/offices/policy', $policy + ['enabled' => true])->assertOk()->assertJsonPath('policy.enabled', true);
 
         return $sa;
+    }
+
+    public function test_atualizar_modelos_busca_na_anthropic_e_oferece_os_novos(): void
+    {
+        $sa = $this->enable(['routes' => ['standard' => ['model' => 'claude-sonnet-5-5', 'effort' => 'low']]]);
+        $url = '/superadmin/captain/offices/';
+        $sa['client']->put($url.'policy', ['routes' => ['strong' => ['model' => 'claude-opus-6-1']]])->assertStatus(422);
+
+        // Fora da lista: gerações antigas, com data no nome e famílias que o Assistente não usa.
+        $this->llm->models = ['claude-opus-6-1', 'claude-opus-5-6', 'claude-opus-5-5', 'claude-sonnet-5-6', 'claude-sonnet-6', 'claude-sonnet-7-10', 'claude-haiku-5-5', 'claude-haiku-4-5-20251001', 'claude-opus-4-8', 'claude-mythos-5-2'];
+        $r = $sa['client']->post($url.'models/refresh')->assertOk()
+            ->assertJsonPath('refresh.api.ok', true)->assertJsonPath('refresh.subscription.ok', false)
+            ->assertJsonPath('policy.modelNames.claude-sonnet-7-10', 'Claude Sonnet 7.10')->assertJsonPath('policy.modelNames.claude-sonnet-6', 'Claude Sonnet 6');
+        // As duas mais novas por família, e o Sonnet 5.5 porque a rota Padrão o usa.
+        $this->assertSame(['claude-opus-6-1', 'claude-opus-5-6', 'claude-sonnet-7-10', 'claude-sonnet-6', 'claude-sonnet-5-5', 'claude-haiku-5-5'], $r->json('policy.models'));
+        $this->assertSame(['claude-opus-6-1', 'claude-sonnet-7-10', 'claude-sonnet-6'], $r->json('refresh.added'));
+        // Sem preço na tabela, o modelo novo herda o da família e fica marcado para conferir.
+        $this->assertSame(['claude-opus-6-1', 'claude-sonnet-7-10', 'claude-sonnet-6'], $r->json('policy.estimatedPrices'));
+        $this->assertEquals(4, $r->json('policy.prices.claude-opus-6-1.input'));
+
+        $sa['client']->put($url.'policy', ['routes' => ['strong' => ['model' => 'claude-opus-6-1', 'effort' => 'high']], 'prices' => ['claude-opus-6-1' => ['input' => 3, 'output' => 15, 'cacheWrite' => 4, 'cacheRead' => 0.1]]])->assertOk()
+            ->assertJsonPath('policy.routes.strong.model', 'claude-opus-6-1')->assertJsonPath('policy.routes.standard.model', 'claude-sonnet-5-5')
+            ->assertJsonPath('policy.estimatedPrices', ['claude-sonnet-7-10', 'claude-sonnet-6']);
+
+        // Falha na busca: a lista fica como estava.
+        $this->llm->models = null;
+        $sa['client']->post($url.'models/refresh')->assertOk()->assertJsonPath('refresh.api.ok', false)->assertJsonPath('policy.models', $r->json('policy.models'));
+        $support = $this->createSuperAdmin('SUPPORT');
+        $support['client']->post($url.'models/refresh')->assertStatus(403);
+    }
+
+    public function test_modelos_da_assinatura_vem_do_claude_code_sem_enviar_pergunta(): void
+    {
+        $bin = tempnam(sys_get_temp_dir(), 'claude-falso');
+        file_put_contents($bin, "#!/bin/sh\nread line\ncase \"\$line\" in *initialize*) ;; *) exit 1 ;; esac\necho '{\"type\":\"system\"}'\necho '{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"response\":{\"models\":[{\"value\":\"default\",\"resolvedModel\":\"claude-sonnet-5-6\"},{\"value\":\"opus\",\"resolvedModel\":\"claude-opus-5-6[1m]\",\"displayName\":\"Opus\"},{\"value\":\"sonnet\",\"resolvedModel\":\"claude-sonnet-5-6\",\"displayName\":\"Sonnet\"}]}}}'\nsleep 5\n");
+        chmod($bin, 0755);
+        config(['orvya.captain.claude_bin' => $bin]);
+        try {
+            $this->assertSame(['claude-sonnet-5-6', 'claude-opus-5-6'], array_column((new OfficeLlmCli)->models('token'), 'id'));
+            file_put_contents($bin, "#!/bin/sh\nexit 1\n");
+            $this->expectException(OfficeLlmException::class);
+            (new OfficeLlmCli)->models('token');
+        } finally {
+            unlink($bin);
+        }
     }
 
     public function test_politica_desligada_esconde_o_captain_e_ligada_libera_o_escritorio(): void

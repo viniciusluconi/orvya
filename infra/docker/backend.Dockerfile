@@ -27,7 +27,7 @@ COPY infra/php/zz-global.conf /usr/local/etc/php-fpm.d/zz-global.conf
 FROM php-base AS runtime
 # Claude Code CLI (binário nativo, versão fixa): a conexão do Captain pela assinatura do Claude, só no escritório
 # escolhido em Super Admin › Captain (OfficeLlmCli). Sem atualização automática; o token vem do painel, por pedido.
-ARG CLAUDE_CODE_VERSION=2.1.345
+ARG CLAUDE_CODE_VERSION=2.1.357
 RUN curl -fsSL https://claude.ai/install.sh | bash -s "$CLAUDE_CODE_VERSION" \
  && install -m 0755 "$(readlink -f /root/.local/bin/claude)" /usr/local/bin/claude \
  && rm -rf /root/.local/share/claude /root/.local/bin/claude /root/.claude /root/.claude.json \

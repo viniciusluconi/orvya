@@ -6,6 +6,9 @@ use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
 use App\Models\AdminTask;
 use App\Models\AuditLog;
+use App\Modules\Captain\CaptainSettings;
+use App\Modules\Captain\Office\FakeOfficeLlm;
+use App\Modules\Captain\Office\OfficeLlm;
 use App\Modules\Repository\Git\GitHubService;
 use App\Modules\Repository\Git\GitRepository;
 use App\Modules\Repository\Tasks\AdminTaskService;
@@ -112,6 +115,48 @@ class GitTasksTest extends TestCase
         $this->assertSame($this->git($this->clone, ['rev-parse', 'HEAD']), $this->git($this->remote, ['rev-parse', 'main']));
         $this->assertFileExists($this->clone.'/docs/remoto.md');
         $this->assertTrue(AuditLog::admin()->where('action', 'git.push')->where('entityId', $push->id)->exists());
+    }
+
+    public function test_ia_escreve_a_mensagem_do_commit_sem_criar_commit_nem_mandar_segredos(): void
+    {
+        $llm = new FakeOfficeLlm;
+        $this->app->instance(OfficeLlm::class, $llm);
+        app(SettingsService::class)->remove(CaptainSettings::KEY);
+        config(['orvya.captain.anthropic_key' => 'sk-ant-plataforma-'.str_repeat('x', 20)]);
+        $sa = $this->createSuperAdmin();
+        $sa['client']->get('/superadmin/integrations/github')->assertOk()->assertJsonPath('commitMessageAi', true);
+
+        $none = $this->runTask($sa, ['kind' => 'git.message']);
+        $this->assertSame('FAILED', $none->status);
+        $this->assertStringContainsString('pendentes', (string) $none->error);
+
+        $service = $this->clone.'/backend/app/Modules/Matters/MattersService.php';
+        file_put_contents($service, str_replace('return 1;', 'return 3;', (string) file_get_contents($service)));
+        File::put($this->clone.'/docs/novo.md', "# Guia de prazos\n".str_repeat('x', 5000).'FIM');
+        File::put($this->clone.'/docs/credentials.json', '{"senha":"nao-pode-sair"}');
+        File::put($this->clone.'/docs/chave.pem', "conteudo-da-chave\n");
+        $llm->script = [['text' => "```\nfix(processos): corrige o total\n\n- Guia de prazos\n```"]];
+
+        $task = $this->runTask($sa, ['kind' => 'git.message']);
+        $this->assertSame('DONE', $task->status, (string) $task->error);
+        $this->assertSame("fix(processos): corrige o total\n\n- Guia de prazos", $task->result['text']);
+        $this->assertSame(['claude-sonnet-5-6', 'medium'], [$llm->calls[0]['model'], $llm->calls[0]['effort']]);
+        $sent = $llm->calls[0]['messages'][0]['content'];
+        foreach (['return 3;', '# Guia de prazos', 'docs/credentials.json', 'docs/chave.pem'] as $expected) {
+            $this->assertStringContainsString($expected, $sent);
+        }
+        foreach (['nao-pode-sair', 'conteudo-da-chave', 'FIM', 'ghp_'] as $hidden) {
+            $this->assertStringNotContainsString($hidden, $sent);
+        }
+        $this->assertSame(1, $this->commitCount($this->clone));
+
+        // Sem a Anthropic conectada, o botão some e a operação explica o que falta.
+        config(['orvya.captain.anthropic_key' => '']);
+        $sa['client']->get('/superadmin/integrations/github')->assertOk()->assertJsonPath('commitMessageAi', false);
+        $this->assertStringContainsString('Conecte a Anthropic', (string) $this->runTask($sa, ['kind' => 'git.message'])->error);
+
+        $support = $this->createSuperAdmin('SUPPORT', ['OPERATIONS']);
+        $support['client']->post('/superadmin/integrations/github/tasks', ['kind' => 'git.message'])->assertStatus(403);
     }
 
     public function test_pull_traz_os_commits_do_github_sem_enviar_nada(): void
