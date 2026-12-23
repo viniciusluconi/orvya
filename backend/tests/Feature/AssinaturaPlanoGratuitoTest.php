@@ -91,4 +91,22 @@ class AssinaturaPlanoGratuitoTest extends TestCase
         $remota = $this->remota($t);
         $this->assertEquals(['ACTIVE', 150, B::todaySP()], [$remota['status'], $remota['value'], $remota['nextDueDate']]);
     }
+
+    /** Sem o que cobrar, a recorrência parada é esperada; com plano pago, ou removida do provedor, continua sendo divergência. */
+    public function test_conferencia_so_acusa_a_recorrencia_parada_de_quem_tem_o_que_pagar(): void
+    {
+        $gratis = $this->planoFixture('GRATIS', '0.00');
+        foreach (['NOW_NO_CHARGE', 'NEXT_RENEWAL'] as $quando) {
+            $t = $this->ativo();
+            $t['sa']['client']->post("/superadmin/subscriptions/{$this->sub($t)->id}/change-plan", ['planCode' => $gratis->code, 'cycle' => 'MONTHLY', 'when' => $quando])->assertOk();
+            $this->assertSame('INACTIVE', $this->remota($t)['status']);
+            $this->assertSame([], $this->divergencias($t), $quando);
+        }
+        $this->gateway()->deleteSubscription($this->sub($t)->asaasSubscriptionId);
+        $this->assertSame(['SUBSCRIPTION_MISMATCH'], $this->divergencias($t));
+
+        $t = $this->ativo();
+        $this->gateway()->updateSubscription($this->sub($t)->asaasSubscriptionId, ['status' => 'INACTIVE']);
+        $this->assertSame(['SUBSCRIPTION_MISMATCH'], $this->divergencias($t));
+    }
 }
