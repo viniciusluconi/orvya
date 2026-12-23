@@ -146,7 +146,7 @@ class Checkout
                     'customPrice' => $customPrice, 'billingType' => $billingType, 'asaasSubscriptionId' => null, 'asaasCustomerId' => $customerId, 'billingCustomer' => $customer,
                     'currentPeriodStart' => null, 'currentPeriodEnd' => null, 'cancelAt' => null, 'canceledAt' => null, 'cancelReason' => null, 'isComplimentary' => false,
                     // A recorrência anterior acabou de ser removida: a situação dela não pode passar por emissão em andamento.
-                ] + (Js::truthy($s->asaasSubscriptionId) ? ['asaasStatus' => null] : []) + SubscriptionRows::PENDING_CLEAR);
+                ] + (Js::truthy($s->asaasSubscriptionId) && ! SubscriptionGateway::issuing($s) ? ['asaasStatus' => null] : []) + SubscriptionRows::PENDING_CLEAR);
                 if ($applied) {
                     $this->coupons->reserve($applied);
                 }

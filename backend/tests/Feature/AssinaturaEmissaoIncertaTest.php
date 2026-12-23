@@ -144,4 +144,24 @@ class AssinaturaEmissaoIncertaTest extends TestCase
         $this->assertTrue($this->gateway()->getSubscription($orfa)['deleted'] ?? false, 'a recorrência antiga foi removida do provedor');
         $t['client']->post('/subscription/checkout', $this->corpo())->assertOk();
     }
+
+    /** A cancelada guarda o id da recorrência antiga: ele não pode esconder que a emissão nova está sem resposta. */
+    public function test_reativar_assinatura_cancelada_sem_resposta_nao_emite_outra_em_seguida(): void
+    {
+        $t = $this->ativo();
+        $id = $this->sub($t)->id;
+        $sa = $t['sa']['client'];
+        $sa->post("/superadmin/subscriptions/$id/cancel", ['when' => 'NOW', 'reason' => 'x'])->assertSuccessful();
+        ProvedorRoteiro::$chamadas = [];
+        ProvedorRoteiro::$antes['createSubscription'][] = self::semRede();
+        $sa->post("/superadmin/subscriptions/$id/reactivate", [])->assertStatus(502);
+
+        $this->assertSame('ISSUANCE_VERIFYING', $sa->post("/superadmin/subscriptions/$id/reactivate", [])->assertStatus(409)->json('error.code'));
+        $this->assertSame('ISSUANCE_VERIFYING', $t['client']->post('/subscription/checkout', $this->corpo())->assertStatus(409)->json('error.code'));
+        $this->assertSame(1, count(array_keys(ProvedorRoteiro::$chamadas, 'createSubscription', true)));
+
+        $this->passar($t, 11);
+        $t['client']->post('/subscription/checkout', $this->corpo())->assertOk();
+        $this->assertSame(2, count(array_keys(ProvedorRoteiro::$chamadas, 'createSubscription', true)));
+    }
 }

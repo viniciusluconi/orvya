@@ -61,13 +61,19 @@ class SubscriptionGateway
         return $gw !== null && Js::truthy($id) && AsaasService::sameEnvironment($gw, (string) $id);
     }
 
+    /** Emissão pedida e sem resposta, mesmo com o id da recorrência antiga ainda gravado (reativação de cancelada). */
+    public static function issuing(Subscription $s): bool
+    {
+        return in_array($s->asaasStatus ?? '', ['ISSUING', 'VERIFYING'], true);
+    }
+
     /**
      * A recorrência foi pedida e o Orvya ainda não guardou o id dela. ACTIVE sem id é o aviso do provedor que chegou
      * antes da resposta da criação: a recorrência existe lá.
      */
     public static function issuancePending(Subscription $s): bool
     {
-        return ! Js::truthy($s->asaasSubscriptionId) && in_array($s->asaasStatus ?? '', ['ISSUING', 'VERIFYING', 'ACTIVE'], true);
+        return self::issuing($s) || ($s->asaasStatus === 'ACTIVE' && ! Js::truthy($s->asaasSubscriptionId));
     }
 
     /** A consulta que não acha a emissão só é conclusiva depois do prazo. Sem registro do início, a emissão é antiga. */
