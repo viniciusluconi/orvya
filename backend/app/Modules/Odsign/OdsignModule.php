@@ -11,6 +11,9 @@ class OdsignModule extends ServiceProvider
 {
     public function boot(): void
     {
+        if ($this->app->runningInConsole()) {
+            $this->commands([ArchiveSignedCommand::class]);
+        }
         $jobs = $this->app->make(JobsService::class);
         $envelopes = fn (): OdsignEnvelopesService => $this->app->make(OdsignEnvelopesService::class);
         $webhooks = fn (): OdsignWebhooksService => $this->app->make(OdsignWebhooksService::class);

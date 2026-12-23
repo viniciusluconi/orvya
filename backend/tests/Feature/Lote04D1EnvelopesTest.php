@@ -465,4 +465,51 @@ class Lote04D1EnvelopesTest extends TestCase
         $o['client']->get("/odsign/envelopes/$id")->assertOk();
         $this->assertSame(0, Document::admin()->where('tenantId', $o['tenant']->id)->whereNull('deletedAt')->count());
     }
+
+    public function test_comando_conta_e_so_com_a_opcao_guarda_os_concluidos_antigos(): void
+    {
+        $o = $this->connected();
+        $tenantId = $o['tenant']->id;
+        $done = ['status' => 'completed', 'completed_at' => '2026-12-01T10:00:00+00:00', 'updated_at' => '2026-12-01T10:00:00+00:00'];
+        [$old] = $this->imported($o, $done);
+        [$deleted] = $this->imported($o, $done);
+        OdsignEnvelope::admin()->where('id', $deleted)->update(['deletedAt' => Carbon::now()]);
+        // Vínculo feito depois de guardado, antes de o documento acompanhar; o segundo, a pessoa já mudou em Documentos.
+        [$linked, $byHand] = array_map(function () use ($o) {
+            [$id, $odsignId] = $this->imported($o);
+            $this->fake->complete($odsignId);
+            $o['client']->get("/odsign/envelopes/$id")->assertOk();
+
+            return $id;
+        }, [1, 2]);
+        $matter = $this->matter($o);
+        $chosen = $this->matter($o);
+        foreach ([$linked, $byHand] as $id) {
+            OdsignEnvelope::admin()->where('id', $id)->update(['matterId' => $matter->id]);
+            AuditLog::admin()->create(['tenantId' => $tenantId, 'action' => 'odsign.envelope.link', 'entity' => 'OdsignEnvelope', 'entityId' => $id, 'before' => ['contactId' => null, 'matterId' => null, 'autoArchive' => null], 'after' => ['matterId' => $matter->id]]);
+        }
+        $docOf = static fn (string $id) => Document::admin()->findOrFail(self::envelope($id)->signedDocumentId);
+        $docOf($byHand)->update(['matterId' => $chosen->id]);
+        // Outro escritório, com a conta desconectada.
+        [$account, $this->fake->envelopes] = [$this->fake->envelopes, []];
+        $off = $this->connected();
+        [$unreachable] = $this->imported($off, $done);
+        $this->fake->envelopes += $account;
+        $off['client']->del('/odsign/connection')->assertOk();
+
+        $run = fn (array $o, bool $write = false) => $this->artisan('orvya:odsign-arquivar', ['--escritorio' => $o['tenant']->id] + ($write ? ['--executar' => true] : []));
+        $table = static fn (int $connected, int $disconnected, int $links, int $manual) => [['Concluídos sem o PDF, conta conectada', $connected], ['Concluídos sem o PDF, conta desconectada', $disconnected], ['Documentos com vínculo diferente do envelope', $links], ['Documentos com vínculo mudado em Documentos', $manual]];
+        $run($o)->expectsTable(['Situação', 'Quantidade'], $table(1, 0, 1, 1))->expectsOutputToContain('Nada foi gravado')->assertSuccessful()->execute();
+        $run($off)->expectsTable(['Situação', 'Quantidade'], $table(0, 1, 0, 0))->assertSuccessful()->execute();
+        $this->assertNull(self::envelope($old)->signedDocumentId);
+        $this->assertNull($docOf($linked)->matterId);
+
+        $run($o, true)->assertSuccessful()->execute();
+        $this->assertNotNull(self::envelope($old)->signedDocumentId);
+        $this->assertNull(self::envelope($deleted)->signedDocumentId);
+        $this->assertSame([$matter->id, $chosen->id], [$docOf($linked)->matterId, $docOf($byHand)->matterId]);
+        $run($o)->expectsTable(['Situação', 'Quantidade'], $table(0, 0, 0, 1))->assertSuccessful()->execute();
+        $run($off, true)->assertSuccessful()->execute();
+        $this->assertNull(self::envelope($unreachable)->signedDocumentId);
+    }
 }

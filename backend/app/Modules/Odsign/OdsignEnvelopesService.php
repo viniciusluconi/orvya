@@ -344,22 +344,27 @@ class OdsignEnvelopesService
         $rows = OdsignEnvelope::query()->where('status', 'completed')->whereNull('deletedAt')->whereNull('signedDocumentId')
             ->whereRaw('COALESCE("completedAt", "odsignUpdatedAt") >= ?', [$since])->orderBy('updatedAt')->orderBy('id')->limit(self::ARCHIVE_PER_SYNC)->get();
         foreach ($rows as $e) {
-            try {
-                if ($e->completedAt === null) {
-                    // Importado já concluído: a data só vem no detalhe, e pode ser anterior.
-                    $e = $this->upsertDetail($this->connections->call($connection, static fn (OdsignClient $c) => $c->getEnvelope($e->odsignId)));
-                    if ($e->completedAt?->lessThan($since)) {
-                        continue;
-                    }
-                }
-                $failed = $this->ensureArchived($e, $connection) === 'failed';
-            } catch (AppError) {
-                $failed = true;
-            }
-            if ($failed) {
+            if ($this->archive($e, $connection, $since) === 'failed') {
                 OdsignEnvelope::query()->where('id', $e->id)->update(['updatedAt' => Carbon::now()]);
             }
         }
+    }
+
+    /**
+     * Guarda o documento assinado de um envelope concluído. Importado já concluído, a data só vem no detalhe, e pode ser
+     * anterior a `$since`. Sem `$since`, vale também para o que terminou antes da regra (comando `orvya:odsign-arquivar`).
+     */
+    public function archive(OdsignEnvelope $e, OdsignConnection $connection, ?Carbon $since = null): string
+    {
+        try {
+            if ($e->completedAt === null) {
+                $e = $this->upsertDetail($this->connections->call($connection, static fn (OdsignClient $c) => $c->getEnvelope($e->odsignId)));
+            }
+        } catch (AppError) {
+            return 'failed';
+        }
+
+        return $since && $e->completedAt?->lessThan($since) ? 'skipped' : $this->ensureArchived($e, $connection);
     }
 
     /**
@@ -1230,7 +1235,7 @@ class OdsignEnvelopesService
      * @param  array<string, mixed>  $before
      * @param  array<string, mixed>  $after
      */
-    private function linkSigned(OdsignEnvelope $e, array $before, array $after): void
+    public function linkSigned(OdsignEnvelope $e, array $before, array $after): void
     {
         $document = $e->signedDocumentId ? Document::query()->where('id', $e->signedDocumentId)->whereNull('deletedAt')->lockForUpdate()->first() : null;
         if (! $document) {
