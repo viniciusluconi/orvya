@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Core\Errors\AppError;
 use App\Modules\Asaas\AsaasClient;
 use App\Modules\Asaas\AsaasUpstreamError;
 use App\Modules\Asaas\RealAsaasGateway;
@@ -15,7 +16,7 @@ use Throwable;
 require_once __DIR__.'/AsaasFixtures.php';
 require_once __DIR__.'/PlanosFixtures.php';
 
-/** Adaptador HTTP do Asaas: emissão sem resposta conclusiva. */
+/** Adaptador HTTP do Asaas: emissão sem resposta conclusiva e listas longas. */
 class AsaasGatewayRealTest extends TestCase
 {
     use AsaasFixtures, PlanosFixtures;
@@ -92,5 +93,40 @@ class AsaasGatewayRealTest extends TestCase
         $t['client']->del('/subscription/checkout')->assertOk();
         $this->assertSame(['sub_viva'], $excluidas);
         $this->assertSame('TRIAL', $this->sub($t)->status);
+    }
+
+    public static function listas(): array
+    {
+        return ['cobranças' => ['listPayments', 10100], 'notas' => ['listInvoices', 5100]];
+    }
+
+    #[DataProvider('listas')]
+    public function test_lista_longa_vai_ate_a_ultima_pagina(string $metodo, int $total): void
+    {
+        Http::fake(static function (HttpRequest $q) use ($total) {
+            parse_str((string) parse_url($q->url(), PHP_URL_QUERY), $f);
+            $de = (int) $f['offset'];
+
+            return Http::response(['data' => array_map(static fn ($i) => ['id' => "r_$i"], range($de, min($de + 100, $total) - 1)), 'hasMore' => $de + 100 < $total]);
+        });
+        $lista = $this->real()->$metodo([]);
+        $this->assertCount($total, $lista);
+        $this->assertSame('r_'.($total - 1), end($lista)['id']);
+    }
+
+    public function test_lista_de_clientes_vai_ate_a_ultima_pagina_e_pagina_vazia_e_erro(): void
+    {
+        $total = 10100;
+        Http::fake(static function (HttpRequest $q) use (&$total) {
+            parse_str((string) parse_url($q->url(), PHP_URL_QUERY), $f);
+            $de = (int) $f['offset'];
+
+            return $de >= $total ? Http::response(['data' => [], 'hasMore' => true])
+                : Http::response(['data' => array_fill(0, 100, ['id' => 'cus']), 'hasMore' => $total === 200 || $de + 100 < $total]);
+        });
+        $this->assertCount(10100, $this->real()->listCustomers());
+        $total = 200;
+        $this->expectException(AppError::class);
+        $this->real()->listCustomers();
     }
 }

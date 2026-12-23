@@ -61,6 +61,27 @@ class RealAsaasGateway implements AsaasGateway
         return is_array($r['data'] ?? null) ? array_values($r['data']) : [];
     }
 
+    /**
+     * Lista até a última página: quem soma ou confere com a lista não tem como saber que ela foi cortada.
+     *
+     * @param  array<string, mixed>  $filter
+     */
+    private function pages(string $path, array $filter = []): array
+    {
+        $out = [];
+        for ($offset = 0; ; $offset += 100) {
+            $r = $this->client->request('GET', $path, null, ['offset' => $offset, 'limit' => 100] + $filter);
+            $data = self::rows($r);
+            array_push($out, ...$data);
+            if (! Js::truthy($r['hasMore'] ?? null)) {
+                return $out;
+            }
+            if ($data === []) {
+                throw Errors::upstream('O provedor de cobrança devolveu uma lista incompleta. Tente novamente em instantes.');
+            }
+        }
+    }
+
     public function test(): array
     {
         return $this->client->test();
@@ -90,16 +111,7 @@ class RealAsaasGateway implements AsaasGateway
 
     public function listCustomers(): array
     {
-        $out = [];
-        for ($offset = 0; $offset < 10000; $offset += 100) {
-            $r = $this->client->request('GET', '/customers', null, ['offset' => $offset, 'limit' => 100]);
-            array_push($out, ...self::rows($r));
-            if (! Js::truthy($r['hasMore'] ?? null)) {
-                break;
-            }
-        }
-
-        return $out;
+        return $this->pages('/customers');
     }
 
     public function createSubscription(array $input): array
@@ -148,18 +160,7 @@ class RealAsaasGateway implements AsaasGateway
 
     public function subscriptionPayments(string $id): array
     {
-        $out = [];
-        for ($offset = 0; ; $offset += 100) {
-            $r = $this->client->request('GET', "/subscriptions/$id/payments", null, ['offset' => $offset, 'limit' => 100]);
-            $data = self::rows($r);
-            array_push($out, ...$data);
-            if (! Js::truthy($r['hasMore'] ?? null)) {
-                return $out;
-            }
-            if ($data === []) {
-                throw Errors::upstream('Paginação inválida das cobranças do Asaas.');
-            }
-        }
+        return $this->pages("/subscriptions/$id/payments");
     }
 
     /**
@@ -225,16 +226,7 @@ class RealAsaasGateway implements AsaasGateway
 
     public function listPayments(array $filter): array
     {
-        $out = [];
-        for ($offset = 0; $offset < 10000; $offset += 100) {
-            $r = $this->client->request('GET', '/payments', null, self::asaasPaymentQuery($filter) + ['offset' => $offset, 'limit' => 100]);
-            array_push($out, ...self::rows($r));
-            if (! Js::truthy($r['hasMore'] ?? null)) {
-                break;
-            }
-        }
-
-        return $out;
+        return $this->pages('/payments', self::asaasPaymentQuery($filter));
     }
 
     public function updatePayment(string $id, array $input): array
@@ -288,16 +280,7 @@ class RealAsaasGateway implements AsaasGateway
 
     public function listInvoices(array $filter): array
     {
-        $out = [];
-        for ($offset = 0; $offset < 5000; $offset += 100) {
-            $r = $this->client->request('GET', '/invoices', null, ['offset' => $offset, 'limit' => 100] + $filter);
-            array_push($out, ...self::rows($r));
-            if (! Js::truthy($r['hasMore'] ?? null)) {
-                break;
-            }
-        }
-
-        return $out;
+        return $this->pages('/invoices', $filter);
     }
 
     public function createInvoice(array $input): array
