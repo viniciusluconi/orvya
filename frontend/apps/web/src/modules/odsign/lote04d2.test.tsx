@@ -562,3 +562,11 @@ describe('Configurar envelope › código para abrir o documento', () => {
     expect(sms().disabled).toBe(true);
   });
 });
+
+describe('Configurar envelope › agenda do ODSign', () => {
+  it('a caixa diz que o destinatário entra nos contatos do ODSign, não nos do Orvya', async () => {
+    await compose();
+    expect(screen.getByRole('checkbox', { name: 'Adicionar aos contatos do ODSign' })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'Adicionar aos contatos' })).toBeNull();
+  });
+});

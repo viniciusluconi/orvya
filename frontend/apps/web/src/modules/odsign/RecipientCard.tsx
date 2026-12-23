@@ -610,7 +610,7 @@ export function RecipientCard({
             <Checkbox
               checked={value.saveContact}
               onCheckedChange={(c) => onChange({ saveContact: c === true })}
-              label="Adicionar aos contatos"
+              label="Adicionar aos contatos do ODSign"
             />
           )
         )}
