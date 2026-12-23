@@ -397,6 +397,24 @@ class Lote03CapturaTest extends TestCase
         $this->assertSame(['DJEN parado — Orvya', 'DJEN voltou a funcionar — Orvya'], $this->opsMails($email));
     }
 
+    public function test_card_do_djen_em_falha_desde_a_versao_anterior_nao_vira_email_falso(): void
+    {
+        $this->sources();
+        $email = $this->createSuperAdmin()['email'];
+        $jobs = app(SearchApiJobs::class);
+        $this->travelTo('2026-12-18T11:01:00Z');
+        $this->beat('JUSBR', true);
+        $this->beat('DJEN', false, 'O DJEN falhou 5 vezes seguidas.');
+        // Primeira volta do alerta dias depois, com a captura funcionando: a rodada seguinte tira o card da falha.
+        $this->travelTo('2026-12-23T11:10:00Z');
+        $this->assertSame('2026-12-23T11:10:00+00:00', $jobs->alertSourceHealth()['DJEN']['since']);
+        $this->travelTo('2026-12-23T13:10:00Z');
+        $jobs->alertSourceHealth();
+        $this->beat('DJEN', true);
+        $jobs->alertSourceHealth();
+        $this->assertSame([], $this->opsMails($email));
+    }
+
     public function test_jusbr_suspenso_continua_avisando_em_vinte_minutos_e_so_ligado(): void
     {
         $settings = $this->sources();

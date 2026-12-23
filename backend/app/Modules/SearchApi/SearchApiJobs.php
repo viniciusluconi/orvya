@@ -94,7 +94,9 @@ class SearchApiJobs
 
             return ['failing' => false];
         }
-        $since = isset($state['since']) ? Carbon::parse($state['since']) : ($beat->lastSeenAt ?? Carbon::now());
+        // Até a 2.15.0, a volta do DJEN só era gravada pelo "Testar": um card em falha há dias não prova que ele parou, e a
+        // contagem começa na primeira vez que o alerta o vê.
+        $since = isset($state['since']) ? Carbon::parse($state['since']) : ($service === 'DJEN' ? Carbon::now() : $beat->lastSeenAt ?? Carbon::now());
         if ($state === null) {
             $state = ['since' => $since->toIso8601String()];
             $this->settings->set($key, $state);
