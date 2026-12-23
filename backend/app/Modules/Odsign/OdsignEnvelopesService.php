@@ -1258,7 +1258,9 @@ class OdsignEnvelopesService
     public function link(string $id, array $input): array
     {
         $e = $this->find($id);
-        $this->assertLinks(array_key_exists('contactId', $input) ? $input['contactId'] : null, array_key_exists('matterId', $input) ? $input['matterId'] : null);
+        // O vínculo que volta como estava não é uma troca: o contato que foi para a lixeira não impede mudar o processo.
+        $input = array_filter($input, static fn ($value, $key) => ! in_array($key, ['contactId', 'matterId'], true) || $value !== $e->{$key}, ARRAY_FILTER_USE_BOTH);
+        $this->assertLinks($input['contactId'] ?? null, $input['matterId'] ?? null);
         $update = array_intersect_key($input, array_flip(['contactId', 'matterId', 'autoArchive']));
         if ($update !== []) {
             $e = Db::tx(function () use ($e, $update) {

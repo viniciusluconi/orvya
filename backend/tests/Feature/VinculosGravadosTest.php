@@ -10,6 +10,7 @@ use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Models\Membership;
 use App\Models\Movement;
+use App\Models\OdsignEnvelope;
 use App\Models\Team;
 use Tests\TestCase;
 
@@ -131,5 +132,17 @@ class VinculosGravadosTest extends TestCase
         $body = ['name' => 'Conta corrente', 'managerContactId' => $gone->id, 'isDefault' => $account['isDefault'], 'isActive' => true];
         $t['client']->put("/financial/accounts/{$account['id']}", $body)->assertOk()->assertJsonPath('name', 'Conta corrente');
         $t['client']->put("/financial/accounts/{$account['id']}", ['managerContactId' => $other->id] + $body)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'managerContactId');
+    }
+
+    public function test_envelope_com_contato_na_lixeira_aceita_a_troca_do_processo(): void
+    {
+        $t = $this->createTenantWithOwner();
+        [$gone, $other] = [$this->contact($t, 'Contato Antigo', ['deletedAt' => now()]), $this->contact($t, 'Outro na lixeira', ['deletedAt' => now()])];
+        $matter = $this->matter($t);
+        $envelope = OdsignEnvelope::admin()->create(['tenantId' => $t['tenant']->id, 'odsignId' => 'e'.self::uid(), 'subject' => 'Contrato', 'status' => 'sent', 'origin' => 'ORVYA', 'recipientsText' => '', 'recipients' => [], 'contactId' => $gone->id]);
+        $url = "/odsign/envelopes/{$envelope->id}";
+        $t['client']->patch($url, ['contactId' => $gone->id, 'matterId' => $matter->id])->assertOk()->assertJsonPath('matter.id', $matter->id)->assertJsonPath('contact.id', $gone->id);
+        $t['client']->patch($url, ['contactId' => $other->id, 'matterId' => $matter->id])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'contactId');
+        $t['client']->patch($url, ['contactId' => null])->assertOk()->assertJsonPath('contact', null)->assertJsonPath('matter.id', $matter->id);
     }
 }

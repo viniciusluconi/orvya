@@ -15,6 +15,7 @@ import {
   ModalActions,
 } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
+import { changedFields } from '@/lib/forms';
 import { suggest } from '@/lib/lookups';
 import { date, time } from '@/lib/format';
 import type { EnvelopeDeleteResult, EnvelopeDetail, EnvelopeItem, EnvelopeStatus } from './api';
@@ -225,10 +226,14 @@ export function LinkModal({
   }, [envelope]);
   const mutation = useMutation({
     mutationFn: () =>
-      api.patch<EnvelopeDetail>(`/odsign/envelopes/${envelope!.id}`, {
-        contactId: contact?.id ?? null,
-        matterId: envelope!.matterRestricted && !matter ? undefined : (matter?.id ?? null),
-      }),
+      api.patch<EnvelopeDetail>(
+        `/odsign/envelopes/${envelope!.id}`,
+        // Só o vínculo trocado aqui: o outro pode ter mudado com a janela aberta, ou ser um processo que a pessoa não vê.
+        changedFields(
+          { contactId: contact?.id ?? null, matterId: matter?.id ?? null },
+          { contactId: envelope!.contact?.id, matterId: envelope!.matter?.id },
+        ),
+      ),
     onSuccess: (data) => {
       toast.success('Vínculos do envelope atualizados.');
       qc.invalidateQueries({ queryKey: ODSIGN_KEY });
