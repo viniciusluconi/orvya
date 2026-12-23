@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## [2.17.1] — 23/12/2026
+
+- Copiar no Claude Code, no vim e no tmux dentro da CLI agora chega à área de transferência, com aviso na tela
+- Colar imagem ou arquivo na CLI envia ao servidor e entrega o caminho ao programa em uso
+- No Claude Code, Ctrl+V cola texto e imagem, e Ctrl+Shift+C copia a seleção
+
 ## [2.17.0] — 23/12/2026
 
 - CLI no Super Admin: terminal do servidor no navegador, em tela cheia, com abas, painéis, arquivos, comandos guardados e histórico
