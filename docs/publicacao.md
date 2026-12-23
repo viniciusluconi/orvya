@@ -5,7 +5,7 @@ A produção usa as imagens compiladas, com `COMPOSE_FILE=docker-compose.yml:doc
 ## Trocar de versão
 
 1. Confira o CI verde no commit que vai ao ar.
-2. Faça um backup e espere ele terminar ([backup e restauração](restauracao.md)). A volta de versão não desfaz migrations.
+2. Faça um backup e espere ele terminar ([backup e restauração](restauracao.md)). A volta de versão não desfaz migrations. Anote também a versão e o commit que estão no ar (`GET /api/v1/version`): a volta à mão precisa dos dois.
 3. Atualize a pasta da instalação só com avanço direto (`git pull --ff-only`).
 4. Em Super Admin › Painel, use **Alterar versão**: informe o número (MAIOR.MENOR.CORREÇÃO, maior que o atual) e as notas.
 
@@ -34,11 +34,15 @@ As imagens da versão anterior ficam no servidor. Para voltar à mão, na pasta 
 
 ```bash
 docker compose stop horizon scheduler
-sed -i 's/^APP_VERSION=.*/APP_VERSION=<versão anterior>/' .env
+sed -i -e 's/^APP_VERSION=.*/APP_VERSION=<versão anterior>/' -e 's/^GIT_SHA=.*/GIT_SHA=<commit anterior>/' .env
 docker compose up -d --remove-orphans
 ```
 
-Isso troca só o código. Por isso toda migration precisa ser aditiva e funcionar com a versão anterior.
+O `GIT_SHA` não muda o que roda: é o commit que `/api/v1/version` e o Super Admin mostram.
+
+**Com a [interface em HMR](#interface-em-hmr), a interface não volta junto**, nem aqui nem na volta automática do agente: ela vem da pasta `frontend/`, que continua na versão nova. Antes do `up`, tire `docker-compose.production-hmr.yml` do `COMPOSE_FILE`; a interface passa a ser a compilada da versão anterior.
+
+A volta troca só o código, nunca o banco. Por isso toda migration precisa ser aditiva e funcionar com a versão anterior.
 
 ## Interface em HMR
 

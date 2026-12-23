@@ -146,6 +146,16 @@ class DocumentacaoTest extends TestCase
         $this->assertEqualsCanonicalizing($services[1], explode(' ', $m[1]), 'serviços de teste que o README encerra');
     }
 
+    public function test_volta_de_versao_troca_o_mesmo_que_o_agente(): void
+    {
+        $this->assertSame(1, preg_match('/^rollback\(\) \{\n(.*?)^\}/ms', self::read('scripts/deploy-agent.sh'), $agent));
+        preg_match_all('/\bset_env (\w+)/', $agent[1], $restored);
+        $this->assertSame(1, preg_match('/^## Voltar à versão anterior\n(.*?)^## /ms', self::read('docs/publicacao.md'), $section));
+        preg_match_all('/s\/\^(\w+)=/', $section[1], $documented);
+        $this->assertEqualsCanonicalizing($restored[1], $documented[1], 'variáveis do .env que voltam');
+        $this->assertStringContainsString('docker-compose.production-hmr.yml', $section[1], 'com HMR, a interface não volta com as imagens');
+    }
+
     public function test_documento_citado_no_codigo_existe(): void
     {
         $missing = [];
