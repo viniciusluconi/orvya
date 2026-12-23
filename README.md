@@ -130,7 +130,7 @@ O TLS termina num proxy à frente do `nginx`; o modelo está em `infra/nginx/hos
 - **Padrão** (vazio): as faixas privadas e locais, que cobrem o proxy do mesmo servidor e os serviços internos.
 - **O proxy precisa acrescentar ou sobrescrever o `X-Forwarded-For`**, como faz o modelo de `infra/nginx/host-proxy.conf`. Um proxy que repasse o cabeçalho do cliente sem mudança deixa o cliente escolher o IP.
 - **Clientes em rede privada** que cheguem ao `nginx` sem passar pelo proxy também escolheriam o IP. Se isso for possível na sua rede, restrinja `TRUSTED_PROXIES` à rede do Docker.
-- **Atrás de uma CDN**, inclua as faixas publicadas por ela, junto com a rede do Docker, e mantenha a lista atualizada.
+- **Atrás de uma CDN**, quem conecta ao proxy é a CDN, e o modelo grava o IP dela. Informe as faixas publicadas por ela ao módulo `real_ip`, no bloco `server` do nginx do servidor: um `set_real_ip_from <faixa>;` para cada uma, `real_ip_header X-Forwarded-For;` e `real_ip_recursive on;`. Com isso, `TRUSTED_PROXIES` continua no padrão. Só com um proxy que acrescente ao cabeçalho, em vez de sobrescrever, as faixas da CDN entram em `TRUSTED_PROXIES`, junto com a rede do Docker. Nos dois casos, mantenha a lista atualizada.
 - Formato: IPs ou faixas CIDR separados por vírgula. Não use `*`: ele confia em qualquer origem.
 
 ## Integrações

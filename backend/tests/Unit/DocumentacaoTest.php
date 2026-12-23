@@ -166,6 +166,15 @@ class DocumentacaoTest extends TestCase
         $this->assertSame([], array_values($wrong), 'sem `profiles` no Compose, o contêiner sobe sempre');
     }
 
+    public function test_readme_diz_como_ver_o_cliente_atras_de_uma_cdn_com_o_modelo_de_proxy(): void
+    {
+        // O modelo grava no cabeçalho só quem conectou: sem o módulo real_ip, o PHP nunca vê o cliente da CDN.
+        $this->assertMatchesRegularExpression('/^\s*proxy_set_header X-Forwarded-For \$remote_addr;/m', self::read('infra/nginx/host-proxy.conf'));
+        $this->assertSame(1, preg_match('/^- \*\*Atrás de uma CDN.*$/m', self::read('README.md'), $m));
+        $this->assertStringContainsString('set_real_ip_from', $m[0]);
+        $this->assertStringContainsString('real_ip_header', $m[0]);
+    }
+
     public function test_documento_citado_no_codigo_existe(): void
     {
         $missing = [];
