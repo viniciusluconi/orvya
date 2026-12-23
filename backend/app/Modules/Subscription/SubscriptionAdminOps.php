@@ -134,15 +134,16 @@ class SubscriptionAdminOps
                 throw Errors::conflict('PREVIEW_CHANGED', 'A assinatura mudou. Confira uma nova prévia antes de confirmar.');
             }
             $gw = $this->gateway->asaas()->platform();
-            if (Js::truthy($s->asaasSubscriptionId)) {
+            // Emitida em outro ambiente de cobrança, a conta atual não a conhece: fica guardada só a preferência.
+            if (SubscriptionGateway::inEnvironment($gw, $s->asaasSubscriptionId)) {
                 $gw->updateSubscription($s->asaasSubscriptionId, ['billingType' => $remoteType, 'updatePendingPayments' => false]);
             }
             $open = PlatformInvoice::admin()->where('subscriptionId', $s->id)->whereIn('status', ['PENDING', 'OVERDUE'])->get();
             foreach ($open as $inv) {
-                if (Js::truthy($inv->asaasPaymentId)) {
+                if (SubscriptionGateway::inEnvironment($gw, $inv->asaasPaymentId)) {
                     $payment = B::arr($gw->updatePayment($inv->asaasPaymentId, ['billingType' => $remoteType]));
                     $this->invoices->upsertInvoiceFromPayment($s, $payment);
-                    Redis::connection()->del("asaas:pix:{$inv->asaasPaymentId}");
+                    Redis::connection()->del(SubscriptionReads::pixCacheKey($inv));
                 }
             }
             Db::adminTx(function () use ($s, $billingType, $remoteType, $tenantId) {
@@ -170,7 +171,7 @@ class SubscriptionAdminOps
                 if (Js::truthy($fresh->asaasSubscriptionId) || $fresh->status !== 'PENDING_PAYMENT') {
                     return $fresh;
                 }
-                if (! in_array($fresh->asaasStatus ?? '', ['ISSUING', 'VERIFYING'], true)) {
+                if (! SubscriptionGateway::issuancePending($fresh)) {
                     throw Errors::conflict('CHECKOUT_RECOVERY_REQUIRED', 'A contratação pendente exige uma nova confirmação para retomada.');
                 }
 
