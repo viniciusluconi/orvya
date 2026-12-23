@@ -392,6 +392,17 @@ async function gradeQuery(
   const rssBefore = process.memoryUsage().rss;
   let complete: boolean | null = null;
   let failure: PublicCourtError | null = null;
+  const eventBase = () => ({
+    court,
+    kind: context.kind,
+    durationMs: Date.now() - started,
+    captcha: trace.captcha,
+    httpRequests: trace.httpRequests,
+    tenantId: context.tenantId,
+    numberDigits: digits,
+    grade,
+    service,
+  });
   try {
     const deps: ConnectorDeps = {
       court,
@@ -501,13 +512,19 @@ async function gradeQuery(
       } catch (error) {
         if (context.signal?.aborted) {
           failure = new PublicCourtError('TIMEOUT');
+          // Fim do prazo da coleta (`shared.ts`): a demora é do tribunal e conta na situação dele. Reserva perdida, não.
+          if (context.signal.reason instanceof PublicCourtError)
+            await recordPublicEvent({ ...eventBase(), outcome: 'ERROR', errorCode: failure.code, message: failure.message });
           throw error;
         }
         const known = error instanceof PublicCourtError ? error : null;
         if (!known) logServerFailure(`publicCourts/${court}`, error);
         const current = known ?? new PublicCourtError('INTERNAL');
         // Recusa do firewall também repete uma vez: no TJRJ, parte dos acessos ao eproc volta 403.
-        if (solves === 0 && attempt < 2 && SYSTEM_DOWN_CODES.has(current.code)) {
+        // Só quando outra rodada como esta cabe no prazo da coleta (dois sistemas lentos já o consomem quase todo).
+        const roundMs = Date.now() - started;
+        const fits = roundMs * 2 + PUBLIC_QUERY_TIMING.transientRetryMs < SHARED_TIMING.maxRunMs;
+        if (solves === 0 && attempt < 2 && fits && SYSTEM_DOWN_CODES.has(current.code)) {
           await new Promise((resolve) => setTimeout(resolve, PUBLIC_QUERY_TIMING.transientRetryMs));
           continue;
         }
@@ -518,18 +535,7 @@ async function gradeQuery(
 
     if (failure?.code === 'DAILY_LIMIT')
       return { ok: false, court, error: failure, eventId: null, captcha: 'NONE' };
-    const durationMs = Date.now() - started;
-    const base = {
-      court,
-      kind: context.kind,
-      durationMs,
-      captcha: trace.captcha,
-      httpRequests: trace.httpRequests,
-      tenantId: context.tenantId,
-      numberDigits: digits,
-      grade,
-      service,
-    };
+    const base = eventBase();
     if (process) {
       complete = process.movementsComplete;
       // O começo da frase identifica a coleta parcial na situação do conector (`courtStatusFrom`).

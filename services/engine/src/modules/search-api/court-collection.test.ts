@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseRegionalProcess } from './engine/server/publicCourts/regional';
-import { CIRCUIT_FAILURES, PUBLIC_SEALED_MESSAGE, type PublicProcess } from './engine/server/publicCourts/types';
+import { CIRCUIT_FAILURES, PUBLIC_SEALED_MESSAGE, PublicCourtError, type PublicProcess } from './engine/server/publicCourts/types';
 
 type Shared = {
   validate: (value: unknown) => unknown;
@@ -379,6 +379,50 @@ describe('tribunal com mais de um sistema', () => {
   it('CAPTCHA pago sem achar o processo não é pago de novo um minuto depois', async () => {
     expect(await paid('<p>Consulta pública</p><table><tbody id="fPP:processosTable:tb"></tbody></table>')).toMatchObject({ ok: false, error: { code: 'UNAVAILABLE' } });
     expect(ttl).toBe(900_000);
+  });
+});
+
+describe('prazo da coleta', () => {
+  const TJMS = '08001238320228120001';
+  const timeout = () => Promise.reject(new PublicCourtError('TIMEOUT'));
+  const slow = (fetch: () => Promise<Response>) =>
+    queryPublicCourt(TJMS, { kind: 'MONITORING', tenantId: 't', fetch: fetch as never });
+
+  it('dois sistemas sem responder: a rodada que não cabe no prazo não se repete, e a falha fica registrada', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const fetch = vi.fn(async () => {
+        vi.setSystemTime(Date.now() + 90_000);
+        return timeout();
+      });
+      expect(await slow(fetch)).toMatchObject({ ok: false, error: { code: 'TIMEOUT' } });
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(events).toMatchObject([{ court: 'TJMS', outcome: 'ERROR', errorCode: 'TIMEOUT', durationMs: 180_000 }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('demora curta nos dois sistemas ainda tem nova tentativa', async () => {
+    const fetch = vi.fn(timeout);
+    await slow(fetch);
+    expect(fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it.each([
+    ['fim do prazo vai para o registro', new PublicCourtError('TIMEOUT'), 1],
+    ['coleta interrompida pelo Orvya não conta contra o tribunal', new Error('Reserva perdida.'), 0],
+  ])('%s', async (_, reason, recordedEvents) => {
+    const { sharedPublicCollect } = await import('./engine/server/publicCourts/shared');
+    const controller = new AbortController();
+    vi.mocked(sharedPublicCollect).mockImplementationOnce((options) => options.task(controller.signal, null, 'id') as never);
+    const fetch = async () => {
+      controller.abort(reason);
+      throw reason;
+    };
+    await slow(fetch).catch(() => undefined);
+    expect(events).toHaveLength(recordedEvents);
+    if (recordedEvents) expect(events[0]).toMatchObject({ court: 'TJMS', grade: 'G1', outcome: 'ERROR', errorCode: 'TIMEOUT', numberDigits: TJMS });
   });
 });
 
