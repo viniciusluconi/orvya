@@ -528,6 +528,15 @@ class EntriesService
         if (Js::truthy($e->transferId)) {
             throw Errors::rule('ENTRY_IS_TRANSFER', 'Transferências são sempre realizadas. Exclua a transferência se necessário.');
         }
+        $settled = function (FinancialEntry $e) use ($id, $date, $accountId): array {
+            if ($e->settledAt && BillingUtil::isoOf($e->settledAt) === $date && (! Js::truthy($accountId) || $accountId === $e->accountId)) {
+                return $this->get($id); // o mesmo pedido em dobro
+            }
+            throw Errors::conflict('ENTRY_ALREADY_SETTLED', 'Este lançamento já está baixado'.($e->settledAt ? ' em '.$e->settledAt->format('d/m/Y') : '').'. Para mudar a data ou a conta, edite o lançamento.');
+        };
+        if ($e->settled) {
+            return $settled($e);
+        }
         if (self::chargeLocks($e)) {
             if (! self::paidCharge($e)) {
                 throw Errors::conflict('ENTRY_HAS_CHARGE', 'Este lançamento possui uma cobrança ativa no provedor de cobrança. Marque a cobrança como paga ou cancele-a antes de dar baixa.');
@@ -544,7 +553,17 @@ class EntriesService
 
             return $this->get($id);
         }
-        FinancialEntry::query()->where('id', $id)->update(['settled' => true, 'settledAt' => BillingUtil::dateOf($date)] + (Js::truthy($accountId) ? ['accountId' => $accountId] : []));
+        $updated = Db::tx(function () use ($id, $e, $date, $accountId) {
+            if (Js::truthy($accountId) && $accountId !== $e->accountId && Js::truthy($e->recurrenceGroupId)) {
+                self::lockSeries($e->recurrenceGroupId);
+                $this->keepSeriesModel($e);
+            }
+
+            return FinancialEntry::query()->where('id', $id)->where('settled', false)->update(['settled' => true, 'settledAt' => BillingUtil::dateOf($date)] + (Js::truthy($accountId) ? ['accountId' => $accountId] : []));
+        });
+        if (! $updated) {
+            return $settled($this->find($id));
+        }
         $this->audit->log(['action' => 'financial.entry.settle', 'entity' => 'FinancialEntry', 'entityId' => $id, 'before' => ['settled' => $e->settled], 'after' => ['settled' => true, 'date' => $date, 'accountId' => $accountId]]);
 
         return $this->get($id);
@@ -564,7 +583,9 @@ class EntriesService
 
             return $this->get($id);
         }
-        FinancialEntry::query()->where('id', $id)->update(['settled' => false, 'settledAt' => null]);
+        if (! FinancialEntry::query()->where('id', $id)->where('settled', true)->update(['settled' => false, 'settledAt' => null])) {
+            return $this->get($id);
+        }
         $this->audit->log(['action' => 'financial.entry.unsettle', 'entity' => 'FinancialEntry', 'entityId' => $id, 'before' => ['settled' => $e->settled, 'settledAt' => $e->settledAt]]);
 
         return $this->get($id);
