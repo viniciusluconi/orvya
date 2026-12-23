@@ -12,6 +12,7 @@ use App\Core\Services\AuditService;
 use App\Core\Services\EventsService;
 use App\Core\Services\StorageService;
 use App\Core\Support\Js;
+use App\Core\Support\Pagination;
 use App\Models\Alert;
 use App\Models\Contact;
 use App\Models\Document;
@@ -410,7 +411,13 @@ class OdsignEnvelopesService
     /** @param array<string, mixed> $q @return array{items: list<array<string, mixed>>, nextCursor: ?string, total: int} */
     public function list(array $q): array
     {
-        $offset = Js::truthy($q['cursor'] ?? null) && ctype_digit((string) $q['cursor']) ? (int) $q['cursor'] : (int) ($q['offset'] ?? 0);
+        // O cursor da tela é o das outras listas; os aplicativos e o "Selecionar todos" devolvem o número de `nextCursor`.
+        $cursor = (string) ($q['cursor'] ?? '');
+        $offset = match (true) {
+            $cursor === '' => (int) ($q['offset'] ?? 0),
+            ctype_digit($cursor) => (int) $cursor,
+            default => Pagination::decodeCursor($cursor),
+        };
         $limit = (int) ($q['limit'] ?? 30);
         $query = $this->filtered($q);
         $total = (clone $query)->count();
