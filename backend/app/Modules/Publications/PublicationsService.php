@@ -585,7 +585,8 @@ class PublicationsService
 
     /**
      * As publicações que ainda não estão no escritório: mesma data, diário, número e texto é a mesma publicação, tenha
-     * ela vindo de outra importação ou repetida no próprio arquivo.
+     * ela vindo de outra importação ou repetida no próprio arquivo. Sem o número do processo, o texto padrão pode ser de
+     * outro processo: cada linha só repete uma das já gravadas.
      *
      * @param  non-empty-list<array<string, mixed>>  $rows
      * @return list<array<string, mixed>>
@@ -596,14 +597,18 @@ class PublicationsService
         $dates = array_column($rows, 'publishedAt');
         $seen = [];
         foreach (Publication::query()->whereBetween('publishedAt', [min($dates), max($dates)->copy()->addSecond()])->get(['publishedAt', 'journal', 'cnjNumber', Database::raw('md5("content") as "contentHash"')]) as $p) {
-            $seen[$key($p->publishedAt, $p->journal, $p->cnjNumber, (string) $p->getAttribute('contentHash'))] = true;
+            $k = $key($p->publishedAt, $p->journal, $p->cnjNumber, (string) $p->getAttribute('contentHash'));
+            $seen[$k] = ($seen[$k] ?? 0) + 1;
         }
         $fresh = [];
         foreach ($rows as $row) {
             $k = $key($row['publishedAt'], $row['journal'], $row['cnjNumber'], md5($row['content']));
-            if (! isset($seen[$k])) {
-                $seen[$k] = true;
+            $numbered = Js::truthy($row['cnjNumber']);
+            if (($seen[$k] ?? 0) === 0) {
                 $fresh[] = $row;
+                $seen[$k] = $numbered ? 1 : 0;
+            } elseif (! $numbered) {
+                $seen[$k]--;
             }
         }
 

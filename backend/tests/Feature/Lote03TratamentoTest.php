@@ -281,7 +281,7 @@ class Lote03TratamentoTest extends TestCase
     public function test_importar_o_mesmo_arquivo_de_novo_nao_duplica_nem_avisa_outra_vez(): void
     {
         ['client' => $c, 'user' => $me, 'tenant' => $tenant] = $this->createTenantWithOwner();
-        $line = '20/10/2026;DJE;Intimação para manifestação da parte.;';
+        $line = '20/10/2026;DJE;Intimação para manifestação da parte.;'.self::cnj();
         $csv = "data;diario;conteudo;cnj\n$line\n21/10/2026;DJE;Intimação para manifestação da parte.;\n$line\n";
         $first = $c->post('/publications/import', ['csv' => $csv])->assertStatus(201);
         // A linha repetida no próprio arquivo é a mesma publicação; o mesmo texto em outro dia, não.
@@ -297,6 +297,21 @@ class Lote03TratamentoTest extends TestCase
         $more = $c->post('/publications/import', ['csv' => $csv."22/10/2026;DJE;Nova intimação para a parte.;\n"])->assertStatus(201);
         $this->assertSame([1, 3], [$more->json('imported'), $more->json('duplicated')]);
         $this->assertSame([3, 2], [Publication::admin()->where('tenantId', $tenant->id)->count(), $alerts()]);
+    }
+
+    public function test_textos_iguais_sem_numero_do_processo_no_mesmo_arquivo_entram_todos(): void
+    {
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        // Sem o número, o mesmo texto padrão pode ser de processos diferentes.
+        $line = "20/10/2026;DJE;Ciência às partes da decisão proferida.;\n";
+        $import = static fn (int $times) => $c->post('/publications/import', ['csv' => "data;diario;conteudo;cnj\n".str_repeat($line, $times)]);
+        $first = $import(2)->assertStatus(201);
+        $this->assertSame([2, 0], [$first->json('imported'), $first->json('duplicated')]);
+        // O mesmo arquivo de novo não acrescenta nada; com uma linha a mais, só ela entra.
+        $import(2)->assertStatus(422)->assertJsonPath('error.code', 'IMPORT_DUPLICATED')->assertJsonPath('error.details.duplicated', 2);
+        $more = $import(3)->assertStatus(201);
+        $this->assertSame([1, 2], [$more->json('imported'), $more->json('duplicated')]);
+        $this->assertSame(3, Publication::admin()->where('tenantId', $tenant->id)->count());
     }
 
     public function test_erro_da_importacao_indica_a_linha_do_arquivo_e_o_nome_da_coluna(): void
