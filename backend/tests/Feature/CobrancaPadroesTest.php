@@ -62,6 +62,18 @@ class CobrancaPadroesTest extends TestCase
         return [$r->json('error.details.fieldErrors.0.path'), $r->json('error.details.fieldErrors.0.message')];
     }
 
+    public function test_boleto_expirado_sai_como_expirada_na_lista_e_na_planilha(): void
+    {
+        $t = $this->connected('EFI', 'SANDBOX');
+        $this->efi->transition((int) $this->charge($t)->json('id'), 'expired');
+        $query = "accountId={$t['account']->id}&fresh=true";
+        $t['client']->post('/financial/charges/sync', ['accountId' => $t['account']->id])->assertStatus(200);
+        $this->assertSame('Expirada', $t['client']->get("/financial/charges?$query")->json('items.0.statusLabel'));
+        $csv = $t['client']->get("/financial/charges/export?$query")->assertStatus(200)->getContent();
+        $this->assertStringContainsString(';Expirada;', $csv);
+        $this->assertStringNotContainsString('CANCELED', $csv);
+    }
+
     public function test_planilhas_baixadas_a_noite_levam_a_data_de_hoje_no_nome(): void
     {
         $t = $this->connected('EFI');

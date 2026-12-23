@@ -34,6 +34,8 @@ final class Schemas
         'REFUND_REQUESTED' => 'Estorno solicitado', 'REFUND_IN_PROGRESS' => 'Estorno em processamento',
         'CHARGEBACK_REQUESTED' => 'Chargeback recebido', 'CHARGEBACK_DISPUTE' => 'Em disputa de chargeback',
         'AWAITING_CHARGEBACK_REVERSAL' => 'Aguardando repasse da disputa', 'DUNNING_REQUESTED' => 'Em negativação', 'DUNNING_RECEIVED' => 'Recuperada',
+        // Cancelada sai das listas; a que resta nesta situação passou do prazo de pagamento sem ninguém cancelar.
+        'CANCELED' => 'Expirada',
     ];
 
     public const CHARGE_SOURCES = ['ORVYA', 'PROVIDER'];
