@@ -316,6 +316,17 @@ describe('dados não salvos', () => {
   });
 });
 
+it('mostra o motivo quando o servidor recusa o processo ou a pessoa', async () => {
+  open('/app/calculos/novo');
+  vi.mocked(api.post).mockRejectedValueOnce(
+    new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados.', {
+      fieldErrors: [{ path: 'contactId', message: 'Pessoa não encontrada.' }],
+    }),
+  );
+  fireEvent.click(await button('Salvar rascunho'));
+  expect((await screen.findByRole('alert')).textContent).toContain('Pessoa não encontrada.');
+});
+
 it('SELIC com índice de correção avisa já no formulário', async () => {
   save(input({ index: 'IPCA' }));
   open('/app/calculos/c1');

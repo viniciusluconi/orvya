@@ -125,11 +125,12 @@ type SectionProps = { input: CalculationInput; change: (patch: Partial<Calculati
  */
 const reasons = (e: unknown): string =>
   e instanceof ApiError
-    ? ((e.details?.errors ?? []) as { message: string; seq?: number }[])
-        .map(({ message, seq }) =>
+    ? [
+        ...((e.details?.errors ?? []) as { message: string; seq?: number }[]).map(({ message, seq }) =>
           seq && /^Parcela (\d+)/.exec(message)?.[1] !== String(seq) ? `Parcela ${seq}: ${message}` : message,
-        )
-        .join('\n')
+        ),
+        ...Object.values(e.fieldErrors),
+      ].join('\n')
     : '';
 
 const row = (): CalculationItemInput => ({
