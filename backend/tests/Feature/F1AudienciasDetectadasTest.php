@@ -189,6 +189,110 @@ class F1AudienciasDetectadasTest extends TestCase
         return ['id' => $id, 'title' => $title, 'startAt' => Carbon::parse($startAt, 'America/Sao_Paulo')->utc(), 'allDay' => false];
     }
 
+    /** @return list<array{string, array<string, mixed>}> */
+    public static function soCanceladaCitada(): array
+    {
+        return [
+            ['A audiência de conciliação designada para 10/01/2027 às 9h foi cancelada por se tratar de matéria que exige instrução.', ['event' => 'CANCELED', 'title' => 'Audiência de conciliação', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['A audiência de conciliação designada para 10/01/2027 às 9h foi cancelada. Aguarde-se a instrução do feito.', ['event' => 'CANCELED', 'title' => 'Audiência de conciliação', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['A audiência de instrução designada para 10/01/2027 às 9h fica cancelada, ante a proposta de conciliação apresentada.', ['event' => 'CANCELED', 'title' => 'Audiência de instrução e julgamento', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['A audiência designada para 10/01/2027 às 9h foi cancelada, conforme decisão do dia 05/01/2027.', ['event' => 'CANCELED', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['A nova audiência designada para 10/01/2027 às 9h foi cancelada.', ['event' => 'CANCELED', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['A audiência designada para 10/01/2027 às 9h, nos termos do art. 334 do CPC, foi cancelada.', ['event' => 'CANCELED', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['Cancelo a audiência designada para 10/01/2027 às 9h e a audiência designada para 20/02/2027 às 14h.', ['event' => 'CANCELED', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['Oportunamente será designada nova data. A audiência cancelada estava marcada para 10/01/2027 às 9h.', ['event' => 'CANCELED', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['Cancelada a audiência do dia 10/01/2027 às 9h, passando para o dia 20/02/2027 às 14h.', ['event' => 'CANCELED', 'date' => '2027-01-10', 'time' => '09:00']],
+        ];
+    }
+
+    /** @param array<string, mixed> $expected */
+    #[DataProvider('soCanceladaCitada')]
+    public function test_audiencia_cancelada_que_o_texto_descreve_nao_vira_audiencia_nova(string $text, array $expected): void
+    {
+        $this->assertDetected($text, $expected);
+    }
+
+    /** @return list<array{string, array<string, mixed>}> */
+    public static function outroAto(): array
+    {
+        return [
+            ['Cancelo a audiência designada para 10/01/2027 às 9h. Designo perícia médica para o dia 20/03/2027 às 10h.', ['event' => 'CANCELED', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['Cancelo a audiência do dia 10/01/2027 às 9h. Designo perícia médica para o dia 20/03/2027 às 10h.', ['event' => 'CANCELED', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['Cancelo a audiência do dia 10/01/2027 às 9h. Perícia designada para o dia 20/03/2027 às 10h.', ['event' => 'CANCELED', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['Cancelo a audiência do dia 10/01/2027 às 9h. Designo o dia 20/03/2027 às 10h para a perícia médica.', ['event' => 'CANCELED', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['Cancelo a audiência do dia 10/01/2027 às 9h. Designo leilão para o dia 20/03/2027 às 10h.', ['event' => 'CANCELED', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['Cancelo a audiência do dia 10/01/2027 às 9h. Designo hasta pública para o dia 20/03/2027.', ['event' => 'CANCELED', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['Cancelo a audiência do dia 10/01/2027 às 9h. Designo sessão de julgamento virtual para 20/03/2027.', ['event' => 'CANCELED', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['Cancelo a audiência do dia 10/01/2027 às 9h. Designo como perito o Dr. Fulano, com laudo para 20/03/2027.', ['event' => 'CANCELED', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['Cancelo a audiência do dia 10/01/2027 às 9h. Designo defensor dativo para a audiência do dia 20/03/2027 às 10h.', ['event' => 'CANCELED', 'date' => '2027-01-10', 'time' => '09:00']],
+            ['AUDIÊNCIA CANCELADA. Designo perícia para o dia 20/03/2027 às 10h.', ['event' => 'CANCELED', 'date' => null, 'time' => null]],
+        ];
+    }
+
+    /** @param array<string, mixed> $expected */
+    #[DataProvider('outroAto')]
+    public function test_data_de_outro_ato_nao_e_a_da_audiencia(string $text, array $expected): void
+    {
+        $this->assertDetected($text, $expected);
+    }
+
+    /** @return list<array{string, array<string, mixed>}> */
+    public static function novaDepoisDaCancelada(): array
+    {
+        return [
+            ['A audiência designada para 10/01/2027 às 9h foi cancelada. Designo nova audiência para o dia 20/02/2027 às 14h.', ['event' => 'RESCHEDULED', 'date' => '2027-02-20', 'time' => '14:00', 'previousDate' => '2027-01-10', 'previousTime' => '09:00']],
+            ['Audiência designada para o dia 10/01/2027, às 9h, fica cancelada. Nova data: 20/02/2027 às 14h.', ['event' => 'RESCHEDULED', 'date' => '2027-02-20', 'time' => '14:00', 'previousDate' => '2027-01-10', 'previousTime' => '09:00']],
+            ['Foi designada audiência para 10/01/2027 às 9h. A audiência foi cancelada. Nova data: 20/02/2027 às 14h.', ['event' => 'RESCHEDULED', 'date' => '2027-02-20', 'time' => '14:00', 'previousDate' => '2027-01-10', 'previousTime' => '09:00']],
+            ['Audiência de conciliação designada para 10/01/2027 às 9h foi cancelada. Audiência de instrução designada para 20/02/2027 às 14h.', ['event' => 'SCHEDULED', 'title' => 'Audiência de instrução e julgamento', 'date' => '2027-02-20', 'time' => '14:00', 'previousDate' => null]],
+            ['Audiência de conciliação cancelada. A de instrução fica designada para 20/02/2027 às 14h.', ['event' => 'SCHEDULED', 'title' => 'Audiência de instrução e julgamento', 'date' => '2027-02-20']],
+            ['Audiência designada para 20/02/2027 às 14h, cancelada a anterior.', ['event' => 'RESCHEDULED', 'date' => '2027-02-20', 'previousDate' => null]],
+            ['Cancelada a audiência do dia 10/01/2027 às 9h. Designada para o dia 20/02/2027 às 14h.', ['event' => 'RESCHEDULED', 'date' => '2027-02-20', 'time' => '14:00', 'previousDate' => '2027-01-10', 'previousTime' => '09:00']],
+            ['Cancelada a audiência do dia 10/01/2027, às 9h, por motivo de saúde do juiz, e designada para o dia 20/02/2027, às 14h.', ['event' => 'RESCHEDULED', 'date' => '2027-02-20', 'time' => '14:00', 'previousDate' => '2027-01-10', 'previousTime' => '09:00']],
+            ['Cancelada a audiência e designada para o dia 20/02/2027 às 14h.', ['event' => 'RESCHEDULED', 'date' => '2027-02-20', 'time' => '14:00', 'previousDate' => null, 'previousTime' => null]],
+            ['Cancelo a audiência do dia 10/01/2027 às 9h e a transfiro para o dia 20/02/2027 às 14h.', ['event' => 'RESCHEDULED', 'date' => '2027-02-20', 'time' => '14:00', 'previousDate' => '2027-01-10', 'previousTime' => '09:00']],
+            ['Cancelo a audiência do dia 10/01/2027 às 9h. Redesigno para 20/02/2027 às 14h.', ['event' => 'RESCHEDULED', 'date' => '2027-02-20', 'time' => '14:00', 'previousDate' => '2027-01-10', 'previousTime' => '09:00']],
+            ['Cancelo a audiência do dia 10/01/2027 às 9h. Designo, desde já, o dia 20/02/2027, às 14h.', ['event' => 'RESCHEDULED', 'date' => '2027-02-20', 'time' => '14:00', 'previousDate' => '2027-01-10', 'previousTime' => '09:00']],
+            ['Cancelo a audiência do dia 10/01/2027 às 9h. Fica designado o dia 20/02/2027 às 14h para a realização da audiência.', ['event' => 'RESCHEDULED', 'date' => '2027-02-20', 'time' => '14:00', 'previousDate' => '2027-01-10', 'previousTime' => '09:00']],
+            ['Cancelo a audiência do dia 10/01/2027 às 9h. Designo nova audiência para 20/02/2027 às 14h e perícia para 20/03/2027 às 10h.', ['event' => 'RESCHEDULED', 'date' => '2027-02-20', 'time' => '14:00', 'previousDate' => '2027-01-10', 'previousTime' => '09:00']],
+        ];
+    }
+
+    /** @param array<string, mixed> $expected */
+    #[DataProvider('novaDepoisDaCancelada')]
+    public function test_acha_a_audiencia_nova_depois_da_cancelada(string $text, array $expected): void
+    {
+        $this->assertDetected($text, $expected);
+    }
+
+    /** @return list<array{string, list<?string>}> [texto, ação com a agenda vazia, só a antiga, só a nova e as duas] */
+    public static function planos(): array
+    {
+        return [
+            ['A audiência de conciliação designada para 10/01/2027 às 9h foi cancelada. Aguarde-se a instrução do feito.', [null, 'CANCEL antiga', null, 'CANCEL antiga']],
+            ['A audiência designada para 10/01/2027 às 9h foi cancelada, conforme decisão do dia 05/01/2027.', [null, 'CANCEL antiga', null, 'CANCEL antiga']],
+            ['Cancelo a audiência designada para 10/01/2027 às 9h. Designo perícia médica para o dia 20/02/2027 às 14h.', [null, 'CANCEL antiga', null, 'CANCEL antiga']],
+            ['A audiência designada para 10/01/2027 às 9h foi cancelada. Designo nova audiência para o dia 20/02/2027 às 14h.', ['CREATE', 'RESCHEDULE antiga', null, null]],
+            ['Cancelada a audiência do dia 10/01/2027 às 9h. Designada para o dia 20/02/2027 às 14h.', ['CREATE', 'RESCHEDULE antiga', null, null]],
+            ['Cancelada a audiência do dia 10/01/2027, às 9h, por motivo de saúde do juiz, e designada para o dia 20/02/2027, às 14h.', ['CREATE', 'RESCHEDULE antiga', null, null]],
+            ['Cancelo a audiência do dia 10/01/2027 às 9h e a transfiro para o dia 20/02/2027 às 14h.', ['CREATE', 'RESCHEDULE antiga', null, null]],
+        ];
+    }
+
+    /** @param list<?string> $expected */
+    #[DataProvider('planos')]
+    public function test_plano_segue_a_audiencia_certa_em_qualquer_agenda(string $text, array $expected): void
+    {
+        $detection = CourtHearings::detectCourtHearing($text);
+        $old = self::hearing('antiga', 'Audiência de conciliação', '2027-01-10 09:00');
+        $new = self::hearing('nova', 'Audiência de conciliação', '2027-02-20 14:00');
+        $plans = array_map(static function (array $active) use ($detection): ?string {
+            $plan = CourtHearingMatch::planCourtHearing($detection, $active);
+
+            return $plan === null ? null : trim($plan['action'].' '.implode(' ', array_column($plan['candidates'], 'id')));
+        }, [[], [$old], [$new], [$old, $new]]);
+        $this->assertSame($expected, $plans);
+    }
+
     public function test_plano_altera_a_antiga_e_nunca_cancela_a_nova(): void
     {
         $detection = CourtHearings::detectCourtHearing('Fica cancelada a audiência do dia 10/01/2027 às 9h e designada nova audiência para o dia 20/02/2027 às 14h');

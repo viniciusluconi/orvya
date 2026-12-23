@@ -254,4 +254,217 @@ describe('audiências nos andamentos: horários, datas e atos', () => {
   ])('a redesignação traz a data nova, não a que o texto relembra: %s', (text, expected) => {
     expect(detectCourtHearing(text)).toMatchObject(expected);
   });
+
+  it.each<[string, object]>([
+    [
+      'A audiência de conciliação designada para 10/01/2027 às 9h foi cancelada por se tratar de matéria que exige instrução.',
+      { event: 'CANCELED', title: 'Audiência de conciliação', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'A audiência de conciliação designada para 10/01/2027 às 9h foi cancelada. Aguarde-se a instrução do feito.',
+      { event: 'CANCELED', title: 'Audiência de conciliação', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'A audiência de instrução designada para 10/01/2027 às 9h fica cancelada, ante a proposta de conciliação apresentada.',
+      { event: 'CANCELED', title: 'Audiência de instrução e julgamento', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'A audiência designada para 10/01/2027 às 9h foi cancelada, conforme decisão do dia 05/01/2027.',
+      { event: 'CANCELED', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'A nova audiência designada para 10/01/2027 às 9h foi cancelada.',
+      { event: 'CANCELED', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'A audiência designada para 10/01/2027 às 9h, nos termos do art. 334 do CPC, foi cancelada.',
+      { event: 'CANCELED', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'Cancelo a audiência designada para 10/01/2027 às 9h e a audiência designada para 20/02/2027 às 14h.',
+      { event: 'CANCELED', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'Oportunamente será designada nova data. A audiência cancelada estava marcada para 10/01/2027 às 9h.',
+      { event: 'CANCELED', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'Cancelada a audiência do dia 10/01/2027 às 9h, passando para o dia 20/02/2027 às 14h.',
+      { event: 'CANCELED', date: '2027-01-10', time: '09:00' },
+    ],
+  ])('a audiência cancelada que o texto descreve não vira audiência nova: %s', (text, expected) => {
+    expect(detectCourtHearing(text)).toMatchObject(expected);
+  });
+
+  it.each<[string, object]>([
+    [
+      'Cancelo a audiência designada para 10/01/2027 às 9h. Designo perícia médica para o dia 20/03/2027 às 10h.',
+      { event: 'CANCELED', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'Cancelo a audiência do dia 10/01/2027 às 9h. Designo perícia médica para o dia 20/03/2027 às 10h.',
+      { event: 'CANCELED', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'Cancelo a audiência do dia 10/01/2027 às 9h. Perícia designada para o dia 20/03/2027 às 10h.',
+      { event: 'CANCELED', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'Cancelo a audiência do dia 10/01/2027 às 9h. Designo o dia 20/03/2027 às 10h para a perícia médica.',
+      { event: 'CANCELED', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'Cancelo a audiência do dia 10/01/2027 às 9h. Designo leilão para o dia 20/03/2027 às 10h.',
+      { event: 'CANCELED', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'Cancelo a audiência do dia 10/01/2027 às 9h. Designo hasta pública para o dia 20/03/2027.',
+      { event: 'CANCELED', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'Cancelo a audiência do dia 10/01/2027 às 9h. Designo sessão de julgamento virtual para 20/03/2027.',
+      { event: 'CANCELED', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'Cancelo a audiência do dia 10/01/2027 às 9h. Designo como perito o Dr. Fulano, com laudo para 20/03/2027.',
+      { event: 'CANCELED', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'Cancelo a audiência do dia 10/01/2027 às 9h. Designo defensor dativo para a audiência do dia 20/03/2027 às 10h.',
+      { event: 'CANCELED', date: '2027-01-10', time: '09:00' },
+    ],
+    [
+      'AUDIÊNCIA CANCELADA. Designo perícia para o dia 20/03/2027 às 10h.',
+      { event: 'CANCELED', date: null, time: null },
+    ],
+  ])('a data de outro ato não é a da audiência: %s', (text, expected) => {
+    expect(detectCourtHearing(text)).toMatchObject(expected);
+  });
+
+  it.each<[string, object]>([
+    [
+      'A audiência designada para 10/01/2027 às 9h foi cancelada. Designo nova audiência para o dia 20/02/2027 às 14h.',
+      {
+        event: 'RESCHEDULED',
+        date: '2027-02-20',
+        time: '14:00',
+        previousDate: '2027-01-10',
+        previousTime: '09:00',
+      },
+    ],
+    [
+      'Audiência designada para o dia 10/01/2027, às 9h, fica cancelada. Nova data: 20/02/2027 às 14h.',
+      {
+        event: 'RESCHEDULED',
+        date: '2027-02-20',
+        time: '14:00',
+        previousDate: '2027-01-10',
+        previousTime: '09:00',
+      },
+    ],
+    [
+      'Foi designada audiência para 10/01/2027 às 9h. A audiência foi cancelada. Nova data: 20/02/2027 às 14h.',
+      {
+        event: 'RESCHEDULED',
+        date: '2027-02-20',
+        time: '14:00',
+        previousDate: '2027-01-10',
+        previousTime: '09:00',
+      },
+    ],
+    [
+      'Audiência de conciliação designada para 10/01/2027 às 9h foi cancelada. Audiência de instrução designada para 20/02/2027 às 14h.',
+      {
+        event: 'SCHEDULED',
+        title: 'Audiência de instrução e julgamento',
+        date: '2027-02-20',
+        time: '14:00',
+        previousDate: null,
+      },
+    ],
+    [
+      'Audiência de conciliação cancelada. A de instrução fica designada para 20/02/2027 às 14h.',
+      { event: 'SCHEDULED', title: 'Audiência de instrução e julgamento', date: '2027-02-20' },
+    ],
+    [
+      'Audiência designada para 20/02/2027 às 14h, cancelada a anterior.',
+      { event: 'RESCHEDULED', date: '2027-02-20', previousDate: null },
+    ],
+    [
+      'Cancelada a audiência do dia 10/01/2027 às 9h. Designada para o dia 20/02/2027 às 14h.',
+      {
+        event: 'RESCHEDULED',
+        date: '2027-02-20',
+        time: '14:00',
+        previousDate: '2027-01-10',
+        previousTime: '09:00',
+      },
+    ],
+    [
+      'Cancelada a audiência do dia 10/01/2027, às 9h, por motivo de saúde do juiz, e designada para o dia 20/02/2027, às 14h.',
+      {
+        event: 'RESCHEDULED',
+        date: '2027-02-20',
+        time: '14:00',
+        previousDate: '2027-01-10',
+        previousTime: '09:00',
+      },
+    ],
+    [
+      'Cancelada a audiência e designada para o dia 20/02/2027 às 14h.',
+      { event: 'RESCHEDULED', date: '2027-02-20', time: '14:00', previousDate: null, previousTime: null },
+    ],
+    [
+      'Cancelo a audiência do dia 10/01/2027 às 9h e a transfiro para o dia 20/02/2027 às 14h.',
+      {
+        event: 'RESCHEDULED',
+        date: '2027-02-20',
+        time: '14:00',
+        previousDate: '2027-01-10',
+        previousTime: '09:00',
+      },
+    ],
+    [
+      'Cancelo a audiência do dia 10/01/2027 às 9h. Redesigno para 20/02/2027 às 14h.',
+      {
+        event: 'RESCHEDULED',
+        date: '2027-02-20',
+        time: '14:00',
+        previousDate: '2027-01-10',
+        previousTime: '09:00',
+      },
+    ],
+    [
+      'Cancelo a audiência do dia 10/01/2027 às 9h. Designo, desde já, o dia 20/02/2027, às 14h.',
+      {
+        event: 'RESCHEDULED',
+        date: '2027-02-20',
+        time: '14:00',
+        previousDate: '2027-01-10',
+        previousTime: '09:00',
+      },
+    ],
+    [
+      'Cancelo a audiência do dia 10/01/2027 às 9h. Fica designado o dia 20/02/2027 às 14h para a realização da audiência.',
+      {
+        event: 'RESCHEDULED',
+        date: '2027-02-20',
+        time: '14:00',
+        previousDate: '2027-01-10',
+        previousTime: '09:00',
+      },
+    ],
+    [
+      'Cancelo a audiência do dia 10/01/2027 às 9h. Designo nova audiência para 20/02/2027 às 14h e perícia para 20/03/2027 às 10h.',
+      {
+        event: 'RESCHEDULED',
+        date: '2027-02-20',
+        time: '14:00',
+        previousDate: '2027-01-10',
+        previousTime: '09:00',
+      },
+    ],
+  ])('acha a audiência nova depois da cancelada: %s', (text, expected) => {
+    expect(detectCourtHearing(text)).toMatchObject(expected);
+  });
 });
