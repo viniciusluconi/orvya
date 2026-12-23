@@ -591,4 +591,18 @@ class Lote04D1EnvelopesTest extends TestCase
             $this->assertSame(1, $total($q), $q);
         }
     }
+
+    public function test_lista_nao_mostra_documento_guardado_depois_de_excluido(): void
+    {
+        $o = $this->connected();
+        [$id, $odsignId] = $this->imported($o);
+        $this->fake->complete($odsignId);
+        $this->sync($o);
+        $docId = self::envelope($id)->signedDocumentId;
+        $o['client']->get('/odsign/envelopes?period=all')->assertOk()->assertJsonPath('items.0.signedDocumentId', $docId);
+        $o['client']->del("/documents/$docId")->assertNoContent();
+        $o['client']->get('/odsign/envelopes?period=all')->assertOk()->assertJsonPath('items.0.signedDocumentId', null);
+        $o['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('signedDocumentId', null)->assertJsonPath('signedDocument', null);
+        $this->assertSame($docId, self::envelope($id)->signedDocumentId);
+    }
 }

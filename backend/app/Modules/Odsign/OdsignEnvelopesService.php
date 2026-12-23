@@ -583,8 +583,10 @@ class OdsignEnvelopesService
         $contacts = ($c = $ids('contactId')) ? Contact::query()->whereIn('id', $c)->get(['id', 'name'])->keyBy('id') : collect();
         $matters = ($m = $ids('matterId')) ? Matter::query()->whereIn('id', $m)->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->get(['id', 'title', 'cnjNumber'])->keyBy('id') : collect();
         $users = ($u = array_values(array_unique([...$ids('createdById'), ...$ids('deletedById')]))) ? User::query()->whereIn('id', $u)->get(['id', 'name'])->keyBy('id') : collect();
+        // Documento assinado que alguém excluiu: o envelope guarda o id para não o trazer de volta, mas a tela não o mostra.
+        $documents = ($d = $ids('signedDocumentId')) ? Document::query()->whereIn('id', $d)->whereNull('deletedAt')->pluck('id')->flip() : collect();
 
-        return array_map(static function (OdsignEnvelope $e) use ($contacts, $matters, $users) {
+        return array_map(static function (OdsignEnvelope $e) use ($contacts, $matters, $users, $documents) {
             $contact = $e->contactId ? $contacts->get($e->contactId) : null;
             $matter = $e->matterId ? $matters->get($e->matterId) : null;
 
@@ -603,7 +605,7 @@ class OdsignEnvelopesService
                 'contact' => $contact ? ['id' => $contact->id, 'name' => $contact->name] : null,
                 'matter' => $matter ? ['id' => $matter->id, 'title' => $matter->title, 'cnjNumber' => $matter->cnjNumber] : null,
                 'matterRestricted' => $e->matterId !== null && ! $matter,
-                'signedDocumentId' => $e->signedDocumentId,
+                'signedDocumentId' => $documents->has($e->signedDocumentId) ? $e->signedDocumentId : null,
                 'expiresAt' => self::iso($e->expiresAt),
                 'completedAt' => self::iso($e->completedAt),
                 'updatedAt' => self::iso($e->odsignUpdatedAt ?? $e->updatedAt),
