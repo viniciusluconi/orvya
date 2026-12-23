@@ -650,6 +650,22 @@ class MonitorsTest extends TestCase
         $this->assertSame(1, MatterInstance::admin()->where('matterId', $matter->id)->count());
     }
 
+    public function test_execucao_da_pena_so_e_desligada_quando_as_consultas_nao_mostram_o_processo(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter, , $collect] = $this->monitored($owner);
+        Matter::admin()->where('id', $matter->id)->update(['actionType' => 'Execução da Pena']);
+        $code = 'UNAVAILABLE';
+        $this->court->moves = static function () use (&$code) {
+            throw Errors::upstream('O serviço de consulta judicial não concluiu a operação.', ['code' => $code]);
+        };
+        $this->assertSame('FAILED', $collect()['outcome']);
+        $this->assertTrue((bool) Matter::admin()->find($matter->id)->isMonitored);
+        $code = 'NOT_FOUND';
+        $this->assertSame('PENAL_EXECUTION_DISABLED', $collect()['outcome']);
+        $this->assertFalse((bool) Matter::admin()->find($matter->id)->isMonitored);
+    }
+
     public function test_cota_adiada_preserva_watermark(): void
     {
         $owner = $this->createTenantWithOwner();

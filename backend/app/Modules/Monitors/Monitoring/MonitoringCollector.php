@@ -297,8 +297,9 @@ class MonitoringCollector
                 return ['monitors' => 1, 'movementsAdded' => 0, 'outcome' => 'SEALED_DISABLED'];
             }
             // Execução da pena: tramita no SEEU, sem consulta pública nem conector. Nunca concluída e só com
-            // processos dessa classe, a busca automática é desligada com aviso em vez de falhar todo dia.
-            if (! $row->lastCompleteAt && ! MonitoringSchedule::isMonitoringDeferral($error) && $this->onlyPenalExecution($row->id, $tenantId)) {
+            // processos dessa classe, a busca automática é desligada com aviso em vez de falhar todo dia. Só quando
+            // as consultas responderam que não acham o processo: queda ou demora da fonte é tentada de novo.
+            if (! $row->lastCompleteAt && $error instanceof AppError && ($error->details['code'] ?? null) === 'NOT_FOUND' && $this->onlyPenalExecution($row->id, $tenantId)) {
                 $this->disableMonitoring($row->id, $tenantId, sealed: false);
 
                 return ['monitors' => 1, 'movementsAdded' => 0, 'outcome' => 'PENAL_EXECUTION_DISABLED'];
