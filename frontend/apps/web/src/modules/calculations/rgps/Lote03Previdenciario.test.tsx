@@ -343,6 +343,25 @@ describe('cálculo parado na fila', () => {
     expect(screen.queryByText(/o resultado fica salvo aqui/)).toBeNull();
   });
 
+  it('só manda enviar de novo a quem pode enviar', async () => {
+    server.rows.c1 = row({ status: 'QUEUED', queuedAt: minutesAgo(30) });
+    show(`${BENEFITS}/c1`);
+    expect(await screen.findByText(/Envie o cálculo de novo\./)).toBeTruthy();
+    cleanup();
+    server.rows.c1.canManage = false;
+    show(`${BENEFITS}/c1`);
+    expect(
+      await screen.findByText(/Quem criou o cálculo ou um coordenador pode enviá-lo de novo\./),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Envie o cálculo/)).toBeNull();
+    cleanup();
+    perms.readOnly = true;
+    server.rows.c1.canManage = true;
+    show(`${BENEFITS}/c1`);
+    expect(await screen.findByText(/não pode ser enviado de novo no modo somente leitura/)).toBeTruthy();
+    expect(screen.queryByText(/Envie o cálculo/)).toBeNull();
+  });
+
   it('antes disso, segue esperando; a tela aberta se libera sozinha quando o prazo passa', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     server.rows.c1 = row({ status: 'QUEUED', queuedAt: minutesAgo(19) });

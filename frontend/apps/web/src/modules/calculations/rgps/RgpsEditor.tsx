@@ -356,7 +356,12 @@ export function RgpsNotices<I extends object>({ editor }: { editor: RgpsEditor<I
       )}
       {editor.stalled && (
         <Banner tone="warning" title="Cálculo parado na fila há mais de 20 minutos">
-          Os dados estão salvos, mas o resultado não chegou. Envie o cálculo de novo.
+          Os dados estão salvos, mas o resultado não chegou.{' '}
+          {editor.editable
+            ? 'Envie o cálculo de novo.'
+            : editor.readOnly
+              ? 'O cálculo não pode ser enviado de novo no modo somente leitura.'
+              : 'Quem criou o cálculo ou um coordenador pode enviá-lo de novo.'}
         </Banner>
       )}
       {d?.status === 'FAILED' && d.error && (
