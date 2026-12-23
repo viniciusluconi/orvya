@@ -8,9 +8,9 @@
   const BASE = 'https://atende.orvya.net';
   const INBOX = '914bdb19-bffc-411f-9a63-10e20dcc1746';
 
-  // O aviso de cookies informa a própria altura em --notice-space: o botão do chat (e a janela, no computador)
-  // fica acima dele enquanto o aviso estiver na tela. Sem aviso, vale a posição padrão do widget (20px).
-  const lift = 'max(20px,calc(var(--notice-space,0px) + 8px))';
+  // O aviso de cookies informa a própria altura em --notice-space, e a barra fixa das campanhas, em --cta-space: o botão
+  // do chat (e a janela, no computador) fica acima do que estiver na tela. Sem eles, vale a posição padrão do widget (20px).
+  const lift = 'max(20px,calc(var(--notice-space,0px) + 8px),calc(var(--cta-space,0px) + 8px))';
   const style = document.createElement('style');
   style.textContent =
     `div:has(> [aria-controls^="libredesk-widget-"]){bottom:${lift}!important}` +
@@ -36,6 +36,8 @@
 
   let loading = false;
   let wanted = false; // a pessoa clicou, inclusive durante a carga silenciosa
+  let timer;
+  let current; // tentativa em andamento: a falha de uma anterior não a derruba
 
   /** Libera o botão. Só avisa quem pediu o chat: na volta de quem já conversou, a carga é silenciosa. */
   function fail(script) {
@@ -64,7 +66,9 @@
     const script = document.createElement('script');
     script.src = `${BASE}/widget.js`;
     script.async = true;
+    current = script;
     script.addEventListener('error', () => {
+      if (current !== script) return;
       clearInterval(timer);
       fail(script);
     });
@@ -73,7 +77,8 @@
 
     let shown = false;
     let tries = 0;
-    const timer = setInterval(() => {
+    clearInterval(timer);
+    timer = setInterval(() => {
       const widget = window.Libredesk;
       if (widget?.iframe && wanted && !shown) {
         shown = true;
@@ -82,9 +87,8 @@
       if (widget?.widgetLoaded) {
         clearInterval(timer);
         box.remove();
-      } else if (++tries > 200) {
-        clearInterval(timer);
-        fail(script);
+      } else if (++tries === 200) {
+        fail(script); // segue atento: se o atendimento chegar depois, o botão e o aviso daqui saem
       }
     }, 100);
   }
