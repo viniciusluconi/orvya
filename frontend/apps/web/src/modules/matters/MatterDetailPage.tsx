@@ -82,7 +82,7 @@ function tidyMenu(items: MenuItem[]) {
 }
 
 export const DELETE_MATTER_MESSAGE =
-  'Esta operação irá excluir o processo, prazos e audiências vinculados e as demais informações dele. Os participantes das atividades serão avisados. Contatos e atendimentos serão mantidos; documentos e processos apensados serão desvinculados. Não é possível desfazer.';
+  'O processo vai para a lixeira, onde fica por 30 dias, com partes, andamentos, prazos, audiências, honorários a faturar e despesas sem fatura. Os participantes das atividades serão avisados. Contatos, atendimentos, tarefas, eventos, documentos e processos apensados são mantidos, sem o vínculo. Restaurar pela lixeira refaz os vínculos; o monitoramento precisa ser ligado de novo.';
 
 /** Detalhe do processo (doc 01 §3.8, screenshots 21–23). */
 /** Publica o contexto deste processo enquanto a página está aberta, para o "Adicionar" do cabeçalho herdar o vínculo. */
@@ -238,8 +238,9 @@ export default function MatterDetailPage() {
   const remove = async () => {
     const ok = await confirm({
       title: `Excluir ${m.title}?`,
-      message: `${m.cnjNumber ? `CNJ ${m.cnjNumber}. ` : ''}${DELETE_MATTER_MESSAGE}`,
-      warning: 'Não é possível excluir processos com lançamentos financeiros vinculados.',
+      message: `${m.cnjFormatted ? `CNJ ${m.cnjFormatted}. ` : ''}${DELETE_MATTER_MESSAGE}`,
+      warning:
+        'Processo com lançamento no Financeiro, ou com honorário ou despesa já faturados, não pode ser excluído.',
       confirmLabel: 'Excluir processo',
       danger: true,
     });
@@ -307,19 +308,27 @@ export default function MatterDetailPage() {
   };
   const changeStatus = async () => {
     const closing = m.status === 'ACTIVE';
+    const monitored = m.isMonitored || m.instances.some((instance) => instance.isMonitored);
     if (
       closing &&
       !(await confirm({
         title: `Encerrar “${m.title}”?`,
-        message:
-          'O processo será marcado como encerrado. As atividades abertas, incluindo prazos e audiências, continuam pendentes. Honorários com alerta de êxito serão sinalizados aos responsáveis.',
+        message: `O processo será marcado como encerrado. As atividades abertas, incluindo prazos e audiências, continuam pendentes. Honorários com alerta de êxito serão sinalizados aos responsáveis.${
+          monitored
+            ? ' O monitoramento no tribunal será desligado e não volta sozinho se o processo for ativado de novo.'
+            : ''
+        }`,
         confirmLabel: 'Encerrar processo',
       }))
     )
       return;
     await act(
       () => api.post(`/matters/${m.id}/${closing ? 'close' : 'reopen'}`),
-      closing ? 'O processo foi encerrado.' : 'O processo foi ativado.',
+      closing
+        ? 'O processo foi encerrado.'
+        : m.type === 'LAWSUIT' && m.cnjNumber && perms.feature('lawsuitSearch')
+          ? 'O processo foi ativado. O monitoramento segue desligado: para voltar a buscar andamentos, use “Vincular ao tribunal”.'
+          : 'O processo foi ativado.',
       closing ? 'Encerrando processo…' : 'Ativando processo…',
     );
   };

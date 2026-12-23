@@ -765,7 +765,7 @@ class OfficeWrites
                     ['Número CNJ', null, Js::truthy($m->cnjNumber) ? self::matterValue('cnjNumber', (string) $m->cnjNumber, null) : null],
                     ['Prazos e audiências em aberto', null, $open > 0 ? (string) $open : null],
                 ]),
-                'warning' => 'Não dá para desfazer: o processo sai do Orvya com as partes, os andamentos e o monitoramento. Os prazos e audiências dele vão para a lixeira; tarefas, eventos e documentos ficam sem processo.',
+                'warning' => 'Vai para a lixeira, onde fica por 30 dias, com as partes, os andamentos, os prazos, as audiências, os honorários a faturar e as despesas sem fatura. O monitoramento é desligado; tarefas, eventos, atendimentos e documentos ficam sem processo.',
             ],
             'input' => ['id' => $m->id],
         ];
@@ -1089,7 +1089,7 @@ class OfficeWrites
                 'item' => $c->name,
                 'danger' => true,
                 'changes' => self::rows([['Tipo', null, $c->kind === 'COMPANY' ? 'Empresa' : 'Pessoa'], ['Cliente', null, $c->isClient ? 'Sim' : 'Não']]),
-                'warning' => 'Não dá para desfazer pelo Orvya. Se ele tiver acesso ao portal do cliente, o acesso é desligado.',
+                'warning' => 'Vai para a lixeira, onde fica por 30 dias. Se ele tiver acesso ao portal do cliente, o acesso é desligado.',
             ],
             'input' => ['id' => $c->id],
         ];

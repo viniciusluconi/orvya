@@ -454,6 +454,8 @@ export default function ConsultationsListPage() {
           {
             label: 'Excluir atendimentos',
             danger: true,
+            confirmation:
+              'Os atendimentos selecionados e os registros deles vão para a lixeira, onde ficam por 30 dias.',
             when: (row) => !!row.permissions?.canDelete,
             run: (row) => api.del(`/consultations/${row.id}`),
           },

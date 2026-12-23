@@ -49,4 +49,16 @@ class ProcessoSemClienteTest extends TestCase
         $this->assertSame('Audiência confirmada', Matter::admin()->find($matter->id)->notes);
         $this->assertSame(2, MatterParty::admin()->where('matterId', $matter->id)->count());
     }
+
+    public function test_assistente_avisa_que_a_exclusao_vai_para_a_lixeira(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $matter = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'CASE', 'title' => 'x', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id, 'visibility' => 'PUBLIC']);
+        $contact = Contact::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => 'Maria Beta', 'createdById' => $t['user']->id]);
+        foreach (['excluir_processo' => $matter->id, 'excluir_contato' => $contact->id] as $tool => $id) {
+            $warning = $this->assistant($t, static fn (OfficeWrites $w) => $w->prepare($tool, ['id' => $id]))['card']['warning'];
+            $this->assertStringContainsString('lixeira, onde fica por 30 dias', $warning);
+            $this->assertStringNotContainsString('desfazer', $warning);
+        }
+    }
 }

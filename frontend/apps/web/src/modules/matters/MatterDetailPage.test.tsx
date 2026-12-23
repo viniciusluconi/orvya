@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -80,6 +80,11 @@ function open(over = {}) {
     </QueryClientProvider>,
   );
 }
+const menu = async (name: string) => {
+  fireEvent.click(await screen.findByRole('button', { name: 'Mais ações' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name }));
+};
+
 it('mostra assunto e observações na visão geral, com o botão de editar', async () => {
   open();
   const text = await screen.findByText(/Ligar antes da audiência/);
@@ -95,4 +100,39 @@ it('sem poder editar, mostra o texto e não o botão; no extrajudicial, o assunt
   await screen.findByText('Cobrança de aluguel');
   screen.getByText('Descrição e observações');
   expect(screen.queryByRole('button', { name: /observações/ })).toBeNull();
+});
+
+it('encerrar avisa que o monitoramento é desligado e ativar avisa que ele não volta sozinho', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  open();
+  await menu('Encerrar');
+  const dialog = await screen.findByRole('dialog', { name: /^Encerrar “Ana x Banco”/ });
+  expect(dialog.textContent).toContain(
+    'O monitoramento no tribunal será desligado e não volta sozinho se o processo for ativado de novo.',
+  );
+  cleanup();
+
+  open({ status: 'CLOSED', isMonitored: false });
+  await menu('Ativar');
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/matters/matter/reopen'));
+  await screen.findByText(
+    'O processo foi ativado. O monitoramento segue desligado: para voltar a buscar andamentos, use “Vincular ao tribunal”.',
+  );
+});
+
+it('encerrar processo sem monitoramento não fala em desligar', async () => {
+  vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  open({ isMonitored: false });
+  await menu('Encerrar');
+  const dialog = await screen.findByRole('dialog', { name: /^Encerrar “Ana x Banco”/ });
+  expect(dialog.textContent).not.toContain('monitoramento');
+});
+
+it('excluir diz que vai para a lixeira e o que vai junto, com honorário a faturar e despesa sem fatura', async () => {
+  open();
+  await menu('Excluir');
+  const dialog = await screen.findByRole('dialog', { name: 'Excluir Ana x Banco?' });
+  expect(dialog.textContent).toContain('vai para a lixeira, onde fica por 30 dias');
+  expect(dialog.textContent).toContain('honorários a faturar e despesas sem fatura');
+  expect(dialog.textContent).not.toMatch(/desfazer|desfeit/);
 });
