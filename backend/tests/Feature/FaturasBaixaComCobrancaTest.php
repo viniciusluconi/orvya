@@ -41,6 +41,26 @@ class FaturasBaixaComCobrancaTest extends TestCase
         $s['client']->post($url, ['date' => self::today(), 'cancelCharge' => false])->assertOk()->assertJsonPath('status', 'PAID')->assertJsonPath('chargeStatus', 'PENDING');
     }
 
+    public function test_conta_que_perdeu_o_provedor_da_cobranca_aceita_a_baixa_sem_decidir_sobre_ela(): void
+    {
+        // Sem credencial ou com outro provedor, a cobrança não se cancela por aqui: exigir isso deixaria a fatura sem saída.
+        $detach = [
+            'sem credencial' => fn (array $s) => $s['client']->del("/financial/accounts/{$s['defaultAccount']['id']}/asaas")->assertSuccessful(),
+            'outro provedor' => fn (array $s) => FinancialAccount::admin()->where('id', $s['defaultAccount']['id'])->update(['chargeProvider' => 'EFI']),
+        ];
+        foreach ($detach as $case => $run) {
+            foreach ([false, true] as $otherAccount) {
+                $s = $this->officeWithBill();
+                $this->issueCharge($s);
+                $run($s);
+                $account = $otherAccount ? $this->secondAccount($s)->id : null;
+                $paid = $s['client']->post("/financial/bills/{$s['bill']['id']}/mark-paid", ['date' => self::today()] + ($account ? ['accountId' => $account] : []));
+                $this->assertSame([200, 'PAID', 'PENDING'], [$paid->getStatusCode(), $paid->json('status'), $paid->json('chargeStatus')], $case);
+                $this->assertSame($account ?? $s['defaultAccount']['id'], FinancialEntry::admin()->find($s['bill']['entryId'])->accountId, $case);
+            }
+        }
+    }
+
     public function test_conta_invalida_e_recusada_antes_de_cancelar_a_cobranca(): void
     {
         $s = $this->officeWithBill();

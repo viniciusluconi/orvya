@@ -30,6 +30,7 @@ use App\Modules\Alerts\AlertsService;
 use App\Modules\Alerts\PushService;
 use App\Modules\Asaas\TenantAsaasService;
 use App\Modules\Billing\BillingUtil;
+use App\Modules\Charges\ChargeProviderRegistry;
 use Collator;
 use DateTimeInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -399,7 +400,7 @@ class BillsService
         if ($b->status === 'CANCELED') {
             throw Errors::conflict('BILL_CANCELED', 'Fatura cancelada não pode ser marcada como paga.');
         }
-        if ($cancelCharge !== false && self::hasOpenCharge($b)) {
+        if ($cancelCharge !== false && self::hasOpenCharge($b) && self::chargeReachable($b)) {
             throw Errors::conflict('BILL_HAS_CHARGE', 'Esta fatura tem uma cobrança em aberto no provedor de cobrança. Cancele a cobrança antes de marcar como paga, para o cliente não pagar duas vezes.');
         }
     }
@@ -407,6 +408,17 @@ class BillsService
     private static function hasOpenCharge(Bill $b): bool
     {
         return Js::truthy($b->chargeExternalId) && self::chargeAwaitsPayment($b->chargeStatus);
+    }
+
+    /**
+     * A conta ainda usa o provedor que emitiu a cobrança: dá para cancelá-la por aqui, e o pagamento dela é reconhecido.
+     * Sem isso, a cobrança em aberto não trava a baixa, senão a fatura ficaria sem saída.
+     */
+    private static function chargeReachable(Bill $b): bool
+    {
+        $account = $b->entryId ? FinancialEntry::query()->with('account:id,chargeProvider,chargeEnabled')->where('id', $b->entryId)->first(['id', 'accountId'])?->account : null;
+
+        return $account?->chargeEnabled && ChargeProviderRegistry::providerOf($account) === ChargeProviderRegistry::providerOf($b);
     }
 
     /** Cancela no provedor a cobrança da fatura recebida por fora; a recusa interrompe a baixa. */
@@ -439,7 +451,7 @@ class BillsService
      * Marca a fatura como paga: baixa o lançamento e os itens (honorário recebe o valor líquido proporcional).
      * `$inTransaction` equivale ao `client` do original: quem já abriu `Db::tx` grava na transação ambiente.
      * Com boleto/PIX em aberto, `$cancelCharge` decide: `true` cancela a cobrança antes da baixa, `false` a mantém e
-     * `null` recusa.
+     * `null` recusa, salvo se a conta perdeu o provedor que a emitiu.
      */
     public function markPaid(string $id, string $date, ?string $accountId = null, bool $inTransaction = false, ?bool $cancelCharge = null): array
     {
@@ -458,12 +470,10 @@ class BillsService
         }
         if ($cancelCharge && self::hasOpenCharge($b)) {
             $this->cancelOpenCharge($id);
-        } elseif (Js::truthy($accountId) && self::hasOpenCharge($b)) {
+        } elseif (Js::truthy($accountId) && self::hasOpenCharge($b) && self::chargeReachable($b)
+            && FinancialEntry::query()->where('id', $b->entryId)->value('accountId') !== $accountId) {
             // O pagamento do boleto só é reconhecido na conta que o emitiu (`TenantAsaasService::applyEvent`).
-            $current = FinancialEntry::query()->with('account:id,chargeEnabled')->where('id', $b->entryId)->first(['id', 'accountId']);
-            if ($current && $current->accountId !== $accountId && $current->account?->chargeEnabled) {
-                throw Errors::field('accountId', 'Com a cobrança em aberto, o recebimento fica na conta que a emitiu. Cancele a cobrança para receber em outra conta.');
-            }
+            throw Errors::field('accountId', 'Com a cobrança em aberto, o recebimento fica na conta que a emitiu. Cancele a cobrança para receber em outra conta.');
         }
         $run = function () use ($b, $id, $date, $accountId, $cancelCharge) {
             $tenantId = Ctx::tenantId();
