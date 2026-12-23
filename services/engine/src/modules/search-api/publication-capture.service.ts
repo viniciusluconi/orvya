@@ -70,6 +70,10 @@ export class PublicationCaptureService {
    * `synced` e `failed` (ids das pesquisas) deixam o Laravel mostrar ao escritório a situação da última captura:
    * a falha não avança `lastSyncAt`, então o período é lido de novo na rodada seguinte, sem perder publicações.
    * Pesquisa ocupada por outra captura (`BUSY`), desativada no meio ou de escritório inativo não entra em nenhuma das listas.
+   *
+   * Aviso: cada publicação entra na fila (`alertPending`) com quem deve saber dela, no mesmo commit da gravação, e o Laravel
+   * o entrega a partir do banco, com o total por pessoa. Assim ele não depende de a rodada inteira terminar, e a primeira
+   * leitura de uma pesquisa avisa como as demais.
    */
   async capture() {
     const searches = await this.prisma.admin.publicationSearch.findMany({ where: { isActive: true, activeFrom: { lte: new Date() } } });
@@ -95,6 +99,7 @@ export class PublicationCaptureService {
               const rows = await this.provider.fetchNew(search, captureSince(search), {
                 onUnreadable: (keys) => void unreadable.push(...keys),
               });
+              const publicationId = (p: { externalId?: string | null }) => `djen_${this.crypto.sha256(search.tenantId + ':' + p.externalId)}`;
               const result = await this.prisma.tx(async (tx) => {
                 await tx.$queryRaw`SELECT "id" FROM "PublicationSearch" WHERE "id" = ${search.id} AND "tenantId" = ${search.tenantId} FOR UPDATE`;
                 const current = await tx.publicationSearch.findFirst({
@@ -103,7 +108,7 @@ export class PublicationCaptureService {
                 if (!current) return null;
                 const count = await tx.publication.createMany({
                   data: rows.map((p) => ({
-                    id: `djen_${this.crypto.sha256(search.tenantId + ':' + p.externalId)}`,
+                    id: publicationId(p),
                     tenantId: search.tenantId,
                     searchId: search.id,
                     source: 'DJEN',
@@ -112,14 +117,29 @@ export class PublicationCaptureService {
                     content: cleanHtml(p.content),
                     cnjNumber: p.cnjNumber,
                     communicationType: p.communicationType ?? null,
+                    alertPending: true,
+                    alertUserIds: current.recipientIds,
+                    alertedUserIds: [],
                   })),
                   skipDuplicates: true,
                 });
+                // A que outra pesquisa já trouxe também interessa aos destinatários desta. Sem a lista (gravada antes da
+                // fila de avisos), nenhuma das duas condições vale e ela fica como está.
+                for (const userId of current.recipientIds)
+                  await tx.publication.updateMany({
+                    where: {
+                      id: { in: rows.map(publicationId) },
+                      tenantId: search.tenantId,
+                      status: 'RECEIVED',
+                      NOT: { alertUserIds: { has: userId } },
+                    },
+                    data: { alertUserIds: { push: userId }, alertPending: true },
+                  });
                 await tx.publicationSearch.updateMany({
                   where: { id: search.id, tenantId: search.tenantId, isActive: true },
                   data: { lastSyncAt: startedAt },
                 });
-                return { added: count.count, recipientIds: current.recipientIds, initialized: !!current.lastSyncAt };
+                return { added: count.count, recipientIds: current.recipientIds };
               });
               if (!result) return null;
               // As publicações já estão gravadas e `lastSyncAt` avançou: uma falha no vínculo, no aviso ou na
@@ -132,16 +152,6 @@ export class PublicationCaptureService {
                 }
               };
               if (result.added > 0) await settle('link', () => linkPublicationsToMatters(this.prisma, search.tenantId));
-              if (result.initialized && result.added > 0 && result.recipientIds.length)
-                await settle('alert', () =>
-                  this.alerts.notify(result.recipientIds, {
-                    tenantId: search.tenantId,
-                    category: 'PUBLICATION',
-                    prefKey: 'publications',
-                    title: `${result.added} nova(s) publicação(ões) recebida(s)`,
-                    link: '/app/publications',
-                  }),
-                );
               if (unreadable.length && result.recipientIds.length)
                 await settle('alert', () =>
                   this.alerts.notify(result.recipientIds, unreadableNotice(search, unreadable, (value) => this.crypto.sha256(value))),

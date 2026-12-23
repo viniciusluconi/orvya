@@ -26,7 +26,7 @@ const search = (id: string) => ({
   lastSyncAt: new Date('2026-11-10T00:00:00Z'), createdAt: new Date('2026-10-01T00:00:00Z'),
 });
 
-function capture(fetchNew: (s: { id: string }) => Promise<unknown[]>, notify: () => Promise<number> = async () => 0) {
+function capture(fetchNew: DjenPublicationProvider['fetchNew'], notify: () => Promise<number> = async () => 0) {
   const searches = [search('ok'), search('falha'), search('ocupada')];
   const updated: string[] = [];
   const tx = {
@@ -35,7 +35,7 @@ function capture(fetchNew: (s: { id: string }) => Promise<unknown[]>, notify: ()
       findFirst: vi.fn(async ({ where }: { where: { id: string } }) => searches.find((s) => s.id === where.id) ?? null),
       updateMany: vi.fn(async ({ where }: { where: { id: string } }) => { updated.push(where.id); return { count: 1 }; }),
     },
-    publication: { createMany: vi.fn(async ({ data }: { data: unknown[] }) => ({ count: data.length })) },
+    publication: { createMany: vi.fn(async ({ data }: { data: unknown[] }) => ({ count: data.length })), updateMany: vi.fn(async () => ({ count: 0 })) },
   };
   const prisma = {
     admin: { publicationSearch: { findMany: vi.fn(async () => searches) }, tenant: { findUnique: vi.fn(async () => ({ status: 'ACTIVE', deletedAt: null })) } },
@@ -64,10 +64,13 @@ it('devolve as pesquisas lidas e as que falharam, sem avançar a leitura das que
   expect(updated).toEqual(['ok']);
 });
 
-it('falha no aviso depois de gravar não marca a pesquisa como falha do DJEN', async () => {
+it('falha no aviso de comunicação ilegível, depois de gravar, não marca a pesquisa como falha do DJEN', async () => {
   const notify = vi.fn(async (): Promise<number> => { throw new Error('fila de alertas indisponível'); });
   const { service, updated } = capture(
-    async () => [{ publishedAt: new Date('2026-11-10T15:00:00Z'), journal: 'TJSP', content: 'Intimação', cnjNumber: null, externalId: '1' }],
+    async (_search, _since, hooks) => {
+      hooks?.onUnreadable?.(['ilegível']);
+      return [{ publishedAt: new Date('2026-11-10T15:00:00Z'), journal: 'TJSP', content: 'Intimação', cnjNumber: null, externalId: '1' }];
+    },
     notify,
   );
   const result = await service.capture();

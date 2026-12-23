@@ -122,11 +122,14 @@ Erros relevantes do original: 422 `SEARCH_NOT_CONFIGURED`, `SEARCH_INVALID`, `SE
 | `oabPreview` | `{ oabNumber, uf, since, until, maxPages }` (datas `AAAA-MM-DD`) | `{ result: { publications, matters, complete, pagesRead } }`: só contagens, para a busca pública pela OAB, na prioridade baixa do limitador do DJEN |
 
 A captura do DJEN roda pelo cron `searchApi.publications` (`POST /v1/court/jobs/searchApi.publications`, abaixo) e devolve
-`{ result: { searches, added, synced, failed }, alerts: [{ userIds, input }] }`. `alerts` são as notificações que a captura faria: o Laravel entrega com `AlertsService::notify($a['userIds'], $a['input'])`.
+`{ result: { searches, added, synced, failed }, alerts: [{ userIds, input }] }`. O aviso das publicações novas não vem na
+resposta: a captura grava, no mesmo commit, `Publication.alertPending` e quem deve saber dela (`alertUserIds`), e o
+Laravel entrega a partir do banco, mesmo que a rodada caia (`PublicationCaptureAlerts`). `alerts` traz só as comunicações
+que o DJEN devolveu ilegíveis, entregues com `AlertsService::notify($a['userIds'], $a['input'])`.
 `synced` e `failed` são os ids das pesquisas lidas e das que falharam (pesquisa ocupada por outra captura, `BUSY`, não
 entra em nenhuma): o Laravel grava `PublicationSearch.lastError`/`lastErrorAt` nas que falharam e limpa nas lidas
 (`SearchApiJobs::capturePublications`). A falha não avança `lastSyncAt`, então o período é lido de novo na rodada
-seguinte. Depois que as publicações e o `lastSyncAt` são gravados, uma falha no vínculo automático, no aviso ou na
+seguinte. Depois que as publicações e o `lastSyncAt` são gravados, uma falha no vínculo automático, no aviso da ilegível ou na
 auditoria só vai ao log: a pesquisa conta como lida (`synced`), não como falha do DJEN. Na abrangência por estado (`ONE_STATE`, `MANY_STATES`), a consulta inclui os tribunais superiores
 (`Court.kind = 'SUPERIOR'`, sem o STF, que não é consultado no DJEN).
 
@@ -164,7 +167,7 @@ Corpo: `{ context?, data? }`. Resposta: `{ result, alerts }` (`alerts` como na c
 | `searchApi.datajud.enrich` | `0 */8 * * *` | Completa capas pelo DataJud. **Antes**, o Laravel reconcilia as cotas com `monitoringQuota`, que aqui não faz nada |
 | `searchApi.metrics` | `15 3 * * *` | Grava métricas diárias |
 | `searchApi.cleanup` | `30 3 * * *` | Limpa eventos antigos |
-| `searchApi.publications` | `0 */2 * * *` | Captura publicações no DJEN; devolve `alerts`, `synced` e `failed` (situação por pesquisa, gravada pelo Laravel) |
+| `searchApi.publications` | `0 */2 * * *` | Captura publicações no DJEN e as põe na fila de avisos; devolve `synced` e `failed` (situação por pesquisa, gravada pelo Laravel) |
 
 ## Build e desenvolvimento
 

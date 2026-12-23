@@ -12,6 +12,7 @@ use App\Models\PublicationSearch;
 use App\Models\ServiceHeartbeat;
 use App\Models\Tenant;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Publications\PublicationCaptureAlerts;
 use App\Modules\Subscription\TenantLifecycleService;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
@@ -37,6 +38,7 @@ class SearchApiJobs
         private PlanLimitsService $limits,
         private SettingsService $settings,
         private TenantLifecycleService $lifecycle,
+        private PublicationCaptureAlerts $captureAlerts,
     ) {}
 
     /**
@@ -101,23 +103,28 @@ class SearchApiJobs
     /**
      * Captura do DJEN com a situação visível ao escritório: as pesquisas que falharam ficam com `lastError` (a falha não
      * avança `lastSyncAt`, então o período é lido de novo na rodada seguinte) e as lidas voltam ao normal. Sem resposta do
-     * serviço, todas as pesquisas que a rodada leria ficam marcadas, e o erro segue para a fila registrar a falha do cron.
+     * serviço, as pesquisas que a rodada leria e não chegou a ler ficam marcadas, e o erro segue para a fila registrar a
+     * falha do cron. Os avisos saem do banco, responda o serviço ou não: antes da rodada, os que uma parada deste processo
+     * tenha deixado na fila; depois dela, os das publicações novas.
      */
     public function capturePublications(): mixed
     {
+        $this->captureAlerts->deliver();
         $startedAt = Carbon::now();
         try {
             $result = $this->run('searchApi.publications');
         } catch (Throwable $error) {
-            $this->markCaptureFailure($this->captureEligible($startedAt));
+            $eligible = $this->captureEligible($startedAt);
+            $read = PublicationSearch::admin()->whereIn('id', $eligible)->where('lastSyncAt', '>=', $startedAt)->pluck('id')->all();
+            $this->clearCaptureFailure($read);
+            $this->markCaptureFailure(array_values(array_diff($eligible, $read)));
 
             throw $error;
+        } finally {
+            $this->captureAlerts->deliver();
         }
         $ids = static fn (string $key) => is_array($result) && is_array($result[$key] ?? null) ? array_values(array_filter($result[$key], is_string(...))) : [];
-        $synced = $ids('synced');
-        if ($synced !== []) {
-            PublicationSearch::admin()->whereIn('id', $synced)->whereNotNull('lastError')->update(['lastError' => null, 'lastErrorAt' => null]);
-        }
+        $this->clearCaptureFailure($ids('synced'));
         $this->markCaptureFailure($ids('failed'));
 
         return $result;
@@ -137,6 +144,15 @@ class SearchApiJobs
         $usable = array_flip(array_filter($usable, static fn (string $id) => FeatureAccess::enabled('publications', $id)));
 
         return $rows->filter(static fn ($row) => isset($usable[$row->tenantId]))->pluck('id')->values()->all();
+    }
+
+    /** @param list<string> $ids */
+    private function clearCaptureFailure(array $ids): void
+    {
+        if ($ids === []) {
+            return;
+        }
+        PublicationSearch::admin()->whereIn('id', $ids)->whereNotNull('lastError')->update(['lastError' => null, 'lastErrorAt' => null]);
     }
 
     /** @param list<string> $ids */
