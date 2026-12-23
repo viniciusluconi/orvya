@@ -3,6 +3,7 @@
 namespace App\Modules\Activities;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Shared\CourtNames;
@@ -66,10 +67,26 @@ class HolidaysService
         if ($missing !== []) {
             throw Errors::validation($missing);
         }
-        $h = Holiday::query()->create(['tenantId' => $tenantId, 'date' => Dates::parseISODate($b['date']), 'name' => $b['name'], 'scope' => $b['scope'], 'uf' => $b['uf'] ?: null, 'city' => $b['city'] ?: null]);
-        $this->audit->log(['action' => 'holiday.create', 'entity' => 'Holiday', 'entityId' => $h->id, 'after' => $h]);
+        foreach (Dates::nationalHolidays((int) substr($b['date'], 0, 4)) as $national) {
+            if ($national['date'] === $b['date']) {
+                throw Errors::field('date', "Esta data já é feriado nacional: {$national['name']}.");
+            }
+        }
 
-        return array_merge($h->toArray(), ['date' => Dates::toISODate($h->date)]);
+        return Db::tx(function () use ($tenantId, $b) {
+            // A conferência e a gravação na mesma trava: o clique repetido vê o primeiro cadastro.
+            Db::app()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["$tenantId:holidays"]);
+            $place = static fn (?string $uf, ?string $city) => mb_strtoupper((string) $uf, 'UTF-8').'|'.self::key((string) $city);
+            foreach (Holiday::query()->where('tenantId', $tenantId)->where('date', Dates::parseISODate($b['date']))->get() as $same) {
+                if ($place($same->uf, $same->city) === $place($b['uf'], $b['city'])) {
+                    throw Errors::field('date', "Já existe um feriado cadastrado nesta data para o mesmo local: {$same->name}.");
+                }
+            }
+            $h = Holiday::query()->create(['tenantId' => $tenantId, 'date' => Dates::parseISODate($b['date']), 'name' => $b['name'], 'scope' => $b['scope'], 'uf' => $b['uf'] ?: null, 'city' => $b['city'] ?: null]);
+            $this->audit->log(['action' => 'holiday.create', 'entity' => 'Holiday', 'entityId' => $h->id, 'after' => $h]);
+
+            return array_merge($h->toArray(), ['date' => Dates::toISODate($h->date)]);
+        });
     }
 
     public function remove(string $id): void

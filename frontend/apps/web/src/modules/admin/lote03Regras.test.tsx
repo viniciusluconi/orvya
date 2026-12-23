@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import HolidaysTab from './HolidaysTab';
 
 const clients: QueryClient[] = [];
@@ -49,4 +49,16 @@ it('feriado municipal pede o estado e a cidade, o estadual pede o estado, e o fo
   await waitFor(() => expect(dialog.queryByText('Informe a cidade')).toBeNull());
   expect(dialog.getByText('Informe o estado')).toBeTruthy();
   expect(post).not.toHaveBeenCalled();
+});
+
+it('feriado repetido mostra o motivo da recusa no campo da data', async () => {
+  const dialog = await openForm();
+  const message = 'Já existe um feriado cadastrado nesta data para o mesmo local: Aniversário.';
+  vi.spyOn(api, 'post').mockRejectedValue(
+    new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+      fieldErrors: [{ path: 'date', message }],
+    }),
+  );
+  fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
+  expect(await dialog.findByText(message)).toBeTruthy();
 });

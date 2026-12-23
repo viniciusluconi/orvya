@@ -295,4 +295,22 @@ class Lote03RegrasTest extends TestCase
         $this->assertSame(['uf' => 'Informe o estado'], $paths(['scope' => 'FORENSE', 'city' => 'Bom Jesus']));
         $this->assertSame([], $paths(['scope' => 'FORENSE']));
     }
+
+    public function test_mesmo_feriado_nao_entra_duas_vezes(): void
+    {
+        ['client' => $c] = $this->createTenantWithOwner();
+        $post = static fn (array $extra = []) => $c->post('/holidays', $extra + ['date' => '2027-06-10', 'name' => 'Aniversário', 'scope' => 'MUNICIPAL', 'uf' => 'SP', 'city' => 'São Paulo']);
+        $post()->assertStatus(201);
+        $repeated = $post(['name' => 'Aniversário da cidade', 'city' => ' sao paulo ']);
+        $repeated->assertStatus(422);
+        $this->assertSame([['path' => 'date', 'message' => 'Já existe um feriado cadastrado nesta data para o mesmo local: Aniversário.']], $repeated->json('error.details.fieldErrors'));
+        // Outra cidade na mesma data é outro feriado; outro escritório tem o dele.
+        $post(['city' => 'Campinas'])->assertStatus(201);
+        $this->assertCount(2, array_filter($c->get('/holidays?year=2027')->json(), static fn (array $h) => $h['date'] === '2027-06-10'));
+        $this->createTenantWithOwner()['client']->post('/holidays', ['date' => '2027-06-10', 'name' => 'Aniversário', 'scope' => 'MUNICIPAL', 'uf' => 'SP', 'city' => 'São Paulo'])->assertStatus(201);
+        // O nacional já conta sozinho: repetido, ficaria valendo mesmo depois de removido.
+        $national = $post(['date' => '2027-12-25', 'name' => 'Natal']);
+        $national->assertStatus(422);
+        $this->assertSame('Esta data já é feriado nacional: Natal.', $national->json('error.details.fieldErrors.0.message'));
+    }
 }

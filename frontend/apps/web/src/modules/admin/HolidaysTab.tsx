@@ -19,7 +19,7 @@ import {
 import { UFS } from '@orvya/shared';
 import { AddButton } from '@/components/AddButton';
 import { ErrorCard } from '@/components/ErrorCard';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage } from '@/lib/api';
 
 export interface HolidayRow {
   id: string;
@@ -194,7 +194,10 @@ function HolidayModal({
       qc.invalidateQueries({ queryKey: ['holidays'] });
       onSaved({ scope: form.scope, uf: form.uf, city: form.city });
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => {
+      if (e instanceof ApiError) setErrors(e.fieldErrors);
+      toast.error(errorMessage(e), { id });
+    },
   });
   // A cidade sem o estado não diz qual é: há nomes repetidos.
   const needsState = form.scope !== 'FORENSE' || !!form.city.trim();
