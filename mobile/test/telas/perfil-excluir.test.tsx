@@ -1,5 +1,6 @@
 import { DeleteAccountScreen } from '@/features/perfil/DeleteAccountScreen';
 import { answerAlert, clearDevice, deletion, deviceValues, holdDialogs, openApp } from '../dados/perfil';
+import { keyboardKeeps } from '../dados/teclado';
 import {
   act,
   fireEvent,
@@ -74,6 +75,12 @@ test('exclusão imediata: explica, pede a senha, mostra a recusa e volta à entr
   // Nem o acesso nem o e-mail da conta que não existe mais ficam no aparelho.
   expect(deviceValues('expo-secure-store').has('sessao')).toBe(false);
   expect(screen.queryByText('Continuar como')).toBeNull();
+});
+
+test('ao escrever o motivo, o botão continua à vista acima do teclado', async () => {
+  await openDeletion(deletion);
+  await screen.findByTestId('motivo');
+  expect(await keyboardKeeps('Continuar')).toBe(true);
 });
 
 test('conta sem senha confirma digitando o e-mail', async () => {

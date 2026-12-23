@@ -4,12 +4,12 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { loginSchema } from '@orvya/shared';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Checkbox, PasswordField, TextField, type TextInputRef } from '@/components/Field';
+import { KeyboardScroll, MainAction } from '@/components/KeyboardScroll';
 import { GoogleMark, Logo } from '@/components/Logo';
 import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -146,9 +146,8 @@ export default function SignInScreen() {
   };
 
   return (
-    <KeyboardAwareScrollView
+    <KeyboardScroll
       style={styles.screen}
-      bottomOffset={space.xxl}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[
         styles.content,
@@ -161,7 +160,7 @@ export default function SignInScreen() {
       </Text>
 
       {state.status === 'signedOut' && state.expired && !handled && !errors.provider && (
-        <Banner tone="warning">Sua sessão terminou. Entre de novo para continuar de onde parou.</Banner>
+        <Banner tone="warning">Sua sessão terminou. Entre de novo para continuar.</Banner>
       )}
       {errors.provider && <Banner tone="danger">{errors.provider}</Banner>}
 
@@ -174,7 +173,7 @@ export default function SignInScreen() {
                 buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
                 cornerRadius={radius.control}
                 style={styles.apple}
-                onPress={() => void enter('apple', signInWithApple)}
+                onPress={() => void enter('apple', () => signInWithApple(keep))}
               />
             )}
             {google && (
@@ -183,7 +182,7 @@ export default function SignInScreen() {
                 accessibilityLabel="Continuar com o Google"
                 accessibilityState={{ busy: busy === 'google', disabled: !!busy }}
                 disabled={!!busy}
-                onPress={() => void enter('google', signInWithGoogle)}
+                onPress={() => void enter('google', () => signInWithGoogle(keep))}
                 style={({ pressed }) => [styles.google, pressed && { backgroundColor: colors.pressed }]}
               >
                 <GoogleMark size={18} />
@@ -281,15 +280,17 @@ export default function SignInScreen() {
           label="Manter conectado neste aparelho"
           disabled={!!busy}
         />
-        <Button
-          title="Entrar"
-          size="lg"
-          block
-          loading={busy === 'password'}
-          disabled={!!busy}
-          onPress={submit}
-          testID="entrar"
-        />
+        <MainAction>
+          <Button
+            title="Entrar"
+            size="lg"
+            block
+            loading={busy === 'password'}
+            disabled={!!busy}
+            onPress={submit}
+            testID="entrar"
+          />
+        </MainAction>
         <Button
           title="Esqueceu a senha?"
           variant="link"
@@ -324,7 +325,7 @@ export default function SignInScreen() {
         </Text>{' '}
         do Orvya.
       </Text>
-    </KeyboardAwareScrollView>
+    </KeyboardScroll>
   );
 }
 

@@ -1,6 +1,10 @@
+import { onlineManager } from '@tanstack/react-query';
 import * as AppleAuthentication from 'expo-apple-authentication';
+import * as SecureStore from 'expo-secure-store';
 import { Alert } from 'react-native';
+import { followAppState } from '../dados/notificacoes';
 import { answerAlert, clearDevice, deletion, deviceValues, holdDialogs, openApp } from '../dados/perfil';
+import { keyboardKeeps } from '../dados/teclado';
 import { act, fireEvent, ME, person, Refusal, screen, server, testRouter, waitFor } from '../telas';
 
 // A entrada só termina com o cookie da sessão na resposta, que o servidor de mentira não tem como mandar.
@@ -21,7 +25,7 @@ jest.mock('expo-apple-authentication', () => ({
   },
 }));
 
-const EXPIRED = 'Sua sessão terminou. Entre de novo para continuar de onde parou.';
+const EXPIRED = 'Sua sessão terminou. Entre de novo para continuar.';
 const OFFLINE = 'Sem conexão com o servidor. Verifique sua internet e tente novamente.';
 const LOGIN = { 'POST /auth/login': { redirectTo: '/app/workspace' } };
 const appleSignIn = AppleAuthentication.signInAsync as jest.Mock;
@@ -46,6 +50,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   delete process.env.EXPO_PUBLIC_APPLE_SIGN_IN;
+  jest.restoreAllMocks();
 });
 
 describe('entrada com e-mail e senha', () => {
@@ -76,6 +81,32 @@ describe('entrada com e-mail e senha', () => {
     expect(server.sent('POST /auth/login')[0].body).toMatchObject({ remember: false });
     expect(deviceValues('expo-secure-store').has('sessao')).toBe(false);
     expect(deviceValues('@/lib/storage').get('ultimo-acesso')).toEqual({ method: 'password' });
+  });
+
+  test('sem manter conectado, uma falha logo depois da entrada não faz entrar de novo', async () => {
+    await openApp({ ...LOGIN, 'GET /auth/me': new Refusal(503, 'HTTP_ERROR') });
+    await fill('carla@exemplo.com.br', 'segredo');
+    await fireEvent.press(screen.getByText('Manter conectado neste aparelho'));
+    await enter();
+    expect(await screen.findByText('Não foi possível verificar sua sessão.')).toBeTruthy();
+    server.on({ 'GET /auth/me': ME });
+    await fireEvent.press(screen.getByText('Tentar novamente'));
+    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    expect(server.sent('POST /auth/login')).toHaveLength(1);
+  });
+
+  test('se o Keychain recusar a sessão, a entrada vale até o app fechar', async () => {
+    deviceValues('expo-secure-store').set('sessao', 'sessao-ficticia-de-outra-pessoa-000');
+    await openApp({ ...LOGIN, 'GET /auth/me': new Refusal(503, 'HTTP_ERROR') });
+    await fireEvent.press(await screen.findByText('Sair'));
+    await answerAlert('Sair');
+    deviceValues('expo-secure-store').set('sessao', 'sessao-ficticia-de-outra-pessoa-000');
+    jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error('Keychain'));
+    server.on({ 'GET /auth/me': ME });
+    await fill('carla@exemplo.com.br', 'segredo');
+    await enter();
+    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    expect(deviceValues('expo-secure-store').has('sessao')).toBe(false);
   });
 
   test('campo vazio e e-mail inválido não chegam ao servidor', async () => {
@@ -149,6 +180,22 @@ describe('entrada com e-mail e senha', () => {
   });
 });
 
+describe('com o teclado aberto, "Entrar" continua à vista', () => {
+  test('com o campo de e-mail', async () => {
+    await openApp(LOGIN);
+    await screen.findByTestId('email');
+    expect(await keyboardKeeps('Entrar')).toBe(true);
+  });
+
+  test('com a conta já conhecida no lugar do e-mail e o botão do Google', async () => {
+    deviceValues('@/lib/storage').set('ultimo-acesso', { method: 'password', email: 'carla@exemplo.com.br' });
+    await openApp({ ...LOGIN, 'GET /public/settings': { googleLoginEnabled: true } });
+    expect(await screen.findByText('Continuar com o Google')).toBeTruthy();
+    expect(screen.queryByTestId('email')).toBeNull();
+    expect(await keyboardKeeps('Entrar')).toBe(true);
+  });
+});
+
 describe('Apple e Google', () => {
   test('a Apple só aparece quando o app foi assinado com o recurso; o Google, quando o servidor liga', async () => {
     await openApp({ 'GET /public/settings': { googleLoginEnabled: true } });
@@ -165,6 +212,19 @@ describe('Apple e Google', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(server.sent('POST /auth/apple/app/token')).toEqual([]);
     expect(screen).toHavePathname('/entrar');
+  });
+
+  test('entrar com a Apple também respeita a escolha de não manter conectado', async () => {
+    process.env.EXPO_PUBLIC_APPLE_SIGN_IN = '1';
+    appleSignIn.mockResolvedValue({ identityToken: 'credencial', authorizationCode: null });
+    await openApp({
+      'POST /auth/apple/app/start': { nonce: 'n1', clientId: 'net.orvya.ios' },
+      'POST /auth/apple/app/token': { redirectTo: '/app/workspace' },
+    });
+    await fireEvent.press(await screen.findByText('Manter conectado neste aparelho'));
+    await fireEvent.press(await screen.findByText('Continuar com a Apple'));
+    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    expect(deviceValues('expo-secure-store').has('sessao')).toBe(false);
   });
 
   test('conta que ainda não está ligada indica o caminho do app, e não a página do web', async () => {
@@ -211,6 +271,22 @@ describe('fim do acesso', () => {
     expect(deviceValues('expo-secure-store').has('sessao')).toBe(true);
   });
 
+  test.each(['do app', 'da internet'])(
+    'sem resposta na abertura, a volta %s tenta de novo sozinha',
+    async (back) => {
+      const appState = followAppState();
+      server.offline = true;
+      await openApp({}, { signedIn: true });
+      expect(await screen.findByText('Você está sem conexão')).toBeTruthy();
+      server.offline = false;
+      await act(async () => {
+        if (back === 'do app') appState('active');
+        else [false, true].forEach((online) => onlineManager.setOnline(online));
+      });
+      await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    },
+  );
+
   test('sair pergunta, encerra no servidor e não fala em sessão terminada', async () => {
     await openMore();
     await fireEvent.press(await screen.findByText('Sair'));
@@ -222,15 +298,22 @@ describe('fim do acesso', () => {
     expect(deviceValues('expo-secure-store').has('sessao')).toBe(false);
   });
 
-  test('sair sem internet oferece encerrar só neste aparelho', async () => {
+  test.each([
+    ['sem internet', 'Você está sem conexão', () => (server.offline = true)],
+    [
+      'com o servidor fora do ar',
+      'O servidor não confirmou a saída',
+      () => server.on({ 'POST /auth/logout': new Refusal(503, 'DATABASE_MAINTENANCE') }),
+    ],
+  ])('sair %s oferece encerrar só neste aparelho', async (_, title, fail) => {
     await openMore();
     await screen.findByText('Sair');
-    server.offline = true;
+    fail();
     await fireEvent.press(screen.getByText('Sair'));
     await answerAlert('Sair');
     await waitFor(() =>
       expect(Alert.alert).toHaveBeenLastCalledWith(
-        'Você está sem conexão',
+        title,
         expect.any(String),
         expect.any(Array),
         expect.anything(),
@@ -264,6 +347,14 @@ describe('acesso restrito', () => {
     await fireEvent.press(screen.getByText('Lima Advocacia'));
     await waitFor(() => expect(screen).toHavePathname('/inicio'));
     expect(server.sent('POST /auth/switch-tenant')[0].body).toEqual({ tenantId: 't-lima' });
+  });
+
+  test('liberado o acesso enquanto a pessoa espera, puxar a tela abre o app', async () => {
+    await openApp({}, { signedIn: true, me: suspended });
+    await screen.findByText('Acesso bloqueado');
+    server.on({ 'GET /auth/me': ME });
+    await fireEvent(screen.getByText('Acesso bloqueado'), 'refresh');
+    await waitFor(() => expect(screen).toHavePathname('/inicio'));
   });
 
   test('quem administra o escritório em modo de consulta entra no app', async () => {

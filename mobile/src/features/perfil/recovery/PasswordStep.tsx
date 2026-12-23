@@ -5,6 +5,7 @@ import { passwordProblem } from '@orvya/shared';
 import { Button } from '@/components/Button';
 import { PasswordField, type TextInputRef } from '@/components/Field';
 import { Icon } from '@/components/Icon';
+import { MainAction } from '@/components/KeyboardScroll';
 import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
@@ -110,14 +111,16 @@ function NewPassword({ request }: { request: ResetRequest }) {
           testID="confirmar-senha"
         />
         {!!failure && <Banner tone="danger">{failure}</Banner>}
-        <Button
-          title="Salvar nova senha"
-          size="lg"
-          block
-          haptic
-          loading={busy}
-          onPress={() => void submit()}
-        />
+        <MainAction>
+          <Button
+            title="Salvar nova senha"
+            size="lg"
+            block
+            haptic
+            loading={busy}
+            onPress={() => void submit()}
+          />
+        </MainAction>
         <Button title="Voltar ao código" variant="link" disabled={busy} onPress={() => router.back()} />
       </View>
     </RecoveryStep>

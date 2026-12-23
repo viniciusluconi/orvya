@@ -20,7 +20,7 @@ export default function RestrictedScreen() {
   const me = useMe();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { switchOffice } = useAuth();
+  const { switchOffice, refresh } = useAuth();
   const signOut = useSignOut();
   const [switching, setSwitching] = useState<string | null>(null);
   const others = me.memberships.filter((office) => office.tenantId !== me.tenant?.id);
@@ -38,7 +38,8 @@ export default function RestrictedScreen() {
   };
 
   return (
-    <ScrollScreen contentStyle={{ paddingTop: insets.top + space.xxl }}>
+    // O acesso pode ser liberado enquanto a pessoa espera aqui: puxar a tela confere de novo.
+    <ScrollScreen contentStyle={{ paddingTop: insets.top + space.xxl }} onRefresh={refresh}>
       <View style={styles.logo}>
         <Logo width={104} />
       </View>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { Button } from '@/components/Button';
 import { PasswordField, TextField } from '@/components/Field';
 import { Sheet } from '@/components/Sheet';
@@ -89,10 +89,44 @@ export function CredentialSheet({
   } as const;
 
   return (
-    <Sheet open={open} onClose={onClose} title={title} description={description} locked={busy}>
-      <View style={styles.body}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={title}
+      description={description}
+      locked={busy}
+      footer={
+        <Button
+          title={confirmLabel}
+          size="lg"
+          style={styles.confirm}
+          variant={danger ? 'danger' : 'primary'}
+          loading={busy}
+          onPress={() => void submit()}
+          testID="confirmar"
+        />
+      }
+    >
+      {/* Com o teclado aberto numa tela baixa, o campo rola, e o botão continua logo acima do teclado. */}
+      <ScrollView keyboardShouldPersistTaps="handled" bounces={false} contentContainerStyle={styles.body}>
         {by === 'password' ? (
-          <PasswordField {...input} label="Senha atual" testID="senha-atual" />
+          <PasswordField
+            {...input}
+            label="Senha atual"
+            extra={
+              <Button
+                title="Não sei minha senha"
+                variant="link"
+                size="sm"
+                disabled={busy}
+                onPress={() => {
+                  onClose();
+                  void recoverPassword(me.user.email);
+                }}
+              />
+            }
+            testID="senha-atual"
+          />
         ) : (
           <TextField
             {...input}
@@ -105,31 +139,12 @@ export function CredentialSheet({
             testID="email-de-confirmacao"
           />
         )}
-        <Button
-          title={confirmLabel}
-          size="lg"
-          block
-          variant={danger ? 'danger' : 'primary'}
-          loading={busy}
-          onPress={() => void submit()}
-          testID="confirmar"
-        />
-        {by === 'password' && (
-          <Button
-            title="Não sei minha senha"
-            variant="link"
-            disabled={busy}
-            onPress={() => {
-              onClose();
-              void recoverPassword(me.user.email);
-            }}
-          />
-        )}
-      </View>
+      </ScrollView>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space.lg, paddingHorizontal: space.lg, paddingTop: space.sm },
+  body: { paddingHorizontal: space.lg, paddingTop: space.sm },
+  confirm: { flex: 1 },
 });

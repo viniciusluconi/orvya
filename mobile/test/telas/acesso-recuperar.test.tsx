@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { clearDevice, deviceValues, openApp, resetChallenge } from '../dados/perfil';
+import { keyboardKeeps } from '../dados/teclado';
 import { act, fireEvent, Refusal, screen, server, waitFor } from '../telas';
 import { PASSWORD_TIPS } from '@/features/perfil/recovery/passwordTips';
 
@@ -47,6 +48,19 @@ test('do e-mail do login à nova senha, e de volta à entrada com o e-mail preen
   expect(screen).toHavePathname('/entrar');
   expect(screen.getByTestId('email').props.value).toBe(EMAIL);
   expect(server.missing).toEqual([]);
+});
+
+test('com o teclado aberto, o botão de cada etapa continua à vista', async () => {
+  await openApp(FORGOT);
+  await fireEvent.press(await screen.findByText('Esqueceu a senha?'));
+  await fireEvent.changeText(await screen.findByTestId('email-da-conta'), EMAIL);
+  expect(await keyboardKeeps('Enviar código por e-mail')).toBe(true);
+  await fireEvent.press(screen.getByText('Enviar código por e-mail'));
+  await screen.findByText('Digite o código');
+  expect(await keyboardKeeps('Continuar')).toBe(true);
+  await typeCode('123456');
+  await screen.findByText('Criar nova senha');
+  expect(await keyboardKeeps('Salvar nova senha')).toBe(true);
 });
 
 test('e-mail vazio ou inválido não chega ao servidor', async () => {

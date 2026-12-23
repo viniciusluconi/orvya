@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { email as emailSchema } from '@orvya/shared';
 import { Button } from '@/components/Button';
 import { TextField, type TextInputRef } from '@/components/Field';
+import { MainAction } from '@/components/KeyboardScroll';
 import { useToast } from '@/components/Toast';
 import { haptics } from '@/lib/haptics';
 import { space } from '@/theme';
@@ -82,14 +83,16 @@ export function EmailStep() {
           onSubmitEditing={() => void submit()}
           testID="email-da-conta"
         />
-        <Button
-          title="Enviar código por e-mail"
-          size="lg"
-          block
-          haptic
-          loading={busy}
-          onPress={() => void submit()}
-        />
+        <MainAction>
+          <Button
+            title="Enviar código por e-mail"
+            size="lg"
+            block
+            haptic
+            loading={busy}
+            onPress={() => void submit()}
+          />
+        </MainAction>
         {!account && (
           <Button
             title="Voltar ao login"

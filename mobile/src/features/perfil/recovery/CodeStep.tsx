@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { Button, ButtonRow } from '@/components/Button';
 import type { TextInputRef } from '@/components/Field';
+import { MainAction } from '@/components/KeyboardScroll';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { haptics } from '@/lib/haptics';
@@ -92,7 +93,9 @@ function Code({ request }: { request: ResetRequest }) {
           hint={expired ? 'O código venceu. Peça outro abaixo.' : 'O código vale por 1 hora.'}
         />
         {!!notice && <Text tone="muted">{notice}</Text>}
-        <Button title="Continuar" size="lg" block haptic disabled={expired} onPress={() => next(code)} />
+        <MainAction>
+          <Button title="Continuar" size="lg" block haptic disabled={expired} onPress={() => next(code)} />
+        </MainAction>
         <ButtonRow style={styles.links}>
           <Button
             title={wait > 0 ? `Reenviar em ${wait} s` : 'Reenviar código'}

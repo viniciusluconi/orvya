@@ -138,7 +138,7 @@ export function AccessGroup() {
             label="Senha"
             value="Não definida"
             empty
-            hint="Crie uma para entrar também sem o Google."
+            hint="Crie uma para entrar também com e-mail e senha."
             action="Definir"
             onPress={() => void recoverPassword(user.email, 'Definir senha')}
             last={!google && !apple && !appleAvailable}

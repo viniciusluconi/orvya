@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { TextArea } from '@/components/Field';
 import { Icon, type IconName } from '@/components/Icon';
+import { MainAction } from '@/components/KeyboardScroll';
 import { SkeletonCards } from '@/components/Loading';
 import { ScrollScreen } from '@/components/Screen';
 import { Banner, EmptyState, QueryView } from '@/components/States';
@@ -208,14 +209,16 @@ function Confirmation({
         maxLength={500}
         testID="motivo"
       />
-      <Button
-        title={immediate ? 'Continuar' : 'Pedir exclusão da conta'}
-        variant="danger"
-        size="lg"
-        block
-        onPress={() => setConfirming(true)}
-        testID="continuar"
-      />
+      <MainAction>
+        <Button
+          title={immediate ? 'Continuar' : 'Pedir exclusão da conta'}
+          variant="danger"
+          size="lg"
+          block
+          onPress={() => setConfirming(true)}
+          testID="continuar"
+        />
+      </MainAction>
       <CredentialSheet
         open={confirming}
         onClose={() => setConfirming(false)}
