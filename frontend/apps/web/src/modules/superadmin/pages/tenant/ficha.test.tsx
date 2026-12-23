@@ -5,6 +5,7 @@ import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ApiError, api } from '@/lib/api';
 import { date, todayIso } from '@/lib/format';
+import { AuditList } from '../../components/shared';
 import type { TenantDetail } from '../../components/TenantActionModal';
 import OfficeDetailPage from '../accounts/OfficeDetailPage';
 
@@ -420,4 +421,74 @@ it.each([
 ])('escreve em português o motivo da suspensão %s', async (suspendedReason, label) => {
   open(office('A', { status: 'SUSPENDED', suspendedAt: '2026-12-01T12:00:00Z', suspendedReason }));
   await screen.findByText(new RegExp(`Motivo: ${label}\\.`));
+});
+
+it('mantém a ficha e a janela aberta quando a releitura falha, e avisa', async () => {
+  const { get, reload, client } = open(office('A'));
+  await notes();
+  fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+  const drawer = await screen.findByRole('dialog', { name: 'Editar escritório' });
+  fireEvent.change(within(drawer).getByLabelText('OAB'), { target: { value: 'PR 1234' } });
+  const answer = get.getMockImplementation()!;
+  get.mockRejectedValue(new Error('sem rede'));
+  await reload('A');
+  await waitFor(() => expect(client.getQueryState(['sa', 'tenant', 'A'])?.status).toBe('error'));
+  expect((within(drawer).getByLabelText('OAB') as HTMLInputElement).value).toBe('PR 1234');
+  await screen.findByText(/Não foi possível atualizar esta ficha/);
+  get.mockImplementation(answer);
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente', hidden: true }));
+  await waitFor(() => expect(screen.queryByText(/Não foi possível atualizar esta ficha/)).toBeNull());
+});
+
+it('sem dado nenhum, a falha ocupa a página', async () => {
+  vi.spyOn(api, 'get').mockRejectedValue(new Error('sem rede'));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/o/A']}>
+        <FeedbackProvider>
+          <Routes>
+            <Route path="/o/:id" element={<OfficeDetailPage />} />
+          </Routes>
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await screen.findByRole('button', { name: 'Tentar novamente' });
+  expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+});
+
+it('o histórico continua na tela quando a releitura falha', async () => {
+  const row = {
+    id: 'log1',
+    createdAt: '2026-12-01T12:00:00Z',
+    actor: null,
+    actorRole: null,
+    impersonator: null,
+    action: 'tenant.update',
+    actionLabel: 'Escritório alterado',
+    entity: 'Tenant',
+    entityId: 'A',
+    tenant: null,
+    ip: null,
+    reason: null,
+  };
+  const get = vi
+    .spyOn(api, 'get')
+    .mockResolvedValue({ data: [row], page: 1, pageSize: 30, total: 1 } as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <AuditList path="/superadmin/tenants/A/audit" />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByText('Escritório alterado');
+  get.mockRejectedValue(new Error('sem rede'));
+  await client.refetchQueries();
+  await screen.findByText(/Não foi possível atualizar o histórico/);
+  expect(screen.getByText('Escritório alterado')).toBeTruthy();
 });

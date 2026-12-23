@@ -1,6 +1,8 @@
 import { draftRegistry, useConfirm } from '@orvya/ui';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import {
+  Banner,
+  Button,
   DescriptionList,
   Disclosure,
   EmptyState,
@@ -218,6 +220,23 @@ export const auditColumns = (withTenant = true): Column<AuditItem>[] => [
     : []),
 ];
 
+/** A releitura falhou, mas o que já estava na tela continua: diz que pode estar desatualizado e tenta de novo. */
+export function StaleNotice({ what, onRetry }: { what: string; onRetry: () => void }) {
+  return (
+    <Banner
+      tone="warning"
+      className="mb-4"
+      action={
+        <Button variant="link" className="underline" onClick={onRetry}>
+          Tentar novamente
+        </Button>
+      }
+    >
+      Não foi possível atualizar {what}. Os dados abaixo são da última leitura.
+    </Banner>
+  );
+}
+
 /** Lista paginada local de auditoria (abas de escritório e usuário). */
 export function AuditList({
   path,
@@ -240,12 +259,13 @@ export function AuditList({
       api.get<AdminPage<AuditItem>>(path, { ...query, page, pageSize }, { signal }),
     placeholderData: keepPreviousData,
   });
-  if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
+  if (q.isError && !q.data) return <ErrorCard error={q.error} onRetry={q.refetch} />;
   if (!q.data) return <Skeleton count={6} height={20} />;
   if (q.data.total === 0)
     return <EmptyState compact illustration="history" title="Nenhum registro no histórico" />;
   return (
     <>
+      {q.isError && <StaleNotice what="o histórico" onRetry={() => void q.refetch()} />}
       <Table
         caption="Histórico de alterações"
         columns={auditColumns(withTenant)}

@@ -9,7 +9,7 @@ import { api } from '@/lib/api';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { AdminCheckoutModal } from '../../billing/AdminCheckoutModal';
 import { getTenantActions } from '../../components/tenantActions';
-import { AuditList, ImpersonateModal, LimitsModal } from '../../components/shared';
+import { AuditList, ImpersonateModal, LimitsModal, StaleNotice } from '../../components/shared';
 import {
   TenantActionModal,
   useExportTracker,
@@ -99,7 +99,8 @@ function OfficeDetail({ id }: { id: string }) {
     );
   }, [params, setParams, q.data, perms]);
 
-  if (q.isError)
+  // Só sem dados: uma releitura que falha não pode fechar a janela que a pessoa está preenchendo.
+  if (q.isError && !q.data)
     return (
       <>
         <BackLink to={accountsPath('offices')} label="Contas e usuários" />
@@ -156,6 +157,7 @@ function OfficeDetail({ id }: { id: string }) {
   const trialing = s?.status === 'TRIAL';
   return (
     <>
+      {q.isError && <StaleNotice what="esta ficha" onRetry={() => void q.refetch()} />}
       {unavailable && (
         <div className="mb-4">
           <Banner tone="warning">{unavailable}</Banner>
