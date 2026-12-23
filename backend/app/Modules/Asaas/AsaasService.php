@@ -23,7 +23,8 @@ class AsaasService
 
     public const PLATFORM_WEBHOOK_EVENTS = [...self::PAYMENT_EVENTS, 'SUBSCRIPTION_CREATED', 'SUBSCRIPTION_UPDATED', 'SUBSCRIPTION_INACTIVATED', 'SUBSCRIPTION_DELETED'];
 
-    public const TENANT_WEBHOOK_EVENTS = self::PAYMENT_EVENTS;
+    /** Negativação (o cliente do escritório cobrado pelo Asaas): não existe na assinatura da plataforma. */
+    public const TENANT_WEBHOOK_EVENTS = [...self::PAYMENT_EVENTS, 'PAYMENT_DUNNING_RECEIVED', 'PAYMENT_DUNNING_REQUESTED'];
 
     public function __construct(private SettingsService $settings) {}
 

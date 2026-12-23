@@ -669,7 +669,7 @@ class AsaasTest extends TestCase
         });
         $this->assertSame(48, strlen($sent['authToken']));
         $this->assertSame(Crypto::sha256($sent['authToken']), $stored->chargeWebhookTokenHash);
-        $this->assertCount(22, $sent['events']);
+        $this->assertCount(24, $sent['events']);
         $this->assertSame('SEQUENTIALLY', $sent['sendType']);
         $this->assertStringNotContainsString($key, (string) json_encode(AuditLog::admin()->where('entityId', $stored->id)->where('action', 'financial.account.asaas.credential')->firstOrFail()->after));
 
