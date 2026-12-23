@@ -1,10 +1,10 @@
 /*
- * Assistente, a IA do Orvya: usa o azul primário do app (identity-captain-* aponta para identity-primary-*, em packages/tokens)
+ * Assistente, a IA do Orvya: usa o azul primário do app (escala identity-captain-*, com valores próprios em packages/tokens)
  * e a faixa quadriculada do Super Admin (.sa-pixel-band) nos mesmos tons. Fora das camadas do Tailwind de propósito: vence as variantes do Button e o
  * anel do Card sem !important.
  *
  * - .captain-mark: a marca (CaptainMark e o ícone `captain`) em azul;
- * - .captain-text: o nome "Assistente" com o texto em degradê;
+ * - .captain-text: o nome "Assistente", na cor do texto;
  * - .captain-card: cartão com anel azul, sem faixa nem grade no topo (17/12/2026);
  * - .captain-link: ação em texto (Usar o Assistente) em azul;
  * - .captain-chip: selo suave (Em uso, Assistente incluído);
@@ -37,7 +37,7 @@
 }
 
 /* Nome do Assistente nos atalhos (item do menu lateral, botão do chat), 10/12/2026: mais apagado em repouso; no hover, no
-   item atual e com a lista aberta, o degradê acende e ganha um brilho em volta, sem fundo. */
+   item atual e com a lista aberta, o nome acende e ganha um brilho em volta, sem fundo. */
 .captain-shine {
   opacity: 0.85;
   transition:
@@ -55,7 +55,7 @@
   background-color: transparent;
 }
 
-/* Emblema do Assistente no centro da conversa vazia (CaptainEmblem, 10/12/2026): a marca em degradê azul → laranja e, a cada
+/* Emblema do Assistente no centro da conversa vazia (CaptainEmblem, 10/12/2026): a marca em degradê azul → azul bebê e, a cada
    5 s, o efeito do Assistente, com tudo começando junto:
    - 0–50%: o emblema pulsa (cresce 7% e volta);
    - 28–46%: uma faixa de luz atravessa a marca;
@@ -400,7 +400,7 @@
   :is(strong, b, th, h1, h2, h3, h4, h5, h6, .font-semibold, .font-bold, .font-extrabold, .font-black) {
   font-weight: 600;
 }
-/* A marca no lugar do degradê do nome: no chat, o nome "Assistente" fica no índigo, com o peso do teto. */
+/* No chat, o nome "Assistente" fica com o peso do teto. */
 .captain-chat .captain-text {
   font-weight: 500;
 }
