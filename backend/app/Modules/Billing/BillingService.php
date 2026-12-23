@@ -52,6 +52,38 @@ class BillingService
         $q->whereNull('billId')->whereNotIn('status', ['BILLED', 'REIMBURSED']);
     }
 
+    /** Campos de honorário e despesa que a auditoria guarda. */
+    private const AUDITED = ['kind', 'description', 'dueDate', 'date', 'value', 'successPct', 'alertOnClose', 'recurringMonthly', 'matterId', 'consultationId', 'clientId', 'responsibleId', 'status'];
+
+    /** Retrato do item para a auditoria, com a data pura como aparece na tela. @return array<string, mixed> */
+    private static function auditView(Honorary|Expense $row): array
+    {
+        $view = array_intersect_key($row->attributesToArray(), array_flip(self::AUDITED));
+        foreach (['dueDate', 'date'] as $field) {
+            if (isset($view[$field])) {
+                $view[$field] = BillingUtil::isoOf($view[$field]);
+            }
+        }
+
+        return $view;
+    }
+
+    /** Registra só o que a edição mudou; salvar sem mudar nada não deixa registro. */
+    private function auditChange(string $action, Honorary|Expense $before, Honorary|Expense $after): void
+    {
+        [$old, $new] = [self::auditView($before), self::auditView($after)];
+        $changed = array_filter($new, static fn ($value, string $field) => $value !== ($old[$field] ?? null), ARRAY_FILTER_USE_BOTH);
+        if ($changed !== []) {
+            $this->audit->log(['action' => $action, 'entity' => class_basename($after), 'entityId' => $after->id, 'before' => array_intersect_key($old, $changed), 'after' => $changed], 'pgsql');
+        }
+    }
+
+    /** @param Collection<int, covariant Honorary|Expense> $rows */
+    private function auditCreated(string $action, Collection $rows): void
+    {
+        $this->audit->logMany($rows->map(static fn ($row) => ['action' => $action, 'entity' => class_basename($row), 'entityId' => $row->id, 'after' => self::auditView($row)])->all(), 'pgsql');
+    }
+
     // ------------------------------------------------------------------ comuns
 
     /** Valida vínculos (processo/caso, atendimento, cliente, responsável) no escritório. */
@@ -199,8 +231,13 @@ class BillingService
                 }
             }
         }
-        Honorary::insertRows($data);
-        $rows = Honorary::query()->whereIn('id', array_column($data, 'id'))->orderBy('dueDate')->get();
+        $rows = Db::tx(function () use ($data) {
+            Honorary::insertRows($data);
+            $rows = Honorary::query()->whereIn('id', array_column($data, 'id'))->orderBy('dueDate')->get();
+            $this->auditCreated('honorary.create', $rows);
+
+            return $rows;
+        });
         $lab = $this->labels($rows);
 
         return $rows->map(static fn (Honorary $h) => array_merge($h->toArray(), $lab($h)))->all();
@@ -265,10 +302,13 @@ class BillingService
         $value = array_key_exists('value', $input) ? $input['value'] : $h->value;
         $data['status'] = Js::truthy($value) && Js::number($value) > 0 ? 'TO_BILL' : ($h->kind === 'SUCCESS_PERCENTAGE' ? 'PENDING_SUCCESS' : 'TO_BILL');
         // Condicional: uma fatura criada entre a leitura e a gravação não pode receber o item alterado.
-        $changed = Honorary::query()->where('id', $id)->whereNull('deletedAt')->where(self::unbilledHonorary(...))->update($data);
-        if (! $changed) {
-            throw Errors::conflict('HONORARY_BILLED', 'Honorário já faturado não pode ser alterado. Cancele a fatura antes.');
-        }
+        Db::tx(function () use ($h, $id, $data) {
+            $changed = Honorary::query()->where('id', $id)->whereNull('deletedAt')->where(self::unbilledHonorary(...))->update($data);
+            if (! $changed) {
+                throw Errors::conflict('HONORARY_BILLED', 'Honorário já faturado não pode ser alterado. Cancele a fatura antes.');
+            }
+            $this->auditChange('honorary.update', $h, Honorary::query()->findOrFail($id));
+        });
 
         return $this->getHonorary($id);
     }
@@ -428,6 +468,7 @@ class BillingService
                     ]);
                     $ids[] = $e->id;
                 }
+                $this->auditCreated('expense.create', Expense::query()->whereIn('id', $ids)->get());
             });
         } catch (Throwable $error) {
             $this->discardAttachments($keys, $sent);
@@ -474,11 +515,14 @@ class BillingService
             }
         }
         // Prisma aceita `data` vazio e conta a linha; sem campos, o UPDATE não existe em SQL.
-        $query = Expense::query()->where('id', $id)->whereNull('deletedAt')->where(self::unbilledExpense(...));
-        $changed = $data === [] ? $query->count() : $query->update($data);
-        if (! $changed) {
-            throw Errors::conflict('EXPENSE_BILLED', 'Despesa já faturada não pode ser alterada. Cancele a fatura antes.');
-        }
+        Db::tx(function () use ($e, $id, $data) {
+            $query = Expense::query()->where('id', $id)->whereNull('deletedAt')->where(self::unbilledExpense(...));
+            $changed = $data === [] ? $query->count() : $query->update($data);
+            if (! $changed) {
+                throw Errors::conflict('EXPENSE_BILLED', 'Despesa já faturada não pode ser alterada. Cancele a fatura antes.');
+            }
+            $this->auditChange('expense.update', $e, Expense::query()->findOrFail($id));
+        });
 
         return $this->getExpense($id);
     }
@@ -511,7 +555,7 @@ class BillingService
         }
         $keys = $this->storeAttachments($files);
         try {
-            Db::tx(function () use ($id, $keys) {
+            Db::tx(function () use ($id, $keys, $files) {
                 // Acrescenta à lista atual no banco: dois envios ao mesmo tempo não perdem anexo um do outro.
                 $updated = Db::app()->update(
                     'UPDATE "Expense" SET "attachmentKeys" = array_cat("attachmentKeys", ?::text[]) WHERE id = ? AND "tenantId" = ? AND "deletedAt" IS NULL',
@@ -520,6 +564,7 @@ class BillingService
                 if (! $updated) {
                     throw Errors::notFound('Despesa não encontrada.');
                 }
+                $this->audit->log(['action' => 'expense.attachments', 'entity' => 'Expense', 'entityId' => $id, 'after' => ['files' => array_map(static fn (UploadFile $f) => ['name' => Files::fixFileName($f->originalname), 'size' => $f->size], $files)]], 'pgsql');
             });
         } catch (Throwable $error) {
             $this->discardAttachments($keys, $files);
@@ -563,18 +608,20 @@ class BillingService
         }
         // Grava só se a lista ainda é a lida: não sobrescreve um envio ou uma exclusão concorrente.
         $remaining = array_values(array_filter($e->attachmentKeys, static fn ($k, $i) => $i !== $index, ARRAY_FILTER_USE_BOTH));
-        $updated = Db::app()->update(
-            'UPDATE "Expense" SET "attachmentKeys" = ?::text[] WHERE id = ? AND "tenantId" = ? AND "attachmentKeys" = ?::text[]',
-            [Db::arrayParam($remaining), $e->id, Ctx::tenantId(), Db::arrayParam($e->attachmentKeys)],
-        );
-        if (! $updated) {
-            throw $changed;
-        }
+        $size = $this->storage->size($key);
+        Db::tx(function () use ($e, $key, $remaining, $size, $changed) {
+            $updated = Db::app()->update(
+                'UPDATE "Expense" SET "attachmentKeys" = ?::text[] WHERE id = ? AND "tenantId" = ? AND "attachmentKeys" = ?::text[]',
+                [Db::arrayParam($remaining), $e->id, Ctx::tenantId(), Db::arrayParam($e->attachmentKeys)],
+            );
+            if (! $updated) {
+                throw $changed;
+            }
+            $this->audit->log(['action' => 'expense.attachment.remove', 'entity' => 'Expense', 'entityId' => $e->id, 'before' => ['id' => EntriesService::attachmentId($key), 'name' => BillingUtil::attachmentName($key), 'sizeBytes' => $size]], 'pgsql');
+        });
         try {
-            $head = $this->storage->get($key);
-            $head['body']->close();
-            if (Js::truthy($head['size'])) {
-                $this->limits->addStorage(-$head['size']);
+            if (Js::truthy($size)) {
+                $this->limits->addStorage(-$size);
             }
             $this->storage->remove($key);
         } catch (Throwable) {

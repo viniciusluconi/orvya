@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
 use App\Core\Services\StorageService;
+use App\Models\AuditLog;
 use App\Models\Expense;
 use App\Modules\Billing\BillingUtil;
 use App\Modules\Tenants\PlanLimitsService;
@@ -190,5 +191,36 @@ class DespesasLoteAnexosTest extends TestCase
         $res = $this->lote($o['client'], $o, 2, ['files_0' => $many(16), 'files_1' => $many(15)])->assertStatus(422);
         $this->assertSame('Envie até 30 arquivos por vez.', $res->json('error.details.fieldErrors.0.message'));
         $this->assertSame(0, Expense::admin()->where('tenantId', $o['tenant']->id)->count());
+    }
+
+    /** Quem criou, mudou ou apagou fica na auditoria, com o valor de antes e o de depois. */
+    public function test_auditoria_de_honorarios_despesas_e_comprovantes(): void
+    {
+        $o = $this->office();
+        $c = $o['client'];
+        $links = ['matterId' => $o['matter']->id, 'clientId' => $o['contact']->id, 'responsibleId' => $o['user']->id];
+        $h = $c->post('/honoraries', ['items' => [['dueDate' => '2026-11-10', 'value' => '10000', 'description' => 'Entrada']]] + $links)->json('0.id');
+        $c->put("/honoraries/$h", ['value' => '1000.00', 'dueDate' => '2026-11-20'] + $links)->assertOk();
+        $e = $c->post('/expenses', ['items' => [['date' => '2026-11-10', 'value' => '50', 'description' => 'Custas']]] + $links)->json('0.id');
+        $c->put("/expenses/$e", ['value' => '45', 'description' => 'Custas'] + $links)->assertOk();
+        $id = $c->upload("/expenses/$e/attachments", 'files', 'recibo', 'recibo.pdf')->json('attachments.0.id');
+        $c->del("/expenses/$e/attachments/0?id=$id")->assertOk();
+
+        $log = static fn (string $action) => AuditLog::admin()->where('tenantId', $o['tenant']->id)->where('action', $action)->sole();
+        $created = $log('honorary.create');
+        $this->assertSame(['Honorary', $h, $o['user']->id], [$created->entity, $created->entityId, $created->actorId]);
+        $this->assertSame(['value' => '10000', 'description' => 'Entrada'], array_intersect_key($created->after, ['value' => 1, 'description' => 1]));
+        $updated = $log('honorary.update');
+        // Só o que mudou, com a data como aparece na tela.
+        $this->assertEquals([['value' => '10000', 'dueDate' => '2026-11-10'], ['value' => '1000', 'dueDate' => '2026-11-20']], [$updated->before, $updated->after]);
+        $this->assertSame('50', $log('expense.create')->after['value']);
+        $expense = $log('expense.update');
+        $this->assertEquals([['value' => '50'], ['value' => '45']], [$expense->before, $expense->after]);
+        $this->assertSame([['name' => 'recibo.pdf', 'size' => 6]], $log('expense.attachments')->after['files']);
+        $this->assertSame(['id' => $id, 'name' => 'recibo.pdf', 'sizeBytes' => 6], $log('expense.attachment.remove')->before);
+
+        // Salvar sem mudar nada não cria registro.
+        $c->put("/honoraries/$h", ['value' => '1000.00', 'dueDate' => '2026-11-20'] + $links)->assertOk();
+        $this->assertSame(1, AuditLog::admin()->where('tenantId', $o['tenant']->id)->where('action', 'honorary.update')->count());
     }
 }
