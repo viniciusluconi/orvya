@@ -118,7 +118,7 @@ export interface CourtSearchOptions {
   assertActive?: () => Promise<void>;
 }
 
-export interface CourtCollectionOptions extends Pick<CourtSearchOptions, 'selectedSource' | 'modalityId' | 'parameters'> {
+export interface CourtCollectionOptions extends Pick<CourtSearchOptions, 'selectedSource' | 'modalityId' | 'parameters' | 'assertActive'> {
   grade?: 'G1' | 'G2' | 'TR' | 'SUP';
   /**
    * Coleta automática (monitoramento e importação em segundo plano): a recusa por capacidade do

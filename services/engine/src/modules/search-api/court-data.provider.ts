@@ -838,6 +838,8 @@ export class RealCourtDataProvider implements CourtDataProvider {
       return degrees.get(key)!;
     };
     for (let page = 0; page < 200; page++) {
+      // Quem pediu pode ter desistido (o Laravel espera 300 s): a página seguinte gastaria a cota à toa.
+      await options?.assertActive?.();
       const r: Awaited<ReturnType<typeof fetchMovementPage>> = await this.jusbr(
         () => fetchMovementPage(digits, cursor, { publicOnly: true }),
         options?.automatic ? 'MONITORING' : 'LOOKUP',

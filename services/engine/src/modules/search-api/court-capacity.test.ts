@@ -87,3 +87,15 @@ describe('reserva da cota do JUS.BR para a busca manual', () => {
     await expect(run(() => provider.fetchMovements(CNJ, null, null))).rejects.toMatchObject({ code: 'JUSBR_QUOTA' });
   });
 });
+
+it('para de ler o JUS.BR quando quem pediu já desistiu', async () => {
+  queryPublicCourt.mockResolvedValue(refused('UNAVAILABLE'));
+  let page = 0;
+  fetchMovementPage.mockImplementation(async () => ({ movements: [], complete: false, cursor: `pagina-${++page}`, capa: null }));
+  const stop = new AppError(409, 'SEARCH_STOPPED', 'A execução desta busca foi pausada ou removida.');
+  const assertActive = async () => {
+    if (page >= 2) throw stop;
+  };
+  await expect(run(() => provider.fetchMovements(CNJ, null, null, { automatic: true, assertActive }))).rejects.toBe(stop);
+  expect(fetchMovementPage).toHaveBeenCalledTimes(2);
+});
