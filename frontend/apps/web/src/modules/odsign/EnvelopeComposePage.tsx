@@ -59,6 +59,12 @@ type DocItem =
   | { key: string; source: 'document'; id: string; name: string; size: number | null }
   | { key: string; source: 'odsign'; id: string; name: string; size: number | null };
 
+/**
+ * Campo no documento, ligado ao arquivo pela chave: a posição (`documentIndex`) só é calculada no envio, e trocar a ordem
+ * dos arquivos ou remover um não leva o campo para outro. Sem arquivo no envelope, a chave espera o primeiro que entrar.
+ */
+type FieldRow = Omit<FieldDraft, 'documentIndex'> & { documentKey: string | null };
+
 let seq = 0;
 const key = () => `k${++seq}`;
 const ext = (name: string) => name.split('.').pop()?.toLowerCase() ?? '';
@@ -250,6 +256,8 @@ function OrvyaDocumentsModal({
   );
 }
 
+const DOCUMENT_REMOVED = 'O arquivo deste campo saiu do envelope. Escolha outro ou remova o campo.';
+
 function FieldsEditor({
   fields,
   setFields,
@@ -257,15 +265,16 @@ function FieldsEditor({
   docs,
   errors,
 }: {
-  fields: FieldDraft[];
-  setFields: (f: FieldDraft[]) => void;
+  fields: FieldRow[];
+  setFields: (f: FieldRow[]) => void;
   recipients: RecipientDraft[];
   docs: DocItem[];
   errors: Record<string, string>;
 }) {
-  const update = (i: number, patch: Partial<FieldDraft>) =>
+  const update = (i: number, patch: Partial<FieldRow>) =>
     setFields(fields.map((f, j) => (j === i ? { ...f, ...patch } : f)));
   const num = (v: string) => (v === '' ? 0 : Number(v));
+  const lost = (f: FieldRow) => !!f.documentKey && !docs.some((d) => d.key === f.documentKey);
   return (
     <div className="flex flex-col gap-3">
       <p className="m-0 text-sm text-muted-foreground">
@@ -287,14 +296,18 @@ function FieldsEditor({
               }))}
             />
           </Field>
-          <Field label="Documento" error={errors[`fields.${i}.documentIndex`]}>
+          <Field
+            label="Documento"
+            error={errors[`fields.${i}.documentIndex`] ?? (lost(f) ? DOCUMENT_REMOVED : undefined)}
+          >
             <Select
-              value={String(f.documentIndex)}
-              onChange={(e) => update(i, { documentIndex: Number(e.target.value) })}
-              options={(docs.length ? docs : [{ name: 'Documento 1' }]).map((d, j) => ({
-                value: String(j),
-                label: d.name,
-              }))}
+              value={lost(f) ? '' : (f.documentKey ?? '')}
+              onChange={(e) => update(i, { documentKey: e.target.value })}
+              options={[
+                ...(lost(f) ? [{ value: '', label: 'Escolha o documento', disabled: true }] : []),
+                ...(f.documentKey ? [] : [{ value: '', label: 'Documento 1' }]),
+                ...docs.map((d) => ({ value: d.key, label: d.name })),
+              ]}
             />
           </Field>
           <Field label="Tipo">
@@ -374,7 +387,7 @@ function FieldsEditor({
               {
                 key: key(),
                 recipientIndex: 0,
-                documentIndex: 0,
+                documentKey: docs[0]?.key ?? null,
                 type: 'signature',
                 page: 1,
                 x: 72,
@@ -417,7 +430,7 @@ export default function EnvelopeComposePage() {
   const [message, setMessage] = useState('');
   const [contact, setContact] = useState<AcOption | null>(null);
   const [matter, setMatter] = useState<AcOption | null>(null);
-  const [fields, setFields] = useState<FieldDraft[]>([]);
+  const [fields, setFields] = useState<FieldRow[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState<'send' | 'draft' | null>(null);
   const [prefill, setPrefill] = useState<{
@@ -460,7 +473,11 @@ export default function EnvelopeComposePage() {
               channel: r.channel ?? 'email',
               phone,
               authMethods: signs(r.type)
-                ? (r.authMethods?.length ? r.authMethods : r.authMethod ? [r.authMethod] : ['document'])
+                ? r.authMethods?.length
+                  ? r.authMethods
+                  : r.authMethod
+                    ? [r.authMethod]
+                    : ['document']
                 : [],
               requireTaxId: r.requireTaxId ?? true,
               whatsappAuth: r.whatsappAuth,
@@ -545,6 +562,17 @@ export default function EnvelopeComposePage() {
     };
   }, [params]);
 
+  // O campo posto antes de qualquer arquivo fica com o primeiro que entrar.
+  const firstDoc = docs[0]?.key;
+  useEffect(() => {
+    if (firstDoc)
+      setFields((list) =>
+        list.some((f) => !f.documentKey)
+          ? list.map((f) => (f.documentKey ? f : { ...f, documentKey: firstDoc }))
+          : list,
+      );
+  }, [firstDoc]);
+
   // Assunto padrão do ODSign: "Assine: <nome do primeiro documento>", enquanto a pessoa não escreve outro.
   useEffect(() => {
     if (!subjectTouched) setSubject(docs[0] ? `Assine: ${docs[0].name}`.slice(0, 100) : '');
@@ -604,13 +632,24 @@ export default function EnvelopeComposePage() {
     }
   };
 
-  const moveDoc = (i: number, delta: number) =>
+  /** Os erros guardam a posição do item: quando a lista muda, os dela saem, para não apontarem o vizinho. */
+  const clearErrors = (...lists: string[]) =>
+    setErrors((current) =>
+      Object.fromEntries(
+        Object.entries(current).filter(([k]) => !lists.some((l) => k === l || k.startsWith(`${l}.`))),
+      ),
+    );
+
+  const moveDoc = (i: number, delta: number) => {
+    touch();
+    clearErrors('documents');
     setDocs((d) => {
       const next = [...d];
       const [item] = next.splice(i, 1);
       next.splice(i + delta, 0, item);
       return next;
     });
+  };
 
   const updateRecipient = (i: number, patch: Partial<RecipientDraft>, contactName?: string | null) => {
     touch();
@@ -633,6 +672,7 @@ export default function EnvelopeComposePage() {
     touch();
     setSoleSigner(checked);
     if (checked) {
+      clearErrors('recipients');
       setSigningOrder(false);
       setRecipients([
         // De quem está na tela o Orvya só conhece o e-mail: esse destinatário começa pelo e-mail.
@@ -686,8 +726,8 @@ export default function EnvelopeComposePage() {
         out[`${p}.routingOrder`] = 'Use de 1 a 50.';
     });
     fields.forEach((f, i) => {
-      if (f.documentIndex >= Math.max(1, docs.length))
-        out[`fields.${i}.documentIndex`] = 'Documento inexistente.';
+      if (docs.length && !docs.some((d) => d.key === f.documentKey))
+        out[`fields.${i}.documentIndex`] = DOCUMENT_REMOVED;
       if (f.recipientIndex >= recipients.length)
         out[`fields.${i}.recipientIndex`] = 'Destinatário inexistente.';
     });
@@ -731,7 +771,10 @@ export default function EnvelopeComposePage() {
           : [],
         contactId: r.contactId,
       })),
-      fields: fields.map(({ key: _key, ...f }) => f),
+      fields: fields.map(({ key: _key, documentKey, ...f }) => ({
+        ...f,
+        documentIndex: docs.findIndex((d) => d.key === documentKey),
+      })),
       contactId: contact?.id ?? null,
       matterId: matter?.id ?? null,
     };
@@ -876,6 +919,7 @@ export default function EnvelopeComposePage() {
                     label={`Remover ${d.name}`}
                     onClick={() => {
                       touch();
+                      clearErrors('documents');
                       setDocs(docs.filter((x) => x.key !== d.key));
                     }}
                   >
@@ -934,6 +978,7 @@ export default function EnvelopeComposePage() {
                   recipients.length > 1
                     ? () => {
                         touch();
+                        clearErrors('recipients', 'fields');
                         setRecipients(recipients.filter((x) => x.key !== r.key));
                         setFields(
                           fields
@@ -1067,6 +1112,8 @@ export default function EnvelopeComposePage() {
             fields={fields}
             setFields={(f) => {
               touch();
+              if (f.length < fields.length) clearErrors('fields');
+              else clearErrors(...f.flatMap((row, i) => (row === fields[i] ? [] : `fields.${i}`)));
               setFields(f);
             }}
             recipients={recipients}
