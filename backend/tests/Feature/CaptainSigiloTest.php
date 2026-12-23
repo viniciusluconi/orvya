@@ -206,6 +206,24 @@ class CaptainSigiloTest extends TestCase
         $this->assertSame([$secret->id, null], [Document::admin()->findOrFail($doc->id)->matterId, Document::admin()->findOrFail($doc->id)->restrictedMatterId]);
     }
 
+    public function test_comando_marca_o_que_foi_solto_antes_da_correcao_e_por_padrao_so_simula(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $u = $t['user']->id;
+        $secret = self::matter($t, 'Guarda reservada', ['judicialSecrecy' => true]);
+        $make = static fn (string $description) => Document::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'LINK', 'description' => $description, 'url' => 'https://example.com', 'matterId' => $secret->id, 'responsibleId' => $u, 'createdById' => $u]);
+        [$loose, $relinked] = [$make('Solto'), $make('Já em outro processo')];
+        $t['client']->del("/matters/{$secret->id}")->assertStatus(204);
+        // Como a exclusão deixava antes: sem a marca. Um deles alguém já ligou a outro processo.
+        Document::admin()->whereIn('id', [$loose->id, $relinked->id])->update(['restrictedMatterId' => null]);
+        Document::admin()->where('id', $relinked->id)->update(['matterId' => self::matter($t, 'Outro')->id]);
+
+        $this->artisan('orvya:segredo-na-lixeira', ['--escritorio' => $t['tenant']->id])->expectsOutputToContain('Simulação: itens a marcar: 1 ·')->assertExitCode(0);
+        $this->assertNull(Document::admin()->findOrFail($loose->id)->restrictedMatterId);
+        $this->artisan('orvya:segredo-na-lixeira', ['--escritorio' => $t['tenant']->id, '--executar' => true])->assertExitCode(0);
+        $this->assertSame([$secret->id, null], [Document::admin()->findOrFail($loose->id)->restrictedMatterId, Document::admin()->findOrFail($relinked->id)->restrictedMatterId]);
+    }
+
     public function test_atendimento_solto_de_processo_publico_em_segredo_ainda_vira_processo(): void
     {
         $t = $this->createTenantWithOwner();
