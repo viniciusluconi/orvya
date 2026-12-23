@@ -3,7 +3,7 @@ import type { View as RNView } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { colors } from '@/theme';
 import { Button, IconButton } from './Button';
-import { Glass } from './Glass';
+import { DrawnGlass, Glass } from './Glass';
 
 // Um iPhone com o vidro do iOS 26. Sem ele, o desenho equivalente é o que os outros testes percorrem.
 jest.mock('expo-glass-effect', () => {
@@ -56,4 +56,16 @@ test('dentro de um grupo de vidro ou de um campo, o botão não desenha outro', 
     </>,
   );
   expect(screen.getAllByTestId('vidro')).toHaveLength(1);
+});
+
+test('nas linhas de uma lista longa, a pílula é só desenhada', async () => {
+  const press = jest.fn();
+  await render(
+    <DrawnGlass>
+      <Button title="Concluir" onPress={press} />
+    </DrawnGlass>,
+  );
+  expect(screen.queryByTestId('vidro')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Concluir' }));
+  expect(press).toHaveBeenCalledTimes(1);
 });

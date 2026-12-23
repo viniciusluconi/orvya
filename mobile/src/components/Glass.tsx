@@ -25,6 +25,10 @@ export const SystemGlass = ({ children }: { children: ReactNode }) => (
   <OnGlass value={true}>{children}</OnGlass>
 );
 
+/** Nas listas longas, a pílula é só desenhada: dezenas de vidros de verdade pesariam na rolagem. */
+const Drawn = createContext(false);
+export const DrawnGlass = ({ children }: { children: ReactNode }) => <Drawn value={true}>{children}</Drawn>;
+
 /** Superfície de vidro que flutua sobre a tela: a barra de abas e os grupos de botões do cabeçalho. */
 export function Glass({
   interactive,
@@ -94,6 +98,7 @@ export function GlassPressable({
   ...props
 }: GlassPressableProps) {
   const onGlass = useOnGlass();
+  const drawn = use(Drawn);
   const shape = { minHeight: height, borderRadius: height / 2 };
   if (onGlass)
     return (
@@ -106,7 +111,7 @@ export function GlassPressable({
         {children}
       </PressScale>
     );
-  if (LIQUID_GLASS) {
+  if (LIQUID_GLASS && !drawn) {
     const tint = selected ? colors.primary200 : TINT[tone];
     return (
       // O toque fica por fora: a folga dele passa da borda, o que dentro do vidro não aconteceria.

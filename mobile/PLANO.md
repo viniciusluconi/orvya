@@ -64,7 +64,7 @@ ou link de compra) e as páginas de integração.
 | Pastas | `mobile/src` comum às plataformas; `mobile/ios` com o projeto nativo; `mobile/android` só com o LEIA-ME |
 | Reaproveitamento | `packages/shared` (tipos, validações, permissões, datas), `packages/tokens` (cores e medidas) e os desenhos dos ícones de `packages/ui`, direto da fonte. As funções de data e formatação do web foram para `packages/shared` |
 | Navegação | Barra de abas de vidro (Início, Agenda, Processos, Publicações e Assistente); menu lateral, que abre da esquerda pelo botão ou puxando da borda, com as abas e as outras áreas; detalhes em pilha, com gesto de voltar; formulários e filtros em folhas |
-| Visual | Cores de `packages/tokens` e ícones Lucide do catálogo do web, só tema claro, como o web; fonte SF Pro, vidro, cantos e molas do iOS. O vidro de verdade aparece do iOS 26 em diante; antes dele, um desfoque faz o papel |
+| Visual | Cores de `packages/tokens` e ícones Lucide do catálogo do web, só tema claro, como o web; fonte SF Pro, cantos e molas do iOS, e todos os botões em pílula de vidro. O vidro de verdade aparece do iOS 26 em diante; antes dele, e nas linhas das listas longas, um desenho com a mesma aparência faz o papel |
 | Sessão | O identificador da sessão fica no Keychain, só neste aparelho; Face ID opcional para abrir o app |
 | Dados | Cada tela tem carregamento, vazio, erro e sem conexão. Nada do escritório é gravado no aparelho além do cache temporário de arquivos abertos |
 | Permissões | As mesmas regras do web, de `packages/shared`, mais o que a API devolve em cada registro |

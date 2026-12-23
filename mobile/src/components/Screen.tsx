@@ -16,7 +16,7 @@ import { useRefresh, type CursorList } from '@/lib/lists';
 import { alpha, colors, hairline, size, space } from '@/theme';
 import { useBottomSpace } from './BottomSpace';
 import { Button } from './Button';
-import { Glass } from './Glass';
+import { DrawnGlass, Glass } from './Glass';
 import { KeyboardScroll } from './KeyboardScroll';
 import { SkeletonRows } from './Loading';
 import { MenuIcon } from './MenuIcon';
@@ -189,7 +189,7 @@ export function PagedList<T extends { id: string }>({
       testID={testID}
       data={waiting ? [] : items}
       keyExtractor={(item) => item.id}
-      renderItem={({ item, index }) => renderItem(item, index)}
+      renderItem={({ item, index }) => <DrawnGlass>{renderItem(item, index)}</DrawnGlass>}
       style={styles.fill}
       contentContainerStyle={[styles.list, { paddingBottom: bottom + space.xxl }, contentStyle]}
       scrollIndicatorInsets={{ bottom }}
@@ -275,7 +275,9 @@ export function GroupedList<T extends { id: string }>({
       testID={testID}
       sections={sections}
       keyExtractor={(item) => item.id}
-      renderItem={({ item, section }) => renderItem(item, section as ListSection<T>)}
+      renderItem={({ item, section }) => (
+        <DrawnGlass>{renderItem(item, section as ListSection<T>)}</DrawnGlass>
+      )}
       renderSectionHeader={({ section }) =>
         renderHeader ? (
           renderHeader(section as ListSection<T>)
