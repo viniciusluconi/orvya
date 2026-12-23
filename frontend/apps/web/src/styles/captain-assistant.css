@@ -1,8 +1,8 @@
 /*
- * Assistente do Assistente no formato do Breeze do HubSpot (16/12/2026; modules/captain/assistant): barra lateral, janela
- * flutuante e tela cheia, a pílula da Área de trabalho e o botão ao lado da pesquisa. Medidas tiradas do Breeze: cartão
+ * Assistente no formato do Breeze do HubSpot (16/12/2026; modules/captain/assistant): barra lateral, janela
+ * flutuante e tela cheia, a barra do rodapé das páginas e o botão ao lado da pesquisa. Medidas tiradas do Breeze: cartão
  * com raio de 16 px, título serifado leve de 28/34, cartão "Sugerido" e blocos com borda clara, aba "Escolher" acima da
- * caixa, caixa com raio de 20 px e botão de enviar redondo e escuro. Cores só dos tokens (o lint-hex barra hex aqui).
+ * caixa; a caixa do chat segue o Jus IA (22/12/2026, abaixo). Cores só dos tokens (o lint-hex barra hex aqui).
  */
 :root {
   --captain-breeze-line: color-mix(in srgb, var(--foreground) 16%, transparent);
@@ -14,7 +14,7 @@
     0 1px 4px color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 
-/* Degradê do Assistente (17/12/2026): só o azul primário do app e o laranja forte, sem tom no meio. */
+/* Degradê do Assistente (17/12/2026): só o azul primário do app e o azul bebê, sem tom no meio. */
 .captain-breeze-stop-a {
   stop-color: var(--identity-captain-600);
 }
@@ -497,7 +497,7 @@
 /* ---------- barra do rodapé ---------- */
 
 /* Barra do Assistente no formato da "Faça qualquer pergunta" do HubSpot (17/12/2026): branca, 336 × 48, borda de 1 px em
-   degradê (azul primário → laranja do Assistente; altura de 48 px a pedido do dono), abrir no painel à esquerda, novo chat / histórico / ⋮ à direita, alça
+   degradê (azul primário → azul bebê; altura de 48 px a pedido do dono), abrir no painel à esquerda, novo chat / histórico / ⋮ à direita, alça
    em cima para arrastar até a esquerda, o centro ou a direita da página. */
 .captain-pill-pos {
   position: fixed;

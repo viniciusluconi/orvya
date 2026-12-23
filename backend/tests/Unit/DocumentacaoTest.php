@@ -166,6 +166,31 @@ class DocumentacaoTest extends TestCase
         $this->assertSame([], array_values($wrong), 'sem `profiles` no Compose, o contêiner sobe sempre');
     }
 
+    public function test_readme_diz_como_ver_o_cliente_atras_de_uma_cdn_com_o_modelo_de_proxy(): void
+    {
+        // O modelo grava no cabeçalho só quem conectou: sem o módulo real_ip, o PHP nunca vê o cliente da CDN.
+        $this->assertMatchesRegularExpression('/^\s*proxy_set_header X-Forwarded-For \$remote_addr;/m', self::read('infra/nginx/host-proxy.conf'));
+        $this->assertSame(1, preg_match('/^- \*\*Atrás de uma CDN.*$/m', self::read('README.md'), $m));
+        $this->assertStringContainsString('set_real_ip_from', $m[0]);
+        $this->assertStringContainsString('real_ip_header', $m[0]);
+    }
+
+    public function test_readme_avisa_que_trocar_o_perfil_dos_dados_exige_volume_novo(): void
+    {
+        $this->assertSame(1, preg_match('/^name: (\S+)$/m', self::read('docker-compose.yml'), $m));
+        $command = "docker volume rm {$m[1]}_pgdata";
+        $this->assertStringContainsString($command, self::read('backend/database/seeders/DevelopmentSeeder.php'), 'mensagem do seeder');
+        $this->assertSame(1, preg_match('/^## Contas fictícias\n(.*?)^## /ms', self::read('README.md'), $section));
+        $this->assertStringContainsString($command, $section[1]);
+    }
+
+    public function test_readme_diz_como_criar_o_primeiro_acesso_em_outro_servidor(): void
+    {
+        $this->assertSame(1, preg_match('/^## Outro servidor\n(.*?)^## /ms', self::read('README.md'), $section));
+        $this->assertStringContainsString('`/install`', $section[1]);
+        $this->assertStringContainsString('orvya:install-token --rotate', $section[1]);
+    }
+
     public function test_documento_citado_no_codigo_existe(): void
     {
         $missing = [];
@@ -181,6 +206,37 @@ class DocumentacaoTest extends TestCase
             }
         }
         $this->assertSame([], $missing);
+    }
+
+    public function test_ferramenta_citada_na_base_juridica_existe_no_assistente(): void
+    {
+        preg_match_all('/`((?:propor|buscar|gerar|ver|listar|calcular)_\w+)`/', self::read('docs/captain-base-juridica.md'), $m);
+        $this->assertNotSame([], $m[1], 'as ferramentas não foram lidas');
+        $code = self::read('backend/app/Modules/Captain/Office/OfficeCopilot.php').self::read('backend/app/Modules/Captain/LegalBase/LegalBaseService.php');
+        $this->assertSame([], array_values(array_filter(array_unique($m[1]), static fn (string $tool): bool => ! str_contains($code, "'$tool'"))));
+    }
+
+    public function test_nome_de_codigo_nao_vira_o_nome_da_tela(): void
+    {
+        // "Assistente" é o nome na tela; classes, tabelas e pastas se chamam Captain.
+        $wrong = [];
+        foreach (self::files('/\.md$/') as $path) {
+            preg_match_all('/`Assistente(?:::|\*)[^`]*`|"Assistente" → "Assistente"/', self::read($path), $m);
+            array_push($wrong, ...array_map(static fn (string $name): string => "$path: $name", $m[0]));
+        }
+        $this->assertSame([], $wrong);
+    }
+
+    public function test_troca_de_nome_nao_repete_o_assistente(): void
+    {
+        // A troca de "Captain" por "Assistente" em massa dobrou o nome onde o texto já dizia "assistente do Captain".
+        $wrong = [];
+        foreach (self::files('/\.(php|tsx?|css|md)$/') as $path) {
+            foreach (preg_grep('/\b(assistente) do \1\b/iu', explode("\n", self::read($path))) ?: [] as $n => $line) {
+                $wrong[] = "$path:".($n + 1);
+            }
+        }
+        $this->assertSame([], $wrong);
     }
 
     public function test_links_dos_documentos_abrem(): void
@@ -271,7 +327,7 @@ class DocumentacaoTest extends TestCase
                         $found[] = "$path:".($n + 1).' traz um IP público';
                     }
                 }
-                if (preg_match('~(?<![\w.])/(?:root|opt)/~', $line) === 1) {
+                if (preg_match('~(?<![\w.])/(?:root|opt|etc/nginx)/~', $line) === 1) {
                     $found[] = "$path:".($n + 1).' traz uma pasta do servidor';
                 }
             }

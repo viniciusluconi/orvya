@@ -110,3 +110,12 @@ test('o catálogo exporta as dimensões do design system para controles e barra 
     ['300px', '280px', '480px'],
   );
 });
+
+test('a cópia do backend, que pinta os e-mails, acompanha os tokens do app', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
+  assert.deepEqual(
+    read('../../../backend/resources/orvya/tokens.json'),
+    resolveTokenValues(flattenTokens(read('./tokens.json'))),
+    'Rode pnpm --filter @orvya/tokens sync:backend e envie o arquivo gerado.',
+  );
+});

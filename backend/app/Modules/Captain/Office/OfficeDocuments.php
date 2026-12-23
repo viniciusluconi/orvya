@@ -40,8 +40,8 @@ use Throwable;
  *   no gerador de documentos.
  * - Os arquivos ficam cifrados no armazenamento do escritório, presos à conversa (saem com ela), e a tela os baixa por
  *   um endereço assinado para quem pediu. Só vão para os documentos do Orvya quando a pessoa pede.
- * - Sempre limpos (Partes 1.2 e 11.4), salvo o modelo em branco pedido expressamente; metadados com o escritório como
- *   autor.
+ * - A peça redigida sai sempre limpa (Partes 1.2 e 11.4), salvo o modelo em branco pedido expressamente; o modelo do
+ *   escritório sai como está, com aviso do que completar no Word. Metadados com o escritório como autor.
  */
 final class OfficeDocuments
 {
