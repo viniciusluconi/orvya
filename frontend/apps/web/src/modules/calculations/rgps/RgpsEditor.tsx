@@ -195,6 +195,8 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
         await api.post(`/rgps-calculations/${savedId}/run`);
       } catch (e) {
         if (!id) openCreated(savedId, fieldErrors(e));
+        // A resposta pode ter se perdido com o cálculo já na fila.
+        else void detail.refetch();
         throw e;
       }
       await qc.invalidateQueries({ queryKey: ['rgps-calculation', savedId] });

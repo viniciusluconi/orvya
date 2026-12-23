@@ -205,6 +205,23 @@ describe('salvar e calcular recusado', () => {
   });
 });
 
+describe('resposta perdida do envio à fila', () => {
+  it('a tela relê o cálculo e acompanha o que o servidor já aceitou', async () => {
+    server.rows.c1 = row();
+    server.run = (id) => {
+      Object.assign(server.rows[id], {
+        status: 'QUEUED',
+        updatedAt: 'fila',
+        queuedAt: new Date().toISOString(),
+      });
+      throw new TypeError('Failed to fetch');
+    };
+    show(`${BENEFITS}/c1`);
+    await press('Salvar e calcular');
+    expect(await screen.findByText(/o resultado fica salvo aqui/)).toBeTruthy();
+  });
+});
+
 describe('aviso de edição em outra sessão', () => {
   const running = () => row({ status: 'RUNNING', queuedAt: new Date().toISOString() });
   const editDuringTheQueue = async () => {
