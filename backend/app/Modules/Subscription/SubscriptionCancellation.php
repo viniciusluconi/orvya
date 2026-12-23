@@ -69,7 +69,7 @@ class SubscriptionCancellation
             if ($s->status === 'CANCELED') {
                 throw Errors::conflict('ALREADY_CANCELED', 'A assinatura já está cancelada.');
             }
-            $gw = Js::truthy($s->asaasSubscriptionId) || in_array($s->asaasStatus ?? '', ['ISSUING', 'VERIFYING'], true) ? $this->gateway->asaas()->platform() : null;
+            $gw = Js::truthy($s->asaasSubscriptionId) || SubscriptionGateway::issuancePending($s) ? $this->gateway->asaas()->platform() : null;
             if ($gw) {
                 $s = $this->gateway->recoverIssuingSubscription($s, $gw);
             }

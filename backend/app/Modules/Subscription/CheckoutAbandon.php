@@ -44,7 +44,7 @@ class CheckoutAbandon
                 throw Errors::conflict('NO_PENDING_CHECKOUT', 'Não há contratação aguardando pagamento.');
             }
             $local = PlatformInvoice::admin()->where('subscriptionId', $s->id)->whereIn('status', B::OPEN_STATUSES)->get();
-            $needsRemote = Js::truthy($s->asaasSubscriptionId) || in_array($s->asaasStatus ?? '', ['ISSUING', 'VERIFYING'], true)
+            $needsRemote = Js::truthy($s->asaasSubscriptionId) || SubscriptionGateway::issuancePending($s)
                 || $local->contains(static fn ($i) => Js::truthy($i->asaasPaymentId) || Js::truthy($i->externalReference));
             $gw = $needsRemote ? $this->gateway->asaas()->platform() : null;
             if ($gw) {

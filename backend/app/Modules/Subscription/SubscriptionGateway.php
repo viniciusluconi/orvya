@@ -23,6 +23,12 @@ use Throwable;
  */
 class SubscriptionGateway
 {
+    /**
+     * Minutos em que uma emissão sem resposta trava outra. Passa com folga do prazo da requisição ao provedor e da
+     * validade da trava da assinatura: depois disso nenhuma emissão antiga ainda está a caminho.
+     */
+    private const ISSUANCE_WAIT_MINUTES = 10;
+
     public function __construct(
         private SubscriptionLookup $lookup,
         private PlatformInvoiceWrites $invoices,
@@ -52,6 +58,21 @@ class SubscriptionGateway
     public static function inEnvironment(?AsaasGateway $gw, ?string $id): bool
     {
         return $gw !== null && Js::truthy($id) && AsaasService::sameEnvironment($gw, (string) $id);
+    }
+
+    /**
+     * A recorrência foi pedida e o Orvya ainda não guardou o id dela. ACTIVE sem id é o aviso do provedor que chegou
+     * antes da resposta da criação: a recorrência existe lá.
+     */
+    public static function issuancePending(Subscription $s): bool
+    {
+        return ! Js::truthy($s->asaasSubscriptionId) && in_array($s->asaasStatus ?? '', ['ISSUING', 'VERIFYING', 'ACTIVE'], true);
+    }
+
+    /** A consulta que não acha a emissão só é conclusiva depois do prazo. Sem registro do início, a emissão é antiga. */
+    public static function issuanceExpired(?Carbon $startedAt): bool
+    {
+        return ! $startedAt || $startedAt->lte(Carbon::now()->subMinutes(self::ISSUANCE_WAIT_MINUTES));
     }
 
     /** @param array<string, mixed> $c @return array<string, mixed> */
@@ -104,11 +125,11 @@ class SubscriptionGateway
         $bg = $this->lookup->billingGeneral();
         $due = $nextDueDate ?? B::addDaysIso(B::todaySP(), $bg['firstDueDays']);
         $remote = B::arr($gw->findSubscriptionByExternalReference("sub:{$s->id}"));
-        if (! $remote && in_array($s->asaasStatus ?? '', ['ISSUING', 'VERIFYING'], true)) {
-            throw Errors::conflict('ISSUANCE_VERIFYING', 'Emissão em verificação. Use Verificar emissão; não crie outra contratação.');
+        if (! $remote && self::issuancePending($s) && ! self::issuanceExpired($s->lastAsaasOpAt)) {
+            throw Errors::conflict('ISSUANCE_VERIFYING', 'Ainda estamos confirmando com o provedor de pagamentos se a sua fatura foi gerada. Aguarde alguns minutos e tente de novo.');
         }
         if (! $remote) {
-            Subscription::admin()->where('id', $s->id)->update(['asaasStatus' => 'ISSUING', 'updatedAt' => Carbon::now()]);
+            Subscription::admin()->where('id', $s->id)->update(['asaasStatus' => 'ISSUING', 'lastAsaasOpAt' => Carbon::now(), 'updatedAt' => Carbon::now()]);
             try {
                 $remote = B::arr($gw->createSubscription([
                     'customer' => $customerId,
@@ -122,13 +143,17 @@ class SubscriptionGateway
                     'interest' => ['value' => $bg['interest']],
                 ]));
             } catch (Throwable $e) {
-                Subscription::admin()->where('id', $s->id)->update(['asaasStatus' => B::uncertain($e) ? 'VERIFYING' : 'ISSUANCE_FAILED', 'updatedAt' => Carbon::now()]);
+                Subscription::admin()->where('id', $s->id)->update(['asaasStatus' => B::uncertain($e) ? 'VERIFYING' : 'ISSUANCE_FAILED', 'lastAsaasOpAt' => Carbon::now(), 'updatedAt' => Carbon::now()]);
                 throw $e;
             }
         }
         $remoteValue = (float) Js::number($remote['value'] ?? null);
         if (($remote['customer'] ?? null) !== $customerId || ($remote['cycle'] ?? null) !== $cycle || ! is_finite($remoteValue) || abs($remoteValue - $value) > 0.004) {
-            throw Errors::conflict('REMOTE_SUBSCRIPTION_MISMATCH', 'Já existe uma assinatura no Asaas com condições diferentes. Sincronize a cobrança antes de continuar.');
+            if (($remote['customer'] ?? null) === $customerId) {
+                // Recorrência esquecida deste escritório: com a marca, desistir da contratação a encontra e a remove.
+                Subscription::admin()->where('id', $s->id)->update(['asaasStatus' => 'VERIFYING', 'lastAsaasOpAt' => Carbon::now(), 'updatedAt' => Carbon::now()]);
+            }
+            throw Errors::conflict('REMOTE_SUBSCRIPTION_MISMATCH', 'Já existe no provedor de pagamentos uma assinatura deste escritório com outro valor ou ciclo. Desista desta contratação e contrate o plano de novo.');
         }
         // Grava antes de listar as cobranças: uma consulta que falha nunca pode causar um segundo POST na retomada.
         Subscription::admin()->where('id', $s->id)->update(['asaasSubscriptionId' => $remote['id'], 'asaasStatus' => $remote['status'] ?? null, 'lastAsaasOpAt' => Carbon::now(), 'updatedAt' => Carbon::now()]);
@@ -153,12 +178,18 @@ class SubscriptionGateway
 
     public function recoverIssuingSubscription(Subscription $s, mixed $gw): Subscription
     {
-        if (Js::truthy($s->asaasSubscriptionId) || ! in_array($s->asaasStatus ?? '', ['ISSUING', 'VERIFYING'], true)) {
+        if (! self::issuancePending($s)) {
             return $s;
         }
         $remote = B::arr($gw->findSubscriptionByExternalReference("sub:{$s->id}"));
         if (! $remote) {
-            throw Errors::conflict('ISSUANCE_VERIFYING', 'A emissão ainda está em verificação. Aguarde a confirmação antes de cancelar ou iniciar outra contratação.');
+            if (! self::issuanceExpired($s->lastAsaasOpAt)) {
+                throw Errors::conflict('ISSUANCE_VERIFYING', 'Ainda estamos confirmando com o provedor de pagamentos se a sua fatura foi gerada. Aguarde alguns minutos antes de cancelar ou iniciar outra contratação.');
+            }
+            // O provedor respondeu que ela não existe e nada mais está a caminho: a emissão não aconteceu.
+            SubscriptionRows::saveSub($s->id, ['asaasStatus' => 'ISSUANCE_FAILED']);
+
+            return $this->lookup->load($s->tenantId);
         }
         if (Js::truthy($remote['customer'] ?? null) && Js::truthy($s->asaasCustomerId) && $remote['customer'] !== $s->asaasCustomerId) {
             throw Errors::conflict('SUBSCRIPTION_OWNER_MISMATCH', 'A assinatura encontrada pertence a outra conta de cobrança.');

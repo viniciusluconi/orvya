@@ -143,7 +143,8 @@ class Checkout
                     'status' => 'PENDING_PAYMENT', 'planId' => $plan->id, 'cycle' => $cycle, 'contractedPrice' => B::fixed2($price), 'planVersion' => SubscriptionRows::planVersionUp(),
                     'customPrice' => $customPrice, 'billingType' => $billingType, 'asaasSubscriptionId' => null, 'asaasCustomerId' => $customerId, 'billingCustomer' => $customer,
                     'currentPeriodStart' => null, 'currentPeriodEnd' => null, 'cancelAt' => null, 'canceledAt' => null, 'cancelReason' => null, 'isComplimentary' => false,
-                ] + SubscriptionRows::PENDING_CLEAR);
+                    // A recorrência anterior acabou de ser removida: a situação dela não pode passar por emissão em andamento.
+                ] + (Js::truthy($s->asaasSubscriptionId) ? ['asaasStatus' => null] : []) + SubscriptionRows::PENDING_CLEAR);
                 if ($applied) {
                     $this->coupons->reserve($applied);
                 }
