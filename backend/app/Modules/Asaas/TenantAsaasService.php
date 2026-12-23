@@ -1225,14 +1225,15 @@ class TenantAsaasService
             $bill = Bill::query()->where('id', $entry->billId)->first();
         }
         if (! $entry && ! $bill) {
-            if (! $paidEvent || ! preg_match('/^(charge|entry|bill):/', $ref)) {
-                return 'IGNORED';
-            }
             // Cobrança avulsa do Orvya: não há registro a baixar, só o aviso. O registro de origem que não existe mais é outro caso.
-            $loose = str_starts_with($ref, 'charge:');
-            $this->noticePaid($tenantId, $evt->accountId, $p, null, null, $loose, $afterCommit);
+            if (str_starts_with($ref, 'charge:')) {
+                return $this->noticeLoose($event, $tenantId, $evt->accountId, $p, $afterCommit) ? 'PROCESSED' : 'IGNORED';
+            }
+            if ($paidEvent && preg_match('/^(entry|bill):/', $ref)) {
+                $this->noticePaid($tenantId, $evt->accountId, $p, null, null, $afterCommit);
+            }
 
-            return $loose ? 'PROCESSED' : 'IGNORED';
+            return 'IGNORED';
         }
         if ($entry) {
             Db::app()->select('SELECT id FROM "FinancialEntry" WHERE id = ? AND "tenantId" = ? FOR UPDATE', [$entry->id, $tenantId]);
@@ -1250,7 +1251,7 @@ class TenantAsaasService
         if ($foreign || $entry?->deletedAt || $bill?->status === 'CANCELED') {
             // Sem baixa, porque o registro não é mais desta cobrança; mas o dinheiro entrou, e alguém precisa saber.
             if ($paidEvent) {
-                $this->noticePaid($tenantId, $evt->accountId, $p, $bill, $entry, false, $afterCommit);
+                $this->noticePaid($tenantId, $evt->accountId, $p, $bill, $entry, $afterCommit);
             }
 
             return 'IGNORED';
@@ -1503,22 +1504,52 @@ class TenantAsaasService
     }
 
     /**
-     * Aviso de pagamento que não dá baixa: cobrança avulsa (não há registro) ou registro cancelado, excluído ou com outra
-     * cobrança. Confirmação e recebimento são dois eventos do mesmo pagamento: um aviso só (`dedupeKey`).
+     * Aviso de pagamento que não dá baixa, porque o registro foi cancelado, excluído ou tem outra cobrança. Confirmação e
+     * recebimento são dois eventos do mesmo pagamento: um aviso só (`dedupeKey`).
      *
      * @param  array<string, mixed>  $p
      * @param  list<callable>  $afterCommit
      */
-    private function noticePaid(string $tenantId, ?string $accountId, array $p, ?Bill $bill, ?FinancialEntry $entry, bool $loose, array &$afterCommit): void
+    private function noticePaid(string $tenantId, ?string $accountId, array $p, ?Bill $bill, ?FinancialEntry $entry, array &$afterCommit): void
     {
         $name = $this->payerName($accountId, $p, $bill, $entry);
         $this->noticeFinance($tenantId, [
-            'title' => ($loose ? 'Boleto pago: ' : 'Boleto pago sem baixa: ').$name.self::amount($p['value'] ?? null),
-            'body' => $loose ? null : 'O registro deste boleto foi cancelado, excluído ou tem outra cobrança, por isso não houve baixa. Confira se o cliente foi cobrado de novo antes de lançar o recebimento.',
-            'link' => $bill || ($entry && ! $entry->deletedAt) ? self::recordLink($bill, $entry) : '/app/charges?q='.rawurlencode($name === 'cliente' ? '' : $name),
+            'title' => "Boleto pago sem baixa: $name".self::amount($p['value'] ?? null),
+            'body' => 'O registro deste boleto foi cancelado, excluído ou tem outra cobrança, por isso não houve baixa. Confira se o cliente foi cobrado de novo antes de lançar o recebimento.',
+            'link' => $bill || ($entry && ! $entry->deletedAt) ? self::recordLink($bill, $entry) : self::chargesLink($name),
             'prefKey' => 'billPaid',
             'dedupeKey' => "charge-paid:{$p['id']}",
         ], $afterCommit);
+    }
+
+    /**
+     * Cobrança avulsa: sem registro no Financeiro que mude de situação, o aviso é o único sinal do pagamento, da contestação
+     * e do estorno. Falso quando o evento não pede aviso.
+     *
+     * @param  array<string, mixed>  $p
+     * @param  list<callable>  $afterCommit
+     */
+    private function noticeLoose(string $event, string $tenantId, ?string $accountId, array $p, array &$afterCommit): bool
+    {
+        $cents = self::refundedCents($p);
+        $ifEntered = 'Se este recebimento foi lançado no Financeiro, registre a devolução como saída.';
+        [$title, $value, $body, $key] = match ($event) {
+            'PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED' => ['Boleto pago', $p['value'] ?? null, null, 'charge-paid'],
+            'PAYMENT_CHARGEBACK_REQUESTED', 'PAYMENT_CHARGEBACK_DISPUTE', 'PAYMENT_AWAITING_CHARGEBACK_REVERSAL' => ['Pagamento contestado', $p['value'] ?? null, 'O cliente contestou o pagamento no cartão. Se a contestação for aceita, o valor é estornado. Confira o prazo de resposta no painel do provedor de cobrança.', 'charge-contested'],
+            'PAYMENT_PARTIALLY_REFUNDED' => ['Estorno parcial', $cents > 0 ? $cents / 100 : null, "Parte do pagamento foi devolvida ao cliente pelo provedor de cobrança. $ifEntered", "charge-refund:$cents"],
+            'PAYMENT_REFUNDED' => ['Pagamento estornado', $p['value'] ?? null, "O pagamento foi devolvido ao cliente pelo provedor de cobrança. $ifEntered", 'charge-refund:total'],
+            default => [null, null, null, null],
+        };
+        if ($title === null) {
+            return false;
+        }
+        $name = $this->payerName($accountId, $p, null, null);
+        $this->noticeFinance($tenantId, [
+            'title' => "$title: $name".self::amount($value), 'body' => $body, 'link' => self::chargesLink($name),
+            'prefKey' => $key === 'charge-paid' ? 'billPaid' : 'financial', 'dedupeKey' => "$key:{$p['id']}",
+        ], $afterCommit);
+
+        return true;
     }
 
     /**
@@ -1579,6 +1610,12 @@ class TenantAsaasService
         }
 
         return $entry ? '/app/financial/entries?month='.$entry->dueDate->format('Y-m').'&q='.rawurlencode(mb_substr($entry->description, 0, 80)) : '/app/charges';
+    }
+
+    /** A aba Cobranças, já na busca pelo cliente. */
+    private static function chargesLink(string $name): string
+    {
+        return '/app/charges?q='.rawurlencode($name === 'cliente' ? '' : $name);
     }
 
     /** Total devolvido ao cliente, em centavos: `refunds` (os concluídos) ou o acumulado que vier pronto. */

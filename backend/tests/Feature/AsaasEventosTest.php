@@ -72,6 +72,35 @@ class AsaasEventosTest extends TestCase
         $this->assertCount(2, $this->alerts($t));
     }
 
+    public function test_cobranca_avulsa_contestada_ou_estornada_avisa_uma_vez_cada(): void
+    {
+        $t = $this->tenantWithCharge();
+        $this->credentialAsaas($t);
+        $p = ['id' => 'pay_'.self::uid(), 'payer' => ['name' => 'Ana Pagadora'], 'status' => 'CONFIRMED', 'value' => 900, 'billingType' => 'CREDIT_CARD', 'externalReference' => 'charge:'.self::uid()];
+        $partial = ['refunds' => [['status' => 'DONE', 'value' => 100]]] + $p;
+        $this->asaasEvent($t, 'PAYMENT_CONFIRMED', $p);
+        foreach ([
+            ['PAYMENT_PARTIALLY_REFUNDED', $partial], ['PAYMENT_PARTIALLY_REFUNDED', $partial],
+            ['PAYMENT_CHARGEBACK_REQUESTED', ['status' => 'CHARGEBACK_REQUESTED'] + $p], ['PAYMENT_CHARGEBACK_DISPUTE', ['status' => 'CHARGEBACK_DISPUTE'] + $p],
+            ['PAYMENT_REFUNDED', ['status' => 'REFUNDED'] + $p], ['PAYMENT_REFUNDED', ['status' => 'REFUNDED'] + $p],
+        ] as [$event, $payment]) {
+            $this->assertSame('PROCESSED', $this->asaasEvent($t, $event, $payment), $event);
+        }
+        $alerts = $this->alerts($t);
+        $this->assertSame([
+            'Boleto pago: Ana Pagadora — R$ 900,00', 'Estorno parcial: Ana Pagadora — R$ 100,00', 'Pagamento contestado: Ana Pagadora — R$ 900,00', 'Pagamento estornado: Ana Pagadora — R$ 900,00',
+        ], array_map(static fn ($a) => str_replace("\u{00a0}", ' ', $a->title), $alerts));
+        foreach ($alerts as $a) {
+            $this->assertSame('/app/charges?q=Ana%20Pagadora', $a->link);
+            $this->assertStringNotContainsString('baixa', (string) $a->body);
+        }
+        // Vencida, excluída ou visualizada: continua em silêncio.
+        foreach (['PAYMENT_OVERDUE', 'PAYMENT_DELETED', 'PAYMENT_BANK_SLIP_VIEWED'] as $event) {
+            $this->assertSame('IGNORED', $this->asaasEvent($t, $event, $p), $event);
+        }
+        $this->assertCount(4, $this->alerts($t));
+    }
+
     public function test_pagamento_de_registro_cancelado_excluido_ou_com_outra_cobranca_avisa_sem_dar_baixa(): void
     {
         [$t, $bill, $p] = $this->charged(true);
