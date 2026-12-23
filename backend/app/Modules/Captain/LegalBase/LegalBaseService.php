@@ -63,7 +63,7 @@ class LegalBaseService
         TXT;
 
     /** Muda quando o texto acima muda, para o cache da parte fixa não servir o texto antigo. */
-    private const HIERARCHY_REVISION = 'r2-gerar-documento';
+    private const HIERARCHY_REVISION = 'r3-salvar-documento';
 
     /** O bloco YAML vazio da seção 0.1 é trocado, no núcleo, por esta indicação (os dados vêm na parte que muda). */
     private const OFFICE_POINTER = '(Os dados deste escritório estão no bloco «Dados do escritório», mais adiante. Campo vazio ali significa perguntar no chat.)';
