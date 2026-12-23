@@ -157,7 +157,9 @@ class FinancialSettingsService
             if (! $before) {
                 throw Errors::notFound('Conta não encontrada.');
             }
-            $this->assertManager($input['managerContactId']);
+            if ($input['managerContactId'] !== $before->managerContactId) {
+                $this->assertManager($input['managerContactId']);
+            }
             if ($before->isDefault && ! $input['isDefault']) {
                 throw Errors::rule('ACCOUNT_DEFAULT_REQUIRED', 'Defina outra conta como padrão antes de alterar esta.');
             }

@@ -3,6 +3,8 @@
 namespace App\Modules\Matters;
 
 use App\Core\Errors\Errors;
+use App\Core\Http\Attributes\AllowImpersonationWrite;
+use App\Core\Http\Attributes\AllowReadOnly;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
@@ -11,6 +13,7 @@ use App\Core\Services\AuditService;
 use App\Core\Shared\Schemas\Common;
 use App\Core\Support\SheetTemplate;
 use App\Core\Validation\Schema;
+use App\Models\Matter;
 use App\Modules\Contacts\ContactsController;
 use Illuminate\Http\Request;
 use stdClass;
@@ -55,6 +58,9 @@ class MattersController extends Controller
         return $result['data'];
     }
 
+    /** Leitura: vai por POST porque os filtros vão no corpo. Por isso abre também no modo somente leitura. */
+    #[AllowReadOnly]
+    #[AllowImpersonationWrite]
     #[HttpCode(200)]
     public function search()
     {
@@ -138,7 +144,9 @@ class MattersController extends Controller
 
     public function update(Request $request, string $id)
     {
-        return $this->svc->update($id, self::zb(Schemas::matter(MatterParties::stored($id))), MattersUtil::parseIfMatch($request->header('if-match')));
+        $teamless = Matter::query()->where('id', $id)->where('visibility', 'TEAM')->whereNull('teamId')->exists();
+
+        return $this->svc->update($id, self::zb(Schemas::matter(MatterParties::stored($id), $teamless)), MattersUtil::parseIfMatch($request->header('if-match')));
     }
 
     #[HttpCode(204)]

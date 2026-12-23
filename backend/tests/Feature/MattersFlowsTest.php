@@ -347,4 +347,29 @@ class MattersFlowsTest extends TestCase
         $changed = $c->put("/matters/{$matter['id']}", ['courtId' => $court->id] + $body);
         $changed->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'courtId');
     }
+
+    public function test_andamento_alterado_por_outra_pessoa_nao_e_gravado_por_cima_nem_volta_a_ser_compartilhado(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $matter = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Ação', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $body = ['contentHtml' => '<p>Contato</p>', 'date' => '2026-12-01', 'time' => null, 'responsibleId' => $t['user']->id, 'instanceId' => null, 'shareWithClient' => true];
+        $id = $t['client']->post("/matters/{$matter->id}/movements", $body)->assertStatus(201)->json('id');
+        $url = "/matters/{$matter->id}/movements/$id";
+        $opened = $t['client']->get("/matters/{$matter->id}/movements")->assertOk()->json('items.0');
+        $this->assertNotEmpty($opened['version'] ?? null);
+
+        // Outra pessoa tira do portal e acrescenta um texto interno enquanto o formulário está aberto.
+        $internal = $t['client']->put($url, ['contentHtml' => '<p>Contato, com nota interna</p>', 'shareWithClient' => false] + $body, ['If-Match' => $opened['version']])->assertOk()->json();
+        $this->assertNotSame($opened['version'], $internal['version']);
+        $t['client']->put($url, ['contentHtml' => '<p>Contato feito</p>'] + $body, ['If-Match' => $opened['version']])->assertStatus(409)
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT')->assertJsonPath('error.details.movement.version', $internal['version'])
+            ->assertJsonPath('error.details.movement.contentHtml', '<p>Contato, com nota interna</p>');
+        $row = Movement::admin()->find($id);
+        $this->assertSame(['<p>Contato, com nota interna</p>', false], [$row->contentHtml, $row->shareWithClient]);
+
+        // Com a versão atual, a da lista ou a devolvida ao salvar, grava; sem o cabeçalho (aplicativos já instalados), também.
+        $this->assertSame($internal['version'], $t['client']->get("/matters/{$matter->id}/movements")->json('items.0.version'));
+        $t['client']->put($url, ['contentHtml' => '<p>Contato feito</p>', 'shareWithClient' => false] + $body, ['If-Match' => $internal['version']])->assertOk();
+        $t['client']->put($url, ['contentHtml' => '<p>Pelo aplicativo</p>'] + $body)->assertOk()->assertJsonPath('shareWithClient', true);
+    }
 }

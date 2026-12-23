@@ -293,7 +293,7 @@ it('envia a classificação extrajudicial ao editar um processo existente', asyn
   );
 });
 
-function openInline(field?: MatterEditField) {
+function openInline(field?: MatterEditField, matter: object = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   const onSaved = vi.fn();
@@ -305,7 +305,7 @@ function openInline(field?: MatterEditField) {
           <MatterFormPage
             inline
             field={field}
-            initialMatter={existing as unknown as MatterDetail}
+            initialMatter={{ ...existing, ...matter } as unknown as MatterDetail}
             onSaved={onSaved}
             onCancel={onCancel}
           />
@@ -508,7 +508,12 @@ it('avisa quando o atendimento não carrega e só abre o cadastro depois de traz
   vi.mocked(api.post).mockImplementation(async (path) => {
     if (path !== '/consultations/atendimento/convert') return { id: 'saved' };
     if (fail) throw new ApiError(503, 'UNAVAILABLE', 'Serviço temporariamente indisponível.');
-    return { title: 'x', clients: [{ id: 'c1', name: 'Ana Cliente' }], responsibleId: 'owner', notes: 'Relato inicial' };
+    return {
+      title: 'x',
+      clients: [{ id: 'c1', name: 'Ana Cliente' }],
+      responsibleId: 'owner',
+      notes: 'Relato inicial',
+    };
   });
   open('/app/matters/new?type=LAWSUIT&fromConsultation=atendimento');
   const alert = within(await screen.findByRole('alert'));
@@ -528,6 +533,33 @@ it('avisa quando o contato do cadastro não carrega', async () => {
   expect(
     within(await screen.findByRole('alert')).getByText('Não foi possível carregar o contato.'),
   ).toBeTruthy();
+});
+
+it('diz por extenso o erro de um campo que não está na gaveta', async () => {
+  vi.mocked(api.put).mockRejectedValue(
+    new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+      fieldErrors: [{ path: 'responsibleId', message: 'Responsável inválido' }],
+    }),
+  );
+  openInline('notes');
+  fireEvent.change(await screen.findByLabelText('Observações'), { target: { value: 'Nova' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  expect(
+    await screen.findByText('Corrija antes em “Responsável e acesso”: Responsável inválido.'),
+  ).toBeTruthy();
+  expect(screen.queryByText('Revise os campos indicados')).toBeNull();
+});
+
+it('edita as observações do processo cujo acesso era de uma equipe excluída', async () => {
+  openInline('notes', { visibility: 'TEAM', teamId: null });
+  fireEvent.change(await screen.findByLabelText('Observações'), { target: { value: 'Nova' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(api.put).toHaveBeenCalled());
+  expect(vi.mocked(api.put).mock.calls[0][1]).toMatchObject({
+    notes: 'Nova',
+    visibility: 'TEAM',
+    teamId: null,
+  });
 });
 
 it('edita as observações de processo sem cliente marcado, sem exigir mexer nas partes', async () => {

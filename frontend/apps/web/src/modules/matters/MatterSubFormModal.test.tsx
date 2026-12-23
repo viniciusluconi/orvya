@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
+import { useMovementActions } from './MatterHistoryTab';
 import MatterSubFormModal, { MovementModal } from './MatterSubFormModal';
 import type { Movement } from './types';
 
@@ -84,6 +85,65 @@ it('editar mantém o andamento compartilhado com o cliente', async () => {
     ),
   );
   await waitFor(() => expect(onClose).toHaveBeenCalled());
+});
+
+function Editor({ m }: { m: Movement }) {
+  const { edit: open, modal } = useMovementActions(() => {});
+  return (
+    <>
+      <button onClick={() => open(m)}>Abrir</button>
+      {modal}
+    </>
+  );
+}
+
+it('não grava o andamento por cima do que outra pessoa mudou e oferece a versão atual', async () => {
+  const opened = { ...movement(true), version: 'v1' };
+  const current = {
+    ...opened,
+    version: 'v2',
+    contentHtml: '<p>Com nota interna</p>',
+    occurredAt: '2026-11-12T15:00:00.000Z',
+    shareWithClient: false,
+  };
+  vi.spyOn(api, 'get').mockResolvedValue([] as never);
+  const put = vi
+    .spyOn(api, 'put')
+    .mockRejectedValueOnce(
+      new ApiError(409, 'VERSION_CONFLICT', 'Este andamento foi alterado por outra pessoa.', {
+        movement: current,
+      }),
+    )
+    .mockResolvedValue(current as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <Editor m={opened} />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Abrir' }));
+  const share = () => screen.getByRole('checkbox', { name: 'Compartilhar com o cliente no portal' });
+  await waitFor(() => expect(share().getAttribute('aria-checked')).toBe('true'));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith('/matters/m1/movements/mv1', expect.anything(), { 'If-Match': 'v1' }),
+  );
+  const dialog = await screen.findByRole('dialog', { name: 'Andamento alterado por outra pessoa' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Carregar a versão atual' }));
+  await waitFor(() => expect(share().getAttribute('aria-checked')).toBe('false'));
+  expect(screen.getByLabelText<HTMLInputElement>('Data e hora').value).toContain('12/11/2026');
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(put).toHaveBeenLastCalledWith(
+      '/matters/m1/movements/mv1',
+      expect.objectContaining({ contentHtml: '<p>Com nota interna</p>', shareWithClient: false }),
+      { 'If-Match': 'v2' },
+    ),
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
 it('compartilha um andamento manual com o cliente', async () => {

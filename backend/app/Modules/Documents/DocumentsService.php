@@ -95,6 +95,21 @@ class DocumentsService
         }
     }
 
+    /**
+     * Só os vínculos que a edição troca: o cliente na lixeira ou o responsável que saiu do escritório, já gravados no
+     * documento, não impedem corrigir o resto.
+     *
+     * @return array<string, mixed>
+     */
+    private static function changedLinks(Document $document, array $input): array
+    {
+        return array_filter(
+            array_intersect_key($input, array_flip(['matterId', 'consultationId', 'contactId', 'responsibleId'])),
+            static fn ($id, string $field) => $id !== $document->{$field},
+            ARRAY_FILTER_USE_BOTH,
+        );
+    }
+
     /** @param list<Document> $rows @return list<array<string, mixed>> */
     private function decorate(array $rows, bool $withContent = false): array
     {
@@ -427,7 +442,7 @@ class DocumentsService
         if (! $file) {
             throw Errors::field('file', 'Selecione um arquivo');
         }
-        $this->assertLinks($input);
+        $this->assertLinks(self::changedLinks($before, $input));
         $previousName = $before->fileName;
         $previousSize = (int) ($before->sizeBytes ?? 0);
         $growth = $file->size - $previousSize;
@@ -625,12 +640,7 @@ class DocumentsService
         if (! $this->canEdit($document)) {
             throw Errors::forbidden();
         }
-        $this->assertLinks([
-            'matterId' => $input['matterId'] ?? null,
-            'consultationId' => $input['consultationId'] ?? null,
-            'contactId' => $input['contactId'] ?? null,
-            'responsibleId' => $input['responsibleId'] ?? null,
-        ]);
+        $this->assertLinks(self::changedLinks($document, $input));
         $data = [];
         if (array_key_exists('description', $input)) {
             $data['description'] = $input['description'];

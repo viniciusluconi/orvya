@@ -155,10 +155,7 @@ it('honorário com % no êxito: informar o valor do êxito leva para "A faturar"
   fireEvent.blur(screen.getByLabelText(/^Vencimento/));
   click('Salvar');
   await waitFor(() => expect(put).toHaveBeenCalledOnce());
-  expect(put.mock.calls[0]).toEqual([
-    '/honoraries/h2',
-    expect.objectContaining({ value: '5000.00', dueDate: '2026-12-10', successPct: 12.5 }),
-  ]);
+  expect(put.mock.calls[0]).toEqual(['/honoraries/h2', { value: '5000.00', dueDate: '2026-12-10' }]);
 });
 
 it('honorário com % no êxito: sem valor continua aguardando o êxito', async () => {
@@ -167,8 +164,24 @@ it('honorário com % no êxito: sem valor continua aguardando o êxito', async (
   await loaded(/^% de honorário/, '12,5');
   click('Salvar');
   await waitFor(() => expect(put).toHaveBeenCalledOnce());
-  expect(put.mock.calls[0][1]).toMatchObject({ value: null, dueDate: null });
+  expect(put.mock.calls[0][1]).toEqual({});
 });
+
+it.each([
+  ['HONORARY', honorary, '/honoraries/h1'],
+  ['EXPENSE', expense, '/expenses/x1'],
+] as const)(
+  'edição de %s: manda só o que mudou, sem desfazer o que outra pessoa alterou',
+  async (kind, row, path) => {
+    const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
+    mount(kind, row);
+    await loaded(/^Responsável/, 'Ana Souza');
+    fireEvent.change(screen.getByLabelText('Descrição linha 1'), { target: { value: 'Texto corrigido' } });
+    click('Salvar');
+    await waitFor(() => expect(put).toHaveBeenCalledOnce());
+    expect(put.mock.calls[0]).toEqual([path, { description: 'Texto corrigido' }]);
+  },
+);
 
 it('cadastro com % no êxito não pede o valor do êxito', async () => {
   mount('HONORARY_SUCCESS');
@@ -273,6 +286,38 @@ it('anexo recusado depois de gravar a despesa: a lista mostra o valor novo', asy
   await waitFor(() => expect(screen.getAllByText(/o envio dos anexos falhou/).length).toBeGreaterThan(0));
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ['billing'] });
   expect(value('Valor linha 1')).toBe('150,00');
+});
+
+it('anexo recusado: a nova tentativa grava o campo que voltou ao que era e não devolve o vínculo antigo', async () => {
+  // Enquanto o formulário está aberto, outra pessoa troca o processo da despesa.
+  const put = vi.spyOn(api, 'put').mockImplementation(
+    async (_path, body) =>
+      ({
+        ...expense,
+        ...(body as object),
+        matterId: 'm2',
+        matter: { id: 'm2', title: 'Outro processo' },
+      }) as never,
+  );
+  const upload = vi
+    .spyOn(api, 'upload')
+    .mockRejectedValueOnce(new ApiError(500, 'INTERNAL', 'Falha sintética.'))
+    .mockResolvedValue({} as never);
+  const { onClose } = mount('EXPENSE', { ...expense, value: '100.00' });
+  await loaded('Valor linha 1', '100,00');
+  await loaded(/^Responsável/, 'Ana Souza');
+  fireEvent.change(screen.getByLabelText('Descrição linha 1'), { target: { value: 'Custas do recurso' } });
+  pick(['nota.pdf']);
+  click('Salvar');
+  await waitFor(() => expect(screen.getAllByText(/o envio dos anexos falhou/).length).toBeGreaterThan(0));
+  fireEvent.change(screen.getByLabelText('Descrição linha 1'), { target: { value: 'Custas' } });
+  click('Salvar');
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(upload).toHaveBeenCalledTimes(2);
+  expect(put.mock.calls.map((call) => call[1])).toEqual([
+    { description: 'Custas do recurso' },
+    { description: 'Custas' },
+  ]);
 });
 
 it('mais de 30 anexos no mesmo envio: explica o limite antes de enviar', async () => {

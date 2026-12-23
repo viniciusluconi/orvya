@@ -157,6 +157,37 @@ class ConsultationsService
         return $c;
     }
 
+    /**
+     * O que o formulário edita (ou o registro da linha do tempo). Registro novo, espera, etiqueta e situação mudam o
+     * `updatedAt` e não entram aqui: não são motivo para recusar a edição.
+     */
+    private static function version(Consultation|ConsultationNote $row): string
+    {
+        return md5((string) json_encode($row instanceof Consultation
+            ? [$row->subject, array_values($row->clientIds ?? []), $row->matterId, $row->responsibleId]
+            : [$row->contentHtml, $row->occurredAt]));
+    }
+
+    /**
+     * A linha travada até o fim da transação, se ainda é a que a pessoa abriu.
+     *
+     * @template T of Consultation|ConsultationNote
+     *
+     * @param  T  $row
+     * @return T
+     */
+    private static function lockVersion(Consultation|ConsultationNote $row, ?string $ifMatch, string $what): Consultation|ConsultationNote
+    {
+        // De duas edições ao mesmo tempo, a segunda recebe o aviso.
+        $row = $row->newQuery()->whereKey($row->id)->lockForUpdate()->firstOrFail();
+        $expected = trim((string) preg_replace('~^W/~', '', (string) $ifMatch), '"');
+        if ($expected !== '' && $expected !== self::version($row)) {
+            throw Errors::conflict('VERSION_CONFLICT', "Este $what foi alterado por outra pessoa enquanto você editava. Carregue a versão atual e refaça a sua alteração.");
+        }
+
+        return $row;
+    }
+
     private function editable(string $id): Consultation
     {
         $c = $this->load($id);
@@ -181,6 +212,7 @@ class ConsultationsService
         unset($row['restrictedMatterId'], $row['waitingAlertedAt']);
 
         return $row + [
+            'version' => self::version($c),
             'tags' => TagsService::present($c->tagIds, TagsService::lookup([$c->tagIds])),
             'clients' => array_map(static fn ($cid) => ['id' => $cid, 'name' => $contacts[$cid] ?? '—'], $clientIds),
             'matter' => $matter?->toArray(),
@@ -189,23 +221,29 @@ class ConsultationsService
             'notes' => $notes->map(static function (ConsultationNote $n) use ($member, $users) {
                 $canEdit = $n->authorId === $member->userId || $member->profile === 'COORDINATOR';
 
-                return $n->toArray() + ['authorName' => $users[$n->authorId] ?? null, 'permissions' => ['canEdit' => $canEdit, 'canDelete' => $canEdit]];
+                return $n->toArray() + ['version' => self::version($n), 'authorName' => $users[$n->authorId] ?? null, 'permissions' => ['canEdit' => $canEdit, 'canDelete' => $canEdit]];
             })->all(),
             'permissions' => ['canEdit' => Permissions::canEditRecord($member, $c), 'canDelete' => Permissions::canDeleteRecord($member, $c)],
         ];
     }
 
-    /** @return list<string> */
-    private function validate(array $b): array
+    /**
+     * Na edição (`$current`), confere só o que muda: o cliente na lixeira ou o responsável que saiu do escritório, já
+     * gravados no atendimento, não impedem corrigir o resto.
+     *
+     * @return list<string>
+     */
+    private function validate(array $b, ?Consultation $current = null): array
     {
         $ids = array_values(array_unique($b['clientIds']));
-        if (Contact::query()->whereIn('id', $ids)->whereNull('deletedAt')->count() !== count($ids)) {
+        $new = array_values(array_diff($ids, $current->clientIds ?? []));
+        if (Contact::query()->whereIn('id', $new)->whereNull('deletedAt')->count() !== count($new)) {
             throw Errors::field('clientIds', 'Cliente não encontrado');
         }
-        if (Js::truthy($b['matterId'] ?? null) && ! $this->visibleMatter($b['matterId'])) {
+        if (Js::truthy($b['matterId'] ?? null) && $b['matterId'] !== $current?->matterId && ! $this->visibleMatter($b['matterId'])) {
             throw Errors::field('matterId', 'Processo não encontrado');
         }
-        if (Js::truthy($b['responsibleId'] ?? null)) {
+        if (Js::truthy($b['responsibleId'] ?? null) && $b['responsibleId'] !== $current?->responsibleId) {
             $membership = Membership::admin()->where('tenantId', Ctx::tenantId())->where('userId', $b['responsibleId'])->first();
             if (! $membership || $membership->status !== 'ACTIVE' || $membership->isCustomerPortal) {
                 throw Errors::field('responsibleId', 'Responsável inválido');
@@ -237,12 +275,16 @@ class ConsultationsService
         return $this->get($id);
     }
 
-    public function update(string $id, array $b): array
+    public function update(string $id, array $b, ?string $ifMatch = null): array
     {
-        $before = $this->editable($id);
-        $clientIds = $this->validate($b);
-        $previous = FieldHistory::snapshot('Consultation', $before);
-        $before->update(['subject' => $b['subject'], 'clientIds' => $clientIds, 'matterId' => $b['matterId'], 'responsibleId' => $b['responsibleId'] ?? $before->responsibleId]);
+        $previous = Db::tx(function () use ($id, $b, $ifMatch) {
+            $before = self::lockVersion($this->editable($id), $ifMatch, 'atendimento');
+            $clientIds = $this->validate($b, $before);
+            $previous = FieldHistory::snapshot('Consultation', $before);
+            $before->update(['subject' => $b['subject'], 'clientIds' => $clientIds, 'matterId' => $b['matterId'], 'responsibleId' => $b['responsibleId'] ?? $before->responsibleId]);
+
+            return $previous;
+        });
         $this->auditChanges($id, $previous);
 
         return $this->get($id);
@@ -320,14 +362,17 @@ class ConsultationsService
         return $n;
     }
 
-    public function updateNote(string $id, string $noteId, array $b): array
+    public function updateNote(string $id, string $noteId, array $b, ?string $ifMatch = null): array
     {
         $n = $this->note($id, $noteId);
         $html = Sanitize::cleanHtml($b['contentHtml']);
         if (Sanitize::plainText($html) === '') {
             throw Errors::field('contentHtml', 'Obrigatório');
         }
-        $n->update(['contentHtml' => $html, 'occurredAt' => Js::truthy($b['occurredAt'] ?? null) ? Carbon::parse($b['occurredAt'])->utc() : $n->occurredAt]);
+        Db::tx(static function () use ($n, $b, $html, $ifMatch) {
+            $n = self::lockVersion($n, $ifMatch, 'registro');
+            $n->update(['contentHtml' => $html, 'occurredAt' => Js::truthy($b['occurredAt'] ?? null) ? Carbon::parse($b['occurredAt'])->utc() : $n->occurredAt]);
+        });
         $this->touch($id);
 
         return $this->get($id);

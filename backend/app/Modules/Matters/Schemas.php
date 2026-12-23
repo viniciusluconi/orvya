@@ -150,18 +150,20 @@ final class Schemas
      * Cadastro e edição do processo. Na edição, `$stored` traz as partes gravadas: se elas voltam iguais, a exigência de
      * cliente não se aplica, senão o processo importado sem cliente marcado não aceitaria mudança em nenhum outro campo.
      *
+     * O mesmo vale para o acesso: excluir a equipe deixa o processo dela sem equipe (`$teamless`).
+     *
      * @param  list<array<string, mixed>>|null  $stored
      */
-    public static function matter(?array $stored = null): Schema
+    public static function matter(?array $stored = null, bool $teamless = false): Schema
     {
-        return self::matterBase()->superRefine(static function (array $v, IssueCollector $ctx) use ($stored) {
+        return self::matterBase()->superRefine(static function (array $v, IssueCollector $ctx) use ($stored, $teamless) {
             if ($stored === null || ! self::sameParties($v['parties'], $stored)) {
                 self::validateParties($v['parties'], $ctx);
             }
             if (! Js::truthy($v['responsibleId'] ?? null) && ! Js::truthy($v['responsibleTeamId'] ?? null)) {
                 $ctx->addIssue(['path' => ['responsibleId'], 'message' => 'Selecione o responsável']);
             }
-            if ($v['visibility'] === 'TEAM' && ! Js::truthy($v['teamId'] ?? null)) {
+            if ($v['visibility'] === 'TEAM' && ! $teamless && ! Js::truthy($v['teamId'] ?? null)) {
                 $ctx->addIssue(['path' => ['teamId'], 'message' => 'Selecione a equipe']);
             }
         });

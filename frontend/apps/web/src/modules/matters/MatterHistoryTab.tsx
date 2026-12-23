@@ -540,9 +540,15 @@ export function useMovementActions(onChanged: () => void) {
   };
   const modal = editing ? (
     <MovementModal
+      // Outra versão do andamento abre outro formulário, preenchido com ela.
+      key={editing.version ?? editing.id}
       matterId={editing.matterId}
       movement={editing}
       onClose={() => setEditing(null)}
+      onReload={(current) => {
+        setEditing({ ...editing, ...current });
+        onChanged();
+      }}
       onSaved={() => {
         setEditing(null);
         onChanged();
