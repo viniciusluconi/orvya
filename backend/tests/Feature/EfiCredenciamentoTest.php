@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Core\Jobs\HandlerJob;
+use App\Core\Jobs\JobsService;
 use App\Models\FinancialAccount;
 use App\Models\FinancialEntry;
 use App\Models\ProviderCharge;
@@ -9,6 +11,7 @@ use App\Models\ProviderStatementLine;
 use App\Modules\Efi\EfiClient;
 use App\Modules\Efi\EfiService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /** Troca e remoção da credencial da Efí: cópias locais da conta anterior (02-1a-14) e notificações já emitidas (02-1b-07). */
@@ -109,7 +112,12 @@ class EfiCredenciamentoTest extends TestCase
         $this->assertSame(['notificationToken' => $token], app(EfiService::class)->credentialsOf($a));
         $this->connect($t);
         $notification = $this->efi->transition($id, 'paid', ['paid_at' => gmdate('Y-m-d H:i:s')]);
+        // A consulta à Efí roda na fila: executa aqui o que a notificação enfileirou.
+        Queue::fake([HandlerJob::class]);
         $this->call('POST', "/api/v1/webhooks/efi/tenant/{$t['tenant']->id}/$token", [], [], [], ['CONTENT_TYPE' => 'application/x-www-form-urlencoded'], http_build_query(['notification' => $notification]))->assertStatus(200);
+        foreach (Queue::pushed(HandlerJob::class, static fn (HandlerJob $j) => $j->jobName === 'efi.notification.fetch') as $job) {
+            app(JobsService::class)->execute($job->jobId, $job->jobName, $job->data, 0, $job->tries, []);
+        }
         $this->assertTrue(FinancialEntry::admin()->findOrFail($t['entry']->id)->settled);
     }
 }
