@@ -278,12 +278,7 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
           />
         </Field>
         <Field label="OAB" error={errs.oabNumber} htmlFor="e-oab">
-          <TextInput
-            id="e-oab"
-            value={v.oabNumber}
-            onChange={set('oabNumber')}
-            invalid={!!errs.oabNumber}
-          />
+          <TextInput id="e-oab" value={v.oabNumber} onChange={set('oabNumber')} invalid={!!errs.oabNumber} />
         </Field>
         <Field label="CCM" error={errs.ccm} htmlFor="e-ccm">
           <TextInput id="e-ccm" value={v.ccm} onChange={set('ccm')} invalid={!!errs.ccm} />
@@ -520,9 +515,7 @@ function SuspendModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) 
         e têm as sessões revogadas.
       </p>
       {charging && (
-        <p className="m-0">
-          A cobrança da assinatura continua. Para encerrá-la, use Cancelar assinatura.
-        </p>
+        <p className="m-0">A cobrança da assinatura continua. Para encerrá-la, use Cancelar assinatura.</p>
       )}
       <Field label="Motivo" required htmlFor="su-reason">
         <Select

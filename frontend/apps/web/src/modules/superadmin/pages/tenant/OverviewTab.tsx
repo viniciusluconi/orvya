@@ -84,10 +84,7 @@ export function OverviewTab({ t, onEdit }: { t: TenantDetail; onEdit: () => void
       <div className="stack">
         {perms.canClients && <OriginCard tenantId={t.id} />}
         <Card title="Observações internas">
-          <RemoteUpdateNotice
-            visible={editor.remoteChanged}
-            onReview={() => void editor.close(showStored)}
-          />
+          <RemoteUpdateNotice visible={editor.remoteChanged} onReview={() => void editor.close(showStored)} />
           <Textarea
             aria-label="Observações internas"
             rows={5}

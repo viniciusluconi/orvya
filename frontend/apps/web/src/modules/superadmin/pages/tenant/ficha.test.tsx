@@ -67,7 +67,9 @@ function open(...offices: TenantDetail[]) {
     const id = /^\/superadmin\/tenants\/([^/]+)$/.exec(path)?.[1];
     return (id ? stored.get(id) : { attribution: null, howHeard: null, data: [], total: 0 }) as never;
   });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
   clients.push(client);
   function Shortcuts() {
     const navigate = useNavigate();
@@ -138,7 +140,9 @@ it('salvar as observações manda só elas e volta a ficar sem mudança', async 
   });
   fireEvent.change(await notes(), { target: { value: 'Nova ' } });
   fireEvent.click(saveNotes());
-  await waitFor(() => expect(patch).toHaveBeenCalledWith('/superadmin/tenants/A', { internalNotes: 'Nova ' }));
+  await waitFor(() =>
+    expect(patch).toHaveBeenCalledWith('/superadmin/tenants/A', { internalNotes: 'Nova ' }),
+  );
   await waitFor(async () => expect((await notes()).value).toBe('Nova'));
   expect(saveNotes().disabled).toBe(true);
   expect(screen.queryByText(/Os dados salvos foram atualizados durante sua edição/)).toBeNull();
