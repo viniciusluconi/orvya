@@ -25,14 +25,15 @@ trap clean EXIT
 
 step() { echo "$(date +%T) $*"; }
 
-# Aparelho em português, como o do escritório, já na primeira partida.
-preferences="$HOME/Library/Developer/CoreSimulator/Devices/$id/data/Library/Preferences/.GlobalPreferences.plist"
-mkdir -p "$(dirname "$preferences")"
-defaults write "$preferences" AppleLanguages -array pt-BR
-defaults write "$preferences" AppleLocale -string pt_BR
-defaults write "$preferences" AppleKeyboards -array 'pt_BR@sw=QWERTY;hw=Automatic' 'emoji@sw=Emoji'
-
 step 'Ligando o aparelho'
+xcrun simctl boot "$id"
+xcrun simctl bootstatus "$id" -b > /dev/null
+# Aparelho em português, como o do escritório; idioma e teclado valem depois de reiniciar.
+step 'Reiniciando em português'
+xcrun simctl spawn "$id" defaults write -g AppleLanguages -array pt-BR
+xcrun simctl spawn "$id" defaults write -g AppleLocale -string pt_BR
+xcrun simctl spawn "$id" defaults write -g AppleKeyboards -array 'pt_BR@sw=QWERTY;hw=Automatic' 'emoji@sw=Emoji'
+xcrun simctl shutdown "$id"
 xcrun simctl boot "$id"
 xcrun simctl bootstatus "$id" -b > /dev/null
 step "Idioma: $(xcrun simctl spawn "$id" defaults read -g AppleLanguages | tr -d '\n ')"

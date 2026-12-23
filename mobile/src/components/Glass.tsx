@@ -115,7 +115,7 @@ export function GlassPressable({
     const tint = selected ? colors.primary200 : TINT[tone];
     return (
       // O toque fica por fora: a folga dele passa da borda, o que dentro do vidro não aconteceria.
-      <Pressable {...props} disabled={disabled} style={style}>
+      <Pressable {...props} disabled={disabled} style={[styles.centered, style]}>
         <GlassView
           colorScheme="light"
           isInteractive={!disabled}
