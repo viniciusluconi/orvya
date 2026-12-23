@@ -11,7 +11,7 @@ import {
   useConfirm,
   useToast,
 } from '@orvya/ui';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 import {
   efiBase,
@@ -52,7 +52,11 @@ export function EfiCertificateCard({ accountId, canEdit }: { accountId: string; 
         });
       else toast.success('Certificado salvo. O extrato será sincronizado em instantes.', { id });
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    // O motivo da recusa vem no campo `certificate` (arquivo, validade, ambiente ou autorização).
+    onError: (e, _v, id) =>
+      toast.error(e instanceof ApiError ? (e.fieldErrors.certificate ?? errorMessage(e)) : errorMessage(e), {
+        id,
+      }),
   });
   const test = useMutation({
     mutationFn: () => api.post<EfiCertificate>(`${efiBase(accountId)}/certificate/test`),
