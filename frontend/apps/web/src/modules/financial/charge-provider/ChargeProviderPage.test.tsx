@@ -140,3 +140,23 @@ it('02-1b-19: no Asaas o limite continua 10%', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Salvar padrões' }));
   await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
 });
+
+it('webhook interrompido pode ser verificado de novo e a resposta diz o que fazer', async () => {
+  mount({ ...view, status: 'ERROR' });
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ status: 'ERROR' } as never);
+  fireEvent.click(await screen.findByRole('button', { name: 'Verificar de novo' }));
+  expect(await screen.findByText(/Asaas interrompeu o envio/)).toBeTruthy();
+  expect(screen.queryByText(/ainda não encontrado/)).toBeNull();
+  expect(post).toHaveBeenCalledWith('/financial/accounts/a/charge-provider/webhook/verify');
+});
+
+it.each(['ASAAS', 'EFI'])(
+  'remover o credenciamento (%s) diz que a baixa fica manual e como volta',
+  async (provider) => {
+    mount({ ...view, provider });
+    fireEvent.click(await screen.findByRole('button', { name: 'Remover credenciamento' }));
+    const text = (await screen.findByRole('dialog', { name: 'Remover credenciamento?' })).textContent;
+    expect(text).toMatch(/dê a baixa à mão/);
+    expect(text).toMatch(/credenciar a mesma conta de novo, a baixa automática volta/);
+  },
+);

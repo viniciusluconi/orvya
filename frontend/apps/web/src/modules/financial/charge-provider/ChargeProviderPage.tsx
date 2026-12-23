@@ -240,6 +240,12 @@ export function ChargeProviderSettings({
     onSuccess: (r, _v, toastId) => {
       qc.invalidateQueries({ queryKey: key });
       if (r.status === 'ACTIVE') toast.success('Webhook encontrado e ativo.', { id: toastId });
+      else if (r.status === 'ERROR')
+        toast.warning('O Asaas interrompeu o envio de avisos para este webhook.', {
+          id: toastId,
+          description:
+            'Reative o webhook no painel do Asaas, em Integrações › Webhooks, e verifique de novo.',
+        });
       else toast.warning('Webhook ainda não encontrado no Asaas.', { id: toastId });
     },
     onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
@@ -477,7 +483,7 @@ export function ChargeProviderSettings({
                   onClick={async () => {
                     const ok = await confirm({
                       title: 'Remover credenciamento?',
-                      message: `Cobranças já emitidas continuarão válidas no ${label}, mas o Orvya deixará de receber as baixas automáticas.`,
+                      message: `As cobranças já emitidas continuam válidas no ${label}, mas o Orvya deixa de receber os pagamentos: enquanto a conta estiver sem credenciamento, dê a baixa à mão. Se você credenciar a mesma conta de novo, a baixa automática volta, também para as cobranças já emitidas.`,
                       confirmLabel: 'Remover credenciamento',
                       danger: true,
                     });
@@ -707,14 +713,14 @@ export function ChargeProviderSettings({
             {data.enabled && (
               <div className="row" style={{ marginTop: 'var(--space-4)' }}>
                 <span>Status: {data.status ? (STATUS_LABEL[data.status] ?? data.status) : '—'}</span>
-                {data.status === 'WEBHOOK_PENDING' && canEdit && (
+                {(data.status === 'WEBHOOK_PENDING' || data.status === 'ERROR') && canEdit && (
                   <Button
                     variant="outline"
                     size="sm"
                     loading={verify.isPending}
                     onClick={() => verify.mutate()}
                   >
-                    Já cadastrei — verificar
+                    {data.status === 'ERROR' ? 'Verificar de novo' : 'Já cadastrei — verificar'}
                   </Button>
                 )}
               </div>
