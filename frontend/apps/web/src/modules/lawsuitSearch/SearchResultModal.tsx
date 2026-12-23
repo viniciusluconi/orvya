@@ -233,6 +233,16 @@ function LinkDetail({
           </Banner>
         )
       )}
+      {!!search.instancesNotFound && (
+        <Banner tone="warning">
+          {plural(
+            search.instancesNotFound,
+            'recurso ou desdobramento cadastrado não apareceu',
+            'recursos ou desdobramentos cadastrados não apareceram',
+          )}{' '}
+          nas consultas públicas. O restante segue monitorado, e a procura se repete a cada coleta.
+        </Banner>
+      )}
       <p className="m-0 text-sm text-muted-foreground">
         {search.lastSyncAt ? `Última coleta: ${dateTime(search.lastSyncAt)}.` : 'Primeira coleta pendente.'}
         {search.nextAttemptAt &&

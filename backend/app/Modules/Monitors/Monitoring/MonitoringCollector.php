@@ -191,6 +191,9 @@ class MonitoringCollector
                     if (! $route) {
                         continue;
                     }
+                    if ($target->instanceId) {
+                        MatterInstance::admin()->where('id', $target->instanceId)->where('tenantId', $tenantId)->whereIn('status', ['ACTIVE', 'NOT_FOUND'])->update(['status' => $route->missing ? 'NOT_FOUND' : 'ACTIVE']);
+                    }
                     // Instância cadastrada que as consultas não mostram: segue como não lida, sem travar as demais.
                     if ($route->missing) {
                         MonitoringTarget::admin()->where('id', $target->id)->where('tenantId', $tenantId)->update(['initialized' => false]);

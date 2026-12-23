@@ -613,6 +613,7 @@ class MonitorsTest extends TestCase
         [$matter, $monitoring, $collect] = $this->monitored($owner);
         $instance = $this->monitoredInstance($owner, $matter, 'SECOND');
         $appeal = static fn () => (bool) MonitoringTarget::admin()->where('instanceId', $instance->id)->sole()->initialized;
+        $this->assertSame('PENDING', $owner['client']->get('/lawsuit-monitors?mode=LINKS')->json('items.0.monitoringStatus'));
         $keys = [];
         $found = false;
         $this->court->moves = static function ($n, $court, $since, $options) use (&$keys, &$found) {
@@ -628,11 +629,19 @@ class MonitorsTest extends TestCase
         $this->assertCount(1, array_unique($keys));
         $this->assertFalse($appeal());
         $this->assertSame('LINKED', Matter::admin()->find($matter->id)->monitorStatus);
-        $this->assertSame('PENDING', $owner['client']->get('/lawsuit-monitors?mode=LINKS')->json('items.0.monitoringStatus'));
+        // O vínculo está em dia: a coleta terminou, e a instância que as consultas não mostram é informada à parte.
+        $link = fn () => $owner['client']->get('/lawsuit-monitors?mode=LINKS')->json('items.0');
+        $this->assertSame(['LINKED', 'LINKED', 1], [($view = $link())['status'], $view['monitoringStatus'], $view['instancesNotFound']]);
+        $this->assertSame('NOT_FOUND', MatterInstance::admin()->find($instance->id)->status);
+        // A reconciliação da cota, a cada minuto, mantém a marca.
+        $this->app->make(PlanLimitsService::class)->monitoringQuota($owner['tenant']->id);
+        $this->assertSame(1, $link()['instancesNotFound']);
 
         $found = true;
         $this->assertSame('COMPLETED', $collect()['outcome']);
         $this->assertTrue($appeal());
+        $this->assertSame(['LINKED', 0], [($view = $link())['monitoringStatus'], $view['instancesNotFound']]);
+        $this->assertSame('ACTIVE', MatterInstance::admin()->find($instance->id)->status);
         $this->assertSame(1, Movement::admin()->where('instanceId', $instance->id)->count());
         $this->assertCount(2, array_unique($keys), 'Cada coleta tem a sua identidade.');
 

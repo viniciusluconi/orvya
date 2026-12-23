@@ -360,6 +360,25 @@ it('deixa importar da busca por CNJ sem monitorar, com a caixa marcada por padr�
   );
 });
 
+it('diz que o recurso não apareceu nas consultas, com o vínculo em dia', async () => {
+  monitor = {
+    ...monitor,
+    status: 'LINKED',
+    monitoringStatus: 'LINKED',
+    errorMessage: null,
+    lastSyncAt: '2026-11-04T12:00:00Z',
+    instancesNotFound: 1,
+  };
+  const modal = await setup();
+  expect(within(modal).getByText('Monitorando')).toBeTruthy();
+  expect(
+    within(modal).getByText(
+      /^1 recurso ou desdobramento cadastrado não apareceu nas consultas públicas\. O restante segue monitorado/,
+    ),
+  ).toBeTruthy();
+  expect(within(modal).queryByText(/Aguardando a próxima coleta/)).toBeNull();
+});
+
 it('mostra na busca OAB concluída a falha da última releitura semanal, mantendo os resultados', async () => {
   monitor = {
     ...monitor,

@@ -242,10 +242,12 @@ class PlanLimitsService
               WHERE t."tenantId" = ? AND t."instanceId" IS NULL AND pm.requested
             ) state WHERE m.id = state."matterId" AND m."tenantId" = ? AND (NOT m."isMonitored" OR m."monitorStatus" IS DISTINCT FROM state.status)
             SQL, [Db::arrayParam(MonitoringSchedule::MONITORING_DEFERRAL_MESSAGES), $tenantId, $tenantId]);
+        // A instância que as consultas não mostram continua marcada até uma coleta a encontrar.
         Db::app()->update(<<<'SQL'
             UPDATE "MatterInstance" i SET "isMonitored" = true, status = state.status FROM (
-              SELECT t."instanceId", CASE WHEN pm.suspended THEN 'SUSPENDED' ELSE 'ACTIVE' END status
+              SELECT t."instanceId", CASE WHEN pm.suspended THEN 'SUSPENDED' WHEN linked.status = 'NOT_FOUND' THEN 'NOT_FOUND' ELSE 'ACTIVE' END status
               FROM "MonitoringTarget" t JOIN "ProcessMonitoring" pm ON pm.id = t."monitoringId" AND pm."tenantId" = t."tenantId"
+              JOIN "MatterInstance" linked ON linked.id = t."instanceId" AND linked."tenantId" = t."tenantId"
               WHERE t."tenantId" = ? AND t."instanceId" IS NOT NULL AND pm.requested
             ) state WHERE i.id = state."instanceId" AND i."tenantId" = ? AND (NOT i."isMonitored" OR i.status IS DISTINCT FROM state.status)
             SQL, [$tenantId, $tenantId]);

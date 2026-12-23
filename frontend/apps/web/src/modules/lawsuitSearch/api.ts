@@ -58,6 +58,8 @@ export interface LawsuitSearch {
   canPause?: boolean;
   canResume?: boolean;
   monitoringStatus?: 'SUSPENDED' | 'PENDING' | 'QUEUED' | 'RUNNING' | 'FAILED' | 'LINKED';
+  /** Vínculo: recursos e desdobramentos monitorados que a última leitura não encontrou nas consultas públicas. */
+  instancesNotFound?: number;
   sourceLabel?: string;
   autoImport?: boolean;
   autoImportPending?: boolean;
