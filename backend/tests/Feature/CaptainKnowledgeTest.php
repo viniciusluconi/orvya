@@ -19,7 +19,9 @@ use App\Modules\Captain\Knowledge\KnowledgeSearch;
 use App\Modules\Captain\Office\FakeOfficeLlm;
 use App\Modules\Captain\Office\OfficeLlm;
 use App\Modules\Captain\Office\OfficePolicy;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 require_once __DIR__.'/PlanosFixtures.php';
@@ -635,6 +637,34 @@ class CaptainKnowledgeTest extends TestCase
         $lawyer['client']->post('/captain/copilot', ['message' => 'bom dia'])->assertStatus(403);
     }
 
+    public function test_leitura_que_falha_diz_o_que_fazer_sem_detalhe_tecnico(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $doc = $t['client']->post('/captain/knowledge/assistants/'.$assistantId.'/documents', ['kind' => 'TEXT', 'content' => 'As reuniões presenciais são de terça a quinta.'])->assertStatus(201);
+        $read = function () use ($doc, $t): string {
+            try {
+                app(JobsService::class)->runNow(DocumentService::JOB, ['documentId' => $doc->json('id'), 'force' => true, '__tenantId' => $t['tenant']->id]);
+            } catch (\Throwable) {
+                // O job falha; o que interessa é o recado na tela.
+            }
+            $d = CaptainDocument::admin()->find($doc->json('id'));
+            $this->assertSame('FAILED', $d->status);
+
+            return (string) $d->error;
+        };
+        $this->llm->script = [['throw' => ['UPSTREAM', 'Não foi possível falar com a Anthropic. Tente de novo.']]];
+        $this->assertSame('O Assistente não conseguiu responder agora. Tente de novo.', $read());
+
+        // Falha inesperada (aqui, um arquivo que sumiu do armazenamento).
+        CaptainDocument::admin()->where('id', $doc->json('id'))->update(['kind' => 'UPLOAD', 'storageKey' => 'nao-existe']);
+        $this->assertSame('Não foi possível ler o arquivo do documento. Envie-o de novo.', $read());
+
+        Http::fake(['exemplo.adv.br/*' => static fn () => throw new ConnectionException('cURL error 28: Operation timed out')]);
+        CaptainDocument::admin()->where('id', $doc->json('id'))->update(['kind' => 'URL', 'sourceUrl' => 'https://exemplo.adv.br/faq']);
+        $this->assertDoesNotMatchRegularExpression('/cURL|HTTP|error/i', $read());
+    }
 
     public function test_texto_longo_vai_ao_modelo_em_partes_e_a_pergunta_repetida_entra_uma_vez(): void
     {

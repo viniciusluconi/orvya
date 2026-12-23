@@ -18,6 +18,7 @@ use App\Models\Subscription;
 use App\Modules\Captain\CaptainSettings;
 use App\Modules\Captain\Office\FakeOfficeLlm;
 use App\Modules\Captain\Office\OfficeLlm;
+use App\Modules\Captain\Office\OfficeLlmCli;
 use App\Modules\Captain\Office\OfficeLlmClient;
 use App\Modules\Captain\Office\OfficeLlmException;
 use App\Modules\Captain\Office\OfficePolicy;
@@ -494,6 +495,34 @@ class CaptainOfficeTest extends TestCase
         $usage = $t['client']->get('/captain/usage')->assertOk();
         $this->assertSame(2, $usage->json('failed'));
         $this->assertEquals(['EDITOR' => 1], $usage->json('byFeature'));
+    }
+
+    public function test_falha_do_motor_chega_ao_escritorio_sem_fornecedor_nem_codigo(): void
+    {
+        $sa = $this->enable(['routes' => ['fallback' => null]]);
+        $t = $this->createTenantWithOwner();
+        $ask = static fn () => (string) $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->json('error.message');
+        $this->llm->script = [
+            ['throw' => ['LIMIT', 'A conta da Anthropic atingiu o limite de uso. Tente mais tarde.']],
+            ['throw' => ['REQUEST', 'A Anthropic recusou o pedido (HTTP 400).']],
+            ['throw' => ['UPSTREAM', 'Falha no Claude Code: exit 1']],
+        ];
+        $messages = [$ask(), $ask(), $ask()];
+
+        // A assinatura recusada, sem chave de API para responder no lugar: o que fazer é da plataforma, não do escritório.
+        config(['orvya.captain.anthropic_key' => null]);
+        $sa['client']->put('/superadmin/captain/settings', ['subscriptionToken' => 'sk-ant-oat01-'.str_repeat('t', 20), 'subscriptionTenantId' => $t['tenant']->id])->assertOk();
+        $this->mock(OfficeLlmCli::class)->shouldReceive('run')->andThrow(new OfficeLlmException('AUTH', 'O token da assinatura do Claude foi recusado.'));
+        $messages[] = $ask();
+        $this->assertSame('O token da assinatura do Claude foi recusado.', $sa['client']->get('/superadmin/captain/settings')->json('settings.subscription.lastError'));
+
+        $this->assertCount(4, array_unique($messages));
+        foreach ($messages as $message) {
+            $this->assertStringStartsWith('O Assistente ', $message);
+            $this->assertDoesNotMatchRegularExpression('/Anthropic|Claude|HTTP|token|chave|Super Admin|exit/i', $message);
+        }
+        // O motivo de verdade fica no uso, para quem cuida da plataforma.
+        $this->assertTrue(CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->where('error', 'like', '%HTTP 400%')->exists());
     }
 
     public function test_super_admin_ve_os_creditos_por_escritorio_e_o_gasto_por_rota(): void

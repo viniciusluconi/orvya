@@ -3,6 +3,7 @@
 namespace App\Modules\Captain\Knowledge;
 
 use App\Core\Context\Ctx;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
@@ -287,7 +288,8 @@ class DocumentService
             }
             $faqs = $this->generator->generate($d, $read['text'], $read['attachments']);
         } catch (Throwable $e) {
-            $d->update(['status' => 'FAILED', 'error' => mb_substr($e->getMessage(), 0, 500)]);
+            // Só o recado escrito para a pessoa aparece na tela; o detalhe de uma falha inesperada fica no job.
+            $d->update(['status' => 'FAILED', 'error' => $e instanceof AppError ? mb_substr($e->getMessage(), 0, 500) : 'Não foi possível ler este documento. Tente de novo.']);
 
             throw $e;
         }
@@ -380,7 +382,7 @@ class DocumentService
     {
         $limit = $this->policy->documentLimit(OfficePolicy::planOf(Ctx::tenantId()));
         if (CaptainDocument::query()->count() >= $limit) {
-            throw Errors::planLimit("O plano permite $limit documentos na base de conhecimento.");
+            throw Errors::planLimit('O plano permite '.($limit === 1 ? '1 documento' : "$limit documentos").' na base de conhecimento.');
         }
     }
 

@@ -425,19 +425,24 @@ class OfficeAccountService
         }
     }
 
-    /** Falha do motor como erro da API do Orvya; chave (ou token da assinatura) recusada fica registrada para a plataforma. */
+    /**
+     * Falha do motor como erro da API do Orvya, sem nome de fornecedor nem código técnico: o detalhe fica no registro do
+     * uso. Chave (ou token da assinatura) recusada fica registrada para a plataforma.
+     */
     private function fail(OfficeLlmException $e, bool $subscription = false): never
     {
         if ($subscription && $e->kind === 'AUTH') {
             $this->subscriptionFailed($e);
-            throw Errors::upstream('O token da assinatura do Claude foi recusado. Gere outro com claude setup-token em Super Admin › Assistente.');
-        }
-        if ($e->kind === 'AUTH') {
+        } elseif ($e->kind === 'AUTH') {
             Log::error('Assistente: a Anthropic recusou a chave de API da plataforma', ['mensagem' => $e->getMessage()]);
             $this->platform->recordFailure($e->getMessage());
-            throw Errors::upstream('O Assistente está indisponível no momento. Tente mais tarde.');
         }
-        throw $e->kind === 'LIMIT' ? Errors::rateLimited($e->getMessage()) : Errors::upstream($e->getMessage());
+        throw match ($e->kind) {
+            'AUTH' => Errors::upstream('O Assistente está indisponível no momento. Tente mais tarde.'),
+            'LIMIT' => Errors::rateLimited('O Assistente está com pedidos demais agora. Tente de novo em alguns minutos.'),
+            'REQUEST' => Errors::upstream('O Assistente não conseguiu atender a este pedido. Se continuar assim, fale com o suporte do Orvya.'),
+            default => Errors::upstream($e->userMessage ?? 'O Assistente não conseguiu responder agora. Tente de novo.'),
+        };
     }
 
     private function record(CaptainAccount $a, string $feature, string $task, string $model, string $route, string $status, int $in = 0, int $out = 0, int $cacheRead = 0, int $cacheWrite = 0, float $cost = 0.0, float $credits = 0.0, ?string $error = null): void
