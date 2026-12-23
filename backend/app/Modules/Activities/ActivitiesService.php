@@ -1182,6 +1182,16 @@ class ActivitiesService
         $this->assertRefs($m, $merged, $changed, $a->restrictedMatterId);
         $series = $this->seriesOf($a);
         $recurrenceChanged = $changed('recurrenceRule') || $changed('recurrenceUntil');
+        // Sem data, a ocorrência não tem próximas: "esta e as próximas" alcança só ela.
+        $dated = ($a->startAt ?? $a->dueDate) !== null;
+        if ($series && $scope === 'following') {
+            if (! $dated && $recurrenceChanged) {
+                throw Errors::rule('RECURRENCE_SCOPE', 'Esta ocorrência está sem data. Para mudar a recorrência da série, escolha uma ocorrência com data.');
+            }
+            if ($dated && Js::truthy($merged['recurrenceRule']) && ! Js::truthy($merged['startAt']) && ! Js::truthy($merged['dueDate'])) {
+                throw Errors::field('dueDate', 'A série precisa de uma data. Para tirar a data só desta ocorrência, escolha “Somente esta”.');
+            }
+        }
         $extra = [];
         if ($series && $recurrenceChanged) {
             if ($scope !== 'following' && Js::truthy($merged['recurrenceRule'])) {
@@ -1237,7 +1247,7 @@ class ActivitiesService
             $this->notifyInvolved($updated, array_values(array_filter($patch['participantIds'] ?? [], static fn ($p) => ! in_array($p, $before, true) && ! in_array($p, $responsible, true))), 'Você foi envolvido em uma atividade');
         }
         $following = null;
-        if ($scope === 'following' && $series) {
+        if ($scope === 'following' && $series && $dated) {
             $following = $this->applyToFollowing($m, $a, $updated, $series->id);
         } elseif (! $series && $updated->recurrenceRule) {
             $this->materialize($updated->id);
@@ -1586,7 +1596,7 @@ class ActivitiesService
             throw Errors::forbidden();
         }
         $now = Carbon::now()->startOfSecond();
-        $series = $scope === 'following' ? $this->seriesOf($a) : null;
+        $series = $scope === 'following' && ($a->startAt ?? $a->dueDate) ? $this->seriesOf($a) : null;
         $extra = Db::tx(function () use ($m, $a, $now, $series) {
             if ($series) {
                 self::lockSeries($series->id);

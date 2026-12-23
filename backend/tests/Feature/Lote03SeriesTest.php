@@ -368,4 +368,33 @@ class Lote03SeriesTest extends TestCase
         $this->assertSame(1, $this->runLater(7));
         $this->assertSame([$next->id], array_values(array_unique(array_map(static fn (Activity $a) => $a->matterId, $this->open()))));
     }
+
+    /** Tarefa em série, só pela API e pelos apps. @return list<Activity> */
+    private function taskSeries(ApiClient $c, string $responsibleId): array
+    {
+        $c->post('/activities', $this->catalogTitle($c, 'TASK', 'Conferir') + ['dueDate' => $this->addDays($this->spToday(), 1), 'responsibleId' => $responsibleId, 'taskListId' => $this->defaultList($c), 'recurrenceRule' => 'WEEKDAYS'])->assertStatus(201);
+
+        return Activity::admin()->where('tenantId', $this->tenantId)->orderBy('dueDate')->get()->all();
+    }
+
+    public function test_serie_nao_fica_sem_data(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $rows = $this->taskSeries($c, $user->id);
+        foreach ([['dueDate' => null], ['dueDate' => null, 'recurrenceRule' => 'WEEKLY']] as $body) {
+            $c->put("/activities/{$rows[2]->id}?scope=following", $body)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'dueDate');
+        }
+        $this->assertNotNull(Activity::admin()->find($rows[2]->id)->dueDate);
+
+        // Só nesta, pode. Sem data, ela não tem próximas: o que se muda ou se exclui é só ela.
+        $c->put("/activities/{$rows[2]->id}", ['dueDate' => null])->assertOk();
+        $c->put("/activities/{$rows[2]->id}?scope=following", ['location' => 'Sala 2'])->assertOk();
+        $this->assertSame(1, Activity::admin()->where('tenantId', $this->tenantId)->where('location', 'Sala 2')->count());
+        $c->put("/activities/{$rows[2]->id}?scope=following", ['recurrenceRule' => 'WEEKLY'])->assertStatus(422);
+        $c->del("/activities/{$rows[2]->id}?scope=following")->assertOk()->assertJsonPath('deleted', 1);
+
+        // Encerrar a série e deixar a tarefa avulsa sem data também pode.
+        $c->put("/activities/{$rows[3]->id}?scope=following", ['dueDate' => null, 'recurrenceRule' => null])->assertOk();
+        $this->assertSame(3, Activity::admin()->where('tenantId', $this->tenantId)->whereNull('deletedAt')->count());
+    }
 }
