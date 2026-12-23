@@ -91,7 +91,7 @@ jobs:
     name: App no simulador
     # Intel: os Macs com chip Apple do GitHub vivem lotados, e o trabalho era cancelado sem começar.
     runs-on: macos-26-intel
-    timeout-minutes: 75
+    timeout-minutes: 110
     env:
       EXPO_PUBLIC_ORVYA_URL: http://localhost:8099
       EXPO_PUBLIC_APPLE_SIGN_IN: '1'

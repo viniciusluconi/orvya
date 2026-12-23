@@ -5,12 +5,15 @@ name: Contatos
 - extendedWaitUntil:
     visible: 'Hoje: .*'
     timeout: 60000
-- tapOn: 'Mais, aba.*'
+# O menu também abre puxando da borda esquerda.
+- swipe:
+    start: 0%, 50%
+    end: 85%, 50%
 - extendedWaitUntil:
     visible: 'Contatos'
     timeout: 30000
 - waitForAnimationToEnd
-- takeScreenshot: 23-mais
+- takeScreenshot: 23-menu
 - tapOn: 'Contatos'
 - extendedWaitUntil:
     visible: 'Aline Almeida Pereira.*'

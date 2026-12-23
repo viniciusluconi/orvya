@@ -5,7 +5,7 @@ name: Painéis
 - extendedWaitUntil:
     visible: 'Hoje: .*'
     timeout: 60000
-- tapOn: 'Mais, aba.*'
+- tapOn: 'Abrir o menu'
 - extendedWaitUntil:
     visible: 'Contatos'
     timeout: 30000

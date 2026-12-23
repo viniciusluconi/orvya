@@ -23,9 +23,13 @@ clean() {
 }
 trap clean EXIT
 
+step() { echo "$(date +%T) $*"; }
+
+step 'Ligando o aparelho'
 xcrun simctl boot "$id"
 xcrun simctl bootstatus "$id" -b > /dev/null
 # Aparelho em português, como o do escritório; o idioma vale depois de reiniciar.
+step 'Reiniciando em português'
 xcrun simctl spawn "$id" defaults write -g AppleLanguages -array pt-BR
 xcrun simctl spawn "$id" defaults write -g AppleLocale -string pt_BR
 xcrun simctl shutdown "$id"
@@ -33,7 +37,14 @@ xcrun simctl boot "$id"
 xcrun simctl bootstatus "$id" -b > /dev/null
 open -a Simulator --args -CurrentDeviceUDID "$id" || true
 xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-xcrun simctl install "$id" "$app"
+# Numa máquina lenta, o aparelho recém-ligado ainda recusa a instalação por algum tempo.
+for attempt in 1 2 3 4 5 6; do
+  step "Instalando o app ($attempt)"
+  if xcrun simctl install "$id" "$app"; then break; fi
+  if [ "$attempt" = 6 ]; then exit 1; fi
+  sleep 30
+done
+step 'Percorrendo as telas'
 
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true MAESTRO_DISABLE_UPDATE_CHECK=true
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
