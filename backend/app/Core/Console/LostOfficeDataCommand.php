@@ -10,7 +10,8 @@ use Illuminate\Console\Command;
 /**
  * Conta os escritórios que perderam dado do cadastro quando o Super Admin salvava só uma parte da ficha: guardar as
  * observações apagava CPF/CNPJ, telefone, site, OAB e CCM; editar o cadastro apagava as observações e o CEP. O valor
- * anterior vem da auditoria, e só entra o campo que continua vazio. Só lê: repor o dado é decisão do dono.
+ * anterior vem da auditoria, e só entra o campo que ninguém preencheu depois e continua vazio. Só lê: repor o dado é
+ * decisão do dono.
  *
  *   php artisan orvya:cadastro-apagado             quantos escritórios, por campo
  *   php artisan orvya:cadastro-apagado --valores   lista também o valor anterior e a data (dado pessoal)
@@ -29,10 +30,14 @@ class LostOfficeDataCommand extends Command
     public function handle(): int
     {
         $lost = [];
-        $log = AuditLog::admin()->where('action', 'tenant.update')->when($this->option('escritorio'), static fn ($q, $id) => $q->where('entityId', $id))
-            ->orderBy('createdAt')->orderBy('id')->select(['id', 'entityId', 'before', 'after', 'createdAt'])->lazy(500);
+        $log = AuditLog::admin()->whereIn('action', ['tenant.update', 'office.update'])->when($this->option('escritorio'), static fn ($q, $id) => $q->where('entityId', $id))
+            ->orderBy('createdAt')->orderBy('id')->select(['id', 'action', 'entityId', 'before', 'after', 'createdAt'])->lazy(500);
         foreach ($log as $row) {
-            foreach (self::erased((array) ($row->before ?? []), (array) ($row->after ?? [])) as $field => $value) {
+            $before = (array) ($row->before ?? []);
+            $after = (array) ($row->after ?? []);
+            // Preenchido de novo, no Super Admin ou pelo próprio escritório: o que se apagar depois é outra história.
+            $lost[$row->entityId] = array_diff_key($lost[$row->entityId] ?? [], self::filled($before), self::filled($after));
+            foreach ($row->action === 'tenant.update' ? self::erased($before, $after) : [] as $field => $value) {
                 $lost[$row->entityId][$field] = ['value' => $value, 'at' => $row->createdAt];
             }
         }
@@ -40,10 +45,9 @@ class LostOfficeDataCommand extends Command
         $counts = array_fill_keys(array_keys($labels), 0);
         $rows = [];
         $offices = 0;
-        foreach (array_chunk(array_keys($lost), 500) as $ids) {
+        foreach (array_chunk(array_keys(array_filter($lost)), 500) as $ids) {
             foreach (Tenant::admin()->whereIn('id', $ids)->whereNull('deletedAt')->whereNull('purgedAt')->orderBy('name')->get() as $t) {
-                $now = $t->only([...array_keys(self::CADASTRO), 'internalNotes']) + ['zipCode' => ((array) $t->address)['zipCode'] ?? null];
-                $missing = array_filter($lost[$t->id], static fn (string $field) => ! Js::truthy($now[$field]), ARRAY_FILTER_USE_KEY);
+                $missing = array_diff_key($lost[$t->id], self::filled($t->only([...array_keys(self::CADASTRO), 'internalNotes', 'address'])));
                 $offices += $missing === [] ? 0 : 1;
                 foreach ($missing as $field => ['value' => $value, 'at' => $at]) {
                     $counts[$field]++;
@@ -58,6 +62,20 @@ class LostOfficeDataCommand extends Command
         $this->info("Escritórios com dado apagado e ainda vazio: $offices. Nada foi gravado.");
 
         return self::SUCCESS;
+    }
+
+    /** O CEP do endereço; a tela antiga do Super Admin o gravava como `postalCode`. */
+    private static function zip(mixed $address): mixed
+    {
+        $address = (array) $address;
+
+        return Js::truthy($address['zipCode'] ?? null) ? $address['zipCode'] : $address['postalCode'] ?? null;
+    }
+
+    /** @return array<string, mixed> campos do cadastro com valor nestes dados */
+    private static function filled(array $data): array
+    {
+        return array_filter(array_intersect_key($data, self::CADASTRO + ['internalNotes' => true]) + ['zipCode' => self::zip($data['address'] ?? null)], Js::truthy(...));
     }
 
     /**
@@ -76,7 +94,7 @@ class LostOfficeDataCommand extends Command
             }
         }
         $zip = ((array) ($before['address'] ?? []))['zipCode'] ?? null;
-        if (Js::truthy($zip) && isset($after['address']) && ! array_key_exists('zipCode', (array) $after['address'])) {
+        if (Js::truthy($zip) && isset($after['address']) && ! array_key_exists('zipCode', (array) $after['address']) && ! Js::truthy(self::zip($after['address']))) {
             $out['zipCode'] = (string) $zip;
         }
 

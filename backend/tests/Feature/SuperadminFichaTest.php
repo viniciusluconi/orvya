@@ -105,21 +105,21 @@ class SuperadminFichaTest extends TestCase
         $registro = static fn (array $antes, array $depois) => app(AuditService::class)->log(['action' => 'tenant.update', 'entity' => 'Tenant', 'entityId' => $id, 'tenantId' => $id, 'before' => $antes, 'after' => $depois]);
         // Observações salvas pela tela antiga; o telefone já foi preenchido de novo.
         $registro(self::CADASTRO + ['internalNotes' => null], $vazio + ['internalNotes' => 'Ligar em janeiro']);
-        // Cadastro editado pela tela antiga: perdeu as observações e o CEP; o site vazio foi escolha de quem editou.
+        // Cadastro editado pela tela antiga: perdeu as observações e o CEP; o site, já preenchido de novo, foi apagado por escolha de quem editou.
         $registro(['name' => 'Silva', 'website' => 'https://escolha.adv.br', 'internalNotes' => 'Cliente antigo', 'address' => ['zipCode' => '01310-100', 'city' => 'São Paulo']], ['name' => 'Silva', 'website' => null, 'internalNotes' => null, 'address' => ['city' => 'São Paulo']]);
         $antes = Tenant::admin()->findOrFail($id)->getAttributes();
 
         $saida = $this->apagados($id);
-        foreach (['CPF/CNPJ' => 1, 'Telefone' => 0, 'Site' => 1, 'OAB' => 1, 'CCM' => 1, 'Observações internas' => 1, 'CEP' => 1] as $campo => $total) {
+        foreach (['CPF/CNPJ' => 1, 'Telefone' => 0, 'Site' => 0, 'OAB' => 1, 'CCM' => 1, 'Observações internas' => 1, 'CEP' => 1] as $campo => $total) {
             $this->assertMatchesRegularExpression('#\| '.preg_quote($campo, '#').'\s+\| '.$total.'\s+\|#u', $saida);
         }
         $this->assertStringContainsString('Escritórios com dado apagado e ainda vazio: 1.', $saida);
         $this->assertStringNotContainsString(self::CADASTRO['document'], $saida);
         $valores = $this->apagados($id, ['--valores' => true]);
-        foreach ([self::CADASTRO['document'], self::CADASTRO['website'], 'Cliente antigo', '01310-100'] as $valor) {
+        foreach ([self::CADASTRO['document'], 'Cliente antigo', '01310-100'] as $valor) {
             $this->assertStringContainsString($valor, $valores);
         }
-        $this->assertStringNotContainsString('escolha.adv.br', $valores);
+        $this->assertStringNotContainsString('.adv.br', $valores);
         $this->assertSame($antes, Tenant::admin()->findOrFail($id)->getAttributes());
     }
 
@@ -129,6 +129,36 @@ class SuperadminFichaTest extends TestCase
         $sa['client']->patch("/superadmin/tenants/$id", ['name' => 'Silva', 'phone' => '', 'address' => ['zipCode' => '', 'city' => 'São Paulo']])->assertStatus(200);
         $sa['client']->patch("/superadmin/tenants/$id", ['internalNotes' => ''])->assertStatus(200);
         $this->assertStringContainsString('ainda vazio: 0.', $this->apagados($id));
+    }
+
+    public function test_comando_nao_conta_o_que_foi_preenchido_de_novo(): void
+    {
+        $registro = static fn (string $id, array $antes, array $depois, string $acao = 'tenant.update') => app(AuditService::class)->log(['action' => $acao, 'entity' => 'Tenant', 'entityId' => $id, 'tenantId' => $id, 'before' => $antes, 'after' => $depois]);
+        // A tela antiga perdia o CEP e guardava o digitado depois com o outro nome.
+        ['id' => $id] = $this->escritorio(['address' => ['postalCode' => '80010-000']]);
+        $registro($id, ['name' => 'Silva', 'address' => ['zipCode' => '01310-100']], ['name' => 'Silva', 'address' => ['city' => 'Curitiba']]);
+        $registro($id, ['name' => 'Silva', 'address' => ['city' => 'Curitiba']], ['name' => 'Silva', 'address' => ['postalCode' => '80010-000']]);
+        $this->assertStringContainsString('ainda vazio: 0.', $this->apagados($id));
+
+        // Preenchido de novo, no Super Admin ou pelo próprio escritório, e só depois apagado de propósito.
+        ['id' => $id] = $this->escritorio(['address' => ['city' => 'Curitiba']]);
+        $registro($id, ['phone' => '111', 'website' => 'https://a.adv.br', 'ccm' => '333', 'internalNotes' => null], ['phone' => null, 'website' => null, 'ccm' => null, 'internalNotes' => 'Nota']);
+        $registro($id, ['name' => 'Silva', 'phone' => null], ['name' => 'Silva', 'phone' => '222']);
+        $registro($id, ['name' => 'Silva', 'phone' => '222'], ['name' => 'Silva', 'phone' => null]);
+        $registro($id, ['name' => 'Silva', 'website' => null], ['name' => 'Silva', 'website' => 'https://b.adv.br'], 'office.update');
+        $registro($id, ['name' => 'Silva', 'website' => 'https://b.adv.br'], ['name' => 'Silva', 'website' => null], 'office.update');
+        $registro($id, ['name' => 'Silva', 'address' => ['zipCode' => '01310-100']], ['name' => 'Silva', 'address' => ['city' => 'Curitiba']]);
+        $registro($id, ['name' => 'Silva', 'address' => ['city' => 'Curitiba']], ['name' => 'Silva', 'address' => ['postalCode' => '80010-000', 'city' => 'Curitiba']]);
+        $registro($id, ['name' => 'Silva', 'address' => ['postalCode' => '80010-000', 'city' => 'Curitiba']], ['name' => 'Silva', 'address' => ['city' => 'Curitiba']]);
+        $valores = $this->apagados($id, ['--valores' => true]);
+        foreach (['Telefone' => 0, 'Site' => 0, 'CCM' => 1, 'CEP' => 0] as $campo => $total) {
+            $this->assertMatchesRegularExpression('#\| '.$campo.'\s+\| '.$total.'\s+\|#u', $valores);
+        }
+        $this->assertStringNotContainsString('01310-100', $valores);
+
+        // Apagado outra vez por acidente: vale o valor mais novo.
+        $registro($id, ['phone' => '444', 'internalNotes' => 'Nota'], ['phone' => null, 'internalNotes' => 'Outra']);
+        $this->assertMatchesRegularExpression('#\| Telefone\s+\| 444\s+\|#u', $this->apagados($id, ['--valores' => true]));
     }
 
     public function test_excecao_de_capacidade_so_aceita_numero_inteiro_e_validade_que_nao_passou(): void
