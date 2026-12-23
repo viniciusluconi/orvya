@@ -38,6 +38,12 @@ use Throwable;
  */
 class MonitoringCollector
 {
+    /**
+     * Respostas do JUS.BR sobre o próprio processo: não encontrado, ou recusado só para ele com a conta confirmada (é como
+     * o portal responde ao processo que não tem). Queda, pausa e fila da fonte ficam fora.
+     */
+    private const PROCESS_NOT_SHOWN = ['NOT_FOUND', 'REFUSED'];
+
     public function __construct(
         private AuditService $audit,
         private PlanLimitsService $limits,
@@ -299,7 +305,7 @@ class MonitoringCollector
             // Execução da pena: tramita no SEEU, sem consulta pública nem conector. Nunca concluída e só com
             // processos dessa classe, a busca automática é desligada com aviso em vez de falhar todo dia. Só quando
             // as consultas responderam que não acham o processo: queda ou demora da fonte é tentada de novo.
-            if (! $row->lastCompleteAt && $error instanceof AppError && ($error->details['code'] ?? null) === 'NOT_FOUND' && $this->onlyPenalExecution($row->id, $tenantId)) {
+            if (! $row->lastCompleteAt && $error instanceof AppError && in_array($error->details['code'] ?? null, self::PROCESS_NOT_SHOWN, true) && $this->onlyPenalExecution($row->id, $tenantId)) {
                 $this->disableMonitoring($row->id, $tenantId, sealed: false);
 
                 return ['monitors' => 1, 'movementsAdded' => 0, 'outcome' => 'PENAL_EXECUTION_DISABLED'];

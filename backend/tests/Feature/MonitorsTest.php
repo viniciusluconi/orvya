@@ -655,15 +655,21 @@ class MonitorsTest extends TestCase
         $owner = $this->createTenantWithOwner();
         [$matter, , $collect] = $this->monitored($owner);
         Matter::admin()->where('id', $matter->id)->update(['actionType' => 'Execução da Pena']);
-        $code = 'UNAVAILABLE';
+        $code = '';
         $this->court->moves = static function () use (&$code) {
             throw Errors::upstream('O serviço de consulta judicial não concluiu a operação.', ['code' => $code]);
         };
-        $this->assertSame('FAILED', $collect()['outcome']);
+        foreach (['UNAVAILABLE', 'PAUSED', 'BUSY', 'CIRCUIT_OPEN'] as $code) {
+            $this->assertSame('FAILED', $collect()['outcome'], $code);
+        }
         $this->assertTrue((bool) Matter::admin()->find($matter->id)->isMonitored);
-        $code = 'NOT_FOUND';
-        $this->assertSame('PENAL_EXECUTION_DISABLED', $collect()['outcome']);
-        $this->assertFalse((bool) Matter::admin()->find($matter->id)->isMonitored);
+        // O JUS.BR responde das duas formas ao processo que não tem: "não encontrado" ou acesso recusado só a esse processo.
+        foreach (['NOT_FOUND', 'REFUSED'] as $code) {
+            [$matter, , $collect] = $this->monitored($owner);
+            Matter::admin()->where('id', $matter->id)->update(['actionType' => 'Execução da Pena']);
+            $this->assertSame('PENAL_EXECUTION_DISABLED', $collect()['outcome'], $code);
+            $this->assertFalse((bool) Matter::admin()->find($matter->id)->isMonitored, $code);
+        }
     }
 
     public function test_cota_adiada_preserva_watermark(): void
