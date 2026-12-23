@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
   Icon,
   Banner,
@@ -70,6 +70,10 @@ interface TestResult {
   code?: string;
 }
 type SettingsForm = z.input<typeof chargeAccountSettingsSchema>;
+/** A Efí aceita até 0,33% de juros ao dia: acima disso, o boleto sairia com menos do que a tela mostra. */
+const efiSettingsSchema = chargeAccountSettingsSchema.extend({
+  interestPct: z.coerce.number().min(0, 'Mínimo 0').max(9.9, 'Máximo 9,9').default(1),
+});
 
 const STATUS_LABEL: Record<string, string> = {
   ACTIVE: 'Webhook ativo',
@@ -117,7 +121,7 @@ export function ChargeProviderSettings({
   const [replacing, setReplacing] = useState(false);
 
   const form = useForm<SettingsForm>({
-    resolver: zodResolver(chargeAccountSettingsSchema),
+    resolver: zodResolver(provider === 'EFI' ? efiSettingsSchema : chargeAccountSettingsSchema),
     defaultValues: {
       finePct: 2,
       interestPct: 1,
@@ -301,7 +305,9 @@ export function ChargeProviderSettings({
           error={form.formState.errors.interestPct?.message}
           htmlFor="as-int"
           hint={
-            efi ? 'A Efí aplica juros diários: o valor é convertido (1% ao mês ≈ 0,033% ao dia).' : undefined
+            efi
+              ? 'Até 9,9%. A Efí aplica juros diários: o valor é convertido (1% ao mês ≈ 0,033% ao dia).'
+              : undefined
           }
         >
           <TextInput
@@ -309,7 +315,7 @@ export function ChargeProviderSettings({
             type="number"
             step="0.01"
             min={0}
-            max={10}
+            max={efi ? 9.9 : 10}
             disabled={!canEdit}
             {...form.register('interestPct')}
           />

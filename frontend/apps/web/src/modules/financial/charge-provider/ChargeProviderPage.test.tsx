@@ -120,3 +120,23 @@ it('02-3b-20 e 02-1a-21: valor inválido no desconto marca o campo com o motivo'
     discount: { value: 150, type: 'FIXED', dueDateLimitDays: 4 },
   });
 });
+
+it('02-1b-19: na Efí, juros acima de 9,9% ao mês são recusados no campo', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue(view as never);
+  mount({ ...view, provider: 'EFI', settings: { ...settings, interestPct: 10 } });
+  await waitFor(() => expect((document.getElementById('as-int') as HTMLInputElement).value).toBe('10'));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar padrões' }));
+  expect(await screen.findByText('Máximo 9,9')).toBeTruthy();
+  expect(put).not.toHaveBeenCalled();
+  fireEvent.change(document.getElementById('as-int')!, { target: { value: '9.9' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar padrões' }));
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+});
+
+it('02-1b-19: no Asaas o limite continua 10%', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue(view as never);
+  mount({ ...view, settings: { ...settings, interestPct: 10 } });
+  await waitFor(() => expect((document.getElementById('as-int') as HTMLInputElement).value).toBe('10'));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar padrões' }));
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+});
