@@ -31,7 +31,7 @@ final class PublicationRules
     private const CALENDAR_DAYS = 'corridos|continuos|consecutivos|ininterruptos';
 
     /** Indícios de matéria criminal, de outra matéria e da infância e juventude, no texto sem acentos e com espaços simples. */
-    private const CRIMINAL = '/\b(?:varas?|juizados?|juizos?|turmas?|camaras?|secao)(?: [a-z,]+){0,3} crimina(?:l|is)\b|\b(?:vara|juizo|secretaria)(?: [a-z]+){0,3} do crime\b|\b(?:vara|tribunal) do juri\b|\bac(?:ao penal|oes penais)\b|\bexecuc(?:ao|oes) pena(?:l|is)\b|\b(?:processo|persecucao) penal\b|\bcpp\b|\binquerito policial\b|\btermo circunstanciado\b|\bresposta a acusacao\b|\bviolencia domestica\b/';
+    private const CRIMINAL = '/\b(?:varas?|juizados?|juizos?|turmas?|camaras?|secao)(?: [a-z,]+){0,3} crimina(?:l|is)\b|\b(?:vara|juizo|secretaria)(?: [a-z]+){0,3} do crime\b|\b(?:varas?|juizados?)(?: [a-z,]+){0,3} (?:d[eo]s?|em) crimes\b|\b(?:apelac(?:ao|oes)|habeas corpus|revisao|mandado de seguranca|agravo(?: [a-z]+)?|embargos(?: de declaracao)?|cartas? precatorias?|classe|materia) crimina(?:l|is)\b|\brecurso em sentido estrito\b|\bexecucao da pena\b|\b(?:vara|tribunal) do juri\b|\bac(?:ao penal|oes penais)\b|\bexecuc(?:ao|oes) pena(?:l|is)\b|\b(?:processo|persecucao) penal\b|\bcpp\b|\binquerito policial\b|\btermo circunstanciado\b|\bresposta a acusacao\b|\bviolencia domestica\b/';
 
     private const NOT_CRIMINAL = '/\bcive(?:l|is)\b|\bprocesso civil\b|\bcpc\b|\bvaras? d[ae]s? familia\b|\bfamilia e sucessoes\b|\b(?:vara|justica|juiz|juiza) do trabalho\b|\btrabalhista\b|\bclt\b|\bfazenda publica\b|\bexecuc(?:ao|oes) fisca(?:l|is)\b|\bprevidenciari[oa]\b/';
 
@@ -219,7 +219,7 @@ final class PublicationRules
         $units = 'uteis|'.self::CALENDAR_DAYS;
         $rest = substr($n, $end);
         $sentence = (string) (preg_split("/\\bprazos?[$s]+(?:[a-z]+[$s]+){0,3}de[$s]|;|(?<!art|arts|inc|fl|fls|\\bn|dr|dra)\\.(?=[$s]|$)/u", $rest, 2) ?: [''])[0];
-        if (preg_match("/^[$s,(]*($units)\\b/u", $sentence, $m) || preg_match("/(?:\\bem|[,(])[$s]*dias[$s]+($units)\\b/u", $sentence, $m)) {
+        if (preg_match("/^[$s,(–—-]*($units)\\b/u", $sentence, $m) || preg_match("/(?:\\bem|[,(])[$s]*dias[$s]+($units)\\b/u", $sentence, $m)) {
             return $m[1] === 'uteis';
         }
         $everyDeadline = "/\\b(?:prazos?|conta[a-z]*|computa[a-z]*|flu[a-z]+|corre[a-z]*)\\b[^.;\\d]{0,60}\\bem[$s]+dias[$s]+(?:".self::CALENDAR_DAYS.')\\b/u';

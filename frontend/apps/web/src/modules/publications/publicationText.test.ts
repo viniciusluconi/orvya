@@ -71,6 +71,7 @@ describe('highlightSegments', () => {
       'prazo comum e improrrogável de até 15 (quinze) dias úteis',
       'prazo de 10 (dez) dias, contados em dias corridos',
       'prazo de 10 dias (corridos)',
+      'prazo de 10 dias - corridos',
       'prazo de 10 dias contínuos',
       'prazo de 10 dias consecutivos',
     ])

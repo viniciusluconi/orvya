@@ -42,6 +42,7 @@ class Lote03RegrasTest extends TestCase
             'no prazo de 10 (dez) dias, contados em dias corridos, manifeste-se',
             'prazo de 10 (dez) dias, em dias corridos',
             'prazo de 10 dias, corridos',
+            'prazo de 10 (dez) dias - corridos',
             'prazo de 10 (dez) dias (corridos)',
             'prazo de 10 dias contínuos',
             'prazo de 10 dias consecutivos',
@@ -149,6 +150,10 @@ class Lote03RegrasTest extends TestCase
             $this->assertSame('2026-12-28', $jailed['dueDate'], $text);
             $this->assertStringEndsWith(', sem a suspensão de 20/12 a 20/01, que não vale com réu preso nem na Lei Maria da Penha (CPP, art. 798-A).', $jailed['reason'], $text);
         }
+        // Classe ou vara escrita de outro jeito.
+        foreach (['Apelação Criminal nº 1.', 'Habeas Corpus Criminal.', 'Revisão Criminal.', 'Recurso em Sentido Estrito.', 'Execução da Pena.', 'Vara de Crimes Tributários e Lavagem de Bens.'] as $sign) {
+            $this->assertSame('2026-11-23', self::suggest("$sign Manifeste-se no prazo de 10 dias.", '2026-11-10', '2026-11-11')[0]['dueDate'], $sign);
+        }
         $this->assertSame('2027-01-27', self::suggest('Réu preso: não. '.$trial, '2026-12-15', '2026-12-23')[0]['dueDate']);
         // Fora do recesso, o réu preso não muda a conta nem o motivo.
         $this->assertStringEndsWith('com os feriados nacionais e os do escritório.', self::suggest('Réu preso. '.$trial, '2026-11-10', '2026-11-11')[0]['reason']);
@@ -168,7 +173,7 @@ class Lote03RegrasTest extends TestCase
         $this->assertSame('2026-11-26', $child['dueDate']);
         $this->assertStringStartsWith('Há indício de matéria da infância e juventude: nos procedimentos do Estatuto da Criança e do Adolescente, o prazo corre em dias corridos (ECA, art. 152, § 2º) e vence em 23/11/2026. ', $child['reason']);
         // Processo civil: "cláusula penal" e crime de desobediência não são indício.
-        foreach (['2ª Vara Cível. Cláusula penal. Pague no prazo de 10 dias, sob pena de crime de desobediência (art. 330 do Código Penal).', 'Manifeste-se no prazo de 10 dias.'] as $text) {
+        foreach (['Pague no prazo de 10 dias, sob pena de responsabilização civil e criminal.', '2ª Vara Cível. Cláusula penal. Pague no prazo de 10 dias, sob pena de crime de desobediência (art. 330 do Código Penal).', 'Manifeste-se no prazo de 10 dias.'] as $text) {
             $civil = self::suggest($text, '2026-11-10', '2026-11-11')[0];
             $this->assertSame('2026-11-26', $civil['dueDate'], $text);
             $this->assertStringStartsWith('Publicação menciona "prazo de 10 dias", contados em dias úteis. ', $civil['reason'], $text);
