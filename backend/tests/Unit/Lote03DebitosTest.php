@@ -132,4 +132,9 @@ class Lote03DebitosTest extends TestCase
     {
         $this->assertSame('Juros de mora: juros da poupança (sem TR), uma taxa mensal a cada virada de mês', Messages::interestHeader(['kind' => 'SAVINGS']));
     }
+
+    public function test_o_art_389_aponta_para_o_ipca(): void
+    {
+        $this->assertStringContainsString('art. 389, parágrafo único, do Código Civil prevê o IPCA (IBGE)', Messages::UI_TEXT['indexHelp']);
+    }
 }

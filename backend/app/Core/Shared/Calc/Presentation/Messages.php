@@ -92,7 +92,7 @@ final class Messages
         'futureNote' => '(*) Parcela com vencimento posterior à data de atualização: sem correção e sem juros.',
         'oldCurrencyNote' => 'Valores originais anteriores a 01/07/1994 estão na moeda da época e não são somados; os corrigidos já estão convertidos para real.',
         'currencyHelp' => 'Informe o valor na moeda vigente na data da parcela, sem converter nem cortar zeros; a conversão para real é automática.',
-        'indexHelp' => 'Sem índice convencionado ou fixado na decisão, o art. 389 do Código Civil prevê o IPCA-15 (IBGE). A Taxa Legal (CC, art. 406) desconta da SELIC a variação do IPCA-15 (Res. CMN 5.171/2024).',
+        'indexHelp' => 'Sem índice convencionado ou fixado na decisão, o art. 389, parágrafo único, do Código Civil prevê o IPCA (IBGE). A Taxa Legal (CC, art. 406) desconta da SELIC a variação do IPCA-15 (Res. CMN 5.171/2024).',
     ];
 
     /** Rótulos fixos de formulário, grade, planilha e impressão (`indexOption`, `rowCounter` e `printFooter` são métodos). */

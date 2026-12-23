@@ -5,7 +5,7 @@ import { InMemoryProvider } from './engine/in-memory-provider';
 import type { CalculationInput } from './engine/types';
 import { validateInput } from './engine/validate';
 import { defaultInput } from './presentation/defaults';
-import { interestHeader } from './presentation/messages';
+import { interestHeader, UI_TEXT } from './presentation/messages';
 import { buildSheet } from './presentation/sheet';
 
 // Mesmos casos de backend/tests/Unit/Lote03DebitosTest.php: a tela usa este código e o PDF usa o PHP.
@@ -142,4 +142,8 @@ it('a planilha diz como a poupança conta os meses', () => {
   expect(interestHeader({ kind: 'SAVINGS' })).toBe(
     'Juros de mora: juros da poupança (sem TR), uma taxa mensal a cada virada de mês',
   );
+});
+
+it('o art. 389 aponta para o IPCA', () => {
+  expect(UI_TEXT.indexHelp).toContain('art. 389, parágrafo único, do Código Civil prevê o IPCA (IBGE)');
 });
