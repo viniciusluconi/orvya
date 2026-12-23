@@ -23,7 +23,7 @@ import {
   type Column,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { api, errorMessage } from '@/lib/api';
+import { api, fileErrorMessage } from '@/lib/api';
 import { date, dateTime, plural } from '@/lib/format';
 import { useSaPerms } from '@/modules/superadmin/ui';
 import { integrationPath } from '@/modules/superadmin/paths';
@@ -102,7 +102,7 @@ function EconomicIndexes() {
       else toast.success(imported, { id });
       void qc.invalidateQueries({ queryKey: ['sa', 'economic-indexes'] });
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => toast.error(fileErrorMessage(e), { id }),
   });
   return (
     <Card

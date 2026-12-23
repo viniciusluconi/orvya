@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import ProfilePage from './ProfilePage';
 
 const account = vi.hoisted(() => ({ user: {} as Record<string, unknown> }));
@@ -90,6 +90,7 @@ it('as preferências de notificação mostram só avisos que existem, com o padr
   expect(
     screen.getByText('Resumo diário, às 19h, das atividades do dia cumpridas, não cumpridas e pendentes.'),
   ).toBeTruthy();
+  expect(screen.getByText(/valor alterado no provedor, estorno e contestação/)).toBeTruthy();
   // A dica diz tudo o que a opção liga ou desliga, e onde o aviso não existe.
   expect(
     screen.getByText(
@@ -233,4 +234,29 @@ it.each([
   expect(screen.queryByRole('button', { name: 'Alterar senha' })).toBeNull();
   fireEvent.click(screen.getByRole('link', { name: 'Definir senha' }));
   expect(await screen.findByText('Recuperar pessoa@teste.local')).toBeTruthy();
+});
+
+it('foto recusada mostra o motivo', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({} as never);
+  vi.spyOn(api, 'upload').mockRejectedValue(
+    new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+      fieldErrors: [{ path: 'file', message: 'Formato inválido. Envie uma imagem JPG, PNG ou WEBP.' }],
+    }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <FeedbackProvider>
+        <MemoryRouter initialEntries={['/app/profile/identification']}>
+          <Routes>
+            <Route path="/app/profile/:tab" element={<ProfilePage />} />
+          </Routes>
+        </MemoryRouter>
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByLabelText(/^Nome/);
+  fireEvent.change(document.querySelector('input[type="file"]')!, {
+    target: { files: [new File(['x'], 'foto.png', { type: 'image/png' })] },
+  });
+  expect(await screen.findByText('Formato inválido. Envie uma imagem JPG, PNG ou WEBP.')).toBeTruthy();
 });

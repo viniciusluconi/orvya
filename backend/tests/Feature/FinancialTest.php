@@ -87,6 +87,35 @@ class FinancialTest extends TestCase
         $c->del("/financial/cost-centers/{$cc->json('id')}")->assertStatus(404);
     }
 
+    /** Duas pessoas com o mesmo cadastro aberto: cada uma grava o que mudou, sem desfazer o que a outra salvou. */
+    public function test_edicao_de_cadastro_do_financeiro_muda_so_os_campos_enviados(): void
+    {
+        $o = $this->office();
+        $c = $o['client'];
+        $account = $c->post('/financial/accounts', ['name' => 'Banco X', 'openingBalance' => '1000.00', 'bankCode' => '001', 'agency' => '1', 'accountNumber' => '2', 'startDate' => '2026-01-01', 'managerContactId' => $o['contact']->id])->assertStatus(201)->json();
+        $url = "/financial/accounts/{$account['id']}";
+        $c->put($url, ['isActive' => false])->assertOk();
+        $edited = $c->put($url, ['name' => 'Banco Y'])->assertOk()->json();
+        $kept = ['kind', 'isDefault', 'startDate', 'openingBalance', 'bankCode', 'agency', 'accountNumber', 'managerContactId'];
+        $this->assertSame(['Banco Y', false], [$edited['name'], $edited['isActive']]);
+        $this->assertSame(array_intersect_key($account, array_flip($kept)), array_intersect_key($edited, array_flip($kept)));
+        $c->put($url, ['startDate' => null, 'openingBalance' => '0'])->assertOk()->assertJsonPath('startDate', null)->assertJsonPath('openingBalance', '0')->assertJsonPath('name', 'Banco Y');
+        // A conta padrão continua padrão quando só o nome muda.
+        $c->put("/financial/accounts/{$o['defaultAccount']['id']}", ['name' => 'Principal'])->assertOk()->assertJsonPath('isDefault', true);
+
+        $parent = self::cat($o, 'Impostos')['id'];
+        $category = $c->post('/financial/categories', ['name' => 'ISS', 'color' => '#111111', 'parentId' => $parent])->assertStatus(201)->json('id');
+        $c->put("/financial/categories/$category", ['status' => 'INACTIVE'])->assertOk();
+        $r = $c->put("/financial/categories/$category", ['name' => 'ISS retido'])->assertOk();
+        $this->assertSame(['ISS retido', '#111111', $parent, true, 'INACTIVE'], array_map($r->json(...), ['name', 'color', 'parentId', 'allowsEntries', 'status']));
+
+        $center = $c->post('/financial/cost-centers', ['name' => 'Previdenciário'])->assertStatus(201)->json('id');
+        $c->put("/financial/cost-centers/$center", ['status' => 'INACTIVE'])->assertOk();
+        $c->put("/financial/cost-centers/$center", ['name' => 'INSS'])->assertOk()->assertJsonPath('status', 'INACTIVE');
+        $c->put("/financial/cost-centers/$center", [])->assertOk()->assertJsonPath('name', 'INSS');
+        $c->put("/financial/cost-centers/$center", ['name' => ''])->assertStatus(422);
+    }
+
     public function test_anexa_comprovantes_baixa_o_arquivo_e_isola_o_acesso_entre_escritorios(): void
     {
         $o = $this->office();

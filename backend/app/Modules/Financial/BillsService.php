@@ -29,6 +29,7 @@ use App\Models\Tenant;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Alerts\PushService;
 use App\Modules\Asaas\TenantAsaasService;
+use App\Modules\Billing\BillingService;
 use App\Modules\Billing\BillingUtil;
 use App\Modules\Charges\ChargeProviderRegistry;
 use Collator;
@@ -485,15 +486,12 @@ class BillsService
                 return;
             }
             self::assertPayable($b, $cancelCharge);
-            $ratio = BillingUtil::netRatio($b->taxes);
             Bill::query()->where('id', $id)->where('tenantId', $tenantId)->update(['status' => 'PAID', 'paidAt' => BillingUtil::dateOf($date)]);
             $previousAccount = $b->entryId ? FinancialEntry::query()->where('id', $b->entryId)->value('accountId') : null;
             if ($b->entryId) {
                 FinancialEntry::query()->where('id', $b->entryId)->where('tenantId', $tenantId)->update(['settled' => true, 'settledAt' => BillingUtil::dateOf($date)] + (Js::truthy($accountId) ? ['accountId' => $accountId] : []));
             }
-            foreach (Honorary::query()->where('tenantId', $tenantId)->where('billId', $id)->get(['id', 'value']) as $h) {
-                Honorary::query()->where('id', $h->id)->where('tenantId', $tenantId)->update(['status' => 'RECEIVED', 'receivedValue' => BillingUtil::receivedValue($h->value, $ratio)]);
-            }
+            BillingService::receiveHonoraries($tenantId, $id, $b->taxes);
             Expense::query()->where('tenantId', $tenantId)->where('billId', $id)->update(['status' => 'REIMBURSED']);
             $this->audit->log(['action' => 'financial.bill.markPaid', 'entity' => 'Bill', 'entityId' => $id, 'before' => ['status' => $b->status, 'accountId' => $previousAccount], 'after' => ['status' => 'PAID', 'date' => $date, 'accountId' => $accountId]], 'pgsql');
         };

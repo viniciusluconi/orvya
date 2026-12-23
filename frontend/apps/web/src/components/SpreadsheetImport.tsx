@@ -2,7 +2,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Field, FileDrop, Modal, Select, Table, Textarea, useToast } from '@orvya/ui';
-import { api, ApiError, errorMessage } from '@/lib/api';
+import { api, fileErrorMessage } from '@/lib/api';
 
 /** Campo do Orvya que recebe uma coluna da planilha. */
 export interface ImportField {
@@ -66,8 +66,6 @@ export function SpreadsheetImport({
   const qc = useQueryClient();
   const imported = (n: number) => `${n} ${n === 1 ? noun.imported[0] : noun.imported[1]}`;
   const lines = (n: number) => `${n} ${n === 1 ? 'linha não importada' : 'linhas não importadas'}`;
-  const failure = (e: unknown) =>
-    e instanceof ApiError ? (e.fieldErrors.file ?? errorMessage(e)) : errorMessage(e);
 
   // O arquivo da prévia: a importação envia este, mesmo que outro tenha sido escolhido enquanto a prévia carregava.
   const [previewFile, setPreviewFile] = useState<File | null>(null);
@@ -83,7 +81,7 @@ export function SpreadsheetImport({
       setMapping(Object.fromEntries(fields.map((field) => [field.key, p.mapping[field.key] ?? ''])));
     },
     // A planilha recusada inteira (vazia, linhas demais, aspas abertas) traz o motivo no campo `file`.
-    onError: (e) => toast.error(failure(e)),
+    onError: (e) => toast.error(fileErrorMessage(e)),
   });
   const send = useMutation({
     mutationFn: () => {
@@ -131,7 +129,7 @@ export function SpreadsheetImport({
           { id, description: 'Corrija as linhas rejeitadas e reimporte.' },
         );
     },
-    onError: (e, _v, id) => toast.error(failure(e), { id }),
+    onError: (e, _v, id) => toast.error(fileErrorMessage(e), { id }),
   });
   const editor = useEditorGuard({ files: files.map((file) => file.name), rejected }, send.isPending);
   const requestClose = () => editor.close(onClose);

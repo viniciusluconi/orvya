@@ -31,7 +31,7 @@ import {
   UPLOAD_LIMITS,
 } from '@orvya/shared';
 import type { QuickAddProps } from '@/app/quickAdd';
-import { api, errorMessage } from '@/lib/api';
+import { api, fileErrorMessage } from '@/lib/api';
 import { useMembers } from '@/lib/lookups';
 import { todayIso } from '@/lib/format';
 import {
@@ -43,11 +43,10 @@ import {
   type Expense,
   type Ref,
 } from './shared';
-import { changedFields, useFormErrors } from '@/lib/forms';
+import { changedInput, useFormErrors } from '@/lib/forms';
 import { canViewDocument, viewApiFile } from '@/components/document-viewer';
 
 interface EditRow {
-  clientId: string;
   client: Ref | null;
   responsibleId: string;
   matterId: string | null;
@@ -117,6 +116,41 @@ const emptyHon = (): HonRow => ({
 });
 const emptyExp = (): ExpRow => ({ date: todayIso(), value: null, description: '', files: [] });
 
+// O registro salvo no formato do formulário.
+const honRow = (r: EditRow): HonRow => ({
+  dueDate: r.dueDate?.slice(0, 10) ?? null,
+  value: r.value ?? null,
+  description: r.description,
+  recurringMonthly: !!r.recurringMonthly,
+});
+const successForm = (r: EditRow): SuccessForm => ({
+  successPct: r.successPct ? percentText(r.successPct) : '',
+  alertOnClose: !!r.alertOnClose,
+  description: r.description,
+  value: r.value ?? null,
+  dueDate: r.dueDate?.slice(0, 10) ?? null,
+});
+const expRow = (r: EditRow): ExpRow => ({
+  date: r.date?.slice(0, 10) ?? null,
+  value: r.value ?? null,
+  description: r.description,
+  files: [],
+});
+
+// Corpo da edição a partir do formulário.
+const honBody = (r: HonRow) => ({ dueDate: r.dueDate, value: r.value ?? '', description: r.description });
+const successBody = (s: SuccessForm) => ({
+  successPct: s.successPct ? Number(s.successPct.replace(',', '.')) : undefined,
+  alertOnClose: s.alertOnClose,
+  description: s.description,
+});
+const expBody = (kind: string | undefined, r: ExpRow) => ({
+  kind,
+  date: r.date ?? '',
+  value: r.value ?? '',
+  description: r.description,
+});
+
 /** Formulário de honorário, honorário com % no êxito e despesa (doc 01 §3.13). */
 export default function BillingFormModal({ kind, context, onClose }: QuickAddProps) {
   const toast = useToast();
@@ -138,7 +172,6 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
   });
   const [expKind, setExpKind] = useState<'CLIENT_EXPENSE' | 'ADVANCE'>('CLIENT_EXPENSE');
   const [exp, setExp] = useState<ExpRow[]>([emptyExp()]);
-  const [savedExpenseSignature, setSavedExpenseSignature] = useState('');
   const [savedExpense, setSavedExpense] = useState<unknown>(null);
   const [attachmentPending, setAttachmentPending] = useState(false);
   const { errors, setErrors, validate, apiError, clear } = useFormErrors();
@@ -149,8 +182,10 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       api.get<EditRow>(`${ENDPOINT[kind]}/${editId}`, undefined, { signal }),
     enabled: !!editId,
   });
-  // O item como estava quando preencheu o formulário, com o que já foi gravado daqui: a edição manda só o que difere dele.
-  const opened = useRef<EditRow | null>(null);
+  /** O registro como estava quando preencheu o formulário: a edição envia só o que difere dele. */
+  const loaded = useRef<EditRow | null>(null);
+  /** O que esta janela já gravou com o formulário ainda aberto (anexos recusados), por cima do registro carregado. */
+  const sent = useRef<Record<string, unknown>>({});
   const attachments = existing.data?.attachments ?? [];
   // O servidor recusa mudar o que já está numa fatura: o formulário abre só para consulta.
   const billed =
@@ -160,32 +195,16 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
     const r = existing.data;
     if (!r || editor.dirty) return;
     editor.hydrate();
-    opened.current = r;
+    loaded.current = r;
+    sent.current = {};
     setLink(linkOption(r));
     setClient(r.client ? { id: r.client.id, label: r.client.name ?? '' } : null);
     setResponsible({ id: r.responsibleId, label: '' });
-    if (kind === 'HONORARY')
-      setHon([
-        {
-          dueDate: r.dueDate?.slice(0, 10) ?? null,
-          value: r.value ?? null,
-          description: r.description,
-          recurringMonthly: !!r.recurringMonthly,
-        },
-      ]);
-    if (kind === 'HONORARY_SUCCESS')
-      setSuccess({
-        successPct: r.successPct ? percentText(r.successPct) : '',
-        alertOnClose: !!r.alertOnClose,
-        description: r.description,
-        value: r.value ?? null,
-        dueDate: r.dueDate?.slice(0, 10) ?? null,
-      });
+    if (kind === 'HONORARY') setHon([honRow(r)]);
+    if (kind === 'HONORARY_SUCCESS') setSuccess(successForm(r));
     if (kind === 'EXPENSE') {
       setExpKind(r.kind as 'CLIENT_EXPENSE' | 'ADVANCE');
-      setExp([
-        { date: r.date?.slice(0, 10) ?? null, value: r.value ?? null, description: r.description, files: [] },
-      ]);
+      setExp([expRow(r)]);
     }
   }, [existing.data, kind]);
 
@@ -217,18 +236,32 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       if (empty) ctx.addIssue({ code: 'custom', path: [field], message: 'Obrigatório' });
   });
 
+  /** Valida a edição inteira e fica só com o que a pessoa mudou. */
+  const validChange = (now: object): unknown => {
+    const r = loaded.current;
+    const body = validate<object>(kind === 'EXPENSE' ? expenseUpdateSchema : honoraryEditSchema, now);
+    if (!body || !r) return body;
+    const success = successForm(r);
+    const saved = {
+      ...(kind === 'HONORARY' && honBody(honRow(r))),
+      ...(kind === 'HONORARY_SUCCESS' && {
+        ...successBody(success),
+        value: success.value,
+        dueDate: success.dueDate,
+      }),
+      ...(kind === 'EXPENSE' && expBody(r.kind, expRow(r))),
+      ...linkIds(linkOption(r)),
+      clientId: r.client?.id ?? '',
+      responsibleId: r.responsibleId,
+      ...sent.current,
+    };
+    return changedInput(body, now, saved);
+  };
+
   /** Valida o formulário do tipo atual; `null` quando há erros (o toast de validação já foi exibido). */
   const validBody = (): unknown => {
     if (kind === 'HONORARY') {
-      if (editId) {
-        const r = hon[0];
-        return validate(honoraryEditSchema, {
-          dueDate: r.dueDate,
-          value: r.value ?? '',
-          description: r.description,
-          ...common(),
-        });
-      }
+      if (editId) return validChange({ ...honBody(hon[0]), ...common() });
       return validate(honoraryCreateSchema, {
         kind: 'FIXED',
         items: hon.map((r) => ({ ...r, dueDate: r.dueDate ?? '', value: r.value ?? '' })),
@@ -236,27 +269,13 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       });
     }
     if (kind === 'HONORARY_SUCCESS') {
-      const raw = {
-        successPct: success.successPct ? Number(success.successPct.replace(',', '.')) : undefined,
-        alertOnClose: success.alertOnClose,
-        description: success.description,
-        ...common(),
-      };
+      const raw = { ...successBody(success), ...common() };
       return editId
-        ? validate(honoraryEditSchema, { ...raw, value: success.value, dueDate: success.dueDate })
+        ? validChange({ ...raw, value: success.value, dueDate: success.dueDate })
         : validate(honoraryCreateSchema, { kind: 'SUCCESS_PERCENTAGE', ...raw });
     }
     if (kind === 'EXPENSE') {
-      if (editId) {
-        const r = exp[0];
-        return validate(expenseUpdateSchema, {
-          kind: expKind,
-          date: r.date ?? '',
-          value: r.value ?? '',
-          description: r.description,
-          ...common(),
-        });
-      }
+      if (editId) return validChange({ ...expBody(expKind, exp[0]), ...common() });
       return validate(expenseCreateSchema, {
         kind: expKind,
         items: exp.map((r) => ({ date: r.date ?? '', value: r.value ?? '', description: r.description })),
@@ -273,33 +292,19 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
     qc.invalidateQueries({ queryKey: ['matters'] });
     qc.invalidateQueries({ queryKey: ['contacts'] });
   };
-  const onlyChanged = (body: unknown): object => {
-    const r = opened.current;
-    if (!r) return body as object;
-    const day = (value?: string | null) => value?.slice(0, 10) ?? null;
-    return changedFields(body as object, {
-      ...r,
-      dueDate: day(r.dueDate),
-      date: day(r.date),
-      successPct: r.successPct == null ? null : Number(r.successPct),
-    });
-  };
   const save = useMutation({
     mutationFn: async (body: unknown): Promise<unknown> => {
       if (kind === 'HONORARY' || kind === 'HONORARY_SUCCESS')
-        return editId ? api.put(`/honoraries/${editId}`, onlyChanged(body)) : api.post('/honoraries', body);
+        return editId ? api.put(`/honoraries/${editId}`, body) : api.post('/honoraries', body);
       if (kind === 'EXPENSE') {
         if (editId) {
           const r = exp[0];
-          let saved = savedExpense;
-          if (!saved || savedExpenseSignature !== JSON.stringify(body)) {
-            const changes = onlyChanged(body);
-            saved = await api.put(`/expenses/${editId}`, changes);
-            // Não a resposta: o que outra pessoa mudou voltaria como alteração daqui se o anexo falhar e houver nova tentativa.
-            if (opened.current) opened.current = { ...opened.current, ...changes };
-          }
+          const now: Record<string, unknown> = { ...expBody(expKind, r), ...common() };
+          const changed = Object.keys(body as object);
+          const saved =
+            savedExpense && !changed.length ? savedExpense : await api.put(`/expenses/${editId}`, body);
           setSavedExpense(saved);
-          setSavedExpenseSignature(JSON.stringify(body));
+          for (const key of changed) sent.current[key] = now[key];
           if (r.files.length) {
             const fd = new FormData();
             r.files.forEach((f) => fd.append('files', f));
@@ -341,7 +346,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       refreshLists();
       toast.warning('Os dados da despesa foram salvos, mas o envio dos anexos falhou.', {
         id,
-        description: errorMessage(e.original),
+        description: fileErrorMessage(e.original),
       });
     },
   });

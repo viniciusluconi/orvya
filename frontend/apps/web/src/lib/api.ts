@@ -329,3 +329,7 @@ export const errorMessage = (e: unknown) => {
   if (e instanceof TypeError && /fetch|network|load failed/i.test(e.message)) return NETWORK_ERROR_MESSAGE;
   return GENERIC_ERROR_MESSAGE;
 };
+
+/** Erro de envio de arquivo em tela sem campo para mostrá-lo: o motivo da recusa vem no campo do arquivo. */
+export const fileErrorMessage = (e: unknown) =>
+  (e instanceof ApiError ? (e.fieldErrors.file ?? e.fieldErrors.files) : undefined) ?? errorMessage(e);

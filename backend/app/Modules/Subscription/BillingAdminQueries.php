@@ -110,7 +110,7 @@ class BillingAdminQueries
             'currentPeriodEnd' => $s->currentPeriodEnd,
             'pendingPlan' => $pending,
             'pendingCycle' => $s->pendingCycle,
-            'pendingChangeAt' => $s->pendingChangeAt,
+            'pendingChangeAt' => $s->pendingChangeAt ? SubscriptionRows::effectiveOn($s->pendingChangeAt) : null,
             'cancelAt' => $s->cancelAt,
             'asaasSubscriptionId' => $s->asaasSubscriptionId,
             'asaasStatus' => $s->asaasStatus,

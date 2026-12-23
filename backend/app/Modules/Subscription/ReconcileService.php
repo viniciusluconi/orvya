@@ -31,6 +31,9 @@ use Throwable;
 /** Conciliação diária (doc 06 §A.7): compara faturas locais × cobranças no Asaas e corrige pelo pipeline único. */
 class ReconcileService
 {
+    /** Vencimentos que a conferência das cobranças dos escritórios alcança, em dias para trás. */
+    public const CHARGE_DAYS = 60;
+
     public function __construct(
         private SettingsService $settings,
         private AuditService $audit,
@@ -385,7 +388,7 @@ class ReconcileService
      */
     private function tenants(array &$totals, callable $add): array
     {
-        $since = B::addDaysIso(B::todaySP(), -60);
+        $since = B::addDaysIso(B::todaySP(), -self::CHARGE_DAYS);
         $failed = [];
         $accounts = FinancialAccount::admin()->where('chargeEnabled', true)
             ->whereIn('tenantId', static fn ($live) => $live->select('id')->from('Tenant')->whereNull('deletedAt')->whereNull('purgedAt'))->get();
@@ -401,6 +404,11 @@ class ReconcileService
                 foreach (array_diff($this->openCharges($a, $since), array_column($remote, 'id')) as $id) {
                     $p = B::arr($gw->getPayment($id));
                     if ($p && ! empty($p['deleted'])) {
+                        $this->compareCharge($a, $p, $add);
+                    }
+                }
+                foreach (array_diff($this->dunningCharges($a), array_column($remote, 'id')) as $id) {
+                    if ($p = B::arr($gw->getPayment($id))) {
                         $this->compareCharge($a, $p, $add);
                     }
                 }
@@ -425,6 +433,25 @@ class ReconcileService
         ]));
     }
 
+    /**
+     * Cobranças em negativação, ou recuperadas por ela e ainda sem baixa: isso leva meses depois do vencimento, fora do
+     * período da listagem.
+     *
+     * @return list<string>
+     */
+    private function dunningCharges(FinancialAccount $a): array
+    {
+        return FinancialEntry::admin()->where('tenantId', $a->tenantId)->where('accountId', $a->id)->whereIn('chargeStatus', ['DUNNING_REQUESTED', 'DUNNING_RECEIVED'])
+            ->where('settled', false)->whereNull('deletedAt')->whereNotNull('chargeExternalId')->pluck('chargeExternalId')->all();
+    }
+
+    /** A cobrança recuperada por negativação que ainda não deu baixa: até 12/2026 só a situação era gravada. @param array<string, mixed> $p */
+    private static function recoveredUnsettled(Bill|FinancialEntry|null $local, array $p): bool
+    {
+        return ($p['status'] ?? null) === 'DUNNING_RECEIVED' && empty($p['deleted'])
+            && ($local instanceof Bill ? in_array($local->status, ['OPEN', 'OVERDUE'], true) : $local && ! $local->settled && ! $local->deletedAt);
+    }
+
     /** @param array<string, mixed> $p */
     private function compareCharge(FinancialAccount $a, array $p, callable $add): void
     {
@@ -432,8 +459,8 @@ class ReconcileService
             $ref = (string) ($p['externalReference'] ?? '');
 
             return match (true) {
-                str_starts_with($ref, 'entry:') => FinancialEntry::admin()->where('tenantId', $a->tenantId)->where('id', substr($ref, 6))->first(['id', 'accountId', 'chargeStatus', 'chargeExternalId']),
-                str_starts_with($ref, 'bill:') => Bill::admin()->where('tenantId', $a->tenantId)->where('id', substr($ref, 5))->first(['id', 'entryId', 'chargeStatus', 'chargeExternalId']),
+                str_starts_with($ref, 'entry:') => FinancialEntry::admin()->where('tenantId', $a->tenantId)->where('id', substr($ref, 6))->first(['id', 'accountId', 'chargeStatus', 'chargeExternalId', 'settled', 'deletedAt']),
+                str_starts_with($ref, 'bill:') => Bill::admin()->where('tenantId', $a->tenantId)->where('id', substr($ref, 5))->first(['id', 'entryId', 'chargeStatus', 'chargeExternalId', 'status']),
                 default => null,
             };
         };
@@ -451,13 +478,16 @@ class ReconcileService
             $this->applyTenant($a, $p); // Pagaram o boleto antigo: não há baixa, mas o escritório é avisado.
         }
         $deleted = ! empty($p['deleted']);
+        $types = static fn (Bill|FinancialEntry|null $row) => self::chargeDiffers($row?->chargeStatus, $p) || self::recoveredUnsettled($row, $p) ? ['STATUS_MISMATCH'] : [];
+        $fixable = self::recoveredUnsettled($local, $p) || self::advances($deleted ? 'CANCELED' : (string) ($p['status'] ?? ''), $local->chargeStatus ?? 'PENDING')
+            || (($p['status'] ?? null) === 'DUNNING_REQUESTED' && ! $deleted && B::isOpen($local->chargeStatus ?? 'PENDING'));
         $add([
-            'types' => $current && self::chargeDiffers($local->chargeStatus, $p) ? ['STATUS_MISMATCH'] : [],
+            'types' => $current ? $types($local) : [],
             'tenantId' => $a->tenantId, 'asaasPaymentId' => (string) $p['id'], 'localRef' => $local->id, 'local' => ['status' => $local->chargeStatus],
             'remote' => ['status' => $p['status'] ?? null, 'value' => $p['value'] ?? null, 'dueDate' => $p['dueDate'] ?? null, 'deleted' => $deleted, 'accountId' => $a->id],
-        ] + (self::advances($deleted ? 'CANCELED' : (string) ($p['status'] ?? ''), $local->chargeStatus ?? 'PENDING') ? [
+        ] + ($fixable ? [
             'fix' => fn () => $this->applyTenant($a, $p),
-            'recheck' => static fn () => self::chargeDiffers($find()?->chargeStatus, $p) ? ['STATUS_MISMATCH'] : [],
+            'recheck' => static fn () => $types($find()),
         ] : []));
     }
 

@@ -544,6 +544,19 @@ describe('leitura de arquivo', () => {
     return router;
   };
 
+  it('arquivo recusado no envio mostra o motivo', async () => {
+    vi.spyOn(api, 'upload').mockRejectedValue(
+      new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+        fieldErrors: [
+          { path: 'file', message: 'O arquivo passa de 20 MB, o limite da Fábrica de Cálculos.' },
+        ],
+      }),
+    );
+    show(BENEFITS);
+    await pick('Importar CNIS');
+    expect(await screen.findByText(/O arquivo passa de 20 MB/)).toBeTruthy();
+  });
+
   it.each([
     [BENEFITS, 'Abrir arquivo .calc', { outraCalculadora: 1 }],
     [BENEFITS, 'Abrir arquivo .calc', null],

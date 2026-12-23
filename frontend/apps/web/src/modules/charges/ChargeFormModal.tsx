@@ -205,14 +205,13 @@ export function ChargeFormModal({
     onSuccess: (c, _v, id) => {
       editor.commit();
       intent.commit();
-      toast.success(
-        editing
-          ? 'Cobrança atualizada.'
-          : count > 1
-            ? `Parcelamento em ${count}x criado.`
-            : 'Cobrança criada.',
-        { id },
-      );
+      const done = editing
+        ? 'Cobrança atualizada.'
+        : count > 1
+          ? `Parcelamento em ${count}x criado.`
+          : 'Cobrança criada.';
+      if (c.notice) toast.warning(done, { id, description: c.notice });
+      else toast.success(done, { id });
       qc.invalidateQueries({ queryKey: ['financial', 'charges'] });
       onSaved?.(c, print && printable);
       onClose();

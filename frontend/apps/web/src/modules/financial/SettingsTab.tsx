@@ -40,7 +40,7 @@ import {
 } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { suggest } from '@/lib/lookups';
-import { useFormErrors } from '@/lib/forms';
+import { changedInput, useFormErrors } from '@/lib/forms';
 import { cn } from '@orvya/ui/lib/utils';
 import {
   useAccounts,
@@ -270,6 +270,7 @@ function CategoryForm({
     allowsEntries: category?.allowsEntries ?? true,
     status: category?.status ?? 'ACTIVE',
   });
+  const [saved] = useState(f);
   const { errors, validate, apiError } = useFormErrors();
   const hasChildren = !!category?.children?.length;
   const save = useMutation({
@@ -288,7 +289,7 @@ function CategoryForm({
   });
   const submit = () => {
     const body = validate(categorySchema, { ...f, parentId: f.parentId || null });
-    if (body) save.mutate(body);
+    if (body) save.mutate(category ? changedInput(body, f, saved) : body);
   };
   const editor = useEditorGuard(f, save.isPending);
   const requestClose = () => editor.close(onClose);
@@ -487,9 +488,11 @@ function CostCenterForm({ center, onClose }: { center: CostCenter | null; onClos
     },
     onError: (e, _v, id) => apiError(e, id),
   });
+  const now = { name, status: active ? 'ACTIVE' : 'INACTIVE' };
+  const [saved] = useState(now);
   const submit = () => {
-    const body = validate(costCenterSchema, { name, status: active ? 'ACTIVE' : 'INACTIVE' });
-    if (body) save.mutate(body);
+    const body = validate(costCenterSchema, now);
+    if (body) save.mutate(center ? changedInput(body, now, saved) : body);
   };
   const editor = useEditorGuard({ name, active }, save.isPending);
   const requestClose = () => editor.close(onClose);
@@ -719,13 +722,11 @@ function AccountForm({ account, onClose }: { account: Account | null; onClose: (
     },
     onError: (e, _v, id) => apiError(e, id),
   });
+  const now = { ...f, openingBalance: f.openingBalance ?? '0', managerContactId: manager?.id ?? null };
+  const [saved] = useState(now);
   const submit = (credential: boolean) => {
-    const body = validate(accountSchema, {
-      ...f,
-      openingBalance: f.openingBalance ?? '0',
-      managerContactId: manager?.id ?? null,
-    });
-    if (body) save.mutate({ body, credential });
+    const body = validate(accountSchema, now);
+    if (body) save.mutate({ body: account ? changedInput(body, now, saved) : body, credential });
   };
   const editor = useEditorGuard({ f, manager }, save.isPending);
   const requestClose = () => editor.close(onClose);

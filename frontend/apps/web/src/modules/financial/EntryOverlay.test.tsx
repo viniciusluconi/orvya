@@ -171,3 +171,12 @@ it('só diz que é mensal enquanto a série continua', async () => {
   setup();
   expect(await screen.findByText('Recorrência')).toBeTruthy();
 });
+
+it('avisa que o boleto antigo continua valendo depois de a conta perder o provedor, na ficha e na baixa', async () => {
+  Object.assign(entry, { chargeExternalId: 'pay_1', chargeStatus: 'PENDING', chargeDetached: true });
+  setup();
+  expect(await screen.findByText(/não usa mais o provedor que emitiu a cobrança/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Marcar como recebida' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Marcar como recebida' });
+  expect(await within(dialog).findByText(/não usa mais o provedor que emitiu a cobrança/)).toBeTruthy();
+});

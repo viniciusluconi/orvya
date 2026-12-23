@@ -116,3 +116,15 @@ export function useFormErrors() {
     });
   return { errors, setErrors, validate, apiError, clear };
 }
+
+/**
+ * Do corpo já validado, só o que a pessoa mudou desde que o formulário abriu (`saved`): o resto pode ter sido alterado
+ * por outra pessoa enquanto ele estava aberto.
+ */
+export function changedInput<T extends object>(body: T, now: object, saved: object): Partial<T> {
+  const [current, before] = [now, saved] as Record<string, unknown>[];
+  const linkChanged = LINK.some((key) => current[key] !== before[key]);
+  return Object.fromEntries(
+    Object.entries(body).filter(([key]) => (LINK.includes(key) ? linkChanged : current[key] !== before[key])),
+  ) as Partial<T>;
+}

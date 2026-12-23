@@ -18,7 +18,7 @@ import {
   COLUMN_WIDTH,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 import { useSaPerms } from '../../ui';
 
@@ -214,7 +214,7 @@ function UploadCard() {
       setPreview(await api.upload<Preview>(`${PATH}/preview`, form(f)));
     } catch (e) {
       setPreview(null);
-      toast.error(errorMessage(e));
+      toast.error(fileErrorMessage(e));
     } finally {
       setBusy(null);
     }
@@ -230,7 +230,7 @@ function UploadCard() {
       setPreview(null);
       setBaseDate('');
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(fileErrorMessage(e));
     } finally {
       setBusy(null);
     }

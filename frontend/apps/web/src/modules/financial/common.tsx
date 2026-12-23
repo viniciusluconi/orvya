@@ -1,9 +1,11 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useState } from 'react';
-import { DateInput, Field, Modal, PeriodNav, RadioGroup, Select, ModalActions } from '@orvya/ui';
+import { useQuery } from '@tanstack/react-query';
+import { Banner, DateInput, Field, Modal, PeriodNav, RadioGroup, Select, ModalActions } from '@orvya/ui';
+import { api } from '@/lib/api';
 import { todayIso } from '@/lib/format';
-import { useAccounts } from './api';
+import { useAccounts, type Entry } from './api';
 import { EntryAttachments } from './EntryAttachments';
 
 const MONTHS = [
@@ -45,6 +47,16 @@ export function MonthNav({ value, onChange }: { value: string; onChange: (v: str
   );
 }
 
+/** Cobrança em aberto emitida por um provedor que a conta não usa mais: o Orvya não a cancela nem reconhece o pagamento. */
+export function DetachedChargeNotice() {
+  return (
+    <Banner tone="warning">
+      A conta deste lançamento não usa mais o provedor que emitiu a cobrança. O cliente ainda pode pagar o
+      boleto ou Pix antigo: cancele-o no site do provedor antes de dar a baixa, alterar o valor ou excluir.
+    </Banner>
+  );
+}
+
 /** Diálogo de baixa (data + conta). */
 export function SettleDialog({
   title,
@@ -68,6 +80,11 @@ export function SettleDialog({
   const [date, setDate] = useState<string | null>(todayIso());
   const [accountId, setAccountId] = useState(defaultAccountId ?? '');
   const [uploading, setUploading] = useState(false);
+  const entry = useQuery({
+    queryKey: ['financial', 'entry', entryId],
+    queryFn: ({ signal }) => api.get<Entry>(`/financial/entries/${entryId}`, undefined, { signal }),
+    enabled: !!entryId,
+  });
   const pending = !!loading || uploading;
   const editor = useEditorGuard({ date, accountId }, pending);
   const requestClose = () => editor.close(onClose);
@@ -93,6 +110,7 @@ export function SettleDialog({
       }
     >
       <fieldset disabled={pending} className="stack-sm m-0 min-w-0 border-0 p-0">
+        {entry.data?.chargeDetached && <DetachedChargeNotice />}
         <Field
           label="Data"
           required

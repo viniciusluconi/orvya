@@ -30,6 +30,9 @@ final class EfiFake
     /** @var array<string, array{status: int, body?: mixed}> */
     public array $failNext = [];
 
+    /** @var array<string, int> por caminho: a cobrança é criada, mas a resposta se perde com esta situação */
+    public array $loseNext = [];
+
     /** @var list<array<string, mixed>> */
     public array $resends = [];
 
@@ -98,6 +101,14 @@ final class EfiFake
             unset($this->failNext[$path]);
 
             return Http::response($f['body'] ?? '', $f['status']);
+        }
+
+        if (isset($this->loseNext[$path])) {
+            $status = $this->loseNext[$path];
+            unset($this->loseNext[$path]);
+            $this->handle($r);
+
+            return Http::response('', $status);
         }
 
         return match (true) {

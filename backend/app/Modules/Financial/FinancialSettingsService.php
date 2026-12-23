@@ -148,18 +148,21 @@ class FinancialSettingsService
         return $this->getAccount($created->id);
     }
 
+    /** `$input` traz só o que muda; o resto fica como está. */
     public function updateAccount(string $id, array $input): array
     {
-        $before = Db::tx(function () use ($id, $input) {
+        $before = Db::tx(function () use ($id, &$input) {
             $tenantId = Ctx::tenantId();
             self::lockDefault($tenantId);
             $before = FinancialAccount::query()->where('id', $id)->first(self::ACCOUNT_SELECT);
             if (! $before) {
                 throw Errors::notFound('Conta não encontrada.');
             }
-            if ($input['managerContactId'] !== $before->managerContactId) {
+            if (isset($input['managerContactId']) && $input['managerContactId'] !== $before->managerContactId) {
                 $this->assertManager($input['managerContactId']);
             }
+            $input += ['startDate' => $before->startDate ? BillingUtil::isoOf($before->startDate) : null]
+                + $before->only(['name', 'kind', 'isDefault', 'isActive', 'openingBalance', 'bankCode', 'agency', 'accountNumber', 'managerContactId']);
             if ($before->isDefault && ! $input['isDefault']) {
                 throw Errors::rule('ACCOUNT_DEFAULT_REQUIRED', 'Defina outra conta como padrão antes de alterar esta.');
             }
@@ -298,6 +301,7 @@ class FinancialSettingsService
     {
         $c = $this->findCategory($id);
         $before = $c->toArray();
+        $input += $c->only(['name', 'color', 'parentId', 'allowsEntries', 'status']);
         $this->assertParent($input['parentId'], $id);
         if ($c->isSystem && Js::truthy($c->defaultFor) && $input['status'] === 'INACTIVE') {
             throw Errors::rule('CATEGORY_DEFAULT', 'Esta categoria é usada como padrão do sistema e não pode ser desativada.');
@@ -378,7 +382,7 @@ class FinancialSettingsService
             throw Errors::notFound('Centro de custo não encontrado.');
         }
         $before = $c->toArray();
-        $c->update(['name' => $input['name'], 'status' => $input['status']]);
+        $c->update(array_intersect_key($input, ['name' => true, 'status' => true]));
         $this->audit->log(['action' => 'financial.costCenter.update', 'entity' => 'CostCenter', 'entityId' => $id, 'before' => $before, 'after' => $c->toArray()]);
 
         return $c;

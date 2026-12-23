@@ -45,6 +45,7 @@ import {
   type Entry,
 } from './api';
 import { ChargeResultModal } from './ChargeResult';
+import { DetachedChargeNotice } from './common';
 import { EntryAttachments } from './EntryAttachments';
 import { linkOption } from '../billing/shared';
 
@@ -146,7 +147,7 @@ function EntryForm({
   const existing = useQuery({
     queryKey: ['financial', 'entry', editId],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<Entry & { chargeDetached?: boolean }>(`/financial/entries/${editId}`, undefined, { signal }),
+      api.get<Entry>(`/financial/entries/${editId}`, undefined, { signal }),
     enabled: !!editId,
   });
   useEffect(() => {
@@ -408,13 +409,7 @@ function EntryForm({
                 : ' Marcá-lo como recebido também paga a fatura.'}
             </Banner>
           )}
-          {existing.data?.chargeDetached && (
-            <Banner tone="warning">
-              A conta deste lançamento não usa mais o provedor que emitiu a cobrança. O cliente ainda pode
-              pagar o boleto ou Pix antigo: cancele-o no site do provedor antes de dar a baixa, alterar o
-              valor ou excluir.
-            </Banner>
-          )}
+          {existing.data?.chargeDetached && <DetachedChargeNotice />}
           <Segmented
             value={settled ? 'Y' : 'N'}
             onChange={(v) => setSettled(v === 'Y')}

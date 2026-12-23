@@ -26,7 +26,7 @@ import {
 } from '@orvya/ui';
 import { formatCpfCnpj, officeSchema, onlyDigits, UFS } from '@orvya/shared';
 import type { z } from 'zod';
-import { api, ApiError, errorMessage } from '@/lib/api';
+import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
 import { OfficeLegalCard, type LegalProfile } from './OfficeLegalCard';
@@ -102,8 +102,7 @@ function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
       qc.invalidateQueries({ queryKey: ['office'] });
     },
     // A mensagem do servidor vem no campo `file` (formato ou tamanho da imagem).
-    onError: (e, _v, id) =>
-      toast.error(e instanceof ApiError ? (e.fieldErrors.file ?? errorMessage(e)) : errorMessage(e), { id }),
+    onError: (e, _v, id) => toast.error(fileErrorMessage(e), { id }),
   });
   const remove = useMutation({
     mutationFn: () => api.del('/office/logo'),

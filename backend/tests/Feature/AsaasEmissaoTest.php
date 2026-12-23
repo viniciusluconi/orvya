@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Bill;
 use App\Models\FinancialAccount;
 use App\Models\FinancialEntry;
+use App\Modules\Asaas\AsaasService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -211,5 +212,17 @@ class AsaasEmissaoTest extends TestCase
         $r = $t['client']->del($url)->assertStatus(422);
         $this->assertSame('ACCOUNT_NOT_CREDENTIALED', $r->json('error.code'));
         $this->assertStringContainsString('Credencie-a de novo', $r->json('error.message'));
+    }
+
+    public function test_no_ambiente_simulado_a_nova_emissao_depois_do_estorno_e_outra_cobranca(): void
+    {
+        $t = $this->tenantWithCharge();
+        $this->giveDocument($t);
+        $this->connectSimulated($t);
+        $issue = static fn () => $t['client']->post("/financial/entries/{$t['entry']->id}/charge", ['billingType' => 'BOLETO'])->assertStatus(201)->json('chargeExternalId');
+        $first = $issue();
+        app(AsaasService::class)->simulatedForAccount($t['account']->id)->mutateSilently($first, ['status' => 'REFUNDED']);
+        FinancialEntry::admin()->where('id', $t['entry']->id)->update(['chargeStatus' => 'REFUNDED']);
+        $this->assertNotSame($first, $issue());
     }
 }

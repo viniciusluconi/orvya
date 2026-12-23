@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -37,7 +37,7 @@ const account = (id: string, extra = {}) => ({
   ...extra,
 });
 function setup(section: string, accounts: unknown[] = [account('a')]) {
-  const row = { id: 'x', name: 'Item', color: 'var(--primary)', status: 'ACTIVE', entriesCount: 0 };
+  const row = { id: 'x', name: 'Item', color: `#${'0'.repeat(6)}`, status: 'ACTIVE', entriesCount: 0 };
   vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/financial/accounts') return accounts as never;
     if (path === '/financial/categories')
@@ -104,4 +104,19 @@ it('desativar conta credenciada avisa que as cobranças saem da tela', async () 
   expect(within(dialog).queryByText(/saem da tela Cobranças/)).toBeNull();
   fireEvent.click(within(dialog).getByRole('switch', { name: 'Ativa' }));
   expect(within(dialog).getByText(/saem da tela Cobranças/)).toBeTruthy();
+});
+
+it.each([
+  ['accounts', 'Editar conta', /^Nome/, 'Conta a', '/financial/accounts/a'],
+  ['categories', 'Editar categoria', /^Nome/, 'Item', '/financial/categories/x'],
+  ['cost-centers', 'Editar centro de custo', /^Nome/, 'Item', '/financial/cost-centers/x'],
+])('%s: a edição manda só o que a pessoa mudou', async (section, title, label, name, path) => {
+  setup(section, [account('a', { isDefault: true, openingBalance: '500' })]);
+  const put = vi.spyOn(api, 'put').mockResolvedValue({ id: 'x' } as never);
+  await screen.findAllByText(name);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Editar' })[0]);
+  const dialog = await screen.findByRole('dialog', { name: title });
+  fireEvent.change(within(dialog).getByLabelText(label), { target: { value: 'Nome novo' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(put).toHaveBeenCalledWith(path, { name: 'Nome novo' }));
 });

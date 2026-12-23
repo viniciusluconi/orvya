@@ -24,15 +24,17 @@ use App\Models\ProviderCustomerLink;
 use App\Models\ProviderStatementLine;
 use App\Models\WebhookEvent;
 use App\Modules\Alerts\AlertsService;
-use App\Modules\Billing\BillingUtil as BillingRules;
+use App\Modules\Billing\BillingService;
 use App\Modules\Charges\ChargeGatewayUtils;
 use App\Modules\Charges\ChargeProviderRegistry;
 use App\Modules\Charges\ProviderChargeMirrorService;
 use App\Modules\Efi\EfiService;
 use App\Modules\Subscription\BillingUtil;
+use App\Modules\Subscription\ReconcileService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
+use Illuminate\Support\Str;
 use Throwable;
 
 /** A2: cobrança dos escritórios aos seus clientes pelo provedor da conta (Asaas ou Efí; doc 06 §A.11), sempre sob RLS do escritório. */
@@ -871,6 +873,9 @@ class TenantAsaasService
         $externalReference = "$kind:$id";
         $orphan = $this->liveCharge($gw, $externalReference, ['value' => $value, 'dueDate' => $dueDate, 'billingType' => $input['billingType']]);
         $discount = $settings['discount'] ?? null;
+        if (! $orphan) {
+            self::requireTerms($gw, $settings, $value);
+        }
         $payment = $orphan ?? $gw->createPayment([
             'customer' => $customer,
             'payer' => $payer,
@@ -918,10 +923,28 @@ class TenantAsaasService
             $this->ingestRemoteState($account, $gw->provider, $orphan, ['eventId' => 'adopt_'.$orphan['id'].'_'.($orphan['status'] ?? '')]);
         }
         // O boleto vai sozinho para os documentos do cliente (e do processo do lançamento).
-        app(ChargeSlipArchive::class)->schedule($account, $payment + ['billingType' => $input['billingType'], 'externalReference' => $externalReference], $contact->id, $t['entry']?->matterId, $kind === 'bill' ? "Fatura nº {$t['bill']->number}" : (string) $t['entry']->description);
+        app(ChargeSlipArchive::class)->schedule($account, $payment + ['billingType' => $input['billingType'], 'externalReference' => $externalReference], $contact->id, $t['entry']?->matterId, self::slipLabel($t['bill'], $t['entry']));
 
         // `dueDate` é o do registro; o da cobrança difere quando ele já venceu (o provedor não aceita data passada).
-        return $this->chargeView($this->target($kind, $id)) + ['chargeDueDate' => substr((string) ($payment['dueDate'] ?? $dueDate), 0, 10)];
+        return $this->chargeView($this->target($kind, $id)) + ['chargeDueDate' => substr((string) ($payment['dueDate'] ?? $dueDate), 0, 10)]
+            + (Js::truthy($payment['notice'] ?? null) ? ['notice' => $payment['notice']] : []);
+    }
+
+    /**
+     * Padrões da conta que o boleto não levaria como estão: juros acima do teto da Efí, que ela cortaria, e desconto que
+     * zera a cobrança. Os dois podem ter sido salvos antes de a tela recusá-los.
+     *
+     * @param  array<string, mixed>  $settings
+     */
+    private static function requireTerms(object $gw, array $settings, int|float $value): void
+    {
+        if ($gw->provider === 'EFI' && Js::number($settings['interestPct'] ?? 0) > Schemas::EFI_MAX_INTEREST_PCT) {
+            throw Errors::rule('CHARGE_INTEREST_LIMIT', 'Os juros padrão desta conta passam de 9,9% ao mês, o máximo nas cobranças da Efí. Ajuste os padrões de cobrança da conta e emita de novo.');
+        }
+        $discount = $settings['discount'] ?? null;
+        if (Js::truthy($discount) && (($discount['type'] ?? null) === 'FIXED' ? Money::toCents($discount['value'] ?? 0) >= Money::toCents($value) : Js::number($discount['value'] ?? 0) >= 100)) {
+            throw Errors::rule('CHARGE_DISCOUNT_LIMIT', 'O desconto padrão desta conta é igual ou maior que o valor da cobrança. Ajuste os padrões de cobrança da conta e emita de novo.');
+        }
     }
 
     /**
@@ -1006,7 +1029,8 @@ class TenantAsaasService
     }
 
     /**
-     * Grava no lançamento e na fatura a linha digitável e o PIX da cobrança alterada no provedor.
+     * Grava no lançamento e na fatura a linha digitável e o PIX da cobrança alterada no provedor. A linha traz o
+     * vencimento e o valor: se ela mudou, o boleto guardado nos documentos é trocado pelo atual.
      *
      * @param  array<string, mixed>  $p
      */
@@ -1018,8 +1042,14 @@ class TenantAsaasService
             return;
         }
         $slip = self::slipOf($gw, (string) $p['id'], $p['billingType'] ?? null);
-        FinancialEntry::query()->where('chargeExternalId', $p['id'])->where('tenantId', $tenantId)->update($slip);
-        Bill::query()->where('chargeExternalId', $p['id'])->where('tenantId', $tenantId)->update(array_diff_key($slip, ['pixExpiresAt' => true]));
+        $entry = static fn () => FinancialEntry::query()->where('chargeExternalId', $p['id'])->where('tenantId', $tenantId);
+        $bill = static fn () => Bill::query()->where('chargeExternalId', $p['id'])->where('tenantId', $tenantId);
+        $before = $entry()->value('identificationField') ?? $bill()->value('identificationField');
+        $entry()->update($slip);
+        $bill()->update(array_diff_key($slip, ['pixExpiresAt' => true]));
+        if ($before !== null && $slip['identificationField'] !== $before) {
+            app(ChargeSlipArchive::class)->replace($account->id, $p);
+        }
     }
 
     /** `.catch(() => null)`. */
@@ -1056,6 +1086,7 @@ class TenantAsaasService
             }
             $this->audit->log(['action' => 'financial.charge.cancel', 'entity' => $kind === 'bill' ? 'Bill' : 'FinancialEntry', 'entityId' => $id, 'before' => ['chargeExternalId' => $src->chargeExternalId]] + ($found ? [] : ['after' => ['notFoundAtProvider' => true]]), 'pgsql');
         });
+        app(ChargeSlipArchive::class)->cancel([$src->chargeExternalId]);
     }
 
     /**
@@ -1260,6 +1291,12 @@ class TenantAsaasService
         if (! $entry && ! $bill) {
             // Cobrança avulsa do Orvya: não há registro a baixar, só o aviso. O registro de origem que não existe mais é outro caso.
             if (str_starts_with($ref, 'charge:')) {
+                if ($event === 'PAYMENT_DELETED') {
+                    $afterCommit[] = static fn () => app(ChargeSlipArchive::class)->cancel([$paymentId]);
+                } elseif ($event === 'PAYMENT_RESTORED') {
+                    $afterCommit[] = static fn () => app(ChargeSlipArchive::class)->restore((string) $evt->accountId, $p);
+                }
+
                 return $this->noticeLoose($event, $tenantId, $evt->accountId, $p, $afterCommit) ? 'PROCESSED' : 'IGNORED';
             }
             if ($paidEvent && preg_match('/^(entry|bill):/', $ref)) {
@@ -1332,6 +1369,13 @@ class TenantAsaasService
                 if ($bill) {
                     Bill::query()->where('id', $bill->id)->where('tenantId', $tenantId)->update(['chargeStatus' => $status] + ($status === 'OVERDUE' && $bill->status === 'OPEN' ? ['status' => 'OVERDUE'] : []) + $mark);
                 }
+                // O boleto guardado ficou com a marca de cancelado: o atual entra de novo.
+                $afterCommit[] = static function () use ($evt, $p, $bill, $entry) {
+                    $account = FinancialAccount::query()->where('id', $entry->accountId ?? $evt->accountId)->first();
+                    if ($account) {
+                        app(ChargeSlipArchive::class)->schedule($account, $p, $bill->clientId ?? $entry->counterpartId, $entry?->matterId, self::slipLabel($bill, $entry), 'charge-slip-'.Str::uuid());
+                    }
+                };
             }
 
             return 'PROCESSED';
@@ -1384,17 +1428,14 @@ class TenantAsaasService
 
                 return 'PROCESSED';
             }
-            $value = Js::number($p['value'] ?? 0);
+            $value = Js::number(self::paidValue($p) ?? 0);
             $net = array_key_exists('netValue', $p) && $p['netValue'] !== null ? Js::number($p['netValue']) : $value;
             if ($entry) {
                 FinancialEntry::query()->where('id', $entry->id)->where('tenantId', $tenantId)->update(['settled' => true, 'settledAt' => self::dateOf($paidDate), 'chargePaidValue' => number_format((float) $value, 2, '.', ''), 'chargeNetValue' => number_format((float) $net, 2, '.', '')] + $statusField + $mark);
             }
             if ($bill) {
                 Bill::query()->where('id', $bill->id)->where('tenantId', $tenantId)->update(['status' => 'PAID', 'paidAt' => self::dateOf($paidDate)] + $statusField + $mark);
-                $ratio = BillingRules::netRatio($bill->taxes);
-                foreach (Honorary::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->get(['id', 'value']) as $h) {
-                    Honorary::query()->where('id', $h->id)->where('tenantId', $tenantId)->update(['status' => 'RECEIVED', 'receivedValue' => BillingRules::receivedValue($h->value, $ratio)]);
-                }
+                BillingService::receiveHonoraries($tenantId, $bill->id, $bill->taxes);
                 Expense::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->update(['status' => 'REIMBURSED']);
             }
             $account = $entry ? FinancialAccount::query()->where('id', $entry->accountId)->where('tenantId', $tenantId)->first() : null;
@@ -1455,6 +1496,7 @@ class TenantAsaasService
             if ($bill) {
                 Bill::query()->where('id', $bill->id)->update(['chargeStatus' => 'CANCELED'] + $mark);
             }
+            $afterCommit[] = static fn () => app(ChargeSlipArchive::class)->cancel([$paymentId]);
 
             return 'PROCESSED';
         }
@@ -1469,6 +1511,13 @@ class TenantAsaasService
                 Bill::query()->where('id', $bill->id)->where('tenantId', $tenantId)->update(['status' => $reopenStatus($bill->dueDate), 'paidAt' => null] + $refundStatus + $mark);
                 Honorary::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->update(['status' => 'BILLED', 'receivedValue' => null]);
                 Expense::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->update(['status' => 'BILLED']);
+            }
+            if ($event === 'PAYMENT_REFUNDED') {
+                $this->noticeFinance($tenantId, [
+                    'title' => 'Pagamento estornado: '.$this->payerName($evt->accountId, $p, $bill, $entry).self::amount($p['value'] ?? null),
+                    'body' => 'O pagamento foi devolvido ao cliente pelo provedor de cobrança. '.($bill ? 'A fatura' : 'O lançamento').' voltou a ficar em aberto.',
+                    'link' => self::recordLink($bill, $entry), 'prefKey' => 'financial', 'dedupeKey' => "charge-refund:total:$paymentId",
+                ], $afterCommit);
             }
 
             return 'PROCESSED';
@@ -1551,13 +1600,13 @@ class TenantAsaasService
      */
     private function noticePaid(string $tenantId, ?string $accountId, array $p, ?Bill $bill, ?FinancialEntry $entry, array &$afterCommit): void
     {
-        $reason = self::unsettledReason((string) $p['id'], $accountId, $bill, $entry);
+        $reason = self::unsettledReason($p, $accountId, $bill, $entry);
         if ($reason === null) {
             return;
         }
         $name = $this->payerName($accountId, $p, $bill, $entry);
         $this->noticeFinance($tenantId, [
-            'title' => "Boleto pago sem baixa: $name".self::amount($p['value'] ?? null),
+            'title' => "Boleto pago sem baixa: $name".self::amount(self::paidValue($p)),
             'body' => $reason,
             'link' => $bill || ($entry && ! $entry->deletedAt) ? self::recordLink($bill, $entry) : self::chargesLink($name),
             'prefKey' => 'billPaid',
@@ -1565,11 +1614,11 @@ class TenantAsaasService
         ], $afterCommit);
     }
 
-    /** Por que o pagamento não deu baixa e o que fazer; nulo quando a baixa deste mesmo pagamento já está no registro. */
-    private static function unsettledReason(string $paymentId, ?string $accountId, ?Bill $bill, ?FinancialEntry $entry): ?string
+    /** Por que o pagamento não deu baixa e o que fazer; nulo quando a baixa deste mesmo pagamento já está no registro. @param array<string, mixed> $p */
+    private static function unsettledReason(array $p, ?string $accountId, ?Bill $bill, ?FinancialEntry $entry): ?string
     {
         $record = $bill ?? $entry;
-        $same = $record?->chargeExternalId === $paymentId;
+        $same = $record?->chargeExternalId === $p['id'];
         if (! $record || $entry?->deletedAt || $bill?->status === 'CANCELED' || (! $same && Js::truthy($record->chargeExternalId))) {
             return 'O registro deste boleto foi cancelado, excluído ou tem outra cobrança, por isso não houve baixa. Confira se o cliente foi cobrado de novo antes de lançar o recebimento.';
         }
@@ -1578,8 +1627,12 @@ class TenantAsaasService
                 : ($bill ? 'A fatura já estava paga' : 'O lançamento já estava recebido').', por isso não houve outra baixa. Confira se o cliente pagou duas vezes.';
         }
         if ($entry && Js::truthy($accountId) && $entry->accountId !== $accountId) {
-            // A conferência das cobranças consulta cada conta credenciada e dá a baixa pela conta do registro.
-            return $same && $entry->account?->chargeEnabled
+            // A conferência das cobranças consulta cada conta credenciada e dá a baixa pela conta do registro, se o vencimento
+            // ainda estiver no período dela.
+            $due = substr((string) ($p['dueDate'] ?? self::isoOf($record->dueDate)), 0, 10);
+            $inReach = strcmp($due, BillingUtil::addDaysIso(self::todaySP(), -ReconcileService::CHARGE_DAYS + 1)) >= 0;
+
+            return $same && $entry->account?->chargeEnabled && $inReach
                 ? 'O pagamento chegou por outra conta financeira, credenciada na mesma conta do provedor. A baixa sai na conferência automática da madrugada. Para as próximas saírem na hora, remova o credenciamento repetido.'
                 : 'O pagamento chegou por uma conta financeira diferente da conta deste registro, por isso não houve baixa. Confira o recebimento no provedor de cobrança e dê a baixa no Financeiro.';
         }
@@ -1599,7 +1652,7 @@ class TenantAsaasService
         $cents = self::refundedCents($p);
         $ifEntered = 'Se este recebimento foi lançado no Financeiro, registre a devolução como saída.';
         [$title, $value, $body, $key] = match ($event) {
-            'PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED' => ['Boleto pago', $p['value'] ?? null, null, 'charge-paid'],
+            'PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED' => ['Boleto pago', self::paidValue($p), null, 'charge-paid'],
             'PAYMENT_CHARGEBACK_REQUESTED', 'PAYMENT_CHARGEBACK_DISPUTE', 'PAYMENT_AWAITING_CHARGEBACK_REVERSAL' => ['Pagamento contestado', $p['value'] ?? null, 'O cliente contestou o pagamento no cartão. Se a contestação for aceita, o valor é estornado. Confira o prazo de resposta no painel do provedor de cobrança.', 'charge-contested'],
             'PAYMENT_PARTIALLY_REFUNDED' => ['Estorno parcial', $cents > 0 ? $cents / 100 : null, "Parte do pagamento foi devolvida ao cliente pelo provedor de cobrança. $ifEntered", "charge-refund:$cents"],
             'PAYMENT_REFUNDED' => ['Pagamento estornado', $p['value'] ?? null, "O pagamento foi devolvido ao cliente pelo provedor de cobrança. $ifEntered", 'charge-refund:total'],
@@ -1641,6 +1694,12 @@ class TenantAsaasService
         return (string) ($name ?? $p['payer']['name'] ?? 'cliente');
     }
 
+    /** O que o cliente pagou, com juros, multa ou desconto. O Asaas troca o próprio `value`; a Efí o mantém e informa o pago à parte. */
+    private static function paidValue(array $p): mixed
+    {
+        return $p['paidValue'] ?? $p['value'] ?? null;
+    }
+
     /** " — R$ 10,00" no fim do título, quando há valor. */
     private static function amount(mixed $value): string
     {
@@ -1671,6 +1730,12 @@ class TenantAsaasService
         return $open()->where('name', 'Tarifas Bancárias')->value('id')
             ?? ($last ? $open()->where('id', $last)->value('id') : null)
             ?? FinancialCategory::query()->create(['tenantId' => $tenantId, 'name' => 'Tarifas Bancárias', 'color' => '#6563CF'])->id;
+    }
+
+    /** Nome do boleto nos documentos do cliente. */
+    private static function slipLabel(?Bill $bill, ?FinancialEntry $entry): string
+    {
+        return $bill ? "Fatura nº {$bill->number}" : (string) $entry?->description;
     }
 
     /** Onde o aviso abre: a fatura ou o lançamento, no mês do vencimento dele. */

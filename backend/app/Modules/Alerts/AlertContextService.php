@@ -42,6 +42,10 @@ class AlertContextService
         if ($path === '/app/financial/bills' && Js::truthy($param('bill'))) {
             return ['kind' => 'bill', 'id' => $param('bill')];
         }
+        // Avisos gravados até 12/2026 trazem o endereço antigo da fatura.
+        if (preg_match('~^/app/financial/bills/([\w-]+)$~D', $path, $bill)) {
+            return ['kind' => 'bill', 'id' => $bill[1]];
+        }
 
         return null;
     }

@@ -372,4 +372,17 @@ class MattersFlowsTest extends TestCase
         $t['client']->put($url, ['contentHtml' => '<p>Contato feito</p>', 'shareWithClient' => false] + $body, ['If-Match' => $internal['version']])->assertOk();
         $t['client']->put($url, ['contentHtml' => '<p>Pelo aplicativo</p>'] + $body)->assertOk()->assertJsonPath('shareWithClient', true);
     }
+
+    public function test_encerrar_nao_avisa_honorario_de_exito_ja_faturado_ou_recebido(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $lawyer = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $alerts = static fn () => Alert::admin()->where('userId', $lawyer['user']->id)->where('category', 'FINANCIAL')->count();
+        foreach (['BILLED', 'RECEIVED', 'CANCELED'] as $status) {
+            $matter = $this->matter($t);
+            $this->honorary($t, $matter, ['alertOnClose' => true, 'responsibleId' => $lawyer['user']->id, 'status' => $status]);
+            $t['client']->post("/matters/{$matter['id']}/close")->assertOk();
+            $this->assertSame(0, $alerts(), $status);
+        }
+    }
 }

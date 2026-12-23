@@ -10,6 +10,7 @@ use App\Core\Http\UploadFile;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
 use App\Core\Services\FieldHistory;
+use App\Core\Shared\Money;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
@@ -41,6 +42,7 @@ use App\Models\ProviderCustomerLink;
 use App\Models\RgpsCalculation;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Billing\BillingService;
 use App\Modules\Matters\MatterHistory;
 use App\Modules\Tags\Schemas as TagSchemas;
 use App\Modules\Tags\TagsService;
@@ -571,11 +573,8 @@ class ContactsService
         $advance = (float) Expense::query()->tap($hasClient)->where('kind', 'ADVANCE')->sum('value');
         $used = (float) Expense::query()->tap($hasClient)->where('kind', '!=', 'ADVANCE')->sum('value');
         $expenseCount = Expense::query()->tap($hasClient)->count();
-        $honTotal = (float) Honorary::query()->tap($hasClient)->where('status', '!=', 'CANCELED')->sum('value');
-        $honDone = Honorary::query()->tap($hasClient)->whereIn('status', ['BILLED', 'RECEIVED']);
-        $honDoneValue = (float) (clone $honDone)->sum('receivedValue') ?: (float) (clone $honDone)->sum('value');
-        $honToBill = (float) Honorary::query()->tap($hasClient)->where('status', 'TO_BILL')->sum('value');
-        $honCount = Honorary::query()->tap($hasClient)->count();
+        $honoraries = Honorary::query()->tap($hasClient)->get(['id', 'status', 'value', 'receivedValue', 'clientId', 'billId']);
+        $honTotal = (float) $honoraries->where('status', '!=', 'CANCELED')->sum('value');
         $visible = $matterRows->filter(static fn ($x) => Permissions::canViewMatter($m, $x));
 
         return [
@@ -585,11 +584,16 @@ class ContactsService
                 'matters' => $visible->count(),
                 'activeMatters' => $visible->where('status', 'ACTIVE')->count(),
                 'expenses' => $seeMoney ? $expenseCount : null,
-                'honoraries' => $seeMoney ? $honCount : null,
+                'honoraries' => $seeMoney ? $honoraries->count() : null,
                 'notifications' => $notifications,
             ],
             'expenses' => $seeMoney ? ['advanced' => self::money($advance), 'used' => self::money($used), 'balance' => self::money($advance - $used)] : null,
-            'honoraries' => $seeMoney ? ['gross' => self::money($honTotal), 'billedReceived' => self::money($honDoneValue), 'toBill' => self::money($honToBill)] : null,
+            // Os dois líquidos, como em Honorários: a retenção que cada fatura teve ou terá.
+            'honoraries' => $seeMoney ? [
+                'gross' => self::money($honTotal),
+                'billedReceived' => Money::fromCents(BillingService::billedNetCents($honoraries->whereIn('status', ['BILLED', 'RECEIVED']))),
+                'toBill' => Money::fromCents(BillingService::toBillNetCents($honoraries->where('status', 'TO_BILL'))),
+            ] : null,
         ];
     }
 

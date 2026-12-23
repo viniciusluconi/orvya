@@ -295,6 +295,9 @@ class AssinaturaTrocaDePlanoTest extends TestCase
         $this->assertSame($amanha, substr($previa->json('effectiveAt'), 0, 10));
         $r = $this->trocar($t, 'ESSENCIAL')->assertOk();
         $this->assertSame([true, $amanha, $amanha], [$r->json('scheduled'), substr($r->json('effectiveAt'), 0, 10), substr($r->json('subscription.pendingChangeAt'), 0, 10)]);
+        // O Super Admin vê a mesma data que o escritório.
+        $lista = $t['sa']['client']->get('/superadmin/subscriptions?pageSize=100')->assertOk()->json('data');
+        $this->assertSame($amanha, substr((string) array_column($lista, null, 'id')[$this->sub($t)->id]['pendingChangeAt'], 0, 10));
 
         $vencida->refresh();
         $this->assertSame('119.00', B::fixed2($vencida->value));

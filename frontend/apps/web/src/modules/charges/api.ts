@@ -154,6 +154,8 @@ export interface ChargeRow {
   removable: boolean;
   printable: boolean;
   invoice: { id: string; status: string; number: string | null; pdfUrl: string | null } | null;
+  /** Só na emissão: o que o provedor não aceitou como foi pedido (texto cortado, prazo recusado). */
+  notice?: string;
   /** Efí: linha de carnê (parcelas agrupadas) ou cobrança avulsa. */
   kind?: 'CHARGE' | 'CARNET';
   carnet?: {
