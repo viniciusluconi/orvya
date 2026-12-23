@@ -1648,6 +1648,26 @@ class ActivitiesService
 
     // ---------------------------------------------------------------- status
 
+    /** Antes de anexar os documentos do encerramento: se ele não vai valer, nada é gravado. */
+    public function assertCanClose(string $id, string $status, ?string $result): void
+    {
+        $a = $this->findVisible($id);
+        if ($a->status === $status) {
+            $this->assertSameClosing($a, $result);
+        }
+    }
+
+    /** Já encerrada assim: a repetição do mesmo pedido passa; um texto diferente não some sem aviso. */
+    private function assertSameClosing(Activity $a, ?string $result): void
+    {
+        if ($a->status === 'OPEN' || ! Js::truthy($result) || Js::trim((string) $result) === Js::trim((string) $a->completionResult)) {
+            return;
+        }
+        $who = $a->completedById === Ctx::userId() ? 'Você' : ($this->userNames([$a->completedById])[$a->completedById ?? ''] ?? 'Outra pessoa');
+        $when = $a->completedAt ? ' em '.ActivityPrint::instant(Js::isoFromMs($a->completedAt->getTimestampMs()), self::reportZone()) : '';
+        throw Errors::conflict('ALREADY_CLOSED', "$who já ".($a->status === 'DONE' ? 'concluiu' : 'cancelou')." esta atividade$when. O que você enviou agora não foi gravado: para acrescentar, use as observações ou reabra a atividade.");
+    }
+
     /** @param array{result?: ?string, sourceMovementId?: ?string} $opts */
     public function setStatus(string $id, string $status, array $opts = []): array
     {
@@ -1676,6 +1696,8 @@ class ActivitiesService
             $cancellation = ['movement' => $movement, 'detection' => $detection];
         }
         if ($a->status === $status) {
+            $this->assertSameClosing($a, $opts['result'] ?? null);
+
             return $this->detail($a->id);
         }
         $data = ['status' => $status, 'version' => Database::raw('"version" + 1')];
@@ -1695,6 +1717,8 @@ class ActivitiesService
         if (! $count) {
             $latest = $this->findVisible($id);
             if ($latest->status === $status) {
+                $this->assertSameClosing($latest, $result);
+
                 return $this->detail($a->id);
             }
             throw self::versionConflict($latest->version);

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Activity;
+use App\Models\ActivityAttachment;
 use App\Models\Alert;
 use App\Models\Comment;
 use App\Models\Contact;
@@ -322,5 +323,25 @@ class Lote03AtividadesTest extends TestCase
         $this->assertStringContainsString('pediu cópia', Activity::admin()->find($id)->description);
         // Aplicativo antigo, sem a versão.
         $c->put("/activities/records/$id", $body('Cliente ligou de novo.'))->assertOk();
+    }
+
+    public function test_segundo_encerramento_com_outro_texto_nao_some_em_silencio(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['client' => $ana, 'user' => $anaUser] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $new = fn () => $c->post('/activities', $this->catalogTitle($c, 'DEADLINE', 'Prazo') + ['dueDate' => $this->spToday(), 'responsibleId' => $anaUser->id])->json('id');
+        $id = $new();
+        $ana->post("/activities/$id/complete", ['result' => 'Protocolado'])->assertOk();
+        $r = $c->post("/activities/$id/complete", ['result' => 'Protocolo 123, falta a guia'])->assertStatus(409)->assertJsonPath('error.code', 'ALREADY_CLOSED');
+        $this->assertStringContainsString("{$anaUser->name} já concluiu esta atividade em ", $r->json('error.message'));
+        // Repetição do mesmo pedido, ou sem texto, não perde nada.
+        $ana->post("/activities/$id/complete", ['result' => 'Protocolado'])->assertOk();
+        $c->post("/activities/$id/complete")->assertOk()->assertJsonPath('completionResult', 'Protocolado');
+        // Com documentos, nada é anexado quando o encerramento não vale.
+        $c->upload("/activities/$id/complete", 'files', 'guia', 'Guia.txt', ['result' => 'Falta a guia'])->assertStatus(409);
+        $this->assertSame(0, ActivityAttachment::admin()->where('activityId', $id)->count());
+        $id = $new();
+        $ana->post("/activities/$id/cancel", ['result' => 'Acordo'])->assertOk();
+        $this->assertStringContainsString('já cancelou', $c->post("/activities/$id/cancel", ['result' => 'Desistência'])->assertStatus(409)->json('error.message'));
     }
 }

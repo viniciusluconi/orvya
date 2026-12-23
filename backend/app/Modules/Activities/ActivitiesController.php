@@ -99,6 +99,7 @@ class ActivitiesController extends Controller
         $uploads = self::uploads($request);
         $b = $this->body(Schemas::activityComplete());
         if ($uploads !== []) {
+            $this->svc->assertCanClose($id, 'DONE', $b['result'] ?? null);
             $this->attachments->upload($id, $uploads, ['completing' => true, 'key' => $request->header('idempotency-key')]);
         }
 
@@ -118,6 +119,7 @@ class ActivitiesController extends Controller
         $uploads = self::uploads($request);
         $b = $this->body(Schemas::activityCancel());
         if ($uploads !== []) {
+            $this->svc->assertCanClose($id, 'CANCELED', $b['result'] ?? null);
             $this->attachments->upload($id, $uploads, ['completing' => true, 'key' => $request->header('idempotency-key')]);
         }
 
