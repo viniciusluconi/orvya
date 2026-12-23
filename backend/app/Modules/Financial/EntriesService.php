@@ -4,6 +4,7 @@ namespace App\Modules\Financial;
 
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Http\Http;
 use App\Core\Http\UploadFile;
@@ -25,6 +26,7 @@ use App\Models\Membership;
 use App\Models\Transfer;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Billing\BillingUtil;
+use App\Modules\Charges\ChargeProviderRegistry;
 use App\Modules\Documents\Files;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
@@ -74,6 +76,28 @@ class EntriesService
         return Js::truthy($e->chargeExternalId) && ! in_array($e->chargeStatus ?? '', self::INACTIVE_CHARGE, true);
     }
 
+    private static function paidCharge(FinancialEntry $e): bool
+    {
+        return Js::truthy($e->chargeExternalId) && in_array($e->chargeStatus, self::PAID_CHARGE, true);
+    }
+
+    /** A conta perdeu (ou trocou) o provedor que emitiu a cobrança: por aqui não dá mais para cancelá-la nem receber o pagamento dela. */
+    private static function detachedCharge(FinancialEntry $e): bool
+    {
+        return self::activeCharge($e) && ! ($e->account?->chargeEnabled && ChargeProviderRegistry::providerOf($e->account) === ChargeProviderRegistry::providerOf($e));
+    }
+
+    /** A cobrança ativa trava o lançamento enquanto a conta ainda usa o provedor que a emitiu. */
+    private static function chargeLocks(FinancialEntry $e): bool
+    {
+        return self::activeCharge($e) && ! self::detachedCharge($e);
+    }
+
+    private static function paidByProvider(): AppError
+    {
+        return Errors::conflict('ENTRY_HAS_PAID_CHARGE', 'Este lançamento foi baixado pelo pagamento da cobrança no provedor. Para desfazer a baixa ou mudar valor, vencimento, conta ou contato, estorne a cobrança no provedor: o lançamento volta a ficar em aberto.');
+    }
+
     /** Situação exibida: settled | pending | overdue. */
     public static function entryStatus(FinancialEntry $e, ?string $today = null): string
     {
@@ -94,7 +118,7 @@ class EntriesService
             $attachments[] = ['id' => self::attachmentId($key), 'index' => $index, 'name' => BillingUtil::attachmentName($key)];
         }
 
-        return array_merge($out, ['attachments' => $attachments, 'matter' => MatterAccess::visibleMatterLabel($e->matter), 'status' => self::entryStatus($e), 'isTransfer' => Js::truthy($e->transferId)]);
+        return array_merge($out, ['attachments' => $attachments, 'matter' => MatterAccess::visibleMatterLabel($e->matter), 'status' => self::entryStatus($e), 'isTransfer' => Js::truthy($e->transferId), 'chargeDetached' => self::detachedCharge($e) && ! self::paidCharge($e)]);
     }
 
     private static function monthsBetween(string $a, string $b): int
@@ -328,7 +352,13 @@ class EntriesService
         // A tela e os apps mandam o formulário inteiro: só o que difere do lançamento aberto é alteração.
         $changed = self::changedFields($e, $input);
         $has = static fn (string $k) => array_key_exists($k, $changed);
-        if (self::activeCharge($e) && array_intersect_key($changed, array_flip(['value', 'dueDate', 'accountId', 'counterpartId', 'settled']))) {
+        $moves = array_intersect_key($changed, array_flip(['value', 'dueDate', 'accountId', 'counterpartId', 'settled']));
+        if (self::chargeLocks($e) && self::paidCharge($e)) {
+            // Paga e em aberto (baixa desfeita à mão no passado): só falta baixar de novo.
+            if ($moves !== [] && $moves !== ['settled' => true]) {
+                throw self::paidByProvider();
+            }
+        } elseif (self::chargeLocks($e) && $moves !== []) {
             throw Errors::conflict('ENTRY_HAS_CHARGE', 'Este lançamento possui uma cobrança ativa no provedor de cobrança. Cancele a cobrança antes de alterar valor, vencimento, conta, contato ou situação.');
         }
         if (Js::truthy($e->billId) && ($has('value') || $has('counterpartId'))) {
@@ -464,7 +494,7 @@ class EntriesService
         if (Js::truthy($e->chargeExternalId) && Js::truthy($e->chargeStatus) && in_array($e->chargeStatus, self::PAID_CHARGE, true)) {
             throw Errors::conflict('ENTRY_HAS_PAID_CHARGE', 'Lançamento com cobrança paga não pode ser excluído.');
         }
-        if (self::activeCharge($e)) {
+        if (self::chargeLocks($e)) {
             throw Errors::conflict('ENTRY_HAS_CHARGE', 'Cancele a cobrança antes de excluir o lançamento.');
         }
         $now = Carbon::now();
@@ -476,8 +506,7 @@ class EntriesService
             }
             $future = static fn () => FinancialEntry::query()->where('tenantId', $tenantId)->where('recurrenceGroupId', $e->recurrenceGroupId)->whereNull('deletedAt')->where('settled', false)->where('dueDate', '>', $e->dueDate);
             if ($series) {
-                $charged = $future()->whereNotNull('chargeExternalId')->where(static fn ($w) => $w->whereNull('chargeStatus')->orWhereNotIn('chargeStatus', self::INACTIVE_CHARGE))->count();
-                if ($charged) {
+                if ($future()->with('account')->whereNotNull('chargeExternalId')->get()->contains(self::chargeLocks(...))) {
                     throw Errors::conflict('ENTRY_HAS_CHARGE', 'Há lançamentos futuros com cobrança ativa no provedor de cobrança. Cancele as cobranças antes de excluir a série.');
                 }
             }
@@ -499,8 +528,13 @@ class EntriesService
         if (Js::truthy($e->transferId)) {
             throw Errors::rule('ENTRY_IS_TRANSFER', 'Transferências são sempre realizadas. Exclua a transferência se necessário.');
         }
-        if (self::activeCharge($e)) {
-            throw Errors::conflict('ENTRY_HAS_CHARGE', 'Este lançamento possui uma cobrança ativa no provedor de cobrança. Marque a cobrança como paga ou cancele-a antes de dar baixa.');
+        if (self::chargeLocks($e)) {
+            if (! self::paidCharge($e)) {
+                throw Errors::conflict('ENTRY_HAS_CHARGE', 'Este lançamento possui uma cobrança ativa no provedor de cobrança. Marque a cobrança como paga ou cancele-a antes de dar baixa.');
+            }
+            if (Js::truthy($accountId) && $accountId !== $e->accountId) {
+                throw self::paidByProvider();
+            }
         }
         if (Js::truthy($accountId) && $accountId !== $e->accountId) {
             $this->assertRefs(['accountId' => $accountId]);
@@ -521,6 +555,9 @@ class EntriesService
         $e = $this->find($id);
         if (Js::truthy($e->transferId)) {
             throw Errors::rule('ENTRY_IS_TRANSFER', 'Transferências são sempre realizadas. Exclua a transferência se necessário.');
+        }
+        if ($e->settled && self::paidCharge($e) && self::chargeLocks($e)) {
+            throw self::paidByProvider();
         }
         if (Js::truthy($e->billId)) {
             $this->bills->reopen($e->billId);
@@ -845,7 +882,7 @@ class EntriesService
     private function updateFollowing(FinancialEntry $e, array $common, ?string $dueDate): void
     {
         $following = FinancialEntry::query()->where('recurrenceGroupId', $e->recurrenceGroupId)->where('settled', false)
-            ->where('dueDate', '>', $e->dueDate)->where('id', '<>', $e->id)->orderBy('dueDate')->get();
+            ->where('dueDate', '>', $e->dueDate)->where('id', '<>', $e->id)->with('account')->orderBy('dueDate')->get();
         $from = BillingUtil::isoOf($e->dueDate);
         $day = $dueDate === null ? null : self::seriesDay([$from, ...$following->map(static fn (FinancialEntry $f) => BillingUtil::isoOf($f->dueDate))->all()], $from, false);
         foreach ($following as $f) {
@@ -864,7 +901,7 @@ class EntriesService
                 || (isset($data['dueDate']) && BillingUtil::isoOf($data['dueDate']) !== $current)
                 || (isset($data['accountId']) && $data['accountId'] !== $f->accountId)
                 || (isset($data['counterpartId']) && $data['counterpartId'] !== $f->counterpartId);
-            if (! $f->deletedAt && $moves && (self::activeCharge($f) || Js::truthy($f->billId))) {
+            if (! $f->deletedAt && $moves && (self::chargeLocks($f) || Js::truthy($f->billId))) {
                 throw Errors::conflict('ENTRY_HAS_CHARGE', 'Há lançamentos futuros com cobrança ativa ou gerados por fatura. Cancele as cobranças ou altere somente este lançamento.');
             }
             FinancialEntry::query()->where('id', $f->id)->update($data);
