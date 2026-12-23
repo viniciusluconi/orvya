@@ -322,7 +322,7 @@ final class OfficePage
     /** @return array{label: string, details: list<string|null>}|string|null */
     private function envelope(string $id): array|string|null
     {
-        $e = OfficeSignatures::available() ? OdsignEnvelope::query()->where('id', $id)->first(['id', 'subject', 'status', 'statusLabel', 'matterId']) : null;
+        $e = OfficeSignatures::available() ? OdsignEnvelope::query()->where('id', $id)->where(ActivityUtils::visibleEnvelopeWhere(Ctx::member()))->first(['id', 'subject', 'status', 'statusLabel', 'matterId']) : null;
         if ($e === null) {
             return null;
         }

@@ -543,4 +543,16 @@ class CaptainSigiloTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_envelope_de_processo_restrito_nao_entra_pela_pagina_aberta(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $this->setPlanFunctions($t['tenant']->id, []);
+        OdsignConnection::admin()->create(['tenantId' => $t['tenant']->id, 'status' => 'DISCONNECTED']);
+        $m = self::matter($t, 'Societário reservado', ['visibility' => 'PRIVATE']);
+        $e = OdsignEnvelope::admin()->create(['tenantId' => $t['tenant']->id, 'odsignId' => 'env-'.self::uid(), 'subject' => 'Acordo de sócios', 'status' => 'sent', 'matterId' => $m->id]);
+        $other = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $this->assertStringContainsString('Acordo de sócios', $this->page($t['client'], "/app/odsign/envelopes/{$e->id}"));
+        $this->assertStringNotContainsString('Acordo de sócios', $this->page($other['client'], "/app/odsign/envelopes/{$e->id}"));
+    }
 }
