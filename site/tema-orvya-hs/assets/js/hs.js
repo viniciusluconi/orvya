@@ -133,15 +133,23 @@
     var index = Math.min(1, slides.length - 1);
     var timer = null;
 
-    function paint() {
-      slides.forEach(function (s, i) {
-        var active = i === index;
-        s.classList.toggle('is-active', active);
-        s.setAttribute('aria-hidden', active ? 'false' : 'true');
-      });
-      var slide = slides[index];
-      var offset = slide.offsetLeft - (track.clientWidth - slide.offsetWidth) / 2;
-      track.scrollTo({ left: offset, behavior: reduced.matches ? 'auto' : 'smooth' });
+    var width = window.innerWidth;
+    var driven = null; /* rolagem pedida pelas setas ou pelo clique, até ela terminar */
+
+    /* Posição da rolagem que deixa o cartão no meio da faixa. */
+    function center(s) { return s.offsetLeft - track.offsetLeft - (track.clientWidth - s.offsetWidth) / 2; }
+    function mark(i) {
+      index = i;
+      slides.forEach(function (s, j) { s.classList.toggle('is-active', j === index); });
+    }
+    function drive() {
+      clearTimeout(driven);
+      driven = setTimeout(function () { driven = null; }, 150);
+    }
+    function paint(jump) {
+      mark(index);
+      drive();
+      track.scrollTo({ left: center(slides[index]), behavior: jump || reduced.matches ? 'auto' : 'smooth' });
     }
     function go(step) {
       index = (index + step + slides.length) % slides.length;
@@ -160,7 +168,17 @@
     });
     car.addEventListener('mouseenter', stop);
     car.addEventListener('focusin', stop);
-    window.addEventListener('resize', paint);
+    /* Deslizando com o dedo, o destaque acompanha o cartão do meio. */
+    track.addEventListener('scroll', function () {
+      if (driven) { drive(); return; }
+      var far = slides.map(function (s) { return Math.abs(center(s) - track.scrollLeft); });
+      mark(far.indexOf(Math.min.apply(null, far)));
+    }, { passive: true });
+    window.addEventListener('resize', function () {
+      if (window.innerWidth === width) { return; } /* a barra do navegador do celular só muda a altura */
+      width = window.innerWidth;
+      paint(true);
+    });
     /* Sem rotação automática: o visitante avança pelas setas no próprio ritmo. */
     void play;
     paint();
