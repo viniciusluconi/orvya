@@ -94,6 +94,23 @@ class CobrancaPadroesTest extends TestCase
         $this->charge($asaas, ['interestPct' => 20])->assertStatus(201);
     }
 
+    public function test_recredenciar_na_efi_confere_os_juros_ja_salvos_na_conta(): void
+    {
+        $t = $this->connected('ASAAS');
+        $settings = ['finePct' => 2, 'interestPct' => 10, 'notifyPayer' => false, 'registerFees' => true];
+        $t['client']->put("{$t['base']}/settings", $settings)->assertStatus(200);
+        $connect = static fn (array $extra = []) => $t['client']->post("{$t['base']}/connect", $extra + ['provider' => 'EFI', 'environment' => 'SIMULATED', 'clientId' => EfiFake::CLIENT_ID, 'clientSecret' => EfiFake::CLIENT_SECRET]);
+        $connect()->assertStatus(409)->assertJsonPath('error.code', 'CHARGE_PROVIDER_IN_USE');
+        $t['client']->del($t['base'])->assertStatus(204);
+        $this->assertSame(['interestPct', 'Máximo de 9,9% ao mês nas cobranças da Efí.'], self::fieldError($connect()));
+        $this->assertSame('interestPct', self::fieldError($connect(['settings' => ['finePct' => 1]]))[0]);
+        $connect(['settings' => ['interestPct' => 9.9]])->assertStatus(200)->assertJsonPath('settings.interestPct', 9.9);
+        $connect()->assertStatus(200);
+        // Padrão salvo na própria conta Efí quando o limite era 10%.
+        FinancialAccount::admin()->where('id', $t['account']->id)->update(['chargeSettings' => $settings]);
+        $this->assertSame('interestPct', self::fieldError($connect())[0]);
+    }
+
     public function test_link_de_cartao_da_efi_nao_mostra_juros_nem_multa_que_nao_cobra(): void
     {
         $t = $this->connected('EFI', 'SANDBOX');

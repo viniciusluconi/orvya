@@ -31,6 +31,18 @@ class TenantAsaasController extends Controller
         }
     }
 
+    /** Sem juros no pedido, valem os já salvos na conta, que podem ser de quando o limite era outro. */
+    private function requireConnectInterest(string $id, array $b): void
+    {
+        $settings = $b['settings'] ?? null;
+        if ($b['provider'] === 'EFI' && ! isset($settings['interestPct'])) {
+            $current = $this->svc->view($id);
+            // Credenciada em outro provedor, a conta é recusada por isso em connect().
+            $settings = $current['enabled'] && $current['provider'] !== 'EFI' ? null : $current['settings'];
+        }
+        self::requireInterest($b['provider'], $settings);
+    }
+
     public function view(string $id)
     {
         return $this->svc->view($id);
@@ -50,7 +62,7 @@ class TenantAsaasController extends Controller
     {
         $b = $this->body(Schemas::connectBody());
         self::requireAdmin();
-        self::requireInterest($b['provider'], $b['settings'] ?? null);
+        $this->requireConnectInterest($id, $b);
 
         return $this->svc->connect($id, $b);
     }
@@ -59,7 +71,7 @@ class TenantAsaasController extends Controller
     {
         $b = $this->body(Schemas::connectBody());
         self::requireAdmin();
-        self::requireInterest($b['provider'], $b['settings'] ?? null);
+        $this->requireConnectInterest($id, $b);
 
         return $this->svc->connect($id, $b);
     }
