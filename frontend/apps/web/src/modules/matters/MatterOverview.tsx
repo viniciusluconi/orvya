@@ -7,7 +7,7 @@ import { date, dateTime, splitDateTime, todayIso } from '@/lib/format';
 import type { QuickAddContext, QuickAddKind } from '@/app/quickAdd';
 import { SectionAction } from '@/components/SectionAction';
 import { MatterDataCard, type EditMatterGroup } from './MatterDataCard';
-import { MatterAccessCard, MatterPartiesCard, MatterRelationships } from './MatterDataSections';
+import { MatterAccessCard, MatterNotesCard, MatterPartiesCard, MatterRelationships } from './MatterDataSections';
 import { MatterConsultations } from './MatterConsultations';
 import { MovementList, useMovementHearings } from './MatterHistoryTab';
 import { MatterCaptainCard } from '@/modules/captain/CaptainCards';
@@ -212,8 +212,8 @@ export function MatterOverview({
           {!wide && upcoming}
           <MatterDataCard matter={m} onEdit={onEdit} />
           <MatterPartiesCard matter={m} onEdit={onEdit} />
-          {/* Sem "Últimos andamentos" e sem "Assunto e observações" na visão geral (desde 29/11/2026): os andamentos ficam
-              na aba própria e o assunto e as observações, na edição do processo. */}
+          <MatterNotesCard matter={m} onEdit={onEdit} />
+          {/* Sem "Últimos andamentos" na visão geral (desde 29/11/2026): eles ficam na aba própria. */}
         </div>
         <div className="min-w-0 space-y-5">
           {/* O Assistente abre a lateral, acima da agenda e do responsável. */}

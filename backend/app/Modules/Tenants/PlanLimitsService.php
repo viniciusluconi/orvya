@@ -7,6 +7,7 @@ use App\Core\Database\Cuid;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
+use App\Core\Shared\Dates;
 use App\Core\Shared\Money;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
@@ -17,6 +18,7 @@ use App\Models\MonitoringTarget;
 use App\Models\ProcessMonitoring;
 use App\Models\PublicationSearch;
 use App\Models\Tenant;
+use App\Modules\Monitors\MonitoringSchedule;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
@@ -53,7 +55,7 @@ class PlanLimitsService
         $custom = is_array($custom) ? $custom : [];
         $pick = static function (string $key, mixed $base) use ($custom) {
             $override = $custom[$key] ?? null;
-            if (is_array($override) && (! Js::truthy($override['expiresAt'] ?? null) || self::future($override['expiresAt']))) {
+            if (self::customActive($override)) {
                 return Js::number($override['value'] ?? 0);
             }
 
@@ -70,10 +72,24 @@ class PlanLimitsService
         ];
     }
 
-    private static function future(mixed $value): bool
+    /**
+     * A exceção de capacidade vale no dia dado (AAAA-MM-DD; hoje em São Paulo, se omitido)? "Válido até" inclui o dia
+     * inteiro. Regra única: a ficha do escritório, a troca de plano e a rotina que retira as vencidas usam esta.
+     */
+    public static function customActive(mixed $entry, ?string $day = null): bool
     {
+        if (! is_array($entry)) {
+            return false;
+        }
+        $until = $entry['expiresAt'] ?? null;
+        if (! Js::truthy($until)) {
+            return true;
+        }
+        if (Dates::isValidISODate($until)) {
+            return $until >= ($day ?? Carbon::now('America/Sao_Paulo')->toDateString());
+        }
         try {
-            return Carbon::parse((string) $value)->gt(Carbon::now());
+            return Carbon::parse((string) $until)->gt($day === null ? Carbon::now() : Carbon::parse($day));
         } catch (Throwable) {
             return false;
         }
@@ -230,17 +246,23 @@ class PlanLimitsService
             ], 'pgsql');
         }
         // Atualizações em massa mantêm esta rotina limitada mesmo em planos com milhares de processos.
+        // Adiamento (cota, vagas do conector) não é falha de conexão, como na coleta: só mantém a falha que já havia.
         Db::app()->update(<<<'SQL'
             UPDATE "Matter" m SET "isMonitored" = true, "monitorStatus" = state.status FROM (
-              SELECT t."matterId", CASE WHEN pm.suspended THEN 'SUSPENDED' WHEN pm."lastError" IS NOT NULL THEN 'FAILED' WHEN pm.initialized AND t.initialized THEN 'LINKED' ELSE 'PENDING' END status
+              SELECT t."matterId", CASE WHEN pm.suspended THEN 'SUSPENDED'
+                WHEN pm."lastError" IS NOT NULL AND (pm."lastError" <> ALL(?::text[]) OR linked."monitorStatus" = 'FAILED') THEN 'FAILED'
+                WHEN pm.initialized AND t.initialized THEN 'LINKED' ELSE 'PENDING' END status
               FROM "MonitoringTarget" t JOIN "ProcessMonitoring" pm ON pm.id = t."monitoringId" AND pm."tenantId" = t."tenantId"
+              JOIN "Matter" linked ON linked.id = t."matterId" AND linked."tenantId" = t."tenantId"
               WHERE t."tenantId" = ? AND t."instanceId" IS NULL AND pm.requested
             ) state WHERE m.id = state."matterId" AND m."tenantId" = ? AND (NOT m."isMonitored" OR m."monitorStatus" IS DISTINCT FROM state.status)
-            SQL, [$tenantId, $tenantId]);
+            SQL, [Db::arrayParam(MonitoringSchedule::MONITORING_DEFERRAL_MESSAGES), $tenantId, $tenantId]);
+        // A instância que as consultas não mostram continua marcada até uma coleta a encontrar.
         Db::app()->update(<<<'SQL'
             UPDATE "MatterInstance" i SET "isMonitored" = true, status = state.status FROM (
-              SELECT t."instanceId", CASE WHEN pm.suspended THEN 'SUSPENDED' ELSE 'ACTIVE' END status
+              SELECT t."instanceId", CASE WHEN pm.suspended THEN 'SUSPENDED' WHEN linked.status = 'NOT_FOUND' THEN 'NOT_FOUND' ELSE 'ACTIVE' END status
               FROM "MonitoringTarget" t JOIN "ProcessMonitoring" pm ON pm.id = t."monitoringId" AND pm."tenantId" = t."tenantId"
+              JOIN "MatterInstance" linked ON linked.id = t."instanceId" AND linked."tenantId" = t."tenantId"
               WHERE t."tenantId" = ? AND t."instanceId" IS NOT NULL AND pm.requested
             ) state WHERE i.id = state."instanceId" AND i."tenantId" = ? AND (NOT i."isMonitored" OR i.status IS DISTINCT FROM state.status)
             SQL, [$tenantId, $tenantId]);

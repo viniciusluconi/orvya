@@ -231,6 +231,15 @@ final class ActivityUtils
     }
 
     /**
+     * Envelopes de assinatura visíveis: sem processo, todos veem; com processo, quem o vê. A exclusão do processo não
+     * solta o envelope, então a regra vale também com o processo na lixeira.
+     */
+    public static function visibleEnvelopeWhere(MemberCtx $m): Closure
+    {
+        return static fn ($q) => $q->whereNull('matterId')->orWhereHas('matter', static fn ($w) => self::applyMatterRule($w, $m));
+    }
+
+    /**
      * Honorários e despesas visíveis. Quem tem o módulo financeiro fica isento:
      * a fatura e os lançamentos reúnem todos os itens do cliente.
      */

@@ -14,7 +14,8 @@ import { SEARCH_POLICY } from '../searchPolicy';
  *   teto;
  * - avançadas: `intervalSeconds` (espaço mínimo entre o início de duas consultas ao tribunal, em
  *   todo o Orvya), `concurrency` (consultas ao mesmo tempo no tribunal, `courtConcurrency`),
- *   `maxMovementPages` (e-SAJ: páginas de 5 andamentos lidas por consulta) e
+ *   `maxMovementPages` (e-SAJ: páginas de 5 andamentos lidas por consulta; o que faltar vem nas
+ *   consultas seguintes, a partir da página em que a anterior parou) e
  *   `testNumber` (processo de referência do "Testar conexão"; vazio = número sintético, cuja
  *   resposta "não encontrado" também comprova o fluxo);
  * - `useAccount` (Projudi do TJPR e eproc do TJPR, TJSC, TJRS, TJRJ, TJMS, JFPR, JFSC e JFRS): consultas com a

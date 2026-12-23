@@ -16,7 +16,7 @@ class ContactsModule extends ServiceProvider
         $jobs->cron(ContactNotifications::CRON, ContactNotifications::CRON_PATTERN, fn (array $d = []) => $this->app->make(ContactNotifications::class)
             ->run(! empty($d['now']) ? Carbon::parse($d['now']) : null, $d['tenantId'] ?? null, false));
         if ($this->app->runningInConsole()) {
-            $this->commands([ContactNotificationsCommand::class]);
+            $this->commands([ContactNotificationsCommand::class, SwappedPartyDocumentsCommand::class]);
         }
     }
 }

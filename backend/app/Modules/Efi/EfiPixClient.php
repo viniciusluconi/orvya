@@ -5,6 +5,7 @@ namespace App\Modules\Efi;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Support\Js;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -76,7 +77,7 @@ class EfiPixClient
     public static function inspectCertificate(string $pfx): array
     {
         $certs = [];
-        if ($pfx === '' || ! @openssl_pkcs12_read($pfx, $certs, '')) {
+        if ($pfx === '' || ! @openssl_pkcs12_read($pfx, $certs, '') || ! is_string($certs['pkey'] ?? null)) {
             self::drainOpensslErrors();
             throw Errors::field('certificate', 'Arquivo de certificado inválido. Envie o .p12 baixado na Efí (API › Meus certificados).');
         }
@@ -182,7 +183,7 @@ class EfiPixClient
         $files = $this->pemFiles();
         try {
             $request = Http::withHeaders($headers)
-                ->withOptions(['cert' => $files[0], 'ssl_key' => $files[1], 'curl' => [CURLOPT_SSLVERSION => CURL_SSLVERSION_TLSv1_2]])
+                ->withOptions(['cert' => $files[0], 'ssl_key' => $files[1], 'crypto_method' => STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT])
                 ->timeout((int) ceil(self::TIMEOUT_MS / 1000))
                 ->connectTimeout(10)
                 ->withoutRedirecting();
@@ -216,6 +217,18 @@ class EfiPixClient
         return $token;
     }
 
+    /**
+     * O certificado da conta pode ter sido recusado no TLS? Falha de rede, prazo esgotado e erro nosso ao montar a
+     * chamada não podem mandar a pessoa trocar um certificado que está certo. No TLS 1.3 a recusa chega depois do
+     * handshake, e o cURL a conta ora como alerta do TLS, ora só como conexão encerrada (52, 55 e 56).
+     */
+    private static function certificateRefused(Throwable $e): bool
+    {
+        // 28 = prazo esgotado, 60 e 77 = o certificado do servidor (não o do cliente) não pôde ser conferido.
+        return $e instanceof ConnectionException && ! preg_match('/cURL error (28|60|77)\b/', $e->getMessage())
+            && preg_match('/cURL error (52|55|56)\b|ssl|tls|certificate/i', $e->getMessage()) === 1;
+    }
+
     /** @return array{token: string, ttl: int|float} */
     private function authorize(): array
     {
@@ -224,7 +237,10 @@ class EfiPixClient
             $res = $this->send('POST', $this->baseUrl.'/oauth/token', ['Authorization' => "Basic $basic", 'Accept' => 'application/json', 'User-Agent' => EfiClient::userAgent()], '{"grant_type":"client_credentials"}');
         } catch (Throwable $e) {
             Log::warning('[EfiPix] POST /oauth/token falhou (rede/TLS: '.$e->getMessage().') key='.$this->fingerprint());
-            $error = new EfiUpstreamError(422, 'EFI_PIX_TLS', 'Não foi possível conectar à API Pix da Efí com este certificado. Confira se o certificado é do mesmo ambiente (homologação ou produção) da conta.');
+            if (! self::certificateRefused($e)) {
+                throw EfiUpstreamError::upstream('Não foi possível falar com a API Pix da Efí agora. Tente novamente em alguns minutos.', null, network: true);
+            }
+            $error = new EfiUpstreamError(422, 'EFI_PIX_TLS', 'A Efí encerrou a conexão com este certificado. Confira se ele é do mesmo ambiente (homologação ou produção) da conta; se for, tente novamente em alguns minutos.');
             $error->network = true;
             throw $error;
         }
@@ -296,9 +312,9 @@ class EfiPixClient
                     ['Authorization' => "Bearer $token", 'Accept' => 'application/json', 'User-Agent' => EfiClient::userAgent()] + ($method === 'GET' || $body === null ? ['Content-Type' => 'application/json'] : []),
                     $method === 'GET' || $body === null ? null : EfiClient::encode($body),
                 );
-            } catch (Throwable) {
+            } catch (Throwable $e) {
                 $lastErr = EfiUpstreamError::upstream('Não foi possível completar a resposta da API Pix da Efí.', null, network: true);
-                Log::warning("[EfiPix] $method $pathname falhou (rede) key=".$this->fingerprint());
+                Log::warning("[EfiPix] $method $pathname falhou (rede: ".$e->getMessage().') key='.$this->fingerprint());
 
                 continue;
             }

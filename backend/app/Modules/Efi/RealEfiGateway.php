@@ -100,7 +100,7 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
 
     private function payerMeta(array $input): array
     {
-        return ['name' => $input['payer']['name'], 'document' => Validators::onlyDigits((string) ($input['payer']['document'] ?? '')), 'email' => $input['payer']['email'] ?? null];
+        return ['name' => $input['payer']['name'], 'document' => Validators::cleanCpfCnpj((string) ($input['payer']['document'] ?? '')), 'email' => $input['payer']['email'] ?? null];
     }
 
     /** Carnê (`POST /v1/carnet`, 1 a 12 parcelas): cada parcela é uma cobrança com boleto próprio. Devolve a 1ª parcela. */
@@ -116,11 +116,22 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
             'split_items' => true,
             'configurations' => ['fine' => EfiStatus::efiPercent($input['fine']['value'] ?? 0), 'interest' => EfiStatus::efiDailyInterest($input['interest']['value'] ?? 0)],
         ];
+        $notices = [self::textNotice($input)];
         if (Js::truthy($description)) {
-            $body['message'] = mb_substr((string) preg_replace('/\s+/u', ' ', (string) $description), 0, 80);
+            $body['message'] = EfiGateway::shortMessage((string) $description);
         }
         $body['metadata'] = Js::obj($b['metadata']);
-        $r = $this->client->request('POST', '/v1/carnet', $body);
+        $days = $this->opts['daysToWriteOff'] ?? null;
+        try {
+            $r = $this->client->request('POST', '/v1/carnet', $days === null ? $body : array_replace_recursive($body, ['configurations' => ['days_to_write_off' => $days]]));
+        } catch (AppError $e) {
+            // A Efí não documenta este prazo no carnê. Recusa definitiva não cria nada: o carnê sai com o prazo padrão dela.
+            if ($days === null || $e->status !== 422 || $e->errorCode === 'EFI_INVALID_CREDENTIALS') {
+                throw $e;
+            }
+            $r = $this->client->request('POST', '/v1/carnet', $body);
+            $notices[] = 'A Efí não aceitou no carnê o prazo da conta para pagar depois do vencimento: vale o prazo padrão dela.';
+        }
         $data = $r['data'] ?? null;
         $charges = is_array($data['charges'] ?? null) ? array_values($data['charges']) : [];
         if (! Js::truthy($data['carnet_id'] ?? null) || $charges === []) {
@@ -149,7 +160,27 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
             $first ??= ['raw' => EfiGateway::carnetParcelRaw(['carnet_id' => $carnetId, 'custom_id' => $b['metadata']['custom_id'] ?? null, 'customer' => EfiGateway::efiCustomer($input['payer'])], $c), 'meta' => $meta];
         }
 
-        return EfiGateway::fromEfi($first['raw'], $first['meta']);
+        return EfiGateway::fromEfi($first['raw'], $first['meta']) + self::notice($notices);
+    }
+
+    /** @param list<?string> $notices avisos para quem emite; o campo só existe quando há algum */
+    private static function notice(array $notices): array
+    {
+        $notices = array_filter($notices);
+
+        return $notices === [] ? [] : ['notice' => implode(' ', $notices)];
+    }
+
+    /** Aviso do texto que não coube na mensagem da cobrança: 80 letras no carnê e no link, 400 no boleto. */
+    private static function textNotice(array $input): ?string
+    {
+        $text = (string) ($input['description'] ?? '');
+
+        return match ($input['billingType'] ?? null) {
+            'CARNET' => EfiGateway::messageNotice($text, EfiGateway::shortMessage($text), 'do carnê', 80),
+            'CREDIT_CARD' => EfiGateway::messageNotice($text, EfiGateway::shortMessage($text), 'do link de pagamento', 80),
+            default => EfiGateway::messageNotice($text, EfiGateway::billetMessage($text), 'do boleto', 400),
+        };
     }
 
     public function createPayment(array $input): array
@@ -167,7 +198,7 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
                     $settings['conditional_discount'] = $b['discount'];
                 }
                 if ($hasDescription) {
-                    $settings['message'] = mb_substr((string) $input['description'], 0, 80);
+                    $settings['message'] = EfiGateway::shortMessage((string) $input['description']);
                 }
                 $body = ['items' => $b['items'], 'metadata' => Js::obj($b['metadata'])];
                 if (Js::truthy($input['payer']['email'] ?? null)) {
@@ -203,10 +234,10 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
                 'fine' => $input['fine'] ?? null,
                 'interest' => $input['interest'] ?? null,
                 'discount' => $input['discount'] ?? null,
-            ];
+            ] + ($card ? ['dueDate' => $input['dueDate']] : []);
             $this->meta()->set($id, $meta);
 
-            return EfiGateway::fromEfi(array_merge($data, ['custom_id' => $data['custom_id'] ?? $b['metadata']['custom_id'] ?? null, 'expire_at' => $data['expire_at'] ?? $input['dueDate'], 'total' => $data['total'] ?? $b['value']]), $meta);
+            return EfiGateway::fromEfi(array_merge($data, ['custom_id' => $data['custom_id'] ?? $b['metadata']['custom_id'] ?? null, 'expire_at' => $data['expire_at'] ?? $input['dueDate'], 'total' => $data['total'] ?? $b['value']]), $meta) + self::notice([self::textNotice($input)]);
         } catch (EfiUpstreamError $e) {
             // Nunca repete POST às cegas: resposta inconclusiva exige consulta pelo custom_id.
             if (($e->network || $e->ambiguous) && Js::truthy($input['externalReference'] ?? null)) {
@@ -216,7 +247,7 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
                     $found = null;
                 }
                 if ($found !== null) {
-                    return $found;
+                    return $found + self::notice([self::textNotice($input)]);
                 }
             }
             throw $e;
@@ -284,13 +315,15 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
     }
 
     /**
-     * Caminho da parcela no carnê (`/v1/carnet/:id/parcel/:n`) ou da cobrança (`/v1/charge/:id`).
+     * Caminho da parcela no carnê (`/v1/carnet/:id/parcel/:n`) ou da cobrança (`/v1/charge/:id`). `form` é a rota do que
+     * muda com a forma de cobrança: alterar o vencimento e reenviar por e-mail (a parcela usa o próprio caminho).
      *
-     * @return array{carnet: bool, path: string, meta: ?array}
+     * @return array{carnet: bool, path: string, form: string, meta: ?array}
      */
     private function target(string $id): array
     {
         $meta = $this->metaOf($id);
+        $raw = null;
         if (! Js::truthy($meta['carnetId'] ?? null)) {
             // Parcela adotada (sem dados guardados): o detalhe da cobrança informa o carnê e a parcela.
             $raw = $this->detailOrNull($id);
@@ -301,9 +334,15 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
             }
         }
 
-        return Js::truthy($meta['carnetId'] ?? null) && Js::truthy($meta['parcel'] ?? null)
-            ? ['carnet' => true, 'path' => '/v1/carnet/'.rawurlencode((string) $meta['carnetId']).'/parcel/'.$meta['parcel'], 'meta' => $meta]
-            : ['carnet' => false, 'path' => '/v1/charge/'.rawurlencode($id), 'meta' => $meta];
+        if (Js::truthy($meta['carnetId'] ?? null) && Js::truthy($meta['parcel'] ?? null)) {
+            $path = '/v1/carnet/'.rawurlencode((string) $meta['carnetId']).'/parcel/'.$meta['parcel'];
+
+            return ['carnet' => true, 'path' => $path, 'form' => $path, 'meta' => $meta];
+        }
+        $path = '/v1/charge/'.rawurlencode($id);
+        $link = ($meta['billingType'] ?? null) === 'CREDIT_CARD' || EfiGateway::linkOf($raw) !== [];
+
+        return ['carnet' => false, 'path' => $path, 'form' => $path.($link ? '/link' : '/billet'), 'meta' => $meta];
     }
 
     /**
@@ -368,8 +407,9 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
     {
         $today = EfiStatus::todaySP();
         $found = $this->list(EfiGateway::addDays($today, -30), $today, ['custom_id' => EfiGateway::toEfiRef($ref)]);
+        // Boleto expirado ou estornado não aceita pagamento: não vale como a cobrança procurada.
         // Carnê adotado: a parcela de vencimento mais próximo é a 1ª.
-        $found = array_values(array_filter($found, static fn (array $p) => $p['externalReference'] === $ref && ! $p['deleted']));
+        $found = array_values(array_filter($found, static fn (array $p) => $p['externalReference'] === $ref && ! in_array($p['status'], ['CANCELED', 'REFUNDED'], true)));
         usort($found, static fn ($a, $b) => strcmp($a['dueDate'], $b['dueDate']));
 
         return $found[0] ?? null;
@@ -378,8 +418,11 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
     public function updatePayment(string $id, array $input): array
     {
         if (Js::truthy($input['dueDate'] ?? null)) {
-            $t = $this->target($id);
-            $this->client->request('PUT', $t['carnet'] ? $t['path'] : "{$t['path']}/billet", ['expire_at' => $input['dueDate']]);
+            ['form' => $form, 'meta' => $meta] = $this->target($id);
+            $this->client->request('PUT', $form, ['expire_at' => $input['dueDate']]);
+            if (isset($meta['dueDate'])) {
+                $this->meta()->set($id, ['dueDate' => $input['dueDate']] + $meta);
+            }
         }
         $p = $this->getPayment($id);
         if ($p === null) {
@@ -432,7 +475,7 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
             'customer' => EfiGateway::efiCustomerInfo($raw['customer'] ?? null, $meta['payer'] ?? null),
             'history' => EfiGateway::efiHistory($raw['history'] ?? null),
             'items' => EfiGateway::efiItems($raw['items'] ?? null),
-            'links' => ['view' => $billet['parcel_link'] ?? $billet['link'] ?? $raw['payment_url'] ?? $meta['invoiceUrl'] ?? null, 'pdf' => $billet['pdf']['charge'] ?? $meta['bankSlipUrl'] ?? null],
+            'links' => ['view' => $billet['parcel_link'] ?? $billet['link'] ?? EfiGateway::linkOf($raw)['payment_url'] ?? $raw['payment_url'] ?? $meta['invoiceUrl'] ?? null, 'pdf' => $billet['pdf']['charge'] ?? $meta['bankSlipUrl'] ?? null],
             'carnet' => Js::truthy($carnetId) ? ['id' => (string) $carnetId, 'parcel' => $payment['installmentNumber'] ?? null, 'parcels' => $meta['parcels'] ?? null] : null,
             'createdAt' => $raw['created_at'] ?? null,
         ];
@@ -500,7 +543,7 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
         $this->client->request('POST', $path, ['description' => $description]);
     }
 
-    /** Reenvio por e-mail: carnê inteiro, parcela de carnê ou boleto. */
+    /** Reenvio por e-mail: carnê inteiro, parcela de carnê, boleto ou link de pagamento. */
     public function resend(array $target, string $email): void
     {
         if (array_key_exists('carnetId', $target)) {
@@ -508,8 +551,7 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
 
             return;
         }
-        $t = $this->target($target['chargeId']);
-        $this->client->request('POST', $t['carnet'] ? "{$t['path']}/resend" : "{$t['path']}/billet/resend", ['email' => $email]);
+        $this->client->request('POST', $this->target($target['chargeId'])['form'].'/resend', ['email' => $email]);
     }
 
     /** Cobranças criadas no intervalo (emitidas pelo Orvya ou no painel/app da Efí): base do espelho local. */
@@ -545,6 +587,12 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
         $data = $this->client->request('GET', '/v1/notification/'.rawurlencode($token))['data'] ?? null;
 
         return is_array($data) ? array_values($data) : [];
+    }
+
+    /** Guarda o valor pago que a notificação informou: o detalhe da cobrança não o traz. */
+    public function rememberPaidValue(string $id, int $cents): void
+    {
+        $this->meta()->set($id, ['paidCents' => $cents] + ($this->metaOf($id) ?? []));
     }
 
     public function listInvoices(array $filter): array

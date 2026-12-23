@@ -76,6 +76,31 @@ export async function recordPublicEvent(input: PublicEventInput): Promise<string
   }
 }
 
+/** Tempo entre duas coletas para a segunda valer como nova tentativa (a busca e a importação leem em seguida). */
+const RETRY_GAP_MS = 20 * 60_000;
+
+/** Uma coleta anterior do mesmo número parou no mesmo ponto (a mesma mensagem) nos últimos dias. */
+export async function stoppedBefore(
+  input: Pick<PublicEventInput, 'court' | 'grade'> & { numberDigits: string; message: string },
+): Promise<boolean> {
+  try {
+    const row = await db.publicLookupEvent.findFirst({
+      where: {
+        court: input.court,
+        numberDigits: input.numberDigits,
+        grade: input.grade && input.grade !== 'G1' ? input.grade : null,
+        message: input.message.slice(0, 300),
+        createdAt: { gte: new Date(Date.now() - STATUS_DAYS * 86_400_000), lt: new Date(Date.now() - RETRY_GAP_MS) },
+      },
+      select: { id: true },
+    });
+    return row !== null;
+  } catch (error) {
+    logServerFailure('publicCourts/events:stopped', error);
+    return false;
+  }
+}
+
 /** Resultado do JUS.BR usado depois da falha (ou da falta de resultado) da consulta pública. */
 export async function recordFallback(
   eventId: string | null,
@@ -95,6 +120,15 @@ export type PublicCourtStatus = 'WORKING' | 'UNSTABLE' | 'ERROR' | 'DISABLED' | 
 /** Eventos considerados na situação: os 10 mais recentes dos últimos 7 dias. */
 const STATUS_WINDOW = 10;
 const STATUS_DAYS = 7;
+
+/**
+ * Validade do teste de conexão. O que funcionou vale até a verificação da semana seguinte, com um dia de folga; o que
+ * falhou é repetido nos dias úteis (`searchApi.probes.retry`) e vale três dias, para atravessar o fim de semana.
+ */
+const TEST_OK_MS = 8 * 86_400_000;
+const TEST_FAILED_MS = 3 * 86_400_000;
+export const testIsCurrent = (at: Date, ok: boolean): boolean =>
+  Date.now() - at.getTime() <= (ok ? TEST_OK_MS : TEST_FAILED_MS);
 
 type StatusEvent = Pick<PublicLookupEvent, 'outcome' | 'errorCode' | 'message' | 'createdAt' | 'kind'>;
 
@@ -170,6 +204,7 @@ export async function recentStatusEvents(
       court,
       createdAt: { gte: new Date(Date.now() - STATUS_DAYS * 86_400_000) },
       OR: [{ errorCode: null }, { errorCode: { notIn: ignoredCodes } }],
+      NOT: { kind: 'TEST', outcome: 'ERROR', createdAt: { lt: new Date(Date.now() - TEST_FAILED_MS) } },
     },
     orderBy: { createdAt: 'desc' },
     take: STATUS_WINDOW,

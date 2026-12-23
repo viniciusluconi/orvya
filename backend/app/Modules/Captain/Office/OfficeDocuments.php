@@ -40,8 +40,8 @@ use Throwable;
  *   no gerador de documentos.
  * - Os arquivos ficam cifrados no armazenamento do escritório, presos à conversa (saem com ela), e a tela os baixa por
  *   um endereço assinado para quem pediu. Só vão para os documentos do Orvya quando a pessoa pede.
- * - Sempre limpos (Partes 1.2 e 11.4), salvo o modelo em branco pedido expressamente; metadados com o escritório como
- *   autor.
+ * - A peça redigida sai sempre limpa (Partes 1.2 e 11.4), salvo o modelo em branco pedido expressamente; o modelo do
+ *   escritório sai como está, com aviso do que completar no Word. Metadados com o escritório como autor.
  */
 final class OfficeDocuments
 {
@@ -68,6 +68,7 @@ final class OfficeDocuments
     public function listTemplates(): array
     {
         $letterhead = $this->letterhead();
+        $total = DocumentTemplate::query()->count();
         $rows = DocumentTemplate::query()->orderBy('position')->orderBy('title')->limit(self::TEMPLATE_LIST_MAX)->get(['id', 'title', 'storageKey']);
 
         return [
@@ -76,6 +77,8 @@ final class OfficeDocuments
                 'id' => $t->id, 'titulo' => $t->title, 'tipo' => Js::truthy($t->storageKey) ? 'Word' : 'texto do editor',
                 'timbrado' => $letterhead !== null && $letterhead->id === $t->id,
             ])->all(),
+            'total' => $total,
+            ...($total > $rows->count() ? ['observacao' => 'Mostrando '.$rows->count().' de '.$total.' modelos, na ordem da tela: se o que a pessoa pediu não estiver aqui, diga isso em vez de concluir que não existe.'] : []),
         ];
     }
 
@@ -91,7 +94,7 @@ final class OfficeDocuments
 
         return [
             'id' => $t->id, 'titulo' => $t->title,
-            'texto' => mb_substr($text, 0, 30000),
+            'texto' => mb_substr($text, 0, 30000), 'cortado' => mb_strlen($text) > 30000,
             'aviso' => 'Texto do modelo, com as variáveis ${...} do escritório. Para entregar o modelo como está, use gerar_documento com modeloId. Para adaptar, escreva a peça na marcação da Parte 11.3 com os dados reais no lugar das variáveis.',
         ];
     }
@@ -119,7 +122,7 @@ final class OfficeDocuments
     /**
      * Gera os arquivos pedidos e põe o cartão na resposta.
      *
-     * @param  array{titulo: string, formato: string, conteudo: string, modeloId: string, valores: array<string, string>, salvar: bool, modeloEmBranco: bool}  $in
+     * @param  array{titulo: string, formato: string, conteudo: string, modeloId: string, valores: array<string, string>, modeloEmBranco: bool}  $in
      * @param  list<array<string, mixed>>  $proposals
      * @return array<string, mixed>
      */
@@ -136,7 +139,7 @@ final class OfficeDocuments
         try {
             $fromTemplate = $in['modeloId'] !== '' && trim($in['conteudo']) === '';
             if ($fromTemplate) {
-                [$docx, $source] = $this->fromTemplate($in['modeloId'], $title, $matter, $contact, $in['valores'], $blank);
+                [$docx, $source, $missing] = $this->fromTemplate($in['modeloId'], $title, $matter, $contact, $in['valores'], $blank);
             } else {
                 if (trim($in['conteudo']) === '') {
                     return ['erro' => 'Escreva a peça em conteudo (marcação da Parte 11.3) ou informe o modeloId de um modelo do escritório.'];
@@ -154,6 +157,9 @@ final class OfficeDocuments
             }
             $docx = CleanDocument::cleanDocx($docx, DocumentsService::officeName());
             if ($fromTemplate) {
+                foreach ($missing as $m) {
+                    $warnings[] = "Sem dado, saiu em branco: {$m['label']} ({$m['group']}).";
+                }
                 // Modelo do escritório entregue como está: os campos que ele deixa para completar no Word não barram a
                 // geração; viram aviso para a pessoa conferir.
                 foreach ($blank ? [] : CleanDocument::problems(CleanDocument::docxText($docx)) as $p) {
@@ -180,17 +186,6 @@ final class OfficeDocuments
             $this->storage->put($key, Crypto::encryptBuffer($f['bytes']));
             $files[] = ['id' => self::token($key, $f['name']), 'name' => $f['name'], 'mime' => $f['mime'], 'format' => $f['format'], 'size' => strlen($f['bytes']), 'key' => $key, 'documentId' => null];
         }
-        $saved = [];
-        if ($in['salvar']) {
-            foreach ($files as $i => $f) {
-                try {
-                    $files[$i]['documentId'] = $this->createDocument($made[$i]['bytes'], $f['name'], $f['mime'], $title, $matter?->id, $contact?->id);
-                    $saved[] = $f['name'];
-                } catch (AppError $e) {
-                    $warnings[] = "«{$f['name']}» não foi salvo nos documentos: ".$e->getMessage();
-                }
-            }
-        }
         $proposals[] = [
             'type' => 'FILE', 'title' => mb_substr($title, 0, 200), 'source' => $source,
             'matterId' => $matter?->id, 'matterTitle' => $matter?->title, 'contactId' => $contact?->id, 'contactName' => $contact?->name,
@@ -199,7 +194,7 @@ final class OfficeDocuments
 
         $out = ['ok' => 'Arquivos entregues no chat, prontos para baixar: '.implode(', ', array_column($files, 'name')).'. Não repita o texto da peça; diga em poucas linhas o que conferir (dados assumidos, prazo, anexos).'];
         $out['timbrado'] = $source['letterhead'] ?? null;
-        $out['salvoNosDocumentos'] = $saved !== [] ? implode(', ', $saved) : 'não (só salve quando a pessoa pedir; ela também pode salvar pelo cartão)';
+        $out['salvoNosDocumentos'] = 'não: se a pessoa pediu para salvar, use salvar_documento com o nome dos arquivos; ela também pode salvar pelo cartão';
         if ($warnings !== []) {
             $out['avisos'] = array_values(array_unique($warnings));
         }
@@ -273,7 +268,7 @@ final class OfficeDocuments
      * Um modelo Word do escritório, preenchido como no gerador de documentos.
      *
      * @param  array<string, string>  $custom
-     * @return array{0: string, 1: array<string, string|null>}
+     * @return array{0: string, 1: array<string, string|null>, 2: list<array{name: string, group: string, label: string}>}
      */
     private function fromTemplate(string $templateId, string $title, ?Matter $matter, ?Contact $contact, array $custom, bool $blank): array
     {
@@ -289,7 +284,7 @@ final class OfficeDocuments
             'matterId' => $matter?->id, 'contactId' => $contact?->id, 'responsibleId' => Ctx::userId(), 'blankTemplate' => $blank,
         ]);
 
-        return [$generated['buffer'], ['kind' => 'TEMPLATE', 'template' => $template->title, 'letterhead' => $template->title]];
+        return [$generated['buffer'], ['kind' => 'TEMPLATE', 'template' => $template->title, 'letterhead' => $template->title], $generated['missing']];
     }
 
     // ---------- Baixar e salvar ----------
@@ -354,6 +349,32 @@ final class OfficeDocuments
         }
 
         return ['id' => $id];
+    }
+
+    /**
+     * Os cartões de uma resposta em andamento com a marca de salvo que o banco já tem.
+     *
+     * @param  list<array<string, mixed>>  $proposals
+     * @return list<array<string, mixed>>
+     */
+    public static function keepSaved(array $proposals, mixed $stored): array
+    {
+        $saved = [];
+        foreach (is_array($stored) ? $stored : [] as $p) {
+            foreach (is_array($p['files'] ?? null) ? $p['files'] : [] as $f) {
+                if (is_string($f['documentId'] ?? null)) {
+                    $saved[$f['id'] ?? ''] = $f['documentId'];
+                }
+            }
+        }
+
+        return $saved === [] ? $proposals : array_map(static function (array $p) use ($saved): array {
+            if (is_array($p['files'] ?? null)) {
+                $p['files'] = array_map(static fn ($f) => isset($saved[$f['id'] ?? '']) ? ['documentId' => $saved[$f['id']]] + $f : $f, $p['files']);
+            }
+
+            return $p;
+        }, $proposals);
     }
 
     /** O arquivo vira um documento do Orvya (mesmo caminho do gerador de documentos). */
@@ -443,7 +464,7 @@ final class OfficeDocuments
     }
 
     /** Endereço do arquivo: chave, nome, escritório e pessoa, assinados. */
-    private static function token(string $key, string $name): string
+    public static function token(string $key, string $name): string
     {
         $payload = rtrim(strtr(base64_encode((string) json_encode([$key, $name, Ctx::tenantId(), Ctx::userId()])), '+/', '-_'), '=');
 

@@ -9,9 +9,9 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
-import { ENTRY_STATUS_LABEL, type Entry } from './api';
+import { ENTRY_STATUS_LABEL, paidValue, type Entry } from './api';
 import { ChargeResultModal, chargeFromRecord } from './ChargeResult';
-import { DeleteScopeDialog, SettleDialog } from './common';
+import { DeleteScopeDialog, DetachedChargeNotice, SettleDialog } from './common';
 import { EntryAttachments } from './EntryAttachments';
 
 /** Mesmo mecanismo das atividades: a URL mantém a visualização ao editar e voltar. */
@@ -226,6 +226,11 @@ export function EntryViewModal({
                     {formatBRL(entry.value)}
                   </span>
                 </Meta>
+                {paidValue(entry) && (
+                  <Meta label="Valor recebido">
+                    <span className="money-in whitespace-nowrap">{formatBRL(paidValue(entry)!)}</span>
+                  </Meta>
+                )}
                 <Meta label="Situação">
                   <Badge
                     tone={
@@ -261,9 +266,10 @@ export function EntryViewModal({
                   </Meta>
                 )}
                 {entry.bill && <Meta label="Fatura">Nº {entry.bill.number}</Meta>}
-                {entry.recurrenceGroupId && <Meta label="Recorrência">Mensal</Meta>}
+                {entry.recurrenceGroupId && entry.recurringMonthly && <Meta label="Recorrência">Mensal</Meta>}
               </div>
               <div className="flex min-w-0 flex-col gap-4 px-4 py-5 md:px-5">
+                {entry.chargeDetached && <DetachedChargeNotice />}
                 {entry.isTransfer && (
                   <Banner tone="gray">
                     Transferências são sempre realizadas. Para alterar a transferência, exclua-a e crie outra.

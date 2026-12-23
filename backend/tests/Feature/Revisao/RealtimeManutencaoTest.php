@@ -8,6 +8,7 @@ use App\Core\Support\Crypto;
 use App\Models\Session;
 use Illuminate\Support\Carbon;
 use Symfony\Component\Process\Process;
+use Tests\PortaLivre;
 use Tests\TestCase;
 
 /**
@@ -157,7 +158,7 @@ class RealtimeManutencaoTest extends TestCase
 
     private function startServer(): void
     {
-        $this->port = 21000 + ((getmypid() + 4000) % 8000);
+        $this->port = PortaLivre::escolhe();
         $this->server = new Process(['php', '-S', "127.0.0.1:{$this->port}", '-t', 'public', 'public/index.php'], base_path(), [
             'APP_ENV' => 'testing', 'APP_DEBUG' => 'true', 'DB_DATABASE' => 'orvya_test', 'REDIS_DB' => '15', 'REDIS_CACHE_DB' => '14', 'REDIS_PREFIX' => 'orvya_test:',
             'S3_BUCKET' => 'orvya-test-files', 'CACHE_STORE' => 'array', 'QUEUE_CONNECTION' => 'redis', 'LOG_LEVEL' => 'error',

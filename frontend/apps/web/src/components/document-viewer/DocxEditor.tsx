@@ -539,9 +539,11 @@ export function docEditorEnabled(): Promise<boolean> {
   return status;
 }
 
+/** `failed`: não gravou (sem ele, ainda está sendo salvo). `documentId`: documento à parte em que a edição ficou. */
+export type FinishedEditing = { saved: boolean; failed?: boolean; message?: string; documentId?: string };
 /** Pede ao servidor que salve agora e espera a gravação do arquivo ("Concluir edição"). */
 export function finishDocEditing(key: string) {
-  return api.post<{ saved: boolean }>(`/doc-editor/sessions/${encodeURIComponent(key)}/finish`);
+  return api.post<FinishedEditing>(`/doc-editor/sessions/${encodeURIComponent(key)}/finish`);
 }
 
 /**

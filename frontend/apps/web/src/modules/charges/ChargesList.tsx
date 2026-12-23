@@ -73,8 +73,9 @@ import { SavedViewTabs } from '@/modules/views/SavedViewTabs';
 import { hideColumns } from '@/modules/views/ColumnsMenu';
 import { useHiddenColumns } from '@/modules/views/useListViews';
 import { useUrlFilters } from '@/modules/views/useUrlFilters';
-import { viewApiFile } from '@/components/document-viewer';
+import { openDocumentViewer } from '@/components/document-viewer';
 import { LinkContactModal } from './LinkContactModal';
+import { MirrorCoverage, MirrorNotice } from './MirrorNotice';
 import { LinkEntryModal } from './LinkEntryModal';
 
 export interface ListFilters {
@@ -105,6 +106,9 @@ const ASAAS_VIEW_COLUMNS = [
   { key: 'dueDate', label: 'Vencimento' },
   { key: 'created', label: 'Emissão' },
 ];
+/** Cobranças que o arquivo de boletos não traz: o provedor não entregou o PDF. */
+const unavailableOf = (headers: Headers) =>
+  (headers.get('X-Boletos-Indisponiveis') ?? '').split(',').filter(Boolean);
 type Sort = { key: SortKey; dir: 'asc' | 'desc' };
 
 const STATUS_ICON: Record<ChargeGroup, 'check-circle' | 'clock' | 'exclamation-circle'> = {
@@ -154,6 +158,7 @@ export function ChargesList({
 }) {
   const toast = useToast();
   const perms = usePerms();
+  const readOnlyTitle = perms.readOnly ? 'Escritório em modo somente leitura' : undefined;
   const confirm = useConfirm();
   const qc = useQueryClient();
   // Busca, ordenação e a aba "Meus" na URL, com os demais filtros: a visão salva guarda e restaura todos.
@@ -161,10 +166,11 @@ export function ChargesList({
   const { hidden } = useHiddenColumns();
   const urlQ = url.get('q');
   const [q, setQ] = useState(urlQ);
-  const dq = useDebounced(q);
-  useEffect(() => setQ(urlQ), [urlQ]);
+  const dq = useDebounced(q).trim();
+  // O espaço digitado no fim fica no campo: na URL a busca vai sem ele.
+  useEffect(() => setQ((current) => (current.trim() === urlQ ? current : urlQ)), [urlQ]);
   useEffect(() => {
-    if (dq !== urlQ) url.set({ q: dq.trim() });
+    if (dq !== urlQ) url.set({ q: dq });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dq]);
   const mine = url.get('mine') === 'true';
@@ -240,10 +246,16 @@ export function ChargesList({
       );
     },
     // Espera o provedor da conta: ele decide a ordenação padrão e a tabela (Efí ou Asaas), sem buscar duas vezes.
-    enabled: !provider.isLoading,
+    enabled: !!providerInfo,
     placeholderData: keepPreviousData,
+    refetchInterval: ({ state }) => (state.data?.mirror?.problem === 'BUSY' ? 15_000 : false),
   });
   const rows = list.data?.items ?? [];
+  // A última cobrança da última página saiu (removida ou recebida): volta para a página que ainda existe.
+  const lastPage = Math.max(1, Math.ceil((list.data?.total ?? 0) / pageSize));
+  useEffect(() => {
+    if (list.data && !list.isPlaceholderData && page > lastPage) setPage(lastPage);
+  }, [list.data, list.isPlaceholderData, page, lastPage]);
   const allResults = useAllResultsSelection({
     scope: query,
     selected,
@@ -351,6 +363,16 @@ export function ChargesList({
       );
   };
 
+  /** Boletos que o provedor não entregou (o arquivo sai com os demais): quantos são e de quem. */
+  const missingBoletos = (ids: string[]) => {
+    const names = [...new Set(ids.map((id) => byId.get(id)?.customerName).filter(Boolean))];
+    const more = names.length > 3 ? ` e mais ${names.length - 3}` : '';
+    return {
+      message: plural(ids.length, 'boleto ficou fora do arquivo', 'boletos ficaram fora do arquivo') + '.',
+      description: `${names.length ? `${names.slice(0, 3).join(', ')}${more}. ` : ''}O provedor não entregou o PDF. Tente de novo em alguns minutos.`,
+    };
+  };
+
   /** Mais de 50 boletos: lotes sequenciais com um único aviso agregado e andamento real. */
   const boletoBatches = async (eligible: ChargeRow[], mode: 'print' | 'download', retry: () => void) => {
     const total = eligible.length;
@@ -358,6 +380,7 @@ export function ChargesList({
     const toastId = toast.loading(`${running}…`);
     let batchNumber = 0;
     let firstError: unknown;
+    const missingIds: string[] = [];
     const result = await runIdBatches(
       eligible.map((r) => r.id),
       50,
@@ -365,8 +388,9 @@ export function ChargesList({
         const params = { accountId, ids: batch.join(',') };
         batchNumber++;
         try {
-          if (mode === 'print') await api.openPdf('/financial/charges/boletos', params);
-          else await api.download('/financial/charges/boletos', params, `boletos-${batchNumber}.pdf`);
+          const read = (headers: Headers) => missingIds.push(...unavailableOf(headers));
+          if (mode === 'print') await api.openPdf('/financial/charges/boletos', params, read);
+          else await api.download('/financial/charges/boletos', params, `boletos-${batchNumber}.pdf`, read);
         } catch (error) {
           firstError ??= error;
           throw error;
@@ -377,12 +401,19 @@ export function ChargesList({
       },
     );
     const failed = result.failed.length;
+    const missing = missingIds.length ? missingBoletos(missingIds) : null;
     const doneLabel = mode === 'print' ? 'gerados' : 'baixados';
-    if (!failed) toast.success(`Boletos de ${total} cobranças ${doneLabel}.`, { id: toastId });
+    if (!failed && missing) toast.warning(missing.message, { id: toastId, description: missing.description });
+    else if (!failed) toast.success(`Boletos de ${total} cobranças ${doneLabel}.`, { id: toastId });
     else if (failed < total)
       toast.warning(
         `Boletos de ${total - failed} de ${total} cobranças ${doneLabel}; ${plural(failed, 'cobrança ficou', 'cobranças ficaram')} sem boleto.`,
-        { id: toastId, description: errorMessage(firstError) },
+        {
+          id: toastId,
+          description: [errorMessage(firstError), missing && `Além disso, ${missing.message}`]
+            .filter(Boolean)
+            .join(' '),
+        },
       );
     else
       toast.error(`Não foi possível ${mode === 'print' ? 'gerar' : 'baixar'} os boletos.`, {
@@ -404,16 +435,27 @@ export function ChargesList({
     // Os boletos abrem no visualizador em tela cheia, sem sair da tela, com Imprimir, Baixar e "Abrir em nova aba" (o PDF
     // `inline` da própria API, que o leitor do navegador mostra) no cabeçalho (17/12/2026; antes, direto numa nova aba).
     if (mode === 'print')
-      return viewApiFile('/financial/charges/boletos', {
-        name: printable.length === 1 ? 'boleto.pdf' : 'boletos.pdf',
-        query: params,
-        tab: true,
+      return openDocumentViewer({
+        name: printable.length === 1 && printable[0].kind !== 'CARNET' ? 'boleto.pdf' : 'boletos.pdf',
+        load: (signal) =>
+          api.file('/financial/charges/boletos', params, 'boletos.pdf', signal, (headers) => {
+            const ids = unavailableOf(headers);
+            if (!ids.length) return;
+            const { message, description } = missingBoletos(ids);
+            toast.warning(message, { description });
+          }),
+        tabUrl: `/api/v1/financial/charges/boletos?${new URLSearchParams(params)}`,
       });
     const loading = printable.length === 1 ? 'Gerando o boleto…' : 'Gerando os boletos…';
+    let missing: string[] = [];
+    const download = api.download('/financial/charges/boletos', params, 'boletos.pdf', (headers) => {
+      missing = unavailableOf(headers);
+    });
     toast
-      .promise(api.download('/financial/charges/boletos', params, 'boletos.pdf'), {
+      .promise(download, {
         loading,
-        success: 'Boletos baixados.',
+        success: () =>
+          missing.length ? { tone: 'warning', ...missingBoletos(missing) } : 'Boletos baixados.',
       })
       .catch(() => undefined);
   };
@@ -424,9 +466,15 @@ export function ChargesList({
       .promise(sync.run.mutateAsync(), {
         loading: 'Sincronizando com a Efí…',
         success: (r) =>
-          r.written
-            ? `Sincronizado: ${plural(r.written, 'cobrança atualizada', 'cobranças atualizadas')}.`
-            : 'Sincronizado: nenhuma mudança na Efí.',
+          r.busy
+            ? {
+                tone: 'info',
+                message: 'Outra sincronização com a Efí já está em andamento.',
+                description: 'Aguarde um minuto e sincronize de novo para ver as mudanças.',
+              }
+            : r.written
+              ? `Sincronizado: ${plural(r.written, 'cobrança atualizada', 'cobranças atualizadas')}.`
+              : 'Sincronizado: nenhuma mudança na Efí.',
       })
       .catch(() => undefined);
   };
@@ -503,7 +551,15 @@ export function ChargesList({
       header: 'Valor',
       width: COLUMN_WIDTH.money,
       sortable: true,
-      render: (r: ChargeRow) => <span className="whitespace-nowrap tabular-nums">{formatBRL(r.value)}</span>,
+      render: (r: ChargeRow) => (
+        <span className="tabular-nums">
+          <span className="whitespace-nowrap">{formatBRL(r.value)}</span>
+          {/* Carnê com só parte das parcelas no período ou na situação filtrada: quanto dele entra no total. */}
+          {r.carnet?.matchedValue && r.carnet.matchedCount !== r.carnet.parcels && (
+            <Sub>{formatBRL(r.carnet.matchedValue)} no filtro</Sub>
+          )}
+        </span>
+      ),
     },
     {
       key: 'number',
@@ -520,6 +576,7 @@ export function ChargesList({
         detail: () => openDetail(r),
       });
       const link =
+        !perms.readOnly &&
         r.source === 'PROVIDER' &&
         !r.installment &&
         (r.removable || r.group === 'RECEIVED' || r.group === 'CONFIRMED')
@@ -559,6 +616,7 @@ export function ChargesList({
       {
         label: 'Replicar carnê',
         icon: <Icon name="copy" />,
+        hidden: perms.readOnly,
         onClick: () => (
           setTemplate({
             billingType: 'CARNET',
@@ -573,7 +631,7 @@ export function ChargesList({
         label: 'Cancelar carnê',
         icon: <Icon name="times-circle" />,
         danger: true,
-        hidden: !r.removable,
+        hidden: perms.readOnly || !r.removable,
         onClick: () => askRemove([r]),
       },
       { separator: true },
@@ -581,7 +639,7 @@ export function ChargesList({
       {
         label: 'Enviar por e-mail',
         icon: <Icon name="envelope" />,
-        hidden: !r.removable,
+        hidden: perms.readOnly || !r.removable,
         onClick: () =>
           rowActions.setEmailFor({
             path: `/financial/charges/carnets/${encodeURIComponent(r.carnet!.id)}/resend`,
@@ -600,7 +658,14 @@ export function ChargesList({
   const data = list.data;
   // Sem nenhuma cobrança (e sem busca/filtros), o empty state traz a única ação de criar.
   const firstEmpty =
-    !!data && data.existing === 0 && !dq && !filters.status && !filters.billingType && !filters.source;
+    !!data &&
+    data.existing === 0 &&
+    !dq &&
+    !mine &&
+    !filters.status &&
+    !filters.billingType &&
+    !filters.source &&
+    filters.period === EMPTY_LIST_FILTERS.period;
   const startReview = (mode: BulkChargeReviewMode, eligible: (row: ChargeRow) => boolean) => {
     const candidates = chosen.filter(eligible);
     if (!candidates.length || perms.readOnly) return;
@@ -610,6 +675,15 @@ export function ChargesList({
       );
     setBulkReview({ mode, rows: [...candidates] });
   };
+  // Sem saber o provedor, a lista mostraria a tabela e as ações do outro.
+  if (provider.isError && !providerInfo)
+    return (
+      <ErrorCard
+        title="Não foi possível consultar a conta de cobrança."
+        error={provider.error}
+        onRetry={() => void provider.refetch()}
+      />
+    );
   return (
     // Sem o quadro (Card) em volta: busca, filtros e lista ficam soltos na página, como nas outras listas.
     <>
@@ -629,9 +703,12 @@ export function ChargesList({
               <IconButton
                 label="Sincronizar com a Efí"
                 className={REFRESH_BUTTON}
-                title={`Sincronizar com a Efí · ${sync.status.data?.syncedAt ? `sincronizado ${relative(sync.status.data.syncedAt)}` : 'ainda não sincronizado'}`}
+                title={
+                  readOnlyTitle ??
+                  `Sincronizar com a Efí · ${sync.status.data?.syncedAt ? `sincronizado ${relative(sync.status.data.syncedAt)}` : 'ainda não sincronizado'}`
+                }
                 variant="ghost"
-                disabled={sync.run.isPending}
+                disabled={perms.readOnly || sync.run.isPending}
                 onClick={runSync}
               >
                 <Icon
@@ -765,6 +842,20 @@ export function ChargesList({
             },
           ]}
         />
+        <MirrorNotice
+          mirror={data?.mirror}
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={perms.readOnly || sync.run.isPending}
+              title={readOnlyTitle}
+              onClick={runSync}
+            >
+              Sincronizar agora
+            </Button>
+          }
+        />
         <Table
           caption="Cobranças"
           rowKey={(r) => r.id}
@@ -773,7 +864,7 @@ export function ChargesList({
           selected={selected}
           onSelectedChange={setSelected}
           selectingAllResults={allResults.loading}
-          loading={list.isLoading || list.isPlaceholderData}
+          loading={!list.data && !list.isError ? true : list.isPlaceholderData}
           error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
           sort={sort}
           onSort={(s) => setUserSort({ key: s.key as SortKey, dir: s.dir })}
@@ -919,6 +1010,8 @@ export function ChargesList({
                     }
                     variant="ghost"
                     size="icon-sm"
+                    disabled={perms.readOnly && !r.invoice}
+                    title={readOnlyTitle}
                     onClick={() => setInvoicing(r)}
                     className={
                       r.invoice && !['CANCELED', 'ERROR'].includes(r.invoice.status)
@@ -939,7 +1032,8 @@ export function ChargesList({
                   }
                   variant="ghost"
                   size="icon-sm"
-                  disabled={!r.editable}
+                  disabled={perms.readOnly || !r.editable}
+                  title={readOnlyTitle}
                   onClick={() => setEditing(r)}
                 >
                   <Icon name="edit" />
@@ -959,7 +1053,8 @@ export function ChargesList({
                   }
                   variant="ghost"
                   size="icon-sm"
-                  disabled={!r.removable}
+                  disabled={perms.readOnly || !r.removable}
+                  title={readOnlyTitle}
                   onClick={() => askRemove([r])}
                 >
                   <Icon name="trash-alt" />
@@ -974,7 +1069,12 @@ export function ChargesList({
                 illustration="charges"
                 title="Nenhuma cobrança emitida"
                 action={
-                  <Button icon={<Icon name="plus" />} onClick={() => setCreating(true)}>
+                  <Button
+                    icon={<Icon name="plus" />}
+                    disabled={perms.readOnly}
+                    title={readOnlyTitle}
+                    onClick={() => setCreating(true)}
+                  >
                     Adicionar cobrança
                   </Button>
                 }
@@ -984,10 +1084,14 @@ export function ChargesList({
             )
           }
         />
+        {data && <MirrorCoverage mirror={data.mirror} from={range.from} />}
         {data && data.total > 0 && (
           <>
             <TableCount>
-              {plural(data.total, 'cobrança', 'cobranças')} · {formatBRL(data.totalValue)}
+              {data.chargeCount && data.chargeCount !== data.total
+                ? `${plural(data.chargeCount, 'cobrança', 'cobranças')} em ${plural(data.total, 'linha', 'linhas')}`
+                : plural(data.total, 'cobrança', 'cobranças')}{' '}
+              · {formatBRL(data.totalValue)}
             </TableCount>
             <Pagination
               page={page}
@@ -1004,7 +1108,11 @@ export function ChargesList({
           accountId={accountId}
           template={template}
           onClose={() => (setCreating(false), setTemplate(null))}
-          onSaved={(c, print) => print && boletos([c], 'print')}
+          // Carnê e parcelamento devolvem a 1ª parcela: `carnet:<id>` abre todas.
+          onSaved={(c, print) =>
+            print &&
+            boletos([c.installment ? { ...c, id: `carnet:${c.installment}`, kind: 'CARNET' } : c], 'print')
+          }
         />
       )}
       {editing && <ChargeFormModal accountId={accountId} charge={editing} onClose={() => setEditing(null)} />}

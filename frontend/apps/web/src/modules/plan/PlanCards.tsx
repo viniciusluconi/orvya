@@ -59,10 +59,15 @@ export function limitItems(p: PlanCardData): { value?: string; text: string }[] 
   // A mesma lista da vitrine, na mesma ordem e com as mesmas palavras (09/12/2026).
   return [
     { value: String(p.maxUsers), text: p.maxUsers === 1 ? 'usuário' : 'usuários' },
-    { text: 'Processos cadastrados ilimitado' },
+    { text: 'Processos cadastrados ilimitados' },
     ...(p.features?.lawsuitSearch === false
       ? []
-      : [{ value: p.monitoredLawsuits.toLocaleString('pt-BR'), text: 'processos monitorados' }]),
+      : [
+          {
+            value: p.monitoredLawsuits.toLocaleString('pt-BR'),
+            text: p.monitoredLawsuits === 1 ? 'processo monitorado' : 'processos monitorados',
+          },
+        ]),
     ...(p.features?.publications === false
       ? []
       : [

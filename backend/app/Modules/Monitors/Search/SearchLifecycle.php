@@ -123,7 +123,7 @@ class SearchLifecycle
                 $this->attempt->enqueueSearch($row->id, $row->searchAttempt);
             }
             if ($row->autoImportPending) {
-                $this->autoImport->enqueueAutoImports($row);
+                $this->autoImport->enqueueAsCreator($row);
             }
         }
 

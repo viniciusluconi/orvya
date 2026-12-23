@@ -7,7 +7,7 @@ import {
 } from '@orvya/ui/shadcn/table';
 import { Button, Card, TableSurface } from '@orvya/ui';
 import { LIMIT_LABEL } from '@orvya/shared';
-import { date } from '@/lib/format';
+import { date, plural } from '@/lib/format';
 import { useSaPerms } from '../../ui';
 import { fmtLimit, LIMIT_KEYS } from '../../components/shared';
 import type { TenantDetail } from '../../components/TenantActionModal';
@@ -45,8 +45,7 @@ export function LimitsTab({ t, onAdjust }: { t: TenantDetail; onAdjust: () => vo
                   {fmtLimit(t.usage[k])}
                   {k === 'monitoredLawsuits' && (
                     <span className="block text-xs text-muted-foreground">
-                      {Number((t.usage as Record<string, unknown>).suspendedMonitorings ?? 0)} suspensos ·{' '}
-                      {Math.max(0, Number(t.limits[k]) - Number(t.usage[k]))} vagas
+                      {`${plural(t.usage.suspendedMonitorings ?? 0, 'suspenso', 'suspensos')} · ${plural(Math.max(0, t.limits[k] - t.usage[k]), 'vaga', 'vagas')}`}
                     </span>
                   )}
                 </MatrixCell>

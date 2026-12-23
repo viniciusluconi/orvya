@@ -13,27 +13,48 @@ use App\Core\Shared\Money;
 use App\Core\Support\Js;
 use App\Models\Activity;
 use App\Models\ActivityAttachment;
+use App\Models\ActivitySeries;
 use App\Models\Alert;
 use App\Models\Bill;
+use App\Models\CaptainChat;
+use App\Models\CaptainChatMessage;
+use App\Models\CaptainContactInsight;
+use App\Models\CaptainPublicationTriage;
+use App\Models\CaptainRun;
 use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\Contact;
+use App\Models\DebtCalculation;
 use App\Models\Document;
 use App\Models\DocumentTemplate;
 use App\Models\Expense;
 use App\Models\FinancialAccount;
 use App\Models\FinancialEntry;
 use App\Models\Folder;
+use App\Models\HearingSuggestionFeedback;
 use App\Models\Honorary;
 use App\Models\LawsuitMonitor;
 use App\Models\Matter;
 use App\Models\Membership;
+use App\Models\OdsignConnection;
+use App\Models\OdsignEnvelope;
 use App\Models\OfficeBillingSettings;
+use App\Models\ProcessMonitoring;
+use App\Models\ProviderCharge;
+use App\Models\ProviderCustomerLink;
+use App\Models\ProviderStatementLine;
 use App\Models\Publication;
+use App\Models\PublicationSearch;
+use App\Models\RgpsCalculation;
 use App\Models\Session;
 use App\Models\Tenant;
 use App\Models\Transfer;
 use App\Modules\Captain\LegalBase\OfficeProfile;
+use App\Modules\Captain\Office\OfficeChatAttachments;
+use App\Modules\Captain\Office\OfficeChatLive;
+use App\Modules\Captain\Office\OfficeDocuments;
+use App\Modules\Odsign\OdsignEnvelopesService;
+use App\Modules\Rgps\RgpsCalculationsService;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -44,6 +65,12 @@ use Throwable;
 class OfficeService
 {
     private const OFFICE_FIELDS = ['id', 'name', 'document', 'oabNumber', 'ccm', 'email', 'phone', 'website', 'address', 'practiceAreas', 'deadlineRecessSuspension', 'consultationWaitDays', 'legalName', 'piecesCity', 'legalProfile', 'timezone', 'status', 'createdAt'];
+
+    /** Dias que a captura do DJEN relê a cada rodada (publication-capture.service.ts). */
+    private const RECAPTURE_DAYS = 7;
+
+    /** Situações em que o cliente ainda pode pagar a cobrança. */
+    private const OPEN_CHARGE = ['PENDING', 'AWAITING_RISK_ANALYSIS', 'OVERDUE', 'DUNNING_REQUESTED'];
 
     public function __construct(
         private AuditService $audit,
@@ -217,6 +244,26 @@ class OfficeService
         }
     }
 
+    /**
+     * Cobrança que o cliente ainda pode pagar: apagar o lançamento ou a fatura a deixaria viva no provedor, sem ninguém para
+     * dar a baixa. Como na exclusão de um lançamento, primeiro se cancela a cobrança. A de conta desconectada não impede:
+     * não há como cancelá-la por aqui, e ela já não dá baixa sozinha.
+     */
+    private static function assertNoOpenCharges(string $tenantId, string $connection): void
+    {
+        $open = static fn ($q) => $q->where('tenantId', $tenantId)->whereNotNull('chargeExternalId')
+            ->where(static fn ($w) => $w->whereNull('chargeStatus')->orWhereIn('chargeStatus', self::OPEN_CHARGE));
+        $connected = static fn ($q) => $q->select('id')->from('FinancialAccount')->where('tenantId', $tenantId)->where('chargeEnabled', true);
+        $entries = $open(FinancialEntry::on($connection))->whereNull('deletedAt')->whereIn('accountId', $connected)->pluck('chargeExternalId');
+        $bills = $open(Bill::on($connection))->where('status', '!=', 'CANCELED')
+            ->whereIn('entryId', static fn ($q) => $q->select('id')->from('FinancialEntry')->where('tenantId', $tenantId)->whereIn('accountId', $connected))->pluck('chargeExternalId');
+        $count = $entries->merge($bills)->unique()->count();
+        if ($count) {
+            throw Errors::conflict('CLEANUP_OPEN_CHARGES', ($count === 1 ? 'Há 1 cobrança em aberto no provedor de cobrança. Cancele-a' : "Há $count cobranças em aberto no provedor de cobrança. Cancele-as")
+                .' no Financeiro antes da limpeza, para o cliente não pagar uma cobrança que sumiu daqui.');
+        }
+    }
+
     /** "LIMPAR DADOS DO FINANCEIRO": lançamentos, transferências e faturas; itens faturados voltam a "a faturar". */
     public function cleanupFinancial(string $confirm): array
     {
@@ -226,6 +273,7 @@ class OfficeService
         $tenantId = Ctx::tenantId();
         $storageKeys = [];
         $counts = Db::tx(function () use ($tenantId, &$storageKeys) {
+            self::assertNoOpenCharges($tenantId, 'pgsql');
             $attached = FinancialEntry::query()->where('tenantId', $tenantId)->whereRaw('cardinality("attachmentKeys") > 0')->get(['attachmentKeys']);
             $storageKeys = $attached->flatMap(static fn ($e) => $e->attachmentKeys)->all();
             $entries = FinancialEntry::query()->where('tenantId', $tenantId)->delete();
@@ -264,6 +312,7 @@ class OfficeService
         $storageKeys = [];
         // Administrativo: o contador do espaço usado fica em Tenant, que o papel do escritório não altera.
         $counts = Db::adminTx(function () use ($tenantId, &$storageKeys) {
+            self::assertNoOpenCharges($tenantId, 'admin');
             // Os vínculos abaixo somem por cascata ou junto do dono: sem coletar agora, a chave se perde.
             // Vias assinadas compartilham o arquivo com o arquivo de evidências da assinatura descontinuada: só o expurgo o remove.
             $docs = Document::admin()->where('tenantId', $tenantId)->whereNotNull('storageKey')->where('storageKey', 'not like', "tenants/$tenantId/signatures/%")->pluck('storageKey')->all();
@@ -271,8 +320,13 @@ class OfficeService
             $expenses = Expense::admin()->where('tenantId', $tenantId)->whereRaw('cardinality("attachmentKeys") > 0')->get(['attachmentKeys']);
             $entries = FinancialEntry::admin()->where('tenantId', $tenantId)->whereRaw('cardinality("attachmentKeys") > 0')->get(['attachmentKeys']);
             $contacts = Contact::admin()->where('tenantId', $tenantId)->whereNotNull('photoKey')->pluck('photoKey')->all();
+            $calculations = RgpsCalculation::admin()->where('tenantId', $tenantId)->whereRaw('"pdfs" <> \'{}\'')->get(['pdfs']);
+            // Arquivos da conversa: os anexados à pergunta (`parts`) e os gerados pelo Assistente (`proposals`).
+            $messages = CaptainChatMessage::admin()->where('tenantId', $tenantId)->whereRaw('("parts"::text LIKE \'%"key"%\' OR "proposals"::text LIKE \'%"key"%\')')->get(['parts', 'proposals']);
             $storageKeys = [
                 ...$docs, ...$attachments,
+                ...$calculations->flatMap(static fn ($row) => RgpsCalculationsService::pdfKeys($row->pdfs))->all(),
+                ...$messages->flatMap(static fn ($row) => [...array_column(OfficeChatAttachments::of($row->parts), 'key'), ...OfficeDocuments::keys($row->proposals)])->all(),
                 ...$expenses->flatMap(static fn ($row) => $row->attachmentKeys)->all(),
                 ...$entries->flatMap(static fn ($row) => $row->attachmentKeys)->all(),
                 ...$contacts,
@@ -286,12 +340,32 @@ class OfficeService
             $r['bills'] = $where(Bill::class)->delete();
             $where(Comment::class)->delete();
             $r['activities'] = $where(Activity::class)->delete();
+            $where(ActivitySeries::class)->delete();
             $r['documents'] = $where(Document::class)->delete();
             $r['consultations'] = $where(Consultation::class)->delete();
-            $where(Publication::class)->delete();
+            $this->cleanupPublications($tenantId);
             $where(LawsuitMonitor::class)->delete();
             $r['matters'] = $where(Matter::class)->delete();
             $where(Folder::class)->delete();
+            // Sem vínculo que os leve junto: ficariam para trás com o nome de clientes e o conteúdo dos processos.
+            foreach (CaptainChat::admin()->where('tenantId', $tenantId)->where('lastMessageAt', '>', Carbon::now()->subHour())->pluck('id') as $chatId) {
+                OfficeChatLive::stop($chatId, OfficeChatLive::DISCARD);
+            }
+            $r['captainChats'] = $where(CaptainChat::class)->delete();
+            $where(CaptainRun::class)->delete();
+            $where(CaptainContactInsight::class)->delete();
+            $where(HearingSuggestionFeedback::class)->delete();
+            $where(ProcessMonitoring::class)->delete();
+            $r['calculations'] = $where(DebtCalculation::class)->delete() + $where(RgpsCalculation::class)->delete();
+            $r['odsignEnvelopes'] = $where(OdsignEnvelope::class)->delete();
+            // A conta ODSign segue conectada: a conferência recua alguns minutos e traria de volta o último envelope. Contando
+            // de um pouco adiante, ela passa a ler só o que mudar daqui em diante.
+            OdsignConnection::admin()->where('tenantId', $tenantId)->update(['syncedUntil' => Carbon::now()->addMinutes(OdsignEnvelopesService::SYNC_OVERLAP_MINUTES)]);
+            // Cópias do provedor de cobrança. Com as datas em branco, a próxima leitura refaz a cópia inteira do que ainda existir lá.
+            $where(ProviderCharge::class)->delete();
+            $where(ProviderStatementLine::class)->delete();
+            $where(ProviderCustomerLink::class)->delete();
+            FinancialAccount::admin()->where('tenantId', $tenantId)->update(['chargeSyncedAt' => null, 'chargeSyncFrom' => null, 'statementSyncedAt' => null]);
             Membership::admin()->where('tenantId', $tenantId)->where('isCustomerPortal', true)->update(['status' => 'INACTIVE', 'inviteTokenHash' => null, 'inviteExpiresAt' => null]);
             // Como na desativação de um acesso: as sessões abertas no portal saem junto, sem esperar o vencimento.
             SessionService::revokeSessions(Session::admin()->where('tenantId', $tenantId)->where('kind', 'PORTAL')->whereNull('revokedAt'));
@@ -310,6 +384,24 @@ class OfficeService
         $this->removeObjects($storageKeys);
 
         return $counts;
+    }
+
+    /**
+     * As pesquisas continuam e a captura relê os últimos 7 dias a cada rodada (`RECAPTURE_DAYS`, no engine): das publicações
+     * que ela ainda pode reler fica só o registro mínimo, como em `PublicationsService::exclude()`, senão voltariam com aviso
+     * novo. Adiantar o início da pesquisa perderia as comunicações que o tribunal publica com data de dias anteriores.
+     */
+    private function cleanupPublications(string $tenantId): void
+    {
+        $publications = static fn () => Publication::admin()->where('tenantId', $tenantId);
+        $since = PublicationSearch::admin()->where('tenantId', $tenantId)->selectRaw('min(coalesce("lastSyncAt", "activeFrom")) AS since')->toBase()->value('since');
+        $publications()->when($since !== null, static fn ($q) => $q->where(static fn ($w) => $w->where('source', '!=', 'DJEN')
+            ->orWhere('publishedAt', '<', Carbon::parse($since, 'UTC')->subDays(self::RECAPTURE_DAYS + 1))))->delete();
+        CaptainPublicationTriage::admin()->where('tenantId', $tenantId)->delete();
+        $publications()->where('status', '!=', 'EXCLUDED')->update([
+            'status' => 'EXCLUDED', 'content' => '', 'journal' => null, 'cnjNumber' => null, 'communicationType' => null, 'matterId' => null,
+            'treatedById' => Ctx::userId(), 'treatedAt' => Carbon::now(),
+        ]);
     }
 
     /** Depois do commit. Falha aqui deixa objeto órfão, sem desfazer a limpeza: fica registrada para a varredura. @param list<string> $keys */

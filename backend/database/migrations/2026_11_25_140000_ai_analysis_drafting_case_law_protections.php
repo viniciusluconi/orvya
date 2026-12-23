@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Análise com IA, fases 2 a 4 (docs/modulos/analise-ia.md).
+ * Análise com IA, fases 2 a 4 (removida em 12/2026: docs/modulos/descontinuados.md).
  *
  * - "AiAnalysis"."options": o pedido da minuta (tipo de peça, orientações, documentos e modelo do escritório) e a
  *   pergunta da pesquisa de jurisprudência, que entram na impressão digital da entrada.

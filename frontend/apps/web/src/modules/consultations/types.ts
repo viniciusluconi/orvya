@@ -37,6 +37,8 @@ export interface ConsultationsPage {
 
 export interface ConsultationNote {
   id: string;
+  /** Conteúdo aberto: volta no `If-Match` da edição. */
+  version?: string;
   contentHtml: string;
   authorId: string;
   authorName: string | null;
@@ -46,6 +48,8 @@ export interface ConsultationNote {
 
 export interface ConsultationDetail {
   id: string;
+  /** Conteúdo aberto: volta no `If-Match` da edição. */
+  version?: string;
   subject: string;
   status: 'ACTIVE' | 'CLOSED';
   clientIds: string[];

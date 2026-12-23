@@ -87,6 +87,62 @@ final class AutomaticMovements
     }
 
     /**
+     * Pares gravados antes de a coleta reconhecer o histórico migrado: o andamento `legacy:` e a cópia da coleta. Pela
+     * mesma chave ou, no legado ainda sem outra chave, pelo mesmo texto e horário, um a um (como na gravação: dois eventos
+     * distintos podem ser iguais). Só na mesma instância.
+     *
+     * @param  list<Movement>  $rows  andamentos automáticos de um processo, em ordem de criação
+     * @return list<array{0: Movement, 1: Movement}> [legado, cópia]
+     */
+    public static function legacyDuplicates(array $rows): array
+    {
+        $isMigrated = static fn (Movement $row) => str_starts_with((string) $row->sourceKey, self::LEGACY_KEY_PREFIX);
+        $legacy = array_filter($rows, $isMigrated);
+        $byKey = $byContent = [];
+        foreach ($rows as $row) {
+            if (! $isMigrated($row) && $row->sourceKey !== null) {
+                $byKey[$row->instanceId.'|'.$row->sourceKey] = $row;
+                $byContent[$row->instanceId.'|'.self::identityOf($row->occurredAt, $row->contentHtml)][] = $row;
+            }
+        }
+        $pairs = $paired = [];
+        foreach ($legacy as $index => $row) {
+            foreach (self::keysOf($row) as $key) {
+                $copy = $byKey[$row->instanceId.'|'.$key] ?? null;
+                if ($copy && ! isset($paired[$copy->id])) {
+                    $pairs[] = [$row, $copy];
+                    $paired[$copy->id] = true;
+                    unset($legacy[$index]);
+                    break;
+                }
+            }
+        }
+        foreach ($legacy as $row) {
+            if (self::aliasesOf($row) !== []) {
+                continue;
+            }
+            foreach ($byContent[$row->instanceId.'|'.self::identityOf($row->occurredAt, $row->contentHtml)] ?? [] as $copy) {
+                if (! isset($paired[$copy->id])) {
+                    $pairs[] = [$row, $copy];
+                    $paired[$copy->id] = true;
+                    break;
+                }
+            }
+        }
+
+        return $pairs;
+    }
+
+    /** Procedência de quem fica, com as chaves das duas linhas: a próxima coleta não regrava o que saiu. @return array<string, mixed> */
+    public static function mergedProvenance(Movement $kept, Movement $removed): array
+    {
+        $aliases = array_values(array_unique(array_filter([...self::aliasesOf($kept), ...self::keysOf($removed)],
+            static fn (string $key) => $key !== $kept->sourceKey && ! str_starts_with($key, self::LEGACY_KEY_PREFIX))));
+
+        return [...(is_array($kept->provenance) ? $kept->provenance : []), 'sourceKeys' => $aliases];
+    }
+
+    /**
      * Número do evento no tribunal, lido da chave do próprio andamento ("TJPR:PROJUDI:12", "TJSC:EPROC:7",
      * "TJPR:PROJUDI:G2:4", "TJRR:PROJUDI:9:2" quando a sequência se repete, "PDPJ:TJPR:G1:<origem>:3"). Toda coleta
      * grava essa chave (cadastro, busca, monitoramento e sincronização). Nulo nas fontes sem numeração (PJe, e-SAJ,

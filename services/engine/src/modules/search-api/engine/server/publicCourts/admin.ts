@@ -38,6 +38,7 @@ import {
   PUBLIC_COURTS,
   PUBLIC_GRADES,
   publicSystemLabel,
+  type PublicCourtDef,
   type PublicGrade,
   type PublicSystem,
 } from './courts';
@@ -62,7 +63,8 @@ import { accountKeyFor, courtAccountView, isAccountCourt, testCourtLogin } from 
 import { browserHostsOfProfiles, createBrowserFetch } from './browserFetch';
 import { CourtSession, type FetchLike } from './session';
 import { courtFetch } from './egress';
-import { PUBLIC_ERROR_MESSAGES, PublicCourtError } from './types';
+import { logServerFailure } from '../securityLog';
+import { PUBLIC_ERROR_MESSAGES, PublicCourtError, SYSTEM_DOWN_CODES, type PublicCourtErrorCode } from './types';
 
 /**
  * Painel › API Buscas (`/admin/api-buscas`; até 18/10/2026 em Integrações › Consultas públicas):
@@ -513,6 +515,15 @@ export async function testPublicCourt(court: PublicCourt, requested?: PublicGrad
   const steps: CourtTestStep[] = [];
   let captchaKind: string | null = null;
   let viaAccount = false;
+  // Processo de referência da instância testada; sem ele, o número sintético dela.
+  const reference =
+    config.testNumber &&
+    chosenCourtRoute(court, config.testNumber)?.grade === (grade === 'TR' ? 'G2' : grade)
+      ? config.testNumber
+      : null;
+  const digits = reference ?? syntheticTestNumber(court, grade === 'TR' ? 'G2' : grade);
+  // Principal fora do ar com outro sistema do tribunal respondendo.
+  let fallback: { system: string; reason: string; error: PublicCourtError } | null = null;
   // Portais atrás de Akamai/F5 (TRF3, eproc do TRF6): a sondagem também sai pelo navegador.
   const browser = createBrowserFetch(browserHostsOfProfiles(definitions), courtFetch);
   const probe = { timeoutMs: browser.fetch.timeoutMs ?? 20_000, fetch: browser.fetch };
@@ -587,16 +598,22 @@ export async function testPublicCourt(court: PublicCourt, requested?: PublicGrad
       }`,
     });
   } catch (error) {
-    const failure = error instanceof PublicCourtError ? error : new PublicCourtError('UNAVAILABLE');
-    // Portal principal recusado: a consulta passa aos outros sistemas do tribunal (`service.ts`).
-    const alternative = failure.code === 'BLOCKED' ? await reachableAlternative(court, browser.fetch) : null;
+    if (!(error instanceof PublicCourtError)) logServerFailure(`publicCourts/admin:test/${court}`, error);
+    const failure = error instanceof PublicCourtError ? error : new PublicCourtError('INTERNAL');
+    // Portal principal recusado ou fora do ar: a consulta passa aos outros sistemas do tribunal (`service.ts`).
+    const others = gradeProfiles(court, grade, digits, { useAccount: config.useAccount }).filter(
+      (profile) => profile.portalUrl !== def.portalUrl,
+    );
+    const alternative = SYSTEM_DOWN_CODES.has(failure.code) ? await reachableAlternative(others, browser.fetch) : null;
+    if (alternative)
+      fallback = {
+        system: publicSystemLabel(alternative),
+        reason: `O ${def.systemLabel} ${DOWN_REASONS[failure.code] ?? 'está fora do ar'}`,
+        error: failure,
+      };
     steps.push(
-      alternative
-        ? {
-            label: 'Portal do tribunal',
-            ok: true,
-            message: `O ${def.systemLabel} recusou o acesso; ${publicSystemLabel(alternative)} acessível.`,
-          }
+      fallback
+        ? { label: 'Portal do tribunal', ok: true, message: `${fallback.reason}; ${fallback.system} acessível.` }
         : { label: 'Portal do tribunal', ok: false, message: failure.message },
     );
   }
@@ -605,14 +622,13 @@ export async function testPublicCourt(court: PublicCourt, requested?: PublicGrad
     await saveIntegration(integration, { config: { captchaKind: captchaKind ?? '' } }).catch(() => undefined);
 
   if (steps[0].ok) {
-    // Processo de referência da instância testada; sem ele, o número sintético dela.
-    const reference =
-      config.testNumber &&
-      chosenCourtRoute(court, config.testNumber)?.grade === (grade === 'TR' ? 'G2' : grade)
-        ? config.testNumber
-        : null;
-    const digits = reference ?? syntheticTestNumber(court, grade === 'TR' ? 'G2' : grade);
-    const result = await queryPublicCourt(digits, { kind: 'TEST', tenantId: null, grade: 'G1', court });
+    const result = await queryPublicCourt(digits, {
+      kind: 'TEST',
+      tenantId: null,
+      grade: 'G1',
+      court,
+      ...(fallback ? { downPortal: { url: def.portalUrl, error: reference ? fallback.error : null } } : {}),
+    });
     if (result.ok)
       steps.push({
         label: 'Consulta processual',
@@ -639,7 +655,9 @@ export async function testPublicCourt(court: PublicCourt, requested?: PublicGrad
   const message =
     prefix +
     (ok
-      ? 'Consulta funcionando normalmente.'
+      ? fallback
+        ? `Consulta funcionando pelo ${fallback.system}. ${fallback.reason}.`
+        : 'Consulta funcionando normalmente.'
       : steps[0].ok
         ? `Portal acessível, mas a consulta falhou: ${steps[1].message}`
         : steps[0].message);
@@ -648,9 +666,14 @@ export async function testPublicCourt(court: PublicCourt, requested?: PublicGrad
   return { ok, message, steps };
 }
 
-/** Primeiro sistema alternativo do tribunal cuja página de consulta abre (`null`: nenhum). */
-async function reachableAlternative(court: PublicCourt, probeFetch: FetchLike): Promise<PublicSystem | null> {
-  for (const profile of PUBLIC_COURT_DEFS[court].alternatives ?? []) {
+const DOWN_REASONS: Partial<Record<PublicCourtErrorCode, string>> = {
+  BLOCKED: 'recusou o acesso',
+  TIMEOUT: 'demorou demais para responder',
+};
+
+/** Primeiro dos outros sistemas da instância cuja página de consulta abre (`null`: nenhum). */
+async function reachableAlternative(profiles: PublicCourtDef[], probeFetch: FetchLike): Promise<PublicSystem | null> {
+  for (const profile of profiles) {
     try {
       const page = await new CourtSession(profile.portalUrl, {
         timeoutMs: probeFetch.timeoutMs ?? 20_000,

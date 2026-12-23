@@ -6,6 +6,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { date } from '@/lib/format';
 import type { ContactCharges } from './api';
+import { MirrorCoverage, MirrorNotice } from './MirrorNotice';
 import { carnetStatusBadge, chargeStatusBadge } from './efi/EfiDetailModal';
 
 type Row = ContactCharges['items'][number];
@@ -21,8 +22,14 @@ export function ContactChargesTab({ contactId }: { contactId: string }) {
       api.get<ContactCharges>(`/financial/charges/contacts/${encodeURIComponent(contactId)}`, undefined, {
         signal,
       }),
+    refetchInterval: ({ state }) =>
+      state.data?.accounts.some((a) => a.mirror?.problem === 'BUSY') ? 15_000 : false,
   });
   const failed = q.data?.accounts.filter((a) => a.error) ?? [];
+  // Contas Efí: a que ficou mais atrás na sincronização e a que começa mais tarde valem de aviso para a aba.
+  const mirrors = (q.data?.accounts ?? []).flatMap((a) => (a.mirror ? [a.mirror] : []));
+  const outdated = mirrors.find((m) => m.problem);
+  const coverage = [...mirrors].sort((a, b) => (b.from ?? '').localeCompare(a.from ?? ''))[0];
   const manyAccounts = (q.data?.accounts.length ?? 0) > 1;
   return (
     <div className="flex flex-col gap-4">
@@ -44,6 +51,7 @@ export function ContactChargesTab({ contactId }: { contactId: string }) {
             : `${failed.map((a) => a.name).join(', ')}: ${failed[0].error}`}
         </Banner>
       )}
+      <MirrorNotice mirror={outdated} />
       <Table<Row>
         caption="Cobranças do contato"
         rows={q.data?.items ?? []}
@@ -102,6 +110,7 @@ export function ContactChargesTab({ contactId }: { contactId: string }) {
         ]}
         empty={<EmptyState compact illustration="charges" title="Nenhuma cobrança vinculada" />}
       />
+      <MirrorCoverage mirror={coverage} />
     </div>
   );
 }

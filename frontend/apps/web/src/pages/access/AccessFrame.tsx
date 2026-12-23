@@ -1,11 +1,9 @@
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { Button, Icon, Logo, Spinner } from '@orvya/ui';
 import { Check, ChevronRight } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
-import { api } from '@/lib/api';
 import { siteUrl } from '@/lib/siteLinks';
 import type { AccessShowcaseKind } from './AccessShowcase';
 import './access.css';
@@ -96,14 +94,11 @@ export function AccessBrand({ to }: { to: AccessBrandTarget }) {
   );
 }
 
-/** Rodapé discreto: a situação dos tribunais, os documentos legais e a ajuda, em outra aba. */
+/** Rodapé discreto: os documentos legais e a ajuda, em outra aba. */
 export function AccessFooter() {
   return (
     <footer className="access-footer">
-      <span className="access-footer-start">
-        <span>© {new Date().getFullYear()} Orvya Digital Ltda - Todos os direitos reservados.</span>
-        <AccessStatus />
-      </span>
+      <span>© {new Date().getFullYear()} Orvya Digital Ltda - Todos os direitos reservados.</span>
       <nav aria-label="Links do Orvya">
         <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">
           Termos de Uso
@@ -116,32 +111,6 @@ export function AccessFooter() {
         </a>
       </nav>
     </footer>
-  );
-}
-
-type PublicState = 'OPERATIONAL' | 'UNSTABLE' | 'DOWN';
-type PublicStatus = { overall: PublicState };
-
-/**
- * Situação das consultas no rodapé, de forma genérica: verde, "Todos os tribunais funcionando", enquanto todos têm por
- * onde ser consultados; âmbar quando algum ficou sem caminho. A API pública só informa esse estado geral, já calculado
- * no servidor, sem nomes de tribunais nem fontes. Sem resposta, não aparece.
- */
-function AccessStatus() {
-  const status = useQuery({
-    queryKey: ['public', 'status'],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<PublicStatus>('/public/status', undefined, { signal }),
-    retry: false,
-    staleTime: 60_000,
-  });
-  if (!status.data) return null;
-  const ok = status.data.overall !== 'DOWN';
-  return (
-    <span className="access-status" data-ok={ok || undefined}>
-      <span className="access-status-dot" aria-hidden />
-      {ok ? 'Todos os tribunais funcionando' : 'Instabilidade em alguns tribunais'}
-    </span>
   );
 }
 

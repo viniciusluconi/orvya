@@ -11,7 +11,7 @@
     "start": "node dist/courtBrowser.js"
   },
   "dependencies": {
-    "ws": "8.22.0"
+    "ws": "8.23.4"
   },
   "devDependencies": {
     "@types/node": "20.19.43",

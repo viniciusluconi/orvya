@@ -251,6 +251,34 @@ export function MatterPartiesCard({ matter: m, onEdit }: { matter: MatterDetail;
   );
 }
 
+/** Assunto (no extrajudicial, a descrição) e observações do escritório, por extenso e com o botão de editar. */
+export function MatterNotesCard({ matter: m, onEdit }: { matter: MatterDetail; onEdit: EditMatterGroup }) {
+  const perms = usePerms();
+  const isCase = m.type === 'CASE';
+  return (
+    <Card
+      title={isCase ? 'Descrição e observações' : 'Assunto e observações'}
+      action={
+        canEditMatter(m, perms.readOnly) && (
+          <SectionAction
+            label={isCase ? 'Editar descrição e observações' : 'Editar assunto e observações'}
+            onClick={() => onEdit('notes')}
+          />
+        )
+      }
+    >
+      <dl className={fieldGrid}>
+        <MatterField label={isCase ? 'Descrição' : 'Assunto'} wide>
+          <span className="whitespace-pre-wrap">{m.subject || 'Não informado'}</span>
+        </MatterField>
+        <MatterField label="Observações" wide>
+          <span className="whitespace-pre-wrap">{m.notes || 'Nenhuma observação registrada'}</span>
+        </MatterField>
+      </dl>
+    </Card>
+  );
+}
+
 export function MatterAccessCard({ matter: m, onEdit }: { matter: MatterDetail; onEdit: EditMatterGroup }) {
   const perms = usePerms();
   return (

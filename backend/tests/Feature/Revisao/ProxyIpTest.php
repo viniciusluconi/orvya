@@ -91,6 +91,27 @@ class ProxyIpTest extends TestCase
         }
     }
 
+    /** Escritório atrás de um IP só: quem acerta a senha não gasta as tentativas dos colegas nem apaga os erros já contados. */
+    public function test_login_certo_nao_gasta_o_limite_por_ip(): void
+    {
+        config(['orvya.node_env' => 'development']); // na suíte os limites por IP ficam desligados
+        $public = '198.51.100.'.random_int(10, 250);
+        $rate = app(RateLimitService::class);
+        $email = $this->createTenantWithOwner()['email'];
+        $enter = fn (string $email, string $password = self::PASSWORD): int => $this->login($email, $public, null, $password)->status();
+        $miss = fn (): int => $enter('ninguem-'.self::uid().'@teste.local', 'senha-errada');
+        $rate->reset("login:ip:$public");
+        try {
+            $this->assertSame(array_fill(0, 12, 200), array_map(fn () => $enter($email), range(1, 12)));
+            // Os erros continuam somando, com ou sem acertos no meio.
+            $this->assertSame(array_fill(0, 9, 401), array_map(fn () => $miss(), range(1, 9)));
+            $this->assertSame([200, 200], [$enter($email), $enter($email)]);
+            $this->assertSame([401, 429, 429], [$miss(), $miss(), $enter($email)]);
+        } finally {
+            $rate->reset("login:ip:$public");
+        }
+    }
+
     public function test_trusted_proxies_troca_as_faixas_confiaveis_e_o_padrao_e_o_anterior(): void
     {
         $this->assertSame(

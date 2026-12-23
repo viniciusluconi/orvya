@@ -71,6 +71,12 @@ class SubscriptionReads
             ->map(static fn (PlatformInvoice $i) => SubscriptionViews::invoiceView($i, $mode))->all();
     }
 
+    /** O PIX guardado vale para o valor e o vencimento em que foi lido. */
+    public static function pixCacheKey(PlatformInvoice $inv): string
+    {
+        return "asaas:pix:{$inv->asaasPaymentId}:".B::money2($inv->value).':'.B::isoOf($inv->dueDate);
+    }
+
     public function invoicePix(string $invoiceId, ?string $tenantId = null): mixed
     {
         $inv = PlatformInvoice::admin()->find($invoiceId);
@@ -83,7 +89,7 @@ class SubscriptionReads
         if (! Js::truthy($inv->asaasPaymentId) || ! in_array($inv->billingType, ['PIX', 'UNDEFINED', null], true)) {
             throw Errors::conflict('NOT_PIX', 'Esta fatura não aceita PIX.');
         }
-        $cacheKey = "asaas:pix:{$inv->asaasPaymentId}:".B::money2($inv->value).':'.B::isoOf($inv->dueDate);
+        $cacheKey = self::pixCacheKey($inv);
         $redis = Redis::connection();
         $cached = $redis->get($cacheKey);
         if ($cached) {

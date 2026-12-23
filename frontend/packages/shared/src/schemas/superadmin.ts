@@ -22,7 +22,7 @@ export const SUSPEND_REASON_LABEL: Record<string, string> = {
   ABUSE: 'Abuso/violação de termos',
   CUSTOMER_REQUEST: 'Solicitação do cliente',
   OTHER: 'Outro',
-  TRIAL_EXPIRED: 'Trial expirado',
+  TRIAL_EXPIRED: 'Teste grátis encerrado',
 };
 export const LIMIT_LABEL: Record<string, string> = {
   maxUsers: 'Usuários',

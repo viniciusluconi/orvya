@@ -8,11 +8,15 @@ use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Permissions;
+use App\Core\Shared\Validators;
+use App\Core\Support\Pagination;
 use App\Models\Activity;
 use App\Models\ActivityAttachment;
 use App\Models\AuditLog;
+use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\Contact;
+use App\Models\ContactMessage;
 use App\Models\DebtCalculation;
 use App\Models\Demand;
 use App\Models\Document;
@@ -28,9 +32,12 @@ use App\Models\Membership;
 use App\Models\Movement;
 use App\Models\OdsignEnvelope;
 use App\Models\ProviderCharge;
+use App\Models\Publication;
+use App\Models\RecordFollower;
 use App\Models\RgpsCalculation;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Matters\MatterAccess;
 use App\Modules\Matters\MatterRows;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,103 +47,117 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Lixeira de 30 dias de contatos, processos e atendimentos. Excluir é exclusão lógica (`deletedAt`); a lixeira mostra o
+ * Lixeira de 30 dias de contatos, processos, atendimentos e documentos. Excluir é exclusão lógica (`deletedAt`); a lixeira mostra o
  * que a pessoa pode excluir e restaura. O processo volta com partes, andamentos, instâncias e demandas, e reata os
  * prazos, audiências, tarefas, atendimentos, documentos e honorários que a exclusão soltou. A rotina diária apaga de
- * vez o que passou de 30 dias.
+ * vez o que passou de 30 dias. Documentos entraram em 23/12/2026: vão e voltam sozinhos, e na saída o arquivo também é
+ * apagado do armazenamento.
  */
 class TrashService
 {
-    public const TYPES = ['CONTACT', 'MATTER', 'CONSULTATION'];
+    public const TYPES = ['CONTACT', 'MATTER', 'CONSULTATION', 'DOCUMENT'];
 
     public const DAYS = 30;
 
+    /**
+     * Desde quando a rotina apaga de vez os documentos excluídos. O acumulado de antes, de quando não havia lixeira de
+     * documentos, só sai pelo comando `orvya:expurgar-documentos-excluidos`.
+     */
+    public const DOCUMENTS_SINCE = '2026-12-23T00:00:00Z';
+
     /** Prefixo das ações auditadas de cada tipo. */
-    private const ACTION = ['CONTACT' => 'contact', 'MATTER' => 'matter', 'CONSULTATION' => 'consultation'];
+    private const ACTION = ['CONTACT' => 'contact', 'MATTER' => 'matter', 'CONSULTATION' => 'consultation', 'DOCUMENT' => 'document'];
 
-    private const ENTITY = ['CONTACT' => 'Contact', 'MATTER' => 'Matter', 'CONSULTATION' => 'Consultation'];
+    private const ENTITY = ['CONTACT' => 'Contact', 'MATTER' => 'Matter', 'CONSULTATION' => 'Consultation', 'DOCUMENT' => 'Document'];
 
-    /** Lote de leitura da lixeira e da rotina. */
+    /** Lote de leitura da rotina. */
     private const BATCH = 500;
 
-    /** Itens mostrados por tipo na lixeira. */
+    /** Itens por tipo na lista sem paginação. */
     private const SHOWN = 200;
 
-    public function __construct(private AuditService $audit, private StorageService $storage, private PlanLimitsService $limits) {}
+    public function __construct(private AuditService $audit, private StorageService $storage, private PlanLimitsService $limits, private MatterAccess $matters) {}
 
     private static function since(): Carbon
     {
         return Carbon::now()->subDays(self::DAYS);
     }
 
-    /** Registros na lixeira (até 30 dias) de um tipo. */
+    /**
+     * Registros na lixeira (até 30 dias) de um tipo que a pessoa vê e pode excluir (é quem restaura): quem não coordena,
+     * só os que criou; processo e atendimento, só os que via antes da exclusão.
+     */
     private function deleted(string $type): Builder
     {
+        if ($type === 'DOCUMENT') {
+            return self::deletedDocuments();
+        }
         $model = match ($type) {
             'CONTACT' => Contact::class,
             'MATTER' => Matter::class,
             default => Consultation::class,
         };
+        $member = Ctx::member();
 
-        return $model::query()->whereNotNull('deletedAt')->where('deletedAt', '>=', self::since());
+        return $model::query()->whereNotNull('deletedAt')->where('deletedAt', '>=', self::since())
+            ->when($member->profile !== 'COORDINATOR', static fn ($q) => $q->where('createdById', $member->userId))
+            ->when($type === 'MATTER', fn ($q) => $q->where($this->matters->visibilityWhere($member)))
+            ->when($type === 'CONSULTATION', static fn ($q) => $q->where(ActivityUtils::visibleConsultationWhere($member)));
     }
 
-    /** A pessoa vê o registro excluído e pode excluí-lo (é quem restaura). */
-    private function allowed(string $type, Model $row): bool
+    /** Documentos: quem podia excluir (criou, responde por ele ou edita os dos outros) é quem restaura. */
+    private static function deletedDocuments(): Builder
     {
         $member = Ctx::member();
-        if (! Permissions::canDeleteRecord($member, $row)) {
-            return false;
-        }
-        if ($type === 'MATTER') {
-            return Permissions::canViewMatter($member, $row);
-        }
-        if ($type === 'CONSULTATION') {
-            return Consultation::query()->where('id', $row->getKey())->where(ActivityUtils::visibleConsultationWhere($member))->exists();
-        }
 
-        return true;
+        return Document::query()->whereNotNull('deletedAt')->where('deletedAt', '>=', self::since())
+            ->where(ActivityUtils::visibleDocumentWhere($member))
+            ->when(! Permissions::can($member, 'records.editOthers'), static fn ($q) => $q
+                ->where(static fn ($w) => $w->where('createdById', $member->userId)->orWhere('responsibleId', $member->userId)));
     }
 
-    /** @return list<array<string, mixed>> */
-    public function list(string $type): array
+    /**
+     * Sem `limit`, os mais recentes em lista (clientes antigos); com ele, página `{ items, nextCursor, total }`.
+     *
+     * @return array<mixed>
+     */
+    public function list(string $type, ?int $limit = null, ?string $cursor = null): array
     {
-        // Quem não coordena só exclui (e restaura) o que criou: o filtro vai ao banco. As demais regras (processo que a
-        // pessoa vê) são conferidas em lotes, até juntar os itens da tela ou acabar a lixeira dos 30 dias.
-        $member = Ctx::member();
-        $base = $this->deleted($type)->when($member->profile !== 'COORDINATOR', static fn ($q) => $q->where('createdById', $member->userId));
-        $rows = collect();
-        for ($offset = 0; $rows->count() < self::SHOWN; $offset += self::BATCH) {
-            $batch = (clone $base)->orderByDesc('deletedAt')->orderBy('id')->offset($offset)->limit(self::BATCH)->get();
-            $rows = $rows->merge($batch->filter(fn (Model $row) => $this->allowed($type, $row)));
-            if ($batch->count() < self::BATCH) {
-                break;
-            }
-        }
-        $rows = $rows->take(self::SHOWN)->values();
+        $offset = $limit ? Pagination::decodeCursor($cursor) : 0;
+        $total = $limit ? $this->deleted($type)->count() : null;
+        $rows = $this->deleted($type)->orderByDesc('deletedAt')->orderBy('id')->offset($offset)->limit($limit ? $limit + 1 : self::SHOWN)->get();
         $by = AuditLog::query()->where('entity', self::ENTITY[$type])->where('action', self::ACTION[$type].'.delete')
             ->whereIn('entityId', $rows->pluck('id')->all())->orderBy('createdAt')->pluck('actorId', 'entityId')->all();
         $names = $by !== [] ? User::admin()->whereIn('id', array_values(array_unique(array_filter($by))))->pluck('name', 'id')->all() : [];
 
-        return $rows->map(static fn (Model $row) => [
+        $items = $rows->map(static fn (Model $row) => [
             'id' => $row->getKey(),
             'type' => $type,
             'title' => (string) match ($type) {
                 'CONTACT' => $row->name,
                 'MATTER' => $row->title,
+                'DOCUMENT' => $row->description,
                 default => $row->subject,
             },
-            'subtitle' => $type === 'MATTER' ? $row->cnjNumber : null,
+            'subtitle' => match ($type) {
+                'MATTER' => $row->cnjNumber,
+                'DOCUMENT' => $row->fileName ?? $row->url,
+                default => null,
+            },
             'deletedAt' => $row->deletedAt->copy()->utc()->format('Y-m-d\TH:i:s.v\Z'),
-            'purgeAt' => $row->deletedAt->copy()->addDays(self::DAYS)->utc()->format('Y-m-d\TH:i:s.v\Z'),
+            // Documento de antes do marco não sai pela rotina: sem data para prometer.
+            'purgeAt' => $type === 'DOCUMENT' && $row->deletedAt->lt(Carbon::parse(self::DOCUMENTS_SINCE)) ? null
+                : $row->deletedAt->copy()->addDays(self::DAYS)->utc()->format('Y-m-d\TH:i:s.v\Z'),
             'deletedByName' => isset($by[$row->getKey()]) ? ($names[$by[$row->getKey()]] ?? null) : null,
         ])->all();
+
+        return $limit ? Pagination::toPage($items, $offset, $limit, $total) : $items;
     }
 
     public function restore(string $type, string $id): array
     {
         $row = $this->deleted($type)->where('id', $id)->first();
-        if (! $row || ! $this->allowed($type, $row)) {
+        if (! $row) {
             throw Errors::notFound('Registro não encontrado na lixeira.');
         }
         $deletedAt = $row->deletedAt;
@@ -147,9 +168,15 @@ class TrashService
 
                 return;
             }
-            $model = $type === 'CONTACT' ? Contact::class : Consultation::class;
-            $model::query()->where('id', $id)->update(['deletedAt' => null]);
+            $model = ['CONTACT' => Contact::class, 'DOCUMENT' => Document::class][$type] ?? Consultation::class;
+            if (! $model::query()->where('id', $id)->whereNotNull('deletedAt')->update(['deletedAt' => null])) {
+                throw Errors::notFound('Registro não encontrado na lixeira.');
+            }
         });
+        // O espaço do arquivo saiu da conta na exclusão e volta com ele.
+        if ($type === 'DOCUMENT' && (int) $row->sizeBytes !== 0) {
+            $this->limits->addStorage((int) $row->sizeBytes);
+        }
         $this->audit->log(['action' => self::ACTION[$type].'.restore', 'entity' => self::ENTITY[$type], 'entityId' => $id, 'reason' => 'Restaurado da lixeira']);
 
         return $out;
@@ -167,13 +194,19 @@ class TrashService
         $after = is_array($log?->after) ? $log->after : [];
         $before = is_array($log?->before) ? $log->before : [];
         $unlinked = is_array($after['unlinked'] ?? null) ? $after['unlinked'] : [];
-        // Só reata o que continua solto (ninguém o ligou a outro processo enquanto este estava na lixeira).
-        $relink = static fn (string $model, array $ids) => $ids === [] ? 0 : $model::query()->whereIn('id', $ids)->whereNull('matterId')
-            ->where(static fn ($q) => $q->whereNull('restrictedMatterId')->orWhere('restrictedMatterId', $id))
-            ->update(['matterId' => $id, 'restrictedMatterId' => null]);
+        // Documento assinado do envelope deste processo, guardado enquanto ele estava na lixeira: nasceu solto.
+        $signed = Document::query()->where('createdAt', '>=', $deletedAt)->whereIn('id', OdsignEnvelope::query()->where('matterId', $id)->whereNotNull('signedDocumentId')->select('signedDocumentId'))->pluck('id')->all();
+        // Só reata o que continua solto (ninguém o ligou a outro processo enquanto este estava na lixeira). A origem de um
+        // processo excluído antes deste já estava no item quando ele era deste: não impede, e continua guardada.
+        $relink = static fn (string $model, array $ids) => $ids === [] ? 0
+            : $model::query()->whereIn('id', $ids)->whereNull('matterId')->where(static fn ($q) => $q->whereNull('restrictedMatterId')->orWhere('restrictedMatterId', $id))
+                ->update(['matterId' => $id, 'restrictedMatterId' => null])
+            + $model::query()->whereIn('id', $ids)->whereNull('matterId')
+                ->whereHas('restrictedMatter', static fn ($r) => $r->whereNull('deletedAt')->orWhere('deletedAt', '<', $deletedAt))
+                ->update(['matterId' => $id]);
         $relinked = $relink(Activity::class, (array) ($unlinked['activities'] ?? []))
             + $relink(Consultation::class, (array) ($unlinked['consultations'] ?? []))
-            + $relink(Document::class, (array) ($unlinked['documents'] ?? []));
+            + $relink(Document::class, [...(array) ($unlinked['documents'] ?? []), ...$signed]);
         // Apensos: o pai e os filhos voltam só se não fecharem um ciclo com o que mudou enquanto o processo estava na
         // lixeira (ex.: o antigo pai apensado a um antigo filho), como confere `MatterAttachments::attach()`.
         $parent = $before['parentMatterId'] ?? null;
@@ -184,6 +217,7 @@ class TrashService
         foreach ($children as $child) {
             if (! self::inAncestry($child, $id)) {
                 Matter::query()->where('id', $child)->whereNull('parentMatterId')->update(['parentMatterId' => $id]);
+                $this->audit->log(['action' => 'matter.attach', 'entity' => 'Matter', 'entityId' => $child, 'before' => ['parentMatterId' => null], 'after' => ['parentMatterId' => $id]], 'pgsql');
             }
         }
 
@@ -214,7 +248,9 @@ class TrashService
     public function purge(Carbon $now, ?string $onlyTenant = null): array
     {
         $limit = $now->copy()->subDays(self::DAYS);
-        $purged = 0;
+        $since = Carbon::parse(self::DOCUMENTS_SINCE);
+        // Antes dos contatos: o contato fica enquanto houver documento dele.
+        $purged = $limit->gt($since) ? $this->purgeDocuments(self::expiredDocuments($since, $limit, $onlyTenant)) : 0;
         $kept = 0;
         foreach (['MATTER' => Matter::class, 'CONSULTATION' => Consultation::class, 'CONTACT' => Contact::class] as $type => $model) {
             // Em lotes, pelo id: um registro que fica (ainda referenciado) não trava a fila dos seguintes.
@@ -234,9 +270,16 @@ class TrashService
                         }
                         $this->purgeMatterData($row->id);
                     }
+                    $gone = false;
                     try {
                         $gone = Db::adminTx(static function () use ($type, $model, $row) {
+                            if ($type === 'MATTER' && self::matterKeptBy($row->id)) {
+                                return false;
+                            }
                             if ($type === 'CONSULTATION' && ! self::releaseConsultation($row->id)) {
+                                return false;
+                            }
+                            if ($type === 'MATTER' && self::secrecyKeptBy($row->tenantId, $row->id)) {
                                 return false;
                             }
                             if ($type === 'CONTACT' && (self::contactInConsultations($row->tenantId, $row->id) || self::contactKeptBy($row->tenantId, $row->id))) {
@@ -245,10 +288,12 @@ class TrashService
 
                             return $model::admin()->where('id', $row->id)->delete() > 0;
                         });
-                        $gone ? $purged++ : $kept++;
                     } catch (Throwable) {
                         // Ainda referenciado (lançamento, parte de processo encerrado): fica oculto, sem os dados.
-                        $kept++;
+                    }
+                    $gone ? $purged++ : $kept++;
+                    if (! $gone && $type === 'MATTER') {
+                        $this->stripMatter($row->id);
                     }
                 }
             } while ($rows->count() === self::BATCH);
@@ -258,6 +303,59 @@ class TrashService
         }
 
         return ['purged' => $purged, 'kept' => $kept];
+    }
+
+    /**
+     * Mensagem ao cliente ou envelope de assinatura de processo restrito: o banco apagaria só o vínculo (fica nulo), e
+     * eles passariam a aparecer para todo o escritório. O processo fica, oculto e sem os dados, só para a restrição valer.
+     */
+    private static function matterKeptBy(string $matterId): bool
+    {
+        return Matter::admin()->where('id', $matterId)->where('visibility', '<>', 'PUBLIC')->exists()
+            && (ContactMessage::admin()->where('matterId', $matterId)->exists() || OdsignEnvelope::admin()->where('matterId', $matterId)->exists());
+    }
+
+    /**
+     * Documentos excluídos no período que ainda têm registro ou arquivo a apagar. Fica de fora a via assinada da
+     * assinatura digital descontinuada: o arquivo dela sai com o expurgo daquele arquivo.
+     */
+    public static function expiredDocuments(?Carbon $from, Carbon $until, ?string $onlyTenant = null): Builder
+    {
+        return Document::admin()->whereNotNull('deletedAt')->where('deletedAt', '<', $until)
+            ->when($from, static fn ($q) => $q->where('deletedAt', '>=', $from))
+            ->when($onlyTenant, static fn ($q) => $q->where('tenantId', $onlyTenant))
+            ->where(static fn ($q) => $q->whereNull('storageKey')->orWhere('storageKey', 'not like', 'tenants/%/signatures/%'))
+            ->where(static fn ($q) => $q->whereNotNull('storageKey')->orWhere(static fn ($w) => $w->whereNull('sourceKey')->whereDoesntHave('odsignEnvelopes')));
+    }
+
+    /**
+     * Apaga o arquivo do armazenamento e o registro. Boleto (`sourceKey`) e contrato assinado ficam só como marca, sem
+     * arquivo nem texto: sem ela, a rotina que os guarda traria de volta o que o escritório excluiu. Se o arquivo não
+     * puder ser apagado, o documento fica para a próxima rodada.
+     */
+    public function purgeDocuments(Builder $expired): int
+    {
+        $purged = 0;
+        $cursor = '';
+        do {
+            $rows = (clone $expired)->where('id', '>', $cursor)->orderBy('id')->limit(self::BATCH)->withExists('odsignEnvelopes')->get(['id', 'storageKey', 'sourceKey']);
+            foreach ($rows as $row) {
+                $cursor = $row->id;
+                try {
+                    if ($row->storageKey) {
+                        $this->storage->remove($row->storageKey);
+                    }
+                    $document = Document::admin()->where('id', $row->id)->whereNotNull('deletedAt');
+                    $purged += $row->sourceKey || $row->odsign_envelopes_exists
+                        ? $document->update(['description' => 'Documento apagado', 'fileName' => null, 'storageKey' => null, 'contentHtml' => null, 'url' => null, 'contactId' => null])
+                        : $document->delete();
+                } catch (Throwable $e) {
+                    Log::error("trash.purge: documento {$row->id}: ".$e->getMessage());
+                }
+            }
+        } while ($rows->count() === self::BATCH);
+
+        return $purged;
     }
 
     /**
@@ -295,6 +393,25 @@ class TrashService
         return true;
     }
 
+    /**
+     * Processo em segredo de justiça com publicação ou envelope de assinatura: o registro fica, oculto e sem os dados,
+     * porque é ele que diz que os dois são sigilosos e os mantém fora do Assistente.
+     */
+    private static function secrecyKeptBy(string $tenantId, string $matterId): bool
+    {
+        $m = Matter::admin()->where('tenantId', $tenantId)->where('id', $matterId)->where('judicialSecrecy', true)->first(['id', 'cnjNumber']);
+        if ($m === null) {
+            return false;
+        }
+        // O número dele e os dos recursos e desdobramentos: por eles a publicação sem vínculo é reconhecida.
+        $numbers = [$m->cnjNumber, ...MatterInstance::admin()->where('tenantId', $tenantId)->where('matterId', $matterId)->pluck('cnjNumber')->all()];
+        $numbers = array_values(array_filter(array_map(Validators::onlyDigits(...), $numbers)));
+
+        return OdsignEnvelope::admin()->where('tenantId', $tenantId)->where('matterId', $matterId)->exists()
+            || Publication::admin()->where('tenantId', $tenantId)->where('status', '!=', 'EXCLUDED')
+                ->where(static fn ($q) => $q->where('matterId', $matterId)->orWhereIn('cnjNumber', $numbers))->exists();
+    }
+
     /** `Consultation.clientIds` é lista, sem chave estrangeira: o contato citado num atendimento não sai de vez. */
     private static function contactInConsultations(string $tenantId, string $contactId): bool
     {
@@ -321,17 +438,21 @@ class TrashService
     }
 
     /**
-     * Apaga os dados do processo que sai de vez: partes, andamentos, instâncias, demandas, buscas e as atividades que
-     * ficaram presas a ele (prazos e audiências da lixeira e os registros). Os registros saem junto: soltos do processo,
+     * Apaga os dados do processo que sai de vez: partes, andamentos, instâncias, demandas, buscas, comentários e as atividades
+     * que ficaram presas a ele (prazos e audiências da lixeira e os registros). Os registros saem junto: soltos do processo,
      * ficariam visíveis a todo o escritório mesmo vindo de processo privado.
      */
     private function purgeMatterData(string $matterId): void
     {
         try {
             $files = Db::adminTx(static function () use ($matterId) {
-                foreach ([Movement::class, Demand::class, MatterInstance::class, MatterParty::class, LawsuitMonitor::class] as $child) {
+                foreach ([Movement::class, Demand::class, MatterParty::class, LawsuitMonitor::class, Comment::class, RecordFollower::class] as $child) {
                     $child::admin()->where('matterId', $matterId)->delete();
                 }
+                // Em segredo de justiça, os números dos recursos ficam com o registro, para reconhecer as publicações deles;
+                // quando ele sai, o banco os apaga junto.
+                MatterInstance::admin()->where('matterId', $matterId)
+                    ->where(static fn ($q) => $q->whereNull('cnjNumber')->orWhereHas('matter', static fn ($m) => $m->where('judicialSecrecy', false)))->delete();
                 $ids = Activity::admin()->where('matterId', $matterId)->pluck('id')->all();
                 $files = $ids === [] ? collect() : ActivityAttachment::admin()->whereIn('activityId', $ids)->get(['storageKey', 'sizeBytes', 'tenantId']);
                 if ($ids !== []) {
@@ -352,6 +473,22 @@ class TrashService
             } catch (Throwable $e) {
                 Log::error('trash.purge: anexo de atividade não removido: '.$e->getMessage());
             }
+        }
+    }
+
+    /**
+     * O registro do processo que fica depois dos 30 dias perde o que identifica o caso: seguem só o número, as marcas de
+     * sigilo e de visibilidade e os responsáveis, que dizem quem pode ver o que ainda aponta para ele.
+     */
+    private function stripMatter(string $matterId): void
+    {
+        try {
+            Matter::admin()->where('id', $matterId)->update([
+                'title' => 'Processo excluído', 'tagIds' => '{}',
+            ] + array_fill_keys(['notes', 'subject', 'actionType', 'folderId', 'instance', 'courtId', 'courtDivision', 'courtBranch', 'courtForum', 'tribunalUrl',
+                'claimValue', 'convictionValue', 'distributedAt', 'fromConsultationId'], null));
+        } catch (Throwable $e) {
+            Log::error('trash.purge: processo '.$matterId.': '.$e->getMessage());
         }
     }
 

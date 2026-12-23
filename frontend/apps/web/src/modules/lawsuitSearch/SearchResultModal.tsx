@@ -26,6 +26,7 @@ import { jobToastId, useJobPolling } from '@/lib/backgroundJobs';
 import { date, dateTime, plural } from '@/lib/format';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
+  canRetrySearch,
   isSearchPending,
   isPaused,
   isSuspended,
@@ -46,7 +47,6 @@ import { SearchControls } from './SearchControls';
 const sourceLabel = (source: string) => (source === 'DJEN' ? 'DJEN' : 'Poder Judiciário');
 
 const IMPORT_JOB_KEY = 'lawsuit-search.import';
-const OAB_RERUN_FAILED = 'OAB_RERUN_FAILED';
 /** Seleção da importação em lote: com `all`, `ids` guarda as exceções (vale também para os itens ainda não carregados). */
 type Pick = { all: boolean; ids: Set<number> };
 const NO_PICK: Pick = { all: false, ids: new Set() };
@@ -115,12 +115,18 @@ export function SearchResultModal({
       ) : (
         search && (
           <div className="stack-sm">
-            {/* A releitura semanal por OAB que falhou não muda a busca concluída: o aviso fica até a próxima dar certo. */}
-            {search.errorCode === OAB_RERUN_FAILED && search.status !== 'FAILED' && !isPaused(search) && (
-              <Banner tone="warning">
-                {search.errorMessage ?? 'A última releitura semanal da OAB não foi concluída.'}
-              </Banner>
-            )}
+            {/* Busca por OAB que terminou com algo de fora, ou cuja releitura semanal falhou: a situação dela não muda. */}
+            {search.mode === 'OAB_BATCH' &&
+              search.errorMessage &&
+              search.status !== 'FAILED' &&
+              !isPaused(search) && (
+                <Banner tone="warning">
+                  <span>{search.errorMessage}</span>
+                  {search.withoutParties?.some((number) => !search.errorMessage!.includes(number)) && (
+                    <span className="mt-2 block">Lista completa: {search.withoutParties.join(', ')}.</span>
+                  )}
+                </Banner>
+              )}
             {search.mode === 'LINK' ? (
               <LinkDetail search={search} results={results} canCreate={canCreate} />
             ) : isPaused(search) ? (
@@ -222,7 +228,7 @@ function LinkDetail({
             action={
               <Button
                 variant="outline"
-                disabled={!canCreate || search.canRetry === false}
+                disabled={!canCreate || !canRetrySearch(search)}
                 loading={retry.isPending}
                 onClick={() => retry.mutate(search.id)}
               >
@@ -233,6 +239,16 @@ function LinkDetail({
             {search.errorMessage ?? 'Não foi possível sincronizar os andamentos deste processo.'}
           </Banner>
         )
+      )}
+      {!!search.instancesNotFound && (
+        <Banner tone="warning">
+          {plural(
+            search.instancesNotFound,
+            'recurso ou desdobramento cadastrado não apareceu',
+            'recursos ou desdobramentos cadastrados não apareceram',
+          )}{' '}
+          nas consultas públicas. O restante segue monitorado, e a procura se repete a cada coleta.
+        </Banner>
       )}
       <p className="m-0 text-sm text-muted-foreground">
         {search.lastSyncAt ? `Última coleta: ${dateTime(search.lastSyncAt)}.` : 'Primeira coleta pendente.'}
@@ -291,11 +307,13 @@ function AutoImportDetail({
     onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
   });
   const pending = isSearchPending(search);
+  const waiting = pending ? 0 : (search.importWaitingCount ?? 0);
+  const missing = waiting + (search.importFailedCount ?? 0);
   // Um aviso por fato: a falha e os pendentes têm o próprio bloco (com a ação), a busca sem resultado fica no estado
   // vazio e "Adicionados ao escritório" já está na situação do cabeçalho.
   const message = pending
     ? 'Os processos são adicionados automaticamente e monitorados até o limite do plano. Você pode fechar esta janela.'
-    : search.importFailedCount || ['FAILED', 'NOT_FOUND', 'LINKED'].includes(search.status)
+    : missing || ['FAILED', 'NOT_FOUND', 'LINKED'].includes(search.status)
       ? null
       : 'Os processos elegíveis foram adicionados ao escritório.';
   return (
@@ -307,7 +325,7 @@ function AutoImportDetail({
           action={
             <Button
               variant="outline"
-              disabled={!canCreate}
+              disabled={!canCreate || !canRetrySearch(search)}
               loading={retry.isPending}
               onClick={() => retry.mutate(search.id)}
             >
@@ -318,13 +336,13 @@ function AutoImportDetail({
           {search.errorMessage ?? 'A pesquisa foi interrompida.'}
         </Banner>
       )}
-      {!!search.importFailedCount && (
+      {missing > 0 && (
         <Banner
           tone="warning"
           action={
             <Button
               variant="outline"
-              disabled={!canCreate}
+              disabled={!canCreate || !canRetrySearch(search)}
               loading={retryAuto.isPending}
               onClick={() => retryAuto.mutate()}
             >
@@ -332,12 +350,13 @@ function AutoImportDetail({
             </Button>
           }
         >
-          {plural(
-            search.importFailedCount ?? 0,
-            'processo não pôde ser adicionado',
-            'processos não puderam ser adicionados',
-          )}
-          . Os demais já estão no escritório.
+          {waiting
+            ? plural(missing, 'processo ainda não foi adicionado', 'processos ainda não foram adicionados')
+            : plural(missing, 'processo não pôde ser adicionado', 'processos não puderam ser adicionados')}
+          .
+          {(search.importedCount ?? 0) + missing === search.resultCount &&
+            !!search.importedCount &&
+            ' Os demais já estão no escritório.'}
         </Banner>
       )}
       <TableCount>
@@ -371,7 +390,12 @@ function AutoImportDetail({
                 render: (result) =>
                   result.importedMatterId
                     ? 'Adicionado'
-                    : (result.importError ?? 'Adicionando automaticamente…'),
+                    : (result.importError ??
+                      (result.stale
+                        ? 'Sem movimentação há mais de dois anos: não entra sozinho'
+                        : pending
+                          ? 'Adicionando automaticamente…'
+                          : 'Ainda não adicionado')),
               },
             ]}
             actions={(result) => openMatter(result)}
@@ -401,7 +425,9 @@ function SearchDetail({
   const refreshMe = useRefreshMe();
   const retry = useRetrySearch();
   const monitorsOnImport = lawsuitSearchMonitorsOnImport(search.mode);
-  const [monitor, setMonitor] = useState(false);
+  const [monitor, setMonitor] = useState(monitorsOnImport);
+  // A busca pelo número monitora por padrão no servidor: desmarcar precisa ir explícito.
+  const monitoring = { monitor, ...(monitorsOnImport && !monitor ? { skipMonitoring: true } : {}) };
   const [pick, setPick] = useState<Pick>(NO_PICK);
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: SEARCH_KEY });
@@ -415,7 +441,7 @@ function SearchDetail({
         movements: number;
         movementsPending?: boolean;
         monitoring?: boolean;
-      }>(`/lawsuit-monitors/${search.id}/import`, { resultIndex: index, monitor }),
+      }>(`/lawsuit-monitors/${search.id}/import`, { resultIndex: index, ...monitoring }),
     onMutate: () => toast.loading('Importando processo…'),
     onSuccess: (result, _index, id) => {
       const action = { label: 'Abrir processo', onClick: () => navigate(`/app/matters/${result.id}`) };
@@ -426,7 +452,7 @@ function SearchDetail({
             : 'Processo importado com os dados disponíveis, sem monitoramento ativo.',
           { id, action },
         );
-      else if (result.monitoring === false && (monitor || monitorsOnImport))
+      else if (result.monitoring === false && monitor)
         toast.warning(
           'Processo cadastrado sem monitoramento. Confira as vagas do plano e a situação do processo.',
           { id, action },
@@ -475,8 +501,13 @@ function SearchDetail({
     { key: IMPORT_JOB_KEY, invalidate: [[...SEARCH_KEY], ['matters']] },
   );
   const importBatch = useMutation({
-    mutationFn: (body: { all: boolean; resultIndexes: number[]; exclude: number[]; monitor: boolean }) =>
-      api.post<{ jobId: string; total: number }>(`/lawsuit-monitors/${search.id}/import-batch`, body),
+    mutationFn: (body: {
+      all: boolean;
+      resultIndexes: number[];
+      exclude: number[];
+      monitor: boolean;
+      skipMonitoring?: boolean;
+    }) => api.post<{ jobId: string; total: number }>(`/lawsuit-monitors/${search.id}/import-batch`, body),
     onMutate: () => toast.loading('Enviando processos para importação…', { id: jobToastId(IMPORT_JOB_KEY) }),
     // O mesmo aviso segue com o andamento real do job até a conclusão.
     onSuccess: (result) =>
@@ -504,7 +535,7 @@ function SearchDetail({
         action={
           <Button
             variant="outline"
-            disabled={!canCreate}
+            disabled={!canCreate || !canRetrySearch(search)}
             loading={retry.isPending}
             onClick={() => retry.mutate(search.id)}
           >
@@ -545,15 +576,15 @@ function SearchDetail({
     if (!pickedCount) return;
     const confirmed = await confirm({
       title: `Importar ${plural(pickedCount, 'processo', 'processos')}?`,
-      message: `O cadastro é feito em segundo plano, com os andamentos disponíveis. ${monitor || monitorsOnImport ? 'O monitoramento depende das vagas do plano.' : 'Eles não serão monitorados.'}`,
+      message: `O cadastro é feito em segundo plano, com os andamentos disponíveis. ${monitor ? 'Sem vaga no plano, o processo entra sem monitoramento.' : 'Eles não serão monitorados.'}`,
       confirmLabel: 'Importar processos',
     });
     if (!confirmed) return;
     importBatch.mutate(
       pick.all
-        ? { monitor, all: true, resultIndexes: [], exclude: [...pick.ids] }
+        ? { ...monitoring, all: true, resultIndexes: [], exclude: [...pick.ids] }
         : {
-            monitor,
+            ...monitoring,
             all: false,
             resultIndexes: [...pick.ids].filter((index) => !importedNow.has(index)),
             exclude: [],
@@ -569,18 +600,20 @@ function SearchDetail({
         {plural(search.resultCount, 'processo encontrado', 'processos encontrados')}
         {importable < search.resultCount ? ` · ${importable} a importar` : ''}
       </TableCount>
-      {canImport &&
-        (monitorsOnImport ? (
-          <p className="m-0 text-sm text-muted-foreground">
-            Os processos importados passam a ser monitorados quando houver vaga.
-          </p>
-        ) : (
+      {canImport && (
+        <>
           <Checkbox
             label="Monitorar os processos importados (usa uma vaga por CNJ distinto)"
             checked={monitor}
             onCheckedChange={(value) => setMonitor(value === true)}
           />
-        ))}
+          {monitor && (
+            <p className="m-0 text-sm text-muted-foreground">
+              Sem vaga no plano, o processo entra sem monitoramento. Quando houver vaga, ative-o no processo.
+            </p>
+          )}
+        </>
+      )}
       <BulkBar
         count={pickedCount}
         onClear={() => setPick(NO_PICK)}

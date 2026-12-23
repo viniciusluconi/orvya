@@ -25,6 +25,7 @@ type Progress = {
   monitored?: number;
   monitoringFull?: boolean;
   failed: number;
+  errorCode?: string | null;
   errorMessage?: string | null;
 };
 
@@ -94,10 +95,16 @@ function Welcome() {
   }, [fromSite?.oab, fromSite?.uf, me.user.welcomeOabPending]);
   const busy = start.isPending || decline.isPending;
   const searching = progress && (progress.pending || ['QUEUED', 'RUNNING'].includes(progress.status));
-  // Uma falha ou pausa posterior ainda precisa ser vista, mesmo com o andamento já ocultado.
-  const needsAttention = progress?.status === 'FAILED' || progress?.status === 'PAUSED';
+  const partial = !searching && progress?.status !== 'FAILED' && progress?.errorCode === 'SEARCH_PARTIAL';
+  // Uma falha, uma pausa ou uma busca parcial posterior ainda precisa ser vista, mesmo com o andamento já ocultado.
+  const attention =
+    progress?.status === 'FAILED' || progress?.status === 'PAUSED'
+      ? progress.status
+      : partial
+        ? 'SEARCH_PARTIAL'
+        : null;
   const [progressHidden, hideProgress] = useDismissal(
-    progress ? `orvya.welcome-oab.hidden.${progress.id}${needsAttention ? `.${progress.status}` : ''}` : null,
+    progress ? `orvya.welcome-oab.hidden.${progress.id}${attention ? `.${attention}` : ''}` : null,
   );
   return (
     <>
@@ -197,7 +204,7 @@ function Welcome() {
                 ? 'Busca pela OAB pausada'
                 : progress.status === 'FAILED'
                   ? 'A busca precisa de atenção'
-                  : 'Busca pela OAB concluída'}
+                  : `Busca pela OAB concluída${partial ? ' em parte' : ''}`}
           </div>
           <p className="text-sm text-muted-foreground">
             {plural(progress.imported, 'adicionado', 'adicionados')} ·{' '}
@@ -210,11 +217,16 @@ function Welcome() {
               Não há mais vagas de monitoramento no plano. Os demais processos ficam sem monitoramento.
             </p>
           )}
-          {progress.status === 'FAILED' && (
+          {/* Na busca concluída, o aviso diz o que ficou de fora; na pausada e na em andamento, ele ainda não vale. */}
+          {progress.status === 'FAILED' ? (
             <p className="text-sm text-muted-foreground">
               {progress.errorMessage ||
                 'Não foi possível concluir a pesquisa. Tente novamente nos resultados.'}
             </p>
+          ) : (
+            !searching &&
+            progress.status !== 'PAUSED' &&
+            progress.errorMessage && <p className="text-sm text-muted-foreground">{progress.errorMessage}</p>
           )}
           {searching && <p className="text-xs text-muted-foreground">A busca segue em segundo plano.</p>}
           {!searching && progress.imported > 0 && progress.status !== 'FAILED' && (

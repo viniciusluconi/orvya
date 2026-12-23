@@ -15,10 +15,9 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Super Admin › Integrações › Fábrica de Cálculos: a chave `x-api-key` concedida pela Fábrica (cifrada com Crypto) e a
- * chave de liga e desliga. A variável FABRICA_CALCULOS_API_KEY vale mais que o painel. Integração nova e externa: nasce
- * desligada, mesmo com a chave salva; sem ela ligada, as calculadoras que dependem da Fábrica ficam indisponíveis e as
- * utilidades do Orvya continuam funcionando.
+ * Super Admin › Integrações › Fábrica de Cálculos: a chave `x-api-key` concedida pela Fábrica (cifrada com Crypto). A
+ * variável FABRICA_CALCULOS_API_KEY vale mais que o painel. Sem chave, as calculadoras que dependem da Fábrica ficam
+ * indisponíveis e as utilidades do Orvya continuam funcionando.
  *
  * A chave é pessoal e intransferível nos Termos de Uso da Fábrica (item 3.2): quem a pede é o dono da plataforma, e o
  * uso dela pelos escritórios é decisão dele (docs/modulos/calculos-previdenciarios.md).
@@ -80,7 +79,7 @@ class FabricaSettings
         return $this->apiKey() !== null;
     }
 
-    /** Ligada e com chave: as calculadoras que dependem da Fábrica podem calcular. */
+    /** Com chave: as calculadoras que dependem da Fábrica podem calcular. */
     public function active(): bool
     {
         return $this->configured();

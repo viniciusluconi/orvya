@@ -50,9 +50,9 @@ class TenantChargesService
     // ------------------------------------------------------------------ emissão, edição e remoção
 
     /** @return array<string, mixed> */
-    public function create(array $input): array
+    public function create(array $input, ?string $key = null): array
     {
-        return $this->writes->create($input);
+        return $this->writes->create($input, $key);
     }
 
     /** @return array<string, mixed> */
@@ -204,13 +204,19 @@ class TenantChargesService
      */
     public function changeDueDate(string $id, array $input): array
     {
-        return $this->carnets->changeDueDate($id, $input);
+        $detail = $this->carnets->changeDueDate($id, $input);
+        app(ChargeSlipArchive::class)->replace($input['accountId'], $detail['charge']);
+
+        return $detail;
     }
 
     /** @return array<string, mixed> */
     public function cancelCarnet(string $carnetId, string $accountId): array
     {
-        return $this->carnets->cancelCarnet($carnetId, $accountId);
+        $carnet = $this->carnets->cancelCarnet($carnetId, $accountId);
+        app(ChargeSlipArchive::class)->cancel(array_column(array_filter($carnet['parcels'], static fn ($p) => $p['canceled']), 'id'));
+
+        return $carnet;
     }
 
     /**

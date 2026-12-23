@@ -55,6 +55,7 @@ final class OdsignClient
 
     /**
      * `POST /envelopes` (multipart). Sem novas tentativas: repetir uma criação que esgotou o tempo pode duplicar o envelope.
+     * Por isso o erro separa o resultado incerto (sem resposta, 5xx, 408, sucesso sem o envelope) da recusa, que repetir não resolve.
      *
      * @param  list<array{name: string, contents: string}>  $fields
      * @param  list<array{contents: string, filename: string, mime: string}>  $files
@@ -69,10 +70,42 @@ final class OdsignClient
         try {
             $response = $this->http(self::CREATE_TIMEOUT)->asMultipart()->post($this->url('/envelopes'), $parts);
         } catch (ConnectionException) {
-            throw new AppError(504, 'ODSIGN_TIMEOUT', 'O ODSign não respondeu a tempo. O envelope pode ter sido criado: atualize a lista antes de enviar de novo, para não duplicar.');
+            throw self::uncertain();
+        }
+        // O 502 e o 504 vêm do servidor à frente da API, que desiste de esperar com a criação ainda em andamento.
+        if ($response->serverError() || $response->status() === 408) {
+            throw self::uncertain();
         }
 
-        return $this->data($response);
+        try {
+            $data = $this->data($response);
+        } catch (AppError $error) {
+            throw $error->errorCode === 'ODSIGN_UNAVAILABLE' ? self::rejected($response) : $error;
+        }
+        // Sucesso sem os dados do envelope (página do servidor da frente, corpo vazio): a criação pode ter acontecido.
+        if (($data['id'] ?? '') === '') {
+            throw self::uncertain();
+        }
+
+        return $data;
+    }
+
+    private static function uncertain(): AppError
+    {
+        return new AppError(504, 'ODSIGN_TIMEOUT', 'O ODSign não respondeu a tempo. O envelope pode ter sido criado: atualize a lista antes de enviar de novo, para não duplicar.');
+    }
+
+    /** Criação recusada sem pendências por campo (400, 409, 413…). */
+    private static function rejected(Response $response): AppError
+    {
+        if ($response->status() === 413) {
+            $message = 'O ODSign recusou o envio porque os arquivos são grandes demais. Reduza os arquivos ou divida-os em mais de um envelope.';
+
+            return new AppError(422, 'ODSIGN_REJECTED', $message, ['fieldErrors' => [['path' => 'documents', 'message' => $message]]]);
+        }
+        $reason = self::message($response->json());
+
+        return new AppError(422, 'ODSIGN_REJECTED', 'O ODSign recusou o envio'.($reason !== null ? ": $reason" : '. Confira os documentos e os destinatários antes de enviar de novo.'));
     }
 
     /** `GET /account`: conta, usuário, plano, limites e uso do mês e formas disponíveis. @return array<string, mixed> */
@@ -211,7 +244,7 @@ final class OdsignClient
     public static function error(Response $response): AppError
     {
         $json = $response->json();
-        $message = is_array($json) && is_string($json['message'] ?? null) && trim($json['message']) !== '' ? trim($json['message']) : null;
+        $message = self::message($json);
         $status = $response->status();
 
         $code = is_array($json) && is_string($json['code'] ?? null) ? $json['code'] : null;
@@ -227,6 +260,11 @@ final class OdsignClient
             $status === 429 => new AppError(429, 'ODSIGN_RATE_LIMITED', 'O ODSign limitou as requisições da conta por alguns instantes. Tente de novo em '.max(1, (int) ($response->header('Retry-After') ?: 30)).' s.'),
             default => self::unavailable(),
         };
+    }
+
+    private static function message(mixed $json): ?string
+    {
+        return is_array($json) && is_string($json['message'] ?? null) && trim($json['message']) !== '' ? trim($json['message']) : null;
     }
 
     /** @return list<array{path: string, message: string}> */

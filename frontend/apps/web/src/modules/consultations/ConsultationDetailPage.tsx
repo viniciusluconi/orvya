@@ -58,7 +58,7 @@ export default function ConsultationDetailPage() {
   const [noteErr, setNoteErr] = useState(false);
   const [busy, setBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [editing, setEditing] = useState<{ id: string; html: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; html: string; version?: string } | null>(null);
   const noteGuard = useEditorGuard(note, busy);
   const editGuard = useEditorGuard(editing, busy, !!editing);
   const flight = useSingleFlight();
@@ -104,7 +104,12 @@ export default function ConsultationDetailPage() {
     qc.setQueryData(['consultations', id], d);
     qc.invalidateQueries({ queryKey: ['consultations'], exact: false, refetchType: 'none' });
   };
-  const act = (fn: () => Promise<ConsultationDetail | void>, ok: string, loading: string) =>
+  const act = (
+    fn: () => Promise<ConsultationDetail | void>,
+    ok: string,
+    loading: string,
+    onConflict?: () => Promise<void>,
+  ) =>
     flight(async () => {
       setBusy(true);
       const toastId = toast.loading(loading);
@@ -115,6 +120,7 @@ export default function ConsultationDetailPage() {
         return true;
       } catch (e) {
         toast.error(errorMessage(e), { id: toastId });
+        if (e instanceof ApiError && e.code === 'VERSION_CONFLICT') await onConflict?.();
         return false;
       } finally {
         setBusy(false);
@@ -140,6 +146,30 @@ export default function ConsultationDetailPage() {
     }
   };
 
+  /** O registro aberto mudou no servidor: quem edita escolhe entre a versão atual e o que digitou. */
+  const reloadNote = async (noteId: string) => {
+    const reload = await confirm({
+      title: 'Registro alterado por outra pessoa',
+      message:
+        'Alguém salvou este registro enquanto você editava. Carregar a versão atual descarta o que você digitou aqui.',
+      confirmLabel: 'Carregar a versão atual',
+      cancelLabel: 'Continuar editando',
+    });
+    if (!reload) return;
+    // Direto na API: a falha da consulta trocaria a tela inteira pelo cartão de erro e levaria junto o texto digitado.
+    let fresh: ConsultationDetail;
+    try {
+      fresh = await api.get<ConsultationDetail>(`/consultations/${id}`);
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return;
+    }
+    set(fresh);
+    const row = fresh.notes.find((n) => n.id === noteId);
+    editGuard.hydrate();
+    setEditing(row ? { id: row.id, html: row.contentHtml, version: row.version } : null);
+  };
+
   const removeNote = async (n: ConsultationNote) => {
     if (
       await confirm({
@@ -160,7 +190,7 @@ export default function ConsultationDetailPage() {
     if (
       !(await confirm({
         title: 'Excluir atendimento?',
-        message: `O atendimento "${c.subject}" e seus registros serão excluídos.`,
+        message: `O atendimento "${c.subject}" e os registros dele vão para a lixeira, onde ficam por 30 dias.`,
         confirmLabel: 'Excluir',
         danger: true,
       }))
@@ -376,7 +406,7 @@ export default function ConsultationDetailPage() {
                     <div className="stack-sm">
                       <RichTextEditor
                         value={editing.html}
-                        onChange={(v) => setEditing({ id: n.id, html: v })}
+                        onChange={(v) => setEditing({ ...editing, html: v })}
                         ariaLabel="Editar registro"
                       />
                       <div className="row" style={{ justifyContent: 'flex-end' }}>
@@ -395,11 +425,14 @@ export default function ConsultationDetailPage() {
                             if (
                               await act(
                                 () =>
-                                  api.put<ConsultationDetail>(`/consultations/${id}/notes/${n.id}`, {
-                                    contentHtml: editing.html,
-                                  }),
+                                  api.put<ConsultationDetail>(
+                                    `/consultations/${id}/notes/${n.id}`,
+                                    { contentHtml: editing.html },
+                                    editing.version ? { 'If-Match': editing.version } : undefined,
+                                  ),
                                 'Registro atualizado.',
                                 'Salvando registro…',
+                                () => reloadNote(n.id),
                               )
                             ) {
                               editGuard.commit();
@@ -425,7 +458,7 @@ export default function ConsultationDetailPage() {
                       onClick={() =>
                         void editGuard.close(() => {
                           editGuard.hydrate();
-                          setEditing({ id: n.id, html: n.contentHtml });
+                          setEditing({ id: n.id, html: n.contentHtml, version: n.version });
                         })
                       }
                       size="icon-sm"

@@ -20,7 +20,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $asaasPaymentId
  * @property string $value
  * @property string|null $netValue
+ * @property string|null $receivedValue
  * @property \Illuminate\Support\Carbon $dueDate
+ * @property \Illuminate\Support\Carbon|null $originalDueDate
  * @property string $status
  * @property string|null $billingType
  * @property string|null $invoiceUrl
@@ -54,7 +56,9 @@ class PlatformInvoice extends Model
     protected $casts = [
         'value' => DecimalValue::class,
         'netValue' => DecimalValue::class,
+        'receivedValue' => DecimalValue::class,
         'dueDate' => 'datetime',
+        'originalDueDate' => 'datetime',
         'pixExpiresAt' => 'datetime',
         'refundedValue' => DecimalValue::class,
         'viewedAt' => 'datetime',

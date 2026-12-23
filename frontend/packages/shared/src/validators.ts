@@ -2,6 +2,19 @@
 
 export const onlyDigits = (v: string) => (v ?? '').replace(/\D/g, '');
 
+/**
+ * CPF ou CNPJ sem máscara, como o Orvya guarda. O CNPJ alfanumérico (IN RFB 2.229/2024) tem letras maiúsculas ou números
+ * nas 12 primeiras posições e 2 dígitos no fim; qualquer outro texto fica só com os dígitos. "CPF52998224725" tem esse
+ * mesmo formato: três letras antes de um CPF válido são o rótulo, salvo se o conjunto for um CNPJ válido.
+ */
+export function cleanCpfCnpj(value: string): string {
+  const text = (value ?? '').replace(/^\s*(?:CPF\s*\/\s*CNPJ|CPF|CNPJ)\b/i, '');
+  const clean = text.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+  if (!/^[0-9A-Z]{12}\d{2}$/.test(clean)) return onlyDigits(text);
+  const cpf = /^[A-Z]{3}(\d{11})$/.exec(clean)?.[1];
+  return cpf && isValidCpf(cpf) && !cnpjDigitsMatch(clean) ? cpf : clean;
+}
+
 export function isValidCpf(value: string): boolean {
   const cpf = onlyDigits(value);
   if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
@@ -14,28 +27,34 @@ export function isValidCpf(value: string): boolean {
   return calc(9) === Number(cpf[9]) && calc(10) === Number(cpf[10]);
 }
 
-export function isValidCnpj(value: string): boolean {
-  const cnpj = onlyDigits(value);
-  if (cnpj.length !== 14 || /^(\d)\1{13}$/.test(cnpj)) return false;
+/** Valor de cada posição do CNPJ: o código ASCII menos 48 (os números valem eles mesmos; as letras, de A = 17 a Z = 42). */
+const cnpjValue = (ch: string) => ch.charCodeAt(0) - 48;
+
+function cnpjDigitsMatch(cnpj: string): boolean {
   const calc = (len: number) => {
     const weights =
       len === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-    const sum = weights.reduce((acc, w, i) => acc + Number(cnpj[i]) * w, 0);
+    const sum = weights.reduce((acc, w, i) => acc + cnpjValue(cnpj[i]) * w, 0);
     const r = sum % 11;
     return r < 2 ? 0 : 11 - r;
   };
   return calc(12) === Number(cnpj[12]) && calc(13) === Number(cnpj[13]);
 }
 
+export function isValidCnpj(value: string): boolean {
+  const cnpj = cleanCpfCnpj(value);
+  return cnpj.length === 14 && !/^(\d)\1{13}$/.test(cnpj) && cnpjDigitsMatch(cnpj);
+}
+
 export const isValidCpfCnpj = (v: string) => {
-  const d = onlyDigits(v);
+  const d = cleanCpfCnpj(v);
   return d.length === 11 ? isValidCpf(d) : d.length === 14 ? isValidCnpj(d) : false;
 };
 
 export function formatCpfCnpj(value: string): string {
-  const d = onlyDigits(value);
+  const d = cleanCpfCnpj(value);
   if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
-  if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+  if (d.length === 14) return d.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
   return value;
 }
 

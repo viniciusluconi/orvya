@@ -56,7 +56,12 @@ export interface ChatApproval {
   /** Exclusão: o botão de confirmar fica em vermelho. */
   danger?: boolean;
   /** Depois de feita: o item e o link para ele (ausente quando ele não existe mais). */
-  result?: { label: string | null; href: string | null };
+  result?: {
+    label: string | null;
+    href: string | null;
+    /** O que ficou por fazer (parte das cobranças não saiu, o rascunho anterior continuou). */
+    notice?: string;
+  };
   error?: string | null;
 }
 

@@ -21,7 +21,7 @@ it('separa cada intervalo num PDF próprio, na ordem pedida', async () => {
 
 it('recusa intervalo fora do PDF, informando o total de páginas', async () => {
   await expect(splitPdf(await pdfWith(2), [{ from: 2, to: 3 }])).rejects.toBeInstanceOf(AppError);
-  await expect(splitPdf(await pdfWith(2), [{ from: 2, to: 3 }])).rejects.toMatchObject({ details: { fieldErrors: [{ path: 'ranges', message: 'O PDF tem 2 página(s): o intervalo 2-3 fica fora dele.' }] } });
+  await expect(splitPdf(await pdfWith(2), [{ from: 2, to: 3 }])).rejects.toMatchObject({ details: { fieldErrors: [{ path: 'ranges', message: 'O PDF tem 2 páginas: o intervalo 2-3 fica fora dele.' }] } });
 });
 
 it('recusa arquivo que não é PDF', async () => {

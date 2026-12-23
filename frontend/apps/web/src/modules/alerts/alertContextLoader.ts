@@ -24,7 +24,9 @@ export function alertContextTarget(link: string | null): AlertContextTarget | nu
     return { kind: 'search', id: url.searchParams.get('search')! };
   if (url.pathname === '/app/financial/bills' && url.searchParams.get('bill'))
     return { kind: 'bill', id: url.searchParams.get('bill')! };
-  return null;
+  // Avisos gravados até 12/2026 trazem o endereço antigo da fatura.
+  const bill = url.pathname.match(/^\/app\/financial\/bills\/([\w-]+)$/);
+  return bill ? { kind: 'bill', id: bill[1] } : null;
 }
 
 const matterContext = async (id: string, signal: AbortSignal) =>

@@ -103,3 +103,48 @@ it('ao salvar, tira dos destinatários quem não está mais ativo no escritório
   expect(body.recipientIds).toEqual(['u1']);
   await waitFor(() => expect(saved).toHaveBeenCalled());
 });
+
+it('mostra a pesquisa que não avisa ninguém', async () => {
+  vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
+    path === '/publication-searches'
+      ? {
+          items: [search('ok'), search('vazia', { recipientIds: [] })],
+          limit: 5,
+          used: 2,
+          provider: { name: 'DJEN', automatic: true },
+        }
+      : members) as typeof api.get);
+  renderWith(<PublicationSettingsPage />);
+  expect(await screen.findAllByText('Ninguém recebe os avisos')).toHaveLength(1);
+});
+
+it('mostra a pesquisa que só avisa quem está desativado, com o nome dele', async () => {
+  vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
+    path === '/publication-searches'
+      ? {
+          items: [
+            search('desativado', { recipientIds: ['u2'] }),
+            search('misto', { recipientIds: ['u1', 'u2'] }),
+          ],
+          limit: 5,
+          used: 2,
+          provider: { name: 'DJEN', automatic: true },
+        }
+      : members) as typeof api.get);
+  renderWith(<PublicationSettingsPage />);
+  expect(await screen.findByText('Ana Ativa, Beto Inativo')).toBeTruthy();
+  const badge = screen.getByText('Ninguém recebe os avisos');
+  expect(badge.closest('tr')?.textContent).toContain('Nome desativado');
+  expect(badge.closest('tr')?.textContent).toContain('Beto Inativo');
+});
+
+it('sem a lista de membros, não acusa a pesquisa que tem destinatário', async () => {
+  vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
+    if (path !== '/publication-searches') throw new Error('fora do ar');
+    return { items: [search('ok')], limit: 5, used: 1, provider: { name: 'DJEN', automatic: true } };
+  }) as typeof api.get);
+  renderWith(<PublicationSettingsPage />);
+  expect(await screen.findByText('Nome ok')).toBeTruthy();
+  await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+  expect(screen.queryByText('Ninguém recebe os avisos')).toBeNull();
+});

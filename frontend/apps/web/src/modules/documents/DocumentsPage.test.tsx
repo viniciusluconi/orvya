@@ -109,6 +109,30 @@ it('abre o processo vinculado pela coluna sem baixar o documento', async () => {
   client.clear();
 });
 
+it('a lixeira de documentos abre pelo cabeçalho', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
+    path === '/documents' ? { items: [], total: 0, nextCursor: null } : []) as typeof api.get);
+  function Location() {
+    const { pathname, search } = useLocation();
+    return <output aria-label="Rota atual">{pathname + search}</output>;
+  }
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/app/documents']}>
+        <FeedbackProvider>
+          <DocumentsPage />
+          <Location />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Mais ações dos documentos' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Lixeira' }));
+  expect(screen.getByLabelText('Rota atual').textContent).toBe('/app/trash?type=DOCUMENT');
+  client.clear();
+});
+
 it.each([false, true])(
   'confirma exclusão em lote e mantém selecionados apenas os documentos com falha (%s)',
   async (partial) => {
@@ -146,7 +170,7 @@ it.each([false, true])(
     fireEvent.click(
       within(screen.getByRole('region', { name: 'Ações em lote' })).getByRole('button', { name: 'Excluir' }),
     );
-    await screen.findByText('Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.');
+    await screen.findByText('Os documentos selecionados ficarão na lixeira por 30 dias e poderão ser restaurados.');
     expect(post).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
     await waitFor(() =>
@@ -167,3 +191,45 @@ it.each([false, true])(
     client.clear();
   },
 );
+
+it.each([
+  [['b'], '1 dos 2 documentos compartilhados não aparece para nenhum cliente.'],
+  [['a', 'b'], 'Nenhum cliente vê os 2 documentos compartilhados.'],
+  [[], '2 documentos compartilhados com sucesso.'],
+])('compartilhar diz quando nenhum cliente vê o documento (%s)', async (unseen, message) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const doc = (id: string, shareWithClient: boolean, clientCanView: boolean) => ({
+    id,
+    kind: 'FILE',
+    description: `Documento ${id}`,
+    fileName: `${id}.pdf`,
+    updatedAt: '2026-11-02T12:00:00Z',
+    canEdit: true,
+    shareWithClient,
+    clientCanView,
+  });
+  vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
+    path === '/documents'
+      ? { items: [doc('a', true, true), doc('b', true, false), doc('c', false, false)], total: 3, nextCursor: null }
+      : []) as typeof api.get);
+  vi.spyOn(api, 'post').mockResolvedValue({ updated: ['a', 'b'], failed: [], unseen });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <FeedbackProvider>
+          <DocumentsPage />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  // A lista mostra o que está compartilhado e o que está marcado sem cliente que veja.
+  const row = async (name: string) => (await screen.findByText(name)).closest('tr')!;
+  expect(within(await row('Documento a')).getByText('Compartilhado com o cliente')).toBeTruthy();
+  expect(within(await row('Documento b')).getByText('Compartilhado, mas nenhum cliente vê')).toBeTruthy();
+  expect((await row('Documento c')).textContent).not.toContain('Compartilhado');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar a' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar b' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Compartilhar com clientes' }));
+  expect(await screen.findByText(message)).toBeTruthy();
+  client.clear();
+});

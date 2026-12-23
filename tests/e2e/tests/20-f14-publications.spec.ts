@@ -41,7 +41,7 @@ test.describe('F-14 Publicações', () => {
       const imp = page.getByRole('dialog', { name: 'Importar publicações' });
       await imp.locator('input[type=file]').setInputFiles({ name: `pubs-${sfx}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) });
       await imp.getByRole('button', { name: /^Importar/ }).click();
-      await expectToastText(page, '2 publicação(ões) importada(s).');
+      await expectToastText(page, '2 publicações importadas.');
       await expect.poll(async () => (await a.get('/alerts?category=PUBLICATION&limit=50')).total).toBeGreaterThan(alertsBefore);
       const alerts = await a.get('/alerts?category=PUBLICATION&limit=5');
       expect(alerts.items[0].title).toMatch(/novas? publicaç(ão|ões) recebidas?/);
@@ -77,7 +77,7 @@ test.describe('F-14 Publicações', () => {
       const dateInput = asg.getByPlaceholder('Digite a data').first();
       if (!(await dateInput.inputValue())) await dateInput.fill(d);
       await asg.getByRole('button', { name: 'Salvar e concluir' }).click();
-      await expectToastText(page, /\d+ atividade\(s\) criada\(s\) e publicação concluída\./);
+      await expectToastText(page, /\d+ atividades? criadas? e publicação concluída\./);
       const pubs = await a.get(`/publications?status=ASSIGNED&q=${encodeURIComponent(`Intimação ${sfx}`)}`);
       expect(pubs.items).toHaveLength(1);
       expect(pubs.items[0].status).toBe('ASSIGNED');

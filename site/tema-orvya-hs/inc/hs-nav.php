@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
 
 const ORVYA_HS_SIGNUP = 'https://app.orvya.net/signup';
 const ORVYA_HS_LOGIN  = 'https://app.orvya.net/login';
-const ORVYA_HS_HELP   = 'https://ajuda.orvya.net/hc/orvya/pt_BR';
+const ORVYA_HS_HELP   = 'https://ajuda.orvya.net/pt-BR';
 
 /** Itens do menu principal. Painéis: título, descrição, botões de destaque, grade e linha inferior. */
 function orvya_hs_menu(): array
@@ -39,7 +39,7 @@ function orvya_hs_menu(): array
                 ['oi-workflows', 'Workflows', 'Etapas e responsáveis das rotinas do escritório', '/recursos/workflows/'],
             ],
             'bottom' => [
-                ['oi-inteligencia', 'Captain, a IA do Orvya', 'Pergunte, resuma e organize com a IA que conhece o seu escritório (Beta)', '/recursos/captain/'],
+                ['oi-inteligencia', 'Assistente, a IA do Orvya', 'Pergunte, resuma e organize com a IA que conhece o seu escritório (Beta)', '/recursos/captain/'],
                 ['oi-calculos', 'Cálculos jurídicos', 'Atualização monetária e cálculos previdenciários', '/recursos/calculos/'],
             ],
         ],
@@ -195,7 +195,7 @@ function orvya_hs_footer_cols(): array
             ['Notificações', '/recursos/notificacoes/'],
             ['Atendimentos', '/recursos/atendimentos/'],
             ['Clientes e contatos', '/recursos/contatos/'],
-            ['Captain, a IA do Orvya', '/recursos/captain/'],
+            ['Assistente, a IA do Orvya', '/recursos/captain/'],
             ['Documentos e modelos', '/recursos/documentos/'],
             ['Assinatura eletrônica', '/recursos/assinatura-eletronica/'],
             ['Gestão financeira', '/recursos/financeiro/'],

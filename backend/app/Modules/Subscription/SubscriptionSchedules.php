@@ -93,7 +93,9 @@ class SubscriptionSchedules
                     if (Js::truthy($full->asaasSubscriptionId) && ! $full->isComplimentary) {
                         $this->gateway->updateRemoteValue($this->gateway->asaas()->platform(), $full, $value, $cycle, $plan, B::isoOf($full->pendingChangeAt));
                     }
-                    Db::adminTx(function () use ($full, $plan, $cycle, $value) {
+                    // Como em MetricsService::paying: quem não paga (cortesia, suspenso) não entra na receita recorrente.
+                    $deltaMrr = in_array($full->status, ['ACTIVE', 'PAST_DUE'], true) && ! $full->isComplimentary ? B::round2(($cycle === 'YEARLY' ? $value / 12 : $value) - B::monthlyValue($full, $full->plan)) : 0;
+                    Db::adminTx(function () use ($full, $plan, $cycle, $value, $deltaMrr) {
                         SubscriptionRows::saveSub($full->id, [
                             'planId' => $plan->id, 'cycle' => $cycle, 'contractedPrice' => B::fixed2($value), 'planVersion' => SubscriptionRows::planVersionUp(),
                             'customPrice' => $full->pendingCustomPrice, 'lastAsaasOpAt' => Carbon::now(),
@@ -101,7 +103,7 @@ class SubscriptionSchedules
                         Ctx::asSystem(fn () => $this->audit->log([
                             'action' => 'subscription.plan.change', 'entity' => 'Subscription', 'entityId' => $full->id, 'tenantId' => $full->tenantId,
                             'before' => ['planCode' => $full->plan->code, 'cycle' => $full->cycle],
-                            'after' => ['planCode' => $plan->code, 'cycle' => $cycle, 'when' => 'SCHEDULED', 'deltaMrr' => B::round2(($cycle === 'YEARLY' ? $value / 12 : $value) - B::monthlyValue($full, $full->plan))],
+                            'after' => ['planCode' => $plan->code, 'cycle' => $cycle, 'when' => 'SCHEDULED', 'deltaMrr' => $deltaMrr],
                         ]));
                     });
                     $this->quota->syncMonitoringQuota($full->tenantId);

@@ -25,7 +25,8 @@ use Throwable;
  * Contatos do Hostinger Reach (campanhas de e-mail do Orvya, perfil `mail.orvya.net`) a partir dos usuários: todo
  * usuário ativo de escritório (fora do portal do cliente) vira contato com tags de plano, situação do escritório e
  * papel, para as campanhas segmentadas montadas no Reach. Quem desliga "Novidades e dicas do Orvya" (preferência de
- * e-mail `news`) fica descadastrado no Reach; quem se descadastra pelo Reach tem a preferência desligada no Orvya.
+ * e-mail `news`) fica descadastrado no Reach; quem se descadastra pelo Reach tem a preferência desligada no Orvya; quem
+ * religa a preferência volta a ser inscrito.
  *
  * Usa o token da API da conta Hostinger (hPanel › Perfil › API), não o da Mail API. Roda todo dia às 3h40 e pelo botão
  * do Super Admin. Configuração em GlobalSetting `email.reach`.
@@ -162,7 +163,7 @@ final class ReachSync
         }
     }
 
-    /** @return array{contacts: int, created: int, unsubscribed: int, optedOutInApp: int, tags: int} */
+    /** @return array{contacts: int, created: int, unsubscribed: int, optedOutInApp: int, resubscribed: int, tags: int} */
     private function sync(string $token, string $profile): array
     {
         $people = $this->audience();
@@ -188,22 +189,44 @@ final class ReachSync
             }
         }
 
-        // Descadastros: no Orvya (preferência desligada) -> Reach; no Reach -> preferência desligada no Orvya.
+        // Descadastros: no Orvya (preferência desligada) -> Reach; no Reach -> preferência desligada no Orvya. `offUsers`
+        // guarda quem está desligado dos dois lados: se a preferência reaparece ligada, foi a pessoa que a religou em Meu
+        // perfil, e não um descadastro novo pelo link do e-mail. A lista é gravada antes das tags e mesmo se um pedido
+        // falhar: quem já foi reinscrito e sair depois pelo link não pode ser inscrito de novo pela rodada seguinte.
         $unsubscribed = 0;
         $optedOutInApp = 0;
-        foreach ($people as $p) {
-            $c = $existing[$p['email']] ?? null;
-            if (! $c) {
-                continue;
+        $resubscribed = 0;
+        $off = array_intersect_key(array_fill_keys((array) ($this->raw()['offUsers'] ?? []), true), array_fill_keys(array_column($people, 'userId'), true));
+        try {
+            foreach ($people as $p) {
+                $c = $existing[$p['email']] ?? null;
+                if (! $c) {
+                    unset($off[$p['userId']]);
+
+                    continue;
+                }
+                $reachOff = in_array($c['status'], ['unsubscribed', 'bounced', 'complained'], true);
+                if (! $p['news'] && ! $reachOff) {
+                    $this->call($token, fn (PendingRequest $h) => $h->patch($base.'/contacts/'.rawurlencode($c['uuid']), ['subscription_status' => 'unsubscribed']), true);
+                    $unsubscribed++;
+                } elseif ($p['news'] && $c['status'] === 'unsubscribed' && isset($off[$p['userId']])) {
+                    $this->call($token, fn (PendingRequest $h) => $h->patch($base.'/contacts/'.rawurlencode($c['uuid']), ['subscription_status' => 'subscribed']), true);
+                    $resubscribed++;
+                    unset($off[$p['userId']]);
+
+                    continue;
+                } elseif ($p['news'] && $c['status'] === 'unsubscribed') {
+                    Unsubscribe::apply($p['userId'], 'news');
+                    $optedOutInApp++;
+                } elseif ($p['news']) {
+                    unset($off[$p['userId']]);
+
+                    continue;
+                }
+                $off[$p['userId']] = true;
             }
-            $reachOff = in_array($c['status'], ['unsubscribed', 'bounced', 'complained'], true);
-            if (! $p['news'] && ! $reachOff) {
-                $this->call($token, fn (PendingRequest $h) => $h->patch($base.'/contacts/'.rawurlencode($c['uuid']), ['subscription_status' => 'unsubscribed']), true);
-                $unsubscribed++;
-            } elseif ($p['news'] && $c['status'] === 'unsubscribed') {
-                $this->optOutInApp($p['userId']);
-                $optedOutInApp++;
-            }
+        } finally {
+            $this->settings->set(self::KEY, array_merge($this->raw(), ['offUsers' => array_keys($off)]));
         }
 
         // Tags: cada tag gerenciada fica exatamente com os contatos do público que devem tê-la.
@@ -243,7 +266,7 @@ final class ReachSync
         }
         $this->settings->set(self::KEY, array_merge($this->raw(), ['managedTags' => array_keys($wanted)]));
 
-        return ['contacts' => count($people), 'created' => $created, 'unsubscribed' => $unsubscribed, 'optedOutInApp' => $optedOutInApp, 'tags' => count($wanted)];
+        return ['contacts' => count($people), 'created' => $created, 'unsubscribed' => $unsubscribed, 'optedOutInApp' => $optedOutInApp, 'resubscribed' => $resubscribed, 'tags' => count($wanted)];
     }
 
     /**
@@ -312,17 +335,6 @@ final class ReachSync
         }
 
         return $out;
-    }
-
-    private function optOutInApp(string $userId): void
-    {
-        $pref = UserPreference::admin()->where('userId', $userId)->first();
-        if (! $pref) {
-            return;
-        }
-        $prefs = is_array($pref->notificationPrefs) ? $pref->notificationPrefs : [];
-        $prefs['email'] = array_merge(is_array($prefs['email'] ?? null) ? $prefs['email'] : [], ['news' => false]);
-        $pref->update(['notificationPrefs' => $prefs]);
     }
 
     /** @return array<mixed> */

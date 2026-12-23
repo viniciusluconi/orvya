@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, type ReactNode } from 'react';
 import { cn } from '@orvya/ui/lib/utils';
 import {
   DropdownMenu,
@@ -7,6 +7,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
+import { useTabMenu } from '@orvya/ui/hooks/use-tab-menu';
 import { Icon } from './Icon';
 import { RouteLink } from './RouteLink';
 
@@ -26,68 +27,48 @@ export interface TabSection {
 
 /**
  * Seta ▾ dentro de uma aba com seções e o menu delas (17/12/2026, pedido do dono, no lugar da coluna de navegação
- * secundária): abre com o ponteiro sobre a aba inteira (aberta ou não) ou pelo clique/teclado na seta, logo abaixo da aba
- * e alinhado à esquerda dela; fecha ao sair da aba e do menu. Os itens são links de rota para a seção.
+ * secundária): abre com o mouse sobre a aba inteira (aberta ou não) ou pelo toque, clique ou teclado na seta, logo
+ * abaixo da aba e alinhado à esquerda dela; fecha ao sair da aba e do menu. Os itens são links de rota para a seção.
  */
 export function TabSectionMenu({ sections, label }: { sections: TabSection[]; label: string }) {
-  const trigger = useRef<HTMLSpanElement>(null);
-  const tab = useRef<HTMLElement | null>(null);
-  const [open, setOpen] = useState(false);
-  const [offsets, setOffsets] = useState({ side: 4, align: 0 });
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const place = () => {
-    const t = tab.current?.getBoundingClientRect();
-    const s = trigger.current?.getBoundingClientRect();
-    if (t && s) setOffsets({ side: t.bottom - s.bottom + 4, align: t.left - s.left });
-  };
-  const show = () => {
-    clearTimeout(timer.current);
-    place();
-    setOpen(true);
-  };
-  const hideSoon = () => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setOpen(false), 180);
-  };
+  const {
+    open,
+    offsets,
+    place,
+    attach,
+    close,
+    onOpenChange,
+    triggerRef,
+    triggerProps,
+    contentProps,
+    itemProps,
+  } = useTabMenu();
   useEffect(() => {
-    const el = trigger.current?.closest<HTMLElement>('.orvya-tab');
+    const el = triggerRef.current?.closest<HTMLElement>('.orvya-tab');
     if (!el || el.closest('.orvya-tab-ruler')) return;
-    tab.current = el;
-    el.addEventListener('pointerenter', show);
-    el.addEventListener('pointerleave', hideSoon);
-    return () => {
-      el.removeEventListener('pointerenter', show);
-      el.removeEventListener('pointerleave', hideSoon);
-      clearTimeout(timer.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    return attach(el);
+  }, [attach, triggerRef]);
   // Aberto, o menu acompanha a aba se a largura dela mudar (ex.: o contador chega depois), sempre alinhado à esquerda.
   useEffect(() => {
-    const el = tab.current;
+    const el = triggerRef.current?.closest('.orvya-tab');
     if (!open || !el || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => place());
     observer.observe(el);
     return () => observer.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, place, triggerRef]);
   const visible = sections.filter((section) => !section.hidden);
   return (
-    <DropdownMenu modal={false} open={open} onOpenChange={(next) => (next ? show() : setOpen(false))}>
+    <DropdownMenu modal={false} open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
         <span
-          ref={trigger}
+          ref={(el) => {
+            triggerRef.current = el;
+          }}
           role="button"
           tabIndex={0}
           data-tab-sections=""
           aria-label={`Seções de ${label}`}
-          className="section-menu-trigger"
-          // A seta fica dentro da aba: o clique não troca de aba nem segue o link dela.
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-          }}
+          {...triggerProps}
         >
           <Icon name="angle-down" aria-hidden />
         </span>
@@ -99,18 +80,17 @@ export function TabSectionMenu({ sections, label }: { sections: TabSection[]; la
         collisionPadding={8}
         aria-label={`Seções de ${label}`}
         className="z-50 min-w-56 max-w-[calc(100vw-var(--space-5))]"
-        onPointerEnter={() => clearTimeout(timer.current)}
-        onPointerLeave={hideSoon}
+        {...contentProps}
       >
         {visible.map((section, index) => (
           <Fragment key={section.key}>
             {section.divider && index > 0 && <DropdownMenuSeparator />}
-            <DropdownMenuItem asChild>
+            <DropdownMenuItem asChild {...itemProps}>
               <RouteLink
                 to={section.to}
                 aria-current={section.active ? 'page' : undefined}
                 className="no-underline"
-                onClick={() => setOpen(false)}
+                onClick={close}
               >
                 {section.icon && (
                   <span aria-hidden className="flex shrink-0 [&_:is(svg,[data-symbol])]:size-4!">
@@ -118,7 +98,11 @@ export function TabSectionMenu({ sections, label }: { sections: TabSection[]; la
                   </span>
                 )}
                 <span className="min-w-0 flex-1 truncate">{section.label}</span>
-                <Icon name="check" className={cn('ml-1 shrink-0', !section.active && 'invisible')} aria-hidden />
+                <Icon
+                  name="check"
+                  className={cn('ml-1 shrink-0', !section.active && 'invisible')}
+                  aria-hidden
+                />
               </RouteLink>
             </DropdownMenuItem>
           </Fragment>

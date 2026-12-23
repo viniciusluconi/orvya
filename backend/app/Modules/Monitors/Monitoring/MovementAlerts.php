@@ -33,6 +33,23 @@ class MovementAlerts
         return array_values(array_filter($fresh, static fn ($m) => Carbon::parse($m['occurredAt'])->getTimestampMs() > $since));
     }
 
+    /**
+     * Processo já acompanhado: o que é anterior ao primeiro andamento gravado é o começo do histórico, que o tribunal só
+     * mostrou agora, e não novidade.
+     *
+     * @param  list<array<string, mixed>>  $fresh
+     * @return list<array<string, mixed>>
+     */
+    public static function freshSinceFirst(array $fresh, ?string $firstAt): array
+    {
+        if ($firstAt === null) {
+            return $fresh;
+        }
+        $first = Carbon::parse($firstAt, 'UTC')->getTimestampMs();
+
+        return array_values(array_filter($fresh, static fn ($m) => Carbon::parse($m['occurredAt'])->getTimestampMs() >= $first));
+    }
+
     /** @param list<array<string, mixed>> $fresh */
     public static function movementNoticeBody(array $fresh): string
     {

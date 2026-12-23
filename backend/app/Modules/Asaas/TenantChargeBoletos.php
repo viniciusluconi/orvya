@@ -5,6 +5,7 @@ namespace App\Modules\Asaas;
 use App\Core\Errors\Errors;
 use App\Core\Services\EngineClient;
 use App\Core\Support\Js;
+use App\Models\FinancialAccount;
 use App\Modules\Charges\ChargeGatewayUtils;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -61,6 +62,35 @@ class TenantChargeBoletos
     }
 
     /**
+     * Sem painel de carnê no provedor (Asaas), `carnet:<id>` é o parcelamento: vira as parcelas em aberto dele, na ordem.
+     *
+     * @param  list<string>  $ids
+     * @return list<string>
+     */
+    private function expandInstallments(FinancialAccount $account, object $gw, array $ids): array
+    {
+        $wanted = array_values(array_filter($ids, static fn (string $id) => str_starts_with($id, 'carnet:')));
+        if ($wanted === [] || ChargeGatewayUtils::hasDetails($gw)) {
+            return $ids;
+        }
+        $parcels = [];
+        foreach ($this->data->payments($account, $gw, []) as $p) {
+            $key = 'carnet:'.($p['installment'] ?? '');
+            if (in_array($key, $wanted, true) && TenantChargeFormat::isEditable($p['status'] ?? null)) {
+                $parcels[$key][] = $p;
+            }
+        }
+        $out = [];
+        foreach ($ids as $id) {
+            $found = $parcels[$id] ?? [];
+            usort($found, static fn ($a, $b) => strcmp((string) ($a['dueDate'] ?? ''), (string) ($b['dueDate'] ?? '')));
+            array_push($out, ...($found === [] ? [$id] : array_column($found, 'id')));
+        }
+
+        return $out;
+    }
+
+    /**
      * Junta os PDFs dos boletos num único arquivo (serviço engine). Só busca PDFs servidos pelo próprio provedor da conta.
      *
      * @return array{pdf: string, failed: list<string>}
@@ -71,7 +101,7 @@ class TenantChargeBoletos
         $items = [];
         $failed = [];
         $simulated = $account->chargeEnvironment === 'SIMULATED';
-        foreach ($this->views->expandCarnets($gw, $ids) as $id) {
+        foreach ($this->views->expandCarnets($gw, $this->expandInstallments($account, $gw, $ids)) as $id) {
             try {
                 $p = $gw->getPayment($id);
             } catch (Throwable) {

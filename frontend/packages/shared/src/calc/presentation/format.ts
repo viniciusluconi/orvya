@@ -11,7 +11,7 @@ export function formatMoney(x: DecimalString): string {
   const [int, frac] = d.abs().toFixed(2).split('.');
   return `${d.isNeg() && !d.isZero() ? '-' : ''}${group(int)},${frac}`;
 }
-export const formatBRL = (x: DecimalString): string => `R$ ${formatMoney(x)}`;
+export const formatBRL = (x: DecimalString, symbol = 'R$'): string => `${symbol} ${formatMoney(x)}`;
 /** Percentual com 2 casas: "10" → "10,00". */
 export const formatPct = (x: DecimalString): string => formatMoney(x);
 /** Fator com até 15 dígitos significativos, sem zeros à direita: "1.075026788990540" → "1,07502678899054". */

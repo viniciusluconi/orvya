@@ -4,6 +4,7 @@ namespace App\Modules\Matters;
 
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Shared\Validators;
@@ -22,6 +23,7 @@ class MatterInstances
         private CourtDataProvider $court,
         private MatterAccess $access,
         private MatterDetail $details,
+        private MatterHistory $history,
     ) {}
 
     public function listInstances(string $id): array
@@ -81,6 +83,7 @@ class MatterInstances
 
                 return $instance;
             });
+            $this->audit->log(['action' => 'matter.instance.manual', 'entity' => 'Matter', 'entityId' => $id, 'after' => ['kind' => $b['kind'], 'instance' => $b['instance'], 'court' => $court->code]]);
 
             return $row->toArray() + ['court' => $courtView];
         }
@@ -96,9 +99,17 @@ class MatterInstances
         $grade = $b['instance'] === 'SECOND' ? 'G2' : (in_array($b['instance'], ['SUPERIOR', 'SUPREME'], true) ? 'SUP' : 'G1');
         $moves = [];
         if ($found) {
-            $moves = ($found['instance'] ?? null) === $b['instance'] && Js::truthy($found['provenance']['complete'] ?? null) && isset($found['movements'])
-                ? $found['movements']
-                : $this->court->fetchMovements($cnj, $court->code, null, ['grade' => $grade]);
+            try {
+                $moves = ($found['instance'] ?? null) === $b['instance'] && Js::truthy($found['provenance']['complete'] ?? null) && isset($found['movements'])
+                    ? $found['movements']
+                    : $this->court->fetchMovements($cnj, $court->code, null, ['grade' => $grade]);
+            } catch (AppError $error) {
+                // O processo existe, mas não nesta instância: entra como não encontrado, e não como falha da fonte.
+                if (($error->details['code'] ?? null) !== 'GRADE_NOT_FOUND') {
+                    throw $error;
+                }
+                $found = null;
+            }
         }
         $result = Db::tx(function () use ($id, $b, $tenantId, $cnj, $found, $moves) {
             $inst = MatterInstance::query()->create(['tenantId' => $tenantId, 'matterId' => $id, 'kind' => $b['kind'], 'parentId' => $b['parentId'], 'instance' => $b['instance'], 'courtId' => $b['courtId'], 'cnjNumber' => Validators::onlyDigits($cnj), 'searchType' => $b['searchType'], 'status' => $found ? 'ACTIVE' : 'NOT_FOUND', 'isMonitored' => false]);
@@ -127,7 +138,7 @@ class MatterInstances
         if ($m->type !== 'LAWSUIT') {
             throw Errors::rule('MATTER_NOT_LAWSUIT', 'Somente processos judiciais possuem instância.');
         }
-        MatterRows::updateMatter($id, ['instance' => $instance, 'version' => MatterRows::bumpVersion()]);
+        $this->history->record($id, static fn () => MatterRows::updateMatter($id, ['instance' => $instance, 'version' => MatterRows::bumpVersion()]));
 
         return $this->details->get($id);
     }

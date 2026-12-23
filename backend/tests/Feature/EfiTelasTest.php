@@ -136,8 +136,11 @@ class EfiTelasTest extends TestCase
         ReconciliationRun::admin()->where('status', 'RUNNING')->update(['status' => 'FAILED', 'finishedAt' => Carbon::now()]);
         app(SettingsService::class)->remove('billing.reconcile');
 
+        // Contas que outros testes deixaram, sem credencial de verdade, não entram nesta conferência.
+        FinancialAccount::admin()->whereNotIn('id', $this->accounts)->where('chargeEnabled', true)->update(['chargeEnabled' => false]);
+
         $run = app(ReconcileService::class)->run('TENANTS');
-        $this->assertSame('DONE', $run->fresh()->status);
+        $this->assertSame('DONE', $run->fresh()->status, (string) $run->fresh()->error);
         $fixed = $items($run->id);
         $this->assertCount(1, $fixed);
         $this->assertSame(['STATUS_MISMATCH', 'AUTO_FIXED', (string) $chargeId, $entry->id], [$fixed[0]->type, $fixed[0]->status, $fixed[0]->asaasPaymentId, $fixed[0]->localRef]);

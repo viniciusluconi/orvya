@@ -13,6 +13,8 @@
         </testsuite>
     </testsuites>
     <php>
+        <!-- A suíte roda num processo só e acumula memória entre os testes; o teto de produção (PHP_MEMORY_LIMIT) não muda. -->
+        <ini name="memory_limit" value="1G"/>
         <!-- server: dentro do contêiner o ambiente já define estes nomes, e o Laravel lê $_SERVER primeiro. -->
         <server name="APP_ENV" value="testing" force="true"/>
         <server name="APP_DEBUG" value="true" force="true"/>

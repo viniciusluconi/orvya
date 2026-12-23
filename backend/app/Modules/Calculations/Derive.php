@@ -40,11 +40,22 @@ final class Derive
         return $product->sub($one)->mul(100);
     }
 
+    /**
+     * Último dia coberto por uma série diária: a última cotação e os dias seguintes sem expediente (fim de semana e
+     * feriado nacional), até a véspera de hoje. Dia útil sem cotação encerra a cobertura.
+     */
     public static function dailyCoveredThrough(string $lastObservation, string $today): string
     {
-        $wd = LocalDate::isoWeekday($lastObservation); // 5 = sexta, 6 = sábado
-        $weekendEnd = $wd === 5 ? LocalDate::plusDays($lastObservation, 2) : ($wd === 6 ? LocalDate::plusDays($lastObservation, 1) : $lastObservation);
+        $yesterday = LocalDate::plusDays($today, -1);
+        $covered = $lastObservation;
+        while (strcmp($covered, $yesterday) < 0) {
+            $next = LocalDate::plusDays($covered, 1);
+            if (Sync::businessDays($next, $next) !== []) {
+                break;
+            }
+            $covered = $next;
+        }
 
-        return LocalDate::maxDate($lastObservation, LocalDate::minDate($weekendEnd, LocalDate::plusDays($today, -1)));
+        return $covered;
     }
 }

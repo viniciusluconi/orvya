@@ -52,7 +52,7 @@ test('F-20 Oliveira (TRIAL) mostra "N dias restantes" e CONTRATAR; página de pl
   await expect(o.page).toHaveURL(/\/app\/plan/);
   await expect(o.page.getByRole('heading', { name: 'Escolha o seu plano' })).toBeVisible();
   await expect(o.page.getByText(/Você está testando o plano/)).toBeVisible();
-  await expect(o.page.getByText(`Restam ${n} ${n === 1 ? 'dia' : 'dias'} de teste`, { exact: false })).toBeVisible();
+  await expect(o.page.getByText(`${n === 1 ? 'Resta 1 dia' : `Restam ${n} dias`} de teste`, { exact: false })).toBeVisible();
   for (const name of ['Essencial', 'Profissional', 'Business', 'Enterprise']) await expect(o.page.getByRole('article', { name: `Plano ${name}`, exact: true })).toBeVisible();
   // O plano Interno do primeiro escritório não é oferecido aos escritórios.
   await expect(o.page.getByRole('article', { name: 'Plano Interno', exact: true })).toHaveCount(0);

@@ -14,8 +14,14 @@ import { api, ApiError } from '@/lib/api';
 import { MatterEvents } from './MatterHistoryTab';
 import type { MatterDetail } from './types';
 
+const features = vi.hoisted(() => ({ lawsuitSearch: true }));
 vi.mock('@/lib/auth', () => ({
-  usePerms: () => ({ readOnly: false, canCreateActivity: () => false, can: () => true }),
+  usePerms: () => ({
+    readOnly: false,
+    canCreateActivity: () => false,
+    can: () => true,
+    feature: () => features.lawsuitSearch,
+  }),
 }));
 vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => vi.fn() }));
 
@@ -24,6 +30,7 @@ afterEach(() => {
   cleanup();
   clients.splice(0).forEach((client) => client.clear());
   vi.restoreAllMocks();
+  features.lawsuitSearch = true;
 });
 
 const row = (id: string) => ({
@@ -42,7 +49,7 @@ const page = (ids: string[], total = ids.length) => ({ items: ids.map(row), next
 function Url() {
   return <output data-testid="url">{useLocation().search}</output>;
 }
-function open(search: string) {
+function open(search: string, matter: Record<string, unknown> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(
@@ -50,7 +57,7 @@ function open(search: string) {
       <FeedbackProvider>
         <MemoryRouter initialEntries={[`/app/matters/matter${search}`]}>
           <MatterEvents
-            matter={{ id: 'matter', instances: [] } as unknown as MatterDetail}
+            matter={{ id: 'matter', instances: [], ...matter } as unknown as MatterDetail}
             onChanged={() => {}}
           />
           <Url />
@@ -247,4 +254,34 @@ it('liga o andamento à audiência criada com link que abre a atividade na próp
   expect(link.getAttribute('href')).toBe('/app/matters/matter?tab=events&activity=hearing');
   screen.getByRole('link', { name: 'Instrução · Cancelada' });
   expect(rowOf('Andamento sem-vinculo').querySelector('a')).toBeNull();
+});
+
+const monitored = {
+  type: 'LAWSUIT',
+  status: 'ACTIVE',
+  cnjNumber: '10001236420268260100',
+  isMonitored: true,
+  monitorStatus: null,
+  permissions: { canEdit: true, canDelete: true },
+};
+it.each([
+  ['processo monitorado', {}, true],
+  ['só o recurso monitorado', { isMonitored: false, instances: [{ id: 'i', isMonitored: true }] }, true],
+  ['sem monitoramento', { isMonitored: false }, false],
+  ['monitoramento suspenso pela cota', { monitorStatus: 'SUSPENDED' }, false],
+  ['processo encerrado', { status: 'CLOSED' }, false],
+  ['quem só vê o processo', { permissions: { canEdit: false, canDelete: false } }, false],
+])('"Sincronizar com o tribunal" só aparece quando o servidor aceita: %s', async (_name, over, shown) => {
+  vi.spyOn(api, 'get').mockResolvedValue(page(['a']) as never);
+  open('?tab=events', { ...monitored, ...over });
+  await screen.findByText('Andamento a');
+  expect(!!screen.queryByRole('button', { name: 'Sincronizar com o tribunal' })).toBe(shown);
+});
+
+it('sem o monitoramento liberado no escritório, não oferece sincronizar', async () => {
+  features.lawsuitSearch = false;
+  vi.spyOn(api, 'get').mockResolvedValue(page(['a']) as never);
+  open('?tab=events', monitored);
+  await screen.findByText('Andamento a');
+  expect(screen.queryByRole('button', { name: 'Sincronizar com o tribunal' })).toBeNull();
 });
