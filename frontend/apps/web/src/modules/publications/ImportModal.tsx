@@ -6,6 +6,14 @@ import { Button, Field, FileDrop, Modal, Segmented, Textarea, useToast } from '@
 import { api, ApiError, errorMessage } from '@/lib/api';
 
 type LineError = { line: number; message: string };
+/** `duplicated`: as que o escritório já tinha ou que se repetem no arquivo, não gravadas de novo. */
+type ImportResult = {
+  imported: number;
+  duplicated?: number;
+  rejected: number;
+  errors: LineError[];
+  rejectedItems: unknown[];
+};
 
 /**
  * Erros por linha da recusa: o CSV volta com `details.errors`; a lista JSON é validada inteira antes da importação e volta
@@ -27,6 +35,23 @@ export function importLineErrors(error: ApiError): LineError[] | null {
     : null;
 }
 
+/**
+ * Texto do arquivo escolhido. O "CSV (separado por ponto e vírgula)" do Excel em português sai em Windows-1252: lido como
+ * UTF-8, cada acento viraria um símbolo.
+ */
+export function importText(bytes: ArrayBuffer): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
+/** O pedido inteiro, com o texto do arquivo, cabe em 2 MB no servidor. */
+const MAX_SIZE = 2 * 1024 * 1024;
+
+const lineCount = (n: number) => `${n} ${n === 1 ? 'linha' : 'linhas'}`;
+
 const EXAMPLE =
   'data;diario;conteudo;cnj\n20/10/2026;DJE-SP;"Intimação: manifeste-se a parte no prazo de 15 dias.";1000123-45.2026.8.26.0100';
 
@@ -45,7 +70,7 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
       let raw = text;
       if (mode === 'FILE') {
         if (!files[0]) throw new Error('Selecione um arquivo .csv ou .json');
-        raw = await files[0].text();
+        raw = importText(await files[0].arrayBuffer());
       }
       const trimmed = raw.trim();
       if (!trimmed) throw new Error('Informe o conteúdo a importar');
@@ -57,30 +82,27 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
           throw new Error('JSON inválido');
         }
         const items = Array.isArray(parsed) ? parsed : ((parsed as { items?: unknown[] }).items ?? []);
-        return api.post<{
-          imported: number;
-          rejected: number;
-          errors: { line: number; message: string }[];
-          rejectedItems: unknown[];
-        }>('/publications/import', { items });
+        return api.post<ImportResult>('/publications/import', { items });
       }
-      return api.post<{
-        imported: number;
-        rejected: number;
-        errors: { line: number; message: string }[];
-        rejectedItems: unknown[];
-      }>('/publications/import', { csv: trimmed });
+      return api.post<ImportResult>('/publications/import', { csv: trimmed });
     },
     onMutate: () => toast.loading('Importando publicações…'),
     onSuccess: (r, _v, id) => {
-      if (!r.rejected) toast.success(`${r.imported} publicação(ões) importada(s).`, { id });
+      const repeated = r.duplicated
+        ? r.duplicated === 1
+          ? '; 1 já existia ou estava repetida no arquivo'
+          : `; ${r.duplicated} já existiam ou estavam repetidas no arquivo`
+        : '';
+      const imported = `${r.imported === 1 ? '1 publicação importada' : `${r.imported} publicações importadas`}${repeated}`;
+      const ignored = `${lineCount(r.rejected)} ${r.rejected === 1 ? 'ignorada' : 'ignoradas'}`;
+      if (!r.rejected) toast.success(`${imported}.`, { id });
       else if (r.imported)
-        toast.warning(`${r.imported} publicação(ões) importada(s); ${r.rejected} linha(s) ignorada(s).`, {
+        toast.warning(`${imported}; ${ignored}.`, {
           id,
           description: 'Corrija as linhas rejeitadas e reimporte.',
         });
       else
-        toast.error(`Nenhuma publicação foi importada; ${r.rejected} linha(s) ignorada(s).`, {
+        toast.error(`Nenhuma publicação foi importada${repeated}; ${ignored}.`, {
           id,
           description: 'Corrija as linhas rejeitadas e reimporte.',
         });
@@ -101,9 +123,10 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
       if (lines) setErrors(lines);
       toast.error(
         lines
-          ? `Nenhuma publicação foi importada; ${lines.length} linha(s) com erro.`
+          ? `Nenhuma publicação foi importada; ${lineCount(lines.length)} com erro.`
           : e instanceof ApiError
-            ? errorMessage(e)
+            ? // O arquivo recusado inteiro (vazio, linhas demais, aspas abertas) traz o motivo no campo.
+              (e.fieldErrors.csv ?? e.fieldErrors.items ?? errorMessage(e))
             : (e as Error).message,
         { id, ...(lines ? { description: 'Corrija as linhas indicadas e importe de novo.' } : {}) },
       );
@@ -111,7 +134,8 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
   });
 
   const editor = useEditorGuard({ mode, files, text }, run.isPending);
-  const requestClose = () => editor.close(onClose);
+  // Depois de uma importação parcial, fechar também atualiza a lista com o que entrou.
+  const requestClose = () => editor.close(saved ? onDone : onClose);
   return (
     <Modal
       open
@@ -131,7 +155,7 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
       <div className="stack-sm">
         <p className="muted" style={{ margin: 0 }}>
           CSV com as colunas <strong>data; diário; conteúdo; número CNJ</strong> ou JSON com a lista de
-          publicações.
+          publicações. Até 500 publicações e 2 MB por importação.
         </p>
         <Segmented
           value={mode}
@@ -147,6 +171,7 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
             files={files}
             onChange={setFiles}
             multiple={false}
+            maxSize={MAX_SIZE}
             accept=".csv,.json,text/csv,application/json"
             buttonLabel="Enviar arquivo"
             label="Arraste o arquivo .csv ou .json aqui ou clique para carregar"

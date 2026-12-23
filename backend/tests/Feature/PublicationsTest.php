@@ -555,8 +555,8 @@ class PublicationsTest extends TestCase
         $this->assertSame([['type' => 'HEARING', 'title' => 'Audiência de conciliação', 'startAt' => '2027-12-15T17:30:00.000Z', 'reason' => 'Data de audiência encontrada no texto (15/12/2027).']], $hearing);
         $this->assertSame('Audiência de instrução e julgamento', $suggest('Audiência de instrução designada para 10/03/2027 às 9:00.')[0]['title']);
         $this->assertSame('2027-03-10T12:00:00.000Z', $suggest('Audiência de instrução designada para 10/03/2027 às 9:00.')[0]['startAt']);
-        // Sem horário no texto: 9h de Brasília.
-        $this->assertSame(['type' => 'EVENT', 'title' => 'Perícia', 'startAt' => '2027-02-01T12:00:00.000Z', 'reason' => 'Data de perícia encontrada no texto (01/02/2027).'], $suggest('A perícia médica será realizada em 01/02/2027.')[0]);
+        // Sem horário no texto: 9h de Brasília, com o aviso no motivo.
+        $this->assertSame(['type' => 'EVENT', 'title' => 'Perícia', 'startAt' => '2027-02-01T12:00:00.000Z', 'reason' => 'Data de perícia encontrada no texto (01/02/2027), sem o horário: 9h é só uma sugestão, confira a hora.'], $suggest('A perícia médica será realizada em 01/02/2027.')[0]);
         $this->assertSame(['type' => 'TASK', 'title' => 'Verificar compromisso de 05/01/2027', 'dueDate' => '2027-01-05', 'reason' => 'Data futura mencionada na publicação.'], $suggest('Comparecer ao cartório em 05/01/2027.')[0]);
         // Data passada, repetida ou impossível não vira sugestão; o total para em seis.
         $this->assertSame([], $suggest('Ato praticado em 01/10/2026 e em 40/13/2027.'));

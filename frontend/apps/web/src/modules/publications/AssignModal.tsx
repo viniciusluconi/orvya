@@ -40,6 +40,10 @@ interface Row {
   time: string;
   responsibleId: string;
   reason?: string | null;
+  /** Identifica a sugestão de que a linha veio (ausente na que a pessoa acrescentou). */
+  seed?: string;
+  /** O que a pessoa mudou na linha. */
+  own?: Partial<Row>;
 }
 
 /** Dia de Brasília de um instante: a base das etapas no servidor (PublicationsService::assign). */
@@ -128,6 +132,33 @@ function mergeSuggestions(captain: PublicationSuggestion[], rules: PublicationSu
 }
 
 /**
+ * As linhas com as sugestões do processo recém-escolhido: o que a pessoa mudou ou acrescentou continua, e o resto (a data que
+ * ela não tocou, o motivo) passa a ser o deste processo.
+ */
+function recalculated(rows: Row[], fresh: Row[]): Row[] {
+  const before = new Map(rows.map((r) => [r.seed, r]));
+  const seeds = new Set(fresh.map((r) => r.seed));
+  return [
+    ...fresh.map((r) => {
+      const own = before.get(r.seed)?.own;
+      if (!own) return r;
+      const kept = !!own.date && own.date !== r.date;
+      return {
+        ...r,
+        ...own,
+        own,
+        reason: kept
+          ? `Para o processo escolhido, a data calculada é ${date(r.date)}; a que você informou foi mantida. ${r.reason ?? ''}`
+          : r.reason,
+      };
+    }),
+    ...rows.filter(
+      (r) => !r.seed || (!seeds.has(r.seed) && Object.keys(r.own ?? {}).some((k) => k !== 'checked')),
+    ),
+  ];
+}
+
+/**
  * "Adicionar atividade" da publicação: no processo vinculado (automaticamente pelo CNJ ou escolhido
  * aqui), cria as atividades sugeridas pelo texto (revisáveis) e, opcionalmente, um workflow; ao salvar,
  * a publicação fica concluída. Vindo do Assistente, as sugestões dele entram primeiro, sempre para revisão.
@@ -158,6 +189,10 @@ export function AssignModal({
         : null,
   );
   const [rows, setRows] = useState<Row[] | null>(null);
+  // Processo das sugestões (a contagem depende do juízo, da classe e da comarca) e aquele com que a lista foi preenchida.
+  const ownMatterId = publication.matter?.id ?? publication.matterSuggestion?.id ?? null;
+  const [sugMatterId, setSugMatterId] = useState(ownMatterId);
+  const [filledFor, setFilledFor] = useState<string | null>();
   const [workflowId, setWorkflowId] = useState('');
   const [alertAmount, setAlertAmount] = useState('');
   const [matterError, setMatterError] = useState<string | null>(null);
@@ -166,13 +201,18 @@ export function AssignModal({
   // As sugestões do texto já vêm ao abrir: o usuário só revisa.
   const [analysisRequested, setAnalysisRequested] = useState(true);
   const sug = useQuery({
-    queryKey: ['publications', 'suggestions', publication.id],
+    queryKey: ['publications', 'suggestions', publication.id, sugMatterId],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<SuggestionsResponse>(`/publications/${publication.id}/suggestions`, undefined, { signal }),
+      api.get<SuggestionsResponse>(
+        `/publications/${publication.id}/suggestions`,
+        sugMatterId && sugMatterId !== ownMatterId ? { matterId: sugMatterId } : undefined,
+        { signal },
+      ),
     enabled: analysisRequested,
     retry: false,
-    staleTime: Infinity,
   });
+  const outdated = rows !== null && filledFor !== sugMatterId;
+  const recalculating = outdated && sug.isFetching;
   const workflows = useQuery({
     queryKey: ['workflows', 'list-lite'],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -195,13 +235,15 @@ export function AssignModal({
   const steps = preview.data?.steps.filter((st) => st.type !== 'RECORD' && perms.canCreateActivity(st.type));
 
   useEffect(() => {
-    if (rows !== null) return;
-    if (sug.data || (sug.isError && captainSuggestions?.length)) {
-      // As sugestões chegam sozinhas: preencher a lista não é uma alteração da pessoa.
-      editor.hydrate();
-      setRows(
-        mergeSuggestions(captainSuggestions ?? [], sug.data?.suggestions ?? []).map((merged) => {
+    // O que está guardado pode ser de antes de o processo mudar: espera a resposta.
+    if (sug.isFetching || (rows !== null && !outdated)) return;
+    if (sug.data || (rows === null && sug.isError && captainSuggestions?.length)) {
+      const seen = new Map<string, number>();
+      const fresh = mergeSuggestions(captainSuggestions ?? [], sug.data?.suggestions ?? []).map(
+        (merged): Row => {
           const x = merged.suggestion;
+          const kind = [captainSuggestions?.includes(x), x.type, x.title, daysOf(x)].join('|');
+          seen.set(kind, (seen.get(kind) ?? 0) + 1);
           const dt = x.startAt ? splitDateTime(x.startAt) : { date: x.dueDate ?? '', time: '' };
           return {
             checked: merged.checked && perms.canCreateActivity(x.type),
@@ -211,11 +253,16 @@ export function AssignModal({
             time: dt.time || '09:00',
             responsibleId: me.user.id,
             reason: [x.reason, merged.note].filter(Boolean).join(' '),
+            seed: `${kind}|${seen.get(kind)}`,
           };
-        }),
+        },
       );
+      // As sugestões chegam sozinhas: preencher a lista não é uma alteração da pessoa.
+      if (rows === null) editor.hydrate();
+      setRows(rows === null ? fresh : recalculated(rows, fresh));
+      setFilledFor(sugMatterId);
     }
-  }, [sug.data, sug.isError]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sug.data, sug.isError, sug.isFetching, sugMatterId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = useMutation({
     mutationFn: () => {
@@ -272,10 +319,20 @@ export function AssignModal({
     },
   });
 
-  const editor = useEditorGuard({ matter, rows, workflowId, alertAmount }, save.isPending);
+  const editor = useEditorGuard(
+    { matter, rows: rows?.map((r) => ({ ...r, own: undefined })), workflowId, alertAmount },
+    save.isPending,
+  );
   const requestClose = () => editor.close(onClose);
   const update = (i: number, patch: Partial<Row>) =>
-    setRows((rs) => (rs ?? []).map((r, j) => (j === i ? { ...r, ...patch } : r)));
+    setRows((rs) =>
+      (rs ?? []).map((r, j) => {
+        if (j !== i) return r;
+        // Sair do campo sem mudar nada não é uma alteração da pessoa.
+        const changed = Object.entries(patch).filter(([key, value]) => r[key as keyof Row] !== value);
+        return { ...r, ...patch, own: { ...r.own, ...Object.fromEntries(changed) } };
+      }),
+    );
   const typeOptions = ACTIVITY_TYPES.map((t) => ({
     value: t,
     label: ACTIVITY_TYPE_LABEL[t],
@@ -325,6 +382,7 @@ export function AssignModal({
             save.mutate();
           }}
           loading={save.isPending}
+          disabled={recalculating}
         />
       }
     >
@@ -338,6 +396,7 @@ export function AssignModal({
             value={matter}
             onChange={(v) => {
               setMatter(v);
+              if (v) setSugMatterId(v.id);
               setMatterError(null);
             }}
             load={suggest('matter')}
@@ -350,7 +409,20 @@ export function AssignModal({
             <strong>Atividades sugeridas</strong>
           </div>
           {sug.isError && (
-            <ErrorCard title="A análise falhou; revise as atividades manualmente" error={sug.error} />
+            <ErrorCard
+              title={
+                outdated && filledFor !== undefined
+                  ? 'Não foi possível recalcular: as datas abaixo são do processo anterior'
+                  : 'A análise falhou; revise as atividades manualmente'
+              }
+              error={sug.error}
+              onRetry={outdated ? () => sug.refetch() : undefined}
+            />
+          )}
+          {recalculating && (
+            <p role="status" className="m-0 text-sm text-muted-foreground">
+              Recalculando as datas para o processo escolhido…
+            </p>
           )}
           {!analysisRequested && rows === null ? (
             <div className="stack-sm">

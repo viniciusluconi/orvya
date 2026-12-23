@@ -413,16 +413,22 @@ class PublicationsService
         return $this->detail($id);
     }
 
-    /** Atividades sugeridas por regras ("prazo de N dias", datas futuras) para revisão antes da atribuição. */
-    public function suggestions(string $id): array
+    /**
+     * Atividades sugeridas por regras ("prazo de N dias", datas futuras) para revisão antes da atribuição. $matterId é o processo
+     * escolhido no formulário, no lugar do vinculado: a contagem depende do juízo, da classe e da comarca dele.
+     */
+    public function suggestions(string $id, ?string $matterId = null): array
     {
         $p = $this->findActive($id);
-        $year = (int) gmdate('Y');
-        $holidays = PublicationRules::holidaySet(Ctx::tenantId(), [$year - 1, $year, $year + 1]);
-        // Só a captura do DJEN traz a data de disponibilização; a importada é tratada como a data da publicação.
+        if (Js::truthy($matterId)) {
+            if (! Matter::query()->where('id', $matterId)->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->exists()) {
+                throw Errors::field('matterId', 'Processo não encontrado.');
+            }
+            $p->matterId = $matterId;
+        }
         $suspension = Tenant::admin()->where('id', Ctx::tenantId())->value('deadlineRecessSuspension') ?? true;
 
-        return ['suggestions' => PublicationRules::suggestFromText($p->content, $p->publishedAt, $holidays, null, $p->source !== 'DJEN', (bool) $suspension)];
+        return ['suggestions' => PublicationRules::suggestFor($p, (bool) $suspension)];
     }
 
     /**
@@ -553,34 +559,16 @@ class PublicationsService
     }
 
     /**
-     * Linha do arquivo em que começa cada uma das `$count` publicações do CSV: o cabeçalho, as linhas em branco e as
-     * quebras dentro das aspas também contam, como no editor em que a pessoa vai corrigir.
+     * Linha do arquivo em que começa cada uma das `$count` publicações do CSV.
      *
      * @return list<int>
      */
     private static function csvLines(string $csv, int $count): array
     {
-        $physical = (array) preg_split('/\r\n|\r|\n/', $csv);
-        // Uma linha só com o separador do arquivo: a leitura o detecta nela e a ignora por estar em branco.
-        $blank = substr_count($physical[0], ';') >= substr_count($physical[0], ',') ? ';' : ',';
-        $starts = [];
-        $record = '';
-        $start = 1;
-        foreach ($physical as $i => $line) {
-            $record .= ($record === '' ? '' : "\n").$line;
-            // Aspas ímpares: o campo continua na linha seguinte.
-            if (substr_count($record, '"') % 2 === 1 && $i < count($physical) - 1) {
-                continue;
-            }
-            if (PublicationCsv::parseCsv("$blank\n$record") !== []) {
-                $starts[] = $start;
-            }
-            $record = '';
-            $start = $i + 2;
-        }
+        PublicationCsv::parseCsv($csv, $lines);
 
         // Com cabeçalho reconhecido, a leitura descarta a primeira.
-        return array_slice($starts, -$count);
+        return array_slice($lines, -$count);
     }
 
     /**
@@ -593,10 +581,12 @@ class PublicationsService
      */
     private static function notImported(array $rows): array
     {
-        $key = static fn (Carbon $at, ?string $journal, ?string $cnj, string $hash) => implode('|', [$at->getTimestampMs(), $journal, $cnj, $hash]);
+        // A importação já gravou à meia-noite UTC a data que hoje grava ao meio-dia de Brasília: é o mesmo dia.
+        $day = static fn (Carbon $at) => $at->copy()->utc()->format('H:i:s') === '00:00:00' ? $at->copy()->addHours(15) : $at;
+        $key = static fn (Carbon $at, ?string $journal, ?string $cnj, string $hash) => implode('|', [$day($at)->getTimestampMs(), $journal, $cnj, $hash]);
         $dates = array_column($rows, 'publishedAt');
         $seen = [];
-        foreach (Publication::query()->whereBetween('publishedAt', [min($dates), max($dates)->copy()->addSecond()])->get(['publishedAt', 'journal', 'cnjNumber', Database::raw('md5("content") as "contentHash"')]) as $p) {
+        foreach (Publication::query()->whereBetween('publishedAt', [min($dates)->copy()->utc()->startOfDay(), max($dates)->copy()->utc()->startOfDay()->addDay()])->get(['publishedAt', 'journal', 'cnjNumber', Database::raw('md5("content") as "contentHash"')]) as $p) {
             $k = $key($p->publishedAt, $p->journal, $p->cnjNumber, (string) $p->getAttribute('contentHash'));
             $seen[$k] = ($seen[$k] ?? 0) + 1;
         }

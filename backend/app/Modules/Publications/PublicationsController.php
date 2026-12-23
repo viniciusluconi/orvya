@@ -37,7 +37,7 @@ class PublicationsController extends Controller
 
     public function suggestions(string $id)
     {
-        return $this->svc->suggestions($id);
+        return $this->svc->suggestions($id, $this->query(Schemas::publicationSuggestionsQuery())['matterId'] ?? null);
     }
 
     /** Anterior e próxima na lista de onde a página foi aberta (mesma situação, período e busca). */

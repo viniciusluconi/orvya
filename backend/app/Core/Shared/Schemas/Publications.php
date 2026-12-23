@@ -111,6 +111,12 @@ class Publications
         ]);
     }
 
+    /** Processo escolhido no formulário, ainda não vinculado: a sugestão de prazo é a dele. */
+    public static function publicationSuggestionsQuery(): Schema
+    {
+        return Z::object(['matterId' => Z::string()->optional()]);
+    }
+
     /** Vínculo da publicação a um processo sem concluí-la (a conclusão a registra nele). */
     public static function publicationLink(): Schema
     {
