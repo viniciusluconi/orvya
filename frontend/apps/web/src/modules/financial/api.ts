@@ -80,6 +80,8 @@ export interface Entry {
   pixPayload: string | null;
   /** Valor que o provedor de cobrança recebeu (com juros, multa ou desconto); nulo sem pagamento por ele. */
   chargePaidValue?: string | null;
+  /** A conta não usa mais o provedor que emitiu a cobrança em aberto; vem só na leitura do lançamento. */
+  chargeDetached?: boolean;
   recurrenceCount?: number;
   bill?: { id: string; number: number; status: string } | null;
 }
