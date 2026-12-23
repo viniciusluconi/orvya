@@ -455,9 +455,8 @@ class InvoicesAdminService
         $this->mustBeRemote($inv);
         $p = B::arr($this->asaas()->platform($inv->asaasPaymentId)->updatePayment($inv->asaasPaymentId, ['dueDate' => $dueDate]));
         $before = ['dueDate' => B::isoOf($inv->dueDate), 'status' => $inv->status];
-        // Outro vencimento muda o código de barras: a linha digitável guardada é descartada, como em upsertInvoiceFromPayment.
-        PlatformInvoice::admin()->findOrFail($id)->update(['dueDate' => B::dateOf($dueDate)] + ($inv->status === 'OVERDUE' ? ['status' => 'PENDING'] : []) + ($before['dueDate'] !== $dueDate ? ['identificationField' => null, 'originalDueDate' => $inv->originalDueDate ?? $inv->dueDate] : []));
         $this->audit->log(['action' => 'billing.invoice.due_date', 'entity' => 'PlatformInvoice', 'entityId' => $id, 'tenantId' => $inv->tenantId, 'before' => $before, 'after' => ['dueDate' => $dueDate, 'status' => $p['status'] ?? null]]);
+        $this->applyLocal('PAYMENT_UPDATED', $this->remoteOf($inv, array_merge($p ?? [], ['id' => $inv->asaasPaymentId, 'dueDate' => $dueDate, 'status' => $inv->status === 'OVERDUE' ? 'PENDING' : $inv->status])));
 
         return $this->detail($id)['invoice'];
     }

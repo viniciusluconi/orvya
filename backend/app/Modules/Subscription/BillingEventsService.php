@@ -28,6 +28,7 @@ class BillingEventsService
         private SubscriptionService $subs,
         private TenantLifecycleService $lifecycle,
         private AuditService $audit,
+        private DunningService $dunning,
     ) {}
 
     /** Evento → status alvo da PlatformInvoice (doc 06 §A.4.2, §A.6.3). `null` = sem mudança de status. */
@@ -45,12 +46,11 @@ class BillingEventsService
             'PAYMENT_REFUNDED' => 'REFUNDED',
             'PAYMENT_REFUND_IN_PROGRESS' => 'REFUND_IN_PROGRESS',
             'PAYMENT_REFUND_DENIED' => $status,
-            'PAYMENT_RECEIVED_IN_CASH_UNDONE' => strcmp((string) ($p['dueDate'] ?? ''), B::todaySP()) < 0 ? 'OVERDUE' : 'PENDING',
+            'PAYMENT_RECEIVED_IN_CASH_UNDONE', 'PAYMENT_REPROVED_BY_RISK_ANALYSIS', 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED' => strcmp((string) ($p['dueDate'] ?? B::isoOf($inv?->dueDate)), B::todaySP()) < 0 ? 'OVERDUE' : 'PENDING',
             'PAYMENT_CHARGEBACK_REQUESTED' => 'CHARGEBACK_REQUESTED',
             'PAYMENT_CHARGEBACK_DISPUTE' => 'CHARGEBACK_DISPUTE',
             'PAYMENT_AWAITING_CHARGEBACK_REVERSAL' => 'AWAITING_CHARGEBACK_REVERSAL',
             'PAYMENT_AWAITING_RISK_ANALYSIS' => 'AWAITING_RISK_ANALYSIS',
-            'PAYMENT_REPROVED_BY_RISK_ANALYSIS', 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED' => 'PENDING',
             default => null,
         };
     }
@@ -158,7 +158,15 @@ class BillingEventsService
         }
         if ($event === 'PAYMENT_UPDATED' || ($event === 'PAYMENT_CREATED' && ! $isNew)) {
             if (! B::isPaid($invoice->status)) {
-                $this->subs->upsertInvoiceFromPayment($sub, $p);
+                $before = $invoice->dueDate;
+                $updated = $this->subs->upsertInvoiceFromPayment($sub, $p);
+                // Vencimento prorrogado: a fatura volta a "Em aberto". O provedor só avisa a alteração, sem outro evento de situação.
+                if ($updated->status === 'OVERDUE' && ($p['status'] ?? null) === 'PENDING' && $updated->dueDate->gte(B::dateOf(B::todaySP()))) {
+                    $updated->update(['status' => 'PENDING']);
+                }
+                if ($updated->status === 'PENDING') {
+                    $this->reviewDelinquency($sub->id, $before);
+                }
             }
             if ($isNew || $event === 'PAYMENT_CREATED') {
                 $this->maybeInvoiceEmail($invoice, $tenantId, $isNew, $delivery);
@@ -212,6 +220,9 @@ class BillingEventsService
             // Uma fatura já paga ainda pode ter assinatura inconsistente: reconciliar o direito de acesso não reenfileira recibos.
             if (B::isPaid($target)) {
                 $this->reconcilePaidAccess($invoice, $p);
+                $this->reviewDelinquency($sub->id, $invoice->dueDate, paid: true);
+            } elseif ($target === 'CANCELED') {
+                $this->reviewDelinquency($sub->id, $invoice->dueDate);
             }
             $invoice->update(['lastEventAt' => self::lastEventAt($invoice, $evtAt)]);
 
@@ -248,6 +259,7 @@ class BillingEventsService
 
         if (B::isPaid($target)) {
             $this->reconcilePaidAccess($updated, $p);
+            $this->reviewDelinquency($sub->id, $invoice->dueDate, paid: true);
             $this->audit->log(['action' => 'billing.invoice.paid', 'entity' => 'PlatformInvoice', 'entityId' => $updated->id, 'tenantId' => $tenantId, 'before' => ['status' => $cur], 'after' => ['status' => $target, 'paidAt' => $updated->paidAt, 'value' => (string) $updated->value]]);
         } elseif ($target === 'OVERDUE') {
             if (! $s->isComplimentary && in_array($s->status, ['ACTIVE', 'PAST_DUE'], true)) {
@@ -258,6 +270,9 @@ class BillingEventsService
             }
             $this->audit->log(['action' => 'billing.invoice.overdue', 'entity' => 'PlatformInvoice', 'entityId' => $updated->id, 'tenantId' => $tenantId, 'before' => ['status' => $cur], 'after' => ['status' => $target]]);
         } else {
+            if ($target === 'CANCELED') {
+                $this->reviewDelinquency($sub->id, $invoice->dueDate);
+            }
             $this->audit->log(['action' => 'billing.invoice.'.strtolower($target), 'entity' => 'PlatformInvoice', 'entityId' => $updated->id, 'tenantId' => $tenantId, 'before' => ['status' => $cur], 'after' => ['status' => $target]]);
         }
 
@@ -294,7 +309,7 @@ class BillingEventsService
         $tenantId = $s->tenantId;
         $statusBefore = $s->status;
         $tenant = Tenant::admin()->findOrFail($tenantId);
-        $overdueLeft = PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('status', 'OVERDUE')->where('id', '!=', $invoice->id)->count();
+        $overdueLeft = self::oldestOverdue($s->id) !== null;
         $subData = [];
         $paymentSub = $p['subscription'] ?? null;
         $currentRecurring = $invoice->kind === 'SUBSCRIPTION' && (! Js::truthy($paymentSub) || ! Js::truthy($s->asaasSubscriptionId) || $paymentSub === $s->asaasSubscriptionId);
@@ -323,6 +338,46 @@ class BillingEventsService
         }
         if ($canActivate && $statusBefore !== 'CANCELED' && ! $overdueLeft && (in_array($tenant->status, ['TRIAL', 'PAST_DUE', 'SUSPENDED'], true) || ($tenant->status === 'CANCELED' && $statusBefore === 'PENDING_PAYMENT')) && ! $tenant->deletedAt && ! $manuallySuspended) {
             $this->lifecycle->transition($tenantId, 'ACTIVE', 'PAYMENT');
+        }
+    }
+
+    /** Fatura vencida mais antiga; a que está em análise depois do vencimento ainda não foi paga. */
+    private static function oldestOverdue(string $subscriptionId): ?PlatformInvoice
+    {
+        return PlatformInvoice::admin()->where('subscriptionId', $subscriptionId)
+            ->where(static fn ($w) => $w->where('status', 'OVERDUE')->orWhere(static fn ($a) => $a->where('status', 'AWAITING_RISK_ANALYSIS')->where('dueDate', '<', B::dateOf(B::todaySP()))))
+            ->orderBy('dueDate')->first();
+    }
+
+    /**
+     * Ponto único que revê o atraso quando uma fatura deixa de estar vencida (paga, cancelada ou prorrogada). Sem outra
+     * vencida, o escritório sai do atraso e da suspensão que a régua aplicou; a suspensão feita à mão só cai com o
+     * pagamento, e a de outro motivo nunca. Sobrando outra, a régua recomeça na etapa dela, para que os avisos saiam.
+     *
+     * @param  Carbon  $due  vencimento que a fatura tinha antes da mudança
+     */
+    private function reviewDelinquency(string $subscriptionId, Carbon $due, bool $paid = false): void
+    {
+        $s = Subscription::admin()->findOrFail($subscriptionId);
+        $tenant = Tenant::admin()->findOrFail($s->tenantId);
+        $oldest = self::oldestOverdue($s->id);
+        if ($oldest) {
+            if ($s->status !== 'SUSPENDED' && $due->lt($oldest->dueDate)) {
+                $stage = $this->dunning->stageFor(B::daysBetween($oldest->dueDate, B::dateOf(B::todaySP())), $this->dunning->policy());
+                $s->update(['dunningStage' => min($s->dunningStage, max(0, $stage - 1))]);
+            }
+
+            return;
+        }
+        $suspended = $tenant->status === 'SUSPENDED';
+        if ($tenant->deletedAt || ! in_array($s->status, ['ACTIVE', 'PAST_DUE', 'SUSPENDED'], true) || ($suspended && ($tenant->suspendedReason !== 'DELINQUENCY' || (! $paid && $s->dunningStage < 4)))) {
+            return;
+        }
+        if ($s->status !== 'ACTIVE' || $s->pastDueSince || $s->dunningStage !== 0) {
+            $s->update(['status' => 'ACTIVE', 'pastDueSince' => null, 'dunningStage' => 0]);
+        }
+        if ($suspended || $tenant->status === 'PAST_DUE') {
+            $this->lifecycle->transition($s->tenantId, 'ACTIVE', $paid ? 'PAYMENT' : 'NO_OVERDUE_INVOICE');
         }
     }
 
