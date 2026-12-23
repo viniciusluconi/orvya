@@ -42,6 +42,17 @@ class FinancialSettingsService
         return new Collator('pt_BR');
     }
 
+    /** O que impede a exclusão do cadastro, para a mensagem: a chave estrangeira também vale para lançamento já excluído. */
+    private static function blockingEntries(string $column, string $id): ?string
+    {
+        $entries = FinancialEntry::query()->where($column, $id);
+        if (! $entries->clone()->exists()) {
+            return null;
+        }
+
+        return $entries->whereNull('deletedAt')->exists() ? 'lançamentos' : 'lançamentos já excluídos, que continuam no histórico,';
+    }
+
     // ------------------------------------------------------------------ contas
 
     /** @return list<array<string, mixed>> */
@@ -169,8 +180,8 @@ class FinancialSettingsService
                 if ($a->isDefault) {
                     throw Errors::rule('ACCOUNT_DEFAULT', 'A conta padrão não pode ser excluída.');
                 }
-                if (FinancialEntry::query()->where('accountId', $id)->count()) {
-                    throw $hasEntries('lançamentos');
+                if ($what = self::blockingEntries('accountId', $id)) {
+                    throw $hasEntries($what);
                 }
                 if (Transfer::query()->where(static fn ($w) => $w->where('fromAccountId', $id)->orWhere('toAccountId', $id))->count()) {
                     throw $hasEntries('transferências');
@@ -291,8 +302,8 @@ class FinancialSettingsService
         if (FinancialCategory::query()->where('parentId', $id)->count()) {
             throw Errors::conflict('CATEGORY_HAS_CHILDREN', 'Exclua ou mova as subcategorias antes de excluir esta categoria.');
         }
-        if (FinancialEntry::query()->where('categoryId', $id)->count()) {
-            throw Errors::conflict('CATEGORY_IN_USE', 'Esta categoria possui lançamentos e não pode ser excluída. Você pode desativá-la.');
+        if ($what = self::blockingEntries('categoryId', $id)) {
+            throw Errors::conflict('CATEGORY_IN_USE', "Esta categoria possui $what e não pode ser excluída. Você pode desativá-la.");
         }
         $before = $c->toArray();
         $c->delete();
@@ -355,8 +366,8 @@ class FinancialSettingsService
         if (! $c) {
             throw Errors::notFound('Centro de custo não encontrado.');
         }
-        if (FinancialEntry::query()->where('costCenterId', $id)->count()) {
-            throw Errors::conflict('COST_CENTER_IN_USE', 'Este centro de custo possui lançamentos e não pode ser excluído. Você pode desativá-lo.');
+        if ($what = self::blockingEntries('costCenterId', $id)) {
+            throw Errors::conflict('COST_CENTER_IN_USE', "Este centro de custo possui $what e não pode ser excluído. Você pode desativá-lo.");
         }
         $before = $c->toArray();
         $c->delete();
