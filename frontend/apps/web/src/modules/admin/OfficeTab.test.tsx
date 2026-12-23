@@ -89,13 +89,13 @@ it('com logotipo, mostra a imagem e remove depois de confirmar', async () => {
   await waitFor(() => expect(remove).toHaveBeenCalledWith('/office/logo'));
 });
 
-it('a limpeza do financeiro avisa que os honorários recebidos voltam para A faturar', async () => {
+it('a limpeza do financeiro diz para qual situação voltam os honorários e as despesas', async () => {
   open();
   await screen.findByText('Silva Advogados');
   fireEvent.click(screen.getByRole('button', { name: 'Limpar dados do financeiro' }));
   const dialog = await screen.findByRole('dialog', { name: 'Limpar dados do financeiro' });
   expect(dialog.textContent).toContain(
-    'Os honorários e as despesas que estavam em fatura voltam para "A faturar", inclusive os já recebidos.',
+    'Os honorários que estavam em fatura voltam para "A faturar" e as despesas, para "A reembolsar", inclusive os já recebidos e as já reembolsadas.',
   );
 });
 

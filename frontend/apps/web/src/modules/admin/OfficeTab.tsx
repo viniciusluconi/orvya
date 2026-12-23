@@ -306,7 +306,7 @@ export default function OfficeTab() {
                     title: 'Limpar dados do financeiro',
                     message: 'Esta ação é irreversível e será registrada na auditoria.',
                     warning:
-                      'Todos os lançamentos, transferências e faturas serão excluídos. Os honorários e as despesas que estavam em fatura voltam para "A faturar", inclusive os já recebidos.',
+                      'Todos os lançamentos, transferências e faturas serão excluídos. Os honorários que estavam em fatura voltam para "A faturar" e as despesas, para "A reembolsar", inclusive os já recebidos e as já reembolsadas.',
                     typeToConfirm: 'LIMPAR',
                     confirmLabel: 'Limpar dados',
                     danger: true,
