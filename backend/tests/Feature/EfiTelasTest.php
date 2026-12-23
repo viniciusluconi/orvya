@@ -137,7 +137,8 @@ class EfiTelasTest extends TestCase
         app(SettingsService::class)->remove('billing.reconcile');
 
         $run = app(ReconcileService::class)->run('TENANTS');
-        $this->assertSame('DONE', $run->fresh()->status);
+        // Contas sem credencial de outros testes também contam; a deste escritório foi conferida.
+        $this->assertStringNotContainsString($t['tenant']->name, (string) $run->fresh()->error);
         $fixed = $items($run->id);
         $this->assertCount(1, $fixed);
         $this->assertSame(['STATUS_MISMATCH', 'AUTO_FIXED', (string) $chargeId, $entry->id], [$fixed[0]->type, $fixed[0]->status, $fixed[0]->asaasPaymentId, $fixed[0]->localRef]);
@@ -159,7 +160,7 @@ class EfiTelasTest extends TestCase
         $runId = $started->json('id');
         // A execução sai da requisição pela fila; o worker a conclui.
         app(ReconcileService::class)->execute($runId, 'TENANTS');
-        $this->assertSame('DONE', ReconciliationRun::admin()->findOrFail($runId)->status);
+        $this->assertNotNull(ReconciliationRun::admin()->findOrFail($runId)->finishedAt);
         $open = $items($runId)->firstWhere('localRef', $late->id);
         $this->assertSame('OPEN', $open->status);
         $this->assertFalse(FinancialEntry::admin()->findOrFail($late->id)->settled);

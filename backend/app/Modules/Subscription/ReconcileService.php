@@ -17,11 +17,13 @@ use App\Models\ReconciliationItem;
 use App\Models\ReconciliationRun;
 use App\Models\Subscription;
 use App\Models\Tenant;
+use App\Models\WebhookEvent;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Asaas\TenantAsaasService;
 use App\Modules\Asaas\WebhooksService;
 use App\Modules\Charges\ChargeProviderRegistry;
 use App\Modules\Subscription\BillingUtil as B;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -95,35 +97,35 @@ class ReconcileService
     {
         $saved = $this->settings->get('billing.reconcile', []);
         $autoFix = (is_array($saved) ? ($saved['autoFix'] ?? null) : null) !== false;
-        $totals = ['checked' => 0, 'divergences' => 0, 'autoFixed' => 0, 'open' => 0];
-        $add = function (array $it) use (&$totals, $autoFix, $runId): void {
-            $totals['divergences']++;
-            $status = 'OPEN';
-            if ($autoFix && isset($it['fix'])) {
+        $totals = ['checked' => 0, 'divergences' => 0, 'autoFixed' => 0, 'open' => 0, 'skipped' => 0];
+        $seen = [];
+        $add = function (array $it) use (&$totals, &$seen, $autoFix, $runId): void {
+            $totals['checked']++;
+            $ref = $it['asaasPaymentId'] ?? $it['localRef'];
+            $types = array_values(array_diff($it['types'], $this->ignored($it)));
+            $left = $types;
+            if ($autoFix && $types !== [] && isset($it['fix'])) {
                 try {
                     $it['fix']();
-                    $status = 'AUTO_FIXED';
-                    $totals['autoFixed']++;
+                    // O evento pode ser recusado ou não mudar nada: só está corrigido o que não diverge mais.
+                    $left = $it['recheck']();
                 } catch (Throwable $e) {
-                    Log::warning("autoFix falhou ({$it['type']} ".($it['asaasPaymentId'] ?? '').'): '.$e->getMessage());
+                    Log::warning('autoFix falhou ('.implode(', ', $types)." $ref): ".$e->getMessage());
                 }
             }
-            if ($status === 'OPEN') {
-                $totals['open']++;
+            foreach (array_unique([...$types, ...$left]) as $type) {
+                $status = in_array($type, $left, true) ? 'OPEN' : 'AUTO_FIXED';
+                $totals['divergences']++;
+                $totals[$status === 'OPEN' ? 'open' : 'autoFixed']++;
+                $this->record($runId, $type, $status, $it);
             }
-            ReconciliationItem::admin()->create([
-                'runId' => $runId, 'tenantId' => $it['tenantId'] ?? null, 'type' => $it['type'], 'asaasPaymentId' => $it['asaasPaymentId'] ?? null, 'localRef' => $it['localRef'] ?? null,
-                'localSnapshot' => $it['local'] ?? null, 'remoteSnapshot' => $it['remote'] ?? null, 'status' => $status, 'resolvedAt' => $status === 'AUTO_FIXED' ? Carbon::now() : null,
-            ]);
+            $seen[$ref] = [...$it['types'], ...$left];
         };
         $run = ReconciliationRun::admin()->findOrFail($runId);
         try {
-            if ($scope === 'PLATFORM') {
-                $this->platform($totals, $add);
-            } else {
-                $this->tenants($totals, $add);
-            }
-            $run->update(['status' => 'DONE', 'finishedAt' => Carbon::now(), 'totals' => $totals]);
+            $failed = $scope === 'PLATFORM' ? $this->platform($add) : $this->tenants($totals, $add);
+            $this->closeSettled($seen);
+            $run->update(['status' => $failed === [] ? 'DONE' : 'DONE_WITH_ERRORS', 'finishedAt' => Carbon::now(), 'totals' => $totals, 'error' => $failed === [] ? null : mb_substr((count($failed) === 1 ? '1 conta não foi conferida' : count($failed).' contas não foram conferidas').', porque a consulta ao provedor falhou: '.implode('; ', $failed).'.', 0, 1000)]);
         } catch (Throwable $e) {
             Log::error("Conciliação $runId falhou: ".$e->getMessage());
             $run->update(['status' => 'FAILED', 'finishedAt' => Carbon::now(), 'totals' => $totals, 'error' => mb_substr($e->getMessage(), 0, 1000)]);
@@ -132,8 +134,126 @@ class ReconcileService
         return $run;
     }
 
-    /** @param array<string, int> $totals */
-    private function platform(array &$totals, callable $add): void
+    /** @param array<string, mixed> $it @return Builder<ReconciliationItem> itens do mesmo caso, em qualquer conferência */
+    private static function sameCase(array $it): Builder
+    {
+        return ReconciliationItem::admin()->where(isset($it['asaasPaymentId']) ? 'asaasPaymentId' : 'localRef', $it['asaasPaymentId'] ?? $it['localRef']);
+    }
+
+    /**
+     * Divergências que uma pessoa já decidiu ignorar: só voltam a aparecer se os dados mudarem.
+     *
+     * @param  array<string, mixed>  $it
+     * @return list<string>
+     */
+    private function ignored(array $it): array
+    {
+        if ($it['types'] === []) {
+            return [];
+        }
+        $last = self::sameCase($it)->whereIn('type', $it['types'])->orderBy('createdAt')->orderBy('id')->get()->keyBy('type');
+
+        return $last->filter(static fn ($i) => $i->status === 'IGNORED' && $i->localSnapshot == ($it['local'] ?? null) && $i->remoteSnapshot == ($it['remote'] ?? null))->keys()->all();
+    }
+
+    /** Uma linha por caso: a divergência que continua aberta passa para esta conferência, em vez de se repetir. @param array<string, mixed> $it */
+    private function record(string $runId, string $type, string $status, array $it): void
+    {
+        $data = [
+            'runId' => $runId, 'tenantId' => $it['tenantId'] ?? null, 'type' => $type, 'asaasPaymentId' => $it['asaasPaymentId'] ?? null, 'localRef' => $it['localRef'] ?? null,
+            'localSnapshot' => $it['local'] ?? null, 'remoteSnapshot' => $it['remote'] ?? null, 'status' => $status, 'resolvedAt' => $status === 'AUTO_FIXED' ? Carbon::now() : null,
+        ];
+        $open = self::sameCase($it)->where('type', $type)->where('status', 'OPEN')->orderByDesc('createdAt')->get();
+        $current = $open->shift();
+        $runs = [$current?->runId, ...$open->pluck('runId')->all()];
+        $current ? $current->update($data) : ReconciliationItem::admin()->create($data);
+        foreach ($open as $repeated) {
+            $repeated->update(['status' => 'IGNORED', 'resolvedAt' => Carbon::now(), 'note' => 'Repetida: o caso segue na conferência mais recente.']);
+        }
+        $this->recount($runs);
+    }
+
+    /** Divergência aberta que esta conferência reviu e não encontrou mais. @param array<string, list<string>> $seen tipos encontrados por cobrança ou assinatura */
+    private function closeSettled(array $seen): void
+    {
+        $runs = [];
+        foreach (ReconciliationItem::admin()->where('status', 'OPEN')->get(['id', 'runId', 'type', 'asaasPaymentId', 'localRef']) as $i) {
+            $types = $seen[$i->asaasPaymentId ?? $i->localRef] ?? null;
+            if ($types !== null && ! in_array($i->type, $types, true)) {
+                $i->update(['status' => 'AUTO_FIXED', 'resolvedAt' => Carbon::now(), 'note' => 'Sem diferença na conferência seguinte.']);
+                $runs[] = $i->runId;
+            }
+        }
+        $this->recount($runs);
+    }
+
+    /** @param list<?string> $runIds */
+    private function recount(array $runIds): void
+    {
+        foreach (ReconciliationRun::admin()->whereIn('id', array_unique(array_filter($runIds)))->get() as $run) {
+            $open = ReconciliationItem::admin()->where('runId', $run->id)->where('status', 'OPEN')->count();
+            $run->update(['totals' => array_merge(is_array($run->totals) ? $run->totals : [], ['open' => $open])]);
+        }
+    }
+
+    /**
+     * No que a fatura da plataforma difere da cobrança; `$p` nulo: a cobrança não existe no provedor.
+     *
+     * @param  array<string, mixed>|null  $p
+     * @return list<string>
+     */
+    private static function platformTypes(?PlatformInvoice $inv, ?array $p): array
+    {
+        $deleted = ! $p || ! empty($p['deleted']);
+        if (! $inv) {
+            return $deleted ? [] : ['MISSING_LOCAL'];
+        }
+        if ($deleted) {
+            return in_array($inv->status, ['CANCELED', 'REFUNDED'], true) ? [] : ['MISSING_REMOTE'];
+        }
+        $target = B::mapRemoteStatus($p['status'] ?? null);
+        if (! Js::truthy($target)) {
+            return ['UNKNOWN_STATUS'];
+        }
+        $types = $target !== $inv->status ? ['STATUS_MISMATCH'] : [];
+        // Pago com juros, multa ou desconto: o provedor passa a mostrar o valor pago e guarda o da fatura em `originalValue`.
+        $value = B::isPaid($inv->status) && isset($p['originalValue']) ? $p['originalValue'] : $p['value'] ?? 0;
+        if (B::cents($value) !== B::cents($inv->value)) {
+            $types[] = 'VALUE_MISMATCH';
+        } elseif (($p['dueDate'] ?? null) !== B::isoOf($inv->dueDate)) {
+            $types[] = 'DUE_DATE_MISMATCH';
+        }
+
+        return $types;
+    }
+
+    /** A situação do provedor vale sobre a local sem ninguém decidir: avanço, exclusão da cobrança em aberto e fim da contestação. */
+    private static function advances(string $target, string $current): bool
+    {
+        return (B::PRECEDENCE[$target] ?? -1) > (B::PRECEDENCE[$current] ?? -1)
+            || ($target === 'CANCELED' && B::isOpen($current))
+            || (in_array($current, B::DISPUTED_STATUSES, true) && (B::isPaid($target) || in_array($target, B::DISPUTED_STATUSES, true)));
+    }
+
+    /** Leva à fatura os dados atuais da cobrança, pelo mesmo caminho dos avisos do provedor. @param array<string, mixed>|null $p */
+    private function applyPlatform(?PlatformInvoice $inv, ?array $p): void
+    {
+        if (! $p || ! empty($p['deleted'])) {
+            if ($inv) {
+                $this->synthetic('PLATFORM', 'PAYMENT_DELETED', ['id' => $inv->asaasPaymentId, 'customer' => '', 'value' => (float) Js::number($inv->value), 'billingType' => $inv->billingType ?? 'UNDEFINED', 'status' => 'DELETED', 'dueDate' => B::isoOf($inv->dueDate), 'deleted' => true]);
+            }
+
+            return;
+        }
+        $this->synthetic('PLATFORM', $inv ? 'PAYMENT_UPDATED' : 'PAYMENT_CREATED', $p);
+        $target = B::mapRemoteStatus($p['status'] ?? null);
+        if (Js::truthy($target) && $target !== 'PENDING') {
+            $this->synthetic('PLATFORM', B::eventForStatus($target), $p);
+        }
+    }
+
+    /** @return list<string> */
+    private function platform(callable $add): array
     {
         $gw = $this->asaas()->platform();
         $today = B::todaySP();
@@ -142,88 +262,77 @@ class ReconcileService
         $remote = B::arrList($gw->listPayments(['dueFrom' => $from, 'dueTo' => $to]));
         $remoteIds = array_flip(array_column($remote, 'id'));
         $local = PlatformInvoice::admin()->whereNotNull('asaasPaymentId')->where('dueDate', '>=', B::dateOf($from))->where('dueDate', '<=', B::dateOf($to))->get();
-        $localById = $local->keyBy('asaasPaymentId');
+        // A fatura de vencimento fora da janela daqui continua sendo a da cobrança que o provedor listou.
+        $byId = PlatformInvoice::admin()->whereIn('asaasPaymentId', array_keys($remoteIds))->get()->keyBy('asaasPaymentId');
         $snap = static fn (PlatformInvoice $i) => ['status' => $i->status, 'value' => (string) $i->value, 'dueDate' => B::isoOf($i->dueDate)];
         $rsnap = static fn (array $p) => ['status' => $p['status'] ?? null, 'value' => B::fixed2($p['value'] ?? null), 'dueDate' => $p['dueDate'] ?? null, 'deleted' => ! empty($p['deleted']), 'subscription' => $p['subscription'] ?? null];
+        $find = static fn (string $id) => PlatformInvoice::admin()->where('asaasPaymentId', $id)->first();
+        $compare = function (string $id, ?PlatformInvoice $inv, ?array $p) use ($add, $snap, $rsnap, $find): void {
+            $target = ! $p || ! empty($p['deleted']) ? 'CANCELED' : B::mapRemoteStatus($p['status'] ?? null);
+            $add(['types' => self::platformTypes($inv, $p), 'tenantId' => $inv?->tenantId, 'asaasPaymentId' => $id, 'localRef' => $inv?->id, 'local' => $inv ? $snap($inv) : null, 'remote' => $p ? $rsnap($p) : null]
+                + (! $inv || ($target && ($target === $inv->status || self::advances($target, $inv->status)))
+                    ? ['fix' => fn () => $this->applyPlatform($inv, $p), 'recheck' => static fn () => self::platformTypes($find($id), $p)] : []));
+        };
 
         foreach ($remote as $p) {
-            $totals['checked']++;
-            $inv = $localById[$p['id']] ?? null;
-            if (! $inv) {
-                if (! empty($p['deleted'])) {
-                    continue;
-                }
-                $ref = (string) ($p['externalReference'] ?? '');
-                $known = (Js::truthy($p['subscription'] ?? null) && Subscription::admin()->where('asaasSubscriptionId', $p['subscription'])->exists())
-                    || (str_starts_with($ref, 'sub:') && Subscription::admin()->where('id', substr($ref, 4))->exists())
-                    || (str_starts_with($ref, 'inv:') && PlatformInvoice::admin()->where('id', substr($ref, 4))->exists());
-                if (! $known) {
-                    continue; // Cobrança de outra origem na conta.
-                }
-                $add([
-                    'type' => 'MISSING_LOCAL', 'asaasPaymentId' => $p['id'], 'remote' => $rsnap($p),
-                    'fix' => function () use ($p) {
-                        $this->synthetic('PLATFORM', 'PAYMENT_CREATED', $p);
-                        $target = B::mapRemoteStatus($p['status'] ?? null);
-                        if (Js::truthy($target) && $target !== 'PENDING') {
-                            $this->synthetic('PLATFORM', B::eventForStatus($target), $p);
-                        }
-                    },
-                ]);
-
+            $inv = $byId[$p['id']] ?? null;
+            if (! $inv && (! empty($p['deleted']) || ! self::ours($p))) {
                 continue;
             }
-            if (! empty($p['deleted'])) {
-                if ($inv->status !== 'CANCELED' && ! B::isPaid($inv->status)) {
-                    $add(['type' => 'MISSING_REMOTE', 'tenantId' => $inv->tenantId, 'asaasPaymentId' => $p['id'], 'localRef' => $inv->id, 'local' => $snap($inv), 'remote' => $rsnap($p), 'fix' => fn () => $this->synthetic('PLATFORM', 'PAYMENT_DELETED', array_merge($p, ['status' => 'DELETED']))]);
-                }
-
-                continue;
-            }
-            $target = B::mapRemoteStatus($p['status'] ?? null);
-            if (! Js::truthy($target)) {
-                $add(['type' => 'UNKNOWN_STATUS', 'tenantId' => $inv->tenantId, 'asaasPaymentId' => $p['id'], 'localRef' => $inv->id, 'local' => $snap($inv), 'remote' => $rsnap($p)]);
-
-                continue;
-            }
-            if ($target !== $inv->status) {
-                $higher = (B::PRECEDENCE[$target] ?? -1) > (B::PRECEDENCE[$inv->status] ?? -1) || ($target === 'CANCELED' && ! B::isPaid($inv->status));
-                $add(['type' => 'STATUS_MISMATCH', 'tenantId' => $inv->tenantId, 'asaasPaymentId' => $p['id'], 'localRef' => $inv->id, 'local' => $snap($inv), 'remote' => $rsnap($p)] + ($higher ? ['fix' => fn () => $this->synthetic('PLATFORM', B::eventForStatus($target), $p)] : []));
-            }
-            $valueDiffers = B::cents($p['value'] ?? 0) !== B::cents($inv->value);
-            if ($valueDiffers || ($p['dueDate'] ?? null) !== B::isoOf($inv->dueDate)) {
-                $add(['type' => $valueDiffers ? 'VALUE_MISMATCH' : 'DUE_DATE_MISMATCH', 'tenantId' => $inv->tenantId, 'asaasPaymentId' => $p['id'], 'localRef' => $inv->id, 'local' => $snap($inv), 'remote' => $rsnap($p), 'fix' => fn () => $this->synthetic('PLATFORM', 'PAYMENT_UPDATED', $p)]);
-            }
+            $compare($p['id'], $inv, $p);
         }
         foreach ($local as $inv) {
-            if (isset($remoteIds[$inv->asaasPaymentId]) || $inv->status === 'CANCELED') {
-                continue;
+            if (! isset($remoteIds[$inv->asaasPaymentId]) && $inv->status !== 'CANCELED') {
+                // Fora da janela do provedor ou removida lá.
+                $compare($inv->asaasPaymentId, $inv, B::arr($gw->getPayment($inv->asaasPaymentId)));
             }
-            $totals['checked']++;
-            $r = B::arr($gw->getPayment($inv->asaasPaymentId));
-            if ($r && empty($r['deleted'])) {
-                continue; // Fora da janela de vencimento remota.
-            }
-            if (B::isPaid($inv->status)) {
-                $add(['type' => 'MISSING_REMOTE', 'tenantId' => $inv->tenantId, 'asaasPaymentId' => $inv->asaasPaymentId, 'localRef' => $inv->id, 'local' => $snap($inv), 'remote' => $r ? $rsnap($r) : null]);
-
-                continue;
-            }
-            $ghost = ['id' => $inv->asaasPaymentId, 'customer' => '', 'value' => (float) Js::number($inv->value), 'billingType' => $inv->billingType ?? 'UNDEFINED', 'status' => 'DELETED', 'dueDate' => B::isoOf($inv->dueDate), 'deleted' => true];
-            $add(['type' => 'MISSING_REMOTE', 'tenantId' => $inv->tenantId, 'asaasPaymentId' => $inv->asaasPaymentId, 'localRef' => $inv->id, 'local' => $snap($inv), 'remote' => $r ? $rsnap($r) : null, 'fix' => fn () => $this->synthetic('PLATFORM', 'PAYMENT_DELETED', $ghost)]);
         }
-        // Assinaturas: local ACTIVE × remota INACTIVE/inexistente (manual).
         $subs = Subscription::admin()->whereNotNull('asaasSubscriptionId')->whereIn('status', ['ACTIVE', 'PAST_DUE', 'PENDING_PAYMENT'])->whereNull('cancelAt')->with('plan.prices')->get();
         foreach ($subs as $s) {
-            $totals['checked']++;
             $r = B::arr($gw->getSubscription($s->asaasSubscriptionId));
-            if ($r && empty($r['deleted']) && ($r['status'] ?? null) === 'INACTIVE' && self::nothingToCharge($s)) {
-                continue;
-            }
-            if (! $r || ! empty($r['deleted']) || ($r['status'] ?? null) !== 'ACTIVE') {
-                $add(['type' => 'SUBSCRIPTION_MISMATCH', 'tenantId' => $s->tenantId, 'localRef' => $s->id, 'local' => ['status' => $s->status, 'asaasSubscriptionId' => $s->asaasSubscriptionId], 'remote' => $r ? ['status' => $r['status'] ?? null, 'deleted' => ! empty($r['deleted'])] : null]);
-            }
+            [$value, $cycle] = self::recurrence($s);
+            $add(['types' => self::recurrenceDiffers($s, $r) ? ['SUBSCRIPTION_MISMATCH'] : [], 'tenantId' => $s->tenantId, 'localRef' => $s->id,
+                'local' => ['status' => $s->status, 'asaasSubscriptionId' => $s->asaasSubscriptionId, 'value' => B::fixed2($value), 'cycle' => $cycle],
+                'remote' => $r ? ['status' => $r['status'] ?? null, 'deleted' => ! empty($r['deleted']), 'value' => B::fixed2($r['value'] ?? null), 'cycle' => $r['cycle'] ?? null] : null]);
         }
+
+        return [];
+    }
+
+    /** Cobrança do Orvya; as demais da conta têm outra origem. @param array<string, mixed> $p */
+    private static function ours(array $p): bool
+    {
+        $ref = (string) ($p['externalReference'] ?? '');
+
+        return (Js::truthy($p['subscription'] ?? null) && Subscription::admin()->where('asaasSubscriptionId', $p['subscription'])->exists())
+            || (str_starts_with($ref, 'sub:') && Subscription::admin()->where('id', substr($ref, 4))->exists())
+            || (str_starts_with($ref, 'inv:') && PlatformInvoice::admin()->where('id', substr($ref, 4))->exists());
+    }
+
+    /** Valor e ciclo da recorrência no provedor: os da mudança agendada, que vão para lá ao agendar. @return array{0: float, 1: string} */
+    private static function recurrence(Subscription $s): array
+    {
+        $value = $s->pendingChangeAt && $s->pendingPrice !== null ? (float) Js::number($s->pendingPrice) : B::subscriptionValue($s, $s->plan);
+
+        return [$value, ($s->pendingChangeAt ? $s->pendingCycle : null) ?? $s->cycle];
+    }
+
+    /** Recorrência removida, parada com plano a cobrar, ou ativa com valor ou ciclo de outra contratação. @param array<string, mixed>|null $r */
+    private static function recurrenceDiffers(Subscription $s, ?array $r): bool
+    {
+        if (! $r || ! empty($r['deleted'])) {
+            return true;
+        }
+        if (($r['status'] ?? null) !== 'ACTIVE') {
+            return ($r['status'] ?? null) !== 'INACTIVE' || ! self::nothingToCharge($s);
+        }
+        // Na cortesia e na contratação ainda não paga, o plano local pode não ser o que está no provedor.
+        if ($s->isComplimentary || $s->status === 'PENDING_PAYMENT') {
+            return false;
+        }
+        [$value, $cycle] = self::recurrence($s);
+
+        return B::cents($r['value'] ?? 0) !== B::cents($value) || ($r['cycle'] ?? null) !== $cycle;
     }
 
     /** Sem valor a cobrar, agora ou a partir da mudança agendada, a recorrência fica parada de propósito e volta com o plano pago. */
@@ -232,50 +341,104 @@ class ReconcileService
         return B::subscriptionValue($s, $s->plan) == 0 || ($s->pendingChangeAt && $s->pendingPrice !== null && B::cents($s->pendingPrice) === 0);
     }
 
-    /** A2: corrige apenas status das cobranças dos escritórios (doc 06 §A.7 item 6). @param array<string, int> $totals */
-    private function tenants(array &$totals, callable $add): void
+    /**
+     * O registro difere da cobrança só pela situação. Removida no provedor, basta que aqui também não esteja mais em aberto.
+     *
+     * @param  array<string, mixed>  $p
+     */
+    private static function chargeDiffers(?string $current, array $p): bool
+    {
+        return empty($p['deleted']) ? ($current ?? 'PENDING') !== ($p['status'] ?? null) : ! in_array($current, ['CANCELED', 'DELETED', 'REFUNDED'], true);
+    }
+
+    /** @param array<string, mixed> $p */
+    private function applyTenant(FinancialAccount $a, array $p): void
+    {
+        $this->synthetic('TENANT', ! empty($p['deleted']) ? 'PAYMENT_DELETED' : B::eventForStatus($p['status'] ?? null), $p, $a->tenantId, $a->id, ChargeProviderRegistry::providerOf($a));
+    }
+
+    /**
+     * A2: corrige apenas a situação das cobranças dos escritórios (doc 06 §A.7 item 6).
+     *
+     * @param  array<string, int>  $totals
+     * @return list<string> contas que não puderam ser conferidas
+     */
+    private function tenants(array &$totals, callable $add): array
     {
         $since = B::addDaysIso(B::todaySP(), -60);
-        foreach (FinancialAccount::admin()->where('chargeEnabled', true)->get() as $a) {
+        $failed = [];
+        $accounts = FinancialAccount::admin()->where('chargeEnabled', true)
+            ->whereIn('tenantId', static fn ($live) => $live->select('id')->from('Tenant')->whereNull('deletedAt')->whereNull('purgedAt'))->get();
+        foreach ($accounts as $a) {
             try {
                 $gw = $this->charges()->forAccount($a);
-            } catch (Throwable) {
-                continue;
-            }
-            try {
                 $remote = B::arrList($gw->listPayments(['dueFrom' => $since]));
-            } catch (Throwable) {
-                $remote = [];
-            }
-            foreach ($remote as $p) {
-                $ref = (string) ($p['externalReference'] ?? '');
-                if (! str_starts_with($ref, 'entry:') && ! str_starts_with($ref, 'bill:')) {
-                    continue;
+                foreach ($remote as $p) {
+                    $totals['skipped'] += (int) (empty($p['deleted']) && str_starts_with((string) ($p['externalReference'] ?? ''), 'charge:'));
+                    $this->compareCharge($a, $p, $add);
                 }
-                $totals['checked']++;
-                $local = str_starts_with($ref, 'entry:')
-                    ? FinancialEntry::admin()->where('tenantId', $a->tenantId)->where('id', substr($ref, 6))->first(['id', 'chargeStatus'])
-                    : Bill::admin()->where('tenantId', $a->tenantId)->where('id', substr($ref, 5))->first(['id', 'chargeStatus']);
-                if (! $local) {
-                    continue;
+                // O provedor pode não listar a cobrança removida: a que está em aberto aqui e não veio é consultada uma a uma.
+                foreach (array_diff($this->openCharges($a, $since), array_column($remote, 'id')) as $id) {
+                    $p = B::arr($gw->getPayment($id));
+                    if ($p && ! empty($p['deleted'])) {
+                        $this->compareCharge($a, $p, $add);
+                    }
                 }
-                $deleted = ! empty($p['deleted']);
-                $target = $deleted ? 'CANCELED' : ($p['status'] ?? null);
-                $current = $local->chargeStatus;
-                if (($current ?? 'PENDING') === $target || ($current === 'CANCELED' && $deleted)) {
-                    continue;
-                }
-                $higher = (B::PRECEDENCE[$target] ?? -1) > (B::PRECEDENCE[$current ?? 'PENDING'] ?? -1);
-                $item = [
-                    'type' => 'STATUS_MISMATCH', 'tenantId' => $a->tenantId, 'asaasPaymentId' => $p['id'], 'localRef' => $local->id, 'local' => ['status' => $current],
-                    'remote' => ['status' => $p['status'] ?? null, 'value' => $p['value'] ?? null, 'dueDate' => $p['dueDate'] ?? null, 'deleted' => $deleted, 'accountId' => $a->id],
-                ];
-                if ($higher) {
-                    $item['fix'] = fn () => $this->synthetic('TENANT', $deleted ? 'PAYMENT_DELETED' : B::eventForStatus($target), $p, $a->tenantId, $a->id, ChargeProviderRegistry::providerOf($a));
-                }
-                $add($item);
+            } catch (Throwable $e) {
+                Log::warning("Conferência da conta {$a->id}: ".$e->getMessage());
+                $failed[] = "{$a->name} (".Tenant::admin()->where('id', $a->tenantId)->value('name').')';
             }
         }
+
+        return $failed;
+    }
+
+    /** @return list<string> cobranças em aberto da conta, dos lançamentos e das faturas */
+    private function openCharges(FinancialAccount $a, string $since): array
+    {
+        $open = static fn ($q) => $q->where('tenantId', $a->tenantId)->whereNotNull('chargeExternalId')->where('dueDate', '>=', B::dateOf($since))
+            ->where(static fn ($w) => $w->whereNull('chargeStatus')->orWhereIn('chargeStatus', B::OPEN_STATUSES))->pluck('chargeExternalId')->all();
+
+        return array_values(array_unique([
+            ...$open(FinancialEntry::admin()->where('accountId', $a->id)->whereNull('deletedAt')),
+            ...$open(Bill::admin()->whereIn('entryId', static fn ($e) => $e->select('id')->from('FinancialEntry')->where('accountId', $a->id))),
+        ]));
+    }
+
+    /** @param array<string, mixed> $p */
+    private function compareCharge(FinancialAccount $a, array $p, callable $add): void
+    {
+        $find = static function () use ($a, $p): Bill|FinancialEntry|null {
+            $ref = (string) ($p['externalReference'] ?? '');
+
+            return match (true) {
+                str_starts_with($ref, 'entry:') => FinancialEntry::admin()->where('tenantId', $a->tenantId)->where('id', substr($ref, 6))->first(['id', 'accountId', 'chargeStatus', 'chargeExternalId']),
+                str_starts_with($ref, 'bill:') => Bill::admin()->where('tenantId', $a->tenantId)->where('id', substr($ref, 5))->first(['id', 'entryId', 'chargeStatus', 'chargeExternalId']),
+                default => null,
+            };
+        };
+        $local = $find();
+        if (! $local) {
+            return;
+        }
+        $owner = $local instanceof Bill ? FinancialEntry::admin()->where('id', $local->entryId)->value('accountId') : $local->accountId;
+        if ($owner !== null && $owner !== $a->id) {
+            return; // Credenciamento repetido da mesma conta do provedor: a conferência é a da conta do registro.
+        }
+        // Boleto cancelado e emitido de novo: as duas cobranças têm a mesma referência, e só a atual tem situação aqui.
+        $current = $local->chargeExternalId === (string) $p['id'];
+        if (! $current && B::isPaid($p['status'] ?? null) && ! WebhookEvent::admin()->where('tenantId', $a->tenantId)->where('paymentRef', (string) $p['id'])->whereIn('eventType', ['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED'])->exists()) {
+            $this->applyTenant($a, $p); // Pagaram o boleto antigo: não há baixa, mas o escritório é avisado.
+        }
+        $deleted = ! empty($p['deleted']);
+        $add([
+            'types' => $current && self::chargeDiffers($local->chargeStatus, $p) ? ['STATUS_MISMATCH'] : [],
+            'tenantId' => $a->tenantId, 'asaasPaymentId' => (string) $p['id'], 'localRef' => $local->id, 'local' => ['status' => $local->chargeStatus],
+            'remote' => ['status' => $p['status'] ?? null, 'value' => $p['value'] ?? null, 'dueDate' => $p['dueDate'] ?? null, 'deleted' => $deleted, 'accountId' => $a->id],
+        ] + (self::advances($deleted ? 'CANCELED' : (string) ($p['status'] ?? ''), $local->chargeStatus ?? 'PENDING') ? [
+            'fix' => fn () => $this->applyTenant($a, $p),
+            'recheck' => static fn () => self::chargeDiffers($find()?->chargeStatus, $p) ? ['STATUS_MISMATCH'] : [],
+        ] : []));
     }
 
     /** @param array<string, string> $q */
@@ -340,33 +503,29 @@ class ReconcileService
                 if (! $p) {
                     throw Errors::notFound('Cobrança não encontrada no provedor da conta.');
                 }
-                $this->synthetic('TENANT', ! empty($p['deleted']) ? 'PAYMENT_DELETED' : B::eventForStatus($p['status'] ?? null), $p, $it->tenantId, $accId, ChargeProviderRegistry::providerOf($a));
+                $this->applyTenant($a, $p);
+                $left = [];
+                $this->compareCharge($a, $p, static function (array $now) use (&$left) {
+                    $left = $now['types'];
+                });
             } else {
+                $find = static fn () => PlatformInvoice::admin()->where('asaasPaymentId', $it->asaasPaymentId)->first();
                 $p = B::arr($this->asaas()->platform()->getPayment($it->asaasPaymentId));
-                if (! $p || ! empty($p['deleted'])) {
-                    $inv = PlatformInvoice::admin()->where('asaasPaymentId', $it->asaasPaymentId)->first();
-                    if ($inv) {
-                        $this->synthetic('PLATFORM', 'PAYMENT_DELETED', ['id' => $it->asaasPaymentId, 'customer' => '', 'value' => (float) Js::number($inv->value), 'billingType' => $inv->billingType ?? 'UNDEFINED', 'status' => 'DELETED', 'dueDate' => B::isoOf($inv->dueDate), 'deleted' => true]);
-                    }
-                } else {
-                    if (! PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->exists()) {
-                        $this->synthetic('PLATFORM', 'PAYMENT_CREATED', $p);
-                    }
-                    $this->synthetic('PLATFORM', 'PAYMENT_UPDATED', $p);
-                    $target = B::mapRemoteStatus($p['status'] ?? null);
-                    if (Js::truthy($target)) {
-                        $this->synthetic('PLATFORM', B::eventForStatus($target), $p);
-                    }
-                }
+                $this->applyPlatform($find(), $p);
+                $left = self::platformTypes($find(), $p);
+            }
+            if (in_array($it->type, $left, true)) {
+                throw Errors::conflict('STILL_DIVERGENT', 'Os dados do provedor não puderam ser aplicados, e a diferença continua. Confira a cobrança aqui e no provedor; se ela estiver certa como está, ignore a divergência e informe o motivo.');
             }
         }
-        $it->update(['status' => $action === 'APPLY_REMOTE' ? 'APPLIED' : 'IGNORED', 'resolvedById' => Ctx::get()->userId ?? null, 'resolvedAt' => Carbon::now(), 'note' => $note]);
-        $this->audit->log(['action' => 'billing.reconcile.resolve', 'entity' => 'ReconciliationItem', 'entityId' => $id, 'tenantId' => $it->tenantId, 'after' => ['action' => $action, 'note' => $note]]);
-        $open = ReconciliationItem::admin()->where('runId', $it->runId)->where('status', 'OPEN')->count();
-        $run = ReconciliationRun::admin()->find($it->runId);
-        if ($run) {
-            $run->update(['totals' => array_merge(is_array($run->totals) ? $run->totals : [], ['open' => $open])]);
+        // As repetições do mesmo caso, gravadas por conferências antigas, têm o mesmo destino.
+        $case = self::sameCase($it->only(['asaasPaymentId', 'localRef']))->where('type', $it->type)->where('status', 'OPEN')->get();
+        foreach ($case as $same) {
+            $same->update(['status' => $action === 'APPLY_REMOTE' ? 'APPLIED' : 'IGNORED', 'resolvedById' => Ctx::get()->userId ?? null, 'resolvedAt' => Carbon::now(), 'note' => $note]);
         }
+        $it->refresh();
+        $this->audit->log(['action' => 'billing.reconcile.resolve', 'entity' => 'ReconciliationItem', 'entityId' => $id, 'tenantId' => $it->tenantId, 'after' => ['action' => $action, 'note' => $note]]);
+        $this->recount($case->pluck('runId')->all());
 
         return $it;
     }
