@@ -416,4 +416,27 @@ class Lote03SeriesTest extends TestCase
         $c->put("/activities/{$a->id}?scope=following", ['recurrenceUntil' => null])->assertOk();
         $this->assertGreaterThan(4, count($rows()));
     }
+
+    public function test_dia_inteiro_nas_proximas_mantem_o_dia_de_cada_uma(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $this->series($c, $user->id);
+        $rows = $this->open();
+        $days = fn () => array_map(static fn (Activity $a) => $a->dueDate->format('Y-m-d'), $this->open());
+        $before = $days();
+        $day = $before[1];
+        // Só esta passa para as 15h; depois, a partir dela, dia inteiro.
+        $c->put("/activities/{$rows[1]->id}", ['startAt' => "{$day}T18:00:00Z", 'endAt' => "{$day}T19:00:00Z"])->assertOk();
+        $c->put("/activities/{$rows[1]->id}?scope=following", ['allDay' => true, 'startAt' => "{$day}T03:00:00Z", 'endAt' => "{$day}T03:00:00Z"])->assertOk();
+        $this->assertSame($before, $days());
+        $this->assertSame(['03:00'], array_values(array_unique(array_map(static fn (Activity $a) => $a->startAt->format('H:i'), array_slice($this->open(), 1)))));
+
+        // De volta à hora marcada: a que já tinha a própria hora continua no mesmo dia, e as novas nascem no horário novo.
+        $c->put("/activities/{$rows[4]->id}", ['allDay' => false, 'startAt' => "{$before[4]}T18:00:00Z", 'endAt' => "{$before[4]}T19:00:00Z"])->assertOk();
+        $c->put("/activities/{$rows[1]->id}?scope=following", ['allDay' => false, 'startAt' => "{$day}T13:00:00Z", 'endAt' => "{$day}T14:00:00Z"])->assertOk();
+        $this->assertSame($before, $days());
+        $this->assertSame(1, $this->runLater(7));
+        $after = $this->open();
+        $this->assertSame('13:00', end($after)->startAt->format('H:i'));
+    }
 }

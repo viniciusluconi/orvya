@@ -1561,19 +1561,21 @@ class ActivitiesService
         return [array_values(array_diff($after, $before)), array_values(array_diff($before, $after))];
     }
 
-    /** @return array{ms: int, duration: ?int, allDay: bool}|null mudança de início (ou de data) e a duração, quando mudou */
+    /** @return array{ms: int, days: int, duration: ?int, allDay: ?bool}|null mudança de início (ou de data), a duração e o dia inteiro, quando mudaram */
     private static function dateShift(Activity $a, Activity $updated): ?array
     {
-        $ms = $a->startAt && $updated->startAt ? $updated->startAt->getTimestampMs() - $a->startAt->getTimestampMs()
-            : (! $a->startAt && $a->dueDate && $updated->dueDate ? $updated->dueDate->getTimestampMs() - $a->dueDate->getTimestampMs() : 0);
+        [$from, $to] = $a->startAt && $updated->startAt ? [$a->startAt, $updated->startAt] : [$a->dueDate, $updated->dueDate];
+        $ms = $from && $to ? $to->getTimestampMs() - $from->getTimestampMs() : 0;
+        $allDay = $a->allDay !== $updated->allDay ? $updated->allDay : null;
         $length = static fn (Activity $x) => $x->startAt && $x->endAt ? $x->endAt->getTimestampMs() - $x->startAt->getTimestampMs() : null;
-        $duration = $length($a) !== $length($updated) ? $length($updated) : null;
+        $duration = $allDay !== null || $length($a) !== $length($updated) ? $length($updated) : null;
+        $days = $a->dueDate && $updated->dueDate ? (int) $a->dueDate->diffInDays($updated->dueDate) : 0;
 
-        return $ms === 0 && $duration === null ? null : ['ms' => $ms, 'duration' => $duration, 'allDay' => $updated->allDay];
+        return $ms === 0 && $duration === null && $allDay === null ? null : ['ms' => $ms, 'days' => $days, 'duration' => $duration, 'allDay' => $allDay];
     }
 
     /**
-     * @param  array{ms: int, duration: ?int, allDay: bool}  $shift
+     * @param  array{ms: int, days: int, duration: ?int, allDay: ?bool}  $shift
      * @return array<string, Carbon|null>
      */
     private static function shifted(Activity|ActivitySeries $f, array $shift): array
@@ -1581,9 +1583,14 @@ class ActivitiesService
         if (! $f->startAt) {
             return ['dueDate' => $f->dueDate?->copy()->addMilliseconds($shift['ms'])];
         }
-        $start = $f->startAt->copy()->addMilliseconds($shift['ms']);
-        if ($shift['allDay']) {
-            $start = ActivityUtils::spDayStart(ActivityUtils::spDateOf($start));
+        $wasAllDay = (bool) ($f instanceof Activity ? $f->allDay : $f->template['allDay']);
+        if ($shift['allDay'] ?? $wasAllDay) {
+            // Cada uma pode ter a própria hora: o que se move é o dia.
+            $start = ActivityUtils::spDayStart(ActivityUtils::addDaysIso(ActivityUtils::spDateOf($f->startAt), $shift['days']));
+        } elseif ($shift['allDay'] === false && ! $wasAllDay) {
+            $start = $f->startAt->copy()->addDays($shift['days']);
+        } else {
+            $start = $f->startAt->copy()->addMilliseconds($shift['ms']);
         }
         $duration = $shift['duration'] ?? ($f->endAt ? $f->endAt->getTimestampMs() - $f->startAt->getTimestampMs() : null);
 
