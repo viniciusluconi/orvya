@@ -194,8 +194,12 @@ class CalculationsService
         return $response['body'];
     }
 
-    /** @return array{input: array<string, mixed>, matterId: ?string, contactId: ?string} */
-    private function envelope(mixed $body): array
+    /**
+     * `$current` é o registro editado ou copiado: a pessoa que já é dele vale mesmo na lixeira, onde o próprio cálculo a mantém.
+     *
+     * @return array{input: array<string, mixed>, matterId: ?string, contactId: ?string}
+     */
+    private function envelope(mixed $body, ?DebtCalculation $current = null): array
     {
         $parsed = Schemas::calculationEnvelope()->safeParse($body ?? []);
         if (! $parsed['success']) {
@@ -211,7 +215,7 @@ class CalculationsService
         if (Js::truthy($matterId) && Matter::query()->where('id', $matterId)->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->count() === 0) {
             throw Errors::field('matterId', 'Processo não encontrado.');
         }
-        if (Js::truthy($contactId) && Contact::query()->where('id', $contactId)->whereNull('deletedAt')->count() === 0) {
+        if (Js::truthy($contactId) && $contactId !== $current?->contactId && Contact::query()->where('id', $contactId)->whereNull('deletedAt')->count() === 0) {
             throw Errors::field('contactId', 'Pessoa não encontrada.');
         }
 
@@ -260,10 +264,10 @@ class CalculationsService
     }
 
     /** @return array{id: string} */
-    public function create(mixed $body): array
+    public function create(mixed $body, ?DebtCalculation $source = null): array
     {
         $this->assertFeature();
-        $envelope = $this->envelope($body);
+        $envelope = $this->envelope($body, $source);
         $input = $envelope['input'];
 
         return Db::tx(function () use ($envelope, $input) {
@@ -318,7 +322,7 @@ class CalculationsService
         if (Js::truthy($version) && $version !== Dates::iso($r->updatedAt)) {
             throw Errors::conflict('CALCULATION_CHANGED', 'O cálculo foi alterado em outra sessão. Reabra antes de salvar.');
         }
-        $envelope = $this->envelope($body);
+        $envelope = $this->envelope($body, $r);
         $input = $envelope['input'];
         $stamp = $r->getRawOriginal('updatedAt');
 
@@ -358,7 +362,7 @@ class CalculationsService
         $input = self::inputOf($row);
         $input['description'] = mb_substr($input['description'], 0, 390).' (cópia)';
 
-        return $this->create(['input' => $input, 'matterId' => $row->matterId, 'contactId' => $row->contactId]);
+        return $this->create(['input' => $input, 'matterId' => $row->matterId, 'contactId' => $row->contactId], $row);
     }
 
     /** @return array<string, mixed> */

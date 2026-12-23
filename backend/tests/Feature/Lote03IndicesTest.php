@@ -238,4 +238,27 @@ class Lote03IndicesTest extends TestCase
         }
         $this->assertSame([201 => 10, 429 => 1], array_count_values($status));
     }
+
+    public function test_calculo_com_a_pessoa_na_lixeira_segue_editavel_e_duplicavel(): void
+    {
+        $c = $this->a['client'];
+        $kept = $this->trashedContact();
+        $other = $this->trashedContact();
+        $debt = $this->debtId(['contactId' => $kept->id]);
+        $rgps = $this->rgpsId(['contactId' => $kept->id]);
+        Contact::admin()->whereIn('id', [$kept->id, $other->id])->update(['deletedAt' => Carbon::now()]);
+
+        $r = $c->put("/calculations/$debt", ['input' => self::debt(['description' => 'Novo texto']), 'contactId' => $kept->id]);
+        $this->assertSame(200, $r->status(), $r->getContent());
+        $c->get("/calculations/$debt")->assertJsonPath('contact.id', $kept->id)->assertJsonPath('input.description', 'Novo texto');
+        $c->post("/calculations/$debt/duplicate")->assertCreated();
+        $body = ['kind' => 'BENEFICIOS', 'input' => self::benefits()];
+        $c->put("/rgps-calculations/$rgps", $body + ['contactId' => $kept->id])->assertOk();
+
+        // Só o vínculo que já é do registro: outra pessoa na lixeira, ou um cálculo novo, continuam recusados.
+        $c->put("/calculations/$debt", ['input' => self::debt(), 'contactId' => $other->id])->assertStatus(422);
+        $c->post('/calculations', ['input' => self::debt(), 'contactId' => $kept->id])->assertStatus(422);
+        $c->put("/rgps-calculations/$rgps", $body + ['contactId' => $other->id])->assertStatus(422);
+        $c->post('/rgps-calculations', $body + ['contactId' => $kept->id])->assertStatus(422);
+    }
 }

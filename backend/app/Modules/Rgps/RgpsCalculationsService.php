@@ -273,19 +273,19 @@ class RgpsCalculationsService
 
     /**
      * Tipo, descrição, vínculos e opções; a entrada é guardada como veio (rascunho pode estar incompleto) e só é
-     * conferida ao calcular.
+     * conferida ao calcular. A pessoa que já é do cálculo (`$current`) vale mesmo na lixeira, onde ele próprio a mantém.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private function columns(array $data): array
+    private function columns(array $data, ?RgpsCalculation $current = null): array
     {
         $matterId = $data['matterId'] ?? null;
         $contactId = $data['contactId'] ?? null;
         if (Js::truthy($matterId) && Matter::query()->where('id', $matterId)->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->count() === 0) {
             throw Errors::field('matterId', 'Processo não encontrado.');
         }
-        if (Js::truthy($contactId) && Contact::query()->where('id', $contactId)->whereNull('deletedAt')->count() === 0) {
+        if (Js::truthy($contactId) && $contactId !== $current?->contactId && Contact::query()->where('id', $contactId)->whereNull('deletedAt')->count() === 0) {
             throw Errors::field('contactId', 'Pessoa não encontrada.');
         }
         $input = (array) $data['input'];
@@ -328,7 +328,7 @@ class RgpsCalculationsService
         if ($data['kind'] !== $row->kind) {
             throw Errors::field('kind', 'O tipo do cálculo não pode ser trocado.');
         }
-        $columns = $this->columns($data);
+        $columns = $this->columns($data, $row);
         $stamp = $row->getRawOriginal('updatedAt');
         // Editar devolve o cálculo a rascunho: o resultado e os demonstrativos anteriores deixam de valer, e um job em
         // andamento perde a vez (o `runToken` some).
