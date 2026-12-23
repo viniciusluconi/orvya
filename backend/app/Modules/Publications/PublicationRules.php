@@ -16,8 +16,15 @@ final class PublicationRules
 
     private const NUM_WORDS = [
         'um' => 1, 'uma' => 1, 'dois' => 2, 'duas' => 2, 'tres' => 3, 'quatro' => 4, 'cinco' => 5, 'seis' => 6, 'sete' => 7, 'oito' => 8, 'nove' => 9, 'dez' => 10, 'onze' => 11, 'doze' => 12, 'treze' => 13,
-        'quatorze' => 14, 'catorze' => 14, 'quinze' => 15, 'dezesseis' => 16, 'dezessete' => 17, 'dezoito' => 18, 'dezenove' => 19, 'vinte' => 20, 'trinta' => 30, 'sessenta' => 60,
+        'quatorze' => 14, 'catorze' => 14, 'quinze' => 15, 'dezesseis' => 16, 'dezessete' => 17, 'dezoito' => 18, 'dezenove' => 19, 'vinte' => 20, 'trinta' => 30, 'quarenta' => 40,
+        'cinquenta' => 50, 'sessenta' => 60, 'setenta' => 70, 'oitenta' => 80, 'noventa' => 90, 'cem' => 100, 'cento' => 100, 'duzentos' => 200, 'trezentos' => 300,
     ];
+
+    /** Palavras entre "prazo" e "de N dias" ("prazo comum e improrrogável de"); o destaque do texto no app usa as mesmas (publicationText.ts). */
+    private const DEADLINE_KINDS = 'legal|comum|sucessivo|improrrogavel|maximo|peremptorio|preclusivo|fatal|impreterivel|simples|razoavel|suplementar|adicional|derradeiro|ultimo|final|processual|novo';
+
+    /** Contagem em dias de calendário. */
+    private const CALENDAR_DAYS = 'corridos|continuos|consecutivos|ininterruptos';
 
     private const DEADLINE_TOPICS = [
         ['/contesta/u', 'Prazo para contestação'],
@@ -108,6 +115,43 @@ final class PublicationRules
         return $date->copy()->addHours($hh + 3)->addMinutes($mm)->format('Y-m-d\TH:i:s.v\Z');
     }
 
+    /** "15", "quinze" ou "vinte e cinco" → número; 0 quando não é um número. */
+    private static function number(string $value): int
+    {
+        if (ctype_digit($value)) {
+            return (int) $value;
+        }
+        $sum = 0;
+        foreach (preg_split('/['.self::JS_SPACE.']+(?:e['.self::JS_SPACE.']+)?/u', Js::trim($value)) ?: [] as $word) {
+            if (! isset(self::NUM_WORDS[$word])) {
+                return 0;
+            }
+            $sum += self::NUM_WORDS[$word];
+        }
+
+        return $sum;
+    }
+
+    /**
+     * Contagem escrita para o prazo que termina no byte $end: true em dias úteis, false em dias corridos, null quando o texto
+     * não diz. Vale o que vem junto ("dias, corridos", "dias (contínuos)") ou na mesma frase ("..., contados em dias corridos") e,
+     * por último, o que o texto diz de todos os prazos ("Os prazos correm em dias corridos"). "5 dias corridos" adiante é
+     * outro prazo.
+     */
+    private static function writtenUnit(string $n, int $end): ?bool
+    {
+        $s = self::JS_SPACE;
+        $units = 'uteis|'.self::CALENDAR_DAYS;
+        $rest = substr($n, $end);
+        $sentence = (string) (preg_split("/\\bprazos?[$s]+(?:[a-z]+[$s]+){0,3}de[$s]|;|(?<!art|arts|inc|fl|fls|\\bn|dr|dra)\\.(?=[$s]|$)/u", $rest, 2) ?: [''])[0];
+        if (preg_match("/^[$s,(]*($units)\\b/u", $sentence, $m) || preg_match("/(?:\\bem|[,(])[$s]*dias[$s]+($units)\\b/u", $sentence, $m)) {
+            return $m[1] === 'uteis';
+        }
+        $everyDeadline = "/\\b(?:prazos?|conta[a-z]*|computa[a-z]*|flu[a-z]+|corre[a-z]*)\\b[^.;\\d]{0,60}\\bem[$s]+dias[$s]+(?:".self::CALENDAR_DAYS.')\\b/u';
+
+        return preg_match("/\\bde[$s]+(?:forma|modo)[$s]+(?:continu|corrid|ininterrupt)/u", $sentence) || preg_match($everyDeadline, $n) ? false : null;
+    }
+
     /**
      * Extrai sugestões de atividades de uma publicação: "prazo de N dias" e datas dd/mm/aaaa futuras (audiência quando o
      * texto próximo menciona audiência). O prazo segue o CPC (arts. 219, 220 e 224) e a Lei 11.419/2006 (art. 4º): a data
@@ -127,15 +171,16 @@ final class PublicationRules
         $pubIso = Dates::toISODate($publishedAt->copy()->utc()->subHours(3));
         $s = self::JS_SPACE;
 
-        preg_match_all("/prazo[$s]+(?:legal[$s]+|comum[$s]+|sucessivo[$s]+)?de[$s]+(\\d{1,3}|[a-z]+)[$s]*(?:\\(([a-z$s]+)\\)[$s]*)?dias?([$s]+uteis|[$s]+corridos)?/u", $n, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        preg_match_all("/\\bprazo(?:[$s,]+(?:e[$s]+)?(?:".self::DEADLINE_KINDS."))*[$s,]+de[$s]+(?:ate[$s]+)?(\\d{1,3}|[a-z]+(?:[$s]+e[$s]+[a-z]+){0,2})[$s]*(?:\\([$s]*(\\d{1,3}|[a-z$s]+)[$s]*\\)[$s]*)?dias?\\b/u", $n, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         $seen = [];
         foreach ($matches as $m) {
-            $raw = $m[1][0];
-            $days = ctype_digit($raw) ? (int) $raw : (self::NUM_WORDS[$raw] ?? self::NUM_WORDS[Js::trim($m[2][0] ?? '')] ?? 0);
-            if ($days === 0 || $days > 365 || isset($seen[$days])) {
+            $days = self::number($m[1][0]) ?: self::number($m[2][0] ?? '');
+            $business = self::writtenUnit($n, $m[0][1] + strlen($m[0][0])) ?? true;
+            $key = $days.($business ? 'u' : 'c');
+            if ($days === 0 || $days > 365 || isset($seen[$key])) {
                 continue;
             }
-            $seen[$days] = true;
+            $seen[$key] = true;
             // Tópico mais próximo do trecho "prazo de N dias" (ex.: "...para apresentar réplica à contestação" → réplica).
             $pos = self::jsIndex($n, $m[0][1]);
             $winStart = max(0, $pos - 160);
@@ -153,7 +198,6 @@ final class PublicationRules
                     }
                 }
             }
-            $business = ! str_contains($m[3][0] ?? '', 'corridos');
             $base = Dates::parseISODate($pubIso);
             $deadline = Dates::deadline($base, $days, $holidays, $business, $suspension, $fromPublication);
             $out[] = ['type' => 'DEADLINE', 'title' => $title, 'dueDate' => Dates::toISODate($deadline['due']), 'reason' => self::deadlineReason($days, $business, $base, $deadline, $fromPublication)];

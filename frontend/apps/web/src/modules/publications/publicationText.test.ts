@@ -33,6 +33,21 @@ describe('highlightSegments', () => {
     expect(marked('No prazo legal de cinco dias corridos.', { rules: true })).toEqual([
       ['deadline', 'prazo legal de cinco dias corridos'],
     ]);
+    // As outras redações que as regras do servidor reconhecem: número por extenso antes do algarismo, compostos, qualificação do
+    // prazo e a contagem escrita depois de "dias".
+    for (const phrase of [
+      'prazo de quinze (15) dias',
+      'prazo de vinte e cinco dias',
+      'prazo improrrogável de 15 dias',
+      'prazo comum e improrrogável de até 15 (quinze) dias úteis',
+      'prazo de 10 (dez) dias, contados em dias corridos',
+      'prazo de 10 dias (corridos)',
+      'prazo de 10 dias contínuos',
+      'prazo de 10 dias consecutivos',
+    ])
+      expect(marked(`Manifeste-se no ${phrase}, sob pena de preclusão.`, { rules: true })).toEqual([
+        ['deadline', phrase],
+      ]);
     // "Prazo de manifestação" não diz quantos dias: não é um prazo contável.
     expect(marked('Aguarde o prazo de manifestação.', { rules: true })).toEqual([]);
   });
