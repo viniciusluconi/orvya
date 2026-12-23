@@ -214,6 +214,28 @@ class Lote03TratamentoTest extends TestCase
         $this->assertSame('OPEN', Activity::admin()->find($kept->id)->status);
     }
 
+    public function test_atividade_aberta_que_a_pessoa_nao_ve_impede_excluir_a_publicacao(): void
+    {
+        ['client' => $owner, 'user' => $me, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['client' => $lawyer, 'user' => $other] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        // Publicação sem vínculo, com o prazo criado dela em um processo restrito.
+        $pub = $this->publication($tenant->id);
+        $hidden = Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'DEADLINE', 'title' => 'Prazo reservado', 'status' => 'OPEN', 'createdById' => $me->id, 'responsibleId' => $me->id, 'dueDate' => Carbon::parse('2027-01-25'), 'sourcePublicationId' => $pub->id, 'matterId' => $this->newMatter($tenant->id, $me->id, ['visibility' => 'PRIVATE'])->id]);
+        $lawyer->post("/publications/{$pub->id}/exclude")->assertStatus(409);
+        // Uma visível junto não muda a resposta nem é cancelada.
+        $visible = Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'TASK', 'title' => 'Tarefa', 'status' => 'OPEN', 'createdById' => $other->id, 'responsibleId' => $other->id, 'sourcePublicationId' => $pub->id]);
+        foreach ([[], ['cancelActivities' => true], ['cancelActivities' => false]] as $body) {
+            $r = $lawyer->post("/publications/{$pub->id}/exclude", $body)->assertStatus(409)->assertJsonPath('error.code', 'PUBLICATION_MATTER_RESTRICTED');
+            $this->assertStringNotContainsString('reservado', (string) $r->getContent());
+            $now = Publication::admin()->find($pub->id);
+            $this->assertSame(['RECEIVED', $pub->content], [$now->status, $now->content]);
+            $this->assertSame(['OPEN', 'OPEN'], [Activity::admin()->find($hidden->id)->status, Activity::admin()->find($visible->id)->status]);
+        }
+        // Quem vê o processo decide.
+        $owner->post("/publications/{$pub->id}/exclude", ['cancelActivities' => true])->assertOk();
+        $this->assertSame('CANCELED', Activity::admin()->find($hidden->id)->status);
+    }
+
     public function test_excluir_a_publicacao_apaga_o_resumo_do_assistente(): void
     {
         ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();

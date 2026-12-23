@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Context\MemberCtx;
 use App\Core\Database\Cuid;
 use App\Core\Database\Db;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
@@ -325,8 +326,13 @@ class PublicationsService
         $matterId = Publication::query()->where('id', $id)->lockForUpdate()->value('matterId');
         $matter = Js::truthy($matterId) ? Matter::query()->where('id', $matterId)->first() : null;
         if ($matter && ! Permissions::canViewMatter(Ctx::member(), $matter)) {
-            throw Errors::conflict('PUBLICATION_MATTER_RESTRICTED', 'Esta publicação já está em um processo com acesso restrito. Quem tem acesso a ele precisa tratá-la.');
+            throw self::matterRestricted();
         }
+    }
+
+    private static function matterRestricted(): AppError
+    {
+        return Errors::conflict('PUBLICATION_MATTER_RESTRICTED', 'Esta publicação já está em um processo com acesso restrito. Quem tem acesso a ele precisa tratá-la.');
     }
 
     public function get(string $id): array
@@ -835,13 +841,17 @@ class PublicationsService
         $cancel = $b['cancelActivities'] ?? null;
         Db::tx(static function () use ($id, $cancel) {
             self::assertLinkVisible($id);
-            $open = $cancel === false ? [] : Activity::query()->where('sourcePublicationId', $id)->where('status', 'OPEN')->where('type', '!=', 'RECORD')
-                ->where(ActivityUtils::visibleActivityWhere(Ctx::member()))->whereNull('deletedAt')->pluck('id')->all();
-            if ($open !== [] && ! $cancel) {
+            $created = static fn () => Activity::query()->where('sourcePublicationId', $id)->where('status', 'OPEN')->where('type', '!=', 'RECORD')->whereNull('deletedAt');
+            $open = $created()->where(ActivityUtils::visibleActivityWhere(Ctx::member()))->pluck('id')->all();
+            // A publicação sem vínculo pode ter atividade em um processo que a pessoa não vê: excluir apagaria o texto dela.
+            if ($created()->whereNotIn('id', $open)->exists()) {
+                throw self::matterRestricted();
+            }
+            if ($open !== [] && $cancel === null) {
                 $one = count($open) === 1;
                 throw Errors::conflict('PUBLICATION_HAS_OPEN_ACTIVITIES', 'Esta publicação tem '.($one ? '1 atividade' : count($open).' atividades').' em aberto na agenda. '.($one ? 'Cancele-a' : 'Cancele-as').' antes de excluir a publicação.', ['openActivities' => count($open)]);
             }
-            foreach ($open as $activityId) {
+            foreach ($cancel ? $open : [] as $activityId) {
                 app(ActivitiesService::class)->setStatus($activityId, 'CANCELED', ['result' => 'A publicação de origem não era do escritório.']);
             }
             $removed = Publication::query()->where('id', $id)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])
