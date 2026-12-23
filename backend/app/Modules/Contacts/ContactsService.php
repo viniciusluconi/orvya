@@ -399,14 +399,12 @@ class ContactsService
                 }
             }
         }
-        // Documentos se somam. A escolha manda no CPF e no CNPJ (o que a tela mostra, mesmo vazio); RG, CNH e os demais
-        // que o escolhido não tem vêm dos outros.
+        // CPF e CNPJ valem como um campo só, o que a tela mostra: os do escolhido, mesmo vazios; sem escolha, os do primeiro
+        // que tem um dos dois. RG, CNH e os demais documentos se somam.
         $chosen = $byId[$choices['documents'] ?? ''] ?? null;
-        $documents = self::mergeDocuments($chosen ? [$chosen, ...$all] : $all);
-        if ($chosen) {
-            $documents = array_diff_key($documents, ['cpf' => true, 'cnpj' => true]) + array_intersect_key(self::mergeDocuments([$chosen]), ['cpf' => true, 'cnpj' => true]);
-        }
-        $data['documents'] = Js::obj($documents);
+        $taxIds = static fn (Contact $c) => array_intersect_key(self::mergeDocuments([$c]), ['cpf' => true, 'cnpj' => true]);
+        $documents = array_diff_key(self::mergeDocuments($chosen ? [$chosen, ...$all] : $all), ['cpf' => true, 'cnpj' => true]);
+        $data['documents'] = Js::obj($documents + ($chosen ? $taxIds($chosen) : ($all->map($taxIds)->first(static fn (array $ids) => $ids !== []) ?? [])));
         $collect = static fn (string $field) => $all->flatMap(static fn ($c) => $c->{$field} ?? [])->values()->all();
         $data['phones'] = self::uniq($collect('phones'), static fn ($p) => Validators::onlyDigits($p['number'] ?? ''));
         $data['emails'] = self::uniq($collect('emails'), static fn ($e) => mb_strtolower((string) ($e['address'] ?? '')));

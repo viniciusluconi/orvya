@@ -119,6 +119,28 @@ class ContactsMergeTest extends TestCase
         $this->assertSame([null, '123'], [$c['documents']['cpf'] ?? null, $c['documents']['cnh']['number']]);
     }
 
+    public function test_sem_escolha_cpf_e_cnpj_valem_como_um_campo_so(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $company = fn (string $name, array $documents) => $this->contact($t, $name, ['kind' => 'COMPANY', 'documents' => $documents]);
+        $taxIds = fn (array $documents) => [$documents['cpf'] ?? null, $documents['cnpj'] ?? null];
+
+        // Empresa e sócio: a tela mostra o CNPJ do mantido como escolhido, e o CPF do outro não entra na empresa.
+        $keep = $company('Silva Construções', ['cpf' => null, 'cnpj' => '11222333000181']);
+        $documents = $this->merge($t, $keep, [$this->contact($t, 'José da Silva', ['documents' => ['cpf' => '52998224725', 'rg' => ['number' => '22.222.222-2']]])])['contact']['documents'];
+        $this->assertSame([null, '11222333000181'], $taxIds($documents));
+        $this->assertSame('22.222.222-2', $documents['rg']['number'], 'Os demais documentos seguem somados');
+
+        $keep = $this->contact($t, 'José da Silva', ['documents' => ['cpf' => '52998224725']]);
+        $documents = $this->merge($t, $keep, [$company('Silva Construções', ['cnpj' => '11222333000181'])])['contact']['documents'];
+        $this->assertSame(['52998224725', null], $taxIds($documents));
+
+        // Mantido sem nenhum dos dois: vale o primeiro que tem.
+        $keep = $company('Silva Construções', ['cpf' => null, 'cnpj' => null]);
+        $documents = $this->merge($t, $keep, [$this->contact($t, 'Silva'), $company('Silva Construcoes', ['cnpj' => '11222333000181']), $this->contact($t, 'José da Silva', ['documents' => ['cpf' => '52998224725']])])['contact']['documents'];
+        $this->assertSame([null, '11222333000181'], $taxIds($documents));
+    }
+
     public function test_avisos_iguais_viram_um_so_e_o_descadastro_vale(): void
     {
         $t = $this->createTenantWithOwner();

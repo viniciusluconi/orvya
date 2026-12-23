@@ -162,10 +162,10 @@ export default function ContactMergePage() {
       <PageHeader title="Mesclar contatos" />
       <div className="stack">
         <Banner tone="gray">
-          Escolha o contato mantido e o valor de cada campo. Telefones, e-mails, sites, endereços e documentos
-          de identificação de todos se somam; processos, atendimentos, documentos, honorários, despesas,
-          lançamentos, comentários e os outros vínculos passam para o contato mantido, e os demais contatos
-          vão para a lixeira.
+          Escolha o contato mantido e o valor de cada campo. Telefones, e-mails, sites, endereços, RG, CNH e os
+          outros números de documento de todos se somam; do CPF ou CNPJ fica só o escolhido. Processos,
+          atendimentos, documentos, honorários, despesas, lançamentos, comentários e os outros vínculos passam
+          para o contato mantido, e os demais contatos vão para a lixeira.
         </Banner>
         <div className="min-w-0 overflow-x-auto">
           <TableSurface
