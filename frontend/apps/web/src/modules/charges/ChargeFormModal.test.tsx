@@ -4,8 +4,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
-import { closeDocumentViewer } from '@/components/document-viewer/viewerStore';
+import { closeDocumentViewer, getCurrentDocument } from '@/components/document-viewer/viewerStore';
 import { FULL_CAPABILITIES, type ChargeRow } from './api';
+import { BulkChargeReview } from './BulkChargeActions';
 import { ChargeFormModal } from './ChargeFormModal';
 
 const clients: QueryClient[] = [];
@@ -16,6 +17,14 @@ const SETTINGS = {
   instructions: null as string | null,
   notifyPayer: false,
   registerFees: true,
+};
+const EFI_CAPABILITIES = {
+  ...FULL_CAPABILITIES,
+  billingTypes: ['BOLETO', 'CREDIT_CARD', 'CARNET'],
+  installmentBillingTypes: ['CARNET'],
+  editableFields: ['dueDate'],
+  fixedFine: false,
+  postalService: false,
 };
 let provider: Record<string, unknown> | Error;
 beforeEach(() => {
@@ -104,3 +113,39 @@ it('253: tentar de novo depois de uma falha manda a mesma chave, e mudar os dado
   });
   expect(keyOf(post.mock.calls[2])).not.toBe(first);
 });
+
+it('02-2-28: replicar em lote abre no fim os boletos marcados para imprimir', async () => {
+  provider = { provider: 'EFI', settings: SETTINGS, capabilities: EFI_CAPABILITIES };
+  let n = 0;
+  vi.spyOn(api, 'post').mockImplementation(async () => row(`novo${++n}`) as never);
+  const onClose = vi.fn();
+  open(
+    <BulkChargeReview
+      accountId="acc"
+      rows={['a', 'b', 'c'].map((id) => row(id, { kind: 'CARNET', carnet: { id, parcels: 2 } }))}
+      mode="REPLICATE"
+      onProcessed={vi.fn()}
+      onClose={onClose}
+    />,
+  );
+  for (const [i, print] of [true, false, true].entries()) {
+    await screen.findByText(new RegExp(`^${i + 1} de 3`));
+    await fill1a();
+    if (print) fireEvent.click(screen.getByRole('checkbox', { name: 'Imprimir depois de emitir' }));
+    expect(getCurrentDocument()).toBeNull();
+    submit();
+  }
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  expect(getCurrentDocument()).toMatchObject({
+    name: 'boletos.pdf',
+    tabUrl: '/api/v1/financial/charges/boletos?accountId=acc&ids=novo1%2Cnovo3',
+  });
+});
+
+async function fill1a() {
+  await waitFor(() => expect(field('ch-interest').value).toBe('1,00'));
+  fireEvent.click(field('ch-client'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Maria Souza' }));
+  fireEvent.change(screen.getByLabelText('Vencimento da 1ª parcela'), { target: { value: '10/01/2099' } });
+  fireEvent.blur(screen.getByLabelText('Vencimento da 1ª parcela'));
+}
