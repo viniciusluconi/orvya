@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export EXPO_PUBLIC_ORVYA_URL=${EXPO_PUBLIC_ORVYA_URL:-http://localhost:8099}
+# O simulador não tem perfil de assinatura: mostra o botão da Apple como no app enviado.
+export EXPO_PUBLIC_APPLE_SIGN_IN=1
 
 (cd ios && pod install)
 xcodebuild -workspace ios/Orvya.xcworkspace -scheme Orvya -configuration Release \

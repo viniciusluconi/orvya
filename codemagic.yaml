@@ -140,4 +140,5 @@ workflows:
           exit "$code"
     artifacts:
       - /tmp/orvya/capturas.zip
+      - $CM_BUILD_DIR/mobile/ios/Podfile.lock
       - $CM_BUILD_DIR/mobile/build.log
