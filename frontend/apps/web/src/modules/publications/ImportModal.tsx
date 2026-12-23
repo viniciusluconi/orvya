@@ -39,6 +39,9 @@ export function importText(bytes: ArrayBuffer): string {
   }
 }
 
+/** O pedido inteiro, com o texto do arquivo, cabe em 2 MB no servidor. */
+const MAX_SIZE = 2 * 1024 * 1024;
+
 const EXAMPLE =
   'data;diario;conteudo;cnj\n20/10/2026;DJE-SP;"Intimação: manifeste-se a parte no prazo de 15 dias.";1000123-45.2026.8.26.0100';
 
@@ -115,7 +118,8 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
         lines
           ? `Nenhuma publicação foi importada; ${lines.length} linha(s) com erro.`
           : e instanceof ApiError
-            ? errorMessage(e)
+            ? // O arquivo recusado inteiro (vazio, linhas demais, aspas abertas) traz o motivo no campo.
+              (e.fieldErrors.csv ?? e.fieldErrors.items ?? errorMessage(e))
             : (e as Error).message,
         { id, ...(lines ? { description: 'Corrija as linhas indicadas e importe de novo.' } : {}) },
       );
@@ -143,7 +147,7 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
       <div className="stack-sm">
         <p className="muted" style={{ margin: 0 }}>
           CSV com as colunas <strong>data; diário; conteúdo; número CNJ</strong> ou JSON com a lista de
-          publicações.
+          publicações. Até 500 publicações e 2 MB por importação.
         </p>
         <Segmented
           value={mode}
@@ -159,6 +163,7 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
             files={files}
             onChange={setFiles}
             multiple={false}
+            maxSize={MAX_SIZE}
             accept=".csv,.json,text/csv,application/json"
             buttonLabel="Enviar arquivo"
             label="Arraste o arquivo .csv ou .json aqui ou clique para carregar"

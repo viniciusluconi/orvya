@@ -80,3 +80,33 @@ describe('arquivo salvo pelo Excel', () => {
     expect(post.mock.calls[0][1]).toEqual({ csv: 'data;conteúdo\n20/10/2026;Intimação: 15 dias úteis' });
   });
 });
+
+describe('importação recusada inteira', () => {
+  it.each([
+    ['csv', 'Máximo de 500 publicações por importação.'],
+    ['csv', 'Nenhuma publicação encontrada no arquivo.'],
+    ['csv', 'Campo entre aspas não foi fechado (linha 3).'],
+    ['items', 'Máximo de 500 publicações por importação'],
+  ])('mostra o motivo que veio em %s: %s', async (path, message) => {
+    vi.spyOn(api, 'post').mockRejectedValue(
+      new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+        fieldErrors: [{ path, message }],
+      }),
+    );
+    open();
+    paste();
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.queryByText('Revise os campos indicados')).toBeNull();
+  });
+
+  it('a tela informa os limites e recusa o arquivo maior antes de enviar', async () => {
+    const post = vi.spyOn(api, 'post');
+    open();
+    expect(screen.getByText(/Até 500 publicações e 2 MB por importação\./)).toBeTruthy();
+    const file = new File(['x'], 'grande.csv', { type: 'text/csv' });
+    Object.defineProperty(file, 'size', { value: 2 * 1024 * 1024 + 1 });
+    fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } });
+    expect(await screen.findByText(/grande\.csv: excede o limite de 2 MB\./)).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
+  });
+});
