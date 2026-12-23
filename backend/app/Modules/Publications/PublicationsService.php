@@ -29,6 +29,7 @@ use App\Models\User;
 use App\Models\Workflow;
 use App\Modules\Activities\ActivitiesService;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Activities\HolidaysService;
 use App\Modules\Activities\TaskTitle;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Comments\Followers;
@@ -62,6 +63,7 @@ class PublicationsService
         private PlanLimitsService $limits,
         private AlertsService $alerts,
         private PublicationProvider $provider,
+        private HolidaysService $holidays,
     ) {}
 
     private static function spDate(Carbon $date): string
@@ -682,23 +684,20 @@ class PublicationsService
         // Atividades do workflow que não puderam ficar com quem o modelo previa (saiu do escritório ou não vê o processo).
         $reassigned = 0;
         if ($workflow) {
-            $year = (int) gmdate('Y');
-            $holidays = PublicationRules::holidaySet($tenantId, [$year - 1, $year, $year + 1, $year + 2]);
             $first = $toCreate[0] ?? null;
             $activityDate = $first ? ($first['dueDate'] ?? (Js::truthy($first['startAt']) ? self::spDate(Carbon::parse($first['startAt'])) : null)) : null;
-            $pubDate = self::spDate($pub->publishedAt);
+            // As mesmas datas da simulação (WorkflowsService::preview), qualquer que seja o tamanho da etapa.
+            $dates = $this->holidays->computeDates($workflow->steps, $activityDate ?? self::spDate($pub->publishedAt));
             // Sem pessoa definida na etapa: responsável da primeira atividade, do processo, a equipe dele ou quem trata.
             $default = $first['responsibleId'] ?? $matter->responsibleId;
             $team = ActivityUtils::responsibleUserIds(null, $matter->responsibleTeamId);
             $able = self::ableToRespond(array_values(array_filter([$default, $matter->responsibleId, ...$workflow->steps->pluck('responsibleUserId')->all(), ...$team], Js::truthy(...))), $matter);
             $teamAble = array_intersect($team, array_keys($able)) !== [];
-            foreach ($workflow->steps as $step) {
+            foreach ($workflow->steps as $i => $step) {
                 if ($step->type === 'RECORD' || ! Permissions::canCreateActivity($me, $step->type)) {
                     continue;
                 }
-                $base = Dates::parseISODate($step->baseDate === 'CREATION_DATE' ? self::spDate(Carbon::now()) : ($activityDate ?? $pubDate));
-                $n = $step->offsetDays * ($step->offsetSign < 0 ? -1 : 1);
-                $date = Dates::toISODate($step->businessDays ? Dates::addBusinessDays($base, $n, $holidays) : Dates::addDays($base, $n));
+                $date = $dates[$i];
                 $wanted = $step->responsibleMode === 'SPECIFIC_USER' && Js::truthy($step->responsibleUserId) ? $step->responsibleUserId : $default;
                 $responsibleId = $step->responsibleMode === 'CREATOR'
                     ? $me->userId

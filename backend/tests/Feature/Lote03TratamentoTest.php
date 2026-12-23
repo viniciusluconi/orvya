@@ -167,6 +167,15 @@ class Lote03TratamentoTest extends TestCase
         $this->assertEqualsCanonicalizing(['1 atividade criada a partir da publicação.', '2 atividades criadas a partir da publicação.'], Alert::admin()->where('userId', $ana->id)->pluck('body')->all());
     }
 
+    public function test_etapa_longa_em_dias_uteis_cai_na_mesma_data_da_simulacao(): void
+    {
+        ['client' => $c, 'user' => $me, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $workflow = $this->workflow($tenant->id, [['title' => 'Longe', 'offsetDays' => 900, 'businessDays' => true], ['title' => 'Antes', 'offsetSign' => -1, 'offsetDays' => 3, 'businessDays' => true], ['title' => 'Na criação', 'offsetDays' => 5, 'baseDate' => 'CREATION_DATE']]);
+        $preview = array_column($c->post("/workflows/{$workflow->id}/preview", ['baseDate' => '2026-10-23'])->assertOk()->json('steps'), 'date');
+        $created = $c->post("/publications/{$this->publication($tenant->id)->id}/assign", ['matterId' => $this->newMatter($tenant->id, $me->id)->id, 'workflowId' => $workflow->id])->assertOk()->json('createdActivities');
+        $this->assertSame($preview, array_map(static fn (array $a) => substr($a['dueDate'], 0, 10), $created));
+    }
+
     public function test_excluir_publicacao_com_atividades_abertas_avisa_e_so_cancela_a_pedido(): void
     {
         ['client' => $c, 'user' => $me, 'tenant' => $tenant] = $this->createTenantWithOwner();
