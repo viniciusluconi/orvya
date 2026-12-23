@@ -36,6 +36,8 @@ class DocumentService
     /** Releitura das páginas com acompanhamento ligado. */
     public const SYNC_JOB = 'captain.document.sync';
 
+    private const EMPTY = 'Não foi encontrado conteúdo aproveitável neste documento.';
+
     /** Menos de um dia: a leitura termina minutos depois da volta do cron, e com 24 horas a página ficaria para o outro dia. */
     public const SYNC_EVERY_HOURS = 20;
 
@@ -271,12 +273,18 @@ class DocumentService
             // Documento excluído entre o enfileiramento e a execução.
             return ['status' => 'GONE'];
         }
+        $wasEmpty = $d->error === self::EMPTY;
         $d->update(['status' => 'PROCESSING', 'error' => null, 'lastSyncAttemptedAt' => Carbon::now()]);
         try {
             $read = $this->source->read($d);
             // O texto lido fica guardado: é o que a releitura compara e o que a tela mostra.
             if ($read['text'] !== $d->content) {
                 $d->update(['content' => $read['text']]);
+            } elseif ($wasEmpty && ! $force) {
+                // O mesmo conteúdo que não rendeu pergunta nenhuma: consultar o modelo de novo só gastaria crédito.
+                $d->update(['status' => 'FAILED', 'error' => self::EMPTY]);
+
+                return ['status' => 'EMPTY'];
             }
             $hash = self::contentHash($read['text']);
             if (! $force && $hash !== null && $hash === $d->contentHash) {
@@ -294,7 +302,7 @@ class DocumentService
             throw $e;
         }
         if ($faqs === []) {
-            $d->update(['status' => 'FAILED', 'error' => 'Não foi encontrado conteúdo aproveitável neste documento.']);
+            $d->update(['status' => 'FAILED', 'error' => self::EMPTY]);
 
             return ['status' => 'EMPTY'];
         }

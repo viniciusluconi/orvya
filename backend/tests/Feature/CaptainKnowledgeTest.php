@@ -331,6 +331,18 @@ class CaptainKnowledgeTest extends TestCase
         $listed = $t['client']->get('/captain/knowledge/assistants/'.$assistantId.'/documents')->assertOk()->json('items.0');
         $this->assertSame('FAILED', $listed['status']);
         $this->assertStringContainsString('conteúdo aproveitável', $listed['error']);
+
+        // A releitura diária do mesmo conteúdo dá o mesmo recado, sem consultar o modelo nem gastar crédito.
+        $reler = static fn (array $data = []) => app(JobsService::class)->runNow(DocumentService::JOB, ['documentId' => $doc->json('id'), '__tenantId' => $t['tenant']->id] + $data);
+        $this->assertSame(['status' => 'EMPTY'], $reler());
+        $this->assertCount(1, $this->llm->calls, 'o modelo só leu o documento uma vez');
+        $d = CaptainDocument::admin()->find($doc->json('id'));
+        $this->assertSame(['FAILED', $listed['error']], [$d->status, $d->error]);
+
+        // "Ler de novo" é um pedido explícito: lê de verdade.
+        $this->scriptFaqs([]);
+        $reler(['force' => true]);
+        $this->assertCount(2, $this->llm->calls);
     }
 
     public function test_arquivo_do_escritorio_so_aceita_pdf_e_texto(): void
