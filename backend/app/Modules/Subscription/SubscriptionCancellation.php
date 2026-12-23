@@ -31,6 +31,7 @@ class SubscriptionCancellation
         private PlatformInvoiceWrites $invoices,
         private SubscriptionGateway $gateway,
         private CouponsService $coupons,
+        private PlanChange $planChange,
     ) {}
 
     private static function today(): string
@@ -143,6 +144,7 @@ class SubscriptionCancellation
                 $this->gateway->applyRemotePayment($remote);
             }
         }
+        $this->planChange->dropRemaining($s);
         // Cancelado na hora, vale o dia de São Paulo: à noite, a data em UTC já é a do dia seguinte.
         $limit = $s->cancelAt?->gt(Carbon::now()) ? B::isoOf($s->cancelAt) : min(B::isoOf($s->cancelAt) ?? self::today(), self::today());
         // Contratação que nunca valeu: nenhuma fatura dela vira dívida, e as do contrato anterior ficam.

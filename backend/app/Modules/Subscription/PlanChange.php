@@ -247,6 +247,10 @@ class PlanChange
     /** @return array<string, mixed>|null */
     private function remoteProration(AsaasGateway $gw, PlatformInvoice $inv): ?array
     {
+        if (Js::truthy($inv->asaasPaymentId) && ! SubscriptionGateway::inEnvironment($gw, $inv->asaasPaymentId)) {
+            return null;
+        }
+
         return B::arr(Js::truthy($inv->asaasPaymentId) ? $gw->getPayment($inv->asaasPaymentId) : $gw->findPaymentByExternalReference("inv:{$inv->id}"));
     }
 
@@ -273,7 +277,7 @@ class PlanChange
         }
     }
 
-    /** A troca falhou: encerra o ajuste dela. O que o provedor recusar agora sai na próxima mudança de plano. */
+    /** A troca falhou: encerra o ajuste dela. O que o provedor recusar agora sai na próxima mudança de plano ou no cancelamento. */
     private function undoProration(AsaasGateway $gw, string $id): void
     {
         $inv = PlatformInvoice::admin()->find($id);
@@ -300,6 +304,14 @@ class PlanChange
                 ->orWhere(static fn ($x) => $x->whereIn('status', ['PENDING', 'OVERDUE'])->when($done, static fn ($y) => $y->where('createdAt', '>', $done))))
             ->get();
         foreach ($rows as $inv) {
+            $this->dropProration($this->gateway->asaas()->platform(), $inv);
+        }
+    }
+
+    /** No cancelamento: o ajuste já encerrado aqui, e ainda vivo no provedor porque a exclusão falhou, deixa de ser pagável. */
+    public function dropRemaining(Subscription $s): void
+    {
+        foreach (PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('kind', 'PRORATION')->where('status', 'CANCELED')->where('failureReason', self::UNFINISHED)->get() as $inv) {
             $this->dropProration($this->gateway->asaas()->platform(), $inv);
         }
     }

@@ -289,4 +289,25 @@ class AssinaturaTrocaDePlanoTest extends TestCase
         $this->assertSame('419.00', B::fixed2($vencida->value));
         $this->assertStringContainsString(Plan::admin()->where('code', 'BUSINESS')->value('name'), $vencida->description);
     }
+
+    /** A mudança falhou e o ajuste não saiu do provedor: cancelar a assinatura não pode deixá-lo pagável. */
+    public function test_ajuste_que_nao_saiu_do_provedor_sai_no_cancelamento_da_assinatura(): void
+    {
+        foreach (['agora', 'na data'] as $quando) {
+            $t = $this->ativo();
+            ProvedorRoteiro::$antes['updateSubscription'][] = self::semRede();
+            ProvedorRoteiro::$antes['deletePayment'][] = self::semRede();
+            $this->trocar($t, 'BUSINESS')->assertStatus(502);
+            $this->assertCount(1, $this->vivas($t));
+            if ($quando === 'agora') {
+                $t['sa']['client']->post("/superadmin/subscriptions/{$this->sub($t)->id}/cancel", ['when' => 'NOW', 'reason' => 'x'])->assertSuccessful();
+            } else {
+                $t['client']->post('/subscription/cancel', ['reason' => 'x'])->assertOk();
+                $this->sub($t)->update(['cancelAt' => Carbon::now()->subSecond()]);
+                app(SubscriptionService::class)->applyScheduled();
+            }
+            $this->assertSame('CANCELED', $this->sub($t)->status, $quando);
+            $this->assertCount(0, $this->vivas($t), $quando);
+        }
+    }
 }
