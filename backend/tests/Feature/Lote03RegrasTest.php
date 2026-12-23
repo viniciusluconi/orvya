@@ -312,6 +312,45 @@ class Lote03RegrasTest extends TestCase
         $this->assertStringStartsWith('Feriado fora da conta', $typed['reason']);
     }
 
+    public function test_nome_do_juizo_com_outras_palavras_nao_vira_cidade_errada(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-21T15:00:00Z'));
+        foreach ([
+            ['PR', 'Curitiba', '16', ['2ª Vara Cível do Foro Central da Comarca da Região Metropolitana de Curitiba']],
+            ['BA', 'Salvador', '05', ['3ª Vara de Relações de Consumo da Comarca de Salvador', '2ª Vara Cível e de Relações de Consumo de Salvador']],
+            ['MT', 'Cuiabá', '11', ['Vara Especializada de Direito Bancário de Cuiabá']],
+            ['MG', 'Belo Horizonte', '13', ['Vara de Tóxicos de Belo Horizonte']],
+            ['RS', 'Porto Alegre', '21', ['Vara Regional do Meio Ambiente da Comarca de Porto Alegre']],
+            ['SC', 'Florianópolis', '24', ['2ª Vara de Direito Bancário da Região Metropolitana de Florianópolis']],
+            ['MA', 'São José de Ribamar', '10', ['1ª Vara Cível do Termo Judiciário de São José de Ribamar da Comarca da Ilha de São Luís']],
+            ['RJ', 'São Gonçalo', '19', ['São Gonçalo- 3ª Vara Cível']],
+            // O Distrito Federal não tem municípios: o feriado vale em todas as circunscrições.
+            ['DF', 'Brasília', '07', ['1ª Vara Cível de Taguatinga']],
+        ] as [$uf, $city, $tr, $units]) {
+            $owner = $this->createTenantWithOwner();
+            $owner['client']->post('/holidays', ['date' => '2026-10-28', 'name' => 'Data municipal', 'scope' => 'MUNICIPAL', 'uf' => $uf, 'city' => $city])->assertStatus(201);
+            foreach ($units as $unit) {
+                // Pelo órgão que expediu a publicação e pelo juízo do processo.
+                $this->assertSame('2026-11-13', $this->suggested($owner, null, self::cnj($tr, '0001'), unit: $unit)['dueDate'], $unit);
+                $this->assertSame('2026-11-13', $this->suggested($owner, $unit, self::cnj($tr, '0001'))['dueDate'], $unit);
+            }
+        }
+        // Na dúvida (bairro do fórum regional, palavra de órgão que a regra não conhece), o motivo avisa.
+        $owner = $this->createTenantWithOwner();
+        $owner['client']->post('/holidays', ['date' => '2026-10-28', 'name' => 'Data municipal', 'scope' => 'MUNICIPAL', 'uf' => 'RJ', 'city' => 'Rio de Janeiro'])->assertStatus(201);
+        foreach (['1ª Vara Cível da Regional da Barra da Tijuca', '2ª Vara de Assuntos Diversos do Rio de Janeiro'] as $unit) {
+            $doubt = $this->suggested($owner, null, self::cnj('19', '0001'), unit: $unit);
+            $this->assertSame('2026-11-12', $doubt['dueDate'], $unit);
+            $this->assertStringStartsWith('Feriado fora da conta', $doubt['reason'], $unit);
+        }
+        // Sem a cidade no órgão, vale a do juízo do processo.
+        $this->assertSame('2026-11-13', $this->suggested($owner, '1ª Vara Cível do Rio de Janeiro/RJ', self::cnj('19', '0001'), unit: '1ª Vara Cível da Regional da Barra da Tijuca')['dueDate']);
+        // Município da região metropolitana: o feriado da capital não vale nele.
+        $curitiba = $this->createTenantWithOwner();
+        $curitiba['client']->post('/holidays', ['date' => '2026-10-28', 'name' => 'Data municipal', 'scope' => 'MUNICIPAL', 'uf' => 'PR', 'city' => 'Curitiba'])->assertStatus(201);
+        $this->assertSame('2026-11-12', $this->suggested($curitiba, null, self::cnj('16', '0033'), unit: '1ª Vara Cível de Pinhais da Comarca da Região Metropolitana de Curitiba')['dueDate']);
+    }
+
     public function test_feriado_estadual_vale_no_estado_e_o_forense_sem_local_vale_para_todos(): void
     {
         $this->travelTo(Carbon::parse('2026-10-21T15:00:00Z'));

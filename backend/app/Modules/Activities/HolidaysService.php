@@ -20,7 +20,7 @@ use Normalizer;
 class HolidaysService
 {
     /** Palavras de órgão no nome do juízo: o trecho que tem uma delas não é a cidade. */
-    private const COURT_WORDS = '/\b(?:varas?|juizad\w*|juizos?|especia(?:l|is)|cive(?:l|is)|crim(?:es?|inal|inais)|fazenda publica|familia|familiar|sucessoes|orfaos|infancia|juventude|execuc\w*|fisca(?:l|is)|pena(?:l|is)|registros|acidentes?|trabalho|falenc\w*|recuperac\w*|judicia(?:l|is)|empresaria(?:l|is)|comarca|foro|forum|turmas?|recursa(?:l|is)|camaras?|secao|nucleo|justica|pericias?|violencia|mulher|criancas|adolescentes|idosos|inqueritos|precatori\w*|federa(?:l|is)|juri)\b/';
+    private const COURT_WORDS = '/\b(?:varas?|juizad\w*|juizos?|especia(?:l|is)|cive(?:l|is)|crim(?:es?|inal|inais)|fazenda publica|familia|familiar|sucessoes|orfaos|infancia|juventude|execuc\w*|fisca(?:l|is)|pena(?:l|is)|registros|acidentes?|trabalho|falenc\w*|recuperac\w*|judicia(?:l|is)|empresaria(?:l|is)|comarca|foro|forum|turmas?|recursa(?:l|is)|camaras?|secao|nucleo|justica|pericias?|violencia|mulher|criancas|adolescentes|idosos|inqueritos|precatori\w*|federa(?:l|is)|juri|judiciari\w*|termo|regiona(?:l|is)|regiao|metropolitana|relacoes|consumo|consumidor\w*|direito|bancari\w*|toxicos|entorpecentes|meio ambiente|ambienta(?:l|is)|agrari\w*|tributari\w*|previdenciari\w*|estadua(?:l|is)|municipa(?:l|is)|feitos|conflitos|arbitragem|competencia|unidade|garantias|custodia|cartas|saude publica|organizac\w* criminosas?|lavagem)\b/';
 
     public function __construct(private AuditService $audit) {}
 
@@ -147,12 +147,14 @@ class HolidaysService
             return ['uf' => CourtNames::courtUf($context), 'city' => null];
         }
         // A cidade é o maior trecho depois de uma preposição sem palavra de órgão: "2ª Vara da Fazenda Pública de Barra do Piraí".
-        // "Foro Regional de Santo Amaro" é um bairro.
-        $parts = str_contains(self::key($m[1]), 'foro regional') ? [] : (preg_split('/\s+d[aeo]s?\s+/u', self::key($m[1]), -1, PREG_SPLIT_OFFSET_CAPTURE) ?: []);
+        // "Foro Regional de Santo Amaro" e "Regional da Barra da Tijuca" são bairros.
+        $name = self::key($m[1]);
+        $parts = str_contains($name, 'foro regional') ? [] : (preg_split('/\s+d[aeo]s?\s+/u', $name, -1, PREG_SPLIT_OFFSET_CAPTURE) ?: []);
         foreach (array_slice($parts, 1) as [, $offset]) {
-            $city = substr(self::key($m[1]), $offset);
+            // "Pinhais da Região Metropolitana de Curitiba" é Pinhais; o traço solto vem de "São Gonçalo- 3ª Vara Cível".
+            $city = (string) preg_replace('/\s+d[ao]\s+(?:regiao metropolitana|ilha de sao luis)\b.*$|[\s\-–—.,;:]+$/u', '', substr($name, $offset));
             if (! preg_match(self::COURT_WORDS, $city)) {
-                return ['uf' => $m[2], 'city' => $city];
+                return ['uf' => $m[2], 'city' => preg_match('/\bregional\s+d[aeo]s?\s+$/u', substr($name, 0, $offset)) ? null : $city];
             }
         }
 
@@ -174,8 +176,13 @@ class HolidaysService
         if ($uf !== '' && $place['uf'] !== null && $uf !== $place['uf']) {
             return false;
         }
+        // O Distrito Federal não tem municípios: "Taguatinga" e "Brasília" são o mesmo lugar.
+        if ($uf === 'DF' && $place['uf'] === 'DF') {
+            return true;
+        }
         if ($city !== '') {
-            return $place['city'] === null ? null : $place['city'] === $city;
+            // Terminado no nome da cidade, o trecho pode ser outra ("Barra do Piraí" e "Piraí") ou ter uma palavra de órgão a mais.
+            return $place['city'] === null || preg_match('/\sd[aeo]\s'.preg_quote($city, '/').'$/u', $place['city']) ? null : $place['city'] === $city;
         }
 
         return $h->scope === 'MUNICIPAL' || $uf === '' || $place['uf'] === null ? null : true;
