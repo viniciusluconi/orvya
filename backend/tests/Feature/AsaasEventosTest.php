@@ -321,6 +321,12 @@ class AsaasEventosTest extends TestCase
         $this->asaasEvent($t, 'PAYMENT_RECEIVED', ['status' => 'RECEIVED'] + $p, null, $other->id);
         $this->assertSame([], $this->alerts($t));
 
+        // Vencida há mais tempo do que a conferência alcança: prometer a baixa automática deixaria o lançamento em aberto.
+        [$t, , $p] = $this->charged(false, -70);
+        $other = FinancialAccount::admin()->create(['tenantId' => $t['tenant']->id, 'name' => 'Custas', 'kind' => 'CHECKING', 'isActive' => true]);
+        $this->asaasEvent($t, 'PAYMENT_RECEIVED', ['status' => 'RECEIVED'] + $p, null, $other->id);
+        $this->assertStringContainsString('dê a baixa no Financeiro', $this->alerts($t)[0]->body);
+
         // A conta do registro não é mais credenciada: a conferência não passa por ela.
         [$t, , $p] = $this->charged();
         FinancialAccount::admin()->where('id', $t['account']->id)->update(['chargeEnabled' => false]);

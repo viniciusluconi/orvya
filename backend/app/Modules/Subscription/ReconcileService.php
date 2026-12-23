@@ -31,6 +31,9 @@ use Throwable;
 /** Conciliação diária (doc 06 §A.7): compara faturas locais × cobranças no Asaas e corrige pelo pipeline único. */
 class ReconcileService
 {
+    /** Vencimentos que a conferência das cobranças dos escritórios alcança, em dias para trás. */
+    public const CHARGE_DAYS = 60;
+
     public function __construct(
         private SettingsService $settings,
         private AuditService $audit,
@@ -385,7 +388,7 @@ class ReconcileService
      */
     private function tenants(array &$totals, callable $add): array
     {
-        $since = B::addDaysIso(B::todaySP(), -60);
+        $since = B::addDaysIso(B::todaySP(), -self::CHARGE_DAYS);
         $failed = [];
         $accounts = FinancialAccount::admin()->where('chargeEnabled', true)
             ->whereIn('tenantId', static fn ($live) => $live->select('id')->from('Tenant')->whereNull('deletedAt')->whereNull('purgedAt'))->get();

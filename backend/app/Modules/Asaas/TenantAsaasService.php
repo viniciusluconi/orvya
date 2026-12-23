@@ -30,6 +30,7 @@ use App\Modules\Charges\ChargeProviderRegistry;
 use App\Modules\Charges\ProviderChargeMirrorService;
 use App\Modules\Efi\EfiService;
 use App\Modules\Subscription\BillingUtil;
+use App\Modules\Subscription\ReconcileService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
@@ -1552,7 +1553,7 @@ class TenantAsaasService
      */
     private function noticePaid(string $tenantId, ?string $accountId, array $p, ?Bill $bill, ?FinancialEntry $entry, array &$afterCommit): void
     {
-        $reason = self::unsettledReason((string) $p['id'], $accountId, $bill, $entry);
+        $reason = self::unsettledReason($p, $accountId, $bill, $entry);
         if ($reason === null) {
             return;
         }
@@ -1566,11 +1567,11 @@ class TenantAsaasService
         ], $afterCommit);
     }
 
-    /** Por que o pagamento não deu baixa e o que fazer; nulo quando a baixa deste mesmo pagamento já está no registro. */
-    private static function unsettledReason(string $paymentId, ?string $accountId, ?Bill $bill, ?FinancialEntry $entry): ?string
+    /** Por que o pagamento não deu baixa e o que fazer; nulo quando a baixa deste mesmo pagamento já está no registro. @param array<string, mixed> $p */
+    private static function unsettledReason(array $p, ?string $accountId, ?Bill $bill, ?FinancialEntry $entry): ?string
     {
         $record = $bill ?? $entry;
-        $same = $record?->chargeExternalId === $paymentId;
+        $same = $record?->chargeExternalId === $p['id'];
         if (! $record || $entry?->deletedAt || $bill?->status === 'CANCELED' || (! $same && Js::truthy($record->chargeExternalId))) {
             return 'O registro deste boleto foi cancelado, excluído ou tem outra cobrança, por isso não houve baixa. Confira se o cliente foi cobrado de novo antes de lançar o recebimento.';
         }
@@ -1579,8 +1580,12 @@ class TenantAsaasService
                 : ($bill ? 'A fatura já estava paga' : 'O lançamento já estava recebido').', por isso não houve outra baixa. Confira se o cliente pagou duas vezes.';
         }
         if ($entry && Js::truthy($accountId) && $entry->accountId !== $accountId) {
-            // A conferência das cobranças consulta cada conta credenciada e dá a baixa pela conta do registro.
-            return $same && $entry->account?->chargeEnabled
+            // A conferência das cobranças consulta cada conta credenciada e dá a baixa pela conta do registro, se o vencimento
+            // ainda estiver no período dela.
+            $due = substr((string) ($p['dueDate'] ?? self::isoOf($record->dueDate)), 0, 10);
+            $inReach = strcmp($due, BillingUtil::addDaysIso(self::todaySP(), -ReconcileService::CHARGE_DAYS + 1)) >= 0;
+
+            return $same && $entry->account?->chargeEnabled && $inReach
                 ? 'O pagamento chegou por outra conta financeira, credenciada na mesma conta do provedor. A baixa sai na conferência automática da madrugada. Para as próximas saírem na hora, remova o credenciamento repetido.'
                 : 'O pagamento chegou por uma conta financeira diferente da conta deste registro, por isso não houve baixa. Confira o recebimento no provedor de cobrança e dê a baixa no Financeiro.';
         }
