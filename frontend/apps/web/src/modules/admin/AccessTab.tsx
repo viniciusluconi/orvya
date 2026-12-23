@@ -223,11 +223,13 @@ function UsersPane() {
         bulkActions={[
           {
             label: 'Reenviar convites',
+            one: 'Reenviar convite',
             when: (row) => row.status === 'INVITED' || !!row.inviteCancelled,
             run: (row) => api.post(`/office/members/${row.id}/resend-invite`),
           },
           {
             label: 'Desativar usuários',
+            one: 'Desativar usuário',
             danger: true,
             when: (row) => !row.isMe && row.status !== 'INACTIVE',
             confirmation: 'O acesso ao escritório e as sessões dos usuários selecionados serão encerrados.',
@@ -235,11 +237,13 @@ function UsersPane() {
           },
           {
             label: 'Reativar usuários',
+            one: 'Reativar usuário',
             when: (row) => row.status === 'INACTIVE' && !row.inviteCancelled,
             run: (row) => api.patch(`/office/members/${row.id}`, { status: 'ACTIVE' }),
           },
           {
             label: 'Excluir usuários',
+            one: 'Excluir usuário',
             danger: true,
             when: (row) => !row.isMe,
             confirmation:
@@ -573,11 +577,13 @@ function ClientsPane() {
         bulkActions={[
           {
             label: 'Reenviar convites',
+            one: 'Reenviar convite',
             when: (row) => row.status === 'INVITED' || !!row.inviteCancelled,
             run: (row) => api.post(`/office/portal-clients/${row.id}/resend-invite`),
           },
           {
             label: 'Desativar acessos',
+            one: 'Desativar acesso',
             danger: true,
             when: (row) => row.status !== 'INACTIVE',
             confirmation: 'Os clientes selecionados perderão o acesso ao Portal do Cliente.',
@@ -585,6 +591,7 @@ function ClientsPane() {
           },
           {
             label: 'Reativar acessos',
+            one: 'Reativar acesso',
             when: (row) => row.status === 'INACTIVE' && !row.inviteCancelled,
             run: (row) => api.patch(`/office/portal-clients/${row.id}`, { status: 'ACTIVE' }),
           },

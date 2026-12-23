@@ -111,7 +111,7 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonProps & { label: s
 
 /**
  * "+" de adicionar ao lado de um campo (cadastrar título, envolver mais pessoas): a mesma caixa do botão de filtro, na
- * altura dos campos, com fundo cinza claro e o ícone no azul primário. No cabeçalho dos cartões, use o `SectionAction`, que
+ * altura dos campos, com fundo cinza claro e o ícone em cinza escuro. No cabeçalho dos cartões, use o `SectionAction`, que
  * só mostra a caixa no hover; nas linhas de listas, o `RowActionButton`.
  */
 export const BoxIconButton = forwardRef<
@@ -131,7 +131,8 @@ export const BoxIconButton = forwardRef<
       variant={quiet ? 'ghost' : 'filter'}
       size="icon-sm"
       className={cn(
-        'text-primary!',
+        // Ao lado de um campo, o cinza escuro dos demais botões de ícone (23/12/2026, pedido do dono); sem fundo, o azul.
+        quiet ? 'text-primary!' : 'text-secondary-foreground!',
         quiet && 'no-fill rounded-full! hover:bg-secondary aria-expanded:bg-secondary',
         className,
       )}
@@ -139,7 +140,10 @@ export const BoxIconButton = forwardRef<
       <Icon
         name={icon}
         aria-hidden
-        className={cn(icon === 'edit' && 'size-[17px]!', spinning && 'animate-spin motion-reduce:animate-none')}
+        className={cn(
+          icon === 'edit' && 'size-[17px]!',
+          spinning && 'animate-spin motion-reduce:animate-none',
+        )}
       />
     </IconButton>
   );

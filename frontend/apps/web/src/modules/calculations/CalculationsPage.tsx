@@ -235,16 +235,19 @@ export default function CalculationsPage() {
                 : [
                     {
                       label: 'Baixar PDFs',
+                      one: 'Baixar PDF',
                       when: (row) => row.status !== 'DRAFT',
                       run: (row) => api.download(`/calculations/${row.id}/pdf`),
                     },
                     {
                       label: 'Duplicar cálculos',
+                      one: 'Duplicar cálculo',
                       run: (row) => api.post(`/calculations/${row.id}/duplicate`),
                     },
                     { label: 'Recalcular', run: (row) => api.post(`/calculations/${row.id}/run`) },
                     {
                       label: 'Excluir cálculos',
+                      one: 'Excluir cálculo',
                       danger: true,
                       run: (row) => api.del(`/calculations/${row.id}`),
                     },

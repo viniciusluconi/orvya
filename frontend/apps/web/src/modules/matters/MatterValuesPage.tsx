@@ -387,6 +387,7 @@ export default function MatterValuesPage({
               ? [
                   {
                     label: 'Excluir valores',
+                    one: 'Excluir valor',
                     danger: true,
                     run: (row) => api.del(`/matters/${id}/demands/${row.id}`),
                   },

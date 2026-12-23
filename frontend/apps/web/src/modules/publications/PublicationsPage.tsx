@@ -1,7 +1,7 @@
 import { SearchBox } from '@orvya/ui';
 import { useUrlState } from '@/lib/useUrlState';
 import { TabPanel } from '@orvya/ui';
-import { useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps, type MouseEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { Link, useNavigate } from 'react-router-dom';
@@ -26,6 +26,8 @@ import {
   useConfirm,
   useToast,
   type FilterGroup,
+  useContextMenu,
+  type MenuItem,
 } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -272,6 +274,30 @@ export default function PublicationsPage() {
     },
   ];
 
+  /** Botão direito: as ações em lote que cabem na situação da publicação clicada, só nela. */
+  const rowActions = (p: Publication): MenuItem[] => {
+    if (!selectable || bulkBusy || p.status === 'ASSIGNED') return [];
+    const received = p.status === 'RECEIVED';
+    return [
+      {
+        label: 'Adicionar atividades',
+        icon: <Icon name="list-plus" />,
+        hidden: !received,
+        onClick: () => setActivitiesQueue([p.id]),
+      },
+      { label: 'Concluir', hidden: !received, onClick: () => void runOne(p.id, 'complete') },
+      { label: 'Dispensar', hidden: !received, onClick: () => void runOne(p.id, 'discard') },
+      { label: 'Restaurar', hidden: received, onClick: () => void runOne(p.id, 'restore') },
+      { separator: true },
+      {
+        label: 'Não é do escritório (excluir)',
+        danger: true,
+        onClick: () => void runOne(p.id, 'exclude'),
+      },
+    ];
+  };
+  const context = useContextMenu();
+
   if (!canAccess)
     return (
       <>
@@ -458,11 +484,16 @@ export default function PublicationsPage() {
                     </>
                   )}
                   {/* Cada publicação num bloco próprio (11/12/2026; antes, linhas num quadro só). */}
+                  {context.menu}
                   <ul aria-label="Publicações" className="m-0 flex min-w-0 list-none flex-col gap-3 p-0">
                     {items.map((p) => (
                       <PublicationListItem
                         key={p.id}
                         p={p}
+                        rowProps={{
+                          onContextMenu: (event) => context.open(event, p.id, () => rowActions(p)),
+                        }}
+                        menuOpen={context.openKey === p.id}
                         triage={triage[p.id]}
                         selection={
                           selectable
@@ -538,6 +569,8 @@ export default function PublicationsPage() {
 
 function PublicationListItem({
   p,
+  rowProps,
+  menuOpen,
   triage,
   selection,
   href,
@@ -549,6 +582,9 @@ function PublicationListItem({
   findBusy,
 }: {
   p: Publication;
+  /** Menu do botão direito sobre o bloco. */
+  rowProps?: ComponentProps<'li'>;
+  menuOpen?: boolean;
   /** Triagem do Assistente (automática ou do botão), quando houver. */
   triage?: PublicationTriageItem;
   selection?: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void };
@@ -603,6 +639,8 @@ function PublicationListItem({
         : [];
   return (
     <li
+      {...rowProps}
+      data-menu-open={menuOpen || undefined}
       className="group/row flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-[0_1px_3px_color-mix(in_srgb,var(--foreground)_8%,transparent)]"
       onClick={openFromRow}
     >

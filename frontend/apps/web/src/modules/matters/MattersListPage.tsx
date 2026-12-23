@@ -1,4 +1,4 @@
-import { collectCursorResults, runIdBatches } from '@/lib/bulkSelection';
+import { collectCursorResults, runIdBatches, settleSelection } from '@/lib/bulkSelection';
 import { MatterImportModal } from './MatterImportModal';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -31,6 +31,7 @@ import {
   useToast,
   type AcOption,
   type Column,
+  type MenuItem,
 } from '@orvya/ui';
 import {
   matterFiltersSchema,
@@ -470,11 +471,14 @@ export default function MattersListPage() {
   const [selected, setSelected] = useState<string[]>([]);
   useEffect(() => setSelected([]), [JSON.stringify(filters), dq, sort.key, sort.dir]);
   const [bulkModal, setBulkModal] = useState<BulkModal>(null);
+  /** Processos da janela aberta (cliente ou responsável): os selecionados ou só o do botão direito. */
+  const [bulkIds, setBulkIds] = useState<string[]>([]);
   const [importing, setImporting] = useState(false);
   const [bulkClient, setBulkClient] = useState<AcOption | null>(null);
 
   const [bulkResp, setBulkResp] = useState('');
-  const [tagging, setTagging] = useState(false);
+  /** Processos que recebem as etiquetas: os selecionados ou só o do botão direito. */
+  const [tagging, setTagging] = useState<string[] | null>(null);
   const tags = useTags();
 
   const effective = useMemo(() => ({ ...filters, q: dq.trim() || null }), [filters, dq]);
@@ -519,12 +523,16 @@ export default function MattersListPage() {
   // Lotes que nem chegaram ao servidor: entram no desfecho da ação e continuam selecionados.
   const pendingBulkFailures = useRef<string[]>([]);
   const bulkMessages = useRef<JobMessages | null>(null);
+  const bulkTargets = useRef<string[] | null>(null);
   const jobs = useJobPolling(
     (st) => {
       const unsent = pendingBulkFailures.current;
       pendingBulkFailures.current = [];
       const failedIds = [...unsent, ...(st.result?.errors.map((e) => e.id) ?? [])];
-      if (st.state !== 'failed') setSelected(failedIds);
+      // Retomado depois de recarregar a página, não se sabe quais eram: ficam só os que falharam.
+      const targets = bulkTargets.current;
+      bulkTargets.current = null;
+      if (st.state !== 'failed') setSelected(targets ? settleSelection(targets, failedIds) : failedIds);
       const messages = bulkMessages.current;
       if (!messages || !failedIds.length || st.state === 'failed') return;
       const result = st.result && {
@@ -535,7 +543,10 @@ export default function MattersListPage() {
       const summary = jobSummary(messages, { ...st, result });
       return {
         ...summary,
-        description: [summary.description, 'Os que falharam permanecem selecionados para tentar novamente.']
+        description: [
+          summary.description,
+          targets?.length === 1 ? '' : 'Os que falharam permanecem selecionados para tentar novamente.',
+        ]
           .filter(Boolean)
           .join(' '),
       };
@@ -544,17 +555,18 @@ export default function MattersListPage() {
   );
 
   const bulkFlight = useSingleFlight();
-  const runBulk = (action: MatterBulkAction, params: Record<string, unknown> = {}) =>
+  const runBulk = (action: MatterBulkAction, ids: string[], params: Record<string, unknown> = {}) =>
     bulkFlight(async () => {
       if (perms.readOnly || jobs.running) return;
-      const ids = [...selected];
       if (
         action === 'CLOSE' &&
         !(await confirm({
-          title: `Encerrar ${ids.length} processos selecionados?`,
+          title:
+            ids.length === 1 ? 'Encerrar este processo?' : `Encerrar ${ids.length} processos selecionados?`,
           message:
-            'Somente os processos selecionados serão encerrados. Prazos, audiências e demais atividades abertas continuarão pendentes.',
-          confirmLabel: 'Encerrar processos',
+            (ids.length === 1 ? '' : 'Somente os processos selecionados serão encerrados. ') +
+            'Prazos, audiências e demais atividades abertas continuarão pendentes.',
+          confirmLabel: ids.length === 1 ? 'Encerrar processo' : 'Encerrar processos',
         }))
       )
         return;
@@ -574,11 +586,12 @@ export default function MattersListPage() {
         if (!result.results.length) {
           toast.error(
             `Não foi possível enviar ${ids.length === 1 ? 'o processo' : `os ${ids.length} processos`}. Tente novamente.`,
-            { id: toastId, retry: () => runBulk(action, params) },
+            { id: toastId, retry: () => runBulk(action, ids, params) },
           );
           return;
         }
         pendingBulkFailures.current = result.failed;
+        bulkTargets.current = ids;
         bulkMessages.current = messages;
         jobs.start(
           result.results.map((r) => r.jobId),
@@ -756,6 +769,82 @@ export default function MattersListPage() {
     { label: 'Importar planilha', onClick: () => setImporting(true), hidden: perms.readOnly },
   ];
 
+  /** Ações em lote; com `row` (botão direito), só as que cabem naquele processo e só nele. */
+  const matterActions = (ids: string[], row?: MatterListItem): MenuItem[] => [
+    {
+      label: row ? 'Alterar cliente' : 'Alterar clientes',
+      onClick: () => {
+        setBulkClient(null);
+        setBulkIds(ids);
+        setBulkModal('CHANGE_CLIENT');
+      },
+    },
+    {
+      label: row ? 'Alterar responsável' : 'Alterar responsáveis',
+      onClick: () => {
+        setBulkResp('');
+        setBulkIds(ids);
+        setBulkModal('CHANGE_RESPONSIBLE');
+      },
+    },
+    { separator: true },
+    {
+      label: 'Marcar como importante',
+      icon: <Icon name="exclamation" />,
+      hidden: row?.isImportant,
+      onClick: () => runBulk('MARK_IMPORTANT', ids),
+    },
+    {
+      label: 'Remover marca de importante',
+      // O pacote não tem o "!" cortado nem a barra sozinha: o mesmo "!" com o traço do "−" (minus) girado por cima.
+      icon: (
+        <span
+          className="relative inline-flex size-4.5 shrink-0 items-center justify-center"
+          aria-hidden="true"
+        >
+          <Icon name="exclamation" size="100%" />
+          <Icon name="minus" size="100%" className="pointer-events-none absolute inset-0 -rotate-45" />
+        </span>
+      ),
+      hidden: !!row && !row.isImportant,
+      onClick: () => runBulk('UNMARK_IMPORTANT', ids),
+    },
+    { label: 'Etiquetar', icon: <Icon name="tag" />, onClick: () => setTagging(ids) },
+    { label: 'Encerrar', hidden: row?.status === 'CLOSED', onClick: () => runBulk('CLOSE', ids) },
+    { label: 'Ativar', hidden: row?.status === 'ACTIVE', onClick: () => runBulk('ACTIVATE', ids) },
+    {
+      label: 'Vincular ao tribunal',
+      hidden: !!row && (!row.cnjNumber || row.isMonitored),
+      onClick: async () =>
+        (await confirm({
+          title: 'Vincular ao tribunal?',
+          message: row
+            ? 'O processo ocupará uma vaga de monitoramento.'
+            : `Cada número CNJ distinto ocupará uma vaga de monitoramento (${plural(ids.length, 'selecionado', 'selecionados')}).`,
+          confirmLabel: 'Confirmar',
+        })) && runBulk('CREATE_MONITORS', ids),
+    },
+    {
+      label: 'Desvincular do tribunal',
+      hidden: !!row && !row.isMonitored && !row.monitorStatus,
+      onClick: () => runBulk('UNLINK', ids),
+    },
+    { separator: true },
+    {
+      label: 'Excluir',
+      danger: true,
+      onClick: async () =>
+        (await confirm({
+          title: `Deseja excluir ${plural(ids.length, 'processo', 'processos')}?`,
+          message:
+            'Esta operação irá excluir os processos, prazos e audiências vinculados e todas as informações relacionadas. Contatos e atendimentos serão mantidos; documentos e apensos serão desvinculados. Ela não poderá ser desfeita.',
+          warning: 'Processos com lançamentos financeiros vinculados não serão excluídos.',
+          confirmLabel: 'Excluir mesmo assim',
+          danger: true,
+        })) && runBulk('DELETE', ids),
+    },
+  ];
+
   const filtering = chips.length > 0 || !!dq.trim() || filters.status !== 'ACTIVE';
   // A situação aparece só no seletor ao lado da pesquisa, sem etiqueta nem contagem em "Filtrar (n)".
   const statusLabel = STATUS_OPTS.find((o) => o.value === filters.status)?.label;
@@ -763,9 +852,7 @@ export default function MattersListPage() {
 
   return (
     <>
-      <PageHeader
-        title="Processos"
-      />
+      <PageHeader title="Processos" />
 
       {moduleEmpty && !filtering ? (
         <EmptyState
@@ -918,74 +1005,7 @@ export default function MattersListPage() {
             onSelectAll={allResults.selectAll}
             selectingAll={allResults.loading}
             disabled={!!jobs.running || perms.readOnly || query.isLoading || q.trim() !== appliedQ}
-            actions={[
-              {
-                label: 'Alterar clientes',
-                onClick: () => {
-                  setBulkClient(null);
-                  setBulkModal('CHANGE_CLIENT');
-                },
-              },
-
-              {
-                label: 'Alterar responsáveis',
-                onClick: () => {
-                  setBulkResp('');
-                  setBulkModal('CHANGE_RESPONSIBLE');
-                },
-              },
-              { separator: true },
-              {
-                label: 'Marcar como importante',
-                icon: <Icon name="exclamation" />,
-                onClick: () => runBulk('MARK_IMPORTANT'),
-              },
-              {
-                label: 'Remover marca de importante',
-                // O pacote não tem o "!" cortado nem a barra sozinha: o mesmo "!" com o traço do "−" (minus) girado por cima.
-                icon: (
-                  <span
-                    className="relative inline-flex size-4.5 shrink-0 items-center justify-center"
-                    aria-hidden="true"
-                  >
-                    <Icon name="exclamation" size="100%" />
-                    <Icon
-                      name="minus"
-                      size="100%"
-                      className="pointer-events-none absolute inset-0 -rotate-45"
-                    />
-                  </span>
-                ),
-                onClick: () => runBulk('UNMARK_IMPORTANT'),
-              },
-              { label: 'Etiquetar', icon: <Icon name="tag" />, onClick: () => setTagging(true) },
-              { label: 'Encerrar', onClick: () => runBulk('CLOSE') },
-              { label: 'Ativar', onClick: () => runBulk('ACTIVATE') },
-              {
-                label: 'Vincular ao tribunal',
-                onClick: async () =>
-                  (await confirm({
-                    title: 'Vincular ao tribunal?',
-                    message: `Cada número CNJ distinto ocupará uma vaga de monitoramento (${plural(selected.length, 'selecionado', 'selecionados')}).`,
-                    confirmLabel: 'Confirmar',
-                  })) && runBulk('CREATE_MONITORS'),
-              },
-              { label: 'Desvincular do tribunal', onClick: () => runBulk('UNLINK') },
-              { separator: true },
-              {
-                label: 'Excluir',
-                danger: true,
-                onClick: async () =>
-                  (await confirm({
-                    title: `Deseja excluir ${plural(selected.length, 'processo', 'processos')}?`,
-                    message:
-                      'Esta operação irá excluir os processos, prazos e audiências vinculados e todas as informações relacionadas. Contatos e atendimentos serão mantidos; documentos e apensos serão desvinculados. Ela não poderá ser desfeita.',
-                    warning: 'Processos com lançamentos financeiros vinculados não serão excluídos.',
-                    confirmLabel: 'Excluir mesmo assim',
-                    danger: true,
-                  })) && runBulk('DELETE'),
-              },
-            ]}
+            actions={matterActions(selected)}
           />
 
           {/* Checkbox com o mesmo recuo da borda das demais listas (como Contatos), pelo padrão da tabela compartilhada. */}
@@ -1003,6 +1023,11 @@ export default function MattersListPage() {
               selected={selected}
               onSelectedChange={setSelected}
               selectingAllResults={allResults.loading}
+              contextMenu={
+                !perms.readOnly && q.trim() === appliedQ && !query.isLoading
+                  ? (m) => (jobs.running ? [] : matterActions([m.id], m))
+                  : undefined
+              }
               onRowClick={(m) => navigate(`/app/matters/${m.id}`)}
               sort={sort}
               onSort={setSort}
@@ -1027,17 +1052,17 @@ export default function MattersListPage() {
             onConfirm={() => {
               if (bulkModal === 'CHANGE_CLIENT')
                 return bulkClient
-                  ? runBulk('CHANGE_CLIENT', { clientId: bulkClient.id })
+                  ? runBulk('CHANGE_CLIENT', bulkIds, { clientId: bulkClient.id })
                   : toast.error('Selecione o cliente');
               if (bulkModal === 'CHANGE_RESPONSIBLE')
                 return bulkResp
-                  ? runBulk('CHANGE_RESPONSIBLE', { responsibleId: bulkResp })
+                  ? runBulk('CHANGE_RESPONSIBLE', bulkIds, { responsibleId: bulkResp })
                   : toast.error('Selecione o responsável');
             }}
           />
         }
       >
-        <p className="muted">{plural(selected.length, 'processo selecionado', 'processos selecionados')}.</p>
+        <p className="muted">{plural(bulkIds.length, 'processo selecionado', 'processos selecionados')}.</p>
         {bulkModal === 'CHANGE_CLIENT' && (
           <Autocomplete
             aria-label="Novo cliente"
@@ -1060,7 +1085,13 @@ export default function MattersListPage() {
         )}
       </Modal>
       {tagging && (
-        <BulkTagModal entity="MATTER" ids={selected} onClose={() => setTagging(false)} onDone={setSelected} />
+        <BulkTagModal
+          entity="MATTER"
+          ids={tagging}
+          tagsOf={(id) => [...items, ...allResults.rows].find((row) => row.id === id)?.tags}
+          onClose={() => setTagging(null)}
+          onDone={(failed) => setSelected(settleSelection(tagging, failed))}
+        />
       )}
       {importing && <MatterImportModal onClose={() => setImporting(false)} />}
     </>

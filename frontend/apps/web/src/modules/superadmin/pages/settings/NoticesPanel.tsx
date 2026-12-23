@@ -131,6 +131,7 @@ export function NoticesPanel() {
               ? [
                   {
                     label: 'Excluir avisos',
+                    one: 'Excluir aviso',
                     danger: true,
                     run: (row) => api.del(`/superadmin/notices/${row.id}`),
                   },

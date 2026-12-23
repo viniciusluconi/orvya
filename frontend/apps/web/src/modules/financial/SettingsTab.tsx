@@ -131,6 +131,7 @@ function Categories() {
         bulkActions={[
           {
             label: 'Excluir categorias',
+            one: 'Excluir categoria',
             danger: true,
             when: (row) => !row.isSystem,
             confirmation: 'Categorias com lançamentos não podem ser excluídas e continuarão selecionadas.',
@@ -374,6 +375,7 @@ function CostCenters() {
         bulkActions={[
           {
             label: 'Excluir centros de custo',
+            one: 'Excluir centro de custo',
             danger: true,
             run: (row) => api.del(`/financial/cost-centers/${row.id}`),
           },
@@ -508,6 +510,7 @@ function Accounts() {
         bulkActions={[
           {
             label: 'Excluir contas',
+            one: 'Excluir conta',
             danger: true,
             when: (row) => !row.isDefault,
             confirmation: 'Contas com lançamentos não podem ser excluídas e continuarão selecionadas.',

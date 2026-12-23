@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactNode, type ComponentProps } from 'react';
 import { ALERT_CATEGORY_LABEL, type MovementHearingSuggestion } from '@orvya/shared';
 import { Checkbox, Icon, RowActionButton, Tooltip } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
@@ -113,6 +113,7 @@ export function NotificationItem({
   onToggleImportant,
   onHearingSuggestion,
   selection,
+  rowProps,
 }: {
   alert: AlertRow;
   onOpen: () => void;
@@ -121,10 +122,13 @@ export function NotificationItem({
   /** Sem ela, a sugestão de audiência abre o formulário ou a revisão ali mesmo. */
   onHearingSuggestion?: (suggestion: MovementHearingSuggestion) => void;
   selection?: { checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void };
+  /** Menu do botão direito, na página Notificações. */
+  rowProps?: ComponentProps<'li'>;
 }) {
   const unread = !a.readAt;
   return (
     <li
+      {...rowProps}
       data-unread={unread || undefined}
       data-selected={selection?.checked || undefined}
       className="group/alert relative flex items-start border-b border-border hover:bg-list-hover data-[selected]:bg-list-selected"

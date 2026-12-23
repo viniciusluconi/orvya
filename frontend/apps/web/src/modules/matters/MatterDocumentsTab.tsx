@@ -117,7 +117,12 @@ export function MatterDocumentsTab({
           )
         }
         bulkActions={[
-          { label: 'Baixar documentos', when: (row) => row.kind !== 'LINK', run: (row) => openDocument(row) },
+          {
+            label: 'Baixar documentos',
+            one: 'Baixar documento',
+            when: (row) => row.kind !== 'LINK',
+            run: (row) => openDocument(row),
+          },
           ...(canAdd
             ? [
                 {

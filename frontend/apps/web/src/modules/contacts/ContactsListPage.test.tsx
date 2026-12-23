@@ -173,14 +173,16 @@ it('mostra as etiquetas, filtra por elas e etiqueta os selecionados em lote', as
   const bar = screen.getByRole('region', { name: 'Ações em lote' });
   fireEvent.click(within(bar).getByRole('button', { name: 'Etiquetar' }));
   const dialog = await screen.findByRole('dialog', { name: 'Etiquetar 1 contato' });
+  // A Maria já tem o VIP: a caixa vem marcada, e desmarcar tira a etiqueta.
+  expect(within(dialog).getByRole('checkbox', { name: 'VIP' }).getAttribute('aria-checked')).toBe('true');
   fireEvent.click(within(dialog).getByRole('checkbox', { name: 'VIP' }));
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Etiquetar' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
   await waitFor(() =>
     expect(post).toHaveBeenCalledWith('/tags/apply', {
       entity: 'CONTACT',
       ids: ['contact'],
       tagIds: ['vip'],
-      mode: 'ADD',
+      mode: 'REMOVE',
     }),
   );
   client.clear();

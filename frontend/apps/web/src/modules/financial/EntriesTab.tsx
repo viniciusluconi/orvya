@@ -284,6 +284,7 @@ export default function EntriesTab() {
             : [
                 {
                   label: 'Registrar baixas',
+                  one: 'Registrar baixa',
                   when: (row) => row.status !== 'settled' && !row.billId && !row.isTransfer,
                   run: (row) => api.post(`/financial/entries/${row.id}/settle`),
                   prepare: async () => {
@@ -295,11 +296,13 @@ export default function EntriesTab() {
                 },
                 {
                   label: 'Desfazer baixas',
+                  one: 'Desfazer baixa',
                   when: (row) => row.status === 'settled' && !row.billId && !row.isTransfer,
                   run: (row) => api.post(`/financial/entries/${row.id}/unsettle`),
                 },
                 {
                   label: 'Excluir lançamentos',
+                  one: 'Excluir lançamento',
                   danger: true,
                   operationKey: (row) => row.transferId ?? row.id,
                   when: (row) => !row.billId,

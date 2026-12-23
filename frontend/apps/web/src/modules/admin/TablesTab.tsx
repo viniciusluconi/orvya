@@ -93,6 +93,7 @@ function TitleItemsTable({ type }: { type: ActivityTitleType }) {
           bulkActions={[
             {
               label: 'Excluir itens',
+              one: 'Excluir item',
               danger: true,
               confirmation: 'Os títulos das atividades já salvas serão preservados.',
               run: (row) => api.del(`${titleItemsPath(type)}/${row.id}`),

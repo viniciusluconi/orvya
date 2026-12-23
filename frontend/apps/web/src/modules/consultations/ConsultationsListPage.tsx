@@ -36,6 +36,7 @@ import { WAITING_ON_LABEL, type ConsultationListItem, type ConsultationsPage, ty
 import { WaitingBadge } from './WaitingBadge';
 import { useTags } from '../tags/api';
 import { TagChips, TagDot } from '../tags/TagChips';
+import { applyTagChoice } from '../tags/BulkTagModal';
 import { useTagPrompt } from '../tags/useTagPrompt';
 import { titleCell } from '@/modules/matters/styles';
 
@@ -301,9 +302,7 @@ export default function ConsultationsListPage() {
 
   return (
     <>
-      <PageHeader
-        title="Atendimentos"
-      />
+      <PageHeader title="Atendimentos" />
       <SearchField
         inputLabel="Pesquisar atendimentos"
         value={q}
@@ -348,9 +347,7 @@ export default function ConsultationsListPage() {
             <SavedViewTabs
               inline
               // "+" primeiro no grupo da direita, na linha da pesquisa (16/12/2026; antes, no cabeçalho da página).
-              primaryAction={
-                <AddButton label="Adicionar atendimento" onClick={add} />
-              }
+              primaryAction={<AddButton label="Adicionar atendimento" onClick={add} />}
               extraActions={
                 <RowMenu
                   label="Mais ações dos atendimentos"
@@ -428,14 +425,10 @@ export default function ConsultationsListPage() {
             label: 'Etiquetar',
             confirmInPrepare: true,
             prepare: async (rows) => {
-              const choice = await tagPrompt.prompt(rows.length);
+              const choice = await tagPrompt.prompt(rows);
               if (!choice) return null;
               return async (row) => {
-                const result = await api.post<{ failed: { message: string }[] }>('/tags/apply', {
-                  entity: 'CONSULTATION',
-                  ids: [row.id],
-                  ...choice,
-                });
+                const result = await applyTagChoice('CONSULTATION', [row.id], choice);
                 if (result.failed.length) throw new Error(result.failed[0].message);
               };
             },
@@ -443,16 +436,19 @@ export default function ConsultationsListPage() {
           },
           {
             label: 'Encerrar atendimentos',
+            one: 'Encerrar atendimento',
             when: (row) => !!row.permissions?.canEdit && row.status === 'ACTIVE',
             run: (row) => api.post(`/consultations/${row.id}/close`),
           },
           {
             label: 'Reabrir atendimentos',
+            one: 'Reabrir atendimento',
             when: (row) => !!row.permissions?.canEdit && row.status === 'CLOSED',
             run: (row) => api.post(`/consultations/${row.id}/reopen`),
           },
           {
             label: 'Excluir atendimentos',
+            one: 'Excluir atendimento',
             danger: true,
             when: (row) => !!row.permissions?.canDelete,
             run: (row) => api.del(`/consultations/${row.id}`),

@@ -322,15 +322,15 @@ function HistoryTab({ e }: { e: EnvelopeDetail }) {
   const [selected, setSelected] = useState<string[]>([]);
   // A trilha de auditoria não muda pelo Orvya: em lote, os eventos escolhidos são copiados ou exportados.
   const chosen = rows.filter((ev) => selected.includes(eventKey(ev)));
-  const copyEvents = () =>
+  const copyEvents = (list = chosen) =>
     void copyText(
-      chosen.map((ev) => eventCells(ev).filter(Boolean).join(' · ')).join('\n'),
+      list.map((ev) => eventCells(ev).filter(Boolean).join(' · ')).join('\n'),
       toast,
-      chosen.length === 1 ? 'Evento copiado.' : `${chosen.length} eventos copiados.`,
+      list.length === 1 ? 'Evento copiado.' : `${list.length} eventos copiados.`,
     );
-  const exportEvents = () => {
+  const exportEvents = (list = chosen) => {
     const header = ['Data e hora', 'Ação', 'Atividade', 'Usuário', 'E-mail', 'Origem', 'IP'];
-    const csv = `﻿${[header, ...chosen.map(eventCells)].map((cells) => cells.map(csvCell).join(';')).join('\r\n')}`;
+    const csv = `﻿${[header, ...list.map(eventCells)].map((cells) => cells.map(csvCell).join(';')).join('\r\n')}`;
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
@@ -347,8 +347,8 @@ function HistoryTab({ e }: { e: EnvelopeDetail }) {
         count={chosen.length}
         onClear={() => setSelected([])}
         actions={[
-          { label: 'Copiar eventos', icon: <Icon name="copy" />, onClick: copyEvents },
-          { label: 'Exportar CSV', icon: <Icon name="download" />, onClick: exportEvents },
+          { label: 'Copiar eventos', icon: <Icon name="copy" />, onClick: () => copyEvents() },
+          { label: 'Exportar CSV', icon: <Icon name="download" />, onClick: () => exportEvents() },
         ]}
       />
       <Table<AuditEvent>
@@ -363,6 +363,10 @@ function HistoryTab({ e }: { e: EnvelopeDetail }) {
         selectable={!events.isLoading && rows.length > 0}
         selected={selected}
         onSelectedChange={setSelected}
+        contextMenu={(ev) => [
+          { label: 'Copiar evento', icon: <Icon name="copy" />, onClick: () => copyEvents([ev]) },
+          { label: 'Exportar CSV', icon: <Icon name="download" />, onClick: () => exportEvents([ev]) },
+        ]}
         loading={events.isLoading}
         error={
           events.isError ? <ErrorCard error={events.error} onRetry={() => events.refetch()} /> : undefined

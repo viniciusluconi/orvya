@@ -78,6 +78,7 @@ export default function TeamsTab() {
         bulkActions={[
           {
             label: 'Excluir equipes',
+            one: 'Excluir equipe',
             danger: true,
             confirmation:
               'Processos com acesso por equipe deixarão de estar vinculados às equipes excluídas.',

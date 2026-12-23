@@ -62,6 +62,7 @@ export default function TaskListsPage() {
     actions: [
       {
         label: 'Excluir listas',
+        one: 'Excluir lista',
         danger: true,
         when: (row) => !row.isDefault,
         confirmation: 'As tarefas das listas selecionadas serão movidas para a lista padrão.',
@@ -106,7 +107,11 @@ export default function TaskListsPage() {
             <div className="mb-3">{selection.pageCheckbox}</div>
             <ul className={listClass}>
               {data.map((l) => (
-                <li key={l.id} className={cn(rowClass, focusId === l.id && rowFocusClass)}>
+                <li
+                  key={l.id}
+                  className={cn(rowClass, focusId === l.id && rowFocusClass)}
+                  {...selection.rowProps(l)}
+                >
                   <Checkbox
                     aria-label={`Selecionar ${l.name}`}
                     checked={selection.selected.includes(l.id)}

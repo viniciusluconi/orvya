@@ -95,6 +95,7 @@ export default function WorkflowsListPage() {
             ? [
                 {
                   label: 'Excluir workflows',
+                  one: 'Excluir workflow',
                   danger: true,
                   confirmation:
                     'Os modelos selecionados serão excluídos. Atividades já criadas não serão afetadas.',

@@ -1,6 +1,6 @@
 import { SearchBox } from '@orvya/ui';
 import { Link } from 'react-router-dom';
-import { collectNumberedResults, runIdBatches } from '@/lib/bulkSelection';
+import { collectNumberedResults, runIdBatches, settleSelection } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useDebounced } from '@/lib/useDebounced';
@@ -27,6 +27,7 @@ import {
   type ToastId,
   COLUMN_WIDTH,
   type Column,
+  type MenuItem,
 } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import {
@@ -314,7 +315,8 @@ export function ChargesList({
             retry: () => startRemove(variables.ids, variables.skipped),
           },
         );
-      setSelected([...variables.skipped, ...r.failed.map((item) => item.id)]);
+      const kept = [...variables.skipped, ...r.failed.map((item) => item.id)];
+      setSelected(settleSelection([...variables.ids, ...variables.skipped], kept));
       refresh();
     },
     onError: (e, variables) => toast.error(errorMessage(e), { id: variables.toastId }),
@@ -601,15 +603,107 @@ export function ChargesList({
   // Sem nenhuma cobrança (e sem busca/filtros), o empty state traz a única ação de criar.
   const firstEmpty =
     !!data && data.existing === 0 && !dq && !filters.status && !filters.billingType && !filters.source;
-  const startReview = (mode: BulkChargeReviewMode, eligible: (row: ChargeRow) => boolean) => {
-    const candidates = chosen.filter(eligible);
+  const canLink = (row: ChargeRow) =>
+    row.source === 'PROVIDER' &&
+    !row.installment &&
+    row.kind !== 'CARNET' &&
+    (row.removable || row.group === 'RECEIVED' || row.group === 'CONFIRMED');
+  const startReview = (
+    mode: BulkChargeReviewMode,
+    from: ChargeRow[],
+    eligible: (row: ChargeRow) => boolean,
+  ) => {
+    const candidates = from.filter(eligible);
+    const count = from === chosen ? selected.length : from.length;
     if (!candidates.length || perms.readOnly) return;
-    if (candidates.length < selected.length)
+    if (candidates.length < count)
       toast.info(
-        `${plural(selected.length - candidates.length, 'cobrança não aceita esta ação e continuará selecionada', 'cobranças não aceitam esta ação e continuarão selecionadas')}.`,
+        `${plural(count - candidates.length, 'cobrança não aceita esta ação e continuará selecionada', 'cobranças não aceitam esta ação e continuarão selecionadas')}.`,
       );
     setBulkReview({ mode, rows: [...candidates] });
   };
+  /** Ações em lote sobre `list`: as selecionadas ou, com `one` (botão direito), só a cobrança clicada. */
+  const chargeActions = (list: ChargeRow[], one = false): MenuItem[] => [
+    {
+      label: one ? 'Editar cobrança' : 'Editar cobranças',
+      icon: <Icon name="pen-to-square" />,
+      hidden: efi,
+      disabled: !list.some((row) => row.editable),
+      onClick: () => startReview('EDIT', list, (row) => row.editable),
+    },
+    {
+      label: one ? 'Alterar vencimento' : 'Alterar vencimentos',
+      icon: <Icon name="calendar-alt" />,
+      disabled: !list.some((row) => row.removable && row.kind !== 'CARNET'),
+      onClick: () => setBulkAction({ action: 'DUE_DATE', rows: [...list] }),
+    },
+    {
+      label: one ? 'Emitir ou consultar nota fiscal' : 'Emitir ou consultar notas fiscais',
+      icon: <Icon name="receipt" />,
+      hidden: !invoices,
+      onClick: () => startReview('INVOICE', list, () => true),
+    },
+    {
+      label: one ? 'Marcar como paga' : 'Marcar como pagas',
+      icon: <Icon name="check-circle" />,
+      hidden: !efi,
+      disabled: !list.some((row) => row.removable && row.kind !== 'CARNET'),
+      onClick: () => setBulkAction({ action: 'SETTLE', rows: [...list] }),
+    },
+    {
+      label: 'Adicionar anotação',
+      icon: <Icon name="pen-to-square" />,
+      hidden: !efi,
+      onClick: () => setBulkAction({ action: 'NOTE', rows: [...list] }),
+    },
+    {
+      label: 'Enviar por e-mail',
+      icon: <Icon name="envelope" />,
+      hidden: !efi,
+      disabled: !list.some((row) => row.removable),
+      onClick: () => setBulkAction({ action: 'EMAIL', rows: [...list] }),
+    },
+    {
+      label: 'Compartilhar por WhatsApp',
+      icon: <Icon name="comment-alt" />,
+      onClick: () => setBulkAction({ action: 'SHARE', rows: [...list] }),
+    },
+    {
+      label: one ? 'Replicar carnê' : 'Replicar carnês',
+      icon: <Icon name="copy" />,
+      hidden: !efi,
+      disabled: !list.some((row) => row.kind === 'CARNET'),
+      onClick: () => startReview('REPLICATE', list, (row) => row.kind === 'CARNET'),
+    },
+    {
+      label: one ? 'Vincular a lançamento' : 'Vincular a lançamentos',
+      icon: <Icon name="link" />,
+      hidden: !efi,
+      disabled: !list.some(canLink),
+      onClick: () => startReview('LINK', list, canLink),
+    },
+    { separator: true },
+    {
+      label: one ? 'Imprimir boleto' : 'Imprimir boletos',
+      icon: <Icon name="print" />,
+      disabled: !list.some((r) => r.printable),
+      onClick: () => boletos(list, 'print'),
+    },
+    {
+      label: one ? 'Baixar boleto' : 'Baixar boletos',
+      icon: <Icon name="cloud-download" />,
+      disabled: !list.some((r) => r.printable),
+      onClick: () => boletos(list, 'download'),
+    },
+    { separator: true },
+    {
+      label: !one ? 'Remover cobranças' : list[0].kind === 'CARNET' ? 'Cancelar carnê' : 'Remover cobrança',
+      icon: <Icon name="trash-alt" />,
+      danger: true,
+      disabled: !list.some((r) => r.removable),
+      onClick: () => askRemove(list),
+    },
+  ];
   return (
     // Sem o quadro (Card) em volta: busca, filtros e lista ficam soltos na página, como nas outras listas.
     <>
@@ -673,97 +767,7 @@ export function ChargesList({
           onSelectAll={allResults.selectAll}
           selectingAll={allResults.loading}
           disabled={remove.isPending || !!bulkAction || !!bulkReview || perms.readOnly}
-          actions={[
-            {
-              label: 'Editar cobranças',
-              icon: <Icon name="pen-to-square" />,
-              hidden: efi,
-              disabled: !chosen.some((row) => row.editable),
-              onClick: () => startReview('EDIT', (row) => row.editable),
-            },
-            {
-              label: 'Alterar vencimentos',
-              icon: <Icon name="calendar-alt" />,
-              disabled: !chosen.some((row) => row.removable && row.kind !== 'CARNET'),
-              onClick: () => setBulkAction({ action: 'DUE_DATE', rows: [...chosen] }),
-            },
-            {
-              label: 'Emitir ou consultar notas fiscais',
-              icon: <Icon name="receipt" />,
-              hidden: !invoices,
-              onClick: () => startReview('INVOICE', () => true),
-            },
-            {
-              label: 'Marcar como pagas',
-              icon: <Icon name="check-circle" />,
-              hidden: !efi,
-              disabled: !chosen.some((row) => row.removable && row.kind !== 'CARNET'),
-              onClick: () => setBulkAction({ action: 'SETTLE', rows: [...chosen] }),
-            },
-            {
-              label: 'Adicionar anotação',
-              icon: <Icon name="pen-to-square" />,
-              hidden: !efi,
-              onClick: () => setBulkAction({ action: 'NOTE', rows: [...chosen] }),
-            },
-            {
-              label: 'Enviar por e-mail',
-              icon: <Icon name="envelope" />,
-              hidden: !efi,
-              disabled: !chosen.some((row) => row.removable),
-              onClick: () => setBulkAction({ action: 'EMAIL', rows: [...chosen] }),
-            },
-            {
-              label: 'Compartilhar por WhatsApp',
-              icon: <Icon name="comment-alt" />,
-              onClick: () => setBulkAction({ action: 'SHARE', rows: [...chosen] }),
-            },
-            {
-              label: 'Replicar carnês',
-              icon: <Icon name="copy" />,
-              hidden: !efi,
-              disabled: !chosen.some((row) => row.kind === 'CARNET'),
-              onClick: () => startReview('REPLICATE', (row) => row.kind === 'CARNET'),
-            },
-            {
-              label: 'Vincular a lançamentos',
-              icon: <Icon name="link" />,
-              hidden: !efi,
-              disabled: !chosen.some(
-                (row) => row.source === 'PROVIDER' && !row.installment && row.kind !== 'CARNET',
-              ),
-              onClick: () =>
-                startReview(
-                  'LINK',
-                  (row) =>
-                    row.source === 'PROVIDER' &&
-                    !row.installment &&
-                    row.kind !== 'CARNET' &&
-                    (row.removable || row.group === 'RECEIVED' || row.group === 'CONFIRMED'),
-                ),
-            },
-            { separator: true },
-            {
-              label: 'Imprimir boletos',
-              icon: <Icon name="print" />,
-              disabled: !chosen.some((r) => r.printable),
-              onClick: () => boletos(chosen, 'print'),
-            },
-            {
-              label: 'Baixar boletos',
-              icon: <Icon name="cloud-download" />,
-              disabled: !chosen.some((r) => r.printable),
-              onClick: () => boletos(chosen, 'download'),
-            },
-            { separator: true },
-            {
-              label: 'Remover cobranças',
-              icon: <Icon name="trash-alt" />,
-              danger: true,
-              disabled: !chosen.some((r) => r.removable),
-              onClick: () => askRemove(chosen),
-            },
-          ]}
+          actions={chargeActions(chosen)}
         />
         <Table
           caption="Cobranças"
@@ -773,6 +777,7 @@ export function ChargesList({
           selected={selected}
           onSelectedChange={setSelected}
           selectingAllResults={allResults.loading}
+          contextMenu={perms.readOnly ? undefined : (r) => (remove.isPending ? [] : chargeActions([r], true))}
           loading={list.isLoading || list.isPlaceholderData}
           error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
           sort={sort}
@@ -1034,7 +1039,12 @@ export function ChargesList({
           action={bulkAction.action}
           onClose={() => setBulkAction(null)}
           onDone={(failed) => {
-            setSelected(failed);
+            setSelected(
+              settleSelection(
+                bulkAction.rows.map((row) => row.id),
+                failed,
+              ),
+            );
             refresh();
           }}
         />

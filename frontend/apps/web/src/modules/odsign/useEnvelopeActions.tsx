@@ -215,9 +215,7 @@ export function useEnvelopeActions({
         ? { key: 'resend', label: 'Reenviar', icon: 'repeat', run: () => void resend(e) }
         : null;
     if (e.status === 'completed')
-      return connected
-        ? { key: 'download', label: 'Visualizar', icon: 'eye', run: () => view(e) }
-        : null;
+      return connected ? { key: 'download', label: 'Visualizar', icon: 'eye', run: () => view(e) } : null;
     return perms.readOnly ? null : { key: 'copy', label: 'Copiar', icon: 'copy', run: () => copy(e) };
   };
 
@@ -312,6 +310,7 @@ export function useEnvelopeActions({
   const bulk: RecordBulkAction<EnvelopeItem>[] = [
     {
       label: 'Enviar rascunhos',
+      one: 'Enviar rascunho',
       when: (e) => writable && active(e) && e.status === 'created',
       run: (e) => api.post(`/odsign/envelopes/${e.id}/send`),
     },
@@ -337,6 +336,7 @@ export function useEnvelopeActions({
     },
     {
       label: 'Anular envelopes',
+      one: 'Anular envelope',
       danger: true,
       confirmInPrepare: true,
       when: (e) => writable && active(e) && voidable(e.status),
@@ -348,6 +348,7 @@ export function useEnvelopeActions({
     },
     {
       label: 'Excluir envelopes',
+      one: 'Excluir envelope',
       danger: true,
       when: (e) => canDelete(e) && !voidable(e.status),
       run: (e) => api.del(`/odsign/envelopes/${e.id}`),

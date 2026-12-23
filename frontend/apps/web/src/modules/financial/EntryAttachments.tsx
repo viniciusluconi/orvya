@@ -96,6 +96,7 @@ export function EntryAttachments({
         bulkActions={[
           {
             label: 'Baixar anexos',
+            one: 'Baixar anexo',
             run: (file) =>
               api.download(`/financial/entries/${entryId}/attachments/${file.index}`, undefined, file.name),
           },
@@ -103,6 +104,7 @@ export function EntryAttachments({
             ? [
                 {
                   label: 'Excluir anexos',
+                  one: 'Excluir anexo',
                   danger: true,
                   run: (file: Attachment) => api.del(`/financial/entries/${entryId}/attachments/${file.id}`),
                 },
@@ -125,7 +127,11 @@ export function EntryAttachments({
               })
             : void toast
                 .promise(
-                  api.download(`/financial/entries/${entryId}/attachments/${file.index}`, undefined, file.name),
+                  api.download(
+                    `/financial/entries/${entryId}/attachments/${file.index}`,
+                    undefined,
+                    file.name,
+                  ),
                   { loading: 'Baixando arquivo…', success: 'Arquivo baixado.' },
                 )
                 .catch(() => undefined)
