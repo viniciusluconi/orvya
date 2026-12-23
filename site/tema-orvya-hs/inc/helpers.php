@@ -166,22 +166,24 @@ function orvya_tr_category_art(string $slug): string
     return get_template_directory_uri() . '/assets/img/ilustracoes/' . $file . '.svg';
 }
 
-/** Card de artigo no estilo dos cards de blog do layout. */
+/** Card de artigo no estilo dos cards de blog do layout. Na busca, também o de página, sem data nem ilustração de tema. */
 function orvya_tr_post_card(WP_Post $post, string $heading = 'h3'): string
 {
+    $page = $post->post_type !== 'post';
     $cats = get_the_category($post->ID);
     $cat = $cats ? $cats[0] : null;
-    $excerpt = has_excerpt($post) ? get_the_excerpt($post) : wp_trim_words(wp_strip_all_tags($post->post_content), 26);
+    $excerpt = $page ? orvya_tr_meta('orvya_lede', $post->ID) : '';
+    $excerpt = $excerpt !== '' ? $excerpt : (has_excerpt($post) ? get_the_excerpt($post) : wp_trim_words(wp_strip_all_tags($post->post_content), 26));
     $date = get_the_date('j \d\e F \d\e Y', $post);
     ob_start();
     ?>
     <a class="tr-post-card tr-reveal" href="<?php echo esc_url(get_permalink($post)); ?>">
-        <span class="tr-post-card__art" aria-hidden="true"><img src="<?php echo esc_url(orvya_tr_category_art($cat ? $cat->slug : '')); ?>" alt="" width="200" height="150" loading="lazy" decoding="async"></span>
+        <?php if (!$page) : ?><span class="tr-post-card__art" aria-hidden="true"><img src="<?php echo esc_url(orvya_tr_category_art($cat ? $cat->slug : '')); ?>" alt="" width="200" height="150" loading="lazy" decoding="async"></span><?php endif; ?>
         <span class="tr-post-card__body">
-            <?php if ($cat) : ?><span class="tr-post-card__cat"><?php echo esc_html($cat->name); ?></span><?php endif; ?>
+            <?php if ($page) : ?><span class="tr-post-card__cat">Página</span><?php elseif ($cat) : ?><span class="tr-post-card__cat"><?php echo esc_html($cat->name); ?></span><?php endif; ?>
             <<?php echo $heading; ?> class="tr-post-card__title"><?php echo esc_html(get_the_title($post)); ?></<?php echo $heading; ?>>
             <span class="tr-post-card__excerpt"><?php echo esc_html($excerpt); ?></span>
-            <span class="tr-post-card__foot"><time datetime="<?php echo esc_attr(get_the_date('c', $post)); ?>"><?php echo esc_html($date); ?></time><span class="tr-post-card__more">Ler artigo <?php echo orvya_tr_arrow(16); ?></span></span>
+            <span class="tr-post-card__foot"><?php if (!$page) : ?><time datetime="<?php echo esc_attr(get_the_date('c', $post)); ?>"><?php echo esc_html($date); ?></time><?php endif; ?><span class="tr-post-card__more"><?php echo $page ? 'Abrir página' : 'Ler artigo'; ?> <?php echo orvya_tr_arrow(16); ?></span></span>
         </span>
     </a>
     <?php
@@ -194,7 +196,7 @@ function orvya_tr_topic_links(?int $current_cat = null): string
     $blog = (int) get_option('page_for_posts');
     $all_url = $blog ? get_permalink($blog) : home_url('/blog/');
     $html = '<nav class="topic-links tr-topic-tabs" aria-label="Temas do blog">';
-    $html .= '<a href="' . esc_url($all_url) . '"' . ($current_cat ? '' : ' aria-current="page"') . '>Todos</a>';
+    $html .= '<a href="' . esc_url($all_url) . '"' . (is_home() ? ' aria-current="page"' : '') . '>Todos</a>';
     $cats = get_categories(['hide_empty' => true, 'orderby' => 'name', 'order' => 'ASC']);
     foreach ($cats as $c) {
         if ($c->slug === 'sem-categoria' || $c->slug === 'uncategorized') {

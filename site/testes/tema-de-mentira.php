@@ -56,7 +56,7 @@ function get_the_archive_description(): string { return ''; }
 function get_the_author_meta(string $k, int $id): string { return 'Equipe Orvya'; }
 function get_query_var(string $k): mixed { return 0; }
 function get_queried_object(): object { return get_categories([])[0]; }
-function get_search_query(): string { global $dados; return esc_html($dados['busca'] ?? ''); }
+function get_search_query(bool $escapar = true): string { global $dados; $b = $dados['busca'] ?? ''; return $escapar ? esc_html($b) : $b; }
 function get_categories(array $a): array { return [(object) ['term_id' => 5, 'slug' => 'publicacoes', 'name' => 'Publicações']]; }
 function get_category_link(object $c): string { return "https://orvya.net/blog/category/$c->slug/"; }
 function get_the_category(int $id): array { global $fila; return array_filter($fila, fn ($p) => $p->ID === $id && $p->post_type === 'post') ? get_categories([]) : []; }
