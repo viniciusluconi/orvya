@@ -1396,7 +1396,7 @@ class ActivitiesService
             $out['removed'] ? 'excluiu '.$times($out['removed'], 'ocorrência seguinte', 'ocorrências seguintes') : null,
             $out['created'] ? 'criou '.$times($out['created'], 'ocorrência', 'ocorrências').' pela nova recorrência' : null,
         ]);
-        $kept = $out['kept'] ? ' '.($out['kept'] === 1 ? 'Uma ocorrência seguinte ficou como estava' : "{$out['kept']} ocorrências seguintes ficaram como estavam").': é de outra pessoa ou de outro processo.' : '';
+        $kept = $out['kept'] ? ' '.($out['kept'] === 1 ? 'Uma ocorrência seguinte ficou como estava: é' : "{$out['kept']} ocorrências seguintes ficaram como estavam: são").' de outra pessoa ou de outro processo.' : '';
         if ($lines !== [] || $kept !== '') {
             $this->history($a->id, $this->actorName().' '.($lines === [] ? 'alterou só esta ocorrência' : implode('; ', $lines)).'.'.$kept);
         }
