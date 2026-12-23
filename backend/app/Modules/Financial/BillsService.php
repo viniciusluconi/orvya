@@ -340,15 +340,53 @@ class BillsService
     // ------------------------------------------------------------------ baixa / reabertura / cancelamento
 
     /**
+     * Trava o lançamento e depois a fatura, na ordem do evento do provedor (`TenantAsaasService::applyEvent`), e relê a
+     * fatura: a situação conferida antes da transação pode ter mudado por outra pessoa ou por um pagamento.
+     */
+    private function lock(Bill $b): Bill
+    {
+        if ($b->entryId) {
+            FinancialEntry::query()->where('id', $b->entryId)->where('tenantId', $b->tenantId)->lockForUpdate()->value('id');
+        }
+
+        return Bill::query()->where('id', $b->id)->where('tenantId', $b->tenantId)->lockForUpdate()->first() ?? throw Errors::notFound('Fatura não encontrada.');
+    }
+
+    private static function assertCancelable(Bill $b): void
+    {
+        if ($b->status === 'PAID') {
+            throw Errors::conflict('BILL_PAID', 'Fatura paga não pode ser cancelada. Desfaça o pagamento antes.');
+        }
+        if ($b->status === 'CANCELED') {
+            throw Errors::conflict('BILL_CANCELED', 'Esta fatura já foi cancelada.');
+        }
+        if (Js::truthy($b->chargeExternalId) && self::activeCharge($b->chargeStatus)) {
+            throw Errors::conflict('BILL_HAS_CHARGE', 'Esta fatura possui uma cobrança em andamento no provedor de cobrança. Cancele a cobrança antes.');
+        }
+    }
+
+    private static function assertPayable(Bill $b): void
+    {
+        if ($b->status === 'CANCELED') {
+            throw Errors::conflict('BILL_CANCELED', 'Fatura cancelada não pode ser marcada como paga.');
+        }
+    }
+
+    private static function assertPaid(Bill $b): void
+    {
+        if ($b->status !== 'PAID') {
+            throw Errors::conflict('BILL_NOT_PAID', 'A fatura não está paga.');
+        }
+    }
+
+    /**
      * Marca a fatura como paga: baixa o lançamento e os itens (honorário recebe o valor líquido proporcional).
      * `$inTransaction` equivale ao `client` do original: quem já abriu `Db::tx` grava na transação ambiente.
      */
     public function markPaid(string $id, string $date, ?string $accountId = null, bool $inTransaction = false): array
     {
         $b = $this->find($id);
-        if ($b->status === 'CANCELED') {
-            throw Errors::conflict('BILL_CANCELED', 'Fatura cancelada não pode ser marcada como paga.');
-        }
+        self::assertPayable($b);
         if ($b->status === 'PAID') {
             return $this->get($id);
         }
@@ -363,11 +401,13 @@ class BillsService
         }
         $run = function () use ($b, $id, $date, $accountId) {
             $tenantId = Ctx::tenantId();
-            $ratio = BillingUtil::netRatio($b->taxes);
-            $updated = Bill::query()->where('id', $id)->where('tenantId', $tenantId)->whereIn('status', ['OPEN', 'OVERDUE'])->update(['status' => 'PAID', 'paidAt' => BillingUtil::dateOf($date)]);
-            if (! $updated) {
+            $b = $this->lock($b);
+            self::assertPayable($b);
+            if ($b->status === 'PAID') {
                 return;
             }
+            $ratio = BillingUtil::netRatio($b->taxes);
+            Bill::query()->where('id', $id)->where('tenantId', $tenantId)->update(['status' => 'PAID', 'paidAt' => BillingUtil::dateOf($date)]);
             if ($b->entryId) {
                 FinancialEntry::query()->where('id', $b->entryId)->where('tenantId', $tenantId)->update(['settled' => true, 'settledAt' => BillingUtil::dateOf($date)] + (Js::truthy($accountId) ? ['accountId' => $accountId] : []));
             }
@@ -390,12 +430,12 @@ class BillsService
     public function reopen(string $id): array
     {
         $b = $this->find($id);
-        if ($b->status !== 'PAID') {
-            throw Errors::conflict('BILL_NOT_PAID', 'A fatura não está paga.');
-        }
-        $status = strcmp(BillingUtil::isoOf($b->dueDate), BillingUtil::todayIsoSP()) < 0 ? 'OVERDUE' : 'OPEN';
-        Db::tx(function () use ($b, $id, $status) {
+        self::assertPaid($b);
+        Db::tx(function () use ($b, $id) {
             $tenantId = Ctx::tenantId();
+            $b = $this->lock($b);
+            self::assertPaid($b);
+            $status = strcmp(BillingUtil::isoOf($b->dueDate), BillingUtil::todayIsoSP()) < 0 ? 'OVERDUE' : 'OPEN';
             Bill::query()->where('id', $id)->where('tenantId', $tenantId)->update(['status' => $status, 'paidAt' => null]);
             if ($b->entryId) {
                 FinancialEntry::query()->where('id', $b->entryId)->where('tenantId', $tenantId)->update(['settled' => false, 'settledAt' => null]);
@@ -411,17 +451,11 @@ class BillsService
     public function cancel(string $id): array
     {
         $b = $this->find($id);
-        if ($b->status === 'PAID') {
-            throw Errors::conflict('BILL_PAID', 'Fatura paga não pode ser cancelada. Desfaça o pagamento antes.');
-        }
-        if ($b->status === 'CANCELED') {
-            throw Errors::conflict('BILL_CANCELED', 'Esta fatura já foi cancelada.');
-        }
-        if (Js::truthy($b->chargeExternalId) && self::activeCharge($b->chargeStatus)) {
-            throw Errors::conflict('BILL_HAS_CHARGE', 'Esta fatura possui uma cobrança em andamento no provedor de cobrança. Cancele a cobrança antes.');
-        }
+        self::assertCancelable($b);
         Db::tx(function () use ($b, $id) {
             $tenantId = Ctx::tenantId();
+            $b = $this->lock($b);
+            self::assertCancelable($b);
             Honorary::query()->where('tenantId', $tenantId)->where('billId', $id)->update(['status' => 'TO_BILL', 'billId' => null, 'receivedValue' => null]);
             Expense::query()->where('tenantId', $tenantId)->where('billId', $id)->update(['status' => 'TO_REIMBURSE', 'billId' => null]);
             if ($b->entryId) {
