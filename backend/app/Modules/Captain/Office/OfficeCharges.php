@@ -576,7 +576,7 @@ final class OfficeCharges
     /**
      * A chave da emissão, gravada com o pedido. O mesmo pedido que falhou nas últimas 24 horas reaproveita a dele: o
      * provedor pode ter aceitado e só a resposta se perdeu. Com outra descrição ou outros encargos, a chave é nova e o
-     * cartão avisa.
+     * cartão avisa. Depois que uma emissão deu certo com a chave, o pedido igual é outra cobrança.
      *
      * @param  array<string, mixed>  $payload
      * @return array{0: string, 1: bool}
@@ -586,11 +586,15 @@ final class OfficeCharges
         $earlier = CaptainToolCall::query()->where('name', 'criar_cobranca')->whereIn('status', ['FAILED', 'APPROVED'])->where('createdAt', '>=', Carbon::now()->subDay())
             ->whereIn('runId', CaptainRun::query()->where('userId', Ctx::userId())->select('id'))->orderByDesc('createdAt')->limit(50)->get(['id', 'arguments', 'error']);
         $core = array_flip(['accountId', 'contactId', 'billingType', 'value', 'dueDate', 'installmentCount']);
+        $issued = self::issued(array_values(array_filter($earlier->map(static fn (CaptainToolCall $c) => ((array) $c->arguments)['chave'] ?? null)->all())));
         $similar = false;
         foreach ($earlier as $call) {
             $args = (array) $call->arguments;
             $key = (string) ($args['chave'] ?? '');
             unset($args['chave']);
+            if (in_array($key, $issued, true)) {
+                continue;
+            }
             if ($key !== '' && $args == $payload) {
                 return [$key, false];
             }
@@ -601,10 +605,26 @@ final class OfficeCharges
         return [(string) Str::uuid(), $similar];
     }
 
+    /**
+     * Das chaves dadas, as que já emitiram uma cobrança.
+     *
+     * @param  list<string>  $keys
+     * @return list<string>
+     */
+    private static function issued(array $keys): array
+    {
+        return $keys === [] ? [] : CaptainToolCall::query()->where('name', 'criar_cobranca')->where('status', 'DONE')->whereIn('arguments->chave', $keys)
+            ->get(['id', 'arguments'])->map(static fn (CaptainToolCall $c) => (string) ((array) $c->arguments)['chave'])->all();
+    }
+
     /** @return array<string, mixed> */
     private function applyCreate(array $input): array
     {
         $key = self::str($input, 'chave');
+        // Dois cartões iguais abertos depois da mesma falha têm a mesma chave: o provedor devolveria a primeira cobrança.
+        if ($key !== '' && self::issued([$key]) !== []) {
+            return ['erro' => 'Esta cobrança já foi emitida por outro cartão igual, e nada foi emitido agora. Se quiser mais uma, peça de novo.'];
+        }
         $view = $this->charges->create(Controller::validated(ChargeSchemas::tenantCharge(), array_diff_key($input, ['chave' => true])), $key !== '' ? $key : null);
         $group = $input['installmentCount'] > 1 && Js::truthy($view['installment'] ?? null) ? 'carnet:'.$view['installment'] : null;
         $slip = in_array($input['billingType'], ['BOLETO', 'CARNET'], true);

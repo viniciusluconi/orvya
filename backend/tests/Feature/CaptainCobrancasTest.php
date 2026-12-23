@@ -133,6 +133,35 @@ class CaptainCobrancasTest extends TestCase
         $this->assertStringContainsString('confira em Cobranças antes de emitir de novo', (string) $other['card']['warning']);
     }
 
+    public function test_segunda_cobranca_igual_depois_de_falha_e_sucesso_e_emitida(): void
+    {
+        $t = $this->charging();
+        $in = ['contatoId' => $t['contact']->id, 'forma' => 'boleto', 'valor' => 300, 'vencimento' => $t['due'], 'descricao' => 'Consulta'];
+        $active = static fn (bool $on) => FinancialAccount::admin()->where('id', $t['account']->id)->update(['isActive' => $on]);
+        $total = static fn () => $t['client']->get('/financial/charges?fresh=true&accountId='.$t['account']->id)->json('total');
+        $fail = function (array $p) use ($t, $active): void {
+            $active(false);
+            $this->assertSame('failed', $this->answer($t['client'], $p)[0]['state']);
+            $active(true);
+        };
+        $fail($this->card($t['client'], 'criar_cobranca', $in));
+        $this->assertSame('done', $this->answer($t['client'], $this->card($t['client'], 'criar_cobranca', $in))[0]['state']);
+        $this->assertSame(1, $total());
+
+        // A falha já se resolveu: a segunda, igual e pedida de propósito, é outra cobrança, e o cartão não fala da falha.
+        $p = $this->card($t['client'], 'criar_cobranca', $in);
+        $this->assertStringNotContainsString('não foi confirmada', (string) $p['card']['warning']);
+        $this->assertSame(['done', 2], [$this->answer($t['client'], $p)[0]['state'], $total()]);
+
+        // Dois cartões iguais na mesma resposta, depois de outra falha: o segundo não diz que emitiu o que não emitiu.
+        $in['descricao'] = 'Retorno';
+        $fail($this->card($t['client'], 'criar_cobranca', $in));
+        $end = $this->answer($t['client'], $this->propose($t['client'], [['criar_cobranca', $in], ['criar_cobranca', $in]]));
+        $this->assertSame([['done', 'failed'], 3], [array_column($end, 'state'), $total()]);
+        $this->assertStringContainsString('já foi emitida', $end[1]['error']);
+        $this->assertSame(['done', 4], [$this->answer($t['client'], $this->card($t['client'], 'criar_cobranca', $in))[0]['state'], $total()]);
+    }
+
     public function test_cartoes_dizem_de_quem_e_a_cobranca(): void
     {
         $t = $this->charging();
