@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
+import type { QuickAddKind } from '@/app/quickAdd';
 import DocumentFormModal from './DocumentFormModal';
 
 vi.mock('@/lib/auth', async (original) => ({
@@ -29,11 +30,11 @@ const link = {
   responsibleId: 'u1',
 };
 
-function mount() {
+function mount(kind: QuickAddKind = 'DOCUMENT_LINK', document: object = link) {
   vi.spyOn(api, 'get').mockImplementation(
     async (path) =>
       (path === '/documents/d1'
-        ? link
+        ? document
         : path === '/lookups/members'
           ? [{ userId: 'u1', name: 'Ana Souza' }]
           : []) as never,
@@ -43,7 +44,7 @@ function mount() {
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
         <FeedbackProvider>
-          <DocumentFormModal kind="DOCUMENT_LINK" context={{ editId: 'd1' }} onClose={vi.fn()} />
+          <DocumentFormModal kind={kind} context={{ editId: 'd1' }} onClose={vi.fn()} />
         </FeedbackProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -66,4 +67,35 @@ it('tirar o vínculo manda processo e atendimento juntos', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(put).toHaveBeenCalledOnce());
   expect(put.mock.calls[0]).toEqual(['/documents/d1', { matterId: null, consultationId: null }]);
+});
+
+it('salvar de novo depois de baixar não devolve o vínculo que outra pessoa trocou', async () => {
+  const text = { ...link, kind: 'STANDARD', url: null, fileName: null, contentHtml: '<p>Texto</p>' };
+  const put = mount('DOCUMENT_STANDARD', text);
+  put.mockImplementation(
+    async (_path, body) =>
+      ({
+        ...text,
+        ...(body as object),
+        matterId: 'm2',
+        matter: { id: 'm2', title: 'Outro processo' },
+        consultationId: null,
+        consultation: null,
+      }) as never,
+  );
+  const download = vi.spyOn(api, 'download').mockResolvedValue(undefined as never);
+  const field = await screen.findByDisplayValue('Contrato');
+  fireEvent.change(field, { target: { value: 'Contrato assinado' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Baixar PDF' }));
+  await waitFor(() => expect(download).toHaveBeenCalledOnce());
+  fireEvent.change(field, { target: { value: 'Contrato' } });
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Salvar' }).hasAttribute('disabled')).toBe(false),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
+  expect(put.mock.calls.map((call) => call[1])).toEqual([
+    { description: 'Contrato assinado' },
+    { description: 'Contrato' },
+  ]);
 });

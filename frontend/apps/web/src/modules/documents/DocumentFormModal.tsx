@@ -225,11 +225,11 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
       const body = validate(documentUpdateSchema, { description, contentHtml: html, ...links() });
       if (!body) return null;
       saving(message);
-      // A próxima gravação (baixar de novo, por exemplo) parte do que ficou salvo agora.
-      opened.current = await api.put<DocumentItem>(
-        `/documents/${savedId}`,
-        changedFields(body, opened.current),
-      );
+      const changes = changedFields(body, opened.current);
+      await api.put(`/documents/${savedId}`, changes);
+      // A próxima gravação (baixar de novo, por exemplo) parte do que ficou salvo agora. Não da resposta: o que outra
+      // pessoa mudou voltaria como alteração daqui.
+      opened.current = { ...opened.current, ...changes } as Partial<DocumentItem>;
       return savedId;
     }
     const body = validate(documentFromTemplateSchema, {
