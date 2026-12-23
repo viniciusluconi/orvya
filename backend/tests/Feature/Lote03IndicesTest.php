@@ -472,4 +472,16 @@ class Lote03IndicesTest extends TestCase
         $this->assertSame(201, $r->status(), $r->getContent());
         $this->assertSame(str_repeat('😀', 196).' (cópia)', $c->get('/calculations/'.$r->json('id'))->json('input.description'));
     }
+
+    public function test_salarios_fora_do_formato_apontam_o_periodo(): void
+    {
+        $this->integration();
+        $period = self::benefits()['periodosContribuicao'][0];
+        foreach (['x', 12, true] as $salaries) {
+            $id = $this->rgpsId([], ['periodosContribuicao' => [['salarios' => $salaries] + $period]]);
+            $r = $this->a['client']->post("/rgps-calculations/$id/run");
+            $this->assertSame(422, $r->status(), $r->getContent());
+            $this->assertSame(['path' => 'input.periodosContribuicao.0.salarios', 'message' => 'Período 1: lista de salários inválida.'], $r->json('error.details.fieldErrors.0'));
+        }
+    }
 }

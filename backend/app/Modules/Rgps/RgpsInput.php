@@ -129,7 +129,13 @@ final class RgpsInput
             if (! is_array($p) || ! is_string($p['descricao'] ?? null) || trim($p['descricao']) === '') {
                 $this->fail("periodosContribuicao.$i.descricao", "Período {$n}: informe a descrição (empresa ou atividade).");
             }
-            foreach ($p['salarios'] ?? [] as $j => $s) {
+            $salaries = is_array($p) ? ($p['salarios'] ?? []) : [];
+            if (! is_array($salaries)) {
+                $this->fail("periodosContribuicao.$i.salarios", "Período {$n}: lista de salários inválida.");
+
+                continue;
+            }
+            foreach ($salaries as $j => $s) {
                 if (! is_array($s) || ! is_string($s['competencia'] ?? null) || ! preg_match(self::COMPETENCE, $s['competencia']) || ! is_numeric($s['valor'] ?? null)) {
                     $this->fail("periodosContribuicao.$i.salarios.$j", "Período {$n}: salário com competência (AAAA-MM) ou valor inválido.");
                     break;
