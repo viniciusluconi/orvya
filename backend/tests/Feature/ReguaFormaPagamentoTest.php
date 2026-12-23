@@ -57,4 +57,17 @@ class ReguaFormaPagamentoTest extends TestCase
         app(SubscriptionAdminOps::class)->sync($t['tenant']->id, recoverCheckout: false);
         $this->assertSame($id, $this->sub($t)->asaasSubscriptionId);
     }
+
+    public function test_mudanca_agendada_de_quem_nao_paga_nao_conta_como_receita(): void
+    {
+        $delta = function (array $campos): float {
+            $t = $this->ativo();
+            $t['sa']['client']->post("/superadmin/subscriptions/{$this->sub($t)->id}/change-plan", ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY', 'when' => 'NEXT_RENEWAL'])->assertOk();
+            $this->sub($t)->update($campos + ['pendingChangeAt' => Carbon::now()->subSecond()]);
+            app(SubscriptionService::class)->applyScheduled();
+
+            return (float) AuditLog::admin()->where('entityId', $this->sub($t)->id)->where('action', 'subscription.plan.change')->firstOrFail()->after['deltaMrr'];
+        };
+        $this->assertSame([0.0, 0.0, 200.0], [$delta(['isComplimentary' => true]), $delta(['status' => 'SUSPENDED']), $delta([])]);
+    }
 }
