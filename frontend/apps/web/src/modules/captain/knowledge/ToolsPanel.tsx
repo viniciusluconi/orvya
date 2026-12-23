@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Badge,
   Banner,
@@ -17,6 +17,7 @@ import {
   TextInput,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
+import { errorMessage } from '@/lib/api';
 import { CardList, CardMeta, KnowledgeCard } from './cards';
 import {
   customToolsKey,
@@ -116,6 +117,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
   const { save, saving } = useSave();
   const [tool, setTool] = useState<ToolDraft | null>(null);
   const [server, setServer] = useState<ServerDraft | null>(null);
+  const [testing, setTesting] = useState<CustomTool | null>(null);
   const [openServer, setOpenServer] = useState<McpServer | null>(null);
   const [removing, setRemoving] = useState<{ kind: 'tool' | 'server'; id: string; name: string } | null>(
     null,
@@ -228,16 +230,8 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
                 menu={[
                   { label: 'Editar', onClick: () => setTool(toolDraftOf(t)) },
                   {
-                    label: 'Testar agora',
-                    onClick: () =>
-                      void save(
-                        async () => {
-                          const r = await knowledgeApi.testCustomTool(t.id, { input: {} });
-                          if (!r.ok) throw new Error(r.error ?? 'A ferramenta não respondeu.');
-                        },
-                        'A ferramenta respondeu.',
-                        toolKeys,
-                      ),
+                    label: 'Testar',
+                    onClick: () => setTesting(t),
                   },
                   {
                     label: 'Excluir',
@@ -596,6 +590,8 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
         </FormStack>
       </FormModal>
 
+      {testing && <ToolTestModal tool={testing} onClose={() => setTesting(null)} />}
+
       {openServer && <ServerToolsModal server={openServer} onClose={() => setOpenServer(null)} />}
 
       <FormModal
@@ -621,7 +617,77 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
   );
 }
 
-/** As ferramentas de um servidor, uma a uma: só o que a pessoa aprovar fica à disposição do Assistente. */
+/** O valor digitado no tipo que o parâmetro declara: o corpo da chamada é JSON, e lá 10 é diferente de "10". */
+const typed = (type: string | undefined, value: string) => {
+  if (type === 'number' || type === 'integer') return Number(value.replace(',', '.'));
+  return type === 'boolean' ? /^(sim|true|1)$/i.test(value.trim()) : value;
+};
+
+/** Chama a ferramenta com os valores que a pessoa informar e mostra a resposta. */
+function ToolTestModal({ tool, onClose }: { tool: CustomTool; onClose: () => void }) {
+  const [values, setValues] = useState<Record<string, string>>({});
+  const filled = tool.params.filter((p) => (values[p.name] ?? '').trim() !== '');
+  const test = useMutation({
+    mutationFn: () =>
+      knowledgeApi.testCustomTool(tool.id, {
+        input: Object.fromEntries(filled.map((p) => [p.name, typed(p.type, values[p.name])])),
+      }),
+  });
+  const answer = test.data?.result.resposta;
+
+  return (
+    <FormModal
+      open
+      onClose={onClose}
+      title={`Testar «${tool.title}»`}
+      confirmLabel="Testar"
+      loading={test.isPending}
+      disabled={tool.params.some((p) => p.required && !filled.includes(p))}
+      onConfirm={() => test.mutate()}
+    >
+      <FormStack>
+        {!tool.readOnly && (
+          <Banner tone="warning">
+            Esta ferramenta altera dados: no teste, a alteração é feita de verdade no sistema do escritório.
+          </Banner>
+        )}
+        {tool.params.map((p) => (
+          <Field
+            key={p.name}
+            label={p.name}
+            htmlFor={`tool-test-${p.name}`}
+            required={p.required}
+            hint={p.description || undefined}
+          >
+            <TextInput
+              id={`tool-test-${p.name}`}
+              value={values[p.name] ?? ''}
+              onChange={(e) => setValues((v) => ({ ...v, [p.name]: e.target.value }))}
+              placeholder={p.type === 'boolean' ? 'sim ou não' : undefined}
+            />
+          </Field>
+        ))}
+        {tool.params.length === 0 && (
+          <p className="m-0 text-sm text-muted-foreground">Esta ferramenta não precisa de nenhum valor.</p>
+        )}
+        {test.isError && <Banner tone="danger">{errorMessage(test.error)}</Banner>}
+        {test.data && !test.data.ok && (
+          <Banner tone="danger">{test.data.error ?? 'A ferramenta não respondeu.'}</Banner>
+        )}
+        {test.data?.ok && (
+          <>
+            <Banner tone="success">A ferramenta respondeu.</Banner>
+            <pre className="m-0 max-h-60 overflow-auto rounded-md border border-border p-3 text-xs whitespace-pre-wrap">
+              {typeof answer === 'string' ? answer || 'Resposta vazia.' : JSON.stringify(answer, null, 2)}
+            </pre>
+          </>
+        )}
+      </FormStack>
+    </FormModal>
+  );
+}
+
+/** As ferramentas de um servidor, uma a uma, com o aval do administrador em cada uma. */
 function ServerToolsModal({ server, onClose }: { server: McpServer; onClose: () => void }) {
   const { save, saving } = useSave();
   const q = useQuery({

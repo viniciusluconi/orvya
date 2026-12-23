@@ -30,6 +30,26 @@ async function choose(item: string, action: string) {
   fireEvent.click(await screen.findByRole('menuitem', { name: action }));
 }
 
+const TOOL: CustomTool = {
+  id: 't1',
+  assistantId: 'a1',
+  slug: 'custom_consultar_saldo',
+  title: 'Consultar saldo',
+  description: '',
+  endpointUrl: 'https://sistema.exemplo.adv.br/saldo/{{ cpf }}',
+  httpMethod: 'GET',
+  headers: {},
+  authType: 'none',
+  authHeader: null,
+  hasSecret: false,
+  params: [{ name: 'cpf', type: 'string', description: 'CPF do cliente', required: true }],
+  requestTemplate: null,
+  responseTemplate: null,
+  enabled: true,
+  readOnly: true,
+  createdAt: null,
+};
+
 const SERVER: McpServer = {
   id: 's1',
   assistantId: 'a1',
@@ -54,6 +74,37 @@ function open(tools: CustomTool[], servers: McpServer[]) {
   }) as typeof api.get);
   show(<ToolsPanel assistantId="a1" />);
 }
+
+it('testa a ferramenta com os valores pedidos e mostra o que ela respondeu', async () => {
+  open([TOOL], []);
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ ok: true, error: null, result: { ok: true, resposta: { saldo: '1.200,00' } } } as never);
+  await choose('Consultar saldo', 'Testar');
+  const dialog = await screen.findByRole('dialog');
+  const send = within(dialog).getByRole('button', { name: 'Testar' });
+  expect((send as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(within(dialog).getByLabelText(/cpf/), { target: { value: '12345678900' } });
+  fireEvent.click(send);
+  expect(await within(dialog).findByText('A ferramenta respondeu.')).toBeTruthy();
+  expect(within(dialog).getByText(/1\.200,00/)).toBeTruthy();
+  expect(post).toHaveBeenCalledWith('/captain/tools/custom/t1/test', { input: { cpf: '12345678900' } });
+});
+
+it('mostra o motivo quando a ferramenta não responde e avisa quando o teste altera dados', async () => {
+  open([{ ...TOOL, httpMethod: 'POST', readOnly: false, params: [] }], []);
+  vi.spyOn(api, 'post').mockResolvedValue({
+    ok: false,
+    error: 'O sistema do escritório respondeu com erro (HTTP 500).',
+    result: { erro: 'O sistema do escritório respondeu com erro (HTTP 500).' },
+  } as never);
+  await choose('Consultar saldo', 'Testar');
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByText(/a alteração é feita de verdade/)).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Testar' }));
+  expect(await within(dialog).findByText(/respondeu com erro/)).toBeTruthy();
+  expect(within(dialog).queryByText('A ferramenta respondeu.')).toBeNull();
+});
 
 it('a situação do servidor aparece em português, também quando a conexão falhou', async () => {
   open(

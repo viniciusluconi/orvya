@@ -164,6 +164,23 @@ class CaptainToolsTest extends TestCase
         Http::assertSent(static fn ($request) => $request->url() === 'https://ferramenta.teste/saldo/12345678900');
     }
 
+    public function test_testar_agora_diz_se_a_ferramenta_respondeu_e_o_que_veio(): void
+    {
+        [$t, $assistantId] = $this->office();
+        $id = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
+            'title' => 'Consultar saldo',
+            'endpointUrl' => 'https://ferramenta.teste/saldo/{{ cpf }}',
+            'httpMethod' => 'GET',
+            'params' => [['name' => 'cpf', 'required' => true]],
+        ])->json('id');
+
+        Http::fake(['ferramenta.teste/saldo/123' => Http::response(['saldo' => '1.200,00'], 200), 'ferramenta.teste/*' => Http::response('Falta o CPF', 400)]);
+        $t['client']->post("/captain/tools/custom/$id/test", ['input' => ['cpf' => '123']])->assertOk()
+            ->assertJsonPath('ok', true)->assertJsonPath('error', null)->assertJsonPath('result.resposta.saldo', '1.200,00');
+        $falha = $t['client']->post("/captain/tools/custom/$id/test", ['input' => ['cpf' => '999']])->assertOk()->assertJsonPath('ok', false);
+        $this->assertStringContainsString('respondeu com erro', (string) $falha->json('error'));
+    }
+
     // ---------- A confirmação explícita ----------
 
     public function test_ferramenta_que_altera_dados_para_a_execucao_e_espera_a_pessoa(): void
