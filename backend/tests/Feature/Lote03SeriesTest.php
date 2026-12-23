@@ -9,6 +9,7 @@ use App\Models\ActivitySeries;
 use App\Models\Matter;
 use App\Models\Membership;
 use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\ApiClient;
 use Tests\TestCase;
 
@@ -259,5 +260,62 @@ class Lote03SeriesTest extends TestCase
         $c->post('/office/maintenance/cleanup-account', ['confirm' => $office['tenant']->name])->assertSuccessful();
         $this->assertSame(0, $this->runLater(14));
         $this->assertCount(0, $this->open());
+    }
+
+    public function test_restaurar_traz_so_o_que_saiu_junto(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $this->travelTo(Carbon::now()->startOfSecond());
+        $this->series($c, $user->id);
+        $rows = $this->open();
+        // Excluídas uma a uma no mesmo segundo, como na seleção da lista: cada uma volta sozinha.
+        foreach ([1, 2, 3] as $i) {
+            $c->del("/activities/{$rows[$i]->id}")->assertOk();
+        }
+        $c->post("/activities/{$rows[1]->id}/restore")->assertOk()->assertJsonPath('restored', 1);
+        $this->assertCount(count($rows) - 2, $this->open());
+        foreach ([2, 3] as $i) {
+            $c->post("/activities/{$rows[$i]->id}/restore")->assertOk()->assertJsonPath('restored', 1);
+        }
+        // Lote da lixeira com as que a primeira já trouxe: restaurar de novo não é falha nem muda nada.
+        $c->del("/activities/{$rows[2]->id}?scope=following")->assertOk();
+        $c->post("/activities/{$rows[2]->id}/restore")->assertOk()->assertJsonPath('restored', count($rows) - 2);
+        $version = Activity::admin()->find($rows[3]->id)->version;
+        $c->post("/activities/{$rows[3]->id}/restore")->assertOk()->assertJsonPath('restored', 0);
+        $this->assertSame($version, Activity::admin()->find($rows[3]->id)->version);
+
+        // A troca de regra tira as antigas; quem quer uma delas de volta recebe só essa.
+        $c->put("/activities/{$rows[0]->id}?scope=following", ['recurrenceRule' => 'MONTHLY'])->assertOk();
+        $before = count($this->open());
+        $c->post("/activities/{$rows[1]->id}/restore")->assertOk()->assertJsonPath('restored', 1);
+        $this->assertCount($before + 1, $this->open());
+    }
+
+    /** @return array<string, array{0: list<int>}> */
+    public static function restoreOrders(): array
+    {
+        return ['da última para a primeira' => [[3, 5]], 'da primeira para a última' => [[5, 3]]];
+    }
+
+    /** @param list<int> $order */
+    #[DataProvider('restoreOrders')]
+    public function test_serie_encerrada_duas_vezes_volta_inteira(array $order): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $this->series($c, $user->id);
+        $rows = $this->open();
+        $c->del("/activities/{$rows[5]->id}?scope=following")->assertOk();
+        $c->del("/activities/{$rows[3]->id}?scope=following")->assertOk()->assertJsonPath('deleted', 2);
+        $until = static fn (int $i) => $rows[$i]->dueDate->copy()->subDay()->format('Y-m-d');
+        $seriesUntil = fn () => ActivitySeries::admin()->where('tenantId', $this->tenantId)->firstOrFail()->recurrenceUntil?->format('Y-m-d');
+
+        // Desfeita só uma das exclusões, vale o fim da outra.
+        $c->post("/activities/{$rows[$order[0]]->id}/restore")->assertOk();
+        $this->assertSame($until($order[1]), $seriesUntil());
+        $c->post("/activities/{$rows[$order[1]]->id}/restore")->assertOk();
+        $this->assertNull($seriesUntil());
+        $this->assertSame(self::days($rows), self::days($this->open()));
+        $this->assertSame([null], array_values(array_unique(array_map(static fn (Activity $a) => $a->recurrenceUntil, $this->open()))));
+        $this->assertSame(1, $this->runLater(7));
     }
 }

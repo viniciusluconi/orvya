@@ -22,7 +22,7 @@ use App\Core\Database\Model;
  * @property string|null $restrictedMatterId
  * @property string|null $consultationId
  * @property mixed $template
- * @property \Illuminate\Support\Carbon|null $endedAt
+ * @property mixed $endings
  * @property \Illuminate\Support\Carbon|null $endedUntil
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
@@ -46,7 +46,7 @@ class ActivitySeries extends Model
         'dueDate' => 'date',
         'lastAt' => 'datetime',
         'template' => JsonValue::class,
-        'endedAt' => 'datetime',
+        'endings' => JsonValue::class,
         'endedUntil' => 'datetime',
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',

@@ -199,7 +199,9 @@ class ActivitiesService
     {
         $m = Ctx::member();
         $query = Activity::query()->where('id', $id)->with('participants')->where(ActivityUtils::visibleActivityWhere($m));
-        ! empty($opts['deleted']) ? $query->whereNotNull('deletedAt') : $query->whereNull('deletedAt');
+        if (($opts['deleted'] ?? false) !== 'any') {
+            ! empty($opts['deleted']) ? $query->whereNotNull('deletedAt') : $query->whereNull('deletedAt');
+        }
         $a = $query->first();
         if (! $a) {
             throw Errors::notFound('Atividade não encontrada.');
@@ -1511,7 +1513,7 @@ class ActivitiesService
             }
         }
         if ($updated->recurrenceRule === null || $rebuild || $untilChanged) {
-            $data += ['endedAt' => null, 'endedUntil' => null];
+            $data += ['endings' => [], 'endedUntil' => null];
         }
         $series->fill($data + ['template' => $template])->save();
     }
@@ -1591,12 +1593,13 @@ class ActivitiesService
             }
             $ids = $this->followingOf($m, $a, $series)->filter(fn (Activity $f) => $this->perms($m, $f)['canDelete'])->pluck('id')->all();
             Activity::query()->whereIn('id', $ids)->update(['deletedAt' => $now]);
+            $ending = ['id' => $a->id, 'ids' => $ids, 'day' => null];
             // Encerra a série para que a rotina não gere novas ocorrências; o fim anterior fica para a restauração.
             if ($this->mayChangeSeries($m, $series, 'canDelete')) {
-                $until = self::dayBefore($a);
-                $series->fill(['recurrenceUntil' => $until, 'endedAt' => $now, 'endedUntil' => $series->recurrenceUntil])->save();
-                $this->closeEarlier($a, $series, $until);
+                $ending['day'] = ActivityUtils::isoOf(self::dayBefore($a));
             }
+            $others = array_values(array_filter($series->endings, static fn (array $e) => $e['id'] !== $a->id));
+            $this->setEndings($a, $series, [...$others, $ending]);
 
             return count($ids);
         });
@@ -1604,6 +1607,26 @@ class ActivitiesService
         $this->audit->log(['action' => 'activity.delete', 'entity' => 'Activity', 'entityId' => $a->id, 'before' => ['title' => $a->title, 'type' => $a->type, 'scope' => $scope, 'following' => $extra]]);
 
         return ['deleted' => 1 + $extra];
+    }
+
+    /**
+     * Grava as exclusões "esta e as próximas" ainda não desfeitas. A série termina na mais antiga delas; sem nenhuma, volta
+     * ao fim que tinha antes.
+     *
+     * @param  list<array{id: string, ids: list<string>, day: ?string}>  $endings
+     */
+    private function setEndings(Activity $a, ActivitySeries $series, array $endings): void
+    {
+        $days = static fn (array $list) => array_filter(array_column($list, 'day'));
+        [$before, $after] = [$days($series->endings), $days($endings)];
+        $series->endings = $endings;
+        if ($before !== $after) {
+            $previous = $before === [] ? $series->recurrenceUntil : $series->endedUntil;
+            $until = min(array_filter([ActivityUtils::isoOf($previous), ...$after]) ?: [null]);
+            $series->fill(['recurrenceUntil' => $until ? ActivityUtils::pureDate($until) : null, 'endedUntil' => $after === [] ? null : $previous]);
+            $this->closeEarlier($a, $series, $series->recurrenceUntil);
+        }
+        $series->save();
     }
 
     public function trash(): array
@@ -1622,32 +1645,40 @@ class ActivitiesService
     public function restore(string $id): array
     {
         $m = Ctx::member();
-        $a = $this->findVisible($id, ['deleted' => true]);
+        $a = $this->findVisible($id, ['deleted' => 'any']);
         if (! Permissions::canDeleteActivity($m, $this->ref($a))) {
             throw Errors::forbidden();
         }
         $restored = Db::tx(function () use ($m, $a) {
-            $ids = [$a->id];
             $series = $a->seriesId ? ActivitySeries::query()->where('id', $a->seriesId)->first() : null;
             if ($series) {
                 self::lockSeries($series->id);
-                $point = $a->startAt ? 'startAt' : 'dueDate';
-                // Excluída com "esta e as próximas": as que saíram junto voltam com a primeira delas, e a série continua.
-                $batch = Activity::query()->where('seriesId', $series->id)->where('deletedAt', $a->deletedAt)->where('id', '!=', $a->id)
-                    ->where(ActivityUtils::visibleActivityWhere($m))->with('participants')->get();
-                if ($batch->isNotEmpty() && $batch->every(static fn (Activity $f) => $f->{$point}?->gt($a->{$point}))) {
-                    $ids = [$a->id, ...$batch->filter(fn (Activity $f) => $this->perms($m, $f)['canDelete'])->pluck('id')->all()];
-                }
                 $series->refresh();
-                if ($series->endedAt && $series->endedAt->eq($a->deletedAt) && $batch->every(static fn (Activity $f) => $f->{$point}?->gt($a->{$point})) && $this->mayChangeSeries($m, $series, 'canDelete')) {
-                    $this->closeEarlier($a, $series, $series->endedUntil);
-                    $series->fill(['recurrenceUntil' => $series->endedUntil, 'endedAt' => null, 'endedUntil' => null])->save();
+            }
+            // Já voltou, sozinha ou com a primeira do lote: não há o que fazer.
+            if (Activity::query()->where('id', $a->id)->whereNotNull('deletedAt')->update(['deletedAt' => null, 'version' => Database::raw('"version" + 1')]) === 0) {
+                return 0;
+            }
+            $ending = array_find($series->endings ?? [], static fn (array $e) => $e['id'] === $a->id);
+            if (! $series || ! $ending) {
+                return 1;
+            }
+            // Excluída com "esta e as próximas": as que saíram junto e ainda estão na lixeira voltam com ela.
+            $ids = Activity::query()->whereIn('id', $ending['ids'])->where('seriesId', $series->id)->where('deletedAt', $a->deletedAt)
+                ->where(ActivityUtils::visibleActivityWhere($m))->with('participants')->get()->filter(fn (Activity $f) => $this->perms($m, $f)['canDelete'])->pluck('id')->all();
+            Activity::query()->whereIn('id', $ids)->update(['deletedAt' => null, 'version' => Database::raw('"version" + 1')]);
+            if ($ending['day'] === null || $this->mayChangeSeries($m, $series, 'canDelete')) {
+                $this->setEndings($a, $series, array_values(array_filter($series->endings, static fn (array $e) => $e['id'] !== $a->id)));
+                if ($ending['day'] !== null && (! $series->recurrenceUntil || $series->recurrenceUntil->gt(self::dayBefore($a)))) {
+                    Activity::query()->whereIn('id', [$a->id, ...$ids])->whereNotNull('recurrenceRule')->update(['recurrenceUntil' => $series->recurrenceUntil]);
                 }
             }
-            Activity::query()->whereIn('id', $ids)->update(['deletedAt' => null, 'version' => Database::raw('"version" + 1')]);
 
-            return count($ids);
+            return 1 + count($ids);
         });
+        if ($restored === 0) {
+            return $this->detail($a->id) + ['restored' => 0];
+        }
         $this->history($a->id, $this->actorName().($restored === 1 ? ' restaurou a atividade da lixeira.' : ' restaurou da lixeira a atividade e '.($restored === 2 ? 'a ocorrência seguinte' : 'as '.($restored - 1).' ocorrências seguintes').', excluída junto.'));
         $this->audit->log(['action' => 'activity.restore', 'entity' => 'Activity', 'entityId' => $a->id]);
 

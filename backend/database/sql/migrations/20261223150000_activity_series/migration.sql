@@ -16,7 +16,7 @@ CREATE TABLE "ActivitySeries" (
     "restrictedMatterId" TEXT,
     "consultationId" TEXT,
     "template" JSONB NOT NULL,
-    "endedAt" TIMESTAMP(3),
+    "endings" JSONB NOT NULL DEFAULT '[]',
     "endedUntil" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,

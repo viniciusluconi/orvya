@@ -1320,8 +1320,9 @@ model ActivitySeries {
   consultationId     String?
   /// Demais campos copiados para cada ocorrência (título, observações, local, aviso, envolvidos...).
   template           Json
-  /// Encerrada por "excluir esta e as próximas" neste instante, e o fim que tinha antes, para a restauração.
-  endedAt            DateTime?
+  /// Exclusões "esta e as próximas" que a restauração ainda pode desfazer: a primeira que saiu (id), as que saíram junto
+  /// (ids) e o último dia da série por causa dela (day, nulo quando não a encerrou). E o fim que a série tinha antes.
+  endings            Json      @default("[]")
   endedUntil         DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
