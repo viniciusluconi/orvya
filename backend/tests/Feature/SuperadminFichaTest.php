@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Core\Services\AuditService;
 use App\Models\AuditLog;
 use App\Models\Plan;
+use App\Models\PlatformInvoice;
+use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\PlanChange;
@@ -199,5 +201,38 @@ class SuperadminFichaTest extends TestCase
                 $this->assertSame($entra, in_array($id, array_column(array_column($linhas, 'tenant'), 'id'), true), "até $ate, às $hora");
             }
         }
+    }
+
+    /** Escritório com assinatura mensal e faturas abertas: dias a partir de hoje => situação. */
+    private function cobranca(array $faturas, ?int $fimDoPeriodo, array $assinatura = []): array
+    {
+        ['id' => $id] = $this->escritorio();
+        $dia = static fn (int $dias) => BillingUtil::dateOf(BillingUtil::addDaysIso(BillingUtil::todaySP(), $dias));
+        $s = Subscription::admin()->create($assinatura + ['tenantId' => $id, 'planId' => Plan::admin()->where('code', 'PROFISSIONAL')->value('id'), 'cycle' => 'MONTHLY', 'status' => 'ACTIVE', 'currentPeriodEnd' => $fimDoPeriodo === null ? null : $dia($fimDoPeriodo)]);
+        foreach ($faturas as $dias => $situacao) {
+            PlatformInvoice::admin()->create(['tenantId' => $id, 'subscriptionId' => $s->id, 'kind' => 'SUBSCRIPTION', 'value' => '219.00', 'dueDate' => $dia($dias), 'status' => $situacao]);
+        }
+        $resumo = app(TenantsAdminService::class)->detail($id)['billingSummary'];
+
+        return ['proximo' => $resumo['nextDueAt'] ? (int) ($dia(0)->diffInDays($resumo['nextDueAt'])) : null, 'atraso' => $resumo['overdueDays'], 'valor' => $resumo['overdueValue']];
+    }
+
+    public function test_proximo_vencimento_nao_e_a_fatura_que_ja_venceu(): void
+    {
+        $this->assertSame(['proximo' => 9, 'atraso' => 12, 'valor' => '219.00'], $this->cobranca([-12 => 'OVERDUE', 9 => 'PENDING'], 9));
+        // Sem fatura a vencer, o fim do período; se ele também já passou, não há data a mostrar.
+        $this->assertSame(['proximo' => 18, 'atraso' => 1, 'valor' => '219.00'], $this->cobranca([-1 => 'OVERDUE'], 18));
+        $this->assertSame(['proximo' => null, 'atraso' => 12, 'valor' => '438.00'], $this->cobranca([-12 => 'OVERDUE', -5 => 'OVERDUE'], -12));
+        $this->assertSame(['proximo' => 0, 'atraso' => 0, 'valor' => '0.00'], $this->cobranca([0 => 'PENDING'], 30));
+        foreach ([['cancelAt' => Carbon::now()->addDays(18)], ['isComplimentary' => true], ['status' => 'CANCELED']] as $semCobranca) {
+            $this->assertNull($this->cobranca([], 18, $semCobranca)['proximo']);
+        }
+    }
+
+    /** Das 21h à meia-noite o dia em UTC já é o seguinte; rode também com o relógio nessa faixa. */
+    public function test_fatura_vencida_ontem_esta_um_dia_em_atraso_a_qualquer_hora(): void
+    {
+        $this->assertSame(1, $this->cobranca([-1 => 'OVERDUE'], null)['atraso']);
+        $this->assertSame(0, $this->cobranca([0 => 'OVERDUE'], null)['atraso']);
     }
 }

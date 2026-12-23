@@ -52,8 +52,6 @@ use Throwable;
 /** Gestão de escritórios pelo Super Admin. Toda mutação usa o papel admin e gera AuditLog. */
 class TenantsAdminService
 {
-    private const DAY_MS = 86400000;
-
     private const INVITE_DAYS = 7;
 
     private const KEEP_ON_PURGE = ['Subscription', 'PlatformInvoice', 'AuditLog', 'WebhookEvent', 'ReconciliationItem'];
@@ -333,7 +331,11 @@ class TenantsAdminService
         foreach (array_keys(Schemas::LIMIT_LABEL) as $key) {
             $sources[$key] = PlanLimitsService::customActive($custom[$key] ?? null) ? 'CUSTOM' : 'PLAN';
         }
-        $first = $open->first();
+        $today = BillingUtil::dateOf(BillingUtil::todaySP());
+        // Próximo vencimento: a fatura a vencer ou, sem ela, o fim do período. O que já venceu está no atraso.
+        $nextDueAt = $open->first(static fn ($i) => $i->dueDate->gte($today))?->dueDate
+            ?? ($s && $s->status !== 'CANCELED' && ! $s->isComplimentary && ! $s->cancelAt && $s->currentPeriodEnd?->gte($today) ? $s->currentPeriodEnd : null);
+        $oldestOverdue = $open->firstWhere('status', 'OVERDUE');
         $overdueCents = 0;
         foreach ($open->where('status', 'OVERDUE') as $invoice) {
             $overdueCents += (int) round(((float) $invoice->value) * 100);
@@ -343,8 +345,8 @@ class TenantsAdminService
             'storageUsedBytes' => (string) $t->storageUsedBytes,
             'owner' => $owner?->only(['id', 'name', 'email']),
             'billingSummary' => [
-                'nextDueAt' => $first?->dueDate,
-                'overdueDays' => $first?->status === 'OVERDUE' ? max(0, (int) floor((Js::now() - $first->dueDate->getTimestampMs()) / self::DAY_MS)) : 0,
+                'nextDueAt' => $nextDueAt,
+                'overdueDays' => $oldestOverdue ? BillingUtil::daysBetween($oldestOverdue->dueDate, $today) : 0,
                 'overdueValue' => number_format($overdueCents / 100, 2, '.', ''),
             ],
             'subscription' => $s ? $this->subs->subscriptionView($this->subs->load($id)) : null,

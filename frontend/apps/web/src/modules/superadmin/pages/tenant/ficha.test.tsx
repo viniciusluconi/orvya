@@ -492,3 +492,32 @@ it('o histórico continua na tela quando a releitura falha', async () => {
   await screen.findByText(/Não foi possível atualizar o histórico/);
   expect(screen.getByText('Escritório alterado')).toBeTruthy();
 });
+
+it.each([
+  [1, 'há 1 dia'],
+  [2, 'há 2 dias'],
+])('diz há quantos dias o pagamento venceu: %i', async (overdueDays, text) => {
+  open(
+    office('A', {
+      subscription: paying(),
+      billingSummary: { nextDueAt: '2027-01-10T00:00:00.000Z', overdueDays, overdueValue: '219.00' },
+    }),
+  );
+  fireEvent.click(await screen.findByRole('tab', { name: 'Assinatura e faturas' }));
+  const row = (await screen.findByText('Pagamento vencido')).parentElement!;
+  expect(row.textContent).toMatch(new RegExp(`R\\$\\s219,00 em atraso ${text}$`));
+});
+
+it('o próximo vencimento é o mesmo no topo e na assinatura', async () => {
+  open(
+    office('A', {
+      subscription: paying({ currentPeriodEnd: '2026-12-10T00:00:00.000Z' }),
+      billingSummary: { nextDueAt: null, overdueDays: 12, overdueValue: '219.00' },
+    }),
+  );
+  fireEvent.click(await screen.findByRole('tab', { name: 'Assinatura e faturas' }));
+  await screen.findByText('Pagamento vencido');
+  const labels = screen.getAllByText('Próximo vencimento');
+  expect(labels).toHaveLength(2);
+  for (const label of labels) expect(label.parentElement!.textContent).toBe('Próximo vencimento—');
+});
