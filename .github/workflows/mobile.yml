@@ -89,6 +89,8 @@ jobs:
 
   simulador:
     name: App no simulador
+    # O código de uma tag já passou por aqui no PR.
+    if: github.ref_type != 'tag'
     # Intel: os Macs com chip Apple do GitHub vivem lotados, e o trabalho era cancelado sem começar.
     runs-on: macos-26-intel
     timeout-minutes: 110
@@ -115,9 +117,10 @@ jobs:
         uses: actions/cache/restore@v4
         with: { path: mobile/build/Orvya.app, key: '${{ steps.nativo.outputs.chave }}' }
       - name: Bibliotecas nativas guardadas
+        id: pods
         if: steps.app.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
-        with:
+        uses: actions/cache/restore@v4
+        with: &pods
           path: |
             mobile/ios/Pods
             ~/Library/Caches/CocoaPods
@@ -129,6 +132,11 @@ jobs:
         if: steps.app.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with: { path: mobile/build/Orvya.app, key: '${{ steps.nativo.outputs.chave }}' }
+      # Logo depois da montagem: no fim do trabalho, só seriam guardadas se os roteiros passassem.
+      - name: Guarda as bibliotecas nativas
+        if: steps.app.outputs.cache-hit != 'true' && steps.pods.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: *pods
       - name: Podfile.lock
         if: steps.app.outputs.cache-hit != 'true'
         uses: actions/upload-artifact@v4
@@ -161,9 +169,11 @@ jobs:
     name: TestFlight (teste interno)
     needs: [verificacoes, simulador]
     if: >-
-      startsWith(github.ref, 'refs/tags/ios-v')
-      || (github.event_name == 'workflow_dispatch' && inputs.testflight)
-      || contains(github.event.pull_request.labels.*.name, 'ensaio-testflight')
+      !failure() && !cancelled() && (
+        startsWith(github.ref, 'refs/tags/ios-v')
+        || (github.event_name == 'workflow_dispatch' && inputs.testflight)
+        || contains(github.event.pull_request.labels.*.name, 'ensaio-testflight')
+      )
     runs-on: macos-26-intel
     timeout-minutes: 120
     concurrency: { group: testflight, cancel-in-progress: false }
@@ -189,11 +199,7 @@ jobs:
             node scripts/app-store-connect.mjs proxima "$PEDIDA"
           fi
       - uses: actions/cache@v4
-        with:
-          path: |
-            mobile/ios/Pods
-            ~/Library/Caches/CocoaPods
-          key: pods-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mobile/package-lock.json', 'mobile/ios/Podfile', 'mobile/ios/Podfile.properties.json') }}
+        with: *pods
       - name: Dependências nativas
         run: cd ios && pod install
       - name: Build assinado e envio
@@ -207,10 +213,7 @@ jobs:
         run: scripts/enviar-testflight.sh '${{ steps.envio.outputs.version }}' '${{ steps.envio.outputs.build }}'
       - name: Processamento no TestFlight
         if: env.ENVIAR == 'sim'
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        env: *apple
         run: |
           node scripts/app-store-connect.mjs aguardar '${{ steps.envio.outputs.version }}' '${{ steps.envio.outputs.build }}'
           echo 'TestFlight: versão ${{ steps.envio.outputs.version }}, build ${{ steps.envio.outputs.build }}, processado.' >> "$GITHUB_STEP_SUMMARY"

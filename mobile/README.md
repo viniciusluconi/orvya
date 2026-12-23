@@ -64,7 +64,7 @@ sempre maiores que os últimos do App Store Connect.
 
 **Pelo GitHub Actions** (o caminho em uso, sem custo), com os segredos abaixo:
 
-- criar a tag `ios-v<versão>` (ex.: `ios-v2.0.0`);
+- criar a tag `ios-v<versão>` (ex.: `ios-v2.0.0`) num código que já passou pelo simulador no PR;
 - em **Actions › App móvel › Run workflow**, marcar "Enviar ao TestFlight" (disponível com o arquivo na `main`).
 
 A etiqueta `ensaio-testflight` num PR monta e assina o app do mesmo jeito, sem enviar. Segredos, em **Settings › Secrets
