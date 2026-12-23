@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
 import CalculationsPage from './CalculationsPage';
+import IndicesPage from './IndicesPage';
 import SavedCalculationsPage from './SavedCalculationsPage';
 
 vi.mock('@/lib/auth', async (original) => ({
@@ -127,5 +128,32 @@ describe('Meus cálculos', () => {
       expect.anything(),
     );
     expect(screen.getByText(/^1 de 1 cálculo/)).toBeTruthy();
+  });
+});
+
+describe('importação de índices por planilha', () => {
+  const upload = async (result: object) => {
+    vi.spyOn(api, 'get').mockImplementation(
+      async (url) => (url === '/superadmin/economic-indexes' ? [] : { items: [], total: 0 }) as never,
+    );
+    vi.spyOn(api, 'upload').mockResolvedValue(result as never);
+    show(<IndicesPage />, '/superadmin/integracoes/indices');
+    const button = await screen.findByRole('button', { name: 'Importar planilha' });
+    fireEvent.change(document.querySelector('input[type=file]')!, {
+      target: { files: [new File(['IPCA;2026-01;0,45'], 'indices.csv', { type: 'text/csv' })] },
+    });
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(button);
+  };
+
+  it('concorda o número de valores e de linhas recusadas', async () => {
+    await upload({ imported: 1, codes: ['IPCA'], errors: [{ line: 2, message: 'Valor inválido.' }] });
+    expect(await screen.findByText('1 valor importado. 1 linha não pôde ser lida.')).toBeTruthy();
+    cleanup();
+    await upload({ imported: 2, codes: ['IPCA'], errors: [] });
+    expect(await screen.findByText('2 valores importados.')).toBeTruthy();
+    cleanup();
+    await upload({ imported: 1, codes: ['IPCA'], errors: [] });
+    expect(await screen.findByText('1 valor importado.')).toBeTruthy();
   });
 });
