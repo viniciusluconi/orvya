@@ -149,7 +149,12 @@ export default function PublicationSettingsPage() {
                   key: 'rec',
                   header: 'Quem recebe',
                   width: '17%',
-                  render: (r) => r.recipientIds.map((id) => name(id)).join(', '),
+                  render: (r) =>
+                    r.recipientIds.length ? (
+                      r.recipientIds.map((id) => name(id)).join(', ')
+                    ) : (
+                      <Badge tone="danger">Ninguém recebe os avisos</Badge>
+                    ),
                 },
                 {
                   key: 'status',

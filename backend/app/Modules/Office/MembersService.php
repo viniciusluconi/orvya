@@ -391,6 +391,7 @@ class MembersService
         });
         if ($updated->status === 'INACTIVE' && $before['status'] !== 'INACTIVE') {
             $this->office->revokeUserSessions($m->userId);
+            MemberRemoval::handOverPublicationSearches($m->tenantId, Ctx::userId());
         }
         $updated->setRelation('user', $m->user);
 
@@ -455,8 +456,8 @@ class MembersService
                 throw Errors::field('email', 'Este e-mail já possui acesso ao portal.');
             }
         }
-        $user = $existingUser ?? $this->findOrCreateUser($input['email'], $contact->name);
         Suppressions::assertDeliverable($input['email'], 'portal.invite', 'email');
+        $user = $existingUser ?? $this->findOrCreateUser($input['email'], $contact->name);
         $inv = $this->newInvite();
         $m = $this->withMembersLock(function () use ($tenantId, $user, $contact, $inv) {
             // Repetidas sob o bloqueio: o contato excluído ao mesmo tempo não recebe convite, e dois convites simultâneos

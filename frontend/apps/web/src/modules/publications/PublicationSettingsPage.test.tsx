@@ -103,3 +103,17 @@ it('ao salvar, tira dos destinatários quem não está mais ativo no escritório
   expect(body.recipientIds).toEqual(['u1']);
   await waitFor(() => expect(saved).toHaveBeenCalled());
 });
+
+it('mostra a pesquisa que não avisa ninguém', async () => {
+  vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
+    path === '/publication-searches'
+      ? {
+          items: [search('ok'), search('vazia', { recipientIds: [] })],
+          limit: 5,
+          used: 2,
+          provider: { name: 'DJEN', automatic: true },
+        }
+      : members) as typeof api.get);
+  renderWith(<PublicationSettingsPage />);
+  expect(await screen.findAllByText('Ninguém recebe os avisos')).toHaveLength(1);
+});

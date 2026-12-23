@@ -16,6 +16,7 @@ use App\Core\Services\StorageService;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
+use App\Core\Support\MemberRemoval;
 use App\Core\Support\Pagination;
 use App\Core\Support\PasswordResetIssue;
 use App\Core\Support\UserDeletion;
@@ -29,8 +30,8 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserPreference;
 use App\Modules\Auth\AuthService;
-use App\Modules\Subscription\TenantLifecycleService;
 use App\Modules\Email\Suppressions;
+use App\Modules\Subscription\TenantLifecycleService;
 use App\Modules\Superadmin\Libredesk\LibredeskSyncService;
 use Illuminate\Support\Carbon;
 use Throwable;
@@ -227,6 +228,9 @@ class UsersAdminService
             }
             if ($active === false) {
                 Session::admin()->where('userId', $id)->whereNull('revokedAt')->update(['revokedAt' => Carbon::now()]);
+                foreach (Membership::admin()->where('userId', $id)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->pluck('tenantId') as $tenantId) {
+                    MemberRemoval::handOverPublicationSearches($tenantId);
+                }
             }
             $action = $active === false && $wasActive ? 'user.deactivate' : ($active === true && ! $wasActive ? 'user.reactivate' : 'user.update');
             $this->audit->log(['action' => $action, 'entity' => 'User', 'entityId' => $id, 'tenantId' => null, 'before' => $before, 'after' => Js::obj($input)]);
@@ -439,11 +443,11 @@ class UsersAdminService
             if (! Js::truthy($input['name'] ?? null)) {
                 throw Errors::field('name', 'Informe o nome.');
             }
+            Suppressions::assertDeliverable($input['email'], 'superadmin.invite');
             $u = User::admin()->create(['email' => $input['email'], 'name' => $input['name'], 'passwordHash' => '!invite:'.Crypto::token(24)]);
             try {
                 UserPreference::admin()->create(AuthService::defaultPreferences($u->id));
             } catch (Throwable) {
-            Suppressions::assertDeliverable($input['email'], 'superadmin.invite');
                 // Preferências já existentes não impedem o convite.
             }
             $token = Crypto::token(32);
