@@ -98,7 +98,7 @@ class MonitoringCollector
                 $grade = $record->instance === 'SECOND' ? 'G2' : (in_array($record->instance ?? '', ['SUPERIOR', 'SUPREME'], true) ? 'SUP' : null);
                 $courtCode = $link->instanceId || $grade ? ($record->courtId ? ($byCourt[$record->courtId] ?? null) : null) : null;
                 $key = ($courtCode ?? '').':'.($grade ?? 'AUTO');
-                $routes[$key] ??= (object) ['courtCode' => $courtCode, 'grade' => $grade, 'targets' => [], 'moves' => [], 'snapshot' => null, 'snapshotCourtId' => null, 'parties' => [], 'claimValue' => null];
+                $routes[$key] ??= (object) ['courtCode' => $courtCode, 'grade' => $grade, 'targets' => [], 'moves' => [], 'snapshot' => null, 'snapshotCourtId' => null, 'parties' => [], 'claimValue' => null, 'missing' => null];
                 $routes[$key]->targets[] = $link;
             }
             if ($routes === []) {
@@ -107,7 +107,8 @@ class MonitoringCollector
             $byTarget = [];
             foreach ($routes as $route) {
                 $initial = ! $row->initialized || (bool) array_filter($route->targets, static fn ($target) => ! $target->initialized);
-                $options = ['automatic' => true];
+                // A mesma identidade nas rotas da coleta: o teto diário do processo conta uma coleta, não uma leitura por grau.
+                $options = ['automatic' => true, 'idempotencyKey' => "orvya:collect:{$row->id}:$generation"];
                 if ($route->grade !== null) {
                     $options['grade'] = $route->grade;
                 }
@@ -125,14 +126,17 @@ class MonitoringCollector
                 } catch (Throwable $error) {
                     // Processo cadastrado no 2º grau cujo recurso não aparece mais (os autos voltaram à origem):
                     // vale o 1º grau. Só no vínculo do próprio processo; a instância cadastrada não recebe outro grau.
-                    if (! self::readsOriginInstead($route, $error)) {
+                    if (self::readsOriginInstead($route, $error)) {
+                        unset($options['grade']);
+                        try {
+                            $route->moves = $this->court->fetchMovements($row->cnjNumber, $route->courtCode, $initial ? null : $row->lastCompleteAt, $options);
+                        } catch (Throwable $fallback) {
+                            throw MonitoringSchedule::isMonitoringDeferral($fallback) ? $fallback : $error;
+                        }
+                    } elseif (self::instanceNotFound($route, $error)) {
+                        $route->missing = $error;
+                    } else {
                         throw $error;
-                    }
-                    unset($options['grade']);
-                    try {
-                        $route->moves = $this->court->fetchMovements($row->cnjNumber, $route->courtCode, $initial ? null : $row->lastCompleteAt, $options);
-                    } catch (Throwable $fallback) {
-                        throw MonitoringSchedule::isMonitoringDeferral($fallback) ? $fallback : $error;
                     }
                 }
                 if ($route->snapshot) {
@@ -141,6 +145,11 @@ class MonitoringCollector
                 foreach ($route->targets as $target) {
                     $byTarget[$target->id] = $route;
                 }
+            }
+            // Só instâncias que o tribunal não mostra: nada foi lido, então é falha e não coleta concluída.
+            $missing = array_column($routes, 'missing');
+            if (! in_array(null, $missing, true)) {
+                throw reset($missing);
             }
             // OutboundMessage é restrito ao papel administrativo: alerta, e-mail e watermark no mesmo commit.
             $movementsAdded = Db::adminTx(function () use ($row, $tenantId, $generation, $routes, $byTarget, $startedAt, &$afterCommit, &$outcome) {
@@ -164,6 +173,12 @@ class MonitoringCollector
                 foreach ($targets as $target) {
                     $route = $byTarget[$target->id] ?? null;
                     if (! $route) {
+                        continue;
+                    }
+                    // Instância cadastrada que as consultas não mostram: segue como não lida, sem travar as demais.
+                    if ($route->missing) {
+                        MonitoringTarget::admin()->where('id', $target->id)->where('tenantId', $tenantId)->update(['initialized' => false]);
+
                         continue;
                     }
                     $targetProvisional = $isProvisional($route->moves);
@@ -336,6 +351,13 @@ class MonitoringCollector
         }
 
         return true;
+    }
+
+    /** O grau de uma instância cadastrada (recurso, por exemplo) não aparece nas consultas públicas do processo. */
+    private static function instanceNotFound(object $route, Throwable $error): bool
+    {
+        return $error instanceof AppError && ($error->details['code'] ?? null) === 'GRADE_NOT_FOUND'
+            && ! array_filter($route->targets, static fn ($target) => ! $target->instanceId);
     }
 
     /** Todos os processos ativos ligados à coleta são de execução da pena (SEEU). */

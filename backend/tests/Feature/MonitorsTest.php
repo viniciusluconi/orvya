@@ -16,6 +16,7 @@ use App\Models\AuditLog;
 use App\Models\Court;
 use App\Models\LawsuitMonitor;
 use App\Models\Matter;
+use App\Models\MatterInstance;
 use App\Models\MatterParty;
 use App\Models\Membership;
 use App\Models\MonitoringTarget;
@@ -594,6 +595,59 @@ class MonitorsTest extends TestCase
         $saved = ProcessMonitoring::admin()->find($monitoring->id);
         $this->assertTrue((bool) $saved->initialized);
         $this->assertNull($saved->lastError);
+    }
+
+    /** Processo com o mesmo número no 1º e no 2º grau: uma coleta lê os dois, e o recurso ausente não conta como lido. */
+    public function test_coleta_dos_dois_graus_e_uma_so_e_a_instancia_ausente_nao_conta_como_lida(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter, $monitoring, $collect] = $this->monitored($owner);
+        $instance = MatterInstance::admin()->create(['tenantId' => $owner['tenant']->id, 'matterId' => $matter->id, 'kind' => 'APPEAL', 'instance' => 'SECOND', 'cnjNumber' => $matter->cnjNumber]);
+        Ctx::runAsTenant($owner['tenant']->id, fn () => DB::transaction(fn () => $this->app->make(PlanLimitsService::class)->activateMonitoring(['matterId' => $matter->id, 'instanceId' => $instance->id, 'cnjNumber' => $matter->cnjNumber])));
+        $appeal = static fn () => (bool) MonitoringTarget::admin()->where('instanceId', $instance->id)->sole()->initialized;
+        $keys = [];
+        $found = false;
+        $this->court->moves = static function ($n, $court, $since, $options) use (&$keys, &$found) {
+            $keys[] = $options['idempotencyKey'];
+            if (($options['grade'] ?? null) === 'G2' && ! $found) {
+                throw Errors::upstream('O processo não foi encontrado nesta instância nas consultas públicas.', ['code' => 'GRADE_NOT_FOUND']);
+            }
+
+            return [($options['grade'] ?? null) === 'G2' ? self::FRESH : self::HISTORY];
+        };
+        $this->assertSame(['COMPLETED', 1], [($first = $collect())['outcome'], $first['movementsAdded']]);
+        $this->assertCount(2, $keys);
+        $this->assertCount(1, array_unique($keys));
+        $this->assertFalse($appeal());
+        $this->assertSame('LINKED', Matter::admin()->find($matter->id)->monitorStatus);
+        $this->assertSame('PENDING', $owner['client']->get('/lawsuit-monitors?mode=LINKS')->json('items.0.monitoringStatus'));
+
+        $found = true;
+        $this->assertSame('COMPLETED', $collect()['outcome']);
+        $this->assertTrue($appeal());
+        $this->assertSame(1, Movement::admin()->where('instanceId', $instance->id)->count());
+        $this->assertCount(2, array_unique($keys), 'Cada coleta tem a sua identidade.');
+
+        // Só a instância é monitorada: sem nada lido, a coleta falha em vez de concluir vazia.
+        MonitoringTarget::admin()->where('monitoringId', $monitoring->id)->whereNull('instanceId')->delete();
+        $found = false;
+        $this->assertSame('FAILED', $collect()['outcome']);
+    }
+
+    public function test_recurso_sem_tramitacao_no_grau_pedido_entra_como_nao_encontrado(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter] = $this->monitored($owner);
+        $this->court->moves = static function ($n, $court, $since, $options) {
+            throw Errors::upstream('O processo não foi encontrado nesta instância nas consultas públicas.', ['code' => ($options['grade'] ?? null) === 'G2' ? 'GRADE_NOT_FOUND' : 'UNAVAILABLE']);
+        };
+        $body = ['kind' => 'APPEAL', 'mode' => 'AUTO', 'instance' => 'SECOND', 'courtId' => Court::admin()->where('code', 'like', '%TJSP%')->firstOrFail()->id, 'searchType' => 'ORIGIN'];
+        $appeal = $owner['client']->post("/matters/{$matter->id}/instances", $body);
+        $this->assertSame(201, $appeal->getStatusCode(), $appeal->getContent());
+        $this->assertSame(['NOT_FOUND', false], [$appeal->json('status'), $appeal->json('found')]);
+        // A falha da fonte continua sendo erro: nada é cadastrado.
+        $owner['client']->post("/matters/{$matter->id}/instances", ['kind' => 'INCIDENT', 'instance' => 'SUPERIOR'] + $body)->assertStatus(502);
+        $this->assertSame(1, MatterInstance::admin()->where('matterId', $matter->id)->count());
     }
 
     public function test_cota_adiada_preserva_watermark(): void

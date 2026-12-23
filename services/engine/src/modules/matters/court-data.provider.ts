@@ -119,6 +119,8 @@ export interface CourtSearchOptions {
 }
 
 export interface CourtCollectionOptions extends Pick<CourtSearchOptions, 'selectedSource' | 'modalityId' | 'parameters' | 'assertActive'> {
+  /** Identidade da coleta: as leituras de cada grau do mesmo processo contam como uma só no teto diário dele. */
+  idempotencyKey?: string;
   grade?: 'G1' | 'G2' | 'TR' | 'SUP';
   /**
    * Coleta automática (monitoramento e importação em segundo plano): a recusa por capacidade do

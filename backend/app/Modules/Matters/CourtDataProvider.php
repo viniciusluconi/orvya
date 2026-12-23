@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
  * Opções de busca (`CourtSearchOptions`): idempotencyKey, selectedSource, parameters, modalityId, resumeSearchId e os callbacks
  * onAccepted(searchId), onResults(lawsuits), onGaps({ incomplete, withoutParties }: busca por OAB que terminou com algo de fora)
  * e assertActive(). Opções de coleta (`CourtCollectionOptions`): selectedSource, modalityId,
- * parameters, grade (G1|G2|TR|SUP), automatic e onSnapshot(lawsuit).
+ * parameters, grade (G1|G2|TR|SUP), idempotencyKey (as leituras da mesma coleta), automatic e onSnapshot(lawsuit).
  *
  * Produção: {@see EngineCourtDataProvider}. Testes e seed: {@see MockCourtDataProvider}.
  */
