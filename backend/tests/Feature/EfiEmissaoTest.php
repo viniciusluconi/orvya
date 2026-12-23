@@ -69,4 +69,11 @@ class EfiEmissaoTest extends TestCase
         $new = $gw->createPayment(self::billet());
         self::assertSame($new['id'], $gw->findPaymentByExternalReference('entry:e1')['id']);
     }
+
+    public function test_palavra_maior_que_a_linha_continua_na_seguinte(): void
+    {
+        self::assertSame(str_repeat('a', 100)."\n".str_repeat('a', 20).' fim', EfiGateway::billetMessage(str_repeat('a', 120).' fim'));
+        self::assertSame("Pague em\n".str_repeat('b', 100)."\n".str_repeat('b', 50), EfiGateway::billetMessage('Pague em '.str_repeat('b', 150)));
+        self::assertSame(4, substr_count((string) EfiGateway::billetMessage(str_repeat('c', 900)), "\n") + 1);
+    }
 }

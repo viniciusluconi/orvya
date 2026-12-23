@@ -41,14 +41,17 @@ final class EfiGateway
         $lines = [];
         $cur = '';
         foreach ($words as $w) {
-            $candidate = Js::trim("$cur $w");
-            if (Js::length($candidate) > 100) {
-                $lines[] = $cur;
-                $cur = mb_substr($w, 0, 100);
-            } else {
-                $cur = $candidate;
+            // Palavra maior que a linha (um endereço de pagamento, por exemplo) continua na seguinte.
+            foreach (mb_str_split($w, 100) as $part) {
+                $candidate = Js::trim("$cur $part");
+                if (Js::length($candidate) > 100) {
+                    $lines[] = $cur;
+                    $cur = $part;
+                } else {
+                    $cur = $candidate;
+                }
             }
-            if (count($lines) === 4) {
+            if (count($lines) >= 4) {
                 break;
             }
         }
@@ -56,7 +59,7 @@ final class EfiGateway
             $lines[] = $cur;
         }
 
-        return $lines !== [] ? implode("\n", $lines) : null;
+        return $lines !== [] ? implode("\n", array_slice($lines, 0, 4)) : null;
     }
 
     /**
