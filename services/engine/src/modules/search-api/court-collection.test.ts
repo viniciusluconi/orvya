@@ -143,10 +143,10 @@ describe('e-SAJ com histórico maior que o teto de páginas', () => {
     expect((await read(portal)).movements).toHaveLength(40);
   });
 
-  it('cursor que o tribunal não aceita mais: fica o que foi lido e a próxima coleta recomeça', async () => {
+  it.each([200, 500])('cursor que o tribunal não aceita mais (%i): fica o que foi lido e a próxima coleta recomeça', async (status) => {
     courtConfig = { maxMovementPages: 3 };
     await read(esaj(history(40), []));
-    const second = await read(esaj(history(40), [], (cursor) => (cursor === 'cursor-antes-de-25' ? html('<p>Sessão encerrada</p>') : null)));
+    const second = await read(esaj(history(40), [], (cursor) => (cursor === 'cursor-antes-de-25' ? html('<p>Sessão encerrada</p>', status) : null)));
     expect(second.movements).toHaveLength(15);
     expect(second).toMatchObject({ movementsComplete: false, movementsCursor: null });
   });

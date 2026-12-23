@@ -616,7 +616,6 @@ export async function runEsaj(digits: string, deps: ConnectorDeps): Promise<Publ
   let cursor: string | null = null;
   let reachedKnown = false;
   let resume = deps.resume;
-  let resumed = false;
   /** Por que a leitura parou antes do fim. */
   let stopped: string | null = null;
   const seenCursors = new Set<string>();
@@ -631,8 +630,8 @@ export async function runEsaj(digits: string, deps: ConnectorDeps): Promise<Publ
       // Falha no meio: o que já foi lido vale, e a próxima coleta continua desta página.
       if (!index || !(error instanceof PublicCourtError) || WHOLE_QUERY_CODES.has(error.code)) throw error;
       stopped = `uma página dos andamentos não abriu, ${collected.length} andamentos lidos`;
-      // O cursor guardado, ou a página dele, não vale mais: a próxima coleta recomeça.
-      if (error.code === 'INVALID_RESPONSE') cursor = null;
+      // Página fora do formato, ou o cursor guardado que o tribunal não aceita mais: a próxima coleta recomeça.
+      if (error.code === 'INVALID_RESPONSE' || cursor === deps.resume?.cursor) cursor = null;
       break;
     }
     collected.push(...movementPage.movements);
@@ -650,7 +649,7 @@ export async function runEsaj(digits: string, deps: ConnectorDeps): Promise<Publ
     }
     if (!cursor) break;
     // Os andamentos novos terminam onde começam os da coleta anterior: dali, a leitura salta para onde ela parou.
-    const fresh = resume && !resumed ? esajFreshCount(collected, resume.movements) : null;
+    const fresh = resume ? esajFreshCount(collected, resume.movements) : null;
     if (resume && fresh !== null) {
       collected = [
         ...collected.slice(0, fresh),
@@ -658,7 +657,6 @@ export async function runEsaj(digits: string, deps: ConnectorDeps): Promise<Publ
       ];
       cursor = resume.cursor;
       seenCursors.add(cursor);
-      resumed = true;
       resume = undefined;
       continue;
     }
