@@ -147,7 +147,7 @@ class Lote03DebitosTest extends TestCase
 
     public function test_a_planilha_diz_como_a_poupanca_conta_os_meses(): void
     {
-        $this->assertSame('Juros de mora: juros da poupança (sem TR), uma taxa mensal a cada virada de mês', Messages::interestHeader(['kind' => 'SAVINGS']));
+        $this->assertSame('Juros de mora: juros da poupança (sem TR), uma taxa mensal a cada virada de mês (início nos dias 29 a 31 conta do dia 1º do mês seguinte)', Messages::interestHeader(['kind' => 'SAVINGS']));
     }
 
     public function test_o_art_389_aponta_para_o_ipca(): void

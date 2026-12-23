@@ -161,7 +161,7 @@ it('pagamento maior que a dívida não gera honorários nem encargos do art. 523
 
 it('a planilha diz como a poupança conta os meses', () => {
   expect(interestHeader({ kind: 'SAVINGS' })).toBe(
-    'Juros de mora: juros da poupança (sem TR), uma taxa mensal a cada virada de mês',
+    'Juros de mora: juros da poupança (sem TR), uma taxa mensal a cada virada de mês (início nos dias 29 a 31 conta do dia 1º do mês seguinte)',
   );
 });
 
