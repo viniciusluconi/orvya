@@ -15,10 +15,10 @@ export function useEditedActivity(editId?: string) {
     enabled: !!editId,
   });
   const opened = useRef(false);
-  if (detail.data && !detail.isFetching) opened.current = true;
+  if (detail.data && detail.fetchStatus === 'idle' && !detail.isError) opened.current = true;
   return {
     existing: detail.data ?? null,
-    error: detail.isError && !detail.data ? detail.error : null,
+    error: detail.isError && !detail.isFetching && !opened.current ? detail.error : null,
     retry: () => detail.refetch(),
     waiting: !!editId && !opened.current,
   };

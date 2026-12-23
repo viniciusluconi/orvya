@@ -205,11 +205,45 @@ it.each([
   'sem internet, editar %s espera a atividade em vez de abrir uma inclusão',
   async (kind, Form, title) => {
     onlineManager.setOnline(false);
-    show(Form, kind, { editId: 'a1' });
-    expect(await screen.findByRole('dialog', { name: title })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
+    for (const cached of [undefined, { ...activity, type: kind }]) {
+      show(Form, kind, { editId: 'a1' }, client(cached));
+      expect(await screen.findByRole('dialog', { name: title })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
+      cleanup();
+    }
   },
 );
+
+it.each([
+  ['EVENT', ActivityFormModal, activity],
+  ['RECORD', ActivityRecordModal, record],
+] as const)(
+  'editar %s com a cópia do cache mostra a falha da consulta em vez de abrir com o texto velho',
+  async (kind, Form, cached) => {
+    const answer = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url, ...rest) => {
+      if (url === '/activities/a1') throw new Error('falhou');
+      return answer(url, ...rest);
+    });
+    show(Form, kind, { editId: 'a1' }, client(cached));
+    const retry = await screen.findByRole('button', { name: 'Tentar novamente' });
+    expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
+    current = cached;
+    vi.mocked(api.get).mockImplementation(answer);
+    fireEvent.click(retry);
+    await screen.findByRole('button', { name: 'Salvar' });
+  },
+);
+
+it('falha de uma nova consulta não desmonta o formulário já aberto', async () => {
+  const qc = client();
+  edit(activity, ActivityFormModal, qc);
+  await field('Data');
+  vi.mocked(api.get).mockRejectedValue(new Error('falhou'));
+  await qc.refetchQueries({ queryKey: ['activity', 'a1'] });
+  expect(qc.getQueryState(['activity', 'a1'])?.status).toBe('error');
+  expect(screen.getByRole('button', { name: 'Salvar' })).toBeTruthy();
+});
 
 // ---------------- Lista de tarefas ----------------
 
