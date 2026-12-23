@@ -348,14 +348,34 @@ function pieceLines(pieces: ChangePiece[]): ChangePiece[][] {
   return lines;
 }
 
+/** Valor longo em três linhas, com "Ver tudo": a pessoa lê o que vai ser gravado ou enviado antes de autorizar. */
+function LongValue({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  if (text.length <= 120 && text.split('\n').length <= 3)
+    return <span className="whitespace-pre-line">{text}</span>;
+  return (
+    <>
+      <span className={cn('whitespace-pre-line', !open && 'line-clamp-3')}>{text}</span>
+      <button
+        type="button"
+        aria-expanded={open}
+        className="cursor-pointer border-0 bg-transparent p-0 text-xs text-primary hover:underline"
+        onClick={() => setOpen(!open)}
+      >
+        {open ? 'Ver menos' : 'Ver tudo'}
+      </button>
+    </>
+  );
+}
+
 /**
  * Valor de uma linha do cartão de alteração, sem o "antes → depois" (10/12/2026): só o valor novo, com o que mudou em
  * negrito e azul. Em textos de mais de três linhas (observações), só as linhas alteradas, com "…" no lugar das outras.
- * Sem valor antigo (criar, excluir), o valor como veio, em até três linhas; apagado, "Em branco".
+ * Sem valor antigo (criar, excluir), o valor como veio ({@link LongValue}); apagado, "Em branco".
  */
 function ChangeValue({ before, after }: { before: string | null; after: string | null }) {
   const empty = (value: string | null) => !value || value === '—';
-  if (before === null) return <span className="line-clamp-3 whitespace-pre-line">{after ?? '—'}</span>;
+  if (before === null) return <LongValue text={after ?? '—'} />;
   if (empty(after)) return <span className={CHANGED}>Em branco</span>;
   const lines = pieceLines(changePieces(empty(before) ? '' : before, after!));
   const touched = lines.map((line) => line.some((piece) => piece.changed));
@@ -511,6 +531,12 @@ function ApprovalCard({
         </p>
       )}
       <ConfirmationAccepted>
+        {a.state === 'done' && a.result?.notice && (
+          <p className="m-0 flex items-start gap-1.5 text-xs text-danger">
+            <Icon name="exclamation-triangle" aria-hidden className="mt-0.5 size-3! shrink-0" />
+            {a.result.notice}
+          </p>
+        )}
         {a.state === 'done' ? (
           <p className="m-0 flex flex-wrap items-center gap-1.5 text-xs font-medium text-success">
             <Icon name="check-circle" aria-hidden className="size-3.5!" /> Feito
