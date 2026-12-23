@@ -276,4 +276,20 @@ class Lote03TratamentoTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_editar_workflow_alterado_por_outra_pessoa_e_recusado(): void
+    {
+        ['client' => $c] = $this->createTenantWithOwner();
+        $step = static fn (string $title) => ['title' => $title, 'days' => 1];
+        $w = $c->post('/workflows', ['title' => 'Modelo', 'steps' => [$step('A')]])->assertStatus(201)->json();
+        $read = $c->get("/workflows/{$w['id']}")->json('version');
+        $this->assertSame($w['version'], $read);
+        $match = static fn (string $version) => ['If-Match' => $version];
+        $saved = $c->put("/workflows/{$w['id']}", ['title' => 'Modelo', 'steps' => [$step('A'), $step('B'), $step('C')]], $match($read))->assertOk();
+        $c->put("/workflows/{$w['id']}", ['title' => 'Outro título', 'steps' => [$step('A')]], $match($read))->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        $this->assertSame(['Modelo', 3], [$c->get("/workflows/{$w['id']}")->json('title'), count($c->get("/workflows/{$w['id']}")->json('steps'))]);
+        $c->put("/workflows/{$w['id']}", ['title' => 'Outro título', 'steps' => [$step('A')]], $match($saved->json('version')))->assertOk();
+        // Quem não manda a versão (aplicativo antigo) continua salvando.
+        $c->put("/workflows/{$w['id']}", ['title' => 'Sem versão', 'steps' => [$step('A')]])->assertOk();
+    }
 }
