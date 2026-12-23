@@ -75,6 +75,7 @@ import { useHiddenColumns } from '@/modules/views/useListViews';
 import { useUrlFilters } from '@/modules/views/useUrlFilters';
 import { openDocumentViewer } from '@/components/document-viewer';
 import { LinkContactModal } from './LinkContactModal';
+import { MirrorCoverage, MirrorNotice } from './MirrorNotice';
 import { LinkEntryModal } from './LinkEntryModal';
 
 export interface ListFilters {
@@ -245,6 +246,7 @@ export function ChargesList({
     // Espera o provedor da conta: ele decide a ordenação padrão e a tabela (Efí ou Asaas), sem buscar duas vezes.
     enabled: !provider.isLoading,
     placeholderData: keepPreviousData,
+    refetchInterval: ({ state }) => (state.data?.mirror?.problem === 'BUSY' ? 15_000 : false),
   });
   const rows = list.data?.items ?? [];
   const allResults = useAllResultsSelection({
@@ -457,9 +459,15 @@ export function ChargesList({
       .promise(sync.run.mutateAsync(), {
         loading: 'Sincronizando com a Efí…',
         success: (r) =>
-          r.written
-            ? `Sincronizado: ${plural(r.written, 'cobrança atualizada', 'cobranças atualizadas')}.`
-            : 'Sincronizado: nenhuma mudança na Efí.',
+          r.busy
+            ? {
+                tone: 'info',
+                message: 'Outra sincronização com a Efí já está em andamento.',
+                description: 'Aguarde um minuto e sincronize de novo para ver as mudanças.',
+              }
+            : r.written
+              ? `Sincronizado: ${plural(r.written, 'cobrança atualizada', 'cobranças atualizadas')}.`
+              : 'Sincronizado: nenhuma mudança na Efí.',
       })
       .catch(() => undefined);
   };
@@ -806,6 +814,14 @@ export function ChargesList({
             },
           ]}
         />
+        <MirrorNotice
+          mirror={data?.mirror}
+          action={
+            <Button variant="outline" size="sm" disabled={sync.run.isPending} onClick={runSync}>
+              Sincronizar agora
+            </Button>
+          }
+        />
         <Table
           caption="Cobranças"
           rowKey={(r) => r.id}
@@ -1025,6 +1041,7 @@ export function ChargesList({
             )
           }
         />
+        {data && !range.from && <MirrorCoverage mirror={data.mirror} />}
         {data && data.total > 0 && (
           <>
             <TableCount>

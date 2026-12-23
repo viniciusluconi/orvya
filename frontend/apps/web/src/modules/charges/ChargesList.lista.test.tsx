@@ -126,3 +126,48 @@ it('02-T2-16: imprimir depois de emitir abre todas as parcelas do carnê ou do p
     cleanup();
   }
 });
+
+it('02-1b-14: com a Efí fora do ar mostra o que já foi sincronizado, avisa e deixa tentar de novo', async () => {
+  mockCharges('EFI', () =>
+    chargesPage([chargeRow('1')], {
+      mirror: {
+        syncedAt: new Date(Date.now() - 7_200_000).toISOString(),
+        from: '2025-08-10',
+        problem: 'UNAVAILABLE',
+        message: 'A Efí limitou as consultas.',
+      },
+    }),
+  );
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ written: 0 } as never);
+  openList();
+  expect(await screen.findByText('Cliente 1')).toBeTruthy();
+  expect(screen.getByText('Lista sem as últimas mudanças da Efí')).toBeTruthy();
+  expect(screen.getByText(/A Efí limitou as consultas.*sincronizado há 2 h/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Sincronizar agora' }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/financial/charges/sync', { accountId: 'acc' }));
+});
+
+it('02-1b-16: sincronização ocupada não vira "nenhuma mudança", e a lista avisa que pode estar incompleta', async () => {
+  mockCharges('EFI', () =>
+    chargesPage([chargeRow('1')], {
+      mirror: { syncedAt: null, from: null, problem: 'BUSY', message: null },
+    }),
+  );
+  vi.spyOn(api, 'post').mockResolvedValue({ written: 0, listed: 0, busy: true } as never);
+  openList();
+  expect(await screen.findByText('Sincronização com a Efí em andamento')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Sincronizar com a Efí' }));
+  expect(await screen.findByText('Outra sincronização com a Efí já está em andamento.')).toBeTruthy();
+  expect(screen.queryByText(/nenhuma mudança/)).toBeNull();
+});
+
+it('02-1b-15: "Todo o período" diz desde quando as cobranças foram trazidas', async () => {
+  const mirror = { syncedAt: '2026-12-01T10:00:00.000Z', from: '2025-08-10', problem: null, message: null };
+  mockCharges('EFI', () => chargesPage([chargeRow('1')], { mirror }));
+  openList();
+  expect(await screen.findByText(/emitidas desde 10\/08\/2025/)).toBeTruthy();
+  cleanup();
+  openList({ period: 'this-month' });
+  await screen.findByText('Cliente 1');
+  expect(screen.queryByText(/emitidas desde/)).toBeNull();
+});

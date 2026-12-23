@@ -9,7 +9,9 @@ use App\Models\AuditLog;
 use App\Models\Contact;
 use App\Models\FinancialAccount;
 use App\Models\FinancialEntry;
+use App\Modules\Charges\ChargeGatewayUtils;
 use App\Modules\Charges\ChargeProviderRegistry;
+use App\Modules\Charges\ProviderChargeMirrorService;
 use Collator;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -25,14 +27,27 @@ class TenantChargeListing
         private TenantChargeAccount $accounts,
         private TenantChargeProviderData $data,
         private TenantChargeViews $views,
+        private ProviderChargeMirrorService $mirror,
     ) {}
+
+    /**
+     * Situação do espelho das cobranças (Efí): desde quando ele cobre e se a leitura saiu sem sincronizar. Null quando a
+     * consulta vai direto ao provedor.
+     *
+     * @return array{syncedAt: ?string, from: ?string, problem: ?string, message: ?string}|null
+     */
+    private function mirrorState(FinancialAccount $account, object $gw, array $q): ?array
+    {
+        return $this->mirror->supports($account) && ChargeGatewayUtils::hasMirror($gw) ? $this->mirror->refresh($account, $q) : null;
+    }
 
     /** @return array<string, mixed> */
     public function summary(array $q): array
     {
         [$account, $gw] = $this->accounts->credentialed($q['accountId']);
         $billingType = $q['billingType'] ?? null;
-        $all = array_filter($this->data->payments($account, $gw, $q), static fn ($p) => ! Js::truthy($billingType) || ($p['billingType'] ?? null) === $billingType);
+        $mirror = $this->mirrorState($account, $gw, $q);
+        $all = array_filter($this->data->payments($account, $gw, ['refreshed' => true] + $q), static fn ($p) => ! Js::truthy($billingType) || ($p['billingType'] ?? null) === $billingType);
         $groups = [];
         $customers = [];
         foreach (Schemas::CHARGE_GROUPS as $g) {
@@ -62,6 +77,7 @@ class TenantChargeListing
             'capabilities' => TenantChargeFormat::publicCapabilities($gw),
             'total' => TenantChargeFormat::fix2($total),
             'groups' => $out,
+            'mirror' => $mirror,
         ];
     }
 
@@ -107,12 +123,13 @@ class TenantChargeListing
      * `rows` são as linhas da tela (na Efí, o carnê inteiro numa só) e `charges`, as cobranças e parcelas que atendem ao
      * período e aos filtros: é a mesma conta dos cartões, em que cada parcela vale por si.
      *
-     * @return array{rows: list<array<string, mixed>>, charges: list<array<string, mixed>>, existing: int}
+     * @return array{rows: list<array<string, mixed>>, charges: list<array<string, mixed>>, existing: int, mirror: ?array<string, mixed>}
      */
     private function rows(array $q): array
     {
         [$account, $gw] = $this->accounts->credentialed($q['accountId']);
-        $all = $this->data->payments($account, $gw, ['wholeCarnets' => true] + $q);
+        $mirror = $this->mirrorState($account, $gw, $q);
+        $all = $this->data->payments($account, $gw, ['wholeCarnets' => true, 'refreshed' => true] + $q);
         $cus = $this->data->customers($account, $gw, array_values(array_unique(array_map(static fn ($p) => $p['customer'] ?? '', $all))));
         $inv = $this->data->invoices($account, $gw, Js::truthy($q['fresh'] ?? null));
         $term = Js::truthy($q['q'] ?? null) ? TenantChargeFormat::norm($q['q']) : null;
@@ -153,7 +170,7 @@ class TenantChargeListing
             array_push($charges, ...$hits);
         }
 
-        return ['rows' => self::sorted($rows, $q), 'charges' => $charges, 'existing' => $existing];
+        return ['rows' => self::sorted($rows, $q), 'charges' => $charges, 'existing' => $existing, 'mirror' => $mirror];
     }
 
     private static function contains(array $r, string $term): bool
@@ -202,7 +219,7 @@ class TenantChargeListing
     /** @return array<string, mixed> */
     public function list(array $q): array
     {
-        ['rows' => $rows, 'charges' => $charges, 'existing' => $existing] = $this->rows($q);
+        ['rows' => $rows, 'charges' => $charges, 'existing' => $existing, 'mirror' => $mirror] = $this->rows($q);
         $start = ($q['page'] - 1) * $q['pageSize'];
 
         return [
@@ -213,6 +230,7 @@ class TenantChargeListing
             'existing' => $existing,
             'page' => $q['page'],
             'pageSize' => $q['pageSize'],
+            'mirror' => $mirror,
         ];
     }
 
@@ -243,7 +261,8 @@ class TenantChargeListing
 
     /**
      * Cobranças do contato em todas as contas credenciadas (aba Cobranças do cadastro), da emissão mais recente para a
-     * mais antiga. Uma conta com falha no provedor não derruba as demais: ela volta com `error`.
+     * mais antiga. Uma conta com falha no provedor não derruba as demais: ela volta com `error`; `mirror` é a situação do
+     * espelho da conta, como na lista.
      *
      * @return array{items: list<array<string, mixed>>, accounts: list<array<string, mixed>>}
      */
@@ -257,7 +276,8 @@ class TenantChargeListing
         foreach (FinancialAccount::query()->where('chargeEnabled', true)->orderBy('name')->get() as $account) {
             $info = ['id' => $account->id, 'name' => $account->name, 'provider' => ChargeProviderRegistry::providerOf($account)];
             try {
-                foreach ($this->rows(['accountId' => $account->id, 'sort' => 'created', 'dir' => 'desc'])['rows'] as $r) {
+                ['rows' => $rows, 'mirror' => $info['mirror']] = $this->rows(['accountId' => $account->id, 'sort' => 'created', 'dir' => 'desc']);
+                foreach ($rows as $r) {
                     if (($r['contactId'] ?? null) === $contactId) {
                         $items[] = $r + ['accountId' => $account->id, 'accountName' => $account->name];
                     }
