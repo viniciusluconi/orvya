@@ -317,7 +317,7 @@ class DocumentsService
         $this->audit->log(['action' => 'document.generate', 'entity' => 'Document', 'entityId' => $document->id, 'after' => ['templateId' => $input['templateId'], 'format' => $input['format']]]);
         $document->load(self::MATTER);
 
-        return $this->decorate([$document])[0];
+        return $this->decorate([$document])[0] + ['missing' => $generated['missing']];
     }
 
     public function batch(array $input): array

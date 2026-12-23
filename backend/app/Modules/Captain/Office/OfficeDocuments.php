@@ -136,7 +136,7 @@ final class OfficeDocuments
         try {
             $fromTemplate = $in['modeloId'] !== '' && trim($in['conteudo']) === '';
             if ($fromTemplate) {
-                [$docx, $source] = $this->fromTemplate($in['modeloId'], $title, $matter, $contact, $in['valores'], $blank);
+                [$docx, $source, $missing] = $this->fromTemplate($in['modeloId'], $title, $matter, $contact, $in['valores'], $blank);
             } else {
                 if (trim($in['conteudo']) === '') {
                     return ['erro' => 'Escreva a peça em conteudo (marcação da Parte 11.3) ou informe o modeloId de um modelo do escritório.'];
@@ -154,6 +154,9 @@ final class OfficeDocuments
             }
             $docx = CleanDocument::cleanDocx($docx, DocumentsService::officeName());
             if ($fromTemplate) {
+                foreach ($missing as $m) {
+                    $warnings[] = "Sem dado, saiu em branco: {$m['label']} ({$m['group']}).";
+                }
                 // Modelo do escritório entregue como está: os campos que ele deixa para completar no Word não barram a
                 // geração; viram aviso para a pessoa conferir.
                 foreach ($blank ? [] : CleanDocument::problems(CleanDocument::docxText($docx)) as $p) {
@@ -273,7 +276,7 @@ final class OfficeDocuments
      * Um modelo Word do escritório, preenchido como no gerador de documentos.
      *
      * @param  array<string, string>  $custom
-     * @return array{0: string, 1: array<string, string|null>}
+     * @return array{0: string, 1: array<string, string|null>, 2: list<array{name: string, group: string, label: string}>}
      */
     private function fromTemplate(string $templateId, string $title, ?Matter $matter, ?Contact $contact, array $custom, bool $blank): array
     {
@@ -289,7 +292,7 @@ final class OfficeDocuments
             'matterId' => $matter?->id, 'contactId' => $contact?->id, 'responsibleId' => Ctx::userId(), 'blankTemplate' => $blank,
         ]);
 
-        return [$generated['buffer'], ['kind' => 'TEMPLATE', 'template' => $template->title, 'letterhead' => $template->title]];
+        return [$generated['buffer'], ['kind' => 'TEMPLATE', 'template' => $template->title, 'letterhead' => $template->title], $generated['missing']];
     }
 
     // ---------- Baixar e salvar ----------

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Autocomplete,
+  Banner,
   EmptyState,
   Field,
   FormRow,
@@ -18,15 +19,16 @@ import {
 } from '@orvya/ui';
 import { generatedDocumentSchema, hasTitleVariables, type TemplateCustomVariable } from '@orvya/shared';
 import { api } from '@/lib/api';
+import { plural } from '@/lib/format';
 import { useFormErrors } from '@/lib/forms';
 import { suggest } from '@/lib/lookups';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { ErrorCard } from '@/components/ErrorCard';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { linkIds, useContextLinks } from '../billing/shared';
-import type { DocumentItem, DocumentTemplate } from './types';
+import type { DocumentItem, DocumentTemplate, MissingVariable } from './types';
 
-/** Fluxo da origem: modelo, vínculos opcionais, título e formato; variáveis próprias antes de gerar. */
+/** Fluxo da origem: modelo, vínculos opcionais, título e formato; campos sem dado e variáveis próprias antes de gerar. */
 export default function GeneratedDocumentForm({ context, onClose }: QuickAddProps) {
   const defaults = useContextLinks(context);
   const [link, setLink] = useState(defaults.link);
@@ -36,6 +38,7 @@ export default function GeneratedDocumentForm({ context, onClose }: QuickAddProp
   const [title, setTitle] = useState<string | null>(null);
   const [format, setFormat] = useState<'DOCX' | 'PDF'>('DOCX');
   const [variables, setVariables] = useState<TemplateCustomVariable[] | null>(null);
+  const [missing, setMissing] = useState<MissingVariable[]>([]);
   const [customValues, setCustomValues] = useState<Record<string, string>>({});
   const { errors, validate, apiError } = useFormErrors();
   const qc = useQueryClient();
@@ -83,7 +86,10 @@ export default function GeneratedDocumentForm({ context, onClose }: QuickAddProp
           return;
         }
         const custom = chosen.customVariables ?? [];
-        if (custom.length) {
+        // O campo sem dado some no arquivo: a pessoa vê quais são antes de salvar.
+        const blank = await api.post<{ missing: MissingVariable[] }>('/document-templates/generated-missing', body);
+        if (custom.length || blank.missing.length) {
+          setMissing(blank.missing);
           setVariables(custom);
           return;
         }
@@ -122,7 +128,7 @@ export default function GeneratedDocumentForm({ context, onClose }: QuickAddProp
     <Modal
       open
       size="wide"
-      title={variables ? 'Completar o documento' : 'Gerar documento'}
+      title={!variables ? 'Gerar documento' : variables.length ? 'Completar o documento' : 'Conferir o documento'}
       onClose={close}
       footer={
         variables ? (
@@ -148,7 +154,28 @@ export default function GeneratedDocumentForm({ context, onClose }: QuickAddProp
     >
       {variables ? (
         <>
-          <p>Campos vazios ficam em branco no documento.</p>
+          {missing.length > 0 && (
+            <Banner
+              tone="warning"
+              title={`${plural(missing.length, 'campo do modelo está sem dados e vai', 'campos do modelo estão sem dados e vão')} sair em branco`}
+              className={variables.length ? 'mb-4' : undefined}
+            >
+              <ul className="m-0 list-disc pl-4">
+                {[...new Set(missing.map((m) => m.group))].map((group) => (
+                  <li key={group}>
+                    {`${group}: ${missing
+                      .filter((m) => m.group === group)
+                      .map((m) => m.label)
+                      .join(', ')}`}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 mb-0">
+                Para preenchê-los, volte e escolha a pessoa ou o processo, ou complete o cadastro.
+              </p>
+            </Banner>
+          )}
+          {variables.length > 0 && <p>Campos vazios ficam em branco no documento.</p>}
           <FormStack>
             {variables.map((v, i) => (
               <Field key={v.name} label={v.label} htmlFor={`custom-${i}`}>

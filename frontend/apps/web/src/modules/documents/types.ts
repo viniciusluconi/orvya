@@ -25,6 +25,13 @@ export interface DocumentItem {
   updatedAt: string;
 }
 
+/** Variável que o modelo usa e que vai sair em branco (`generated-missing`). */
+export interface MissingVariable {
+  name: string;
+  group: string;
+  label: string;
+}
+
 export interface DocumentTemplate {
   id: string;
   title: string;
