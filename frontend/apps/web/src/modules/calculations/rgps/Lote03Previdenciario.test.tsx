@@ -623,4 +623,49 @@ describe('salários do período', () => {
     });
     expect(parseSalaries('01/2020 1.2.3').errors).toHaveLength(1);
   });
+
+  const jan = {
+    competencia: '2020-01',
+    valor: 1045.67,
+    origem: 'CNIS',
+    dataRecolhimento: '2020-05-10',
+    indicadores: ['PREC'],
+  };
+  const feb = { competencia: '2020-02', valor: 1045, origem: 'CNIS', excluido: true, valorLc123: 80 };
+  const applySalaries = async (edit?: (text: string) => string, first = jan) => {
+    server.rows.c1 = row({
+      input: benefitsInput({
+        periodosContribuicao: [
+          { dataInicial: '2020-01-01', dataFinal: '2020-02-28', descricao: 'A', salarios: [first, feb, feb] },
+        ],
+      }),
+    });
+    show(`${BENEFITS}/c1`);
+    await press('3 salários');
+    const field = (await screen.findByLabelText('Uma competência por linha')) as HTMLTextAreaElement;
+    if (edit) fireEvent.change(field, { target: { value: edit(field.value) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar salários' }));
+    await waitFor(() => expect(screen.queryByLabelText('Uma competência por linha')).toBeNull());
+    return (await savedInput()).periodosContribuicao[0].salarios;
+  };
+
+  it('aplicar sem mudar nada mantém os dados lidos do CNIS', async () => {
+    expect(await applySalaries()).toEqual([jan, feb, feb]);
+  });
+
+  it('valor com mais de duas casas não impede de aplicar nem é arredondado', async () => {
+    const precise = { ...jan, valor: 1045.678 };
+    expect((await applySalaries(undefined, precise))[0]).toEqual(precise);
+  });
+
+  it('corrigir um salário mantém os outros como estavam e os dados do recolhimento', async () => {
+    expect(
+      await applySalaries((text) => `${text.replace('1.045,67', '2.000,00')}\n03/2020 1.100,00`),
+    ).toEqual([
+      { ...jan, valor: 2000, origem: 'USUARIO' },
+      feb,
+      feb,
+      { competencia: '2020-03', valor: 1100, origem: 'USUARIO' },
+    ]);
+  });
 });

@@ -811,6 +811,22 @@ export function parseSalaries(text: string): { salaries: Salario[]; errors: stri
   return { salaries, errors };
 }
 
+/**
+ * Junta o texto aplicado aos salários que o período já tinha: a linha não alterada volta como estava, e a de valor
+ * corrigido mantém os dados do recolhimento (data, indicadores, exclusão), que o texto não mostra.
+ */
+function keepSalaryData(typed: Salario[], original: Salario[]): Salario[] {
+  const left = [...original];
+  const take = (s: Salario, exact: boolean) => {
+    const i = left.findIndex(
+      (o) => o.competencia === s.competencia && (!exact || o.valor.toFixed(2) === s.valor.toFixed(2)),
+    );
+    return i < 0 ? undefined : left.splice(i, 1)[0];
+  };
+  const same = typed.map((s) => take(s, true));
+  return typed.map((s, i) => same[i] ?? { ...take(s, false), ...s });
+}
+
 function SalariesModal({
   open,
   period,
@@ -831,7 +847,7 @@ function SalariesModal({
       (period.salarios ?? [])
         .map(
           (s) =>
-            `${s.competencia.split('-').reverse().join('/')} ${s.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`,
+            `${s.competencia.split('-').reverse().join('/')} ${s.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
         )
         .join('\n'),
     );
@@ -858,7 +874,7 @@ function SalariesModal({
           return;
         }
         setLoadedFor(null);
-        onSave(r.salaries);
+        onSave(keepSalaryData(r.salaries, period?.salarios ?? []));
       }}
     >
       <Field
