@@ -121,11 +121,10 @@ export function GlassPressable({
           isInteractive={!disabled}
           // O vidro não aceita transparência: apagado, ele perde a cor, e o conteúdo clareia.
           tintColor={tint && disabled ? alpha(tint, 0.45) : tint}
-          style={[shape, styles.fill]}
+          // Sem `flexGrow`: num botão de altura livre, o iPhone o esticaria até o fim da tela.
+          style={[shape, styles.centered]}
         >
-          <View style={[styles.fill, styles.content, contentStyle, disabled && styles.disabled]}>
-            {children}
-          </View>
+          <View style={[styles.content, contentStyle, disabled && styles.disabled]}>{children}</View>
         </GlassView>
       </Pressable>
     );
@@ -162,7 +161,7 @@ const styles = StyleSheet.create({
   surface: { borderWidth: hairline, borderColor: colors.glassEdge, ...glassShadow },
   blur: { overflow: 'hidden' },
   content: { alignItems: 'center', justifyContent: 'center' },
-  fill: { flexGrow: 1 },
+  centered: { justifyContent: 'center' },
   plain: {
     borderWidth: hairline,
     borderColor: colors.glassEdge,

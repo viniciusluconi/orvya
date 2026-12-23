@@ -85,6 +85,16 @@ export function TabHeader({
   );
 }
 
+/** Faixa atrás do relógio, nas telas sem cabeçalho: o que rola ou sobe com o teclado não passa por cima dele. */
+export function StatusBarCover() {
+  const { top } = useSafeAreaInsets();
+  return (
+    <View pointerEvents="none" style={[styles.cover, { height: top }]}>
+      <View style={styles.headerFade} />
+    </View>
+  );
+}
+
 export interface ScrollScreenProps {
   children: ReactNode;
   /** Recarrega os dados ao puxar a tela. */
@@ -335,6 +345,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   // Sem linha embaixo: o conteúdo some aos poucos por trás do cabeçalho, como nas barras do iOS.
   header: { zIndex: 1, backgroundColor: colors.background },
+  cover: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.background },
   headerFade: {
     position: 'absolute',
     top: '100%',

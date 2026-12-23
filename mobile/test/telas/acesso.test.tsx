@@ -122,6 +122,19 @@ describe('entrada com e-mail e senha', () => {
     expect(server.sent('POST /auth/login')).toEqual([]);
   });
 
+  test('num aparelho lento, entrar vale para o último texto digitado', async () => {
+    await openApp(LOGIN);
+    // A função da tela de antes da digitação: o toque chegou primeiro que o novo desenho dela.
+    const { onSubmitEditing } = (await screen.findByTestId('senha')).props;
+    await fill('carla@exemplo.com.br', 'segredo');
+    await act(async () => onSubmitEditing());
+    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    expect(server.sent('POST /auth/login')[0].body).toMatchObject({
+      email: 'carla@exemplo.com.br',
+      password: 'segredo',
+    });
+  });
+
   test('senha recusada aparece no campo, some ao digitar e não apaga o e-mail', async () => {
     await openApp({
       'POST /auth/login': new Refusal(401, 'INVALID_CREDENTIALS', 'E-mail ou senha inválidos'),

@@ -12,6 +12,7 @@ import { Checkbox, PasswordField, TextField, type TextInputRef } from '@/compone
 import { GlassPressable } from '@/components/Glass';
 import { KeyboardScroll, MainAction } from '@/components/KeyboardScroll';
 import { GoogleMark, Logo } from '@/components/Logo';
+import { StatusBarCover } from '@/components/Screen';
 import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { api, ApiError } from '@/lib/api';
@@ -68,6 +69,8 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState<LoginMethod | null>(null);
   const [errors, setErrors] = useState<{ email?: string; password?: string; provider?: string }>({});
   const [apple, setApple] = useState(false);
+  /** O texto mais novo de cada campo: num aparelho lento, o toque em "Entrar" chega antes de a tela se redesenhar. */
+  const typed = useRef<{ email?: string; password?: string }>({});
   const emailInput = useRef<TextInputRef>(null);
   const passwordInput = useRef<TextInputRef>(null);
   const remembered = previous?.method === 'password' ? previous.email : undefined;
@@ -76,8 +79,15 @@ export default function SignInScreen() {
     setHandled(arrived);
     if (arrived) setEmail(arrived);
   }
+  const write = (field: 'email' | 'password', text: string) => {
+    typed.current[field] = text;
+    (field === 'email' ? setEmail : setPassword)(text);
+    setErrors({});
+  };
   useFocusEffect(
     useCallback(() => {
+      // O e-mail que chegou de outra tela vale mais que o digitado antes.
+      typed.current = {};
       if (handled) passwordInput.current?.focus();
     }, [handled]),
   );
@@ -99,7 +109,7 @@ export default function SignInScreen() {
     void appleSignInAvailable().then(setApple);
   }, []);
 
-  const enter = async (method: LoginMethod, action: () => Promise<boolean | void>) => {
+  const enter = async (method: LoginMethod, action: () => Promise<boolean | void>, address?: string) => {
     if (busy) return;
     setBusy(method);
     setErrors({});
@@ -107,7 +117,7 @@ export default function SignInScreen() {
       if (!(await signIn(action))) return;
       lastLogin.remember({
         method,
-        email: method === 'password' && keep ? email.trim().toLowerCase() : undefined,
+        email: keep ? address?.toLowerCase() : undefined,
       });
       haptics.success();
     } catch (error) {
@@ -127,17 +137,18 @@ export default function SignInScreen() {
   };
 
   const submit = () => {
-    const parsed = loginSchema.safeParse({ email, password, remember: keep });
+    const values = { email, password, ...typed.current };
+    const parsed = loginSchema.safeParse({ ...values, remember: keep });
     if (parsed.success) {
       const { email: address } = parsed.data;
-      void enter('password', () => signInWithPassword(address, password, keep));
+      void enter('password', () => signInWithPassword(address, values.password, keep), address);
       return;
     }
     const fields = new Set(parsed.error.issues.map((issue) => issue.path[0]));
     setErrors({
       email: !fields.has('email')
         ? undefined
-        : email.trim()
+        : values.email.trim()
           ? 'Confira o e-mail digitado.'
           : 'Informe seu e-mail.',
       password: fields.has('password') ? 'Informe sua senha.' : undefined,
@@ -147,187 +158,182 @@ export default function SignInScreen() {
   };
 
   return (
-    <KeyboardScroll
-      style={styles.screen}
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: insets.top + 40, paddingBottom: insets.bottom + space.xxl },
-      ]}
-    >
-      <Logo width={112} />
-      <Text variant="section" align="center" accessibilityRole="header" style={styles.title}>
-        Entrar no Orvya
-      </Text>
+    <>
+      <KeyboardScroll
+        style={styles.screen}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + 40, paddingBottom: insets.bottom + space.xxl },
+        ]}
+      >
+        <Logo width={112} />
+        <Text variant="section" align="center" accessibilityRole="header" style={styles.title}>
+          Entrar no Orvya
+        </Text>
 
-      {state.status === 'signedOut' && state.expired && !handled && !errors.provider && (
-        <Banner tone="warning">Sua sessão terminou. Entre de novo para continuar.</Banner>
-      )}
-      {errors.provider && <Banner tone="danger">{errors.provider}</Banner>}
-
-      {(apple || google) && (
-        <>
-          <View style={styles.providers}>
-            {apple && (
-              <AppleAuthentication.AppleAuthenticationButton
-                buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-                buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-                cornerRadius={PROVIDER / 2}
-                style={styles.apple}
-                onPress={() => void enter('apple', () => signInWithApple(keep))}
-              />
-            )}
-            {google && (
-              <GlassPressable
-                height={PROVIDER}
-                accessibilityRole="button"
-                accessibilityLabel="Continuar com o Google"
-                accessibilityState={{ busy: busy === 'google', disabled: !!busy }}
-                disabled={!!busy}
-                onPress={() => void enter('google', () => signInWithGoogle(keep))}
-                contentStyle={styles.google}
-              >
-                <GoogleMark size={18} />
-                <Text variant="medium" style={styles.providerText}>
-                  Continuar com o Google
-                </Text>
-              </GlassPressable>
-            )}
-            {previous && previous.method !== 'password' && (
-              <Text variant="small" tone="muted" align="center">
-                {`Você entrou com ${previous.method === 'apple' ? 'a Apple' : 'o Google'} da última vez`}
-              </Text>
-            )}
-          </View>
-          <View style={styles.or}>
-            <View style={styles.line} />
-            <Text variant="small" tone="muted">
-              ou
-            </Text>
-            <View style={styles.line} />
-          </View>
-        </>
-      )}
-
-      <View style={styles.form}>
-        {remembered && email === remembered ? (
-          <View style={styles.account}>
-            <Avatar name={remembered} size={40} tone="soft" />
-            <View style={styles.accountText}>
-              <Text variant="small" tone="muted">
-                Continuar como
-              </Text>
-              <Text variant="medium" numberOfLines={1}>
-                {remembered}
-              </Text>
-            </View>
-            <Button
-              title="Trocar"
-              variant="link"
-              size="sm"
-              onPress={() => {
-                lastLogin.forget();
-                setPrevious(null);
-                setSwitched(true);
-                setEmail('');
-                setErrors({});
-              }}
-            />
-          </View>
-        ) : (
-          <TextField
-            label="E-mail"
-            required
-            inputRef={emailInput}
-            value={email}
-            onChangeText={(text) => {
-              setEmail(text);
-              setErrors({});
-            }}
-            error={errors.email}
-            placeholder="voce@escritorio.com.br"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="username"
-            textContentType="username"
-            returnKeyType="next"
-            submitBehavior="submit"
-            autoFocus={switched}
-            disabled={!!busy}
-            onSubmitEditing={() => passwordInput.current?.focus()}
-            testID="email"
-          />
+        {state.status === 'signedOut' && state.expired && !handled && !errors.provider && (
+          <Banner tone="warning">Sua sessão terminou. Entre de novo para continuar.</Banner>
         )}
-        <PasswordField
-          label="Senha"
-          required
-          inputRef={passwordInput}
-          value={password}
-          onChangeText={(text) => {
-            setPassword(text);
-            setErrors({});
-          }}
-          error={errors.password}
-          // Com o e-mail já conhecido, só falta a senha: o iPhone oferece a guardada acima do teclado.
-          autoFocus={!!handled || !!remembered}
-          returnKeyType="go"
-          disabled={!!busy}
-          onSubmitEditing={submit}
-          testID="senha"
-        />
-        <Checkbox
-          checked={keep}
-          onChange={setKeep}
-          label="Manter conectado neste aparelho"
-          disabled={!!busy}
-        />
-        <MainAction>
-          <Button
-            title="Entrar"
-            size="lg"
-            block
-            loading={busy === 'password'}
-            disabled={!!busy}
-            onPress={submit}
-            testID="entrar"
-          />
-        </MainAction>
-        <Button
-          title="Esqueceu a senha?"
-          variant="link"
-          disabled={!!busy}
-          onPress={() => {
-            setPassword('');
-            setErrors({});
-            router.push({ pathname: '/recuperar-senha', params: { email: email.trim() } });
-          }}
-        />
-      </View>
+        {errors.provider && <Banner tone="danger">{errors.provider}</Banner>}
 
-      <Text variant="support" tone="muted" align="center">
-        Seu acesso é criado pelo administrador do escritório.
-      </Text>
-      <Text align="center" style={styles.legal}>
-        Ao acessar, você aceita os{' '}
-        <Text
-          style={styles.link}
-          accessibilityRole="link"
-          onPress={() => void WebBrowser.openBrowserAsync(SITE_LINKS.terms)}
-        >
-          Termos de Uso
-        </Text>{' '}
-        e a{' '}
-        <Text
-          style={styles.link}
-          accessibilityRole="link"
-          onPress={() => void WebBrowser.openBrowserAsync(SITE_LINKS.privacy)}
-        >
-          Política de Privacidade
-        </Text>{' '}
-        do Orvya.
-      </Text>
-    </KeyboardScroll>
+        {(apple || google) && (
+          <>
+            <View style={styles.providers}>
+              {apple && (
+                <AppleAuthentication.AppleAuthenticationButton
+                  buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+                  buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+                  cornerRadius={PROVIDER / 2}
+                  style={styles.apple}
+                  onPress={() => void enter('apple', () => signInWithApple(keep))}
+                />
+              )}
+              {google && (
+                <GlassPressable
+                  height={PROVIDER}
+                  accessibilityRole="button"
+                  accessibilityLabel="Continuar com o Google"
+                  accessibilityState={{ busy: busy === 'google', disabled: !!busy }}
+                  disabled={!!busy}
+                  onPress={() => void enter('google', () => signInWithGoogle(keep))}
+                  contentStyle={styles.google}
+                >
+                  <GoogleMark size={18} />
+                  <Text variant="medium" style={styles.providerText}>
+                    Continuar com o Google
+                  </Text>
+                </GlassPressable>
+              )}
+              {previous && previous.method !== 'password' && (
+                <Text variant="small" tone="muted" align="center">
+                  {`Você entrou com ${previous.method === 'apple' ? 'a Apple' : 'o Google'} da última vez`}
+                </Text>
+              )}
+            </View>
+            <View style={styles.or}>
+              <View style={styles.line} />
+              <Text variant="small" tone="muted">
+                ou
+              </Text>
+              <View style={styles.line} />
+            </View>
+          </>
+        )}
+
+        <View style={styles.form}>
+          {remembered && email === remembered ? (
+            <View style={styles.account}>
+              <Avatar name={remembered} size={40} tone="soft" />
+              <View style={styles.accountText}>
+                <Text variant="small" tone="muted">
+                  Continuar como
+                </Text>
+                <Text variant="medium" numberOfLines={1}>
+                  {remembered}
+                </Text>
+              </View>
+              <Button
+                title="Trocar"
+                variant="link"
+                size="sm"
+                onPress={() => {
+                  lastLogin.forget();
+                  setPrevious(null);
+                  setSwitched(true);
+                  write('email', '');
+                }}
+              />
+            </View>
+          ) : (
+            <TextField
+              label="E-mail"
+              required
+              inputRef={emailInput}
+              value={email}
+              onChangeText={(text) => write('email', text)}
+              error={errors.email}
+              placeholder="voce@escritorio.com.br"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="username"
+              textContentType="username"
+              returnKeyType="next"
+              submitBehavior="submit"
+              autoFocus={switched}
+              disabled={!!busy}
+              onSubmitEditing={() => passwordInput.current?.focus()}
+              testID="email"
+            />
+          )}
+          <PasswordField
+            label="Senha"
+            required
+            inputRef={passwordInput}
+            value={password}
+            onChangeText={(text) => write('password', text)}
+            error={errors.password}
+            // Com o e-mail já conhecido, só falta a senha: o iPhone oferece a guardada acima do teclado.
+            autoFocus={!!handled || !!remembered}
+            returnKeyType="go"
+            disabled={!!busy}
+            onSubmitEditing={submit}
+            testID="senha"
+          />
+          <Checkbox
+            checked={keep}
+            onChange={setKeep}
+            label="Manter conectado neste aparelho"
+            disabled={!!busy}
+          />
+          <MainAction>
+            <Button
+              title="Entrar"
+              size="lg"
+              block
+              loading={busy === 'password'}
+              disabled={!!busy}
+              onPress={submit}
+              testID="entrar"
+            />
+          </MainAction>
+          <Button
+            title="Esqueceu a senha?"
+            variant="link"
+            disabled={!!busy}
+            onPress={() => {
+              write('password', '');
+              router.push({ pathname: '/recuperar-senha', params: { email: email.trim() } });
+            }}
+          />
+        </View>
+
+        <Text variant="support" tone="muted" align="center">
+          Seu acesso é criado pelo administrador do escritório.
+        </Text>
+        <Text align="center" style={styles.legal}>
+          Ao acessar, você aceita os{' '}
+          <Text
+            style={styles.link}
+            accessibilityRole="link"
+            onPress={() => void WebBrowser.openBrowserAsync(SITE_LINKS.terms)}
+          >
+            Termos de Uso
+          </Text>{' '}
+          e a{' '}
+          <Text
+            style={styles.link}
+            accessibilityRole="link"
+            onPress={() => void WebBrowser.openBrowserAsync(SITE_LINKS.privacy)}
+          >
+            Política de Privacidade
+          </Text>{' '}
+          do Orvya.
+        </Text>
+      </KeyboardScroll>
+      <StatusBarCover />
+    </>
   );
 }
 
