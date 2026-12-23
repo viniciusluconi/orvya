@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, IconButton } from '@/components/Button';
 import { Field, RadioGroup } from '@/components/Field';
 import { SkeletonCards } from '@/components/Loading';
-import { ListHeader, PagedList } from '@/components/Screen';
+import { Footer, ListHeader, PagedList } from '@/components/Screen';
 import { OptionSheet } from '@/components/Select';
 import { Banner, EmptyState } from '@/components/States';
 import { useHiddenTabBar } from '@/components/TabBar';
@@ -16,7 +16,7 @@ import { usePerms } from '@/lib/auth';
 import { showMenu } from '@/lib/dialogs';
 import { errorMessage } from '@/lib/errors';
 import { useCursorList } from '@/lib/lists';
-import { colors, hairline, size, space } from '@/theme';
+import { space } from '@/theme';
 import { PublicationCard } from './PublicationCard';
 import { LISTS, useListAnalyses, useSearches } from './queries';
 import {
@@ -328,21 +328,20 @@ function SelectionBar({
     [focused, height, insets.bottom, raise],
   );
   return (
-    <View
-      style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.md) }]}
-      onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
-    >
-      <View style={styles.barContent}>
+    <View onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}>
+      <Footer style={styles.actions}>
         {received ? (
           <>
             <Button
               title="Concluir"
+              size="lg"
               style={styles.action}
               disabled={disabled}
               onPress={() => onTreat('complete')}
             />
             <Button
               title="Dispensar"
+              size="lg"
               variant="neutral"
               style={styles.action}
               disabled={disabled}
@@ -352,6 +351,7 @@ function SelectionBar({
         ) : (
           <Button
             title="Restaurar"
+            size="lg"
             style={styles.action}
             disabled={disabled}
             onPress={() => onTreat('restore')}
@@ -361,6 +361,7 @@ function SelectionBar({
           icon="ellipsis-h"
           label="Mais ações das selecionadas"
           variant="neutral"
+          size={48}
           disabled={disabled}
           onPress={() =>
             showMenu([
@@ -372,7 +373,7 @@ function SelectionBar({
             ])
           }
         />
-      </View>
+      </Footer>
     </View>
   );
 }
@@ -387,22 +388,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: space.sm,
   },
-  bar: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.md,
-    borderTopWidth: hairline,
-    borderTopColor: colors.border,
-    backgroundColor: colors.background,
-  },
   // Com a letra muito grande, um botão desce para outra linha em vez de perder o fim do nome.
   action: { flexGrow: 1, minWidth: '35%' },
-  barContent: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: space.sm,
-    width: '100%',
-    maxWidth: size.content - space.lg * 2,
-    alignSelf: 'center',
-  },
+  actions: { flexWrap: 'wrap' },
 });
