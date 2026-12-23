@@ -62,6 +62,20 @@ class CobrancaPadroesTest extends TestCase
         return [$r->json('error.details.fieldErrors.0.path'), $r->json('error.details.fieldErrors.0.message')];
     }
 
+    public function test_desconto_padrao_de_100_por_cento_ou_mais_e_recusado_no_campo(): void
+    {
+        $t = $this->connected('ASAAS');
+        $settings = static fn (array $discount) => ['finePct' => 2, 'interestPct' => 1, 'discount' => $discount, 'notifyPayer' => false, 'registerFees' => true];
+        foreach ([100, 150] as $value) {
+            $this->assertSame(['discount.value', 'O desconto deve ser menor que 100%.'], self::fieldError($t['client']->put("{$t['base']}/settings", $settings(['type' => 'PERCENTAGE', 'value' => $value, 'dueDateLimitDays' => 0]))));
+        }
+        $this->assertSame(['discount.dueDateLimitDays', 'Máximo 60'], self::fieldError($t['client']->put("{$t['base']}/settings", $settings(['type' => 'PERCENTAGE', 'value' => 5, 'dueDateLimitDays' => 61]))));
+        $t['client']->put("{$t['base']}/settings", $settings(['type' => 'PERCENTAGE', 'value' => 99.9, 'dueDateLimitDays' => 60]))->assertStatus(200);
+        // Em reais, o limite depende do valor de cada cobrança.
+        $t['client']->put("{$t['base']}/settings", $settings(['type' => 'FIXED', 'value' => 150, 'dueDateLimitDays' => 0]))->assertStatus(200);
+        $this->assertSame('settings.discount.value', self::fieldError($t['client']->post("{$t['base']}/connect", ['provider' => 'ASAAS', 'environment' => 'SIMULATED', 'settings' => ['discount' => ['type' => 'PERCENTAGE', 'value' => 150]]]))[0]);
+    }
+
     public function test_juros_acima_do_maximo_da_efi_sao_recusados_em_vez_de_cortados(): void
     {
         $t = $this->connected('EFI', 'SANDBOX');
@@ -105,10 +119,10 @@ class CobrancaPadroesTest extends TestCase
 
     public function test_planilhas_baixadas_a_noite_levam_a_data_de_hoje_no_nome(): void
     {
-        $t = $this->connected('EFI');
-        // 22h30 de Brasília, já o dia seguinte em UTC.
+        // 22h30 de Brasília, já o dia seguinte em UTC. O acesso é feito nesse horário, para a sessão valer.
         $today = Carbon::now('America/Sao_Paulo')->format('Y-m-d');
         Carbon::setTestNow(Carbon::parse("$today 22:30", 'America/Sao_Paulo')->utc());
+        $t = $this->connected('EFI');
         $name = static fn (TestResponse $r) => $r->assertStatus(200)->headers->get('content-disposition');
         $this->assertStringContainsString("cobrancas-$today.csv", $name($t['client']->get("/financial/charges/export?accountId={$t['account']->id}")));
         $this->assertStringContainsString("extrato-efi-$today.csv", $name($t['client']->get("/financial/efi/{$t['account']->id}/statement/export?from=$today&to=$today")));

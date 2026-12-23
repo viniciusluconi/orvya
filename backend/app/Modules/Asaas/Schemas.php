@@ -123,10 +123,14 @@ final class Schemas
             'finePct' => Z::coerceNumber()->min(0, 'Mínimo 0')->max(10, 'Máximo 10')->default(2),
             'interestPct' => Z::coerceNumber()->min(0, 'Mínimo 0')->max(10, 'Máximo 10')->default(1),
             'discount' => Z::object([
-                'value' => Z::coerceNumber()->min(0),
+                'value' => Z::coerceNumber()->min(0, 'Mínimo 0'),
                 'type' => Z::enum(['FIXED', 'PERCENTAGE'])->default('PERCENTAGE'),
-                'dueDateLimitDays' => Z::coerceNumber()->int()->min(0)->max(60)->default(0),
-            ])->nullable()->optional(),
+                'dueDateLimitDays' => Z::coerceNumber()->int('Informe um número inteiro.')->min(0, 'Mínimo 0')->max(60, 'Máximo 60')->default(0),
+            ])->superRefine(static function ($v, $ctx) {
+                if ($v['type'] === 'PERCENTAGE' && $v['value'] >= 100) {
+                    $ctx->addIssue(['code' => 'custom', 'path' => ['value'], 'message' => 'O desconto deve ser menor que 100%.']);
+                }
+            })->nullable()->optional(),
             'instructions' => self::optText(500),
             'notifyPayer' => Z::boolean()->default(false),
             'registerFees' => Z::boolean()->default(true),
