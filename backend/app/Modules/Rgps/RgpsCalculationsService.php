@@ -25,6 +25,7 @@ use App\Modules\Calculations\Dates;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /**
@@ -42,6 +43,14 @@ class RgpsCalculationsService
 
     /** Um cálculo parado na fila por mais que isto (fila perdida) pode ser enviado de novo. */
     private const STALE_QUEUE_MINUTES = 20;
+
+    private const ATTEMPTS = 6;
+
+    /** Espera antes da 2ª tentativa; dobra a cada nova tentativa. */
+    private const BACKOFF_SECONDS = 10;
+
+    /** Teto para o prazo pedido pela Fábrica quando a cota acaba (a cota é por minuto). */
+    private const QUOTA_WAIT_MAX_SECONDS = 300;
 
     public function __construct(
         private AuditService $audit,
@@ -407,12 +416,7 @@ class RgpsCalculationsService
             throw Errors::conflict('RGPS_RUNNING', 'Este cálculo já está sendo feito pela Fábrica de Cálculos. Aguarde o resultado.');
         }
         try {
-            $this->jobs->enqueue(self::JOB, ['id' => $id, 'run' => $token], [
-                'jobId' => "rgps-{$id}-{$token}",
-                'attempts' => 6,
-                'backoff' => ['type' => 'exponential', 'delay' => 10000],
-                'removeOnComplete' => ['age' => 3600],
-            ]);
+            $this->enqueueRun($id, $token);
         } catch (Throwable $e) {
             RgpsCalculation::query()->where('id', $id)->where('runToken', $token)->update(['status' => 'FAILED', 'runToken' => null, 'errorCode' => 'QUEUE', 'errorMessage' => 'Não foi possível enviar o cálculo à fila. Tente novamente em instantes.']);
             throw $e;
@@ -420,6 +424,17 @@ class RgpsCalculationsService
         $this->audit->log(['action' => 'rgps.run', 'entity' => 'RgpsCalculation', 'entityId' => $id, 'after' => ['kind' => $row->kind]], 'pgsql');
 
         return $this->get($id);
+    }
+
+    private function enqueueRun(string $id, string $token, int $attempts = self::ATTEMPTS, int $delaySeconds = 0): void
+    {
+        $this->jobs->enqueue(self::JOB, ['id' => $id, 'run' => $token], [
+            'jobId' => "rgps-{$id}-{$token}".($attempts === self::ATTEMPTS ? '' : "-{$attempts}"),
+            'attempts' => $attempts,
+            'backoff' => ['type' => 'exponential', 'delay' => self::BACKOFF_SECONDS * 1000],
+            'delay' => $delaySeconds * 1000,
+            'removeOnComplete' => ['age' => 3600],
+        ]);
     }
 
     // ------------------------------------------------------------------ demonstrativos
@@ -489,8 +504,8 @@ class RgpsCalculationsService
 
     /**
      * Job `rgps.calculate`: chama a Fábrica, guarda o resultado e os demonstrativos. Falha passageira (cota, fora do
-     * ar) volta para a fila com espera crescente; na última tentativa, ou com os dados recusados, o cálculo fica como
-     * "Falhou" com a explicação, e o job termina sem erro.
+     * ar) volta para a fila com espera crescente, ou no prazo que a Fábrica pedir; na última tentativa, ou com os dados
+     * recusados, o cálculo fica como "Falhou" com a explicação, e o job termina sem erro.
      *
      * @param  array<string, mixed>  $data
      */
@@ -516,8 +531,15 @@ class RgpsCalculationsService
                     'status' => 'QUEUED',
                     'errorMessage' => $e->kind === 'quota' ? 'Cota de cálculos da Fábrica atingida neste minuto: nova tentativa em instantes.' : 'A Fábrica de Cálculos não respondeu: nova tentativa em instantes.',
                 ]);
+                if ($e->retryAfter !== null && $e->retryAfter > self::BACKOFF_SECONDS * 2 ** $job->attemptsMade) {
+                    // A espera do job é fixa: as tentativas que restam seguem num job com o prazo da Fábrica.
+                    $this->enqueueRun($id, $token, $job->maxAttempts - $job->attemptsMade - 1, min($e->retryAfter, self::QUOTA_WAIT_MAX_SECONDS));
+
+                    return ['requeued' => true];
+                }
                 throw $e;
             }
+            Cache::forget(self::tempoKey($id, $token));
             RgpsCalculation::query()->where('id', $id)->where('runToken', $token)->update([
                 'status' => 'FAILED',
                 'runToken' => null,
@@ -541,6 +563,7 @@ class RgpsCalculationsService
             'errorMessage' => null,
             'computedAt' => Dates::dbTimestamp(Carbon::now()),
         ]);
+        Cache::forget(self::tempoKey($id, $token));
         if ($updated === 0) {
             // Editado durante o cálculo: o resultado não vale para a entrada atual.
             $this->removeKeys(self::pdfKeys($pdfs));
@@ -550,6 +573,11 @@ class RgpsCalculationsService
         $this->removeKeys(array_diff(self::pdfKeys($row->pdfs), self::pdfKeys($pdfs)));
 
         return ['computed' => true];
+    }
+
+    private static function tempoKey(string $id, string $token): string
+    {
+        return "rgps:tempo:$id:$token";
     }
 
     /**
@@ -565,7 +593,9 @@ class RgpsCalculationsService
 
         if ($row->kind === 'BENEFICIOS') {
             $groups = ! empty($options['porGrupos']);
-            $tempo = $this->client->post($groups ? '/rgps/api/v1/calculos-tempo/por-grupos' : '/rgps/api/v1/calculos-tempo', self::payload($input, RgpsCatalog::TEMPO_KEYS), $query);
+            $tempo = fn () => $this->client->post($groups ? '/rgps/api/v1/calculos-tempo/por-grupos' : '/rgps/api/v1/calculos-tempo', self::payload($input, RgpsCatalog::TEMPO_KEYS), $query);
+            // A RMI vem em outra chamada: se ela falhar, a nova tentativa aproveita o tempo já obtido, sem gastar cota de novo.
+            $tempo = empty($options['calcularRmi']) ? $tempo() : Cache::remember(self::tempoKey($row->id, (string) $row->runToken), 3600, $tempo);
             $out = [
                 'result' => ['tempo' => $tempo['result'] ?? null, 'porGrupos' => $groups, 'rmi' => null, 'rmiErro' => null],
                 'messages' => self::strings($tempo['messages'] ?? []),

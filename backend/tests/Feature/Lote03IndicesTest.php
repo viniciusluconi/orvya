@@ -516,4 +516,33 @@ class Lote03IndicesTest extends TestCase
             $storage->remove($other);
         }
     }
+
+    public function test_nova_tentativa_da_rmi_nao_refaz_o_tempo_e_espera_o_prazo_da_cota(): void
+    {
+        $this->integration();
+        $id = $this->rgpsId();
+        $quota = Http::response(['status' => 'error', 'code' => '429', 'messages' => [], 'result' => null], 429, ['Retry-After' => '45']);
+        Http::fake([
+            self::BASE.'/rgps/api/v1/calculos-tempo*' => Http::response(self::ok(['beneficios' => ['cumpridos' => []]])),
+            self::BASE.'/rgps/api/v1/calculos-rmi*' => Http::sequence([$quota, $quota, Http::response(self::ok([['maiorRmi' => 3456.78]]))]),
+        ]);
+        Queue::fake();
+        $this->a['client']->post("/rgps-calculations/$id/run")->assertOk();
+        $tries = [];
+        for ($n = 0; $n < 3; $n++) {
+            $job = null;
+            Queue::assertPushed(HandlerJob::class, function (HandlerJob $j) use (&$job) {
+                $job = $j;
+
+                return true;
+            });
+            $tries[] = [$job->tries, $job->delay];
+            $this->execute($job);
+        }
+        // Cada espera é a pedida pela Fábrica, e o total de tentativas continua 6.
+        $this->assertSame([[6, null], [5, 45], [4, 45]], $tries);
+        $this->a['client']->get("/rgps-calculations/$id")->assertJsonPath('status', 'COMPUTED')->assertJsonPath('summary.value', '3456.78')->assertJsonCount(2, 'pdfs');
+        $sent = Http::recorded()->map(static fn (array $pair) => str_contains($pair[0]->url(), 'calculos-tempo') ? 'tempo' : 'rmi')->countBy()->all();
+        $this->assertSame(['tempo' => 1, 'rmi' => 3], $sent);
+    }
 }
