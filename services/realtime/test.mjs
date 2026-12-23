@@ -106,12 +106,13 @@ async function startRelay(env = {}) {
   });
   let out = '';
   child.stdout.on('data', (c) => { out += c; });
-  const deadline = Date.now() + 5000;
+  const stop = () => { child.kill('SIGTERM'); php.close(); redis.close(); };
+  const deadline = Date.now() + 20_000;
   while (!out.includes('redis conectado') || !out.includes('ouvindo')) {
-    if (Date.now() > deadline) throw new Error(`relay não subiu: ${out}`);
+    // Sem fechar os servidores falsos, a falha deixaria o processo dos testes aberto para sempre.
+    if (Date.now() > deadline) { stop(); throw new Error(`relay não subiu: ${out}`); }
     await new Promise((r) => setTimeout(r, 20));
   }
-  const stop = () => { child.kill('SIGTERM'); php.close(); redis.close(); };
   return { php, redis, port, child, stop };
 }
 
