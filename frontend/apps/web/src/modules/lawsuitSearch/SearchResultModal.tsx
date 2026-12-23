@@ -26,6 +26,7 @@ import { jobToastId, useJobPolling } from '@/lib/backgroundJobs';
 import { date, dateTime, plural } from '@/lib/format';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
+  canRetrySearch,
   isSearchPending,
   isPaused,
   isSuspended,
@@ -220,7 +221,7 @@ function LinkDetail({
             action={
               <Button
                 variant="outline"
-                disabled={!canCreate || search.canRetry === false}
+                disabled={!canCreate || !canRetrySearch(search)}
                 loading={retry.isPending}
                 onClick={() => retry.mutate(search.id)}
               >
@@ -289,11 +290,13 @@ function AutoImportDetail({
     onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
   });
   const pending = isSearchPending(search);
+  const waiting = pending ? 0 : (search.importWaitingCount ?? 0);
+  const missing = waiting + (search.importFailedCount ?? 0);
   // Um aviso por fato: a falha e os pendentes têm o próprio bloco (com a ação), a busca sem resultado fica no estado
   // vazio e "Adicionados ao escritório" já está na situação do cabeçalho.
   const message = pending
     ? 'Os processos são adicionados automaticamente e monitorados até o limite do plano. Você pode fechar esta janela.'
-    : search.importFailedCount || ['FAILED', 'NOT_FOUND', 'LINKED'].includes(search.status)
+    : missing || ['FAILED', 'NOT_FOUND', 'LINKED'].includes(search.status)
       ? null
       : 'Os processos elegíveis foram adicionados ao escritório.';
   return (
@@ -305,7 +308,7 @@ function AutoImportDetail({
           action={
             <Button
               variant="outline"
-              disabled={!canCreate}
+              disabled={!canCreate || !canRetrySearch(search)}
               loading={retry.isPending}
               onClick={() => retry.mutate(search.id)}
             >
@@ -316,13 +319,13 @@ function AutoImportDetail({
           {search.errorMessage ?? 'A pesquisa foi interrompida.'}
         </Banner>
       )}
-      {!!search.importFailedCount && (
+      {missing > 0 && (
         <Banner
           tone="warning"
           action={
             <Button
               variant="outline"
-              disabled={!canCreate}
+              disabled={!canCreate || !canRetrySearch(search)}
               loading={retryAuto.isPending}
               onClick={() => retryAuto.mutate()}
             >
@@ -330,12 +333,13 @@ function AutoImportDetail({
             </Button>
           }
         >
-          {plural(
-            search.importFailedCount ?? 0,
-            'processo não pôde ser adicionado',
-            'processos não puderam ser adicionados',
-          )}
-          . Os demais já estão no escritório.
+          {waiting
+            ? plural(missing, 'processo ainda não foi adicionado', 'processos ainda não foram adicionados')
+            : plural(missing, 'processo não pôde ser adicionado', 'processos não puderam ser adicionados')}
+          .
+          {(search.importedCount ?? 0) + missing === search.resultCount &&
+            !!search.importedCount &&
+            ' Os demais já estão no escritório.'}
         </Banner>
       )}
       <TableCount>
@@ -369,7 +373,12 @@ function AutoImportDetail({
                 render: (result) =>
                   result.importedMatterId
                     ? 'Adicionado'
-                    : (result.importError ?? 'Adicionando automaticamente…'),
+                    : (result.importError ??
+                      (result.stale
+                        ? 'Sem movimentação há mais de dois anos: não entra sozinho'
+                        : pending
+                          ? 'Adicionando automaticamente…'
+                          : 'Ainda não adicionado')),
               },
             ]}
             actions={(result) => openMatter(result)}
@@ -502,7 +511,7 @@ function SearchDetail({
         action={
           <Button
             variant="outline"
-            disabled={!canCreate}
+            disabled={!canCreate || !canRetrySearch(search)}
             loading={retry.isPending}
             onClick={() => retry.mutate(search.id)}
           >

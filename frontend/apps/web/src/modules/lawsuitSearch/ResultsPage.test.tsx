@@ -266,6 +266,69 @@ it('mostra resultados progressivos do primeiro acesso sem seleção ou importaç
   expect(within(modal).queryByRole('button', { name: /Importar/ })).toBeNull();
 });
 
+it('não promete adicionar o que a importação automática já encerrou, e oferece nova tentativa', async () => {
+  const [row] = monitor.result as object[];
+  monitor = {
+    ...monitor,
+    id: 'oab',
+    mode: 'OAB_BATCH',
+    status: 'FOUND',
+    monitoringStatus: undefined,
+    canManage: true,
+    errorMessage: null,
+    autoImport: true,
+    autoImportPending: false,
+    importedCount: 1,
+    importFailedCount: 0,
+    importWaitingCount: 1,
+    resultCount: 3,
+    result: [
+      row,
+      { ...row, resultIndex: 1, title: 'Novo processo', importedMatterId: null },
+      { ...row, resultIndex: 2, title: 'Processo parado', importedMatterId: null, stale: true },
+    ],
+  };
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ queued: true } as never);
+  const modal = await setup('/app/lawsuit-search/results?tab=batch&search=oab');
+  expect(within(modal).queryByText('Adicionando automaticamente…')).toBeNull();
+  expect(within(modal).getByText('Ainda não adicionado')).toBeTruthy();
+  expect(within(modal).getByText('Sem movimentação há mais de dois anos: não entra sozinho')).toBeTruthy();
+  expect(within(modal).queryByText('Os processos elegíveis foram adicionados ao escritório.')).toBeNull();
+  expect(within(modal).getByText('1 processo ainda não foi adicionado.')).toBeTruthy();
+  fireEvent.click(within(modal).getByRole('button', { name: 'Tentar adicionar pendentes' }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/lawsuit-monitors/oab/retry-auto-import'));
+});
+
+it.each([
+  ['CNJ', false, 'Tentar novamente'],
+  ['OAB_BATCH', true, 'Retomar busca'],
+])('não oferece repetir a busca %s de outra pessoa a quem não pode', async (mode, autoImport, action) => {
+  monitor = {
+    ...monitor,
+    id: 'search',
+    mode,
+    status: 'FAILED',
+    monitoringStatus: undefined,
+    canRetry: undefined,
+    canManage: false,
+    autoImport,
+    importedCount: 0,
+    importFailedCount: autoImport ? 1 : 0,
+  };
+  const modal = await setup(
+    `/app/lawsuit-search/results?tab=${mode === 'CNJ' ? 'individual' : 'batch'}&search=search`,
+  );
+  const names = autoImport ? [action, 'Tentar adicionar pendentes'] : [action];
+  for (const name of names)
+    expect((within(modal).getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
+  // O mesmo botão na linha da lista.
+  const listed = screen
+    .getAllByRole('button', { name: 'Tentar novamente', hidden: true })
+    .filter((button) => !modal.contains(button));
+  expect(listed).toHaveLength(1);
+  expect((listed[0] as HTMLButtonElement).disabled).toBe(true);
+});
+
 it('mostra na busca OAB concluída a falha da última releitura semanal, mantendo os resultados', async () => {
   monitor = {
     ...monitor,

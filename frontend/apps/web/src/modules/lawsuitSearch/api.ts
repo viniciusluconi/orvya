@@ -63,6 +63,8 @@ export interface LawsuitSearch {
   autoImportPending?: boolean;
   importedCount?: number;
   importFailedCount?: number;
+  /** Processos que a importação automática ainda pode adicionar (sem erro e fora do acervo parado). */
+  importWaitingCount?: number;
   canRetry?: boolean;
   lastSyncAt?: string | null;
   nextAttemptAt?: string | null;
@@ -103,6 +105,9 @@ export const isLink = (search: LawsuitSearch) => search.mode === 'LINK';
 export const isSuspended = (search: LawsuitSearch) => search.monitoringStatus === 'SUSPENDED';
 export const isPaused = (search: LawsuitSearch) => search.status === 'PAUSED' || !!search.pausedAt;
 export const canManageSearch = (search: LawsuitSearch) => !isLink(search) && search.canManage !== false;
+/** Repetir segue a mesma regra das outras ações: no vínculo, quem edita o processo; na busca, quem a gerencia. */
+export const canRetrySearch = (search: LawsuitSearch) =>
+  isLink(search) ? search.canRetry !== false : canManageSearch(search);
 export const canPauseSearch = (search: LawsuitSearch) =>
   canManageSearch(search) && !isPaused(search) && (search.canPause ?? isSearchPending(search));
 export const canResumeSearch = (search: LawsuitSearch) => canManageSearch(search) && isPaused(search);

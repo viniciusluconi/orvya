@@ -246,6 +246,7 @@ class SearchQueries
                 'resultCount' => count($results),
                 'importedCount' => count(array_filter($results, $imported)),
                 'importFailedCount' => count(array_filter($results, static fn ($item) => Js::truthy($item['importError'] ?? null))),
+                'importWaitingCount' => $row->autoImport ? count(array_filter($results, AutoImport::awaitsImport(...))) : 0,
                 'importableCount' => count(array_filter($results, static fn ($item) => ! $imported($item))),
                 'resultNextCursor' => $includeResults ? Pagination::toPage(array_slice($results, $resultOffset, $resultPage + 1), $resultOffset, $resultPage, count($results))['nextCursor'] : null,
                 'result' => $includeResults ? array_map(static function ($item, $index) use ($resultOffset, $matterBy) {

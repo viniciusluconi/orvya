@@ -823,6 +823,7 @@ class MonitorsTest extends TestCase
         $this->jobs()->runNow('monitors.oab.weekly');
 
         $this->assertTrue((bool) LawsuitMonitor::admin()->find($id)->autoImportPending);
+        $this->assertSame(2, $client->get("/lawsuit-monitors/$id")->json('importWaitingCount'));
         $this->jobs()->runNow('monitors.auto-import.recover');
         $this->assertNull($this->jobs()->find("monitor-auto-$id-0-3"), 'O processo parado fica fora da importação automática.');
         foreach ([1, 2] as $index) {

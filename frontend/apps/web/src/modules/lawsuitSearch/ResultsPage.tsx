@@ -37,6 +37,7 @@ import {
   canManageSearch,
   canPauseSearch,
   canResumeSearch,
+  canRetrySearch,
   RESULTS_TAB_GROUP,
   searchKindLabel,
   searchResultSummary,
@@ -232,7 +233,7 @@ export default function ResultsPage() {
               bulkActions={[
                 {
                   label: 'Tentar novamente',
-                  when: (row) => canCreate && row.status === 'FAILED' && row.canRetry !== false,
+                  when: (row) => canCreate && row.status === 'FAILED' && canRetrySearch(row),
                   run: (row) => api.post(`/lawsuit-monitors/${row.id}/retry`),
                 },
                 {
@@ -348,7 +349,7 @@ export default function ResultsPage() {
                       label={isLink(search) ? 'Tentar sincronizar novamente' : 'Tentar novamente'}
                       variant="ghost"
                       size="icon-sm"
-                      disabled={!canCreate || search.canRetry === false || retry.isPending}
+                      disabled={!canCreate || !canRetrySearch(search) || retry.isPending}
                       onClick={() => retry.mutate(search.id)}
                     >
                       <Icon name="sync-alt" />
