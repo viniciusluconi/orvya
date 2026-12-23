@@ -165,10 +165,11 @@ export function ChargesList({
   const { hidden } = useHiddenColumns();
   const urlQ = url.get('q');
   const [q, setQ] = useState(urlQ);
-  const dq = useDebounced(q);
-  useEffect(() => setQ(urlQ), [urlQ]);
+  const dq = useDebounced(q).trim();
+  // O espaço digitado no fim fica no campo: na URL a busca vai sem ele.
+  useEffect(() => setQ((current) => (current.trim() === urlQ ? current : urlQ)), [urlQ]);
   useEffect(() => {
-    if (dq !== urlQ) url.set({ q: dq.trim() });
+    if (dq !== urlQ) url.set({ q: dq });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dq]);
   const mine = url.get('mine') === 'true';
@@ -244,11 +245,16 @@ export function ChargesList({
       );
     },
     // Espera o provedor da conta: ele decide a ordenação padrão e a tabela (Efí ou Asaas), sem buscar duas vezes.
-    enabled: !provider.isLoading,
+    enabled: !!providerInfo,
     placeholderData: keepPreviousData,
     refetchInterval: ({ state }) => (state.data?.mirror?.problem === 'BUSY' ? 15_000 : false),
   });
   const rows = list.data?.items ?? [];
+  // A última cobrança da última página saiu (removida ou recebida): volta para a página que ainda existe.
+  const lastPage = Math.max(1, Math.ceil((list.data?.total ?? 0) / pageSize));
+  useEffect(() => {
+    if (list.data && !list.isPlaceholderData && page > lastPage) setPage(lastPage);
+  }, [list.data, list.isPlaceholderData, page, lastPage]);
   const allResults = useAllResultsSelection({
     scope: query,
     selected,
@@ -649,7 +655,14 @@ export function ChargesList({
   const data = list.data;
   // Sem nenhuma cobrança (e sem busca/filtros), o empty state traz a única ação de criar.
   const firstEmpty =
-    !!data && data.existing === 0 && !dq && !filters.status && !filters.billingType && !filters.source;
+    !!data &&
+    data.existing === 0 &&
+    !dq &&
+    !mine &&
+    !filters.status &&
+    !filters.billingType &&
+    !filters.source &&
+    filters.period === EMPTY_LIST_FILTERS.period;
   const startReview = (mode: BulkChargeReviewMode, eligible: (row: ChargeRow) => boolean) => {
     const candidates = chosen.filter(eligible);
     if (!candidates.length || perms.readOnly) return;
@@ -659,6 +672,15 @@ export function ChargesList({
       );
     setBulkReview({ mode, rows: [...candidates] });
   };
+  // Sem saber o provedor, a lista mostraria a tabela e as ações do outro.
+  if (provider.isError && !providerInfo)
+    return (
+      <ErrorCard
+        title="Não foi possível consultar a conta de cobrança."
+        error={provider.error}
+        onRetry={() => void provider.refetch()}
+      />
+    );
   return (
     // Sem o quadro (Card) em volta: busca, filtros e lista ficam soltos na página, como nas outras listas.
     <>
@@ -830,7 +852,7 @@ export function ChargesList({
           selected={selected}
           onSelectedChange={setSelected}
           selectingAllResults={allResults.loading}
-          loading={list.isLoading || list.isPlaceholderData}
+          loading={!list.data && !list.isError ? true : list.isPlaceholderData}
           error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
           sort={sort}
           onSort={(s) => setUserSort({ key: s.key as SortKey, dir: s.dir })}

@@ -171,3 +171,67 @@ it('02-1b-15: "Todo o período" diz desde quando as cobranças foram trazidas', 
   await screen.findByText('Cliente 1');
   expect(screen.queryByText(/emitidas desde/)).toBeNull();
 });
+
+it('02-2-21: remover a última cobrança da última página volta para a página anterior', async () => {
+  let total = 31;
+  mockCharges('ASAAS', (_path, query) => {
+    const start = (Number(query.page) - 1) * Number(query.pageSize);
+    const all = Array.from({ length: total }, (_, i) => chargeRow(String(i)));
+    return chargesPage(all.slice(start, start + Number(query.pageSize)), { total, existing: total });
+  });
+  vi.spyOn(api, 'del').mockImplementation((async () => void (total = 30)) as never);
+  openList();
+  await screen.findByText('Cliente 0');
+  fireEvent.click(screen.getAllByRole('button', { name: /Próxima|Página 2/i })[0]);
+  await screen.findByText('Cliente 30');
+  fireEvent.click(screen.getByRole('button', { name: 'Remover cobrança' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Remover' }));
+  expect(await screen.findByText('Cliente 0')).toBeTruthy();
+  expect(screen.queryByText('Nenhuma cobrança encontrada')).toBeNull();
+});
+
+it('02-2-22: a busca não apaga o espaço enquanto a pessoa digita', async () => {
+  const get = mockCharges('ASAAS', () => chargesPage([chargeRow('1')]));
+  const page = openList({}, '/?q=ana');
+  await screen.findByText('Cliente 1');
+  const box = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Buscar cobranças' });
+  fireEvent.change(box, { target: { value: 'maria ' } });
+  await waitFor(() => expect(page.search()).toBe('?q=maria'));
+  await pause(400);
+  expect(box.value).toBe('maria ');
+  fireEvent.change(box, { target: { value: 'maria silva' } });
+  await waitFor(() => expect(get.mock.calls.at(-1)?.[1]).toMatchObject({ q: 'maria silva' }));
+});
+
+it('02-2-23: período ou "Minhas cobranças" sem resultado não dizem que a conta está vazia', async () => {
+  mockCharges('ASAAS', () => chargesPage([]));
+  for (const [filters, url] of [
+    [{ period: 'next-month' }, '/'],
+    [{}, '/?mine=true'],
+  ] as const) {
+    openList(filters, url);
+    expect(await screen.findByText('Nenhuma cobrança encontrada')).toBeTruthy();
+    expect(screen.queryByText('Nenhuma cobrança emitida')).toBeNull();
+    cleanup();
+  }
+  openList();
+  expect(await screen.findByText('Nenhuma cobrança emitida')).toBeTruthy();
+});
+
+it('02-2-26: sem saber o provedor da conta, a lista mostra o erro em vez da tabela do outro provedor', async () => {
+  let fail = true;
+  const get = vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
+    if (path.endsWith('/charge-provider')) {
+      if (fail) throw new Error('rede');
+      return { provider: 'EFI', settings: {}, capabilities: { invoices: false, billingTypes: ['BOLETO'] } };
+    }
+    return path === '/financial/charges' ? chargesPage([chargeRow('1')]) : {};
+  }) as typeof api.get);
+  openList();
+  const retry = await screen.findByRole('button', { name: /Tentar (de novo|novamente)/ });
+  expect(screen.queryByRole('button', { name: 'Emitir nota fiscal' })).toBeNull();
+  expect(get.mock.calls.some(([path]) => path === '/financial/charges')).toBe(false);
+  fail = false;
+  fireEvent.click(retry);
+  expect(await screen.findByRole('button', { name: 'Sincronizar com a Efí' })).toBeTruthy();
+});

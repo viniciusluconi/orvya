@@ -33,16 +33,18 @@ export default function ChargesTab({
     period: (url.get('period') || EMPTY_LIST_FILTERS.period) as ListFilters['period'],
     source: url.get('source') as ListFilters['source'],
   };
-  const setList = (next: ListFilters) =>
+  const setList = (next: ListFilters, extra: Record<string, null> = {}) =>
     url.set({
       status: next.status,
       billingType: next.billingType,
       period: next.period === EMPTY_LIST_FILTERS.period ? null : next.period,
       source: next.source,
+      ...extra,
     });
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
   const openGroup = (status: ChargeGroup) => {
-    setList({ ...EMPTY_LIST_FILTERS, status, period: summary.period });
+    // O cartão conta todas as cobranças da conta: a busca e "Minhas cobranças" esconderiam parte delas.
+    setList({ ...EMPTY_LIST_FILTERS, status, period: summary.period }, { q: null, mine: null });
     requestAnimationFrame(() =>
       document.getElementById('charges-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
     );
