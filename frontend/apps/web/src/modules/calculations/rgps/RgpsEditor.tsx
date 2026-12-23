@@ -41,6 +41,10 @@ const SERVER_ERRORS_MAX = 40;
 
 const fieldErrors = (e: unknown) => (e instanceof ApiError ? Object.values(e.fieldErrors) : []);
 
+/** Só o que a pessoa edita conta como mudança de outra sessão: a fila também muda a versão (updatedAt) ao calcular. */
+const savedContent = (d?: RgpsDetail<object>) =>
+  d && contentSignature([d.input, d.description, d.options, d.matter, d.contact]);
+
 /**
  * Estado e ações comuns às calculadoras da Fábrica (RGPS Benefícios e RGPS Atrasados): carregar, salvar rascunho,
  * salvar e calcular (fila da Fábrica, acompanhada até o resultado), duplicar e excluir, com os vínculos de processo e
@@ -82,11 +86,7 @@ export function useRgpsEditor<I extends object>(
       isRunning(data?.status) ? (data?.stalled ? 30_000 : 3000) : false,
   });
   const loadedId = useRef<string | undefined>(undefined);
-  // Só o que a pessoa edita conta como mudança de outra sessão: a fila também muda a versão (updatedAt) ao calcular.
-  const saved = useMemo(() => {
-    const d = detail.data;
-    return d && contentSignature([d.input, d.description, d.options, d.matter, d.contact]);
-  }, [detail.data]);
+  const saved = useMemo(() => savedContent(detail.data), [detail.data]);
   const editor = useEditorGuard(
     { input, description, options, matter, contact },
     busy,
@@ -183,7 +183,10 @@ export function useRgpsEditor<I extends object>(
     await qc.invalidateQueries({ queryKey: ['rgps-calculations'] });
     await qc.invalidateQueries({ queryKey: ['saved-calculations'] });
     // Relê já a versão gravada: o envio à fila pode ser recusado, e o próximo salvar precisa dela.
-    if (id) await detail.refetch();
+    if (id) {
+      const { data, isSuccess } = await detail.refetch();
+      if (isSuccess) editor.adoptRemote(savedContent(data));
+    }
     return r.id;
   };
   /** O cálculo novo passa a ter endereço próprio: daqui em diante, salvar altera em vez de criar outro. */

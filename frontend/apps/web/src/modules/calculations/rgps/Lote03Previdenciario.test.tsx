@@ -122,7 +122,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+let client: ReturnType<typeof createAppQueryClient>;
 function show(path: string) {
+  client = createAppQueryClient();
   const router = createMemoryRouter(
     [
       {
@@ -138,7 +140,7 @@ function show(path: string) {
     { initialEntries: [path] },
   );
   render(
-    <QueryClientProvider client={createAppQueryClient()}>
+    <QueryClientProvider client={client}>
       <FeedbackProvider>
         <RouterProvider router={router} />
       </FeedbackProvider>
@@ -267,6 +269,49 @@ describe('aviso de edição em outra sessão', () => {
     await act(() => vi.advanceTimersByTimeAsync(4000));
     expect(await screen.findByText('Demonstrativos')).toBeTruthy();
     expect(screen.queryByText(/mudou em outra sessão/)).toBeNull();
+  });
+
+  const readDuringTheSave = async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    server.rows.c1 = row();
+    server.other = () => ({
+      state: 'done',
+      result: {
+        periodosContribuicao: [
+          { dataInicial: '2001-01-01', dataFinal: '2002-01-01', descricao: 'IMPORTADA' },
+        ],
+      },
+    });
+    vi.spyOn(api, 'upload').mockResolvedValue({ id: 'r1' } as never);
+    const put = vi.mocked(api.put).getMockImplementation()!;
+    vi.mocked(api.put).mockImplementation(async (...args) => {
+      const saved = await put(...args);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      return saved as never;
+    });
+    show(`${BENEFITS}/c1`);
+    const picker = (await button('Importar CNIS')).parentElement!.querySelector('input')!;
+    type('Descrição', 'Mudei');
+    fireEvent.change(picker, { target: { files: [new File(['x'], 'cnis.pdf')] } });
+    await act(() => vi.advanceTimersByTimeAsync(700));
+    await press('Salvar rascunho');
+    await act(() => vi.advanceTimersByTimeAsync(4000));
+    expect(await screen.findByDisplayValue('IMPORTADA')).toBeTruthy();
+    await button('Salvar rascunho');
+  };
+
+  it('a leitura que termina durante o próprio Salvar não acusa outra sessão e segue como não salva', async () => {
+    await readDuringTheSave();
+    expect(screen.queryByText(/mudou em outra sessão/)).toBeNull();
+    await press('Duplicar');
+    expect(await screen.findByText('Duplicar sem as alterações?')).toBeTruthy();
+  });
+
+  it('depois disso, a mudança de outra pessoa ainda é avisada', async () => {
+    await readDuringTheSave();
+    Object.assign(server.rows.c1, { updatedAt: 'outra', description: 'Mudado por outra pessoa' });
+    await act(() => client.refetchQueries({ queryKey: ['rgps-calculation'] }));
+    expect(await screen.findByText(/mudou em outra sessão/)).toBeTruthy();
   });
 
   it('a mudança feita por outra pessoa continua avisada', async () => {
