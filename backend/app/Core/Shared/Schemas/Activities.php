@@ -6,6 +6,7 @@ use App\Core\Shared\Enums;
 use App\Core\Support\Js;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
+use Illuminate\Support\Carbon;
 
 /** Atividades, listas de tarefas, feriados e alertas (packages/shared/src/schemas/activities.ts). */
 class Activities
@@ -310,7 +311,7 @@ class Activities
 
     public static function holidayListQuery(): Schema
     {
-        return Z::object(['year' => Z::coerceNumber()->int()->min(1990)->max(2100)->default((int) gmdate('Y'))]);
+        return Z::object(['year' => Z::coerceNumber()->int()->min(1990)->max(2100)->default(Carbon::now('America/Sao_Paulo')->year)]);
     }
 
     // ---------------- Alertas ----------------
