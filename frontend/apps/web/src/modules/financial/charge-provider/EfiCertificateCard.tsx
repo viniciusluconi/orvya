@@ -11,6 +11,7 @@ import {
   useConfirm,
   useToast,
 } from '@orvya/ui';
+import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 import {
@@ -126,7 +127,9 @@ export function EfiCertificateCard({ accountId, canEdit }: { accountId: string; 
           if (f) upload.mutate(f);
         }}
       />
-      {!c ? (
+      {cert.isError && !c ? (
+        <ErrorCard error={cert.error} onRetry={() => void cert.refetch()} />
+      ) : !c ? (
         <Skeleton count={2} />
       ) : !c.present ? (
         <div className="stack-sm">

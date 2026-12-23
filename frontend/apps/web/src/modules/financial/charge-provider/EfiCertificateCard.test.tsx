@@ -57,3 +57,15 @@ it('mostra o motivo da recusa do certificado', async () => {
   expect(await screen.findByText('Este certificado está vencido.')).toBeTruthy();
   expect(screen.queryByText('Revise os campos indicados')).toBeNull();
 });
+
+it('oferece tentar de novo quando a consulta falha', async () => {
+  const get = vi
+    .spyOn(api, 'get')
+    .mockRejectedValueOnce(new ApiError(403, 'FORBIDDEN', 'Sem acesso a esta conta.'))
+    .mockResolvedValue(certificate({ present: false }));
+  mount();
+  expect(await screen.findByText('Sem acesso a esta conta.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(await screen.findByRole('button', { name: /Enviar certificado/ })).toBeTruthy();
+  expect(get).toHaveBeenCalledTimes(2);
+});
