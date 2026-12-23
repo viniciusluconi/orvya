@@ -12,6 +12,7 @@ use App\Models\CaptainAccount;
 use App\Models\CaptainUsage;
 use App\Models\GlobalSetting;
 use App\Models\Matter;
+use App\Models\OutboundMessage;
 use App\Models\Publication;
 use App\Models\PublicationSearch;
 use App\Models\Subscription;
@@ -523,6 +524,76 @@ class CaptainOfficeTest extends TestCase
         }
         // O motivo de verdade fica no uso, para quem cuida da plataforma.
         $this->assertTrue(CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->where('error', 'like', '%HTTP 400%')->exists());
+    }
+
+    /** Ninguém fica olhando a tela de configurações: a chave recusada para o Assistente de todos os escritórios, e a equipe precisa saber. */
+    public function test_chave_recusada_avisa_os_super_admins_por_email_uma_vez_por_ocorrencia(): void
+    {
+        $sa = $this->enable();
+        $t = $this->createTenantWithOwner();
+        $recusa = ['throw' => ['AUTH', 'authentication_error: invalid x-api-key']];
+        $this->llm->script = [$recusa, $recusa, ['text' => 'ok'], $recusa];
+        $pede = static fn () => $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a']);
+        $avisos = static fn () => OutboundMessage::admin()->where('to', $sa['email'])->where('template', 'ops.alert')->pluck('subject')->all();
+        $pede()->assertStatus(502);
+        $pede()->assertStatus(502);
+        $this->assertSame(['Assistente parado: chave recusada — Orvya'], $avisos());
+        $pede()->assertOk();
+        $pede()->assertStatus(502);
+        $this->assertCount(2, $avisos());
+    }
+
+    /** Assinatura para todos os escritórios, com o token recusado a cada pergunta. */
+    private function assinaturaRecusada(array $sa): void
+    {
+        $sa['client']->put('/superadmin/captain/settings', ['subscriptionToken' => 'sk-ant-oat01-'.str_repeat('t', 24), 'subscriptionTenantId' => CaptainSettings::ALL_TENANTS])->assertOk();
+        $this->app->instance(OfficeLlmCli::class, new class extends OfficeLlmCli
+        {
+            public function run(string $apiKey, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, ?string $effort = null): array
+            {
+                throw new OfficeLlmException('AUTH', 'token recusado');
+            }
+        });
+    }
+
+    /** @return list<array{0: string, 1: string}> assunto e texto dos alertas deste administrador */
+    private static function alertas(string $email): array
+    {
+        return OutboundMessage::admin()->where('to', $email)->where('template', 'ops.alert')->orderBy('createdAt')->get()
+            ->map(static fn (OutboundMessage $m) => [$m->subject, (string) $m->payload['text']])->all();
+    }
+
+    public function test_token_da_assinatura_recusado_com_a_chave_respondendo_nao_diz_que_o_assistente_parou(): void
+    {
+        $sa = $this->enable();
+        $t = $this->createTenantWithOwner();
+        $this->assinaturaRecusada($sa);
+        $this->llm->script = [['text' => 'respondeu pela chave'], ['text' => 'de novo']];
+        $pede = static fn () => $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a']);
+        $pede()->assertOk()->assertJsonPath('text', 'respondeu pela chave');
+        $pede()->assertOk();
+        $alertas = self::alertas($sa['email']);
+        $this->assertSame(['Assistente: token da assinatura recusado — Orvya'], array_column($alertas, 0));
+        $this->assertStringContainsString('continuam atendidos pela chave de API, com custo por uso', $alertas[0][1]);
+        $this->assertStringNotContainsString('indisponível', $alertas[0][1]);
+    }
+
+    public function test_token_da_assinatura_recusado_sem_chave_que_responda_diz_que_o_assistente_parou(): void
+    {
+        $sa = $this->enable();
+        $t = $this->createTenantWithOwner();
+        $this->assinaturaRecusada($sa);
+        $pede = static fn () => $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->assertStatus(502);
+        // A chave de API também é recusada: ninguém responde no lugar da assinatura.
+        $this->llm->script = [['throw' => ['AUTH', 'authentication_error: invalid x-api-key']]];
+        $pede();
+        $this->assertEqualsCanonicalizing(['Assistente parado: token recusado — Orvya', 'Assistente parado: chave recusada — Orvya'], array_column(self::alertas($sa['email']), 0));
+
+        // Sem chave de API nenhuma.
+        app(CaptainSettings::class)->clearFailure(true);
+        config(['orvya.captain.anthropic_key' => null]);
+        $pede();
+        $this->assertSame(2, array_count_values(array_column(self::alertas($sa['email']), 0))['Assistente parado: token recusado — Orvya']);
     }
 
     public function test_super_admin_ve_os_creditos_por_escritorio_e_o_gasto_por_rota(): void

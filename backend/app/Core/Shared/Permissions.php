@@ -109,6 +109,10 @@ final class Permissions
         if ($m->profile === 'COLLABORATOR') {
             return self::isResponsible($m, $a);
         }
+        // O advogado com autonomia também conclui o que criou para outra pessoa, como já edita.
+        if ($m->profile === 'AUTONOMOUS_LAWYER' && data_get($a, 'createdById') === $m->userId) {
+            return true;
+        }
 
         return $involved;
     }

@@ -153,14 +153,20 @@ class CaptainSettings
         return $changed;
     }
 
-    /** A Anthropic recusou a chave (ou o token da assinatura, com `$subscription`): fica registrado para quem cuida da plataforma. */
-    public function recordFailure(string $message, bool $subscription = false): void
+    /**
+     * A Anthropic recusou a chave (ou o token da assinatura, com `$subscription`): fica registrado para quem cuida da plataforma.
+     * Devolve se é a primeira recusa desde a última resposta (ou troca da chave), que é quando alguém precisa ser avisado.
+     */
+    public function recordFailure(string $message, bool $subscription = false): bool
     {
         $p = $subscription ? 'subLastError' : 'lastError';
         $raw = $this->raw();
+        $first = ! isset($raw[$p]);
         $raw[$p] = mb_substr($message, 0, 500);
         $raw[$p.'At'] = Carbon::now()->toIso8601String();
         $this->settings->set(self::KEY, $raw, null);
+
+        return $first;
     }
 
     public function clearFailure(bool $subscription = false): void

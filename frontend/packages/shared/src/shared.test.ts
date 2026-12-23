@@ -188,6 +188,12 @@ describe('permissões', () => {
   it('conclusão e exclusão', () => {
     expect(Permissions.canCompleteActivity(m('COLLABORATOR'), task)).toBe(true);
     expect(Permissions.canCompleteActivity(m('COLLABORATOR'), deadline)).toBe(false);
+    // Criada por ele para outra pessoa: o advogado com autonomia conclui a tarefa e o evento, não o prazo.
+    const delegated = { type: 'TASK' as const, createdById: 'u1', responsibleId: 'u3' };
+    expect(Permissions.canCompleteActivity(m('AUTONOMOUS_LAWYER'), delegated)).toBe(true);
+    expect(Permissions.canCompleteActivity(m('AUTONOMOUS_LAWYER'), { ...delegated, type: 'EVENT' })).toBe(true);
+    expect(Permissions.canCompleteActivity(m('AUTONOMOUS_LAWYER'), deadline)).toBe(false);
+    expect(Permissions.canCompleteActivity(m('SUPERVISED_LAWYER'), delegated)).toBe(false);
     expect(Permissions.canDeleteActivity(m('SUPERVISED_LAWYER'), task)).toBe(false);
     expect(Permissions.canDeleteActivity(m('SUPERVISED_LAWYER'), deadline)).toBe(true);
   });

@@ -6,11 +6,13 @@ use App\Core\Context\Ctx;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
+use App\Core\Services\MailTemplates;
 use App\Models\CaptainAccount;
 use App\Models\CaptainUsage;
 use App\Models\User;
 use App\Modules\Captain\CaptainSettings;
 use App\Modules\Captain\Tools\RunService;
+use App\Modules\Subscription\TenantLifecycleService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -54,6 +56,7 @@ class OfficeAccountService
         private OfficeLlmCli $cli,
         private CaptainSettings $platform,
         private AuditService $audit,
+        private TenantLifecycleService $lifecycle,
     ) {}
 
     public function account(): CaptainAccount
@@ -330,13 +333,14 @@ class OfficeAccountService
             // A assinatura falhou antes de qualquer texto: com a chave de API configurada, a resposta vai por ela.
             $apiKey = $subscription && ! $emitted ? $this->platform->apiKey() : null;
             if ($apiKey !== null) {
-                $this->subscriptionFailed($e);
                 Log::warning('Assistente: a assinatura do Claude falhou e a chave de API respondeu', ['mensagem' => $e->getMessage()]);
                 try {
                     $r = $this->llm->run($apiKey, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
                     $subscription = false;
+                    $this->subscriptionFailed($e);
                 } catch (OfficeLlmException $again) {
                     $this->record($a, $feature, $task, $target['model'], $route, 'FAILED', error: $again->getMessage());
+                    $this->subscriptionFailed($e, $again->kind !== 'AUTH');
                     $this->fail($again);
                 }
             }
@@ -416,13 +420,37 @@ class OfficeAccountService
         }
     }
 
-    /** Token da assinatura recusado: fica registrado em Super Admin › Assistente › Configurações. */
-    private function subscriptionFailed(OfficeLlmException $e): void
+    /**
+     * Token da assinatura recusado: fica registrado em Super Admin › Assistente › Configurações. `$keyWorks`: a chave de
+     * API, se houver, não foi recusada também e responde no lugar da assinatura.
+     */
+    private function subscriptionFailed(OfficeLlmException $e, bool $keyWorks = true): void
     {
         if ($e->kind === 'AUTH') {
             Log::error('Assistente: a Anthropic recusou o token da assinatura do Claude', ['mensagem' => $e->getMessage()]);
-            $this->platform->recordFailure($e->getMessage(), true);
+            $this->refused($e, true, $keyWorks && $this->platform->apiKey() !== null);
         }
+    }
+
+    /**
+     * Sem a chave, o Assistente para em todos os escritórios que dependem dela: os Super Admins recebem um e-mail por
+     * ocorrência. Com `$reserve`, a chave de API responde no lugar da assinatura e nenhum escritório percebe.
+     */
+    private function refused(OfficeLlmException $e, bool $subscription = false, bool $reserve = false): void
+    {
+        if (! $this->platform->recordFailure($e->getMessage(), $subscription)) {
+            return;
+        }
+        if ($reserve) {
+            $this->lifecycle->notifySuperAdmins('ops.alert', 'Assistente: token da assinatura recusado — Orvya', 'Assistente respondendo pela chave de API',
+                '<p>A Anthropic recusou o token da assinatura do Assistente. Até a troca, os escritórios da assinatura continuam atendidos pela chave de API, com custo por uso.</p>'
+                .'<p>Motivo informado: '.MailTemplates::escapeHtml($e->getMessage()).'</p><p>Troque o token em Super Admin › Assistente › Configurações.</p>');
+
+            return;
+        }
+        $this->lifecycle->notifySuperAdmins('ops.alert', 'Assistente parado: '.($subscription ? 'token recusado' : 'chave recusada').' — Orvya', 'Assistente indisponível para os escritórios',
+            '<p>A Anthropic recusou '.($subscription ? 'o token da assinatura' : 'a chave de API').' do Assistente. Até a troca, os escritórios que dependem '.($subscription ? 'dele' : 'dela').' leem que o Assistente está indisponível no momento.</p>'
+            .'<p>Motivo informado: '.MailTemplates::escapeHtml($e->getMessage()).'</p><p>Confira em Super Admin › Assistente › Configurações.</p>');
     }
 
     /**
@@ -435,7 +463,7 @@ class OfficeAccountService
             $this->subscriptionFailed($e);
         } elseif ($e->kind === 'AUTH') {
             Log::error('Assistente: a Anthropic recusou a chave de API da plataforma', ['mensagem' => $e->getMessage()]);
-            $this->platform->recordFailure($e->getMessage());
+            $this->refused($e);
         }
         throw match ($e->kind) {
             'AUTH' => Errors::upstream('O Assistente está indisponível no momento. Tente mais tarde.'),

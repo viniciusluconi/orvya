@@ -200,7 +200,8 @@ export default function CaptainTab() {
       <div className="flex min-w-0 flex-1 flex-col gap-5">
         {!a.ready && (
           <Banner tone="warning">
-            O Assistente está indisponível no momento. A equipe do Orvya já foi avisada.
+            O Assistente está indisponível no momento. Tente mais tarde. Se continuar, fale com o suporte do
+            Orvya.
           </Banner>
         )}
         {section === 'features' && (

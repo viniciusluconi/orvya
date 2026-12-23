@@ -7,9 +7,12 @@ use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
+use App\Core\Services\MailTemplates;
+use App\Core\Services\SettingsService;
 use App\Core\Support\Js;
 use App\Models\LibredeskAgent;
 use App\Models\User;
+use App\Modules\Subscription\TenantLifecycleService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -32,7 +35,8 @@ use Throwable;
  * - Só os agentes em "LibredeskAgent" são tocados, e nunca o dono da chave de API.
  *
  * Gatilhos: o job `libredesk.sync` logo depois de cada mudança na Equipe Superadmin (enqueue) e a reconciliação
- * `libredesk.reconcile` a cada 10 minutos, que corrige falhas e mudanças feitas por outros caminhos.
+ * `libredesk.reconcile` a cada 10 minutos, que corrige falhas e mudanças feitas por outros caminhos. Quando o Libredesk
+ * recusa a chave (ou passa uma hora fora do ar), os Super Admins recebem um e-mail e a pendência fica no Painel até voltar.
  */
 class LibredeskSyncService
 {
@@ -44,9 +48,15 @@ class LibredeskSyncService
 
     public const DEFAULT_ROLE = 'Agent';
 
+    /** Situação da falha em GlobalSetting: `since` (primeira vista) e `alertedAt` (e-mail enviado). */
+    public const ALERT_KEY = 'ops.alert.libredesk';
+
+    /** Minutos fora do ar antes do e-mail. A chave recusada não se resolve sozinha e avisa na hora. */
+    private const ALERT_AFTER_MINUTES = 60;
+
     private ?int $selfId = null;
 
-    public function __construct(private JobsService $jobs, private AuditService $audit) {}
+    public function __construct(private JobsService $jobs, private AuditService $audit, private SettingsService $settings, private TenantLifecycleService $lifecycle) {}
 
     public function client(): ?LibredeskClient
     {
@@ -104,7 +114,8 @@ class LibredeskSyncService
 
     /**
      * Cron `libredesk.reconcile`: todos os elegíveis, todos os vinculados e os vínculos de usuários excluídos. Um erro
-     * não para os demais; a próxima rodada tenta de novo.
+     * não para os demais; a próxima rodada tenta de novo. `synced` conta só quem teve resposta do Libredesk: o vínculo
+     * que nunca ganhou agente não tem o que perguntar lá, e não prova que ele voltou.
      *
      * @return array{synced: int, failed: int}|array{skipped: true}
      */
@@ -112,8 +123,11 @@ class LibredeskSyncService
     {
         $client = $this->client();
         if (! $client) {
+            $this->settings->get(self::ALERT_KEY) === null || $this->settings->remove(self::ALERT_KEY);
+
             return ['skipped' => true];
         }
+        $refused = $down = null;
         $ids = User::admin()->where('platformRole', 'SUPER_ADMIN')->where('isActive', true)->where('libredeskAccess', true)->pluck('id')
             ->merge(LibredeskAgent::admin()->whereNotNull('userId')->pluck('userId'))
             ->unique()->values();
@@ -121,42 +135,95 @@ class LibredeskSyncService
         $failed = 0;
         foreach ($ids as $id) {
             try {
-                $this->syncUser((string) $id, $client);
-                $synced++;
+                $synced += $this->syncUser((string) $id, $client) ? 1 : 0;
             } catch (Throwable $e) {
                 $failed++;
+                $refused ??= self::failure($e, 'LIBREDESK_UNAUTHORIZED');
+                $down ??= self::failure($e, 'LIBREDESK_UNAVAILABLE');
                 Log::warning("[Libredesk] Usuário $id não sincronizado: ".$e->getMessage());
             }
         }
         foreach (LibredeskAgent::admin()->whereNull('userId')->get() as $orphan) {
             try {
-                $this->retire($orphan, $client);
-                $synced++;
+                $synced += $this->retire($orphan, $client) ? 1 : 0;
             } catch (Throwable $e) {
                 $failed++;
+                $refused ??= self::failure($e, 'LIBREDESK_UNAUTHORIZED');
+                $down ??= self::failure($e, 'LIBREDESK_UNAVAILABLE');
                 Log::warning("[Libredesk] Agente {$orphan->agentId} de usuário excluído não desativado: ".$e->getMessage());
             }
         }
 
+        // Com alguém sincronizado, o Libredesk está no ar: a falha é daquele usuário, e a Equipe a mostra na linha dele.
+        $this->alert($refused ?? ($synced === 0 ? $down : null), $refused === null, $synced > 0, $down !== null);
+
         return ['synced' => $synced, 'failed' => $failed];
     }
 
-    /** Deixa o agente do usuário como o Orvya manda. Erro passageiro sobe, para a fila tentar de novo. */
-    public function syncUser(string $userId, ?LibredeskClient $client = null): void
+    private static function failure(Throwable $e, string $code): ?string
+    {
+        return $e instanceof AppError && $e->errorCode === $code ? $e->getMessage() : null;
+    }
+
+    /** Um e-mail aos Super Admins por ocorrência, e outro na volta. */
+    private function alert(?string $reason, bool $mayRecover, bool $working, bool $partial): void
+    {
+        $state = $this->settings->get(self::ALERT_KEY);
+        $state = is_array($state) ? $state : null;
+        if ($reason === null) {
+            if ($state === null) {
+                return;
+            }
+            if (! empty($state['alertedAt']) && $partial) {
+                // Parte da Equipe ainda sem resposta: a pendência já avisada fica até a rodada em que todos respondem.
+                return;
+            }
+            if (! empty($state['alertedAt']) && $working) {
+                $this->lifecycle->notifySuperAdmins('ops.alert', 'Atendimento voltou a sincronizar — Orvya', 'Atendimento normalizado',
+                    '<p>O Libredesk (atende.orvya.net) voltou a aceitar o Orvya. Os acessos e as senhas da Equipe Superadmin foram conferidos.</p>');
+            }
+            $this->settings->remove(self::ALERT_KEY);
+
+            return;
+        }
+        $since = isset($state['since']) ? Carbon::parse($state['since']) : Carbon::now();
+        $state ??= ['since' => $since->toIso8601String()];
+        if (empty($state['alertedAt']) && (! $mayRecover || $since->lte(Carbon::now()->subMinutes(self::ALERT_AFTER_MINUTES)))) {
+            $active = LibredeskAgent::admin()->where('enabled', true)->pluck('userId');
+            $entitled = User::admin()->whereIn('id', $active->filter())->get()->filter(static fn (User $u) => self::eligible($u))->count();
+            $kept = $active->count() - $entitled;
+            $this->lifecycle->notifySuperAdmins('ops.alert', 'Atendimento sem sincronizar com a Equipe — Orvya', 'Atendimento sem sincronizar',
+                '<p>Desde '.$since->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y \à\s H:i').', o Orvya não consegue atualizar os agentes do Libredesk (atende.orvya.net).</p>'
+                .'<p>Enquanto isso, quem perde o acesso de Super Admin continua ativo no atendimento, e a senha trocada no Orvya não chega lá.'
+                .($kept === 0 ? '' : ($kept === 1 ? ' Há 1 pessoa nessa situação agora: desative o agente dela no Libredesk.' : " Há $kept pessoas nessa situação agora: desative os agentes delas no Libredesk.")).'</p>'
+                .'<p>Motivo: '.MailTemplates::escapeHtml($reason).'</p>');
+            $state['alertedAt'] = Carbon::now()->toIso8601String();
+        }
+        $this->settings->set(self::ALERT_KEY, $state);
+    }
+
+    /**
+     * Deixa o agente do usuário como o Orvya manda. Erro passageiro sobe, para a fila tentar de novo. Devolve se o
+     * Libredesk foi consultado.
+     */
+    public function syncUser(string $userId, ?LibredeskClient $client = null): bool
     {
         $client ??= $this->client();
         if (! $client) {
-            return;
+            return false;
         }
+
         // Um job e a reconciliação ao mesmo tempo criariam o agente duas vezes.
-        Cache::lock('libredesk:sync:'.$userId, 60)->block(30, function () use ($userId, $client) {
+        return Cache::lock('libredesk:sync:'.$userId, 60)->block(30, function () use ($userId, $client): bool {
             $user = User::admin()->find($userId);
             $link = LibredeskAgent::admin()->where('userId', $userId)->first();
             if (self::eligible($user)) {
                 $this->upsert($user, $link, $client);
-            } elseif ($link) {
-                $this->disable($link, $client);
+
+                return true;
             }
+
+            return $link !== null && $this->disable($link, $client);
         });
     }
 
@@ -204,7 +271,8 @@ class LibredeskSyncService
         }
     }
 
-    private function disable(LibredeskAgent $link, LibredeskClient $client): void
+    /** Devolve se o Libredesk foi consultado: sem agente criado, não há o que desativar lá. */
+    private function disable(LibredeskAgent $link, LibredeskClient $client): bool
     {
         try {
             $agent = $link->agentId ? $client->agent($link->agentId) : null;
@@ -214,16 +282,20 @@ class LibredeskSyncService
                 $this->audit->log(['action' => 'libredesk.agent.disable', 'entity' => 'User', 'entityId' => $link->userId, 'tenantId' => null, 'after' => ['agentId' => (int) $agent['id']]]);
             }
             $link->update(['enabled' => false, 'syncedAt' => Carbon::now(), 'lastError' => null]);
+
+            return (bool) $link->agentId;
         } catch (Throwable $e) {
             $this->fail($link, $e);
         }
     }
 
     /** Vínculo de usuário excluído: desativa o agente e esquece o vínculo. */
-    private function retire(LibredeskAgent $link, LibredeskClient $client): void
+    private function retire(LibredeskAgent $link, LibredeskClient $client): bool
     {
-        $this->disable($link, $client);
+        $asked = $this->disable($link, $client);
         LibredeskAgent::admin()->where('id', $link->id)->delete();
+
+        return $asked;
     }
 
     private function fail(LibredeskAgent $link, Throwable $e): never

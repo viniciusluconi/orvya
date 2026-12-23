@@ -741,7 +741,7 @@ class RgpsCalculationsService
     }
 
     /** @return list<string> */
-    private static function pdfKeys(mixed $pdfs): array
+    public static function pdfKeys(mixed $pdfs): array
     {
         return array_values(array_filter(array_map(static fn ($p) => is_array($p) ? ($p['key'] ?? null) : null, self::arrayOf($pdfs))));
     }
