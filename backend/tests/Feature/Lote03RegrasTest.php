@@ -259,6 +259,19 @@ class Lote03RegrasTest extends TestCase
         $this->assertSame('2026-11-12', $this->suggested($owner, 'Vara Única de Piraí/RJ', self::cnj('19', '0043'))['dueDate']);
     }
 
+    public function test_feriado_da_capital_vale_nos_foros_regionais(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-21T15:00:00Z'));
+        $owner = $this->createTenantWithOwner();
+        $owner['client']->post('/holidays', ['date' => '2026-10-28', 'name' => 'Data municipal', 'scope' => 'MUNICIPAL', 'uf' => 'SP', 'city' => 'São Paulo'])->assertStatus(201);
+        // O foro regional vem entre parênteses, depois da cidade: "1ª Vara Cível de São Paulo/SP (Foro Regional I - Santana)".
+        $this->assertSame('2026-11-13', $this->suggested($owner, '1ª Vara Cível - Foro Regional I - Santana', self::cnj('26', '0001'))['dueDate']);
+        // Digitado com o bairro no lugar da cidade: não dá para saber a comarca, e o motivo avisa.
+        $typed = $this->suggested($owner, '2ª Vara Cível do Foro Regional de Santo Amaro/SP', self::cnj('26', '0002'));
+        $this->assertSame('2026-11-12', $typed['dueDate']);
+        $this->assertStringStartsWith('Feriado fora da conta', $typed['reason']);
+    }
+
     public function test_feriado_estadual_vale_no_estado_e_o_forense_sem_local_vale_para_todos(): void
     {
         $this->travelTo(Carbon::parse('2026-10-21T15:00:00Z'));

@@ -123,11 +123,13 @@ class HolidaysService
             'instance' => $matter?->instance,
         ];
         $court = $matter ? (string) CourtNames::normalizeMatter([$matter->courtDivision, $matter->courtBranch, $matter->courtForum], $context) : '';
-        if (! preg_match('~^(.+)/([A-Z]{2})$~u', $court, $m)) {
+        // O foro regional vem depois, entre parênteses: "1ª Vara Cível de São Paulo/SP (Foro Regional I - Santana)".
+        if (! preg_match('~^(.+)/([A-Z]{2})(?:\s*\([^()]*\))?$~u', $court, $m)) {
             return ['uf' => CourtNames::courtUf($context), 'city' => null];
         }
         // A cidade é o maior trecho depois de uma preposição sem palavra de órgão: "2ª Vara da Fazenda Pública de Barra do Piraí".
-        $parts = preg_split('/\s+d[aeo]s?\s+/u', self::key($m[1]), -1, PREG_SPLIT_OFFSET_CAPTURE) ?: [];
+        // "Foro Regional de Santo Amaro" é um bairro.
+        $parts = str_contains(self::key($m[1]), 'foro regional') ? [] : (preg_split('/\s+d[aeo]s?\s+/u', self::key($m[1]), -1, PREG_SPLIT_OFFSET_CAPTURE) ?: []);
         foreach (array_slice($parts, 1) as [, $offset]) {
             $city = substr(self::key($m[1]), $offset);
             if (! preg_match(self::COURT_WORDS, $city)) {
