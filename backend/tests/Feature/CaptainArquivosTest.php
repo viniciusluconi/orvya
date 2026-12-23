@@ -5,12 +5,12 @@ namespace Tests\Feature;
 use App\Core\Errors\AppError;
 use App\Core\Services\StorageService;
 use App\Models\CaptainChatMessage;
+use App\Models\Matter;
 use App\Modules\Captain\Office\OfficeChat;
 use App\Modules\Captain\Office\OfficeCopilot;
 use App\Modules\Captain\Office\OfficeDocuments;
 use App\Modules\Documents\DocumentEngine;
 use Illuminate\Support\Facades\Http;
-use Tests\ApiClient;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -69,12 +69,52 @@ class CaptainArquivosTest extends TestCase
         }
     }
 
-    /** @param array<string, mixed> $input */
-    private function refusalIn(ApiClient $client, string $chatId, array $input): string
+    public function test_refazer_a_resposta_apaga_os_arquivos_da_anterior(): void
     {
-        $this->propose($client, [['salvar_documento', $input]], $chatId);
+        $t = $this->createTenantWithOwner();
+        $chatId = $this->propose($t['client'], [self::piece()])['chatId'];
+        $old = self::keys($chatId);
+        $this->assertSame([true, true], array_map(self::stored(...), $old));
 
-        return (string) end($this->llm->toolResults)['result']['erro'];
+        $this->llm->script = [['tools' => [self::piece()], 'text' => 'Outra versão.']];
+        $t['client']->post('/captain/chat/messages', ['chatId' => $chatId, 'regenerate' => true])->assertOk()->streamedContent();
+        $this->assertSame([false, false], array_map(self::stored(...), $old));
+        $this->assertSame([true, true], array_map(self::stored(...), self::keys($chatId)));
+    }
+
+    public function test_refazer_uma_resposta_interrompida_mantem_o_que_ela_entregou(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $chatId = $this->propose($t['client'], [self::piece()])['chatId'];
+        CaptainChatMessage::admin()->where('chatId', $chatId)->where('role', 'ASSISTANT')->update(['status' => 'STOPPED']);
+        $old = self::keys($chatId);
+        $this->llm->script = [['text' => 'Pronto.']];
+        $t['client']->post('/captain/chat/messages', ['chatId' => $chatId, 'regenerate' => true])->assertOk()->streamedContent();
+        $this->assertSame($old, self::keys($chatId));
+        $this->assertSame([true, true], array_map(self::stored(...), $old));
+    }
+
+    public function test_excluir_a_conversa_durante_a_continuacao_nao_deixa_arquivo(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $m = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'x', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $p = $this->propose($t['client'], [['editar_processo', ['id' => $m->id, 'assunto' => 'Cobrança']]]);
+        $made = [];
+        // A conversa sai enquanto o arquivo é gerado: antes de ele entrar na mensagem.
+        $this->mock(DocumentEngine::class)->shouldReceive('docxToPdf')->andReturnUsing(function () use ($t, $p) {
+            $t['client']->del("/captain/chats/{$p['chatId']}")->assertStatus(204);
+
+            return "%PDF-1.7\n%%EOF";
+        });
+        $this->llm->script = [['tools' => [self::piece()], 'text' => 'Pronto.']];
+        $body = (string) $t['client']->post("/captain/chat/messages/{$p['messageId']}/decide", ['decisions' => [['callId' => $p['cards'][0]['callId'], 'approved' => true]]])->assertOk()->streamedContent();
+        foreach (self::frames($body) as [$event, $data]) {
+            foreach ($event === 'proposal' ? $data['proposal']['files'] : [] as $f) {
+                $made[] = json_decode((string) base64_decode(strtr(explode('.', $f['id'])[0], '-_', '+/')), true)[0];
+            }
+        }
+        $this->assertCount(2, $made);
+        $this->assertSame([false, false], array_map(self::stored(...), $made));
     }
 
     public function test_word_grande_demais_e_recusado_sem_ir_para_a_memoria(): void

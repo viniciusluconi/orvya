@@ -367,10 +367,28 @@ class OfficeChat
         $files = CaptainChatMessage::query()->where('chatId', $chat->id)->where('role', 'USER')->pluck('parts')->all();
         // Arquivos gerados pelo Assistente na conversa (os salvos nos documentos têm cópia própria e ficam).
         $generated = CaptainChatMessage::query()->where('chatId', $chat->id)->where('role', 'ASSISTANT')->pluck('proposals')
-            ->flatMap(static fn ($p) => array_map(static fn (string $key) => [['type' => 'attachment', 'key' => $key, 'name' => '', 'mime' => '']], OfficeDocuments::keys($p)))->all();
+            ->flatMap(static fn ($p) => OfficeDocuments::keys($p))->all();
         OfficeChatLive::stop($chat->id, OfficeChatLive::DISCARD);
         $chat->delete();
-        $this->attachments->remove([...$files, ...$generated]);
+        $this->attachments->remove($files);
+        $this->dropFiles($generated);
+    }
+
+    /**
+     * A resposta que não vai ser guardada: saem os arquivos que ela gerou. Refeita (`$gone` falso), os que já estavam na
+     * mensagem gravada passaram para a resposta nova.
+     *
+     * @param  list<array<string, mixed>>  $proposals
+     */
+    private function discard(OfficeChatLive $live, array $proposals, bool $gone): void
+    {
+        $this->dropFiles($gone ? OfficeDocuments::keys($proposals) : array_diff(OfficeDocuments::keys($proposals), $live->kept));
+    }
+
+    /** @param array<string> $keys */
+    private function dropFiles(array $keys): void
+    {
+        $this->attachments->remove(array_map(static fn (string $key) => [['type' => 'attachment', 'key' => $key, 'name' => '', 'mime' => '']], array_values($keys)));
     }
 
     private static function like(string $q): string
@@ -827,6 +845,8 @@ class OfficeChat
                     ];
                 }
                 $last->delete();
+                // Os arquivos da resposta refeita saem com ela (os salvos nos documentos têm cópia própria).
+                $this->dropFiles(array_diff(OfficeDocuments::keys($last->proposals), OfficeDocuments::keys($carried['proposals'])));
             }
             $skill = $user->skill;
         } else {
@@ -974,6 +994,7 @@ class OfficeChat
         $message = CaptainChatMessage::query()->find($live->messageId);
         if ($message !== null) {
             $message->update($columns);
+            $live->kept = OfficeDocuments::keys($message->proposals);
 
             return $message;
         }
@@ -981,6 +1002,7 @@ class OfficeChat
             return null;
         }
         $live->stored = true;
+        $live->kept = OfficeDocuments::keys($columns['proposals'] ?? []);
 
         return CaptainChatMessage::query()->create(['id' => $live->messageId, 'tenantId' => Ctx::tenantId(), 'chatId' => $live->chatId, 'role' => 'ASSISTANT', 'createdAt' => $live->startedAt, ...$columns]);
     }
@@ -1025,9 +1047,7 @@ class OfficeChat
         // A pergunta foi refeita ou a conversa, excluída enquanto a resposta chegava: não há onde guardar.
         if ($live->stopReason(true) === OfficeChatLive::DISCARD || ! CaptainChat::query()->where('id', $chatId)->exists()) {
             CaptainChatMessage::query()->where('id', $live->messageId)->delete();
-            if (! CaptainChat::query()->where('id', $chatId)->exists()) {
-                $this->attachments->remove(array_map(static fn (string $key) => [['type' => 'attachment', 'key' => $key, 'name' => '', 'mime' => '']], OfficeDocuments::keys($state['proposals'])));
-            }
+            $this->discard($live, $state['proposals'], ! CaptainChat::query()->where('id', $chatId)->exists());
 
             return;
         }
@@ -1349,6 +1369,7 @@ class OfficeChat
         ];
         $live = OfficeChatLive::start($message->chatId, $message->id, $state);
         $live->stored = true;
+        $live->kept = OfficeDocuments::keys($state['proposals']);
         $state += ['memory' => OfficeChatMemory::of($message->parts), 'drafts' => []];
         try {
             $this->proceed($run, $message, $decisions, $state, $this->tracked($emit, $live, $state), $live);
@@ -1394,8 +1415,10 @@ class OfficeChat
         $messages = (new OfficeChatGuard($messages, self::lostTools()))->transcript($messages);
         $route = is_string($context['route'] ?? null) && in_array($context['route'], OfficePolicy::ROUTES, true) ? $context['route'] : OfficePolicy::STANDARD;
         $out = $this->respond($state, $system, $messages, $skill, $emit, self::stopCheck($live), $route, OfficeAccountService::CHARGE_NONE);
-        // A conversa foi excluída enquanto a resposta continuava: não há onde guardar.
+        // A conversa foi excluída, ou a resposta refeita, enquanto esta continuava: não há onde guardar.
         if (! CaptainChatMessage::query()->where('id', $message->id)->exists()) {
+            $this->discard($live, $state['proposals'], ! CaptainChat::query()->where('id', $message->chatId)->exists());
+
             return;
         }
         if ($out['paused'] !== null) {
