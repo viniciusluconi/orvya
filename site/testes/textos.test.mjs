@@ -163,3 +163,7 @@ test('a página de publicações indica a ação certa para o que não é do esc
   assert.match(resposta, /use Não é do escritório: a publicação é excluída do Orvya e não volta nas próximas capturas/);
   assert.match(resposta, /que não pede ação, use Dispensar/);
 });
+
+test('nenhum parágrafo solto das páginas de recurso responde a uma pergunta que não está ali', () => {
+  for (const [f, t] of geradores.filter(([f]) => f.endsWith('.html'))) assert.doesNotMatch(t, /<\/h2>\s*<p>(Sim|Não)[.,]/, f);
+});

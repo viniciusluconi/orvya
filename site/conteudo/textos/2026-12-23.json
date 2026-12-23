@@ -396,5 +396,17 @@
         "conteudo": 1
       }
     ]
+  },
+  {
+    "id": 39,
+    "caminho": "/recursos/atendimentos/",
+    "motivo": "O parágrafo «Antes de começar» respondia a uma pergunta que não estava ali.",
+    "pares": [
+      {
+        "antes": "Antes de começar</h2>\n<p>Sim. Abra o atendimento",
+        "depois": "Antes de começar</h2>\n<p>Abra o atendimento",
+        "conteudo": 1
+      }
+    ]
   }
 ]
