@@ -257,6 +257,32 @@ class CaptainToolsTest extends TestCase
         $this->assertStringContainsString('4210', $resultado['content']);
     }
 
+    public function test_segunda_confirmacao_durante_a_primeira_nao_repete_a_acao(): void
+    {
+        [$t, $assistantId] = $this->office();
+        $tool = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
+            'title' => 'Abrir chamado', 'endpointUrl' => 'https://ferramenta.teste/chamados/{{ assunto }}', 'httpMethod' => 'POST', 'params' => [['name' => 'assunto']],
+        ])->json();
+        $this->llm->script[] = ['tools' => [[$tool['slug'], ['assunto' => 'A']], [$tool['slug'], ['assunto' => 'B']]]];
+        $paused = $t['client']->post('/captain/playground', ['message' => 'Abra dois chamados.', 'assistantId' => $assistantId])->assertOk();
+        $url = '/captain/runs/'.$paused->json('runId').'/resume';
+        $body = ['decisions' => array_map(static fn ($p) => ['callId' => $p['callId'], 'approved' => true], $paused->json('pending'))];
+
+        $sent = [];
+        $second = null;
+        Http::fake(function ($request) use (&$sent, &$second, $t, $url, $body) {
+            $sent[] = basename($request->url());
+            // O segundo clique chega enquanto a primeira ação ainda corre.
+            $second ??= $t['client']->post($url, $body)->status();
+
+            return Http::response(['ok' => true]);
+        });
+        $t['client']->post($url, $body)->assertOk()->assertJsonPath('status', 'DONE');
+
+        $this->assertSame(['A', 'B'], $sent);
+        $this->assertSame(409, $second);
+    }
+
     public function test_recusada_a_acao_nada_e_feito_e_o_modelo_fica_sabendo(): void
     {
         [$t, $assistantId] = $this->office();

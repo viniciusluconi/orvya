@@ -83,6 +83,9 @@ class OdsignEnvelopesService
         'timestamp' => ['-carimbo-do-tempo.tsr', 'application/timestamp-reply'],
     ];
 
+    /** O Orvya dispensa o e-mail com WhatsApp ou SMS, mas a API v1 do ODSign recusa o envelope sem ele. */
+    public const EMAIL_REQUIRED = 'O ODSign ainda exige o e-mail de todos os destinatários, mesmo com envio por WhatsApp ou SMS.';
+
     public function __construct(
         private OdsignConnectionService $connections,
         private AuditService $audit,
@@ -1047,7 +1050,7 @@ class OdsignEnvelopesService
                 // (validação de formato, em inglês e sem rascunho) volta explicada no campo E-mail.
                 if (preg_match('/^recipients\.(\d+)\.email$/D', $path, $m) === 1 && ($input['recipients'][(int) $m[1]]['email'] ?? null) === null) {
                     $f['message'] = 'Informe o e-mail: o ODSign ainda o exige, mesmo com envio por WhatsApp ou SMS.';
-                    $message = 'O ODSign ainda exige o e-mail de todos os destinatários, mesmo com envio por WhatsApp ou SMS.';
+                    $message = self::EMAIL_REQUIRED;
                 }
                 $fieldErrors[] = ['path' => $path, 'message' => $f['message']];
             }

@@ -80,12 +80,7 @@ class MatterWrites
     private function columns(array $b): array
     {
         $isCase = $b['type'] === 'CASE';
-        $courtDivision = $isCase ? '' : (string) CourtNames::normalizeMatter([$b['courtDivision'] ?? null, $b['courtBranch'] ?? null, $b['courtForum'] ?? null], [
-            'actionType' => $b['actionType'] ?? null,
-            'cnjNumber' => $b['cnjNumber'] ?? null,
-            'courtCode' => Js::truthy($b['courtId'] ?? null) ? Court::admin()->where('id', $b['courtId'])->value('code') : null,
-            'instance' => $b['instance'] ?? null,
-        ]);
+        $courtDivision = $isCase ? '' : self::courtDivision($b);
         $columns = [
             'title' => $b['title'],
             'instance' => $isCase ? null : ($b['instance'] ?? 'FIRST'),
@@ -114,6 +109,25 @@ class MatterWrites
         }
 
         return $columns;
+    }
+
+    /** O juízo como fica gravado. @param array<string, mixed> $b */
+    public static function courtDivision(array $b): string
+    {
+        return (string) CourtNames::normalizeMatter([$b['courtDivision'] ?? null, $b['courtBranch'] ?? null, $b['courtForum'] ?? null], [
+            'actionType' => $b['actionType'] ?? null,
+            'cnjNumber' => $b['cnjNumber'] ?? null,
+            'courtCode' => Js::truthy($b['courtId'] ?? null) ? Court::admin()->where('id', $b['courtId'])->value('code') : null,
+            'instance' => $b['instance'] ?? null,
+        ]);
+    }
+
+    /** O processo ligado a um tribunal não troca de número nem de tribunal. @param array<string, mixed> $b */
+    public static function requireUnlinked(Matter $current, array $b): void
+    {
+        if ($current->isMonitored && ($current->cnjNumber !== $b['cnjNumber'] || $current->courtId !== $b['courtId'])) {
+            throw Errors::field($current->cnjNumber !== $b['cnjNumber'] ? 'cnjNumber' : 'courtId', 'Desvincule o processo do tribunal antes de alterar o número CNJ ou o tribunal.');
+        }
     }
 
     public function create(array $b): array
@@ -168,9 +182,7 @@ class MatterWrites
         if ($b['type'] !== $current->type && $b['type'] === 'CASE' && ($current->isMonitored || MatterInstance::query()->where('matterId', $id)->count() > 0)) {
             throw Errors::field('type', 'Processos com monitoramento, recursos ou desdobramentos devem permanecer como judiciais.');
         }
-        if ($current->isMonitored && ($current->cnjNumber !== $b['cnjNumber'] || $current->courtId !== $b['courtId'])) {
-            throw Errors::field($current->cnjNumber !== $b['cnjNumber'] ? 'cnjNumber' : 'courtId', 'Desvincule o processo do tribunal antes de alterar o número CNJ ou o tribunal.');
-        }
+        self::requireUnlinked($current, $b);
         $this->validateRefs($b, $current);
         $before = MatterHistory::snapshot($id);
         Db::tx(function () use ($id, $b, $current) {

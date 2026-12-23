@@ -34,18 +34,24 @@ class MatterRemoval
         private MatterAlerts $alerts,
     ) {}
 
-    public function remove(string $id): void
+    /** Processo com lançamento, honorário ou despesa já faturada não sai. */
+    public static function requireNoFinancial(string $id): void
     {
-        $m = $this->access->getVisible($id);
-        if (! Permissions::canDeleteRecord(Ctx::member(), $m)) {
-            throw Errors::forbidden();
-        }
         $entries = FinancialEntry::query()->where('matterId', $id)->whereNull('deletedAt')->count();
         $billedHonoraries = Honorary::query()->where('matterId', $id)->whereNull('deletedAt')->where(static fn ($q) => $q->whereNotNull('billId')->orWhereNotIn('status', ['TO_BILL']))->count();
         $billedExpenses = Expense::query()->where('matterId', $id)->whereNull('deletedAt')->whereNotNull('billId')->count();
         if ($entries + $billedHonoraries + $billedExpenses > 0) {
             throw MattersUtil::MATTER_HAS_FINANCIAL_ENTRIES();
         }
+    }
+
+    public function remove(string $id): void
+    {
+        $m = $this->access->getVisible($id);
+        if (! Permissions::canDeleteRecord(Ctx::member(), $m)) {
+            throw Errors::forbidden();
+        }
+        self::requireNoFinancial($id);
 
         $now = Carbon::now();
         $notifyIds = [];

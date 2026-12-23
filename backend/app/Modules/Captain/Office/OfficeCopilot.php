@@ -9,6 +9,7 @@ use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Services\FeatureAccess;
 use App\Core\Services\StorageService;
+use App\Core\Shared\Calc\Engine\Currency;
 use App\Core\Shared\Dates;
 use App\Core\Shared\Enums;
 use App\Core\Shared\Matters as MatterRules;
@@ -32,6 +33,7 @@ use App\Modules\Activities\ActivityUtils;
 use App\Modules\Captain\Knowledge\AssistantService;
 use App\Modules\Captain\Knowledge\KnowledgeSearch;
 use App\Modules\Captain\LegalBase\LegalBaseService;
+use App\Modules\Documents\CleanDocument;
 use App\Modules\Financial\EntryValue;
 use App\Modules\Matters\CourtDocuments;
 use App\Modules\Matters\MattersService;
@@ -51,7 +53,7 @@ use ZipArchive;
  *
  * As ferramentas daqui só leem. Criar atividade é uma proposta (`propor_atividade`): a tela mostra o cartão e quem
  * confirma é o usuário, pelo formulário e pela API de sempre. Peça e documento saem como arquivo no timbrado do
- * escritório (`gerar_documento`, {@see OfficeDocuments}), entregue no chat e salvo nos documentos só a pedido. No chat, o Assistente também altera
+ * escritório (`gerar_documento`, {@see OfficeDocuments}), entregue no chat. No chat, o Assistente também altera
  * o sistema pelas ferramentas de {@see OfficeWrites}, sempre com a confirmação da pessoa. O cálculo de prazo é do
  * servidor (Dates::deadline, com os feriados do escritório), nunca do modelo.
  */
@@ -79,7 +81,7 @@ class OfficeCopilot
     private const PROPOSALS = 'Você não altera nada no sistema. Para criar prazo, tarefa, audiência ou evento, use propor_atividade, com o título escolhido na tabela de títulos do escritório; para uma minuta, peça ou documento redigido, use gerar_documento, que entrega o arquivo no timbrado do escritório. O Orvya mostra a proposta e a pessoa confere e confirma.';
 
     /** No chat, as ferramentas de alteração ({@see OfficeWrites}) gravam depois do OK da pessoa no cartão. */
-    private const WRITES = 'Quando a pessoa pedir para criar, alterar, concluir, reabrir, cancelar ou excluir uma atividade, um processo ou um contato, use as ferramentas criar_atividade, editar_atividade, mudar_situacao_atividade, excluir_atividade, criar_processo, editar_processo, excluir_processo, criar_contato, editar_contato e excluir_contato. Antes, consulte o item para ter o id e os dados atuais. Para pôr uma pessoa ou uma equipe como responsável, mande responsavel com o nome da pessoa ou "Equipe <nome>" (as pessoas e as equipes estão em «Pessoas e equipes do escritório»). Cada chamada mostra à pessoa um cartão com o que vai mudar, e nada é gravado sem o OK dela: chame a ferramenta direto, sem pedir confirmação em texto, e só diga que foi feito depois do resultado. Se ela recusar, não insista. Não altere nada que ela não pediu. Para sugerir prazo, tarefa, audiência ou evento que ela não pediu (como na triagem de publicações), use propor_atividade; para uma minuta, peça ou documento redigido, use gerar_documento. Cobranças (quando a pessoa tem o Financeiro): consulte com contas_de_cobranca, resumo_cobrancas, buscar_cobrancas, ver_cobranca e cobrancas_do_contato; emita com criar_cobranca (carnê: forma "carne" com parcelas e o valor TOTAL); altere com editar_cobranca; remova ou cancele o carnê com excluir_cobranca; dê baixa com marcar_cobranca_paga; reenvie, anote, vincule a contato ou lançamento e emita a nota fiscal com as ferramentas de mesmo nome. Para emitir, o cliente precisa estar cadastrado (buscar_contatos; se não estiver, ofereça criar_contato com CPF ou CNPJ). Depois de emitir carnê ou boleto, entregue o PDF com baixar_boletos. Valores em reais; nunca invente valor, vencimento nem número de parcelas: pergunte o que faltar. Assinatura digital (ODSign, quando o escritório tem): consulte com resumo_assinaturas, buscar_envelopes e ver_envelope; entregue o assinado ou o comprovante com baixar_envelope; crie e envie com criar_envelope (documentos do Orvya, anexos ou arquivos desta conversa, como a peça que você gerou); envie o rascunho com enviar_envelope; reenvie o convite com reenviar_envelope; cancele com anular_envelope (com o motivo); tire do Orvya com excluir_envelope e traga de volta com restaurar_envelope; mude contato e processo com editar_envelope; o assinado vai sozinho para os documentos do Orvya quando o envelope é concluído. Depois de criado, o envelope não muda assunto, documentos nem destinatários: para corrigir um rascunho, use criar_envelope com copiarDe e substituirRascunho. Nunca invente e-mail ou celular de destinatário: use os da ficha do contato ou pergunte.';
+    private const WRITES = 'Quando a pessoa pedir para criar, alterar, concluir, reabrir, cancelar ou excluir uma atividade, um processo ou um contato, use as ferramentas criar_atividade, editar_atividade, mudar_situacao_atividade, excluir_atividade, criar_processo, editar_processo, excluir_processo, criar_contato, editar_contato e excluir_contato. Antes, consulte o item para ter o id e os dados atuais. Para pôr uma pessoa ou uma equipe como responsável, mande responsavel com o nome da pessoa ou "Equipe <nome>" (as pessoas e as equipes estão em «Pessoas e equipes do escritório»). Cada chamada mostra à pessoa um cartão com o que vai mudar, e nada é gravado sem o OK dela: chame a ferramenta direto, sem pedir confirmação em texto, e só diga que foi feito depois do resultado. Se ela recusar, não insista. Não altere nada que ela não pediu. Para sugerir prazo, tarefa, audiência ou evento que ela não pediu (como na triagem de publicações), use propor_atividade; para uma minuta, peça ou documento redigido, use gerar_documento; o arquivo fica no chat e só vai para os documentos do Orvya com salvar_documento, quando a pessoa pedir. Cobranças (quando a pessoa tem o Financeiro): consulte com contas_de_cobranca, resumo_cobrancas, buscar_cobrancas, ver_cobranca e cobrancas_do_contato; emita com criar_cobranca (carnê: forma "carne" com parcelas e o valor TOTAL); altere com editar_cobranca; remova ou cancele o carnê com excluir_cobranca; dê baixa com marcar_cobranca_paga; reenvie, anote, vincule a contato ou lançamento e emita a nota fiscal com as ferramentas de mesmo nome. Para emitir, o cliente precisa estar cadastrado (buscar_contatos; se não estiver, ofereça criar_contato com CPF ou CNPJ). Depois de emitir carnê ou boleto, entregue o PDF com baixar_boletos. Valores em reais; nunca invente valor, vencimento nem número de parcelas: pergunte o que faltar. Assinatura digital (ODSign, quando o escritório tem): consulte com resumo_assinaturas, buscar_envelopes e ver_envelope; entregue o assinado ou o comprovante com baixar_envelope; crie e envie com criar_envelope (documentos do Orvya, anexos ou arquivos desta conversa, como a peça que você gerou); envie o rascunho com enviar_envelope; reenvie o convite com reenviar_envelope; cancele com anular_envelope (com o motivo); tire do Orvya com excluir_envelope e traga de volta com restaurar_envelope; mude contato e processo com editar_envelope; o assinado vai sozinho para os documentos do Orvya quando o envelope é concluído. Depois de criado, o envelope não muda assunto, documentos nem destinatários: para corrigir um rascunho, use criar_envelope com copiarDe e substituirRascunho. Nunca invente e-mail ou celular de destinatário: use os da ficha do contato ou pergunte.';
 
     /**
      * Onde a pesquisa do chat procura e lê: tribunais e conselhos (jus.br), governo e Diário Oficial (gov.br, com o
@@ -239,7 +241,6 @@ class OfficeCopilot
                 'modeloId' => ['type' => 'string', 'description' => 'Id de um modelo Word do escritório, para entregar o modelo preenchido (sem conteudo)'],
                 'valores' => ['type' => 'object', 'description' => 'Com modeloId: valores das variáveis próprias do modelo, pelo nome', 'additionalProperties' => ['type' => 'string']],
                 'processoId' => ['type' => 'string'], 'contatoId' => ['type' => 'string', 'description' => 'Cliente ou pessoa do documento'],
-                'salvarNosDocumentos' => ['type' => 'boolean', 'description' => 'true só quando a pessoa pediu para salvar nos documentos do Orvya; sem esse pedido, o arquivo fica só no chat'],
                 'modeloEmBranco' => ['type' => 'boolean', 'description' => 'true só quando a pessoa pediu expressamente um modelo em branco, com campos a preencher'],
             ], ['titulo', 'formato'])],
             ['name' => 'listar_modelos', 'description' => 'Modelos de documento do escritório (Word e editor), com o id e qual serve de timbrado. Use antes de gerar um documento que o escritório possa ter como modelo (procuração, substabelecimento, contrato, declaração, petições padrão).', 'schema' => $obj([])],
@@ -589,7 +590,7 @@ class OfficeCopilot
         $total = (clone $q)->count();
         $rows = $q->with(['matter:id,title', 'contact:id,name'])->orderByDesc('updatedAt')->orderBy('id')
             ->limit(15)->get(['id', 'description', 'updateDate', 'status', 'matterId', 'contactId']);
-        $totals = self::calculationTotals($rows->pluck('id')->all());
+        $totals = self::calculationTotals($rows->all());
 
         $items = $rows->map(static fn (DebtCalculation $c) => [
             'id' => $c->id,
@@ -598,7 +599,7 @@ class OfficeCopilot
             'situacao' => $c->status,
             'processo' => $c->matter?->title, 'processoId' => $c->matter?->id,
             'cliente' => $c->contact?->name, 'clienteId' => $c->contact?->id,
-            'total' => $totals[$c->id] ?? null,
+            ...($totals[$c->id] ?? []),
         ])->all();
 
         return self::listing($total, $items, 'refine pela descrição ou pelo processo para ver o resto.');
@@ -624,26 +625,29 @@ class OfficeCopilot
             'processo' => $c->matter?->title, 'processoId' => $c->matter?->id,
             'cnj' => Js::truthy($c->matter?->cnjNumber) ? Validators::formatCnj((string) $c->matter->cnjNumber) : null,
             'cliente' => $c->contact?->name, 'clienteId' => $c->contact?->id,
-            'total' => self::calculationTotals([$c->id])[$c->id] ?? null,
+            ...(self::calculationTotals([$c])[$c->id] ?? []),
         ];
     }
 
     /**
-     * O total do último resultado calculado de cada cálculo.
+     * O total do último resultado de cada cálculo, com a moeda da data de atualização. O rascunho não tem total: o
+     * resultado guardado é de antes da última alteração, como na tela.
      *
-     * @param  list<string>  $ids
-     * @return array<string, string>
+     * @param  array<DebtCalculation>  $rows
+     * @return array<string, array{total: string, moeda: string}>
      */
-    private static function calculationTotals(array $ids): array
+    private static function calculationTotals(array $rows): array
     {
-        if ($ids === []) {
+        $current = array_column(array_filter($rows, static fn (DebtCalculation $c) => $c->status !== 'DRAFT'), null, 'id');
+        if ($current === []) {
             return [];
         }
 
-        return DebtCalculationResult::query()->whereIn('calculationId', $ids)
+        return DebtCalculationResult::query()->whereIn('calculationId', array_keys($current))
             ->selectRaw('distinct on ("calculationId") "calculationId", "grandTotalDisplay"')
             ->orderBy('calculationId')->orderByDesc('computedAt')->orderByDesc('id')
-            ->pluck('grandTotalDisplay', 'calculationId')->all();
+            ->pluck('grandTotalDisplay', 'calculationId')
+            ->map(static fn (string $total, string $id) => ['total' => $total, 'moeda' => Currency::currencySymbol((string) ActivityUtils::isoOf($current[$id]->updateDate))])->all();
     }
 
     /** O assistente padrão do escritório, ligado: o que ele escreveu entra no prompt mesmo sem base de conhecimento. */
@@ -1332,7 +1336,11 @@ class OfficeCopilot
         if (! $isDocx && ! $isHtml && ! in_array($mime, self::TEXT_TYPES, true) && ! preg_match('/\.(txt|md|csv|json|xml|rtf)$/', $lower)) {
             return $info + ['aviso' => 'O Assistente lê PDF, Word (.docx), imagem e texto. Este tipo de arquivo ele não abre.'];
         }
-        $text = $isDocx ? self::docxText($bytes) : self::plainText($bytes, $isHtml);
+        try {
+            $text = $isDocx ? self::docxText($bytes) : self::plainText($bytes, $isHtml);
+        } catch (AppError $e) {
+            return $info + ['aviso' => $e->getMessage().' Peça à pessoa o trecho que interessa.'];
+        }
         if ($text === null || trim($text) === '') {
             return $info + ['aviso' => 'Não foi encontrado texto neste arquivo.'];
         }
@@ -1353,7 +1361,7 @@ class OfficeCopilot
             if ($zip->open($path) !== true) {
                 return null;
             }
-            $xml = $zip->getFromName('word/document.xml');
+            $xml = CleanDocument::part($zip, 'word/document.xml');
             $zip->close();
         } finally {
             @unlink($path);
@@ -1588,7 +1596,7 @@ class OfficeCopilot
             'titulo' => mb_substr($str('titulo'), 0, 180), 'formato' => strtoupper($str('formato')),
             'conteudo' => is_string($in['conteudo'] ?? null) ? mb_substr($in['conteudo'], 0, 150000) : '',
             'modeloId' => $str('modeloId'), 'valores' => $values,
-            'salvar' => ($in['salvarNosDocumentos'] ?? false) === true, 'modeloEmBranco' => ($in['modeloEmBranco'] ?? false) === true,
+            'modeloEmBranco' => ($in['modeloEmBranco'] ?? false) === true,
         ], $matter, $contact, $proposals);
     }
 }

@@ -90,13 +90,17 @@ class RunService
         if ($pending->isEmpty()) {
             throw Errors::conflict('CAPTAIN_RUN_NOTHING_PENDING', 'Não há nada esperando confirmação nesta execução.');
         }
+        // Só uma confirmação segue: um segundo clique (ou outra aba) não repete as ações.
+        if (CaptainRun::query()->where('id', $run->id)->where('status', 'AWAITING_APPROVAL')->update(['status' => 'RUNNING']) === 0) {
+            throw Errors::conflict('CAPTAIN_RUN_NOT_WAITING', 'Esta execução não está esperando confirmação.');
+        }
+        $run->refresh();
         $results = $this->storedResults($run);
         foreach ($pending as $call) {
             $results[] = $this->decide($run, $call, ($decisions[$call->callId] ?? false) === true);
         }
         $transcript = is_array($run->transcript) ? $run->transcript : [];
         $messages = [...$transcript, ['role' => 'user', 'content' => $results]];
-        $run->update(['status' => 'RUNNING']);
 
         return $this->drive($run, $messages, $run->assistantId);
     }

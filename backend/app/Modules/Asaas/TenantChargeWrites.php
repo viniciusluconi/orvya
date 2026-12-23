@@ -128,7 +128,7 @@ class TenantChargeWrites
      * Descrição com as instruções da conta, como na cobrança de lançamento ou fatura. A replicada de outra cobrança já as
      * traz no fim.
      */
-    private static function description(FinancialAccount $account, ?string $text): string
+    public static function description(FinancialAccount $account, ?string $text): string
     {
         $text = Js::trim((string) $text);
         $instructions = Js::trim((string) (((array) ($account->chargeSettings ?? []))['instructions'] ?? ''));
@@ -156,7 +156,7 @@ class TenantChargeWrites
      * Juros e multa que o provedor cobra de verdade: na Efí, o link de cartão não tem nenhum dos dois e os juros têm teto.
      * O que passa do teto é recusado, porque o boleto sairia com menos do que a tela mostra.
      */
-    private static function terms(object $gw, array $input): array
+    public static function terms(object $gw, array $input): array
     {
         if ($gw->provider !== 'EFI') {
             return $input;

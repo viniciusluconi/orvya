@@ -65,9 +65,20 @@ class BaseJuridicaTest extends TestCase
         $numbers = static fn (?string $id) => LegalKnowledgeSection::admin()->where('versionId', $id)->orderBy('position')->pluck('number')->all();
         $this->assertSame($numbers($this->activeId), $numbers($this->uploadedId));
 
+        // Com os orçamentos padrão, a tela diz antes de ativar o que cada uso deixaria de levar e quanto resolveria.
+        $view = static fn () => collect($sa->get(self::URL)->assertOk()->json('versions'))->keyBy('id');
+        $left = collect($view()[$this->uploadedId]['leftOut'])->keyBy('use');
+        $this->assertSame([], $view()[$this->activeId]['leftOut']);
+        $this->assertEqualsCanonicalizing(['Triagem de publicações (automática e pelo botão)', 'Conversa: Calcular prazo', 'Conversa: Triagem de publicações'], $left->keys()->all());
+        $triage = $left['Triagem de publicações (automática e pelo botão)'];
+        $this->assertSame(['triageBudget', 2000, 4441], [$triage['setting'], $triage['budget'], $triage['needed']]);
+        $this->assertStringStartsWith('4.1 ', $triage['sections'][0]);
+        $this->assertSame(['budget', 6000, 7241], [$left['Conversa: Triagem de publicações']['setting'], $left['Conversa: Triagem de publicações']['budget'], $left['Conversa: Triagem de publicações']['needed']]);
+
         // Com os orçamentos de docs/captain-base-juridica.md, as seções fixadas da triagem e das publicações entram todas.
         $sa->post(self::URL.'/versions/'.$this->uploadedId.'/activate')->assertSuccessful();
         $sa->put(self::URL.'/settings', ['budget' => 8000, 'triageBudget' => 5000])->assertOk();
+        $this->assertSame([], $view()[$this->uploadedId]['leftOut']);
         $legal = app()->make(LegalBaseService::class);
         $this->assertSame($this->uploadedId, $legal->active()?->id);
         $found = static fn (string $mode, array $pins) => array_column($legal->search('', $legal->budgetFor($mode)['budget'], $pins), 'number');

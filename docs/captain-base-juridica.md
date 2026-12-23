@@ -58,8 +58,8 @@ Versão salva não muda; para corrigir, envia-se outra.
 `backend/resources/captain/base-juridica-v2.md`: a versão 1 com as correções da revisão de dezembro de 2026, nos mesmos
 139 trechos. Não entra sozinha: a versão 1 vale até alguém enviar e ativar a nova pelo passo a passo acima.
 
-Os trechos cresceram, e o que não cabe no orçamento é pulado sem aviso. **Antes de ativar**, ajuste em Super Admin ›
-Assistente › Base jurídica:
+Os trechos cresceram, e o que não cabe no orçamento é pulado. A confirmação de ativar lista as seções que ficariam de fora
+e o orçamento que resolve. **Antes de ativar**, ajuste em Super Admin › Assistente › Base jurídica:
 
 | Orçamento | Com a versão 1 | Com a versão 2 | Por quê |
 | --- | --- | --- | --- |

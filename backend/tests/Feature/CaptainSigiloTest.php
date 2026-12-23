@@ -4,12 +4,16 @@ namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
 use App\Core\Services\SettingsService;
+use App\Core\Services\StorageService;
 use App\Models\Activity;
+use App\Models\CaptainChat;
 use App\Models\CaptainPublicationTriage;
+use App\Models\CaptainRun;
 use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\DebtCalculation;
+use App\Models\DebtCalculationResult;
 use App\Models\Document;
 use App\Models\FinancialAccount;
 use App\Models\FinancialCategory;
@@ -17,6 +21,7 @@ use App\Models\FinancialEntry;
 use App\Models\Folder;
 use App\Models\Matter;
 use App\Models\MatterInstance;
+use App\Models\Membership;
 use App\Models\OdsignConnection;
 use App\Models\OdsignEnvelope;
 use App\Models\Publication;
@@ -24,6 +29,7 @@ use App\Models\StakeholderRole;
 use App\Modules\Captain\Office\FakeOfficeLlm;
 use App\Modules\Captain\Office\OfficeContext;
 use App\Modules\Captain\Office\OfficeLlm;
+use App\Modules\Captain\Office\OfficeLlmClient;
 use App\Modules\Captain\Office\OfficePolicy;
 use App\Modules\Captain\Office\OfficeTasks;
 use App\Modules\Publications\PublicationLink;
@@ -458,5 +464,217 @@ class CaptainSigiloTest extends TestCase
         $this->llm->script = [['text' => 'Pronto.'], ['text' => 'Pronto.']];
         $t['client']->post('/captain/tasks/rewrite', $body + ['matterId' => $open->id])->assertOk()->assertJsonPath('text', 'Pronto.');
         $t['client']->post('/captain/tasks/rewrite', $body)->assertOk()->assertJsonPath('text', 'Pronto.');
+    }
+
+    public function test_resposta_antiga_sobre_processo_que_entrou_em_segredo_nao_volta_ao_modelo(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $m = self::matter($t, 'Guarda de Ana', ['cnjNumber' => self::CNJ]);
+        $say = function (string $content, array $script, array $extra = []) use ($t): string {
+            $this->llm->script = [$script];
+            $body = (string) $t['client']->post('/captain/chat/messages', ['content' => $content, ...$extra])->assertOk()->streamedContent();
+            preg_match('/event: start\ndata: (.*)/', $body, $d);
+
+            return json_decode($d[1], true)['chat']['id'];
+        };
+        $chatId = $say('O que há neste processo?', ['tools' => [['ver_processo', ['id' => $m->id]]], 'text' => 'A guarda de Ana está com o pai.'], ['mentions' => [['type' => 'matter', 'id' => $m->id]]]);
+        $say('E o número?', ['text' => 'É o 0001234-56.2026.8.16.0001, da guarda.'], ['chatId' => $chatId]);
+        $say('Bom dia', ['text' => 'Bom dia! Como ajudo?'], ['chatId' => $chatId]);
+        $sent = fn () => self::text(end($this->llm->calls)['messages']);
+        $this->assertStringContainsString('está com o pai', $sent());
+
+        Matter::admin()->where('id', $m->id)->update(['judicialSecrecy' => true]);
+        $say('E agora?', ['text' => 'ok'], ['chatId' => $chatId]);
+        $this->assertStringNotContainsString('guarda', mb_strtolower($sent()));
+        $this->assertStringContainsString('segredo de justiça', $sent());
+        // O resto da conversa continua, com as perguntas e respostas alternadas.
+        $this->assertStringContainsString('Como ajudo?', $sent());
+        $this->assertSame(['user', 'assistant', 'user', 'assistant', 'user', 'assistant', 'user'], array_column(end($this->llm->calls)['messages'], 'role'));
+    }
+
+    public function test_quem_perde_o_acesso_nao_recebe_de_volta_o_que_o_assistente_ja_leu(): void
+    {
+        $t = $this->office();
+        $other = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER', ['canAccessFinancial' => true]);
+        $m = self::matter($t, 'Inventário de Rui');
+        self::entry($t, 'Consultoria mensal');
+        $this->llm->script = [['tools' => [['ver_processo', ['id' => $m->id]]], 'text' => 'O inventário corre.']];
+        $chat = CaptainChat::admin()->where('userId', $other['user']->id);
+        $other['client']->post('/captain/chat/messages', ['content' => 'Resuma'])->assertOk()->streamedContent();
+        $chatId = $chat->sole()->id;
+        $this->llm->script = [['tools' => [['resumo_financeiro', []]], 'text' => 'Há R$ 900,00 a receber.']];
+        $other['client']->post('/captain/chat/messages', ['content' => 'E o financeiro?', 'chatId' => $chatId])->assertOk()->streamedContent();
+
+        $m->update(['visibility' => 'PRIVATE']);
+        Membership::admin()->where('tenantId', $t['tenant']->id)->where('userId', $other['user']->id)->update(['canAccessFinancial' => false]);
+        $this->llm->script = [['text' => 'ok']];
+        $other['client']->post('/captain/chat/messages', ['content' => 'E agora?', 'chatId' => $chatId])->assertOk()->streamedContent();
+        $sent = self::text(end($this->llm->calls)['messages']);
+        $this->assertStringNotContainsString('inventário', mb_strtolower($sent));
+        $this->assertStringNotContainsString('900,00', $sent);
+    }
+
+    public function test_confirmar_depois_do_segredo_nao_leva_o_que_foi_lido_antes(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $m = self::matter($t, 'Guarda de Ana');
+        $c = Contact::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => 'Rui', 'createdById' => $t['user']->id]);
+        $this->llm->script = [['tools' => [['ver_processo', ['id' => $m->id]], ['editar_contato', ['id' => $c->id, 'apelido' => 'Ruizinho']]]]];
+        $body = (string) $t['client']->post('/captain/chat/messages', ['content' => 'Leia e ajuste o apelido'])->assertOk()->streamedContent();
+        preg_match('/event: done\ndata: (.*)/', $body, $d);
+        $message = json_decode($d[1], true)['message'];
+        $callId = array_values(array_filter(array_map(static fn ($p) => $p['approval']['callId'] ?? null, $message['parts'])))[0];
+
+        Matter::admin()->where('id', $m->id)->update(['judicialSecrecy' => true]);
+        $this->llm->script = [['text' => 'Feito.']];
+        $t['client']->post("/captain/chat/messages/{$message['id']}/decide", ['decisions' => [['callId' => $callId, 'approved' => true]]])->assertOk()->streamedContent();
+        $this->assertSame('Ruizinho', Contact::admin()->findOrFail($c->id)->nickname);
+        $sent = end($this->llm->calls)['messages'];
+        $this->assertStringNotContainsString('guarda', mb_strtolower(self::text($sent)));
+        // Cada pedido de ferramenta continua com o seu resultado.
+        $this->assertSame(array_column($sent[1]['content'], 'id'), array_column($sent[2]['content'], 'tool_use_id'));
+    }
+
+    public function test_confirmar_depois_do_segredo_nao_leva_o_arquivo_citado(): void
+    {
+        $t = $this->createTenantWithOwner();
+        [$open, $wire] = $this->confirmWithFile($t, false);
+        $this->assertStringContainsString('LAUDO', $open);
+        $this->assertStringContainsString('LAUDO', $wire);
+        [$open, $wire] = $this->confirmWithFile($t, true);
+        $this->assertStringNotContainsString('LAUDO', $open);
+        $this->assertStringNotContainsString('LAUDO', $wire);
+    }
+
+    /**
+     * Cita um PDF do processo, pede uma alteração e confirma. Devolve o que o modelo recebeu na continuação, com os
+     * arquivos abertos: com o anexo ao lado do texto e nos blocos da Messages API.
+     *
+     * @param  array<string, mixed>  $t
+     * @return array{0: string, 1: string}
+     */
+    private function confirmWithFile(array $t, bool $secret): array
+    {
+        $out = [];
+        foreach ([false, true] as $blocks) {
+            $m = self::matter($t, 'Guarda de Ana');
+            $key = app(StorageService::class)->key($t['tenant']->id, 'documents', self::uid().'.pdf');
+            app(StorageService::class)->put($key, "%PDF-1.7\nLAUDO\n%%EOF", 'application/pdf');
+            $doc = Document::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'STANDARD', 'description' => 'Laudo', 'storageKey' => $key, 'fileName' => 'laudo.pdf', 'mimeType' => 'application/pdf', 'sizeBytes' => 20, 'matterId' => $m->id, 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+            $c = Contact::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => 'Rui', 'createdById' => $t['user']->id]);
+            $this->llm->script = [['tools' => [['editar_contato', ['id' => $c->id, 'apelido' => 'Ruizinho']]]]];
+            $body = (string) $t['client']->post('/captain/chat/messages', ['content' => 'Leia e ajuste o apelido', 'mentions' => [['type' => 'document', 'id' => $doc->id]]])->assertOk()->streamedContent();
+            preg_match('/event: done\ndata: (.*)/', $body, $d);
+            $message = json_decode($d[1], true)['message'];
+            $callId = array_values(array_filter(array_map(static fn ($p) => $p['approval']['callId'] ?? null, $message['parts'])))[0];
+            if ($blocks) {
+                $run = CaptainRun::admin()->where('tenantId', $t['tenant']->id)->where('status', 'AWAITING_APPROVAL')->sole();
+                $wire = new \ReflectionMethod(OfficeLlmClient::class, 'content');
+                $run->update(['transcript' => array_map(static fn (array $x) => ['role' => $x['role'], 'content' => $wire->invoke(null, $x)], $run->transcript)]);
+            }
+            Matter::admin()->where('id', $m->id)->update(['judicialSecrecy' => $secret]);
+            $this->llm->script = [['text' => 'Feito.']];
+            $t['client']->post("/captain/chat/messages/{$message['id']}/decide", ['decisions' => [['callId' => $callId, 'approved' => true]]])->assertOk()->streamedContent();
+            $sent = end($this->llm->calls)['messages'];
+            $this->assertSame($secret, str_contains(self::text($sent[0]['content']), 'Conteúdo omitido'));
+            $files = $blocks ? array_column(array_filter($sent[0]['content'], static fn ($b) => $b['type'] === 'document'), 'source') : ($sent[0]['attachments'] ?? []);
+            $out[] = implode("\n", array_map(static fn ($f) => base64_decode($f['data']), $files));
+        }
+
+        return $out;
+    }
+
+    public function test_confirmar_depois_do_segredo_nao_leva_o_que_o_assistente_pensou_e_escreveu_sobre_o_item(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $m = self::matter($t, 'Guarda de Ana');
+        $c = Contact::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => 'Rui', 'createdById' => $t['user']->id]);
+        $decide = function (string $body) use ($t): string {
+            preg_match('/event: done\ndata: (.*)/', $body, $d);
+            $message = json_decode($d[1], true)['message'];
+            $callId = array_values(array_filter(array_map(static fn ($p) => ($p['approval']['state'] ?? null) === 'requested' ? $p['approval']['callId'] : null, $message['parts'])))[0];
+
+            return (string) $t['client']->post("/captain/chat/messages/{$message['id']}/decide", ['decisions' => [['callId' => $callId, 'approved' => true]]])->assertOk()->streamedContent();
+        };
+        $run = static fn () => CaptainRun::admin()->where('tenantId', $t['tenant']->id)->sole();
+        $thinking = static fn (string $text) => ['type' => 'thinking', 'thinking' => $text, 'signature' => 'abc'];
+        $this->llm->script = [['tools' => [['ver_processo', ['id' => $m->id]], ['editar_contato', ['id' => $c->id, 'apelido' => 'Ruizinho']]]]];
+        $body = (string) $t['client']->post('/captain/chat/messages', ['content' => 'Leia e ajuste o apelido'])->assertOk()->streamedContent();
+        // Como no motor de verdade: leu numa volta e, na seguinte, pensou, escreveu e pediu a alteração.
+        [$question, $asked] = $run()->transcript;
+        [$read, $edit] = $asked['content'];
+        $run()->update(['context' => ['results' => []] + $run()->context, 'transcript' => [
+            $question,
+            ['role' => 'assistant', 'content' => [$thinking('Vou ler o processo.'), ['type' => 'text', 'text' => 'Vou ler.'], $read]],
+            ['role' => 'user', 'content' => $run()->context['results']],
+            ['role' => 'assistant', 'content' => [$thinking('A menor mora com o pai.'), ['type' => 'redacted_thinking', 'data' => 'xyz'], ['type' => 'text', 'text' => 'A menor mora com o pai.'], $edit]],
+        ]]);
+
+        Matter::admin()->where('id', $m->id)->update(['judicialSecrecy' => true]);
+        $this->llm->script = [['tools' => [['editar_contato', ['id' => $c->id, 'profissao' => 'Médico']]]]];
+        $body = $decide($body);
+        $sent = end($this->llm->calls)['messages'];
+        $this->assertStringNotContainsString('menor', self::text($sent));
+        $this->assertStringNotContainsString('thinking', self::text($sent));
+        $this->assertSame(['text', 'tool_use'], array_column($sent[1]['content'], 'type'));
+        $this->assertSame('Vou ler.', $sent[1]['content'][0]['text']);
+        $this->assertSame(['text', 'tool_use'], array_column($sent[3]['content'], 'type'));
+
+        // O que ele pensou depois, já sem o item, fica na confirmação seguinte.
+        $transcript = $run()->transcript;
+        array_unshift($transcript[array_key_last($transcript)]['content'], $thinking('Falta a profissão.'), ['type' => 'text', 'text' => 'Agora a profissão.']);
+        $run()->update(['transcript' => $transcript]);
+        $this->llm->script = [['text' => 'Feito.']];
+        $decide($body);
+        $sent = self::text(end($this->llm->calls)['messages']);
+        $this->assertStringContainsString('Falta a profissão.', $sent);
+        $this->assertStringContainsString('Agora a profissão.', $sent);
+        $this->assertStringNotContainsString('menor', $sent);
+    }
+
+    public function test_arroba_de_atividade_comeca_no_dia_de_brasilia(): void
+    {
+        // 23h de 10/03 em Brasília: já é dia 11 em UTC, e a audiência das 9h ainda é de hoje.
+        Carbon::setTestNow('2027-03-11T02:00:00Z');
+        try {
+            $t = $this->createTenantWithOwner();
+            Activity::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'EVENT', 'title' => 'Audiência da manhã', 'startAt' => '2027-03-10T12:00:00Z', 'endAt' => '2027-03-10T13:00:00Z', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+            $t['client']->get('/captain/chat/mentions?type=activity')->assertOk()->assertJsonPath('0.label', 'Audiência da manhã');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_envelope_de_processo_restrito_nao_entra_pela_pagina_aberta(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $this->setPlanFunctions($t['tenant']->id, []);
+        OdsignConnection::admin()->create(['tenantId' => $t['tenant']->id, 'status' => 'DISCONNECTED']);
+        $m = self::matter($t, 'Societário reservado', ['visibility' => 'PRIVATE']);
+        $e = OdsignEnvelope::admin()->create(['tenantId' => $t['tenant']->id, 'odsignId' => 'env-'.self::uid(), 'subject' => 'Acordo de sócios', 'status' => 'sent', 'matterId' => $m->id]);
+        $other = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $this->assertStringContainsString('Acordo de sócios', $this->page($t['client'], "/app/odsign/envelopes/{$e->id}"));
+        $this->assertStringNotContainsString('Acordo de sócios', $this->page($other['client'], "/app/odsign/envelopes/{$e->id}"));
+    }
+
+    public function test_calculo_em_rascunho_vai_sem_o_total_do_resultado_anterior(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $this->setPlanFunctions($t['tenant']->id, []);
+        $c = self::calculation($t, 'Dívida comum', null);
+        $old = self::calculation($t, 'Dívida antiga', null);
+        $old->update(['updateDate' => '1990-05-01']);
+        foreach ([$c, $old] as $x) {
+            DebtCalculationResult::admin()->create(['tenantId' => $t['tenant']->id, 'calculationId' => $x->id, 'grandTotalDisplay' => '1000.00', 'engineVersion' => 'teste', 'inputSnapshot' => ['v' => 1], 'resultJson' => ['v' => 1], 'indexVersions' => ['v' => 1], 'grandTotal' => '1000']);
+            $x->update(['status' => 'COMPUTED']);
+        }
+        $ask = fn () => $this->ask($t['client'], [['ver_calculo', ['id' => $c->id]], ['ver_calculo', ['id' => $old->id]], ['listar_calculos', []]]);
+        [$one, $before] = $ask();
+        $this->assertSame([['1000.00', 'R$'], ['1000.00', 'Cr$']], [[$one['total'], $one['moeda']], [$before['total'], $before['moeda']]]);
+
+        $c->update(['status' => 'DRAFT']);
+        [$one, , $list] = $ask();
+        $this->assertArrayNotHasKey('total', $one);
+        $this->assertArrayNotHasKey('total', collect($list['itens'])->firstWhere('id', $c->id));
     }
 }
