@@ -55,9 +55,10 @@ abstract class TestCase extends BaseTestCase
         parent::tearDown();
     }
 
-    public static function uid(): string
+    /** Sufixo ao acaso. Nas colunas únicas, peça 8 bytes: com 4, uma suíte com milhares de registros às vezes repete. */
+    public static function uid(int $bytes = 4): string
     {
-        return bin2hex(random_bytes(4));
+        return bin2hex(random_bytes($bytes));
     }
 
     /** Sessão real no banco, com o mesmo cookie opaco usado no login. */
@@ -76,9 +77,9 @@ abstract class TestCase extends BaseTestCase
     /** @return array{client: ApiClient, user: User, tenant: Tenant, email: string} */
     protected function createTenantWithOwner(array $opts = []): array
     {
-        $email = 'owner-'.self::uid().'@teste.local';
+        $email = 'owner-'.self::uid(8).'@teste.local';
         $user = User::admin()->create(['email' => $email, 'name' => 'Titular '.self::uid(), 'passwordHash' => password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 4]), 'passwordChangedAt' => Carbon::now()]);
-        $slug = 'esc-'.self::uid();
+        $slug = 'esc-'.self::uid(8);
         $tenant = Tenant::admin()->create(['name' => $opts['name'] ?? 'Escritório '.self::uid(), 'slug' => $slug, 'status' => 'ACTIVE', 'ownerUserId' => $user->id]);
         Membership::admin()->create(['tenantId' => $tenant->id, 'userId' => $user->id, 'profile' => 'COORDINATOR', 'isAdmin' => true, 'canAccessFinancial' => true, 'canAccessHonoraries' => true, 'status' => 'ACTIVE', 'acceptedAt' => Carbon::now()]);
         TaskList::admin()->create(['tenantId' => $tenant->id, 'ownerId' => $user->id, 'name' => 'Lista de tarefas', 'isDefault' => true]);
@@ -106,7 +107,7 @@ abstract class TestCase extends BaseTestCase
     /** @return array{client: ApiClient, user: User, email: string} */
     protected function addMember(string $tenantId, string $profile, array $flags = []): array
     {
-        $email = strtolower($profile).'-'.self::uid().'@teste.local';
+        $email = strtolower($profile).'-'.self::uid(8).'@teste.local';
         $user = User::admin()->create(['email' => $email, 'name' => 'Membro '.self::uid(), 'passwordHash' => password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 4]), 'passwordChangedAt' => Carbon::now(), 'lastTenantId' => $tenantId]);
         Membership::admin()->create(['tenantId' => $tenantId, 'userId' => $user->id, 'profile' => $profile, 'status' => 'ACTIVE', 'acceptedAt' => Carbon::now()] + $flags);
         TaskList::admin()->create(['tenantId' => $tenantId, 'ownerId' => $user->id, 'name' => 'Lista de tarefas', 'isDefault' => true]);
@@ -117,7 +118,7 @@ abstract class TestCase extends BaseTestCase
     /** @param list<string>|null $areas @return array{client: ApiClient, user: User, email: string} */
     protected function createSuperAdmin(string $role = 'SUPER_ADMIN', ?array $areas = null): array
     {
-        $email = 'sa-'.self::uid().'@teste.local';
+        $email = 'sa-'.self::uid(8).'@teste.local';
         $data = ['email' => $email, 'name' => 'Super '.self::uid(), 'passwordHash' => password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 4]), 'passwordChangedAt' => Carbon::now(), 'platformRole' => $role];
         if ($areas !== null) {
             $data['platformAreas'] = $areas;
