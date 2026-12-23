@@ -5,13 +5,21 @@ namespace App\Modules\Activities;
 use App\Core\Context\Ctx;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
+use App\Core\Shared\CourtNames;
 use App\Core\Shared\Dates;
+use App\Core\Support\Js;
+use App\Models\Court;
 use App\Models\Holiday;
+use App\Models\Matter;
 use Illuminate\Support\Carbon;
+use Normalizer;
 
 /** Feriados: nacionais (globais + calculados) e do escritório (forense/municipal/estadual) (holidays.service.ts). */
 class HolidaysService
 {
+    /** Palavras de órgão no nome do juízo: o trecho que tem uma delas não é a cidade. */
+    private const COURT_WORDS = '/\b(?:varas?|juizad\w*|juizos?|especia(?:l|is)|cive(?:l|is)|crim(?:es?|inal|inais)|fazenda publica|familia|familiar|sucessoes|orfaos|infancia|juventude|execuc\w*|fisca(?:l|is)|pena(?:l|is)|registros|acidentes?|trabalho|falenc\w*|recuperac\w*|judicia(?:l|is)|empresaria(?:l|is)|comarca|foro|forum|turmas?|recursa(?:l|is)|camaras?|secao|nucleo|justica|pericias?|violencia|mulher|criancas|adolescentes|idosos|inqueritos|precatori\w*|federa(?:l|is)|juri)\b/';
+
     public function __construct(private AuditService $audit) {}
 
     private static function yearStart(int $year): Carbon
@@ -48,7 +56,17 @@ class HolidaysService
     public function create(array $b): array
     {
         $tenantId = Ctx::tenantId();
-        $h = Holiday::query()->create(['tenantId' => $tenantId, 'date' => Dates::parseISODate($b['date']), 'name' => $b['name'], 'scope' => $b['scope'], 'uf' => $b['uf'] ?? null, 'city' => $b['city'] ?? null]);
+        $b['uf'] = mb_strtoupper((string) ($b['uf'] ?? ''), 'UTF-8');
+        $b['city'] = (string) ($b['city'] ?? '');
+        // Sem o local, o feriado municipal ou estadual não teria como valer só para os processos de lá.
+        $missing = [
+            ...(($b['scope'] !== 'FORENSE' || $b['city'] !== '') && $b['uf'] === '' ? [['path' => 'uf', 'message' => 'Informe o estado']] : []),
+            ...($b['scope'] === 'MUNICIPAL' && $b['city'] === '' ? [['path' => 'city', 'message' => 'Informe a cidade']] : []),
+        ];
+        if ($missing !== []) {
+            throw Errors::validation($missing);
+        }
+        $h = Holiday::query()->create(['tenantId' => $tenantId, 'date' => Dates::parseISODate($b['date']), 'name' => $b['name'], 'scope' => $b['scope'], 'uf' => $b['uf'] ?: null, 'city' => $b['city'] ?: null]);
         $this->audit->log(['action' => 'holiday.create', 'entity' => 'Holiday', 'entityId' => $h->id, 'after' => $h]);
 
         return array_merge($h->toArray(), ['date' => Dates::toISODate($h->date)]);
@@ -65,17 +83,93 @@ class HolidaysService
         $this->audit->log(['action' => 'holiday.delete', 'entity' => 'Holiday', 'entityId' => $id, 'before' => $h]);
     }
 
+    /** Nome de cidade sem caixa, acentos nem a UF no fim ("Foz do Iguaçu/PR"). */
+    private static function key(string $city): string
+    {
+        $plain = mb_strtolower((string) preg_replace('/[\x{0300}-\x{036f}]/u', '', (string) Normalizer::normalize($city, Normalizer::FORM_D)), 'UTF-8');
+
+        return (string) preg_replace(['~\s*[-/]\s*[a-z]{2}$~u', '/\s+/u'], ['', ' '], trim($plain));
+    }
+
     /**
-     * Datas 'YYYY-MM-DD' não úteis (feriados) para os anos informados, como conjunto indexado por data.
+     * Onde corre o processo, para saber quais feriados do escritório valem nele: a cidade e o estado do juízo no formato único
+     * ("3ª Vara Cível de Cascavel/PR") ou, sem eles, só o estado do número CNJ.
+     *
+     * @return array{uf: ?string, city: ?string}
+     */
+    public static function placeOf(?Matter $matter, ?string $cnjNumber = null): array
+    {
+        $context = [
+            'cnjNumber' => Js::truthy($matter?->cnjNumber) ? $matter->cnjNumber : $cnjNumber,
+            'courtCode' => Js::truthy($matter?->courtId) ? Court::admin()->where('id', $matter->courtId)->value('code') : null,
+            'actionType' => $matter?->actionType,
+            'instance' => $matter?->instance,
+        ];
+        $court = $matter ? (string) CourtNames::normalizeMatter([$matter->courtDivision, $matter->courtBranch, $matter->courtForum], $context) : '';
+        if (! preg_match('~^(.+)/([A-Z]{2})$~u', $court, $m)) {
+            return ['uf' => CourtNames::courtUf($context), 'city' => null];
+        }
+        // A cidade é o maior trecho depois de uma preposição sem palavra de órgão: "2ª Vara da Fazenda Pública de Barra do Piraí".
+        $parts = preg_split('/\s+d[aeo]s?\s+/u', self::key($m[1]), -1, PREG_SPLIT_OFFSET_CAPTURE) ?: [];
+        foreach (array_slice($parts, 1) as [, $offset]) {
+            $city = substr(self::key($m[1]), $offset);
+            if (! preg_match(self::COURT_WORDS, $city)) {
+                return ['uf' => $m[2], 'city' => $city];
+            }
+        }
+
+        return ['uf' => $m[2], 'city' => null];
+    }
+
+    /**
+     * Se o feriado vale no lugar: null quando não dá para saber (processo sem comarca conhecida ou feriado sem o local).
+     *
+     * @param  array{uf: ?string, city: ?string}  $place
+     */
+    private static function appliesTo(Holiday $h, array $place): ?bool
+    {
+        $uf = mb_strtoupper((string) $h->uf, 'UTF-8');
+        $city = $h->scope === 'ESTADUAL' ? '' : self::key((string) $h->city);
+        if ($h->tenantId === null || ($h->scope === 'FORENSE' && $uf === '' && $city === '')) {
+            return true;
+        }
+        if ($uf !== '' && $place['uf'] !== null && $uf !== $place['uf']) {
+            return false;
+        }
+        if ($city !== '') {
+            return $place['city'] === null ? null : $place['city'] === $city;
+        }
+
+        return $h->scope === 'MUNICIPAL' || $uf === '' || $place['uf'] === null ? null : true;
+    }
+
+    /**
+     * Datas 'YYYY-MM-DD' não úteis (feriados) para os anos informados, como conjunto indexado por data. Com $place, dos feriados
+     * do escritório entram só os que valem nele; sem $place, todos (etapas de workflow, que não são prazo de um processo).
      *
      * @param  list<int>  $years
+     * @param  array{uf: ?string, city: ?string}|null  $place
      * @return array<string, true>
      */
-    public function holidaySet(array $years, ?string $tenantId = null): array
+    public function holidaySet(array $years, ?string $tenantId = null, ?array $place = null): array
+    {
+        return $this->calendar($years, $place, $tenantId)['holidays'];
+    }
+
+    /**
+     * Os feriados de {@see holidaySet} e, em `uncertain`, os do escritório que ficaram de fora porque não dá para confirmar se
+     * valem no lugar (data → nome, data e local), para quem calcula avisar.
+     *
+     * @param  list<int>  $years
+     * @param  array{uf: ?string, city: ?string}|null  $place
+     * @return array{holidays: array<string, true>, uncertain: array<string, string>}
+     */
+    public function calendar(array $years, ?array $place, ?string $tenantId = null): array
     {
         $tenantId ??= Ctx::tenantId();
         $years = array_values(array_unique($years));
         $set = [];
+        $uncertain = [];
         foreach ($years as $year) {
             foreach (Dates::nationalHolidays($year) as $h) {
                 $set[$h['date']] = true;
@@ -83,12 +177,19 @@ class HolidaysService
         }
         $min = min($years);
         $max = max($years);
-        $dates = Ctx::runAsTenant($tenantId, static fn () => Holiday::query()->whereBetween('date', [self::yearStart($min), self::yearEnd($max)])->tap(static fn ($q) => self::globalOrOwn($q, $tenantId))->get(['date']));
-        foreach ($dates as $row) {
-            $set[Dates::toISODate($row->date)] = true;
+        $rows = Ctx::runAsTenant($tenantId, static fn () => Holiday::query()->whereBetween('date', [self::yearStart($min), self::yearEnd($max)])->tap(static fn ($q) => self::globalOrOwn($q, $tenantId))->get(['tenantId', 'date', 'name', 'scope', 'uf', 'city']));
+        foreach ($rows as $row) {
+            $iso = Dates::toISODate($row->date);
+            $applies = $place === null ? true : self::appliesTo($row, $place);
+            if ($applies) {
+                $set[$iso] = true;
+            } elseif ($applies === null) {
+                $local = implode('/', array_filter([$row->city, $row->uf], Js::truthy(...)));
+                $uncertain[$iso] = "{$row->name} ({$row->date->format('d/m/Y')}".($local !== '' ? ", $local" : '').')';
+            }
         }
 
-        return $set;
+        return ['holidays' => $set, 'uncertain' => array_diff_key($uncertain, $set)];
     }
 
     /**

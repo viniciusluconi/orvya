@@ -367,12 +367,9 @@ class PublicationsService
     public function suggestions(string $id): array
     {
         $p = $this->findActive($id);
-        $year = (int) gmdate('Y');
-        $holidays = PublicationRules::holidaySet(Ctx::tenantId(), [$year - 1, $year, $year + 1]);
-        // Só a captura do DJEN traz a data de disponibilização; a importada é tratada como a data da publicação.
         $suspension = Tenant::admin()->where('id', Ctx::tenantId())->value('deadlineRecessSuspension') ?? true;
 
-        return ['suggestions' => PublicationRules::suggestFromText($p->content, $p->publishedAt, $holidays, null, $p->source !== 'DJEN', (bool) $suspension)];
+        return ['suggestions' => PublicationRules::suggestFor($p, (bool) $suspension)];
     }
 
     /**

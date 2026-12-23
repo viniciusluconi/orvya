@@ -2,8 +2,12 @@
 
 namespace App\Modules\Publications;
 
+use App\Core\Context\Ctx;
 use App\Core\Shared\Dates;
 use App\Core\Support\Js;
+use App\Models\Matter;
+use App\Models\Publication;
+use App\Modules\Activities\ActivityUtils;
 use App\Modules\Activities\HolidaysService;
 use Illuminate\Support\Carbon;
 use Normalizer;
@@ -107,14 +111,38 @@ final class PublicationRules
     }
 
     /**
-     * Datas (`YYYY-MM-DD`) não úteis para os anos informados, como conjunto.
+     * Datas (`YYYY-MM-DD`) não úteis para os anos informados, como conjunto. $place ({@see HolidaysService::placeOf}) deixa de
+     * fora os feriados do escritório que não são da comarca ou do estado do processo.
      *
      * @param  list<int>  $years
+     * @param  array{uf: ?string, city: ?string}|null  $place
      * @return array<string, true>
      */
-    public static function holidaySet(string $tenantId, array $years): array
+    public static function holidaySet(string $tenantId, array $years, ?array $place = null): array
     {
-        return app(HolidaysService::class)->holidaySet($years, $tenantId);
+        return app(HolidaysService::class)->holidaySet($years, $tenantId, $place);
+    }
+
+    /**
+     * Sugestões de uma publicação do escritório, pelo processo dela que a pessoa vê (o vinculado ou, sem vínculo, o de mesmo
+     * número): os feriados que valem na comarca e a contagem do juízo e da classe.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function suggestFor(Publication $p, bool $suspension): array
+    {
+        $by = Js::truthy($p->matterId) ? 'matterId' : 'cnjNumber';
+        $matter = Js::truthy($p->{$by})
+            ? Matter::query()->where($by === 'matterId' ? 'id' : $by, $p->{$by})->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->orderBy('recordNumber')
+                ->first(['id', 'cnjNumber', 'courtId', 'courtDivision', 'courtBranch', 'courtForum', 'actionType', 'instance'])
+            : null;
+        // Do ano da publicação em diante: 365 dias úteis cabem em menos de dois anos.
+        $year = (int) $p->publishedAt->format('Y');
+        $calendar = app(HolidaysService::class)->calendar([$year, $year + 1, $year + 2], HolidaysService::placeOf($matter, $p->cnjNumber));
+        $court = $matter ? implode(' ', array_filter([$matter->courtDivision, $matter->courtBranch, $matter->courtForum, $matter->actionType], Js::truthy(...))) : '';
+
+        // Só a captura do DJEN traz a data de disponibilização; a importada é tratada como a data da publicação.
+        return self::suggestFromText($p->content, $p->publishedAt, $calendar['holidays'], null, $p->source !== 'DJEN', $suspension, $court, $calendar['uncertain']);
     }
 
     /** `str.slice(start, end)` com os índices do JavaScript (unidades UTF-16). */
@@ -209,9 +237,10 @@ final class PublicationRules
      * e 798-A), reconhecida pelo texto e por $court, o juízo e a classe do processo da publicação ({@see criminal}).
      *
      * @param  array<string, true>  $holidays
+     * @param  array<string, string>  $uncertain  feriados fora da conta ({@see HolidaysService::calendar}): data → nome, data e local
      * @return list<array<string, mixed>>
      */
-    public static function suggestFromText(string $content, Carbon $publishedAt, array $holidays, ?Carbon $today = null, bool $fromPublication = false, bool $suspension = true, string $court = ''): array
+    public static function suggestFromText(string $content, Carbon $publishedAt, array $holidays, ?Carbon $today = null, bool $fromPublication = false, bool $suspension = true, string $court = '', array $uncertain = []): array
     {
         $text = self::stripHtml($content);
         $n = self::norm($text);
@@ -254,7 +283,7 @@ final class PublicationRules
                     }
                 }
             }
-            $count = static fn (bool $business, bool $suspension) => Dates::deadline($base, $days, $holidays, $business, $suspension, $fromPublication);
+            $count = static fn (bool $business, bool $suspension, array $more = []) => Dates::deadline($base, $days, $holidays + $more, $business, $suspension, $fromPublication);
             $br = static fn (array $d) => $d['due']->format('d/m/Y');
             $deadline = $count($business, $suspension);
             $exempt = $criminal === true && $noSuspension && $deadline['suspended'];
@@ -272,6 +301,12 @@ final class PublicationRules
                 $warnings[] = "Com réu preso ou na Lei Maria da Penha não há suspensão de fim de ano (CPP, art. 798-A) e o prazo vence em {$br($count($business, false))}.";
             } elseif ($childhood && $written === null) {
                 $warnings[] = "Há indício de matéria da infância e juventude: nos procedimentos do Estatuto da Criança e do Adolescente, o prazo corre em dias corridos (ECA, art. 152, § 2º) e vence em {$br($count(false, $suspension))}.";
+            }
+            $doubtful = $count($business, $suspension && ! $exempt, $uncertain);
+            if ($br($doubtful) !== $br($deadline)) {
+                $names = array_values(array_filter($uncertain, static fn (string $iso) => $iso >= $pubIso && $iso <= Dates::toISODate($doubtful['due']), ARRAY_FILTER_USE_KEY));
+                [$noun, $applies, $apply] = count($names) === 1 ? ['Feriado', 'vale', 'valer'] : ['Feriados', 'valem', 'valerem'];
+                $warnings[] = "$noun fora da conta, porque não dá para confirmar se $applies na comarca do processo: ".implode('; ', $names).". Se $apply, vence em {$br($doubtful)}.";
             }
             $penal = $criminal && ! $business ? ($written === null ? ', porque há indicação de matéria criminal' : '') : null;
             $reason = self::deadlineReason($days, $business, $base, $deadline, $fromPublication, $penal, $exempt);

@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Core\Shared\Dates;
+use App\Core\Shared\Validators;
+use App\Models\Matter;
+use App\Models\Publication;
 use App\Modules\Publications\PublicationRules;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -201,5 +204,95 @@ class Lote03RegrasTest extends TestCase
         $this->assertStringStartsWith('Este vencimento já passou. Publicação menciona', $late['reason']);
         // No próprio dia do vencimento ainda dá tempo.
         $this->assertStringStartsWith('Publicação menciona', self::suggest('Prazo de 5 dias para manifestação.', '2026-10-01', '2026-10-09')[0]['reason']);
+    }
+
+    private static function cnj(string $tr, string $court): string
+    {
+        $n7 = (string) random_int(1000000, 1899999);
+
+        return $n7.Validators::cnjCheckDigits($n7, '2025', '8', $tr, $court)."20258$tr$court";
+    }
+
+    /** Sugestão do prazo de 15 dias de uma publicação do DJEN de 20/10/2026 (sem feriado do escritório, vence em 12/11/2026). */
+    private function suggested(array $owner, ?string $court, ?string $cnj, bool $linked = true): array
+    {
+        $matter = $court === null ? null : Matter::admin()->create(['tenantId' => $owner['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Processo '.self::uid(), 'responsibleId' => $owner['user']->id, 'createdById' => $owner['user']->id, 'cnjNumber' => $cnj, 'courtDivision' => $court]);
+        $publication = Publication::admin()->create(['tenantId' => $owner['tenant']->id, 'source' => 'DJEN', 'content' => 'Manifeste-se no prazo de 15 (quinze) dias.', 'publishedAt' => Carbon::parse('2026-10-20T15:00:00Z'), 'status' => 'RECEIVED', 'cnjNumber' => $cnj, 'matterId' => $linked ? $matter?->id : null]);
+        $found = $owner['client']->get("/publications/{$publication->id}/suggestions");
+        $found->assertOk();
+
+        return $found->json('suggestions.0');
+    }
+
+    public function test_feriado_municipal_so_adia_o_prazo_da_mesma_comarca(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-21T15:00:00Z'));
+        $owner = $this->createTenantWithOwner();
+        $owner['client']->post('/holidays', ['date' => '2026-10-28', 'name' => 'Aniversário da cidade', 'scope' => 'MUNICIPAL', 'uf' => 'PR', 'city' => 'CASCAVEL'])->assertStatus(201);
+        $this->assertSame('2026-11-13', $this->suggested($owner, '1ª Vara Cível de Cascavel/PR', self::cnj('16', '0021'))['dueDate']);
+        // Outra comarca e outro estado: não adia nem avisa.
+        foreach (['3ª Vara Cível de Marília/SP' => ['26', '0344'], '2ª Vara da Fazenda Pública de Foz do Iguaçu/PR' => ['16', '0030']] as $court => $code) {
+            $other = $this->suggested($owner, $court, self::cnj(...$code));
+            $this->assertSame('2026-11-12', $other['dueDate'], $court);
+            $this->assertStringStartsWith('Publicação menciona', $other['reason'], $court);
+        }
+        // Sem processo ou sem comarca conhecida: não adia, e o motivo diz qual feriado ficou de fora.
+        foreach ([[null, null], [null, self::cnj('16', '0021')], ['Vara Cível', self::cnj('16', '0021')]] as [$court, $cnj]) {
+            $unknown = $this->suggested($owner, $court, $cnj);
+            $this->assertSame('2026-11-12', $unknown['dueDate']);
+            $this->assertStringStartsWith('Feriado fora da conta, porque não dá para confirmar se vale na comarca do processo: Aniversário da cidade (28/10/2026, CASCAVEL/PR). Se valer, vence em 13/11/2026. Publicação menciona', $unknown['reason']);
+        }
+        // Só o estado do número já afasta o feriado de outro estado.
+        $this->assertStringStartsWith('Publicação menciona', $this->suggested($owner, null, self::cnj('26', '0344'))['reason']);
+        // O processo de mesmo número, ainda não vinculado, já diz a comarca.
+        $this->assertSame('2026-11-13', $this->suggested($owner, '1ª Vara Cível de Cascavel/PR', self::cnj('16', '0021'), false)['dueDate']);
+    }
+
+    public function test_cidade_com_nome_dentro_de_outro_nao_se_confunde(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-21T15:00:00Z'));
+        $owner = $this->createTenantWithOwner();
+        $owner['client']->post('/holidays', ['date' => '2026-10-28', 'name' => 'Padroeiro', 'scope' => 'MUNICIPAL', 'uf' => 'RJ', 'city' => 'Barra do Piraí'])->assertStatus(201);
+        $this->assertSame('2026-11-13', $this->suggested($owner, '1ª Vara de Família e Sucessões de Barra do Piraí/RJ', self::cnj('19', '0006'))['dueDate']);
+        $this->assertSame('2026-11-12', $this->suggested($owner, 'Vara Única de Piraí/RJ', self::cnj('19', '0043'))['dueDate']);
+    }
+
+    public function test_feriado_estadual_vale_no_estado_e_o_forense_sem_local_vale_para_todos(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-21T15:00:00Z'));
+        $owner = $this->createTenantWithOwner();
+        $owner['client']->post('/holidays', ['date' => '2026-10-28', 'name' => 'Data estadual', 'scope' => 'ESTADUAL', 'uf' => 'PR'])->assertStatus(201);
+        $this->assertSame('2026-11-13', $this->suggested($owner, 'Vara Única de Palotina/PR', self::cnj('16', '0126'))['dueDate']);
+        $this->assertSame('2026-11-13', $this->suggested($owner, null, self::cnj('16', '0126'))['dueDate']);
+        $this->assertSame('2026-11-12', $this->suggested($owner, '3ª Vara Cível de Marília/SP', self::cnj('26', '0344'))['dueDate']);
+
+        $forensic = $this->createTenantWithOwner();
+        $forensic['client']->post('/holidays', ['date' => '2026-10-28', 'name' => 'Dia do Servidor', 'scope' => 'FORENSE'])->assertStatus(201);
+        foreach ([['3ª Vara Cível de Marília/SP', self::cnj('26', '0344')], [null, null]] as [$court, $cnj]) {
+            $this->assertSame('2026-11-13', $this->suggested($forensic, $court, $cnj)['dueDate']);
+        }
+        // Feriado do tribunal de um estado: só nos processos dele.
+        $court = $this->createTenantWithOwner();
+        $court['client']->post('/holidays', ['date' => '2026-10-28', 'name' => 'Ponto facultativo do TJPR', 'scope' => 'FORENSE', 'uf' => 'PR'])->assertStatus(201);
+        $this->assertSame('2026-11-13', $this->suggested($court, 'Vara Única de Palotina/PR', self::cnj('16', '0126'))['dueDate']);
+        $this->assertSame('2026-11-12', $this->suggested($court, '3ª Vara Cível de Marília/SP', self::cnj('26', '0344'))['dueDate']);
+    }
+
+    public function test_processo_criminal_vinculado_muda_a_contagem_da_publicacao(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-21T15:00:00Z'));
+        $owner = $this->createTenantWithOwner();
+        // 15 dias corridos a partir de 22/10: quinta 05/11/2026.
+        $this->assertSame('2026-11-05', $this->suggested($owner, '4ª Vara Criminal de Cascavel/PR', self::cnj('16', '0021'))['dueDate']);
+    }
+
+    public function test_feriado_municipal_ou_estadual_exige_o_local(): void
+    {
+        ['client' => $c] = $this->createTenantWithOwner();
+        $paths = static fn (array $extra) => array_column($c->post('/holidays', $extra + ['date' => '2027-06-10', 'name' => 'Aniversário'])->json('error.details.fieldErrors') ?? [], 'message', 'path');
+        $this->assertSame(['uf' => 'Informe o estado', 'city' => 'Informe a cidade'], $paths(['scope' => 'MUNICIPAL']));
+        $this->assertSame(['uf' => 'Informe o estado'], $paths(['scope' => 'ESTADUAL']));
+        $this->assertSame(['uf' => 'Informe o estado'], $paths(['scope' => 'FORENSE', 'city' => 'Bom Jesus']));
+        $this->assertSame([], $paths(['scope' => 'FORENSE']));
     }
 }
