@@ -1,0 +1,149 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
+import { FeedbackProvider } from '@orvya/ui';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { api } from '@/lib/api';
+import { setTimeZone } from '@/lib/format';
+import ActivityFormModal from './ActivityFormModal';
+import ActivityRecordModal from './ActivityRecordModal';
+
+/** Formulários de atividade e de registro abertos por quem usa outro fuso, outra lista ou uma atividade antiga. */
+vi.mock('@/lib/auth', () => ({ useMe: () => ({ user: { id: 'owner', name: 'Responsável' } }) }));
+const clients: QueryClient[] = [];
+
+const activity = {
+  id: 'a1',
+  type: 'EVENT',
+  version: 7,
+  title: 'Reunião com o cliente',
+  titleItemId: null as string | null,
+  description: '',
+  status: 'OPEN',
+  priority: 0,
+  dueDate: '2026-12-28' as string | null,
+  startAt: '2026-12-28T03:00:00.000Z' as string | null,
+  endAt: '2026-12-28T03:00:00.000Z' as string | null,
+  allDay: true,
+  taskListId: null as string | null,
+  responsibleId: 'owner',
+  responsibleTeam: null,
+  createdById: 'owner',
+  participantIds: [],
+  matterId: null as string | null,
+  matter: null as object | null,
+  consultationId: null as string | null,
+  consultation: null as object | null,
+  location: null,
+  modality: null,
+  meetingUrl: null,
+  alertAmount: null as number | null,
+  alertUnit: null as string | null,
+  externalEmails: [] as string[],
+  recurrenceRule: null as string | null,
+  recurrenceUntil: null as string | null,
+  recurrenceParentId: null as string | null,
+  attachments: [],
+  documents: [],
+  permissions: { canEdit: true },
+};
+const task = { ...activity, type: 'TASK', startAt: null, endAt: null, allDay: false, taskListId: 'list' };
+const lists = [
+  { id: 'list', name: 'Minha lista', isDefault: true },
+  { id: 'list2', name: 'Segunda lista', isDefault: false },
+];
+let current: Record<string, unknown> = activity;
+let listsAnswer: Promise<unknown>;
+
+beforeEach(() => {
+  listsAnswer = Promise.resolve(lists);
+  vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url === '/activities/a1') return structuredClone(current) as never;
+    if (url.startsWith('/activity-title-items/'))
+      return [{ id: 'title-item', name: 'Título cadastrado', type: url.split('/').at(-1) }] as never;
+    if (url === '/task-lists') return listsAnswer as never;
+    if (url === '/lookups/members')
+      return [
+        { userId: 'owner', name: 'Responsável', status: 'ACTIVE' },
+        { userId: 'ana', name: 'Ana', status: 'ACTIVE' },
+      ] as never;
+    return [] as never;
+  });
+  vi.spyOn(api, 'put').mockImplementation(async () => structuredClone(current) as never);
+  vi.spyOn(api, 'post').mockResolvedValue({ id: 'created' } as never);
+});
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+  setTimeZone(null);
+  onlineManager.setOnline(true);
+});
+
+function client(cached?: object) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(qc);
+  if (cached) qc.setQueryData(['activity', 'a1'], cached);
+  return qc;
+}
+function show(Form: typeof ActivityFormModal, kind: string, context: object, qc = client()) {
+  render(
+    <QueryClientProvider client={qc}>
+      <FeedbackProvider>
+        <Form kind={kind as never} context={context} onClose={vi.fn()} />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
+}
+function edit(value: object, Form = ActivityFormModal, qc = client()) {
+  current = value as Record<string, unknown>;
+  show(Form, (value as { type: string }).type, { editId: 'a1' }, qc);
+}
+const save = () => fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+const sent = async (method: 'put' | 'post' = 'put') => {
+  await waitFor(() => expect(api[method]).toHaveBeenCalled());
+  return vi.mocked(api[method]).mock.calls[0];
+};
+const field = (name: string) => screen.findByRole<HTMLInputElement>('textbox', { name });
+async function pickTitle(name: string) {
+  const select = screen.getByRole<HTMLSelectElement>('combobox', { name });
+  await waitFor(() => expect(select.disabled).toBe(false));
+  fireEvent.pointerDown(select, { button: 0, pointerType: 'mouse' });
+  fireEvent.mouseDown(select, { button: 0 });
+  fireEvent.click(
+    within(await screen.findByRole('menu')).getByRole('menuitemradio', { name: 'Título cadastrado' }),
+  );
+}
+
+// ---------------- Dia inteiro e fuso ----------------
+
+it.each(['America/Cuiaba', 'America/Manaus', 'America/Noronha', 'America/Sao_Paulo'])(
+  'evento de dia inteiro mantém a data ao ser editado em %s',
+  async (zone) => {
+    setTimeZone(zone);
+    edit(activity);
+    expect((await field('Data')).value).toBe('28/12/2026');
+    save();
+    expect((await sent())[1]).toMatchObject({
+      allDay: true,
+      startAt: '2026-12-28T03:00:00.000Z',
+      endAt: '2026-12-28T03:00:00.000Z',
+    });
+  },
+);
+
+it('evento de vários dias mantém os dias, e o novo de dia inteiro cai no dia escolhido em Noronha', async () => {
+  setTimeZone('America/Noronha');
+  edit({ ...activity, endAt: '2026-12-30T03:00:00.000Z' });
+  await field('Data');
+  save();
+  expect((await sent())[1]).toMatchObject({
+    startAt: '2026-12-28T03:00:00.000Z',
+    endAt: '2026-12-30T03:00:00.000Z',
+  });
+  cleanup();
+  show(ActivityFormModal, 'EVENT', { date: '2026-12-28' });
+  await pickTitle('Título do evento');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Dia inteiro' }));
+  save();
+  expect((await sent('post'))[1]).toMatchObject({ allDay: true, startAt: '2026-12-28T03:00:00.000Z' });
+});

@@ -39,10 +39,17 @@ import {
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
+import { brasiliaDayStart } from '@/lib/brasilia';
 import { applyApiErrors } from '@/lib/forms';
 import { combineDateTime, splitDateTime, todayIso } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
-import { TYPE_NOUN, useInvalidateActivities, useTaskLists, type ActivityDetail } from './api';
+import {
+  TYPE_NOUN,
+  activitySchedule,
+  useInvalidateActivities,
+  useTaskLists,
+  type ActivityDetail,
+} from './api';
 import { ActivityTitleSelect } from './ActivityTitleSelect';
 import { ActivityAttachments } from './ActivityAttachments';
 import { PendingAttachmentsField, linkPendingDocuments, uploadPendingAttachments } from './PendingAttachments';
@@ -161,7 +168,7 @@ function ActivityForm({
     const start = detected
       ? { date: detected.date ?? '', time: detected.time ?? '' }
       : existing?.startAt
-        ? splitDateTime(existing.startAt)
+        ? { ...splitDateTime(existing.startAt), date: activitySchedule(existing).day ?? '' }
         : { date: ctxDate ?? nh.date, time: context.time ?? nh.time };
     const end = detected
       ? { date: start.date, time: '' }
@@ -276,8 +283,13 @@ function ActivityForm({
   const toPayload = (v: FormValues) => {
     const m = v.matter;
     const timed = type === 'EVENT' || type === 'HEARING';
+    // Dia inteiro: o dia é o de Brasília, como o servidor o grava, e não o do fuso da pessoa.
     const startAt =
-      timed && v.startDate ? combineDateTime(v.startDate, v.allDay ? '00:00' : v.startTime || '00:00') : null;
+      !timed || !v.startDate
+        ? null
+        : v.allDay && type === 'EVENT'
+          ? brasiliaDayStart(v.startDate)
+          : combineDateTime(v.startDate, v.startTime || '00:00');
     // Sem o campo "Até" (pedido do responsável em 04/12/2026), o término acompanha o início: na edição, mantém a duração
     // que a atividade já tinha; o evento novo dura 30 minutos (ou o próprio dia, se for o dia inteiro) e a audiência nova
     // fica sem término, que nela é opcional.
