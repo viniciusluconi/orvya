@@ -44,8 +44,8 @@ regras do servidor e textos. Precisa das dependências de `frontend/`.
 ## Conteúdo das páginas
 
 Gerado por `conteudo/home.py` (página inicial, ID 8) e `conteudo/lp.py` (campanhas: software jurídico, ID 27, e
-monitoramento de publicações, ID 227, criada nesta mudança). O HTML gerado está em `conteudo/gerado/`.
-`conteudo/golive.php` publica o conteúdo e os metadados (SEO e FAQ em JSON-LD) com `wp eval-file`.
+monitoramento de publicações, ID 227, criada nesta mudança). O HTML gerado está em `conteudo/gerado/`
+e é o registro do que está no ar: mudança em página publicada entra como troca de trecho (`conteudo/textos.php`, abaixo).
 
 Recursos e soluções (25 páginas e os 2 índices, exceto a do Assistente) são convertidos do HTML anterior por
 `conteudo/convert.py` (`python3 convert.py <export-das-páginas.json> <saída>`); o resultado está em
