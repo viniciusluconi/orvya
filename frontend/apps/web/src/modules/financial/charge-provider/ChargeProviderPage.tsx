@@ -713,7 +713,15 @@ export function ChargeProviderSettings({
         {showWizard && canEdit && (
           <div className="form-actions">
             {replacing && (
-              <Button variant="cancel" onClick={() => setReplacing(false)}>
+              <Button
+                variant="cancel"
+                disabled={connect.isPending}
+                onClick={() => {
+                  setReplacing(false);
+                  clearSecrets();
+                  if (data.environment) setEnv(data.environment);
+                }}
+              >
                 Cancelar
               </Button>
             )}
