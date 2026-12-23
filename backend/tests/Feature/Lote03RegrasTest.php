@@ -562,4 +562,20 @@ class Lote03RegrasTest extends TestCase
         $stored = PublicationRules::suggestFromText('Manifeste-se no prazo de 5 dias.', Carbon::parse('2026-10-22T00:00:00Z'), self::nationals(2026), null, true)[0];
         $this->assertSame('2026-10-29', $stored['dueDate']);
     }
+
+    public function test_importar_de_novo_o_que_estava_gravado_a_meia_noite_utc_nao_duplica(): void
+    {
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $item = ['publishedAt' => '2026-10-22T00:00:00Z', 'journal' => 'DJE', 'content' => 'Manifeste-se no prazo de 5 dias.', 'cnjNumber' => self::cnj('16', '0021')];
+        // Como a importação gravava a data exportada como meia-noite UTC.
+        Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'publishedAt' => Carbon::parse($item['publishedAt']), 'status' => 'RECEIVED'] + $item);
+        foreach ([$item, ['publishedAt' => '22/10/2026'] + $item] as $again) {
+            $r = $c->post('/publications/import', ['items' => [$again]]);
+            $this->assertSame([422, 'IMPORT_DUPLICATED'], [$r->getStatusCode(), $r->json('error.code')]);
+        }
+        // Junto de outra publicação do dia seguinte, só a nova entra.
+        $r = $c->post('/publications/import', ['items' => [['publishedAt' => '2026-10-23T00:00:00Z'] + $item, $item]]);
+        $this->assertSame([1, 1], [$r->json('imported'), $r->json('duplicated')]);
+        $this->assertSame(2, Publication::admin()->where('tenantId', $tenant->id)->count());
+    }
 }

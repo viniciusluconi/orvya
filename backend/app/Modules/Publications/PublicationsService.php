@@ -572,10 +572,12 @@ class PublicationsService
      */
     private static function notImported(array $rows): array
     {
-        $key = static fn (Carbon $at, ?string $journal, ?string $cnj, string $hash) => implode('|', [$at->getTimestampMs(), $journal, $cnj, $hash]);
+        // A importação já gravou à meia-noite UTC a data que hoje grava ao meio-dia de Brasília: é o mesmo dia.
+        $day = static fn (Carbon $at) => $at->copy()->utc()->format('H:i:s') === '00:00:00' ? $at->copy()->addHours(15) : $at;
+        $key = static fn (Carbon $at, ?string $journal, ?string $cnj, string $hash) => implode('|', [$day($at)->getTimestampMs(), $journal, $cnj, $hash]);
         $dates = array_column($rows, 'publishedAt');
         $seen = [];
-        foreach (Publication::query()->whereBetween('publishedAt', [min($dates), max($dates)->copy()->addSecond()])->get(['publishedAt', 'journal', 'cnjNumber', Database::raw('md5("content") as "contentHash"')]) as $p) {
+        foreach (Publication::query()->whereBetween('publishedAt', [min($dates)->copy()->utc()->startOfDay(), max($dates)->copy()->utc()->startOfDay()->addDay()])->get(['publishedAt', 'journal', 'cnjNumber', Database::raw('md5("content") as "contentHash"')]) as $p) {
             $k = $key($p->publishedAt, $p->journal, $p->cnjNumber, (string) $p->getAttribute('contentHash'));
             $seen[$k] = ($seen[$k] ?? 0) + 1;
         }
