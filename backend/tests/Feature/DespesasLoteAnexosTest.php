@@ -147,4 +147,39 @@ class DespesasLoteAnexosTest extends TestCase
         $o['client']->upload("/expenses/{$e->id}/attachments", 'files', 'meu', 'meu.pdf')->assertStatus(404);
         $this->assertSame(0, (int) $o['tenant']->fresh()->storageUsedBytes);
     }
+
+    public function test_abre_e_exclui_o_anexo_escolhido_mesmo_com_a_lista_desatualizada(): void
+    {
+        $o = $this->office();
+        $c = $o['client'];
+        $e = $this->despesa($o, ['a.txt', 'b.txt', 'c.txt']);
+        $path = "/expenses/{$e->id}/attachments";
+        $list = $c->get("/expenses/{$e->id}")->json('attachments');
+        $c->del("$path/0?id={$list[0]['id']}")->assertOk();
+        // A tela antiga ainda mostra b.txt na posição 1, que agora é de c.txt.
+        $b = "conteudo de tenants/{$o['tenant']->id}/expenses/b.txt";
+        $this->assertSame($b, $c->get("$path/1?id={$list[1]['id']}")->assertOk()->streamedContent());
+        $this->assertSame($b, $c->get("$path/{$list[1]['id']}")->assertOk()->streamedContent());
+        $c->get("$path/0?id={$list[0]['id']}")->assertStatus(404);
+        $c->get("$path/{$list[0]['id']}")->assertStatus(404);
+        // Os apps antigos seguem abrindo pela posição.
+        $this->assertSame($b, $c->get("$path/0")->assertOk()->streamedContent());
+        $c->get("$path/abc")->assertStatus(400);
+        $this->office()['client']->get("$path/{$list[1]['id']}")->assertStatus(404);
+        $this->assertSame(['c.txt'], array_column($c->del("$path/{$list[1]['id']}")->assertOk()->json('attachments'), 'name'));
+        $c->del("$path/{$list[1]['id']}")->assertStatus(404);
+    }
+
+    public function test_editor_abre_o_docx_escolhido_mesmo_com_a_lista_desatualizada(): void
+    {
+        config(['orvya.doc_editor.secret' => 'segredo-de-teste']);
+        $o = $this->office();
+        $e = $this->despesa($o, ['a.docx', 'b.docx', 'c.docx']);
+        $list = $o['client']->get("/expenses/{$e->id}")->json('attachments');
+        $o['client']->del("/expenses/{$e->id}/attachments/0?id={$list[0]['id']}")->assertOk();
+        $body = ['type' => 'expenseAttachment', 'id' => $e->id, 'index' => 1];
+        $o['client']->post('/doc-editor/sessions', $body + ['attachmentId' => $list[1]['id']])->assertOk()->assertJsonPath('config.document.title', 'b.docx');
+        $o['client']->post('/doc-editor/sessions', $body + ['attachmentId' => $list[0]['id']])->assertStatus(404);
+        $o['client']->post('/doc-editor/sessions', $body)->assertOk()->assertJsonPath('config.document.title', 'c.docx');
+    }
 }

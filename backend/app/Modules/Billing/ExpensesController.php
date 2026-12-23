@@ -71,6 +71,20 @@ class ExpensesController extends Controller
         return (int) $value;
     }
 
+    /** O anexo pela identidade, que não muda quando a lista muda, ou pela posição, dos apps antigos. */
+    private static function attachmentRef(string $value): string|int
+    {
+        return preg_match('/^[a-f0-9]{64}$/D', $value) ? $value : self::intParam($value);
+    }
+
+    /** `?id=`: o anexo que a pessoa viu na posição. */
+    private static function expectedAttachment(): ?string
+    {
+        $id = request()->query->all()['id'] ?? null;
+
+        return is_string($id) && $id !== '' ? $id : null;
+    }
+
     public function list()
     {
         return $this->billing->listExpenses($this->query(Schemas::billingListQuery()));
@@ -115,13 +129,11 @@ class ExpensesController extends Controller
 
     public function download(string $id, string $index)
     {
-        return $this->billing->downloadAttachment($id, self::intParam($index));
+        return $this->billing->downloadAttachment($id, self::expectedAttachment() ?? self::attachmentRef($index));
     }
 
     public function removeAttachment(string $id, string $index)
     {
-        $expected = request()->query->all()['id'] ?? null;
-
-        return $this->billing->removeAttachment($id, self::intParam($index), is_string($expected) ? $expected : null);
+        return $this->billing->removeAttachment($id, self::attachmentRef($index), self::expectedAttachment());
     }
 }

@@ -529,14 +529,34 @@ class BillingService
         return $this->getExpense($id);
     }
 
-    /** `$expectedId`: o anexo que a pessoa viu na posição; se a lista mudou desde então, a remoção é recusada (§10.7). */
-    public function removeAttachment(string $id, int $index, ?string $expectedId = null): array
+    /**
+     * Despesa e posição do anexo, achado pela identidade ou, nos apps antigos, pela posição, que muda quando outra pessoa
+     * exclui um da lista.
+     *
+     * @return array{0: Expense, 1: int}
+     */
+    private function attachment(string $id, string|int $ref): array
     {
         $e = Expense::query()->where($this->visibleOne($id))->first();
-        $key = $e?->attachmentKeys[$index] ?? null;
-        if (! Js::truthy($key)) {
-            throw Errors::notFound('Anexo não encontrado.');
+        foreach ($e->attachmentKeys ?? [] as $index => $key) {
+            if (Js::truthy($key) && (is_int($ref) ? $index === $ref : EntriesService::attachmentId($key) === $ref)) {
+                return [$e, $index];
+            }
         }
+        throw Errors::notFound('Anexo não encontrado.');
+    }
+
+    /** Posição atual do anexo escolhido na tela, para o editor de .docx. */
+    public function attachmentIndex(string $id, string $attachmentId): int
+    {
+        return $this->attachment($id, $attachmentId)[1];
+    }
+
+    /** `$expectedId`: o anexo que a pessoa viu na posição; se a lista mudou desde então, a remoção é recusada (§10.7). */
+    public function removeAttachment(string $id, string|int $ref, ?string $expectedId = null): array
+    {
+        [$e, $index] = $this->attachment($id, $ref);
+        $key = $e->attachmentKeys[$index];
         $changed = Errors::conflict('ATTACHMENTS_CHANGED', 'Os anexos foram alterados. Atualize a lista e tente novamente.');
         if (Js::truthy($expectedId) && ! hash_equals(EntriesService::attachmentId($key), (string) $expectedId)) {
             throw $changed;
@@ -571,13 +591,10 @@ class BillingService
      */
     public function editorFile(string $id, int $index): array
     {
-        $e = Expense::query()->where($this->visibleOne($id))->first();
-        $key = $e?->attachmentKeys[$index] ?? null;
-        if (! Js::truthy($key)) {
-            throw Errors::notFound('Anexo não encontrado.');
-        }
+        [$e, $index] = $this->attachment($id, $index);
+        $key = $e->attachmentKeys[$index];
 
-        return ['key' => (string) $key, 'name' => BillingUtil::attachmentName($key), 'canEdit' => true];
+        return ['key' => $key, 'name' => BillingUtil::attachmentName($key), 'canEdit' => true];
     }
 
     /**
@@ -629,13 +646,10 @@ class BillingService
         return $newKey;
     }
 
-    public function downloadAttachment(string $id, int $index): Response
+    public function downloadAttachment(string $id, string|int $ref): Response
     {
-        $e = Expense::query()->where($this->visibleOne($id))->first();
-        $key = $e?->attachmentKeys[$index] ?? null;
-        if (! Js::truthy($key)) {
-            throw Errors::notFound('Anexo não encontrado.');
-        }
+        [$e, $index] = $this->attachment($id, $ref);
+        $key = $e->attachmentKeys[$index];
         try {
             $file = $this->storage->get($key);
         } catch (Throwable) {
