@@ -219,6 +219,7 @@ body.hs-site :is(.action-band,.detail-hero,.ap-hero,.cv-hero,.ap-dark) .button:n
   .hs-burger[aria-expanded=true] span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
   .hs-nav{position:fixed;left:0;right:0;top:var(--hs-bar-h);bottom:0;z-index:95;height:auto;background:#fff;overflow:hidden;visibility:hidden;opacity:0;transform:translateY(-8px);transition:opacity .2s linear,transform .25s var(--hs-ease),visibility 0s .25s}
   .hs-nav.is-open{visibility:visible;opacity:1;transform:none;transition-delay:0s}
+  body.hs-site .hs-nav:focus-visible{outline:none}
   .hs-nav__scroller{height:100%;overflow-y:auto;padding:8px var(--hs-gutter) 32px;box-sizing:border-box}
   .hs-nav__list{display:block;height:auto}
   .hs-nav__item{display:block;height:auto;border-bottom:1px solid var(--hs-line)}

@@ -47,7 +47,11 @@
     item.classList.add('is-open');
     item.querySelector('[data-hs-mega]').setAttribute('aria-expanded', 'true');
     open = item;
-    if (desktop.matches) { setOverlay(true); }
+    if (desktop.matches) {
+      setOverlay(true);
+    } else {
+      item.querySelector('[data-hs-back]').focus({ preventScroll: true });
+    }
   }
 
   items.forEach(function (item) {
@@ -65,10 +69,28 @@
     if (open && desktop.matches && !open.contains(e.target)) { closeMega(open); }
   });
 
+  /* O foco que sai do painel não fica atrás dele. */
+  document.addEventListener('focusin', function (e) {
+    if (!open || open.contains(e.target)) { return; }
+    if (desktop.matches) {
+      if (!e.target.closest('[data-hs-mega]')) { closeMega(open); }
+    } else if (nav.contains(e.target)) {
+      closeMega(open, true);
+    }
+  });
+
   /* ---------- Gaveta do celular ---------- */
   function setDrawer(on) {
     if (!nav || !burger) { return; }
     nav.classList.toggle('is-open', on);
+    /* A gaveta cobre a tela e vem antes do botão no HTML: recebe o foco, e a página de trás sai do alcance. */
+    document.querySelectorAll('main, .hs-foot').forEach(function (el) { el.toggleAttribute('inert', on); });
+    if (on) {
+      nav.setAttribute('tabindex', '-1');
+      nav.focus({ preventScroll: true });
+    } else {
+      nav.removeAttribute('tabindex');
+    }
     burger.setAttribute('aria-expanded', on ? 'true' : 'false');
     burger.setAttribute('aria-label', on ? 'Fechar menu' : 'Abrir menu');
     root.classList.toggle('hs-lock', on);
