@@ -6,7 +6,6 @@ use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Support\Js;
-use App\Models\AuditLog;
 use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Modules\Coupons\CouponsService;
@@ -43,9 +42,7 @@ class CheckoutAbandon
             if ($s->status !== 'PENDING_PAYMENT') {
                 throw Errors::conflict('NO_PENDING_CHECKOUT', 'Não há contratação aguardando pagamento.');
             }
-            $local = PlatformInvoice::admin()->where('subscriptionId', $s->id)->whereIn('status', B::OPEN_STATUSES)->get();
-            $needsRemote = Js::truthy($s->asaasSubscriptionId) || SubscriptionGateway::issuancePending($s)
-                || $local->contains(static fn ($i) => Js::truthy($i->asaasPaymentId) || Js::truthy($i->externalReference));
+            $needsRemote = Js::truthy($s->asaasSubscriptionId) || SubscriptionGateway::issuancePending($s) || $this->lookup->contractInvoices($s)->exists();
             $gw = $needsRemote ? $this->gateway->asaas()->platform() : null;
             if ($gw) {
                 $s = $this->gateway->recoverIssuingSubscription($s, $gw);
@@ -53,6 +50,8 @@ class CheckoutAbandon
             // Registros de outro ambiente (`sim_…` × real) não existem nesta conta: nada a consultar ou remover no provedor.
             $here = static fn (?string $id) => SubscriptionGateway::inEnvironment($gw, $id);
             $remote = $here($s->asaasSubscriptionId) ? B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) : [];
+            $remoteIds = array_column($remote, 'id');
+            $local = $this->lookup->contractInvoices($s, $remoteIds)->get();
             foreach ($remote as $p) {
                 if (B::isPaid($p['status'] ?? null)) {
                     $this->gateway->applyRemotePayment($p);
@@ -68,7 +67,6 @@ class CheckoutAbandon
                     $gw->deletePayment($p['id']);
                 }
             }
-            $remoteIds = array_column($remote, 'id');
             foreach ($local as $inv) {
                 if ($here($inv->asaasPaymentId) && ! in_array($inv->asaasPaymentId, $remoteIds, true)) {
                     $gw->deletePayment($inv->asaasPaymentId);
@@ -78,7 +76,7 @@ class CheckoutAbandon
                 $gw->deleteSubscription($s->asaasSubscriptionId);
             }
 
-            $start = AuditLog::admin()->where('action', 'subscription.checkout.start')->where('entityId', $s->id)->orderBy('createdAt', 'desc')->first();
+            $start = $this->lookup->checkoutStart($s);
             $before = is_array($start?->before) ? $start->before : [];
             $beforeStatus = $before['status'] ?? null;
             $status = Js::truthy($beforeStatus) && $beforeStatus !== 'PENDING_PAYMENT' ? $beforeStatus : ($s->tenant->status === 'TRIAL' ? 'TRIAL' : 'CANCELED');
@@ -88,7 +86,7 @@ class CheckoutAbandon
             $contracted = $before['contractedPrice'] ?? ($tablePrice !== null ? B::fixed2($tablePrice) : null);
             $now = Carbon::now();
             Db::adminTx(function () use ($s, $before, $status, $plan, $cycle, $contracted, $now, $tenantId, $actor, $local) {
-                PlatformInvoice::admin()->where('subscriptionId', $s->id)->whereIn('status', ['PENDING', 'OVERDUE'])->update(['status' => 'CANCELED', 'canceledAt' => $now, 'updatedAt' => $now]);
+                PlatformInvoice::admin()->whereIn('id', $local->pluck('id'))->whereIn('status', ['PENDING', 'OVERDUE'])->update(['status' => 'CANCELED', 'canceledAt' => $now, 'updatedAt' => $now]);
                 // Desistir devolve o uso do cupom; um preço negociado anterior volta intacto logo abaixo.
                 if (B::money2($s->customPrice) !== ($before['customPrice'] ?? null)) {
                     $this->coupons->release($tenantId, $s->customPrice);

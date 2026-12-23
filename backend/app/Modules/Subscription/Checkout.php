@@ -74,13 +74,14 @@ class Checkout
                         // Emitida em outro ambiente (ex.: `sim_sub_…` antes da chave real): não existe nesta conta do Asaas.
                         throw Errors::conflict('BILLING_ENVIRONMENT_MISMATCH', 'Esta contratação foi emitida em outro ambiente de cobrança e não pode ser retomada. Desista dela e contrate o plano de novo.');
                     }
-                    foreach (B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) as $p) {
+                    $payments = B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId));
+                    foreach ($payments as $p) {
                         $this->invoices->upsertInvoiceFromPayment($s, $p);
                         if (($p['status'] ?? null) !== 'PENDING') {
                             $this->gateway->applyRemotePayment($p);
                         }
                     }
-                    $first = PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('kind', 'SUBSCRIPTION')->whereIn('status', B::OPEN_STATUSES)->orderBy('dueDate')->first();
+                    $first = PlatformInvoice::admin()->where('subscriptionId', $s->id)->whereIn('asaasPaymentId', array_column($payments, 'id'))->whereIn('status', B::OPEN_STATUSES)->orderBy('dueDate')->first();
 
                     return ['subscription' => $this->views->subscriptionView($this->lookup->load($tenantId)), 'invoice' => self::invoiceSummary($first), 'simulated' => $gw->mode === 'SIMULATED'];
                 }

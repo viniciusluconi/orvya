@@ -4,8 +4,11 @@ namespace App\Modules\Subscription;
 
 use App\Core\Errors\Errors;
 use App\Core\Services\SettingsService;
+use App\Models\AuditLog;
 use App\Models\Plan;
+use App\Models\PlatformInvoice;
 use App\Models\Subscription;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Carga da assinatura, do plano e das configurações de cobrança, extraída de SubscriptionService sem alteração de
@@ -43,6 +46,27 @@ class SubscriptionLookup
         }
 
         return $this->load($tenantId);
+    }
+
+    /** Início da contratação em andamento: guarda o estado anterior e separa as faturas dela das do contrato antigo. */
+    public function checkoutStart(Subscription $s): ?AuditLog
+    {
+        return AuditLog::admin()->where('action', 'subscription.checkout.start')->where('entityId', $s->id)->orderBy('createdAt', 'desc')->first();
+    }
+
+    /**
+     * Faturas em aberto da contratação aguardando pagamento. Dívida do contrato anterior, avulsa e ajuste têm outra
+     * origem e não acabam com ela.
+     *
+     * @param  list<string>  $remoteIds  cobranças da recorrência atual no provedor
+     * @return Builder<PlatformInvoice>
+     */
+    public function contractInvoices(Subscription $s, array $remoteIds = []): Builder
+    {
+        $start = $this->checkoutStart($s);
+
+        return PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('kind', 'SUBSCRIPTION')->whereIn('status', BillingUtil::OPEN_STATUSES)
+            ->where(static fn ($w) => $w->whereIn('asaasPaymentId', $remoteIds)->when($start, static fn ($x) => $x->orWhere('createdAt', '>=', $start->createdAt)));
     }
 
     /** @param array{requirePublic?: bool, allowArchivedId?: ?string} $opts */
