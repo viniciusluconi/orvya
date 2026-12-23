@@ -599,6 +599,14 @@ class EfiAccountService
         return $rows;
     }
 
+    /** Valor digitado na pesquisa: 1.234,56, 1234,56 ou 1234.56. Sem vírgula, ponto a cada três algarismos é milhar. */
+    private static function amountTerm(string $text): string
+    {
+        $v = (string) preg_replace('/[^\d,.]/', '', $text);
+
+        return str_contains($v, ',') || preg_match('/^\d{1,3}(\.\d{3})+$/D', $v) === 1 ? str_replace(['.', ','], ['', '.'], $v) : $v;
+    }
+
     /** @param array<string, mixed> $q StatementQuery */
     public function statement(string $accountId, array $q): array
     {
@@ -614,7 +622,7 @@ class EfiAccountService
         $all = $this->lines($a, $from, $to);
         $text = $q['q'] ?? null;
         $term = Js::truthy($text) ? self::norm($text) : null;
-        $amountTerm = Js::truthy($text) ? (string) preg_replace('/,/', '.', str_replace('.', '', (string) preg_replace('/[^\d,.]/', '', $text)), 1) : '';
+        $amountTerm = Js::truthy($text) ? self::amountTerm($text) : '';
         $direction = $q['direction'] ?? null;
         $rows = array_values(array_filter($all, static function (array $r) use ($direction, $term, $amountTerm) {
             if (Js::truthy($direction) && $r['direction'] !== $direction) {

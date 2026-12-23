@@ -55,4 +55,15 @@ class EfiCertificadoTest extends TestCase
         self::assertSame(1, Alert::admin()->where('tenantId', $alive['tenant']->id)->count());
         self::assertSame(0, Alert::admin()->where('tenantId', $gone['tenant']->id)->count());
     }
+
+    public function test_pesquisa_por_valor_aceita_ponto_ou_virgula(): void
+    {
+        $t = $this->officeWithCertificate();
+        $this->pix['recebidos'] = [self::received('E1', '1234.56', 3600), self::received('E2', '1234.00', 3600), self::received('E3', '12.50', 3600)];
+        $t['client']->post("{$t['base']}/statement/sync")->assertStatus(200);
+        $find = static fn (string $q) => array_column($t['client']->get("{$t['base']}/statement?q=".rawurlencode($q))->json('items'), 'endToEndId');
+        foreach (['1234.56' => ['E1'], '1.234,56' => ['E1'], '1234,56' => ['E1'], 'R$ 1.234,56' => ['E1'], '1.234' => ['E2'], '1234' => ['E2'], '12.50' => ['E3'], '12,5' => ['E3'], '123456' => []] as $q => $ids) {
+            self::assertSame($ids, $find((string) $q), "pesquisa por $q");
+        }
+    }
 }
