@@ -254,4 +254,21 @@ class AsaasEventosTest extends TestCase
         $this->asaasEvent($t, 'PAYMENT_REFUNDED', ['status' => 'REFUNDED'] + $p, self::at(7));
         $this->assertFalse($this->entry($t)->settled);
     }
+
+    public function test_vencida_excluida_ou_alterada_nao_passa_por_cima_da_contestacao(): void
+    {
+        [$t, $bill, $p] = $this->charged(true);
+        $this->asaasEvent($t, 'PAYMENT_CONFIRMED', ['status' => 'CONFIRMED'] + $p, self::at(1));
+        $this->asaasEvent($t, 'PAYMENT_CHARGEBACK_REQUESTED', ['status' => 'CHARGEBACK_REQUESTED'] + $p, self::at(2));
+        $n = count($this->alerts($t));
+        $situation = fn () => [$this->entry($t)->settled, $this->entry($t)->chargeStatus, $bill->fresh()->status, $bill->fresh()->chargeStatus];
+        foreach (['PAYMENT_OVERDUE' => 'IGNORED_STALE', 'PAYMENT_DELETED' => 'IGNORED_STALE', 'PAYMENT_UPDATED' => 'PROCESSED', 'PAYMENT_BANK_SLIP_VIEWED' => 'IGNORED_STALE'] as $event => $result) {
+            $this->assertSame($result, $this->asaasEvent($t, $event, ['status' => 'OVERDUE'] + $p, self::at(3)), $event);
+            $this->assertSame([true, 'CHARGEBACK_REQUESTED', 'PAID', 'CHARGEBACK_REQUESTED'], $situation(), $event);
+        }
+        // A disputa ganha pode chegar só como atualização.
+        $this->asaasEvent($t, 'PAYMENT_UPDATED', ['status' => 'RECEIVED'] + $p, self::at(4));
+        $this->assertSame([true, 'RECEIVED', 'PAID', 'RECEIVED'], $situation());
+        $this->assertCount($n, $this->alerts($t));
+    }
 }

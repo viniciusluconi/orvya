@@ -1281,7 +1281,9 @@ class TenantAsaasService
         $statusField = array_key_exists('status', $p) ? ['chargeStatus' => $p['status']] : [];
 
         if ($event === 'PAYMENT_CREATED' || $event === 'PAYMENT_UPDATED') {
-            if ($event === 'PAYMENT_UPDATED' && Js::truthy($current) && ! self::isPaid($current) && ! Js::truthy($p['deleted'] ?? null)) {
+            // Na contestada, a atualização só vale quando diz que o pagamento foi mantido.
+            $open = Js::truthy($current) && ! self::isPaid($current) && (! self::isContested($current) || self::isPaid($p['status'] ?? null));
+            if ($event === 'PAYMENT_UPDATED' && $open && ! Js::truthy($p['deleted'] ?? null)) {
                 $this->applyUpdate($p, $statusField, $current, $bill, $entry, $tenantId, $afterCommit);
             }
 
@@ -1397,7 +1399,7 @@ class TenantAsaasService
         }
 
         if ($event === 'PAYMENT_OVERDUE') {
-            if (Js::truthy($current) && self::isPaid($current)) {
+            if (self::isPaid($current) || self::isContested($current)) {
                 return 'IGNORED_STALE';
             }
             if ($entry) {
@@ -1411,7 +1413,7 @@ class TenantAsaasService
         }
 
         if ($event === 'PAYMENT_DELETED') {
-            if (Js::truthy($current) && self::isPaid($current)) {
+            if (self::isPaid($current) || self::isContested($current)) {
                 return 'IGNORED_STALE';
             }
             if ($entry) {
@@ -1441,7 +1443,7 @@ class TenantAsaasService
 
         if ($event === 'PAYMENT_BANK_SLIP_VIEWED' || $event === 'PAYMENT_CHECKOUT_VIEWED') {
             // Cobrança já paga ou cancelada: a visualização não interessa mais a ninguém.
-            if ((Js::truthy($current) && (self::isPaid($current) || $current === 'CANCELED')) || $bill?->status === 'PAID') {
+            if ((Js::truthy($current) && (self::isPaid($current) || self::isContested($current) || $current === 'CANCELED')) || $bill?->status === 'PAID') {
                 return 'IGNORED_STALE';
             }
             $this->noticeViewed($tenantId, (string) $paymentId, $p['value'] ?? null, $bill, $entry, $afterCommit);
