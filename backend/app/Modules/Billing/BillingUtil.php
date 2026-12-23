@@ -5,6 +5,7 @@ namespace App\Modules\Billing;
 use App\Core\Shared\Money;
 use DateTimeInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 /** Datas puras (@db.Date) e dinheiro em centavos usados por faturamento e financeiro (billing/util.ts). */
 final class BillingUtil
@@ -85,6 +86,25 @@ final class BillingUtil
         $parts = explode('/', $key);
 
         return rawurldecode((string) end($parts));
+    }
+
+    /**
+     * O editor de .docx troca o arquivo do anexo a cada gravação, e a identidade muda junto. O visualizador aberto guarda
+     * a antiga: aqui fica por onde ele segue até o arquivo novo, por mais tempo do que uma tela costuma ficar aberta.
+     */
+    public static function rememberAttachmentReplaced(string $tenantId, string $oldId, string $newId): void
+    {
+        Cache::put("attachment:replaced:$tenantId:$oldId", $newId, 7 * 86400);
+    }
+
+    /** Identidade do anexo depois das gravações do editor; sem gravação, a própria. Só o editor muda o destino. */
+    public static function latestAttachmentId(string $tenantId, string $id): string
+    {
+        while (is_string($next = Cache::get("attachment:replaced:$tenantId:$id"))) {
+            $id = $next;
+        }
+
+        return $id;
     }
 
     public static function cents(mixed $v): int

@@ -7,8 +7,10 @@ use App\Core\Services\StorageService;
 use App\Models\AuditLog;
 use App\Models\Expense;
 use App\Modules\Billing\BillingUtil;
+use App\Modules\DocEditor\DocEditorJwt;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Tests\ApiClient;
 use Tests\TestCase;
@@ -182,6 +184,51 @@ class DespesasLoteAnexosTest extends TestCase
         $o['client']->post('/doc-editor/sessions', $body + ['attachmentId' => $list[1]['id']])->assertOk()->assertJsonPath('config.document.title', 'b.docx');
         $o['client']->post('/doc-editor/sessions', $body + ['attachmentId' => $list[0]['id']])->assertStatus(404);
         $o['client']->post('/doc-editor/sessions', $body)->assertOk()->assertJsonPath('config.document.title', 'c.docx');
+    }
+
+    /** O visualizador guarda a identidade da abertura, e cada gravação do editor troca o arquivo por outro. */
+    public function test_visualizador_segue_o_docx_depois_de_concluir_a_edicao(): void
+    {
+        config(['orvya.doc_editor.secret' => 'segredo-de-teste', 'orvya.doc_editor.internal_url' => 'http://onlyoffice']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'http://onlyoffice/coauthoring/CommandService.ashx' => Http::response(['error' => 4]),
+            'http://onlyoffice/cache/files/1/output.docx' => Http::response("PK\x03\x04primeira"),
+            'http://onlyoffice/cache/files/2/output.docx' => Http::response("PK\x03\x04segunda"),
+        ]);
+        $o = $this->office();
+        $c = $o['client'];
+        $e = $this->despesa($o, ['a.docx', 'b.docx']);
+        [$a, $b] = $c->get("/expenses/{$e->id}")->json('attachments');
+        $viewer = "/expenses/{$e->id}/attachments/1?id={$b['id']}";
+        $target = ['type' => 'expenseAttachment', 'id' => $e->id, 'index' => 1, 'attachmentId' => $b['id']];
+        $save = function (array $session, int $version) {
+            $jwt = DocEditorJwt::encode(['status' => 6, 'key' => $session['key'], 'url' => "http://onlyoffice/cache/files/$version/output.docx"], 'segredo-de-teste');
+            $path = strstr($session['config']['editorConfig']['callbackUrl'], '/api/v1/');
+            $this->postJson($path, ['token' => $jwt])->assertOk()->assertExactJson(['error' => 0]);
+        };
+
+        $session = $c->post('/doc-editor/sessions', $target)->assertOk()->json();
+        $save($session, 1);
+        $c->post("/doc-editor/sessions/{$session['key']}/finish")->assertOk()->assertJsonPath('saved', true);
+        $this->assertSame("PK\x03\x04primeira", $c->get($viewer)->assertOk()->streamedContent());
+
+        // Editar de novo no mesmo visualizador, sem fechar.
+        $again = $c->post('/doc-editor/sessions', $target)->assertOk()->assertJsonPath('config.document.title', 'b.docx')->json();
+        $save($again, 2);
+        $this->assertSame("PK\x03\x04segunda", $c->get($viewer)->assertOk()->streamedContent());
+
+        // Segue o anexo mesmo com a lista mudada, e nunca abre o vizinho nem o de outro escritório.
+        $c->del("/expenses/{$e->id}/attachments/0?id={$a['id']}")->assertOk();
+        $this->assertSame("PK\x03\x04segunda", $c->get($viewer)->assertOk()->streamedContent());
+        $c->get("/expenses/{$e->id}/attachments/0?id={$a['id']}")->assertStatus(404);
+        $this->office()['client']->get($viewer)->assertStatus(404);
+        // Excluir pela lista antiga continua recusado: a pessoa não viu a versão editada.
+        $c->del("/expenses/{$e->id}/attachments/0?id={$b['id']}")->assertStatus(409);
+        $c->del("/expenses/{$e->id}/attachments/{$b['id']}")->assertStatus(404);
+        $edited = $c->get("/expenses/{$e->id}")->json('attachments.0.id');
+        $c->del("/expenses/{$e->id}/attachments/0?id=$edited")->assertOk();
+        $c->get($viewer)->assertStatus(404);
     }
 
     public function test_mais_de_trinta_arquivos_no_envio_explica_o_limite(): void

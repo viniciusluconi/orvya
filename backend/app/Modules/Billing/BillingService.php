@@ -591,10 +591,20 @@ class BillingService
         throw Errors::notFound('Anexo não encontrado.');
     }
 
+    /**
+     * Anexo para abrir, baixar ou editar: a identidade lida antes de uma gravação do editor leva ao arquivo gravado.
+     *
+     * @return array{0: Expense, 1: int}
+     */
+    private function currentAttachment(string $id, string|int $ref): array
+    {
+        return $this->attachment($id, is_int($ref) ? $ref : BillingUtil::latestAttachmentId(Ctx::tenantId(), $ref));
+    }
+
     /** Posição atual do anexo escolhido na tela, para o editor de .docx. */
     public function attachmentIndex(string $id, string $attachmentId): int
     {
-        return $this->attachment($id, $attachmentId)[1];
+        return $this->currentAttachment($id, $attachmentId)[1];
     }
 
     /** `$expectedId`: o anexo que a pessoa viu na posição; se a lista mudou desde então, a remoção é recusada (§10.7). */
@@ -681,6 +691,7 @@ class BillingService
             }
             throw $error;
         }
+        BillingUtil::rememberAttachmentReplaced($tenantId, EntriesService::attachmentId($key), EntriesService::attachmentId($newKey));
         if ($growth < 0) {
             $this->limits->addStorage($growth);
         }
@@ -695,7 +706,7 @@ class BillingService
 
     public function downloadAttachment(string $id, string|int $ref): Response
     {
-        [$e, $index] = $this->attachment($id, $ref);
+        [$e, $index] = $this->currentAttachment($id, $ref);
         $key = $e->attachmentKeys[$index];
         try {
             $file = $this->storage->get($key);
