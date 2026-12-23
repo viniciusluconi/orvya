@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useToday } from '@/components/Calendar';
 import { useRecordContext } from '@/features/comum/context';
 import { defaultAccount, useFormLists } from './accounts';
-import { entryValuesOf } from './entryForm';
+import { entryValuesOf } from './form';
 import { EntryForm } from './EntryForm';
 import { useEntry } from './entries';
 import { FormGate } from './FormGate';

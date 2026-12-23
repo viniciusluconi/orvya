@@ -30,7 +30,7 @@ workflows:
         name: Dependências
         script: npm ci --no-audit --no-fund
       - name: Tipos e testes
-        script: npm run typecheck && npm test -- --ci
+        script: npm run typecheck && npm run test:scripts && npm test -- --ci
       - name: Versão e build
         script: |
           set -euo pipefail

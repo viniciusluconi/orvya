@@ -29,7 +29,13 @@ export default function TabsLayout() {
         // Sem a área segura do fim (iPhone SE), a barra tem 49 de altura, e o nome da aba precisa de 13.
         tabBarIconStyle: { height: 25 },
         tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 10, lineHeight: 13 },
-        tabBarBadgeStyle: { backgroundColor: colors.danger, fontFamily: fonts.regular, fontSize: 11 },
+        // A etiqueta fica mais para fora, para não cobrir o ícone.
+        tabBarBadgeStyle: {
+          backgroundColor: colors.danger,
+          fontFamily: fonts.regular,
+          fontSize: 11,
+          marginEnd: -10,
+        },
         tabBarStyle: {
           backgroundColor: colors.background,
           borderTopWidth: hairline,

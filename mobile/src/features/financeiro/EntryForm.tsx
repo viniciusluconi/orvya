@@ -31,7 +31,7 @@ import {
   newEntryBody,
   newEntryProblems,
   type EntryValues,
-} from './entryForm';
+} from './form';
 import { wayOut } from './useFinancialAction';
 
 /** Campos guardados em "Mais detalhes". */

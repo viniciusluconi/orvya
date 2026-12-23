@@ -10,13 +10,7 @@ import { useMe } from '@/lib/auth';
 import { useRefreshAreas } from '@/lib/refresh';
 import { accountOptions, type Account } from './accounts';
 import { creationError } from './charges';
-import {
-  invalidLabels,
-  TRANSFER_LABELS,
-  transferBody,
-  transferProblems,
-  type TransferValues,
-} from './entryForm';
+import { invalidLabels, TRANSFER_LABELS, transferBody, transferProblems, type TransferValues } from './form';
 
 /** Transferência entre contas do escritório: já nasce realizada e não muda o resultado do mês. */
 export function TransferForm({ accounts }: { accounts: Account[] }) {
