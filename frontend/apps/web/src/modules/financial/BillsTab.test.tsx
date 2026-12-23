@@ -222,3 +222,15 @@ it('A faturar: cliente na Lixeira aparece com o que fazer, sem abrir uma tela de
   fireEvent.click(screen.getByText('Ana'));
   expect(get.mock.calls.map((c) => c[0])).toEqual(['/financial/to-bill']);
 });
+
+it('A faturar: a quantidade de itens sai no singular e no plural', async () => {
+  answer({
+    '/financial/to-bill': {
+      items: [toBillRow(), toBillRow({ clientId: 'd', clientName: 'Bruno', itemsCount: 3 })],
+      totals: {},
+    },
+  });
+  mount('/app/financial/bills');
+  await screen.findByText('1 item');
+  expect(screen.getByText('3 itens')).toBeTruthy();
+});

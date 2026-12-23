@@ -160,7 +160,7 @@ function ToBillList({ switcher, onOpen }: { switcher: ReactNode; onOpen: (client
             render: (r) => (
               <>
                 <span className="font-medium">{r.clientName}</span>
-                <Sub>{r.itemsCount} item(ns)</Sub>
+                <Sub>{plural(r.itemsCount, 'item', 'itens')}</Sub>
                 {deleted(r) && <Sub>Cliente na Lixeira. Restaure o contato para faturar.</Sub>}
               </>
             ),
@@ -335,7 +335,7 @@ function ToBillClientView({
       )}
       <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background px-4 py-3">
         <span>
-          {count} item(ns) · <strong>{formatBRL(sum)}</strong> bruto
+          {plural(count, 'item', 'itens')} · <strong>{formatBRL(sum)}</strong> bruto
         </span>
         <Button
           icon={<Icon name="file-alt" />}
