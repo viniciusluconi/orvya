@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Activity;
 use Tests\TestCase;
 
 /** O que o formulário de atividade pede ao servidor: títulos, documentos no histórico, recorrência e lista. */
@@ -45,6 +46,22 @@ class Lote03FormularioTest extends TestCase
         $c->put("/activity-title-items/TASK/$id", ['name' => 'Guia A_'])->assertOk();
         $c->post('/activity-title-items/TASK', ['name' => 'pagar 50% DA GUIA'])->assertStatus(422)
             ->assertJsonPath('error.details.fieldErrors.0.message', 'Já existe um item com este nome nesta tabela.');
+    }
+
+    public function test_recorrencia_nao_termina_antes_do_proprio_evento(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->createTenantWithOwner();
+        $event = $this->catalogTitle($c, 'EVENT', 'Reunião') + ['responsibleId' => $user->id, 'recurrenceRule' => 'WEEKLY'];
+        $at = static fn (string $day) => ['startAt' => "{$day}T13:00:00.000Z", 'endAt' => "{$day}T13:30:00.000Z"];
+        $refused = static fn ($response) => $response->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'recurrenceUntil');
+        $day = $this->addDays($this->spToday(), 20);
+        $refused($c->post('/activities', $event + $at($day) + ['recurrenceUntil' => $this->addDays($day, -10)]));
+        $id = $c->post('/activities', $event + $at($day) + ['recurrenceUntil' => $this->addDays($day, 7)])->assertCreated()->json('id');
+        $refused($c->put("/activities/$id?scope=following", ['recurrenceUntil' => $this->addDays($day, -1)]));
+
+        // Só a última ocorrência passa do fim da série: a data dela muda sem mexer na recorrência.
+        $last = Activity::admin()->where('recurrenceParentId', $id)->firstOrFail();
+        $c->put("/activities/{$last->id}?scope=this", $at($this->addDays($day, 9)))->assertOk();
     }
 
     public function test_detalhe_diz_de_quem_e_a_lista_da_tarefa(): void

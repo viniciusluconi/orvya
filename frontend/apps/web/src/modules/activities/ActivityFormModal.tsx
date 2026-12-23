@@ -105,6 +105,8 @@ const FIELD_MAP: Record<string, keyof FormValues> = {
   participantIds: 'participants',
 };
 
+const UNTIL_BEFORE_START = 'A repetição não pode terminar antes da data da atividade.';
+
 export default function ActivityFormModal({ kind, context, onClose }: QuickAddProps) {
   const type = (['TASK', 'EVENT', 'DEADLINE', 'HEARING'].includes(kind) ? kind : 'TASK') as ActivityType;
   const detail = useEditedActivity(context.editId);
@@ -151,7 +153,10 @@ function ActivityForm({
   const [showParticipants, setShowParticipants] = useState((existing?.participantIds.length ?? 0) > 0);
   const [recurrenceOpen, setRecurrenceOpen] = useState(false);
   const [newList, setNewList] = useState<string | null>(null);
-  const [scopeAsk, setScopeAsk] = useState<null | ((scope: 'this' | 'following' | null) => void)>(null);
+  const [scopeAsk, setScopeAsk] = useState<null | {
+    answer: (scope: 'this' | 'following' | null) => void;
+    seriesOnly: boolean;
+  }>(null);
   const [saving, setSaving] = useState(false);
   const [attachmentsPending, setAttachmentsPending] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
@@ -345,7 +350,12 @@ function ActivityForm({
       alertUnit: v.alertAmount ? v.alertUnit : null,
       externalEmails: existing?.externalEmails ?? [],
       recurrenceRule: type === 'EVENT' ? v.recurrenceRule || null : (existing?.recurrenceRule ?? null),
-      recurrenceUntil: type === 'EVENT' && v.recurrenceRule ? v.recurrenceUntil : null,
+      recurrenceUntil:
+        type === 'EVENT'
+          ? v.recurrenceRule
+            ? v.recurrenceUntil
+            : null
+          : (existing?.recurrenceUntil ?? null),
       sourcePublicationId: context.publicationId ?? undefined,
       sourceMovementId: context.movementId ?? undefined,
     };
@@ -363,6 +373,9 @@ function ActivityForm({
       const missingTitleItem =
         !v.titleItemId && !(existing && !existing.titleItemId && v.title === existing.title);
       const missingStartTime = !v.startTime && (type === 'HEARING' || (type === 'EVENT' && !v.allDay));
+      const recurrenceChanged =
+        v.recurrenceRule !== (existing?.recurrenceRule ?? '') ||
+        v.recurrenceUntil !== (existing?.recurrenceUntil ?? null);
       let payload: ReturnType<typeof toPayload>;
       try {
         payload = toPayload(v);
@@ -370,10 +383,12 @@ function ActivityForm({
         toast.error('Revise as datas e os horários indicados.');
         return;
       }
-      const parsed = activityCreateSchema.safeParse(payload);
-      if (!parsed.success || missingTitleItem || missingStartTime) {
-        if (!parsed.success)
-          for (const i of parsed.error.issues) fail(String(i.path[0] ?? 'title'), i.message);
+      // A última ocorrência pode passar do fim da série: só se confere o fim de quem mexeu na recorrência.
+      const issues = (activityCreateSchema.safeParse(payload).error?.issues ?? []).filter(
+        (i) => i.path[0] !== 'recurrenceUntil' || !existing || recurrenceChanged,
+      );
+      if (issues.length || missingTitleItem || missingStartTime) {
+        for (const i of issues) fail(String(i.path[0] ?? 'title'), i.message);
         if (missingTitleItem) setError('titleItemId', { message: 'Selecione um título cadastrado.' });
         if (missingStartTime)
           setError('startTime', { message: `Informe o horário d${noun.art} ${noun.noun}.` });
@@ -382,8 +397,10 @@ function ActivityForm({
       }
       let scope: 'this' | 'following' = 'this';
       if (existing && (existing.recurrenceParentId || existing.recurrenceRule)) {
-        const chosen = await new Promise<'this' | 'following' | null>((resolve) =>
-          setScopeAsk(() => resolve),
+        // Outra recorrência vale para a série; a ocorrência sozinha só pode sair dela.
+        const seriesOnly = recurrenceChanged && !!v.recurrenceRule;
+        const chosen = await new Promise<'this' | 'following' | null>((answer) =>
+          setScopeAsk({ answer, seriesOnly }),
         );
         setScopeAsk(null);
         if (!chosen) return;
@@ -399,6 +416,13 @@ function ActivityForm({
             })
           : await api.post<ActivityDetail>('/activities', payload);
         toast.success(`${Noun} ${existing ? 'atualizad' : 'adicionad'}${noun.art}.`, { id: toastId });
+        const kept = res.following?.kept ?? 0;
+        if (kept)
+          toast.info(
+            kept === 1
+              ? 'Uma das próximas ocorrências ficou como estava, por ser de outra pessoa ou de outro processo.'
+              : `${kept} das próximas ocorrências ficaram como estavam, por serem de outra pessoa ou de outro processo.`,
+          );
         if (!existing && pendingFiles.length) {
           const filesToastId = toast.loading(
             pendingFiles.length > 1 ? 'Enviando anexos…' : 'Enviando anexo…',
@@ -843,7 +867,8 @@ function ActivityForm({
                         size="icon-xs"
                         onClick={() => {
                           setValue('recurrenceRule', '', { shouldDirty: true });
-                          setValue('recurrenceUntil', null);
+                          setValue('recurrenceUntil', null, { shouldDirty: true });
+                          clearErrors('recurrenceUntil');
                         }}
                       >
                         <Icon name="times" />
@@ -854,6 +879,11 @@ function ActivityForm({
                     <AddLink onClick={() => setRecurrenceOpen(true)}>Adicionar recorrência</AddLink>
                   )}
                 </div>
+                {err('recurrenceUntil') && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {err('recurrenceUntil')}
+                  </p>
+                )}
                 <FormRow style={cols('11rem minmax(0,1fr)')}>
                   {modalityField}
                   {placeField}
@@ -1015,10 +1045,12 @@ function ActivityForm({
         <RecurrenceModal
           rule={recurrenceRule}
           until={recurrenceUntil}
+          start={watch('startDate')}
           onClose={() => setRecurrenceOpen(false)}
           onSave={(r, u) => {
             setValue('recurrenceRule', r, { shouldDirty: true });
             setValue('recurrenceUntil', u, { shouldDirty: true });
+            clearErrors('recurrenceUntil');
             setRecurrenceOpen(false);
           }}
         />
@@ -1028,23 +1060,29 @@ function ActivityForm({
         <Modal
           dividers={false}
           open
-          onClose={() => scopeAsk(null)}
+          onClose={() => scopeAsk.answer(null)}
           smallTitle
           size="narrow"
-          title="Editar evento recorrente"
+          title={`Editar ${noun.noun} recorrente`}
           footer={
             <>
-              <Button variant="cancel" onClick={() => scopeAsk(null)}>
+              <Button variant="cancel" onClick={() => scopeAsk.answer(null)}>
                 Cancelar
               </Button>
-              <Button variant="outline" onClick={() => scopeAsk('this')}>
-                Somente esta
-              </Button>
-              <Button onClick={() => scopeAsk('following')}>Esta e as próximas</Button>
+              {!scopeAsk.seriesOnly && (
+                <Button variant="outline" onClick={() => scopeAsk.answer('this')}>
+                  Somente esta
+                </Button>
+              )}
+              <Button onClick={() => scopeAsk.answer('following')}>Esta e as próximas</Button>
             </>
           }
         >
-          <p>Aplicar as alterações só a esta ocorrência ou também às próximas?</p>
+          <p>
+            {scopeAsk.seriesOnly
+              ? 'A recorrência vale para a série: as alterações serão aplicadas a esta ocorrência e às próximas.'
+              : 'Aplicar as alterações só a esta ocorrência ou também às próximas?'}
+          </p>
         </Modal>
       )}
     </>
@@ -1054,11 +1092,14 @@ function ActivityForm({
 function RecurrenceModal({
   rule,
   until,
+  start,
   onClose,
   onSave,
 }: {
   rule: string;
   until: string | null;
+  /** Data do evento: a repetição não termina antes dela. */
+  start: string | null;
   onClose: () => void;
   onSave: (rule: string, until: string | null) => void;
 }) {
@@ -1078,6 +1119,7 @@ function RecurrenceModal({
           onCancel={onClose}
           confirmLabel="Salvar"
           onConfirm={() => {
+            if (u && start && u < start) return setErrorMsg(UNTIL_BEFORE_START);
             if (u && u < todayIso()) return setErrorMsg('A data final deve ser futura');
             onSave(r, u);
           }}

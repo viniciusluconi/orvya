@@ -271,6 +271,15 @@ it('tarefa nova continua sem lembrete', async () => {
   expect(screen.queryByRole('spinbutton', { name: 'Antecedência do aviso' })).toBeNull();
 });
 
+it('tarefa em série mantém o fim da recorrência ao ser salva', async () => {
+  edit({ ...task, recurrenceRule: 'MONTHLY', recurrenceUntil: '2027-03-31' });
+  await field('Observações');
+  save();
+  const dialog = await screen.findByRole('dialog', { name: 'Editar tarefa recorrente' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Somente esta' }));
+  expect((await sent())[1]).toMatchObject({ recurrenceRule: 'MONTHLY', recurrenceUntil: '2027-03-31' });
+});
+
 it('atividade com processo e atendimento mantém os dois ao ser salva', async () => {
   const both = {
     ...task,
@@ -304,4 +313,62 @@ it('evento com hora exige a hora em vez de ir para a meia-noite', async () => {
   fireEvent.change(await field('Data e hora'), { target: { value: '281220260900' } });
   save();
   expect((await sent())[1]).toMatchObject({ allDay: false, startAt: '2026-12-28T12:00:00.000Z' });
+});
+
+it('recorrência que termina antes do evento é recusada na janela e ao salvar', async () => {
+  show(ActivityFormModal, 'EVENT', { date: '2027-01-20', time: '09:00' });
+  await pickTitle('Título do evento');
+  fireEvent.click(screen.getByRole('button', { name: 'Adicionar recorrência' }));
+  let dialog = within(await screen.findByRole('dialog', { name: 'Recorrência do evento' }));
+  const until = () => dialog.getByRole('textbox', { name: 'Data final da recorrência' });
+  fireEvent.change(until(), { target: { value: '10012027' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
+  await dialog.findByText('A repetição não pode terminar antes da data da atividade.');
+  fireEvent.change(until(), { target: { value: '27012027' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
+  await screen.findByText(/até 27\/01\/2027/);
+  // O evento passa para depois do fim da repetição.
+  fireEvent.change(await field('Data e hora'), { target: { value: '100220270900' } });
+  save();
+  await screen.findByText('A repetição não pode terminar antes da data da atividade.');
+  expect(api.post).not.toHaveBeenCalled();
+  fireEvent.change(await field('Data e hora'), { target: { value: '200120270900' } });
+  save();
+  expect((await sent('post'))[1]).toMatchObject({ recurrenceUntil: '2027-01-27' });
+});
+
+const series = {
+  ...activity,
+  recurrenceRule: 'WEEKLY',
+  recurrenceUntil: '2027-01-30',
+  recurrenceParentId: 'a0',
+};
+it('mudar a recorrência vale para a série: não oferece "Somente esta" e diz o que ficou como estava', async () => {
+  edit(series);
+  await field('Data');
+  vi.mocked(api.put).mockResolvedValue({
+    ...series,
+    following: { changed: 1, removed: 0, created: 0, kept: 2 },
+  } as never);
+  fireEvent.click(screen.getByRole('button', { name: 'Alterar' }));
+  const recurrence = within(await screen.findByRole('dialog', { name: 'Recorrência do evento' }));
+  fireEvent.change(recurrence.getByRole('textbox', { name: 'Data final da recorrência' }), {
+    target: { value: '20022027' },
+  });
+  fireEvent.click(recurrence.getByRole('button', { name: 'Salvar' }));
+  await screen.findByText(/até 20\/02\/2027/);
+  save();
+  const dialog = within(await screen.findByRole('dialog', { name: 'Editar evento recorrente' }));
+  expect(dialog.queryByRole('button', { name: 'Somente esta' })).toBeNull();
+  fireEvent.click(dialog.getByRole('button', { name: 'Esta e as próximas' }));
+  expect((await sent())[0]).toBe('/activities/a1?scope=following');
+  await screen.findByText(/2 das próximas ocorrências ficaram como estavam/);
+});
+
+it('a última ocorrência depois do fim da série continua editável', async () => {
+  edit({ ...series, recurrenceUntil: '2026-12-20' });
+  await field('Data');
+  save();
+  fireEvent.click(await screen.findByRole('button', { name: 'Somente esta' }));
+  expect((await sent())[0]).toBe('/activities/a1?scope=this');
 });

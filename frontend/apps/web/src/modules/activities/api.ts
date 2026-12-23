@@ -96,6 +96,8 @@ export interface ActivityDetail extends Activity {
   seriesId: string | null;
   /** De quem é a lista da tarefa (a de outra pessoa não vem em `/task-lists`); `queueName` só na fila da equipe. */
   taskList?: { id: string; ownerId: string; queueName: string | null } | null;
+  /** Só na resposta de "Esta e as próximas"; `kept` são as que ficaram como estavam. */
+  following?: { changed: number; removed: number; created: number; kept: number };
 }
 
 export interface TaskList {
