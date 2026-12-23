@@ -270,6 +270,22 @@ class AsaasEventosTest extends TestCase
         $this->assertFalse($this->entry($t)->settled);
     }
 
+    public function test_estorno_total_avisa_o_financeiro_que_o_registro_voltou_a_ficar_em_aberto(): void
+    {
+        foreach ([[true, 'A fatura voltou'], [false, 'O lançamento voltou']] as [$withBill, $text]) {
+            [$t, $bill, $p] = $this->charged($withBill);
+            $this->asaasEvent($t, 'PAYMENT_RECEIVED', ['status' => 'RECEIVED'] + $p, self::at(1));
+            $this->asaasEvent($t, 'PAYMENT_REFUNDED', ['status' => 'REFUNDED'] + $p, self::at(2));
+            $this->asaasEvent($t, 'PAYMENT_REFUNDED', ['status' => 'REFUNDED'] + $p, self::at(3));
+            $this->assertSame([false, 'REFUNDED', $bill ? 'OPEN' : null], [$this->entry($t)->settled, $this->entry($t)->chargeStatus, $bill?->fresh()->status]);
+            $alerts = $this->alerts($t);
+            $this->assertCount(2, $alerts);
+            $this->assertSame("Pagamento estornado: {$t['contact']->name} — R\$ 1.500,00", str_replace("\u{00a0}", ' ', $alerts[1]->title));
+            $this->assertStringContainsString("$text a ficar em aberto", (string) $alerts[1]->body);
+            $this->assertStringStartsWith($bill ? "/app/financial/bills?bill={$bill->id}" : '/app/financial/entries?month=', (string) $alerts[1]->link);
+        }
+    }
+
     public function test_vencida_excluida_ou_alterada_nao_passa_por_cima_da_contestacao(): void
     {
         [$t, $bill, $p] = $this->charged(true);

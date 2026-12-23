@@ -1512,6 +1512,13 @@ class TenantAsaasService
                 Honorary::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->update(['status' => 'BILLED', 'receivedValue' => null]);
                 Expense::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->update(['status' => 'BILLED']);
             }
+            if ($event === 'PAYMENT_REFUNDED') {
+                $this->noticeFinance($tenantId, [
+                    'title' => 'Pagamento estornado: '.$this->payerName($evt->accountId, $p, $bill, $entry).self::amount($p['value'] ?? null),
+                    'body' => 'O pagamento foi devolvido ao cliente pelo provedor de cobrança. '.($bill ? 'A fatura' : 'O lançamento').' voltou a ficar em aberto.',
+                    'link' => self::recordLink($bill, $entry), 'prefKey' => 'financial', 'dedupeKey' => "charge-refund:total:$paymentId",
+                ], $afterCommit);
+            }
 
             return 'PROCESSED';
         }
