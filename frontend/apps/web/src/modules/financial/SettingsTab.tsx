@@ -91,6 +91,8 @@ const cssColor = (name: string) =>
     ? getComputedStyle(document.documentElement).getPropertyValue(name).trim()
     : '';
 
+const READ_ONLY = 'Escritório em modo somente leitura';
+
 function useInvalidate() {
   const qc = useQueryClient();
   return () => qc.invalidateQueries({ queryKey: ['financial'] });
@@ -99,6 +101,7 @@ function useInvalidate() {
 // ------------------------------------------------------------------ Categorias
 
 function Categories() {
+  const { readOnly } = usePerms();
   const cats = useCategories();
   const toast = useToast();
   const confirm = useConfirm();
@@ -124,25 +127,35 @@ function Categories() {
   return (
     <>
       <div className="row" style={{ justifyContent: 'flex-end' }}>
-        <AddButton label="Adicionar categoria" onClick={() => setEditing(null)} />
+        <AddButton
+          label="Adicionar categoria"
+          disabled={readOnly}
+          title={readOnly ? READ_ONLY : undefined}
+          onClick={() => setEditing(null)}
+        />
       </div>
       <Table
         onBulkComplete={invalidate}
-        bulkActions={[
-          {
-            label: 'Excluir categorias',
-            danger: true,
-            when: (row) => !row.isSystem,
-            confirmation: 'Categorias com lançamentos não podem ser excluídas e continuarão selecionadas.',
-            run: (row) => api.del(`/financial/categories/${row.id}`),
-          },
-        ]}
+        bulkActions={
+          readOnly
+            ? []
+            : [
+                {
+                  label: 'Excluir categorias',
+                  danger: true,
+                  when: (row) => !row.isSystem,
+                  confirmation:
+                    'Categorias com lançamentos não podem ser excluídas e continuarão selecionadas.',
+                  run: (row) => api.del(`/financial/categories/${row.id}`),
+                },
+              ]
+        }
         caption="Categorias"
         rowKey={(c) => c.id}
         rows={rows}
         loading={cats.isLoading || cats.isPlaceholderData}
         error={cats.isError ? <ErrorCard error={cats.error} onRetry={() => cats.refetch()} /> : undefined}
-        onRowClick={(c) => setEditing(c)}
+        onRowClick={readOnly ? undefined : (c) => setEditing(c)}
         columns={[
           {
             key: 'name',
@@ -196,13 +209,20 @@ function Categories() {
         actionsVisibility="always"
         actions={(c) => (
           <>
-            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(c)} size="icon-sm">
+            <IconButton
+              label="Editar"
+              variant="ghost"
+              disabled={readOnly}
+              onClick={() => setEditing(c)}
+              size="icon-sm"
+            >
               <Icon name="edit" />
             </IconButton>
             {!c.isSystem && (
               <IconButton
                 label="Excluir"
                 variant="ghost"
+                disabled={readOnly}
                 onClick={async () =>
                   (await confirm({
                     title: `Excluir a categoria "${c.name}"?`,
@@ -352,6 +372,7 @@ function CategoryForm({
 // ------------------------------------------------------------------ Centros de custo
 
 function CostCenters() {
+  const { readOnly } = usePerms();
   const centers = useCostCenters();
   const toast = useToast();
   const confirm = useConfirm();
@@ -367,17 +388,26 @@ function CostCenters() {
   return (
     <>
       <div className="row" style={{ justifyContent: 'flex-end' }}>
-        <AddButton label="Adicionar centro de custo" onClick={() => setEditing(null)} />
+        <AddButton
+          label="Adicionar centro de custo"
+          disabled={readOnly}
+          title={readOnly ? READ_ONLY : undefined}
+          onClick={() => setEditing(null)}
+        />
       </div>
       <Table
         onBulkComplete={invalidate}
-        bulkActions={[
-          {
-            label: 'Excluir centros de custo',
-            danger: true,
-            run: (row) => api.del(`/financial/cost-centers/${row.id}`),
-          },
-        ]}
+        bulkActions={
+          readOnly
+            ? []
+            : [
+                {
+                  label: 'Excluir centros de custo',
+                  danger: true,
+                  run: (row) => api.del(`/financial/cost-centers/${row.id}`),
+                },
+              ]
+        }
         caption="Centros de custo"
         rowKey={(c) => c.id}
         rows={rows}
@@ -385,7 +415,7 @@ function CostCenters() {
         error={
           centers.isError ? <ErrorCard error={centers.error} onRetry={() => centers.refetch()} /> : undefined
         }
-        onRowClick={(c) => setEditing(c)}
+        onRowClick={readOnly ? undefined : (c) => setEditing(c)}
         columns={[
           { key: 'name', header: 'Nome', render: (c) => <span className="font-medium">{c.name}</span> },
           {
@@ -402,12 +432,19 @@ function CostCenters() {
         actionsVisibility="always"
         actions={(c) => (
           <>
-            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(c)} size="icon-sm">
+            <IconButton
+              label="Editar"
+              variant="ghost"
+              disabled={readOnly}
+              onClick={() => setEditing(c)}
+              size="icon-sm"
+            >
               <Icon name="edit" />
             </IconButton>
             <IconButton
               label="Excluir"
               variant="ghost"
+              disabled={readOnly}
               onClick={async () =>
                 (await confirm({
                   title: `Excluir o centro de custo "${c.name}"?`,
@@ -487,6 +524,7 @@ function CostCenterForm({ center, onClose }: { center: CostCenter | null; onClos
 // ------------------------------------------------------------------ Contas
 
 function Accounts() {
+  const { readOnly } = usePerms();
   const accounts = useAccounts();
   const toast = useToast();
   const confirm = useConfirm();
@@ -501,19 +539,28 @@ function Accounts() {
   return (
     <>
       <div className="row" style={{ justifyContent: 'flex-end' }}>
-        <AddButton label="Adicionar conta" onClick={() => setEditing(null)} />
+        <AddButton
+          label="Adicionar conta"
+          disabled={readOnly}
+          title={readOnly ? READ_ONLY : undefined}
+          onClick={() => setEditing(null)}
+        />
       </div>
       <Table
         onBulkComplete={invalidate}
-        bulkActions={[
-          {
-            label: 'Excluir contas',
-            danger: true,
-            when: (row) => !row.isDefault,
-            confirmation: 'Contas com lançamentos não podem ser excluídas e continuarão selecionadas.',
-            run: (row) => api.del(`/financial/accounts/${row.id}`),
-          },
-        ]}
+        bulkActions={
+          readOnly
+            ? []
+            : [
+                {
+                  label: 'Excluir contas',
+                  danger: true,
+                  when: (row) => !row.isDefault,
+                  confirmation: 'Contas com lançamentos não podem ser excluídas e continuarão selecionadas.',
+                  run: (row) => api.del(`/financial/accounts/${row.id}`),
+                },
+              ]
+        }
         caption="Contas"
         rowKey={(a) => a.id}
         rows={accounts.data ?? []}
@@ -523,7 +570,7 @@ function Accounts() {
             <ErrorCard error={accounts.error} onRetry={() => accounts.refetch()} />
           ) : undefined
         }
-        onRowClick={(a) => setEditing(a)}
+        onRowClick={readOnly ? undefined : (a) => setEditing(a)}
         columns={[
           {
             key: 'name',
@@ -594,13 +641,20 @@ function Accounts() {
         actionsVisibility="always"
         actions={(a) => (
           <>
-            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(a)} size="icon-sm">
+            <IconButton
+              label="Editar"
+              variant="ghost"
+              disabled={readOnly}
+              onClick={() => setEditing(a)}
+              size="icon-sm"
+            >
               <Icon name="edit" />
             </IconButton>
             {!a.isDefault && (
               <IconButton
                 label="Excluir"
                 variant="ghost"
+                disabled={readOnly}
                 onClick={async () =>
                   (await confirm({
                     title: `Excluir a conta "${a.name}"?`,

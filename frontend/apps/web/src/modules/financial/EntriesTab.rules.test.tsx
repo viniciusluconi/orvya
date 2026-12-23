@@ -123,6 +123,15 @@ it('sem filtro avisa que o saldo soma só as contas ativas quando uma inativa ai
   expect(await screen.findByText(`${brl(5)} previsto`)).toBeTruthy();
 });
 
+it('em somente leitura a linha não oferece baixa, desfazer, edição nem exclusão', async () => {
+  perms.readOnly = true;
+  entries = [entry('e1'), entry('e2', { settled: false, settledAt: null, status: 'pending' })];
+  await setup();
+  for (const name of ['Marcar como recebida', 'Desfazer baixa', 'Editar', 'Excluir'])
+    for (const button of screen.getAllByRole('button', { name }))
+      expect((button as HTMLButtonElement).disabled, name).toBe(true);
+});
+
 it('o Saldo só leva às contas quando o plano inclui as configurações do Financeiro', async () => {
   await setup();
   expect((await screen.findByRole('link', { name: /^Saldo:/ })).getAttribute('href')).toContain('settings');

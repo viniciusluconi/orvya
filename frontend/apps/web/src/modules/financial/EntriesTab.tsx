@@ -440,6 +440,7 @@ export default function EntriesTab() {
                 label={e.direction === 'IN' ? 'Marcar como recebida' : 'Marcar como paga'}
                 variant="ghost"
                 className="completion-action"
+                disabled={perms.readOnly}
                 onClick={() => setSettling(e)}
                 size="icon-sm"
               >
@@ -450,6 +451,7 @@ export default function EntriesTab() {
               <IconButton
                 label="Desfazer baixa"
                 variant="ghost"
+                disabled={perms.readOnly}
                 onClick={async () => {
                   if (
                     await confirm({
@@ -470,6 +472,7 @@ export default function EntriesTab() {
               <IconButton
                 label="Editar"
                 variant="ghost"
+                disabled={perms.readOnly}
                 onClick={() =>
                   quickAdd(e.direction === 'IN' ? 'FINANCIAL_IN' : 'FINANCIAL_OUT', { editId: e.id })
                 }
@@ -478,7 +481,13 @@ export default function EntriesTab() {
                 <Icon name="edit" />
               </IconButton>
             )}
-            <IconButton label="Excluir" variant="ghost" onClick={() => askDelete(e)} size="icon-sm">
+            <IconButton
+              label="Excluir"
+              variant="ghost"
+              disabled={perms.readOnly}
+              onClick={() => askDelete(e)}
+              size="icon-sm"
+            >
               <Icon name="trash-alt" />
             </IconButton>
           </>
