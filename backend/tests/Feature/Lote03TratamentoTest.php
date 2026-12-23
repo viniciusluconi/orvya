@@ -200,4 +200,25 @@ class Lote03TratamentoTest extends TestCase
         $c->post("/publications/{$gone->id}/exclude")->assertOk();
         $this->assertSame([$kept->id], CaptainPublicationTriage::admin()->where('tenantId', $tenant->id)->pluck('publicationId')->all());
     }
+
+    public function test_importar_o_mesmo_arquivo_de_novo_nao_duplica_nem_avisa_outra_vez(): void
+    {
+        ['client' => $c, 'user' => $me, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $line = '20/10/2026;DJE;Intimação para manifestação da parte.;';
+        $csv = "data;diario;conteudo;cnj\n$line\n21/10/2026;DJE;Intimação para manifestação da parte.;\n$line\n";
+        $first = $c->post('/publications/import', ['csv' => $csv])->assertStatus(201);
+        // A linha repetida no próprio arquivo é a mesma publicação; o mesmo texto em outro dia, não.
+        $this->assertSame([2, 1, 0], [$first->json('imported'), $first->json('duplicated'), $first->json('rejected')]);
+        $alerts = static fn () => Alert::admin()->where('userId', $me->id)->count();
+        $this->assertSame(1, $alerts());
+
+        $c->post('/publications/import', ['csv' => $csv])->assertStatus(422)->assertJsonPath('error.code', 'IMPORT_DUPLICATED')
+            ->assertJsonPath('error.message', 'Estas publicações já foram importadas.');
+        $this->assertSame([2, 1], [Publication::admin()->where('tenantId', $tenant->id)->count(), $alerts()]);
+
+        // Arquivo com linhas novas: só elas entram.
+        $more = $c->post('/publications/import', ['csv' => $csv."22/10/2026;DJE;Nova intimação para a parte.;\n"])->assertStatus(201);
+        $this->assertSame([1, 3], [$more->json('imported'), $more->json('duplicated')]);
+        $this->assertSame([3, 2], [Publication::admin()->where('tenantId', $tenant->id)->count(), $alerts()]);
+    }
 }

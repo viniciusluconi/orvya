@@ -479,7 +479,24 @@ class PublicationsService
         if ($data === []) {
             throw Errors::rule('IMPORT_INVALID', 'Nenhuma publicação válida para importar.', ['errors' => $errors]);
         }
-        Publication::insertRows($data);
+        $valid = count($data);
+        $data = Db::tx(static function () use ($data, $tenantId) {
+            // Importações simultâneas do mesmo arquivo (duplo clique): a segunda espera e já vê as linhas da primeira.
+            Db::app()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["$tenantId:publication-import"]);
+            $fresh = self::notImported($data);
+            Publication::insertRows($fresh);
+
+            return $fresh;
+        });
+        $duplicated = $valid - count($data);
+        if ($data === [] && $errors === []) {
+            throw Errors::rule('IMPORT_DUPLICATED', $valid === 1 ? 'Esta publicação já foi importada.' : 'Estas publicações já foram importadas.', ['duplicated' => $duplicated]);
+        }
+        $rejected = array_column($errors, 'line');
+        $result = ['imported' => count($data), 'duplicated' => $duplicated, 'rejected' => count($errors), 'errors' => $errors, 'rejectedItems' => array_values(array_filter($raw, static fn (int $index) => in_array($index + 1, $rejected, true), ARRAY_FILTER_USE_KEY))];
+        if ($data === []) {
+            return $result;
+        }
         $this->autoLink($tenantId);
         // Alertas (categoria Publicações): destinatários da pesquisa (ou de todas as pesquisas ativas); sem pesquisas → quem importou.
         $recipients = $search?->recipientIds ?? PublicationSearch::query()->where('isActive', true)->get(['recipientIds'])->flatMap(static fn ($s) => $s->recipientIds)->all();
@@ -495,10 +512,36 @@ class PublicationsService
             'email' => true,
             'publicationIds' => array_column($data, 'id'),
         ]);
-        $this->audit->log(['action' => 'publication.import', 'entity' => 'Publication', 'after' => ['imported' => count($data), 'rejected' => count($errors)]]);
-        $rejected = array_column($errors, 'line');
+        $this->audit->log(['action' => 'publication.import', 'entity' => 'Publication', 'after' => ['imported' => count($data), 'duplicated' => $duplicated, 'rejected' => count($errors)]]);
 
-        return ['imported' => count($data), 'rejected' => count($errors), 'errors' => $errors, 'rejectedItems' => array_values(array_filter($raw, static fn (int $index) => in_array($index + 1, $rejected, true), ARRAY_FILTER_USE_KEY))];
+        return $result;
+    }
+
+    /**
+     * As publicações que ainda não estão no escritório: mesma data, diário, número e texto é a mesma publicação, tenha
+     * ela vindo de outra importação ou repetida no próprio arquivo.
+     *
+     * @param  non-empty-list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function notImported(array $rows): array
+    {
+        $key = static fn (Carbon $at, ?string $journal, ?string $cnj, string $hash) => implode('|', [$at->getTimestampMs(), $journal, $cnj, $hash]);
+        $dates = array_column($rows, 'publishedAt');
+        $seen = [];
+        foreach (Publication::query()->whereBetween('publishedAt', [min($dates), max($dates)->copy()->addSecond()])->get(['publishedAt', 'journal', 'cnjNumber', Database::raw('md5("content") as "contentHash"')]) as $p) {
+            $seen[$key($p->publishedAt, $p->journal, $p->cnjNumber, (string) $p->getAttribute('contentHash'))] = true;
+        }
+        $fresh = [];
+        foreach ($rows as $row) {
+            $k = $key($row['publishedAt'], $row['journal'], $row['cnjNumber'], md5($row['content']));
+            if (! isset($seen[$k])) {
+                $seen[$k] = true;
+                $fresh[] = $row;
+            }
+        }
+
+        return $fresh;
     }
 
     /**
