@@ -180,6 +180,8 @@ async function stream(req, res) {
     return;
   }
   const identity = await auth.json();
+  // A aba fechou durante a autorização: o `close` já passou, e ninguém devolveria a vaga nem a assinatura.
+  if (res.destroyed) return;
   active++;
   res.writeHead(200, SSE_HEADERS);
   res.write(preamble());

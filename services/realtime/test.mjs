@@ -49,14 +49,16 @@ const IDENTITY = { userId: 'u1', tenantId: 't1', sessionId: 's1', channel: 'even
 
 /** PHP falso: `authorize` e `check` respondem o que o teste mandar; o padrão é liberar. */
 async function fakePhp() {
-  const state = { authorize: { status: 200, body: IDENTITY }, check: { status: 200, body: { ok: true } }, checks: 0 };
+  const state = { authorize: { status: 200, body: IDENTITY }, check: { status: 200, body: { ok: true } }, checks: 0, authorizations: 0, hold: null };
   const server = http.createServer((req, res) => {
-    const answer = req.url.startsWith('/api/v1/events/authorize') ? state.authorize : (state.checks++, state.check);
+    const authorizing = req.url.startsWith('/api/v1/events/authorize');
+    const answer = authorizing ? (state.authorizations++, state.authorize) : (state.checks++, state.check);
     const headers = { 'content-type': 'application/json' };
     if (answer.status === 503) headers['retry-after'] = '10';
     req.resume();
-    res.writeHead(answer.status, headers);
-    res.end(JSON.stringify(answer.body));
+    const reply = () => { res.writeHead(answer.status, headers); res.end(JSON.stringify(answer.body)); };
+    if (authorizing && state.hold) state.hold.then(reply);
+    else reply();
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -205,6 +207,28 @@ test('relay cheio: 200 com retry de 10 a 20 s, como o pool PHP, em vez do 503', 
     const ms = Number(/^retry: (\d+)\n\n$/.exec(busy.body)?.[1]);
     assert.ok(ms >= 10000 && ms <= 20000, busy.body);
     await first;
+  } finally {
+    relay.stop();
+  }
+});
+
+test('conexão fechada durante a autorização não fica presa nem conta no limite', async () => {
+  const relay = await startRelay({ MAX_STREAMS: '1', HEARTBEAT_MS: '60000' });
+  try {
+    let release;
+    relay.php.state.hold = new Promise((resolve) => { release = resolve; });
+    const req = http.get({ host: '127.0.0.1', port: relay.port, path: '/api/v1/events/stream' });
+    req.on('error', () => {});
+    await waitFor(() => relay.php.state.authorizations === 1);
+    req.destroy();
+    await new Promise((r) => setTimeout(r, 100));
+    release();
+    relay.php.state.hold = null;
+    await new Promise((r) => setTimeout(r, 200));
+    const health = await (await fetch(`http://127.0.0.1:${relay.port}/healthz`)).json();
+    assert.deepEqual(health, { ok: true, streams: 0, channels: 0 });
+    const next = await openStream(relay.port, { until: (b) => b.includes('event: ready') });
+    assert.match(next.body, /event: ready/, 'a vaga continua livre');
   } finally {
     relay.stop();
   }
