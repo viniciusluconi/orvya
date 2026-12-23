@@ -10,6 +10,8 @@ let accepted: string | null = null;
 let reason: 'changed' | 'expired' | null = null;
 let generation = 0;
 let transitionApproved = false;
+let transitions = 0;
+let switching: Promise<void> | null = null;
 const key = 'orvya:session-context-change';
 export const identityOf = (me: SessionIdentity) =>
   JSON.stringify([me.user.id, me.tenant?.id ?? null, me.sessionKind, me.impersonation?.mode ?? null]);
@@ -23,8 +25,25 @@ export const sessionContext = {
   identity: () => accepted,
   approveTransition: () => {
     transitionApproved = true;
+    transitions++;
   },
   transitionApproved: () => transitionApproved,
+  /** Quantas trocas de sessão esta aba já aprovou: o 401 de uma requisição anterior à última fala da sessão antiga. */
+  transitions: () => transitions,
+  /** Troca de sessão em andamento no servidor, ou null. Termina com sucesso ou com falha, sem rejeitar. */
+  switching: () => switching,
+  /** Marca o início da troca; a função devolvida marca o fim. */
+  beginSwitch() {
+    let finish!: () => void;
+    const current = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    switching = current;
+    return () => {
+      if (switching === current) switching = null;
+      finish();
+    };
+  },
   generation: () => generation,
   snapshot: () => reason,
   subscribe(listener: () => void) {

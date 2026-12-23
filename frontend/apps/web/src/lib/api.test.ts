@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UPLOAD_MAX_TOTAL_BYTES, UPLOAD_TOO_LARGE_MESSAGE } from '@orvya/shared';
 import { api, ApiError, errorMessage, setApiHandlers } from './api';
 import { sessionContext } from './sessionContext';
@@ -402,3 +402,104 @@ it.each(['download', 'downloadPost', 'openPdf'] as const)(
     }
   },
 );
+
+const panel = (impersonation: { mode: string } | null) => ({
+  user: { id: 'synthetic-admin' },
+  tenant: impersonation ? { id: 'a' } : null,
+  sessionKind: 'APP',
+  impersonation,
+});
+const unauthenticated = () =>
+  new Response(JSON.stringify({ error: { code: 'UNAUTHENTICATED', message: 'Entre novamente.' } }), {
+    status: 401,
+  });
+/** Servidor em que cada requisição fica parada até o teste entregar a resposta dela. */
+const heldServer = () => {
+  const held = new Map<string, (response: Response) => void>();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      (url: string) =>
+        new Promise<Response>((resolve) => held.set(String(url).replace('/api/v1', ''), resolve)),
+    ),
+  );
+  return async (path: string, response: Response) => {
+    await vi.waitFor(() => expect(held.has(path)).toBe(true));
+    held.get(path)!(response);
+  };
+};
+
+describe('401 na troca de sessão', () => {
+  const END = '/superadmin/impersonation/end';
+  const onUnauthenticated = vi.fn();
+  beforeEach(() => {
+    document.cookie = 'orvya_csrf=fixture';
+    onUnauthenticated.mockReset();
+    setApiHandlers({ unauthenticated: onUnauthenticated });
+    sessionContext.accept(panel({ mode: 'READ_ONLY' }));
+  });
+  afterEach(() => {
+    setApiHandlers({ unauthenticated: () => undefined });
+    sessionContext.accept(null);
+  });
+
+  it.each(['/alerts/counts', '/auth/me'])(
+    '401 atrasado de %s, iniciado antes da troca, não encerra a sessão do painel',
+    async (path) => {
+      const deliver = heldServer();
+      const late = api.get(path).catch((e) => e);
+      const end = api.post(END);
+      await deliver(END, new Response('{"redirectTo":"/superadmin"}'));
+      await end;
+      sessionContext.approveTransition();
+      await deliver(path, unauthenticated());
+      expect(await late).toMatchObject({ name: 'AbortError' });
+      expect(onUnauthenticated).not.toHaveBeenCalled();
+    },
+  );
+
+  it('401 que chega antes da resposta do encerramento espera por ela e não encerra a sessão', async () => {
+    const deliver = heldServer();
+    const early = api.get('/alerts/counts').catch((e) => e);
+    const end = api.switchSession(END);
+    await deliver('/alerts/counts', unauthenticated());
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(onUnauthenticated).not.toHaveBeenCalled();
+    await deliver(END, new Response('{"redirectTo":"/superadmin"}'));
+    await expect(end).resolves.toEqual({ redirectTo: '/superadmin' });
+    expect(await early).toMatchObject({ name: 'AbortError' });
+    expect(onUnauthenticated).not.toHaveBeenCalled();
+  });
+
+  it('se a troca falha, o 401 que esperava por ela encerra a sessão', async () => {
+    const deliver = heldServer();
+    const early = api.get('/alerts/counts').catch((e) => e);
+    const end = api.switchSession(END).catch((e) => e);
+    await deliver('/alerts/counts', unauthenticated());
+    await deliver(END, new Response('{}', { status: 500 }));
+    expect(await end).toMatchObject({ status: 500 });
+    expect(await early).toMatchObject({ status: 401 });
+    expect(onUnauthenticated).toHaveBeenCalledOnce();
+  });
+
+  it('401 da própria troca encerra a sessão', async () => {
+    const deliver = heldServer();
+    const end = api.switchSession(END).catch((e) => e);
+    await deliver(END, unauthenticated());
+    expect(await end).toMatchObject({ status: 401 });
+    expect(onUnauthenticated).toHaveBeenCalledOnce();
+  });
+
+  it('sessão vencida de verdade, antes ou depois de uma troca, encerra a sessão', async () => {
+    const deliver = heldServer();
+    const before = api.get('/alerts/counts').catch((e) => e);
+    await deliver('/alerts/counts', unauthenticated());
+    expect(await before).toMatchObject({ status: 401 });
+    expect(onUnauthenticated).toHaveBeenCalledOnce();
+    sessionContext.approveTransition();
+    const after = api.get('/auth/me').catch((e) => e);
+    await deliver('/auth/me', unauthenticated());
+    expect(await after).toMatchObject({ status: 401 });
+    expect(onUnauthenticated).toHaveBeenCalledTimes(2);
+  });
+});
