@@ -270,7 +270,7 @@ class OdsignEnvelopesService
     }
 
     /** Item da listagem: não sobrescreve um detalhe mais novo, gravado por webhook ou pela abertura dos detalhes. */
-    private function upsertSummary(array $summary): ?string
+    private function upsertSummary(array $summary, OdsignConnection $connection): ?string
     {
         $odsignId = (string) ($summary['id'] ?? '');
         if ($odsignId === '' || ! empty($summary['deleted'])) {
@@ -286,7 +286,15 @@ class OdsignEnvelopesService
             $revive = self::revived($existing, $columns['status'], $incoming) ? ['deletedAt' => null, 'deletedById' => null] : [];
             OdsignEnvelope::query()->where('id', $existing->id)->update($columns + $revive + ['updatedAt' => Carbon::now()]);
             // Mudança vista só pela conferência (webhook perdido ou não configurado): avisa como o webhook avisaria.
-            if (($columns['status'] ?? null) !== $existing->status && ($fresh = OdsignEnvelope::query()->find($existing->id))) {
+            if ($columns['status'] !== $existing->status && ($fresh = OdsignEnvelope::query()->find($existing->id))) {
+                if ($existing->status === 'created' || isset(self::STATUS_NOTICE[$columns['status']])) {
+                    try {
+                        // As datas (envio, conclusão, recusa, anulação) e o motivo só vêm no detalhe.
+                        $fresh = $this->upsertDetail($this->connections->call($connection, static fn (OdsignClient $c) => $c->getEnvelope($odsignId)));
+                    } catch (AppError) {
+                        // Sem resposta, vale o resumo: o detalhe vem ao abrir o envelope.
+                    }
+                }
                 $this->noticeStatusChange($fresh, $existing->status);
                 $this->ensureArchived($fresh);
             }
@@ -315,7 +323,7 @@ class OdsignEnvelopesService
             $result = $this->connections->call($connection, static fn (OdsignClient $c) => $c->listEnvelopes(['per_page' => 100, 'page' => $page, 'from_date' => $from]));
             $counts['pages']++;
             foreach ($result['data'] as $item) {
-                $outcome = $this->upsertSummary($item);
+                $outcome = $this->upsertSummary($item, $connection);
                 if ($outcome === 'imported' || $outcome === 'updated') {
                     $counts[$outcome]++;
                 }

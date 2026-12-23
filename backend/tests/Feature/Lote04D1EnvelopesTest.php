@@ -512,4 +512,23 @@ class Lote04D1EnvelopesTest extends TestCase
         $run($off, true)->assertSuccessful()->execute();
         $this->assertNull(self::envelope($unreachable)->signedDocumentId);
     }
+
+    public function test_situacao_final_vista_pela_conferencia_traz_as_datas(): void
+    {
+        $o = $this->connected();
+        [$completed, $completedOdsign] = $this->imported($o);
+        [$declined, $declinedOdsign] = $this->imported($o);
+        [$draft, $draftOdsign] = $this->imported($o, ['status' => 'created', 'sent_at' => null]);
+        $this->fake->complete($completedOdsign);
+        $now = gmdate('Y-m-d\TH:i:s+00:00');
+        $this->becomes($declinedOdsign, 'declined', ['declined_at' => $now]);
+        $this->fake->envelopes[$declinedOdsign]['recipients'][0] = ['status' => 'declined', 'decline_reason' => 'Valor errado'] + $this->fake->envelopes[$declinedOdsign]['recipients'][0];
+        $this->becomes($draftOdsign, 'sent', ['sent_at' => $now]);
+        $this->sync($o);
+        $this->assertNotNull(self::envelope($completed)->completedAt);
+        $this->assertNotNull(self::envelope($declined)->declinedAt);
+        $this->assertNotNull(self::envelope($draft)->sentAt);
+        // O motivo da recusa só vem no detalhe.
+        $this->assertSame('Maria Souza recusou: Valor errado', Alert::admin()->where('link', "/app/odsign/envelopes/$declined")->value('body'));
+    }
 }
