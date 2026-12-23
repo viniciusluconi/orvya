@@ -151,7 +151,10 @@ describe('resposta que segue no servidor', () => {
   async function askHalfway() {
     const live = new LiveAnswer();
     let stored = conversation([ASKED, answer('Encontrei 2', { status: 'STREAMING', live: true })]);
-    await openAssistant('/assistente/nova', { [SEND]: () => live.stream, 'GET /captain/chats/c1': () => stored });
+    await openAssistant('/assistente/nova', {
+      [SEND]: () => live.stream,
+      'GET /captain/chats/c1': () => stored,
+    });
     await screen.findByText('Minha semana');
     await type('Quais prazos vencem?');
     await press('Enviar');

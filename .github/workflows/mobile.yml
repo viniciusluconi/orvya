@@ -129,6 +129,10 @@ jobs:
         if: steps.app.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with: { path: mobile/build/Orvya.app, key: '${{ steps.nativo.outputs.chave }}' }
+      - name: Podfile.lock
+        if: steps.app.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: podfile-lock, path: mobile/ios/Podfile.lock, if-no-files-found: ignore, retention-days: 7 }
       - name: Telas desta versão no app já montado
         if: steps.app.outputs.cache-hit == 'true'
         run: |
@@ -152,10 +156,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with: { name: build-log, path: mobile/build.log, if-no-files-found: ignore, retention-days: 7 }
-      - name: Podfile.lock
-        if: steps.app.outputs.cache-hit != 'true'
-        uses: actions/upload-artifact@v4
-        with: { name: podfile-lock, path: mobile/ios/Podfile.lock, if-no-files-found: ignore, retention-days: 7 }
 
   testflight:
     name: TestFlight (teste interno)
