@@ -653,6 +653,17 @@ class EntriesService
         return null;
     }
 
+    /** Chave do anexo para abrir, baixar ou editar: a identidade lida antes de uma gravação do editor leva ao arquivo gravado. */
+    private function currentAttachmentKey(string $id, string|int|null $ref): string
+    {
+        $key = self::attachmentKey($this->find($id), is_string($ref) ? BillingUtil::latestAttachmentId(Ctx::tenantId(), $ref) : $ref);
+        if ($key === null) {
+            throw Errors::notFound('Anexo não encontrado.');
+        }
+
+        return $key;
+    }
+
     /**
      * Anexo que o editor de .docx (DocEditor) abre. Quem vê o financeiro pode editar, como no envio.
      *
@@ -660,10 +671,7 @@ class EntriesService
      */
     public function editorFile(string $id, string|int|null $ref): array
     {
-        $key = self::attachmentKey($this->find($id), $ref);
-        if ($key === null) {
-            throw Errors::notFound('Anexo não encontrado.');
-        }
+        $key = $this->currentAttachmentKey($id, $ref);
 
         return ['key' => $key, 'name' => BillingUtil::attachmentName($key), 'canEdit' => true];
     }
@@ -702,6 +710,7 @@ class EntriesService
             }
             throw $error;
         }
+        BillingUtil::rememberAttachmentReplaced($tenantId, self::attachmentId($key), self::attachmentId($newKey));
         if ($growth < 0) {
             $this->limits->addStorage($growth);
         }
@@ -716,10 +725,7 @@ class EntriesService
 
     public function downloadAttachment(string $id, string|int $ref): Response
     {
-        $key = self::attachmentKey($this->find($id), $ref);
-        if ($key === null) {
-            throw Errors::notFound('Anexo não encontrado.');
-        }
+        $key = $this->currentAttachmentKey($id, $ref);
 
         return Files::streamDownload($this->storage->get($key), BillingUtil::attachmentName($key));
     }

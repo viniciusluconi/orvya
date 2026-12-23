@@ -68,4 +68,32 @@ class LancamentosAnexosTest extends TestCase
         $save("PK\x03\x04b2");
         $this->assertSame(["PK\x03\x04b2", 'x'], $contents());
     }
+
+    /** O visualizador guarda a identidade da abertura, e cada gravação do editor troca o arquivo por outro. */
+    public function test_visualizador_segue_o_docx_depois_de_concluir_a_edicao(): void
+    {
+        config(['orvya.doc_editor.secret' => 'segredo-de-teste']);
+        [$c, $id, $list] = $this->comAnexos(['a.docx' => "PK\x03\x04a", 'b.docx' => "PK\x03\x04b"]);
+        $path = "/financial/entries/$id/attachments";
+        $viewer = "$path/{$list[1]['id']}";
+        $target = ['type' => 'entryAttachment', 'id' => $id, 'index' => 1, 'attachmentId' => $list[1]['id']];
+        foreach (['primeira', 'segunda'] as $text) {
+            // Editar de novo no mesmo visualizador, sem fechar.
+            $session = $c->post('/doc-editor/sessions', $target)->assertOk()->assertJsonPath('config.document.title', 'b.docx')->json();
+            Http::swap(new Factory);
+            Http::fake(['*' => Http::response("PK\x03\x04$text")]);
+            $token = DocEditorJwt::encode(['status' => 6, 'key' => $session['key'], 'url' => 'http://onlyoffice/cache/files/x/output.docx'], 'segredo-de-teste');
+            $this->postJson(parse_url($session['config']['editorConfig']['callbackUrl'], PHP_URL_PATH), ['token' => $token])->assertOk()->assertJsonPath('error', 0);
+            $this->assertSame("PK\x03\x04$text", $c->get($viewer)->assertOk()->streamedContent());
+        }
+        // Segue o anexo mesmo com a lista mudada, e nunca abre o vizinho nem o de outro escritório.
+        $c->del("$path/{$list[0]['id']}")->assertOk();
+        $this->assertSame("PK\x03\x04segunda", $c->get($viewer)->assertOk()->streamedContent());
+        $c->get("$path/{$list[0]['id']}")->assertStatus(404);
+        $this->office()['client']->get($viewer)->assertStatus(404);
+        // Excluir pela lista antiga continua recusado: a pessoa não viu a versão editada.
+        $c->del($viewer)->assertStatus(404);
+        $c->del("$path/{$c->get("/financial/entries/$id")->json('attachments.0.id')}")->assertOk();
+        $c->get($viewer)->assertStatus(404);
+    }
 }

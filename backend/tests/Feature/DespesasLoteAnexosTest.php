@@ -231,6 +231,20 @@ class DespesasLoteAnexosTest extends TestCase
         $c->get($viewer)->assertStatus(404);
     }
 
+    /** O editor baixa o arquivo depois da abertura: se a lista mudou nesse meio tempo, continua valendo o anexo aberto. */
+    public function test_editor_baixa_o_docx_aberto_mesmo_com_outro_anexo_excluido(): void
+    {
+        config(['orvya.doc_editor.secret' => 'segredo-de-teste']);
+        $o = $this->office();
+        $e = $this->despesa($o, ['a.docx', 'b.docx', 'c.docx']);
+        $list = $o['client']->get("/expenses/{$e->id}")->json('attachments');
+        $b = $o['client']->get("/expenses/{$e->id}/attachments/1")->streamedContent();
+        $url = $o['client']->post('/doc-editor/sessions', ['type' => 'expenseAttachment', 'id' => $e->id, 'index' => 1, 'attachmentId' => $list[1]['id']])->assertOk()->json('config.document.url');
+        $o['client']->del("/expenses/{$e->id}/attachments/0?id={$list[0]['id']}")->assertOk();
+        $headers = ['AuthorizationJwt' => 'Bearer '.DocEditorJwt::encode(['payload' => ['url' => $url]], 'segredo-de-teste')];
+        $this->assertSame($b, $this->get(strstr($url, '/api/v1/'), $headers)->assertOk()->streamedContent());
+    }
+
     public function test_mais_de_trinta_arquivos_no_envio_explica_o_limite(): void
     {
         $o = $this->office();

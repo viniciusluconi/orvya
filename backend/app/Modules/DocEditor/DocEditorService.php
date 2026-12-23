@@ -43,6 +43,9 @@ class DocEditorService
 {
     public const TYPES = ['document', 'activityAttachment', 'entryAttachment', 'expenseAttachment'];
 
+    /** Anexos guardados em lista: a tela manda a identidade; os apps antigos, só a posição. */
+    private const LISTED = ['entryAttachment', 'expenseAttachment'];
+
     /** Validade dos endereços entregues ao ONLYOFFICE: uma jornada de edição. */
     private const TTL = 12 * 3600;
 
@@ -80,10 +83,6 @@ class DocEditorService
             throw Errors::rule('DOC_EDITOR_UNAVAILABLE', 'A edição de documentos não está disponível no momento.');
         }
         $target = self::target($input);
-        if ($target['type'] === 'expenseAttachment' && isset($input['attachmentId'])) {
-            // A lista pode ter mudado desde que a tela carregou: vale a posição atual do anexo escolhido.
-            $target['index'] = $this->billing->attachmentIndex($target['id'], $input['attachmentId']);
-        }
         $file = $this->file($target);
         if (! $file['canEdit']) {
             throw Errors::forbidden('Você não tem permissão para editar este arquivo.');
@@ -417,12 +416,12 @@ class DocEditorService
         return (string) (Cache::get(self::currentFileKey($session['t'], $key)) ?: $session['k']);
     }
 
-    /** O anexo do lançamento é achado pela identidade do arquivo desta sessão: a posição muda se outra pessoa excluir um. */
+    /** O anexo do lançamento e o da despesa são achados pela identidade do arquivo desta sessão: a posição muda se outra pessoa excluir um. */
     private function sessionTarget(array $session, string $key): array
     {
         $target = $session['g'];
 
-        return $target['type'] === 'entryAttachment' ? ['attachmentId' => EntriesService::attachmentId($this->currentKey($session, $key))] + $target : $target;
+        return in_array($target['type'], self::LISTED, true) ? ['attachmentId' => EntriesService::attachmentId($this->currentKey($session, $key))] + $target : $target;
     }
 
     private function closeSession(array $session, string $key): void
@@ -473,7 +472,7 @@ class DocEditorService
             'document' => $this->documents->editorFile($target['id']),
             'activityAttachment' => $this->activityAttachments->editorFile($target['id'], (string) $target['attachmentId']),
             'entryAttachment' => $this->entries->editorFile($target['id'], $target['attachmentId'] ?? $target['index']),
-            'expenseAttachment' => $this->billing->editorFile($target['id'], (int) $target['index']),
+            'expenseAttachment' => $this->billing->editorFile($target['id'], $target['attachmentId'] ?? $target['index']),
             default => throw Errors::notFound(),
         };
     }
@@ -534,8 +533,8 @@ class DocEditorService
         if (! in_array($type, self::TYPES, true)) {
             throw Errors::field('type', 'Tipo de arquivo inválido');
         }
-        $attachmentId = $type === 'activityAttachment' || ($type === 'entryAttachment' && isset($input['attachmentId'])) ? (string) ($input['attachmentId'] ?? '') : null;
-        $index = in_array($type, ['entryAttachment', 'expenseAttachment'], true) && $attachmentId === null ? (int) ($input['index'] ?? -1) : null;
+        $attachmentId = $type === 'activityAttachment' || (in_array($type, self::LISTED, true) && isset($input['attachmentId'])) ? (string) ($input['attachmentId'] ?? '') : null;
+        $index = in_array($type, self::LISTED, true) && $attachmentId === null ? (int) ($input['index'] ?? -1) : null;
         if ($attachmentId === '' || ($index !== null && $index < 0)) {
             throw Errors::field('attachmentId', 'Anexo não informado');
         }
