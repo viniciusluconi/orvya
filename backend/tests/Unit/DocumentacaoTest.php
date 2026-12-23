@@ -175,6 +175,22 @@ class DocumentacaoTest extends TestCase
         $this->assertStringContainsString('real_ip_header', $m[0]);
     }
 
+    public function test_readme_avisa_que_trocar_o_perfil_dos_dados_exige_volume_novo(): void
+    {
+        $this->assertSame(1, preg_match('/^name: (\S+)$/m', self::read('docker-compose.yml'), $m));
+        $command = "docker volume rm {$m[1]}_pgdata";
+        $this->assertStringContainsString($command, self::read('backend/database/seeders/DevelopmentSeeder.php'), 'mensagem do seeder');
+        $this->assertSame(1, preg_match('/^## Contas fictícias\n(.*?)^## /ms', self::read('README.md'), $section));
+        $this->assertStringContainsString($command, $section[1]);
+    }
+
+    public function test_readme_diz_como_criar_o_primeiro_acesso_em_outro_servidor(): void
+    {
+        $this->assertSame(1, preg_match('/^## Outro servidor\n(.*?)^## /ms', self::read('README.md'), $section));
+        $this->assertStringContainsString('`/install`', $section[1]);
+        $this->assertStringContainsString('orvya:install-token --rotate', $section[1]);
+    }
+
     public function test_documento_citado_no_codigo_existe(): void
     {
         $missing = [];

@@ -58,6 +58,8 @@ Existem só no computador de quem desenvolve: o seed de demonstração roda com 
 
 O volume de dados vem de `DEV_DATA_PROFILE`: `rich` (padrão), `standard` ou `empty`. Com `empty`, só os catálogos globais são criados e a instalação fica pendente em `/install`; o token aparece no log do serviço `setup`.
 
+Escolha o perfil antes do primeiro `up`. Num ambiente já criado, mudar o `DEV_DATA_PROFILE` ou a `DEV_SEED_VERSION` faz o `setup` parar com erro, e o aplicativo não sobe. Volte ao valor anterior ou recrie o banco de desenvolvimento, **o que apaga os dados dele**: `bash scripts/orvya.sh down`, `docker volume rm orvya-php_pgdata` e `bash scripts/orvya.sh up`.
+
 ## Comandos
 
 | Comando (`bash scripts/orvya.sh <comando>` ou `scripts\orvya.ps1 <comando>`) | Efeito |
@@ -122,6 +124,8 @@ bash scripts/orvya.sh test --filter=ContactsTest
 ## Outro servidor
 
 Defina no `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.production.yml`, `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PHP_OPCACHE_VALIDATE=0`, `DEMO_SEED=false`, `APP_URL` em HTTPS, credenciais próprias, `ASAAS_SIMULATION_ENABLED=false` e `SMTP_HOST=` vazio, para configurar o provedor pelo painel. Em produção não há seed de demonstração, o Git pelo painel fica desligado e a área Operação do Super Admin só abre com a lista de IPs do painel preenchida (Configurações › Segurança).
+
+**Primeiro acesso.** O servidor novo nasce sem nenhuma conta. Na primeira subida, o `setup` gera o token de instalação e o mostra uma única vez no log (`docker compose logs setup`); para escolher o token, preencha `INSTALL_TOKEN` no `.env` antes, com 32 caracteres ou mais. Abra `/install` no endereço do aplicativo e informe o token para criar o Super Admin e o primeiro escritório. Se o token se perder, `bash scripts/orvya.sh artisan orvya:install-token --rotate` mostra outro.
 
 O TLS termina num proxy à frente do `nginx`; o modelo está em `infra/nginx/host-orvya.conf` e `infra/nginx/host-proxy.conf`. Os passos de troca de versão estão em [publicação](docs/publicacao.md), e os de cópia e volta dos dados, em [backup e restauração](docs/restauracao.md).
 
