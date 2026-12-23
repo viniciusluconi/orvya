@@ -206,8 +206,8 @@ export default function TeamPanel() {
       {libredesk.configured && libredesk.error && (
         <div className="mb-4">
           <Banner tone="warning">
-            Os acessos e as senhas da equipe não estão chegando ao Libredesk. Quem perdeu o acesso de Super Admin
-            pode continuar ativo no atendimento: desative o agente lá. Motivo: {libredesk.error}
+            Os acessos e as senhas da equipe não estão chegando ao Libredesk. Quem perdeu o acesso de Super
+            Admin pode continuar ativo no atendimento: desative o agente lá. Motivo: {libredesk.error}
           </Banner>
         </div>
       )}

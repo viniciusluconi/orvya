@@ -105,7 +105,13 @@ it('a limpeza da conta diz o que sai, o que fica e o que não é excluído fora 
   fireEvent.click(screen.getByRole('button', { name: 'Limpar toda a conta' }));
   const dialog = await screen.findByRole('dialog', { name: 'Limpeza de conta' });
   expect(dialog.textContent).not.toContain('Todas as informações do escritório');
-  for (const text of ['conversas do Assistente', 'envelopes', 'cálculos', 'publicações', 'Usuários, equipes, modelos'])
+  for (const text of [
+    'conversas do Assistente',
+    'envelopes',
+    'cálculos',
+    'publicações',
+    'Usuários, equipes, modelos',
+  ])
     expect(dialog.textContent).toContain(text);
   expect(dialog.textContent).toContain('As cobranças no provedor e os envelopes no ODSign continuam lá');
 });

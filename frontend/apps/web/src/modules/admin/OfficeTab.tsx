@@ -322,8 +322,8 @@ export default function OfficeTab() {
             <div>
               <div className="text-sm font-normal">Conta inteira</div>
               <p>
-                Exclui processos, contatos, atividades, publicações, documentos, envelopes, cálculos, conversas do
-                Assistente e financeiro. Usuários e configurações ficam.
+                Exclui processos, contatos, atividades, publicações, documentos, envelopes, cálculos,
+                conversas do Assistente e financeiro. Usuários e configurações ficam.
               </p>
             </div>
             <Button
