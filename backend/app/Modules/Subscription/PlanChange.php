@@ -130,14 +130,14 @@ class PlanChange
         $today = B::dateOf(B::todaySP());
         $start = $s->currentPeriodStart ? B::dateOf(B::isoOf($s->currentPeriodStart)) : $today;
         $end = $s->currentPeriodEnd ? B::dateOf(B::isoOf($s->currentPeriodEnd)) : B::addCycle($start, $s->cycle);
-        $daysPeriod = max(1, B::daysBetween($start, $end));
-        $remaining = min($daysPeriod, B::daysBetween($today, $end));
         $charge = 0.0;
         if ($paid && $when === 'NOW_PRORATA') {
+            $periods = $this->paidPeriods($s, $today, $start, $end);
             if ($s->cycle === $cycle) {
-                $charge = B::proration($newPrice, $curPrice, $remaining, $daysPeriod);
+                $charge = array_sum(array_map(static fn ($p) => B::proration($newPrice, $curPrice, $p[0], $p[1]), $periods));
             } elseif ($s->cycle === 'MONTHLY' && $cycle === 'YEARLY') {
-                $charge = B::yearlyUpgradeCharge($newPrice, $curPrice, $remaining, $daysPeriod);
+                $earlier = array_sum(array_map(static fn ($p) => B::proration($curPrice, 0, $p[0], $p[1]), array_slice($periods, 1)));
+                $charge = B::yearlyUpgradeCharge($newPrice, $curPrice, $periods[0][0], $periods[0][1]) - $earlier;
             }
             if (! Js::truthy($s->asaasCustomerId)) {
                 throw Errors::conflict('NO_ASAAS_CUSTOMER', 'A assinatura não possui cliente de cobrança. Revise o cadastro antes de alterar o plano.');
@@ -169,6 +169,36 @@ class PlanChange
             's' => $s, 'plan' => $plan, 'cycle' => $cycle, 'customPrice' => $customPrice, 'newPrice' => $newPrice, 'curPrice' => $curPrice, 'newMonthly' => $newMonthly, 'curMonthly' => $curMonthly,
             'paid' => $paid, 'when' => $when, 'now' => $now, 'operationId' => $operationId, 'previousInvoice' => $previousInvoice, 'quote' => $quote + ['quoteToken' => $quoteToken],
         ];
+    }
+
+    /**
+     * Dias pagos de hoje em diante, período a período: [dias que faltam, dias do período]. Quem pagou a renovação
+     * adiantada tem, além do período gravado na assinatura, os que vêm antes dele.
+     *
+     * @return non-empty-list<array{0: int, 1: int}>
+     */
+    private function paidPeriods(Subscription $s, Carbon $today, Carbon $start, Carbon $end): array
+    {
+        $days = max(1, B::daysBetween($start, $end));
+        $periods = [[min($days, B::daysBetween($today, $end)), $days]];
+        if ($start->lte($today)) {
+            return $periods;
+        }
+        $contract = $this->lookup->checkoutStart($s)?->createdAt;
+        $paid = PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('kind', 'SUBSCRIPTION')->whereIn('status', B::PAID_STATUSES)->where('dueDate', '<', $start)
+            ->when($contract, static fn ($q) => $q->where('createdAt', '>=', $contract))->orderBy('dueDate', 'desc')->get(['dueDate', 'cycle']);
+        foreach ($paid as $inv) {
+            $from = B::dateOf(B::isoOf($inv->dueDate));
+            // A fatura que não alcança o período seguinte não pagou os dias até ele.
+            if ($start->lte($today) || B::addCycle($from, $inv->cycle ?? $s->cycle)->lt($start)) {
+                break;
+            }
+            $days = max(1, B::daysBetween($from, $start));
+            $periods[] = [min($days, B::daysBetween($today, $start)), $days];
+            $start = $from;
+        }
+
+        return $periods;
     }
 
     /**

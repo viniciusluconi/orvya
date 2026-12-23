@@ -198,4 +198,40 @@ class AssinaturaTrocaDePlanoTest extends TestCase
             $this->assertSame(['CANCELED', 'CANCELED', 'CANCELED'], [$this->sub($t)->status, $this->tenantRow($t)->status, $fantasma->fresh()->status], $quando);
         }
     }
+
+    /** Quem pagou a renovação adiantada tem dois períodos pagos: os dois entram na conta da troca. */
+    public function test_renovacao_paga_adiantada_conta_todos_os_dias_pagos(): void
+    {
+        $t = $this->ativo();
+        $inicio = B::isoOf($this->sub($t)->currentPeriodStart);
+        $previa = fn (string $plano, string $ciclo) => $t['client']->post('/subscription/change-plan/preview', ['planCode' => $plano, 'cycle' => $ciclo])->assertOk()->json('prorationAmount');
+        $anual = (float) $previa('PROFISSIONAL', 'YEARLY');
+        $this->assertSame('200.00', $previa('BUSINESS', 'MONTHLY'));
+
+        $t['sa']['client']->post("/superadmin/invoices/{$this->aberta($t)->id}/simulate", ['event' => 'PAYMENT_RECEIVED'])->assertStatus(202);
+        $this->assertNotSame($inicio, B::isoOf($this->sub($t)->currentPeriodStart));
+        $this->assertSame('400.00', $previa('BUSINESS', 'MONTHLY'));
+        $this->assertSame(B::fixed2($anual - 219), $previa('PROFISSIONAL', 'YEARLY'));
+    }
+
+    /** No meio do primeiro período, com o segundo já pago: só os dias que faltam do primeiro, mais o segundo inteiro. */
+    public function test_dias_que_ja_passaram_do_periodo_atual_nao_viram_credito(): void
+    {
+        $t = $this->ativo();
+        $dia = static fn (int $n) => B::dateOf(B::addDaysIso(B::todaySP(), $n));
+        PlatformInvoice::admin()->findOrFail($t['first'])->update(['dueDate' => $dia(-20), 'cycle' => 'MONTHLY']);
+        $s = $this->sub($t);
+        $meio = B::addCycle($dia(-20), 'MONTHLY');
+        $s->update(['currentPeriodStart' => $meio, 'currentPeriodEnd' => B::addCycle($meio, 'MONTHLY')]);
+        $total = B::daysBetween($dia(-20), $meio);
+        $faltam = B::daysBetween($dia(0), $meio);
+
+        $previa = $t['client']->post('/subscription/change-plan/preview', ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY'])->assertOk();
+        $this->assertSame(B::fixed2(200 + round(200 * $faltam / $total, 2)), $previa->json('prorationAmount'));
+
+        // Sem fatura paga que cubra os dias de hoje até o início (primeira contratação), eles não entram.
+        PlatformInvoice::admin()->findOrFail($t['first'])->update(['dueDate' => $dia(-90)]);
+        $previa = $t['client']->post('/subscription/change-plan/preview', ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY']);
+        $this->assertSame('200.00', $previa->json('prorationAmount'));
+    }
 }
