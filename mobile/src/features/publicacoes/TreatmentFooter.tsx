@@ -104,8 +104,9 @@ export function TreatmentFooter({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   received: { flexWrap: 'wrap' },
-  // Com a letra muito grande, um botão desce para outra linha em vez de perder o fim do nome.
-  half: { flexGrow: 1, minWidth: '45%' },
+  // Com a letra muito grande, um botão desce para outra linha em vez de perder o fim do nome. A largura vai em pontos: em
+  // porcentagem, o iPad conta a tela toda, e não o rodapé, e põe um botão por linha.
+  half: { flexGrow: 1, minWidth: 140 },
   grow: { flexGrow: 1 },
   treated: { flexDirection: 'column', gap: space.md },
   message: { flexDirection: 'row', gap: space.sm },

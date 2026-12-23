@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import type { View as RNView } from 'react-native';
+import { StyleSheet, type View as RNView } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { colors } from '@/theme';
 import { Button, IconButton } from './Button';
@@ -32,6 +32,20 @@ test('cada botão tem o próprio vidro, na cor do papel dele, e responde ao toqu
   for (const name of ['Concluir', 'Dispensar', 'Adicionar'])
     await fireEvent.press(screen.getByRole('button', { name }));
   expect(press).toHaveBeenCalledTimes(3);
+});
+
+test('o vidro tem a altura do botão e não cresce além dela', async () => {
+  await render(<Button title="Esqueceu a senha?" variant="link" onPress={jest.fn()} />);
+  const glass = screen.getByTestId('vidro');
+  const styles = [glass, ...glass.children.filter((child) => typeof child !== 'string')].map(({ props }) =>
+    StyleSheet.flatten(props.style),
+  );
+  expect(styles[0]).toMatchObject({ minHeight: 38, borderRadius: 19 });
+  // Num botão de altura livre, o iPhone estica até o fim da tela o que tem permissão para crescer.
+  for (const style of styles) {
+    expect(style).not.toHaveProperty('flex');
+    expect(style).not.toHaveProperty('flexGrow');
+  }
 });
 
 test('desligado, o vidro perde a cor e não reage', async () => {

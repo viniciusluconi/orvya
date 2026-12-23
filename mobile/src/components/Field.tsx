@@ -559,7 +559,8 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   option: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm + 2, minHeight: 24 },
-  optionText: { flex: 1, gap: 2, paddingTop: 1 },
+  // `flexShrink`, e não `flex`: lado a lado, cada opção tem a largura do próprio texto, que com `flex` sumiria no iPhone.
+  optionText: { flexShrink: 1, gap: 2, paddingTop: 1 },
   checkbox: {
     width: 18,
     height: 18,

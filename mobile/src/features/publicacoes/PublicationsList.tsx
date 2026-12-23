@@ -387,7 +387,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: space.sm,
   },
-  // Com a letra muito grande, um botão desce para outra linha em vez de perder o fim do nome.
-  action: { flexGrow: 1, minWidth: '35%' },
+  // Com a letra muito grande, um botão desce para outra linha em vez de perder o fim do nome. Em pontos, como no rodapé da
+  // publicação: em porcentagem, o iPad erra a conta.
+  action: { flexGrow: 1, minWidth: 124 },
   actions: { flexWrap: 'wrap' },
 });
