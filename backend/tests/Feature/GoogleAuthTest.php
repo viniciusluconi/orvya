@@ -409,28 +409,6 @@ class GoogleAuthTest extends TestCase
             ->assertStatus(422)->assertJsonPath('error.code', 'GOOGLE_LOGIN_FAILED')->assertJsonPath('error.details.reason', 'sessao-expirada');
     }
 
-    /** O app novo se identifica (`X-Orvya-App`): a sessão vale até o limite absoluto. No antigo, termina em 12 h sem uso. */
-    public function test_entrada_com_o_google_pelo_app_novo_vale_ate_o_limite_absoluto(): void
-    {
-        ['user' => $user] = $this->escritorio();
-        $sub = 'g-'.self::uid();
-        User::admin()->where('id', $user->id)->update(['googleSub' => $sub, 'googleEmail' => $user->email]);
-        $this->simularGoogle($this->baseClaims($sub, $user->email));
-        $enter = function (array $headers) use ($sub, $user): Session {
-            $app = AcessoAgent::guest($this);
-            $token = $this->assinar($this->claimsIos($app->post('/auth/google/app/start')->assertOk()->json('nonce'), $sub, $user->email));
-            $app->post('/auth/google/app/token', ['idToken' => $token], $headers)->assertOk();
-
-            return Session::admin()->findOrFail(Crypto::sha256($app->cookies['orvya_sid']));
-        };
-
-        $new = $enter(['X-Orvya-App' => 'ios/2.0.0']);
-        $this->assertTrue($new->expiresAt->eq($new->absoluteExpiresAt));
-        $this->assertEqualsWithDelta(30 * 86400, $new->createdAt->diffInSeconds($new->expiresAt), 5);
-        $old = $enter(['User-Agent' => 'Orvya/1.0.14 (iPhone; iOS 18.2)']);
-        $this->assertEqualsWithDelta(12 * 3600, $old->createdAt->diffInSeconds($old->expiresAt), 5);
-    }
-
     public function test_app_do_iphone_recusa_outro_cliente_conta_sem_vinculo_e_nao_cadastra(): void
     {
         ['user' => $user] = $this->escritorio();

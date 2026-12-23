@@ -51,6 +51,7 @@ class SessionService
         $now = Carbon::now();
         $remember = ! empty($data['remember']);
         $absolute = $now->copy()->addMilliseconds($remember ? self::ABSOLUTE_REMEMBER_MS : self::ABSOLUTE_DEFAULT_MS);
+        $sliding = $now->copy()->addMilliseconds(self::SLIDING_MS);
         $impersonation = $data['impersonation'] ?? null;
 
         $attributes = [
@@ -61,7 +62,7 @@ class SessionService
             'remember' => $remember,
             'ip' => $req->ip(),
             'userAgent' => mb_substr((string) $req->header('user-agent', ''), 0, 300),
-            'expiresAt' => $impersonation ? $impersonation['endsAt'] : self::slidingEnd(self::skipsIdleLimit($req, $remember), $now, $absolute),
+            'expiresAt' => $impersonation ? $impersonation['endsAt'] : $sliding->min($absolute),
             'absoluteExpiresAt' => $impersonation ? $impersonation['endsAt'] : $absolute,
             'impersonatedBy' => $impersonation['by'] ?? null,
             'impersonationMode' => $impersonation['mode'] ?? null,
@@ -120,13 +121,8 @@ class SessionService
         if ($s->impersonatedBy && ! $this->canImpersonate($s, $now)) {
             return null;
         }
-        $untilAbsolute = self::skipsIdleLimit($req, $s->remember);
-        // Renova no máximo a cada 5 minutos. A sessão aberta sem o cabeçalho passa à janela do app já no primeiro uso por
-        // ele: esperar os 5 minutos a deixaria vencer se a pessoa fechasse o app antes disso.
-        $due = $now->diffInMilliseconds($s->lastSeenAt, true) > 5 * 60 * 1000 || ($untilAbsolute && $s->expiresAt->lt($s->absoluteExpiresAt));
-        if (! $s->impersonatedBy && $due) {
-            // Só estende: um pedido do app que chega sem o cabeçalho (o do tempo real, por exemplo) não devolve a sessão às 12 h.
-            $expiresAt = self::slidingEnd($untilAbsolute, $now, $s->absoluteExpiresAt)->max($s->expiresAt);
+        if (! $s->impersonatedBy && $now->diffInMilliseconds($s->lastSeenAt, true) > 5 * 60 * 1000) {
+            $expiresAt = $now->copy()->addMilliseconds(self::SLIDING_MS)->min($s->absoluteExpiresAt);
             Session::admin()->where('id', $id)->update(['lastSeenAt' => $now, 'expiresAt' => $expiresAt]);
             $s->lastSeenAt = $now;
             $s->expiresAt = $expiresAt;
@@ -134,21 +130,6 @@ class SessionService
         }
 
         return $s;
-    }
-
-    /**
-     * O app novo do iPhone se identifica em toda requisição (`X-Orvya-App: ios/2.0.0`); o web e o app antigo não enviam o
-     * cabeçalho. Nele, a sessão lembrada não termina por 12 h sem uso, que obrigaria a entrar de novo a cada manhã.
-     */
-    private static function skipsIdleLimit(Request $req, bool $remember): bool
-    {
-        return $remember && preg_match('/^ios\/\d+(\.\d+){0,2}$/D', (string) $req->headers->get('X-Orvya-App')) === 1;
-    }
-
-    /** Até quando a sessão vale sem novo uso, sempre dentro do limite absoluto. */
-    private static function slidingEnd(bool $untilAbsolute, Carbon $now, Carbon $absolute): Carbon
-    {
-        return $untilAbsolute ? $absolute : $now->copy()->addMilliseconds(self::SLIDING_MS)->min($absolute);
     }
 
     public static function assertContext(Session $session, ?string $expected): void

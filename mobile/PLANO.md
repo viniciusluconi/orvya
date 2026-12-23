@@ -8,8 +8,8 @@ o app web deste repositório.
 - O app Orvya já está na App Store do Brasil: versão 1.0.14, para iPhone e iPad, iOS 17 ou mais. A versão nova precisa ter
   número maior, manter o iPad (a loja recusa a atualização que o remove) e aceitar o iOS 17.
 - O servidor já tem o que o iPhone precisa: entrada por senha, Apple e Google, aparelho para avisos e exclusão de conta.
-- A sessão termina depois de 12 horas sem uso, mesmo com "Manter conectado". O app funciona assim, com aviso claro e o
-  e-mail já preenchido; com a mudança do servidor descrita no fim, ela dura 30 dias.
+- A sessão terminava depois de 12 horas sem uso, mesmo com "Manter conectado"; na `main`, já dura 30 dias. Quando ela
+  termina, o app avisa e a entrada abre com o e-mail preenchido.
 - Os avisos trazem endereços do web (`/app/...`). O app traduz cada um para a própria tela.
 - Alguns textos vindos do servidor falam de assinatura, plano, aba e banco de dados, ou citam serviços de terceiros. O app
   troca esses textos por outros, neutros.
@@ -81,12 +81,8 @@ ou link de compra) e as páginas de integração.
 
 ## Mudanças no servidor
 
-Todas aditivas, sem rota nova, sem migração e sem variável nova. O app funciona sem elas, e o web e o app antigo continuam
-iguais.
-
-1. A sessão do app novo, com "Manter conectado", dura os 30 dias do limite, em vez de acabar em 12 horas sem uso.
-2. A conta criada só com a Apple pode ser excluída sem definir uma senha antes.
-3. O escritório em modo de consulta consegue pesquisar processos: a pesquisa só lê, mas era recusada como gravação.
+Nenhuma com este app. As três de que ele se beneficia já estão na `main` (sessão de 30 dias com "Manter conectado", exclusão
+da conta criada só com a Apple e pesquisa de processos em modo de consulta), e ele funciona sem elas.
 
 Ficam sugeridas, sem código: conectar a conta Google pelo próprio app; textos dos avisos sem nome de serviço de terceiros,
 porque aparecem na tela bloqueada; e chave contra repetição na criação de registros, para uma rede ruim nunca duplicar.

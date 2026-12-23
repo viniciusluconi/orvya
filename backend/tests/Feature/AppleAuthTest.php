@@ -337,27 +337,6 @@ class AppleAuthTest extends TestCase
         }
     }
 
-    /** O app novo se identifica (`X-Orvya-App`): a sessão vale até o limite absoluto. No antigo, termina em 12 h sem uso. */
-    public function test_entrada_com_a_apple_pelo_app_novo_vale_ate_o_limite_absoluto(): void
-    {
-        ['agent' => $web] = $this->escritorio();
-        $sub = 'apple-'.self::uid();
-        $web->post('/auth/apple/link', ['identityToken' => $this->token($this->nonce($web), $sub), 'password' => self::PASSWORD])->assertOk();
-        $enter = function (array $headers) use ($sub): Session {
-            $app = AcessoAgent::guest($this);
-            $app->post('/auth/apple/app/token', ['identityToken' => $this->token($this->nonce($app), $sub)], $headers)->assertOk();
-
-            return Session::admin()->findOrFail(Crypto::sha256($app->cookies['orvya_sid']));
-        };
-
-        $new = $enter(['X-Orvya-App' => 'ios/2.0.0']);
-        $this->assertTrue($new->expiresAt->eq($new->absoluteExpiresAt));
-        $this->assertEqualsWithDelta(30 * 86400, $new->createdAt->diffInSeconds($new->expiresAt), 5);
-        $old = $enter(['User-Agent' => 'Orvya/1.0.14 (iPhone; iOS 18.2)']);
-        $this->assertEqualsWithDelta(12 * 3600, $old->createdAt->diffInSeconds($old->expiresAt), 5);
-        $this->assertEqualsWithDelta(30 * 86400, $old->createdAt->diffInSeconds($old->absoluteExpiresAt), 5);
-    }
-
     /**
      * Conta criada pela Apple no app do iPhone: o hash da senha é aleatório e a pessoa nunca a conheceu.
      *
