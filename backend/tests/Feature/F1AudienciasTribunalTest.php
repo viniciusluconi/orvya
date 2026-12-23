@@ -7,6 +7,7 @@ use App\Core\Shared\CourtCodes;
 use App\Modules\Matters\CourtLink;
 use App\Modules\Matters\EngineCourtDataProvider;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** Sigla do tribunal: o catálogo diz TJDF e TREPR; as fontes dizem TJDFT e TRE-PR. */
@@ -46,5 +47,30 @@ class F1AudienciasTribunalTest extends TestCase
     {
         ['client' => $client] = $this->createTenantWithOwner();
         $this->assertContains('TJDF', array_column($client->get('/suggest?type=court&q=TJDFT')->assertOk()->json(), 'code'));
+    }
+
+    /** @return list<array{string, string}> */
+    public static function digitadas(): array
+    {
+        return [
+            ['TRF 4ª Região', 'TRF-4'], ['TRT 9ª Região', 'TRT-9'], ['TRT da 9ª', 'TRT-9'], ['trt da 12a região', 'TRT-12'],
+            ['TJ do Paraná', 'TJPR'], ['TJ Paraná', 'TJPR'], ['TJ-PR', 'TJPR'], ['TRE do Paraná', 'TREPR'],
+        ];
+    }
+
+    #[DataProvider('digitadas')]
+    public function test_campo_tribunal_acha_a_sigla_como_a_pessoa_digita(string $typed, string $code): void
+    {
+        $this->assertSame($code, CourtCodes::normalize($typed));
+        ['client' => $client] = $this->createTenantWithOwner();
+        $this->assertContains($code, array_column($client->get('/suggest?type=court&q='.rawurlencode($typed))->assertOk()->json(), 'code'));
+    }
+
+    public function test_nome_que_nao_e_sigla_fica_como_veio(): void
+    {
+        foreach (['2ª Seção', 'Juízo 1º', 'Câmara 3'] as $name) {
+            $this->assertSame($name, CourtCodes::normalize($name));
+        }
+        $this->assertSame('TJPR', CourtCodes::normalize('tj pr'));
     }
 }
