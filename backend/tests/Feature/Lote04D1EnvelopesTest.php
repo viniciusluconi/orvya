@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Core\Context\Ctx;
 use App\Core\Support\Pagination;
 use App\Models\Alert;
+use App\Models\AuditLog;
 use App\Models\Contact;
+use App\Models\Document;
 use App\Models\Matter;
 use App\Models\OdsignConnection;
 use App\Models\OdsignEnvelope;
@@ -122,5 +124,64 @@ class Lote04D1EnvelopesTest extends TestCase
         $this->assertSame(['Envelope 5'], $page('&cursor='.Pagination::encodeCursor(4)));
         $this->assertSame(['Envelope 3', 'Envelope 4'], $page('&cursor=2'));
         $o['client']->get('/odsign/envelopes?period=all&limit=2&cursor=2')->assertOk()->assertJsonPath('nextCursor', '4');
+    }
+
+    public function test_vinculo_do_envelope_concluido_leva_o_documento_assinado(): void
+    {
+        $o = $this->connected();
+        $colleague = $this->addMember($o['tenant']->id, 'AUTONOMOUS_LAWYER');
+        [$id, $odsignId] = $this->imported($o);
+        $this->fake->complete($odsignId);
+        $o['client']->get("/odsign/envelopes/$id")->assertOk();
+        $docId = self::envelope($id)->signedDocumentId;
+        $this->assertNotNull($docId);
+        $colleague['client']->get("/documents/$docId")->assertOk();
+        $doc = fn () => Document::admin()->findOrFail($docId);
+        $link = fn (array $body) => $o['client']->patch("/odsign/envelopes/$id", $body)->assertOk();
+
+        // Vincular: o PDF vai para o contato e o processo e segue o acesso dele.
+        $private = $this->matter($o, ['visibility' => 'PRIVATE']);
+        $contact = $this->contact($o);
+        $link(['matterId' => $private->id, 'contactId' => $contact->id]);
+        $this->assertSame([$private->id, $contact->id], [$doc()->matterId, $doc()->contactId]);
+        $colleague['client']->get("/documents/$docId")->assertNotFound();
+        $log = AuditLog::admin()->where('entity', 'Document')->where('entityId', $docId)->where('action', 'document.update')->firstOrFail();
+        $this->assertSame([['matterId' => null, 'contactId' => null], ['matterId' => $private->id, 'contactId' => $contact->id]], [array_replace(['matterId' => 0, 'contactId' => 0], $log->before), array_replace(['matterId' => 0, 'contactId' => 0], $log->after)]);
+
+        // Trocar e tirar.
+        $other = $this->matter($o);
+        $link(['matterId' => $other->id]);
+        $this->assertSame([$other->id, $contact->id], [$doc()->matterId, $doc()->contactId]);
+        $link(['contactId' => null]);
+        $this->assertSame([$other->id, null], [$doc()->matterId, $doc()->contactId]);
+
+        // Quem mudou o vínculo em Documentos fica com ele; o contato, que ninguém mudou, continua acompanhando.
+        $chosen = $this->matter($o);
+        $o['client']->put("/documents/$docId", ['matterId' => $chosen->id])->assertOk();
+        $link(['matterId' => $private->id, 'contactId' => $contact->id]);
+        $this->assertSame([$chosen->id, $contact->id], [$doc()->matterId, $doc()->contactId]);
+
+        // Documento excluído não volta nem muda.
+        $o['client']->del("/documents/$docId")->assertNoContent();
+        $link(['contactId' => null]);
+        $this->assertNotNull($doc()->deletedAt);
+        $this->assertSame($contact->id, $doc()->contactId);
+    }
+
+    public function test_documento_solto_pela_exclusao_do_processo_acompanha_o_novo_vinculo(): void
+    {
+        $o = $this->connected();
+        [$id, $odsignId] = $this->imported($o);
+        $old = $this->matter($o, ['visibility' => 'PRIVATE']);
+        $o['client']->patch("/odsign/envelopes/$id", ['matterId' => $old->id])->assertOk();
+        $this->fake->complete($odsignId);
+        $o['client']->get("/odsign/envelopes/$id")->assertOk();
+        $docId = self::envelope($id)->signedDocumentId;
+        $this->assertSame($old->id, Document::admin()->findOrFail($docId)->matterId);
+        $o['client']->del("/matters/{$old->id}")->assertSuccessful();
+        $this->assertNull(Document::admin()->findOrFail($docId)->matterId);
+        $new = $this->matter($o);
+        $o['client']->patch("/odsign/envelopes/$id", ['matterId' => $new->id])->assertOk();
+        $this->assertSame($new->id, Document::admin()->findOrFail($docId)->matterId);
     }
 }

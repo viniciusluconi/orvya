@@ -1133,19 +1133,61 @@ class OdsignEnvelopesService
         return $file + ['subject' => (string) $e->subject, 'contactId' => $e->contactId];
     }
 
-    /** @param array{contactId?: ?string, matterId?: ?string, autoArchive?: ?bool} $input */
+    /**
+     * Vínculos do envelope. O documento assinado já guardado acompanha: é por eles que ele aparece no contato e no
+     * processo e segue o acesso do processo.
+     *
+     * @param  array{contactId?: ?string, matterId?: ?string, autoArchive?: ?bool}  $input
+     */
     public function link(string $id, array $input): array
     {
         $e = $this->find($id);
         $this->assertLinks(array_key_exists('contactId', $input) ? $input['contactId'] : null, array_key_exists('matterId', $input) ? $input['matterId'] : null);
-        $before = ['contactId' => $e->contactId, 'matterId' => $e->matterId, 'autoArchive' => $e->autoArchive];
         $update = array_intersect_key($input, array_flip(['contactId', 'matterId', 'autoArchive']));
         if ($update !== []) {
-            $e->update($update);
-            $this->audit->log(['action' => 'odsign.envelope.link', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'before' => $before, 'after' => $update]);
+            $e = Db::tx(function () use ($e, $update) {
+                // Com a linha travada, o arquivamento em andamento espera e guarda o documento já com o vínculo novo.
+                $e = OdsignEnvelope::query()->lockForUpdate()->findOrFail($e->id);
+                $before = ['contactId' => $e->contactId, 'matterId' => $e->matterId, 'autoArchive' => $e->autoArchive];
+                $e->update($update);
+                $this->audit->log(['action' => 'odsign.envelope.link', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'before' => $before, 'after' => $update], 'pgsql');
+                $this->linkSigned($e, $before, $update);
+
+                return $e;
+            });
         }
 
         return $this->view($e);
+    }
+
+    /**
+     * Leva ao documento assinado o vínculo que mudou no envelope. Só onde ele ainda tem o que o envelope tinha: quem o
+     * mudou em Documentos fica com a escolha. O excluído não muda.
+     *
+     * @param  array<string, mixed>  $before
+     * @param  array<string, mixed>  $after
+     */
+    private function linkSigned(OdsignEnvelope $e, array $before, array $after): void
+    {
+        $document = $e->signedDocumentId ? Document::query()->where('id', $e->signedDocumentId)->whereNull('deletedAt')->lockForUpdate()->first() : null;
+        if (! $document) {
+            return;
+        }
+        // A exclusão do processo solta o documento dele, mas não o envelope.
+        if ($document->matterId === null && $before['matterId'] !== null && Matter::query()->where('id', $before['matterId'])->whereNotNull('deletedAt')->exists()) {
+            $before['matterId'] = null;
+        }
+        $changes = array_filter(
+            array_intersect_key($after, ['contactId' => true, 'matterId' => true]),
+            static fn ($value, $key) => $document->{$key} === $before[$key] && $value !== $before[$key],
+            ARRAY_FILTER_USE_BOTH,
+        );
+        if ($changes === []) {
+            return;
+        }
+        $old = array_intersect_key(['contactId' => $document->contactId, 'matterId' => $document->matterId], $changes);
+        $document->update($changes);
+        $this->audit->log(['action' => 'document.update', 'entity' => 'Document', 'entityId' => $document->id, 'before' => $old, 'after' => $changes], 'pgsql');
     }
 
     /** Baixa do ODSign e grava como documento do Orvya (o mesmo caminho dos arquivos enviados em Documentos). */
