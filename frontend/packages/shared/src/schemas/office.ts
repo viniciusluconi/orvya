@@ -44,7 +44,8 @@ export const billingSettingsSchema = z.object({
   nextInvoiceNumber: z.coerce
     .number({ error: 'Obrigatório' })
     .int('Número inválido')
-    .min(1, 'Número inválido'),
+    .min(1, 'Número inválido')
+    .max(2147483647, 'Informe um número de até 2.147.483.647'),
   serviceType: optStr.optional(),
   notes: z
     .string()

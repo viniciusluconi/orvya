@@ -99,3 +99,12 @@ it('o percentual aparece e é digitado com vírgula', async () => {
     ),
   );
 });
+
+it('número da fatura grande demais é recusado no campo', async () => {
+  const save = vi.spyOn(api, 'put').mockResolvedValue({});
+  const dialog = await editBilling([]);
+  fireEvent.change(dialog.getByLabelText(/Próxima fatura/), { target: { value: '20261223001' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
+  expect(await dialog.findByText('Informe um número de até 2.147.483.647')).toBeTruthy();
+  expect(save).not.toHaveBeenCalled();
+});
