@@ -59,8 +59,8 @@ export type PublicQueryContext = {
   /** Espera máxima pela vez no tribunal (ms). */
   waitMs?: number;
   knownKeys?: ReadonlySet<string>;
-  /** Coleta anterior que parou no meio do histórico (`PublicProcess.movementsCursor`). */
-  resume?: ConnectorDeps['resume'];
+  /** Coleta anterior que parou no meio do histórico (`PublicProcess.movementsCursor`); `grade`: no do recurso. */
+  resume?: NonNullable<ConnectorDeps['resume']> & { grade?: AppealGrade };
   signal?: AbortSignal;
   /** Testes: `fetch` e solver no lugar dos reais. */
   fetch?: FetchLike;
@@ -258,7 +258,8 @@ async function externalPublicQuery(digits: string, context: PublicQueryContext):
     if (!config.appellate && context.kind !== 'TEST') return unsupported(route.court);
     return gradeQuery(route.court, route.grade, digits, context, config);
   }
-  const first = await gradeQuery(route.court, route.grade, digits, context, config);
+  const { resume } = context;
+  const first = await gradeQuery(route.court, route.grade, digits, { ...context, resume: resume?.grade ? undefined : resume }, config);
   if (!first.ok || route.grade !== 'G1' || context.grade === 'G1') return first;
   // Histórico que continua na próxima coleta: o recurso entra quando o 1º grau terminar.
   if (first.process.movementsCursor) return first;
@@ -284,7 +285,11 @@ async function externalPublicQuery(digits: string, context: PublicQueryContext):
       appealCourt,
       item,
       digits,
-      { ...context, resume: undefined, preferredSystem: previous?.grade === item ? previous.system : undefined },
+      {
+        ...context,
+        resume: resume?.grade === item ? resume : undefined,
+        preferredSystem: previous?.grade === item ? previous.system : undefined,
+      },
       appealConfig,
     );
     captcha = [captcha, second.captcha].includes('SOLVED')
@@ -701,7 +706,11 @@ export async function queryPublicCourt(
       shareable: (value) => value.shareable === true,
       async task(signal, previous, collectionId) {
         const full = previous?.ok && previous.process.movementsComplete ? previous.process : null;
-        const partial = previous?.ok ? previous.process : null;
+        const partial = previous?.ok && previous.process.movementsCursor ? previous.process : null;
+        // Histórico do recurso pela metade: o 1º grau está inteiro (`mergeAppeal`) e só o recurso continua.
+        const appeal = partial?.appellate ?? null;
+        const ofOrigin = (movement: PublicProcess['movements'][number]) => (movement.grade ?? 'G1') === 'G1';
+        const known = full ?? (appeal && partial ? { ...partial, movements: partial.movements.filter(ofOrigin) } : null);
         const previousCollectionId = publicCollectionKey(court, digits, [
           'public-v2',
           config.maxMovementPages,
@@ -717,18 +726,26 @@ export async function queryPublicCourt(
             previousCollectionId,
             publicCollectionKey(court, digits, parameters('public-v3')),
           ],
-          preferredSystem: full?.system,
-          previousAppellate: full?.appellate,
+          preferredSystem: known?.system,
+          previousAppellate: known?.appellate,
           resume: partial?.movementsCursor
-            ? { cursor: partial.movementsCursor, movements: partial.movements }
+            ? {
+                cursor: partial.movementsCursor,
+                grade: appeal?.grade,
+                movements: appeal ? partial.movements.filter((movement) => !ofOrigin(movement)) : partial.movements,
+              }
             : undefined,
-          knownKeys: full ? new Set(full.movements.map((movement) => movement.key)) : undefined,
+          knownKeys: known ? new Set(known.movements.map((movement) => movement.key)) : undefined,
         });
         if (!value.ok) return { ...value, shareable: value.shareable !== false };
         const process = readPublicProcess(value.process);
         if (!process) throw new PublicCourtError('INVALID_RESPONSE');
-        if (full && full.system === process.system && process.movementsComplete) {
-          const movements = new Map(full.movements.map((movement) => [movement.key, movement]));
+        // Os andamentos já conhecidos encurtaram a leitura e voltam aqui, também quando faltou o recurso. A instância com o
+        // histórico pela metade fica de fora: a próxima coleta continua do que ela leu agora.
+        const pending = process.movementsCursor;
+        if (known && known.system === process.system && (!pending || process.appellate)) {
+          const kept = pending ? known.movements.filter(ofOrigin) : known.movements;
+          const movements = new Map(kept.map((movement) => [movement.key, movement]));
           for (const movement of process.movements) movements.set(movement.key, movement);
           process.movements = [...movements.values()].sort((a, b) => b.at.localeCompare(a.at));
         }

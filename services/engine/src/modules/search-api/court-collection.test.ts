@@ -169,6 +169,26 @@ describe('e-SAJ com histórico maior que o teto de páginas', () => {
     expect(process.movementsComplete).toBe(true);
   });
 
+  it('recurso longo também continua de onde parou, sem perder o 1º grau', async () => {
+    courtConfig = { maxMovementPages: 3 };
+    const requests: string[] = [];
+    const origin = [{ n: 13, date: '20/01/2025', text: 'Remetidos os Autos para o Tribunal de Justiça' }, ...history(12)];
+    const court = (acts: { n: number; date: string }[]) => (url: URL) => esaj(url.pathname.startsWith('/cpopg/') ? origin : acts, url.pathname.startsWith('/cpopg/') ? [] : requests)(url);
+    const first = await read(court(history(40)));
+    expect(first).toMatchObject({ movementsComplete: false, movementsCursor: 'cursor-antes-de-25', appellate: { grade: 'G2' } });
+    requests.length = 0;
+    const second = await read(court(history(42)));
+    expect(requests).toEqual(['início', 'cursor-antes-de-25', 'cursor-antes-de-20']);
+    expect(second.movements.filter((item) => !item.grade)).toHaveLength(13);
+    await read(court(history(42)));
+    const last = await read(court(history(42)));
+    expect(last).toMatchObject({ movementsComplete: true, movementsCursor: null });
+    cache.clear();
+    courtConfig = {};
+    const whole = await read(court(history(42)));
+    expect(last.movements.map((item) => item.key)).toEqual(whole.movements.map((item) => item.key));
+  });
+
   it('página fora do ar no meio: guarda as já lidas e continua dela', async () => {
     const requests: string[] = [];
     let down = true;

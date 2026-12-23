@@ -79,7 +79,7 @@ export type PublicProcess = {
   movementsComplete: boolean;
   /** Por que a coleta ficou parcial, para o registro do conector. */
   partialReason?: string | null;
-  /** e-SAJ: página em que a leitura parou; a próxima coleta continua dela (`PublicQueryContext.resume`). */
+  /** e-SAJ: página em que a leitura parou (a do recurso, com `appellate`); a próxima coleta continua dela (`PublicQueryContext.resume`). */
   movementsCursor?: string | null;
   /** Falha do recurso em andamento: `movements` traz só o 1º grau (`service.ts`). */
   appealError?: PublicCourtErrorCode | null;

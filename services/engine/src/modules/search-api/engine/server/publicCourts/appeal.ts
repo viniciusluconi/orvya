@@ -77,7 +77,7 @@ export async function appealHint(digits: string): Promise<AppealGrade | null> {
  * Junta o recurso ao processo do 1º grau: a capa continua a do 1º grau, com o resumo do recurso em
  * `appellate`; os andamentos são os das duas instâncias, do mais recente para o mais antigo, cada um
  * com o grau (as chaves do recurso já trazem o grau, `gradeMovementKey`). A coleta só é completa
- * quando as duas são.
+ * quando as duas são; com o 1º grau inteiro, o recurso pela metade continua na próxima (`movementsCursor`).
  */
 export function mergeAppeal(first: PublicProcess, appeal: PublicProcess): PublicProcess {
   const grade = appeal.grade === 'TR' ? 'TR' : 'G2';
@@ -97,5 +97,6 @@ export function mergeAppeal(first: PublicProcess, appeal: PublicProcess): Public
     movements: [...movements.values()].sort((a, b) => b.at.localeCompare(a.at)),
     movementsComplete: first.movementsComplete && appeal.movementsComplete,
     partialReason: first.partialReason ?? appeal.partialReason ?? null,
+    movementsCursor: first.movementsComplete ? appeal.movementsCursor : null,
   };
 }
