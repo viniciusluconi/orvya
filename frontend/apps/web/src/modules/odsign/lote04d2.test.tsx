@@ -453,3 +453,35 @@ describe('Configurar envelope › papel do destinatário', () => {
     expect(screen.queryByRole('combobox', { name: 'Papel 2' })).toBeNull();
   });
 });
+
+describe('Configurar envelope › campos de número', () => {
+  it('a Ordem, a Página e a posição podem ser apagadas para digitar outro número', async () => {
+    const upload = uploads();
+    await compose();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Definir a ordem de assinatura' }));
+    click('Campos no documento');
+    click('Adicionar campo');
+    for (const [name, back] of [
+      ['Ordem', '1'],
+      ['Página', '1'],
+      ['X', '0'],
+      ['Y', '0'],
+    ]) {
+      const input = screen.getByRole<HTMLInputElement>('spinbutton', { name });
+      change('spinbutton', name, '');
+      expect(input.value, name).toBe('');
+      // Deixado vazio, volta ao valor que será enviado.
+      fireEvent.blur(input);
+      expect(input.value, name).toBe(back);
+      change('spinbutton', name, '');
+      change('spinbutton', name, '3');
+      expect(input.value, name).toBe('3');
+    }
+    send();
+    await waitFor(() => expect(upload).toHaveBeenCalled());
+    expect(payload(upload)).toMatchObject({
+      recipients: [{ routingOrder: 3 }],
+      fields: [{ page: 3, x: 3, y: 3 }],
+    });
+  });
+});

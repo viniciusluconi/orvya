@@ -45,7 +45,7 @@ import {
   type RecipientDraft,
 } from './api';
 import { FIELD_TYPES, phoneNeeded, phoneValid, signs } from './labels';
-import { attachmentErrors, MOBILE, RecipientCard } from './RecipientCard';
+import { attachmentErrors, MOBILE, NumberInput, RecipientCard } from './RecipientCard';
 import { ConnectionBanner } from './ConnectionBanner';
 import { NotConnected } from './NotConnected';
 import { PlanUsageHint } from './PlanUsageHint';
@@ -282,7 +282,6 @@ function FieldsEditor({
 }) {
   const update = (i: number, patch: Partial<FieldRow>) =>
     setFields(fields.map((f, j) => (j === i ? { ...f, ...patch } : f)));
-  const num = (v: string) => (v === '' ? 0 : Number(v));
   const lost = (f: FieldRow) => !!f.documentKey && !docs.some((d) => d.key === f.documentKey);
   return (
     <div className="flex flex-col gap-3">
@@ -330,28 +329,13 @@ function FieldsEditor({
             />
           </Field>
           <Field label="Página" error={errors[`fields.${i}.page`]}>
-            <TextInput
-              type="number"
-              min={1}
-              value={f.page}
-              onChange={(e) => update(i, { page: Math.max(1, num(e.target.value)) })}
-            />
+            <NumberInput min={1} value={f.page} onChange={(v) => update(i, { page: Math.max(1, v ?? 1) })} />
           </Field>
           <Field label="X" error={errors[`fields.${i}.x`]}>
-            <TextInput
-              type="number"
-              min={0}
-              value={f.x}
-              onChange={(e) => update(i, { x: num(e.target.value) })}
-            />
+            <NumberInput min={0} value={f.x} onChange={(v) => update(i, { x: v ?? 0 })} />
           </Field>
           <Field label="Y" error={errors[`fields.${i}.y`]}>
-            <TextInput
-              type="number"
-              min={0}
-              value={f.y}
-              onChange={(e) => update(i, { y: num(e.target.value) })}
-            />
+            <NumberInput min={0} value={f.y} onChange={(v) => update(i, { y: v ?? 0 })} />
           </Field>
           <Field label="Largura" error={errors[`fields.${i}.width`]}>
             <TextInput

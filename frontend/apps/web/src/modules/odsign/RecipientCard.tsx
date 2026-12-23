@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ComponentProps } from 'react';
 import {
   Autocomplete,
   Badge,
@@ -94,6 +94,33 @@ function ContactFill({ onPick }: { onPick: (c: ContactDetail) => void }) {
         </Field>
       </Popover>
     </>
+  );
+}
+
+/**
+ * Número que nunca fica sem valor (ordem, página, posição): o texto digitado prevalece enquanto a pessoa está no campo,
+ * para dar para apagar e digitar outro; ao sair, volta o valor em vigor.
+ */
+export function NumberInput({
+  value,
+  onChange,
+  ...props
+}: Omit<ComponentProps<typeof TextInput>, 'value' | 'onChange' | 'onBlur' | 'type'> & {
+  value: number;
+  onChange: (value: number | null) => void;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <TextInput
+      {...props}
+      type="number"
+      value={text ?? value}
+      onChange={(ev) => {
+        setText(ev.target.value);
+        onChange(ev.target.value === '' ? null : Number(ev.target.value));
+      }}
+      onBlur={() => setText(null)}
+    />
   );
 }
 
@@ -379,15 +406,12 @@ export function RecipientCard({
           <div className="flex min-w-0 gap-3">
             {signingOrder && (
               <Field label="Ordem" className="w-20 shrink-0" error={e('routingOrder')}>
-                <TextInput
-                  type="number"
+                <NumberInput
                   min={1}
                   max={50}
                   inputMode="numeric"
                   value={value.routingOrder ?? index + 1}
-                  onChange={(ev) =>
-                    onChange({ routingOrder: ev.target.value ? Number(ev.target.value) : null })
-                  }
+                  onChange={(routingOrder) => onChange({ routingOrder })}
                 />
               </Field>
             )}
