@@ -33,6 +33,9 @@ use Throwable;
 /** Cobranças da plataforma no Super Admin (doc 06 §A.9.2–A.9.4, §A.12.1). */
 class InvoicesAdminService
 {
+    /** Passado este prazo sem a cobrança aparecer no provedor, a emissão não aconteceu. */
+    public const ISSUANCE_WINDOW_MINUTES = 10;
+
     public function __construct(
         private AuditService $audit,
         private SubscriptionService $subs,
@@ -235,6 +238,11 @@ class InvoicesAdminService
         ], $patch);
     }
 
+    private static function issuanceExpired(PlatformInvoice $inv): bool
+    {
+        return $inv->createdAt->lt(Carbon::now()->subMinutes(self::ISSUANCE_WINDOW_MINUTES));
+    }
+
     private function mustBeRemote(PlatformInvoice $inv): void
     {
         if (! Js::truthy($inv->asaasPaymentId)) {
@@ -399,7 +407,19 @@ class InvoicesAdminService
         $inv = $this->find($id);
         $this->mustBeOpen($inv);
         if (! Js::truthy($inv->asaasPaymentId)) {
-            throw Errors::conflict('ISSUANCE_VERIFYING', 'Verifique a emissão antes de cancelar: o provedor ainda pode estar processando a cobrança.');
+            // A resposta da emissão pode ter se perdido: procura a cobrança antes de concluir que ela não existe.
+            $this->sync($id);
+            $inv = $this->find($id);
+            $this->mustBeOpen($inv);
+        }
+        if (! Js::truthy($inv->asaasPaymentId)) {
+            if (! self::issuanceExpired($inv)) {
+                throw Errors::conflict('ISSUANCE_VERIFYING', 'O provedor ainda pode estar processando a emissão. Aguarde '.self::ISSUANCE_WINDOW_MINUTES.' minutos depois da criação para cancelar.');
+            }
+            $inv->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'failureReason' => 'Cancelada sem emissão: o provedor não registrou esta cobrança.']);
+            $this->audit->log(['action' => 'billing.invoice.cancel', 'entity' => 'PlatformInvoice', 'entityId' => $id, 'tenantId' => $inv->tenantId, 'before' => ['status' => 'PENDING'], 'after' => ['issued' => false], 'reason' => $reason]);
+
+            return $this->detail($id)['invoice'];
         }
         $this->asaas()->platform($inv->asaasPaymentId)->deletePayment($inv->asaasPaymentId);
         $this->audit->log(['action' => 'billing.invoice.cancel', 'entity' => 'PlatformInvoice', 'entityId' => $id, 'tenantId' => $inv->tenantId, 'before' => ['status' => $inv->status], 'reason' => $reason]);
@@ -535,6 +555,10 @@ class InvoicesAdminService
         }
         if (! Js::truthy($inv->asaasPaymentId)) {
             if (! $remote) {
+                if (self::issuanceExpired($inv)) {
+                    $inv->update(['failureReason' => 'O provedor não encontrou esta cobrança. Você pode cancelá-la e emitir outra.']);
+                }
+
                 return $this->detail($id)['invoice'];
             }
             $this->subs->upsertInvoiceFromPayment($inv->subscription, $remote, $inv->kind, $inv->description);

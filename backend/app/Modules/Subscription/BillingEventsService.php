@@ -173,6 +173,10 @@ class BillingEventsService
         if ($event === 'PAYMENT_UPDATED' || ($event === 'PAYMENT_CREATED' && ! $isNew)) {
             if (! B::isPaid($invoice->status)) {
                 $before = $invoice->dueDate;
+                if (! Js::truthy($invoice->asaasPaymentId)) {
+                    // A emissão que estava em verificação chegou. Se já tinha sido dada como não emitida, a cobrança existe e volta a valer.
+                    $invoice->update(['failureReason' => null] + ($invoice->status === 'CANCELED' ? ['status' => 'PENDING', 'canceledAt' => null] : []));
+                }
                 $updated = $this->subs->upsertInvoiceFromPayment($sub, $p);
                 // Vencimento prorrogado: a fatura volta a "Em aberto". O provedor só avisa a alteração, sem outro evento de situação.
                 if ($updated->status === 'OVERDUE' && ($p['status'] ?? null) === 'PENDING' && $updated->dueDate->gte(B::dateOf(B::todaySP()))) {

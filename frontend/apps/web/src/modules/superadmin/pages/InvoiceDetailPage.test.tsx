@@ -80,6 +80,13 @@ it('mostra o valor recebido em dinheiro quando ele difere do valor da fatura', a
   expect(label.parentElement?.textContent).toMatch(/R\$\s100,00/);
 });
 
+it('permite cancelar a cobrança que nunca foi emitida', async () => {
+  open(invoice({ asaasPaymentId: null, issuanceStatus: 'VERIFYING' }));
+  await screen.findByRole('button', { name: 'Verificar emissão' });
+  expect(screen.getByRole('button', { name: 'Cancelar cobrança' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Alterar vencimento' })).toBeNull();
+});
+
 it('só promete a linha digitável quando a fatura aceita boleto', async () => {
   open(invoice({ billingType: 'BOLETO' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Reenviar link' }));

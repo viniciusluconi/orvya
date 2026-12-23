@@ -174,7 +174,7 @@ export default function InvoiceDetailPage() {
                   Simular estorno
                 </Button>
               )}
-            {isOpen && (
+            {OPEN_STATUSES.includes(inv.status) && (
               <Button variant="destructive" size="sm" onClick={() => setAct('cancel')}>
                 Cancelar cobrança
               </Button>

@@ -66,6 +66,8 @@ export function invoiceMenu(
   opts: { canBilling: boolean; mode?: string },
 ): MenuItem[] {
   const isOpen = OPEN_STATUSES.includes(inv.status) && !!inv.asaasPaymentId;
+  // A cobrança que nunca chegou ao provedor também se cancela: senão, fica em aberto para sempre.
+  const cancelable = OPEN_STATUSES.includes(inv.status);
   const isPaid = PAID_STATUSES.includes(inv.status);
   const b = opts.canBilling;
   const sim = canSimulate(inv, opts.mode);
@@ -113,8 +115,8 @@ export function invoiceMenu(
       onClick: () => open('simulateRefund'),
       hidden: !b || !canSimulateRefund(inv, opts.mode) || !isPaid,
     },
-    { separator: true, hidden: !b || !isOpen },
-    { label: 'Cancelar cobrança', onClick: () => open('cancel'), hidden: !b || !isOpen, danger: true },
+    { separator: true, hidden: !b || !cancelable },
+    { label: 'Cancelar cobrança', onClick: () => open('cancel'), hidden: !b || !cancelable, danger: true },
   ];
 }
 
@@ -297,7 +299,9 @@ export function InvoiceActionModal({
         <>
           {action === 'cancel' ? (
             <p className="m-0">
-              A cobrança será removida no provedor de pagamentos. Valores já pagos não são estornados.
+              {invoice.asaasPaymentId
+                ? 'A cobrança será removida no provedor de pagamentos. Valores já pagos não são estornados.'
+                : 'A emissão não foi confirmada. Se a cobrança existir no provedor de pagamentos, ela será removida; se não existir, só este registro é cancelado.'}
             </p>
           ) : (
             <>
