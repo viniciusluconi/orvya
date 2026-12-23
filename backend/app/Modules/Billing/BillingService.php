@@ -601,12 +601,6 @@ class BillingService
         return $this->attachment($id, is_int($ref) ? $ref : BillingUtil::latestAttachmentId(Ctx::tenantId(), $ref));
     }
 
-    /** Posição atual do anexo escolhido na tela, para o editor de .docx. */
-    public function attachmentIndex(string $id, string $attachmentId): int
-    {
-        return $this->currentAttachment($id, $attachmentId)[1];
-    }
-
     /** `$expectedId`: o anexo que a pessoa viu na posição; se a lista mudou desde então, a remoção é recusada (§10.7). */
     public function removeAttachment(string $id, string|int $ref, ?string $expectedId = null): array
     {
@@ -642,13 +636,13 @@ class BillingService
     }
 
     /**
-     * Anexo que o editor de .docx (DocEditor) abre, pela posição na lista. Quem vê a despesa pode editar, como no envio.
+     * Anexo que o editor de .docx (DocEditor) abre. Quem vê a despesa pode editar, como no envio.
      *
      * @return array{key: string, name: string, canEdit: bool}
      */
-    public function editorFile(string $id, int $index): array
+    public function editorFile(string $id, string|int $ref): array
     {
-        [$e, $index] = $this->attachment($id, $index);
+        [$e, $index] = $this->currentAttachment($id, $ref);
         $key = $e->attachmentKeys[$index];
 
         return ['key' => $key, 'name' => BillingUtil::attachmentName($key), 'canEdit' => true];

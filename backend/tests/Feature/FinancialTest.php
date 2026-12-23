@@ -6,6 +6,7 @@ use App\Core\Database\Db;
 use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
 use App\Models\AuditLog;
+use App\Models\FinancialAccount;
 use App\Models\FinancialEntry;
 use App\Modules\Billing\BillingUtil;
 use App\Modules\Financial\EntriesService;
@@ -274,6 +275,7 @@ class FinancialTest extends TestCase
         $this->assertSame('4800', $month($after, '12')['value']);
         // Ocorrência futura com cobrança ativa no provedor não muda de valor por arrasto da série; descrição pode.
         $august = $month($after, '08');
+        FinancialAccount::admin()->where('id', $o['defaultAccount']['id'])->update(['chargeEnabled' => true, 'chargeProvider' => 'ASAAS']);
         FinancialEntry::admin()->where('id', $august['id'])->update(['chargeExternalId' => 'pay_serie', 'chargeStatus' => 'PENDING']);
         $c->put("/financial/entries/{$june['id']}", ['value' => '5000', 'scope' => 'following'])->assertStatus(409)->assertJsonPath('error.code', 'ENTRY_HAS_CHARGE');
         $kept = $year();
@@ -294,8 +296,8 @@ class FinancialTest extends TestCase
         $count = static fn () => FinancialEntry::admin()->where('recurrenceGroupId', $june['recurrenceGroupId'])->whereNull('deletedAt')->count();
         $res = $entries->extendRecurring(Carbon::parse('2027-06-15T12:00:00Z'));
         $this->assertGreaterThan(0, $res['created']);
-        $this->assertSame(12 + 16, $count()); // 2027-01 .. 2028-04 (horizonte 2028-05-15)
-        $this->assertSame('2028-04-30', FinancialEntry::admin()->where('recurrenceGroupId', $june['recurrenceGroupId'])->max('dueDate'));
+        $this->assertSame(12 + 17, $count()); // 2027-01 .. 2028-05 (horizonte 2028-05-15), já no dia novo da série
+        $this->assertSame('2028-05-10', FinancialEntry::admin()->where('recurrenceGroupId', $june['recurrenceGroupId'])->max('dueDate'));
         $c->del("/financial/entries/{$june['id']}?scope=following")->assertStatus(204);
         $this->assertSame(5, $count());
         $entries->extendRecurring(Carbon::parse('2027-06-15T12:00:00Z'));
@@ -311,6 +313,8 @@ class FinancialTest extends TestCase
         $path = "/financial/entries/{$entry['id']}";
         $other = $c->post('/financial/accounts', ['name' => 'Outra', 'kind' => 'OTHER'])->json('id');
         $charge = static fn (array $data) => FinancialEntry::admin()->where('id', $entry['id'])->update($data);
+        // Só a conta ainda credenciada no provedor da cobrança trava o lançamento.
+        FinancialAccount::admin()->where('id', $o['defaultAccount']['id'])->update(['chargeEnabled' => true, 'chargeProvider' => 'ASAAS']);
 
         // Cobrança ativa, inclusive sem situação gravada (review.api.test.ts: CHARGE_ALREADY_EXISTS sem chargeStatus).
         foreach (['PENDING', null] as $status) {
