@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   },
   full: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
   // Folha curta: solta das bordas, como as do iOS.
-  loose: { paddingBottom: space.lg, borderRadius: radius.sheet },
+  loose: { overflow: 'hidden', paddingBottom: space.lg, borderRadius: radius.sheet },
   grabberArea: { alignItems: 'center', paddingTop: space.sm, paddingBottom: space.sm },
   grabber: { width: 36, height: 5, borderRadius: 3, backgroundColor: colors.border },
   header: {
