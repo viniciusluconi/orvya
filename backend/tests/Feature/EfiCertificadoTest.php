@@ -15,6 +15,8 @@ class EfiCertificadoTest extends TestCase
 {
     use EfiExtratoCenario;
 
+    private const P12_SEM_CHAVE = 'MIICRAIBAzCCAfoGCSqGSIb3DQEHAaCCAesEggHnMIIB4zCCAd8GCSqGSIb3DQEHAaCCAdAEggHMMIIByDCCAcQGCyqGSIb3DQEMCgEDoIIBszCCAa8GCiqGSIb3DQEJFgGgggGfBIIBmzCCAZcwggE9oAMCAQICFBmEs4r41Sm4eTKExjcoouo0EWBpMAoGCCqGSM49BAMCMCAxHjAcBgNVBAMMFW9ydnlhLXRlc3RlLXNlbS1jaGF2ZTAgFw0yNjEyMjMwMjU0MjBaGA8yMTI2MTEyOTAyNTQyMFowIDEeMBwGA1UEAwwVb3J2eWEtdGVzdGUtc2VtLWNoYXZlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEavx8eBPRTY4ZPABH3BUPNU3ugazZvRTUtqj6GJlisZSSQ636oj4g7Ql0W5BIsqjsehbQc2wycDlgij89A4DB36NTMFEwHQYDVR0OBBYEFOcS1s9NuBoAEuPwhJHtwIjQYp5YMB8GA1UdIwQYMBaAFOcS1s9NuBoAEuPwhJHtwIjQYp5YMA8GA1UdEwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDSAAwRQIhALKesJs4FA6CU6PFXavLY/6E6U6Ng70WOPHYJVZMCk8YAiBoV7GxvV+QTvu8UrH+4LfZuLyv74D/rdu4kLaWcsxtsjBBMDEwDQYJYIZIAWUDBAIBBQAEIFIc2iixIzuojrmGNse2fyNECkQBcI6zNmOalj15fPSABAh/85NJjkMwjwICCAA=';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -44,6 +46,16 @@ class EfiCertificadoTest extends TestCase
     {
         $t = $this->office();
         self::assertSame('EFI_CERTIFICATE_MISSING', $t['client']->get("{$t['base']}/statement")->assertStatus(422)->json('error.code'));
+    }
+
+    public function test_certificado_sem_a_chave_privada_e_recusado_como_arquivo_invalido(): void
+    {
+        // .p12 só com o certificado (openssl pkcs12 -export -nokeys): nenhuma nova tentativa faria a conexão funcionar.
+        $semChave = base64_decode(self::P12_SEM_CHAVE);
+        $t = $this->office();
+        $r = $t['client']->upload("{$t['base']}/certificate", 'file', $semChave, 'cert.p12')->assertStatus(422);
+        self::assertStringContainsString('Arquivo de certificado inválido', (string) $r->json('error.details.fieldErrors.0.message'));
+        self::assertNull(self::account($t['account']->id)->chargeCertificateEnc);
     }
 
     public function test_aviso_de_vencimento_nao_vai_para_escritorio_excluido(): void

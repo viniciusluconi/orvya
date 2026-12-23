@@ -77,7 +77,7 @@ class EfiPixClient
     public static function inspectCertificate(string $pfx): array
     {
         $certs = [];
-        if ($pfx === '' || ! @openssl_pkcs12_read($pfx, $certs, '')) {
+        if ($pfx === '' || ! @openssl_pkcs12_read($pfx, $certs, '') || ! is_string($certs['pkey'] ?? null)) {
             self::drainOpensslErrors();
             throw Errors::field('certificate', 'Arquivo de certificado inválido. Envie o .p12 baixado na Efí (API › Meus certificados).');
         }
