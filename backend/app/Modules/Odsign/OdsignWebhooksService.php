@@ -117,7 +117,7 @@ class OdsignWebhooksService
                 'jobId' => "odsign-whk-{$evt->id}", 'attempts' => self::MAX_ATTEMPTS, 'backoff' => ['type' => 'exponential', 'delay' => 15000],
             ]);
         } catch (Throwable $e) {
-            // A conferência periódica alcança o envelope: a situação final, que avisa e arquiva, ainda não foi gravada.
+            // A conferência periódica alcança o envelope que ainda está na conta: a situação final não foi gravada.
             Log::warning("[ODSignWebhooks] Falha ao enfileirar o evento {$evt->id}: {$e->getMessage()}");
         }
 
@@ -135,7 +135,7 @@ class OdsignWebhooksService
         $payload = is_array($evt->payload) ? $evt->payload : [];
         $odsignId = (string) ($payload['envelope']['id'] ?? '');
         try {
-            $result = Ctx::runAsTenant((string) $evt->tenantId, fn () => $this->envelopes->handleEvent($evt->eventType, $odsignId));
+            $result = Ctx::runAsTenant((string) $evt->tenantId, fn () => $this->envelopes->handleEvent($evt->eventType, $odsignId, (array) ($payload['envelope'] ?? [])));
             WebhookEvent::admin()->where('id', $id)->update(['status' => $result, 'processedAt' => Carbon::now(), 'error' => null]);
 
             return $result;

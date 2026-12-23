@@ -1348,8 +1348,10 @@ class OdsignEnvelopesService
      * Processa um evento recebido: atualiza o envelope pelo detalhe do ODSign (a ordem de chegada não é garantida, e o
      * detalhe é sempre o estado atual) e, na conclusão, recusa, anulação ou expiração, avisa quem vê o envelope. Na
      * conclusão, guarda o PDF assinado nos documentos do Orvya.
+     *
+     * @param  array<string, mixed>  $envelope  o envelope como veio no evento
      */
-    public function handleEvent(string $event, string $odsignId): string
+    public function handleEvent(string $event, string $odsignId, array $envelope = []): string
     {
         $connection = OdsignConnection::query()->first();
         if (! $connection || ! in_array($connection->status, OdsignConnectionService::LIVE, true)) {
@@ -1359,7 +1361,7 @@ class OdsignEnvelopesService
             $detail = $this->connections->call($connection, static fn (OdsignClient $c) => $c->getEnvelope($odsignId));
         } catch (AppError $error) {
             if (in_array($error->errorCode, ['ODSIGN_NOT_FOUND', 'ODSIGN_FORBIDDEN'], true)) {
-                return 'IGNORED';
+                return $this->closeFromEvent($odsignId, $envelope) ? 'PROCESSED' : 'IGNORED';
             }
             throw $error;
         }
@@ -1376,6 +1378,34 @@ class OdsignEnvelopesService
         }
 
         return 'PROCESSED';
+    }
+
+    /**
+     * Situação final de um envelope que a conta conectada não mostra mais (eliminado lá, de outra conta ou sem
+     * permissão): a conferência também não o alcança, e vale o que veio no evento.
+     *
+     * @param  array<string, mixed>  $envelope
+     */
+    private function closeFromEvent(string $odsignId, array $envelope): bool
+    {
+        $status = $envelope['status'] ?? null;
+        if (! is_string($status) || ! isset(self::STATUS_NOTICE[$status])) {
+            return false;
+        }
+        $e = OdsignEnvelope::query()->where('odsignId', $odsignId)->whereNull('deletedAt')->whereNotIn('status', array_keys(self::STATUS_NOTICE))->first();
+        if (! $e) {
+            return false;
+        }
+        $e->update(['status' => $status, 'statusLabel' => null, 'waitingFor' => null] + ($status === 'completed' ? ['progress' => 100] : []) + array_filter([
+            'finalSha256' => is_string($envelope['final_sha256'] ?? null) ? $envelope['final_sha256'] : null,
+            'completedAt' => self::date($envelope['completed_at'] ?? null),
+            'voidedAt' => self::date($envelope['voided_at'] ?? null),
+            'declinedAt' => self::date($envelope['declined_at'] ?? null),
+        ]));
+        $this->notifyAll($e, $status, $status === 'completed'
+            ? 'O envelope foi concluído, mas a conta ODSign conectada não tem mais acesso a ele, e o documento assinado não foi guardado nos documentos do Orvya.' : null);
+
+        return true;
     }
 
     private function declineReason(OdsignEnvelope $e): ?string

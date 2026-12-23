@@ -647,4 +647,45 @@ class Lote04D1EnvelopesTest extends TestCase
         $this->assertTrue($raced);
         $this->assertSame($contact->id, OdsignEnvelope::admin()->where('odsignId', $env['id'])->firstOrFail()->recipients[0]['contactId']);
     }
+
+    public function test_situacao_final_de_envelope_que_a_conta_nao_mostra_mais_vale_pelo_evento(): void
+    {
+        foreach ([404 => 'Envelope não encontrado.', 403 => 'Sem permissão.'] as $http => $message) {
+            foreach (['voided' => 'Envelope anulado:', 'completed' => 'Envelope concluído:'] as $status => $title) {
+                $o = $this->connected();
+                [$id, $odsignId] = $this->imported($o);
+                $status === 'completed' ? $this->fake->complete($odsignId) : $this->becomes($odsignId, $status);
+                $event = $this->receive($o, "envelope.$status", $odsignId);
+                $this->fake->failNext["GET /envelopes/$odsignId"] = ['status' => $http, 'body' => ['message' => $message], 'times' => 99];
+                app(OdsignWebhooksService::class)->process($event);
+                unset($this->fake->envelopes[$odsignId]);
+                $this->sync($o, true);
+                $e = self::envelope($id);
+                $this->assertSame([$status, $status === 'completed'], [$e->status, $e->completedAt !== null], "$http, $status");
+                $o['client']->get('/odsign/envelopes/counts')->assertOk()->assertJsonPath('progress', 0);
+                $alerts = Alert::admin()->where('link', "/app/odsign/envelopes/$id")->get();
+                $this->assertCount(1, $alerts);
+                $this->assertStringStartsWith($title, $alerts[0]->title);
+                if ($status === 'completed') {
+                    $this->assertStringContainsString('não foi guardado', (string) $alerts[0]->body);
+                }
+            }
+        }
+
+        // Evento em curso não muda nada, e o que já terminou ou saiu do Orvya fica como está.
+        $o = $this->connected();
+        [$open, $openOdsign] = $this->imported($o);
+        [$expired, $expiredOdsign] = $this->imported($o, ['status' => 'expired']);
+        [$deleted, $deletedOdsign] = $this->imported($o);
+        $o['client']->del("/odsign/envelopes/$deleted", ['reason' => 'Motivo.'])->assertOk();
+        OdsignEnvelope::admin()->where('id', $deleted)->update(['status' => 'sent']);
+        foreach ([$openOdsign => 'recipient.sent', $expiredOdsign => 'envelope.voided', $deletedOdsign => 'envelope.voided'] as $odsignId => $name) {
+            $this->becomes($odsignId, $name === 'envelope.voided' ? 'voided' : 'sent');
+            $event = $this->receive($o, $name, $odsignId);
+            unset($this->fake->envelopes[$odsignId]);
+            $this->assertSame('IGNORED', app(OdsignWebhooksService::class)->process($event));
+        }
+        $this->assertSame(['sent', 'expired', 'sent'], [self::envelope($open)->status, self::envelope($expired)->status, self::envelope($deleted)->status]);
+        $this->assertSame([], [...self::noticed($open), ...self::noticed($expired), ...self::noticed($deleted)]);
+    }
 }
