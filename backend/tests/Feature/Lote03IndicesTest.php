@@ -6,11 +6,15 @@ use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Jobs\HandlerJob;
 use App\Core\Jobs\JobsService;
+use App\Core\Services\AuditService;
 use App\Core\Services\EngineClient;
+use App\Core\Services\RateLimitService;
 use App\Core\Services\SettingsService;
+use App\Core\Services\StorageService;
 use App\Core\Shared\Calc\Presentation\Defaults;
 use App\Core\Support\Crypto;
 use App\Models\Contact;
+use App\Models\DebtCalculationResult;
 use App\Models\GlobalSetting;
 use App\Models\IndexSyncJob;
 use App\Models\MonetaryIndex;
@@ -19,11 +23,14 @@ use App\Models\MonetaryIndexValueHistory;
 use App\Models\RgpsCalculation;
 use App\Modules\Calculations\CalculationCancellation;
 use App\Modules\Calculations\CalculationRuntime;
+use App\Modules\Calculations\CalculationsService;
 use App\Modules\Calculations\Connectors\SourceHttp;
 use App\Modules\Calculations\Derive;
+use App\Modules\Calculations\Stale;
 use App\Modules\Calculations\Sync;
 use App\Modules\Rgps\FabricaSettings;
 use App\Modules\Rgps\RgpsCalculationsService;
+use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -304,5 +311,69 @@ class Lote03IndicesTest extends TestCase
         } finally {
             MonetaryIndex::admin()->where('code', 'IGP_M')->update(['coveredThrough' => null]);
         }
+    }
+
+    public function test_revisao_do_indice_nao_conta_como_edicao_do_calculo(): void
+    {
+        $c = $this->a['client'];
+        $id = $this->debtId();
+        $c->post("/calculations/$id/run")->assertCreated();
+        $this->usesIpca($id);
+        $before = $c->get("/calculations/$id")->json('updatedAt');
+        usleep(20_000);
+        Db::adminTx(static fn () => Stale::markStale('IPCA', '2026-01-01'));
+        $c->get("/calculations/$id")->assertJsonPath('status', 'STALE')->assertJsonPath('updatedAt', $before);
+        // Quem estava com a tela aberta salva sem o aviso de "outra sessão".
+        $changed = self::debt();
+        $changed['items'][0]['value'] = '2000.00';
+        $r = $c->put("/calculations/$id", ['input' => $changed, 'expectedUpdatedAt' => $before]);
+        $this->assertSame(200, $r->status(), $r->getContent());
+    }
+
+    public function test_revisao_durante_o_calculo_grava_o_resultado_como_desatualizado(): void
+    {
+        MonetaryIndex::admin()->where('code', 'IPCA')->update(['firstDate' => '2026-01-01', 'coveredThrough' => '2026-10-31']);
+        MonetaryIndexValue::admin()->where('indexCode', 'IPCA')->delete();
+        for ($m = 1; $m <= 10; $m++) {
+            MonetaryIndexValue::upsertOne(['indexCode' => 'IPCA', 'refDate' => sprintf('2026-%02d-01', $m)], ['value' => '1', 'sourceRef' => 'TEST'], ['value' => '1'], 'admin');
+        }
+        $service = new class(app(AuditService::class), app(PlanLimitsService::class), app(StorageService::class), app(RateLimitService::class), app(EngineClient::class)) extends CalculationsService
+        {
+            public bool $revise = false;
+
+            public function compute(mixed $body): array
+            {
+                $response = parent::compute($body);
+                if ($this->revise) {
+                    // A série é revisada entre o cálculo e a gravação do resultado.
+                    Db::adminTx(static function () {
+                        MonetaryIndex::admin()->where('code', 'IPCA')->update(['seriesVersion' => Db::admin()->raw('"seriesVersion" + 1')]);
+                        Stale::markStale('IPCA', '2026-05-01');
+                    });
+                }
+
+                return $response;
+            }
+        };
+        $this->app->instance(CalculationsService::class, $service);
+        $c = $this->a['client'];
+        $id = $this->debtId([], ['index' => 'IPCA']);
+        $c->post("/calculations/$id/run")->assertCreated();
+        $c->get("/calculations/$id")->assertJsonPath('status', 'COMPUTED');
+        $service->revise = true;
+        $r = $c->post("/calculations/$id/run");
+        $this->assertSame(201, $r->status(), $r->getContent());
+        $c->get("/calculations/$id")->assertJsonPath('status', 'STALE');
+    }
+
+    /** Resultado mais recente apurado com o IPCA, para a revisão da série alcançar o cálculo. */
+    private function usesIpca(string $id): void
+    {
+        $new = DebtCalculationResult::admin()->where('calculationId', $id)->firstOrFail()->replicate();
+        $new->setConnection('admin');
+        $new->id = 'r'.self::uid().self::uid();
+        $new->computedAt = Carbon::now()->addSecond();
+        $new->indexVersions = ['IPCA' => 1];
+        $new->save();
     }
 }
