@@ -193,4 +193,13 @@ class Lote03RegrasTest extends TestCase
         $this->assertSame('2027-02-01', $civil['dueDate']);
         $this->assertStringEndsWith(' e a suspensão de 20/12 a 20/01 (CPC, art. 220).', $civil['reason']);
     }
+
+    public function test_prazo_que_ja_passou_continua_na_lista_com_aviso(): void
+    {
+        $late = self::suggest('Prazo de 5 dias para manifestação.', '2026-10-01', '2026-12-23')[0];
+        $this->assertSame('2026-10-09', $late['dueDate']);
+        $this->assertStringStartsWith('Este vencimento já passou. Publicação menciona', $late['reason']);
+        // No próprio dia do vencimento ainda dá tempo.
+        $this->assertStringStartsWith('Publicação menciona', self::suggest('Prazo de 5 dias para manifestação.', '2026-10-01', '2026-10-09')[0]['reason']);
+    }
 }

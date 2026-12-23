@@ -218,6 +218,7 @@ final class PublicationRules
         $out = [];
         $pubIso = Dates::toISODate($publishedAt->copy()->utc()->subHours(3));
         $base = Dates::parseISODate($pubIso);
+        $todayIso = Dates::toISODate(($today ?? Carbon::now())->copy()->utc()->subHours(3));
         $s = self::JS_SPACE;
         $plain = (string) preg_replace("/[$s]+/u", ' ', $n);
         $court = (string) preg_replace("/[$s]+/u", ' ', self::norm($court));
@@ -261,6 +262,9 @@ final class PublicationRules
                 $deadline = $count($business, false);
             }
             $warnings = [];
+            if (Dates::toISODate($deadline['due']) < $todayIso) {
+                $warnings[] = 'Este vencimento já passou.';
+            }
             if ($business && ($criminal || ($criminal === null && $written === null))) {
                 $penal = $count(false, $suspension && ! $noSuspension);
                 $warnings[] = "Há indício de matéria criminal: se o processo for penal, o prazo corre em dias corridos (CPP, art. 798) e vence em {$br($penal)}".($penal['suspended'] ? " ou, com réu preso, em {$br($count(false, false))}" : '').'.';
