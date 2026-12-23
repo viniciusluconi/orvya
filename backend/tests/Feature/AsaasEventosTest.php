@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Alert;
 use App\Models\Bill;
+use App\Models\FinancialAccount;
 use App\Models\FinancialEntry;
 use App\Models\ProviderCustomerLink;
 use App\Modules\Asaas\AsaasService;
+use App\Modules\Subscription\ReconcileService;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
@@ -111,6 +113,7 @@ class AsaasEventosTest extends TestCase
         $alerts = $this->alerts($t);
         $this->assertCount(1, $alerts);
         $this->assertStringStartsWith("Boleto pago sem baixa: {$t['contact']->name}", $alerts[0]->title);
+        $this->assertStringContainsString('foi cancelado, excluído ou tem outra cobrança', $alerts[0]->body);
         $this->assertSame("/app/financial/bills?bill={$bill->id}", $alerts[0]->link);
         $this->assertFalse($this->entry($t)->settled);
 
@@ -119,6 +122,7 @@ class AsaasEventosTest extends TestCase
         FinancialEntry::admin()->where('id', $t['entry']->id)->update(['chargeExternalId' => null, 'chargeStatus' => null]);
         $this->assertSame('IGNORED', $this->asaasEvent($t, 'PAYMENT_RECEIVED', ['status' => 'RECEIVED'] + $p));
         $this->assertStringStartsWith('Boleto pago sem baixa', $this->alerts($t)[0]->title);
+        $this->assertStringContainsString('Emita o boleto de novo no lançamento', $this->alerts($t)[0]->body);
         // Vencimento ou visualização de cobrança morta continua em silêncio.
         $this->asaasEvent($t, 'PAYMENT_OVERDUE', ['status' => 'OVERDUE'] + $p);
         $this->assertCount(1, $this->alerts($t));
@@ -270,5 +274,55 @@ class AsaasEventosTest extends TestCase
         $this->asaasEvent($t, 'PAYMENT_UPDATED', ['status' => 'RECEIVED'] + $p, self::at(4));
         $this->assertSame([true, 'RECEIVED', 'PAID', 'RECEIVED'], $situation());
         $this->assertCount($n, $this->alerts($t));
+    }
+
+    public function test_pago_sem_a_emissao_gravada_e_reconhecido_ao_emitir_de_novo_como_o_aviso_diz(): void
+    {
+        foreach ([false, true] as $withBill) {
+            [$t, $bill, $p] = $this->charged($withBill);
+            $this->giveDocument($t);
+            $this->fakeAsaas();
+            FinancialEntry::admin()->where('id', $t['entry']->id)->update(['chargeExternalId' => null, 'chargeStatus' => null]);
+            Bill::admin()->where('id', $bill?->id)->update(['chargeExternalId' => null, 'chargeStatus' => null]);
+            $paid = ['status' => 'RECEIVED'] + $p;
+            $this->asaas['$aact_hmlg_a'] = ['customers' => [], 'payments' => [$p['id'] => $paid + ['deleted' => false]], 'webhooks' => []];
+            $this->asaasEvent($t, 'PAYMENT_RECEIVED', $paid);
+            $this->assertStringContainsString('Emita o boleto de novo '.($bill ? 'na fatura' : 'no lançamento'), $this->alerts($t)[0]->body);
+            $t['client']->post($bill ? "/financial/bills/{$bill->id}/charge" : "/financial/entries/{$t['entry']->id}/charge", ['billingType' => 'BOLETO'])->assertStatus(201);
+            $this->assertTrue($this->entry($t)->settled);
+            $this->assertCount(1, $this->asaas['$aact_hmlg_a']['payments']);
+        }
+    }
+
+    public function test_pagamento_que_chega_por_outra_conta_financeira_explica_e_a_conferencia_da_a_baixa(): void
+    {
+        [$t, , $p] = $this->charged();
+        $other = FinancialAccount::admin()->create(['tenantId' => $t['tenant']->id, 'name' => 'Custas', 'kind' => 'CHECKING', 'isActive' => true]);
+        $this->fakeAsaas();
+        $paid = ['status' => 'CONFIRMED'] + $p;
+        $this->asaas['$aact_hmlg_a'] = ['customers' => [], 'payments' => [$p['id'] => $paid + ['deleted' => false]], 'webhooks' => []];
+        $this->assertSame('IGNORED', $this->asaasEvent($t, 'PAYMENT_CONFIRMED', $paid, null, $other->id));
+        $this->assertStringContainsString('conferência automática da madrugada', $this->alerts($t)[0]->body);
+        app(ReconcileService::class)->run('TENANTS');
+        $this->assertTrue($this->entry($t)->settled);
+        // O mesmo pagamento, já com a baixa dada: nada a avisar.
+        Alert::admin()->where('tenantId', $t['tenant']->id)->delete();
+        $this->asaasEvent($t, 'PAYMENT_RECEIVED', ['status' => 'RECEIVED'] + $p, null, $other->id);
+        $this->assertSame([], $this->alerts($t));
+
+        // A conta do registro não é mais credenciada: a conferência não passa por ela.
+        [$t, , $p] = $this->charged();
+        FinancialAccount::admin()->where('id', $t['account']->id)->update(['chargeEnabled' => false]);
+        $other = FinancialAccount::admin()->create(['tenantId' => $t['tenant']->id, 'name' => 'Custas', 'kind' => 'CHECKING', 'isActive' => true]);
+        $this->asaasEvent($t, 'PAYMENT_RECEIVED', ['status' => 'RECEIVED'] + $p, null, $other->id);
+        $this->assertStringContainsString('dê a baixa no Financeiro', $this->alerts($t)[0]->body);
+    }
+
+    public function test_boleto_pago_de_lancamento_ja_recebido_pede_para_conferir_o_pagamento_em_dobro(): void
+    {
+        [$t, , $p] = $this->charged();
+        FinancialEntry::admin()->where('id', $t['entry']->id)->update(['chargeExternalId' => null, 'chargeStatus' => null, 'settled' => true, 'settledAt' => Carbon::now()]);
+        $this->asaasEvent($t, 'PAYMENT_RECEIVED', ['status' => 'RECEIVED'] + $p);
+        $this->assertStringContainsString('pagou duas vezes', $this->alerts($t)[0]->body);
     }
 }

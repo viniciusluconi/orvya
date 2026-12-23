@@ -1506,22 +1506,48 @@ class TenantAsaasService
     }
 
     /**
-     * Aviso de pagamento que não dá baixa, porque o registro foi cancelado, excluído ou tem outra cobrança. Confirmação e
-     * recebimento são dois eventos do mesmo pagamento: um aviso só (`dedupeKey`).
+     * Aviso de pagamento que não dá baixa no registro (`unsettledReason`). Confirmação e recebimento são dois eventos do mesmo
+     * pagamento: um aviso só (`dedupeKey`).
      *
      * @param  array<string, mixed>  $p
      * @param  list<callable>  $afterCommit
      */
     private function noticePaid(string $tenantId, ?string $accountId, array $p, ?Bill $bill, ?FinancialEntry $entry, array &$afterCommit): void
     {
+        $reason = self::unsettledReason((string) $p['id'], $accountId, $bill, $entry);
+        if ($reason === null) {
+            return;
+        }
         $name = $this->payerName($accountId, $p, $bill, $entry);
         $this->noticeFinance($tenantId, [
             'title' => "Boleto pago sem baixa: $name".self::amount($p['value'] ?? null),
-            'body' => 'O registro deste boleto foi cancelado, excluído ou tem outra cobrança, por isso não houve baixa. Confira se o cliente foi cobrado de novo antes de lançar o recebimento.',
+            'body' => $reason,
             'link' => $bill || ($entry && ! $entry->deletedAt) ? self::recordLink($bill, $entry) : self::chargesLink($name),
             'prefKey' => 'billPaid',
             'dedupeKey' => "charge-paid:{$p['id']}",
         ], $afterCommit);
+    }
+
+    /** Por que o pagamento não deu baixa e o que fazer; nulo quando a baixa deste mesmo pagamento já está no registro. */
+    private static function unsettledReason(string $paymentId, ?string $accountId, ?Bill $bill, ?FinancialEntry $entry): ?string
+    {
+        $record = $bill ?? $entry;
+        $same = $record?->chargeExternalId === $paymentId;
+        if (! $record || $entry?->deletedAt || $bill?->status === 'CANCELED' || (! $same && Js::truthy($record->chargeExternalId))) {
+            return 'O registro deste boleto foi cancelado, excluído ou tem outra cobrança, por isso não houve baixa. Confira se o cliente foi cobrado de novo antes de lançar o recebimento.';
+        }
+        if ($bill ? $bill->status === 'PAID' : $entry->settled) {
+            return $same && (self::isPaid($record->chargeStatus) || self::isContested($record->chargeStatus)) ? null
+                : ($bill ? 'A fatura já estava paga' : 'O lançamento já estava recebido').', por isso não houve outra baixa. Confira se o cliente pagou duas vezes.';
+        }
+        if ($entry && Js::truthy($accountId) && $entry->accountId !== $accountId) {
+            // A conferência das cobranças consulta cada conta credenciada e dá a baixa pela conta do registro.
+            return $same && $entry->account?->chargeEnabled
+                ? 'O pagamento chegou por outra conta financeira, credenciada na mesma conta do provedor. A baixa sai na conferência automática da madrugada. Para as próximas saírem na hora, remova o credenciamento repetido.'
+                : 'O pagamento chegou por uma conta financeira diferente da conta deste registro, por isso não houve baixa. Confira o recebimento no provedor de cobrança e dê a baixa no Financeiro.';
+        }
+
+        return 'A emissão deste boleto não chegou a ser gravada no Orvya, por isso não houve baixa. Emita o boleto de novo '.($bill ? 'na fatura' : 'no lançamento').': o pagamento é reconhecido e a baixa é dada, sem gerar outra cobrança.';
     }
 
     /**
