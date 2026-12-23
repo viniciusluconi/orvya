@@ -39,3 +39,6 @@ tests/e2e/full-results/
 /backups/
 backend/storage/*-backup-*.json
 *.bak-*
+
+# Testes da CLI (scripts/cli)
+__pycache__/

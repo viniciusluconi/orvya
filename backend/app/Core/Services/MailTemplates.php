@@ -157,6 +157,7 @@ final class MailTemplates
             'ops.alert' => $operation('Confira o estado do alerta e os detalhes no painel de operação.'),
             'smtp.test' => ['category' => 'Operação da plataforma', 'preheader' => 'O envio de teste de e-mail foi concluído.', 'reason' => 'Você recebeu esta mensagem porque este endereço foi informado em um teste de envio solicitado na configuração do Orvya.'],
             'asaas.key.changed' => $operation('Uma credencial de integração da plataforma foi alterada.'),
+            'cli.alert' => $operation('Confira um acesso ao servidor pela CLI do Super Admin.'),
             'superadmin.change' => $operation('Confira uma alteração de acesso administrativo à plataforma.'),
             'invoice-refund' => $operation('Um estorno parcial foi registrado para conferência.'),
             'invoice-alert' => $operation('Uma fatura exige conferência na administração da plataforma.'),

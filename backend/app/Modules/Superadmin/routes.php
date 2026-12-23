@@ -4,6 +4,7 @@ use App\Modules\Superadmin\ImpersonationController as I;
 use App\Modules\Superadmin\NoticesAdminController as NA;
 use App\Modules\Superadmin\NoticesController as N;
 use App\Modules\Superadmin\PlatformAdminController as P;
+use App\Modules\Superadmin\System\CliController as Cli;
 use App\Modules\Superadmin\System\SystemController as S;
 use App\Modules\Superadmin\TenantsAdminController as T;
 use App\Modules\Superadmin\UsersAdminController as U;
@@ -65,6 +66,7 @@ Route::prefix('superadmin')->group(function () {
     Route::delete('admins/{userId}', [U::class, 'revokeRole']);
     Route::get('libredesk', [U::class, 'libredeskOptions']);
     Route::put('admins/{userId}/libredesk', [U::class, 'setLibredesk']);
+    Route::put('admins/{userId}/cli', [U::class, 'setCli']);
 
     Route::get('options/evaluation-policy', [P::class, 'evaluationPolicy']);
     Route::get('options/plans', [P::class, 'planOptions']);
@@ -115,6 +117,10 @@ Route::prefix('superadmin')->group(function () {
     Route::get('system/vps', [S::class, 'vps']);
     Route::post('system/vps/hostname', [S::class, 'hostname']);
     Route::post('system/vps/dns', [S::class, 'dns']);
+    // CLI (docs/cli.md): situação e ingresso para a página, e os pedidos assinados do serviço do host.
+    Route::get('cli', [Cli::class, 'show']);
+    Route::post('cli/ticket', [Cli::class, 'ticket']);
+    Route::post('cli/event', [Cli::class, 'event']);
     // E-mails da plataforma, na integração de e-mail.
     Route::get('integrations/smtp/messages', [P::class, 'mail']);
     Route::post('integrations/smtp/messages/{id}/retry', [P::class, 'retryMail']);

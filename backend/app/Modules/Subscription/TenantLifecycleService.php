@@ -171,10 +171,10 @@ class TenantLifecycleService
     }
 
     /** E-mail para todos os Super Admins ativos (doc 05 §2.3 R4, §6.2). */
-    public function notifySuperAdmins(string $template, string $subject, string $title, string $bodyHtml, ?NotificationTransaction $delivery = null): void
+    public function notifySuperAdmins(string $template, string $subject, string $title, string $bodyHtml, ?NotificationTransaction $delivery = null, ?string $exceptUserId = null): void
     {
         try {
-            $emails = User::admin()->where('platformRole', 'SUPER_ADMIN')->where('isActive', true)->pluck('email')->all();
+            $emails = User::admin()->where('platformRole', 'SUPER_ADMIN')->where('isActive', true)->when($exceptUserId, static fn ($q) => $q->where('id', '!=', $exceptUserId))->pluck('email')->all();
             foreach ($emails as $to) {
                 $this->notifyMail([
                     'to' => $to, 'subject' => $subject, 'template' => $template,

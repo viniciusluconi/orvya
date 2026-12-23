@@ -72,6 +72,8 @@ model User {
   /// "Acesso ao Libredesk" e "Função Libredesk" da Equipe Superadmin (só para SUPER_ADMIN ativo). Ver LibredeskAgent.
   libredeskAccess         Boolean         @default(false)
   libredeskRole           String?
+  /// "Acesso à CLI" da Equipe Superadmin (docs/cli.md): nasce desligado, inclusive para quem tem acesso total.
+  cliAccess               Boolean         @default(false)
   isActive                Boolean         @default(true)
   failedLoginCount        Int             @default(0)
   lockedUntil             DateTime?

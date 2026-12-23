@@ -256,6 +256,12 @@ final class Schemas
         return Z::object(['access' => Z::boolean(), 'role' => self::optText(60)]);
     }
 
+    /** "Acesso à CLI" de um membro da Equipe Superadmin. */
+    public static function adminCli(): Schema
+    {
+        return Z::object(['access' => Z::boolean()]);
+    }
+
     public static function adminRole(): Schema
     {
         return Z::object(['role' => Z::enum(['SUPER_ADMIN', 'SUPPORT']), 'platformAreas' => self::platformAreas()->optional()]);

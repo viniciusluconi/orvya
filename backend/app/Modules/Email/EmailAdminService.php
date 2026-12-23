@@ -226,7 +226,7 @@ final class EmailAdminService
             'ops.alert' => 'Alertas de operação', 'signup-verification' => 'Código de cadastro',
             'login-code' => 'Código de acesso', 'support.verification' => 'Código do atendimento', 'password.reset' => 'Redefinição de senha', 'tenant.deleted' => 'Escritório excluído',
             'trial-expired' => 'Fim do período de teste', 'membership.invite' => 'Convite para o escritório', 'portal.invite' => 'Convite para o portal',
-            'superadmin.invite' => 'Convite para o Super Admin', 'superadmin.change' => 'Alteração no Super Admin', 'invoice-resend' => 'Reenvio de fatura',
+            'superadmin.invite' => 'Convite para o Super Admin', 'superadmin.change' => 'Alteração no Super Admin', 'cli.alert' => 'Acesso à CLI do servidor', 'invoice-resend' => 'Reenvio de fatura',
             'export.done' => 'Exportação concluída', 'smtp.test' => 'Teste de envio', 'user.email.changed' => 'Troca de e-mail', 'account.deleted' => 'Conta excluída',
             'account.deletion.requested' => 'Pedido de exclusão de conta', 'asaas.key.changed' => 'Chave do Asaas alterada',
         ][$template] ?? $template;

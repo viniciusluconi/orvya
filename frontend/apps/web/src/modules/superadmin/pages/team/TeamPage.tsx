@@ -44,6 +44,8 @@ interface AdminRow {
   grantedAt: string | null;
   grantedBy: { id: string; name: string } | null;
   libredesk?: LibredeskInfo;
+  /** A CLI do servidor (docs/cli.md): nem o acesso total a traz. */
+  cliAccess?: boolean;
 }
 
 /** Situação do membro no atende.orvya.net (Libredesk), sincronizada pelo backend (LibredeskSyncService). */
@@ -80,6 +82,7 @@ export default function TeamPanel() {
   const [add, setAdd] = useState(false);
   const [edit, setEdit] = useState<AdminRow | null>(null);
   const [libredeskOf, setLibredeskOf] = useState<AdminRow | null>(null);
+  const [cliOf, setCliOf] = useState<AdminRow | null>(null);
   const q = useQuery({
     queryKey: ['sa', 'admins'],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -135,6 +138,7 @@ export default function TeamPanel() {
             <span className="block text-sm">
               {PLATFORM_ROLE_LABEL[a.platformRole]}
               {full ? ' · acesso total' : ''}
+              {a.cliAccess ? ' + CLI' : ''}
             </span>
             <span className="mt-1 flex flex-wrap gap-1">
               {PLATFORM_AREAS.map((area) => {
@@ -211,9 +215,13 @@ export default function TeamPanel() {
         error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
         actionsVisibility="always"
         actions={(a) =>
-          perms.canManageAdmins &&
-          (!a.isPrimary || (libredesk.configured && a.platformRole === 'SUPER_ADMIN')) ? (
+          perms.canManageAdmins && (!a.isPrimary || a.platformRole === 'SUPER_ADMIN') ? (
             <span className="flex flex-wrap justify-end gap-2">
+              {a.platformRole === 'SUPER_ADMIN' && (
+                <Button size="sm" variant="outline" onClick={() => setCliOf(a)}>
+                  CLI
+                </Button>
+              )}
               {libredesk.configured && a.platformRole === 'SUPER_ADMIN' && (
                 <Button size="sm" variant="outline" onClick={() => setLibredeskOf(a)}>
                   Libredesk
@@ -253,6 +261,17 @@ export default function TeamPanel() {
           }}
         />
       )}
+      {cliOf && (
+        <CliModal
+          a={cliOf}
+          onClose={() => setCliOf(null)}
+          onDone={(toastId, access) => {
+            const id = cliOf.id;
+            setCliOf(null);
+            after(access ? 'CLI ligada.' : 'CLI desligada.', toastId, id);
+          }}
+        />
+      )}
       {libredeskOf && (
         <LibredeskModal
           a={libredeskOf}
@@ -265,6 +284,51 @@ export default function TeamPanel() {
         />
       )}
     </>
+  );
+}
+
+/** Quem usa a CLI do servidor (docs/cli.md): ligada por pessoa, também para o administrador padrão e para si. */
+function CliModal({
+  a,
+  onClose,
+  onDone,
+}: {
+  a: AdminRow;
+  onClose: () => void;
+  onDone: (toastId: ToastId, access: boolean) => void;
+}) {
+  const toast = useToast();
+  const [access, setAccess] = useState(a.cliAccess ?? false);
+  const operations = a.isPrimary || a.platformAreas.includes('OPERATIONS');
+  const m = useMutation({
+    mutationFn: () => api.put(`/superadmin/admins/${a.id}/cli`, { access }),
+    onMutate: () => toast.loading('Salvando acesso à CLI…'),
+    onSuccess: (_r, _v, id) => onDone(id, access),
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  return (
+    <FormModal
+      open
+      size="narrow"
+      onClose={onClose}
+      title={`CLI · ${a.name}`}
+      confirmLabel="Salvar"
+      loading={m.isPending}
+      disabled={access === (a.cliAccess ?? false)}
+      onConfirm={() => m.mutate()}
+    >
+      <Checkbox
+        label="Acesso à CLI"
+        checked={access}
+        disabled={!operations && !access}
+        onCheckedChange={(checked) => setAccess(checked === true)}
+      />
+      <p className="m-0 text-sm text-muted-foreground">
+        O terminal do servidor como root, que ainda pede a senha dele. Só para quem administra o servidor.
+        {!operations &&
+          ` ${a.name} também precisa da área ${PLATFORM_AREA_LABEL.OPERATIONS}, em Permissões, para abrir a CLI.`}
+      </p>
+    </FormModal>
   );
 }
 

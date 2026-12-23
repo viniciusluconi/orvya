@@ -14,6 +14,7 @@ vi.mock('./pages/captain/CaptainPage', () => ({ default: () => 'Página: Assiste
 vi.mock('./pages/plans/PlansPage', () => ({ default: () => 'Página: Planos' }));
 vi.mock('./pages/billing/BillingPage', () => ({ default: () => 'Página: Cobranças' }));
 vi.mock('./pages/InvoiceDetailPage', () => ({ default: () => 'Página: Fatura' }));
+vi.mock('./pages/cli/CliPage', () => ({ default: () => 'Página: CLI' }));
 vi.mock('./pages/repository/RepositoryPage', () => ({ default: () => 'Página: Repositório' }));
 vi.mock('./pages/acquisition/AcquisitionPage', () => ({ default: () => 'Página: Aquisição' }));
 vi.mock('./pages/acquisition/AcquisitionLayout', async () => {
@@ -68,6 +69,7 @@ const where = (router: ReturnType<typeof open>) =>
 describe('rotas do Super Admin', () => {
   it('cada destino do menu abre a própria página, sem redirecionar', async () => {
     const pages: Record<string, string> = {
+      CLI: 'Página: CLI',
       Painel: 'Página: Painel',
       'Contas e usuários': 'Página: Contas e usuários',
       Aquisição: 'Página: Aquisição',

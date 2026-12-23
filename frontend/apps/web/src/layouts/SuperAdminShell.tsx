@@ -330,7 +330,8 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
   const { pathname } = useLocation();
   const signOut = useAdminSignOut();
   // Chat do suporte, como no app dos escritórios.
-  useSupportChat(me.supportChat, me.user);
+  // Na CLI não entra nenhum código de fora: ali se digita a senha do root (docs/cli.md).
+  useSupportChat(pathname === '/superadmin/cli' ? null : me.supportChat, me.user);
   const [commandOpen, setCommandOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const items = visibleNav(me.user, '', me.features);
@@ -340,6 +341,8 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      // Com a CLI aberta, o teclado é do terminal.
+      if (document.documentElement.dataset.odsWorkspace) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setCommandOpen((open) => !open);

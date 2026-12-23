@@ -420,6 +420,8 @@ class AuthService
                 'welcomeOabPending' => $user->welcomeOabPending, 'platformRole' => $user->platformRole,
                 'platformAreas' => $isPrimary ? Permissions::PLATFORM_AREAS : $user->platformAreas,
                 'isPrimarySuperAdmin' => $isPrimary,
+                // Super Admin › CLI (docs/cli.md): ligada por pessoa, nunca pelo perfil, e só publicada a quem a tem.
+                ...($user->cliAccess && ! $c->impersonatedBy ? ['cliAccess' => true] : []),
                 'hasPhoto' => Js::truthy($user->photoKey),
                 'hasPassword' => self::hasOwnPassword($user),
                 'phone' => $user->phone,

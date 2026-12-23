@@ -27,6 +27,8 @@ export interface Me {
     platformRole: 'NONE' | 'SUPPORT' | 'SUPER_ADMIN';
     platformAreas: PlatformArea[];
     isPrimarySuperAdmin: boolean;
+    /** A CLI do servidor, ligada por pessoa em Configurações › Equipe (docs/cli.md). */
+    cliAccess?: boolean;
     hasPhoto: boolean;
     /** Conta com senha própria (contas só do Google não têm). */
     hasPassword?: boolean;
@@ -100,6 +102,7 @@ const sessionScope = (me: Me | null | undefined) =>
     me?.user.platformRole,
     me?.user.platformAreas,
     me?.user.isPrimarySuperAdmin,
+    me?.user.cliAccess,
     me?.tenant?.id,
     me?.sessionKind,
     me?.membership,

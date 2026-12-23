@@ -71,6 +71,7 @@ model User {
   platformRoleGrantedById String?
   libredeskAccess         Boolean         @default(false)
   libredeskRole           String?
+  cliAccess               Boolean         @default(false)
   isActive                Boolean         @default(true)
   failedLoginCount        Int             @default(0)
   lockedUntil             DateTime?

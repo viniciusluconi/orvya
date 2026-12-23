@@ -10,9 +10,11 @@ import { ADMIN_NAV, canOpen, isNavItemActive, visibleNav } from './superAdminNav
 
 const user = (
   areas: PlatformArea[],
-  extra: { platformRole?: string; isPrimarySuperAdmin?: boolean } = {},
+  extra: { platformRole?: string; isPrimarySuperAdmin?: boolean; cliAccess?: boolean } = {},
 ) => ({ platformRole: 'SUPER_ADMIN', platformAreas: areas, isPrimarySuperAdmin: false, ...extra });
 const full = user([...PLATFORM_AREAS]);
+/** O menu de quem tem tudo menos a CLI, que é ligada por pessoa. */
+const WITHOUT_CLI = ADMIN_NAV.filter((entry) => !entry.cli).map((entry) => entry.label);
 // O Repositório só aparece com `features.gitPanel` do /auth/me; as contas abaixo já têm a chave ligada.
 const FEATURES = { gitPanel: true };
 const labels = (who: ReturnType<typeof user>, search = '', features: Record<string, boolean> = FEATURES) =>
@@ -36,6 +38,7 @@ describe('menu do Console Admin', () => {
       'Integrações',
       'Repositório',
       'Atividades',
+      'CLI',
       'Configurações',
     ]);
     expect(new Set(ADMIN_NAV.map((entry) => entry.to)).size).toBe(ADMIN_NAV.length);
@@ -64,13 +67,19 @@ describe('menu do Console Admin', () => {
     ]);
     expect(labels(user(['OPERATIONS']))).toEqual(['Painel', 'Integrações', 'Repositório', 'Configurações']);
     expect(labels(user([]))).toEqual(['Painel']);
-    expect(labels(full)).toEqual(ADMIN_NAV.map((entry) => entry.label));
+    expect(labels(full)).toEqual(WITHOUT_CLI);
+  });
+
+  it('a CLI só aparece para quem a tem ligada, com escrita na área Operação', () => {
+    expect(labels({ ...full, cliAccess: true })).toEqual(ADMIN_NAV.map((entry) => entry.label));
+    expect(labels(user(['OPERATIONS'], { cliAccess: true }))).toContain('CLI');
+    expect(labels(user(['CLIENTS'], { cliAccess: true }))).not.toContain('CLI');
+    expect(labels({ ...full, platformRole: 'SUPPORT', cliAccess: true })).not.toContain('CLI');
+    expect(labels(user([], { isPrimarySuperAdmin: true }))).not.toContain('CLI');
   });
 
   it('o padrão vê o menu completo mesmo com uma lista de áreas inconsistente', () => {
-    expect(labels(user(['CLIENTS'], { isPrimarySuperAdmin: true }))).toEqual(
-      ADMIN_NAV.map((entry) => entry.label),
-    );
+    expect(labels(user(['CLIENTS'], { isPrimarySuperAdmin: true }))).toEqual(WITHOUT_CLI);
   });
 
   it('o suporte vê as mesmas páginas das áreas liberadas', () => {

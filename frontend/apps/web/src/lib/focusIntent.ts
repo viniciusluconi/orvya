@@ -47,7 +47,8 @@ export function installFocusIntent(doc: Document = document) {
         pointerTarget instanceof Node && (target === pointerTarget || target.contains(pointerTarget));
       const byKeyboard = performance.now() - navigationKeyAt < USER_WINDOW_MS;
       pointerTarget = null;
-      if (byPointer || byKeyboard) target.removeAttribute(ATTRIBUTE);
+      // A CLI do Console Admin (docs/cli.md) tem o foco desenhado por ela, também no campo que já abre com o cursor.
+      if (byPointer || byKeyboard || target.closest('.ods-scope')) target.removeAttribute(ATTRIBUTE);
       else target.setAttribute(ATTRIBUTE, '');
     },
     true,

@@ -7,6 +7,7 @@ import {
   PlugIcon,
   ReceiptTextIcon,
   SettingsIcon,
+  TerminalIcon,
   Merge,
 } from '@orvya/ui/icons';
 import {
@@ -34,6 +35,8 @@ export interface AdminNavItem {
   areasAny?: PlatformArea[];
   /** Só aparece com esta chave ligada em `features` do /auth/me (o servidor publica quando a tela já existe nele). */
   feature?: string;
+  /** Só aparece para quem tem a CLI ligada (`cliAccess` no /auth/me). */
+  cli?: boolean;
   end?: boolean;
   /** Fica fora do menu lateral (vira botão no cabeçalho), mas continua na pesquisa e nas permissões. */
   headerOnly?: boolean;
@@ -131,6 +134,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
     keywords: 'auditoria histórico alterações quem alterou log',
   },
   {
+    to: `${SA}/cli`,
+    label: 'CLI',
+    group: 'Plataforma',
+    icon: <TerminalIcon />,
+    perm: 'platform.ops.write',
+    cli: true,
+    keywords: 'terminal root servidor console shell comandos arquivos',
+  },
+  {
     to: `${SA}/settings`,
     label: 'Configurações',
     tabLabel: 'Ajustes',
@@ -143,16 +155,20 @@ export const ADMIN_NAV: AdminNavItem[] = [
   },
 ];
 
-type AdminUser = PlatformAccess & { platformRole: string };
+type AdminUser = PlatformAccess & { platformRole: string; cliAccess?: boolean };
 
 const normalize = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const under = (to: string, pathname: string) => pathname === to || pathname.startsWith(`${to}/`);
 
 /** O usuário pode abrir este destino? Mesma regra da guarda de rota, acrescida da permissão e das áreas do item. */
-export function canOpen(user: AdminUser, destination: Pick<AdminNavItem, 'to' | 'perm' | 'areasAny'>) {
+export function canOpen(
+  user: AdminUser,
+  destination: Pick<AdminNavItem, 'to' | 'perm' | 'areasAny' | 'cli'>,
+) {
   return (
     platformAreasForPage(destination.to).every((area) => hasPlatformArea(user, area)) &&
     (!destination.areasAny || destination.areasAny.some((area) => hasPlatformArea(user, area))) &&
+    (!destination.cli || user.cliAccess === true) &&
     (!destination.perm || hasPlatformPermission(user.platformRole, destination.perm, user))
   );
 }

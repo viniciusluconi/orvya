@@ -40,10 +40,21 @@ describe('nginx do app', () => {
     for (const block of nginx.split(/\n {2}location /).slice(1)) {
       const body = block.split(/\n {2}\}/)[0];
       if (!/add_header/.test(body)) continue;
-      if (block.startsWith('^~ /office/ {'))
+      if (block.startsWith('^~ /office/ {') || block.startsWith('= /superadmin/cli {'))
         expect(body, block.split('\n')[0]).toContain('add_header X-Robots-Tag "noindex, nofollow" always;');
       else expect(block, block.split('\n')[0]).toContain('include /etc/nginx/orvya/security-headers.conf;');
     }
+  });
+
+  it('a CLI do Console Admin tem política própria, sem código de fora nem moldura', () => {
+    const block = nginx.split('location = /superadmin/cli {')[1].split(/\n {2}\}/)[0];
+    const policy = /Content-Security-Policy "([^"]*)"/.exec(block)![1];
+    expect(policy).toContain("default-src 'none'; script-src 'self' 'wasm-unsafe-eval';");
+    expect(policy).toContain("frame-ancestors 'none'");
+    expect(policy.replace('https://$host wss://$host', '')).not.toMatch(/https?:|wss:/);
+    expect(block).toContain('no-store, private');
+    expect(block).toContain('try_files /index.html =404;');
+    expect(block).not.toContain('include');
   });
 
   it('mantém a API, o Horizon, os assets, o tempo real e o listener interno', () => {
@@ -57,6 +68,13 @@ describe('nginx do app', () => {
 
 describe('modelo do proxy do servidor', () => {
   const host = read('host-orvya.conf');
+
+  it('leva a CLI direto ao serviço do servidor, sem registro nem cookies', () => {
+    const block = read('host-proxy.conf').split('location = /superadmin/cli/servidor {')[1].split('\n}')[0];
+    expect(block).toContain('proxy_pass http://unix:/run/orvya-cli/gateway.sock;');
+    expect(block).toContain('proxy_set_header Cookie "";');
+    expect(block).toContain('access_log off;');
+  });
 
   it('atende só os hosts do app, sem o site nem o CORS da sessão', () => {
     expect(host).not.toMatch(/server_name[^;]*\s(?:www\.)?orvya\.net[\s;]/);

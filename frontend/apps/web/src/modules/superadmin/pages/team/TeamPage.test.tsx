@@ -206,6 +206,25 @@ describe('Equipe Superadmin', () => {
     expect(screen.queryByRole('region', { name: 'Indicadores' })).toBeNull();
   });
 
+  it('liga a CLI por pessoa, inclusive para o administrador padrão, e mostra quem a tem', async () => {
+    const put = vi.spyOn(api, 'put').mockResolvedValue({});
+    const [root, other] = admins(['CLIENTS']);
+    renderPage([root, { ...other, cliAccess: true, platformAreas: ['OPERATIONS'] }]);
+    const rootRow = (await screen.findByText('root@example.test')).closest('tr')!;
+    const otherRow = screen.getByText('other@example.test').closest('tr')!;
+    expect(otherRow.textContent).toContain(' + CLI');
+    expect(rootRow.textContent).not.toContain(' + CLI');
+    fireEvent.click(within(rootRow).getByRole('button', { name: 'CLI' }));
+    const dialog = await screen.findByRole('dialog', { name: 'CLI · Criado na instalação' });
+    const save = within(dialog).getByRole('button', { name: 'Salvar' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Acesso à CLI' }));
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledExactlyOnceWith('/superadmin/admins/root/cli', { access: true }),
+    );
+  });
+
   it('sem a integração do Libredesk, não mostra coluna nem botão', async () => {
     renderPage();
     await screen.findByText('root@example.test');

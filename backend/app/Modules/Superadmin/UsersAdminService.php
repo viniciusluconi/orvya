@@ -389,6 +389,7 @@ class UsersAdminService
                 'platformAreas' => $first === $u->id ? Permissions::PLATFORM_AREAS : $u->platformAreas, 'isActive' => $u->isActive, 'lastLoginAt' => $u->lastLoginAt,
                 'grantedAt' => $u->platformRoleGrantedAt, 'grantedBy' => $g ? ['id' => $g->id, 'name' => $g->name] : null,
                 'libredesk' => LibredeskSyncService::view($u, $links[$u->id] ?? null),
+                'cliAccess' => $u->cliAccess,
             ];
         })->values()->all();
     }
@@ -493,11 +494,38 @@ class UsersAdminService
             if ($u->platformRole === 'SUPER_ADMIN' && $role !== 'SUPER_ADMIN') {
                 $this->assertNotLastSuperAdmin($userId);
             }
-            $u->update(['platformRole' => $role, 'platformAreas' => $platformAreas]);
+            // A CLI é só de Super Admin com Operação: sem isso, desliga, e só volta se alguém a ligar de novo.
+            $keepsCli = $u->cliAccess && $role === 'SUPER_ADMIN' && in_array('OPERATIONS', $platformAreas, true);
+            $u->update(['platformRole' => $role, 'platformAreas' => $platformAreas, 'cliAccess' => $keepsCli]);
             $this->audit->log(['action' => 'superadmin.update', 'entity' => 'User', 'entityId' => $userId, 'tenantId' => null, 'before' => $before, 'after' => ['platformRole' => $role, 'platformAreas' => $platformAreas]]);
         });
         $this->syncLibredesk($userId);
         $this->notifyAll('Papel de plataforma alterado — Orvya', (Ctx::get()->userName ?? 'Um Super Admin')." alterou o papel de {$u->name} para ".Schemas::PLATFORM_ROLE_LABEL[$role].'.');
+
+        return $this->adminView($userId);
+    }
+
+    /**
+     * Acesso à CLI (docs/cli.md), ligado por pessoa. Vale também para o administrador padrão e para si: a CLI nasce desligada
+     * para todos, e quem a abre ainda precisa da senha do root do servidor.
+     */
+    public function setCli(string $userId, bool $access): ?array
+    {
+        $u = $this->find($userId);
+        if ($u->platformRole === 'NONE') {
+            throw Errors::notFound('Este usuário não possui papel de plataforma.');
+        }
+        if ($u->cliAccess === $access) {
+            return $this->adminView($userId);
+        }
+        if ($access && ($u->platformRole !== 'SUPER_ADMIN' || ! (self::firstAdmin() === $userId || in_array('OPERATIONS', $u->platformAreas ?? [], true)))) {
+            throw Errors::rule('CLI_NEEDS_OPERATIONS', 'A CLI só pode ser ligada para Super Admin com acesso à área Operação.');
+        }
+        Db::adminTx(function () use ($u, $userId, $access) {
+            $u->update(['cliAccess' => $access]);
+            $this->audit->log(['action' => $access ? 'superadmin.cli.grant' : 'superadmin.cli.revoke', 'entity' => 'User', 'entityId' => $userId, 'tenantId' => null, 'before' => ['cliAccess' => ! $access], 'after' => ['cliAccess' => $access]]);
+        });
+        $this->notifyAll($access ? 'Acesso à CLI concedido — Orvya' : 'Acesso à CLI removido — Orvya', (Ctx::get()->userName ?? 'Um Super Admin').($access ? ' ligou' : ' desligou')." a CLI do servidor para {$u->name} ({$u->email}).");
 
         return $this->adminView($userId);
     }
@@ -515,8 +543,8 @@ class UsersAdminService
             if ($u->platformRole === 'SUPER_ADMIN') {
                 $this->assertNotLastSuperAdmin($userId);
             }
-            // Sem papel de plataforma, sem Libredesk: um novo acesso de plataforma não devolve o agente sozinho.
-            $u->update(['platformRole' => 'NONE', 'platformAreas' => [], 'platformRoleGrantedAt' => null, 'platformRoleGrantedById' => null, 'libredeskAccess' => false]);
+            // Sem papel de plataforma, sem Libredesk e sem CLI: um novo acesso de plataforma não devolve o agente sozinho.
+            $u->update(['platformRole' => 'NONE', 'platformAreas' => [], 'platformRoleGrantedAt' => null, 'platformRoleGrantedById' => null, 'libredeskAccess' => false, 'cliAccess' => false]);
             Session::admin()->where('userId', $userId)->whereNull('revokedAt')->update(['revokedAt' => Carbon::now()]);
             $this->audit->log(['action' => 'superadmin.revoke', 'entity' => 'User', 'entityId' => $userId, 'tenantId' => null, 'before' => $before, 'after' => ['platformRole' => 'NONE', 'platformAreas' => []]]);
         });

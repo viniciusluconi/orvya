@@ -155,4 +155,10 @@ class UsersAdminController extends Controller
 
         return collect($this->u->admins())->firstWhere('id', $userId);
     }
+
+    #[RequirePlatform('platform.superadmins.manage')]
+    public function setCli(string $userId)
+    {
+        return $this->u->setCli($userId, (bool) $this->body(Schemas::adminCli())['access']);
+    }
 }
