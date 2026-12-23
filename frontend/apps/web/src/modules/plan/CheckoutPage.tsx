@@ -370,7 +370,9 @@ function Checkout({
     enabled: registered && !paid,
     refetchInterval: registered && !paid ? 10_000 : false,
   });
+  // Sem contratação registrada, uma fatura em aberto na memória é de outra, já encerrada.
   const openInvoice = useMemo<PlanInvoice | null>(() => {
+    if (!registered) return null;
     if (created?.invoice)
       return invoices.data?.find((i) => i.id === created.invoice!.id) ?? fromCheckout(created.invoice);
     const isOpen = (i: PlanInvoice) =>
@@ -378,7 +380,7 @@ function Checkout({
     return (
       invoices.data?.find(isOpen) ?? (view.openInvoice && isOpen(view.openInvoice) ? view.openInvoice : null)
     );
-  }, [created, invoices.data, view.openInvoice]);
+  }, [registered, created, invoices.data, view.openInvoice]);
 
   // Pagamento confirmado com a página aberta (PIX, boleto ou cartão em análise): o polling da assinatura avisa.
   useEffect(() => {
@@ -421,6 +423,13 @@ function Checkout({
   };
   const leave = (to: string) => editor.close(() => navigate(to));
 
+  /** Depois de contratar, com ou sem resposta: a lista de faturas lida antes não conhece esta contratação. */
+  const reloadContract = () => {
+    void qc.invalidateQueries({ queryKey: ['subscription'], exact: true });
+    void qc.resetQueries({ queryKey: ['subscription', 'invoices'] });
+    void refreshMe();
+  };
+
   /** POST /subscription/checkout com os dados de cobrança; erros voltam para os campos, o cupom ou o resumo. */
   const createCheckout = async (): Promise<CheckoutResult | null> => {
     const parsed = checkoutSchema.safeParse({
@@ -440,14 +449,11 @@ function Checkout({
         ...(hasOrigin(origin) ? { origin } : {}),
       });
       setCreated(result);
-      void qc.invalidateQueries({ queryKey: ['subscription'], exact: true });
-      void qc.invalidateQueries({ queryKey: ['subscription', 'invoices'] });
-      void refreshMe();
+      reloadContract();
       return result;
     } catch (error) {
       // A contratação é gravada antes da emissão no provedor: ela pode existir mesmo com a resposta de erro.
-      void qc.invalidateQueries({ queryKey: ['subscription'], exact: true });
-      void refreshMe();
+      reloadContract();
       if (error instanceof ApiError && error.code === 'PREVIEW_CHANGED') {
         setPriceChanged(true);
         void quote.refetch();

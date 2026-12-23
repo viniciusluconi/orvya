@@ -99,6 +99,8 @@ export interface FakeApi {
   suggestedCoupon: string | null;
   /** Demora de `GET /subscription`, em milissegundos. */
   delay: number;
+  /** Demora de `GET /subscription/invoices`, em milissegundos. */
+  invoicesDelay: number;
   /** Falha das leituras da assinatura e das faturas, enquanto houver. */
   failure: Error | null;
   /** Escritas: devolve a resposta ou lança; sem resposta, valem as de sempre (prévia da contratação e desistência). */
@@ -117,6 +119,7 @@ export function fakeApi(
     invoices: [],
     suggestedCoupon: null,
     delay: 0,
+    invoicesDelay: 0,
     failure: null,
     post: () => undefined,
     del: () => undefined,
@@ -131,7 +134,11 @@ export function fakeApi(
     if (path.endsWith('/boleto'))
       return { identificationField: '123', bankSlipUrl: null, dueDate: '2027-01-10T00:00:00.000Z' } as never;
     if (state.failure) throw state.failure;
-    if (path === '/subscription/invoices') return state.invoices as never;
+    if (path === '/subscription/invoices') {
+      const list = state.invoices;
+      if (state.invoicesDelay) await new Promise((resolve) => setTimeout(resolve, state.invoicesDelay));
+      return list as never;
+    }
     const view = {
       mode: state.mode,
       cardInApp: true,

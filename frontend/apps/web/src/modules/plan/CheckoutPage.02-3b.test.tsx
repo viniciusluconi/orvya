@@ -175,6 +175,103 @@ describe('02-3b-05: contratação registrada cuja emissão falhou', () => {
   });
 });
 
+describe('fatura da contratação cancelada no checkout da próxima', () => {
+  const REFUSED = 'Pagamento reprovado na análise de risco.';
+  const planB = { id: 'B', code: 'B', name: 'PlanoB' };
+  /** Troca o plano A, com pagamento recusado, pelo B, com a leitura das faturas demorando `invoicesDelay`. */
+  const swapRefused = async (invoicesDelay: number) => {
+    await import('./CheckoutPage');
+    const { state } = fakeApi({
+      subscription: subscriptionOf('PENDING_PAYMENT'),
+      invoices: [invoiceOf({ failureReason: REFUSED })],
+    });
+    state.del = () => {
+      state.subscription = subscriptionOf('TRIAL', { billingType: 'PIX' });
+      state.invoices = [invoiceOf({ status: 'CANCELED' })];
+      state.invoicesDelay = invoicesDelay;
+      return state.subscription;
+    };
+    renderPlan('/app/plan');
+    await screen.findByRole('table');
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Trocar para este plano' })).at(-1)!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar e escolher outro' }));
+    await summary();
+    return state;
+  };
+  const payWithPix = async () => {
+    const button = await screen.findByRole('button', { name: /200,00 com Pix$/ });
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(button);
+  };
+
+  it.each([0, 300, 1500])(
+    'não mostra a recusa antiga e deixa gerar a fatura quando a emissão falha (leitura em %i ms)',
+    async (ms) => {
+      const state = await swapRefused(ms);
+      expect(screen.queryByText('Pagamento não aprovado')).toBeNull();
+      state.post = (path) => {
+        if (path !== '/subscription/checkout') return undefined;
+        state.subscription = subscriptionOf('PENDING_PAYMENT', { asaasSubscriptionId: null, plan: planB });
+        throw new ApiError(502, 'UPSTREAM_ERROR', 'Não foi possível falar com o provedor de pagamentos.');
+      };
+      await payWithPix();
+      expect(
+        await screen.findByRole('button', { name: 'Gerar fatura novamente' }, { timeout: ms + 2000 }),
+      ).toBeTruthy();
+      expect(screen.queryByText('Pagamento não aprovado')).toBeNull();
+    },
+    15_000,
+  );
+
+  it('contratação aceita sem fatura na resposta: deixa verificar', async () => {
+    const state = await swapRefused(800);
+    state.post = (path) => {
+      if (path !== '/subscription/checkout') return undefined;
+      state.subscription = subscriptionOf('PENDING_PAYMENT', { plan: planB });
+      return { subscription: state.subscription, invoice: null, simulated: false };
+    };
+    await payWithPix();
+    expect(await screen.findByRole('button', { name: 'Verificar fatura' }, { timeout: 3000 })).toBeTruthy();
+  }, 15_000);
+
+  it('desistir em Plano: a fatura cancelada não continua à venda enquanto a lista é relida', async () => {
+    const { state } = fakeApi({ subscription: subscriptionOf('PENDING_PAYMENT'), invoices: [invoiceOf()] });
+    state.del = () => {
+      state.invoices = [invoiceOf({ status: 'CANCELED' })];
+      state.invoicesDelay = 1500;
+      return (state.subscription = subscriptionOf('TRIAL'));
+    };
+    renderPlan('/app/plan');
+    const table = await screen.findByRole('table');
+    expect(within(table).getByRole('button', { name: /Pagar/ })).toBeTruthy();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Desistir da contratação' }))[0]);
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Desistir da contratação' }),
+    );
+    await screen.findByText('Contratação cancelada.');
+    expect(within(screen.getByRole('table')).queryByRole('button', { name: /Pagar/ })).toBeNull();
+  });
+
+  it('cancelada em outra aba: a lista que ficou na memória não vale para a nova', async () => {
+    const { state } = fakeApi({ invoicesDelay: 300 });
+    state.post = (path) => {
+      if (path !== '/subscription/checkout') return undefined;
+      state.subscription = subscriptionOf('PENDING_PAYMENT', { asaasSubscriptionId: null, plan: planB });
+      throw new ApiError(502, 'UPSTREAM_ERROR', 'Não foi possível falar com o provedor de pagamentos.');
+    };
+    const { client } = renderPlan('/app/plan/checkout?plan=B&cycle=MONTHLY');
+    client.setQueryData(['subscription', 'invoices'], [invoiceOf({ failureReason: REFUSED })]);
+    fireEvent.click(await screen.findByRole('radio', { name: 'Pix' }));
+    expect(screen.queryByText('Pagamento não aprovado')).toBeNull();
+    await payWithPix();
+    expect(await screen.findByRole('button', { name: 'Desistir da contratação' })).toBeTruthy();
+    expect(screen.queryByText('Pagamento não aprovado')).toBeNull();
+    expect(
+      await screen.findByRole('button', { name: 'Gerar fatura novamente' }, { timeout: 2000 }),
+    ).toBeTruthy();
+  }, 15_000);
+});
+
 describe('02-3b-14: gerar a fatura de novo', () => {
   const start = async (sent: boolean) => {
     const { state, post } = fakeApi({
