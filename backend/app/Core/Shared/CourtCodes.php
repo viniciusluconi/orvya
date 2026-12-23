@@ -13,7 +13,8 @@ use Normalizer;
  * Sigla não reconhecida fica com as letras e números em caixa alta; nome por extenso não reconhecido fica como veio.
  * Aplicar de novo não muda nada.
  *
- * O motor de busca usa a sigla sem hífen ("TRF4"): `external` converte na saída.
+ * As fontes escrevem três siglas de outro jeito: sem hífen ("TRF4"), "TJDFT" para o TJDF e "TRE-PR" para o TREPR.
+ * `external` converte na saída e `catalog`, na volta.
  */
 final class CourtCodes
 {
@@ -41,12 +42,22 @@ final class CourtCodes
         return self::fromName($text) ?? self::fromAcronym($text);
     }
 
-    /** Sigla como o motor de busca recebe: "TRF-4" → "TRF4". */
+    /** Sigla das fontes na forma do catálogo: "TJDFT" → "TJDF". */
+    public static function catalog(string $code): string
+    {
+        return $code === 'TJDFT' ? 'TJDF' : $code;
+    }
+
+    /** Sigla como as fontes recebem: "TRF-4" → "TRF4", "TJDF" → "TJDFT", "TREPR" → "TRE-PR". */
     public static function external(?string $value): ?string
     {
         $code = self::normalize($value);
 
-        return $code === null ? null : (string) preg_replace('/^(TRF|TRT)-(\d+)$/D', '$1$2', $code);
+        return match (true) {
+            $code === null => null,
+            $code === 'TJDF' => 'TJDFT',
+            default => (string) preg_replace(['/^(TRF|TRT)-(\d+)$/D', '/^TRE([A-Z]{2})$/D'], ['$1$2', 'TRE-$1'], $code),
+        };
     }
 
     private static function fromAcronym(string $text): ?string
@@ -67,7 +78,7 @@ final class CourtCodes
             return "{$m[1]}-{$m[2]}";
         }
 
-        return $code;
+        return self::catalog($code);
     }
 
     private static function fromName(string $text): ?string
