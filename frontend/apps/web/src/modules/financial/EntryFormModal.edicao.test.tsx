@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -230,4 +230,15 @@ it.each([
   fireEvent.change(campo(field), { target: { value: '05/01/2062' } });
   fireEvent.blur(campo(field));
   expect(await screen.findByText(warning)).toBeTruthy();
+});
+
+it('sem conexão, a edição espera o lançamento em vez de mostrar um formulário vazio', async () => {
+  onlineManager.setOnline(false);
+  try {
+    abrir({});
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByRole('textbox', { name: 'Descrição' })).toBeNull();
+  } finally {
+    onlineManager.setOnline(true);
+  }
 });

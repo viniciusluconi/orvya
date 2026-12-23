@@ -383,7 +383,7 @@ function EntryForm({
       <FormErrorSummary errors={errors} />
       {editId && existing.isError ? (
         <ErrorCard error={existing.error} onRetry={() => existing.refetch()} />
-      ) : editId && existing.isLoading ? (
+      ) : editId && existing.isPending ? (
         <Spinner />
       ) : (
         <fieldset disabled={save.isPending} className="stack-sm m-0 min-w-0 border-0 p-0">
