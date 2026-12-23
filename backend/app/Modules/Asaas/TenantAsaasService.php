@@ -255,6 +255,8 @@ class TenantAsaasService
             'chargeLastCheckAt' => Carbon::now(),
             'chargeSettings' => $settings,
         ]);
+        $this->forgetForeignCustomers($a, $gw);
+        $this->clearProviderCache($a->id);
         $this->audit->log([
             'action' => 'financial.account.asaas.credential',
             'entity' => 'FinancialAccount',
@@ -265,6 +267,41 @@ class TenantAsaasService
         $view = $this->view($a->id);
 
         return array_merge($view, ['webhook' => ['status' => $status] + ($status === 'WEBHOOK_PENDING' ? ['manualSetup' => ['url' => $view['webhookUrl'], 'token' => $token]] : [])]);
+    }
+
+    /**
+     * Clientes gravados com a credencial de outra conta ou ambiente não existem nesta: o vínculo sai e a próxima cobrança
+     * cadastra o contato de novo. Se o provedor reconhece algum dos mais recentes, a conta é a mesma e todos ficam.
+     */
+    private function forgetForeignCustomers(FinancialAccount $a, object $gw): void
+    {
+        $links = static fn () => ProviderCustomerLink::query()->where('accountId', $a->id)->where('provider', 'ASAAS');
+        $simulated = ($gw->mode ?? null) === 'SIMULATED';
+        $links()->where('externalCustomerId', $simulated ? 'not like' : 'like', 'sim\_%')->delete();
+        $recent = $links()->orderByDesc('createdAt')->limit(3)->pluck('externalCustomerId');
+        if ($simulated || $recent->isEmpty()) {
+            return;
+        }
+        try {
+            foreach ($recent as $id) {
+                if ($gw->getCustomer($id) !== null) {
+                    return;
+                }
+            }
+        } catch (Throwable $e) {
+            // Sem resposta não dá para concluir que a conta mudou: a emissão confere o cliente de novo.
+            Log::warning("[TenantAsaas] Clientes da conta {$a->id} não conferidos no credenciamento: {$e->getMessage()}");
+
+            return;
+        }
+        $links()->delete();
+    }
+
+    /** Nomes de clientes e listas da aba Cobranças em cache são da credencial anterior. */
+    private function clearProviderCache(string $accountId): void
+    {
+        Redis::connection()->del("asaas:customers:$accountId");
+        app(TenantChargeCache::class)->invalidate($accountId);
     }
 
     /**
@@ -374,6 +411,7 @@ class TenantAsaasService
         // Cópias locais do provedor (espelho e extrato) não valem para um novo credenciamento.
         $this->mirror->clear($a);
         ProviderStatementLine::query()->where('accountId', $id)->delete();
+        $this->clearProviderCache($id);
         $this->audit->log(['action' => $this->auditPrefix($a).'.remove', 'entity' => 'FinancialAccount', 'entityId' => $id, 'before' => ['chargeProvider' => $a->chargeProvider, 'chargeEnabled' => $a->chargeEnabled, 'chargeEnvironment' => $a->chargeEnvironment]]);
     }
 
@@ -546,19 +584,20 @@ class TenantAsaasService
         return ['customer' => Js::truthy($gw->capabilities['customers'] ?? null) ? $this->ensureCustomer($account, $contact) : $payer['document'], 'payer' => $payer];
     }
 
-    /** Cliente do contato no provedor desta conta: reaproveita o vínculo ou cadastra (CPF/CNPJ obrigatório). */
+    /**
+     * Cliente do contato no provedor desta conta (CPF/CNPJ obrigatório). O vínculo é reaproveitado com o cadastro atual do
+     * contato, porque o boleto e a nota saem com os dados do cliente do provedor; se ele não existe mais ali (chave de outra
+     * conta ou ambiente, cliente excluído no provedor), outro é cadastrado.
+     */
     public function ensureCustomer(FinancialAccount $account, Contact $contact): string
     {
         $doc = $this->requireDocument($contact);
         $provider = ChargeProviderRegistry::providerOf($account);
-        $link = ProviderCustomerLink::query()->where('accountId', $account->id)->where('provider', $provider)->where('contactId', $contact->id)->first();
-        if ($link) {
-            return $link->externalCustomerId;
-        }
+        $gw = $this->charges->forAccount($account);
         $settings = self::settingsOf($account);
         $phone = $contact->phones[0]['number'] ?? null;
         $addr = $contact->addresses[0] ?? null;
-        $customer = $this->charges->forAccount($account)->createCustomer([
+        $data = [
             'name' => $contact->name,
             'cpfCnpj' => $doc,
             'email' => $contact->emails[0]['address'] ?? null,
@@ -568,15 +607,47 @@ class TenantAsaasService
             'addressNumber' => $addr['number'] ?? null,
             'complement' => $addr['complement'] ?? null,
             'province' => $addr['district'] ?? null,
-            'externalReference' => $contact->id,
             'notificationDisabled' => ! Js::truthy($settings['notifyPayer'] ?? null),
-        ]);
+        ];
+        $link = ProviderCustomerLink::query()->where('accountId', $account->id)->where('provider', $provider)->where('contactId', $contact->id)->first();
+        if ($link && $this->refreshCustomer($gw, $link->externalCustomerId, $data)) {
+            return $link->externalCustomerId;
+        }
+        $customer = $gw->createCustomer($data + ['externalReference' => $contact->id]);
         $saved = ProviderCustomerLink::upsertOne(
             ['accountId' => $account->id, 'provider' => $provider, 'contactId' => $contact->id],
             ['tenantId' => Ctx::tenantId(), 'externalCustomerId' => $customer['id']],
+            $link ? ['externalCustomerId' => $customer['id']] : [],
         );
 
         return $saved->externalCustomerId;
+    }
+
+    /**
+     * Leva o cadastro do contato ao cliente do provedor; falso quando ele não existe nesta conta. Só vão os campos
+     * preenchidos: o que falta no Orvya não apaga o que foi digitado no provedor. Outra falha interrompe a emissão, para o
+     * boleto não sair com o dado antigo.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function refreshCustomer(object $gw, string $id, array $data): bool
+    {
+        if (! AsaasService::sameEnvironment($gw, $id)) {
+            return false;
+        }
+        if ($data['address'] !== null) {
+            $data['complement'] ??= '';
+        }
+        try {
+            $customer = $gw->updateCustomer($id, array_filter($data, static fn ($v) => $v !== null));
+        } catch (AppError $e) {
+            if ($e->status === 404 || $e->errorCode === 'ASAAS_invalid_customer') {
+                return false;
+            }
+            throw $e;
+        }
+
+        return ! Js::truthy($customer['deleted'] ?? null);
     }
 
     /** @return array<string, mixed> */
