@@ -55,7 +55,7 @@ final class OdsignClient
 
     /**
      * `POST /envelopes` (multipart). Sem novas tentativas: repetir uma criação que esgotou o tempo pode duplicar o envelope.
-     * Por isso o erro separa o resultado incerto (sem resposta, 5xx, 408) da recusa, que repetir não resolve.
+     * Por isso o erro separa o resultado incerto (sem resposta, 5xx, 408, sucesso sem o envelope) da recusa, que repetir não resolve.
      *
      * @param  list<array{name: string, contents: string}>  $fields
      * @param  list<array{contents: string, filename: string, mime: string}>  $files
@@ -78,10 +78,16 @@ final class OdsignClient
         }
 
         try {
-            return $this->data($response);
+            $data = $this->data($response);
         } catch (AppError $error) {
             throw $error->errorCode === 'ODSIGN_UNAVAILABLE' ? self::rejected($response) : $error;
         }
+        // Sucesso sem os dados do envelope (página do servidor da frente, corpo vazio): a criação pode ter acontecido.
+        if (($data['id'] ?? '') === '') {
+            throw self::uncertain();
+        }
+
+        return $data;
     }
 
     private static function uncertain(): AppError

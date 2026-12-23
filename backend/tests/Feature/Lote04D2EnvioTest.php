@@ -43,6 +43,12 @@ class Lote04D2EnvioTest extends TestCase
             $res = $this->create($client)->assertStatus(504)->assertJsonPath('error.code', 'ODSIGN_TIMEOUT');
             $this->assertStringContainsString('pode ter sido criado: atualize a lista antes de enviar de novo', $res->json('error.message'), (string) $status);
         }
+        // Sucesso sem os dados do envelope: a criação provavelmente aconteceu.
+        foreach ([[200, '<html>ok</html>'], [201, ''], [202, ['message' => 'Accepted']], [201, ['data' => ['subject' => 'Contrato']]]] as [$status, $body]) {
+            $this->fake->failNext['POST /envelopes'] = ['status' => $status, 'body' => $body];
+            $res = $this->create($client)->assertStatus(504)->assertJsonPath('error.code', 'ODSIGN_TIMEOUT');
+            $this->assertStringContainsString('pode ter sido criado: atualize a lista antes de enviar de novo', $res->json('error.message'), (string) $status);
+        }
         $this->create($client)->assertCreated();
     }
 
