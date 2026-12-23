@@ -52,9 +52,8 @@ const chargeOpen = (b: Bill) =>
 /** Cancelada, removida ou estornada: não impede emitir outra, e os dados de pagamento dela não valem mais. */
 const chargeDead = (b: Bill) => ['CANCELED', 'DELETED', 'REFUNDED'].includes(b.chargeStatus ?? '');
 
-/** Pagamento confirmado pelo provedor: só o estorno dele reabre a fatura. */
-const chargeReceived = (b: Bill) =>
-  !!b.chargeExternalId && ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(b.chargeStatus ?? '');
+/** Pagamento confirmado pelo provedor (também o recuperado, o contestado e o que espera estorno): só o estorno reabre a fatura. */
+const chargeReceived = (b: Bill) => !!b.chargeExternalId && !chargeOpen(b) && !chargeDead(b);
 
 /** Motivo do erro para o aviso: o de um campo que não está na tela vale mais do que "Revise os campos indicados". */
 const failure = (e: unknown, shown: string[] = []) =>

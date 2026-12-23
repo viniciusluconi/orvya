@@ -86,6 +86,22 @@ class FaturasBaixaComCobrancaTest extends TestCase
         $s['client']->post("/financial/bills/{$s['bill']['id']}/cancel")->assertOk()->assertJsonPath('status', 'CANCELED');
     }
 
+    public function test_recuperada_contestada_ou_em_estorno_tambem_nao_se_desfaz_a_mao(): void
+    {
+        $s = $this->officeWithBill();
+        $pay = $this->issueCharge($s);
+        $this->providerEvent($s, 'PAYMENT_RECEIVED', $pay);
+        $url = "/financial/bills/{$s['bill']['id']}";
+        foreach (['DUNNING_RECEIVED', 'CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE', 'AWAITING_CHARGEBACK_REVERSAL', 'REFUND_REQUESTED', 'REFUND_IN_PROGRESS'] as $status) {
+            $this->billOf($s)->update(['status' => 'PAID', 'chargeStatus' => $status]);
+            $this->assertSame([409, 'BILL_PAID_BY_CHARGE'], [($r = $s['client']->post("$url/reopen"))->getStatusCode(), $r->json('error.code')], $status);
+            // Já reaberta à mão antes desta trava: a mensagem não manda cancelar uma cobrança paga, e a baixa continua possível.
+            $this->billOf($s)->update(['status' => 'OPEN', 'paidAt' => null]);
+            $this->assertStringContainsString('já foi paga', (string) $s['client']->post("$url/cancel")->json('error.message'), $status);
+            $s['client']->post("$url/mark-paid", ['date' => self::today()])->assertOk()->assertJsonPath('status', 'PAID');
+        }
+    }
+
     public function test_fatura_ja_reaberta_com_cobranca_recebida_tem_saida_e_mensagem_certa(): void
     {
         $s = $this->officeWithBill();

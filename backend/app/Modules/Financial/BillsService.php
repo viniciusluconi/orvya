@@ -431,10 +431,13 @@ class BillsService
         }
     }
 
-    /** Pagamento confirmado pelo provedor: só o estorno dele desfaz a baixa. */
+    /**
+     * Pagamento confirmado pelo provedor: só o estorno dele desfaz a baixa. É toda cobrança que não está em aberto nem
+     * morta, o que inclui a recuperada, a contestada e a que espera o estorno.
+     */
     private static function chargeReceived(Bill $b): bool
     {
-        return Js::truthy($b->chargeExternalId) && in_array($b->chargeStatus, ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'], true);
+        return Js::truthy($b->chargeExternalId) && self::activeCharge($b->chargeStatus) && ! self::chargeAwaitsPayment($b->chargeStatus);
     }
 
     private static function assertReopenable(Bill $b): void

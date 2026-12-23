@@ -170,6 +170,24 @@ it('pagamento confirmado pelo provedor não oferece desfazer: explica o estorno'
   await screen.findByRole('button', { name: 'Desfazer pagamento' });
 });
 
+it.each(['DUNNING_RECEIVED', 'CHARGEBACK_REQUESTED', 'REFUND_IN_PROGRESS'])(
+  'cobrança paga na situação %s também não oferece desfazer',
+  async (status) => {
+    openBill(bill({ status: 'PAID', paidAt: '2026-12-05T00:00:00.000Z', ...charge(status) }));
+    await screen.findByText(/faça o estorno no provedor/);
+    expect(screen.queryByRole('button', { name: 'Desfazer pagamento' })).toBeNull();
+  },
+);
+
+it.each(['PENDING', 'CANCELED'])(
+  'paga por fora com a cobrança na situação %s: o pagamento pode ser desfeito',
+  async (status) => {
+    openBill(bill({ status: 'PAID', paidAt: '2026-12-05T00:00:00.000Z', ...charge(status) }));
+    await screen.findByRole('button', { name: 'Desfazer pagamento' });
+    expect(screen.queryByText(/faça o estorno no provedor/)).toBeNull();
+  },
+);
+
 it('boleto cancelado: emite outro e não mostra mais os dados do antigo', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue({ status: 'PENDING' } as never);
   openBill(bill(charge('CANCELED')));
