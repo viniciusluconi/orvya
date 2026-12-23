@@ -131,6 +131,37 @@ describe('importação parcial', () => {
   });
 });
 
+describe('publicações que já estavam no escritório', () => {
+  it.each([
+    [3, 1, 0, '3 publicações importadas; 1 já existia ou estava repetida no arquivo.'],
+    [1, 2, 0, '1 publicação importada; 2 já existiam ou estavam repetidas no arquivo.'],
+    [2, 1, 1, '2 publicações importadas; 1 já existia ou estava repetida no arquivo; 1 linha ignorada.'],
+    [
+      0,
+      2,
+      1,
+      'Nenhuma publicação foi importada; 2 já existiam ou estavam repetidas no arquivo; 1 linha ignorada.',
+    ],
+  ])('%i importadas, %i repetidas e %i rejeitadas', async (imported, duplicated, rejected, text) => {
+    vi.spyOn(api, 'post').mockResolvedValue({ ...result(imported, rejected), duplicated });
+    const { onDone } = open();
+    paste();
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(onDone).toHaveBeenCalledTimes(rejected ? 0 : 1);
+  });
+
+  it('tudo repetido: a recusa diz o motivo', async () => {
+    vi.spyOn(api, 'post').mockRejectedValue(
+      new ApiError(422, 'IMPORT_DUPLICATED', 'Estas publicações já foram importadas.', {
+        duplicated: 2,
+      } as never),
+    );
+    open();
+    paste();
+    expect(await screen.findByText('Estas publicações já foram importadas.')).toBeTruthy();
+  });
+});
+
 describe('singular e plural', () => {
   it.each([
     [1, 0, '1 publicação importada.'],

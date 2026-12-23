@@ -6,6 +6,14 @@ import { Button, Field, FileDrop, Modal, Segmented, Textarea, useToast } from '@
 import { api, ApiError, errorMessage } from '@/lib/api';
 
 type LineError = { line: number; message: string };
+/** `duplicated`: as que o escritório já tinha ou que se repetem no arquivo, não gravadas de novo. */
+type ImportResult = {
+  imported: number;
+  duplicated?: number;
+  rejected: number;
+  errors: LineError[];
+  rejectedItems: unknown[];
+};
 
 /**
  * Erros por linha da recusa: o CSV volta com `details.errors`; a lista JSON é validada inteira antes da importação e volta
@@ -74,23 +82,18 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
           throw new Error('JSON inválido');
         }
         const items = Array.isArray(parsed) ? parsed : ((parsed as { items?: unknown[] }).items ?? []);
-        return api.post<{
-          imported: number;
-          rejected: number;
-          errors: { line: number; message: string }[];
-          rejectedItems: unknown[];
-        }>('/publications/import', { items });
+        return api.post<ImportResult>('/publications/import', { items });
       }
-      return api.post<{
-        imported: number;
-        rejected: number;
-        errors: { line: number; message: string }[];
-        rejectedItems: unknown[];
-      }>('/publications/import', { csv: trimmed });
+      return api.post<ImportResult>('/publications/import', { csv: trimmed });
     },
     onMutate: () => toast.loading('Importando publicações…'),
     onSuccess: (r, _v, id) => {
-      const imported = r.imported === 1 ? '1 publicação importada' : `${r.imported} publicações importadas`;
+      const repeated = r.duplicated
+        ? r.duplicated === 1
+          ? '; 1 já existia ou estava repetida no arquivo'
+          : `; ${r.duplicated} já existiam ou estavam repetidas no arquivo`
+        : '';
+      const imported = `${r.imported === 1 ? '1 publicação importada' : `${r.imported} publicações importadas`}${repeated}`;
       const ignored = `${lineCount(r.rejected)} ${r.rejected === 1 ? 'ignorada' : 'ignoradas'}`;
       if (!r.rejected) toast.success(`${imported}.`, { id });
       else if (r.imported)
@@ -99,7 +102,7 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
           description: 'Corrija as linhas rejeitadas e reimporte.',
         });
       else
-        toast.error(`Nenhuma publicação foi importada; ${ignored}.`, {
+        toast.error(`Nenhuma publicação foi importada${repeated}; ${ignored}.`, {
           id,
           description: 'Corrija as linhas rejeitadas e reimporte.',
         });
