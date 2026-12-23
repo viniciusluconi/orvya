@@ -245,6 +245,8 @@ function Checkout({
     ['ACTIVE', 'PAST_DUE', 'SUSPENDED'].includes(subscription.status) &&
     (subscription.isComplimentary || !!subscription.asaasSubscriptionId);
   const [cycle, setCycle] = useState<Cycle>(registeredSub?.cycle ?? initialCycle);
+  // A contratação pode ter sido registrada por outra pessoa ou em outra aba, com outro período: vale o dela.
+  if (registeredSub && registeredSub.cycle !== cycle) setCycle(registeredSub.cycle);
   const [method, setMethod] = useState<BillingType>(() =>
     defaultMethod(subscription?.billingType, cardInApp),
   );
@@ -906,6 +908,7 @@ function Checkout({
               form={billing}
               editing={editingBilling && !registered}
               locked={registered || busy}
+              saved={registeredSub?.billingCustomer}
               onEdit={() => setEditingBilling(true)}
             />
             {!free && (
@@ -963,11 +966,14 @@ function BillingDetails({
   form,
   editing,
   locked,
+  saved,
   onEdit,
 }: {
   form: UseFormReturn<BillingForm>;
   editing: boolean;
   locked: boolean;
+  /** Dados gravados na contratação registrada, que podem não ser os digitados aqui. */
+  saved?: Subscription['billingCustomer'];
   onEdit: () => void;
 }) {
   const { register, control, setValue, getValues, formState, watch } = form;
@@ -1011,6 +1017,7 @@ function BillingDetails({
         setCepState('Não foi possível consultar o CEP. Preencha o endereço manualmente.');
     }
   };
+  const shown = saved ?? values;
   if (!editing)
     return (
       <Card
@@ -1026,15 +1033,15 @@ function BillingDetails({
         <dl className="m-0 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
           <div className="min-w-0">
             <dt className="text-muted-foreground">Conta</dt>
-            <dd className="m-0 mt-0.5 [overflow-wrap:anywhere]">{values?.name}</dd>
+            <dd className="m-0 mt-0.5 [overflow-wrap:anywhere]">{shown?.name}</dd>
           </div>
           <div className="min-w-0">
             <dt className="text-muted-foreground">CPF ou CNPJ</dt>
-            <dd className="m-0 mt-0.5 tabular-nums">{formatCpfCnpj(values?.cpfCnpj ?? '')}</dd>
+            <dd className="m-0 mt-0.5 tabular-nums">{formatCpfCnpj(shown?.cpfCnpj ?? '')}</dd>
           </div>
           <div className="min-w-0 sm:col-span-2">
             <dt className="text-muted-foreground">E-mail para as faturas</dt>
-            <dd className="m-0 mt-0.5 [overflow-wrap:anywhere]">{values?.email}</dd>
+            <dd className="m-0 mt-0.5 [overflow-wrap:anywhere]">{shown?.email}</dd>
           </div>
         </dl>
       </Card>

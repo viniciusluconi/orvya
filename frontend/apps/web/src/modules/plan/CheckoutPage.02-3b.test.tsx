@@ -272,6 +272,36 @@ describe('fatura da contratação cancelada no checkout da próxima', () => {
   }, 15_000);
 });
 
+describe('contratação do mesmo plano registrada por outra pessoa', () => {
+  it('o resumo passa a mostrar o período, os valores e os dados de cobrança dela', async () => {
+    const { state } = fakeApi();
+    state.post = (path) => {
+      if (path !== '/subscription/checkout') return undefined;
+      const mine = subscriptionOf('PENDING_PAYMENT');
+      state.subscription = {
+        ...mine,
+        billingCustomer: { ...mine.billingCustomer, name: 'Sociedade Beta', email: 'beta@example.test' },
+      };
+      state.invoices = [invoiceOf()];
+      throw new ApiError(409, 'CHECKOUT_PENDING', 'Há uma contratação aguardando pagamento.');
+    };
+    renderPlan('/app/plan/checkout?plan=A&cycle=YEARLY');
+    const aside = await summary();
+    expect(await within(aside).findByText('Plano PlanoA anual')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('radio', { name: 'Pix' }));
+    const button = await screen.findByRole('button', { name: /com Pix$/ });
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(button);
+    expect(await screen.findByRole('button', { name: 'Desistir da contratação' })).toBeTruthy();
+    expect(within(aside).getByText('Plano PlanoA mensal')).toBeTruthy();
+    expect(within(aside).getByText(/por mês a partir de 10\/02\/2027/)).toBeTruthy();
+    expect(within(aside).queryByText(/Equivale a|Economia em relação ao mensal/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Planos' }).getAttribute('href')).toBe('/app/plan?cycle=MONTHLY');
+    expect(screen.getByText('Sociedade Beta')).toBeTruthy();
+    expect(screen.getByText('beta@example.test')).toBeTruthy();
+  });
+});
+
 describe('02-3b-14: gerar a fatura de novo', () => {
   const start = async (sent: boolean) => {
     const { state, post } = fakeApi({
