@@ -20,6 +20,12 @@ name: Contatos
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 24-contatos
+# Ações da linha, ao arrastar para a esquerda.
+- swipe:
+    from: 'Aline Barbosa Carvalho.*'
+    direction: LEFT
+- waitForAnimationToEnd
+- takeScreenshot: 24-contatos-acoes
 - tapOn: 'Aline Almeida Pereira.*'
 - extendedWaitUntil:
     visible: 'WhatsApp'

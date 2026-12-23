@@ -250,6 +250,7 @@ export function ActivityForm({
   ) : (
     <DateField
       label={labelOf(type, 'dueDate')}
+      testID="data"
       required={type === 'DEADLINE'}
       value={values.dueDate}
       onChange={(dueDate) => change({ dueDate })}
@@ -352,6 +353,7 @@ export function ActivityForm({
       />
       <TextArea
         label="Observações"
+        testID="observacoes"
         value={values.description}
         onChangeText={(description) => change({ description })}
         placeholder="Digite as observações"

@@ -15,6 +15,8 @@ import { clockAt, layoutDay } from './rules';
 /** Um minuto por ponto: 60 por hora, como no web. */
 const HOUR = 60;
 const GUTTER = 52;
+/** Altura do nome da hora, com folga para a letra maior: numa linha sem altura, o iPhone não desenha o texto. */
+const LABEL = 24;
 const ALL_DAY_MAX = 4;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
@@ -92,7 +94,7 @@ export function DayTimeline({
           style={styles.grid}
         >
           {HOURS.map((hour) => (
-            <View key={hour} pointerEvents="none" style={[styles.hour, { top: hour * HOUR }]}>
+            <View key={hour} pointerEvents="none" style={[styles.hour, { top: hour * HOUR - LABEL / 2 }]}>
               <Text variant="small" tone="muted" style={styles.hourText} maxFontSizeMultiplier={1.2}>
                 {hour ? `${String(hour).padStart(2, '0')}:00` : ''}
               </Text>
@@ -252,7 +254,7 @@ const styles = StyleSheet.create({
     right: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    height: 0,
+    height: LABEL,
   },
   hourText: { width: GUTTER, paddingRight: space.sm, textAlign: 'right' },
   line: { flex: 1, height: hairline, backgroundColor: colors.border },

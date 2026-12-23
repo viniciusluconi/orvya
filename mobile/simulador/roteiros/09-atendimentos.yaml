@@ -15,6 +15,14 @@ name: Atendimentos
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 26-atendimentos
+- tapOn: 'Filtrar.*'
+- extendedWaitUntil:
+    visible: 'Encerrados'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 26-atendimentos-filtros
+- tapOn: 'Cancelar'
+- waitForAnimationToEnd
 - tapOn: 'Planejamento tributário.*'
 - extendedWaitUntil:
     visible: 'Adicionar registro'

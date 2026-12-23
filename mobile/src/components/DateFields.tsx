@@ -38,6 +38,7 @@ type FieldBase = Omit<FieldProps, 'children'> & {
   clearable?: boolean;
   /** Nome lido em voz alta e título da folha, quando o rótulo sozinho não basta (ex.: "Até"). */
   accessibilityLabel?: string;
+  testID?: string;
 };
 
 const MAX_FONT_SCALE = 1.4;
@@ -63,6 +64,7 @@ function ChoiceField({
   open,
   onPress,
   onClear,
+  testID,
 }: Omit<FieldBase, 'clearable'> & {
   value: string | null;
   detail?: string;
@@ -76,6 +78,7 @@ function ChoiceField({
     <Field label={label} required={required} error={error} hint={hint} extra={extra} style={style}>
       <FieldFrame invalid={!!error} disabled={disabled} focused={open}>
         <Pressable
+          testID={testID}
           accessibilityRole="button"
           accessibilityLabel={required ? `${accessibilityLabel}, obrigatório` : accessibilityLabel}
           accessibilityValue={{ text: value ? [value, detail].filter(Boolean).join(', ') : 'Vazio' }}

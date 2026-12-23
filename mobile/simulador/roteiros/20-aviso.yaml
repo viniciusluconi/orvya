@@ -7,25 +7,36 @@ name: Aviso no iPhone
     timeout: 120000
 - tapOn: 'Notificações, .*'
 - extendedWaitUntil:
-    visible: 'Todas, .*'
+    visible: 'Ativar notificações'
     timeout: 60000
-# O Maestro pode já ter liberado os avisos ao abrir o app; sem isso, a pessoa liga aqui e o iPhone pergunta.
-- tapOn:
-    text: Ativar notificações
-    optional: true
-- tapOn:
-    text: Permitir|Allow
-    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: 45-convite-dos-avisos
+- tapOn: 'Ativar notificações'
+- extendedWaitUntil:
+    visible: Permitir|Allow
+    timeout: 60000
+- takeScreenshot: 46-pergunta-do-iphone
+- tapOn: Permitir|Allow
 - waitForAnimationToEnd
 - pressKey: Home
 - evalScript: ${http.get('http://localhost:8099/_aviso')}
 - extendedWaitUntil:
     visible: '.*Novo andamento em Letícia.*'
     timeout: 20000
-- takeScreenshot: 45-aviso
+    optional: true
+- takeScreenshot: 47-aviso
+# O aviso some do alto da tela em poucos segundos: depois disso, ele está na Central de Notificações.
+- runFlow:
+    when:
+      notVisible: '.*Novo andamento em Letícia.*'
+    commands:
+      - swipe:
+          start: 20%, 0%
+          end: 20%, 80%
+      - waitForAnimationToEnd
 - tapOn: '.*Novo andamento em Letícia.*'
 - extendedWaitUntil:
     visible: 'Andamentos, .*'
     timeout: 60000
 - waitForAnimationToEnd
-- takeScreenshot: 46-aviso-aberto
+- takeScreenshot: 48-aviso-aberto

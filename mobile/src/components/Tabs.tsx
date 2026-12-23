@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { haptics } from '@/lib/haptics';
-import { colors, hairline, pillShadow, radius, space } from '@/theme';
+import { alpha, colors, hairline, pillShadow, radius, space } from '@/theme';
 import { motion } from '@/theme/motion';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
@@ -115,7 +115,12 @@ export function Tabs<T extends string>({
         })}
         <Animated.View pointerEvents="none" style={[styles.underline, underline]} />
       </ScrollView>
-      {trailing}
+      {!!trailing && (
+        <View style={styles.trailing}>
+          <View pointerEvents="none" style={styles.trailingFade} />
+          {trailing}
+        </View>
+      )}
     </View>
   );
 }
@@ -200,6 +205,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   tabs: { paddingHorizontal: space.sm - 2 },
+  trailing: { paddingRight: space.sm },
+  // O nome da aba que passa por trás do botão some aos poucos, em vez de ser cortado.
+  trailingFade: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: -space.xxl,
+    width: space.xxl,
+    backgroundImage: `linear-gradient(to right, ${alpha(colors.background, 0)}, ${colors.background})`,
+  },
   tab: { flexDirection: 'row', alignItems: 'center', gap: space.sm - 1, height: 44, paddingHorizontal: 10 },
   count: {
     minWidth: 18,

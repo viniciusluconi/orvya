@@ -346,9 +346,10 @@ const styles = StyleSheet.create({
   // Sem linha embaixo: o conteúdo some aos poucos por trás do cabeçalho, como nas barras do iOS.
   header: { zIndex: 1, backgroundColor: colors.background },
   cover: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.background },
+  // Em pontos: em porcentagem, o iPhone conta a partir de dentro dos respiros, e o esmaecido sairia do lugar.
   headerFade: {
     position: 'absolute',
-    top: '100%',
+    bottom: -space.md,
     left: 0,
     right: 0,
     height: space.md,
@@ -378,7 +379,7 @@ const styles = StyleSheet.create({
   footerBar: { paddingHorizontal: space.lg, paddingTop: space.md, backgroundColor: colors.background },
   footerFade: {
     position: 'absolute',
-    bottom: '100%',
+    top: -space.lg,
     left: 0,
     right: 0,
     height: space.lg,

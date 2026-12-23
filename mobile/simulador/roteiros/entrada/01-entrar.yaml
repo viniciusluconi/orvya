@@ -19,6 +19,9 @@ name: Entrada
       id: email
       text: carla@exemplo.com.br
     timeout: 120000
+- waitForAnimationToEnd
+# Antes da senha: o iPhone tira das capturas o teclado de um campo secreto.
+- takeScreenshot: 02-entrada-com-teclado
 - tapOn:
     id: senha
 - inputText: senha-ficticia
@@ -27,8 +30,6 @@ name: Entrada
       id: senha
       text: '•+'
     timeout: 60000
-- waitForAnimationToEnd
-- takeScreenshot: 02-entrada-com-teclado
 - tapOn:
     id: entrar
 # O iPhone oferece guardar a senha no app Senhas.

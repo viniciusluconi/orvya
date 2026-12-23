@@ -7,7 +7,7 @@ name: Assistente
     timeout: 120000
 - tapOn: 'Assistente, aba.*'
 - extendedWaitUntil:
-    visible: 'Mensagem para o Assistente'
+    visible: 'Mensagem para o Assistente.*'
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 36-assistente

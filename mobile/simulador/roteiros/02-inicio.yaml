@@ -25,6 +25,8 @@ name: Início
     element: Mostrar valores em reais
     centerElement: true
 - tapOn: 'Mostrar valores em reais'
-- scroll
+- swipe:
+    start: 50%, 60%
+    end: 50%, 45%
 - waitForAnimationToEnd
 - takeScreenshot: 05-inicio-financeiro

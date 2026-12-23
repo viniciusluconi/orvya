@@ -12,8 +12,8 @@ export type Permission = 'granted' | 'denied' | 'undetermined';
 const quiet = (action: Promise<unknown>) => action.then(() => undefined).catch(() => undefined);
 
 export const iphone = {
-  /** O simulador não recebe avisos. */
-  supported: Device.isDevice,
+  /** O simulador só recebe os avisos dos testes de tela, que o próprio Mac envia (`simulador/rodar.sh`). */
+  supported: Device.isDevice || !!process.env.EXPO_PUBLIC_ORVYA_URL?.startsWith('http://localhost'),
 
   permission: async (): Promise<Permission> => (await Notifications.getPermissionsAsync()).status,
   ask: async (): Promise<Permission> =>

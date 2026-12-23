@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   // No iPad, a mesma largura das listas.
   controls: {
-    gap: space.xs,
+    gap: space.sm + 2,
     width: '100%',
     maxWidth: 900,
     alignSelf: 'center',
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   period: { justifyContent: 'space-between' },
-  chipBar: { flexGrow: 0, marginHorizontal: -space.lg },
+  chipBar: { flexGrow: 0, marginHorizontal: -space.lg, overflow: 'visible' },
   chips: { gap: space.sm, paddingHorizontal: space.lg },
   notice: { gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm },
   jump: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: space.lg },

@@ -163,7 +163,8 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     backgroundColor: colors.primary,
   },
-  chipBar: { marginHorizontal: -space.lg },
+  // Sem cortar o que passa da faixa, a sombra do vidro aparece inteira.
+  chipBar: { marginHorizontal: -space.lg, overflow: 'visible' },
   chips: { gap: space.sm, paddingHorizontal: space.lg },
   filters: { gap: space.xl, paddingHorizontal: space.lg, paddingBottom: space.md },
 });

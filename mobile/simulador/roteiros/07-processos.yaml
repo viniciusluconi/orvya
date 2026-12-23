@@ -24,6 +24,11 @@ name: Processos
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 20-processo
+- tapOn: 'Copiar número CNJ'
+- extendedWaitUntil:
+    visible: 'Número CNJ copiado.*'
+    timeout: 60000
+- takeScreenshot: 20-processo-aviso
 - tapOn: 'Andamentos, .*'
 - waitForAnimationToEnd
 - takeScreenshot: 21-processo-andamentos
@@ -40,9 +45,10 @@ name: Processos
 - waitForAnimationToEnd
 - tapOn: 'Comentários'
 - extendedWaitUntil:
-    visible: 'Novo comentário'
+    visible: 'Novo comentário.*'
     timeout: 60000
-- tapOn: 'Novo comentário'
+# O iPhone lê o nome de um campo de várias linhas junto com o texto de exemplo.
+- tapOn: 'Novo comentário.*'
 - inputText: '@'
 - extendedWaitUntil:
     visible: 'Mencionar Rafael Costa'
