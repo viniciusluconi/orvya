@@ -78,8 +78,12 @@ function fileOf(page: PageResponse, name: string, type: string | null, acceptHtm
     };
   if (!acceptHtml || !page.text.trim())
     throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal não devolveu o documento.');
+  // O texto já foi convertido para UTF-8: a declaração original (ISO-8859-1) estragaria os acentos do arquivo salvo.
+  const html = page.text
+    .replace(/^\s*<\?xml\b[^>]*\?>\s*/i, '')
+    .replace(/(<meta\b[^>]*\bcharset\s*=\s*["']?)[\w-]+/gi, '$1utf-8');
   return {
-    bytes: Buffer.from(page.text, 'utf8'),
+    bytes: Buffer.from(html, 'utf8'),
     contentType: 'text/html; charset=utf-8',
     filename: safeFilename(name, 'html', 'text/html'),
   };
@@ -233,6 +237,15 @@ export function eprocEventDocuments(html: string, sequence: number): EprocLink[]
   return links;
 }
 
+/**
+ * Endereço do conteúdo na página do documento do eproc: no PDF, o `src` de um `<iframe>`; no documento em HTML
+ * (certidão, despacho, decisão), a `url` de um `$.ajax` no script da página (observado em 23/12/2026).
+ */
+export function eprocDocumentContentUrl(html: string): string | null {
+  const url = html.match(/["']([^"'\s<>]*\bacao=acessar_documento_implementacao\b[^"'\s<>]*)["']/i)?.[1];
+  return url ? decodeEntities(url) : null;
+}
+
 /** Capa do processo no eproc, com a tabela de eventos e os links dos documentos de cada um. */
 async function eprocDetail(session: CourtSession, ref: Pick<CourtDocumentRef, 'digits' | 'grade'>): Promise<PageResponse> {
   const def = gradeProfiles('TJPR', ref.grade, ref.digits, { useAccount: true })[0];
@@ -246,12 +259,12 @@ function eprocLocated(detail: PageResponse, links: EprocLink[]): Located[] {
     name: link.name,
     type: link.type,
     open: async (current) => {
-      // A página do documento traz o quadro com o arquivo (`acessar_documento_implementacao`).
+      // A página do documento não traz o arquivo, só o endereço dele (`acessar_documento_implementacao`).
       const first = await current.file(new URL(link.href, detail.url), { Referer: detail.url });
       if (first.bytes) return fileOf(first, link.name, link.type, false);
-      const frame = first.text.match(/(?:src|href)\s*=\s*["']([^"']*acao=acessar_documento_implementacao[^"']*)["']/i)?.[1];
-      if (!frame) throw new PublicCourtError('INVALID_RESPONSE', 'O eproc não abriu o documento.');
-      const page = await current.file(new URL(decodeEntities(frame), first.url), { Referer: first.url });
+      const content = eprocDocumentContentUrl(first.text);
+      if (!content) throw new PublicCourtError('INVALID_RESPONSE', 'O eproc não abriu o documento.');
+      const page = await current.file(new URL(content, first.url), { Referer: first.url });
       return fileOf(page, link.name, link.type, link.type === 'html');
     },
   }));
