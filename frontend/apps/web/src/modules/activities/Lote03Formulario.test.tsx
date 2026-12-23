@@ -211,6 +211,52 @@ it.each([
   },
 );
 
+// ---------------- O que o formulário não pode apagar ----------------
+
+it('tarefa antiga com lembrete mostra o lembrete e o mantém ao salvar', async () => {
+  edit({ ...task, alertAmount: 2, alertUnit: 'HOURS' });
+  expect(
+    (await screen.findByRole<HTMLInputElement>('spinbutton', { name: 'Antecedência do aviso' })).value,
+  ).toBe('2');
+  save();
+  expect((await sent())[1]).toMatchObject({ alertAmount: 2, alertUnit: 'HOURS' });
+});
+
+it('prazo com aviso em horas não passa para dias ao ser salvo', async () => {
+  edit({
+    ...activity,
+    type: 'DEADLINE',
+    startAt: null,
+    endAt: null,
+    allDay: false,
+    alertAmount: 3,
+    alertUnit: 'HOURS',
+  });
+  await field('Data limite');
+  save();
+  expect((await sent())[1]).toMatchObject({ alertAmount: 3, alertUnit: 'HOURS' });
+});
+
+it('tarefa nova continua sem lembrete', async () => {
+  show(ActivityFormModal, 'TASK', { date: '2026-12-28' });
+  await screen.findByRole('combobox', { name: 'Lista de tarefas' });
+  expect(screen.queryByRole('spinbutton', { name: 'Antecedência do aviso' })).toBeNull();
+});
+
+it('atividade com processo e atendimento mantém os dois ao ser salva', async () => {
+  const both = {
+    ...task,
+    matterId: 'm',
+    matter: { id: 'm', title: 'Processo A', parties: [] },
+    consultationId: 'c',
+    consultation: { id: 'c', subject: 'Consulta inicial' },
+  };
+  edit(both);
+  await screen.findByText('Também ligada ao atendimento “Consulta inicial”.');
+  save();
+  expect((await sent())[1]).toMatchObject({ matterId: 'm', consultationId: 'c' });
+});
+
 // ---------------- Hora e recorrência ----------------
 
 it('evento com hora exige a hora em vez de ir para a meia-noite', async () => {

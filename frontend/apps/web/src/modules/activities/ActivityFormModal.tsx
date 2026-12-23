@@ -288,6 +288,10 @@ function ActivityForm({
   const draft = useDraftGuard(dirty, saving || attachmentsPending);
   const requestClose = () => draft.close(onClose);
 
+  /** O campo mostra só o processo; o atendimento que a atividade também tem fica, enquanto o processo for o mesmo. */
+  const keptConsultation = (m: AcOption | null) =>
+    m && m.kind !== 'CONSULTATION' && m.id === existing?.matter?.id ? existing.consultation : null;
+
   const toPayload = (v: FormValues) => {
     const m = v.matter;
     const timed = type === 'EVENT' || type === 'HEARING';
@@ -330,7 +334,8 @@ function ActivityForm({
       allDay: type === 'EVENT' ? v.allDay : false,
       taskListId: type === 'TASK' ? v.taskListId || null : (existing?.taskListId ?? null),
       matterId: m && m.kind !== 'CONSULTATION' ? m.id : null,
-      consultationId: m && m.kind === 'CONSULTATION' ? m.id : null,
+      consultationId:
+        m?.kind === 'CONSULTATION' ? m.id : keptConsultation(m) ? existing!.consultationId : null,
       // Responsável: usuário OU equipe (as sugestões de equipe vêm com `kind: 'TEAM'`).
       responsibleId: v.responsible && v.responsible.kind !== 'TEAM' ? v.responsible.id : null,
       responsibleTeamId: v.responsible?.kind === 'TEAM' ? v.responsible.id : null,
@@ -338,8 +343,8 @@ function ActivityForm({
       location: timed && !online ? v.location || null : null,
       modality: timed ? v.modality || null : null,
       meetingUrl: timed && online ? v.meetingUrl || null : null,
-      alertAmount: type !== 'TASK' && v.alertAmount ? Number(v.alertAmount) : null,
-      alertUnit: type !== 'TASK' && v.alertAmount ? (type === 'DEADLINE' ? 'DAYS' : v.alertUnit) : null,
+      alertAmount: v.alertAmount ? Number(v.alertAmount) : null,
+      alertUnit: v.alertAmount ? v.alertUnit : null,
       externalEmails:
         type === 'EVENT'
           ? v.externalEmails
@@ -543,8 +548,16 @@ function ActivityForm({
     </Field>
   );
 
+  const alsoConsultation = keptConsultation(watch('matter'));
   const matterField = (label: string, required = false) => (
-    <Field label={label} required={required} error={err('matter')}>
+    <Field
+      label={label}
+      required={required}
+      error={err('matter')}
+      hint={
+        alsoConsultation ? `Também ligad${noun.art} ao atendimento “${alsoConsultation.subject}”.` : undefined
+      }
+    >
       <Controller
         control={control}
         name="matter"
@@ -671,6 +684,8 @@ function ActivityForm({
                   </Field>
                   {responsibleField}
                 </FormRow>
+                {/* Tarefa nova não tem lembrete; a antiga que tem mostra o dela. */}
+                {!!existing?.alertAmount && alertField(['HOURS', 'DAYS'])}
                 <FormRow style={cols('14rem minmax(0,1fr)')}>
                   <Field
                     label="Lista de tarefas"
@@ -896,7 +911,7 @@ function ActivityForm({
                       )}
                     />
                   </Field>
-                  {alertField(['DAYS'])}
+                  {alertField(existing?.alertUnit === 'HOURS' ? ['HOURS', 'DAYS'] : ['DAYS'])}
                   {responsibleField}
                 </FormRow>
                 {matterField('Processo')}
