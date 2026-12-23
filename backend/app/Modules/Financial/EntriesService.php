@@ -334,6 +334,9 @@ class EntriesService
         if (Js::truthy($e->billId) && ($has('value') || $has('counterpartId'))) {
             throw Errors::rule('ENTRY_FROM_BILL', 'Valor e contato de lançamento gerado por fatura não podem ser alterados.');
         }
+        if (Js::truthy($e->billId) && ($changed['settled'] ?? null) === false) {
+            throw Errors::rule('ENTRY_FROM_BILL', 'Este lançamento foi pago pela fatura. Para voltar a deixá-lo em aberto, use "Desfazer baixa" ou "Desfazer pagamento" na fatura.');
+        }
         $this->assertRefs($changed);
         if ($has('kind')) {
             $kinds = $e->direction === 'IN' ? ['STANDALONE', 'ADVANCE', 'HONORARY'] : ['STANDALONE', 'CLIENT_EXPENSE'];
@@ -347,14 +350,15 @@ class EntriesService
         if ($has('dueDate')) {
             $own['dueDate'] = BillingUtil::dateOf($changed['dueDate']);
         }
+        $settledAt = $changed['settledAt'] ?? ($e->settledAt ? BillingUtil::isoOf($e->settledAt) : ($changed['dueDate'] ?? BillingUtil::isoOf($e->dueDate)));
         if ($has('settled') && ! Js::truthy($e->billId)) {
             $own['settled'] = $changed['settled'];
-            $own['settledAt'] = $changed['settled'] ? BillingUtil::dateOf($changed['settledAt'] ?? ($e->settledAt ? BillingUtil::isoOf($e->settledAt) : ($changed['dueDate'] ?? BillingUtil::isoOf($e->dueDate)))) : null;
+            $own['settledAt'] = $changed['settled'] ? BillingUtil::dateOf($settledAt) : null;
         } elseif ($has('settledAt') && $e->settled) {
             $own['settledAt'] = BillingUtil::dateOf($changed['settledAt']);
         }
 
-        Db::tx(function () use ($id, $input, $e, $changed, $common, $own) {
+        Db::tx(function () use ($id, $input, $e, $changed, $common, $own, $settledAt) {
             $tenantId = Ctx::tenantId();
             $series = Js::truthy($e->recurrenceGroupId);
             if ($series) {
@@ -368,10 +372,10 @@ class EntriesService
             if ($own !== []) {
                 FinancialEntry::query()->where('id', $id)->where('tenantId', $tenantId)->update($own);
             }
+            if (Js::truthy($e->billId)) {
+                $this->updateBill($e, $changed, $settledAt);
+            }
         });
-        if (Js::truthy($e->billId) && $has('dueDate')) {
-            Bill::query()->where('id', $e->billId)->whereIn('status', ['OPEN', 'OVERDUE'])->update(['dueDate' => BillingUtil::dateOf($changed['dueDate'])]);
-        }
         $this->auditUpdate($e, $input['scope'] ?? 'this');
 
         return $this->get($id);
@@ -409,6 +413,24 @@ class EntriesService
         }
 
         return $out;
+    }
+
+    /** Vencimento, baixa e data da baixa do lançamento de fatura valem também para a fatura. */
+    private function updateBill(FinancialEntry $e, array $changed, string $settledAt): void
+    {
+        $bill = static fn () => Bill::query()->where('id', $e->billId);
+        if (isset($changed['dueDate'])) {
+            $bill()->where('status', '<>', 'CANCELED')->update(['dueDate' => BillingUtil::dateOf($changed['dueDate'])]);
+            // Prorrogada, deixa de estar vencida; se a data nova já passou, a rotina das vencidas marca e avisa.
+            if (strcmp($changed['dueDate'], BillingUtil::todayIsoSP()) >= 0) {
+                $bill()->where('status', 'OVERDUE')->update(['status' => 'OPEN']);
+            }
+        }
+        if (isset($changed['settled'])) {
+            $this->bills->markPaid($e->billId, $settledAt, null, true);
+        } elseif ($e->settled && isset($changed['settledAt'])) {
+            $bill()->where('status', 'PAID')->update(['paidAt' => BillingUtil::dateOf($settledAt)]);
+        }
     }
 
     /** Antes e depois de cada campo alterado, para o histórico do lançamento. */
