@@ -68,6 +68,7 @@ export const publicProcessSchema = z.object({
     )
     .max(100000),
   movementsComplete: z.boolean(),
+  partialReason: z.string().max(300).nullable().optional(),
   grade: z.enum(PUBLIC_GRADES).optional(),
   appellate: z
     .object({

@@ -77,6 +77,8 @@ export type PublicProcess = {
   movements: PublicMovement[];
   /** `false` quando o conector parou antes de ler todos os andamentos (teto de páginas). */
   movementsComplete: boolean;
+  /** Por que a coleta ficou parcial, para o registro do conector. */
+  partialReason?: string | null;
   /** Instância da capa: ausente é o 1º grau (coletas gravadas antes do 2º grau). */
   grade?: PublicGrade;
   /** Recurso em andamento lido na mesma coleta: os andamentos dele entram em `movements` com `grade`. */
@@ -144,6 +146,18 @@ export const PUBLIC_ERROR_MESSAGES: Record<PublicCourtErrorCode, string> = {
  */
 export const PUBLIC_SEALED_MESSAGE =
   'Processo em segredo de justiça: a consulta do tribunal não mostra os dados.';
+
+/**
+ * Andamentos sem data ou texto no meio de outros legíveis: os legíveis valem e a coleta fica parcial, com o motivo
+ * devolvido (`null` sem nenhum ilegível). Mais ilegíveis que legíveis é mudança de formato, e a página é recusada.
+ */
+export function unreadableReason(read: number, unreadable: number, where = ''): string | null {
+  if (!unreadable) return null;
+  const reason = `${unreadable} ${unreadable === 1 ? 'andamento' : 'andamentos'} sem data ou texto${where && ` (${where})`}`;
+  if (unreadable > read)
+    throw new PublicCourtError('INVALID_RESPONSE', `A página do tribunal mudou de formato: ${reason}.`);
+  return reason;
+}
 
 export class PublicCourtError extends Error {
   readonly code: PublicCourtErrorCode;

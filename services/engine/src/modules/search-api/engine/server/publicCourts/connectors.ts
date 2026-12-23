@@ -28,7 +28,13 @@ import {
   type ProjudiResult,
 } from './parsers';
 import { CourtSession, type FetchLike, type PageResponse } from './session';
-import { PUBLIC_SEALED_MESSAGE, PublicCourtError, type CaptchaTrace, type PublicProcess } from './types';
+import {
+  PUBLIC_SEALED_MESSAGE,
+  PublicCourtError,
+  unreadableReason,
+  type CaptchaTrace,
+  type PublicProcess,
+} from './types';
 import { runPje, runPjeSeam } from './pje';
 import { PROJUDI_ACCOUNT_SEARCH_URL, withProjudiAccount } from './projudiAccount';
 import { accountKeyFor, eprocLoggedIn, isAccountCourt, withCourtAccount } from './courtAccount';
@@ -532,15 +538,18 @@ export async function runEsaj(digits: string, deps: ConnectorDeps): Promise<Publ
     !/cursorMovimentacoesPaginado|trCursorMovimentacoes/.test(page.text)
   ) {
     const movements = parseEsajMovements(inline);
+    const partialReason = unreadableReason(movements.movements.length, movements.unreadable);
     return {
       ...detail,
       movements: keyEsajMovements(movements.movements, deps.court),
-      movementsComplete: movements.cursor === null,
+      movementsComplete: movements.cursor === null && !partialReason,
+      partialReason,
     };
   }
   if (!result.processCode) throw new PublicCourtError('INVALID_RESPONSE');
   const ajax = { Referer: page.url, 'X-Requested-With': 'XMLHttpRequest', Accept: 'text/html, */*; q=0.01' };
   const collected: EsajMovementPage['movements'] = [];
+  let unreadable = 0;
   let cursor: string | null = null;
   let reachedKnown = false;
   const seenCursors = new Set<string>();
@@ -550,11 +559,12 @@ export async function runEsaj(digits: string, deps: ConnectorDeps): Promise<Publ
     if (cursor) url.searchParams.set('cursor', cursor);
     const movementPage = parseEsajMovements((await session.get(url, ajax)).text);
     collected.push(...movementPage.movements);
+    unreadable += movementPage.unreadable;
     cursor = movementPage.cursor;
     if (cursor && seenCursors.has(cursor))
       throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal repetiu a página de andamentos.');
     if (cursor) seenCursors.add(cursor);
-    if (!cursor || movementPage.movements.length === 0) break;
+    if (!cursor || movementPage.movements.length + movementPage.unreadable === 0) break;
     const known = deps.knownKeys?.size
       ? keyEsajMovements(collected, deps.court).find((movement) => deps.knownKeys?.has(movement.key))
       : null;
@@ -563,11 +573,13 @@ export async function runEsaj(digits: string, deps: ConnectorDeps): Promise<Publ
       break;
     }
   }
+  const partialReason = unreadableReason(collected.length, unreadable);
   // Completo: todas as páginas lidas ou a leitura chegou a um andamento já gravado.
   return {
     ...detail,
     movements: keyEsajMovements(collected, deps.court),
-    movementsComplete: cursor === null || reachedKnown,
+    movementsComplete: (cursor === null || reachedKnown) && !partialReason,
+    partialReason,
   };
 }
 

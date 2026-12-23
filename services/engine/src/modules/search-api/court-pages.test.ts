@@ -13,12 +13,15 @@ import { classifyProjudiResult, parseEprocDetail, parseEsajMovements, parseProju
 import { parsePjeJtDetail } from './engine/server/publicCourts/pjeJt';
 import { CourtSession } from './engine/server/publicCourts/session';
 import { parseStjPage } from './engine/server/publicCourts/stj';
+import { parseTjmtDetail } from './engine/server/publicCourts/tjmt';
 import { parseTjpaResponse } from './engine/server/publicCourts/tjpa';
 import type { PublicCourt } from '@prisma/client';
 
 const fixture = (name: string) => readFileSync(join(__dirname, '../../../test/fixtures/search-api', name), 'utf8');
 const EPROC = '60012342020268160021';
 const PROJUDI = '00350000620258160021';
+const ESAJ = '10001230620228260100';
+const esajDetail = '<span id="numeroProcesso">1000123-06.2022.8.26.0100</span><a href="show.do?processo.codigo=2S000TESTE000">x</a>';
 const html = (body: string, init: ResponseInit = {}) =>
   new Response(body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, ...init });
 
@@ -171,5 +174,45 @@ describe('demais sistemas: vazio e desconhecido são coisas diferentes', () => {
     const known = page.replace(/<div class="novaLinha">.*?<\/div>/, '<div class="classDivFaseLinha"><span class="classSpanFaseData">01/02/2026</span><span class="classSpanFaseTexto">Conclusos</span></div>');
     expect(parseStjPage(known, '00000012020263000000', { court: 'STJ' }).movements).toHaveLength(1);
     expect(await failure(() => parseStjPage(page, '00000012020263000000', { court: 'STJ' }))).toMatchObject({ code: 'INVALID_RESPONSE' });
+  });
+});
+
+describe('um andamento ilegível não derruba os demais', () => {
+  const row = (n: number, at: string, text: string) => `<tr id="trEvento${n}"><td>${n}</td><td>${at}</td><td>${text}</td><td></td><td></td></tr>`;
+  const at = '09/10/2026 16:46:05';
+
+  it('eproc: aproveita os legíveis, marca parcial e diz qual evento', async () => {
+    const p = parseEprocDetail(eprocPage([row(3, at, 'Conclusos'), row(2, '', 'Ato sem data'), row(1, at, 'Distribuído')].join('')), 'TJPR', EPROC);
+    expect(p.movements.map((m) => m.sequence)).toEqual([3, 1]);
+    expect(p).toMatchObject({ movementsComplete: false, partialReason: '1 andamento sem data ou texto (evento 2)' });
+    // Mais ilegíveis que legíveis: o formato mudou.
+    const changed = eprocPage([row(3, '', 'A'), row(2, '', 'B'), row(1, at, 'C')].join(''));
+    expect(await failure(() => parseEprocDetail(changed, 'TJPR', EPROC))).toMatchObject({ code: 'INVALID_RESPONSE' });
+  });
+
+  it('e-SAJ: idem, também com a linha sem a célula da data', async () => {
+    const line = (date: string, text: string) => `<tr class="containerMovimentacao"><td class="dataMovimentacao">${date}</td><td></td><td class="descricaoMovimentacao">${text}</td></tr>`;
+    const page = parseEsajMovements(`<table id="tabelaTodasMovimentacoes">${line('24/05/2026', 'Conclusos')}${line('', 'Sem data')}${line('20/05/2026', 'Distribuído')}</table>`);
+    expect(page.movements.map((m) => m.description)).toEqual(['Conclusos', 'Distribuído']);
+    expect(page.unreadable).toBe(1);
+    const run = (rows: string) =>
+      connectorFor('TJSP')(ESAJ, deps('TJSP', portal((url) =>
+        url.pathname.endsWith('search.do') ? esajDetail : `<table id="tabelaTodasMovimentacoes">${rows}</table>`)));
+    expect(await run(line('24/05/2026', 'Conclusos') + line('', 'Sem data'))).toMatchObject({
+      movementsComplete: false,
+      partialReason: '1 andamento sem data ou texto',
+    });
+    // Só ilegíveis: o formato mudou.
+    expect(await failure(() => run(line('', 'Sem data')))).toMatchObject({ code: 'INVALID_RESPONSE' });
+  });
+
+  it('PJe-JT, TJMT e STJ: idem', () => {
+    const jt = parsePjeJtDetail(
+      { numero: '00000018120265090001', classe: 'ATOrd', itensProcesso: [{ data: '2026-05-24T10:00', titulo: 'Conclusos' }, { data: '2026-05-23T10:00', titulo: '' }] },
+      '00000018120265090001', { court: 'TRT9' });
+    expect(jt.movements).toHaveLength(1);
+    expect(jt).toMatchObject({ movementsComplete: false, partialReason: '1 andamento sem data ou texto' });
+    const mt = parseTjmtDetail({ numeroUnico: '1', classe: { nome: 'X' }, partes: [], eventos: [{ data: '2026-05-24T10:00', tipo: 'Conclusos' }, { data: null, tipo: 'Y' }] }, '1');
+    expect(mt).toMatchObject({ movementsComplete: false, partialReason: '1 andamento sem data ou texto' });
   });
 });
