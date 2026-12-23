@@ -113,4 +113,9 @@ class CobrancaPadroesTest extends TestCase
         $this->assertStringContainsString("cobrancas-$today.csv", $name($t['client']->get("/financial/charges/export?accountId={$t['account']->id}")));
         $this->assertStringContainsString("extrato-efi-$today.csv", $name($t['client']->get("/financial/efi/{$t['account']->id}/statement/export?from=$today&to=$today")));
     }
+
+    public function test_notify_client_continua_aceito_e_nao_promete_aviso(): void
+    {
+        $this->assertTrue(Schemas::charge()->parse(['notifyClient' => true])['notifyClient']);
+    }
 }

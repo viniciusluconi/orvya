@@ -145,6 +145,7 @@ final class Schemas
         return Z::object([
             'billingType' => Z::enum(['BOLETO', 'PIX', 'UNDEFINED'])->default('BOLETO'),
             'dueDate' => Common::optIsoDate(),
+            // Aceito para os aplicativos antigos, sem efeito: quem avisa o cliente é a preferência "notifyPayer" da conta.
             'notifyClient' => Z::boolean()->optional(),
         ]);
     }
