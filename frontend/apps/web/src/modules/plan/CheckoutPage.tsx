@@ -53,7 +53,14 @@ import {
 import { usePlans, useSubscription, type PlanInvoice, type SubscriptionView } from './shared';
 import { usePlanPriceVersion } from './usePlanPriceVersion';
 import { AbandonCheckoutModal } from './components/AbandonCheckout';
-import { CardNoticeBanner, CardPaymentFields, useCardForm, useCardPayment } from './components/CardPayment';
+import {
+  CardNoticeBanner,
+  CardPaymentFields,
+  FailureBanner,
+  useCardForm,
+  useCardPayment,
+  useReviewRefused,
+} from './components/CardPayment';
 import { CheckoutCoupon } from './components/CheckoutCoupon';
 import { BoletoPanel, InvoicePaymentPanel, PixPanel } from './components/InvoicePayment';
 import { BoletoGlyph, PixLogo } from './components/PaymentBrands';
@@ -355,7 +362,7 @@ function Checkout({
     queryKey: ['subscription', 'invoices'],
     queryFn: ({ signal }) => api.get<PlanInvoice[]>('/subscription/invoices', undefined, { signal }),
     enabled: registered && !paid,
-    refetchInterval: registered && !paid && (shown !== null || analysis) ? 10_000 : false,
+    refetchInterval: registered && !paid ? 10_000 : false,
   });
   const openInvoice = useMemo<PlanInvoice | null>(() => {
     if (created?.invoice)
@@ -371,7 +378,8 @@ function Checkout({
   useEffect(() => {
     if (sawPending.current && confirmed && !paid) setPaid('OTHER');
   }, [confirmed, paid]);
-  const inAnalysis = !paid && (analysis || openInvoice?.status === 'AWAITING_RISK_ANALYSIS');
+  const refused = useReviewRefused(openInvoice?.status);
+  const inAnalysis = !paid && ((analysis && !refused) || openInvoice?.status === 'AWAITING_RISK_ANALYSIS');
   const stuck =
     registered &&
     !created &&
@@ -496,7 +504,7 @@ function Checkout({
         if (payByCard) {
           const result = await pay(invoice.id, customer?.email);
           if (result?.outcome === 'PAID') setPaid('CARD');
-          else if (result) setAnalysis(true);
+          else if (result?.outcome === 'ANALYSIS') setAnalysis(true);
         } else {
           setShown(method);
         }
@@ -786,7 +794,11 @@ function Checkout({
     )
   ) : shown === method && openInvoice ? (
     <div className="space-y-5">
-      {method === 'PIX' ? <PixPanel invoiceId={openInvoice.id} /> : <BoletoPanel invoice={openInvoice} />}
+      {method === 'PIX' ? (
+        <PixPanel invoiceId={openInvoice.id} />
+      ) : (
+        <BoletoPanel invoice={openInvoice} activates />
+      )}
       {waiting}
     </div>
   ) : method === 'PIX' ? (
@@ -884,6 +896,7 @@ function Checkout({
               <Card title="Forma de pagamento">
                 <div className="space-y-5">
                   <PaymentMethods value={method} onChange={changeMethod} disabled={busy} />
+                  {!busy && !notice && !shown && !inAnalysis && <FailureBanner invoice={openInvoice} />}
                   {paymentBody}
                 </div>
               </Card>

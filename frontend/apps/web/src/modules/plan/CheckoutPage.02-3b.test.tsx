@@ -91,3 +91,50 @@ describe('02-3b-01: trocar a contratação em aberto', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/app/plan'));
   });
 });
+
+const fillCard = () => {
+  const field = (label: RegExp, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  field(/Número do cartão/, '4539656048392220');
+  field(/^Validade/, '1230');
+  field(/^CVV/, '737');
+  field(/Nome impresso no cartão/, 'Maria Titular');
+};
+
+describe('02-3b-03: cartão que não foi aprovado na hora', () => {
+  const pay = async (outcome: 'ANALYSIS' | 'PENDING') => {
+    const { state } = fakeApi({
+      subscription: subscriptionOf('PENDING_PAYMENT', { billingType: 'CREDIT_CARD' }),
+      invoices: [invoiceOf()],
+    });
+    state.post = (path) => {
+      if (!path.endsWith('/card')) return undefined;
+      if (outcome === 'ANALYSIS') state.invoices = [invoiceOf({ status: 'AWAITING_RISK_ANALYSIS' })];
+      return { outcome, invoice: state.invoices[0], subscription: state.subscription };
+    };
+    const { client } = renderPlan('/app/plan/checkout');
+    await screen.findByLabelText(/Número do cartão/);
+    fillCard();
+    fireEvent.click(await screen.findByRole('button', { name: /^Pagar R\$/ }));
+    return { state, client };
+  };
+
+  it('reprovado depois da análise: mostra o motivo e deixa pagar de novo', async () => {
+    const { state, client } = await pay('ANALYSIS');
+    expect(await screen.findByText('Pagamento em análise')).toBeTruthy();
+    await pause(100);
+    expect(screen.queryByRole('button', { name: /^Pagar R\$/ })).toBeNull();
+    state.invoices = [invoiceOf({ failureReason: 'Pagamento reprovado na análise de risco.' })];
+    await client.refetchQueries({ queryKey: ['subscription', 'invoices'] });
+    expect(await screen.findByText(/Pagamento reprovado na análise de risco\./)).toBeTruthy();
+    expect(screen.queryByText('Pagamento em análise')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Pagar R\$/ })).toBeTruthy();
+  });
+
+  it('sem resposta conclusiva do provedor não é análise: avisa e mantém as formas de pagar', async () => {
+    await pay('PENDING');
+    expect(await screen.findByText('Confirmando o pagamento')).toBeTruthy();
+    expect(screen.queryByText('Pagamento em análise')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Pagar R\$/ })).toBeTruthy();
+  });
+});

@@ -1,5 +1,5 @@
 import { SearchBox, ModalActions } from '@orvya/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -56,6 +56,12 @@ const CANCEL_REASONS = [
 ].map((v) => ({ value: v, label: v }));
 const CYCLE_LABEL: Record<string, string> = { MONTHLY: 'Mensal', YEARLY: 'Anual' };
 
+/** A fatura da lista já não está em aberto (paga, cancelada ou estornada). */
+const settledIn = (list: PlanInvoice[] | undefined, id: string) => {
+  const invoice = list?.find((item) => item.id === id);
+  return !!invoice && !(INVOICE_OPEN as readonly string[]).includes(invoice.status);
+};
+
 export default function PlanPage() {
   const me = useMe();
   const canManage = usePerms().can('plan.manage');
@@ -65,6 +71,8 @@ export default function PlanPage() {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [pixFor, setPixFor] = useState<string | null>(null);
   const [payFor, setPayFor] = useState<PlanInvoice | null>(null);
+  // Última fatura aberta para pagar: a lista é relida até ela ser baixada, mesmo com a janela já fechada.
+  const [watched, setWatched] = useState<string | null>(null);
   const [abandon, setAbandon] = useState<{ next?: PlanCardData } | null>(null);
   const navigate = useNavigate();
   const [invoiceFilter, setInvoiceFilter] = useState<'ALL' | 'OPEN' | 'PAID'>('ALL');
@@ -79,12 +87,28 @@ export default function PlanPage() {
     queryKey: ['subscription', 'invoices'],
     queryFn: ({ signal }) => api.get<PlanInvoice[]>('/subscription/invoices', undefined, { signal }),
     enabled: canManage,
-    refetchInterval: sub.data?.subscription?.status === 'PENDING_PAYMENT' ? 10_000 : false,
+    refetchInterval: (q) =>
+      sub.data?.subscription?.status === 'PENDING_PAYMENT' || (watched && !settledIn(q.state.data, watched))
+        ? 10_000
+        : false,
   });
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ['subscription'] });
     void refreshMe();
   };
+  const watchedSettled = !!watched && settledIn(invoices.data, watched);
+  useEffect(() => {
+    if (watchedSettled) invalidate();
+  }, [watchedSettled]);
+  const openPix = (id: string) => {
+    setWatched(id);
+    setPixFor(id);
+  };
+  const openPay = (invoice: PlanInvoice) => {
+    setWatched(invoice.id);
+    setPayFor(invoice);
+  };
+  const live = (id: string) => invoices.data?.find((invoice) => invoice.id === id);
   const changePlan = useMutation({
     mutationFn: (p: { planCode: string; cycle: Cycle; quoteToken: string }) =>
       api.post<{ scheduled: boolean; effectiveAt: string | null; prorationInvoice: PlanInvoice | null }>(
@@ -104,7 +128,7 @@ export default function PlanPage() {
             label: 'Pagar diferença',
             onClick: () =>
               sub.data?.cardInApp
-                ? setPayFor(r.prorationInvoice)
+                ? openPay(r.prorationInvoice!)
                 : window.open(r.prorationInvoice!.invoiceUrl!, '_blank', 'noopener,noreferrer'),
           },
         });
@@ -282,7 +306,7 @@ export default function PlanPage() {
           title={`Há uma fatura vencida desde ${date(view.overdueInvoice.dueDate)} (${money(view.overdueInvoice.value)})`}
           action={
             view.cardInApp ? (
-              <Button size="sm" onClick={() => setPayFor(view.overdueInvoice)}>
+              <Button size="sm" onClick={() => openPay(view.overdueInvoice!)}>
                 Pagar agora
               </Button>
             ) : view.overdueInvoice.invoiceUrl ? (
@@ -437,8 +461,8 @@ export default function PlanPage() {
                   <InvoicePayment
                     invoice={view.openInvoice}
                     preferred={current?.billingType}
-                    onPix={setPixFor}
-                    onPay={view.cardInApp ? setPayFor : undefined}
+                    onPix={openPix}
+                    onPay={view.cardInApp ? openPay : undefined}
                   />
                 )}
                 {subscribed && !current.isComplimentary && (
@@ -634,8 +658,8 @@ export default function PlanPage() {
                     compact
                     invoice={r}
                     preferred={current?.billingType}
-                    onPix={setPixFor}
-                    onPay={view?.cardInApp ? setPayFor : undefined}
+                    onPix={openPix}
+                    onPay={view?.cardInApp ? openPay : undefined}
                   />
                 )}
               />
@@ -674,10 +698,10 @@ export default function PlanPage() {
           }}
         />
       )}
-      {pixFor && <PixModal invoiceId={pixFor} onClose={() => setPixFor(null)} />}
+      {pixFor && <PixModal invoiceId={pixFor} invoice={live(pixFor)} onClose={() => setPixFor(null)} />}
       {payFor && (
         <InvoicePayModal
-          invoice={payFor}
+          invoice={live(payFor.id) ?? payFor}
           preferred={current?.billingType}
           cardInApp={!!view?.cardInApp}
           holder={{
