@@ -212,7 +212,7 @@ function OfficeDetail({ id }: { id: string }) {
                 {trialActionLabel(t)}
               </Button>
             )}
-            {perms.canBilling && !deleted && s?.status === 'TRIAL' && (
+            {perms.canBilling && !deleted && (s?.status === 'TRIAL' || s?.status === 'CANCELED') && (
               <Button onClick={() => setCheckout(true)}>Enviar contratação</Button>
             )}
             {(perms.canWrite || perms.canBilling) && <RowMenu items={menu} label="Mais ações" />}

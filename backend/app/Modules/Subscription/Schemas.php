@@ -41,6 +41,9 @@ final class Schemas
 
     public const INVOICE_OPEN = ['PENDING', 'AWAITING_RISK_ANALYSIS', 'OVERDUE'];
 
+    /** Avisos de atraso que a régua envia antes de suspender. */
+    public const DUNNING_NOTICES = 3;
+
     public const INVOICE_KIND_LABEL = ['SUBSCRIPTION' => 'Assinatura', 'PRORATION' => 'Pro-rata', 'MANUAL' => 'Avulsa'];
 
     public const ADDON_TYPES = ['EXTRA_USER'];
@@ -256,6 +259,12 @@ final class Schemas
                 if (count(array_unique($v[$key], SORT_REGULAR)) !== count($v[$key])) {
                     $ctx->addIssue(['code' => 'custom', 'path' => [$key], 'message' => 'Não repita os dias.']);
                 }
+            }
+            if (count($v['overdueNoticeDays']) > self::DUNNING_NOTICES) {
+                $ctx->addIssue(['code' => 'custom', 'path' => ['overdueNoticeDays'], 'message' => 'Cadastre no máximo três avisos.']);
+            }
+            if (array_filter($v['overdueNoticeDays'], static fn ($d) => $d >= $v['suspendAfterDays']) !== []) {
+                $ctx->addIssue(['code' => 'custom', 'path' => ['overdueNoticeDays'], 'message' => 'Os avisos precisam sair antes da suspensão.']);
             }
             if ($v['cancelAfterDays'] !== 0 && $v['cancelAfterDays'] <= $v['suspendAfterDays']) {
                 $ctx->addIssue(['code' => 'custom', 'path' => ['cancelAfterDays'], 'message' => 'Deve ser maior que os dias para suspensão (ou 0 = nunca).']);

@@ -579,6 +579,24 @@ function ReactivateModal({ t, onClose }: { t: TenantDetail; onClose: () => void 
       onConfirm={() => m.mutate(undefined)}
       loading={m.isPending}
     >
+      {t.subscription?.status === 'TRIAL' && (
+        <p className="m-0">
+          O escritório volta ao teste grátis com o prazo que já tinha. Se o teste terminou, renove-o depois de
+          reativar.
+        </p>
+      )}
+      {canceled && !t.subscription?.isComplimentary && (
+        <p className="m-0">
+          Uma nova fatura do plano escolhido é emitida. Se o escritório não tem dados de cobrança, use “Enviar
+          contratação”.
+        </p>
+      )}
+      {!canceled && t.subscription?.cancelAt && (
+        <p className="m-0">
+          O cancelamento agendado para {date(t.subscription.cancelAt)} continua valendo. Para desfazê-lo, abra
+          “Assinatura e faturas”.
+        </p>
+      )}
       <Field
         label="Carência (dias)"
         htmlFor="re-grace"

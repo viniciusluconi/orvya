@@ -65,6 +65,17 @@ final class BillingUtil
         return in_array($s, self::KNOWN_INVOICE_STATUSES, true) ? $s : null;
     }
 
+    /**
+     * Valor da fatura na cobrança do provedor: paga com juros, multa ou desconto, ela passa a mostrar em `value` o valor pago
+     * e guarda o da fatura em `originalValue`.
+     *
+     * @param  array<string, mixed>  $p
+     */
+    public static function invoiceValue(array $p): mixed
+    {
+        return $p['originalValue'] ?? $p['value'] ?? null;
+    }
+
     /** Evento sintético que leva uma fatura ao status remoto (conciliação). */
     public static function eventForStatus(?string $status): string
     {
