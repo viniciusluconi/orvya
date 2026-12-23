@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
+import { closeDocumentViewer, getCurrentDocument } from '@/components/document-viewer/viewerStore';
 import type { QuickAddContext, QuickAddKind } from '@/app/quickAdd';
 import BillingFormModal from './BillingFormModal';
 
@@ -13,6 +14,7 @@ vi.mock('@/lib/auth', async (original) => ({
   useMe: () => ({ user: { id: 'u1', name: 'Ana Souza' } }),
 }));
 afterEach(() => {
+  closeDocumentViewer();
   cleanup();
   vi.restoreAllMocks();
 });
@@ -47,6 +49,20 @@ const success = {
   dueDate: null,
   value: null,
   successPct: '12.5',
+};
+const expense = {
+  ...links,
+  id: 'x1',
+  kind: 'CLIENT_EXPENSE',
+  status: 'TO_REIMBURSE',
+  description: 'Custas',
+  date: '2026-11-10T00:00:00.000Z',
+  value: '100',
+  billId: null,
+  attachments: [
+    { id: 'a'.repeat(64), index: 0, name: 'guia.pdf' },
+    { id: 'b'.repeat(64), index: 1, name: 'planilha.xlsx' },
+  ],
 };
 type Row = { id: string } & Record<string, unknown>;
 
@@ -106,6 +122,110 @@ it('edição do honorário com % no êxito: percentual apagado não diz que salv
   click('Salvar');
   await waitFor(() => expect(screen.getAllByText(/Obrigatório/).length).toBeGreaterThan(0));
   expect(put).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['HONORARY', honorary, 'Valor linha 1'],
+  ['HONORARY_SUCCESS', success, /^% de honorário/],
+  ['EXPENSE', expense, 'Valor linha 1'],
+] as const)('edição de %s: cancelar sem mudar nada fecha sem perguntar', async (kind, row, field) => {
+  const { onClose } = mount(kind, row);
+  await waitFor(() => expect(value(field)).not.toBe(''));
+  await loaded(/^Responsável/, 'Ana Souza');
+  click('Cancelar');
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(screen.queryByText('Descartar alterações?')).toBeNull();
+});
+
+it('mostra que o responsável saiu do escritório em vez do campo vazio', async () => {
+  mount('HONORARY', { ...honorary, responsibleId: 'u9' });
+  await loaded(/^Responsável/, 'Fora da equipe');
+});
+
+it('anexo da despesa abre e baixa pela identidade, não só pela posição', async () => {
+  const download = vi.spyOn(api, 'download').mockResolvedValue(undefined as never);
+  const file = vi.spyOn(api, 'file').mockResolvedValue({ blob: new Blob() } as never);
+  mount('EXPENSE', {
+    ...expense,
+    attachments: [...expense.attachments, { id: 'c'.repeat(64), index: 2, name: 'recibo.docx' }],
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Baixar planilha.xlsx' }));
+  await waitFor(() =>
+    expect(download).toHaveBeenCalledWith(
+      '/expenses/x1/attachments/1',
+      { id: 'b'.repeat(64) },
+      'planilha.xlsx',
+    ),
+  );
+  click('recibo.docx');
+  const source = getCurrentDocument();
+  expect(source?.edit).toEqual({
+    type: 'expenseAttachment',
+    id: 'x1',
+    index: 2,
+    attachmentId: 'c'.repeat(64),
+  });
+  await source?.load(new AbortController().signal);
+  expect(file.mock.calls[0].slice(0, 2)).toEqual(['/expenses/x1/attachments/2', { id: 'c'.repeat(64) }]);
+});
+
+it('remover anexo da despesa pede confirmação, atualiza a lista e não acusa alteração', async () => {
+  const del = vi
+    .spyOn(api, 'del')
+    .mockResolvedValue({ ...expense, attachments: [{ ...expense.attachments[1], index: 0 }] } as never);
+  const { client, onClose } = mount('EXPENSE', expense);
+  fireEvent.click(await screen.findByRole('button', { name: 'Remover guia.pdf' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Excluir documento?' });
+  expect(dialog.textContent).toContain('guia.pdf');
+  expect(del).not.toHaveBeenCalled();
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
+  vi.mocked(api.get).mockResolvedValue({
+    ...expense,
+    attachments: [{ ...expense.attachments[1], index: 0 }],
+  } as never);
+  click('Excluir');
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Remover guia.pdf' })).toBeNull());
+  expect(del).toHaveBeenCalledWith(`/expenses/x1/attachments/0?id=${'a'.repeat(64)}`);
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['billing'] });
+  click('Cancelar');
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+});
+
+const pick = (names: string[], input = 0) =>
+  fireEvent.change(document.querySelectorAll<HTMLInputElement>('input[type="file"]')[input], {
+    target: { files: names.map((name) => new File(['x'], name)) },
+  });
+
+it('anexo recusado depois de gravar a despesa: a lista mostra o valor novo', async () => {
+  vi.spyOn(api, 'put').mockResolvedValue(expense as never);
+  vi.spyOn(api, 'upload').mockRejectedValue(new ApiError(500, 'INTERNAL', 'Falha sintética.'));
+  const { client } = mount('EXPENSE', expense);
+  await loaded('Valor linha 1', '100,00');
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
+  fireEvent.change(screen.getByLabelText('Valor linha 1'), { target: { value: '15000' } });
+  pick(['nota.pdf']);
+  click('Salvar');
+  await waitFor(() => expect(screen.getAllByText(/o envio dos anexos falhou/).length).toBeGreaterThan(0));
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['billing'] });
+  expect(value('Valor linha 1')).toBe('150,00');
+});
+
+it('mais de 30 anexos no mesmo envio: explica o limite antes de enviar', async () => {
+  const upload = vi.spyOn(api, 'upload').mockResolvedValue([] as never);
+  mount('EXPENSE', undefined, { contactId: 'c1', contactLabel: 'Cliente Um' });
+  await screen.findByLabelText('Valor linha 1');
+  click('Adicionar linhas');
+  for (const line of [1, 2]) {
+    fireEvent.change(screen.getByLabelText(`Valor linha ${line}`), { target: { value: '1000' } });
+    fireEvent.change(screen.getByLabelText(`Descrição linha ${line}`), { target: { value: 'Custas' } });
+    pick(
+      Array.from({ length: 16 }, (_, i) => `${line}-${i}.pdf`),
+      line - 1,
+    );
+  }
+  click('Salvar');
+  expect(await screen.findByText(/Envie até 30 arquivos por vez/)).toBeTruthy();
+  expect(upload).not.toHaveBeenCalled();
 });
 
 it('a quantidade de linhas a adicionar sai no singular e no plural', async () => {

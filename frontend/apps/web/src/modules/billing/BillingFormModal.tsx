@@ -19,6 +19,7 @@ import {
   Spinner,
   Textarea,
   TextInput,
+  useConfirm,
   useToast,
   type AcOption,
 } from '@orvya/ui';
@@ -70,6 +71,8 @@ type HonRow = {
 };
 type ExpRow = { date: string | null; value: string | null; description: string; files: File[] };
 
+/** Máximo de arquivos num envio, somadas as linhas; o servidor recusa acima disso. */
+const MAX_FILES = 30;
 const TITLES: Record<string, [string, string]> = {
   HONORARY: ['Adicionar honorário', 'Editar honorário'],
   HONORARY_SUCCESS: ['Adicionar honorário com % no êxito', 'Editar honorário com % no êxito'],
@@ -101,6 +104,7 @@ const emptyExp = (): ExpRow => ({ date: todayIso(), value: null, description: ''
 /** Formulário de honorário, honorário com % no êxito e despesa (doc 01 §3.13). */
 export default function BillingFormModal({ kind, context, onClose }: QuickAddProps) {
   const toast = useToast();
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const editId = context.editId;
   const defaults = useContextLinks(context);
@@ -116,11 +120,10 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
   });
   const [expKind, setExpKind] = useState<'CLIENT_EXPENSE' | 'ADVANCE'>('CLIENT_EXPENSE');
   const [exp, setExp] = useState<ExpRow[]>([emptyExp()]);
-  const [existingAttachments, setExistingAttachments] = useState<Expense['attachments']>([]);
   const [savedExpenseSignature, setSavedExpenseSignature] = useState('');
   const [savedExpense, setSavedExpense] = useState<unknown>(null);
   const [attachmentPending, setAttachmentPending] = useState(false);
-  const { errors, validate, apiError, clear } = useFormErrors();
+  const { errors, setErrors, validate, apiError, clear } = useFormErrors();
 
   const existing = useQuery({
     queryKey: ['billing', 'edit', kind, editId],
@@ -128,6 +131,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       api.get<EditRow>(`${ENDPOINT[kind]}/${editId}`, undefined, { signal }),
     enabled: !!editId,
   });
+  const attachments = existing.data?.attachments ?? [];
 
   useEffect(() => {
     const r = existing.data;
@@ -156,18 +160,18 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       setExp([
         { date: r.date?.slice(0, 10) ?? null, value: r.value ?? null, description: r.description, files: [] },
       ]);
-      setExistingAttachments(r.attachments ?? []);
     }
   }, [existing.data, kind]);
 
   // Nome do responsável ao editar (o registro guarda só o id).
-  const { members } = useMembers();
+  const { members, isSuccess: membersLoaded } = useMembers();
   useEffect(() => {
-    if (responsible && !responsible.label) {
-      const m = members.find((x) => x.userId === responsible.id);
-      if (m) setResponsible({ id: m.userId, label: m.name });
-    }
-  }, [members, responsible]);
+    if (responsible && !responsible.label && membersLoaded)
+      setResponsible({
+        id: responsible.id,
+        label: members.find((x) => x.userId === responsible.id)?.name ?? 'Fora da equipe',
+      });
+  }, [members, membersLoaded, responsible]);
 
   const common = () => ({
     ...linkIds(link),
@@ -237,6 +241,12 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
   };
   const subject = kind === 'EXPENSE' ? (expKind === 'ADVANCE' ? 'adiantamento' : 'despesa') : 'honorário';
 
+  const refreshLists = () => {
+    qc.invalidateQueries({ queryKey: ['billing'] });
+    qc.invalidateQueries({ queryKey: ['financial'] });
+    qc.invalidateQueries({ queryKey: ['matters'] });
+    qc.invalidateQueries({ queryKey: ['contacts'] });
+  };
   const save = useMutation({
     mutationFn: async (body: unknown): Promise<unknown> => {
       if (kind === 'HONORARY' || kind === 'HONORARY_SUCCESS')
@@ -280,63 +290,90 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
             : 'A despesa foi salva.'
           : 'O honorário foi salvo.';
       toast.success(label, { id });
-      qc.invalidateQueries({ queryKey: ['billing'] });
-      qc.invalidateQueries({ queryKey: ['financial'] });
-      qc.invalidateQueries({ queryKey: ['matters'] });
-      qc.invalidateQueries({ queryKey: ['contacts'] });
+      refreshLists();
       context.onSaved?.(res);
       editor.commit();
       onClose();
     },
     // Dados salvos e anexos recusados: resultado parcial (o aviso do formulário orienta a nova tentativa).
-    onError: (e, _v, id) =>
-      e instanceof AttachmentUploadError
-        ? toast.warning('Os dados da despesa foram salvos, mas o envio dos anexos falhou.', {
-            id,
-            description: errorMessage(e.original),
-          })
-        : apiError(e, id),
+    onError: (e, _v, id) => {
+      if (!(e instanceof AttachmentUploadError)) return apiError(e, id);
+      refreshLists();
+      toast.warning('Os dados da despesa foram salvos, mas o envio dos anexos falhou.', {
+        id,
+        description: errorMessage(e.original),
+      });
+    },
   });
   const submit = () => {
     const body = validBody();
-    if (body !== null) save.mutate(body);
+    if (body === null) return;
+    if (kind === 'EXPENSE' && exp.reduce((total, r) => total + r.files.length, 0) > MAX_FILES)
+      setErrors({ files: `Envie até ${MAX_FILES} arquivos por vez, somadas todas as linhas.` });
+    else save.mutate(body);
   };
 
+  // Dos vínculos conta o registro escolhido: o nome chega depois e não é uma alteração da pessoa.
   const editor = useEditorGuard(
-    { link, client, responsible, hon, success, expKind, exp, existingAttachments },
+    {
+      link: link && [link.kind, link.id],
+      client: client?.id,
+      responsible: responsible?.id,
+      hon,
+      success,
+      expKind,
+      exp,
+    },
     save.isPending,
   );
   const requestClose = () => editor.close(onClose);
 
-  const removeAttachment = (index: number, id?: string) => {
+  type Attachment = Expense['attachments'][number];
+  // Posição e identidade: com a lista desatualizada, o servidor não abre nem exclui outro arquivo.
+  const attachmentQuery = (file: Attachment) => (file.id ? { id: file.id } : undefined);
+  const removeAttachment = async (file: Attachment) => {
     if (!editId) return;
-    const query = id ? `?id=${encodeURIComponent(id)}` : '';
+    const ok = await confirm({
+      title: 'Excluir documento?',
+      message: `O arquivo "${file.name}" será excluído da despesa. A exclusão vale na hora, sem precisar salvar, e não pode ser desfeita.`,
+      confirmLabel: 'Excluir',
+      danger: true,
+    });
+    if (!ok) return;
+    const query = file.id ? `?id=${encodeURIComponent(file.id)}` : '';
     toast
-      .promise(api.del<Expense>(`/expenses/${editId}/attachments/${index}${query}`), {
-        loading: 'Removendo anexo…',
-        success: 'Anexo removido.',
+      .promise(api.del<EditRow>(`/expenses/${editId}/attachments/${file.index}${query}`), {
+        loading: 'Excluindo documento…',
+        success: 'Documento excluído.',
       })
-      .then((r) => setExistingAttachments(r?.attachments ?? []))
-      .catch(() => undefined);
+      .then((r) => qc.setQueryData(['billing', 'edit', kind, editId], r))
+      .catch(() => undefined)
+      .finally(() => void qc.invalidateQueries({ queryKey: ['billing'] }));
   };
-  const downloadAttachment = (index: number, name: string) =>
+  const downloadAttachment = (file: Attachment) =>
     toast
-      .promise(api.download(`/expenses/${editId}/attachments/${index}`, undefined, name), {
-        loading: 'Baixando anexo…',
-        success: 'Anexo baixado.',
-      })
+      .promise(
+        api.download(`/expenses/${editId}/attachments/${file.index}`, attachmentQuery(file), file.name),
+        {
+          loading: 'Baixando anexo…',
+          success: 'Anexo baixado.',
+        },
+      )
       .catch(() => undefined);
   // PDF, Word e imagens abrem no visualizador em tela cheia (17/12/2026); o botão "Baixar" da linha baixa.
-  const openAttachment = (index: number, name: string) =>
-    canViewDocument(name)
-      ? viewApiFile(`/expenses/${editId}/attachments/${index}`, {
-          name,
+  const openAttachment = (file: Attachment) =>
+    canViewDocument(file.name)
+      ? viewApiFile(`/expenses/${editId}/attachments/${file.index}`, {
+          name: file.name,
+          query: attachmentQuery(file),
           // Word (.docx): botão Editar no visualizador (desde 17/12/2026).
           edit:
-            editId && /\.docx$/i.test(name) ? { type: 'expenseAttachment', id: editId, index } : undefined,
+            editId && /\.docx$/i.test(file.name)
+              ? { type: 'expenseAttachment', id: editId, index: file.index, attachmentId: file.id }
+              : undefined,
           onSaved: () => void qc.invalidateQueries({ queryKey: ['billing'] }),
         })
-      : downloadAttachment(index, name);
+      : downloadAttachment(file);
 
   const rowErr = (i: number, k: string) => errors[`items.${i}.${k}`] ?? (editId ? errors[k] : undefined);
   const title = TITLES[kind]?.[editId ? 1 : 0] ?? 'Contratos';
@@ -598,9 +635,9 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                       <span />
                     )}
                   </FormRow>
-                  {i === 0 && existingAttachments.length > 0 && (
+                  {i === 0 && attachments.length > 0 && (
                     <ul style={{ margin: 0, paddingLeft: 'var(--space-5)' }}>
-                      {existingAttachments.map((a) => (
+                      {attachments.map((a) => (
                         <li key={a.index} className="row">
                           <Icon name="paperclip" size="xs" />
                           {/* No celular o nome longo do anexo quebra em linhas em vez de passar da largura do modal. */}
@@ -608,14 +645,14 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                             variant="link"
                             size="sm"
                             className="max-md:h-auto max-md:min-w-0 max-md:text-left max-md:whitespace-normal max-md:[overflow-wrap:anywhere]"
-                            onClick={() => void openAttachment(a.index, a.name)}
+                            onClick={() => void openAttachment(a)}
                           >
                             {a.name}
                           </Button>
                           <IconButton
                             label={`Baixar ${a.name}`}
                             variant="ghost"
-                            onClick={() => void downloadAttachment(a.index, a.name)}
+                            onClick={() => void downloadAttachment(a)}
                             size="icon-sm"
                           >
                             <Icon name="download" />
@@ -623,7 +660,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                           <IconButton
                             label={`Remover ${a.name}`}
                             variant="ghost"
-                            onClick={() => removeAttachment(a.index, a.id)}
+                            onClick={() => void removeAttachment(a)}
                             size="icon-sm"
                           >
                             <Icon name="trash-alt" />
@@ -640,6 +677,11 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                   />
                 </div>
               ))}
+              {errors.files && (
+                <span className="money-out" role="alert">
+                  {errors.files}
+                </span>
+              )}
               {addControl(() => addRows(exp, setExp, emptyExp))}
             </>
           )}
