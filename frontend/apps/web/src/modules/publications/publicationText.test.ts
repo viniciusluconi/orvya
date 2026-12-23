@@ -48,6 +48,17 @@ describe('highlightSegments', () => {
       expect(marked(`Manifeste-se no ${phrase}, sob pena de preclusão.`, { rules: true })).toEqual([
         ['deadline', phrase],
       ]);
+    // O horário entra no destaque quando vem logo depois da data, com o dia da semana ou "no horário das" no meio.
+    expect(
+      marked(
+        'Audiência em 10/03/2027 (quarta-feira), às 14h00; perícia em 11/03/2027 no horário das 14:30. Retorno em 12/03/2027, na sala 12: 2º andar.',
+        { rules: true },
+      ),
+    ).toEqual([
+      ['date', '10/03/2027 (quarta-feira), às 14h00'],
+      ['date', '11/03/2027 no horário das 14:30'],
+      ['date', '12/03/2027'],
+    ]);
     // "Prazo de manifestação" não diz quantos dias: não é um prazo contável.
     expect(marked('Aguarde o prazo de manifestação.', { rules: true })).toEqual([]);
   });

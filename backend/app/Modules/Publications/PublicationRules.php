@@ -99,21 +99,35 @@ final class PublicationRules
         return Js::length(substr($s, 0, $bytes));
     }
 
-    /** `new Date('AAAA-MM-DDT00:00:00.000Z')`: mês ou dia fora de 1..12 e 1..31 é inválido, mas 31/02 avança para março. */
-    private static function jsDate(string $iso): ?Carbon
-    {
-        [$year, $month, $day] = array_map('intval', explode('-', $iso));
-        if ($month < 1 || $month > 12 || $day < 1 || $day > 31) {
-            return null;
-        }
-
-        return Carbon::create($year, $month, 1, 0, 0, 0, 'UTC')->addDays($day - 1);
-    }
-
     /** Instante (data + hora) no fuso de Brasília (UTC-3 fixo) → ISO UTC. */
     private static function spInstant(Carbon $date, int $hh, int $mm): string
     {
         return $date->copy()->addHours($hh + 3)->addMinutes($mm)->format('Y-m-d\TH:i:s.v\Z');
+    }
+
+    /**
+     * Horário escrito para a data que vai do byte $start ao $end: antes ("às 14h30 do dia 10/03/2027"), logo depois
+     * ("10/03/2027 (quarta-feira), às 14h00") ou adiante, na mesma frase ("..., na sala 2, às 14h30"); null quando não há.
+     *
+     * @return array{int, int}|null
+     */
+    private static function timeOf(string $text, int $start, int $end): ?array
+    {
+        $s = self::JS_SPACE;
+        $date = '\\d{2}\\/\\d{2}\\/\\d{4}';
+        $time = "(?<!\\d)([01]?\\d|2[0-3])[$s]*(?::[$s]*([0-5]\\d)(?!\\d)|h(?:oras?|rs|s)?(?:[$s:]*(?:e[$s]+)?([0-5]\\d)(?:[$s]*m(?:in(?:utos)?)?)?)?(?![a-z0-9]))";
+        $link = "(?:[$s]*h(?:oras?|rs|s)?)?[$s,]+(?:(?:do|no|de|em)[$s]+(?:dia[$s]+)?|dia[$s]+)$";
+        $before = mb_substr(substr($text, 0, $start), -100);
+        $found = preg_match("/$time$link/iu", $before, $m, PREG_OFFSET_CAPTURE) && ! preg_match("/{$date}[^\\d]{1,40}$/u", substr($before, 0, $m[0][1]));
+        if (! $found) {
+            $after = preg_split("/$date|(?<!\\bav|\\bn|\\bdr|\\bdra|\\bart|\\bfls)[.;](?=[$s]+(?!(?:[àa]s|hora|hor[áa]rio)\\b))/iu", mb_substr(substr($text, $end), 0, 120), 2)[0] ?? '';
+            // "..., e às 15h do dia" pertence à data seguinte.
+            $after = (string) preg_replace("/$time$link/iu", '', $after);
+            $found = preg_match("/^(?:(?!anteced|prazo|dura[çc])[^\\d]){1,40}?$time/iu", $after, $m, PREG_OFFSET_CAPTURE)
+                || preg_match("/\\b(?:[àa]s|das|horas?|hor[áa]rio)[$s:]+$time/iu", $after, $m, PREG_OFFSET_CAPTURE);
+        }
+
+        return $found ? [(int) $m[1][0], (int) (($m[2][0] ?? '') ?: ($m[3][0] ?? ''))] : null;
     }
 
     /** "15", "quinze" ou "vinte e cinco" → número; 0 quando não é um número. */
@@ -204,27 +218,31 @@ final class PublicationRules
             $out[] = ['type' => 'DEADLINE', 'title' => $title, 'dueDate' => Dates::toISODate($deadline['due']), 'reason' => self::deadlineReason($days, $business, $base, $deadline, $fromPublication)];
         }
 
-        preg_match_all("/(\\d{2})\\/(\\d{2})\\/(\\d{4})(?:[^0-9]{1,12}(\\d{1,2})[$s]*(?:h|:)[$s]*(\\d{2})?)?/u", $text, $dates, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        preg_match_all('/(\d{2})\/(\d{2})\/(\d{4})/', $text, $dates, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         $limit = ($today ?? Carbon::now())->getTimestampMs() - 86400000;
         $seenDates = [];
         foreach ($dates as $m) {
             [$dd, $mo, $yy] = [$m[1][0], $m[2][0], $m[3][0]];
             $iso = "$yy-$mo-$dd";
-            $date = self::jsDate($iso);
-            if ($date === null || $date->getTimestampMs() < $limit || isset($seenDates[$iso])) {
+            // 31/02 ou 40/13 é erro de digitação do texto: não vira compromisso em outro dia.
+            if (! Dates::isValidISODate($iso) || isset($seenDates[$iso])) {
+                continue;
+            }
+            $date = Dates::parseISODate($iso);
+            if ($date->getTimestampMs() < $limit) {
                 continue;
             }
             $seenDates[$iso] = true;
             $index = self::jsIndex($text, $m[0][1]);
             $before = self::jsSlice($n, max(0, $index - 120), $index);
-            $hh = Js::truthy($m[4][0] ?? '') ? min(23, (int) $m[4][0]) : null;
-            $mm = Js::truthy($m[5][0] ?? '') ? min(59, (int) $m[5][0]) : 0;
-            $startAt = self::spInstant($date, $hh ?? 9, $hh === null ? 0 : $mm);
+            $time = self::timeOf($text, $m[0][1], $m[0][1] + strlen($m[0][0]));
+            $startAt = self::spInstant($date, ...($time ?? [9, 0]));
+            $found = "encontrada no texto ($dd/$mo/$yy)".($time ? '.' : ', sem o horário: 9h é só uma sugestão, confira a hora.');
             if (str_contains($before, 'audiencia')) {
                 $kind = str_contains($before, 'conciliac') ? 'Audiência de conciliação' : (str_contains($before, 'instruc') ? 'Audiência de instrução e julgamento' : 'Audiência');
-                $out[] = ['type' => 'HEARING', 'title' => $kind, 'startAt' => $startAt, 'reason' => "Data de audiência encontrada no texto ($dd/$mo/$yy)."];
+                $out[] = ['type' => 'HEARING', 'title' => $kind, 'startAt' => $startAt, 'reason' => "Data de audiência $found"];
             } elseif (str_contains($before, 'pericia')) {
-                $out[] = ['type' => 'EVENT', 'title' => 'Perícia', 'startAt' => $startAt, 'reason' => "Data de perícia encontrada no texto ($dd/$mo/$yy)."];
+                $out[] = ['type' => 'EVENT', 'title' => 'Perícia', 'startAt' => $startAt, 'reason' => "Data de perícia $found"];
             } else {
                 $out[] = ['type' => 'TASK', 'title' => "Verificar compromisso de $dd/$mo/$yy", 'dueDate' => $iso, 'reason' => 'Data futura mencionada na publicação.'];
             }

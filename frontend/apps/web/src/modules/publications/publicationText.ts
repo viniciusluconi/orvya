@@ -28,7 +28,8 @@ export interface TextSegment {
 // Também a data por extenso.
 const DEADLINE =
   /prazo(?:[\s,]+(?:e\s+)?(?:legal|comum|sucessivo|improrrogável|improrrogavel|máximo|maximo|peremptório|peremptorio|preclusivo|fatal|impreterível|impreterivel|simples|razoável|razoavel|suplementar|adicional|derradeiro|último|ultimo|final|processual|novo))*[\s,]+de\s+(?:até\s+|ate\s+)?(?:\d{1,3}|[a-zà-ü]+(?:\s+e\s+[a-zà-ü]+){0,2})\s*(?:\(\s*(?:\d{1,3}|[a-zà-ü\s]+)\s*\)\s*)?dias?(?![a-zà-ü])(?:[\s,]*\(?(?:contad[oa]s?\s+)?(?:em\s+dias\s+)?(?:úteis|uteis|corridos|contínuos|continuos|consecutivos|ininterruptos)\)?)?/giu;
-const DATE = /\b\d{2}\/\d{2}\/\d{4}(?:,?\s+(?:às|as)\s+\d{1,2}\s*(?:h|:)\s*\d{0,2}(?:min)?)?/giu;
+const DATE =
+  /\b\d{2}\/\d{2}\/\d{4}(?:(?:(?!anteced|prazo|dura[çc])[^\d.;]){1,40}?(?:[01]?\d|2[0-3])\s*(?::\s*[0-5]\d(?!\d)|h(?:oras?|rs|s)?(?:[\s:]*(?:e\s+)?[0-5]\d(?:\s*m(?:in(?:utos)?)?)?)?(?![a-z0-9])))?/giu;
 const LONG_DATE =
   /\b\d{1,2}\s+de\s+(?:janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+\d{4}/giu;
 

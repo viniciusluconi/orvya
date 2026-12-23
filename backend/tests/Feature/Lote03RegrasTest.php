@@ -82,4 +82,46 @@ class Lote03RegrasTest extends TestCase
         $this->assertStringStartsWith('Publicação menciona "prazo de 1 dia", contado em dias úteis. ', self::suggest('Manifeste-se no prazo de 1 dia.')[0]['reason']);
         $this->assertStringStartsWith('Publicação menciona "prazo de 2 dias", contados em dias úteis. ', self::suggest('Manifeste-se no prazo de 2 dias.')[0]['reason']);
     }
+
+    public function test_horario_da_audiencia_em_outras_redacoes(): void
+    {
+        $start = static fn (string $text) => self::suggest($text)[0]['startAt'] ?? null;
+        foreach ([
+            'Audiência designada para o dia 10/03/2027 (quarta-feira), às 14h00' => '17:00',
+            'Audiência em 10/03/2027 no horário das 14:30' => '17:30',
+            'Audiência em 10/03/2027, quarta-feira, com início às 14 horas' => '17:00',
+            'Audiência em 10/03/2027, na sala 2, às 14h30min' => '17:30',
+            'Audiência. Data: 10/03/2027. Hora: 14:00.' => '17:00',
+            'Audiência designada para as 14h30 do dia 10/03/2027' => '17:30',
+            'Audiência designada para as 14:00 horas, no dia 10/03/2027, na sala 2' => '17:00',
+            'Audiência em 10/03/2027, das 14h às 15h' => '17:00',
+            'Audiência em 10/03/2027 às 9:00.' => '12:00',
+        ] as $text => $utc) {
+            $this->assertSame("2027-03-10T$utc:00.000Z", $start($text), $text);
+            $this->assertSame('Data de audiência encontrada no texto (10/03/2027).', self::suggest($text)[0]['reason'], $text);
+        }
+        // O horário de uma data não passa para a outra.
+        $two = self::suggest('Audiência em 10/03/2027 às 14h e nova audiência em 17/03/2027 às 15h');
+        $this->assertSame(['2027-03-10T17:00:00.000Z', '2027-03-17T18:00:00.000Z'], array_column($two, 'startAt'));
+    }
+
+    public function test_sem_horario_no_texto_o_motivo_avisa_que_a_hora_e_sugerida(): void
+    {
+        foreach ([
+            'Audiência designada para 10/03/2027, na sala 12: videoconferência.',
+            'Audiência em 10/03/2027. O rol de testemunhas pode ser entregue às 18h do dia anterior.',
+            'Audiência de 10/02/2026 às 14h redesignada para 10/03/2027',
+        ] as $text) {
+            $found = self::suggest($text)[0];
+            $this->assertSame('2027-03-10T12:00:00.000Z', $found['startAt'], $text);
+            $this->assertSame('Data de audiência encontrada no texto (10/03/2027), sem o horário: 9h é só uma sugestão, confira a hora.', $found['reason'], $text);
+        }
+    }
+
+    public function test_data_que_nao_existe_nao_vira_audiencia_nem_tarefa_em_outro_dia(): void
+    {
+        $this->assertSame([], self::suggest('Audiência em 31/02/2027 às 9h.'));
+        $this->assertSame([], self::suggest('Comparecer ao cartório em 30/02/2027.'));
+        $this->assertCount(1, self::suggest('Audiência em 29/02/2028 às 9h.'));
+    }
 }
