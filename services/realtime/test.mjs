@@ -87,10 +87,19 @@ async function fakeRedis() {
   return { subscribed, publish, port: server.address().port, close: () => { for (const s of sockets) s.destroy(); server.close(); } };
 }
 
+/** Porta livre agora: sorteada, às vezes caía numa em uso, e o relay não subia. */
+async function freePort() {
+  const server = net.createServer().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
 async function startRelay(env = {}) {
   const php = await fakePhp();
   const redis = await fakeRedis();
-  const port = 20000 + Math.floor(Math.random() * 20000);
+  const port = await freePort();
   const child = spawn(process.execPath, [fileURLToPath(new URL('./server.mjs', import.meta.url))], {
     env: { ...process.env, PORT: String(port), APP_INTERNAL_URL: `http://127.0.0.1:${php.port}`, REALTIME_TOKEN: 't', REDIS_HOST: '127.0.0.1', REDIS_PORT: String(redis.port), REDIS_PREFIX: 'p:', HEARTBEAT_MS: '200', CHECK_TTL_MS: '0', ...env },
     stdio: ['ignore', 'pipe', 'inherit'],
