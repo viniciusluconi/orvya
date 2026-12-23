@@ -69,11 +69,16 @@ class SubscriptionLookup
             ->where(static fn ($w) => $w->whereIn('asaasPaymentId', $remoteIds)->when($start, static fn ($x) => $x->orWhere('createdAt', '>=', $start->createdAt)));
     }
 
-    /** @param array{requirePublic?: bool, allowArchivedId?: ?string} $opts */
+    /**
+     * `pendingId`: plano da contratação em andamento, que pode ser retomado mesmo depois de sair da vitrine.
+     *
+     * @param  array{requirePublic?: bool, pendingId?: ?string}  $opts
+     */
     public function plan(string $code, array $opts = []): Plan
     {
         $p = Plan::admin()->with('prices')->where('code', $code)->first();
-        if (! $p || (! $p->isActive && $p->id !== ($opts['allowArchivedId'] ?? null)) || (! empty($opts['requirePublic']) && ! $p->isPublic)) {
+        $pending = $p && $p->id === ($opts['pendingId'] ?? null);
+        if (! $p || (! $pending && (! $p->isActive || (! empty($opts['requirePublic']) && ! $p->isPublic)))) {
             throw Errors::field('planCode', 'Selecione um plano.');
         }
 

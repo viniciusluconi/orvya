@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Core\Errors\AppError;
+use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Modules\Subscription\BillingUtil as B;
 use Illuminate\Support\Str;
@@ -61,5 +63,23 @@ class AssinaturaContratacaoTest extends TestCase
         $primeira = $t['client']->post('/subscription/checkout', $this->corpo())->assertOk()->json('invoice.id');
         $this->assertNotSame($t['divida']->id, $primeira);
         $this->assertSame($primeira, $t['client']->post('/subscription/checkout', $this->corpo())->assertOk()->json('invoice.id'));
+    }
+
+    public function test_plano_fora_da_vitrine_pode_ser_retomado_mas_nao_contratado(): void
+    {
+        $plano = $this->planoFixture('VITRINE', '300.00');
+        $plano->update(['isPublic' => true]);
+        $t = $this->trial();
+        ProvedorRoteiro::$antes['createSubscription'][] = static fn () => throw new AppError(422, 'ASAAS_invalid_object', 'Recusada', ['status' => 400]);
+        $t['client']->post('/subscription/checkout', $this->corpo($plano->code))->assertStatus(422);
+        Plan::admin()->where('id', $plano->id)->update(['isPublic' => false, 'isActive' => false]);
+
+        $t['client']->post('/subscription/checkout/preview', ['planCode' => $plano->code, 'cycle' => 'MONTHLY'])->assertOk();
+        $r = $t['client']->post('/subscription/checkout', $this->corpo($plano->code))->assertOk();
+        $this->assertNotEmpty($r->json('invoice.invoiceUrl'));
+
+        $outro = $this->trial();
+        $outro['client']->post('/subscription/checkout', $this->corpo($plano->code))->assertStatus(422);
+        $outro['client']->post('/subscription/checkout/preview', ['planCode' => $plano->code, 'cycle' => 'MONTHLY'])->assertStatus(422);
     }
 }

@@ -62,7 +62,7 @@ class Checkout
             if ($s->tenant->status === 'SUSPENDED' && Js::truthy($s->tenant->suspendedReason) && ! in_array($s->tenant->suspendedReason, ['DELINQUENCY', 'TRIAL_EXPIRED', 'PAYMENT_REQUIRED'], true)) {
                 throw Errors::conflict('TENANT_SUSPENDED', 'O escritório está suspenso administrativamente. Fale com o suporte antes de contratar um plano.');
             }
-            $plan = $this->lookup->plan($input['planCode'], ['requirePublic' => $actor === 'TENANT', 'allowArchivedId' => $actor === 'ADMIN' && $s->status === 'PENDING_PAYMENT' ? $s->planId : null]);
+            $plan = $this->lookup->plan($input['planCode'], ['requirePublic' => $actor === 'TENANT', 'pendingId' => $s->status === 'PENDING_PAYMENT' ? $s->planId : null]);
             // Retoma a mesma contratação depois de timeout/reenvio, sem criar outra assinatura ou cobrança.
             if ($s->status === 'PENDING_PAYMENT') {
                 if ($s->planId !== $plan->id || $s->cycle !== $cycle) {
