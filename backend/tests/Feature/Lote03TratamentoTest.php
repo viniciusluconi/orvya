@@ -167,6 +167,20 @@ class Lote03TratamentoTest extends TestCase
         $this->assertEqualsCanonicalizing(['1 atividade criada a partir da publicação.', '2 atividades criadas a partir da publicação.'], Alert::admin()->where('userId', $ana->id)->pluck('body')->all());
     }
 
+    public function test_antecedencia_do_aviso_escolhida_ao_tratar_fica_na_atividade(): void
+    {
+        ['client' => $c, 'user' => $me, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $matter = $this->newMatter($tenant->id, $me->id);
+        $deadline = ['type' => 'DEADLINE', 'title' => 'Contestação', 'dueDate' => '2027-02-12', 'responsibleId' => $me->id];
+        $assign = fn (array $a) => $c->post("/publications/{$this->publication($tenant->id)->id}/assign", ['matterId' => $matter->id, 'createActivities' => [$a]]);
+        $created = Activity::admin()->find($assign($deadline + ['alertAmount' => 3, 'alertUnit' => 'DAYS'])->assertOk()->json('createdActivities.0.id'));
+        // Três dias antes, às 8h de Brasília, como no formulário comum.
+        $this->assertSame([3, 'DAYS', '2027-02-09T11:00:00'], [$created->alertAmount, $created->alertUnit, $created->alertAt?->format('Y-m-d\TH:i:s')]);
+        $without = Activity::admin()->find($assign($deadline)->assertOk()->json('createdActivities.0.id'));
+        $this->assertSame([null, null, null], [$without->alertAmount, $without->alertUnit, $without->alertAt]);
+        $assign($deadline + ['alertAmount' => 0, 'alertUnit' => 'DAYS'])->assertStatus(422);
+    }
+
     public function test_etapa_longa_em_dias_uteis_cai_na_mesma_data_da_simulacao(): void
     {
         ['client' => $c, 'user' => $me, 'tenant' => $tenant] = $this->createTenantWithOwner();

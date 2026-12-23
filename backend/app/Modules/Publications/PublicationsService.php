@@ -680,7 +680,7 @@ class PublicationsService
             throw Errors::field('workflowId', 'Workflow não encontrado.');
         }
 
-        $toCreate = array_map(static fn (array $a) => ['type' => $a['type'], 'title' => $a['title'], 'dueDate' => $a['dueDate'], 'startAt' => $a['startAt'], 'responsibleId' => $a['responsibleId'], 'responsibleTeamId' => null, 'priority' => 0], $b['createActivities']);
+        $toCreate = array_map(static fn (array $a) => ['type' => $a['type'], 'title' => $a['title'], 'dueDate' => $a['dueDate'], 'startAt' => $a['startAt'], 'responsibleId' => $a['responsibleId'], 'responsibleTeamId' => null, 'priority' => 0, 'alertAmount' => $a['alertAmount'] ?? null, 'alertUnit' => $a['alertUnit']], $b['createActivities']);
         // Atividades do workflow que não puderam ficar com quem o modelo previa (saiu do escritório ou não vê o processo).
         $reassigned = 0;
         if ($workflow) {
@@ -711,7 +711,7 @@ class PublicationsService
                     $reassigned++;
                 }
                 $timed = $step->type === 'HEARING' || $step->type === 'EVENT';
-                $toCreate[] = ['type' => $step->type, 'title' => $step->title, 'dueDate' => $timed ? null : $date, 'startAt' => $timed ? self::at9($date)->format('Y-m-d\TH:i:s.v\Z') : null, 'responsibleId' => $responsibleId, 'responsibleTeamId' => $responsibleTeamId, 'priority' => $step->priority];
+                $toCreate[] = ['type' => $step->type, 'title' => $step->title, 'dueDate' => $timed ? null : $date, 'startAt' => $timed ? self::at9($date)->format('Y-m-d\TH:i:s.v\Z') : null, 'responsibleId' => $responsibleId, 'responsibleTeamId' => $responsibleTeamId, 'priority' => $step->priority, 'alertAmount' => null, 'alertUnit' => null];
             }
         }
 
@@ -732,6 +732,8 @@ class PublicationsService
             $publishedOn = $pub->publishedAt->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y');
             foreach ($toCreate as $a) {
                 $startAt = Js::truthy($a['startAt']) ? Carbon::parse($a['startAt'])->utc() : null;
+                // Com horário (audiência, evento), o dia é o de Brasília do início, como em POST /activities (§10.7).
+                $dueDate = Js::truthy($a['dueDate']) ? Dates::parseISODate($a['dueDate']) : ($startAt ? ActivityUtils::pureDate(ActivityUtils::spDateOf($startAt)) : null);
                 $acts[] = Activity::query()->create([
                     'tenantId' => $tenantId,
                     'type' => $a['type'],
@@ -739,10 +741,12 @@ class PublicationsService
                     ...($a['type'] === 'TASK' ? TaskTitle::registerTaskTitle($tenantId, $a['title']) : []),
                     'status' => 'OPEN',
                     'priority' => $a['priority'],
-                    // Com horário (audiência, evento), o dia é o de Brasília do início, como em POST /activities (§10.7).
-                    'dueDate' => Js::truthy($a['dueDate']) ? Dates::parseISODate($a['dueDate']) : ($startAt ? ActivityUtils::pureDate(ActivityUtils::spDateOf($startAt)) : null),
+                    'dueDate' => $dueDate,
                     'startAt' => $startAt,
                     'endAt' => $startAt?->copy()->addHour(),
+                    'alertAmount' => $a['alertAmount'],
+                    'alertUnit' => $a['alertAmount'] === null ? null : $a['alertUnit'],
+                    'alertAt' => ActivityUtils::computeAlertAt(['startAt' => $startAt, 'dueDate' => $dueDate, 'alertAmount' => $a['alertAmount'], 'alertUnit' => $a['alertUnit']]),
                     'responsibleId' => $a['responsibleId'],
                     'responsibleTeamId' => $a['responsibleTeamId'],
                     'createdById' => $me->userId,

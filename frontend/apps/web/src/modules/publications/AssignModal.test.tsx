@@ -161,3 +161,18 @@ it('a recusa do servidor aparece com o motivo e a atividade', async () => {
   save();
   await screen.findByText('Atividade 2: Máximo de 500 caracteres');
 });
+
+it('envia a antecedência do aviso nas atividades marcadas', async () => {
+  const { post, onDone } = setup({ rules: [deadline('2026-11-05')] });
+  const amount = await screen.findByLabelText('Antecedência do aviso, em dias');
+  fireEvent.change(amount, { target: { value: '400' } });
+  save();
+  await screen.findByText('O aviso com antecedência vai de 1 a 365 dias');
+  expect(post).not.toHaveBeenCalled();
+  fireEvent.change(amount, { target: { value: '3' } });
+  save();
+  await waitFor(() => expect(onDone).toHaveBeenCalled());
+  expect(post.mock.calls[0][1]).toMatchObject({
+    createActivities: [{ title: 'Prazo para manifestação', alertAmount: 3, alertUnit: 'DAYS' }],
+  });
+});

@@ -105,6 +105,7 @@ export function AssignModal({
   );
   const [rows, setRows] = useState<Row[] | null>(null);
   const [workflowId, setWorkflowId] = useState('');
+  const [alertAmount, setAlertAmount] = useState('');
   const [matterError, setMatterError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
@@ -160,6 +161,9 @@ export function AssignModal({
             responsibleId: r.responsibleId,
             dueDate: timed ? null : r.date,
             startAt: timed && r.date ? combineDateTime(r.date, r.time) : null,
+            // Sem data não há o que avisar.
+            alertAmount: r.date && alertAmount ? Number(alertAmount) : null,
+            alertUnit: 'DAYS',
           };
         });
       return api.post<{ createdActivities: unknown[] }>(`/publications/${publication.id}/assign`, {
@@ -192,7 +196,7 @@ export function AssignModal({
     },
   });
 
-  const editor = useEditorGuard({ matter, rows, workflowId }, save.isPending);
+  const editor = useEditorGuard({ matter, rows, workflowId, alertAmount }, save.isPending);
   const requestClose = () => editor.close(onClose);
   const update = (i: number, patch: Partial<Row>) =>
     setRows((rs) => (rs ?? []).map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -208,6 +212,9 @@ export function AssignModal({
         (r.date !== null && !isCivilDate(r.date)) ||
         ((r.type === 'DEADLINE' || isTimed(r.type)) && (!r.date || !isCivilDate(r.date)))),
   );
+  const invalidAlert =
+    !!alertAmount &&
+    !(Number.isInteger(Number(alertAmount)) && Number(alertAmount) >= 1 && Number(alertAmount) <= 365);
   const missingTime = (r: Row) => r.checked && isTimed(r.type) && !isClockTime(r.time);
 
   return (
@@ -233,6 +240,10 @@ export function AssignModal({
             if ((rows ?? []).some(missingTime)) {
               setSubmitted(true);
               toast.error('Informe a hora das audiências e dos eventos selecionados');
+              return;
+            }
+            if (invalidAlert) {
+              toast.error('O aviso com antecedência vai de 1 a 365 dias');
               return;
             }
             save.mutate();
@@ -362,6 +373,23 @@ export function AssignModal({
                   Adicionar atividade
                 </AddLink>
               </div>
+              {!!rows?.length && (
+                <Field label="Avisar com antecedência" hint="Vale para as atividades marcadas acima.">
+                  <div className="flex items-center gap-2">
+                    <TextInput
+                      type="number"
+                      min={1}
+                      max={365}
+                      value={alertAmount}
+                      onChange={(e) => setAlertAmount(e.target.value)}
+                      invalid={invalidAlert}
+                      style={{ width: 64 }}
+                      aria-label="Antecedência do aviso, em dias"
+                    />
+                    <span className="muted">{alertAmount === '1' ? 'dia antes' : 'dias antes'}</span>
+                  </div>
+                </Field>
+              )}
             </>
           )}
         </div>
