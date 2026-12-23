@@ -59,11 +59,11 @@ function oabOf(participant: string | null): string | null {
   return match ? match[1].replace(/\s+/g, '').toUpperCase().slice(0, 40) : null;
 }
 
-/** Começo visível do CPF/CNPJ do texto da parte (no máximo 3 dígitos), nunca o documento. */
+/** Começo visível do CPF/CNPJ do texto da parte (no máximo 3 caracteres), nunca o documento. */
 function documentOf(participant: string | null): { kind: PublicParty['kind']; prefix: string | null } {
-  const match = /\b(CPF|CNPJ):\s*([\d.*/-]+)/i.exec(participant ?? '');
+  const match = /\b(CPF|CNPJ):\s*([\dA-Z.*/-]+)/i.exec(participant ?? '');
   if (!match) return { kind: null, prefix: null };
-  const visible = /^[\d.]+/.exec(match[2])?.[0].replace(/\D/g, '') ?? '';
+  const visible = /^(?:[\dA-Z]{2}\.[\dA-Z]*|[\d.]+)/.exec(match[2])?.[0].replace(/\./g, '') ?? '';
   return {
     kind: match[1].toUpperCase() === 'CPF' ? 'INDIVIDUAL' : 'COMPANY',
     prefix: visible ? visible.slice(0, 3) : null,

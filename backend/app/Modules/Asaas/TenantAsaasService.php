@@ -506,7 +506,7 @@ class TenantAsaasService
     public function requireDocument(Contact $contact): string
     {
         $docs = (array) ($contact->documents ?? []);
-        $doc = Validators::onlyDigits(Js::truthy($docs['cnpj'] ?? null) ? $docs['cnpj'] : (Js::truthy($docs['cpf'] ?? null) ? $docs['cpf'] : ''));
+        $doc = Validators::cleanCpfCnpj(Js::truthy($docs['cnpj'] ?? null) ? $docs['cnpj'] : (Js::truthy($docs['cpf'] ?? null) ? $docs['cpf'] : ''));
         if (! Js::truthy($doc) || ! Validators::isValidCpfCnpj($doc)) {
             throw Errors::rule('CONTACT_MISSING_DOCUMENT', "Informe o CPF/CNPJ de {$contact->name} para emitir a cobrança.", ['contactId' => $contact->id, 'contactName' => $contact->name]);
         }

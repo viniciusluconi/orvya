@@ -213,7 +213,7 @@ function pjeParties(html: string, marker: string, pole: PublicParty['pole']): Pu
     const text = htmlText(bold ?? cells[0] ?? '');
     if (!text || /^Nome|^Parte$|^Participante$/i.test(text)) continue;
     const match =
-      /^(.*?)(?:\s+-\s+OAB\s*:?\s*([A-Z]{2}\s*\d+[A-Z]?))?(?:\s+-\s+(CPF|CNPJ):\s*([\d.*/-]+))?\s*\(([^()]+)\)\s*$/.exec(
+      /^(.*?)(?:\s+-\s+OAB\s*:?\s*([A-Z]{2}\s*\d+[A-Z]?))?(?:\s+-\s+(CPF|CNPJ):\s*([\dA-Z.*/-]+))?\s*\(([^()]+)\)\s*$/.exec(
         text,
       );
     const name = (match?.[1] ?? text).trim().slice(0, 1000);
@@ -229,7 +229,7 @@ function pjeParties(html: string, marker: string, pole: PublicParty['pole']): Pu
       role,
       kind: match?.[3] === 'CPF' ? 'INDIVIDUAL' : match?.[3] === 'CNPJ' ? 'COMPANY' : null,
       document: null,
-      documentPrefix: match?.[4] ? match[4].split('*')[0].replace(/\D/g, '') || null : null,
+      documentPrefix: match?.[4] ? match[4].split('*')[0].replace(/[^0-9A-Z]/g, '') || null : null,
       lawyers: [],
     });
   }

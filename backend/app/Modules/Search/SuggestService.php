@@ -43,7 +43,10 @@ class SuggestService
                 }
                 if ($term !== '') {
                     $like = self::like($term);
-                    $query->where(static fn ($o) => $o->where('name', 'ilike', $like)->orWhere('nickname', 'ilike', $like));
+                    // CPF ou CNPJ, como na busca de contatos: há campos que pedem "Nome, CPF ou CNPJ".
+                    $document = Validators::documentTerm($term);
+                    $query->where(static fn ($o) => $o->where('name', 'ilike', $like)->orWhere('nickname', 'ilike', $like)
+                        ->when(strlen($document) >= 5, static fn ($d) => $d->orWhereRaw("documents->>'cpf' LIKE ?", ["%$document%"])->orWhereRaw("documents->>'cnpj' LIKE ?", ["%$document%"])));
                 }
 
                 return $query->orderBy('name')->limit($limit)->get()

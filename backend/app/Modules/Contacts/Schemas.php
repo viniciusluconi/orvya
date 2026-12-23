@@ -32,6 +32,11 @@ final class Schemas
         return Z::string()->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? (($d = Validators::onlyDigits($v)) !== '' ? $d : null) : null);
     }
 
+    private static function optCnpj(): Schema
+    {
+        return Z::string()->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? (($d = Validators::cleanCpfCnpj($v)) !== '' ? $d : null) : null);
+    }
+
     /** @param array<string, Schema> $shape */
     private static function sub(array $shape): Schema
     {
@@ -45,7 +50,7 @@ final class Schemas
 
         return Z::object([
             'cpf' => self::optDigits()->refine(static fn ($v) => ! Js::truthy($v) || Validators::isValidCpf($v), 'CPF inválido.'),
-            'cnpj' => self::optDigits()->refine(static fn ($v) => ! Js::truthy($v) || Validators::isValidCnpj($v), 'CNPJ inválido.'),
+            'cnpj' => self::optCnpj()->refine(static fn ($v) => ! Js::truthy($v) || Validators::isValidCnpj($v), 'CNPJ inválido.'),
             'rg' => self::sub(['number' => $str, 'issuedAt' => $date, 'issuer' => $str]),
             'ctps' => self::sub(['number' => $str, 'series' => $str, 'issuedAt' => $date, 'uf' => $str]),
             'pis' => $str,

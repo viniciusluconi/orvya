@@ -9,9 +9,9 @@ import type { AppealGrade, PublicGrade, PublicSystem } from './courts';
  * TJPR (16/12/2026) o CPF/CNPJ vem completo (`document`), para o cadastro das partes do processo.
  */
 export type PublicParty = Omit<LookupParty, 'document'> & {
-  /** CPF (11 dígitos) ou CNPJ (14) completo e válido, só da sessão autenticada; senão `null`. */
+  /** CPF (11 dígitos) ou CNPJ (14 caracteres) completo e válido, só da sessão autenticada; senão `null`. */
   document: string | null;
-  /** Dígitos visíveis do CPF/CNPJ mascarado ("076" de "076.**********"). */
+  /** Começo visível do CPF/CNPJ mascarado ("076" de "076.**********"). */
   documentPrefix: string | null;
 };
 

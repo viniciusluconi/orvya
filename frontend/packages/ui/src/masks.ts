@@ -13,6 +13,18 @@ function apply(pattern: string, value: string) {
   return out;
 }
 
+/**
+ * CNPJ numérico ou alfanumérico (IN RFB 2.229/2024): letras, em maiúsculas, ou números nas 12 primeiras posições e só
+ * dígitos nas 2 últimas.
+ */
+function formatCnpj(v: string) {
+  const chars = (v ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const d = chars.slice(0, 12) + digits(chars.slice(12)).slice(0, 2);
+  return [d.slice(0, 2), d.slice(2, 5), d.slice(5, 8), d.slice(8, 12), d.slice(12)]
+    .map((part, i) => part && ['', '.', '.', '/', '-'][i] + part)
+    .join('');
+}
+
 /** Telefone colado com DDI (+55) ou prefixo de operadora (0): fica só DDD + número, com 8 ou 9 dígitos. */
 function phoneDigits(v: string) {
   const d = digits(v).replace(/^0+/, '');
@@ -30,9 +42,9 @@ export const masks = {
   cnj: (v: string) => apply('0000000-00.0000.0.00.0000', v),
   cep: (v: string) => apply('00000-000', v),
   cpf: (v: string) => apply('000.000.000-00', v),
-  cnpj: (v: string) => apply('00.000.000/0000-00', v),
+  cnpj: formatCnpj,
   cpfCnpj: (v: string) =>
-    digits(v).length <= 11 ? apply('000.000.000-00', v) : apply('00.000.000/0000-00', v),
+    digits(v).length <= 11 && !/[a-z]/i.test(v) ? apply('000.000.000-00', v) : formatCnpj(v),
   phone: (v: string) => formatNationalPhone(phoneDigits(v)),
   /** Quando a tela aceita outros países, o + já vale como primeira tecla. Não trunca DDI nem converte
    * um número longo em um telefone brasileiro diferente e válido: a validação continua no formulário. */

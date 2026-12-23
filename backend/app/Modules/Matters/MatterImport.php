@@ -85,7 +85,7 @@ class MatterImport
 
                 continue;
             }
-            $document = Validators::onlyDigits($get('document'));
+            $document = Validators::cleanCpfCnpj($get('document'));
             if ($document !== '' && ! (strlen($document) === 11 && Validators::isValidCpf($document)) && ! (strlen($document) === 14 && Validators::isValidCnpj($document))) {
                 $errors[] = ['line' => $line, 'message' => 'CPF/CNPJ do cliente inválido'];
 

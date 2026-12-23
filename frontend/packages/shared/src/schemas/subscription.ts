@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { couponCode } from './coupons';
-import { isValidCpfCnpj, onlyDigits } from '../validators';
+import { cleanCpfCnpj, isValidCpfCnpj } from '../validators';
 import { email, isoDate, money } from './common';
 
 // Schemas Zod de Plano de uso / assinatura do escritório e cobrança Asaas (doc 06 Parte A).
@@ -88,7 +88,7 @@ export const billingCustomerSchema = z.object({
   cpfCnpj: z
     .string({ error: 'Informe o CPF/CNPJ.' })
     .refine((v) => isValidCpfCnpj(v), 'CPF/CNPJ inválido.')
-    .transform((v) => onlyDigits(v)),
+    .transform((v) => cleanCpfCnpj(v)),
   email,
   phone: optText(20),
   postalCode: optText(9),

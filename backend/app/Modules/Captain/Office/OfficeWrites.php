@@ -924,7 +924,7 @@ class OfficeWrites
         if ($birth !== '' && ! self::validDate($birth)) {
             throw self::no('Data de nascimento inválida: use AAAA-MM-DD.');
         }
-        $documents = array_filter(['cpf' => (string) preg_replace('/\D/', '', self::str($in, 'cpf')), 'cnpj' => (string) preg_replace('/\D/', '', self::str($in, 'cnpj'))], static fn (string $v) => $v !== '');
+        $documents = array_filter(['cpf' => (string) preg_replace('/\D/', '', self::str($in, 'cpf')), 'cnpj' => Validators::cleanCpfCnpj(self::str($in, 'cnpj'))], static fn (string $v) => $v !== '');
         $phones = self::phones($in['telefones'] ?? []);
         $emails = self::emails($in['emails'] ?? []);
         $payload = [
@@ -1016,7 +1016,7 @@ class OfficeWrites
             if (! array_key_exists($key, $in) || ! is_scalar($in[$key])) {
                 continue;
             }
-            $digits = (string) preg_replace('/\D/', '', (string) $in[$key]);
+            $digits = $key === 'cnpj' ? Validators::cleanCpfCnpj((string) $in[$key]) : Validators::onlyDigits((string) $in[$key]);
             $before = is_scalar($documents[$key] ?? null) ? (string) $documents[$key] : '';
             if ($digits === $before) {
                 continue;

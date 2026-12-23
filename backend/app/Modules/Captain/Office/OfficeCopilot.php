@@ -1006,7 +1006,7 @@ class OfficeCopilot
             return ['erro' => 'Informe o nome, o apelido, o CPF ou o CNPJ.'];
         }
         $like = '%'.self::like($term).'%';
-        $digits = (string) preg_replace('/\D/', '', $term);
+        $digits = Validators::documentTerm($term);
         $rows = Contact::query()->whereNull('deletedAt')
             ->where(static function ($w) use ($like, $digits) {
                 $w->whereRaw(self::unaccent('"name"'), [$like])->orWhereRaw(self::unaccent('"nickname"'), [$like]);

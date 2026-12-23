@@ -1,3 +1,4 @@
+import { cleanCpfCnpj } from '@orvya/shared';
 import type { PublicCourt, ServiceHeartbeat } from '@prisma/client';
 import { COURT_ACCOUNT_ANCHOR, courtHref, SEARCH_API_ROUTES } from '../../features/admin/search-api/routes';
 import { db } from '../db';
@@ -56,9 +57,9 @@ export type PlatformCredential = {
   editHref: string;
 };
 
-/** CPF (11 dígitos) ou CNPJ (14) com o meio oculto, como o usuário das contas de tribunal. */
+/** CPF (11 dígitos) ou CNPJ (14 caracteres) com o meio oculto, como o usuário das contas de tribunal. */
 export function maskDocument(value: string): string {
-  const digits = value.replace(/\D/g, '');
+  const digits = cleanCpfCnpj(value);
   if (digits.length === 11) return `${digits.slice(0, 3)}.•••.•••-${digits.slice(9)}`;
   if (digits.length === 14) return `${digits.slice(0, 2)}.•••.•••/••••-${digits.slice(12)}`;
   return '•••';
@@ -69,7 +70,7 @@ export function maskDocument(value: string): string {
  * sequência com cara de CPF ou CNPJ sai mascarada.
  */
 export function scrubDocuments(text: string): string {
-  return text.replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b|\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, (match) =>
+  return text.replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b|\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b|\b[0-9A-Z]{2}\.[0-9A-Z]{3}\.[0-9A-Z]{3}\/[0-9A-Z]{4}-\d{2}\b/g, (match) =>
     maskDocument(match),
   );
 }

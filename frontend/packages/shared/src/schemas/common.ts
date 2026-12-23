@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidCpfCnpj, isValidCnj, onlyDigits } from '../validators';
+import { cleanCpfCnpj, isValidCpfCnpj, isValidCnj, onlyDigits } from '../validators';
 import { isValidISODate } from '../dates';
 
 /** Campos ausentes em PATCH não recebem defaults de criação. */
@@ -42,7 +42,7 @@ export const cpfCnpj = z
   .optional()
   .nullable()
   .refine((v) => !v || isValidCpfCnpj(v), 'CPF/CNPJ inválido.')
-  .transform((v) => (v ? onlyDigits(v) : null));
+  .transform((v) => (v ? cleanCpfCnpj(v) : null));
 export const cnj = z
   .string()
   .optional()

@@ -10,6 +10,32 @@ final class Validators
         return preg_replace('/\D/', '', $value ?? '') ?? '';
     }
 
+    /**
+     * CPF ou CNPJ sem máscara, como o Orvya guarda. O CNPJ alfanumérico (IN RFB 2.229/2024) tem letras maiúsculas ou
+     * números nas 12 primeiras posições e 2 dígitos no fim; qualquer outro texto fica só com os dígitos.
+     */
+    public static function cleanCpfCnpj(?string $value): string
+    {
+        $text = (string) preg_replace('/^\s*(?:CPF\s*\/\s*CNPJ|CPF|CNPJ)\b/i', '', $value ?? '');
+        $clean = strtoupper((string) preg_replace('/[^0-9A-Za-z]/', '', $text));
+
+        return preg_match('/^[0-9A-Z]{12}\d{2}$/D', $clean) ? $clean : self::onlyDigits($text);
+    }
+
+    /**
+     * Pedaço de CPF ou CNPJ digitado numa busca: com letras e números juntos ("12.ABC.345"), é do CNPJ alfanumérico;
+     * senão, os dígitos do texto.
+     */
+    public static function documentTerm(string $term): string
+    {
+        $term = trim($term);
+        if (preg_match('/^(?=.*\d)(?=.*[A-Za-z])[0-9A-Za-z.\/-]{1,18}$/D', $term)) {
+            return strtoupper((string) preg_replace('/[^0-9A-Za-z]/', '', $term));
+        }
+
+        return self::onlyDigits($term);
+    }
+
     public static function isValidCpf(?string $value): bool
     {
         $cpf = self::onlyDigits($value);
@@ -34,7 +60,7 @@ final class Validators
 
     public static function isValidCnpj(?string $value): bool
     {
-        $cnpj = self::onlyDigits($value);
+        $cnpj = self::cleanCpfCnpj($value);
         if (strlen($cnpj) !== 14 || preg_match('/^(\d)\1{13}$/D', $cnpj)) {
             return false;
         }
@@ -42,12 +68,13 @@ final class Validators
         return self::cnpjDigit(substr($cnpj, 0, 12)) === (int) $cnpj[12] && self::cnpjDigit(substr($cnpj, 0, 13)) === (int) $cnpj[13];
     }
 
-    private static function cnpjDigit(string $digits): int
+    /** Cada posição vale o código ASCII menos 48: os números valem eles mesmos e as letras, de A = 17 a Z = 42. */
+    private static function cnpjDigit(string $base): int
     {
-        $weights = strlen($digits) === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+        $weights = strlen($base) === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
         $sum = 0;
         foreach ($weights as $i => $weight) {
-            $sum += (int) $digits[$i] * $weight;
+            $sum += (ord($base[$i]) - 48) * $weight;
         }
         $rest = $sum % 11;
 
@@ -56,19 +83,19 @@ final class Validators
 
     public static function isValidCpfCnpj(?string $value): bool
     {
-        $digits = self::onlyDigits($value);
+        $document = self::cleanCpfCnpj($value);
 
-        return strlen($digits) === 11 ? self::isValidCpf($digits) : (strlen($digits) === 14 && self::isValidCnpj($digits));
+        return strlen($document) === 11 ? self::isValidCpf($document) : (strlen($document) === 14 && self::isValidCnpj($document));
     }
 
     public static function formatCpfCnpj(string $value): string
     {
-        $d = self::onlyDigits($value);
+        $d = self::cleanCpfCnpj($value);
         if (strlen($d) === 11) {
             return preg_replace('/(\d{3})(\d{3})(\d{3})(\d{2})/', '$1.$2.$3-$4', $d);
         }
         if (strlen($d) === 14) {
-            return preg_replace('/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/', '$1.$2.$3/$4-$5', $d);
+            return preg_replace('/^(.{2})(.{3})(.{3})(.{4})(.{2})$/D', '$1.$2.$3/$4-$5', $d);
         }
 
         return $value;

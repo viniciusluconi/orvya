@@ -78,7 +78,7 @@ final class Schemas
             'name' => Z::string()->trim()->min(2, 'Informe o nome ou razão social.')->max(120),
             'cpfCnpj' => Z::string('Informe o CPF/CNPJ.')
                 ->refine(static fn ($v) => Validators::isValidCpfCnpj($v), 'CPF/CNPJ inválido.')
-                ->transform(static fn ($v) => Validators::onlyDigits($v)),
+                ->transform(static fn ($v) => Validators::cleanCpfCnpj($v)),
             'email' => Common::email(),
             'phone' => self::optText(20),
             'postalCode' => self::optText(9),
@@ -187,7 +187,7 @@ final class Schemas
                 }
             }),
             'holder' => Z::object([
-                'cpfCnpj' => Z::string('Informe o CPF ou CNPJ do titular.')->refine(static fn ($v) => Validators::isValidCpfCnpj($v), 'CPF/CNPJ inválido.')->transform($digits),
+                'cpfCnpj' => Z::string('Informe o CPF ou CNPJ do titular.')->refine(static fn ($v) => Validators::isValidCpfCnpj($v), 'CPF/CNPJ inválido.')->transform(static fn ($v) => Validators::cleanCpfCnpj($v)),
                 'email' => Common::email()->optional()->nullable(),
                 'phone' => Z::string('Informe o celular do titular.')->refine($length([10, 11]), 'Celular inválido. Informe DDD e número.')->transform($digits),
                 'postalCode' => Z::string('Informe o CEP do titular.')->refine($length([8]), 'CEP inválido.')->transform($digits),

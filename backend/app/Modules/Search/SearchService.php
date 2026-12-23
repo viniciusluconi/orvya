@@ -51,6 +51,7 @@ class SearchService
         $member = Ctx::member();
         $like = '%'.Db::likeEscape($q).'%';
         $digits = Validators::onlyDigits($q);
+        $document = Validators::documentTerm($q);
         $cnjLike = strlen($digits) >= 4 ? "%$digits%" : null;
         $want = static fn (string $t) => ($type === 'all' || $type === $t) && (Js::length($q) >= 2 || $t === 'lawsuit' || $t === 'case');
         $wantActivities = array_values(array_filter(['task', 'deadline', 'hearing', 'event'], $want));
@@ -60,7 +61,7 @@ class SearchService
         $visibleMatter = static fn ($m) => Permissions::canViewMatter($member, $m);
         $pat = 'f_unaccent(lower(?))';
 
-        return Db::tx(function () use ($tenantId, $member, $like, $digits, $cnjLike, $recordNumber, $want, $wantActivities, $wantMatterTypes, $wantInstances, $limit, $visibleMatter, $pat) {
+        return Db::tx(function () use ($tenantId, $member, $like, $document, $cnjLike, $recordNumber, $want, $wantActivities, $wantMatterTypes, $wantInstances, $limit, $visibleMatter, $pat) {
             $db = Db::app();
             $out = [];
 
@@ -159,9 +160,9 @@ class SearchService
                     WHERE "tenantId" = ? AND "deletedAt" IS NULL
                       AND ('.self::un('name')." LIKE $pat OR ".self::un("coalesce(nickname, '')")." LIKE $pat";
                 $bindings = [$tenantId, $like, $like];
-                if (strlen($digits) >= 5) {
+                if (strlen($document) >= 5) {
                     $sql .= " OR documents->>'cpf' LIKE ? OR documents->>'cnpj' LIKE ?";
-                    array_push($bindings, "%$digits%", "%$digits%");
+                    array_push($bindings, "%$document%", "%$document%");
                 }
                 $sql .= ') ORDER BY name ASC LIMIT ?';
                 $bindings[] = $limit;

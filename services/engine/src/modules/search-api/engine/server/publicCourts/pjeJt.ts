@@ -101,11 +101,11 @@ function classOf(value: unknown): { name: string | null; code: number | null } {
   };
 }
 
-/** Começo visível do CPF/CNPJ (no máximo 3 dígitos), nunca o documento. */
+/** Começo visível do CPF/CNPJ (no máximo 3 caracteres), nunca o documento. */
 function documentPrefix(value: unknown): string | null {
   const raw = text(value);
   if (!raw) return null;
-  const visible = /^[\d.]+/.exec(raw)?.[0].replace(/\D/g, '') ?? '';
+  const visible = /^(?:[\dA-Z]{2}\.[\dA-Z]*|[\d.]+)/.exec(raw)?.[0].replace(/\./g, '') ?? '';
   return visible ? visible.slice(0, 3) : null;
 }
 
