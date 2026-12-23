@@ -297,17 +297,36 @@ function IdentificationTab() {
               )
             }
           />
-          <AccessRow
-            icon="key"
-            label="Senha"
-            value={<span aria-label="Senha definida">••••••••</span>}
-            hint="Ao alterar, as demais sessões são encerradas."
-            action={
-              <Button variant="outline" size="sm" aria-label="Alterar senha" onClick={() => setPw(true)}>
-                Alterar
-              </Button>
-            }
-          />
+          {/* Cadastro só com o Google ou só com a Apple: não há senha atual para informar na troca. */}
+          {me.user.hasPassword === false ? (
+            <AccessRow
+              icon="key"
+              label="Senha"
+              value={<span className="text-muted-foreground">Não definida</span>}
+              hint={`Você entra com ${[me.user.google && 'o Google', me.user.apple && 'a Apple'].filter(Boolean).join(' e ')}. O código para criar a senha vai por e-mail.`}
+              action={
+                !me.impersonation && (
+                  <Button variant="outline" size="sm" asChild>
+                    <Link to="/forgot-password" state={{ email: me.user.email }} aria-label="Definir senha">
+                      Definir
+                    </Link>
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <AccessRow
+              icon="key"
+              label="Senha"
+              value={<span aria-label="Senha definida">••••••••</span>}
+              hint="Ao alterar, as demais sessões são encerradas."
+              action={
+                <Button variant="outline" size="sm" aria-label="Alterar senha" onClick={() => setPw(true)}>
+                  Alterar
+                </Button>
+              }
+            />
+          )}
           <GoogleLinkRow />
           <AppleLinkRow />
         </ul>
