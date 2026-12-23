@@ -284,13 +284,15 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
     }
 
     /**
-     * Caminho da parcela no carnê (`/v1/carnet/:id/parcel/:n`) ou da cobrança (`/v1/charge/:id`).
+     * Caminho da parcela no carnê (`/v1/carnet/:id/parcel/:n`) ou da cobrança (`/v1/charge/:id`). `form` é a rota do que
+     * muda com a forma de cobrança: alterar o vencimento e reenviar por e-mail (a parcela usa o próprio caminho).
      *
-     * @return array{carnet: bool, path: string, meta: ?array}
+     * @return array{carnet: bool, path: string, form: string, meta: ?array}
      */
     private function target(string $id): array
     {
         $meta = $this->metaOf($id);
+        $raw = null;
         if (! Js::truthy($meta['carnetId'] ?? null)) {
             // Parcela adotada (sem dados guardados): o detalhe da cobrança informa o carnê e a parcela.
             $raw = $this->detailOrNull($id);
@@ -301,9 +303,15 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
             }
         }
 
-        return Js::truthy($meta['carnetId'] ?? null) && Js::truthy($meta['parcel'] ?? null)
-            ? ['carnet' => true, 'path' => '/v1/carnet/'.rawurlencode((string) $meta['carnetId']).'/parcel/'.$meta['parcel'], 'meta' => $meta]
-            : ['carnet' => false, 'path' => '/v1/charge/'.rawurlencode($id), 'meta' => $meta];
+        if (Js::truthy($meta['carnetId'] ?? null) && Js::truthy($meta['parcel'] ?? null)) {
+            $path = '/v1/carnet/'.rawurlencode((string) $meta['carnetId']).'/parcel/'.$meta['parcel'];
+
+            return ['carnet' => true, 'path' => $path, 'form' => $path, 'meta' => $meta];
+        }
+        $path = '/v1/charge/'.rawurlencode($id);
+        $link = ($meta['billingType'] ?? null) === 'CREDIT_CARD' || EfiGateway::linkOf($raw) !== [];
+
+        return ['carnet' => false, 'path' => $path, 'form' => $path.($link ? '/link' : '/billet'), 'meta' => $meta];
     }
 
     /**
@@ -378,8 +386,11 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
     public function updatePayment(string $id, array $input): array
     {
         if (Js::truthy($input['dueDate'] ?? null)) {
-            $t = $this->target($id);
-            $this->client->request('PUT', $t['carnet'] ? $t['path'] : "{$t['path']}/billet", ['expire_at' => $input['dueDate']]);
+            ['form' => $form, 'meta' => $meta] = $this->target($id);
+            $this->client->request('PUT', $form, ['expire_at' => $input['dueDate']]);
+            if (isset($meta['dueDate'])) {
+                $this->meta()->set($id, ['dueDate' => $input['dueDate']] + $meta);
+            }
         }
         $p = $this->getPayment($id);
         if ($p === null) {
@@ -500,7 +511,7 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
         $this->client->request('POST', $path, ['description' => $description]);
     }
 
-    /** Reenvio por e-mail: carnê inteiro, parcela de carnê ou boleto. */
+    /** Reenvio por e-mail: carnê inteiro, parcela de carnê, boleto ou link de pagamento. */
     public function resend(array $target, string $email): void
     {
         if (array_key_exists('carnetId', $target)) {
@@ -508,8 +519,7 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
 
             return;
         }
-        $t = $this->target($target['chargeId']);
-        $this->client->request('POST', $t['carnet'] ? "{$t['path']}/resend" : "{$t['path']}/billet/resend", ['email' => $email]);
+        $this->client->request('POST', $this->target($target['chargeId'])['form'].'/resend', ['email' => $email]);
     }
 
     /** Cobranças criadas no intervalo (emitidas pelo Orvya ou no painel/app da Efí): base do espelho local. */

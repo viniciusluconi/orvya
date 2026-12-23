@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Contact;
+use App\Models\ProviderCharge;
 use App\Modules\Efi\EfiClient;
 use App\Modules\Efi\EfiGateway;
 use App\Modules\Efi\EfiService;
@@ -67,5 +68,17 @@ class EfiLinkPagamentoTest extends TestCase
     {
         $t = $this->officeWithLink();
         self::assertSame(self::day(5), EfiGateway::fromEfi(['charge_id' => 1, 'status' => 'link', 'total' => 1], app(EfiService::class)->meta($t['account']->id)->get([$t['link']])[$t['link']])['dueDate']);
+    }
+
+    public function test_altera_vencimento_e_reenvia_pelas_rotas_do_link(): void
+    {
+        $t = $this->officeWithLink();
+        $account = $t['account']->id;
+        $t['client']->post("/financial/charges/{$t['link']}/due-date", ['accountId' => $account, 'dueDate' => self::day(20)])->assertSuccessful();
+        self::assertSame(self::day(20), $this->efi->charges[(int) $t['link']]['expire_at']);
+        $t['client']->get("/financial/charges?accountId=$account");
+        self::assertSame(self::day(20), ProviderCharge::admin()->where('accountId', $account)->where('externalId', $t['link'])->value('dueDate'));
+        $t['client']->post("/financial/charges/{$t['link']}/resend", ['accountId' => $account, 'email' => 'cli@teste.local'])->assertSuccessful();
+        self::assertSame([['charge' => (int) $t['link'], 'email' => 'cli@teste.local']], $this->efi->resends);
     }
 }
