@@ -208,7 +208,7 @@ describe('tratamento', () => {
     await screen.findByText('21/12/2026');
     const asked = answerAlert('Cancelar');
     await press('Dispensar');
-    expect(asked).toEqual(['Dispensar publicação? Ela ficará na aba Dispensadas e poderá ser restaurada.']);
+    expect(asked).toEqual(['Dispensar publicação? Ela ficará em Dispensadas e poderá ser restaurada.']);
     expect(server.sent('POST /publications/pub-1/discard')).toHaveLength(0);
     answerAlert('Dispensar');
     without('pub-1');
@@ -242,6 +242,17 @@ describe('tratamento', () => {
     without('pub-1');
     await press('Concluir');
     expect(await screen.findByText('Esta publicação já foi concluída.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('21/12/2026')).toBeNull());
+  });
+
+  test('outra pessoa excluiu antes: avisa e tira o cartão, em vez de repetir o erro a cada toque', async () => {
+    await open({
+      'POST /publications/:id/complete': new Refusal(404, 'NOT_FOUND', 'Publicação não encontrada.'),
+    });
+    await screen.findByText('21/12/2026');
+    without('pub-1');
+    await press('Concluir');
+    expect(await screen.findByText('Publicação não encontrada.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByText('21/12/2026')).toBeNull());
   });
 
@@ -331,6 +342,23 @@ describe('seleção de várias', () => {
     expect(await screen.findByText('Publicações')).toBeTruthy();
   });
 
+  test('a que outra pessoa excluiu não continua marcada: ela já não está na lista para desmarcar', async () => {
+    await open({
+      'POST /publications/pub-1/complete': new Refusal(404, 'NOT_FOUND', 'Publicação não encontrada.'),
+      'POST /publications/pub-2/complete': { ...NOTICE, status: 'ASSIGNED' },
+    });
+    await screen.findByText('21/12/2026');
+    await press('Selecionar');
+    await fireEvent.press(box(/^Publicação de 21/));
+    await fireEvent.press(box(/^Publicação de 18/));
+    without('pub-1', 'pub-2');
+    await press('Concluir');
+    expect(await screen.findByText('1 de 2 publicações concluídas. 1 não pôde ser alterada.')).toBeTruthy();
+    expect(screen.getByText('Publicação não encontrada.')).toBeTruthy();
+    expect(await screen.findByText('Publicações')).toBeTruthy();
+    expect(screen.queryByText(/selecionada$/)).toBeNull();
+  });
+
   test('seleciona todos os resultados, inclusive os que a lista ainda não baixou', async () => {
     await open({
       'GET /publications': ({ query }: ServerRequest) => {
@@ -347,7 +375,7 @@ describe('seleção de várias', () => {
     const asked = answerAlert('Dispensar');
     await press('Dispensar');
     expect(asked).toEqual([
-      'Dispensar 3 publicações? Elas ficarão na aba Dispensadas e poderão ser restauradas.',
+      'Dispensar 3 publicações? Elas ficarão em Dispensadas e poderão ser restauradas.',
     ]);
     expect(await screen.findByText('3 publicações dispensadas com sucesso.')).toBeTruthy();
     const sent = ['pub-1', 'pub-2', 'pub-3'].map(
@@ -432,6 +460,24 @@ describe('leitura do Assistente', () => {
     await act(() => screen.getByTestId('publicacoes').props.refreshControl.props.onRefresh());
     const after = asked.map((route) => server.sent(route).length);
     expect(after.map((count, index) => count - before[index])).toEqual([1, 3, 1]);
+  });
+
+  test('com prazo sugerido em alguma das marcadas, concluir várias também pergunta', async () => {
+    await open({ ...read, 'POST /publications/:id/complete': { ...REPLY, status: 'ASSIGNED' } });
+    await screen.findByText('Intimação para réplica');
+    await press('Selecionar');
+    await fireEvent.press(screen.getByRole('checkbox', { name: /^Publicação de 18/ }));
+    const asked = answerAlert('Voltar');
+    await fireEvent.press(screen.getByRole('checkbox', { name: /^Publicação de 21/ }));
+    await press('Concluir');
+    expect(asked).toEqual([
+      'Concluir sem criar atividades? O texto de ao menos 1 das 2 publicações indica prazo. Concluir agora não cria nenhuma atividade na agenda.',
+    ]);
+    expect(server.sent('POST /publications/pub-1/complete')).toHaveLength(0);
+    expect(server.sent('POST /publications/pub-2/complete')).toHaveLength(0);
+    // Dispensar tem a pergunta dele, sem falar do prazo.
+    await press('Dispensar');
+    expect(asked[1]).toMatch(/^Dispensar 2 publicações\?/);
   });
 
   test('com prazo sugerido, concluir direto pergunta antes', async () => {

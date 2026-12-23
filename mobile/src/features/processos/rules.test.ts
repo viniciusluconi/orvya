@@ -80,6 +80,13 @@ describe('datas', () => {
     expect(idleDays({ ...matter, lastMovementAt: null }, '2026-12-22')).toBe(0);
   });
 
+  test('andamento só com data conta pelo dia dele, em qualquer fuso', () => {
+    // 21/11, sem horário: o servidor grava a meia-noite de Brasília, que em Rio Branco ainda é dia 20.
+    const matter = { status: 'ACTIVE' as const, lastMovementAt: '2026-11-21T03:00:00.000Z' };
+    setTimeZone('America/Rio_Branco');
+    expect(idleDays(matter, '2026-12-22')).toBe(31);
+  });
+
   test.each([
     ['2026-12-01', 'há menos de 1 mês'],
     ['2026-11-22', 'há 1 mês'],

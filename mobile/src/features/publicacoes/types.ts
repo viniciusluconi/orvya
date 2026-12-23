@@ -64,8 +64,8 @@ export interface PublicationActivity {
 export interface PublicationDetail extends Publication {
   /** Nome acompanhado que trouxe a publicação. */
   search: { id: string; name: string; oabNumber: string | null; oabUf: string | null } | null;
-  /** Só as que a pessoa vê. */
-  activities: PublicationActivity[];
+  /** Só as que a pessoa vê. Ausentes enquanto não chegam: ela veio da lista, ou acabou de ganhar atividades. */
+  activities?: PublicationActivity[];
 }
 
 export interface PublicationCounts extends Record<PublicationStatus, number> {

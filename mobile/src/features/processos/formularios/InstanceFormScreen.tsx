@@ -19,13 +19,13 @@ import { RecordField } from '@/features/comum/fields';
 import { api } from '@/lib/api';
 import { useAuth, useMe } from '@/lib/auth';
 import { confirm } from '@/lib/dialogs';
+import { unconfirmed } from '@/lib/errors';
 import { useRefreshAreas } from '@/lib/refresh';
 import { courtError, instanceName } from '../rules';
 import type { MatterInstance } from '../types';
 import { CnjField } from './CnjField';
 import { withFormFields } from './matterForm';
 import { PendingForm } from '@/features/comum/PendingForm';
-import { unconfirmed } from './unconfirmed';
 import { COURT_TIMEOUT } from './useCourtSearch';
 
 type Kind = MatterInstance['kind'];

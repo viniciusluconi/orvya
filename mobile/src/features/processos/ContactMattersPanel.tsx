@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/States';
 import { useAddMenu } from '@/features/comum/addActions';
 import type { RecordRef } from '@/features/comum/context';
 import { api } from '@/lib/api';
-import { useCursorList } from '@/lib/lists';
+import { useCursorList, useRefetchOnFocus } from '@/lib/lists';
 import { openMatter } from './links';
 import type { MatterStatus, MatterType } from './types';
 
@@ -33,6 +33,7 @@ export function ContactMattersPanel({ contact }: { contact: RecordRef }) {
     }),
     keepPrevious: false,
   });
+  useRefetchOnFocus(list.query);
   return (
     <PagedList
       list={list}

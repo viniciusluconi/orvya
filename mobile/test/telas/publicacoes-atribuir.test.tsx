@@ -4,15 +4,20 @@ import {
   analysis,
   answerAlert,
   ASSISTANT_ON,
+  counts,
   DEADLINE,
   detail,
   HEARING,
   MATTER,
   MEMBERS,
+  page,
+  publication,
+  searches,
   TEXT,
 } from '../dados/publicacoes';
 import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import { AssignScreen } from '@/features/publicacoes/AssignScreen';
+import { PublicationsScreen } from '@/features/publicacoes/PublicationsScreen';
 import type { PublicationDetail } from '@/features/publicacoes/types';
 import type { Me } from '@/lib/me';
 
@@ -168,6 +173,44 @@ test('outra pessoa concluiu antes: avisa e fecha, porque não há mais o que sal
   await save();
   expect(await screen.findByText('Esta publicação já foi concluída.')).toBeTruthy();
   await waitFor(() => expect(screen).toHavePathname('/publicacoes/pub-1'));
+});
+
+test('aberto pela lista, espera a publicação de agora em vez de usar a cópia que a lista guardou', async () => {
+  // Depois de a lista carregar, um colega vinculou a publicação a outro processo.
+  const linked = { ...MATTER, id: 'p2', label: 'Loja Central x Otávio Lemos' };
+  let arrive = () => {};
+  const arrived = new Promise<void>((resolve) => {
+    arrive = resolve;
+  });
+  await openScreen(
+    '/publicacoes',
+    {
+      _layout: Stack as ComponentType,
+      'publicacoes/index': PublicationsScreen,
+      'publicacoes/[id]/atribuir': AssignScreen,
+    },
+    {
+      'GET /publications': page([publication({ matterSuggestion: MATTER })]),
+      'GET /publications/counts': counts(1),
+      'GET /publication-searches': searches([]),
+      'GET /publications/pub-1': async () => {
+        await arrived;
+        return detail({ matter: linked });
+      },
+      'GET /publications/:id/suggestions': { suggestions: [DEADLINE] },
+      'GET /lookups/members': MEMBERS,
+      'GET /workflows': [],
+    },
+  );
+  await screen.findByText('21/12/2026');
+  await act(async () => router.push(FORM as Href));
+  // As sugestões já chegaram; falta a publicação.
+  await act(async () => jest.advanceTimersByTimeAsync(100));
+  expect(server.sent('GET /publications/pub-1/suggestions')).toHaveLength(1);
+  expect(screen.queryByText('Atividades sugeridas')).toBeNull();
+  await act(async () => arrive());
+  await ready();
+  expect(screen.getByText('Loja Central x Otávio Lemos')).toBeTruthy();
 });
 
 test('sair com alterações pergunta antes', async () => {

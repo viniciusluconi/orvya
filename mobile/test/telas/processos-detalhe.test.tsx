@@ -8,6 +8,7 @@ import { answerAlert, chooseFromMenus, CNJ_MASKED, demands, overview, party } fr
 import {
   act,
   fireEvent,
+  ME,
   openScreen,
   person,
   Refusal,
@@ -440,6 +441,24 @@ describe('menus', () => {
     await fireEvent.press(screen.getByLabelText('Apensar'));
     expect(await screen.findByText('Apenso registrado.')).toBeTruthy();
     expect(server.sent('POST /matters/p1/attach-to')[0].body).toEqual({ parentId: 'p7' });
+  });
+
+  test('desvincular devolve a vaga: o total de processos acompanhados do escritório é lido de novo', async () => {
+    let asked = 0;
+    await open(overview({ isMonitored: true, monitorStatus: 'LINKED' }), {
+      answers: {
+        'DELETE /matters/p1/monitor': {},
+        'GET /auth/me': () => {
+          asked += 1;
+          return ME;
+        },
+      },
+    });
+    await ready();
+    const before = asked;
+    answerAlert('Desvincular do tribunal');
+    await menu('Mais ações', 'Desvincular do tribunal');
+    await waitFor(() => expect(asked).toBe(before + 1));
   });
 
   test.each([

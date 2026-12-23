@@ -103,7 +103,7 @@ function InstanceRow({
 }: {
   instance: MatterInstance;
   last: boolean;
-  onToggle?: () => Promise<boolean>;
+  onToggle?: () => Promise<void>;
 }) {
   const [saving, setSaving] = useState(false);
   const number = instance.cnjNumber ? formatCnj(instance.cnjNumber) : 'Número não informado';

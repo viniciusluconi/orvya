@@ -19,6 +19,7 @@ import { PublicationCard } from './PublicationCard';
 import { LISTS, useListAnalyses, useSearches } from './queries';
 import {
   assignHref,
+  pendingInMany,
   pendingWarning,
   PERIODS,
   publicationHref,
@@ -69,12 +70,14 @@ export function PublicationsList({
   // Concluídas não mudam mais de situação: não há o que fazer com várias marcadas.
   const selectable = filters.status !== 'ASSIGNED' && !perms.readOnly;
 
-  const treatOne = async (publication: Publication, action: Treatment) => {
+  /** O prazo que o Assistente leu no texto e que ainda não está na agenda. */
+  const warningOf = (publication: Publication) => {
     const deadline = analyses[publication.id]?.deadline;
-    const warning =
-      action === 'complete' && deadline
-        ? pendingWarning([{ type: 'DEADLINE', ...deadline }], publication)
-        : null;
+    return deadline ? pendingWarning([{ type: 'DEADLINE', ...deadline }], publication) : null;
+  };
+
+  const treatOne = async (publication: Publication, action: Treatment) => {
+    const warning = action === 'complete' ? warningOf(publication) : null;
     return (await confirmTreatment(action, { warning })) && treat(publication.id, action);
   };
 
@@ -83,7 +86,13 @@ export function PublicationsList({
     onSelected((current) => (current === selected ? ids : current));
 
   const treatSelected = async (action: Treatment) => {
-    if (!selected?.length || !(await confirmTreatment(action, { count: selected.length }))) return;
+    if (!selected?.length) return;
+    const count = selected.length;
+    const pending =
+      action === 'complete' ? items.filter((item) => selected.includes(item.id) && warningOf(item)) : [];
+    const [first] = pending;
+    const warning = !first ? null : count === 1 ? warningOf(first) : pendingInMany(pending.length, count);
+    if (!(await confirmTreatment(action, { count, warning }))) return;
     setBusy(true);
     const failed = await treatMany(selected, action);
     setBusy(false);

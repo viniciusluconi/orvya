@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, RefreshControl, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PUBLICATION_STATUS_LABEL } from '@orvya/shared';
@@ -10,6 +10,7 @@ import { Skeleton, SkeletonCards } from '@/components/Loading';
 import { EmptyState, ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useAskAssistant } from '@/features/assistente/open';
+import { useAssistant } from '@/features/assistente/status';
 import { ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { showMenu } from '@/lib/dialogs';
@@ -21,8 +22,9 @@ import { PublicationActivitiesCard } from './PublicationActivitiesCard';
 import { PublicationAssistantCard } from './PublicationAssistantCard';
 import { PublicationMatterCard } from './PublicationMatterCard';
 import { TextCardBottom, TextCardLine, TextCardTop } from './PublicationTextCard';
-import { useNeighbors, usePublication, useSuggestions } from './queries';
+import { useAnalysis, useNeighbors, usePublication, useSuggestions } from './queries';
 import {
+  isSecret,
   listContextOf,
   matterTitle,
   pendingWarning,
@@ -62,15 +64,7 @@ function Loader() {
   const params = useLocalSearchParams<Params>();
   const query = usePublication(params.id);
   if (query.data && !isGone(query.error))
-    return (
-      <Detail
-        key={params.id}
-        publication={query.data}
-        partial={query.isPlaceholderData}
-        params={params}
-        onRefresh={query.refetch}
-      />
-    );
+    return <Detail key={params.id} publication={query.data} params={params} onRefresh={query.refetch} />;
   if (isGone(query.error))
     return (
       <EmptyState
@@ -99,13 +93,10 @@ function Loader() {
 
 function Detail({
   publication: p,
-  partial,
   params,
   onRefresh,
 }: {
   publication: PublicationDetail;
-  /** Veio da lista e o resto (atividades, nome acompanhado) ainda está chegando. */
-  partial: boolean;
   params: Params;
   onRefresh: () => Promise<unknown>;
 }) {
@@ -113,6 +104,8 @@ function Detail({
   const perms = usePerms();
   const copy = useCopy();
   const askAssistant = useAskAssistant();
+  // A mesma consulta do cartão do Assistente: o processo em segredo de justiça só aparece na recusa dela.
+  const secret = isSecret(useAnalysis(p.id, useAssistant().visible('publications')).error);
   const { treat } = useTreatment();
   // Como estava ao abrir: tratada, a publicação sai da lista de origem, mas a próxima continua sendo a de lá.
   const [opened] = useState({ status: p.status, list: listContextOf(params, p.status) });
@@ -120,6 +113,14 @@ function Detail({
   const suggestions = useSuggestions(p.id, p.status === 'RECEIVED');
   const refresh = useRefresh(() => Promise.all([onRefresh(), neighbors.refetch()]));
   const [busy, setBusy] = useState<Treatment | null>(null);
+  /** Saiu desta publicação: a pergunta que ainda viria não pode aparecer por cima de outra. */
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
   const [marks, setMarks] = useState(true);
   const reading = useRef<FlatList<TextBlock>>(null);
   /** Indo para o fim: a altura do que ainda não foi desenhado é uma estimativa, e o fim muda enquanto a lista chega lá. */
@@ -141,11 +142,19 @@ function Detail({
 
   const go = (id: string) => router.replace(publicationHref(id, opened.list));
 
+  /** Prazo do texto que não foi para a agenda. Quem conclui antes de a leitura do texto chegar espera por ela. */
+  const warningFor = async (action: Treatment) => {
+    if (action !== 'complete') return null;
+    const read = suggestions.data ?? (await suggestions.refetch({ cancelRefetch: false })).data;
+    return pendingWarning(read ?? [], p);
+  };
+
   const run = async (action: Treatment) => {
-    const warning = action === 'complete' ? pendingWarning(suggestions.data ?? [], p) : null;
-    if (busy || !(await confirmTreatment(action, { warning }))) return;
+    if (busy) return;
     setBusy(action);
-    const done = await treat(p.id, action, true);
+    const warning = await warningFor(action);
+    const agreed = !left.current && (await confirmTreatment(action, { warning }));
+    const done = agreed && (await treat(p.id, action, true));
     setBusy(null);
     if (!done || action !== 'exclude') return;
     const next = nextId ?? previousId;
@@ -166,7 +175,10 @@ function Detail({
         onPress: () =>
           void Share.share({ message: `${publicationName(p)}\n\n${text}` }).catch(() => undefined),
       },
-      askAssistant({ type: 'publication', id: p.id, label: publicationName(p) }),
+      {
+        ...askAssistant({ type: 'publication', id: p.id, label: publicationName(p) }),
+        ...(secret && { hidden: true }),
+      },
       {
         label: 'Não é do escritório',
         destructive: true,
@@ -236,7 +248,7 @@ function Detail({
             <TextCardBottom />
             <View style={styles.below}>
               <PublicationMatterCard publication={p} />
-              <PublicationActivitiesCard publication={p} partial={partial} suggestions={suggestions} />
+              <PublicationActivitiesCard publication={p} suggestions={suggestions} />
             </View>
           </>
         }

@@ -10,7 +10,7 @@ import type { Treatment } from './useTreatment';
 
 const TREATED: Partial<Record<PublicationStatus, string>> = {
   ASSIGNED: 'Publicação concluída.',
-  REJECTED: 'Publicação dispensada. Ela fica na aba Dispensadas e pode ser restaurada.',
+  REJECTED: 'Publicação dispensada. Ela fica em Dispensadas e pode ser restaurada.',
 };
 
 /**

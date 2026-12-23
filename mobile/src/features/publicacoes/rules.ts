@@ -140,6 +140,8 @@ export function activityWhen(item: {
   return 'Sem data';
 }
 
+const NOT_CREATED = 'Concluir agora não cria nenhuma atividade na agenda.';
+
 /**
  * Aviso antes de concluir quando o texto indica prazo ou audiência e nada foi criado na agenda; `null` quando dá para
  * concluir direto.
@@ -157,8 +159,15 @@ export function pendingWarning(
       : first.type === 'HEARING'
         ? 'uma audiência'
         : `um prazo (${first.dueDate ? `vence em ${date(first.dueDate)}` : first.title})`;
-  return `O texto indica ${found}. Concluir agora não cria nenhuma atividade na agenda.`;
+  return `O texto indica ${found}. ${NOT_CREATED}`;
 }
+
+/**
+ * O mesmo aviso para as marcadas na lista: `pending` das `count` têm prazo e nada na agenda. "Ao menos" porque só se sabe
+ * das que o Assistente já leu e a lista já trouxe.
+ */
+export const pendingInMany = (pending: number, count: number) =>
+  `O texto ${pending < count ? `de ao menos ${pending} das` : 'das'} ${count} publicações indica prazo. ${NOT_CREATED}`;
 
 /** Situação de um nome acompanhado: a primeira que valer. `now` é o instante atual. */
 export function searchStatus(
@@ -177,8 +186,12 @@ const TAKEN: Record<string, string> = {
   PUBLICATION_NOT_REJECTED: 'Somente publicações dispensadas podem ser restauradas.',
 };
 
-/** Outra pessoa tratou a publicação antes: a tela precisa buscar a situação atual. */
-export const isTaken = (error: unknown) => error instanceof ApiError && error.code in TAKEN;
+/** Outra pessoa tratou ou excluiu a publicação antes: a tela precisa buscar a situação atual. */
+export const isTaken = (error: unknown) =>
+  error instanceof ApiError && (error.code in TAKEN || error.status === 404);
+
+/** Publicação de um processo em segredo de justiça: o Assistente não a lê. */
+export const isSecret = (error: unknown) => error instanceof ApiError && error.code === 'CAPTAIN_SECRECY';
 
 /** Erro ou texto pronto, para `toast.error`. */
 export const publicationError = (error: unknown): unknown =>

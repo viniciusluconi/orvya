@@ -2,6 +2,7 @@ import type { Instance } from '@orvya/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { confirm } from '@/lib/dialogs';
 import { ApiError } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
@@ -21,6 +22,8 @@ const monitorError = (error: unknown) =>
 export function useMatterCommands() {
   const client = useQueryClient();
   const refresh = useRefreshAreas();
+  // As vagas de acompanhamento do escritório vêm com a sessão.
+  const { refresh: refreshMe } = useAuth();
   const toast = useToast();
 
   /** Um aviso só acompanha a ação, do "…ando" ao resultado. Devolve se deu certo. */
@@ -92,6 +95,7 @@ export function useMatterCommands() {
         toast.warning('Processo não localizado no tribunal. Vamos tentar de novo automaticamente.', { id });
       else toast.success('Acompanhamento ativado. Os primeiros andamentos chegam em alguns minutos.', { id });
       void refresh('matters');
+      void refreshMe();
     } catch (error) {
       toast.error(monitorError(error), { id });
     }
@@ -104,18 +108,22 @@ export function useMatterCommands() {
         'O acompanhamento automático deste processo e de suas instâncias será interrompido. Os andamentos já importados e as atividades cadastradas serão preservados.',
       confirmLabel: 'Desvincular do tribunal',
     });
-    if (accepted)
-      await run('Desvinculando processo do tribunal…', 'Acompanhamento automático interrompido.', () =>
-        api.del(`/matters/${matter.id}/monitor`),
-      );
+    if (!accepted) return;
+    const done = await run(
+      'Desvinculando processo do tribunal…',
+      'Acompanhamento automático interrompido.',
+      () => api.del(`/matters/${matter.id}/monitor`),
+    );
+    if (done) void refreshMe();
   };
 
   /** Liga ou desliga o acompanhamento de um recurso ou desdobramento. */
-  const toggleInstance = (matterId: string, instance: MatterInstance) => {
+  const toggleInstance = async (matterId: string, instance: MatterInstance) => {
     const path = `/matters/${matterId}/instances/${instance.id}/monitor`;
-    return instance.isMonitored
+    const done = await (instance.isMonitored
       ? run('Desativando acompanhamento…', 'Acompanhamento desativado.', () => api.del(path))
-      : run('Ativando acompanhamento…', 'Acompanhamento ativado.', () => api.post(path, {}), monitorError);
+      : run('Ativando acompanhamento…', 'Acompanhamento ativado.', () => api.post(path, {}), monitorError));
+    if (done) void refreshMe();
   };
 
   const changeInstance = (matterId: string, instance: Instance) =>

@@ -7,6 +7,7 @@ import { answerAlert, chooseFromMenus, CNJ_MASKED, matterItem, mattersPage } fro
 import {
   act,
   fireEvent,
+  ME,
   openScreen,
   person,
   Refusal,
@@ -90,6 +91,15 @@ describe('lista de processos', () => {
     await fireEvent.press(row('Marina Prates'));
     expect(screen).toHavePathname('/processos/p1');
     expect(server.missing).toEqual([]);
+  });
+
+  test('o último andamento só com data aparece no dia dele para quem está em outro fuso', async () => {
+    const me = { ...ME, preferences: { ...ME.preferences, timezone: 'America/Rio_Branco' } };
+    await open(
+      { 'POST /matters/search': mattersPage([matterItem({ lastMovementAt: '2026-12-20T03:00:00.000Z' })]) },
+      { me },
+    );
+    expect(await screen.findByText('Últ. andamento 20/12/2026')).toBeTruthy();
   });
 
   test('continua a lista ao chegar no fim, sem repetir o que já veio', async () => {

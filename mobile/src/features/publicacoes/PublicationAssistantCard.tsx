@@ -14,12 +14,11 @@ import { assistantError } from '@/features/assistente/errors';
 import { Pulse } from '@/features/assistente/Pulse';
 import { useAssistant } from '@/features/assistente/status';
 import { useAssistantTask } from '@/features/assistente/tasks';
-import { ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date, dateTime } from '@/lib/format';
 import { space } from '@/theme';
 import { analysisKey, useAnalysis } from './queries';
-import { assignHref, publicationName } from './rules';
+import { assignHref, isSecret, publicationName } from './rules';
 import type { PublicationAnalysis, PublicationDetail, PublicationSuggestion } from './types';
 
 /**
@@ -42,7 +41,7 @@ export function PublicationAssistantCard({ publication: p }: { publication: Publ
         <Pulse>Procurando a análise desta publicação…</Pulse>
       </AssistantCard>
     );
-  if (stored.error instanceof ApiError && stored.error.code === 'CAPTAIN_SECRECY')
+  if (isSecret(stored.error))
     return (
       <AssistantCard>
         <Text tone="muted">{assistantError(stored.error)}</Text>

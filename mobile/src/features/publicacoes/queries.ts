@@ -47,7 +47,7 @@ function fromLists(client: QueryClient, id: string): PublicationDetail | undefin
   for (const [, data] of client.getQueriesData<InfiniteData<PublicationsPage>>({ queryKey: LISTS }))
     for (const page of data?.pages ?? []) {
       const item = page.items.find((publication) => publication.id === id);
-      if (item) return { ...item, search: null, activities: [] };
+      if (item) return { ...item, search: null };
     }
   return undefined;
 }

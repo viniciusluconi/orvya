@@ -9,6 +9,7 @@ import { useToast } from '@/components/Toast';
 import { useRecordContext, type RecordContext } from '@/features/comum/context';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
+import { unconfirmed } from '@/lib/errors';
 import { useRefreshAreas } from '@/lib/refresh';
 import { colors, space } from '@/theme';
 import type { MatterType } from '../types';
@@ -24,7 +25,6 @@ import { AccessFields, invalidFields, NotesFields, ProcessFields, ValuesFields }
 import { clientParty, type PartyDraft } from './parties';
 import { PartiesField } from './PartiesField';
 import { PendingForm } from '@/features/comum/PendingForm';
-import { unconfirmed } from './unconfirmed';
 import { useCourtSearch } from './useCourtSearch';
 
 const TITLE = 'Adicionar processo';
@@ -164,10 +164,13 @@ function NewMatterForm({
 
   const save = async () => {
     const { body } = checkNewMatter(values, consultationId);
-    const saved = await api.post<{ id: string }>('/matters', body).catch((error) => {
-      throw withFormFields(unconfirmed(error), values.parties);
-    });
-    void refresh('matters');
+    const saved = await api
+      .post<{ id: string }>('/matters', body)
+      .catch((error) => {
+        throw withFormFields(unconfirmed(error), values.parties);
+      })
+      // Também sem resposta: é na lista, ou na publicação de origem, que a pessoa confere se entrou.
+      .finally(() => void refresh('matters'));
     toast.success('O processo foi adicionado.');
     // De uma publicação, a pessoa volta para ela, que o servidor já ligou ao processo pelo número.
     if (!fromPublication) return () => router.replace(`/processos/${saved.id}` as Href);

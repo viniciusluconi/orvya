@@ -13,6 +13,7 @@ import { useToast } from '@/components/Toast';
 import { MemberField } from '@/features/comum/fields';
 import { api } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
+import { unconfirmed } from '@/lib/errors';
 import { isEmptyHtml } from '@/lib/html';
 import type { CursorPage } from '@/lib/lists';
 import { goBack } from '@/lib/navigation';
@@ -107,9 +108,15 @@ function MovementForm({ matter, movement }: { matter: MatterDetail; movement?: M
         instanceId: movement?.instanceId ?? null,
       };
       const path = `/matters/${matter.id}/movements`;
-      if (movement) await api.put(`${path}/${movement.id}`, body);
-      else await api.post(path, body);
-      void refresh('matters');
+      try {
+        if (movement) await api.put(`${path}/${movement.id}`, body);
+        else await api.post(path, body);
+      } catch (error) {
+        throw movement ? error : unconfirmed(error);
+      } finally {
+        // Também sem resposta: é na lista que a pessoa confere se entrou.
+        void refresh('matters');
+      }
       toast.success(movement ? 'O andamento foi atualizado.' : 'O andamento foi adicionado.');
     });
 

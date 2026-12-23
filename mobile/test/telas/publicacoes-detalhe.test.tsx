@@ -13,7 +13,7 @@ import {
   MATTER,
   TEXT,
 } from '../dados/publicacoes';
-import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
+import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import { PublicationScreen } from '@/features/publicacoes/PublicationScreen';
 import type { PublicationDetail } from '@/features/publicacoes/types';
 import type { Me } from '@/lib/me';
@@ -189,6 +189,12 @@ describe('estados', () => {
       expect(button(name)).toBeNull();
     expect(await menu()).toEqual(['Copiar texto', 'Compartilhar texto', 'Cancelar']);
   });
+
+  test('só para consulta, sem sugestão nem atividade, o cartão diz que não há nenhuma', async () => {
+    await open({}, {}, { me: READ_ONLY });
+    await ready();
+    expect(await screen.findByText('Nenhuma atividade criada a partir desta publicação.')).toBeTruthy();
+  });
 });
 
 describe('tratamento', () => {
@@ -235,13 +241,61 @@ describe('tratamento', () => {
     expect(await screen.findByText('Publicação concluída.')).toBeTruthy();
   });
 
+  describe('concluir antes de a leitura do texto chegar', () => {
+    /** As sugestões só chegam quando o teste mandar. */
+    const slow = () => {
+      let arrive = () => {};
+      const arrived = new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+      const answers = {
+        'GET /publications/:id/suggestions': async () => {
+          await arrived;
+          return { suggestions: [DEADLINE] };
+        },
+      };
+      return { answers, arrive: () => act(async () => arrive()) };
+    };
+
+    test('espera por ela e pergunta sobre o prazo', async () => {
+      const { answers, arrive } = slow();
+      await open({}, answers);
+      await ready();
+      const asked = answerAlert('Voltar');
+      await press('Concluir');
+      expect(asked).toEqual([]);
+      expect(server.sent('POST /publications/pub-1/complete')).toHaveLength(0);
+      await arrive();
+      await waitFor(() => expect(asked).toHaveLength(1));
+      expect(asked[0]).toContain('O texto indica um prazo (vence em 12/02/2027).');
+      expect(server.sent('GET /publications/pub-1/suggestions')).toHaveLength(1);
+      expect(server.sent('POST /publications/pub-1/complete')).toHaveLength(0);
+      await waitFor(() => expect(button('Concluir')).toBeEnabled());
+    });
+
+    test('quem passa para a próxima no meio da espera desiste: nada é perguntado nem concluído', async () => {
+      const { answers, arrive } = slow();
+      await open({}, { ...answers, 'GET /publications/pub-2': detail({ id: 'pub-2' }) });
+      await ready();
+      await waitFor(() => expect(button('Próxima publicação')).toBeEnabled());
+      const asked = answerAlert('Concluir sem atividades');
+      await press('Concluir');
+      await press('Próxima publicação');
+      expect(screen).toHavePathname('/publicacoes/pub-2');
+      await arrive();
+      await act(async () => undefined);
+      expect(asked).toEqual([]);
+      expect(server.sent('POST /publications/pub-1/complete')).toHaveLength(0);
+    });
+  });
+
   test('dispensa, e restaurar devolve as ações de sempre', async () => {
     await open({}, { 'GET /publications/:id/neighbors': { previousId: null, nextId: null } });
     await ready();
     answerAlert('Dispensar');
     await press('Dispensar');
     expect(
-      await screen.findByText('Publicação dispensada. Ela fica na aba Dispensadas e pode ser restaurada.'),
+      await screen.findByText('Publicação dispensada. Ela fica em Dispensadas e pode ser restaurada.'),
     ).toBeTruthy();
     expect(button('Voltar para a lista')).toBeTruthy();
     await press('Restaurar');
@@ -387,6 +441,33 @@ describe('atividades', () => {
     expect(screen).toHavePathname('/publicacoes/pub-1/atribuir');
   });
 
+  test('as que acabaram de ser criadas não aparecem como sem acesso enquanto não chegam', async () => {
+    await open({ matter: MATTER });
+    await ready();
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    server.on({
+      // Quem conclui recebe a contagem nova antes da lista das atividades.
+      'POST /publications/pub-1/complete': () => {
+        const item = treated('ASSIGNED')();
+        stored = { ...stored, activities: [activity()], activitiesCount: 1 };
+        return { ...item, activitiesCount: 1 };
+      },
+      'GET /publications/pub-1': async () => {
+        await arrived;
+        return stored;
+      },
+    });
+    await press('Concluir');
+    expect(await screen.findByText('Publicação concluída.')).toBeTruthy();
+    expect(screen.queryByText(/não tem acesso para ver/)).toBeNull();
+    await act(async () => arrive());
+    expect(await screen.findByText('Apresentar réplica')).toBeTruthy();
+    expect(screen.queryByText(/não tem acesso para ver/)).toBeNull();
+  });
+
   test('abre a atividade criada', async () => {
     await open({ activities: [activity()], activitiesCount: 1 });
     await ready();
@@ -453,6 +534,12 @@ describe('cartão do Assistente', () => {
     expect(screen).toHaveSearchParams({ id: 'pub-1', origem: 'assistente' });
   });
 
+  test('o menu leva a publicação para uma conversa', async () => {
+    await open({}, { ...on, 'GET /captain/publications/:id/triage': { triage: null } });
+    await screen.findByText('Resumir e sugerir prazo');
+    expect(await menu()).toContain('Perguntar ao Assistente');
+  });
+
   test('sem leitura guardada, pede uma e mostra o resultado', async () => {
     await open(
       {},
@@ -488,5 +575,7 @@ describe('cartão do Assistente', () => {
     );
     expect(await screen.findByText(reason)).toBeTruthy();
     expect(button('Resumir e sugerir prazo')).toBeNull();
+    // Nem o menu oferece a conversa, que gastaria créditos para dizer o mesmo.
+    expect(await menu()).not.toContain('Perguntar ao Assistente');
   });
 });

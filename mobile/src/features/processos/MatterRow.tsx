@@ -14,6 +14,7 @@ import { date } from '@/lib/format';
 import { colors, space } from '@/theme';
 import { openMatter } from './links';
 import { MonitorIcon } from './MonitorIcon';
+import { movementClock } from './movements';
 import { canEditMatterItem, idleDays, IDLE_FROM, matterNumber, monitorLook } from './rules';
 import { SwipeRow, type SwipeAction } from '@/components/SwipeRow';
 import type { MatterListItem } from './types';
@@ -42,7 +43,7 @@ export function MatterRow({
   const kind = [matter.actionType ?? (lawsuit ? '' : MATTER_TYPE_LABEL.CASE), court]
     .filter(Boolean)
     .join(' · ');
-  const last = `Últ. andamento ${matter.lastMovementAt ? date(matter.lastMovementAt) : '—'}`;
+  const last = `Últ. andamento ${matter.lastMovementAt ? date(movementClock(matter.lastMovementAt).date) : '—'}`;
   const parked = idle >= IDLE_FROM ? `Parado há ${idle} dias` : null;
 
   const importance: SwipeAction = {

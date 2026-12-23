@@ -17,12 +17,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState, ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
-import { useRefetchOnFocus } from '@/features/processos/queries';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { confirm } from '@/lib/dialogs';
+import { unconfirmed } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
-import { useRefresh } from '@/lib/lists';
+import { useRefetchOnFocus, useRefresh } from '@/lib/lists';
 import { colors, floatingShadow, radius, size, space } from '@/theme';
 import { CommentCard, CommentsSkeleton, type RecordComment } from './CommentCard';
 import { CommentComposer } from './CommentComposer';
@@ -59,11 +59,13 @@ export function CommentsPanel({ entity, id }: { entity: RecordEntity; id: string
       const created = await api.post<RecordComment>('/comments', { entity, id, text, mentions });
       sent.current = true;
       client.setQueryData<RecordComment[]>(queryKey, (all) => all && [...all, created]);
-      void client.invalidateQueries({ queryKey, exact: true });
       return true;
     } catch (error) {
-      toast.error(error);
+      toast.error(unconfirmed(error));
       return false;
+    } finally {
+      // Também sem resposta: o que entrou aparece na lista, e a pessoa não o envia de novo.
+      void client.invalidateQueries({ queryKey, exact: true });
     }
   };
 

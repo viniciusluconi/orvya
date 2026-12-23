@@ -15,6 +15,7 @@ import {
   listContextOf,
   matterTitle,
   originNote,
+  pendingInMany,
   pendingWarning,
   publicationDate,
   publicationError,
@@ -206,11 +207,22 @@ describe('regras', () => {
     });
   });
 
+  test('aviso de prazo em várias: só afirma o que se sabe', () => {
+    expect(pendingInMany(1, 45)).toBe(
+      'O texto de ao menos 1 das 45 publicações indica prazo. Concluir agora não cria nenhuma atividade na agenda.',
+    );
+    expect(pendingInMany(2, 2)).toMatch(/^O texto das 2 publicações indica prazo\./);
+  });
+
   test('os erros do servidor usam as palavras do app', () => {
     const taken = new ApiError(409, 'PUBLICATION_ALREADY_ASSIGNED', 'Publicações atribuídas não podem…');
     expect(publicationError(taken)).toBe('Esta publicação já foi concluída.');
     expect(isTaken(taken)).toBe(true);
-    const other = new ApiError(404, 'NOT_FOUND', 'Publicação não encontrada.');
+    // Excluída por outra pessoa: o servidor responde como se ela não existisse.
+    const gone = new ApiError(404, 'NOT_FOUND', 'Publicação não encontrada.');
+    expect(publicationError(gone)).toBe(gone);
+    expect(isTaken(gone)).toBe(true);
+    const other = new ApiError(403, 'FORBIDDEN', 'Seu perfil não permite esta ação.');
     expect(publicationError(other)).toBe(other);
     expect(isTaken(other)).toBe(false);
   });

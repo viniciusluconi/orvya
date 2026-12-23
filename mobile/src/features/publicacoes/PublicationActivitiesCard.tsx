@@ -22,12 +22,9 @@ import type { PublicationActivity, PublicationDetail, PublicationSuggestion } fr
  */
 export function PublicationActivitiesCard({
   publication: p,
-  partial,
   suggestions,
 }: {
   publication: PublicationDetail;
-  /** As atividades ainda estão chegando. */
-  partial: boolean;
   suggestions: UseQueryResult<PublicationSuggestion[]>;
 }) {
   const perms = usePerms();
@@ -45,7 +42,10 @@ export function PublicationActivitiesCard({
   // Sem resposta (ou com falha), o cartão só oferece criar as atividades à mão.
   const found = suggestions.data ?? [];
   const reading = received && suggestions.isLoading;
-  const hidden = partial ? 0 : Math.max(0, p.activitiesCount - p.activities.length);
+  const { activities } = p;
+  const hidden = activities ? p.activitiesCount - activities.length : 0;
+  // Quem só consulta não tem o botão de criar: sem sugestões, o cartão ficaria vazio.
+  const nothing = p.activitiesCount === 0 && (!received || (perms.readOnly && !reading && !found.length));
 
   return (
     <Card
@@ -93,18 +93,16 @@ export function PublicationActivitiesCard({
             )}
           </View>
         )}
-        {partial && p.activitiesCount > 0 && <Skeleton height={36} />}
-        {p.activities.length > 0 && (
+        {!activities && p.activitiesCount > 0 && <Skeleton height={36} />}
+        {!!activities?.length && (
           <View style={[styles.section, received && styles.created]}>
             {received && <SectionLabel>Já criadas</SectionLabel>}
-            {p.activities.map((activity, index) => (
+            {activities.map((activity, index) => (
               <ActivityLine key={activity.id} activity={activity} divided={index > 0} />
             ))}
           </View>
         )}
-        {!received && p.activitiesCount === 0 && (
-          <Text tone="muted">Nenhuma atividade criada a partir desta publicação.</Text>
-        )}
+        {nothing && <Text tone="muted">Nenhuma atividade criada a partir desta publicação.</Text>}
         {hidden > 0 && (
           <Text variant="small" tone="muted">
             {hidden === 1
@@ -134,8 +132,9 @@ function SuggestionRow({ suggestion, divided }: { suggestion: PublicationSuggest
         <Text variant="small" tone={suggestion.type === 'DEADLINE' ? 'danger' : 'muted'}>
           {`${ACTIVITY_TYPE_LABEL[suggestion.type]} · ${activityWhen(suggestion)}`}
         </Text>
+        {/* Inteiro: é por ele que se confere a contagem do prazo. O web corta e mostra o resto com o mouse em cima. */}
         {!!suggestion.reason && (
-          <Text variant="small" tone="muted" numberOfLines={3}>
+          <Text variant="small" tone="muted">
             {suggestion.reason}
           </Text>
         )}

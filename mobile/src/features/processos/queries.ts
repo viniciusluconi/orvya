@@ -2,9 +2,6 @@ import { useQuery, type InfiniteData, type QueryClient } from '@tanstack/react-q
 import { api } from '@/lib/api';
 import type { MatterDetail, MatterListItem, MatterOverview, MattersPage } from './types';
 
-// Outras áreas a importam daqui.
-export { useRefetchOnFocus } from '@/lib/lists';
-
 /** O detalhe com as contagens das seções. */
 export function useMatterOverview(id: string, enabled = true) {
   return useQuery({

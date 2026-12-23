@@ -1,4 +1,6 @@
-import { answerAlert, CNJ, CNJ_MASKED, matterDetail, party } from '../dados/processos';
+import { Stack } from 'expo-router';
+import type { ComponentType } from 'react';
+import { answerAlert, CNJ, CNJ_MASKED, demands, matterDetail, party } from '../dados/processos';
 import {
   fireEvent,
   openScreen,
@@ -9,10 +11,13 @@ import {
   waitFor,
   type ServerRequest,
 } from '../telas';
+import { DemandsCard } from '@/features/processos/DemandsCard';
 import { DemandFormScreen } from '@/features/processos/formularios/DemandFormScreen';
 import { EditMatterScreen } from '@/features/processos/formularios/EditMatterScreen';
 import { InstanceFormScreen } from '@/features/processos/formularios/InstanceFormScreen';
 import type { MatterDetail } from '@/features/processos/types';
+import { api } from '@/lib/api';
+import { NetworkError } from '@/lib/errors';
 
 const CLIENT = party();
 const matter = (changes: Partial<MatterDetail> = {}) => matterDetail({ id: 'm1', ...changes });
@@ -45,7 +50,7 @@ describe('edição do processo', () => {
     expect(screen.getByText('Marina Prates x Banco Aurora S.A.')).toBeTruthy();
     for (const label of ['Número do processo', 'Assunto', 'Responsável, obrigatório'])
       expect(screen.queryByLabelText(label)).toBeNull();
-    await type('Valor da condenação', '250050');
+    await type('Valor da condenação', '2500,50');
     await press('Salvar alterações');
     await waitFor(() => expect(screen).toHavePathname('/inicio'));
     expect(put().headers['If-Match']).toBe('3');
@@ -111,7 +116,7 @@ describe('edição do processo', () => {
       },
     });
     await screen.findByLabelText('Valor da condenação');
-    await type('Valor da condenação', '250050');
+    await type('Valor da condenação', '2500,50');
     const alert = answerAlert('Continuar aqui');
     await press('Salvar alterações');
     await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
@@ -129,7 +134,7 @@ describe('edição do processo', () => {
     await open('values', matter({ parties: [{ ...CLIENT, isClient: false, isMainClient: false }] }));
     expect(await screen.findByText('Complete as partes do processo')).toBeTruthy();
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Marina Prates é cliente' }));
-    await type('Valor da condenação', '10000');
+    await type('Valor da condenação', '100,00');
     await press('Salvar alterações');
     await waitFor(() => expect(server.sent('PUT /matters/m1')).toHaveLength(1));
     expect(put().body).toMatchObject({
@@ -365,7 +370,7 @@ describe('valor do processo', () => {
     await press('Salvar');
     expect(await screen.findByText('Matéria, Valor original, Data base')).toBeTruthy();
     await type('Matéria', 'Danos materiais');
-    await type('Valor original', '1000050');
+    await type('Valor original', '10000,50');
     await press('Data base, obrigatório');
     // A grade também mostra dias dos meses vizinhos: o primeiro dia 5 é o do mês aberto.
     await fireEvent.press((await screen.findAllByTestId(/^day-\d{4}-\d{2}-05$/))[0]);
@@ -390,6 +395,34 @@ describe('valor do processo', () => {
       provisionPct: null,
     });
     expect(server.missing).toEqual([]);
+  });
+
+  test('sem resposta a tempo, o valor pode ter entrado: manda conferir, com a lista de trás já atualizada', async () => {
+    const lists = () => server.sent('GET /matters/m1/demands').length;
+    await openScreen(
+      '/processos/m1',
+      {
+        _layout: Stack as ComponentType,
+        'processos/[id]/index': () => <DemandsCard matterId="m1" canEdit />,
+        'processos/[id]/valor': DemandFormScreen,
+      },
+      { 'GET /matters/m1/demands': demands(), 'GET /reference/demand-types': OPTIONS },
+    );
+    await waitFor(() => expect(lists()).toBe(1));
+    await press('Adicionar valor');
+    await screen.findByLabelText('Matéria');
+    await type('Matéria', 'Danos materiais');
+    await type('Valor original', '10000,50');
+    await press('Data base, obrigatório');
+    await fireEvent.press((await screen.findAllByTestId(/^day-\d{4}-\d{2}-05$/))[0]);
+    jest.spyOn(api, 'post').mockRejectedValueOnce(new NetworkError(true));
+    await press('Salvar');
+    expect(
+      await screen.findByText(
+        'Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.',
+      ),
+    ).toBeTruthy();
+    await waitFor(() => expect(lists()).toBe(2));
   });
 
   test('edita o valor escolhido, com os percentuais em vírgula', async () => {

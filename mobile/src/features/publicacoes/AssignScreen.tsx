@@ -12,7 +12,7 @@ import { RecordField } from '@/features/comum/fields';
 import { PendingForm } from '@/features/comum/PendingForm';
 import { api } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
-import { errorMessage } from '@/lib/errors';
+import { errorMessage, isNotFound } from '@/lib/errors';
 import { isCivilDate, plural } from '@/lib/format';
 import { refreshAreas } from '@/lib/refresh';
 import { space } from '@/theme';
@@ -82,7 +82,11 @@ function Loader({ title }: { title: string }) {
         denied="O escritório está em modo somente leitura. No momento, só é possível consultar."
       />
     );
-  if (p && p.status !== 'RECEIVED')
+  // Antes de abrir, a situação e o processo de agora: a cópia que a lista guardou pode ser de antes de um colega vincular ou
+  // tratar a publicação.
+  if (!p || publication.isPlaceholderData || publication.isFetching || isNotFound(publication.error))
+    return <PendingForm title={title} query={publication} />;
+  if (p.status !== 'RECEIVED')
     return (
       <ClosedForm
         form={title}
@@ -93,7 +97,7 @@ function Loader({ title }: { title: string }) {
         description="Só as publicações recebidas podem gerar atividades por aqui."
       />
     );
-  if (!p || rules.isLoading || analysis.isLoading) return <PendingForm title={title} query={publication} />;
+  if (rules.isLoading || analysis.isLoading) return <PendingForm title={title} query={publication} />;
   setOpening({
     publication: p,
     assistant:

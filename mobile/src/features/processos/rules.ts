@@ -1,8 +1,9 @@
 import { formatCnj, INSTANCE_LABEL, matterPartyPole, Permissions, type MemberCtx } from '@orvya/shared';
 import type { IconName } from '@/components/Icon';
 import { ApiError } from '@/lib/errors';
-import { date, dateTime, splitDateTime } from '@/lib/format';
+import { date, dateTime } from '@/lib/format';
 import { colors } from '@/theme';
+import { movementClock } from './movements';
 import type { MatterDetail, MatterInstance, MatterListItem, MatterParty, NextActivity } from './types';
 
 /**
@@ -57,10 +58,10 @@ export const daysBetween = (from: string, to: string) =>
 /** A partir de quantos dias sem andamento o processo ativo é mostrado como parado. */
 export const IDLE_FROM = 30;
 
-/** Dias sem andamento, pelo dia do escritório; 0 em processo encerrado ou que nunca teve andamento. */
+/** Dias sem andamento, pelo dia mostrado em "Últ. andamento"; 0 em processo encerrado ou que nunca teve andamento. */
 export const idleDays = (matter: Pick<MatterListItem, 'status' | 'lastMovementAt'>, today: string) =>
   matter.status === 'ACTIVE' && matter.lastMovementAt
-    ? daysBetween(splitDateTime(matter.lastMovementAt).date, today)
+    ? daysBetween(movementClock(matter.lastMovementAt).date, today)
     : 0;
 
 /** Quando a atividade vence ou acontece: com horário só quando ela tem um. */
@@ -70,7 +71,7 @@ export function activityWhen({ startAt, dueDate, allDay }: NextActivity): string
   return startAt ? date(startAt) : 'Sem data';
 }
 
-/** Atrasada é a que venceu antes de hoje; evento e audiência que já passaram não têm vencimento. */
+/** Atrasada é a que era para antes de hoje. Em evento e audiência, `dueDate` é o dia em que começam, no horário de Brasília. */
 export const isLate = ({ dueDate }: NextActivity, today: string) => !!dueDate && dueDate.slice(0, 10) < today;
 
 /** Tempo desde a distribuição ("há 9 anos e 2 meses"); vazio para uma data futura. */

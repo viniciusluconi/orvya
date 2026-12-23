@@ -13,6 +13,7 @@ import { useMembers } from '@/features/comum/lookups';
 import { PendingForm } from '@/features/comum/PendingForm';
 import { api, ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
+import { unconfirmed } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { useRefreshAreas } from '@/lib/refresh';
 import { colors, radius, space } from '@/theme';
@@ -136,17 +137,19 @@ function NameForm({ title, initial }: { title: string; initial?: PublicationSear
       if (initial) await api.put(`/publication-searches/${initial.id}`, data);
       else await api.post('/publication-searches', data);
     } catch (error) {
-      if (!(error instanceof ApiError && error.code === 'PLAN_LIMIT_REACHED')) throw error;
+      if (!(error instanceof ApiError && error.code === 'PLAN_LIMIT_REACHED'))
+        throw initial ? error : unconfirmed(error);
       toast.error('O escritório já usa todos os nomes disponíveis.');
-      void refresh('publications');
       return false;
+    } finally {
+      // Também sem resposta: é na lista que a pessoa confere se entrou.
+      void refresh('publications');
     }
     toast.success(
       initial
         ? 'Pesquisa atualizada.'
         : 'Pesquisa cadastrada. Você começará a receber publicações em até 48h.',
     );
-    void refresh('publications');
   };
 
   return (

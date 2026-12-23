@@ -4,6 +4,8 @@ import { answerAlert, answerMenu, MEMBERS, search, searches } from '../dados/pub
 import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import { NameFormScreen } from '@/features/publicacoes/NameFormScreen';
 import { NamesScreen } from '@/features/publicacoes/NamesScreen';
+import { api } from '@/lib/api';
+import { NetworkError } from '@/lib/errors';
 import type { Me } from '@/lib/me';
 
 const CARLA = search({ recipientIds: ['u-carla', 'u-rafael'] });
@@ -200,6 +202,27 @@ describe('formulário do nome', () => {
       homonymRisk: true,
       states: [],
     });
+  });
+
+  test('sem resposta a tempo, o nome pode ter entrado: manda conferir a lista, e não repetir', async () => {
+    await open({}, { form: 'novo' });
+    await screen.findByText('CPF');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Pessoa jurídica' }));
+    await type('Nome para pesquisar', 'Fontes Advocacia');
+    await choose('Sim');
+    await press('Quem recebe, obrigatório');
+    await fireEvent.press(await screen.findByText('Carla Mendes (eu)'));
+    await press('Aplicar');
+    const before = server.sent('GET /publication-searches').length;
+    jest.spyOn(api, 'post').mockRejectedValueOnce(new NetworkError(true));
+    await press('Salvar');
+    expect(
+      await screen.findByText(
+        'Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.',
+      ),
+    ).toBeTruthy();
+    // A lista por trás já é a de agora quando a pessoa for conferir.
+    await waitFor(() => expect(server.sent('GET /publication-searches').length).toBeGreaterThan(before));
   });
 
   test('editar avisa da espera ao mudar o nome, guarda a situação e tira quem saiu do escritório', async () => {

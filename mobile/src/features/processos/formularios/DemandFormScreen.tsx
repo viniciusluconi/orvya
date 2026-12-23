@@ -7,11 +7,11 @@ import { FormScreen, FormSection, useForm } from '@/components/FormScreen';
 import { SelectField } from '@/components/Select';
 import { useToast } from '@/components/Toast';
 import { api, ApiError } from '@/lib/api';
+import { unconfirmed } from '@/lib/errors';
 import { useRefreshAreas } from '@/lib/refresh';
 import type { DemandRow, Demands } from '../types';
 import { FieldPair } from '@/components/FieldPair';
 import { PendingForm } from '@/features/comum/PendingForm';
-import { unconfirmed } from './unconfirmed';
 import { useFormBase } from '@/features/comum/useFormBase';
 
 /** Valor em edição, com sobre o que incidem os juros e a multa. */
@@ -111,12 +111,16 @@ function DemandForm({
       penaltyPct: values.penaltyPct || null,
       provisionPct: values.provisionPct || null,
     };
-    if (demand) await api.put(`/matters/${matterId}/demands/${demand.id}`, body);
-    else
-      await api.post(`/matters/${matterId}/demands`, body).catch((error) => {
-        throw unconfirmed(error);
-      });
-    void refresh('matters');
+    const path = `/matters/${matterId}/demands`;
+    try {
+      if (demand) await api.put(`${path}/${demand.id}`, body);
+      else await api.post(path, body);
+    } catch (error) {
+      throw demand ? error : unconfirmed(error);
+    } finally {
+      // Também sem resposta: é na lista que a pessoa confere se entrou.
+      void refresh('matters');
+    }
     toast.success(demand ? 'Valor atualizado.' : 'Valor adicionado.');
   };
 

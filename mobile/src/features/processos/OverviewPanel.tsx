@@ -45,7 +45,7 @@ export function OverviewPanel({
               ? '1 atividade atrasada neste processo'
               : `${overdue.toLocaleString('pt-BR')} atividades atrasadas neste processo`
           }
-          action={{ label: 'Ver atividades atrasadas', onPress: onShowActivities }}
+          action={{ label: 'Ver atividades atrasadas', variant: 'danger', onPress: onShowActivities }}
         />
       )}
       <UpcomingCard activities={data.nextActivities} onShowAll={onShowActivities} />
@@ -100,7 +100,7 @@ function UpcomingCard({
               ]
                 .filter(Boolean)
                 .join(', ')}
-              trailing={<Avatar name={activity.responsibleName} />}
+              trailing={<Avatar name={activity.responsibleName} tone="soft" />}
             >
               <Text tone="primary">{activity.title}</Text>
               <Text tone={late ? 'danger' : 'muted'}>{when}</Text>
@@ -131,7 +131,7 @@ function AccessCard({ matter, canEdit }: { matter: MatterDetail; canEdit: boolea
             label: 'Responsável',
             value: responsible ? (
               <View style={styles.person}>
-                <Avatar name={responsible} />
+                <Avatar name={responsible} tone="soft" />
                 <Text style={styles.fill}>{responsible}</Text>
               </View>
             ) : (

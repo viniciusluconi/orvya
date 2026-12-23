@@ -5,6 +5,8 @@ import { MatterScreen } from '@/features/processos/MatterScreen';
 import { MovementFormScreen } from '@/features/processos/MovementFormScreen';
 import { offsetCursor } from '@/features/processos/queries';
 import type { MatterDetail, MatterInstance, Movement } from '@/features/processos/types';
+import { api } from '@/lib/api';
+import { NetworkError } from '@/lib/errors';
 import { openFile } from '@/lib/files';
 import { todayIso } from '@/lib/format';
 import { answerAlert, chooseFromMenus, courtMovement, movement, overview } from '../dados/processos';
@@ -469,6 +471,24 @@ describe('andamento manual', () => {
     await type('Perícia marcada.');
     await fireEvent.press(screen.getByLabelText('Salvar'));
     expect(await screen.findByText('Instância inválida')).toBeTruthy();
+  });
+
+  test('sem resposta a tempo, o andamento pode ter entrado: manda conferir a lista, e não repetir', async () => {
+    await open([CALL]);
+    await form('/processos/p1/andamentos/novo');
+    await screen.findByLabelText('Salvar');
+    await type('Perícia marcada.');
+    const before = lists().length;
+    jest.spyOn(api, 'post').mockRejectedValueOnce(new NetworkError(true));
+    await fireEvent.press(screen.getByLabelText('Salvar'));
+    expect(
+      await screen.findByText(
+        'Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByDisplayValue('Perícia marcada.')).toBeTruthy();
+    // A lista por trás já é a de agora quando a pessoa for conferir.
+    await waitFor(() => expect(lists().length).toBeGreaterThan(before));
   });
 
   test('quem não edita o processo registra, mas não compartilha com o cliente', async () => {

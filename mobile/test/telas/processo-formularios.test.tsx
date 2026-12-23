@@ -1,5 +1,9 @@
+import { router, Stack, type Href } from 'expo-router';
+import type { ComponentType } from 'react';
 import { consultation } from '../dados/atendimentos';
+import { matterItem, mattersPage } from '../dados/processos';
 import {
+  act,
   fireEvent,
   ME,
   openScreen,
@@ -11,6 +15,9 @@ import {
   type ServerRequest,
 } from '../telas';
 import { NewMatterScreen } from '@/features/processos/formularios/NewMatterScreen';
+import { MattersScreen } from '@/features/processos/MattersScreen';
+import { api } from '@/lib/api';
+import { NetworkError } from '@/lib/errors';
 
 const CNJ = '1000123-64.2026.8.26.0100';
 const FROM_CONTACT = '/processos/novo?contato=c1&contatoNome=Marina%20Prates';
@@ -87,7 +94,7 @@ describe('processo novo', () => {
 
     await type('Número do processo', '10001236420268260100');
     await choose('Tribunal', 'TJSP');
-    await type('Valor da causa', '1580000');
+    await type('Valor da causa', '15800,00');
     await type('Assunto', 'Cobrança indevida');
     await press('Salvar');
     await waitFor(() => expect(screen).toHavePathname('/processos/m9'));
@@ -351,6 +358,37 @@ describe('recusas ao salvar', () => {
       }),
     });
     expect(await screen.findByText('Atendimento: Atendimento já vinculado a um processo')).toBeTruthy();
+  });
+
+  test('sem resposta a tempo, o processo pode ter entrado: manda conferir, com a lista de trás já atualizada', async () => {
+    await openScreen(
+      '/processos',
+      {
+        _layout: Stack as ComponentType,
+        'processos/index': MattersScreen,
+        'processos/novo': NewMatterScreen,
+      },
+      {
+        'GET /suggest': suggest,
+        'POST /matters/search': mattersPage([matterItem()]),
+        'GET /saved-views': [],
+        'GET /tags': [],
+      },
+    );
+    await waitFor(() => expect(server.sent('POST /matters/search')).toHaveLength(1));
+    await act(async () => router.push(FROM_CONTACT as Href));
+    await press(/^Marina Prates, sem qualificação/);
+    await choose('Qualificação, obrigatório', 'Autor');
+    await press('Concluir');
+    jest.spyOn(api, 'post').mockRejectedValueOnce(new NetworkError(true));
+    await press('Salvar');
+    expect(
+      await screen.findByText(
+        'Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.',
+      ),
+    ).toBeTruthy();
+    await waitFor(() => expect(server.sent('POST /matters/search')).toHaveLength(2));
+    jest.restoreAllMocks();
   });
 
   test('outra recusa vira aviso, e o formulário continua como estava', async () => {

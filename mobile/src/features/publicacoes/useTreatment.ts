@@ -60,8 +60,8 @@ export async function confirmTreatment(
     return confirm({
       title: several ? `Dispensar ${count} publicações?` : 'Dispensar publicação?',
       message: several
-        ? 'Elas ficarão na aba Dispensadas e poderão ser restauradas.'
-        : 'Ela ficará na aba Dispensadas e poderá ser restaurada.',
+        ? 'Elas ficarão em Dispensadas e poderão ser restauradas.'
+        : 'Ela ficará em Dispensadas e poderá ser restaurada.',
       confirmLabel: 'Dispensar',
     });
   if (action === 'exclude')
@@ -95,7 +95,16 @@ export function settle(client: QueryClient, id: string, updated: Publication | n
     };
   });
   if (updated)
-    client.setQueryData<PublicationDetail>(detailKey(id), (detail) => detail && { ...detail, ...updated });
+    client.setQueryData<PublicationDetail>(
+      detailKey(id),
+      (detail) =>
+        detail && {
+          ...detail,
+          ...updated,
+          // A resposta traz a contagem nova, mas não as atividades: as de antes não servem mais.
+          activities: updated.activitiesCount === detail.activitiesCount ? detail.activities : undefined,
+        },
+    );
   else client.removeQueries({ queryKey: detailKey(id), type: 'inactive' });
 }
 

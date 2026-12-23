@@ -5,6 +5,8 @@ import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } 
 import { comment, COMMENTS, MEMBERS } from '../dados/compartilhado';
 import { Button } from '@/components/Button';
 import { CommentsPanel } from '@/features/comentarios/CommentsPanel';
+import { api } from '@/lib/api';
+import { NetworkError } from '@/lib/errors';
 
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 
@@ -130,6 +132,22 @@ test('envio recusado: mostra o motivo e guarda o texto', async () => {
   await type('Combinado');
   await fireEvent.press(screen.getByLabelText('Comentar'));
   expect(await screen.findByText('Máximo de 5000 caracteres')).toBeTruthy();
+  expect(field().props.value).toBe('Combinado');
+});
+
+test('sem resposta a tempo, o comentário que entrou aparece na lista, e o aviso não manda repetir', async () => {
+  await open();
+  await screen.findByText('Cliente enviou os extratos.');
+  await type('Combinado');
+  server.on({ 'GET /comments': [...COMMENTS, comment({ id: 'k-3', text: 'Combinado' })] });
+  jest.spyOn(api, 'post').mockRejectedValueOnce(new NetworkError(true));
+  await fireEvent.press(screen.getByLabelText('Comentar'));
+  expect(
+    await screen.findByText(
+      'Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.',
+    ),
+  ).toBeTruthy();
+  expect(await screen.findByLabelText(/ Combinado$/)).toBeTruthy();
   expect(field().props.value).toBe('Combinado');
 });
 
