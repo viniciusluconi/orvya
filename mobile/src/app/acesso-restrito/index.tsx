@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -80,11 +81,19 @@ export default function RestrictedScreen() {
           ))}
         </MenuGroup>
       )}
-      <Button title="Sair" size="lg" variant="neutral" block onPress={() => void signOut()} />
+      <View style={styles.actions}>
+        <Button title="Sair" size="lg" variant="neutral" block onPress={() => void signOut()} />
+        <Button
+          title="Excluir minha conta"
+          variant="link"
+          onPress={() => router.push('/acesso-restrito/excluir-conta')}
+        />
+      </View>
     </ScrollScreen>
   );
 }
 
 const styles = StyleSheet.create({
   logo: { alignItems: 'center' },
+  actions: { gap: space.sm },
 });

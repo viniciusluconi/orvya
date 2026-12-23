@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { router } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { loginSchema } from '@orvya/shared';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Checkbox, PasswordField, TextField, type TextInputRef } from '@/components/Field';
@@ -25,9 +26,27 @@ import {
   signInWithGoogle,
   signInWithPassword,
 } from '@/lib/sign-in';
+import { storage } from '@/lib/storage';
 import { colors, hairline, radius, size, space } from '@/theme';
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Se o Google estava ligado na última abertura desta tela. */
+const GOOGLE_ENABLED = 'entrada-com-google';
+
+/** Recusas em que o servidor indica uma página do web; no app, o caminho é outro. */
+const REFUSALS: Record<string, string> = {
+  'APPLE_LOGIN_FAILED vinculo-necessario':
+    'Já existe uma conta Orvya com este e-mail. Entre com e-mail e senha e conecte a Apple em Meu perfil.',
+  'APPLE_LOGIN_FAILED sem-conta':
+    'Não há conta Orvya ligada a este ID Apple. Entre com e-mail e senha e conecte a Apple em Meu perfil.',
+  'GOOGLE_LOGIN_FAILED vinculo-necessario':
+    'Já existe uma conta Orvya com este e-mail. Entre com e-mail e senha. Para usar o Google, conecte a conta pelo navegador, em Meu perfil.',
+};
+
+const refusalOf = (error: unknown) =>
+  error instanceof ProviderError
+    ? error.message
+    : (error instanceof ApiError && REFUSALS[`${error.code} ${String(error.details?.reason)}`]) ||
+      errorMessage(error);
 
 /**
  * Entrada: Apple e Google para as contas conectadas, ou e-mail e senha. Não há cadastro no app: quem administra o
@@ -37,22 +56,43 @@ export default function SignInScreen() {
   const insets = useSafeAreaInsets();
   const state = useAuthState();
   const { signIn } = useAuth();
+  // Quem acabou de criar uma nova senha volta com o e-mail.
+  const { email: arrived } = useLocalSearchParams<{ email?: string }>();
+  const [handled, setHandled] = useState(arrived);
   const [previous, setPrevious] = useState(() => lastLogin.read());
-  const [email, setEmail] = useState(previous?.email ?? '');
+  const [switched, setSwitched] = useState(false);
+  const [email, setEmail] = useState(arrived ?? previous?.email ?? '');
   const [password, setPassword] = useState('');
   const [keep, setKeep] = useState(true);
   const [busy, setBusy] = useState<LoginMethod | null>(null);
   const [errors, setErrors] = useState<{ email?: string; password?: string; provider?: string }>({});
   const [apple, setApple] = useState(false);
+  const emailInput = useRef<TextInputRef>(null);
   const passwordInput = useRef<TextInputRef>(null);
   const remembered = previous?.method === 'password' ? previous.email : undefined;
 
+  if (arrived !== handled) {
+    setHandled(arrived);
+    if (arrived) setEmail(arrived);
+  }
+  useFocusEffect(
+    useCallback(() => {
+      if (handled) passwordInput.current?.focus();
+    }, [handled]),
+  );
+
   const settings = useQuery({
-    queryKey: ['public', 'settings'],
-    queryFn: () => api.get<{ googleLoginEnabled: boolean }>('/public/settings'),
+    queryKey: ['public', 'google-enabled'],
+    queryFn: async () => {
+      const answer = await api.get<{ googleLoginEnabled: boolean }>('/public/settings');
+      storage.set(GOOGLE_ENABLED, answer.googleLoginEnabled);
+      return answer.googleLoginEnabled;
+    },
+    // Enquanto a resposta não chega, vale a última: o botão já abre no lugar, sem empurrar o formulário.
+    placeholderData: () => storage.get<boolean>(GOOGLE_ENABLED) === true,
     staleTime: Infinity,
   });
-  const google = settings.data?.googleLoginEnabled === true;
+  const google = settings.data === true;
 
   useEffect(() => {
     void appleSignInAvailable().then(setApple);
@@ -72,11 +112,13 @@ export default function SignInScreen() {
     } catch (error) {
       if (isStale(error)) return;
       haptics.error();
-      const message = error instanceof ProviderError ? error.message : errorMessage(error);
-      if (method !== 'password' || !(error instanceof ApiError)) setErrors({ provider: message });
-      else {
-        setErrors({ password: message });
+      if (method === 'password' && error instanceof ApiError) {
+        setErrors({ password: errorMessage(error) });
         passwordInput.current?.focus();
+      } else {
+        // O aviso fica no topo: sem o teclado, a tela volta para lá.
+        Keyboard.dismiss();
+        setErrors({ provider: refusalOf(error) });
       }
     } finally {
       setBusy(null);
@@ -84,21 +126,23 @@ export default function SignInScreen() {
   };
 
   const submit = () => {
-    const address = email.trim();
-    const found = {
-      email: !address
-        ? 'Informe seu e-mail.'
-        : !EMAIL.test(address)
-          ? 'Confira o e-mail digitado.'
-          : undefined,
-      password: password ? undefined : 'Informe sua senha.',
-    };
-    if (found.email || found.password) {
-      setErrors(found);
-      haptics.error();
+    const parsed = loginSchema.safeParse({ email, password, remember: keep });
+    if (parsed.success) {
+      const { email: address } = parsed.data;
+      void enter('password', () => signInWithPassword(address, password, keep));
       return;
     }
-    void enter('password', () => signInWithPassword(address, password, keep));
+    const fields = new Set(parsed.error.issues.map((issue) => issue.path[0]));
+    setErrors({
+      email: !fields.has('email')
+        ? undefined
+        : email.trim()
+          ? 'Confira o e-mail digitado.'
+          : 'Informe seu e-mail.',
+      password: fields.has('password') ? 'Informe sua senha.' : undefined,
+    });
+    haptics.error();
+    (fields.has('email') ? emailInput : passwordInput).current?.focus();
   };
 
   return (
@@ -116,7 +160,7 @@ export default function SignInScreen() {
         Entrar no Orvya
       </Text>
 
-      {state.status === 'signedOut' && state.expired && !errors.provider && (
+      {state.status === 'signedOut' && state.expired && !handled && !errors.provider && (
         <Banner tone="warning">Sua sessão terminou. Entre de novo para continuar de onde parou.</Banner>
       )}
       {errors.provider && <Banner tone="danger">{errors.provider}</Banner>}
@@ -183,7 +227,9 @@ export default function SignInScreen() {
               onPress={() => {
                 lastLogin.forget();
                 setPrevious(null);
+                setSwitched(true);
                 setEmail('');
+                setErrors({});
               }}
             />
           </View>
@@ -191,8 +237,12 @@ export default function SignInScreen() {
           <TextField
             label="E-mail"
             required
+            inputRef={emailInput}
             value={email}
-            onChangeText={setEmail}
+            onChangeText={(text) => {
+              setEmail(text);
+              setErrors({});
+            }}
             error={errors.email}
             placeholder="voce@escritorio.com.br"
             keyboardType="email-address"
@@ -202,6 +252,7 @@ export default function SignInScreen() {
             textContentType="username"
             returnKeyType="next"
             submitBehavior="submit"
+            autoFocus={switched}
             disabled={!!busy}
             onSubmitEditing={() => passwordInput.current?.focus()}
             testID="email"
@@ -212,8 +263,13 @@ export default function SignInScreen() {
           required
           inputRef={passwordInput}
           value={password}
-          onChangeText={setPassword}
+          onChangeText={(text) => {
+            setPassword(text);
+            setErrors({});
+          }}
           error={errors.password}
+          // Com o e-mail já conhecido, só falta a senha: o iPhone oferece a guardada acima do teclado.
+          autoFocus={!!handled || !!remembered}
           returnKeyType="go"
           disabled={!!busy}
           onSubmitEditing={submit}
@@ -237,9 +293,12 @@ export default function SignInScreen() {
         <Button
           title="Esqueceu a senha?"
           variant="link"
-          onPress={() =>
-            router.push({ pathname: '/recuperar-senha' as '/entrar', params: { email: email.trim() } })
-          }
+          disabled={!!busy}
+          onPress={() => {
+            setPassword('');
+            setErrors({});
+            router.push({ pathname: '/recuperar-senha', params: { email: email.trim() } });
+          }}
         />
       </View>
 
