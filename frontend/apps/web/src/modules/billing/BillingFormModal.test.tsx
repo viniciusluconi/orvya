@@ -191,6 +191,37 @@ it('remover anexo da despesa pede confirmação, atualiza a lista e não acusa a
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
 });
 
+it('remover comprovante de despesa já faturada avisa o que se perde', async () => {
+  const del = vi.spyOn(api, 'del').mockResolvedValue(expense as never);
+  mount('EXPENSE', { ...expense, status: 'REIMBURSED', billId: 'b1' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Remover guia.pdf' }));
+  expect((await screen.findByRole('dialog', { name: 'Excluir documento?' })).textContent).toMatch(
+    /já foi faturada/,
+  );
+  expect(del).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['HONORARY', { ...honorary, status: 'BILLED', billId: 'b1' }, 'Descrição linha 1', 'Honorário'],
+  [
+    'HONORARY_SUCCESS',
+    { ...success, status: 'RECEIVED', billId: 'b1', value: '10' },
+    /^% de honorário/,
+    'Honorário com % no êxito',
+  ],
+  ['EXPENSE', { ...expense, status: 'BILLED', billId: 'b1' }, 'Descrição linha 1', 'Despesa'],
+] as const)('%s já faturado abre só para consulta', async (kind, row, field, title) => {
+  const { onClose } = mount(kind, row);
+  expect(await screen.findByText(/cancele a fatura antes/)).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: title })).toBeTruthy();
+  expect(screen.getByLabelText(field).matches(':disabled')).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
+  if (kind === 'EXPENSE') expect(screen.getByRole('button', { name: 'Baixar guia.pdf' })).toBeTruthy();
+  const close = screen.getAllByRole('button', { name: 'Fechar' });
+  fireEvent.click(close[close.length - 1]);
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+});
+
 const pick = (names: string[], input = 0) =>
   fireEvent.change(document.querySelectorAll<HTMLInputElement>('input[type="file"]')[input], {
     target: { files: names.map((name) => new File(['x'], name)) },

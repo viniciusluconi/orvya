@@ -62,6 +62,8 @@ interface EditRow {
   alertOnClose?: boolean;
   date?: string;
   attachments?: Expense['attachments'];
+  status?: string;
+  billId?: string | null;
 }
 type HonRow = {
   dueDate: string | null;
@@ -71,13 +73,18 @@ type HonRow = {
 };
 type ExpRow = { date: string | null; value: string | null; description: string; files: File[] };
 
+/** Títulos do formulário: cadastro, edição e consulta (item já faturado). */
+const TITLES: Record<string, [string, string, string]> = {
+  HONORARY: ['Adicionar honorário', 'Editar honorário', 'Honorário'],
+  HONORARY_SUCCESS: [
+    'Adicionar honorário com % no êxito',
+    'Editar honorário com % no êxito',
+    'Honorário com % no êxito',
+  ],
+  EXPENSE: ['Adicionar despesa', 'Editar despesa', 'Despesa'],
+};
 /** Máximo de arquivos num envio, somadas as linhas; o servidor recusa acima disso. */
 const MAX_FILES = 30;
-const TITLES: Record<string, [string, string]> = {
-  HONORARY: ['Adicionar honorário', 'Editar honorário'],
-  HONORARY_SUCCESS: ['Adicionar honorário com % no êxito', 'Editar honorário com % no êxito'],
-  EXPENSE: ['Adicionar despesa', 'Editar despesa'],
-};
 const ENDPOINT: Record<string, string> = {
   HONORARY: '/honoraries',
   HONORARY_SUCCESS: '/honoraries',
@@ -132,6 +139,9 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
     enabled: !!editId,
   });
   const attachments = existing.data?.attachments ?? [];
+  // O servidor recusa mudar o que já está numa fatura: o formulário abre só para consulta.
+  const billed =
+    !!existing.data?.billId || ['BILLED', 'RECEIVED', 'REIMBURSED'].includes(existing.data?.status ?? '');
 
   useEffect(() => {
     const r = existing.data;
@@ -335,7 +345,9 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
     if (!editId) return;
     const ok = await confirm({
       title: 'Excluir documento?',
-      message: `O arquivo "${file.name}" será excluído da despesa. A exclusão vale na hora, sem precisar salvar, e não pode ser desfeita.`,
+      message: billed
+        ? `A despesa já foi faturada, e o arquivo "${file.name}" é o comprovante dela. A exclusão vale na hora e não pode ser desfeita.`
+        : `O arquivo "${file.name}" será excluído da despesa. A exclusão vale na hora, sem precisar salvar, e não pode ser desfeita.`,
       confirmLabel: 'Excluir',
       danger: true,
     });
@@ -376,7 +388,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       : downloadAttachment(file);
 
   const rowErr = (i: number, k: string) => errors[`items.${i}.${k}`] ?? (editId ? errors[k] : undefined);
-  const title = TITLES[kind]?.[editId ? 1 : 0] ?? 'Contratos';
+  const title = TITLES[kind]?.[billed ? 2 : editId ? 1 : 0] ?? 'Contratos';
   const accent = kind === 'EXPENSE' ? 'var(--muted-foreground)' : 'var(--primary)';
 
   const addRows = <T,>(rows: T[], set: (v: T[]) => void, make: () => T) => {
@@ -407,13 +419,19 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       accent={accent}
       size={kind === 'HONORARY_SUCCESS' ? undefined : 'xwide'}
       footer={
-        <ModalActions
-          onCancel={requestClose}
-          confirmLabel="Salvar"
-          onConfirm={submit}
-          loading={save.isPending}
-          disabled={!!editId && !existing.data}
-        />
+        billed ? (
+          <Button variant="outline" onClick={requestClose}>
+            Fechar
+          </Button>
+        ) : (
+          <ModalActions
+            onCancel={requestClose}
+            confirmLabel="Salvar"
+            onConfirm={submit}
+            loading={save.isPending}
+            disabled={!!editId && !existing.data}
+          />
+        )
       }
     >
       <FormErrorSummary errors={errors} />
@@ -423,6 +441,13 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
           novo.
         </Banner>
       )}
+      {billed && (
+        <Banner tone="info" className="mb-4">
+          {kind === 'EXPENSE'
+            ? 'Esta despesa já foi faturada e não pode ser alterada. Para corrigir, cancele a fatura antes.'
+            : 'Este honorário já foi faturado e não pode ser alterado. Para corrigir, cancele a fatura antes.'}
+        </Banner>
+      )}
       {editId && existing.isError ? (
         <ErrorCard error={existing.error} onRetry={() => existing.refetch()} />
       ) : editId && existing.isLoading ? (
@@ -430,31 +455,33 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       ) : (
         <div className="stack-sm">
           {/* Ordem de preenchimento: tipo da despesa, a quem se refere (processo, cliente, responsável) e os valores. */}
-          {kind === 'EXPENSE' && (
-            <Segmented
-              value={expKind}
-              onChange={setExpKind}
-              ariaLabel="Tipo de despesa"
-              options={[
-                { value: 'CLIENT_EXPENSE', label: 'Despesa' },
-                { value: 'ADVANCE', label: 'Adiantamento' },
-              ]}
-            />
-          )}
-          <div className="grid-2">
-            <LinkFields
-              link={link}
-              onLink={setLink}
-              client={client}
-              onClient={setClient}
-              responsible={responsible}
-              onResponsible={setResponsible}
-              errors={errors}
-              linkRequired={kind === 'HONORARY' || kind === 'HONORARY_SUCCESS'}
-            />
-          </div>
+          <fieldset disabled={billed} className="stack-sm m-0 min-w-0 border-0 p-0">
+            {kind === 'EXPENSE' && (
+              <Segmented
+                value={expKind}
+                onChange={setExpKind}
+                ariaLabel="Tipo de despesa"
+                options={[
+                  { value: 'CLIENT_EXPENSE', label: 'Despesa' },
+                  { value: 'ADVANCE', label: 'Adiantamento' },
+                ]}
+              />
+            )}
+            <div className="grid-2">
+              <LinkFields
+                link={link}
+                onLink={setLink}
+                client={client}
+                onClient={setClient}
+                responsible={responsible}
+                onResponsible={setResponsible}
+                errors={errors}
+                linkRequired={kind === 'HONORARY' || kind === 'HONORARY_SUCCESS'}
+              />
+            </div>
+          </fieldset>
           {kind === 'HONORARY' && (
-            <>
+            <fieldset disabled={billed} className="stack-sm m-0 min-w-0 border-0 p-0">
               {hon.map((r, i) => (
                 <FormRow
                   key={i}
@@ -531,11 +558,11 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                   Linhas com "Repetir mensalmente" geram 12 parcelas mensais.
                 </p>
               )}
-            </>
+            </fieldset>
           )}
 
           {kind === 'HONORARY_SUCCESS' && (
-            <>
+            <fieldset disabled={billed} className="stack-sm m-0 min-w-0 border-0 p-0">
               <FormRow
                 style={{
                   display: 'grid',
@@ -574,7 +601,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                   invalid={!!errors.description}
                 />
               </Field>
-            </>
+            </fieldset>
           )}
 
           {kind === 'EXPENSE' && (
@@ -585,56 +612,58 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                   style={{ border: '1px solid var(--border)', padding: 'var(--space-4)' }}
                   className="stack-sm"
                 >
-                  <FormRow
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '150px 150px minmax(0, 1fr) auto',
-                      gap: 'var(--space-3)',
-                      alignItems: 'end',
-                    }}
-                  >
-                    <Field label="Data" required error={rowErr(i, 'date')}>
-                      <DateInput
-                        value={r.date}
-                        onChange={(v) => setExp(exp.map((x, j) => (j === i ? { ...x, date: v } : x)))}
-                        invalid={!!rowErr(i, 'date')}
-                        aria-label={`Data linha ${i + 1}`}
-                      />
-                    </Field>
-                    <Field label="Valor" required error={rowErr(i, 'value')}>
-                      <MoneyInput
-                        value={r.value}
-                        onChange={(v) => setExp(exp.map((x, j) => (j === i ? { ...x, value: v } : x)))}
-                        invalid={!!rowErr(i, 'value')}
-                        aria-label={`Valor linha ${i + 1}`}
-                      />
-                    </Field>
-                    <Field label="Descrição" required error={rowErr(i, 'description')}>
-                      <TextInput
-                        value={r.description}
-                        onChange={(e) =>
-                          setExp(exp.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))
-                        }
-                        placeholder={
-                          expKind === 'ADVANCE' ? 'Ex.: Adiantamento para custas' : 'Ex.: Custas iniciais'
-                        }
-                        invalid={!!rowErr(i, 'description')}
-                        aria-label={`Descrição linha ${i + 1}`}
-                      />
-                    </Field>
-                    {exp.length > 1 ? (
-                      <IconButton
-                        label="Remover linha"
-                        variant="ghost"
-                        onClick={() => setExp(exp.filter((_, j) => j !== i))}
-                        size="icon-sm"
-                      >
-                        <Icon name="trash-alt" />
-                      </IconButton>
-                    ) : (
-                      <span />
-                    )}
-                  </FormRow>
+                  <fieldset disabled={billed} className="m-0 min-w-0 border-0 p-0">
+                    <FormRow
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '150px 150px minmax(0, 1fr) auto',
+                        gap: 'var(--space-3)',
+                        alignItems: 'end',
+                      }}
+                    >
+                      <Field label="Data" required error={rowErr(i, 'date')}>
+                        <DateInput
+                          value={r.date}
+                          onChange={(v) => setExp(exp.map((x, j) => (j === i ? { ...x, date: v } : x)))}
+                          invalid={!!rowErr(i, 'date')}
+                          aria-label={`Data linha ${i + 1}`}
+                        />
+                      </Field>
+                      <Field label="Valor" required error={rowErr(i, 'value')}>
+                        <MoneyInput
+                          value={r.value}
+                          onChange={(v) => setExp(exp.map((x, j) => (j === i ? { ...x, value: v } : x)))}
+                          invalid={!!rowErr(i, 'value')}
+                          aria-label={`Valor linha ${i + 1}`}
+                        />
+                      </Field>
+                      <Field label="Descrição" required error={rowErr(i, 'description')}>
+                        <TextInput
+                          value={r.description}
+                          onChange={(e) =>
+                            setExp(exp.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))
+                          }
+                          placeholder={
+                            expKind === 'ADVANCE' ? 'Ex.: Adiantamento para custas' : 'Ex.: Custas iniciais'
+                          }
+                          invalid={!!rowErr(i, 'description')}
+                          aria-label={`Descrição linha ${i + 1}`}
+                        />
+                      </Field>
+                      {exp.length > 1 ? (
+                        <IconButton
+                          label="Remover linha"
+                          variant="ghost"
+                          onClick={() => setExp(exp.filter((_, j) => j !== i))}
+                          size="icon-sm"
+                        >
+                          <Icon name="trash-alt" />
+                        </IconButton>
+                      ) : (
+                        <span />
+                      )}
+                    </FormRow>
+                  </fieldset>
                   {i === 0 && attachments.length > 0 && (
                     <ul style={{ margin: 0, paddingLeft: 'var(--space-5)' }}>
                       {attachments.map((a) => (
@@ -669,12 +698,14 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                       ))}
                     </ul>
                   )}
-                  <FileDrop
-                    files={r.files}
-                    onChange={(f) => setExp(exp.map((x, j) => (j === i ? { ...x, files: f } : x)))}
-                    {...UPLOAD_LIMITS}
-                    label="Carregar documento (comprovante)"
-                  />
+                  {!billed && (
+                    <FileDrop
+                      files={r.files}
+                      onChange={(f) => setExp(exp.map((x, j) => (j === i ? { ...x, files: f } : x)))}
+                      {...UPLOAD_LIMITS}
+                      label="Carregar documento (comprovante)"
+                    />
+                  )}
                 </div>
               ))}
               {errors.files && (
