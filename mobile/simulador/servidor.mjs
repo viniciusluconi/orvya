@@ -75,7 +75,7 @@ http
         'Set-Cookie': 'orvya_sid=sessao-ficticia-do-simulador-123456; Path=/; HttpOnly',
       });
     if (path === '/auth/logout') return reply(204);
-    if (path === '/stream') {
+    if (path === '/events/stream') {
       response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
       response.write(': aberto\n\n');
       return undefined;

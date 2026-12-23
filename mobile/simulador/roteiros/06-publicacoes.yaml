@@ -1,0 +1,19 @@
+appId: net.orvya.ios
+name: Publicações
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 60000
+- tapOn: 'Publicações, .*aba.*'
+- extendedWaitUntil:
+    visible: 'Publicação de .*Ficha 0001.*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 16-publicacoes
+- tapOn: 'Publicação de .*Ficha 0001.*'
+- extendedWaitUntil:
+    visible: 'Dispensar'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 17-publicacao

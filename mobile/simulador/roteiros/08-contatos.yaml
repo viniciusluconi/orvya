@@ -1,0 +1,25 @@
+appId: net.orvya.ios
+name: Contatos
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 60000
+- tapOn: 'Mais, aba.*'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 23-mais
+- tapOn: 'Contatos'
+- extendedWaitUntil:
+    visible: 'Aline Almeida Pereira.*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 24-contatos
+- tapOn: 'Aline Almeida Pereira.*'
+- extendedWaitUntil:
+    visible: 'WhatsApp'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 25-contato

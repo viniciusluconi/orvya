@@ -1,0 +1,25 @@
+appId: net.orvya.ios
+name: Financeiro
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 60000
+- tapOn: 'Mais, aba.*'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 30000
+- scrollUntilVisible:
+    element: Financeiro
+- tapOn: 'Financeiro'
+- extendedWaitUntil:
+    visible: 'Honorários advocatícios, Pedro.*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 32-financeiro
+- tapOn: 'Honorários advocatícios, Pedro.*'
+- extendedWaitUntil:
+    visible: 'Desfazer baixa'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 33-lancamento

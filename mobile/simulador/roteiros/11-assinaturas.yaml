@@ -1,0 +1,23 @@
+appId: net.orvya.ios
+name: Assinatura digital
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 60000
+- tapOn: 'Mais, aba.*'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 30000
+- tapOn: 'Assinatura digital'
+- extendedWaitUntil:
+    visible: 'Contrato de honorários.*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 30-assinaturas
+- tapOn: 'Contrato de honorários.*'
+- extendedWaitUntil:
+    visible: 'Ordem 1.*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 31-assinatura

@@ -1,0 +1,25 @@
+appId: net.orvya.ios
+name: Configurações
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 60000
+- tapOn: 'Mais, aba.*'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 30000
+- scrollUntilVisible:
+    element: Configurações
+- tapOn: 'Configurações'
+- extendedWaitUntil:
+    visible: 'Usuários e acessos'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 42-configuracoes
+- tapOn: 'Usuários e acessos'
+- extendedWaitUntil:
+    visible: 'Carla Mendes.*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 43-usuarios

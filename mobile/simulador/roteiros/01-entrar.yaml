@@ -8,6 +8,7 @@ name: Entrada
     visible:
       id: email
     timeout: 90000
+- waitForAnimationToEnd
 - takeScreenshot: 01-entrada
 - tapOn:
     id: email
@@ -15,7 +16,8 @@ name: Entrada
 - tapOn:
     id: senha
 - inputText: senha-ficticia
-- takeScreenshot: 02-entrada-preenchida
+- waitForAnimationToEnd
+- takeScreenshot: 02-entrada-com-teclado
 - tapOn:
     id: entrar
 # O iPhone oferece guardar a senha no app Senhas.
@@ -27,9 +29,5 @@ name: Entrada
     text: Agora Não
     optional: true
 - extendedWaitUntil:
-    visible: Mais
+    visible: 'Hoje: .*'
     timeout: 30000
-- takeScreenshot: 03-inicio
-- tapOn: Mais
-- assertVisible: Contatos
-- takeScreenshot: 04-mais

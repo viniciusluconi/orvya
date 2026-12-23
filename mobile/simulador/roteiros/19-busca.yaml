@@ -1,0 +1,17 @@
+appId: net.orvya.ios
+name: Pesquisa
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 60000
+- tapOn: 'Pesquisar no escritório'
+- extendedWaitUntil:
+    visible: 'Pesquise algo.*'
+    timeout: 30000
+- inputText: aline
+- extendedWaitUntil:
+    visible: '.*Aline Almeida Pereira.*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 44-pesquisa

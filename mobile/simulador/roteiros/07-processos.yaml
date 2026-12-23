@@ -1,0 +1,47 @@
+appId: net.orvya.ios
+name: Processos
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 60000
+- tapOn: 'Processos, aba.*'
+- extendedWaitUntil:
+    visible: '.*Carlos Pereira Dias x Bruno.*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 18-processos
+- tapOn: 'Pesquisar processos'
+- inputText: letícia lima
+- extendedWaitUntil:
+    visible: '.*Letícia Lima Dias x Eduardo.*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 19-processos-pesquisa
+- tapOn: '.*Letícia Lima Dias x Eduardo.*'
+- extendedWaitUntil:
+    visible: 'Etiquetas.*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 20-processo
+- tapOn: 'Andamentos, .*'
+- waitForAnimationToEnd
+- takeScreenshot: 21-processo-andamentos
+# A faixa das seções rola para o lado.
+- swipe:
+    start: 90%, 15%
+    end: 10%, 15%
+- swipe:
+    start: 90%, 15%
+    end: 10%, 15%
+- tapOn: 'Comentários'
+- extendedWaitUntil:
+    visible: 'Novo comentário'
+    timeout: 30000
+- tapOn: 'Novo comentário'
+- inputText: '@'
+- extendedWaitUntil:
+    visible: 'Mencionar Rafael Costa'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 22-comentarios-com-teclado

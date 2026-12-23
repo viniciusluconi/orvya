@@ -1,0 +1,19 @@
+appId: net.orvya.ios
+name: Cobranças
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 60000
+- tapOn: 'Mais, aba.*'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 30000
+- scrollUntilVisible:
+    element: Cobranças
+- tapOn: 'Cobranças'
+- extendedWaitUntil:
+    visible: 'Recebidas: .*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 34-cobrancas

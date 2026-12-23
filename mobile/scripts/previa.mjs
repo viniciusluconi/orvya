@@ -24,14 +24,18 @@ const isRead = (method, path) => method === 'GET' || (method === 'POST' && /\/se
 function record(request, sent, answer, body) {
   const path = decodeURI(request.url).replace(/^\/api\/v1/, '');
   if (answer.statusCode !== 200 || !isRead(request.method, path.split('?')[0])) return;
-  if (/^\/(?:auth\/csrf|stream)/.test(path)) return;
+  if (/^\/(?:auth\/csrf|events\/stream)/.test(path)) return;
   const type = answer.headers['content-type'] ?? '';
   const key = [request.method, path, sent].filter(Boolean).join(' ');
   answers[key] = type.includes('json')
     ? JSON.parse(body.toString(), redact)
     : { arquivo: body.toString('base64'), tipo: type, nome: answer.headers['content-disposition'] };
   const recordedOn = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
-  writeFileSync(output, `${JSON.stringify({ recordedOn, answers }, null, 1)}\n`);
+  // Uma resposta por linha: o arquivo fica pequeno, e a comparação entre gravações, legível.
+  const lines = Object.entries(answers).map(
+    ([name, answer]) => `${JSON.stringify(name)}: ${JSON.stringify(answer)}`,
+  );
+  writeFileSync(output, `{"recordedOn": "${recordedOn}", "answers": {\n${lines.join(',\n')}\n}}\n`);
 }
 
 http

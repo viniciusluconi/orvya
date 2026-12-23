@@ -1,0 +1,22 @@
+appId: net.orvya.ios
+name: Perfil
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 60000
+- tapOn: 'Mais, aba.*'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 30000
+- tapOn: 'Meu perfil.*'
+- extendedWaitUntil:
+    visible: 'Celular.*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 40-perfil
+- scrollUntilVisible:
+    element: Acessos.*
+- tapOn: 'Acessos.*'
+- waitForAnimationToEnd
+- takeScreenshot: 41-acessos
