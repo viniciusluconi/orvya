@@ -462,32 +462,25 @@ describe('leitura do Assistente', () => {
     expect(after.map((count, index) => count - before[index])).toEqual([1, 3, 1]);
   });
 
-  test('com prazo sugerido em alguma das marcadas, concluir várias também pergunta', async () => {
+  test('com prazo sugerido, a lista conclui direto, uma ou várias, como no web', async () => {
     await open({ ...read, 'POST /publications/:id/complete': { ...REPLY, status: 'ASSIGNED' } });
     await screen.findByText('Intimação para réplica');
+    const asked = answerAlert('Voltar');
     await press('Selecionar');
     await fireEvent.press(screen.getByRole('checkbox', { name: /^Publicação de 18/ }));
-    const asked = answerAlert('Voltar');
     await fireEvent.press(screen.getByRole('checkbox', { name: /^Publicação de 21/ }));
     await press('Concluir');
-    expect(asked).toEqual([
-      'Concluir sem criar atividades? O texto de ao menos 1 das 2 publicações indica prazo. Concluir agora não cria nenhuma atividade na agenda.',
-    ]);
-    expect(server.sent('POST /publications/pub-1/complete')).toHaveLength(0);
-    expect(server.sent('POST /publications/pub-2/complete')).toHaveLength(0);
-    // Dispensar tem a pergunta dele, sem falar do prazo.
-    await press('Dispensar');
-    expect(asked[1]).toMatch(/^Dispensar 2 publicações\?/);
+    await waitFor(() => expect(server.sent('POST /publications/pub-1/complete')).toHaveLength(1));
+    expect(server.sent('POST /publications/pub-2/complete')).toHaveLength(1);
+    expect(asked).toEqual([]);
   });
 
-  test('com prazo sugerido, concluir direto pergunta antes', async () => {
+  test('com prazo sugerido, o botão da publicação na lista também conclui direto', async () => {
     await open({ ...read, 'POST /publications/:id/complete': { ...REPLY, status: 'ASSIGNED' } });
     await screen.findByText('Intimação para réplica');
     const asked = answerAlert('Voltar');
     await press('Concluir');
-    expect(asked).toEqual([
-      'Concluir sem criar atividades? O texto indica um prazo (vence em 12/02/2027). Concluir agora não cria nenhuma atividade na agenda.',
-    ]);
-    expect(server.sent('POST /publications/pub-1/complete')).toHaveLength(0);
+    await waitFor(() => expect(server.sent('POST /publications/pub-1/complete')).toHaveLength(1));
+    expect(asked).toEqual([]);
   });
 });

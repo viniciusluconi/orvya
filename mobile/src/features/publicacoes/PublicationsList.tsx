@@ -19,16 +19,7 @@ import { useCursorList } from '@/lib/lists';
 import { space } from '@/theme';
 import { PublicationCard } from './PublicationCard';
 import { LISTS, useListAnalyses, useSearches } from './queries';
-import {
-  assignHref,
-  pendingInMany,
-  pendingWarning,
-  PERIODS,
-  publicationHref,
-  publicationsCount,
-  STATUSES,
-  type ListContext,
-} from './rules';
+import { assignHref, PERIODS, publicationHref, publicationsCount, STATUSES, type ListContext } from './rules';
 import type { Publication, PublicationCounts, PublicationsPage } from './types';
 import { confirmTreatment, useTreatment, type Treatment } from './useTreatment';
 
@@ -72,16 +63,9 @@ export function PublicationsList({
   // Concluídas não mudam mais de situação: não há o que fazer com várias marcadas.
   const selectable = filters.status !== 'ASSIGNED' && !perms.readOnly;
 
-  /** O prazo que o Assistente leu no texto e que ainda não está na agenda. */
-  const warningOf = (publication: Publication) => {
-    const deadline = analyses[publication.id]?.deadline;
-    return deadline ? pendingWarning([{ type: 'DEADLINE', ...deadline }], publication) : null;
-  };
-
-  const treatOne = async (publication: Publication, action: Treatment) => {
-    const warning = action === 'complete' ? warningOf(publication) : null;
-    return (await confirmTreatment(action, { warning })) && treat(publication.id, action);
-  };
+  /** Como no web, a lista conclui direto; o aviso de prazo fora da agenda fica na tela da publicação. */
+  const treatOne = async (publication: Publication, action: Treatment) =>
+    (await confirmTreatment(action)) && treat(publication.id, action);
 
   /** Só depois de um pedido: quem cancelou ou trocou de aba no meio não vê a seleção de antes voltar. */
   const replaceSelection = (ids: string[] | null) =>
@@ -89,12 +73,7 @@ export function PublicationsList({
 
   const treatSelected = async (action: Treatment) => {
     if (!selected?.length) return;
-    const count = selected.length;
-    const pending =
-      action === 'complete' ? items.filter((item) => selected.includes(item.id) && warningOf(item)) : [];
-    const [first] = pending;
-    const warning = !first ? null : count === 1 ? warningOf(first) : pendingInMany(pending.length, count);
-    if (!(await confirmTreatment(action, { count, warning }))) return;
+    if (!(await confirmTreatment(action, { count: selected.length }))) return;
     setBusy(true);
     const failed = await treatMany(selected, action);
     setBusy(false);
