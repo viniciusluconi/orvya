@@ -25,8 +25,15 @@ trait AsaasProvedorFalso
     /** @var (callable(string, string, array<string, mixed>, string): mixed)|null resposta especial (nula: a normal) */
     protected $asaasHook = null;
 
+    private bool $asaasInstalled = false;
+
+    /** Pode ser chamado de novo no mesmo teste: o Laravel executa todos os fakes registrados, então só o primeiro vale. */
     protected function fakeAsaas(): void
     {
+        if ($this->asaasInstalled) {
+            return;
+        }
+        $this->asaasInstalled = true;
         Http::fake(function (HttpRequest $q) {
             $path = (string) preg_replace('#^/v3#', '', (string) parse_url($q->url(), PHP_URL_PATH));
             $method = $q->method();

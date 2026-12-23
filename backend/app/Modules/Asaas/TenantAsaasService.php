@@ -803,15 +803,10 @@ class TenantAsaasService
         $parts = array_values(array_filter([$kind === 'bill' ? "Fatura nº {$t['bill']->number}" : $t['entry']->description, $settings['instructions'] ?? null], Js::truthy(...)));
         $description = mb_substr(implode(' — ', $parts), 0, 500);
         // Uma emissão anterior pode ter sido aceita pelo Asaas sem chegar ao commit local (queda do banco ou do
-        // processo). O Asaas não deduplica externalReference: adota a cobrança viva em vez de emitir uma segunda.
+        // processo), e uma cancelada pode ter sido restaurada no painel. O Asaas não deduplica externalReference: adota a
+        // cobrança viva em vez de emitir uma segunda.
         $externalReference = "$kind:$id";
-        $orphan = null;
-        foreach ($gw->listPayments(['externalReference' => $externalReference]) as $p) {
-            if (($p['externalReference'] ?? null) === $externalReference && ! Js::truthy($p['deleted'] ?? null) && ($p['id'] ?? null) !== $src->chargeExternalId && ! self::isDead($p['status'] ?? '')) {
-                $orphan = $p;
-                break;
-            }
-        }
+        $orphan = $this->liveCharge($gw, $externalReference, ['value' => $value, 'dueDate' => $dueDate, 'billingType' => $input['billingType']]);
         $discount = $settings['discount'] ?? null;
         $payment = $orphan ?? $gw->createPayment([
             'customer' => $customer,
@@ -827,6 +822,7 @@ class TenantAsaasService
         // O pagamento já existe no provedor. Falhas nos dados auxiliares não podem permitir uma segunda emissão.
         $idf = $input['billingType'] !== 'PIX' ? self::quiet(static fn () => $gw->identificationField($payment['id'])) : null;
         $pix = $input['billingType'] !== 'BOLETO' || Js::truthy($gw->capabilities['pixOnBoleto'] ?? null) ? self::quiet(static fn () => $gw->pixQrCode($payment['id'])) : null;
+        $billingType = $orphan['billingType'] ?? $input['billingType'];
         $common = [
             'chargeProvider' => ChargeProviderRegistry::providerOf($account),
             'chargeExternalId' => $payment['id'],
@@ -838,20 +834,96 @@ class TenantAsaasService
             // Eventos da cobrança anterior (cancelada) não ordenam os da nova.
             'chargeLastEventAt' => null,
         ];
-        Db::tx(function () use ($t, $tenantId, $common, $input, $pix, $kind, $id, $payment, $value, $dueDate, $orphan) {
+        $saved = Db::tx(function () use ($t, $tenantId, $common, $billingType, $pix, $kind, $id, $payment, $value, $dueDate, $orphan) {
+            if (! $this->stillIssuable($t, $tenantId)) {
+                return false;
+            }
             if ($t['entry']) {
                 $expires = Js::truthy($pix['expirationDate'] ?? null) ? Carbon::parse(str_replace(' ', 'T', $pix['expirationDate']).'-03:00')->utc()->format(self::STAMP) : null;
-                FinancialEntry::query()->where('id', $t['entry']->id)->where('tenantId', $tenantId)->update($common + ['chargeBillingType' => $input['billingType'], 'pixExpiresAt' => $expires]);
+                FinancialEntry::query()->where('id', $t['entry']->id)->where('tenantId', $tenantId)->update($common + ['chargeBillingType' => $billingType, 'pixExpiresAt' => $expires]);
             }
             if ($t['bill']) {
                 Bill::query()->where('id', $t['bill']->id)->where('tenantId', $tenantId)->update($common);
             }
-            $this->audit->log(['action' => 'financial.charge.create', 'entity' => $kind === 'bill' ? 'Bill' : 'FinancialEntry', 'entityId' => $id, 'after' => ['chargeExternalId' => $payment['id'], 'billingType' => $input['billingType'], 'value' => $value, 'dueDate' => $dueDate] + ($orphan ? ['adoptedOrphan' => true] : [])], 'pgsql');
+            $this->audit->log(['action' => 'financial.charge.create', 'entity' => $kind === 'bill' ? 'Bill' : 'FinancialEntry', 'entityId' => $id, 'after' => ['chargeExternalId' => $payment['id'], 'billingType' => $billingType, 'value' => $value, 'dueDate' => $dueDate] + ($orphan ? ['adoptedOrphan' => true] : [])], 'pgsql');
+
+            return true;
         });
+        if (! $saved) {
+            $this->withdrawIssued($gw, (string) $payment['id'], $externalReference);
+        }
+        if ($orphan && ($orphan['status'] ?? null) !== 'PENDING') {
+            // Paga ou vencida antes de chegar aqui: o aviso do provedor foi ignorado porque o registro ainda não tinha a cobrança.
+            $this->ingestRemoteState($account, $gw->provider, $orphan, ['eventId' => 'adopt_'.$orphan['id'].'_'.($orphan['status'] ?? '')]);
+        }
         // O boleto vai sozinho para os documentos do cliente (e do processo do lançamento).
         app(ChargeSlipArchive::class)->schedule($account, $payment + ['billingType' => $input['billingType'], 'externalReference' => $externalReference], $contact->id, $t['entry']?->matterId, $kind === 'bill' ? "Fatura nº {$t['bill']->number}" : (string) $t['entry']->description);
 
-        return $this->chargeView($this->target($kind, $id));
+        // `dueDate` é o do registro; o da cobrança difere quando ele já venceu (o provedor não aceita data passada).
+        return $this->chargeView($this->target($kind, $id)) + ['chargeDueDate' => substr((string) ($payment['dueDate'] ?? $dueDate), 0, 10)];
+    }
+
+    /**
+     * Cobrança já viva no provedor para o mesmo registro. A paga vale como está (falta só a baixa); a que tem outro valor,
+     * vencimento ou forma sai, para o cliente não receber um boleto diferente do que a tela confirma.
+     *
+     * @param  array{value: float|int, dueDate: string, billingType: string}  $wanted
+     * @return array<string, mixed>|null
+     */
+    private function liveCharge(object $gw, string $externalReference, array $wanted): ?array
+    {
+        $live = array_values(array_filter($gw->listPayments(['externalReference' => $externalReference]), static fn ($p) => ($p['externalReference'] ?? null) === $externalReference && ! Js::truthy($p['deleted'] ?? null) && ! self::isDead($p['status'] ?? '')));
+        foreach ($live as $p) {
+            if (self::isPaid($p['status'] ?? null)) {
+                return $p;
+            }
+        }
+        $adopted = null;
+        foreach ($live as $p) {
+            $same = Money::toCents($p['value'] ?? null) === Money::toCents($wanted['value']) && substr((string) ($p['dueDate'] ?? ''), 0, 10) === $wanted['dueDate'] && ($p['billingType'] ?? null) === $wanted['billingType'];
+            if ($same && $adopted === null) {
+                $adopted = $p;
+            } else {
+                $gw->deletePayment($p['id']);
+            }
+        }
+
+        return $adopted;
+    }
+
+    /**
+     * A emissão leva segundos no provedor. Com o registro travado, confere que ele continua como estava: em aberto, com o
+     * mesmo valor e vencimento e sem outra cobrança.
+     */
+    private function stillIssuable(array $t, string $tenantId): bool
+    {
+        $now = [];
+        foreach (['entry' => 'FinancialEntry', 'bill' => 'Bill'] as $key => $table) {
+            if ($t[$key]) {
+                Db::app()->select("SELECT id FROM \"$table\" WHERE id = ? AND \"tenantId\" = ? FOR UPDATE", [$t[$key]->id, $tenantId]);
+                $now[$key] = $t[$key]->fresh();
+                if (! $now[$key] || $now[$key]->chargeExternalId !== $t[$key]->chargeExternalId || self::isoOf($now[$key]->dueDate) !== self::isoOf($t[$key]->dueDate)) {
+                    return false;
+                }
+            }
+        }
+        if ($t['kind'] === 'bill') {
+            return in_array($now['bill']->status, ['OPEN', 'OVERDUE'], true) && Money::toCents($now['bill']->netValue) === Money::toCents($t['bill']->netValue);
+        }
+
+        return ! $now['entry']->deletedAt && ! $now['entry']->settled && $now['entry']->accountId === $t['entry']->accountId && Money::toCents($now['entry']->value) === Money::toCents($t['entry']->value);
+    }
+
+    /** O registro mudou durante a emissão: a cobrança recém-criada sai do provedor, em vez de ficar viva sem dono. */
+    private function withdrawIssued(object $gw, string $paymentId, string $externalReference): never
+    {
+        try {
+            $gw->deletePayment($paymentId);
+        } catch (Throwable $e) {
+            Log::error("[TenantAsaas] Cobrança $paymentId ($externalReference) ficou viva no provedor depois de o registro mudar: {$e->getMessage()}");
+            throw Errors::conflict('CHARGE_TARGET_CHANGED', 'O registro mudou enquanto a cobrança era emitida, e não foi possível cancelá-la no provedor. Cancele-a em Cobranças antes de emitir outra.');
+        }
+        throw Errors::conflict('CHARGE_TARGET_CHANGED', 'O registro mudou enquanto a cobrança era emitida, por isso ela foi cancelada. Atualize a página e confira antes de emitir de novo.');
     }
 
     /** `.catch(() => null)`. */
@@ -929,7 +1001,8 @@ class TenantAsaasService
         $tenantId = Ctx::tenantId();
         $provider = ChargeProviderRegistry::providerOf($account);
         Db::tx(function () use ($entry, $tenantId, $provider, $p, $idf, $pix) {
-            FinancialEntry::query()->where('id', $entry->id)->where('tenantId', $tenantId)->update([
+            // Baixado, excluído ou com outra cobrança desde a leitura: o vínculo não vale mais.
+            $linked = FinancialEntry::query()->where('id', $entry->id)->where('tenantId', $tenantId)->whereNull('deletedAt')->where('settled', false)->where('value', $entry->value)->whereRaw('"chargeExternalId" IS NOT DISTINCT FROM ?', [$entry->chargeExternalId])->update([
                 'chargeProvider' => $provider,
                 'chargeExternalId' => $p['id'],
                 'chargeStatus' => $p['status'] ?? 'PENDING',
@@ -940,6 +1013,9 @@ class TenantAsaasService
                 'pixPayload' => $pix['payload'] ?? null,
                 'chargeLastEventAt' => null,
             ]);
+            if (! $linked) {
+                throw Errors::conflict('CHARGE_TARGET_CHANGED', 'O lançamento mudou enquanto a cobrança era vinculada. Atualize a página e confira.');
+            }
             $this->audit->log(['action' => 'financial.charge.link', 'entity' => 'FinancialEntry', 'entityId' => $entry->id, 'after' => ['chargeExternalId' => $p['id'], 'provider' => $provider, 'status' => $p['status'] ?? null]], 'pgsql');
         });
         $linked = array_merge($p, ['externalReference' => $ref]);
