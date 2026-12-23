@@ -5,9 +5,13 @@ namespace Tests\Feature\Review;
 use App\Core\Context\Ctx;
 use App\Core\Context\RequestCtx;
 use App\Core\Database\Db;
+use App\Core\Http\Attributes\AllowImpersonationWrite;
+use App\Core\Http\RouteMeta;
+use App\Core\Support\Crypto;
 use App\Models\Contact;
 use App\Models\Matter;
 use App\Models\Membership;
+use App\Models\Session;
 use App\Models\Tenant;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -62,22 +66,58 @@ class AutorizacaoReviewTest extends TestCase
         $member->get('/me/profile')->assertOk();
     }
 
-    /** A lista de processos é uma leitura por POST: não pode cair no bloqueio de escrita. */
+    /** A lista de Processos é um POST que só lê (os filtros vão no corpo): abre no modo somente leitura, e nada é gravado. */
     #[DataProvider('readOnlyStates')]
-    public function test_escritorio_somente_leitura_lista_processos_e_nao_grava(array $changes): void
+    public function test_somente_leitura_busca_processos_e_nao_grava(array $changes): void
     {
         [$admin, $member, $tenant] = $this->office($changes);
-        $matter = Matter::admin()->create(['tenantId' => $tenant->id, 'title' => 'Processo '.self::uid(), 'type' => 'CASE', 'status' => 'ACTIVE', 'visibility' => 'PUBLIC', 'createdById' => $admin->userId, 'responsibleId' => $admin->userId]);
+        $matter = Matter::admin()->create(['tenantId' => $tenant->id, 'type' => 'LAWSUIT', 'title' => 'REV-aut lista', 'responsibleId' => $admin->userId, 'createdById' => $admin->userId]);
 
-        $admin->post('/matters/search', ['q' => $matter->title])->assertOk()->assertJsonPath('total', 1)->assertJsonPath('items.0.id', $matter->id);
-        $writes = [['post', '/matters'], ['put', "/matters/{$matter->id}"], ['patch', "/matters/{$matter->id}/important"], ['post', "/matters/{$matter->id}/close"], ['del', "/matters/{$matter->id}"], ['post', '/matters/bulk']];
-        foreach ($writes as [$method, $path]) {
-            $admin->{$method}($path)->assertStatus(403)->assertJsonPath('error.code', 'TENANT_READ_ONLY');
+        $admin->post('/matters/search', [])->assertOk()->assertJsonPath('items.0.id', $matter->id);
+        $member->post('/matters/search', [])->assertStatus(403)->assertJsonPath('error.code', 'TENANT_BLOCKED');
+        foreach (self::matterWrites($matter->id) as [$method, $path]) {
+            $r = $admin->{$method}($path, $method === 'del' ? null : ['reason' => 'x']);
+            $this->assertSame([403, 'TENANT_READ_ONLY'], [$r->getStatusCode(), $r->json('error.code')], "$method $path");
         }
-        $this->assertSame($matter->getAttributes(), $matter->fresh()->getAttributes());
+        $this->assertNull($matter->refresh()->deletedAt);
+    }
 
-        // Quem não administra continua sem acesso, como nas leituras por GET.
-        $member->post('/matters/search')->assertStatus(403)->assertJsonPath('error.code', 'TENANT_BLOCKED');
+    public function test_impersonacao_de_leitura_busca_processos_e_nao_grava(): void
+    {
+        [$admin, , $tenant] = $this->office();
+        $matter = Matter::admin()->create(['tenantId' => $tenant->id, 'type' => 'LAWSUIT', 'title' => 'REV-aut lista', 'responsibleId' => $admin->userId, 'createdById' => $admin->userId]);
+        $token = Crypto::token(32);
+        $end = Carbon::now()->addHour();
+        Session::admin()->create(['id' => Crypto::sha256($token), 'kind' => 'APP', 'userId' => $admin->userId, 'tenantId' => $tenant->id, 'impersonatedBy' => $this->createSuperAdmin()['user']->id,
+            'impersonationMode' => 'READ_ONLY', 'impersonationEndsAt' => $end, 'expiresAt' => $end, 'absoluteExpiresAt' => $end]);
+        $reader = new ApiClient($this, $token, $admin->userId, $tenant->id);
+
+        $reader->post('/matters/search', [])->assertOk()->assertJsonPath('items.0.id', $matter->id);
+        foreach (self::matterWrites($matter->id) as [$method, $path]) {
+            $r = $reader->{$method}($path, $method === 'del' ? null : ['reason' => 'x']);
+            $this->assertSame([403, 'IMPERSONATION_READ_ONLY'], [$r->getStatusCode(), $r->json('error.code')], "$method $path");
+        }
+        $this->assertNull($matter->refresh()->deletedAt);
+    }
+
+    /** Só duas rotas passam pela trava da impersonação de leitura: encerrar a sessão e a busca de processos. */
+    public function test_rotas_liberadas_na_impersonacao_de_leitura(): void
+    {
+        $free = [];
+        foreach (app('router')->getRoutes() as $route) {
+            if (array_diff($route->methods(), ['GET', 'HEAD', 'OPTIONS']) && RouteMeta::of($route)->has(AllowImpersonationWrite::class)) {
+                $free[] = implode('|', $route->methods()).' '.$route->uri();
+            }
+        }
+        sort($free);
+        $this->assertSame(['POST api/v1/matters/search', 'POST api/v1/superadmin/impersonation/end'], $free);
+    }
+
+    /** @return list<array{0: string, 1: string}> */
+    private static function matterWrites(string $id): array
+    {
+        return [['post', '/matters'], ['post', '/matters/bulk'], ['post', '/matters/import'], ['post', '/matters/lookup'], ['put', "/matters/$id"],
+            ['post', "/matters/$id/close"], ['post', "/matters/$id/parties"], ['del', "/matters/$id"]];
     }
 
     public function test_trial_em_dia_permite_escrita(): void

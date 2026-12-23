@@ -47,7 +47,11 @@
     item.classList.add('is-open');
     item.querySelector('[data-hs-mega]').setAttribute('aria-expanded', 'true');
     open = item;
-    if (desktop.matches) { setOverlay(true); }
+    if (desktop.matches) {
+      setOverlay(true);
+    } else {
+      item.querySelector('[data-hs-back]').focus({ preventScroll: true });
+    }
   }
 
   items.forEach(function (item) {
@@ -65,10 +69,28 @@
     if (open && desktop.matches && !open.contains(e.target)) { closeMega(open); }
   });
 
+  /* O foco que sai do painel não fica atrás dele. */
+  document.addEventListener('focusin', function (e) {
+    if (!open || open.contains(e.target)) { return; }
+    if (desktop.matches) {
+      if (!e.target.closest('[data-hs-mega]')) { closeMega(open); }
+    } else if (e.target !== nav && nav.contains(e.target)) {
+      closeMega(open, true);
+    }
+  });
+
   /* ---------- Gaveta do celular ---------- */
   function setDrawer(on) {
     if (!nav || !burger) { return; }
     nav.classList.toggle('is-open', on);
+    /* A gaveta cobre a tela e vem antes do botão no HTML: recebe o foco, e a página de trás sai do alcance. */
+    document.querySelectorAll('main, .hs-foot').forEach(function (el) { el.toggleAttribute('inert', on); });
+    if (on) {
+      nav.setAttribute('tabindex', '-1');
+      nav.focus({ preventScroll: true });
+    } else {
+      nav.removeAttribute('tabindex');
+    }
     burger.setAttribute('aria-expanded', on ? 'true' : 'false');
     burger.setAttribute('aria-label', on ? 'Fechar menu' : 'Abrir menu');
     root.classList.toggle('hs-lock', on);
@@ -111,15 +133,23 @@
     var index = Math.min(1, slides.length - 1);
     var timer = null;
 
-    function paint() {
-      slides.forEach(function (s, i) {
-        var active = i === index;
-        s.classList.toggle('is-active', active);
-        s.setAttribute('aria-hidden', active ? 'false' : 'true');
-      });
-      var slide = slides[index];
-      var offset = slide.offsetLeft - (track.clientWidth - slide.offsetWidth) / 2;
-      track.scrollTo({ left: offset, behavior: reduced.matches ? 'auto' : 'smooth' });
+    var width = window.innerWidth;
+    var driven = null; /* rolagem pedida pelas setas ou pelo clique, até ela terminar */
+
+    /* Posição da rolagem que deixa o cartão no meio da faixa. */
+    function center(s) { return s.offsetLeft - track.offsetLeft - (track.clientWidth - s.offsetWidth) / 2; }
+    function mark(i) {
+      index = i;
+      slides.forEach(function (s, j) { s.classList.toggle('is-active', j === index); });
+    }
+    function drive() {
+      clearTimeout(driven);
+      driven = setTimeout(function () { driven = null; }, 150);
+    }
+    function paint(jump) {
+      mark(index);
+      drive();
+      track.scrollTo({ left: center(slides[index]), behavior: jump || reduced.matches ? 'auto' : 'smooth' });
     }
     function go(step) {
       index = (index + step + slides.length) % slides.length;
@@ -138,7 +168,17 @@
     });
     car.addEventListener('mouseenter', stop);
     car.addEventListener('focusin', stop);
-    window.addEventListener('resize', paint);
+    /* Deslizando com o dedo, o destaque acompanha o cartão do meio. */
+    track.addEventListener('scroll', function () {
+      if (driven) { drive(); return; }
+      var far = slides.map(function (s) { return Math.abs(center(s) - track.scrollLeft); });
+      mark(far.indexOf(Math.min.apply(null, far)));
+    }, { passive: true });
+    window.addEventListener('resize', function () {
+      if (window.innerWidth === width) { return; } /* a barra do navegador do celular só muda a altura */
+      width = window.innerWidth;
+      paint(true);
+    });
     /* Sem rotação automática: o visitante avança pelas setas no próprio ritmo. */
     void play;
     paint();
@@ -201,8 +241,15 @@
   /* ---------- Rodapé: grupos recolhidos no celular ---------- */
   var narrow = window.matchMedia('(max-width: 899px)');
   function footer() {
-    document.querySelectorAll('.hs-foot__group').forEach(function (d) { d.open = !narrow.matches; });
+    document.querySelectorAll('.hs-foot__group').forEach(function (d) {
+      d.open = !narrow.matches;
+      d.firstElementChild.tabIndex = narrow.matches ? 0 : -1;
+    });
   }
+  /* No computador o título é só título: sem o sinal de abrir, recolher a coluna esconderia os links. */
+  document.querySelectorAll('.hs-foot__title').forEach(function (t) {
+    t.addEventListener('click', function (e) { if (!narrow.matches) { e.preventDefault(); } });
+  });
   narrow.addEventListener('change', footer);
   footer();
 })();

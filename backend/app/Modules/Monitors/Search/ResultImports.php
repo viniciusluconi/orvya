@@ -64,7 +64,7 @@ class ResultImports
         private SearchAttempt $attempt,
     ) {}
 
-    public function importResult(string $id, int $resultIndex, bool $monitor = false, bool $automatic = false, ?int $expectedAttempt = null): array
+    public function importResult(string $id, int $resultIndex, bool $monitor = false, bool $automatic = false, ?int $expectedAttempt = null, bool $skipMonitoring = false): array
     {
         $tenantId = Ctx::tenantId();
         $userId = Ctx::userId();
@@ -111,7 +111,7 @@ class ResultImports
                 }
                 Log::warning("Andamentos de {$item['cnjNumber']} ficam para a próxima sincronização: {$error->errorCode}");
                 $source = $item['provenance']['source'] ?? null;
-                $movements = array_map(static fn ($movement) => [...$movement, 'source' => $movement['source'] ?? $source], $item['movements'] ?? []);
+                $movements = array_map(static fn ($movement) => [...$movement, 'source' => $movement['source'] ?? $source, 'provisional' => true], $item['movements'] ?? []);
                 $movementsPending = true;
             }
         }
@@ -131,7 +131,7 @@ class ResultImports
             throw Errors::forbidden();
         }
 
-        $monitorRequested = $monitor || Schemas::lawsuitSearchMonitorsOnImport($mon->mode);
+        $monitorRequested = ! $skipMonitoring && ($monitor || Schemas::lawsuitSearchMonitorsOnImport($mon->mode));
         // A busca de boas-vindas liga o monitoramento dos processos que ela cadastra, enquanto houver vaga no plano.
         // Um processo já cadastrado fica como o escritório o deixou, e um CNJ inválido entra sem monitoramento.
         $monitorCreated = $automatic && $mon->autoImport && Validators::isValidCnj($item['cnjNumber']);
@@ -164,8 +164,9 @@ class ResultImports
                 throw Errors::forbidden();
             }
             if ($existing) {
-                if ($resultCourt) {
+                if ($resultCourt && $resultCourt->id !== $existing->courtId) {
                     Matter::query()->where('id', $existing->id)->where('tenantId', $tenantId)->update(['courtId' => $resultCourt->id]);
+                    $this->audit->log(['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $existing->id, 'before' => ['courtId' => $existing->courtId], 'after' => ['courtId' => $resultCourt->id], 'source' => 'IMPORT'], 'pgsql');
                 }
                 $matterId = $existing->id;
             } else {
@@ -179,10 +180,12 @@ class ResultImports
             }
             // Processo já monitorado e com a carga histórica feita: o que esta importação trouxer de novo é novidade.
             $historyLoaded = $existing && MonitoringTarget::query()->where('tenantId', $tenantId)->where('matterId', $matterId)->whereNull('instanceId')->where('initialized', true)->exists();
-            $knownAt = $existing && ! $historyLoaded ? Movement::query()->where('tenantId', $tenantId)->where('matterId', $matterId)->whereNull('instanceId')->where('source', 'AUTOMATIC')->max('occurredAt') : null;
+            $stored = Movement::query()->where('tenantId', $tenantId)->where('matterId', $matterId)->whereNull('instanceId')->where('source', 'AUTOMATIC');
+            $knownAt = $existing && ! $historyLoaded ? $stored->max('occurredAt') : null;
+            $firstAt = $historyLoaded ? $stored->min('occurredAt') : null;
             $known = $knownAt ? Carbon::parse($knownAt, 'UTC') : null;
             $fresh = AutomaticMovements::persistCourtMovements($tenantId, $matterId, $movements);
-            $news = $historyLoaded ? $fresh : ($known ? MovementAlerts::freshSinceKnown($fresh, $known) : []);
+            $news = $historyLoaded ? MovementAlerts::freshSinceFirst($fresh, $firstAt) : ($known ? MovementAlerts::freshSinceKnown($fresh, $known) : []);
             if ($existing && $news !== []) {
                 usort($news, static fn ($a, $b) => Carbon::parse($b['occurredAt'])->getTimestampMs() <=> Carbon::parse($a['occurredAt'])->getTimestampMs());
                 $notice = ['matter' => $existing, 'count' => count($news), 'body' => MovementAlerts::movementNoticeBody($news), 'movementIds' => array_column($news, 'id')];
@@ -196,7 +199,8 @@ class ResultImports
             unset($next[$resultIndex]['importError']);
             $next[$resultIndex]['importedMatterId'] = $matterId;
             $allImported = ! array_filter($next, static fn ($r) => ! Js::truthy($r['importedMatterId'] ?? null));
-            $update = ['result' => JsonValue::encode($next), 'lastSyncAt' => Carbon::now()];
+            // Na busca por OAB, `lastSyncAt` é de onde parte a próxima releitura: só a leitura da fonte o avança.
+            $update = ['result' => JsonValue::encode($next)] + ($mon->mode === 'OAB_BATCH' ? [] : ['lastSyncAt' => Carbon::now()]);
             if ($mon->autoImport) {
                 $update['autoImportPending'] = SearchAttempt::isPending($latest->status) || AutoImport::hasOpen($next);
                 AutoImport::importSettled($tenantId, $next, $update['autoImportPending']);
@@ -323,7 +327,7 @@ class ResultImports
             throw Errors::rule('MONITOR_NOTHING_TO_IMPORT', 'Os processos selecionados já foram importados.');
         }
         $c = Ctx::get();
-        $data = ['id' => $id, 'indexes' => $indexes, 'monitor' => $b['monitor'], 'attempt' => $mon->searchAttempt];
+        $data = ['id' => $id, 'indexes' => $indexes, 'monitor' => $b['monitor'], 'skipMonitoring' => $b['skipMonitoring'] ?? false, 'attempt' => $mon->searchAttempt];
         if ($c->impersonatedBy) {
             $data['impersonationSessionId'] = $c->sessionId;
         }
@@ -356,16 +360,17 @@ class ResultImports
         $pendingMovements = 0;
         $unmonitored = 0;
         $errors = [];
-        $monitorOn = ($data['monitor'] ?? false) === true;
+        $skipMonitoring = ($data['skipMonitoring'] ?? false) === true;
+        $monitorOn = ! $skipMonitoring && (($data['monitor'] ?? false) === true || Schemas::lawsuitSearchMonitorsOnImport($mon->mode));
         foreach ($indexes as $n => $index) {
             try {
                 $this->attempt->assertSearchActive($id, $mon->searchAttempt);
-                $imported = $this->importResult($id, $index, $monitorOn, false, $mon->searchAttempt);
+                $imported = $this->importResult($id, $index, $monitorOn, false, $mon->searchAttempt, $skipMonitoring);
                 $done++;
                 if ($imported['movementsPending']) {
                     $pendingMovements++;
                 }
-                if (($monitorOn || Schemas::lawsuitSearchMonitorsOnImport($mon->mode)) && ! $imported['monitoring']) {
+                if ($monitorOn && ! $imported['monitoring']) {
                     $unmonitored++;
                 }
             } catch (Throwable $error) {
@@ -392,7 +397,7 @@ class ResultImports
         if (! $this->attempt->searchIsActive($id, $mon->searchAttempt)) {
             return [...$final, 'interrupted' => true];
         }
-        $body = "$done de $total processo(s) importado(s)".($errors ? '; '.count($errors).' não puderam ser importados' : '').($unmonitored ? "; $unmonitored sem monitoramento por falta de vagas" : '').'.';
+        $body = "$done de $total ".($total === 1 ? 'processo importado' : 'processos importados').($errors ? '; '.count($errors).(count($errors) === 1 ? ' não pôde ser importado' : ' não puderam ser importados') : '').($unmonitored ? "; $unmonitored sem monitoramento por falta de vagas" : '').'.';
         try {
             $this->alerts->notify(Ctx::userId(), ['tenantId' => $mon->tenantId, 'category' => 'LAWSUIT', 'title' => 'Importação em lote concluída', 'body' => $body, 'link' => Schemas::lawsuitSearchResultsPath($mon->id, $mon->mode)]);
         } catch (Throwable) {

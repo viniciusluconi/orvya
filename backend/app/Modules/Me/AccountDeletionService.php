@@ -12,6 +12,7 @@ use App\Core\Services\MailService;
 use App\Core\Services\MailTemplates;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\StorageService;
+use App\Core\Support\MemberRemoval;
 use App\Core\Support\UserDeletion;
 use App\Models\Membership;
 use App\Models\Tenant;
@@ -27,8 +28,9 @@ use Throwable;
  * - REQUEST: titular de escritório. O escritório (com os dados dos clientes e a assinatura) não pode sumir junto sem
  *   decisão sobre exportação, transferência ou encerramento: o pedido vai ao suporte do Orvya, que conclui pelo Super
  *   Admin, e a pessoa recebe a confirmação por e-mail.
- * - BLOCKED: único administrador ou coordenador ativo de um escritório com outros membros (defina outro antes), ou
- *   conta da equipe da plataforma (excluída pela administração da plataforma).
+ * - BLOCKED: único administrador ou coordenador ativo de um escritório com outros membros (defina outro antes),
+ *   responsabilidades num escritório sem administrador ativo para recebê-las, ou conta da equipe da plataforma (excluída
+ *   pela administração da plataforma).
  */
 class AccountDeletionService
 {
@@ -57,10 +59,13 @@ class AccountDeletionService
             }
             $others = Membership::admin()->where('tenantId', $m->tenantId)->where('userId', '!=', $user->id)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
                 ->whereHas('user', static fn ($q) => $q->where('isActive', true));
-            if ($m->isAdmin && ! (clone $others)->where('isAdmin', true)->exists()) {
-                $reasons[] = ['code' => 'LAST_ADMIN', 'message' => "Você é o único administrador ativo de {$m->tenant->name}. Defina outro administrador em Configurações › Usuários antes de excluir a conta.", 'tenantId' => $m->tenantId, 'tenantName' => $m->tenant->name];
+            $hasAdmin = (clone $others)->where('isAdmin', true)->exists();
+            if ($m->isAdmin && ! $hasAdmin) {
+                $reasons[] = ['code' => 'LAST_ADMIN', 'message' => "Você é o único administrador ativo de {$m->tenant->name}. Defina outro administrador em Configurações › Acesso antes de excluir a conta.", 'tenantId' => $m->tenantId, 'tenantName' => $m->tenant->name];
             } elseif ($m->profile === 'COORDINATOR' && ! (clone $others)->where('profile', 'COORDINATOR')->exists()) {
                 $reasons[] = ['code' => 'LAST_COORDINATOR', 'message' => "Você é o único coordenador ativo de {$m->tenant->name}. Defina outro coordenador antes de excluir a conta.", 'tenantId' => $m->tenantId, 'tenantName' => $m->tenant->name];
+            } elseif (! $hasAdmin && MemberRemoval::hasResponsibilities($m->tenantId, $user->id)) {
+                $reasons[] = ['code' => 'REASSIGNMENT_REQUIRED', 'message' => "{$m->tenant->name} está sem administrador ativo para receber as suas atividades, processos e equipes. Fale com o titular do escritório antes de excluir a conta.", 'tenantId' => $m->tenantId, 'tenantName' => $m->tenant->name];
             }
         }
         $mode = $reasons !== [] ? 'BLOCKED' : ($owned->isNotEmpty() ? 'REQUEST' : 'IMMEDIATE');
@@ -129,7 +134,7 @@ class AccountDeletionService
         $this->mail->send(['to' => MailTemplates::MAIL_SUPPORT, 'template' => 'account.deletion.requested', 'subject' => 'Pedido de exclusão de conta — Orvya', 'html' => MailTemplates::mailTemplate('account.deletion.requested', 'Pedido de exclusão de conta',
             '<p>'.$rows.'</p>'.($reason !== '' ? '<p>Motivo informado: '.MailTemplates::escapeHtml($reason).'</p>' : '').'<p>Conclua pelo Super Admin › Contas e usuários: exporte ou transfira os escritórios conforme o combinado com o titular e exclua a conta.</p>')]);
         $this->mail->send(['to' => $user->email, 'template' => 'account.deletion.requested', 'subject' => 'Recebemos seu pedido de exclusão de conta — Orvya', 'html' => MailTemplates::mailTemplate('account.deletion.requested', 'Pedido de exclusão recebido',
-            '<p>Olá, '.MailTemplates::escapeHtml($user->name).'.</p><p>Recebemos o seu pedido de exclusão da conta no Orvya. Como você é titular de '.MailTemplates::escapeHtml($names).', a equipe de suporte vai confirmar com você o destino dos dados do escritório (exportação, transferência da titularidade ou encerramento) e concluir a exclusão em até 15 dias.</p><p>Se não fez este pedido, responda a este e-mail ou escreva para '.MailTemplates::MAIL_SUPPORT.'.</p>')]);
+            '<p>Olá, '.MailTemplates::escapeHtml($user->name).'.</p><p>Recebemos o seu pedido de exclusão da conta no Orvya. Como você é titular de '.MailTemplates::escapeHtml($names).', a equipe de suporte vai confirmar com você o destino dos dados do escritório (exportação, transferência da titularidade ou encerramento) e concluir a exclusão em até 15 dias.</p><p>Se não fez este pedido, escreva para '.MailTemplates::MAIL_SUPPORT.'.</p>')]);
 
         return ['status' => 'REQUESTED'];
     }

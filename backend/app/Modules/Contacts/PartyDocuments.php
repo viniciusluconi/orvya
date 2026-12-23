@@ -23,13 +23,13 @@ use Illuminate\Support\Str;
 final class PartyDocuments
 {
     /**
-     * Documento válido de uma parte vinda do motor (`document`, só dígitos).
+     * Documento válido de uma parte vinda do motor (`document`, sem máscara).
      *
      * @return array{0: 'cpf'|'cnpj', 1: string}|null
      */
     public static function of(array $party): ?array
     {
-        $digits = Validators::onlyDigits(is_string($party['document'] ?? null) ? $party['document'] : '');
+        $digits = Validators::cleanCpfCnpj(is_string($party['document'] ?? null) ? $party['document'] : '');
         if (strlen($digits) === 11 && Validators::isValidCpf($digits)) {
             return ['cpf', $digits];
         }
@@ -125,8 +125,9 @@ final class PartyDocuments
     /**
      * Monitoramento: as partes do processo pelo que o tribunal mostra. Cada parte do tribunal é a do processo com o
      * mesmo CPF/CNPJ ou o mesmo nome (sem acento, caixa ou espaços extras); senão, a do mesmo polo, sem documento e com
-     * o nome escrito de outro jeito (80% parecido). Achada, recebe o documento ({@see fill}). Sem nenhuma, entra no
-     * processo com o contato do escritório que tem o documento (ou o de mesmo nome, como na importação) ou um contato
+     * o nome escrito de outro jeito (80% parecido). Achada, recebe o documento ({@see fill}); pela semelhança, só quando
+     * não há outra parte nem outro contato parecido e a diferença é só de grafia ({@see sameSpelling}): parentes no mesmo
+     * polo têm nomes parecidos, e o CPF de um não pode ir para o outro. Sem nenhuma, entra no processo com o contato do escritório que tem o documento (ou o de mesmo nome, como na importação) ou um contato
      * novo, e fica marcada no histórico do processo: removida depois pelo escritório, não volta. Roda no papel
      * administrativo (a coleta não tem o escritório no contexto).
      *
@@ -139,9 +140,14 @@ final class PartyDocuments
         $contacts = Contact::admin()->where('tenantId', $tenantId)->whereNull('deletedAt')->whereIn('id', $links->pluck('contactId')->unique()->all())->get()->keyBy('id');
         // Nomes com dois documentos diferentes no tribunal ficam de fora do preenchimento, como antes.
         $docsByName = [];
+        $names = [];
         foreach ($parties as $party) {
+            $key = is_array($party) ? self::nameKey((string) ($party['name'] ?? '')) : '';
+            if ($key !== '') {
+                $names[$key][] = self::poleOf($party);
+            }
             if (is_array($party) && ($document = self::of($party))) {
-                $docsByName[self::nameKey((string) ($party['name'] ?? ''))][implode(':', $document)] = true;
+                $docsByName[$key][implode(':', $document)] = true;
             }
         }
         $added = null;
@@ -152,10 +158,14 @@ final class PartyDocuments
             }
             $key = self::nameKey($name);
             $document = count($docsByName[$key] ?? []) > 1 ? null : self::of($party);
-            $pole = in_array($party['pole'] ?? null, ['ACTIVE', 'PASSIVE', 'THIRD'], true) ? $party['pole'] : null;
-            $found = self::matterContact($contacts, $links, $key, $document, $pole);
+            $pole = self::poleOf($party);
+            $sure = true;
+            $found = self::matterContact($contacts, $key, $document);
+            if (! $found) {
+                [$found, $sure] = self::similarContact($contacts, $links, $names, $key, $pole);
+            }
             if ($found) {
-                if ($document && self::fill($found, $document)) {
+                if ($document && $sure && self::fill($found, $document)) {
                     $result['documented']++;
                 }
 
@@ -186,14 +196,18 @@ final class PartyDocuments
         return $result;
     }
 
+    private static function poleOf(array $party): ?string
+    {
+        return in_array($party['pole'] ?? null, ['ACTIVE', 'PASSIVE', 'THIRD'], true) ? $party['pole'] : null;
+    }
+
     /**
-     * A parte do processo que corresponde à do tribunal.
+     * A parte do processo com o documento ou o nome da parte do tribunal.
      *
      * @param  Collection<string, Contact>  $contacts
-     * @param  Collection<int, MatterParty>  $links
      * @param  array{0: 'cpf'|'cnpj', 1: string}|null  $document
      */
-    private static function matterContact($contacts, $links, string $key, ?array $document, ?string $pole): ?Contact
+    private static function matterContact($contacts, string $key, ?array $document): ?Contact
     {
         if ($document) {
             foreach ($contacts as $contact) {
@@ -207,20 +221,116 @@ final class PartyDocuments
                 return $contact;
             }
         }
-        // Grafia diferente no cadastro ("Elaine" × "Eliane"): só contato sem documento, no mesmo polo (ou sem polo).
+
+        return null;
+    }
+
+    /**
+     * Grafia diferente no cadastro ("Elaine" × "Eliane"): só contato sem documento, no mesmo polo (ou sem polo), que não
+     * seja, pelo nome, outra parte do tribunal nem se pareça mais com outra que ainda não está no processo. Devolve
+     * também se dá para gravar o documento nele.
+     *
+     * @param  Collection<string, Contact>  $contacts
+     * @param  Collection<int, MatterParty>  $links
+     * @param  array<string, list<string|null>>  $names  partes do tribunal: nome => polos
+     * @return array{0: ?Contact, 1: bool}
+     */
+    private static function similarContact($contacts, $links, array $names, string $key, ?string $pole): array
+    {
+        $samePole = static fn (?string $a, ?string $b) => ! $a || ! $b || $a === $b;
+        $registered = $contacts->mapWithKeys(static fn (Contact $c) => [self::nameKey((string) $c->name) => true])->all();
+        $best = null;
+        $rivals = false;
+        $alike = [];
         foreach ($links as $link) {
             $contact = $contacts[$link->contactId] ?? null;
             $documents = $contact && is_array($contact->documents) ? $contact->documents : [];
-            if (! $contact || Js::truthy($documents['cpf'] ?? null) || Js::truthy($documents['cnpj'] ?? null) || ($link->pole && $pole && $link->pole !== $pole)) {
+            if (! $contact || Js::truthy($documents['cpf'] ?? null) || Js::truthy($documents['cnpj'] ?? null) || ! $samePole($link->pole, $pole)) {
                 continue;
             }
-            similar_text(self::nameKey((string) $contact->name), $key, $percent);
-            if ($percent >= 80) {
-                return $contact;
+            $name = self::nameKey((string) $contact->name);
+            $percent = self::similarity($name, $key);
+            if ($percent < 80 || isset($names[$name])) {
+                continue;
+            }
+            $alike[$contact->id] = true;
+            $closer = false;
+            foreach ($names as $other => $poles) {
+                $other = (string) $other;
+                if ($other === $key || ! array_filter($poles, static fn ($p) => $samePole($link->pole, $p)) || ($score = self::similarity($name, $other)) < 80) {
+                    continue;
+                }
+                $rivals = true;
+                $closer = $closer || (! isset($registered[$other]) && [$score, $other] > [$percent, $key]);
+            }
+            if (! $closer && (! $best || $percent > $best[1])) {
+                $best = [$contact, $percent, $name];
             }
         }
 
-        return null;
+        return $best ? [$best[0], ! $rivals && count($alike) === 1 && self::sameSpelling($best[2], $key)] : [null, false];
+    }
+
+    /** O nome do contato e o da parte do tribunal se parecem, mas são de pessoas diferentes (ver {@see sameSpelling}). */
+    public static function lookalike(string $contactName, string $partyName): bool
+    {
+        [$a, $b] = [self::nameKey($contactName), self::nameKey($partyName)];
+
+        return $a !== $b && self::similarity($a, $b) >= 80 && ! self::sameSpelling($a, $b);
+    }
+
+    private static function similarity(string $a, string $b): float
+    {
+        similar_text($a, $b, $percent);
+
+        return $percent;
+    }
+
+    /**
+     * Mesmo nome com outra grafia ("Luiz" × "Luis", "Elaine" × "Eliane"), e não o de um parente: a mesma quantidade de
+     * palavras, cada uma igual pela pronúncia ({@see sound}). Só o sobrenome (do terceiro nome em diante, ou o último)
+     * aceita também um erro de digitação, uma letra de diferença ou fora do lugar: num prenome isso é outra pessoa
+     * ("Maria" × "Marta", "Carla" × "Clara"), e numa palavra curta ou com número, outra empresa.
+     */
+    private static function sameSpelling(string $a, string $b): bool
+    {
+        $words = static fn (string $name) => array_values(array_diff(
+            array_filter(array_map(static fn ($w) => (string) preg_replace('/[^a-z0-9]/', '', $w), explode(' ', $name)), static fn ($w) => $w !== ''),
+            ['de', 'da', 'do', 'das', 'dos', 'e', 'ltda', 'me', 'epp', 'eireli'],
+        ));
+        [$a, $b] = [$words($a), $words($b)];
+        if (count($a) !== count($b)) {
+            return false;
+        }
+        $surnames = max(1, min(2, count($a) - 1));
+        foreach ($a as $i => $word) {
+            $other = $b[$i];
+            $typo = $i >= $surnames && min(strlen($word), strlen($other)) >= 5 && ! preg_match('/\d/', $word.$other)
+                && str_ends_with($word, 'a') === str_ends_with($other, 'a')
+                && (levenshtein($word, $other) === 1 || count_chars($word, 1) === count_chars($other, 1));
+            if (self::sound($word) !== self::sound($other) && ! $typo) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * A palavra sem as variações de grafia do mesmo nome: s/z, i/y, c/k, v/w, f/ph, g/j antes de e/i, m/n no fim, h e c
+     * mudos ("Thiago", "Victor"), consoante dobrada e "ai"/"ia" ("Elaine" × "Eliane"). Outra troca de letras vizinhas
+     * não conta: "Maíra" e "Maria" são nomes diferentes.
+     */
+    private static function sound(string $word): string
+    {
+        $word = str_replace('ph', 'f', strtr($word, 'zykw', 'sicv'));
+        $word = (string) preg_replace(
+            ['/chr/', '/(?<![cln])h/', '/ct/', '/g(?=[ei])/', '/m$/', '/([b-df-hj-np-tv])\1+/'],
+            ['cr', '', 't', 'j', 'n', '$1'],
+            $word,
+        );
+
+        return str_replace('ai', 'ia', $word);
     }
 
     /**

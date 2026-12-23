@@ -19,6 +19,7 @@ use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
+use App\Core\Support\MemberRemoval;
 use App\Core\Support\Pagination;
 use App\Models\AuditLog;
 use App\Models\FinancialAccount;
@@ -35,6 +36,7 @@ use App\Models\UserPreference;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Auth\AuthService;
 use App\Modules\Charges\ChargeProviderRegistry;
+use App\Modules\Email\Suppressions;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\Schemas as SubscriptionSchemas;
 use App\Modules\Subscription\SubscriptionService;
@@ -50,8 +52,6 @@ use Throwable;
 /** Gestão de escritórios pelo Super Admin. Toda mutação usa o papel admin e gera AuditLog. */
 class TenantsAdminService
 {
-    private const DAY_MS = 86400000;
-
     private const INVITE_DAYS = 7;
 
     private const KEEP_ON_PURGE = ['Subscription', 'PlatformInvoice', 'AuditLog', 'WebhookEvent', 'ReconciliationItem'];
@@ -165,11 +165,11 @@ class TenantsAdminService
         }
         $term = isset($q['q']) ? Js::trim($q['q']) : '';
         if (mb_strlen($term) >= 2) {
-            $digits = preg_replace('/\D/', '', $term);
+            $digits = Validators::documentTerm($term);
             $like = '%'.Db::likeEscape($term).'%';
             $lower = '%'.Db::likeEscape(mb_strtolower($term)).'%';
             $w->where(static function ($x) use ($like, $lower, $digits) {
-                $x->where('name', 'ilike', $like)->orWhere('slug', 'like', $lower);
+                $x->whereRaw(Db::textLike('name'), [$like])->orWhere('slug', 'like', $lower);
                 if (strlen($digits) >= 3) {
                     $x->orWhere('document', 'like', "%$digits%");
                 }
@@ -246,11 +246,6 @@ class TenantsAdminService
         return BillingUtil::monthlyValue($s, $s->plan);
     }
 
-    private static function customActive(?array $entry): bool
-    {
-        return $entry !== null && (empty($entry['expiresAt']) || Carbon::parse($entry['expiresAt'])->gt(Carbon::now()));
-    }
-
     private function listItems($rows): array
     {
         $ids = $rows->pluck('id')->all();
@@ -260,7 +255,7 @@ class TenantsAdminService
         return $rows->map(function (Tenant $t) use ($owners, $users) {
             $s = $t->subscription;
             $custom = (array) ($t->customLimits ?? []);
-            $eff = static fn (string $k, $base) => self::customActive($custom[$k] ?? null) ? Js::number($custom[$k]['value']) : $base;
+            $eff = static fn (string $k, $base) => PlanLimitsService::customActive($custom[$k] ?? null) ? Js::number($custom[$k]['value']) : $base;
             $owner = $t->ownerUserId ? $owners->get($t->ownerUserId) : null;
 
             return [
@@ -334,9 +329,13 @@ class TenantsAdminService
         $custom = (array) ($t->customLimits ?? []);
         $sources = [];
         foreach (array_keys(Schemas::LIMIT_LABEL) as $key) {
-            $sources[$key] = self::customActive($custom[$key] ?? null) ? 'CUSTOM' : 'PLAN';
+            $sources[$key] = PlanLimitsService::customActive($custom[$key] ?? null) ? 'CUSTOM' : 'PLAN';
         }
-        $first = $open->first();
+        $today = BillingUtil::dateOf(BillingUtil::todaySP());
+        // Próximo vencimento: a fatura a vencer ou, sem ela, o fim do período. O que já venceu está no atraso.
+        $nextDueAt = $open->first(static fn ($i) => $i->dueDate->gte($today))?->dueDate
+            ?? ($s && $s->status !== 'CANCELED' && ! $s->isComplimentary && ! $s->cancelAt && $s->currentPeriodEnd?->gte($today) ? $s->currentPeriodEnd : null);
+        $oldestOverdue = $open->firstWhere('status', 'OVERDUE');
         $overdueCents = 0;
         foreach ($open->where('status', 'OVERDUE') as $invoice) {
             $overdueCents += (int) round(((float) $invoice->value) * 100);
@@ -346,8 +345,8 @@ class TenantsAdminService
             'storageUsedBytes' => (string) $t->storageUsedBytes,
             'owner' => $owner?->only(['id', 'name', 'email']),
             'billingSummary' => [
-                'nextDueAt' => $first?->dueDate,
-                'overdueDays' => $first?->status === 'OVERDUE' ? max(0, (int) floor((Js::now() - $first->dueDate->getTimestampMs()) / self::DAY_MS)) : 0,
+                'nextDueAt' => $nextDueAt,
+                'overdueDays' => $oldestOverdue ? BillingUtil::daysBetween($oldestOverdue->dueDate, $today) : 0,
                 'overdueValue' => number_format($overdueCents / 100, 2, '.', ''),
             ],
             'subscription' => $s ? $this->subs->subscriptionView($this->subs->load($id)) : null,
@@ -414,6 +413,7 @@ class TenantsAdminService
         }
         $invite = ! $ownerUser;
         if (! $ownerUser) {
+            Suppressions::assertDeliverable($ownerInput['email'], 'membership.invite', 'owner.email');
             $ownerUser = $this->createInvitedUser($ownerInput['email'], $ownerInput['name']);
         }
         $inv = $invite ? $this->newInvite() : null;
@@ -489,12 +489,30 @@ class TenantsAdminService
         return $user;
     }
 
+    /**
+     * O endereço gravado com as mudanças pedidas. O CEP fica em `zipCode`, o campo que o cadastro e os documentos leem;
+     * `postalCode` é o nome antigo desta tela, ainda aceito.
+     */
+    private static function mergedAddress(array $current, array $sent): ?array
+    {
+        $address = array_merge($current, $sent);
+        if (array_key_exists('postalCode', $address)) {
+            $address['zipCode'] = $sent['postalCode'] ?? (array_key_exists('zipCode', $sent) ? $sent['zipCode'] : ($current['zipCode'] ?? $current['postalCode'] ?? null));
+            unset($address['postalCode']);
+        }
+
+        return array_filter($address, static fn ($v) => $v !== null) === [] ? null : $address;
+    }
+
     public function update(string $id, array $input): array
     {
         $t = $this->find($id);
         $slug = $input['slug'] ?? null;
         if (Js::truthy($slug) && $slug !== $t->slug && Tenant::admin()->where('slug', $slug)->exists()) {
             throw self::slugTaken();
+        }
+        if (is_array($input['address'] ?? null)) {
+            $input['address'] = self::mergedAddress((array) ($t->address ?? []), $input['address']);
         }
         $before = [];
         foreach (array_keys($input) as $key) {
@@ -598,7 +616,11 @@ class TenantsAdminService
         $t = $this->find($id);
         $before = $t->customLimits;
         $cur = (array) ($before ?? []);
+        $today = Carbon::now('America/Sao_Paulo')->toDateString();
         foreach ($input['limits'] as $key => $value) {
+            if (Js::truthy($value['expiresAt'] ?? null) && $value['expiresAt'] < $today) {
+                throw Errors::field("limits.$key.expiresAt", 'Escolha hoje ou uma data futura.');
+            }
             if ($value === null) {
                 unset($cur[$key]);
             } else {
@@ -709,6 +731,7 @@ class TenantsAdminService
         if (! ($input['exceedLimit'] && Permissions::hasPlatformPermission($c->platformRole, 'platform.billing.write', ['platformAreas' => $c->platformAreas ?? [], 'isPrimarySuperAdmin' => $c->isPrimarySuperAdmin]))) {
             $this->limits->assert('maxUsers', 1, $id);
         }
+        Suppressions::assertDeliverable($input['email'], 'membership.invite');
         if (! $user) {
             if (! Js::truthy($input['name'] ?? null)) {
                 throw Errors::field('name', 'Informe o nome do novo usuário.');
@@ -758,6 +781,9 @@ class TenantsAdminService
                 SessionService::revokeSessions(Session::admin()->where('tenantId', $id)->where('userId', $m->userId)->whereNull('revokedAt'));
             }
             $m->update(array_merge($data, $status === 'INACTIVE' ? ['inviteTokenHash' => null, 'inviteExpiresAt' => null] : []));
+            if ($status === 'INACTIVE') {
+                MemberRemoval::handOverPublicationSearches($id);
+            }
             $this->audit->log(['action' => 'tenant.member.update', 'entity' => 'Membership', 'entityId' => $membershipId, 'tenantId' => $id, 'before' => $before, 'after' => $data]);
         });
 
@@ -774,6 +800,7 @@ class TenantsAdminService
         if ($m->status !== 'INVITED') {
             throw Errors::conflict('NOT_INVITED', 'Este usuário já aceitou o convite.');
         }
+        Suppressions::assertDeliverable($m->user->email, 'membership.invite');
         $inv = $this->newInvite();
         $m->update(['inviteTokenHash' => $inv['inviteTokenHash'], 'inviteExpiresAt' => $inv['inviteExpiresAt']]);
         $this->sendInvite($m->user->email, $m->user->name, $t->name, $inv['token']);

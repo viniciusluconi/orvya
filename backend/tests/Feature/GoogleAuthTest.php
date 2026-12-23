@@ -144,9 +144,10 @@ class GoogleAuthTest extends TestCase
     }
 
     /** @return array{agent: AcessoAgent, started: TestResponse, claims: Closure, finish: Closure} */
-    private function fluxoIdentidade(array $input = []): array
+    private function fluxoIdentidade(array $input = [], ?string $ip = null): array
     {
         $agent = AcessoAgent::guest($this);
+        $agent->ip = $ip;
         $started = $agent->post('/auth/google/identity/start', $input);
         $started->assertOk();
 
@@ -177,6 +178,91 @@ class GoogleAuthTest extends TestCase
         $this->assertSame([], $this->tokenCalls);
         $reused = ($flow['finish'])($this->assinar(($flow['claims'])($sub, $user->email)));
         $this->assertStringContainsString('erroGoogle=sessao-expirada', $reused->json('redirectTo'));
+    }
+
+    /** Escritório atrás de um IP só: a tela de login pede um nonce a cada abertura, e a entrada certa não gasta tentativas. */
+    public function test_gis_atende_mais_de_vinte_entradas_seguidas_do_mesmo_ip(): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $sub = 'gis-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub, 'googleEmail' => $user->email]);
+        config(['orvya.node_env' => 'development']); // na suíte os limites por IP ficam desligados
+        $ip = '198.51.100.'.random_int(10, 250);
+        $keys = ["google:identity:start:ip:$ip", "google:identity:verify:ip:$ip"];
+        array_map([app(RateLimitService::class), 'reset'], $keys);
+        try {
+            for ($i = 1; $i <= 22; $i++) {
+                $flow = $this->fluxoIdentidade(['next' => '/app/contacts', 'remember' => true], $ip);
+                $this->simularGoogle($this->baseClaims($sub, $user->email));
+                $this->assertSame('/app/contacts', ($flow['finish'])($this->assinar(($flow['claims'])($sub, $user->email)))->json('redirectTo'), "entrada $i");
+            }
+        } finally {
+            array_map([app(RateLimitService::class), 'reset'], $keys);
+        }
+    }
+
+    /** Como no navegador: a entrada certa pelos apps não gasta as tentativas dos colegas, e o erro continua contando. */
+    #[DataProvider('entradasDoIphone')]
+    public function test_app_do_iphone_atende_mais_de_vinte_entradas_seguidas_do_mesmo_ip(string $path): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $sub = 'g-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub, 'googleEmail' => $user->email]);
+        $this->simularGoogle($this->baseClaims($sub, $user->email));
+        config(['orvya.node_env' => 'development']);
+        $ip = '198.51.100.'.random_int(10, 250);
+        $keys = ["google:app:start:ip:$ip", "google:app:verify:ip:$ip"];
+        $enter = function (string $sub, string $email) use ($path, $ip): int {
+            $agent = AcessoAgent::guest($this);
+            $agent->ip = $ip;
+            $nonce = (string) $agent->post('/auth/google/app/start')->assertOk()->json('nonce');
+
+            return $agent->post("/auth/google/app/$path", ['idToken' => $this->assinar($this->claimsIos($nonce, $sub, $email))])->status();
+        };
+        array_map([app(RateLimitService::class), 'reset'], $keys);
+        try {
+            $this->assertSame(array_fill(0, 22, 200), array_map(fn () => $enter($sub, $user->email), range(1, 22)));
+            // Outra conta Google com o e-mail de quem já tem conta: nunca entra.
+            $this->assertSame([...array_fill(0, 20, 422), 429], array_map(fn () => $enter('g-'.self::uid(), $user->email), range(1, 21)));
+        } finally {
+            array_map([app(RateLimitService::class), 'reset'], $keys);
+        }
+    }
+
+    /** @return array<string, array{string}> */
+    public static function entradasDoIphone(): array
+    {
+        return ['entrar' => ['token'], 'continuar com o Google' => ['signup/start']];
+    }
+
+    public function test_android_atende_mais_de_vinte_entradas_seguidas_do_mesmo_ip(): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $sub = 'g-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub, 'googleEmail' => $user->email]);
+        $this->simularGoogle($this->baseClaims($sub, $user->email));
+        config(['orvya.node_env' => 'development']);
+        $ip = '198.51.100.'.random_int(10, 250);
+        $keys = ["google:start:ip:$ip", "google:app:exchange:ip:$ip"];
+        $verifier = Crypto::token(48);
+        $exchange = function (string $code) use ($ip, $verifier): int {
+            $app = AcessoAgent::guest($this);
+            $app->ip = $ip;
+
+            return $app->post('/auth/google/app/exchange', ['code' => $code, 'verifier' => $verifier])->status();
+        };
+        array_map([app(RateLimitService::class), 'reset'], $keys);
+        try {
+            for ($i = 1; $i <= 22; $i++) {
+                $browser = AcessoAgent::guest($this);
+                $browser->ip = $ip;
+                [, $back] = $this->concluir($browser, $this->iniciar($browser, 'app=android&challenge='.self::s256($verifier)));
+                $this->assertSame(200, $exchange($back['code'] ?? 'x'), "entrada $i");
+            }
+            $this->assertSame([...array_fill(0, 20, 422), 429], array_map(fn () => $exchange(Crypto::token(32)), range(1, 21)));
+        } finally {
+            array_map([app(RateLimitService::class), 'reset'], $keys);
+        }
     }
 
     public static function casosInvalidos(): array
@@ -823,7 +909,7 @@ class GoogleAuthTest extends TestCase
         User::admin()->where('id', $owner['user']->id)->update(['googleSub' => 'g-'.self::uid(), 'passwordChangedAt' => null]);
         $r = $owner['agent']->del('/auth/google/link', ['password' => 'errada-errada']);
         $r->assertStatus(422);
-        $this->assertStringContainsString('Esqueceu sua senha?', $r->json('error.details.fieldErrors.0.message'));
+        $this->assertStringContainsString('Esqueceu a senha?', $r->json('error.details.fieldErrors.0.message'));
     }
 
     private static function s256(string $verifier): string

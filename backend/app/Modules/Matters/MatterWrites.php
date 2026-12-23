@@ -7,7 +7,6 @@ use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
-use App\Core\Services\FieldHistory;
 use App\Core\Shared\CourtNames;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Js;
@@ -38,28 +37,37 @@ class MatterWrites
         private MatterAlerts $alerts,
     ) {}
 
-    private function validateRefs(array $b): void
+    /**
+     * Referências do formulário. Na edição (`$current`), só as que mudam: a tela manda o cadastro inteiro de volta, e o
+     * responsável que saiu do escritório, a equipe sem membros ou a parte na lixeira, já gravados no processo, não
+     * impedem corrigir o resto.
+     */
+    private function validateRefs(array $b, ?Matter $current = null): void
     {
         $tenantId = Ctx::tenantId();
-        if (Js::truthy($b['responsibleId'] ?? null)) {
+        $kept = static fn (string $field) => $current !== null && ($b[$field] ?? null) === $current->{$field};
+        $stored = $current ? MatterParties::stored($current->id) : [];
+        [$contacts, $roles] = [array_column($stored, 'contactId'), array_column($stored, 'roleId')];
+        $sameResponsible = $kept('responsibleId') && $kept('responsibleTeamId');
+        if (! $sameResponsible && Js::truthy($b['responsibleId'] ?? null)) {
             $membership = Membership::admin()->where('tenantId', $tenantId)->where('userId', $b['responsibleId'])->first();
             if (! $membership || $membership->status !== 'ACTIVE' || $membership->isCustomerPortal) {
                 throw Errors::field('responsibleId', 'Responsável inválido');
             }
-        } elseif (! Team::query()->where('id', $b['responsibleTeamId'] ?? '')->whereHas('members')->exists()) {
+        } elseif (! $sameResponsible && ! Team::query()->where('id', $b['responsibleTeamId'] ?? '')->whereHas('members')->exists()) {
             throw Errors::field('responsibleId', 'Equipe responsável inválida ou sem membros');
         }
-        if (Js::truthy($b['teamId'] ?? null) && ! Team::query()->where('id', $b['teamId'])->exists()) {
+        if (! $kept('teamId') && Js::truthy($b['teamId'] ?? null) && ! Team::query()->where('id', $b['teamId'])->exists()) {
             throw Errors::field('teamId', 'Equipe inválida');
         }
-        if (Js::truthy($b['courtId'] ?? null) && ! Court::admin()->where('id', $b['courtId'])->exists()) {
+        if (! $kept('courtId') && Js::truthy($b['courtId'] ?? null) && ! Court::admin()->where('id', $b['courtId'])->exists()) {
             throw Errors::field('courtId', 'Tribunal inválido');
         }
         foreach ($b['parties'] as $i => $p) {
-            if (Js::truthy($p['contactId'] ?? null) && ! Contact::query()->where('id', $p['contactId'])->whereNull('deletedAt')->exists()) {
+            if (Js::truthy($p['contactId'] ?? null) && ! in_array($p['contactId'], $contacts, true) && ! Contact::query()->where('id', $p['contactId'])->whereNull('deletedAt')->exists()) {
                 throw Errors::field("parties[$i].contactId", 'Contato não encontrado');
             }
-            if (Js::truthy($p['roleId'] ?? null) && ! $this->parties->roleExists($p['roleId'])) {
+            if (Js::truthy($p['roleId'] ?? null) && ! in_array($p['roleId'], $roles, true) && ! $this->parties->roleExists($p['roleId'])) {
                 throw Errors::field("parties[$i].roleId", 'Qualificação inválida');
             }
         }
@@ -72,12 +80,7 @@ class MatterWrites
     private function columns(array $b): array
     {
         $isCase = $b['type'] === 'CASE';
-        $courtDivision = $isCase ? '' : (string) CourtNames::normalizeMatter([$b['courtDivision'] ?? null, $b['courtBranch'] ?? null, $b['courtForum'] ?? null], [
-            'actionType' => $b['actionType'] ?? null,
-            'cnjNumber' => $b['cnjNumber'] ?? null,
-            'courtCode' => Js::truthy($b['courtId'] ?? null) ? Court::admin()->where('id', $b['courtId'])->value('code') : null,
-            'instance' => $b['instance'] ?? null,
-        ]);
+        $courtDivision = $isCase ? '' : self::courtDivision($b);
         $columns = [
             'title' => $b['title'],
             'instance' => $isCase ? null : ($b['instance'] ?? 'FIRST'),
@@ -108,6 +111,25 @@ class MatterWrites
         return $columns;
     }
 
+    /** O juízo como fica gravado. @param array<string, mixed> $b */
+    public static function courtDivision(array $b): string
+    {
+        return (string) CourtNames::normalizeMatter([$b['courtDivision'] ?? null, $b['courtBranch'] ?? null, $b['courtForum'] ?? null], [
+            'actionType' => $b['actionType'] ?? null,
+            'cnjNumber' => $b['cnjNumber'] ?? null,
+            'courtCode' => Js::truthy($b['courtId'] ?? null) ? Court::admin()->where('id', $b['courtId'])->value('code') : null,
+            'instance' => $b['instance'] ?? null,
+        ]);
+    }
+
+    /** O processo ligado a um tribunal não troca de número nem de tribunal. @param array<string, mixed> $b */
+    public static function requireUnlinked(Matter $current, array $b): void
+    {
+        if ($current->isMonitored && ($current->cnjNumber !== $b['cnjNumber'] || $current->courtId !== $b['courtId'])) {
+            throw Errors::field($current->cnjNumber !== $b['cnjNumber'] ? 'cnjNumber' : 'courtId', 'Desvincule o processo do tribunal antes de alterar o número CNJ ou o tribunal.');
+        }
+    }
+
     public function create(array $b): array
     {
         $this->validateRefs($b);
@@ -124,7 +146,9 @@ class MatterWrites
             if (! Permissions::canEditRecord(Ctx::member(), $found)) {
                 throw Errors::forbidden();
             }
-            if ($found->matterId || $found->restrictedMatterId) {
+            // Solto de processo público (em segredo de justiça), o atendimento não tem visibilidade a proteger: pode mudar.
+            $restricted = $found->restrictedMatterId && Matter::query()->where('id', $found->restrictedMatterId)->where('visibility', '!=', 'PUBLIC')->exists();
+            if ($found->matterId || $restricted) {
                 throw Errors::field('fromConsultationId', 'Atendimento já vinculado a um processo');
             }
             $consultation = $found->id;
@@ -133,7 +157,8 @@ class MatterWrites
             $m = Matter::query()->create(['tenantId' => $tenantId, 'type' => $b['type'], 'createdById' => Ctx::userId(), 'fromConsultationId' => $consultation] + $this->columns($b));
             $this->parties->writeParties($m->id, $b['parties']);
             if ($consultation) {
-                $linked = Consultation::query()->where('id', $consultation)->whereNull('matterId')->whereNull('restrictedMatterId')->update(['matterId' => $m->id]);
+                $linked = Consultation::query()->where('id', $consultation)->whereNull('matterId')
+                    ->where(static fn ($q) => $q->whereNull('restrictedMatterId')->orWhereHas('restrictedMatter', static fn ($r) => $r->where('visibility', 'PUBLIC')))->update(['matterId' => $m->id]);
                 if ($linked !== 1) {
                     throw Errors::field('fromConsultationId', 'Atendimento já vinculado a um processo');
                 }
@@ -157,10 +182,9 @@ class MatterWrites
         if ($b['type'] !== $current->type && $b['type'] === 'CASE' && ($current->isMonitored || MatterInstance::query()->where('matterId', $id)->count() > 0)) {
             throw Errors::field('type', 'Processos com monitoramento, recursos ou desdobramentos devem permanecer como judiciais.');
         }
-        if ($current->isMonitored && ($current->cnjNumber !== $b['cnjNumber'] || $current->courtId !== $b['courtId'])) {
-            throw Errors::field($current->cnjNumber !== $b['cnjNumber'] ? 'cnjNumber' : 'courtId', 'Desvincule o processo do tribunal antes de alterar o número CNJ ou o tribunal.');
-        }
-        $this->validateRefs($b);
+        self::requireUnlinked($current, $b);
+        $this->validateRefs($b, $current);
+        $before = MatterHistory::snapshot($id);
         Db::tx(function () use ($id, $b, $current) {
             $updated = Matter::query()->where('id', $id)->where('version', $current->version)->whereNull('deletedAt')
                 ->update($this->columns($b) + ['type' => $b['type'], 'version' => MatterRows::bumpVersion()]);
@@ -172,7 +196,7 @@ class MatterWrites
         });
         $saved = $this->details->get($id);
         // Antes e depois de cada campo alterado, para o histórico da ficha.
-        [$old, $new] = FieldHistory::changes('Matter', FieldHistory::snapshot('Matter', $current), FieldHistory::snapshot('Matter', Matter::query()->findOrFail($id)));
+        [$old, $new] = MatterHistory::changes($before, MatterHistory::snapshot($id));
         $this->audit->log(['action' => 'matter.update', 'entity' => 'Matter', 'entityId' => $id, 'before' => $old + ['version' => $current->version], 'after' => $new]);
         if ($saved['cnjNumber'] !== $current->cnjNumber) {
             $this->linkPublications($saved['cnjNumber']);
@@ -207,9 +231,9 @@ class MatterWrites
             MatterRows::updateMatter($id, ['status' => $status, 'closedAt' => $status === 'CLOSED' ? Carbon::now() : null, 'version' => MatterRows::bumpVersion()]);
         });
         $this->audit->log(['action' => $status === 'CLOSED' ? 'matter.close' : 'matter.reopen', 'entity' => 'Matter', 'entityId' => $id, 'before' => ['status' => $m->status], 'after' => ['status' => $status]]);
-        // Honorários "% no êxito" com alerta ao encerrar: avisa o responsável.
+        // Honorários "% no êxito" com alerta ao encerrar: avisa o responsável, salvo se já faturado, recebido ou cancelado.
         if ($status === 'CLOSED' && FeatureAccess::enabled('billing', Ctx::tenantId())) {
-            $honoraries = Honorary::query()->where('matterId', $id)->where('alertOnClose', true)->whereNull('deletedAt')->get();
+            $honoraries = Honorary::query()->where('matterId', $id)->where('alertOnClose', true)->whereNotIn('status', ['BILLED', 'RECEIVED', 'CANCELED'])->whereNull('deletedAt')->get();
             if ($honoraries->isNotEmpty()) {
                 $this->alerts->createAlerts(array_values(array_unique($honoraries->pluck('responsibleId')->all())), ['category' => 'FINANCIAL', 'title' => "Processo encerrado: {$m->title}", 'body' => 'Há honorário com % no êxito a ser cobrado.', 'link' => "/app/matters/$id", 'prefKey' => 'financial'], $m);
             }

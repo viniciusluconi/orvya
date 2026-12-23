@@ -141,6 +141,8 @@ describe('vínculo completo das notificações', () => {
     expect(container.textContent).toBe('');
     view(alert({ category: 'PUBLICATION', link: '/app/publications' }));
     expect(alertContextTarget('https://outside.example/app/matters/matter')).toBeNull();
+    // Aviso gravado antes de 12/2026, com o endereço antigo da fatura.
+    expect(alertContextTarget('/app/financial/bills/b1')).toEqual({ kind: 'bill', id: 'b1' });
     expect(api.get).not.toHaveBeenCalled();
   });
 

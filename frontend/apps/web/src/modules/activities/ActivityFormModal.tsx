@@ -1,9 +1,8 @@
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useDraftGuard, ModalActions } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { useQuery } from '@tanstack/react-query';
 import {
   activityCreateSchema,
   MODALITIES,
@@ -39,14 +38,26 @@ import {
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
+import { brasiliaDayStart } from '@/lib/brasilia';
 import { applyApiErrors } from '@/lib/forms';
 import { combineDateTime, splitDateTime, todayIso } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
-import { TYPE_NOUN, useInvalidateActivities, useTaskLists, type ActivityDetail } from './api';
+import {
+  TYPE_NOUN,
+  activitySchedule,
+  useInvalidateActivities,
+  useTaskLists,
+  type ActivityDetail,
+} from './api';
 import { ActivityTitleSelect } from './ActivityTitleSelect';
 import { ActivityAttachments } from './ActivityAttachments';
-import { PendingAttachmentsField, linkPendingDocuments, uploadPendingAttachments } from './PendingAttachments';
+import {
+  PendingAttachmentsField,
+  linkPendingDocuments,
+  uploadPendingAttachments,
+} from './PendingAttachments';
 import type { OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
+import { useEditedActivity } from './useEditedActivity';
 import { inlineClass, linkSmClass } from './classes';
 
 interface FormValues {
@@ -69,7 +80,6 @@ interface FormValues {
   meetingUrl: string;
   alertAmount: string;
   alertUnit: string;
-  externalEmails: string;
   recurrenceRule: string;
   recurrenceUntil: string | null;
 }
@@ -95,22 +105,18 @@ const FIELD_MAP: Record<string, keyof FormValues> = {
   participantIds: 'participants',
 };
 
+const UNTIL_BEFORE_START = 'A repetição não pode terminar antes da data da atividade.';
+
 export default function ActivityFormModal({ kind, context, onClose }: QuickAddProps) {
   const type = (['TASK', 'EVENT', 'DEADLINE', 'HEARING'].includes(kind) ? kind : 'TASK') as ActivityType;
-  const editId = context.editId;
-  const detail = useQuery({
-    queryKey: ['activity', editId],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<ActivityDetail>(`/activities/${editId}`, undefined, { signal }),
-    enabled: !!editId,
-  });
-  if (editId && detail.isError)
+  const detail = useEditedActivity(context.editId);
+  if (detail.error)
     return (
       <Modal dividers={false} align="top" open onClose={onClose} title={TYPE_NOUN[type].editTitle}>
-        <ErrorCard error={detail.error} onRetry={() => detail.refetch()} />
+        <ErrorCard error={detail.error} onRetry={detail.retry} />
       </Modal>
     );
-  if (editId && detail.isLoading)
+  if (detail.waiting)
     return (
       <Modal dividers={false} align="top" open onClose={onClose} title={TYPE_NOUN[type].editTitle}>
         <Spinner />
@@ -118,10 +124,10 @@ export default function ActivityFormModal({ kind, context, onClose }: QuickAddPr
     );
   return (
     <ActivityForm
-      type={detail.data?.type ?? type}
+      type={detail.existing?.type ?? type}
       context={context}
       onClose={onClose}
-      existing={detail.data ?? null}
+      existing={detail.existing}
     />
   );
 }
@@ -147,7 +153,10 @@ function ActivityForm({
   const [showParticipants, setShowParticipants] = useState((existing?.participantIds.length ?? 0) > 0);
   const [recurrenceOpen, setRecurrenceOpen] = useState(false);
   const [newList, setNewList] = useState<string | null>(null);
-  const [scopeAsk, setScopeAsk] = useState<null | ((scope: 'this' | 'following' | null) => void)>(null);
+  const [scopeAsk, setScopeAsk] = useState<null | {
+    answer: (scope: 'this' | 'following' | null) => void;
+    seriesOnly: boolean;
+  }>(null);
   const [saving, setSaving] = useState(false);
   const [attachmentsPending, setAttachmentsPending] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
@@ -161,7 +170,7 @@ function ActivityForm({
     const start = detected
       ? { date: detected.date ?? '', time: detected.time ?? '' }
       : existing?.startAt
-        ? splitDateTime(existing.startAt)
+        ? { ...splitDateTime(existing.startAt), date: activitySchedule(existing).day ?? '' }
         : { date: ctxDate ?? nh.date, time: context.time ?? nh.time };
     const end = detected
       ? { date: start.date, time: '' }
@@ -222,15 +231,24 @@ function ActivityForm({
       meetingUrl: detected?.meetingUrl ?? existing?.meetingUrl ?? '',
       alertAmount: existing?.alertAmount ? String(existing.alertAmount) : '',
       alertUnit: existing?.alertUnit ?? (type === 'DEADLINE' ? 'DAYS' : 'HOURS'),
-      externalEmails: (existing?.externalEmails ?? []).join(', '),
       recurrenceRule: existing?.recurrenceRule ?? '',
       recurrenceUntil: existing?.recurrenceUntil ?? null,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existing]);
 
-  const { register, control, handleSubmit, setValue, getValues, resetField, watch, setError, formState } =
-    useForm<FormValues>({ defaultValues: defaults });
+  const {
+    register,
+    control,
+    handleSubmit,
+    setValue,
+    getValues,
+    resetField,
+    watch,
+    setError,
+    clearErrors,
+    formState,
+  } = useForm<FormValues>({ defaultValues: defaults });
   // Os campos ficam com a versão que os preencheu: um refetch posterior não pode trocar só o If-Match e sobrescrever alterações alheias.
   const seededVersion = useRef(existing?.version);
   const lastGeneratedDescription = useRef(defaults.description);
@@ -253,7 +271,7 @@ function ActivityForm({
   const startClock = {
     label: 'Hora de início',
     value: watch('startTime'),
-    required: type === 'HEARING',
+    required: true,
     onChange: (time: string) => setValue('startTime', time, { shouldDirty: true, shouldValidate: true }),
   };
   const recurrenceRule = watch('recurrenceRule');
@@ -273,11 +291,20 @@ function ActivityForm({
   const draft = useDraftGuard(dirty, saving || attachmentsPending);
   const requestClose = () => draft.close(onClose);
 
+  /** O campo mostra só o processo; o atendimento que a atividade também tem fica, enquanto o processo for o mesmo. */
+  const keptConsultation = (m: AcOption | null) =>
+    m && m.kind !== 'CONSULTATION' && m.id === existing?.matter?.id ? existing.consultation : null;
+
   const toPayload = (v: FormValues) => {
     const m = v.matter;
     const timed = type === 'EVENT' || type === 'HEARING';
+    // Dia inteiro: o dia é o de Brasília, como o servidor o grava, e não o do fuso da pessoa.
     const startAt =
-      timed && v.startDate ? combineDateTime(v.startDate, v.allDay ? '00:00' : v.startTime || '00:00') : null;
+      !timed || !v.startDate
+        ? null
+        : v.allDay && type === 'EVENT'
+          ? brasiliaDayStart(v.startDate)
+          : combineDateTime(v.startDate, v.startTime || '00:00');
     // Sem o campo "Até" (pedido do responsável em 04/12/2026), o término acompanha o início: na edição, mantém a duração
     // que a atividade já tinha; o evento novo dura 30 minutos (ou o próprio dia, se for o dia inteiro) e a audiência nova
     // fica sem término, que nela é opcional.
@@ -310,7 +337,8 @@ function ActivityForm({
       allDay: type === 'EVENT' ? v.allDay : false,
       taskListId: type === 'TASK' ? v.taskListId || null : (existing?.taskListId ?? null),
       matterId: m && m.kind !== 'CONSULTATION' ? m.id : null,
-      consultationId: m && m.kind === 'CONSULTATION' ? m.id : null,
+      consultationId:
+        m?.kind === 'CONSULTATION' ? m.id : keptConsultation(m) ? existing!.consultationId : null,
       // Responsável: usuário OU equipe (as sugestões de equipe vêm com `kind: 'TEAM'`).
       responsibleId: v.responsible && v.responsible.kind !== 'TEAM' ? v.responsible.id : null,
       responsibleTeamId: v.responsible?.kind === 'TEAM' ? v.responsible.id : null,
@@ -318,34 +346,39 @@ function ActivityForm({
       location: timed && !online ? v.location || null : null,
       modality: timed ? v.modality || null : null,
       meetingUrl: timed && online ? v.meetingUrl || null : null,
-      alertAmount: type !== 'TASK' && v.alertAmount ? Number(v.alertAmount) : null,
-      alertUnit: type !== 'TASK' && v.alertAmount ? (type === 'DEADLINE' ? 'DAYS' : v.alertUnit) : null,
-      externalEmails:
-        type === 'EVENT'
-          ? v.externalEmails
-              .split(/[,;\s]+/)
-              .map((e) => e.trim())
-              .filter(Boolean)
-          : (existing?.externalEmails ?? []),
+      alertAmount: v.alertAmount ? Number(v.alertAmount) : null,
+      alertUnit: v.alertAmount ? v.alertUnit : null,
+      externalEmails: existing?.externalEmails ?? [],
       recurrenceRule: type === 'EVENT' ? v.recurrenceRule || null : (existing?.recurrenceRule ?? null),
-      recurrenceUntil: type === 'EVENT' && v.recurrenceRule ? v.recurrenceUntil : null,
+      recurrenceUntil:
+        type === 'EVENT'
+          ? v.recurrenceRule
+            ? v.recurrenceUntil
+            : null
+          : (existing?.recurrenceUntil ?? null),
       sourcePublicationId: context.publicationId ?? undefined,
       sourceMovementId: context.movementId ?? undefined,
     };
   };
 
   const fail = (path: string, message: string) => {
-    const f = (FIELD_MAP[path] ?? path) as keyof FormValues;
+    // Só o evento mostra a recorrência: nos demais, o erro do fim da série aparece na data.
+    const field =
+      path === 'recurrenceUntil' && type !== 'EVENT' ? (type === 'HEARING' ? 'startAt' : 'dueDate') : path;
+    const f = (FIELD_MAP[field] ?? field) as keyof FormValues;
     setError(f, { message });
   };
 
   const runSubmit = useSingleFlight();
-  const onSubmit = handleSubmit((v) =>
+  const submit = handleSubmit((v) =>
     runSubmit(async () => {
       if (attachmentsPending) return;
       const missingTitleItem =
         !v.titleItemId && !(existing && !existing.titleItemId && v.title === existing.title);
-      const missingStartTime = type === 'HEARING' && !v.startTime;
+      const missingStartTime = !v.startTime && (type === 'HEARING' || (type === 'EVENT' && !v.allDay));
+      const recurrenceChanged =
+        v.recurrenceRule !== (existing?.recurrenceRule ?? '') ||
+        v.recurrenceUntil !== (existing?.recurrenceUntil ?? null);
       let payload: ReturnType<typeof toPayload>;
       try {
         payload = toPayload(v);
@@ -353,19 +386,24 @@ function ActivityForm({
         toast.error('Revise as datas e os horários indicados.');
         return;
       }
-      const parsed = activityCreateSchema.safeParse(payload);
-      if (!parsed.success || missingTitleItem || missingStartTime) {
-        if (!parsed.success)
-          for (const i of parsed.error.issues) fail(String(i.path[0] ?? 'title'), i.message);
+      // A última ocorrência pode passar do fim da série: só se confere o fim de quem mexeu na recorrência.
+      const issues = (activityCreateSchema.safeParse(payload).error?.issues ?? []).filter(
+        (i) => i.path[0] !== 'recurrenceUntil' || !existing || recurrenceChanged,
+      );
+      if (issues.length || missingTitleItem || missingStartTime) {
+        for (const i of issues) fail(String(i.path[0] ?? 'title'), i.message);
         if (missingTitleItem) setError('titleItemId', { message: 'Selecione um título cadastrado.' });
-        if (missingStartTime) setError('startTime', { message: 'Informe o horário da audiência.' });
+        if (missingStartTime)
+          setError('startTime', { message: `Informe o horário d${noun.art} ${noun.noun}.` });
         toast.error('Revise os campos indicados');
         return;
       }
       let scope: 'this' | 'following' = 'this';
       if (existing && (existing.recurrenceParentId || existing.recurrenceRule)) {
-        const chosen = await new Promise<'this' | 'following' | null>((resolve) =>
-          setScopeAsk(() => resolve),
+        // Outra recorrência vale para a série; a ocorrência sozinha só pode sair dela.
+        const seriesOnly = recurrenceChanged && !!v.recurrenceRule;
+        const chosen = await new Promise<'this' | 'following' | null>((answer) =>
+          setScopeAsk({ answer, seriesOnly }),
         );
         setScopeAsk(null);
         if (!chosen) return;
@@ -381,6 +419,13 @@ function ActivityForm({
             })
           : await api.post<ActivityDetail>('/activities', payload);
         toast.success(`${Noun} ${existing ? 'atualizad' : 'adicionad'}${noun.art}.`, { id: toastId });
+        const kept = res.following?.kept ?? 0;
+        if (kept)
+          toast.info(
+            kept === 1
+              ? 'Uma das próximas ocorrências ficou como estava, por ser de outra pessoa ou de outro processo.'
+              : `${kept} das próximas ocorrências ficaram como estavam, por serem de outra pessoa ou de outro processo.`,
+          );
         if (!existing && pendingFiles.length) {
           const filesToastId = toast.loading(
             pendingFiles.length > 1 ? 'Enviando anexos…' : 'Enviando anexo…',
@@ -422,6 +467,11 @@ function ActivityForm({
       }
     }),
   );
+  // Erro de campo sem registro próprio (hora, recorrência) não sai sozinho e travaria a nova tentativa.
+  const onSubmit = (event: FormEvent) => {
+    clearErrors();
+    return submit(event);
+  };
 
   const createList = async () => {
     if (!newList?.trim()) return setNewList(null);
@@ -434,6 +484,27 @@ function ActivityForm({
       applyApiErrors(e, null, toast);
     }
   };
+
+  // A tarefa delegada fica na lista de quem a criou, que não vem entre as da pessoa: sem a opção, o campo mostraria outra.
+  const listOptions = (lists.data ?? []).map((l) => ({
+    value: l.id,
+    label: l.isQueue ? `Fila: ${l.name}` : l.name,
+  }));
+  if (existing?.taskListId && !listOptions.some((l) => l.value === existing.taskListId)) {
+    const { queueName, ownerId } = existing.taskList ?? {};
+    listOptions.unshift({
+      value: existing.taskListId,
+      label: queueName
+        ? `Fila: ${queueName}`
+        : ownerId && ownerId !== me.user.id
+          ? `Lista de ${memberName(ownerId)}`
+          : lists.isPending
+            ? 'Carregando…'
+            : lists.isSuccess && !ownerId
+              ? 'Lista de outra pessoa'
+              : 'Lista atual',
+    });
+  }
 
   const matterLoader =
     type === 'TASK' || type === 'EVENT' ? suggest('matter-or-consultation') : suggest('matter');
@@ -517,8 +588,16 @@ function ActivityForm({
     </Field>
   );
 
+  const alsoConsultation = keptConsultation(watch('matter'));
   const matterField = (label: string, required = false) => (
-    <Field label={label} required={required} error={err('matter')}>
+    <Field
+      label={label}
+      required={required}
+      error={err('matter')}
+      hint={
+        alsoConsultation ? `Também ligad${noun.art} ao atendimento “${alsoConsultation.subject}”.` : undefined
+      }
+    >
       <Controller
         control={control}
         name="matter"
@@ -645,6 +724,8 @@ function ActivityForm({
                   </Field>
                   {responsibleField}
                 </FormRow>
+                {/* Tarefa nova não tem lembrete; a antiga que tem mostra o dela. */}
+                {!!existing?.alertAmount && alertField(['HOURS', 'DAYS'])}
                 <FormRow style={cols('14rem minmax(0,1fr)')}>
                   <Field
                     label="Lista de tarefas"
@@ -662,11 +743,9 @@ function ActivityForm({
                         <Select
                           id="af-list"
                           {...register('taskListId')}
+                          value={watch('taskListId')}
                           invalid={!!err('taskListId')}
-                          options={(lists.data ?? []).map((l) => ({
-                            value: l.id,
-                            label: l.isQueue ? `Fila: ${l.name}` : l.name,
-                          }))}
+                          options={listOptions}
                         />
                         <Button
                           variant="link"
@@ -738,7 +817,11 @@ function ActivityForm({
                   />
                 </Field>
                 <FormRow cols={2} style={cols('11.5rem max-content')}>
-                  <Field label={allDay ? 'Data' : 'Data e hora'} required error={err('startDate')}>
+                  <Field
+                    label={allDay ? 'Data' : 'Data e hora'}
+                    required
+                    error={err('startDate') ?? (allDay ? undefined : err('startTime'))}
+                  >
                     <Controller
                       control={control}
                       name="startDate"
@@ -747,7 +830,7 @@ function ActivityForm({
                           value={field.value}
                           onChange={field.onChange}
                           aria-label={allDay ? 'Data' : 'Data e hora'}
-                          invalid={!!err('startDate')}
+                          invalid={!!err('startDate') || (!allDay && !!err('startTime'))}
                           timeFields={allDay ? undefined : [startClock]}
                         />
                       )}
@@ -789,7 +872,8 @@ function ActivityForm({
                         size="icon-xs"
                         onClick={() => {
                           setValue('recurrenceRule', '', { shouldDirty: true });
-                          setValue('recurrenceUntil', null);
+                          setValue('recurrenceUntil', null, { shouldDirty: true });
+                          clearErrors('recurrenceUntil');
                         }}
                       >
                         <Icon name="times" />
@@ -800,6 +884,11 @@ function ActivityForm({
                     <AddLink onClick={() => setRecurrenceOpen(true)}>Adicionar recorrência</AddLink>
                   )}
                 </div>
+                {err('recurrenceUntil') && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {err('recurrenceUntil')}
+                  </p>
+                )}
                 <FormRow style={cols('11rem minmax(0,1fr)')}>
                   {modalityField}
                   {placeField}
@@ -810,13 +899,6 @@ function ActivityForm({
                   {responsibleField}
                 </FormRow>
                 {participantsField}
-                <Field label="Enviar resumo a pessoas externas" error={err('externalEmails')}>
-                  <TextInput
-                    placeholder="E-mails separados por vírgula"
-                    {...register('externalEmails')}
-                    aria-label="E-mails externos"
-                  />
-                </Field>
                 <Field label="Observações" htmlFor="af-desc">
                   <Textarea id="af-desc" placeholder="Digite as observações" {...register('description')} />
                 </Field>
@@ -866,7 +948,7 @@ function ActivityForm({
                       )}
                     />
                   </Field>
-                  {alertField(['DAYS'])}
+                  {alertField(existing?.alertUnit === 'HOURS' ? ['HOURS', 'DAYS'] : ['DAYS'])}
                   {responsibleField}
                 </FormRow>
                 {matterField('Processo')}
@@ -968,10 +1050,12 @@ function ActivityForm({
         <RecurrenceModal
           rule={recurrenceRule}
           until={recurrenceUntil}
+          start={watch('startDate')}
           onClose={() => setRecurrenceOpen(false)}
           onSave={(r, u) => {
             setValue('recurrenceRule', r, { shouldDirty: true });
             setValue('recurrenceUntil', u, { shouldDirty: true });
+            clearErrors('recurrenceUntil');
             setRecurrenceOpen(false);
           }}
         />
@@ -981,23 +1065,29 @@ function ActivityForm({
         <Modal
           dividers={false}
           open
-          onClose={() => scopeAsk(null)}
+          onClose={() => scopeAsk.answer(null)}
           smallTitle
           size="narrow"
-          title="Editar evento recorrente"
+          title={`Editar ${noun.noun} recorrente`}
           footer={
             <>
-              <Button variant="cancel" onClick={() => scopeAsk(null)}>
+              <Button variant="cancel" onClick={() => scopeAsk.answer(null)}>
                 Cancelar
               </Button>
-              <Button variant="outline" onClick={() => scopeAsk('this')}>
-                Somente esta
-              </Button>
-              <Button onClick={() => scopeAsk('following')}>Esta e as próximas</Button>
+              {!scopeAsk.seriesOnly && (
+                <Button variant="outline" onClick={() => scopeAsk.answer('this')}>
+                  Somente esta
+                </Button>
+              )}
+              <Button onClick={() => scopeAsk.answer('following')}>Esta e as próximas</Button>
             </>
           }
         >
-          <p>Aplicar as alterações só a esta ocorrência ou também às próximas?</p>
+          <p>
+            {scopeAsk.seriesOnly
+              ? 'A recorrência vale para a série: as alterações serão aplicadas a esta ocorrência e às próximas.'
+              : 'Aplicar as alterações só a esta ocorrência ou também às próximas?'}
+          </p>
         </Modal>
       )}
     </>
@@ -1007,11 +1097,14 @@ function ActivityForm({
 function RecurrenceModal({
   rule,
   until,
+  start,
   onClose,
   onSave,
 }: {
   rule: string;
   until: string | null;
+  /** Data do evento: a repetição não termina antes dela. */
+  start: string | null;
   onClose: () => void;
   onSave: (rule: string, until: string | null) => void;
 }) {
@@ -1031,6 +1124,7 @@ function RecurrenceModal({
           onCancel={onClose}
           confirmLabel="Salvar"
           onConfirm={() => {
+            if (u && start && u < start) return setErrorMsg(UNTIL_BEFORE_START);
             if (u && u < todayIso()) return setErrorMsg('A data final deve ser futura');
             onSave(r, u);
           }}

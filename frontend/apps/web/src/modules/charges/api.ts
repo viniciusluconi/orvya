@@ -73,6 +73,16 @@ export interface ChargeSyncStatus {
   external: number;
 }
 
+/** Espelho das cobranças (Efí) na leitura: desde quando cobre e, em `problem`, por que pode estar incompleto. */
+export interface ChargeMirror {
+  syncedAt: string | null;
+  from: string | null;
+  problem: 'UNAVAILABLE' | 'BUSY' | null;
+  message: string | null;
+  /** O período passa do limite da busca na Efí ou, sem data inicial, ela já está no limite: não há como trazer mais. */
+  limited?: boolean;
+}
+
 /** Espelho local das cobranças (Efí): situação da sincronização e o botão "Sincronizar". */
 export function useChargeSync(accountId: string, enabled: boolean) {
   const qc = useQueryClient();
@@ -85,9 +95,12 @@ export function useChargeSync(accountId: string, enabled: boolean) {
   });
   const run = useMutation({
     mutationFn: () =>
-      api.post<ChargeSyncStatus & { listed: number; written: number }>('/financial/charges/sync', {
-        accountId,
-      }),
+      api.post<ChargeSyncStatus & { listed: number; written: number; busy?: boolean }>(
+        '/financial/charges/sync',
+        {
+          accountId,
+        },
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['financial', 'charges'] }),
   });
   return { status, run };
@@ -106,6 +119,8 @@ export interface ChargeSummary {
   environment: string | null;
   total: string;
   groups: Record<ChargeGroup, ChargeGroupSummary>;
+  /** Null ou ausente: a consulta foi direto ao provedor. */
+  mirror?: ChargeMirror | null;
 }
 export interface ChargeRow {
   id: string;
@@ -139,17 +154,32 @@ export interface ChargeRow {
   removable: boolean;
   printable: boolean;
   invoice: { id: string; status: string; number: string | null; pdfUrl: string | null } | null;
+  /** Só na emissão: o que o provedor não aceitou como foi pedido (texto cortado, prazo recusado). */
+  notice?: string;
   /** Efí: linha de carnê (parcelas agrupadas) ou cobrança avulsa. */
   kind?: 'CHARGE' | 'CARNET';
-  carnet?: { id: string; parcels: number; paid: number; nextDueDate: string | null } | null;
+  carnet?: {
+    id: string;
+    parcels: number;
+    paid: number;
+    nextDueDate: string | null;
+    /** Parcelas que atendem ao período e aos filtros da lista, e o valor delas. */
+    matchedCount?: number;
+    matchedValue?: string;
+  } | null;
 }
 export interface ChargesPage {
   items: ChargeRow[];
+  /** Linhas da lista (o carnê conta como uma). */
   total: number;
+  /** Valor das cobranças e parcelas que atendem ao período e aos filtros, como nos cartões. */
   totalValue: string;
+  /** Quantas são essas cobranças e parcelas. */
+  chargeCount?: number;
   existing: number;
   page: number;
   pageSize: number;
+  mirror?: ChargeMirror | null;
 }
 
 /** Pagador da cobrança e os contatos com o mesmo CPF/CNPJ (`duplicate`: mais de um). */
@@ -169,7 +199,7 @@ export interface ChargeContactLinked {
 /** Aba Cobranças do contato: cobranças de todas as contas credenciadas; a conta com falha volta com `error`. */
 export interface ContactCharges {
   items: (ChargeRow & { accountId: string; accountName: string })[];
-  accounts: { id: string; name: string; provider: string; error?: string }[];
+  accounts: { id: string; name: string; provider: string; error?: string; mirror?: ChargeMirror | null }[];
 }
 export interface ChargeInvoiceView {
   invoice: {

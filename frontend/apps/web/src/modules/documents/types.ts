@@ -18,9 +18,18 @@ export interface DocumentItem {
   responsibleId: string;
   createdById: string;
   shareWithClient: boolean;
+  /** Compartilhado e visto por algum cliente com acesso ao portal; sem cliente ou sem portal, ninguém vê. */
+  clientCanView?: boolean;
   canEdit: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Variável que o modelo usa e que vai sair em branco (`generated-missing`). */
+export interface MissingVariable {
+  name: string;
+  group: string;
+  label: string;
 }
 
 export interface DocumentTemplate {

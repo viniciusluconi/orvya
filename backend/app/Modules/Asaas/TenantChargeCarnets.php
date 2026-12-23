@@ -2,10 +2,15 @@
 
 namespace App\Modules\Asaas;
 
+use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Support\Js;
+use App\Models\Bill;
 use App\Models\FinancialAccount;
+use App\Models\FinancialEntry;
+use App\Modules\Charges\ChargeGatewayUtils;
+use App\Modules\Subscription\BillingUtil;
 
 /**
  * Painel do provedor para uma cobrança ou um carnê (provedores com detalhe, hoje a Efí): detalhe, parcelas e totais do
@@ -63,10 +68,10 @@ class TenantChargeCarnets
         $open = array_values(array_filter($live, static fn ($p) => TenantChargeFormat::isEditable($p['status'])));
         usort($open, static fn ($a, $b) => strcmp((string) $a['dueDate'], (string) $b['dueDate']));
         $paid = count(array_filter($live, static fn ($p) => TenantChargeFormat::isPaid($p['status'])));
-        $status = ($c['status'] ?? null) === 'canceled' || $live === [] ? 'CANCELED' : ($paid === count($live) ? 'PAID' : (in_array('OVERDUE', array_column($live, 'status'), true) ? 'OVERDUE' : 'UP_TO_DATE'));
+        $status = ($c['status'] ?? null) === 'canceled' ? 'CANCELED' : TenantChargeViews::carnetStatus(array_column($live, 'status'));
 
         return [
-            'provider' => $gw->provider, 'id' => $c['id'], 'status' => $status, 'statusLabel' => Schemas::CARNET_STATUS_LABEL[$status], 'value' => TenantChargeFormat::fix2($c['value'] ?? 0), 'createdAt' => $c['createdAt'] ?? null,
+            'provider' => $gw->provider, 'id' => $c['id'], 'status' => $status, 'statusLabel' => TenantChargeViews::carnetStatusLabel($status), 'value' => TenantChargeFormat::fix2($c['value'] ?? 0), 'createdAt' => $c['createdAt'] ?? null,
             'parcelsCount' => count($parcels), 'paid' => $paid, 'nextDueDate' => $open[0]['dueDate'] ?? null, 'customer' => $c['customer'] ?? null, 'history' => $c['history'] ?? null, 'items' => $c['items'] ?? null, 'links' => $c['links'] ?? null,
             'parcels' => array_map(static fn ($p) => array_merge($p, ['canceled' => $deleted[(string) $p['id']] ?? false]), $parcels),
         ];
@@ -96,7 +101,8 @@ class TenantChargeCarnets
     }
 
     /**
-     * Novo vencimento de uma cobrança ou parcela (a Efí exige data posterior a hoje).
+     * Novo vencimento de uma cobrança ou parcela (a Efí exige data posterior a hoje), também no lançamento ou na fatura
+     * que a gerou. Sem painel de detalhe no provedor, a resposta traz só a cobrança.
      *
      * @return array<string, mixed>
      */
@@ -110,11 +116,49 @@ class TenantChargeCarnets
         if (strcmp($input['dueDate'], TenantChargeFormat::todaySP()) <= 0) {
             throw Errors::field('dueDate', 'O novo vencimento deve ser posterior a hoje.');
         }
-        $gw->updatePayment($id, ['dueDate' => $input['dueDate']]);
+        $updated = $gw->updatePayment($id, ['dueDate' => $input['dueDate']]);
         $this->cache->invalidate($account->id);
         $this->audit->log(['action' => 'financial.charge.dueDate', 'entity' => 'Charge', 'entityId' => $id, 'before' => ['dueDate' => $p['dueDate'] ?? null], 'after' => ['dueDate' => $input['dueDate']]]);
+        $this->moveOrigin($gw, $id, $p, $updated, $input['dueDate']);
+        if (ChargeGatewayUtils::hasDetails($gw)) {
+            return $this->detail($id, $input['accountId']);
+        }
 
-        return $this->detail($id, $input['accountId']);
+        return ['provider' => $gw->provider, 'charge' => $this->views->view($updated, $this->data->customers($account, $gw, [$updated['customer'] ?? '']), []), 'customer' => null, 'history' => [], 'items' => [], 'links' => ['view' => $updated['invoiceUrl'] ?? null, 'pdf' => $updated['bankSlipUrl'] ?? null], 'carnet' => null, 'createdAt' => $updated['dateCreated'] ?? null];
+    }
+
+    /**
+     * O lançamento e a fatura de origem acompanham o vencimento da cobrança em vigor deles, com a linha digitável, o PIX e
+     * os links dela. A fatura vencida volta a ficar em aberto: a data nova é sempre posterior a hoje. Na série mensal, a
+     * data do lançamento é a âncora dos meses seguintes: fica.
+     */
+    private function moveOrigin(object $gw, string $id, array $before, array $updated, string $dueDate): void
+    {
+        $origin = TenantChargeFormat::originOf($before);
+        if (! $origin) {
+            return;
+        }
+        $data = ['dueDate' => BillingUtil::dateOf($dueDate)] + TenantAsaasService::slipOf($gw, $id, $updated['billingType'] ?? null)
+            + array_filter(['chargeStatus' => $updated['status'] ?? null, 'chargeUrl' => $updated['invoiceUrl'] ?? null, 'boletoUrl' => $updated['bankSlipUrl'] ?? null], Js::truthy(...));
+        Db::tx(function () use ($id, $origin, $data, $dueDate) {
+            $entry = FinancialEntry::query()->where('chargeExternalId', $id)->where('settled', false)->whereNull('deletedAt')
+                ->where(static fn ($q) => $origin['kind'] === 'bill' ? $q->where('billId', $origin['id']) : $q->where('id', $origin['id']))->lockForUpdate()->first();
+            $bill = Bill::query()->where('chargeExternalId', $id)->whereIn('status', ['OPEN', 'OVERDUE'])
+                ->where('id', $origin['kind'] === 'bill' ? $origin['id'] : $entry?->billId)->lockForUpdate()->first();
+            foreach (['FinancialEntry' => $entry, 'Bill' => $bill] as $entity => $row) {
+                if (! $row) {
+                    continue;
+                }
+                if ($row instanceof FinancialEntry && $row->recurringMonthly) {
+                    $row->update(array_diff_key($data, ['dueDate' => true]));
+
+                    continue;
+                }
+                $old = ['dueDate' => BillingUtil::isoOf($row->dueDate)];
+                $row->update($entity === 'Bill' ? array_diff_key($data, ['pixExpiresAt' => true]) + ['status' => 'OPEN'] : $data);
+                $this->audit->log(['action' => $entity === 'Bill' ? 'financial.bill.update' : 'financial.entry.update', 'entity' => $entity, 'entityId' => $row->id, 'before' => $old, 'after' => ['dueDate' => $dueDate]], 'pgsql');
+            }
+        });
     }
 
     public function cancelCarnetOf(FinancialAccount $account, object $gw, string $carnetId): void

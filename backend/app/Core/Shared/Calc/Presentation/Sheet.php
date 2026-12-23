@@ -2,6 +2,7 @@
 
 namespace App\Core\Shared\Calc\Presentation;
 
+use App\Core\Shared\Calc\Engine\Currency;
 use App\Core\Shared\Calc\Engine\Dec;
 use App\Core\Shared\Calc\Engine\LocalDate;
 
@@ -12,13 +13,13 @@ use App\Core\Shared\Calc\Engine\LocalDate;
 final class Sheet
 {
     /** Acréscimo no resumo: "(+)" com o valor; negativo: "(−)" com o valor absoluto. @return array{sign: string, value: string} */
-    private static function signed(string $x): array
+    private static function signed(string $x, string $symbol): array
     {
         $d = Dec::of($x);
 
         return $d->isNeg() && ! $d->isZero()
-            ? ['sign' => '(−)', 'value' => Format::formatBRL($d->abs()->toFixed())]
-            : ['sign' => '(+)', 'value' => Format::formatBRL($x)];
+            ? ['sign' => '(−)', 'value' => Format::formatBRL($d->abs()->toFixed(), $symbol)]
+            : ['sign' => '(+)', 'value' => Format::formatBRL($x, $symbol)];
     }
 
     private static function period(?string $from, ?string $to): ?string
@@ -41,6 +42,12 @@ final class Sheet
         $penaltyPct = Format::formatPct($pen['percent']);
         $interestCol = Messages::interestColumn($input['interest']);
         $fee = $input['attorneyFee'];
+        // Antes de 01/07/1994 o valor digitado está na moeda da época: sai com o símbolo dela e não entra na soma em reais.
+        $isOld = static fn (array $it): bool => Currency::currencySymbol($it['date']) !== 'R$';
+        $hasOld = array_filter([...$res['items'], ...$res['costs']], $isOld) !== [];
+        // O motor só converte até a moeda da data de atualização (R-007), que também pode ser anterior ao Real.
+        $symbol = $hasOld ? Currency::currencySymbol($df) : 'R$';
+        $money = static fn (string $x): string => Format::formatBRL($x, $symbol);
 
         // Cabeçalho
         $until = $index === 'NONE'
@@ -62,7 +69,7 @@ final class Sheet
         if (Dec::of($fee['value'])->gt(0)) {
             $base = ! $hasPenalty ? '' : ($fee['onPenalty'] ? ', incluindo a multa' : ', sem incidência sobre a multa');
             $headerLines[] = $fee['type'] === 'FIXED'
-                ? 'Honorários: valor fixo de '.Format::formatBRL($fee['value'])
+                ? 'Honorários: valor fixo de '.$money($fee['value'])
                 : 'Honorários: '.Format::formatPct($fee['value']).'% sobre o subtotal'.$base;
         }
         if ($input['article523'] !== 'NONE') {
@@ -110,9 +117,12 @@ final class Sheet
 
         $rows = [];
         $vertical = [];
+        $original = static fn (array $it): string => Currency::currencySymbol($it['date']).' '.Format::formatMoney($it['value']);
         $anyFuture = false;
+        $anyOld = false;
         foreach ($res['items'] as $it) {
             $anyFuture = $anyFuture || $it['isFuture'];
+            $anyOld = $anyOld || $isOld($it);
             $star = $it['isFuture'] ? '*' : '';
             $rows[] = [
                 'seq' => $it['seq'],
@@ -122,7 +132,7 @@ final class Sheet
                     'seq' => $star.$it['seq'],
                     'description' => $it['description'],
                     'date' => Format::formatDate($it['date']),
-                    'value' => Format::formatMoney($it['value']),
+                    'value' => $isOld($it) ? $original($it) : Format::formatMoney($it['value']),
                     'updatedValue' => Format::formatMoney($it['updatedValue']),
                     'interest' => Format::formatMoney($it['interest']),
                     'interestPeriod' => self::period($it['interestFrom'], $it['interestTo']) ?? '—',
@@ -134,17 +144,17 @@ final class Sheet
 
             // Layout vertical
             $lines = [
-                ['label' => 'Valor original em '.Format::formatDate($it['date']), 'sign' => '', 'value' => Format::formatBRL($it['value'])],
-                ['label' => 'Valor corrigido', 'sign' => '', 'value' => Format::formatBRL($it['updatedValue'])],
+                ['label' => 'Valor original em '.Format::formatDate($it['date']), 'sign' => '', 'value' => $original($it)],
+                ['label' => 'Valor corrigido', 'sign' => '', 'value' => $money($it['updatedValue'])],
             ];
             if ($interestCol !== null) {
                 $p = self::period($it['interestFrom'], $it['interestTo']) ?? 'não incidem';
-                $lines[] = ['label' => "$interestCol – $p"] + self::signed($it['interest']);
+                $lines[] = ['label' => "$interestCol – $p"] + self::signed($it['interest'], $symbol);
             }
             if ($hasPenalty) {
-                $lines[] = ['label' => "Multa de $penaltyPct%"] + self::signed($it['penaltyDisplay']);
+                $lines[] = ['label' => "Multa de $penaltyPct%"] + self::signed($it['penaltyDisplay'], $symbol);
             }
-            $lines[] = ['label' => 'Total da parcela', 'sign' => '', 'value' => Format::formatBRL($it['totalDisplay'])];
+            $lines[] = ['label' => 'Total da parcela', 'sign' => '', 'value' => $money($it['totalDisplay'])];
             $vertical[] = [
                 'title' => $star.$it['seq'].($it['description'] !== '' ? ' – '.$it['description'] : ''),
                 'lines' => $lines,
@@ -153,7 +163,7 @@ final class Sheet
         $t = $res['columnTotals'];
         $totals = [
             'description' => 'TOTAIS',
-            'value' => Format::formatMoney($t['value']),
+            'value' => $anyOld ? '—' : Format::formatMoney($t['value']),
             'updatedValue' => Format::formatMoney($t['updatedValue']),
             'interest' => Format::formatMoney($t['interest']),
             'penalty' => Format::formatMoney($t['penaltyDisplay']),
@@ -163,11 +173,11 @@ final class Sheet
         // Resumo
         $s = $res['summary'];
         $summary = [];
-        $subtotal = static function (string $label, string $value) use (&$summary): void {
-            $summary[] = ['label' => $label, 'sign' => '', 'value' => Format::formatBRL($value), 'emphasis' => 'subtotal'];
+        $subtotal = static function (string $label, string $value) use (&$summary, $money): void {
+            $summary[] = ['label' => $label, 'sign' => '', 'value' => $money($value), 'emphasis' => 'subtotal'];
         };
-        $addition = static function (string $label, string $value) use (&$summary): void {
-            $summary[] = ['label' => $label] + self::signed($value) + ['emphasis' => 'normal'];
+        $addition = static function (string $label, string $value) use (&$summary, $symbol): void {
+            $summary[] = ['label' => $label] + self::signed($value, $symbol) + ['emphasis' => 'normal'];
         };
 
         $subtotal('Subtotal', $s['subtotalDisplay']);
@@ -188,7 +198,7 @@ final class Sheet
         }
         foreach ($res['costs'] as $c) {
             $addition(
-                Format::formatDate($c['date']).' – '.($c['description'] !== '' ? $c['description'] : 'Custa/despesa').' – valor original '.Format::formatBRL($c['value']),
+                Format::formatDate($c['date']).' – '.($c['description'] !== '' ? $c['description'] : 'Custa/despesa').' – valor original '.$original($c),
                 $c['updatedValue'],
             );
         }
@@ -199,12 +209,15 @@ final class Sheet
         if ($free) {
             $addition(($free['description'] ?? '') !== '' ? $free['description'] : 'Outros valores', $free['value']);
         }
-        $summary[] = ['label' => 'TOTAL GERAL', 'sign' => '', 'value' => Format::formatBRL($s['grandTotalDisplay']), 'emphasis' => 'total'];
+        $summary[] = ['label' => 'TOTAL GERAL', 'sign' => '', 'value' => $money($s['grandTotalDisplay']), 'emphasis' => 'total'];
 
         // Notas e rodapé
-        $notes = [];
+        $notes = Messages::warningNotes($res['warnings'] ?? []);
         if ($anyFuture) {
             $notes[] = Messages::UI_TEXT['futureNote'];
+        }
+        if ($hasOld) {
+            $notes[] = Messages::oldCurrencyNote($symbol);
         }
         $series = [];
         foreach ($res['seriesCoverage'] as $c) {

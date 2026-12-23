@@ -326,7 +326,7 @@ class AssistantService
     {
         $limit = $this->policy->assistantLimit(OfficePolicy::planOf(Ctx::tenantId()));
         if (CaptainAssistant::query()->count() >= $limit) {
-            throw Errors::planLimit("O plano permite $limit assistentes do Assistente.");
+            throw Errors::planLimit('O plano permite '.($limit === 1 ? '1 assistente.' : "$limit assistentes."));
         }
     }
 }

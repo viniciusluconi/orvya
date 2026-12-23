@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -33,7 +33,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { suggest } from '@/lib/lookups';
-import { bytes } from '@/lib/format';
+import { bytes, plural } from '@/lib/format';
 import {
   envelopePath,
   ODSIGN_KEY,
@@ -45,7 +45,7 @@ import {
   type RecipientDraft,
 } from './api';
 import { FIELD_TYPES, phoneNeeded, phoneValid, signs } from './labels';
-import { RecipientCard } from './RecipientCard';
+import { attachmentErrors, MOBILE, NumberInput, RecipientCard } from './RecipientCard';
 import { ConnectionBanner } from './ConnectionBanner';
 import { NotConnected } from './NotConnected';
 import { PlanUsageHint } from './PlanUsageHint';
@@ -58,6 +58,30 @@ type DocItem =
   | { key: string; source: 'upload'; file: File; name: string; size: number }
   | { key: string; source: 'document'; id: string; name: string; size: number | null }
   | { key: string; source: 'odsign'; id: string; name: string; size: number | null };
+
+/**
+ * Campo no documento, ligado ao arquivo pela chave: a posição (`documentIndex`) só é calculada no envio, e trocar a ordem
+ * dos arquivos ou remover um não leva o campo para outro. Sem arquivo no envelope, a chave espera o primeiro que entrar.
+ */
+type FieldRow = Omit<FieldDraft, 'documentIndex'> & { documentKey: string | null };
+
+/** Erros com lugar próprio na tela; os demais que o servidor mandar aparecem no aviso do topo, para o envio não parar calado. */
+const PLACED_ERROR = new RegExp(
+  '^(documents(\\.\\d+)?|contactId|matterId|subject|message|recipients' +
+    '|recipients\\.\\d+\\.(name|email|phone|routingOrder|signAs|signAsLabel|authMethods|attachmentRequests.*)' +
+    '|fields\\.\\d+\\.(recipientIndex|documentIndex|type|page|x|y|width|height))$',
+);
+
+/**
+ * A criação não tem chave de repetição: sem a resposta do Orvya (conexão caída, 502, 504) ou com falha interna, o envelope
+ * pode existir, e mandar "tentar novamente" duplicaria o convite. Os erros `ODSIGN_*` já dizem o que houve.
+ */
+const UNCERTAIN_MESSAGE =
+  'Não foi possível confirmar o envio. O envelope pode ter sido criado: confira a lista antes de enviar de novo, para não duplicar.';
+const uncertain = (error: unknown) =>
+  error instanceof ApiError
+    ? [500, 502, 504].includes(error.status) && !error.code.startsWith('ODSIGN_')
+    : error instanceof TypeError;
 
 let seq = 0;
 const key = () => `k${++seq}`;
@@ -250,6 +274,10 @@ function OrvyaDocumentsModal({
   );
 }
 
+/** Largura e altura mínimas de um campo (pontos PDF), as mesmas do servidor. */
+const FIELD_MIN = 8;
+const DOCUMENT_REMOVED = 'O arquivo deste campo saiu do envelope. Escolha outro ou remova o campo.';
+
 function FieldsEditor({
   fields,
   setFields,
@@ -257,15 +285,15 @@ function FieldsEditor({
   docs,
   errors,
 }: {
-  fields: FieldDraft[];
-  setFields: (f: FieldDraft[]) => void;
+  fields: FieldRow[];
+  setFields: (f: FieldRow[]) => void;
   recipients: RecipientDraft[];
   docs: DocItem[];
   errors: Record<string, string>;
 }) {
-  const update = (i: number, patch: Partial<FieldDraft>) =>
+  const update = (i: number, patch: Partial<FieldRow>) =>
     setFields(fields.map((f, j) => (j === i ? { ...f, ...patch } : f)));
-  const num = (v: string) => (v === '' ? 0 : Number(v));
+  const lost = (f: FieldRow) => !!f.documentKey && !docs.some((d) => d.key === f.documentKey);
   return (
     <div className="flex flex-col gap-3">
       <p className="m-0 text-sm text-muted-foreground">
@@ -287,17 +315,21 @@ function FieldsEditor({
               }))}
             />
           </Field>
-          <Field label="Documento" error={errors[`fields.${i}.documentIndex`]}>
+          <Field
+            label="Documento"
+            error={errors[`fields.${i}.documentIndex`] ?? (lost(f) ? DOCUMENT_REMOVED : undefined)}
+          >
             <Select
-              value={String(f.documentIndex)}
-              onChange={(e) => update(i, { documentIndex: Number(e.target.value) })}
-              options={(docs.length ? docs : [{ name: 'Documento 1' }]).map((d, j) => ({
-                value: String(j),
-                label: d.name,
-              }))}
+              value={lost(f) ? '' : (f.documentKey ?? '')}
+              onChange={(e) => update(i, { documentKey: e.target.value })}
+              options={[
+                ...(lost(f) ? [{ value: '', label: 'Escolha o documento', disabled: true }] : []),
+                ...(f.documentKey ? [] : [{ value: '', label: 'Documento 1' }]),
+                ...docs.map((d) => ({ value: d.key, label: d.name })),
+              ]}
             />
           </Field>
-          <Field label="Tipo">
+          <Field label="Tipo" error={errors[`fields.${i}.type`]}>
             <Select
               value={f.type}
               onChange={(e) => {
@@ -308,42 +340,27 @@ function FieldsEditor({
             />
           </Field>
           <Field label="Página" error={errors[`fields.${i}.page`]}>
-            <TextInput
-              type="number"
-              min={1}
-              value={f.page}
-              onChange={(e) => update(i, { page: Math.max(1, num(e.target.value)) })}
-            />
+            <NumberInput min={1} value={f.page} onChange={(v) => update(i, { page: Math.max(1, v ?? 1) })} />
           </Field>
           <Field label="X" error={errors[`fields.${i}.x`]}>
-            <TextInput
-              type="number"
-              min={0}
-              value={f.x}
-              onChange={(e) => update(i, { x: num(e.target.value) })}
-            />
+            <NumberInput min={0} value={f.x} onChange={(v) => update(i, { x: v ?? 0 })} />
           </Field>
           <Field label="Y" error={errors[`fields.${i}.y`]}>
-            <TextInput
-              type="number"
-              min={0}
-              value={f.y}
-              onChange={(e) => update(i, { y: num(e.target.value) })}
-            />
+            <NumberInput min={0} value={f.y} onChange={(v) => update(i, { y: v ?? 0 })} />
           </Field>
-          <Field label="Largura">
+          <Field label="Largura" error={errors[`fields.${i}.width`]}>
             <TextInput
               type="number"
-              min={8}
+              min={FIELD_MIN}
               placeholder={String(FIELD_TYPES.find((t) => t.value === f.type)?.width)}
               value={f.width ?? ''}
               onChange={(e) => update(i, { width: e.target.value ? Number(e.target.value) : null })}
             />
           </Field>
-          <Field label="Altura">
+          <Field label="Altura" error={errors[`fields.${i}.height`]}>
             <TextInput
               type="number"
-              min={8}
+              min={FIELD_MIN}
               placeholder={String(FIELD_TYPES.find((t) => t.value === f.type)?.height)}
               value={f.height ?? ''}
               onChange={(e) => update(i, { height: e.target.value ? Number(e.target.value) : null })}
@@ -374,7 +391,7 @@ function FieldsEditor({
               {
                 key: key(),
                 recipientIndex: 0,
-                documentIndex: 0,
+                documentKey: docs[0]?.key ?? null,
                 type: 'signature',
                 page: 1,
                 x: 72,
@@ -417,16 +434,20 @@ export default function EnvelopeComposePage() {
   const [message, setMessage] = useState('');
   const [contact, setContact] = useState<AcOption | null>(null);
   const [matter, setMatter] = useState<AcOption | null>(null);
-  const [fields, setFields] = useState<FieldDraft[]>([]);
+  const [fields, setFields] = useState<FieldRow[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState<'send' | 'draft' | null>(null);
   const [prefill, setPrefill] = useState<{
     loading: boolean;
     error?: unknown;
     copiedFrom?: string;
-    docsNote?: string;
+    notes?: string[];
+    /** A cópia deixou para trás os campos posicionados: a seção deles abre. */
+    lostFields?: boolean;
   }>({ loading: false });
   const [dirty, setDirty] = useState(false);
+  /** Rascunho que o ODSign guardou na última tentativa recusada desta tela. */
+  const pendingDraft = useRef<string | null>(null);
   const draft = useDraftGuard(dirty, !!submitting);
   const touch = () => setDirty(true);
 
@@ -448,6 +469,13 @@ export default function EnvelopeComposePage() {
         setMessage(e.message ?? '');
         setSigningOrder(e.signingOrder);
         const names: Record<string, string> = {};
+        // O original de vários arquivos volta num PDF só, e o formato dos campos no detalhe do ODSign não foi confirmado:
+        // a posição não é copiada, e a pessoa é avisada.
+        const lostFields = e.fields.length > 0;
+        const byField = e.recipients.filter(
+          (r) => lostFields && signs(r.type) && !r.authMethods?.length && !r.authMethod,
+        );
+        const byFieldNames = byField.map((r) => r.name).join(', ');
         setRecipients(
           e.recipients.map((r) => {
             if (r.contact) names[r.contact.id] = r.contact.name;
@@ -460,7 +488,11 @@ export default function EnvelopeComposePage() {
               channel: r.channel ?? 'email',
               phone,
               authMethods: signs(r.type)
-                ? (r.authMethods?.length ? r.authMethods : r.authMethod ? [r.authMethod] : ['document'])
+                ? r.authMethods?.length
+                  ? r.authMethods
+                  : r.authMethod
+                    ? [r.authMethod]
+                    : ['document']
                 : [],
               requireTaxId: r.requireTaxId ?? true,
               whatsappAuth: r.whatsappAuth,
@@ -488,10 +520,18 @@ export default function EnvelopeComposePage() {
         setPrefill({
           loading: false,
           copiedFrom: e.subject,
-          docsNote:
+          lostFields,
+          notes: [
             e.status === 'completed'
-              ? undefined
+              ? ''
               : 'O ODSign só libera os arquivos de envelopes concluídos: carregue os documentos de novo.',
+            lostFields
+              ? 'A posição dos campos no documento não vem na cópia: posicione-os de novo em Campos no documento, ou as assinaturas vão para o fim.'
+              : '',
+            byField.length
+              ? `${byFieldNames} ${byField.length === 1 ? 'assinava só pelo campo e ficou' : 'assinavam só pelo campo e ficaram'} com Documento pessoal: confira a forma de autenticação.`
+              : '',
+          ].filter(Boolean),
         });
         return;
       }
@@ -503,13 +543,14 @@ export default function EnvelopeComposePage() {
           phones?: { number: string; type?: string }[];
         }>(`/contacts/${contactId}`);
         if (!alive) return;
+        const phone = c.phones?.find((p) => MOBILE.includes(p.type ?? '')) ?? c.phones?.[0];
         setContact({ id: c.id, label: c.name });
         setContactNames((n) => ({ ...n, [c.id]: c.name }));
         setRecipients([
           newRecipient({
             name: c.name,
             email: c.emails?.[0]?.address ?? '',
-            phone: c.phones?.[0]?.number ?? '',
+            phone: phone?.number ?? '',
             contactId: c.id,
           }),
         ]);
@@ -544,6 +585,17 @@ export default function EnvelopeComposePage() {
       alive = false;
     };
   }, [params]);
+
+  // O campo posto antes de qualquer arquivo fica com o primeiro que entrar.
+  const firstDoc = docs[0]?.key;
+  useEffect(() => {
+    if (firstDoc)
+      setFields((list) =>
+        list.some((f) => !f.documentKey)
+          ? list.map((f) => (f.documentKey ? f : { ...f, documentKey: firstDoc }))
+          : list,
+      );
+  }, [firstDoc]);
 
   // Assunto padrão do ODSign: "Assine: <nome do primeiro documento>", enquanto a pessoa não escreve outro.
   useEffect(() => {
@@ -592,25 +644,38 @@ export default function EnvelopeComposePage() {
         rejected.push(`${file.name}: passa de ${rules.maxMb} MB, o limite do ODSign por arquivo.`);
       else accepted.push({ key: key(), source: 'upload', file, name: file.name, size: file.size });
     }
-    setDocs((current) => {
-      const next = [...current, ...accepted];
-      if (next.length > rules.maxFiles) rejected.push(`Um envelope aceita até ${rules.maxFiles} documentos.`);
-      return next.slice(0, rules.maxFiles);
-    });
+    const added = accepted.slice(0, Math.max(0, rules.maxFiles - docs.length));
+    const left = accepted.length - added.length;
+    if (left)
+      rejected.push(
+        `Um envelope aceita até ${plural(rules.maxFiles, 'documento', 'documentos')}: ${plural(left, 'ficou', 'ficaram')} de fora.`,
+      );
     if (rejected.length) toast.error(rejected[0], { description: rejected.slice(1).join(' ') || undefined });
-    if (accepted.length) {
+    if (added.length) {
       touch();
+      setDocs([...docs, ...added]);
       setErrors(({ documents: _d, ...rest }) => rest);
     }
   };
 
-  const moveDoc = (i: number, delta: number) =>
+  /** Os erros guardam a posição do item: quando a lista muda, os dela saem, para não apontarem o vizinho. */
+  const clearErrors = (...lists: string[]) =>
+    setErrors((current) =>
+      Object.fromEntries(
+        Object.entries(current).filter(([k]) => !lists.some((l) => k === l || k.startsWith(`${l}.`))),
+      ),
+    );
+
+  const moveDoc = (i: number, delta: number) => {
+    touch();
+    clearErrors('documents');
     setDocs((d) => {
       const next = [...d];
       const [item] = next.splice(i, 1);
       next.splice(i + delta, 0, item);
       return next;
     });
+  };
 
   const updateRecipient = (i: number, patch: Partial<RecipientDraft>, contactName?: string | null) => {
     touch();
@@ -621,7 +686,9 @@ export default function EnvelopeComposePage() {
       if (!contact) setContact({ id: patch.contactId, label: contactName });
     }
     setErrors((current) =>
-      Object.fromEntries(Object.entries(current).filter(([k]) => !k.startsWith(`recipients.${i}.`))),
+      Object.fromEntries(
+        Object.entries(current).filter(([k]) => k !== 'recipients' && !k.startsWith(`recipients.${i}.`)),
+      ),
     );
   };
 
@@ -633,6 +700,7 @@ export default function EnvelopeComposePage() {
     touch();
     setSoleSigner(checked);
     if (checked) {
+      clearErrors('recipients');
       setSigningOrder(false);
       setRecipients([
         // De quem está na tela o Orvya só conhece o e-mail: esse destinatário começa pelo e-mail.
@@ -675,23 +743,39 @@ export default function EnvelopeComposePage() {
             : 'Informe o celular que recebe o código para abrir o documento.';
         // Papel, rubrica e documentos pedidos: as regras da tela Preparar do ODSign.
         if (r.signAs.includes('other') && !r.signAsLabel.trim()) out[`${p}.signAsLabel`] = 'Informe o papel.';
-        const names = r.attachmentRequests.map((a) => a.name.trim().toLowerCase());
-        r.attachmentRequests.forEach((a, j) => {
-          if (!a.name.trim()) out[`${p}.attachmentRequests.${j}.name`] = 'Informe o nome do documento.';
-        });
-        if (new Set(names).size !== names.length)
-          out[`${p}.attachmentRequests`] = 'Cada documento pedido precisa de um nome diferente.';
+        for (const [k, message] of Object.entries(attachmentErrors(r.attachmentRequests)))
+          out[`${p}.${k}`] = message;
       }
       if (signingOrder && r.routingOrder !== null && (r.routingOrder < 1 || r.routingOrder > 50))
         out[`${p}.routingOrder`] = 'Use de 1 a 50.';
     });
     fields.forEach((f, i) => {
-      if (f.documentIndex >= Math.max(1, docs.length))
-        out[`fields.${i}.documentIndex`] = 'Documento inexistente.';
+      if (docs.length && !docs.some((d) => d.key === f.documentKey))
+        out[`fields.${i}.documentIndex`] = DOCUMENT_REMOVED;
       if (f.recipientIndex >= recipients.length)
         out[`fields.${i}.recipientIndex`] = 'Destinatário inexistente.';
+      for (const side of ['width', 'height'] as const)
+        if ((f[side] ?? FIELD_MIN) < FIELD_MIN) out[`fields.${i}.${side}`] = `Mínimo de ${FIELD_MIN} pontos.`;
     });
     return out;
+  };
+
+  /**
+   * Com o novo envelope já no ODSign, tira do Orvya o rascunho que a tentativa anterior deixou, para não sobrar um por
+   * tentativa. A API do ODSign não exclui: lá ele continua, e a pessoa fica sabendo.
+   */
+  const dropPreviousDraft = async () => {
+    const previous = pendingDraft.current;
+    if (!previous) return undefined;
+    pendingDraft.current = null;
+    try {
+      await api.del(`/odsign/envelopes/${previous}`);
+      return 'O rascunho anterior saiu do Orvya, mas continua na conta do ODSign.';
+    } catch (error) {
+      // Já excluído por outra pessoa: não há o que avisar. Enviado nesse meio-tempo, ele fica, e vale conferir.
+      if (error instanceof ApiError && error.status === 404) return undefined;
+      return 'O rascunho anterior não saiu do Orvya: confira-o na lista de envelopes.';
+    }
   };
 
   const submit = async (send: boolean) => {
@@ -731,7 +815,10 @@ export default function EnvelopeComposePage() {
           : [],
         contactId: r.contactId,
       })),
-      fields: fields.map(({ key: _key, ...f }) => f),
+      fields: fields.map(({ key: _key, documentKey, ...f }) => ({
+        ...f,
+        documentIndex: docs.findIndex((d) => d.key === documentKey),
+      })),
       contactId: contact?.id ?? null,
       matterId: matter?.id ?? null,
     };
@@ -743,8 +830,12 @@ export default function EnvelopeComposePage() {
       const created = await api.upload<EnvelopeDetail>('/odsign/envelopes', form);
       draft.commit();
       setDirty(false);
+      const description = await dropPreviousDraft();
       qc.invalidateQueries({ queryKey: ODSIGN_KEY });
-      toast.success(send ? 'Envelope enviado para assinatura.' : 'Rascunho salvo no ODSign.', { id });
+      toast.success(send ? 'Envelope enviado para assinatura.' : 'Rascunho salvo no ODSign.', {
+        id,
+        description,
+      });
       navigate(envelopePath(created.id));
     } catch (error) {
       const fieldErrors = error instanceof ApiError ? error.fieldErrors : {};
@@ -753,15 +844,17 @@ export default function EnvelopeComposePage() {
       if (draftId) {
         draft.commit();
         setDirty(false);
+        const dropped = await dropPreviousDraft();
+        pendingDraft.current = draftId;
         qc.invalidateQueries({ queryKey: ODSIGN_KEY });
         toast.warning('O ODSign salvou o envelope como rascunho, com pendências.', {
           id,
-          description: errorMessage(error),
+          description: [errorMessage(error), dropped].filter(Boolean).join(' '),
           label: 'Abrir rascunho',
           onClick: () => navigate(envelopePath(draftId)),
         });
       } else {
-        toast.error(errorMessage(error), { id });
+        toast.error(uncertain(error) ? UNCERTAIN_MESSAGE : errorMessage(error), { id });
       }
     } finally {
       setSubmitting(null);
@@ -771,6 +864,14 @@ export default function EnvelopeComposePage() {
   /** Algum erro nos campos da seção (`documents`, `recipients.0.email`…): a seção recolhida abre para mostrá-lo. */
   const errorIn = (...fields: string[]) =>
     Object.keys(errors).some((k) => fields.some((f) => k === f || k.startsWith(`${f}.`)));
+
+  const unplaced = [
+    ...new Set(
+      Object.entries(errors)
+        .filter(([k]) => !PLACED_ERROR.test(k))
+        .map(([, message]) => message),
+    ),
+  ];
 
   return (
     <form
@@ -797,12 +898,22 @@ export default function EnvelopeComposePage() {
         ) : null}
         {prefill.copiedFrom && (
           <Banner tone="info" title={`Cópia de “${prefill.copiedFrom}”`}>
-            {prefill.docsNote}
+            {prefill.notes?.length
+              ? prefill.notes.map((note) => (
+                  <p key={note} className="m-0">
+                    {note}
+                  </p>
+                ))
+              : undefined}
           </Banner>
         )}
-        {errors.envelope && (
+        {unplaced.length > 0 && (
           <Banner tone="danger" title="Não foi possível enviar">
-            {errors.envelope}
+            {unplaced.map((message) => (
+              <p key={message} className="m-0">
+                {message}
+              </p>
+            ))}
           </Banner>
         )}
 
@@ -876,6 +987,7 @@ export default function EnvelopeComposePage() {
                     label={`Remover ${d.name}`}
                     onClick={() => {
                       touch();
+                      clearErrors('documents');
                       setDocs(docs.filter((x) => x.key !== d.key));
                     }}
                   >
@@ -917,6 +1029,11 @@ export default function EnvelopeComposePage() {
               número recebem juntos.
             </p>
           )}
+          {errors.recipients && (
+            <p role="alert" className="mt-0 mb-4 text-sm text-destructive">
+              {errors.recipients}
+            </p>
+          )}
           <div className="flex flex-col gap-4">
             {recipients.map((r, i) => (
               <RecipientCard
@@ -934,6 +1051,7 @@ export default function EnvelopeComposePage() {
                   recipients.length > 1
                     ? () => {
                         touch();
+                        clearErrors('recipients', 'fields');
                         setRecipients(recipients.filter((x) => x.key !== r.key));
                         setFields(
                           fields
@@ -1062,11 +1180,18 @@ export default function EnvelopeComposePage() {
           </div>
         </FormSection>
 
-        <FormSection collapsible title="Campos no documento" invalid={errorIn('fields')}>
+        <FormSection
+          collapsible
+          defaultOpen={prefill.lostFields}
+          title="Campos no documento"
+          invalid={errorIn('fields')}
+        >
           <FieldsEditor
             fields={fields}
             setFields={(f) => {
               touch();
+              if (f.length < fields.length) clearErrors('fields');
+              else clearErrors(...f.flatMap((row, i) => (row === fields[i] ? [] : `fields.${i}`)));
               setFields(f);
             }}
             recipients={recipients}

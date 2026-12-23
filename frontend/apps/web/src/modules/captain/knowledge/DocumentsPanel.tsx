@@ -61,6 +61,7 @@ export default function DocumentsPanel({ assistantId }: { assistantId: string })
   const [sync, setSync] = useState(true);
   const [file, setFile] = useState<File | null>(null);
   const [removing, setRemoving] = useState<KnowledgeDocument | null>(null);
+  const [rereading, setRereading] = useState<KnowledgeDocument | null>(null);
   const picker = useRef<HTMLInputElement>(null);
 
   const reset = () => {
@@ -102,6 +103,11 @@ export default function DocumentsPanel({ assistantId }: { assistantId: string })
     }
   };
 
+  const reread = (d: KnowledgeDocument) =>
+    save(() => knowledgeApi.reindexDocument(d.id), 'O documento entrou na fila de leitura.', [
+      documentsKey(assistantId),
+    ]);
+
   if (q.isLoading) return <Skeleton height={180} />;
   if (q.isError || !q.data)
     return (
@@ -126,6 +132,13 @@ export default function DocumentsPanel({ assistantId }: { assistantId: string })
         }
       >
         <div className="px-4 pb-4">
+          {items.length >= limit && (
+            <p className="m-0 pb-4 text-sm text-muted-foreground">
+              {limit === 1
+                ? 'O plano permite 1 documento. Para adicionar outro, exclua este.'
+                : `O plano permite ${limit} documentos, somando todos os assistentes. Para adicionar outro, exclua um.`}
+            </p>
+          )}
           <CardList
             label="Documentos da base"
             empty={
@@ -146,12 +159,7 @@ export default function DocumentsPanel({ assistantId }: { assistantId: string })
                   {
                     label: 'Ler de novo',
                     disabled: d.status === 'PROCESSING' || d.status === 'PENDING',
-                    onClick: () =>
-                      void save(
-                        () => knowledgeApi.reindexDocument(d.id),
-                        'O documento entrou na fila de leitura.',
-                        [documentsKey(assistantId)],
-                      ),
+                    onClick: () => (d.responseCount > 0 ? setRereading(d) : void reread(d)),
                   },
                   { label: 'Excluir', danger: true, onClick: () => setRemoving(d) },
                 ]}
@@ -257,6 +265,10 @@ export default function DocumentsPanel({ assistantId }: { assistantId: string })
                 onChange={setSync}
                 label="Reler a página todo dia, para acompanhar mudanças"
               />
+              <p className="-mt-2 mb-0 text-xs text-muted-foreground">
+                Quando a página muda, as perguntas dela que ninguém editou são trocadas pelas novas, que esperam a
+                aprovação da equipe, e a leitura gasta créditos. Sem mudança, nada é gasto.
+              </p>
             </>
           )}
           {kind === 'TEXT' && (
@@ -280,12 +292,37 @@ export default function DocumentsPanel({ assistantId }: { assistantId: string })
       </FormModal>
 
       <FormModal
+        open={rereading !== null}
+        onClose={() => setRereading(null)}
+        title="Ler de novo"
+        description={
+          rereading
+            ? `As perguntas de «${rereading.title}» que ninguém editou saem da base, inclusive as que estão no ar, e as novas esperam a aprovação da equipe. As editadas continuam. A leitura gasta créditos do Assistente.`
+            : ''
+        }
+        confirmLabel="Ler de novo"
+        loading={saving}
+        onConfirm={() => {
+          if (!rereading) return;
+          void reread(rereading).then((ok) => {
+            if (ok) setRereading(null);
+          });
+        }}
+      />
+
+      <FormModal
         open={removing !== null}
         onClose={() => setRemoving(null)}
         title="Excluir documento"
         description={
           removing
-            ? `«${removing.title}» sai da base com as ${removing.responseCount} pergunta(s) que vieram dele. Não tem como desfazer.`
+            ? `«${removing.title}» sai da base${
+                removing.responseCount === 0
+                  ? ''
+                  : removing.responseCount === 1
+                    ? ' com a pergunta que veio dele'
+                    : ` com as ${removing.responseCount} perguntas que vieram dele`
+              }. Não tem como desfazer.`
             : ''
         }
         confirmLabel="Excluir"

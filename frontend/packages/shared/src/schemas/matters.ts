@@ -89,6 +89,9 @@ const matterBase = z.object({
 
 const refineMatter = (v: z.infer<typeof matterBase>, ctx: z.RefinementCtx) => {
   validateParties(v.parties, ctx);
+  refineAccess(v, ctx);
+};
+const refineAccess = (v: z.infer<typeof matterBase>, ctx: z.RefinementCtx) => {
   if (!v.responsibleId && !v.responsibleTeamId)
     ctx.addIssue({ code: 'custom', path: ['responsibleId'], message: 'Selecione o responsável' });
   if (v.visibility === 'TEAM' && !v.teamId)
@@ -96,6 +99,11 @@ const refineMatter = (v: z.infer<typeof matterBase>, ctx: z.RefinementCtx) => {
 };
 
 export const matterSchema = matterBase.superRefine(refineMatter);
+/**
+ * Edição de alguns campos sem mexer nas partes, que seguem como estão gravadas: o processo importado sem cliente
+ * marcado também pode ser editado. O servidor confere que as partes voltaram iguais.
+ */
+export const matterFieldsSchema = matterBase.superRefine(refineAccess);
 
 export interface MatterLookupResult {
   cnjNumber: string;

@@ -14,7 +14,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open() {
+function open(path = '/') {
   const member = {
     id: 'membership',
     userId: 'other',
@@ -34,7 +34,7 @@ function open() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <QueryClientProvider client={client}>
         <FeedbackProvider>
           <AccessTab />
@@ -156,4 +156,12 @@ it('no portal, o convite cancelado volta só pelo reenvio e o acesso desativado 
   await waitFor(() =>
     expect(patch).toHaveBeenCalledExactlyOnceWith('/office/portal-clients/desativado', { status: 'ACTIVE' }),
   );
+});
+
+it('o convite ao portal diz o que o cliente vai ver sem liberação', async () => {
+  open('/?section=clients');
+  fireEvent.click(await screen.findByRole('button', { name: 'Adicionar cliente' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Adicionar cliente ao portal' });
+  expect(dialog.textContent).toContain('as próximas audiências desses processos e as faturas em nome dele');
+  expect(dialog.textContent).toContain('Andamentos recebidos do tribunal não aparecem');
 });

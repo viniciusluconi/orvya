@@ -11,7 +11,9 @@ use App\Core\Jobs\JobsService;
 use App\Core\Services\EngineClient;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\StorageService;
+use App\Models\Tenant;
 use App\Modules\Superadmin\ZipBuilder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Throwable;
@@ -19,7 +21,8 @@ use Throwable;
 /**
  * Ferramentas dos cálculos previdenciários:
  * - leitura de documentos pela Fábrica (CNIS, carta de concessão, RDCTC, PAP, PrevJud e arquivos `.calc`): o arquivo
- *   fica no armazenamento só até o job `rgps.reading` terminar, e o resultado volta para a tela que pediu;
+ *   fica no armazenamento só até o job `rgps.reading` terminar, e o resultado volta para a tela que pediu; o de um job
+ *   que não chegou a rodar sai na varredura diária `rgps.readings.sweep`;
  * - pesquisa de enquadramentos de tempo especial e tabelas públicas de índices (consultas GET da Fábrica, sem cota),
  *   com cache;
  * - segmentador de PDF, feito no próprio Orvya (engine), sem enviar o arquivo para fora.
@@ -27,6 +30,11 @@ use Throwable;
 class RgpsToolsService
 {
     public const READING_JOB = 'rgps.reading';
+
+    public const SWEEP_JOB = 'rgps.readings.sweep';
+
+    /** Folga para o documento de uma leitura ainda na fila não ser removido pela varredura. */
+    private const READING_MAX_HOURS = 24;
 
     private const SPLIT_MAX_BYTES = 80 * 1024 * 1024;
 
@@ -113,6 +121,35 @@ class RgpsToolsService
         $this->remove($key);
 
         return ['ok' => true, 'type' => $type, 'result' => $envelope['result'] ?? null, 'messages' => array_values((array) ($envelope['messages'] ?? []))];
+    }
+
+    /**
+     * Cron `rgps.readings.sweep`: remove o documento cujo job se esgotou sem rodar (manutenção do banco, worker morto na
+     * última tentativa). Nada no banco aponta para ele, por isso a busca é pelo prefixo de cada escritório.
+     *
+     * @return array{removed: int}
+     */
+    public function sweepReadings(): array
+    {
+        $target = $this->storage->target();
+        $limit = Carbon::now()->subHours(self::READING_MAX_HOURS)->getTimestamp();
+        $removed = 0;
+        foreach (Tenant::admin()->orderBy('id')->pluck('id') as $tenantId) {
+            $prefix = dirname($this->storage->key($tenantId, 'rgps-readings')).'/';
+            $token = null;
+            do {
+                $page = $target['client']->listObjectsV2(array_filter(['Bucket' => $target['bucket'], 'Prefix' => $prefix, 'ContinuationToken' => $token]));
+                foreach ($page['Contents'] ?? [] as $object) {
+                    if ($object['LastModified']->getTimestamp() < $limit) {
+                        $this->storage->remove($object['Key'], $target);
+                        $removed++;
+                    }
+                }
+                $token = empty($page['IsTruncated']) ? null : ($page['NextContinuationToken'] ?? null);
+            } while ($token !== null);
+        }
+
+        return ['removed' => $removed];
     }
 
     /** Situação de uma leitura da própria pessoa (o resultado fica 1 h no registro do job). */

@@ -257,6 +257,8 @@ class AuthService
             }
         }
         $started = $this->startSession($req, $user, $remember, 'PASSWORD');
+        // Um escritório inteiro sai pelo mesmo IP: quem acerta a senha não gasta as tentativas dos colegas.
+        $this->rate->refund('login:ip:'.$req->ip());
         $this->clearLoginAttempts($req, $email);
 
         return $started;
@@ -680,6 +682,8 @@ class AuthService
             'hasPassword' => self::inviteConfirmsPassword($m->user),
             'requiresGoogle' => ! $m->user->passwordChangedAt && (bool) $m->user->googleSub,
             'portal' => $m->isCustomerPortal,
+            // Conta só da Apple: a tela manda definir a senha por e-mail em vez de pedir uma que a pessoa nunca teve.
+            'requiresApple' => $m->user->appleSub && ! $m->user->googleSub && ! self::hasOwnPassword($m->user),
         ];
     }
 
@@ -690,7 +694,7 @@ class AuthService
         $this->rate->hit("invite:password:user:{$m->userId}", 10, 900);
         $userHasPassword = self::inviteConfirmsPassword($m->user);
         if (! $userHasPassword && $m->user->googleSub) {
-            throw Errors::rule('GOOGLE_SIGNIN_REQUIRED', 'Esta conta usa o Google. Aceite com Google ou defina sua senha por e-mail em "Esqueceu sua senha?".');
+            throw Errors::rule('GOOGLE_SIGNIN_REQUIRED', 'Esta conta usa o Google. Aceite com Google ou defina sua senha por e-mail em "Esqueceu a senha?".');
         }
         if (! $userHasPassword) {
             $problem = Password::passwordProblem($password, $m->user->email);
@@ -721,7 +725,7 @@ class AuthService
                 throw Errors::rule('TOKEN_INVALID', 'Sua conta foi alterada. Abra novamente o convite e confirme sua identidade.');
             }
             if (isset($userData['passwordHash']) && ! $this->isUnclaimedInvitee($current)) {
-                throw Errors::field('password', 'Defina a senha da sua conta em "Esqueceu sua senha?" e abra o convite novamente.');
+                throw Errors::field('password', 'Defina a senha da sua conta em "Esqueceu a senha?" e abra o convite novamente.');
             }
             $this->assertAccessOpen($current->platformRole);
             $claimed = Membership::admin()->where('id', $m->id)->where('status', 'INVITED')->where('inviteTokenHash', $m->inviteTokenHash)->where('inviteExpiresAt', '>', Carbon::now())
@@ -759,7 +763,7 @@ class AuthService
         $this->limitPasswordCheck($c->userId);
         $user = User::admin()->findOrFail($c->userId);
         if (! self::verifyPassword($user->passwordHash, $currentPassword)) {
-            throw Errors::field('currentPassword', 'Senha atual incorreta.');
+            throw Errors::field('currentPassword', self::hasOwnPassword($user) ? 'Senha atual incorreta.' : 'Sua conta ainda não tem senha. Saia e defina uma em "Esqueceu a senha?", na tela de login.');
         }
         $problem = Password::passwordProblem($newPassword, $user->email);
         if ($problem) {
@@ -1221,7 +1225,11 @@ class AuthService
      */
     private function recordOrigin(string $tenantId, string $userId, array $input, bool $trial): void
     {
-        $channel = ($input['channel'] ?? null) === 'GOOGLE' || ! empty($input['user']['googleSub']) ? 'GOOGLE' : 'EMAIL';
+        $channel = match (true) {
+            ($input['channel'] ?? null) === 'GOOGLE' || ! empty($input['user']['googleSub']) => 'GOOGLE',
+            ! empty($input['user']['appleSub']) => 'APPLE',
+            default => 'EMAIL',
+        };
         app(AttributionService::class)->recordSignup($tenantId, $userId, is_array($input['origin'] ?? null) ? $input['origin'] : [], $channel, $trial);
     }
 }

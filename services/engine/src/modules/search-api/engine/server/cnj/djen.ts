@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { addDaysToKey, APP_TIMEZONE, isDateKey, todayKey } from '../../lib/dates';
 import { DJEN_QUERY_COURTS } from '../../lib/publications';
 import { reportService } from '../heartbeat';
@@ -26,17 +27,6 @@ export const PAGE_SIZE = 100;
 export const SMALL_PAGE_SIZE = 5;
 /** A API para em 10.000 resultados por consulta. */
 export const MAX_RESULTS = 10_000;
-/**
- * Maior identificador gravável (`Publication.comunicacaoId`, `integer` do PostgreSQL): os ids da
- * Comunica estavam perto de 750 milhões em 10/2026. Acima disso o item é ignorado com aviso, e a
- * coluna precisa virar `bigint` (aviso a partir de `COMUNICACAO_ID_ALERT`).
- */
-const MAX_STORED_ID = 2_147_483_647;
-/**
- * Aviso antecipado (L4 do plano de buscas): acima deste id, o painel (Serviços › DJEN) passa a
- * mostrar que a coluna precisa migrar para `bigint` antes de os ids chegarem ao teto.
- */
-export const COMUNICACAO_ID_ALERT = 1_800_000_000;
 /** Recomeços da leitura quando o total muda no meio (comunicações novas do dia chegando). */
 const MAX_RESTARTS = 3;
 
@@ -44,7 +34,7 @@ export type DjenErrorCode = 'FORBIDDEN' | 'PAUSED' | 'INVALID' | 'UNAVAILABLE' |
 
 const ERROR_MESSAGES: Record<DjenErrorCode, string> = {
   FORBIDDEN:
-    'O DJEN recusou o acesso. Investigue a resposta e as condições de acesso antes de testar novamente.',
+    'O DJEN recusou o acesso. Novas consultas em 30 minutos; se a recusa continuar, investigue a causa.',
   PAUSED: 'O DJEN pediu uma pausa. Tente de novo em 1 minuto.',
   INVALID: 'O DJEN recusou os parâmetros da consulta.',
   UNAVAILABLE: 'O DJEN não respondeu.',
@@ -81,11 +71,11 @@ function limitError(error: unknown): DjenError {
   if (error instanceof CnjAccessError)
     return new DjenError(
       'FORBIDDEN',
-      `O DJEN recusou o acesso (HTTP ${error.status}). Investigue a causa antes de testar novamente.`,
+      `O DJEN recusou o acesso (HTTP ${error.status}). Novas consultas em 30 minutos; se a recusa continuar, investigue a causa.`,
     );
   if (error instanceof CnjLimitError) {
     if (error.code === 'CIRCUIT_OPEN')
-      return new DjenError('CIRCUIT_OPEN', circuitMessage('DJEN', new Date(Date.now() + error.retryAfterMs)));
+      return new DjenError('CIRCUIT_OPEN', circuitMessage('DJEN', new Date(Date.now() + error.retryAfterMs)), error.retryAfterMs);
     return new DjenError(error.code, ERROR_MESSAGES[error.code], error.retryAfterMs);
   }
   if (error instanceof CnjNetworkError) return new DjenError('UNAVAILABLE');
@@ -163,6 +153,7 @@ export type DjenCommunication = {
   organ: string;
   organId: number | null;
   text: string;
+  /** 20 dígitos; vazio quando a comunicação não traz um número do CNJ (numeração antiga, processo administrativo). */
   processNumber: string;
   processNumberMasked: string;
   className: string | null;
@@ -173,6 +164,8 @@ export type DjenCommunication = {
   link: string | null;
   active: boolean;
   canceled: boolean;
+  /** `data_cancelamento`, como veio (dia ou dia e hora de Brasília). */
+  canceledAt: string | null;
   cancelReason: string | null;
   recipients: DjenRecipient[];
   lawyers: DjenLawyer[];
@@ -217,30 +210,16 @@ function processDigits(raw: unknown, masked: unknown): string {
   return '';
 }
 
-/** Inteiro que cabe na coluna `integer` (ids auxiliares); fora disso, `null`. */
-function storedInt(value: unknown): number | null {
-  const number = int(value);
-  return number !== null && Math.abs(number) <= MAX_STORED_ID ? number : null;
-}
-
 /**
- * Comunicação no formato do Orvya; `null` = item ilegível (sem id, data ou número do processo com
- * 20 dígitos), que fica de fora com aviso (`skipped`), sem invalidar a página inteira.
+ * Comunicação no formato do Orvya; `null` = item ilegível (sem id ou data), que fica de fora com aviso
+ * (`skipped`), sem invalidar a página inteira. Sem o número do processo, a intimação continua legível.
  */
 function parseCommunication(value: unknown): DjenCommunication | null {
   if (!isRecord(value)) return null;
   const id = int(value.id);
   const availableAt = str(value.data_disponibilizacao)?.slice(0, 10) ?? null;
   const processNumber = processDigits(value.numero_processo, value.numeroprocessocommascara);
-  if (
-    id === null ||
-    id <= 0 ||
-    id > MAX_STORED_ID ||
-    !availableAt ||
-    !isDateKey(availableAt) ||
-    processNumber.length !== 20
-  )
-    return null;
+  if (id === null || id <= 0 || !availableAt || !isDateKey(availableAt)) return null;
   const recipients = Array.isArray(value.destinatarios)
     ? value.destinatarios.flatMap((item): DjenRecipient[] => {
         if (!isRecord(item)) return [];
@@ -275,17 +254,18 @@ function parseCommunication(value: unknown): DjenCommunication | null {
     communicationType: str(value.tipoComunicacao) ?? 'Comunicação',
     documentType: str(value.tipoDocumento),
     organ: str(value.nomeOrgao) ?? '',
-    organId: storedInt(value.idOrgao),
+    organId: int(value.idOrgao),
     text: typeof value.texto === 'string' ? value.texto : '',
     processNumber,
     processNumberMasked: str(value.numeroprocessocommascara) ?? processNumber,
     className: str(value.nomeClasse),
     classCode: str(value.codigoClasse),
-    numeroComunicacao: storedInt(value.numeroComunicacao),
+    numeroComunicacao: int(value.numeroComunicacao),
     medium: str(value.meio) ?? 'D',
     link: str(value.link),
     active,
     canceled: !active || Boolean(cancelReason) || Boolean(canceledAt),
+    canceledAt,
     cancelReason,
     recipients,
     lawyers,
@@ -308,18 +288,18 @@ type PageResult<T = DjenCommunication> = {
   items: T[];
   /** Itens recebidos (inclusive os ilegíveis). */
   raw: number;
-  /** Itens ilegíveis ignorados nesta página. */
-  skipped: number;
+  /** Itens ilegíveis ignorados nesta página, por uma chave estável do conteúdo (sem dados da comunicação). */
+  skipped: string[];
 };
 
 /**
  * Página aceita: contagem inteira não negativa, lista com a quantidade compatível com a página e
  * ids sem repetição. Itens ilegíveis ficam de fora com aviso (antes, um só derrubava a página, que
- * contava como falha do serviço e travava a pesquisa); página só com itens ilegíveis é mudança de
- * formato e falha. A página vazia de 100 com resultados pendentes só vale no caso documentado que
+ * contava como falha do serviço e travava a pesquisa); primeira página só com itens ilegíveis é
+ * mudança de formato e falha. A página vazia de 100 com resultados pendentes só vale no caso documentado que
  * permite tentar com 5 itens.
  */
-/** Itens válidos numa página a partir dos quais a falta geral de texto ou tribunal é formato novo. */
+/** Itens válidos numa página a partir dos quais a falta geral de texto, tribunal ou número é formato novo. */
 const FORMAT_CHECK_MIN_ITEMS = 20;
 
 function parseCommunicationPage(json: unknown, page: number, size: number): PageResult | null {
@@ -337,27 +317,34 @@ function parseCommunicationPage(json: unknown, page: number, size: number): Page
     return null;
   const ids = new Set<number>();
   const items: DjenCommunication[] = [];
+  const skipped: string[] = [];
   let valid = 0;
   let withText = 0;
   let withCourt = 0;
+  let withNumber = 0;
   for (const item of json.items) {
     const communication = parseCommunication(item);
-    if (!communication) continue;
+    if (!communication) {
+      skipped.push(createHash('sha256').update(JSON.stringify(item) ?? '').digest('hex').slice(0, 32));
+      continue;
+    }
     if (ids.has(communication.id)) return null;
     ids.add(communication.id);
     items.push(communication);
     valid += 1;
     if (communication.text.trim() !== '') withText += 1;
     if (communication.court !== '') withCourt += 1;
+    if (communication.processNumber !== '') withNumber += 1;
   }
-  // Página grande em que nenhum item traz o texto ou o tribunal: campo renomeado ou retirado da
+  // Página grande em que nenhum item traz o texto, o tribunal ou o número: campo renomeado ou retirado da
   // resposta (mudança de formato). Antes, as publicações eram gravadas com texto e tribunal vazios,
   // as pesquisas filtradas por tribunal descartavam tudo e a busca avançava como se estivesse em
   // dia. Só a partir de 20 itens: numa página pequena, um item sem texto pode ser legítimo, e a
   // recusa contaria como falha do serviço.
-  if (valid >= FORMAT_CHECK_MIN_ITEMS && (withText === 0 || withCourt === 0)) return null;
-  if (json.items.length > 0 && valid === 0) return null;
-  return { count, items, raw: json.items.length, skipped: json.items.length - items.length };
+  if (valid >= FORMAT_CHECK_MIN_ITEMS && (withText === 0 || withCourt === 0 || withNumber === 0)) return null;
+  // A última página pode trazer só a ilegível: depois de páginas lidas, poucos itens não provam formato novo.
+  if (valid === 0 && json.items.length >= (page === 1 ? 1 : FORMAT_CHECK_MIN_ITEMS)) return null;
+  return { count, items, raw: json.items.length, skipped };
 }
 
 function validCommunicationPage(json: unknown, page: number, size: number): boolean {
@@ -432,7 +419,7 @@ export const SMALL_PAGE_WARNING =
 
 /** Aviso dos itens ilegíveis ignorados (sem dados das comunicações). */
 export function skippedWarning(count: number): string {
-  return `${count} ${count === 1 ? 'comunicação ilegível foi ignorada' : 'comunicações ilegíveis foram ignoradas'} (sem identificador, data ou número do processo).`;
+  return `${count} ${count === 1 ? 'comunicação ilegível foi ignorada' : 'comunicações ilegíveis foram ignoradas'} (sem identificador ou data).`;
 }
 
 /** Aviso do teto da API num dia (e tribunal) que não dá mais para dividir. */
@@ -449,6 +436,10 @@ type PageOptions = {
   waitPause?: boolean;
   /** Aviso para `ServiceHeartbeat(DJEN)`; sem ele, o aviso é gravado na hora. */
   onWarning?: (message: string) => void;
+  /** Comunicações ilegíveis da consulta, por chave estável: a mesma em toda releitura do período. */
+  onUnreadable?: (keys: string[]) => void;
+  /** Entrega também as comunicações sem número de processo (captura de publicações); a busca de processos não as usa. */
+  includeUnnumbered?: boolean;
   /** Dia lido por inteiro (só na leitura dia a dia): a sincronização pode avançar até ele. */
   onDayComplete?: (day: string) => Promise<void> | void;
   /**
@@ -498,7 +489,8 @@ export function splitPeriod(
  * - Total que muda no meio (comunicações do dia chegando): recomeça da página 1 sem entregar de
  *   novo o que já foi entregue, até `MAX_RESTARTS` vezes. Página cheia só com comunicações já
  *   vistas, com o total estável, é falha (a API não está paginando).
- * - Itens ilegíveis ficam de fora com aviso e impedem confirmar a completude da consulta.
+ * - Itens ilegíveis ficam de fora com aviso (`onUnreadable`), e a leitura conclui: relê-los daria no mesmo. Antes, um só
+ *   descartava a consulta inteira, e a pesquisa parava de receber até ele sair do período relido.
  */
 export async function forEachCommunicationPage(
   query: CommunicationQuery,
@@ -527,7 +519,7 @@ async function readQuery(
   let page = 1;
   let expectedCount: number | null = null;
   let restarts = 0;
-  let skipped = 0;
+  const skipped: string[] = [];
   let capped = false;
   /** Posições já lidas (página × tamanho): depois de recomeçar, as releituras não contam como erro. */
   let covered = 0;
@@ -538,7 +530,7 @@ async function readQuery(
       page,
       size,
       requestOptions,
-      { name: 'communication-full-v1', map: (item) => item },
+      { name: 'communication-full-v2', map: (item) => item },
       restarts,
     );
     // Página vazia depois das anteriores completas, com `count` já coberto (ex.: 200 em 2
@@ -590,55 +582,29 @@ async function readQuery(
       continue;
     }
     expectedCount = result.count;
-    if (page * size > covered) skipped += result.skipped;
+    if (page * size > covered) skipped.push(...result.skipped);
     const fresh = result.items.filter((item) => !delivered.has(item.id));
-    if (fresh.length === 0 && result.raw === size && result.skipped < size && (page - 1) * size >= covered)
+    if (fresh.length === 0 && result.raw === size && result.skipped.length < size && (page - 1) * size >= covered)
       throw new DjenError('UNAVAILABLE');
     covered = Math.max(covered, page * size);
     for (const item of fresh) delivered.add(item.id);
-    if (fresh.length > 0) await onPage(fresh);
+    const usable = options.includeUnnumbered ? fresh : fresh.filter((item) => item.processNumber !== '');
+    if (usable.length > 0) await onPage(usable);
     // O total já foi entregue: dispensa a página vazia adicional quando ele é múltiplo de size.
     if (result.raw < size || page * size >= result.count) break;
     if (page * size >= MAX_RESULTS) break;
     page += 1;
   }
-  if (skipped > 0) {
-    logServerFailure('cnj/djen:skipped', undefined, { skipped });
-    await warn(skippedWarning(skipped));
+  if (skipped.length > 0) {
+    logServerFailure('cnj/djen:skipped', undefined, { skipped: skipped.length });
+    await warn(skippedWarning(skipped.length));
+    options.onUnreadable?.(skipped);
   }
-  if (skipped > 0 || capped)
+  if (capped)
     throw new DjenError(
       'UNAVAILABLE',
       'A consulta ao DJEN ficou incompleta; o período não foi confirmado como sincronizado.',
     );
-}
-
-/** Cursor retomável da leitura integral das publicações de um processo. */
-export type ProcessCommunicationCursor = {
-  periods: { from: string | null; to: string | null }[];
-  page: number;
-  size: number;
-  count: number | null;
-  restarts: number;
-  seen: number[];
-  warning: string | null;
-};
-
-/** Esgotou os reinícios desta tentativa: a próxima deve reler o período atual. */
-export class ProcessCommunicationRestartError extends DjenError {
-  readonly restartCursor: ProcessCommunicationCursor;
-
-  constructor(cursor: ProcessCommunicationCursor) {
-    super('UNAVAILABLE');
-    this.name = 'ProcessCommunicationRestartError';
-    this.restartCursor = {
-      ...cursor,
-      page: 1,
-      count: null,
-      restarts: 0,
-      seen: [],
-    };
-  }
 }
 
 // ---------- Teste do painel ----------

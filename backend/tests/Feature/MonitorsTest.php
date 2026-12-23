@@ -16,6 +16,7 @@ use App\Models\AuditLog;
 use App\Models\Court;
 use App\Models\LawsuitMonitor;
 use App\Models\Matter;
+use App\Models\MatterInstance;
 use App\Models\MatterParty;
 use App\Models\Membership;
 use App\Models\MonitoringTarget;
@@ -33,6 +34,7 @@ use App\Modules\Matters\MockCourtDataProvider;
 use App\Modules\Monitors\MonitoringSchedule;
 use App\Modules\Monitors\MonitorsService;
 use App\Modules\Publications\PublicationsService;
+use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -500,6 +502,40 @@ class MonitorsTest extends TestCase
         $this->assertSame(5, $job['opts']['attempts']);
     }
 
+    /** Quem coordena gerencia a busca de outra pessoa (`canManage`): repetir os pendentes também, sem trocar o responsável. */
+    public function test_coordenacao_adiciona_os_pendentes_da_busca_de_outra_pessoa(): void
+    {
+        ['client' => $owner, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $lawyer = $this->addMember($tenant->id, 'COLLABORATOR');
+        $colleague = $this->addMember($tenant->id, 'COLLABORATOR');
+        $id = $this->seedFound($tenant->id, $lawyer['user']->id, [$this->lawsuit(self::number(), ['importError' => 'Não foi possível adicionar este processo.'])], ['autoImport' => true]);
+        $this->assertTrue($owner->get("/lawsuit-monitors/$id")->json('canManage'));
+        $this->assertSame(403, $colleague['client']->post("/lawsuit-monitors/$id/retry-auto-import")->status());
+        $this->assertSame(202, $owner->post("/lawsuit-monitors/$id/retry-auto-import")->status());
+        $job = $this->jobs()->find("monitor-auto-$id-0-0");
+        $this->assertSame($lawyer['user']->id, $job['data']['__userId']);
+        $this->jobs()->runNow('monitors.auto-import', $job['data']);
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertSame($lawyer['user']->id, Matter::admin()->find($saved->result[0]['importedMatterId'])->responsibleId);
+    }
+
+    public function test_coordenacao_assume_a_busca_de_quem_saiu_ao_adicionar_os_pendentes(): void
+    {
+        ['client' => $owner, 'tenant' => $tenant, 'user' => $coordinator] = $this->createTenantWithOwner();
+        $gone = $this->addMember($tenant->id, 'COLLABORATOR');
+        $id = $this->seedFound($tenant->id, $gone['user']->id, [$this->lawsuit(self::number())], ['autoImport' => true, 'autoImportPending' => true]);
+        Membership::admin()->where('tenantId', $tenant->id)->where('userId', $gone['user']->id)->update(['status' => 'INACTIVE']);
+        $this->jobs()->runNow('monitors.auto-import.recover');
+        $this->assertSame(1, $owner->get("/lawsuit-monitors/$id")->json('importFailedCount'));
+        $this->assertSame(202, $owner->post("/lawsuit-monitors/$id/retry-auto-import")->status());
+        // O cron seguinte não encerra de novo a pendência: a busca agora é de quem repetiu.
+        $this->jobs()->runNow('monitors.auto-import.recover');
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertSame([$coordinator->id, true], [$saved->createdById, (bool) $saved->autoImportPending]);
+        $this->jobs()->runNow('monitors.auto-import', $this->jobs()->find("monitor-auto-$id-0-0")['data']);
+        $this->assertNotEmpty(LawsuitMonitor::admin()->find($id)->result[0]['importedMatterId']);
+    }
+
     public function test_recuperacao_encerra_pendencia_sem_autor_valido(): void
     {
         ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
@@ -538,6 +574,15 @@ class MonitorsTest extends TestCase
         return [$matter, $monitoring, $collect];
     }
 
+    /** Instância com o mesmo número do processo, monitorada na mesma coleta. */
+    private function monitoredInstance(array $owner, Matter $matter, string $grade, ?string $courtId = null): MatterInstance
+    {
+        $instance = MatterInstance::admin()->create(['tenantId' => $owner['tenant']->id, 'matterId' => $matter->id, 'kind' => 'APPEAL', 'instance' => $grade, 'courtId' => $courtId, 'cnjNumber' => $matter->cnjNumber]);
+        Ctx::runAsTenant($owner['tenant']->id, fn () => DB::transaction(fn () => $this->app->make(PlanLimitsService::class)->activateMonitoring(['matterId' => $matter->id, 'instanceId' => $instance->id, 'cnjNumber' => $matter->cnjNumber])));
+
+        return $instance;
+    }
+
     public function test_coleta_carrega_historico_sem_alertar_e_avisa_o_novo_sem_duplicar(): void
     {
         $owner = $this->createTenantWithOwner();
@@ -561,6 +606,162 @@ class MonitorsTest extends TestCase
         $this->assertNull($saved->lastError);
     }
 
+    /** Processo com o mesmo número no 1º e no 2º grau: uma coleta lê os dois, e o recurso ausente não conta como lido. */
+    public function test_coleta_dos_dois_graus_e_uma_so_e_a_instancia_ausente_nao_conta_como_lida(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter, $monitoring, $collect] = $this->monitored($owner);
+        $instance = $this->monitoredInstance($owner, $matter, 'SECOND');
+        $appeal = static fn () => (bool) MonitoringTarget::admin()->where('instanceId', $instance->id)->sole()->initialized;
+        $this->assertSame('PENDING', $owner['client']->get('/lawsuit-monitors?mode=LINKS')->json('items.0.monitoringStatus'));
+        $keys = [];
+        $found = false;
+        $this->court->moves = static function ($n, $court, $since, $options) use (&$keys, &$found) {
+            $keys[] = $options['idempotencyKey'];
+            if (($options['grade'] ?? null) === 'G2' && ! $found) {
+                throw Errors::upstream('O processo não foi encontrado nesta instância nas consultas públicas.', ['code' => 'GRADE_NOT_FOUND']);
+            }
+
+            return [($options['grade'] ?? null) === 'G2' ? self::FRESH : self::HISTORY];
+        };
+        $this->assertSame(['COMPLETED', 1], [($first = $collect())['outcome'], $first['movementsAdded']]);
+        $this->assertCount(2, $keys);
+        $this->assertCount(1, array_unique($keys));
+        $this->assertFalse($appeal());
+        $this->assertSame('LINKED', Matter::admin()->find($matter->id)->monitorStatus);
+        // O vínculo está em dia: a coleta terminou, e a instância que as consultas não mostram é informada à parte.
+        $link = fn () => $owner['client']->get('/lawsuit-monitors?mode=LINKS')->json('items.0');
+        $this->assertSame(['LINKED', 'LINKED', 1], [($view = $link())['status'], $view['monitoringStatus'], $view['instancesNotFound']]);
+        $this->assertSame('NOT_FOUND', MatterInstance::admin()->find($instance->id)->status);
+        // A reconciliação da cota, a cada minuto, mantém a marca.
+        $this->app->make(PlanLimitsService::class)->monitoringQuota($owner['tenant']->id);
+        $this->assertSame(1, $link()['instancesNotFound']);
+
+        $found = true;
+        $this->assertSame('COMPLETED', $collect()['outcome']);
+        $this->assertTrue($appeal());
+        $this->assertSame(['LINKED', 0], [($view = $link())['monitoringStatus'], $view['instancesNotFound']]);
+        $this->assertSame('ACTIVE', MatterInstance::admin()->find($instance->id)->status);
+        $this->assertSame(1, Movement::admin()->where('instanceId', $instance->id)->count());
+        $this->assertCount(2, array_unique($keys), 'Cada coleta tem a sua identidade.');
+
+        // Só a instância é monitorada: sem nada lido, a coleta falha em vez de concluir vazia.
+        MonitoringTarget::admin()->where('monitoringId', $monitoring->id)->whereNull('instanceId')->delete();
+        $found = false;
+        $this->assertSame('FAILED', $collect()['outcome']);
+    }
+
+    /** Processo cadastrado em tribunal superior que as consultas não mostram lá: vale a origem, sem travar as instâncias. */
+    public function test_processo_em_tribunal_superior_ausente_le_a_origem_sem_travar_as_instancias(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter, $monitoring, $collect] = $this->monitored($owner);
+        $superior = Court::admin()->where('code', 'STJ')->firstOrFail()->id;
+        Matter::admin()->where('id', $matter->id)->update(['instance' => 'SUPERIOR', 'courtId' => $superior]);
+        $instance = $this->monitoredInstance($owner, $matter, 'FIRST');
+        // Coletas da versão anterior: o grau ausente contava como lido, com histórico vazio.
+        ProcessMonitoring::admin()->where('id', $monitoring->id)->update(['initialized' => true]);
+        MonitoringTarget::admin()->where('monitoringId', $monitoring->id)->update(['initialized' => true]);
+        $code = 'GRADE_NOT_FOUND';
+        $moves = [self::HISTORY];
+        $origins = [];
+        $this->court->moves = static function ($n, $court, $since, $options) use (&$code, &$moves, &$origins) {
+            if (($options['grade'] ?? null) === 'SUP') {
+                throw Errors::upstream('O processo não foi encontrado nesta instância nas consultas públicas.', ['code' => $code]);
+            }
+            $origins[] = $court;
+
+            return $moves;
+        };
+        $first = $collect();
+        $this->assertSame(['COMPLETED', 1], [$first['outcome'], $first['movementsAdded']]);
+        $this->assertSame([null, null], $origins, 'A origem é o tribunal do número, e não o superior.');
+        $this->assertSame('LINKED', Matter::admin()->find($matter->id)->monitorStatus);
+        // O andamento fica na instância que o tribunal mostrou.
+        $this->assertSame(1, Movement::admin()->where('matterId', $matter->id)->where('instanceId', $instance->id)->count());
+
+        // Falha da fonte no tribunal superior continua sendo falha.
+        $code = 'UNAVAILABLE';
+        $this->assertSame('FAILED', $collect()['outcome']);
+
+        // O recurso no mesmo tribunal superior, também cadastrado, fica como não lido e não impede a leitura da origem.
+        $code = 'GRADE_NOT_FOUND';
+        $appeal = $this->monitoredInstance($owner, $matter, 'SUPERIOR', $superior);
+        $this->assertSame('COMPLETED', $collect()['outcome']);
+        $this->assertSame([false, true], [(bool) MonitoringTarget::admin()->where('instanceId', $appeal->id)->sole()->initialized, (bool) MonitoringTarget::admin()->where('matterId', $matter->id)->whereNull('instanceId')->sole()->initialized]);
+        MonitoringTarget::admin()->where('instanceId', $appeal->id)->delete();
+
+        // Sem a instância cadastrada, o histórico da origem entra sem virar aviso; o que sai depois avisa.
+        MonitoringTarget::admin()->where('instanceId', $instance->id)->delete();
+        Movement::admin()->where('matterId', $matter->id)->delete();
+        Alert::admin()->where('tenantId', $owner['tenant']->id)->delete();
+        $alerts = static fn () => Alert::admin()->where('tenantId', $owner['tenant']->id)->where('category', 'MOVEMENT')->count();
+        $code = 'NOT_FOUND';
+        $this->assertSame(['COMPLETED', 1], [($origin = $collect())['outcome'], $origin['movementsAdded']]);
+        $this->assertSame(0, $alerts());
+        $moves[] = self::FRESH;
+        $this->assertSame(1, $collect()['movementsAdded']);
+        $this->assertSame(1, $alerts());
+    }
+
+    /** O conector lê o 1º grau, não acha o recurso, e o JUS.BR não tem o processo: a resposta vale só para o recurso. */
+    public function test_recurso_que_nenhuma_consulta_mostra_nao_trava_o_1o_grau(): void
+    {
+        foreach (['NOT_FOUND', 'REFUSED'] as $code) {
+            $owner = $this->createTenantWithOwner();
+            [$matter, , $collect] = $this->monitored($owner);
+            $instance = $this->monitoredInstance($owner, $matter, 'SECOND');
+            $this->court->moves = static fn ($n, $court, $since, $options) => ($options['grade'] ?? null) === 'G2'
+                ? throw Errors::upstream('O processo não foi encontrado nas consultas públicas.', ['code' => $code]) : [self::HISTORY];
+            $result = $collect();
+            $this->assertSame(['COMPLETED', 1], [$result['outcome'], $result['movementsAdded']], $code);
+            $this->assertFalse((bool) MonitoringTarget::admin()->where('instanceId', $instance->id)->sole()->initialized);
+
+            // Queda da fonte na leitura do recurso não é ausência.
+            $this->court->moves = static fn ($n, $court, $since, $options) => ($options['grade'] ?? null) === 'G2'
+                ? throw Errors::upstream('O serviço de consulta judicial não concluiu a operação.', ['code' => 'UNAVAILABLE']) : [self::HISTORY];
+            $this->assertSame('FAILED', $collect()['outcome']);
+        }
+    }
+
+    public function test_recurso_sem_tramitacao_no_grau_pedido_entra_como_nao_encontrado(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter] = $this->monitored($owner);
+        $this->court->moves = static function ($n, $court, $since, $options) {
+            throw Errors::upstream('O processo não foi encontrado nesta instância nas consultas públicas.', ['code' => ($options['grade'] ?? null) === 'G2' ? 'GRADE_NOT_FOUND' : 'UNAVAILABLE']);
+        };
+        $body = ['kind' => 'APPEAL', 'mode' => 'AUTO', 'instance' => 'SECOND', 'courtId' => Court::admin()->where('code', 'like', '%TJSP%')->firstOrFail()->id, 'searchType' => 'ORIGIN'];
+        $appeal = $owner['client']->post("/matters/{$matter->id}/instances", $body);
+        $this->assertSame(201, $appeal->getStatusCode(), $appeal->getContent());
+        $this->assertSame(['NOT_FOUND', false], [$appeal->json('status'), $appeal->json('found')]);
+        // A falha da fonte continua sendo erro: nada é cadastrado.
+        $owner['client']->post("/matters/{$matter->id}/instances", ['kind' => 'INCIDENT', 'instance' => 'SUPERIOR'] + $body)->assertStatus(502);
+        $this->assertSame(1, MatterInstance::admin()->where('matterId', $matter->id)->count());
+    }
+
+    public function test_execucao_da_pena_so_e_desligada_quando_as_consultas_nao_mostram_o_processo(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter, , $collect] = $this->monitored($owner);
+        Matter::admin()->where('id', $matter->id)->update(['actionType' => 'Execução da Pena']);
+        $code = '';
+        $this->court->moves = static function () use (&$code) {
+            throw Errors::upstream('O serviço de consulta judicial não concluiu a operação.', ['code' => $code]);
+        };
+        foreach (['UNAVAILABLE', 'PAUSED', 'BUSY', 'CIRCUIT_OPEN'] as $code) {
+            $this->assertSame('FAILED', $collect()['outcome'], $code);
+        }
+        $this->assertTrue((bool) Matter::admin()->find($matter->id)->isMonitored);
+        // O JUS.BR responde das duas formas ao processo que não tem: "não encontrado" ou acesso recusado só a esse processo.
+        foreach (['NOT_FOUND', 'REFUSED'] as $code) {
+            [$matter, , $collect] = $this->monitored($owner);
+            Matter::admin()->where('id', $matter->id)->update(['actionType' => 'Execução da Pena']);
+            $this->assertSame('PENAL_EXECUTION_DISABLED', $collect()['outcome'], $code);
+            $this->assertFalse((bool) Matter::admin()->find($matter->id)->isMonitored, $code);
+        }
+    }
+
     public function test_cota_adiada_preserva_watermark(): void
     {
         $owner = $this->createTenantWithOwner();
@@ -576,6 +777,88 @@ class MonitorsTest extends TestCase
         $this->assertEquals($before->lastCompleteAt, $after->lastCompleteAt);
         $this->assertEquals(MonitoringSchedule::nextDayStart(), $after->nextAttemptAt);
         $this->assertSame(1, Movement::admin()->where('matterId', $matter->id)->count());
+    }
+
+    public function test_primeira_carga_parcial_e_retomada_sem_aviso_do_historico(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter, $monitoring, $collect] = $this->monitored($owner);
+        // O recurso não abriu: o serviço de tribunais não entrega só o 1º grau como carga inicial.
+        $this->court->moves = static fn () => throw Errors::upstream('O tribunal devolveu um histórico parcial. A sincronização será retomada.');
+        $this->assertSame('FAILED', $collect()['outcome']);
+        $this->assertFalse((bool) ProcessMonitoring::admin()->find($monitoring->id)->initialized);
+        $this->court->moves = static fn () => [self::HISTORY, self::FRESH];
+        $this->assertSame(['COMPLETED', 2], [($second = $collect())['outcome'], $second['movementsAdded']]);
+        $this->assertSame(0, Alert::admin()->where('tenantId', $owner['tenant']->id)->where('category', 'MOVEMENT')->count());
+        $this->assertSame(2, Movement::admin()->where('matterId', $matter->id)->count());
+    }
+
+    public function test_comeco_do_historico_lido_depois_nao_e_novidade(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter, , $collect] = $this->monitored($owner);
+        $this->court->moves = static fn () => [self::HISTORY];
+        $collect();
+        // O tribunal só mostrava os andamentos mais recentes; agora vem também o começo do processo.
+        $older = static fn (int $n) => [...self::HISTORY, 'occurredAt' => "2020-01-0{$n}T12:00:00Z", 'text' => "Ato antigo $n", 'sourceKey' => "antigo-$n"];
+        $this->court->moves = static fn () => [self::FRESH, self::HISTORY, $older(2), $older(1)];
+        $this->assertSame(3, $collect()['movementsAdded']);
+        $this->assertSame(4, Movement::admin()->where('matterId', $matter->id)->count());
+        $this->assertSame(['Novo andamento recebido'], Alert::admin()->where('tenantId', $owner['tenant']->id)->where('category', 'MOVEMENT')->pluck('title')->all());
+    }
+
+    public function test_importacao_com_andamentos_parciais_nao_avisa_o_historico_que_chega_depois(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $cnj = self::number();
+        // A busca trouxe só o 1º grau, e o recurso ainda não abriu na importação.
+        $id = $this->seedFound($tenant->id, $user->id, [$this->lawsuit($cnj, ['provenance' => ['source' => 'TJPR', 'complete' => false], 'movements' => [self::HISTORY]])]);
+        $this->court->moves = static fn () => throw Errors::upstream('O tribunal devolveu um histórico parcial. A sincronização será retomada.');
+        $imported = $client->post("/lawsuit-monitors/$id/import", ['resultIndex' => 0, 'monitor' => true]);
+        $this->assertSame([1, true, true], [$imported->json('movements'), $imported->json('movementsPending'), $imported->json('monitoring')]);
+        $monitoring = ProcessMonitoring::admin()->where('tenantId', $tenant->id)->where('cnjNumber', $cnj)->firstOrFail();
+        $appeal = [...self::HISTORY, 'occurredAt' => '2025-06-02T12:00:00Z', 'text' => 'Acórdão', 'sourceKey' => 'recurso-1'];
+        $today = [...self::HISTORY, 'occurredAt' => Carbon::now()->format('Y-m-d\TH:i:s\Z'), 'text' => 'Conclusos', 'sourceKey' => 'recurso-2'];
+        $this->court->moves = static fn () => [$today, $appeal, self::HISTORY];
+        ProcessMonitoring::admin()->where('id', $monitoring->id)->update(['nextAttemptAt' => Carbon::createFromTimestampUTC(0)]);
+        $result = Ctx::runAsTenant($tenant->id, fn () => $this->jobs()->runNow('monitors.collect', ['id' => $monitoring->id]));
+        $this->assertSame(['COMPLETED', 2], [$result['outcome'], $result['movementsAdded']]);
+        // O que saiu depois de o processo entrar no monitoramento continua avisado.
+        $this->assertSame(['Novo andamento recebido'], Alert::admin()->where('tenantId', $tenant->id)->where('category', 'MOVEMENT')->pluck('title')->all());
+    }
+
+    /** A reconciliação da cota roda a cada minuto (cron `monitors.sync`): ela não pode transformar um adiamento em falha. */
+    public function test_consulta_so_adiada_nao_aparece_como_falha_de_conexao(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter, $monitoring, $collect] = $this->monitored($owner);
+        $limits = $this->app->make(PlanLimitsService::class);
+        $status = function () use ($matter, $owner, $limits) {
+            $limits->monitoringQuota($owner['tenant']->id);
+
+            return Matter::admin()->find($matter->id)->monitorStatus;
+        };
+        $deferred = static fn () => throw Errors::rule('JUSBR_QUOTA', MonitoringSchedule::MONITORING_DAILY_QUOTA_MESSAGE);
+        // Adiada antes da primeira coleta: continua aguardando.
+        $this->court->moves = $deferred;
+        $this->assertSame('DEFERRED', $collect()['outcome']);
+        $this->assertSame('PENDING', $status());
+        $this->court->moves = static fn () => [self::HISTORY];
+        $collect();
+        foreach (MonitoringSchedule::MONITORING_DEFERRAL_MESSAGES as $message) {
+            ProcessMonitoring::admin()->where('id', $monitoring->id)->update(['lastError' => $message]);
+            $this->assertSame('LINKED', $status(), $message);
+        }
+        // Falha de verdade aparece, e um adiamento logo depois dela não a esconde.
+        $this->court->moves = static fn () => throw Errors::upstream('O tribunal não respondeu.');
+        $this->assertSame('FAILED', $collect()['outcome']);
+        $this->assertSame('FAILED', $status());
+        $this->court->moves = $deferred;
+        $collect();
+        $this->assertSame('FAILED', $status());
+        // O adiamento seguinte já não vem depois de falha: o processo volta à situação normal e assim fica.
+        $collect();
+        $this->assertSame('LINKED', $status());
     }
 
     public function test_falha_do_alerta_desfaz_andamentos_e_watermark(): void
@@ -641,6 +924,20 @@ class MonitorsTest extends TestCase
         $after = ProcessMonitoring::admin()->find($monitoring->id);
         $this->assertSame($signalAt->format('Y-m-d H:i:s.v'), $after->signalAt->format('Y-m-d H:i:s.v'));
         $this->assertSame($signalAt->format('Y-m-d H:i:s.v'), $after->nextAttemptAt->format('Y-m-d H:i:s.v'));
+    }
+
+    /** A busca pelo número monitora por padrão (os apps não mandam a escolha); quem desmarca a caixa importa sem usar vaga. */
+    public function test_importacao_da_busca_por_cnj_pode_dispensar_o_monitoramento(): void
+    {
+        ['client' => $client, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        [$one, $two, $three] = $this->complete($client, ['mode' => 'CNJ', 'cnjNumbers' => [self::number(), self::number(), self::number()]])['body']['items'];
+        $this->assertFalse($client->post("/lawsuit-monitors/{$one['id']}/import", ['resultIndex' => 0, 'monitor' => false, 'skipMonitoring' => true])->json('monitoring'));
+        $this->assertTrue($client->post("/lawsuit-monitors/{$two['id']}/import", ['resultIndex' => 0, 'monitor' => false])->json('monitoring'));
+        $queued = $client->post("/lawsuit-monitors/{$three['id']}/import-batch", ['all' => true, 'skipMonitoring' => true]);
+        $this->assertSame(202, $queued->status(), $queued->getContent());
+        $done = $this->jobs()->runNow('monitors.import', $this->jobs()->find($queued->json('jobId'))['data']);
+        $this->assertSame([1, 0], [$done['done'], $done['unmonitored']]);
+        $this->assertSame([$two['cnjNumber']], ProcessMonitoring::admin()->where('tenantId', $tenant->id)->pluck('cnjNumber')->all());
     }
 
     public function test_cota_zero_pesquisa_e_importa_sem_monitorar(): void
@@ -715,7 +1012,7 @@ class MonitorsTest extends TestCase
         $view = $client->get("/lawsuit-monitors/$id")->json();
         $this->assertSame(['FOUND', 'OAB_RERUN_FAILED'], [$view['status'], $view['errorCode']]);
         $this->assertStringContainsString('releitura semanal da OAB não foi concluída', $view['errorMessage']);
-        $this->assertSame(0, Alert::admin()->where('tenantId', $tenant->id)->where('title', 'like', '%encontrado(s) pela OAB')->count());
+        $this->assertSame(0, Alert::admin()->where('tenantId', $tenant->id)->where('title', 'like', '%pela OAB')->count());
 
         // A releitura seguinte consulta o mesmo período, grava o novo processo e apaga o aviso.
         $fresh = $this->lawsuit(self::number());
@@ -733,7 +1030,183 @@ class MonitorsTest extends TestCase
         $this->assertSame(['FOUND', null, null], [$done->status, $done->errorCode, $done->errorMessage]);
         $this->assertSame([$known['cnjNumber'], $fresh['cnjNumber']], array_column($done->result, 'cnjNumber'));
         $this->assertTrue($done->lastSyncAt->gt($lastSync));
-        $this->assertSame(1, Alert::admin()->where('tenantId', $tenant->id)->where('userId', $user->id)->where('title', '1 novo(s) processo(s) encontrado(s) pela OAB')->count());
+        $this->assertSame(1, Alert::admin()->where('tenantId', $tenant->id)->where('userId', $user->id)->where('title', '1 novo processo encontrado pela OAB')->count());
+    }
+
+    /** A busca das boas-vindas cadastra sozinha o que acha; o processo da releitura entra pelo mesmo caminho. */
+    public function test_releitura_oab_adiciona_os_processos_novos_na_busca_das_boas_vindas(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $oab = (string) random_int(10000000, 99999999);
+        $complete = ['provenance' => ['source' => 'ODJUD', 'complete' => true], 'movements' => [self::HISTORY]];
+        $known = $this->lawsuit(self::number(), ['importedMatterId' => 'processo-antigo']);
+        // Achado por uma releitura anterior, que gravava sem marcar a pendência.
+        $stuck = $this->lawsuit(self::number(), $complete);
+        $id = $this->seedFound($tenant->id, $user->id, [$known, $stuck], ['oabNumber' => $oab, 'status' => 'FOUND', 'autoImport' => true, 'autoImportPending' => false, 'lastSyncAt' => Carbon::now()->subWeek()]);
+        $fresh = $this->lawsuit(self::number(), $complete);
+        $stale = $this->lawsuit(self::number(), ['stale' => true]);
+        Http::swap(new Factory);
+        Http::fake(['*/v1/court/admin/weeklyOabRerun' => Http::response(['result' => true])]);
+        $this->court->oab = static fn ($n) => $n === $oab ? [$known, $fresh, $stale] : [];
+        $this->jobs()->runNow('monitors.oab.weekly');
+
+        $this->assertTrue((bool) LawsuitMonitor::admin()->find($id)->autoImportPending);
+        $this->assertSame(2, $client->get("/lawsuit-monitors/$id")->json('importWaitingCount'));
+        $this->jobs()->runNow('monitors.auto-import.recover');
+        $this->assertNull($this->jobs()->find("monitor-auto-$id-0-3"), 'O processo parado fica fora da importação automática.');
+        foreach ([1, 2] as $index) {
+            $job = $this->jobs()->find("monitor-auto-$id-0-$index");
+            $this->assertSame($user->id, $job['data']['__userId'] ?? null);
+            $this->jobs()->runNow('monitors.auto-import', $job['data']);
+        }
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertFalse((bool) $saved->autoImportPending);
+        $this->assertNotEmpty($saved->result[1]['importedMatterId']);
+        $this->assertTrue((bool) Matter::admin()->find($saved->result[2]['importedMatterId'])->isMonitored);
+        $alert = Alert::admin()->where('userId', $user->id)->where('title', '2 novos processos encontrados pela OAB')->sole();
+        $this->assertSame('Os processos elegíveis estão sendo adicionados ao escritório e monitorados até o limite do plano.', $alert->body);
+        $this->assertSame([3, 0], [$client->get("/lawsuit-monitors/$id")->json('importedCount'), $client->get("/lawsuit-monitors/$id")->json('importFailedCount')]);
+    }
+
+    public function test_busca_por_oab_incompleta_diz_o_que_ficou_de_fora(): void
+    {
+        ['client' => $client] = $this->createTenantWithOwner();
+        $found = $this->lawsuit(self::number());
+        $lost = array_map(static fn () => self::number(), range(1, 7));
+        $this->court->oab = static function ($n, $uf, $court, $since, $options) use ($found, $lost) {
+            ($options['onGaps'])(['incomplete' => true, 'withoutParties' => $lost]);
+
+            return [$found];
+        };
+        $item = $this->complete($client, ['mode' => 'OAB_BATCH', 'oabNumber' => '123456', 'oabUf' => 'SP'])['body']['items'][0];
+        $this->assertSame(['FOUND', 'SEARCH_PARTIAL'], [$item['status'], $item['errorCode']]);
+        $this->assertStringContainsString('a lista pode estar incompleta', $item['errorMessage']);
+        $this->assertStringContainsString('7 processos ficaram fora da lista', $item['errorMessage']);
+        $this->assertStringContainsString(Validators::formatCnj($lost[4]).' e mais 2.', $item['errorMessage']);
+        // O aviso é curto; o detalhe da busca traz todos os números, para a pessoa buscar cada um.
+        $this->assertSame(array_map(Validators::formatCnj(...), $lost), $client->get("/lawsuit-monitors/{$item['id']}")->json('withoutParties'));
+        $this->assertArrayNotHasKey('withoutParties', $client->get('/lawsuit-monitors')->json('items.0'));
+        $alert = Alert::admin()->where('userId', $client->userId)->where('title', 'Busca de processos concluída em parte')->sole();
+        $this->assertSame('1 processo encontrado. '.$item['errorMessage'], $alert->body);
+
+        // Leitura inteira, só com um processo sem as duas partes.
+        $this->court->oab = static function ($n, $uf, $court, $since, $options) use ($found, $lost) {
+            ($options['onGaps'])(['incomplete' => false, 'withoutParties' => [$lost[0]]]);
+
+            return [$found];
+        };
+        $item = $this->complete($client, ['mode' => 'OAB_BATCH', 'oabNumber' => '123456', 'oabUf' => 'SP'])['body']['items'][0];
+        $this->assertSame('SEARCH_WITHOUT_PARTIES', $item['errorCode']);
+        $this->assertSame('1 processo ficou fora da lista porque as fontes não informaram as duas partes: '.Validators::formatCnj($lost[0]).'. Para incluí-lo, busque pelo número.', $item['errorMessage']);
+        $this->assertSame(1, Alert::admin()->where('userId', $client->userId)->where('title', 'Busca de processos concluída')->count());
+    }
+
+    public function test_boas_vindas_com_busca_parcial_devolve_o_motivo(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $this->seedFound($tenant->id, $user->id, [$this->lawsuit(self::number())], ['autoImport' => true, 'errorCode' => 'SEARCH_PARTIAL', 'errorMessage' => 'A lista pode estar incompleta.']);
+        $search = $client->get('/lawsuit-monitors/welcome-oab')->json('search');
+        $this->assertSame(['SEARCH_PARTIAL', 'A lista pode estar incompleta.'], [$search['errorCode'], $search['errorMessage']]);
+    }
+
+    public function test_releitura_oab_incompleta_guarda_o_achado_avisa_e_nao_avanca_a_data(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $oab = (string) random_int(10000000, 99999999);
+        $lastSync = Carbon::parse('2026-11-01T12:00:00Z');
+        $known = $this->lawsuit(self::number());
+        $id = $this->seedFound($tenant->id, $user->id, [$known], ['lastSyncAt' => $lastSync, 'oabNumber' => $oab]);
+        Http::swap(new Factory);
+        Http::fake(['*/v1/court/admin/weeklyOabRerun' => Http::response(['result' => true])]);
+        $fresh = $this->lawsuit(self::number());
+        $gaps = ['incomplete' => true, 'withoutParties' => []];
+        $this->court->oab = static function ($n, $uf, $court, $since, $options) use ($oab, $fresh, &$gaps) {
+            if ($n !== $oab) {
+                return [];
+            }
+            if ($gaps) {
+                ($options['onGaps'])($gaps);
+            }
+
+            return [$fresh];
+        };
+        $this->jobs()->runNow('monitors.oab.weekly');
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertCount(2, $saved->result);
+        $this->assertSame(MonitorsService::OAB_RERUN_FAILED, $saved->errorCode);
+        $this->assertEquals($lastSync, $saved->lastSyncAt);
+
+        // Leitura inteira: a data avança, e só o processo novo sem as partes é avisado (o já conhecido não).
+        $lost = self::number();
+        $gaps = ['incomplete' => false, 'withoutParties' => [$known['cnjNumber'], $lost]];
+        $this->jobs()->runNow('monitors.oab.weekly');
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertTrue($saved->lastSyncAt->gt($lastSync));
+        $this->assertSame('SEARCH_WITHOUT_PARTIES', $saved->errorCode);
+        $this->assertStringContainsString(Validators::formatCnj($lost), $saved->errorMessage);
+        $this->assertStringNotContainsString(Validators::formatCnj($known['cnjNumber']), $saved->errorMessage);
+    }
+
+    /** Os números sem as duas partes de cada leitura se somam, e a falha de uma releitura não os apaga. */
+    public function test_releitura_oab_com_falha_mantem_os_processos_sem_as_duas_partes(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $oab = (string) random_int(10000000, 99999999);
+        $id = $this->seedFound($tenant->id, $user->id, [$this->lawsuit(self::number())], ['lastSyncAt' => Carbon::parse('2026-11-01T12:00:00Z'), 'oabNumber' => $oab]);
+        Http::swap(new Factory);
+        Http::fake(['*/v1/court/admin/weeklyOabRerun' => Http::response(['result' => true])]);
+        [$first, $second, $third] = [self::number(), self::number(), self::number()];
+        $fresh = [];
+        $gaps = ['incomplete' => false, 'withoutParties' => [$first, $second]];
+        $this->court->oab = static function ($n, $uf, $court, $since, $options) use ($oab, &$gaps, &$fresh) {
+            if ($n !== $oab) {
+                return [];
+            }
+            if ($gaps === null) {
+                throw Errors::upstream('DJEN fora do ar.');
+            }
+            ($options['onGaps'])($gaps);
+
+            return $fresh;
+        };
+        $rerun = function () use ($client, $id) {
+            $this->jobs()->runNow('monitors.oab.weekly');
+            $view = $client->get("/lawsuit-monitors/$id")->json();
+
+            return [$view['errorCode'], $view['withoutParties'], $view['errorMessage']];
+        };
+        $numbers = static fn (string ...$cnjs) => array_map(Validators::formatCnj(...), $cnjs);
+        $this->assertSame(['SEARCH_WITHOUT_PARTIES', $numbers($first, $second)], array_slice($rerun(), 0, 2));
+
+        $gaps = null;
+        [$code, $list, $message] = $rerun();
+        $this->assertSame(['OAB_RERUN_FAILED', $numbers($first, $second)], [$code, $list]);
+        $this->assertStringContainsString('releitura semanal da OAB não foi concluída', $message);
+        $this->assertStringContainsString('2 processos ficaram fora da lista', $message);
+
+        // A releitura seguinte só procura o período novo: soma o que achou e tira o que passou a ter as partes.
+        $gaps = ['incomplete' => false, 'withoutParties' => [$third]];
+        $fresh = [$this->lawsuit($first)];
+        [$code, $list, $message] = $rerun();
+        $this->assertSame(['SEARCH_WITHOUT_PARTIES', $numbers($second, $third)], [$code, $list]);
+        $this->assertStringNotContainsString('releitura', $message);
+
+        // Os que o escritório cadastrou pelo número saem do aviso.
+        foreach ([$second, $third] as $cnj) {
+            Matter::admin()->create(['tenantId' => $tenant->id, 'type' => 'LAWSUIT', 'title' => 'Autor x Réu', 'cnjNumber' => $cnj, 'responsibleId' => $user->id, 'createdById' => $user->id]);
+        }
+        $gaps = ['incomplete' => false, 'withoutParties' => []];
+        $this->assertSame([null, [], null], $rerun());
+    }
+
+    /** `lastSyncAt` da busca por OAB é o ponto de partida da próxima releitura: importar não pode empurrá-lo. */
+    public function test_importar_nao_encurta_o_periodo_da_proxima_releitura_oab(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $lastSync = Carbon::now()->subDays(5)->startOfSecond();
+        $id = $this->seedFound($tenant->id, $user->id, [$this->lawsuit(self::number()), $this->lawsuit(self::number())], ['lastSyncAt' => $lastSync]);
+        $this->assertSame(200, $client->post("/lawsuit-monitors/$id/import", ['resultIndex' => 0])->status());
+        $this->assertEquals($lastSync, LawsuitMonitor::admin()->find($id)->lastSyncAt);
     }
 
     public function test_releitura_oab_nao_consulta_a_fonte_sem_a_busca_no_plano(): void

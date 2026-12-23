@@ -37,7 +37,7 @@ export interface CarnetParcel extends ChargeRow {
 export interface CarnetDetail {
   provider: string;
   id: string;
-  status: 'UP_TO_DATE' | 'OVERDUE' | 'PAID' | 'CANCELED';
+  status: 'UP_TO_DATE' | 'OVERDUE' | 'PAID' | 'EXPIRED' | 'CLOSED' | 'CANCELED';
   statusLabel: string;
   value: string;
   createdAt: string | null;

@@ -15,7 +15,8 @@ export default defineConfig({
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
     trace: 'retain-on-failure',
-    screenshot: 'only-on-failure',
+    // E2E_SCREENSHOT=on guarda a tela de todos os testes (job "telas" da CI).
+    screenshot: process.env.E2E_SCREENSHOT === 'on' ? 'on' : 'only-on-failure',
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 800 } } },

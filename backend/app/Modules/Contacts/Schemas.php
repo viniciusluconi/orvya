@@ -32,6 +32,11 @@ final class Schemas
         return Z::string()->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? (($d = Validators::onlyDigits($v)) !== '' ? $d : null) : null);
     }
 
+    private static function optCnpj(): Schema
+    {
+        return Z::string()->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? (($d = Validators::cleanCpfCnpj($v)) !== '' ? $d : null) : null);
+    }
+
     /** @param array<string, Schema> $shape */
     private static function sub(array $shape): Schema
     {
@@ -45,7 +50,7 @@ final class Schemas
 
         return Z::object([
             'cpf' => self::optDigits()->refine(static fn ($v) => ! Js::truthy($v) || Validators::isValidCpf($v), 'CPF inválido.'),
-            'cnpj' => self::optDigits()->refine(static fn ($v) => ! Js::truthy($v) || Validators::isValidCnpj($v), 'CNPJ inválido.'),
+            'cnpj' => self::optCnpj()->refine(static fn ($v) => ! Js::truthy($v) || Validators::isValidCnpj($v), 'CNPJ inválido.'),
             'rg' => self::sub(['number' => $str, 'issuedAt' => $date, 'issuer' => $str]),
             'ctps' => self::sub(['number' => $str, 'series' => $str, 'issuedAt' => $date, 'uf' => $str]),
             'pis' => $str,
@@ -158,6 +163,16 @@ final class Schemas
             'tagIds' => $strArray,
             // Aba "Meus" das visões: contatos cadastrados por quem consulta.
             'mine' => $boolish,
+        ]);
+    }
+
+    /** Listas das abas: sem `limit`, a lista de antes; com ele, página. `kind` separa adiantamentos e despesas. */
+    public static function related(): Schema
+    {
+        return Z::object([
+            'limit' => Z::coerceNumber()->int()->min(1)->max(100)->optional(),
+            'cursor' => Z::string()->optional(),
+            'kind' => Z::enum(['ADVANCE', 'CLIENT_EXPENSE'])->optional(),
         ]);
     }
 

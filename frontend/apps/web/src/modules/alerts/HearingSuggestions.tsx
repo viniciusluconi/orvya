@@ -120,7 +120,7 @@ export function useHearingSuggestionAction() {
 const LOW_CONFIDENCE = 0.5;
 
 /**
- * Polegar para cima/baixo: o voto ajuda a ajustar as próximas sugestões (docs/SUGESTOES_AUDIENCIA.md).
+ * Polegar para cima/baixo: o voto ajuda a ajustar as próximas sugestões (HearingFeedback, no backend).
  * Repetir o mesmo voto o desfaz; o negativo oculta a sugestão, com opção de desfazer.
  */
 function useHearingFeedback(origin: HearingSuggestionOrigin) {

@@ -5,6 +5,7 @@ namespace App\Modules\Consultations;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Controller;
 use App\Core\Http\Http;
+use Illuminate\Http\Request;
 
 /** Atendimentos (consultations.controller.ts). */
 class ConsultationsController extends Controller
@@ -26,9 +27,10 @@ class ConsultationsController extends Controller
         return $this->svc->get($id);
     }
 
-    public function update(string $id)
+    /** `If-Match` leva a `version` do atendimento aberto: se alguém o alterou depois, responde 409 em vez de sobrescrever. */
+    public function update(Request $request, string $id)
     {
-        return $this->svc->update($id, $this->body(Schemas::update()));
+        return $this->svc->update($id, $this->body(Schemas::update()), $request->header('if-match'));
     }
 
     #[HttpCode(204)]
@@ -59,9 +61,10 @@ class ConsultationsController extends Controller
         return $this->svc->addNote($id, $this->body(Schemas::note()));
     }
 
-    public function updateNote(string $id, string $nid)
+    /** `If-Match` leva a `version` do registro aberto, como no atendimento. */
+    public function updateNote(Request $request, string $id, string $nid)
     {
-        return $this->svc->updateNote($id, $nid, $this->body(Schemas::note()));
+        return $this->svc->updateNote($id, $nid, $this->body(Schemas::note()), $request->header('if-match'));
     }
 
     public function removeNote(string $id, string $nid)

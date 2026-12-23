@@ -111,8 +111,9 @@ class AlertsTest extends TestCase
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
         ['user' => $outsider] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
         $private = $this->newMatter($tenant->id, $user->id, ['visibility' => 'PRIVATE']);
-        $id = $c->post('/activities', $this->catalogTitle($c, 'DEADLINE', 'Sigiloso') + ['dueDate' => '2027-01-10', 'matterId' => $private->id, 'responsibleId' => $outsider->id]);
-        $id->assertStatus(201);
+        $id = $c->post('/activities', $this->catalogTitle($c, 'DEADLINE', 'Sigiloso') + ['dueDate' => '2027-01-10', 'matterId' => $private->id, 'responsibleId' => $user->id])->assertStatus(201)->json('id');
+        // O formulário recusa quem não vê o processo; o responsável gravado antes dessa regra também não recebe o aviso.
+        $this->svc()->notify($outsider->id, ['tenantId' => $tenant->id, 'category' => 'CALENDAR', 'prefKey' => 'deadlines', 'title' => 'Prazo atribuído a você', 'activityId' => $id]);
         $this->assertSame(0, Alert::admin()->where('tenantId', $tenant->id)->where('userId', $outsider->id)->count());
     }
 
@@ -182,6 +183,8 @@ class AlertsTest extends TestCase
             $decorated,
             self::row('portal', "/app/contacts/{$contact->id}"),
             self::row('financial', "/app/financial/bills?bill={$bill->id}"),
+            // Aviso gravado antes de 12/2026, com o endereço antigo da fatura.
+            self::row('financial-antigo', "/app/financial/bills/{$bill->id}"),
             // Assinatura digital descontinuada: o link antigo fica sem contexto.
             self::row('signature', '/app/assinaturas/envelope-antigo'),
             self::row('search', "/app/lawsuit-search/results?tab=individual&search={$monitor->id}"),
@@ -196,6 +199,7 @@ class AlertsTest extends TestCase
         $this->assertSame($decorated['hearingSuggestions'], $byId['movement']['hearingSuggestions']);
         $this->assertSame('Ana Silva', $byId['portal']['contextLabel']);
         $this->assertSame('Fatura nº 12 · Ana Silva', $byId['financial']['contextLabel']);
+        $this->assertSame('Fatura nº 12 · Ana Silva', $byId['financial-antigo']['contextLabel']);
         $this->assertArrayNotHasKey('contextLabel', $byId['signature']);
         $this->assertArrayNotHasKey('matter', $byId['signature']);
         $this->assertSame($matter->id, $byId['search']['matter']['id']);

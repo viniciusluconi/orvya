@@ -23,11 +23,11 @@ class AsaasClient
     ];
 
     private const KNOWN_MESSAGES = [
-        'invalid_cpfCnpj' => 'CPF/CNPJ inválido no Asaas.',
-        'invalid_object' => 'Dados inválidos para o Asaas.',
+        'invalid_cpfCnpj' => 'CPF/CNPJ recusado pelo provedor de cobrança.',
+        'invalid_object' => 'Dados recusados pelo provedor de cobrança.',
         'invalid_value' => 'Valor inválido.',
         'invalid_dueDate' => 'Data de vencimento inválida.',
-        'insufficient_balance' => 'Saldo insuficiente no Asaas para o estorno.',
+        'insufficient_balance' => 'Saldo insuficiente na conta de cobrança para o estorno.',
     ];
 
     /** @var list<int> */
@@ -111,7 +111,7 @@ class AsaasClient
                     throw new \RuntimeException('redirect');
                 }
             } catch (Throwable) {
-                $lastErr = AsaasUpstreamError::make('Não foi possível completar a resposta do Asaas.', null, network: true);
+                $lastErr = AsaasUpstreamError::make('O provedor de cobrança não respondeu. Tente novamente em alguns minutos.', null, network: true);
                 Log::warning("[Asaas] $method $pathname falhou (rede) key={$this->fingerprint()}");
 
                 continue;
@@ -137,13 +137,14 @@ class AsaasClient
             }
             if ($status === 429) {
                 $reset = Js::number($res->header('RateLimit-Reset'));
-                throw new AppError(429, 'ASAAS_RATE_LIMITED', 'Limite de requisições do Asaas atingido. Tente mais tarde.', ['retryAfter' => is_finite((float) $reset) && $reset > 0 ? $reset : 60]);
+                throw new AppError(429, 'ASAAS_RATE_LIMITED', 'O provedor de cobrança está recebendo pedidos demais. Tente novamente em alguns minutos.', ['retryAfter' => is_finite((float) $reset) && $reset > 0 ? $reset : 60]);
             }
             if ($status === 404) {
-                throw new AppError(404, 'ASAAS_NOT_FOUND', 'Registro não encontrado no Asaas.', ['status' => 404]);
+                throw new AppError(404, 'ASAAS_NOT_FOUND', 'Registro não encontrado no provedor de cobrança.', ['status' => 404]);
             }
             if ($status >= 500) {
-                $lastErr = AsaasUpstreamError::make("Erro $status no Asaas", ['status' => $status], ambiguous: $method !== 'GET');
+                $lastErr = AsaasUpstreamError::make('O provedor de cobrança está instável. Tente novamente em alguns minutos.', ['status' => $status], ambiguous: $method !== 'GET');
+                Log::warning("[Asaas] $method $pathname respondeu $status key={$this->fingerprint()}");
 
                 continue;
             }
@@ -160,10 +161,10 @@ class AsaasClient
                     }
                 }
                 $msg = implode('; ', $parts);
-                throw new AppError(422, Js::truthy($code) ? 'ASAAS_'.(is_scalar($code) ? $code : 'ERROR') : 'ASAAS_ERROR', $msg !== '' ? $msg : "Erro $status no Asaas", ['status' => $status]);
+                throw new AppError(422, Js::truthy($code) ? 'ASAAS_'.(is_scalar($code) ? $code : 'ERROR') : 'ASAAS_ERROR', $msg !== '' ? $msg : 'O provedor de cobrança recusou a operação. Confira os dados e tente novamente.', ['status' => $status]);
             }
             if (! $validJson) {
-                throw AsaasUpstreamError::make('Resposta inválida do Asaas.', ['status' => $status], ambiguous: $method !== 'GET');
+                throw AsaasUpstreamError::make('O provedor de cobrança devolveu uma resposta inválida. Tente novamente em alguns minutos.', ['status' => $status], ambiguous: $method !== 'GET');
             }
 
             return $json;
@@ -171,7 +172,7 @@ class AsaasClient
         if ($lastErr instanceof Throwable) {
             throw $lastErr;
         }
-        throw Errors::upstream('Asaas indisponível');
+        throw Errors::upstream('O provedor de cobrança não respondeu. Tente novamente em alguns minutos.');
     }
 
     /**
@@ -184,7 +185,7 @@ class AsaasClient
         $balance = $this->request('GET', '/finance/balance');
         $value = $balance['balance'] ?? null;
         if (! (is_int($value) || is_float($value)) || ! is_finite((float) $value)) {
-            throw Errors::upstream('Resposta de saldo inválida do Asaas.');
+            throw Errors::upstream('O provedor de cobrança devolveu uma resposta inválida ao consultar o saldo.');
         }
         try {
             $wallets = $this->request('GET', '/wallets/');

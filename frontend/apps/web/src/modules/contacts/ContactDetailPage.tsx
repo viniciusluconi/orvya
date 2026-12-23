@@ -22,6 +22,7 @@ import {
   PageHeader,
   Select,
   PageLoading,
+  Pagination,
   Sub,
   Table,
   Tabs,
@@ -41,6 +42,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date, dateTime, money } from '@/lib/format';
 import { useQuickAdd } from '@/app/quickAdd';
+import { toCursorPage, usePagedQuery, type CursorPage } from '@/lib/usePagedQuery';
 import {
   addressLabel,
   CONTACT_TABS,
@@ -78,13 +80,21 @@ const statusBadge = (st: string) => {
   return <Badge tone={x.tone}>{x.label}</Badge>;
 };
 
-function useRelated<T>(id: string, kind: string, enabled = true) {
-  return useQuery({
-    queryKey: ['contacts', 'related', id, kind],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<T[]>(`/contacts/${id}/related/${kind}`, undefined, { signal }),
-    enabled,
+/** Lista de uma aba, em páginas; `keep` recorta por tipo também a lista inteira de uma API anterior à paginação. */
+function useRelated<T>(id: string, tab: string, filter?: { kind: string; keep: (row: T) => boolean }) {
+  const { query, rows, pagination } = usePagedQuery({
+    queryKey: ['contacts', 'related', id, tab, filter?.kind ?? ''],
+    paginationKey: tab,
+    queryFn: async (page, signal, offset) => {
+      const res = await api.get<T[] | CursorPage<T>>(
+        `/contacts/${id}/related/${tab}`,
+        { ...page, kind: filter?.kind },
+        { signal },
+      );
+      return toCursorPage(Array.isArray(res) && filter ? res.filter(filter.keep) : res, offset, page.limit);
+    },
   });
+  return { ...query, rows, pagination };
 }
 
 /** Detalhe do contato com 8 abas (doc 01 §3.7, crawl_notas_parte8). */
@@ -507,7 +517,7 @@ function DocumentsTab({ id }: { id: string }) {
   return (
     <>
       <Table<DocRow>
-        rows={q.data ?? []}
+        rows={q.rows}
         loading={q.isLoading}
         error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
         rowKey={(r) => r.id}
@@ -559,6 +569,7 @@ function DocumentsTab({ id }: { id: string }) {
         }
         empty={<EmptyState compact illustration="documents" title="Nenhum documento encontrado" />}
       />
+      <Pagination {...q.pagination} />
     </>
   );
 }
@@ -578,7 +589,7 @@ function ConsultationsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
     <>
       <AddBar onAdd={onAdd} label="Adicionar atendimento" />
       <Table<ConsRow>
-        rows={q.data ?? []}
+        rows={q.rows}
         loading={q.isLoading}
         error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
         rowKey={(r) => r.id}
@@ -614,6 +625,7 @@ function ConsultationsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
         ]}
         empty={<EmptyState compact illustration="consultations" title="Nenhum atendimento encontrado" />}
       />
+      <Pagination {...q.pagination} />
     </>
   );
 }
@@ -635,7 +647,7 @@ function MattersTab({ id, onAdd }: { id: string; onAdd: () => void }) {
     <>
       <AddBar onAdd={onAdd} label="Adicionar processo" />
       <Table<MatterRow>
-        rows={q.data ?? []}
+        rows={q.rows}
         loading={q.isLoading}
         error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
         rowKey={(r) => r.id}
@@ -682,6 +694,7 @@ function MattersTab({ id, onAdd }: { id: string; onAdd: () => void }) {
         ]}
         empty={<EmptyState compact illustration="matters" title="Nenhum processo encontrado" />}
       />
+      <Pagination {...q.pagination} />
     </>
   );
 }
@@ -699,10 +712,10 @@ interface ExpRow {
 }
 function ExpensesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onAdd: () => void }) {
   const [sub, setSub] = useState<'ADVANCE' | 'CLIENT_EXPENSE'>('ADVANCE');
-  const q = useRelated<ExpRow>(id, 'expenses');
-  const rows = (q.data ?? []).filter((r) =>
-    sub === 'ADVANCE' ? r.kind === 'ADVANCE' : r.kind !== 'ADVANCE',
-  );
+  const q = useRelated<ExpRow>(id, 'expenses', {
+    kind: sub,
+    keep: (r) => (r.kind === 'ADVANCE') === (sub === 'ADVANCE'),
+  });
   return (
     <>
       <KpiRow>
@@ -732,7 +745,7 @@ function ExpensesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onAdd
       </div>
       <TabPanel idPrefix="tabs-contactdetailpage-2" value={sub}>
         <Table<ExpRow>
-          rows={rows}
+          rows={q.rows}
           loading={q.isLoading}
           error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
           rowKey={(r) => r.id}
@@ -787,6 +800,7 @@ function ExpensesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onAdd
             />
           }
         />
+        <Pagination {...q.pagination} />
       </TabPanel>
     </>
   );
@@ -817,7 +831,7 @@ function HonorariesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onA
       </KpiRow>
       <AddBar onAdd={onAdd} label="Adicionar honorário" />
       <Table<HonRow>
-        rows={q.data ?? []}
+        rows={q.rows}
         loading={q.isLoading}
         error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
         rowKey={(r) => r.id}
@@ -864,6 +878,7 @@ function HonorariesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onA
         ]}
         empty={<EmptyState compact illustration="finance" title="Nenhum honorário encontrado" />}
       />
+      <Pagination {...q.pagination} />
     </>
   );
 }
@@ -879,7 +894,7 @@ interface NotifRow {
 const NOTIFICATION_HINT: Record<string, string> = {
   MOVEMENTS:
     'Os andamentos novos dos tribunais e os marcados para o cliente, nos processos em que ele é cliente.',
-  HEARINGS: 'As audiências marcadas nos processos em que ele é cliente.',
+  HEARINGS: 'As audiências marcadas ou remarcadas nos processos em que ele é cliente.',
   BILLS: 'As faturas emitidas em nome dele, com o link de pagamento.',
 };
 const NOTIFICATION_SCHEDULE = 'Um e-mail por dia, às 7h30, só quando há novidade.';

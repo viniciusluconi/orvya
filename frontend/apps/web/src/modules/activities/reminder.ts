@@ -1,6 +1,6 @@
-import { ACTIVITY_TYPE_LABEL, MODALITY_LABEL, matterPartyPole } from '@orvya/shared';
+import { ACTIVITY_TYPE_LABEL, MODALITY_LABEL, formatCnj, matterPartyPole } from '@orvya/shared';
 import { date, splitDateTime } from '@/lib/format';
-import type { ActivityDetail } from './api';
+import { activitySchedule, type ActivityDetail } from './api';
 
 type ReminderActivity = Pick<
   ActivityDetail,
@@ -21,7 +21,7 @@ type ReminderActivity = Pick<
 export function activityReminderMessage(activity: ReminderActivity): string {
   const start = splitDateTime(activity.startAt);
   const end = splitDateTime(activity.endAt);
-  const scheduledDate = start.date || activity.dueDate;
+  const scheduledDate = activitySchedule(activity).day;
   const lines = ['*Lembrete*', '', `${ACTIVITY_TYPE_LABEL[activity.type]}: ${activity.title}`];
   if (scheduledDate) lines.push(`Data: ${date(scheduledDate)}`);
   if (activity.allDay) lines.push('Horário: Dia inteiro');
@@ -30,11 +30,13 @@ export function activityReminderMessage(activity: ReminderActivity): string {
     lines.push(`Horário: ${start.time}${until}`);
   }
   if (activity.matter) {
-    if (activity.matter.cnjNumber) lines.push(`Processo: ${activity.matter.cnjNumber}`);
+    if (activity.matter.cnjNumber) lines.push(`Processo: ${formatCnj(activity.matter.cnjNumber)}`);
     const parties = activity.matter.parties ?? [];
+    // O polo gravado na parte vale antes do que a qualificação indica, como no título do processo.
+    const poleOf = (party: (typeof parties)[number]) => party.pole ?? matterPartyPole(party.roleName);
     const names = (pole: 'ACTIVE' | 'PASSIVE') =>
       parties
-        .filter((party) => matterPartyPole(party.roleName) === pole)
+        .filter((party) => poleOf(party) === pole)
         .map((party) => party.contactName.trim())
         .filter(Boolean)
         .join(', ');
@@ -52,7 +54,7 @@ export function activityReminderMessage(activity: ReminderActivity): string {
       );
     else lines.push(`Processo/caso: ${activity.matter.title}`);
     const others = parties
-      .filter((party) => !matterPartyPole(party.roleName))
+      .filter((party) => !['ACTIVE', 'PASSIVE'].includes(poleOf(party) ?? ''))
       .map((party) => party.contactName.trim())
       .filter(Boolean);
     if (others.length) lines.push(`Outros envolvidos: ${others.join(', ')}`);

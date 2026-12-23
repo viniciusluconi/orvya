@@ -1,3 +1,4 @@
+import { formatCnjNumber } from '../../lib/cnj';
 import { db } from '../db';
 import { logServerFailure } from '../securityLog';
 import type { AppealGrade } from './courts';
@@ -52,13 +53,16 @@ export function appealFromMovements(movements: PublicProcess['movements']): Appe
  * (`appealFromMovements`).
  */
 export async function appealHint(digits: string): Promise<AppealGrade | null> {
+  // Número comparado como está gravado (só dígitos; com a máscara nos registros antigos): uma função sobre a coluna
+  // obrigaria a ler a tabela inteira a cada coleta.
+  const masked = formatCnjNumber(digits);
   try {
     const [row] = await db.$queryRaw<{ superior: boolean }[]>`
       SELECT
         EXISTS (SELECT 1 FROM "Matter" m
-          WHERE m."cnjNumber" = ${digits} AND m."deletedAt" IS NULL AND m."instance" = 'SECOND')
+          WHERE m."cnjNumber" IN (${digits}, ${masked}) AND m."deletedAt" IS NULL AND m."instance" = 'SECOND')
         OR EXISTS (SELECT 1 FROM "MatterInstance" mi
-          WHERE regexp_replace(mi."cnjNumber", '[^0-9]', '', 'g') = ${digits} AND mi."instance" = 'SECOND')
+          WHERE mi."cnjNumber" IN (${digits}, ${masked}) AND mi."instance" = 'SECOND')
         OR EXISTS (SELECT 1 FROM "ProcessChangeSignal" ps WHERE ps."numberDigits" = ${digits}
           AND ps."instance" = 'SEGUNDO_GRAU'
           AND ps."day" = (SELECT max(p2."day") FROM "ProcessChangeSignal" p2 WHERE p2."numberDigits" = ${digits})) AS superior`;
@@ -73,7 +77,7 @@ export async function appealHint(digits: string): Promise<AppealGrade | null> {
  * Junta o recurso ao processo do 1º grau: a capa continua a do 1º grau, com o resumo do recurso em
  * `appellate`; os andamentos são os das duas instâncias, do mais recente para o mais antigo, cada um
  * com o grau (as chaves do recurso já trazem o grau, `gradeMovementKey`). A coleta só é completa
- * quando as duas são.
+ * quando as duas são; com o 1º grau inteiro, o recurso pela metade continua na próxima (`movementsCursor`).
  */
 export function mergeAppeal(first: PublicProcess, appeal: PublicProcess): PublicProcess {
   const grade = appeal.grade === 'TR' ? 'TR' : 'G2';
@@ -92,5 +96,8 @@ export function mergeAppeal(first: PublicProcess, appeal: PublicProcess): Public
     },
     movements: [...movements.values()].sort((a, b) => b.at.localeCompare(a.at)),
     movementsComplete: first.movementsComplete && appeal.movementsComplete,
+    partialReason: first.partialReason ?? appeal.partialReason ?? null,
+    movementsCursor: first.movementsComplete ? appeal.movementsCursor : null,
+    movementsRetry: first.movementsRetry || appeal.movementsRetry,
   };
 }

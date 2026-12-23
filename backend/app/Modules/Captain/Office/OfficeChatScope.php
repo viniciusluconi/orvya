@@ -37,7 +37,7 @@ final class OfficeChatScope
     /**
      * Arquivos da conversa, do mais recente para o mais antigo.
      *
-     * @return list<array{name: string, mime: string, key: string, size: int, origin: string}>
+     * @return list<array{name: string, mime: string, key: string, size: int, origin: string, card: ?array<string, mixed>, documentId: ?string}>
      */
     public static function files(): array
     {
@@ -45,18 +45,18 @@ final class OfficeChatScope
             return [];
         }
         $out = [];
-        $add = static function (array $f, string $origin) use (&$out): void {
+        $add = static function (array $f, string $origin, ?array $card = null) use (&$out): void {
             $key = (string) ($f['key'] ?? '');
             $name = (string) ($f['name'] ?? '');
             if ($key === '' || $name === '' || ! self::ownKey($key) || isset($out[$key])) {
                 return;
             }
             $mime = (string) ($f['mime'] ?? '');
-            $out[$key] = ['name' => $name, 'mime' => $mime, 'key' => $key, 'size' => (int) ($f['size'] ?? 0), 'origin' => $origin];
+            $out[$key] = ['name' => $name, 'mime' => $mime, 'key' => $key, 'size' => (int) ($f['size'] ?? 0), 'origin' => $origin, 'card' => $card, 'documentId' => is_string($f['documentId'] ?? null) ? $f['documentId'] : null];
         };
         foreach (array_reverse(self::$pending) as $p) {
             foreach (is_array($p['files'] ?? null) ? array_reverse($p['files']) : [] as $f) {
-                $add($f, 'gerado');
+                $add($f, 'gerado', $p);
             }
         }
         $chat = CaptainChat::query()->where('id', self::$chatId)->where('userId', Ctx::userId())->first(['id']);
@@ -74,7 +74,7 @@ final class OfficeChatScope
             }
             foreach (is_array($m->proposals) ? array_reverse($m->proposals) : [] as $p) {
                 foreach (is_array($p['files'] ?? null) ? array_reverse($p['files']) : [] as $f) {
-                    $add($f, 'gerado');
+                    $add($f, 'gerado', $p);
                 }
             }
         }

@@ -15,9 +15,8 @@ use Tests\TestCase;
 /**
  * FK composta de escritório violada no COMMIT (§13 da revisão funcional). A restrição é DEFERRABLE INITIALLY DEFERRED
  * (`database/sql/rls.sql`), então o INSERT passa e quem recusa é o `PDO::commit`, com uma `PDOException` crua, fora
- * do fluxo de `QueryException`. A pendência de `docs/modulos/processos.md` dava esse caso como 500; o
- * `ExceptionRenderer` já mapeava o SQLSTATE 23503 também para `PDOException`, e faltava só o teste com a FK real numa
- * requisição. Sem esse ramo do renderer, o caso diferido responde 500 e este teste falha.
+ * do fluxo de `QueryException`. O `ExceptionRenderer` mapeia o SQLSTATE 23503 também para `PDOException`: sem esse ramo,
+ * o caso diferido responde 500 e este teste falha.
  */
 class FkDiferidaTest extends TestCase
 {

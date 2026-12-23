@@ -5,7 +5,7 @@ import { PUBLIC_COURT_DEFS } from './courts';
 import { publicCourtDate } from './dates';
 import { elementById, htmlText } from './html';
 import { CourtSession } from './session';
-import { PublicCourtError, type PublicMovement, type PublicParty, type PublicProcess } from './types';
+import { PublicCourtError, unreadableReason, type PublicMovement, type PublicParty, type PublicProcess } from './types';
 
 /**
  * Consulta processual do STJ (`processo.stj.jus.br/processo/pesquisa`, observada em 21/10/2026), pelo
@@ -128,18 +128,25 @@ function subjectsOf(html: string): PublicProcess['subjects'] {
 }
 
 /** Fases → andamentos, do mais recente para o mais antigo (a página já vem nessa ordem). */
-function movementsOf(html: string, deps: Pick<ConnectorDeps, 'court'>): PublicMovement[] {
+function movementsOf(
+  html: string,
+  deps: Pick<ConnectorDeps, 'court'>,
+): { movements: PublicMovement[]; partialReason: string | null } {
   const fases = elementById(html, 'idDivFases');
   if (fases === null) throw new PublicCourtError('INVALID_RESPONSE');
   const occurrences = new Map<string, number>();
   const movements: PublicMovement[] = [];
+  let unreadable = 0;
   for (const line of fases
     .split(new RegExp(`<div\\b[^>]*${hasClass('classDivFaseLinha')}[^>]*>`, 'i'))
     .slice(1)) {
     const day = new RegExp(`${hasClass('classSpanFaseData')}[^>]*>([^<]*)<`, 'i').exec(line)?.[1]?.trim();
     const hour = new RegExp(`${hasClass('classSpanFaseHora')}[^>]*>([^<]*)<`, 'i').exec(line)?.[1]?.trim();
     const textStart = line.search(new RegExp(hasClass('classSpanFaseTexto'), 'i'));
-    if (!day || textStart < 0) throw new PublicCourtError('INVALID_RESPONSE');
+    if (!day || textStart < 0) {
+      unreadable++;
+      continue;
+    }
     const rest = line.slice(line.indexOf('>', textStart) + 1);
     const end = rest.search(new RegExp(`<span\\b[^>]*${hasClass('classSpanLinguagemSimples')}`, 'i'));
     const description = htmlText(
@@ -154,7 +161,10 @@ function movementsOf(html: string, deps: Pick<ConnectorDeps, 'court'>): PublicMo
       // "Petição Nº 1096599/2026 - (92)": sem o código, fica o separador solto.
       .replace(/\s+-$/, '');
     const at = publicCourtDate(`${day}${hour ? ` ${hour}` : ''}`, deps.court);
-    if (!at || !description) throw new PublicCourtError('INVALID_RESPONSE');
+    if (!at || !description) {
+      unreadable++;
+      continue;
+    }
     // A fase não traz id estável na página: chave pela data e o resumo do texto, como no PJe.
     const base = `${at}:${createHash('sha256').update(description).digest('hex').slice(0, 16)}`;
     const occurrence = (occurrences.get(base) ?? 0) + 1;
@@ -167,7 +177,10 @@ function movementsOf(html: string, deps: Pick<ConnectorDeps, 'court'>): PublicMo
       detail: null,
     });
   }
-  return movements.sort((a, b) => b.at.localeCompare(a.at));
+  const partialReason = unreadableReason(movements.length, unreadable);
+  // Todo registro tem ao menos a autuação: quadro sem nenhuma fase lida é outro formato.
+  if (!movements.length) throw new PublicCourtError('INVALID_RESPONSE');
+  return { movements: movements.sort((a, b) => b.at.localeCompare(a.at)), partialReason };
 }
 
 /**
@@ -195,6 +208,7 @@ export function parseStjPage(
   if (!classe) throw new PublicCourtError('INVALID_RESPONSE');
   const partyBlock = elementById(details, 'idDetalhesPartesAdvogadosProcuradores');
   // Relator: "Min. HUMBERTO MARTINS - TERCEIRA TURMA" → magistrado e órgão julgador.
+  const { movements, partialReason } = movementsOf(html, deps);
   const rapporteur = value(/^RELATORA?(?:\(A\))?$/);
   const [judge, division] = rapporteur ? rapporteur.split(/\s+-\s+(?=[^-]+$)/) : [null, null];
   return {
@@ -211,8 +225,9 @@ export function parseStjPage(
     subjects: subjectsOf(details),
     parties: partyBlock === null ? [] : partiesOf(detailRows(partyBlock)),
     claimAmount: null,
-    movements: movementsOf(html, deps),
-    movementsComplete: true,
+    movements,
+    movementsComplete: !partialReason,
+    partialReason,
   };
 }
 

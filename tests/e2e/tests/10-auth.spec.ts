@@ -155,7 +155,7 @@ test.describe('F-02 convite e recuperação de senha', () => {
     const ctx = await browser.newContext({ baseURL: BASE });
     const page = await ctx.newPage();
     await page.goto('/login');
-    await page.getByRole('link', { name: /esqueceu sua senha/i }).click();
+    await page.getByRole('link', { name: /esqueceu a senha/i }).click();
     await expect(page).toHaveURL(/\/forgot-password/);
     await page.getByLabel('E-mail').fill(user.email);
     await page.getByRole('button', { name: 'Enviar código por e-mail' }).click();

@@ -5,10 +5,22 @@ import { TabPanel } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { parseMatterRecordNumber } from '@orvya/shared';
-import { Badge, EmptyState, Icon, PageHeader, Sub, Table, TableCount, Tabs, type BadgeTone } from '@orvya/ui';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Icon,
+  PageHeader,
+  Pagination,
+  Sub,
+  Table,
+  TableCount,
+  Tabs,
+  type BadgeTone,
+} from '@orvya/ui';
 import { api } from '@/lib/api';
+import { toCursorPage, usePagedQuery, type CursorPage } from '@/lib/usePagedQuery';
 import type { SearchResult, SearchType } from './types';
 
 const TABS: { key: SearchType; label: string; icon: ReactNode }[] = [
@@ -35,6 +47,12 @@ const TONE: Partial<Record<SearchResult['type'], BadgeTone>> = {
   case: 'primary',
 };
 
+/** Página com o total de cada tipo; a API anterior a `totals` responde só a lista. */
+type SearchPageData = CursorPage<SearchResult> & { totals?: Partial<Record<SearchResult['type'], number>> };
+
+/** Resultados por tipo na aba Todos; as outras abas paginam. */
+const PER_TYPE = 20;
+
 /** Resultados da busca global (doc 01 §1.2 / F-21). */
 export default function SearchPage() {
   const [sp, setSp] = useSearchParams();
@@ -45,13 +63,26 @@ export default function SearchPage() {
   const [text, setText] = useState(q);
   const canSearch = q.length >= 2 || parseMatterRecordNumber(q) !== null;
   useEffect(() => setText(q), [q]);
-  const query = useQuery({
+  const { query, rows, total, data, pagination } = usePagedQuery({
     queryKey: ['search', q, type],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<SearchResult[]>('/search', { q, type }, { signal }),
+    queryFn: async (page, signal, offset): Promise<SearchPageData> => {
+      const params = type === 'all' ? { limit: PER_TYPE } : page;
+      const res = await api.get<SearchResult[] | SearchPageData>(
+        '/search',
+        { q, type, totals: 1, ...params },
+        { signal },
+      );
+      return Array.isArray(res) && type === 'all'
+        ? { items: res, total: res.length }
+        : toCursorPage(res, offset, page.limit);
+    },
     enabled: canSearch,
   });
-  const rows = query.data ?? [];
+  // Na aba Todos, os tipos com mais resultados do que os mostrados: a aba de cada um traz todos.
+  const cut =
+    type === 'all'
+      ? TABS.filter((t) => t.key !== 'all' && (data?.totals?.[t.key as SearchResult['type']] ?? 0) > PER_TYPE)
+      : [];
   const set = (k: string, v: string) => {
     const n = new URLSearchParams(sp);
     if (v) n.set(k, v);
@@ -99,7 +130,7 @@ export default function SearchPage() {
             <>
               {!query.isLoading && !query.isError && (
                 <TableCount>
-                  {plural(rows.length, 'resultado', 'resultados')} para “{q}”
+                  {plural(total, 'resultado', 'resultados')} para “{q}”
                 </TableCount>
               )}
               <Table<SearchResult>
@@ -155,6 +186,18 @@ export default function SearchPage() {
                   />
                 }
               />
+              {type !== 'all' && <Pagination {...pagination} />}
+              {cut.length > 0 && (
+                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+                  <span>Esta aba mostra os {PER_TYPE} primeiros de cada tipo. Ver todos:</span>
+                  {cut.map((t) => (
+                    <Button key={t.key} variant="link" onClick={() => set('type', t.key)}>
+                      {t.label} (
+                      {(data?.totals?.[t.key as SearchResult['type']] ?? 0).toLocaleString('pt-BR')})
+                    </Button>
+                  ))}
+                </div>
+              )}
             </>
           )}
         </div>

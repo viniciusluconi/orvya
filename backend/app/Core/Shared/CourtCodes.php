@@ -9,11 +9,13 @@ use Normalizer;
  * numerados por região (TRF e TRT) levam hífen antes do número; os demais ficam com as letras juntas.
  *
  * Lê a sigla de qualquer origem: catálogo, motor de busca ("TRF4", "trf 4", "PUBLIC-COURTS:TJPR_PROJUDI", "TJPR-G2") e
- * nome por extenso ("Tribunal Regional Federal da 4ª Região", "Tribunal de Justiça do Paraná", "Tribunal de Justiça - PR").
+ * nome por extenso ("Tribunal Regional Federal da 4ª Região", "Tribunal de Justiça do Paraná", "Tribunal de Justiça - PR"),
+ * inteiro ou começado pela sigla ("TRF 4ª Região", "TJ do Paraná").
  * Sigla não reconhecida fica com as letras e números em caixa alta; nome por extenso não reconhecido fica como veio.
  * Aplicar de novo não muda nada.
  *
- * O motor de busca usa a sigla sem hífen ("TRF4"): `external` converte na saída.
+ * As fontes escrevem três siglas de outro jeito: sem hífen ("TRF4"), "TJDFT" para o TJDF e "TRE-PR" para o TREPR.
+ * `external` converte na saída e `catalog`, na volta.
  */
 final class CourtCodes
 {
@@ -41,16 +43,30 @@ final class CourtCodes
         return self::fromName($text) ?? self::fromAcronym($text);
     }
 
-    /** Sigla como o motor de busca recebe: "TRF-4" → "TRF4". */
+    /** Sigla das fontes na forma do catálogo: "TJDFT" → "TJDF". */
+    public static function catalog(string $code): string
+    {
+        return $code === 'TJDFT' ? 'TJDF' : $code;
+    }
+
+    /** Sigla como as fontes recebem: "TRF-4" → "TRF4", "TJDF" → "TJDFT", "TREPR" → "TRE-PR". */
     public static function external(?string $value): ?string
     {
         $code = self::normalize($value);
 
-        return $code === null ? null : (string) preg_replace('/^(TRF|TRT)-(\d+)$/D', '$1$2', $code);
+        return match (true) {
+            $code === null => null,
+            $code === 'TJDF' => 'TJDFT',
+            default => (string) preg_replace(['/^(TRF|TRT)-(\d+)$/D', '/^TRE([A-Z]{2})$/D'], ['$1$2', 'TRE-$1'], $code),
+        };
     }
 
     private static function fromAcronym(string $text): ?string
     {
+        // Sigla não tem letra acentuada: "2ª Seção" é um nome e perderia letras.
+        if (preg_match('/[^\x00-\x7F]/', str_replace(['ª', 'º', '°'], '', $text))) {
+            return (string) preg_replace('/\s+/u', ' ', $text);
+        }
         $upper = mb_strtoupper($text, 'UTF-8');
         $upper = (string) preg_replace('/^PUBLIC-COURTS:/D', '', $upper);
         // Sufixo do conector ou do grau consultado: "TJPR_PROJUDI", "TRT9-PJE", "TJPR-G2".
@@ -67,23 +83,20 @@ final class CourtCodes
             return "{$m[1]}-{$m[2]}";
         }
 
-        return $code;
+        return self::catalog($code);
     }
 
     private static function fromName(string $text): ?string
     {
         $key = self::key($text);
-        if (! str_starts_with($key, 'tribunal ')) {
-            return null;
+        if (preg_match('/^(?:tribunal regional (?:(federal)|do trabalho)|(trf)|trt) (?:da )?0?([1-9]\d?)a?(?: regiao)?$/D', $key, $m, PREG_UNMATCHED_AS_NULL)) {
+            return ($m[1] !== null || $m[2] !== null ? 'TRF' : 'TRT').'-'.((int) $m[3]);
         }
-        if (preg_match('/^tribunal regional (federal|do trabalho) da (\d{1,2})a? regiao$/', $key, $m)) {
-            return ($m[1] === 'federal' ? 'TRF' : 'TRT').'-'.((int) $m[2]);
-        }
-        if (preg_match('/^tribunal de justica (?:militar )?(?:do estado )?(?:d[aeo] |- )?(.+)$/', $key, $m)) {
-            $place = trim($m[1]);
+        if (preg_match('/^(tribunal de justica|tj|tribunal regional eleitoral|tre) (militar )?(?:do estado )?(?:d[aeo] |- )?(.+)$/D', $key, $m)) {
+            $place = trim($m[3]);
             $uf = self::STATES[$place] ?? (in_array(strtoupper($place), self::UFS, true) ? strtoupper($place) : null);
             if ($uf !== null) {
-                return (str_contains($key, ' militar ') ? 'TJM' : 'TJ').$uf;
+                return (str_contains($m[1], 'eleitoral') || $m[1] === 'tre' ? 'TRE' : ($m[2] !== '' ? 'TJM' : 'TJ')).$uf;
             }
         }
 

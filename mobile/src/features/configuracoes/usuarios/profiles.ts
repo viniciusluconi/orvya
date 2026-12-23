@@ -44,7 +44,7 @@ export const PROFILE_INFO: Record<AccessProfile, ProfileInfo> = {
     can: [
       'Concluir tarefas e eventos em que é responsável ou envolvido',
       'Adicionar, editar e concluir tarefas e eventos criados por ele ou dos quais é responsável',
-      'Adicionar prazos e audiências',
+      'Adicionar prazos e audiências e editar os criados por ele',
       'Concluir e editar prazos e audiências de que é responsável',
       'Ver e tratar publicações',
     ],

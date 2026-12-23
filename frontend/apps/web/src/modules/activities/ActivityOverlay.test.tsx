@@ -128,11 +128,11 @@ it('mantém o aviso na tela, com o botão Ver, para as demais notificações', a
   created({
     id: 'a2',
     category: 'MOVEMENT',
-    title: '2 novo(s) processo(s) encontrado(s) pela OAB',
+    title: '2 novos processos encontrados pela OAB',
     link: oab,
   });
   fireEvent.click(
-    within(await toastOf('2 novo(s) processo(s) encontrado(s) pela OAB')).getByRole('button', {
+    within(await toastOf('2 novos processos encontrados pela OAB')).getByRole('button', {
       name: 'Ver',
     }),
   );

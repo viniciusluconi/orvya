@@ -22,6 +22,7 @@ import {
 } from '@orvya/ui';
 import type { CalculationInput } from '@orvya/shared/calc/engine/types';
 import type { ComputeResponse } from '@orvya/shared/calc/contracts';
+import { UI_TEXT, warningNotes } from '@orvya/shared/calc/presentation/messages';
 import { buildSheet } from '@orvya/shared/calc/presentation/sheet';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -63,6 +64,8 @@ export default function CalculationMemoryPage() {
     );
   const result = detail.data.lastResult;
   const sheet = result ? buildSheet(result.input, result.result, result.computedAt) : null;
+  // No destaque do topo; na planilha (e no PDF) eles são as primeiras notas.
+  const warnings = warningNotes(result?.result.warnings ?? []);
   const edit = () => navigate(`/app/calculos/${id}`);
 
   return (
@@ -111,6 +114,11 @@ export default function CalculationMemoryPage() {
       {detail.data.status === 'STALE' && (
         <Banner tone="warning">
           Os índices foram revisados. Para usar as séries atuais, edite o cálculo e use “Salvar e calcular”.
+        </Banner>
+      )}
+      {warnings.length > 0 && (
+        <Banner tone="warning" title={UI_TEXT.warningsTitle}>
+          <span className="whitespace-pre-line">{warnings.join('\n')}</span>
         </Banner>
       )}
       {!sheet ? (
@@ -166,11 +174,13 @@ export default function CalculationMemoryPage() {
               </div>
             ))}
           </dl>
-          {sheet.notes.map((n, i) => (
-            <p key={i} className="m-0 text-sm text-muted-foreground">
-              {n}
-            </p>
-          ))}
+          {sheet.notes
+            .filter((n) => !warnings.includes(n))
+            .map((n, i) => (
+              <p key={i} className="m-0 text-sm text-muted-foreground">
+                {n}
+              </p>
+            ))}
         </Card>
       )}
     </div>

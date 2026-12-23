@@ -19,7 +19,8 @@ use Throwable;
  * enfileira `asaas.webhook.process` e processa de forma idempotente (claim atômico RECEIVED|FAILED → PROCESSING).
  * Usado pelos endpoints públicos, pelo simulador e pela conciliação (eventos sintéticos).
  *
- * Singleton (AsaasModule): os handlers por escopo vivem nesta instância.
+ * Singleton (AsaasModule): os handlers por escopo vivem nesta instância. O ODSign grava os eventos dele na mesma tabela e
+ * tem tratador próprio (por provedor): a varredura e o reprocessamento valem para os dois.
  */
 class WebhooksService
 {
@@ -39,10 +40,13 @@ class WebhooksService
 
     public function __construct(private JobsService $jobs) {}
 
-    /** @param callable(WebhookEvent): string $handler devolve PROCESSED, IGNORED ou IGNORED_STALE */
-    public function registerHandler(string $scope, callable $handler): void
+    /**
+     * @param  string  $key  escopo (TENANT, PLATFORM) ou provedor com tratador próprio, que vale antes do escopo
+     * @param  callable(WebhookEvent): string  $handler  devolve PROCESSED, IGNORED ou IGNORED_STALE
+     */
+    public function registerHandler(string $key, callable $handler): void
     {
-        $this->handlers[$scope] = $handler;
+        $this->handlers[$key] = $handler;
     }
 
     /** Converte "2026-10-26 10:15:03" (horário de Brasília) ou ISO em data. */
@@ -198,7 +202,7 @@ class WebhooksService
         // A lease é renovada enquanto o handler roda (REV-022); o CAS final usa o `lastAttemptAt` vigente.
         $lease = WebhookLease::start($id, (int) $evt->attempts, $attemptAt);
         try {
-            $handler = $this->handlers[$evt->scope] ?? null;
+            $handler = $this->handlers[$evt->provider] ?? $this->handlers[$evt->scope] ?? null;
             $result = $handler ? $handler($evt) : 'IGNORED';
         } catch (Throwable $e) {
             $token = $lease->stop();

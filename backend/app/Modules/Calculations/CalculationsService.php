@@ -116,6 +116,14 @@ class CalculationsService
         ]);
     }
 
+    /** Só o que entra na conta e na memória, com os valores nas duas casas em que voltam do banco. @param array<string, mixed> $input @return array<string, mixed> */
+    private static function accountData(array $input): array
+    {
+        $amount = static fn (?array $v) => $v === null || $v['value'] === null ? $v : array_replace($v, ['value' => Dec::of($v['value'])->toFixed(2)]);
+
+        return array_replace($input, ['description' => '', 'freeField' => $amount($input['freeField']), 'items' => array_map($amount, $input['items'])]);
+    }
+
     public function assertFeature(): void
     {
         if (self::featureOff($this->limits->limits()['features'], 'calculations')) {
@@ -194,8 +202,12 @@ class CalculationsService
         return $response['body'];
     }
 
-    /** @return array{input: array<string, mixed>, matterId: ?string, contactId: ?string} */
-    private function envelope(mixed $body): array
+    /**
+     * `$current` é o registro editado ou copiado: a pessoa que já é dele vale mesmo na lixeira, onde o próprio cálculo a mantém.
+     *
+     * @return array{input: array<string, mixed>, matterId: ?string, contactId: ?string}
+     */
+    private function envelope(mixed $body, ?DebtCalculation $current = null): array
     {
         $parsed = Schemas::calculationEnvelope()->safeParse($body ?? []);
         if (! $parsed['success']) {
@@ -211,7 +223,7 @@ class CalculationsService
         if (Js::truthy($matterId) && Matter::query()->where('id', $matterId)->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->count() === 0) {
             throw Errors::field('matterId', 'Processo não encontrado.');
         }
-        if (Js::truthy($contactId) && Contact::query()->where('id', $contactId)->whereNull('deletedAt')->count() === 0) {
+        if (Js::truthy($contactId) && $contactId !== $current?->contactId && Contact::query()->where('id', $contactId)->whereNull('deletedAt')->count() === 0) {
             throw Errors::field('contactId', 'Pessoa não encontrada.');
         }
 
@@ -224,7 +236,7 @@ class CalculationsService
         $this->assertFeature();
         $where = DebtCalculation::query()->where($this->visible());
         if (Js::truthy($q['q'] ?? null)) {
-            $where->where('description', 'ilike', '%'.Db::likeEscape($q['q']).'%');
+            $where->whereRaw(Db::textLike('description'), ['%'.Db::likeEscape($q['q']).'%']);
         }
         foreach (['status', 'matterId', 'contactId'] as $field) {
             if (array_key_exists($field, $q)) {
@@ -242,7 +254,8 @@ class CalculationsService
 
         return [
             'items' => $rows->map(function (DebtCalculation $r) use ($latest) {
-                $display = $latest->get($r->id)?->grandTotalDisplay;
+                // Rascunho: o último resultado é de dados que já mudaram, como no detalhe.
+                $display = $r->status === 'DRAFT' ? null : $latest->get($r->id)?->grandTotalDisplay;
                 $item = $r->toArray();
                 unset($item['matterId'], $item['contactId']);
 
@@ -259,10 +272,10 @@ class CalculationsService
     }
 
     /** @return array{id: string} */
-    public function create(mixed $body): array
+    public function create(mixed $body, ?DebtCalculation $source = null): array
     {
         $this->assertFeature();
-        $envelope = $this->envelope($body);
+        $envelope = $this->envelope($body, $source);
         $input = $envelope['input'];
 
         return Db::tx(function () use ($envelope, $input) {
@@ -279,13 +292,13 @@ class CalculationsService
         });
     }
 
-    /** @return array<string, mixed>|null */
-    private function result(string $id): ?array
+    /** Último resultado, com a descrição atual: ela não entra na conta e pode mudar sem recalcular. @return array<string, mixed>|null */
+    private function result(DebtCalculation $row): ?array
     {
-        $r = DebtCalculationResult::query()->where('calculationId', $id)->orderByDesc('computedAt')->orderByDesc('id')->first();
+        $r = DebtCalculationResult::query()->where('calculationId', $row->id)->orderByDesc('computedAt')->orderByDesc('id')->first();
 
         return $r === null ? null : [
-            'input' => $r->inputSnapshot,
+            'input' => ['description' => $row->description] + $r->inputSnapshot,
             'result' => $r->resultJson,
             'computedAt' => Dates::iso($r->computedAt),
             'indexVersions' => $r->indexVersions,
@@ -305,7 +318,7 @@ class CalculationsService
             'matter' => $r->matter,
             'contact' => $r->contact,
             'canManage' => $this->canManage($r->createdById),
-            'lastResult' => $r->status === 'DRAFT' ? null : $this->result($id),
+            'lastResult' => $r->status === 'DRAFT' ? null : $this->result($r),
         ];
     }
 
@@ -317,16 +330,17 @@ class CalculationsService
         if (Js::truthy($version) && $version !== Dates::iso($r->updatedAt)) {
             throw Errors::conflict('CALCULATION_CHANGED', 'O cálculo foi alterado em outra sessão. Reabra antes de salvar.');
         }
-        $envelope = $this->envelope($body);
+        $envelope = $this->envelope($body, $r);
         $input = $envelope['input'];
         $stamp = $r->getRawOriginal('updatedAt');
+        // Mudar só a descrição ou os vínculos não mexe na conta: o resultado (e a situação) continua valendo.
+        $status = self::accountData(self::inputOf($r)) === self::accountData($input) ? [] : ['status' => 'DRAFT'];
 
-        return Db::tx(function () use ($id, $envelope, $input, $stamp) {
+        return Db::tx(function () use ($id, $envelope, $input, $stamp, $status) {
             $updated = DebtCalculation::query()->where('id', $id)->where('updatedAt', $stamp)->update(self::rawColumns($input) + [
                 'matterId' => $envelope['matterId'],
                 'contactId' => $envelope['contactId'],
-                'status' => 'DRAFT',
-            ]);
+            ] + $status);
             if ($updated === 0) {
                 throw Errors::conflict('CALCULATION_CHANGED', 'O cálculo foi alterado. Reabra e tente novamente.');
             }
@@ -350,14 +364,24 @@ class CalculationsService
         return ['ok' => true];
     }
 
+    /** Descrição da cópia dentro do limite de 400, que conta como o JavaScript: um emoji ocupa duas posições. */
+    public static function copyDescription(string $description): string
+    {
+        while (Js::length($description.' (cópia)') > 400) {
+            $description = mb_substr($description, 0, -1);
+        }
+
+        return $description.' (cópia)';
+    }
+
     /** @return array{id: string} */
     public function duplicate(string $id): array
     {
         $row = $this->find($id);
         $input = self::inputOf($row);
-        $input['description'] = mb_substr($input['description'], 0, 390).' (cópia)';
+        $input['description'] = self::copyDescription($input['description']);
 
-        return $this->create(['input' => $input, 'matterId' => $row->matterId, 'contactId' => $row->contactId]);
+        return $this->create(['input' => $input, 'matterId' => $row->matterId, 'contactId' => $row->contactId], $row);
     }
 
     /** @return array<string, mixed> */
@@ -403,14 +427,15 @@ class CalculationsService
     public function pdf(?string $id, mixed $body = null): array
     {
         $this->assertFeature();
-        $this->rate->hit('calculations:pdf:'.Ctx::userId(), 10, 60);
-        if (Js::truthy($id)) {
+        $saved = Js::truthy($id);
+        // O cálculo salvo só é impresso, e a lista baixa a seleção inteira de uma vez; a simulação refaz o cálculo.
+        $this->rate->hit(($saved ? 'calculations:pdf-saved:' : 'calculations:pdf:').Ctx::userId(), $saved ? 120 : 10, 60);
+        if ($saved) {
             $row = $this->find($id);
-            $saved = $row->status === 'DRAFT' ? null : $this->result($id);
-            if ($saved === null) {
+            $response = $row->status === 'DRAFT' ? null : $this->result($row);
+            if ($response === null) {
                 throw Errors::conflict('CALCULATION_DRAFT', 'Calcule antes de gerar o PDF.');
             }
-            $response = $saved;
         } else {
             $response = $this->compute($body);
         }

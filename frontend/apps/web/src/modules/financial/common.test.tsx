@@ -78,3 +78,14 @@ it('não reenvia o anexo quando somente a baixa precisa de nova tentativa', asyn
   await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
   expect(upload).toHaveBeenCalledTimes(1);
 });
+it('avisa quando a data da baixa está no futuro, sem impedir', async () => {
+  const { confirm } = await setup();
+  const warning = /está no futuro, mas o valor já entra no saldo de hoje/;
+  expect(screen.queryByText(warning)).toBeNull();
+  const field = screen.getByRole('textbox', { name: 'Data' });
+  fireEvent.change(field, { target: { value: '05/01/2062' } });
+  fireEvent.blur(field);
+  expect(await screen.findByText(warning)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+  await waitFor(() => expect(confirm).toHaveBeenCalledWith({ date: '2062-01-05', accountId: 'account' }));
+});

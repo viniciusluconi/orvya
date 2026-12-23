@@ -1,7 +1,11 @@
 # Fluxograma de acordos: IA no WhatsApp (LibreDesk) + Orvya + ODSign
 
+> **Proposta de dezembro de 2026, não é o que o Orvya faz hoje.** O conector, as ferramentas da IA e os gatilhos descritos
+> aqui não existem; a [seção 10](#10-o-que-ainda-precisa-ser-construído-no-orvya) lista o que falta. Até lá, uma pessoa
+> da equipe faz cada passo pelas telas do Orvya.
+
 > Revisão do fluxograma de acordos (versão em PDF, de **WhatsApp → Projudi → Negociação → CPJ → ClickSign → Protocolo → EFI/Boletos**).
-> O fluxo novo fica assim: **WhatsApp (LibreDesk) → Orvya → Negociação → Orvya (modelo de acordo) → ODSign → Protocolo no Projudi → EFI pelo Orvya → Agenda de Acordos.**
+> O fluxo proposto fica assim: **WhatsApp (LibreDesk) → Orvya → Negociação → Orvya (modelo de acordo) → ODSign → Protocolo no Projudi → EFI pelo Orvya → Agenda de Acordos.**
 >
 > O executor principal é uma **IA de atendimento** conectada:
 > - ao **WhatsApp do escritório pelo LibreDesk**, onde conversa com o devedor e usa as mensagens rápidas;
@@ -11,9 +15,9 @@
 
 ---
 
-## 1. O que mudou em relação ao fluxo antigo
+## 1. O que muda em relação ao fluxo antigo
 
-| Etapa | Antes (PDF) | Agora |
+| Etapa | Antes (PDF) | Proposta |
 |---|---|---|
 | Atendimento | WhatsApp manual, mensagens rápidas `/CPF`, `/valor`, `/assinatura`, `/boleto` | IA no **LibreDesk** (caixa do WhatsApp do escritório), com as mesmas mensagens rápidas como macros |
 | Identificar o devedor | Pesquisa do CPF no Projudi | Busca do CPF nos **Contatos do Orvya** e depois nos processos vinculados ao contato. Se o CPF não estiver no contato, a IA acha o devedor pelo telefone, pelo nome ou pelo número do processo |
@@ -21,7 +25,7 @@
 | Situação e valores | Consulta manual no Projudi | **Processo no Orvya** (andamentos automáticos do monitoramento, valor da condenação, módulo **Cálculos** para atualizar o débito). O Projudi fica só como conferência |
 | Penhora ou bloqueio | Leitura manual no Projudi | Busca nos **andamentos e publicações do Orvya** ("penhora", "bloqueio", "SISBAJUD", "RENAJUD", "alvará"). Se houver dúvida, a IA passa para uma pessoa da equipe |
 | Gerar acordo | **CPJ** | **Modelo de documento "Acordo"** no Orvya, gerado no processo com a cláusula de pagamento (modelos 1, 2 e 3 abaixo) |
-| Assinatura | **ClickSign** | **ODSign pelo Orvya** (Assinaturas eletrônicas): envelope com link por WhatsApp para o devedor |
+| Assinatura | **ClickSign** | **ODSign pelo Orvya** (Assinatura digital): envelope com link por WhatsApp para o devedor |
 | Baixar o acordo assinado | Entrar no ClickSign e baixar | Automático: o ODSign avisa o Orvya, que **arquiva o PDF assinado nos documentos do processo** |
 | Protocolo | Projudi, com urgência e print | Igual, feito por uma pessoa. A IA cria a tarefa **"Acordo - protocolar no Projudi"** e envia o print ao devedor |
 | Boletos | Emitidos no EFI | **Cobranças do Orvya** pela conta financeira ligada ao **EFI** (boleto ou carnê). O link vai pelo WhatsApp |
@@ -255,7 +259,7 @@ Com o "sim" do devedor, antes de gerar o documento, a IA confere no contato do O
 
 ### Etapa 6: Assinatura pelo ODSign (substitui o ClickSign)
 
-**6.1 Enviar para assinatura** (Orvya › Assinaturas eletrônicas, envelope ODSign)
+**6.1 Enviar para assinatura** (Orvya › Assinatura digital, envelope ODSign)
 - **Documento:** o acordo gerado no passo 5.1.
 - **Vínculos:** o processo e o contato do devedor, com **arquivamento automático ligado**, para o PDF assinado ir sozinho para o processo.
 - **Assunto:** `Acordo - Processo nº <CNJ>`.
@@ -550,7 +554,7 @@ flowchart LR
    - Acordo descumprido - prosseguir na execução
    - Acordo cumprido - peticionar quitação/extinção
 3. **Modelo de documento "Acordo"**: subir o DOCX com as variáveis do processo e das partes e um marcador onde entra a cláusula de pagamento.
-4. **ODSign conectado** em Assinaturas eletrônicas, com cota de envelopes compatível com o volume de acordos. O plano Starter tem só 5 envelopes por mês.
+4. **ODSign conectado** em Assinatura digital, com cota de envelopes compatível com o volume de acordos. O plano Starter tem só 5 envelopes por mês.
 5. **Conta financeira com EFI** ligada como provedor de cobrança, com juros e multa padrão.
 6. **Processos monitorados**: os processos da carteira precisam estar no monitoramento para os andamentos (penhora, bloqueio, alvará) chegarem sozinhos.
 7. **Contatos dos devedores** cadastrados como partes do polo passivo nos processos, com o **nome completo**. Quem já tiver CPF e telefone acelera a identificação. Os que não têm são completados pela própria IA conforme os devedores escrevem (seção 4).

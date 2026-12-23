@@ -10,6 +10,8 @@ export interface Invoice {
   description: string | null;
   value: string;
   netValue: string | null;
+  /** Valor recebido em dinheiro, que pode ser diferente do valor da fatura. */
+  receivedValue?: string | null;
   refundedValue: string | null;
   dueDate: string;
   status: string;

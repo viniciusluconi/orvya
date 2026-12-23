@@ -32,9 +32,9 @@ class TrialMessagesService
             $this->lifecycle->notifyTenantAdmins(
                 $tenantId, 'trial-welcome', 'Boas-vindas ao Orvya: seus processos chegam sozinhos', 'Boas-vindas ao Orvya',
                 '<p>Seu escritório já está no Orvya. Em três passos, os processos e as publicações passam a chegar sozinhos e você só cuida do prazo:</p>'
-                .'<ol><li><strong>Importe seus processos pela OAB</strong>: na Área de trabalho, informe o número e a UF da OAB; o Orvya encontra e cadastra os processos.</li>'
+                .'<ol><li><strong>Importe seus processos pela OAB</strong>: no Início, informe o número e a UF da OAB; o Orvya encontra e cadastra os processos.</li>'
                 .'<li><strong>Trate a primeira publicação</strong>: em Publicações, abra uma intimação, confira a sugestão de prazo e crie a atividade.</li>'
-                .'<li><strong>Convide a equipe</strong>: em Configurações › Equipe, cada pessoa com o próprio acesso.</li></ol>'
+                .'<li><strong>Convide a equipe</strong>: em Configurações › Acesso, cada pessoa com o próprio acesso.</li></ol>'
                 .'<p>Dúvidas? A Central de ajuda tem o passo a passo de cada tela, e o suporte atende por suporte@orvya.net.</p>',
                 ['label' => 'Abrir o Orvya', 'url' => $this->appUrl('/app/workspace')],
             );
@@ -67,7 +67,7 @@ class TrialMessagesService
                     $t->id, 'trial-oab', 'Falta um passo para seus processos e publicações chegarem — Orvya', 'Informe a sua OAB',
                     '<p>Seu escritório já está no Orvya, mas ainda falta a OAB.</p>'
                     .'<p>Com o número e a UF da OAB, o Orvya encontra e cadastra os seus processos e passa a acompanhar as publicações do DJEN em seu nome. Leva menos de um minuto, e as publicações chegam em poucas horas, já com as dos últimos 15 dias.</p>'
-                    .'<p>Prefere ajuda? Responda este e-mail ou escreva para suporte@orvya.net e fazemos a configuração com você.</p>',
+                    .'<p>Prefere ajuda? Escreva para suporte@orvya.net e fazemos a configuração com você.</p>',
                     ['label' => 'Informar a OAB', 'url' => $this->appUrl('/boas-vindas')],
                 );
                 $this->audit->log(['action' => 'tenant.trial.oab-reminder', 'entity' => 'Tenant', 'entityId' => $t->id, 'tenantId' => $t->id]);

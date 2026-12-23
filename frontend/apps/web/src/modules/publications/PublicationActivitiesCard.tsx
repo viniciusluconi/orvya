@@ -5,7 +5,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import { ActivityTypeIcon } from '@/components/ActivityTypeIcon';
 import { SectionAction } from '@/components/SectionAction';
 import { TYPE_COLOR } from '@/lib/activityAppearance';
-import { date, dateTime } from '@/lib/format';
+import { date, dateTime, todayIso } from '@/lib/format';
 import type { PublicationActivity, PublicationDetail } from './types';
 
 export type SuggestionItem = PublicationSuggestion;
@@ -21,8 +21,9 @@ function when(item: {
 }): string {
   if ((item.type === 'HEARING' || item.type === 'EVENT') && item.startAt)
     return item.allDay ? date(item.startAt) : dateTime(item.startAt).replace(', ', ' às ');
-  if (item.dueDate)
-    return item.type === 'DEADLINE' ? `Vence em ${date(item.dueDate)}` : `Até ${date(item.dueDate)}`;
+  if (item.dueDate && item.type === 'DEADLINE')
+    return `${item.dueDate.slice(0, 10) < todayIso() ? 'Venceu' : 'Vence'} em ${date(item.dueDate)}`;
+  if (item.dueDate) return `Até ${date(item.dueDate)}`;
   return 'Sem data';
 }
 

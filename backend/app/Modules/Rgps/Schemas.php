@@ -26,6 +26,7 @@ final class Schemas
             'options' => Z::object([
                 'calcularRmi' => Z::boolean()->optional(),
                 'porGrupos' => Z::boolean()->optional(),
+                'acessoriosSeparados' => Z::boolean()->optional(),
             ])->default([]),
             'expectedUpdatedAt' => Z::string()->datetime()->optional(),
         ]);
@@ -110,10 +111,5 @@ final class Schemas
         return Z::object([
             'apiKey' => Z::string()->min(1, 'Informe a chave de API.')->max(600),
         ]);
-    }
-
-    public static function enabled(): Schema
-    {
-        return Z::object(['enabled' => Z::boolean()]);
     }
 }
