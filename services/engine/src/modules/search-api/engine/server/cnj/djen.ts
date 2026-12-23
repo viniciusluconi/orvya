@@ -607,34 +607,6 @@ async function readQuery(
     );
 }
 
-/** Cursor retomável da leitura integral das publicações de um processo. */
-export type ProcessCommunicationCursor = {
-  periods: { from: string | null; to: string | null }[];
-  page: number;
-  size: number;
-  count: number | null;
-  restarts: number;
-  seen: number[];
-  warning: string | null;
-};
-
-/** Esgotou os reinícios desta tentativa: a próxima deve reler o período atual. */
-export class ProcessCommunicationRestartError extends DjenError {
-  readonly restartCursor: ProcessCommunicationCursor;
-
-  constructor(cursor: ProcessCommunicationCursor) {
-    super('UNAVAILABLE');
-    this.name = 'ProcessCommunicationRestartError';
-    this.restartCursor = {
-      ...cursor,
-      page: 1,
-      count: null,
-      restarts: 0,
-      seen: [],
-    };
-  }
-}
-
 // ---------- Teste do painel ----------
 
 /**
