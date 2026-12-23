@@ -2,7 +2,7 @@ import { FormErrorSummary, ModalActions } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { FormRow } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Icon,
@@ -43,7 +43,7 @@ import {
   type Expense,
   type Ref,
 } from './shared';
-import { useFormErrors } from '@/lib/forms';
+import { changedFields, useFormErrors } from '@/lib/forms';
 import { canViewDocument, viewApiFile } from '@/components/document-viewer';
 
 interface EditRow {
@@ -148,6 +148,8 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       api.get<EditRow>(`${ENDPOINT[kind]}/${editId}`, undefined, { signal }),
     enabled: !!editId,
   });
+  // O item como estava quando preencheu o formulário: a edição manda só o que difere dele.
+  const opened = useRef<EditRow | null>(null);
   const attachments = existing.data?.attachments ?? [];
   // O servidor recusa mudar o que já está numa fatura: o formulário abre só para consulta.
   const billed =
@@ -157,6 +159,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
     const r = existing.data;
     if (!r || editor.dirty) return;
     editor.hydrate();
+    opened.current = r;
     setLink(linkOption(r));
     setClient(r.client ? { id: r.client.id, label: r.client.name ?? '' } : null);
     setResponsible({ id: r.responsibleId, label: '' });
@@ -269,17 +272,29 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
     qc.invalidateQueries({ queryKey: ['matters'] });
     qc.invalidateQueries({ queryKey: ['contacts'] });
   };
+  const onlyChanged = (body: unknown) => {
+    const r = opened.current;
+    if (!r) return body;
+    const day = (value?: string | null) => value?.slice(0, 10) ?? null;
+    return changedFields(body as object, {
+      ...r,
+      clientId: r.client?.id,
+      dueDate: day(r.dueDate),
+      date: day(r.date),
+      successPct: r.successPct == null ? null : Number(r.successPct),
+    });
+  };
   const save = useMutation({
     mutationFn: async (body: unknown): Promise<unknown> => {
       if (kind === 'HONORARY' || kind === 'HONORARY_SUCCESS')
-        return editId ? api.put(`/honoraries/${editId}`, body) : api.post('/honoraries', body);
+        return editId ? api.put(`/honoraries/${editId}`, onlyChanged(body)) : api.post('/honoraries', body);
       if (kind === 'EXPENSE') {
         if (editId) {
           const r = exp[0];
           const saved =
             savedExpense && savedExpenseSignature === JSON.stringify(body)
               ? savedExpense
-              : await api.put(`/expenses/${editId}`, body);
+              : await api.put(`/expenses/${editId}`, onlyChanged(body));
           setSavedExpense(saved);
           setSavedExpenseSignature(JSON.stringify(body));
           if (r.files.length) {

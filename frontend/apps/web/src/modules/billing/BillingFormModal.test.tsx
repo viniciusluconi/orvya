@@ -155,10 +155,7 @@ it('honorário com % no êxito: informar o valor do êxito leva para "A faturar"
   fireEvent.blur(screen.getByLabelText(/^Vencimento/));
   click('Salvar');
   await waitFor(() => expect(put).toHaveBeenCalledOnce());
-  expect(put.mock.calls[0]).toEqual([
-    '/honoraries/h2',
-    expect.objectContaining({ value: '5000.00', dueDate: '2026-12-10', successPct: 12.5 }),
-  ]);
+  expect(put.mock.calls[0]).toEqual(['/honoraries/h2', { value: '5000.00', dueDate: '2026-12-10' }]);
 });
 
 it('honorário com % no êxito: sem valor continua aguardando o êxito', async () => {
@@ -167,8 +164,24 @@ it('honorário com % no êxito: sem valor continua aguardando o êxito', async (
   await loaded(/^% de honorário/, '12,5');
   click('Salvar');
   await waitFor(() => expect(put).toHaveBeenCalledOnce());
-  expect(put.mock.calls[0][1]).toMatchObject({ value: null, dueDate: null });
+  expect(put.mock.calls[0][1]).toEqual({});
 });
+
+it.each([
+  ['HONORARY', honorary, '/honoraries/h1'],
+  ['EXPENSE', expense, '/expenses/x1'],
+] as const)(
+  'edição de %s: manda só o que mudou, sem desfazer o que outra pessoa alterou',
+  async (kind, row, path) => {
+    const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
+    mount(kind, row);
+    await loaded(/^Responsável/, 'Ana Souza');
+    fireEvent.change(screen.getByLabelText('Descrição linha 1'), { target: { value: 'Texto corrigido' } });
+    click('Salvar');
+    await waitFor(() => expect(put).toHaveBeenCalledOnce());
+    expect(put.mock.calls[0]).toEqual([path, { description: 'Texto corrigido' }]);
+  },
+);
 
 it('cadastro com % no êxito não pede o valor do êxito', async () => {
   mount('HONORARY_SUCCESS');

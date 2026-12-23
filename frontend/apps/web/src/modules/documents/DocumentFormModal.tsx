@@ -3,7 +3,7 @@ import { FormErrorSummary, ModalActions } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import GeneratedDocumentForm from './GeneratedDocumentForm';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Icon,
@@ -32,7 +32,7 @@ import type { QuickAddProps } from '@/app/quickAdd';
 import { api } from '@/lib/api';
 import { useMembers } from '@/lib/lookups';
 import { LinkFields, linkIds, linkOption, useContextLinks } from '../billing/shared';
-import { useFormErrors } from '@/lib/forms';
+import { changedFields, useFormErrors } from '@/lib/forms';
 import type { DocumentItem, DocumentTemplate } from './types';
 
 const TITLES = {
@@ -64,6 +64,8 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
   const [step, setStep] = useState<1 | 2>(1);
   const [html, setHtml] = useState('');
   const [savedId, setSavedId] = useState<string | null>(editId ?? null);
+  // O documento como estava quando preencheu o formulário: a edição manda só o que difere dele.
+  const opened = useRef<Partial<DocumentItem>>({});
   const { errors, setErrors, validate, apiError, clear } = useFormErrors();
 
   const templates = useQuery({
@@ -83,6 +85,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
     const d = existing.data;
     if (!d || editor.dirty) return;
     editor.hydrate();
+    opened.current = d;
     setKind(
       d.kind === 'FILE' || (d.kind === 'STANDARD' && d.fileName)
         ? 'DOCUMENT_FILE'
@@ -128,11 +131,11 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
         if (files[0]) {
           const data = new FormData();
           data.append('file', files[0]);
-          for (const [key, value] of Object.entries(body))
+          for (const [key, value] of Object.entries(changedFields(body, opened.current)))
             if (value !== undefined) data.append(key, value == null ? '' : String(value));
           return api.upload<DocumentItem>(`/documents/${editId}/file`, data);
         }
-        return api.put<DocumentItem>(`/documents/${editId}`, body);
+        return api.put<DocumentItem>(`/documents/${editId}`, changedFields(body, opened.current));
       }
       const body = validate(documentFileFieldsSchema, { description, ...links() });
       if (!files.length) setErrors((e) => ({ ...e, files: 'Selecione ao menos um arquivo' }));
@@ -171,7 +174,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
         const body = validate(documentUpdateSchema, raw);
         if (!body) return null;
         saving('Salvando link…');
-        return api.put<DocumentItem>(`/documents/${editId}`, body);
+        return api.put<DocumentItem>(`/documents/${editId}`, changedFields(body, opened.current));
       }
       const body = validate(documentLinkSchema, raw);
       if (!body) return null;
@@ -222,7 +225,11 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
       const body = validate(documentUpdateSchema, { description, contentHtml: html, ...links() });
       if (!body) return null;
       saving(message);
-      await api.put(`/documents/${savedId}`, body);
+      // A próxima gravação (baixar de novo, por exemplo) parte do que ficou salvo agora.
+      opened.current = await api.put<DocumentItem>(
+        `/documents/${savedId}`,
+        changedFields(body, opened.current),
+      );
       return savedId;
     }
     const body = validate(documentFromTemplateSchema, {
@@ -236,6 +243,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
     if (!body) return null;
     saving(message);
     const d = await api.post<DocumentItem>('/documents/from-template', body);
+    opened.current = d;
     setSavedId(d.id);
     return d.id;
   };

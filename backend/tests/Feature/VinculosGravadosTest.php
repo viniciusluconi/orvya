@@ -123,6 +123,9 @@ class VinculosGravadosTest extends TestCase
         $t['client']->put("/documents/{$document->id}", $body)->assertOk()->assertJsonPath('description', 'Contrato assinado');
         $t['client']->put("/documents/{$document->id}", ['contactId' => $other->id] + $body)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'contactId');
 
+        $file = Document::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'FILE', 'description' => 'Procuração', 'contactId' => $gone->id, 'responsibleId' => $left, 'createdById' => $t['user']->id]);
+        $t['client']->upload("/documents/{$file->id}/file", 'file', '%PDF-1.4 teste', 'a.pdf', ['description' => 'Procuração', 'contactId' => $gone->id, 'responsibleId' => $left])->assertSuccessful();
+
         $account = $t['client']->post('/financial/accounts', ['name' => 'Conta'])->assertSuccessful()->json();
         FinancialAccount::admin()->where('id', $account['id'])->update(['managerContactId' => $gone->id]);
         $body = ['name' => 'Conta corrente', 'managerContactId' => $gone->id, 'isDefault' => $account['isDefault'], 'isActive' => true];
