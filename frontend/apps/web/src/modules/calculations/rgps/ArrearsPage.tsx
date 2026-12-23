@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { TableHeader, TableRow, TableHead, TableBody, TableCell } from '@orvya/ui/shadcn/table';
 import {
@@ -227,6 +227,37 @@ function MonthInput({ id, value, onChange }: { id: string; value: string; onChan
         </span>
       )}
     </div>
+  );
+}
+
+const decimalValue = (text: string) => (/\d/.test(text) ? Number(text.replace(',', '.')) : null);
+
+/** Número com casas decimais livres (índice, quantidade de salários mínimos): guarda o texto enquanto se digita. */
+function DecimalInput({
+  value,
+  onChange,
+  ...rest
+}: Omit<ComponentProps<typeof TextInput>, 'value' | 'onChange'> & {
+  value: number | null | undefined;
+  onChange: (v: number | null) => void;
+}) {
+  const [text, setText] = useState('');
+  const shown = decimalValue(text) === (value ?? null) ? text : String(value ?? '').replace('.', ',');
+  return (
+    <TextInput
+      {...rest}
+      inputMode="decimal"
+      value={shown}
+      onChange={(e) => {
+        const [int, ...decimals] = e.target.value
+          .replace(/\./g, ',')
+          .replace(/[^\d,]/g, '')
+          .split(',');
+        const next = decimals.length ? `${int},${decimals.join('')}` : int;
+        setText(next);
+        onChange(decimalValue(next));
+      }}
+    />
   );
 }
 
@@ -641,13 +672,10 @@ function BenefitsEditor({
                   />
                 </Field>
                 <Field label="Índice de reposição do teto" hint="IRT, quando a RMI foi limitada ao teto.">
-                  <TextInput
+                  <DecimalInput
                     aria-label={`IRT do benefício ${i + 1}`}
-                    inputMode="decimal"
-                    value={b.dadosRmi.irt == null ? '' : String(b.dadosRmi.irt)}
-                    onChange={(e) =>
-                      setRmi(i, { irt: e.target.value ? Number(e.target.value.replace(',', '.')) : null })
-                    }
+                    value={b.dadosRmi.irt}
+                    onChange={(irt) => setRmi(i, { irt })}
                   />
                 </Field>
                 <Field label="Computar a partir de" hint="Início dos efeitos financeiros.">
@@ -848,15 +876,10 @@ function FeesCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
               />
             </Field>
             <Field label="Limite em salários mínimos" htmlFor="rgps-hon-sm">
-              <TextInput
+              <DecimalInput
                 id="rgps-hon-sm"
-                inputMode="numeric"
-                value={h.limiteEmSalariosMinimos == null ? '' : String(h.limiteEmSalariosMinimos)}
-                onChange={(e) =>
-                  setH({
-                    limiteEmSalariosMinimos: e.target.value ? Number(e.target.value.replace(',', '.')) : null,
-                  })
-                }
+                value={h.limiteEmSalariosMinimos}
+                onChange={(limiteEmSalariosMinimos) => setH({ limiteEmSalariosMinimos })}
               />
             </Field>
             <div className="flex flex-wrap items-end gap-x-6 gap-y-3 md:col-span-2">

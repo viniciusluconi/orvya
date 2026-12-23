@@ -576,3 +576,20 @@ describe('atrasados: atualizar até', () => {
     expect((await savedInput()).opcoesCalculo.dataAtualizacao).toBe(sent);
   });
 });
+
+describe('atrasados: índices e critérios', () => {
+  it('o IRT aceita vírgula na digitação e ignora letras', async () => {
+    show(ARREARS);
+    await button('Salvar rascunho');
+    expect(keys('IRT do benefício 1', '1,05a43').value).toBe('1,0543');
+    expect((await savedInput()).beneficiosDevidos[0].dadosRmi.irt).toBe(1.0543);
+  });
+
+  it('o limite em salários mínimos aceita fração', async () => {
+    show(ARREARS);
+    await button('Salvar rascunho');
+    type('Honorários sobre', 'VALOR_DA_CONDENACAO');
+    expect(keys('Limite em salários mínimos', '20,5').value).toBe('20,5');
+    expect((await savedInput()).honorarios.limiteEmSalariosMinimos).toBe(20.5);
+  });
+});
