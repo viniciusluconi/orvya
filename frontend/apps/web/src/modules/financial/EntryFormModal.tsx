@@ -57,6 +57,9 @@ const DEFAULT_FOR: Record<string, string> = {
 /** Cobrança que não impede outra emissão (mesma regra do servidor). */
 const DEAD_CHARGE = ['CANCELED', 'DELETED', 'REFUNDED'];
 
+/** Lançamento de fatura emite pela fatura, para a cobrança levar o número e a referência dela. */
+const chargePath = (e: Entry) => `/financial/${e.billId ? `bills/${e.billId}` : `entries/${e.id}`}/charge`;
+
 /** O lançamento no formato do envio: a edição manda só o que difere disto. */
 const savedValues = (e: Entry) => ({
   kind: e.kind,
@@ -231,7 +234,7 @@ function EntryForm({
       editor.commit();
       toast.loading('Lançamento salvo. Emitindo boleto…', { id });
       try {
-        const c = await api.post<ChargeResult>(`/financial/entries/${entry.id}/charge`, {
+        const c = await api.post<ChargeResult>(chargePath(entry), {
           billingType: 'UNDEFINED',
         });
         qc.invalidateQueries({ queryKey: ['financial'] });
@@ -267,7 +270,7 @@ function EntryForm({
     setChargeBusy(true);
     const id = toast.loading('Emitindo boleto…');
     try {
-      const result = await api.post<ChargeResult>(`/financial/entries/${entry.id}/charge`, {
+      const result = await api.post<ChargeResult>(chargePath(entry), {
         billingType: 'UNDEFINED',
       });
       qc.invalidateQueries({ queryKey: ['financial'] });

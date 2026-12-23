@@ -204,3 +204,17 @@ it('lista só quem está ativo como responsável da transferência', async () =>
   await waitFor(() => expect(select('tr-resp').options.length).toBe(2));
   expect([...select('tr-resp').options].map((option) => option.textContent)).toEqual(['Eu', 'Colega']);
 });
+
+it('emite pela fatura o boleto do lançamento que veio dela', async () => {
+  const { post } = abrir({ billId: 'f1', bill: { id: 'f1', number: 7, status: 'OPEN' } });
+  await carregado();
+  await waitFor(() =>
+    expect(
+      (screen.getByRole('button', { name: 'Salvar e emitir boleto' }) as HTMLButtonElement).disabled,
+    ).toBe(false),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar e emitir boleto' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/financial/bills/f1/charge', { billingType: 'UNDEFINED' }),
+  );
+});
