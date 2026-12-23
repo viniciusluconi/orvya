@@ -5,7 +5,7 @@
 //   node scripts/app-store-connect.mjs proxima [versão]       versão e build do próximo envio (também em GITHUB_OUTPUT)
 //   node scripts/app-store-connect.mjs aguardar <versão> <build>   espera o processamento do build no TestFlight
 import { createPrivateKey, sign } from 'node:crypto';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
@@ -22,18 +22,36 @@ export function createToken({ keyId, issuerId, privateKey, now = Date.now() }) {
     JSON.stringify({ iss: issuerId, iat: issuedAt, exp: issuedAt + 15 * 60, aud: 'appstoreconnect-v1' }),
   );
   const signature = sign('sha256', Buffer.from(`${header}.${payload}`), {
-    key: createPrivateKey(privateKey),
+    key: privateKey,
     dsaEncoding: 'ieee-p1363',
   });
   return `${header}.${payload}.${signature.toString('base64url')}`;
 }
 
-/** A chave .p8 pode estar em base64 (como no segredo do repositório) ou no próprio texto PEM. */
+/**
+ * A chave .p8 do jeito que cada serviço a entrega: o texto do arquivo (com as quebras de linha, com "\n" escrito ou com
+ * espaços no lugar), só o miolo dele, tudo em base64 (como no segredo do GitHub) ou o endereço de um arquivo ou de outra
+ * variável ("@file:…" e "@env:…", do Codemagic).
+ */
 export function readPrivateKey(value) {
-  const text = value.trim();
-  return text.includes('-----BEGIN')
-    ? text.replaceAll('\\n', '\n')
-    : Buffer.from(text, 'base64').toString('utf8');
+  let text = value.trim();
+  if (text.startsWith('@file:')) text = readFileSync(text.slice('@file:'.length), 'utf8');
+  else if (text.startsWith('@env:')) text = process.env[text.slice('@env:'.length)] ?? '';
+  const decoded = Buffer.from(text, 'base64').toString('latin1');
+  if (decoded.includes('-----BEGIN')) text = decoded;
+  const body = text
+    .replaceAll('\\n', '')
+    .replace(/-----[^-]+-----/g, '')
+    .replace(/[\s"']/g, '');
+  try {
+    return createPrivateKey({ key: Buffer.from(body, 'base64'), format: 'der', type: 'pkcs8' });
+  } catch {
+    // Diz o que chegou sem mostrar a chave.
+    const kind = text.includes('-----BEGIN') ? 'com cabeçalho' : 'sem cabeçalho';
+    throw new Error(
+      `A chave do App Store Connect não está num formato conhecido (${value.length} letras, ${kind}).`,
+    );
+  }
 }
 
 /** Compara versões "1.2.3" número a número (partes ausentes valem zero). */

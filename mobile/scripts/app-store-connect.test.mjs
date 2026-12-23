@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { compareVersions, createToken, nextRelease, readPrivateKey } from './app-store-connect.mjs';
 
@@ -41,5 +44,35 @@ test('assina o acesso no formato que a Apple confere', () => {
       { key: createPublicKey(pem), dsaEncoding: 'ieee-p1363' },
       Buffer.from(signature, 'base64url'),
     ),
+  );
+});
+
+test('lê a chave em qualquer formato em que ela costuma chegar, e nunca a mostra', () => {
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const pem = privateKey.export({ type: 'pkcs8', format: 'pem' });
+  const folder = mkdtempSync(join(tmpdir(), 'chave-'));
+  writeFileSync(join(folder, 'AuthKey.p8'), pem);
+  process.env.CHAVE_DE_TESTE = pem;
+  const formats = {
+    texto: pem,
+    'quebras escritas': pem.replaceAll('\n', '\\n'),
+    'espaços no lugar das quebras': pem.replaceAll('\n', ' '),
+    'só o miolo': pem.replace(/-----[^-]+-----/g, '').trim(),
+    'base64 do arquivo': Buffer.from(pem).toString('base64'),
+    arquivo: `@file:${join(folder, 'AuthKey.p8')}`,
+    variável: '@env:CHAVE_DE_TESTE',
+    'entre aspas': `"${pem.trim()}"`,
+  };
+  try {
+    for (const [name, value] of Object.entries(formats))
+      assert.ok(readPrivateKey(value).equals(privateKey), name);
+  } finally {
+    rmSync(folder, { recursive: true });
+    delete process.env.CHAVE_DE_TESTE;
+  }
+  const broken = pem.replace(/[A-Za-z0-9]{40}/, 'segredo');
+  assert.throws(
+    () => readPrivateKey(broken),
+    (error) => /formato conhecido/.test(error.message) && !error.message.includes('segredo'),
   );
 });

@@ -26,11 +26,7 @@ workflows:
         - $HOME/.npm
         - $HOME/Library/Caches/CocoaPods
     scripts:
-      - &dependencias
-        name: Dependências
-        script: npm ci --no-audit --no-fund
-      - name: Tipos e testes
-        script: npm run typecheck && npm run test:scripts && npm test -- --ci
+      # Primeiro o que depende da Apple e leva segundos: um problema ali aparece antes dos testes.
       - name: Versão e build
         script: |
           set -euo pipefail
@@ -46,6 +42,11 @@ workflows:
           keychain initialize
           app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
           keychain add-certificates
+      - &dependencias
+        name: Dependências
+        script: npm ci --no-audit --no-fund
+      - name: Tipos e testes
+        script: npm run typecheck && npm run test:scripts && npm test -- --ci
       - name: Entrar com a Apple, se o perfil permitir
         script: |
           set -euo pipefail
