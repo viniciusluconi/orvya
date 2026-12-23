@@ -81,7 +81,7 @@ final class OfficeContext
         }
         $start = $a->startAt->copy()->setTimezone(self::TZ);
         if ($a->allDay) {
-            return $start->format('d/m/Y').' (dia inteiro)';
+            return self::allDay($start, $a->endAt?->copy()->setTimezone(self::TZ));
         }
         $text = $start->format('d/m/Y H:i');
         $end = $a->endAt?->copy()->setTimezone(self::TZ);
@@ -90,6 +90,12 @@ final class OfficeContext
         }
 
         return $text;
+    }
+
+    /** "15/12/2026 (dia inteiro)" ou, com mais de um dia, "15/12/2026 a 18/12/2026 (dia inteiro)". */
+    public static function allDay(Carbon $start, ?Carbon $end): string
+    {
+        return $start->format('d/m/Y').($end !== null && $end->gt($start) && ! $end->isSameDay($start) ? ' a '.$end->format('d/m/Y') : '').' (dia inteiro)';
     }
 
     /** Distância de um dia (AAAA-MM-DD) até hoje, em Brasília: "hoje", "amanhã", "ontem", "em 3 dias", "há 2 dias". */

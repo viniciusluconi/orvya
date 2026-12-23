@@ -18,13 +18,18 @@ use App\Models\Contact;
 use App\Models\Matter;
 use App\Models\MatterInstance;
 use App\Models\MatterParty;
+use App\Models\Membership;
+use App\Models\StakeholderRole;
+use App\Models\Team;
 use App\Modules\Activities\ActivitiesService;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Activities\TaskListsService;
 use App\Modules\Contacts\ContactsService;
 use App\Modules\Contacts\Schemas as ContactSchemas;
+use App\Modules\Matters\MatterRemoval;
 use App\Modules\Matters\MattersService;
 use App\Modules\Matters\MattersUtil;
+use App\Modules\Matters\MatterWrites;
 use App\Modules\Matters\Schemas as MatterSchemas;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
@@ -85,8 +90,19 @@ class OfficeWrites
         'type' => 'tipo', 'parties' => 'partes', 'parties.contactId' => 'parte', 'parties.roleId' => 'qualificação', 'cnjNumber' => 'número CNJ',
         'courtId' => 'tribunal', 'claimValue' => 'valor da causa', 'convictionValue' => 'valor da condenação', 'distributedAt' => 'data de distribuição',
         'name' => 'nome', 'documents.cpf' => 'CPF', 'documents.cnpj' => 'CNPJ', 'phones.number' => 'telefone', 'emails.address' => 'e-mail',
-        'birthDate' => 'nascimento', 'comments' => 'observações',
+        'birthDate' => 'nascimento', 'comments' => 'observações', 'phones' => 'telefones', 'emails' => 'e-mails',
     ];
+
+    /** Dados que só o processo judicial tem: no caso, o cadastro não os grava. */
+    private const LAWSUIT_ONLY = ['cnj', 'acao', 'juizo', 'valorCausa', 'valorCondenacao', 'distribuidoEm'];
+
+    /**
+     * O que os cartões desta resposta já gravaram em cada registro: um segundo cartão, montado sobre a mesma versão, segue
+     * valendo quando mexe em outros campos.
+     *
+     * @var array<string, array{from: list<mixed>, to: mixed, fields: array<string, mixed>}>
+     */
+    private array $own = [];
 
     private const ISO = 'Y-m-d\TH:i:s.v\Z';
 
@@ -158,14 +174,14 @@ class OfficeWrites
 
         return [
             ['name' => 'criar_atividade', 'description' => 'Cria um prazo, tarefa, audiência ou evento quando a pessoa pede. Audiência exige processoId e hora; evento sem hora fica como dia inteiro. O que for específico do caso vai na descrição.'.$confirm, 'schema' => $obj(['tipo' => ['type' => 'string', 'enum' => array_keys(OfficeCopilot::ACTIVITY_TYPES)], ...$activity], ['tipo', 'titulo', 'data'])],
-            ['name' => 'editar_atividade', 'description' => 'Altera uma atividade pelo id (buscar_atividades, ver_atividade): mande só o que muda. O tipo não muda. Para mudar o horário de audiência ou evento, mande hora (e horaFim, se mudar). Para passar a atividade a outra pessoa ou a uma equipe, mande responsavel.'.$confirm, 'schema' => $obj(['id' => $s(), ...$activity], ['id'])],
+            ['name' => 'editar_atividade', 'description' => 'Altera uma atividade pelo id (buscar_atividades, ver_atividade): mande só o que muda, tudo da mesma atividade numa chamada só. O tipo não muda. Numa série, só esta ocorrência muda. Para mudar o horário de audiência ou evento, mande hora (e horaFim, se mudar). Para passar a atividade a outra pessoa ou a uma equipe, mande responsavel.'.$confirm, 'schema' => $obj(['id' => $s(), ...$activity], ['id'])],
             ['name' => 'mudar_situacao_atividade', 'description' => 'Conclui, reabre ou cancela uma atividade pelo id. resultado: o que foi feito, ou o motivo do cancelamento.'.$confirm, 'schema' => $obj(['id' => $s(), 'situacao' => ['type' => 'string', 'enum' => ['concluida', 'aberta', 'cancelada']], 'resultado' => $s()], ['id', 'situacao'])],
             ['name' => 'excluir_atividade', 'description' => 'Exclui uma atividade pelo id. Ela fica na lixeira por 30 dias; numa série, só esta ocorrência sai.'.$confirm, 'schema' => $obj(['id' => $s()], ['id'])],
             ['name' => 'criar_processo', 'description' => 'Cadastra um processo judicial ou um caso. Precisa de ao menos um cliente, com a qualificação; envolvidos são as outras partes. O título sai das partes.'.$confirm, 'schema' => $obj(['tipo' => ['type' => 'string', 'enum' => ['processo', 'caso']], 'clientes' => ['type' => 'array', 'items' => $party], 'envolvidos' => ['type' => 'array', 'items' => $party], ...$matter], ['clientes'])],
-            ['name' => 'editar_processo', 'description' => 'Altera o cadastro de um processo pelo id: mande só o que muda. acrescentarObservacao junta um parágrafo ao fim das observações sem apagar o resto; situacao encerra ou reabre; encerrar desliga o monitoramento no tribunal, e reabrir não o religa. As partes são alteradas na tela do processo.'.$confirm, 'schema' => $obj(['id' => $s(), ...$matter, 'valorCondenacao' => $s('Em reais'), 'acrescentarObservacao' => $s(), 'situacao' => ['type' => 'string', 'enum' => ['ativo', 'encerrado']]], ['id'])],
+            ['name' => 'editar_processo', 'description' => 'Altera o cadastro de um processo pelo id: mande só o que muda, tudo do mesmo processo numa chamada só. acrescentarObservacao junta um parágrafo ao fim das observações sem apagar o resto; situacao encerra ou reabre; encerrar desliga o monitoramento no tribunal, e reabrir não o religa. marcarCliente diz qual das partes já cadastradas é o cliente do escritório; as outras mudanças nas partes são feitas na tela do processo. Caso não tem número, ação, juízo, valores nem data de distribuição.'.$confirm, 'schema' => $obj(['id' => $s(), ...$matter, 'marcarCliente' => $s('Nome ou contatoId de uma parte já cadastrada no processo'), 'qualificacaoCliente' => $s('Qualificação dele (Autor, Réu…), quando a parte ainda não tem'), 'valorCondenacao' => $s('Em reais'), 'acrescentarObservacao' => $s(), 'situacao' => ['type' => 'string', 'enum' => ['ativo', 'encerrado']]], ['id'])],
             ['name' => 'excluir_processo', 'description' => 'Exclui um processo pelo id. Ele fica na lixeira por 30 dias, com as partes, os andamentos, os prazos e as audiências; o monitoramento é desligado. Só quando a pessoa pedir com clareza.'.$confirm, 'schema' => $obj(['id' => $s()], ['id'])],
             ['name' => 'criar_contato', 'description' => 'Cadastra um cliente ou contato. Antes, confira com buscar_contatos se ele já existe.'.$confirm, 'schema' => $obj([...$contact, 'telefones' => $list, 'emails' => $list], ['nome'])],
-            ['name' => 'editar_contato', 'description' => 'Altera a ficha de um contato pelo id: mande só o que muda. Telefones e e-mails entram e saem pelas listas de adicionar e remover; acrescentarObservacao junta um parágrafo ao fim das observações.'.$confirm, 'schema' => $obj(['id' => $s(), ...$contact, 'adicionarTelefones' => $list, 'removerTelefones' => $list, 'adicionarEmails' => $list, 'removerEmails' => $list, 'acrescentarObservacao' => $s()], ['id'])],
+            ['name' => 'editar_contato', 'description' => 'Altera a ficha de um contato pelo id: mande só o que muda, tudo do mesmo contato numa chamada só. Telefones e e-mails entram e saem pelas listas de adicionar e remover; acrescentarObservacao junta um parágrafo ao fim das observações.'.$confirm, 'schema' => $obj(['id' => $s(), ...$contact, 'adicionarTelefones' => $list, 'removerTelefones' => $list, 'adicionarEmails' => $list, 'removerEmails' => $list, 'acrescentarObservacao' => $s()], ['id'])],
             ['name' => 'excluir_contato', 'description' => 'Exclui um contato pelo id. Ele fica na lixeira por 30 dias. Quem é parte de processo ativo não pode ser excluído.'.$confirm, 'schema' => $obj(['id' => $s()], ['id'])],
             ...$this->charges->writeTools(),
             ...$this->signatures->writeTools(),
@@ -279,7 +295,7 @@ class OfficeWrites
         }
         // Sem descrição, a chave fica de fora e vale a descrição padrão do título, como no formulário.
         if ($description !== '') {
-            $payload['description'] = mb_substr($description, 0, 10000);
+            $payload['description'] = self::fit($description, 10000, 'A descrição');
         }
         Controller::validated(ActivitySchemas::activityCreate(), $payload);
         $shown = $description !== '' ? $description : trim((string) ($item['defaultDescription'] ?? ''));
@@ -293,7 +309,7 @@ class OfficeWrites
                     ['Processo', null, $matter?->title],
                     ['Responsável', null, $responsible['label']],
                     ['Prioridade', null, $priority > 0 ? self::PRIORITY[$priority] : null],
-                    ['Descrição', null, $shown !== '' ? self::clip($shown) : null],
+                    ['Descrição', null, $shown !== '' ? $shown : null],
                 ]),
             ],
             'input' => $payload,
@@ -349,8 +365,8 @@ class OfficeWrites
         if (is_string($in['descricao'] ?? null)) {
             $description = trim($in['descricao']);
             if ($description !== trim((string) $a->description)) {
-                $patch['description'] = $description !== '' ? mb_substr($description, 0, 10000) : null;
-                $rows[] = ['Descrição', self::clip($a->description) ?: '—', $description !== '' ? self::clip($description) : '—'];
+                $patch['description'] = $description !== '' ? self::fit($description, 10000, 'A descrição') : null;
+                $rows[] = ['Descrição', trim((string) $a->description) ?: '—', $description !== '' ? $description : '—'];
             }
         }
         $name = self::str($in, 'responsavel');
@@ -373,7 +389,7 @@ class OfficeWrites
         Controller::validated(ActivitySchemas::activityUpdate(), $patch);
 
         return [
-            'card' => ['title' => 'Editar '.(OfficeCopilot::ACTIVITY_TYPES[$a->type] ?? 'atividade'), 'item' => $a->title, 'changes' => self::rows($rows)],
+            'card' => ['title' => 'Editar '.(OfficeCopilot::ACTIVITY_TYPES[$a->type] ?? 'atividade'), 'item' => $a->title, 'warning' => self::inSeries($a) ? 'Da série, só esta ocorrência muda.' : null, 'changes' => self::rows($rows)],
             'input' => ['id' => $a->id, 'patch' => $patch, 'version' => (int) $a->version],
         ];
     }
@@ -388,7 +404,9 @@ class OfficeWrites
         }
         // O schema de edição completa as chaves que faltam com nulo: só seguem as que o pedido trouxe.
         $clean = array_intersect_key(Controller::validated(ActivitySchemas::activityUpdate(), $patch), $patch);
-        $out = $this->activities->update($a->id, $clean + ['version' => (int) ($input['version'] ?? 0)], 'this');
+        $seen = (int) ($input['version'] ?? 0);
+        $out = $this->activities->update($a->id, $clean + ['version' => $this->ownWrite("activity:$a->id", $seen, (int) $a->version, $clean) ? (int) $a->version : $seen], 'this');
+        $this->wrote("activity:$a->id", $seen, (int) Activity::query()->where('id', $a->id)->value('version'), $clean);
 
         return ['ok' => 'Alteração gravada.', 'id' => $out['id'], 'titulo' => $out['title'], 'link' => '?activity='.$out['id']];
     }
@@ -416,7 +434,7 @@ class OfficeWrites
                 'item' => $a->title,
                 'changes' => self::rows([
                     ['Situação', Str::ucfirst(self::STATUS[$a->status] ?? (string) $a->status), Str::ucfirst(self::STATUS[$status])],
-                    [$status === 'CANCELED' ? 'Motivo' : 'Resultado', null, $result !== '' ? self::clip($result) : null],
+                    [$status === 'CANCELED' ? 'Motivo' : 'Resultado', null, $result !== '' ? $result : null],
                 ]),
             ],
             'input' => ['id' => $a->id, 'status' => $status, 'result' => $result !== '' ? $result : null],
@@ -439,7 +457,7 @@ class OfficeWrites
         if (! $this->activities->perms(Ctx::member(), $a)['canDelete']) {
             return ['erro' => 'Esta pessoa não pode excluir esta atividade.'];
         }
-        $series = Js::truthy($a->recurrenceRule) || Js::truthy($a->recurrenceParentId);
+        $series = self::inSeries($a);
 
         return [
             'card' => [
@@ -460,6 +478,11 @@ class OfficeWrites
         $this->activities->remove($a->id, 'this');
 
         return ['ok' => Str::ucfirst(OfficeCopilot::ACTIVITY_TYPES[$a->type] ?? 'atividade').' excluíd'.self::ending($a->type).': fica na lixeira por 30 dias.', 'titulo' => $a->title];
+    }
+
+    private static function inSeries(Activity $a): bool
+    {
+        return Js::truthy($a->recurrenceRule) || Js::truthy($a->recurrenceParentId);
     }
 
     /** Atividade que a pessoa vê, fora dos registros de andamento e dos processos em segredo de justiça. */
@@ -536,9 +559,10 @@ class OfficeWrites
         }
         $allDay = $time === '' && $end === '' && ($current === null ? $type === 'EVENT' : (bool) $current->allDay);
         if ($allDay) {
-            $at = self::utc($day, '00:00');
+            $last = $start !== null && $current->endAt !== null ? $current->endAt->copy()->setTimezone(OfficeContext::TZ) : null;
+            $days = $last !== null ? max(0, (int) round($start->copy()->startOfDay()->diffInDays($last->startOfDay(), false))) : 0;
 
-            return ['startAt' => $at, 'endAt' => $at, 'allDay' => true];
+            return ['startAt' => self::utc($day, '00:00'), 'endAt' => self::utc(Carbon::parse($day)->addDays($days)->format('Y-m-d'), '00:00'), 'allDay' => true];
         }
         $hour = $time !== '' ? $time : ($start !== null && ! $current?->allDay ? $start->format('H:i') : null);
         if ($hour === null) {
@@ -585,7 +609,7 @@ class OfficeWrites
         }
         $start = Carbon::parse($startAt)->setTimezone(OfficeContext::TZ);
         if ($allDay) {
-            return $start->format('d/m/Y').' (dia inteiro)';
+            return OfficeContext::allDay($start, $endAt !== null ? Carbon::parse($endAt)->setTimezone(OfficeContext::TZ) : null);
         }
         $text = $start->format('d/m/Y, H:i');
         if ($endAt !== null) {
@@ -615,6 +639,7 @@ class OfficeWrites
     private function createMatter(array $in): array
     {
         $type = self::str($in, 'tipo') === 'caso' ? 'CASE' : 'LAWSUIT';
+        self::requireLawsuit($type, $in);
         [$clients, $clientLabels] = $this->parties($in['clientes'] ?? [], true);
         if ($clients === []) {
             return ['erro' => 'Informe ao menos um cliente, com a qualificação (clientes).'];
@@ -634,7 +659,7 @@ class OfficeWrites
             'courtDivision' => self::nullable(self::str($in, 'juizo'), 300),
             'claimValue' => self::money(self::str($in, 'valorCausa')),
             'distributedAt' => $date !== '' ? $date : null,
-            'notes' => self::nullable(self::str($in, 'observacoes'), 20000),
+            'notes' => self::fit(self::str($in, 'observacoes'), 20000, 'As observações') ?: null,
             ...self::responsibleFields($responsible, true),
             'visibility' => 'PUBLIC',
         ];
@@ -650,7 +675,7 @@ class OfficeWrites
                     ['Número CNJ', null, self::matterValue('cnjNumber', $payload['cnjNumber'], null)],
                     ['Ação', null, $payload['actionType']],
                     ['Assunto', null, $payload['subject']],
-                    ['Juízo', null, $payload['courtDivision']],
+                    ['Juízo', null, MatterWrites::courtDivision($payload)],
                     ['Valor da causa', null, self::matterValue('claimValue', $payload['claimValue'], null)],
                     ['Distribuído em', null, self::matterValue('distributedAt', $payload['distributedAt'], null)],
                     ['Responsável', null, $responsible['label']],
@@ -676,6 +701,7 @@ class OfficeWrites
         if (! ($this->matters->permissions($m)['canEdit'] ?? false)) {
             return ['erro' => 'Esta pessoa não pode editar este processo.'];
         }
+        self::requireLawsuit((string) $m->type, $in);
         $current = $this->matterPayload($m);
         $patch = [];
         $rows = [];
@@ -688,20 +714,26 @@ class OfficeWrites
                 'cnjNumber' => self::nullable((string) preg_replace('/\D/', '', $raw), 30),
                 'claimValue', 'convictionValue' => self::money($raw),
                 'distributedAt' => $raw === '' ? null : (self::validDate($raw) ? $raw : throw self::no('Data de distribuição inválida: use AAAA-MM-DD.')),
-                'notes' => self::nullable($raw, 20000),
+                'notes' => self::fit($raw, 20000, 'As observações') ?: null,
                 default => self::nullable($raw, 300),
             };
-            if ($value === ($current[$field] ?? null)) {
+            // O juízo é gravado no formato do Orvya: é esse nome que o cartão mostra.
+            $after = $field === 'courtDivision' ? self::nullable(MatterWrites::courtDivision(array_merge($current, $patch, [$field => $value])), 300) : $value;
+            if ($after === ($current[$field] ?? null)) {
                 continue;
             }
             $patch[$field] = $value;
-            $rows[] = [$label, self::matterValue($field, $current[$field] ?? null), self::matterValue($field, $value)];
+            $rows[] = [$label, self::matterValue($field, $current[$field] ?? null), self::matterValue($field, $after)];
         }
         $append = self::str($in, 'acrescentarObservacao');
         if ($append !== '') {
             $base = trim((string) (array_key_exists('notes', $patch) ? $patch['notes'] : ($current['notes'] ?? '')));
-            $patch['notes'] = mb_substr(($base !== '' ? $base."\n" : '').$append, 0, 20000);
-            $rows[] = ['Acrescentar às observações', null, self::clip($append, 600)];
+            $patch['notes'] = self::fit(($base !== '' ? $base."\n" : '').$append, 20000, 'Com este acréscimo, as observações');
+            $rows[] = ['Acrescentar às observações', null, $append];
+        }
+        if (self::str($in, 'marcarCliente') !== '') {
+            [$patch['parties'], $label] = $this->markClient($m, $current['parties'], self::str($in, 'marcarCliente'), mb_substr(self::str($in, 'qualificacaoCliente'), 0, 100));
+            $rows[] = ['Cliente', '—', $label];
         }
         $name = self::str($in, 'responsavel');
         if ($name !== '') {
@@ -722,7 +754,13 @@ class OfficeWrites
             return ['erro' => 'Nada a mudar: o que foi pedido já está assim no processo.'];
         }
         if ($patch !== []) {
-            MattersUtil::zb(MatterSchemas::matter($current['parties']), array_merge($current, $patch));
+            $next = MattersUtil::zb(MatterSchemas::matter($current['parties']), array_merge($current, $patch));
+            if ($status !== 'CLOSED') {
+                MatterWrites::requireUnlinked($m, $next);
+            }
+            if (! isset($patch['responsibleId']) && ! isset($patch['responsibleTeamId']) && ! self::activeResponsible($m)) {
+                return ['erro' => 'O responsável atual saiu do escritório ou a equipe ficou sem membros: diga também quem passa a ser o responsável (responsavel).'];
+            }
         }
 
         // Os mesmos avisos da ficha: encerrar desliga o monitoramento, e reabrir não o religa.
@@ -743,19 +781,100 @@ class OfficeWrites
     {
         $m = $this->matterFor((string) ($input['id'] ?? ''));
         $patch = is_array($input['patch'] ?? null) ? $input['patch'] : [];
-        if ($patch !== []) {
-            if ((int) ($input['version'] ?? 0) !== (int) $m->version) {
-                throw self::no('O processo foi alterado por outra pessoa depois do pedido. Consulte de novo e peça a alteração outra vez.');
-            }
-            // A edição do processo substitui o cadastro inteiro: vai o atual com o que mudou.
-            $current = $this->matterPayload($m);
-            $this->matters->update($m->id, MattersUtil::zb(MatterSchemas::matter($current['parties']), array_merge($current, $patch)), (int) $m->version);
+        $status = Js::truthy($input['status'] ?? null) ? (string) $input['status'] : null;
+        $seen = (int) ($input['version'] ?? 0);
+        $fields = $patch + ($status !== null ? ['status' => $status] : []);
+        if ($patch !== [] && $seen !== (int) $m->version && ! $this->ownWrite("matter:$m->id", $seen, (int) $m->version, $fields)) {
+            throw self::no('O processo foi alterado por outra pessoa depois do pedido. Consulte de novo e peça a alteração outra vez.');
         }
-        if (Js::truthy($input['status'] ?? null)) {
-            $this->matters->setStatus($m->id, (string) $input['status']);
+        // A situação vai antes: a troca de responsável pode tirar de quem pede o acesso ao processo.
+        if ($status !== null) {
+            $this->matters->setStatus($m->id, $status);
+            $m = $this->matterFor($m->id);
+        }
+        $notice = null;
+        if ($patch !== []) {
+            try {
+                // A edição do processo substitui o cadastro inteiro: vai o atual com o que mudou.
+                $current = $this->matterPayload($m);
+                $this->matters->update($m->id, MattersUtil::zb(MatterSchemas::matter($current['parties']), array_merge($current, $patch)), (int) $m->version);
+            } catch (Throwable $e) {
+                if ($status === null) {
+                    throw $e;
+                }
+                $notice = 'Só a situação mudou; os outros dados não foram gravados: '.self::failure($e);
+            }
+        }
+        $this->wrote("matter:$m->id", $seen, (int) Matter::query()->where('id', $m->id)->value('version'), $fields);
+
+        return ['ok' => $notice === null ? 'Alteração gravada.' : 'Situação gravada.', 'id' => $m->id, 'titulo' => $this->matterTitle($m->id) ?? $m->title, 'link' => '/app/matters/'.$m->id, ...($notice !== null ? ['aviso' => $notice] : [])];
+    }
+
+    /**
+     * O registro só mudou, desde o cartão, pelos outros cartões da mesma resposta, e em campos diferentes.
+     *
+     * @param  array<string, mixed>  $fields
+     */
+    private function ownWrite(string $record, mixed $seen, mixed $now, array $fields): bool
+    {
+        $own = $this->own[$record] ?? null;
+
+        return $own !== null && $own['to'] === $now && in_array($seen, $own['from'], true) && array_intersect_key($fields, $own['fields']) === [];
+    }
+
+    /** @param array<string, mixed> $fields */
+    private function wrote(string $record, mixed $seen, mixed $now, array $fields): void
+    {
+        $own = $this->own[$record] ?? ['from' => [], 'to' => null, 'fields' => []];
+        $this->own[$record] = ['from' => [...$own['from'], $seen], 'to' => $now, 'fields' => $own['fields'] + $fields];
+    }
+
+    /** Recusa, no caso, os dados que só o processo judicial grava. @param array<string, mixed> $in */
+    private static function requireLawsuit(string $type, array $in): void
+    {
+        $extra = $type === 'CASE' ? array_filter(self::LAWSUIT_ONLY, static fn (string $arg) => self::str($in, $arg) !== '') : [];
+        if ($extra !== []) {
+            throw self::no('Caso não tem estes campos, que são de processo judicial: '.implode(', ', array_map(static fn (string $arg) => Str::lcfirst(self::MATTER_FIELDS[$arg][1]), $extra)).'. Se for importante, registre nas observações.');
+        }
+    }
+
+    private static function activeResponsible(Matter $m): bool
+    {
+        return Js::truthy($m->responsibleId)
+            ? Membership::query()->where('userId', $m->responsibleId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->exists()
+            : Team::query()->where('id', $m->responsibleTeamId)->whereHas('members')->exists();
+    }
+
+    /**
+     * Uma das partes já cadastradas passa a ser cliente (o processo importado chega sem cliente marcado).
+     *
+     * @param  list<array<string, mixed>>  $parties
+     * @return array{0: list<array<string, mixed>>, 1: string} as partes com a marca e o texto do cartão
+     */
+    private function markClient(Matter $m, array $parties, string $wanted, string $role): array
+    {
+        $rows = MatterParty::query()->where('matterId', $m->id)->with('contact:id,name')->orderBy('id')->get();
+        $found = $rows->filter(static fn (MatterParty $p) => $p->contactId === $wanted || self::key((string) $p->contact?->name) === self::key($wanted));
+        if ($found->count() !== 1) {
+            throw self::no($found->isEmpty()
+                ? 'Esta pessoa não é parte do processo. Partes: '.($rows->map(static fn (MatterParty $p) => $p->contact?->name)->filter()->implode(', ') ?: 'nenhuma').'. Partes novas são cadastradas na tela do processo.'
+                : 'Há mais de uma parte com este nome: mande o contatoId em marcarCliente.');
+        }
+        $index = (int) $found->keys()->first();
+        $party = $rows[$index];
+        if ($party->isClient) {
+            throw self::no($party->contact?->name.' já é cliente neste processo.');
+        }
+        $current = Js::truthy($party->roleId) ? StakeholderRole::query()->where('id', $party->roleId)->value('name') : null;
+        if ($current === null && $role === '') {
+            throw self::no('Informe a qualificação do cliente em qualificacaoCliente (ex.: Autor, Réu, Reclamante).');
+        }
+        $parties[$index]['isClient'] = true;
+        if ($current === null) {
+            $parties[$index]['roleName'] = $role;
         }
 
-        return ['ok' => 'Alteração gravada.', 'id' => $m->id, 'titulo' => $this->matterTitle($m->id) ?? $m->title, 'link' => '/app/matters/'.$m->id];
+        return [$parties, $party->contact?->name.' ('.($current ?? $role).')'];
     }
 
     /** @param array<string, mixed> $in */
@@ -765,6 +884,7 @@ class OfficeWrites
         if (! ($this->matters->permissions($m)['canDelete'] ?? false)) {
             return ['erro' => 'Esta pessoa não pode excluir este processo.'];
         }
+        MatterRemoval::requireNoFinancial($m->id);
         $open = Activity::query()->whereNull('deletedAt')->where('matterId', $m->id)->whereIn('type', ['DEADLINE', 'HEARING'])->where('status', 'OPEN')->count();
 
         return [
@@ -856,7 +976,7 @@ class OfficeWrites
     {
         $parties = [];
         $labels = [];
-        foreach (is_array($list) ? array_slice($list, 0, 20) : [] as $p) {
+        foreach (is_array($list) ? $list : [] as $p) {
             if (! is_array($p)) {
                 continue;
             }
@@ -900,8 +1020,7 @@ class OfficeWrites
             'cnjNumber' => strlen($value) === 20 ? Validators::formatCnj($value) : $value,
             'claimValue', 'convictionValue' => 'R$ '.number_format((float) $value, 2, ',', '.'),
             'distributedAt' => self::br($value),
-            'notes' => self::clip($value, 600),
-            default => self::clip($value, 300),
+            default => $value,
         };
     }
 
@@ -947,7 +1066,7 @@ class OfficeWrites
             'profession' => self::nullable(self::str($in, 'profissao'), 200),
             'maritalStatus' => self::nullable(self::str($in, 'estadoCivil'), 100),
             'birthDate' => $birth !== '' ? $birth : null,
-            'comments' => self::nullable(self::str($in, 'observacoes'), 5000),
+            'comments' => self::fit(self::str($in, 'observacoes'), 5000, 'As observações') ?: null,
             'documents' => $documents,
             'phones' => array_map(static fn (string $n) => ['type' => 'MOBILE_BUSINESS', 'number' => $n], $phones),
             'emails' => array_map(static fn (string $e) => ['type' => 'BUSINESS', 'address' => $e], $emails),
@@ -971,7 +1090,7 @@ class OfficeWrites
                     ['Profissão', null, $payload['profession']],
                     ['Estado civil', null, $payload['maritalStatus']],
                     ['Apelido', null, $payload['nickname']],
-                    ['Observações', null, $payload['comments'] !== null ? self::clip($payload['comments']) : null],
+                    ['Observações', null, $payload['comments']],
                 ]),
             ],
             'input' => $payload,
@@ -1007,7 +1126,7 @@ class OfficeWrites
             if ($field === 'birthDate' && $raw !== '' && ! self::validDate($raw)) {
                 throw self::no('Data de nascimento inválida: use AAAA-MM-DD.');
             }
-            $value = self::nullable($raw, $field === 'comments' ? 5000 : 200);
+            $value = $field === 'comments' ? (self::fit($raw, 5000, 'As observações') ?: null) : self::nullable($raw, 200);
             if ($value === ($current[$field] ?? null)) {
                 continue;
             }
@@ -1054,8 +1173,8 @@ class OfficeWrites
         $append = self::str($in, 'acrescentarObservacao');
         if ($append !== '') {
             $base = trim((string) (array_key_exists('comments', $patch) ? $patch['comments'] : ($current['comments'] ?? '')));
-            $patch['comments'] = mb_substr(($base !== '' ? $base."\n" : '').$append, 0, 5000);
-            $rows[] = ['Acrescentar às observações', null, self::clip($append, 600)];
+            $patch['comments'] = self::fit(($base !== '' ? $base."\n" : '').$append, 5000, 'Com este acréscimo, as observações');
+            $rows[] = ['Acrescentar às observações', null, $append];
         }
         if ($patch === []) {
             return ['erro' => 'Nada a mudar: o que foi pedido já está assim na ficha.'];
@@ -1072,12 +1191,15 @@ class OfficeWrites
     private function applyEditContact(array $input): array
     {
         $c = $this->contactFor((string) ($input['id'] ?? ''));
-        if (($input['updatedAt'] ?? null) !== $c->updatedAt?->toIso8601String()) {
+        $patch = is_array($input['patch'] ?? null) ? $input['patch'] : [];
+        $seen = $input['updatedAt'] ?? null;
+        $now = $c->updatedAt?->toIso8601String();
+        if ($seen !== $now && ! $this->ownWrite("contact:$c->id", $seen, $now, $patch)) {
             throw self::no('O contato foi alterado por outra pessoa depois do pedido. Consulte de novo e peça a alteração outra vez.');
         }
-        $patch = is_array($input['patch'] ?? null) ? $input['patch'] : [];
         // A edição do contato substitui a ficha inteira: vai a atual com o que mudou.
         $saved = $this->contacts->update($c->id, Controller::validated(ContactSchemas::contact(), array_merge(self::contactPayload($c), $patch)));
+        $this->wrote("contact:$c->id", $seen, Contact::query()->findOrFail($c->id)->updatedAt?->toIso8601String(), $patch);
 
         return ['ok' => 'Alteração gravada.', 'id' => $saved->id, 'titulo' => $saved->name, 'link' => '/app/contacts/'.$saved->id];
     }
@@ -1155,8 +1277,7 @@ class OfficeWrites
 
         return match ($field) {
             'birthDate' => self::br($value),
-            'comments' => self::clip($value, 600),
-            default => self::clip($value, 300),
+            default => $value,
         };
     }
 
@@ -1196,7 +1317,7 @@ class OfficeWrites
     /** @return list<string> */
     private static function phones(mixed $list): array
     {
-        $values = array_map(static fn ($v) => is_scalar($v) ? mb_substr(trim((string) $v), 0, 40) : '', is_array($list) ? array_slice($list, 0, 20) : []);
+        $values = array_map(static fn ($v) => is_scalar($v) ? mb_substr(trim((string) $v), 0, 40) : '', is_array($list) ? $list : []);
 
         return array_values(array_unique(array_filter($values, static fn (string $v) => $v !== '')));
     }
@@ -1204,7 +1325,7 @@ class OfficeWrites
     /** @return list<string> */
     private static function emails(mixed $list): array
     {
-        $values = array_map(static fn ($v) => is_scalar($v) ? Str::lower(mb_substr(trim((string) $v), 0, 200)) : '', is_array($list) ? array_slice($list, 0, 20) : []);
+        $values = array_map(static fn ($v) => is_scalar($v) ? Str::lower(mb_substr(trim((string) $v), 0, 200)) : '', is_array($list) ? $list : []);
 
         return array_values(array_unique(array_filter($values, static fn (string $v) => $v !== '')));
     }
@@ -1287,7 +1408,7 @@ class OfficeWrites
                 return 'Dados inválidos: '.implode('; ', array_map(static function ($f) {
                     $path = (string) preg_replace('/\[\d+\]|\.\d+(?=\.|$)/', '', (string) ($f['path'] ?? ''));
 
-                    return (self::FIELD_LABELS[$path] ?? ($path !== '' ? $path : 'campo')).': '.($f['message'] ?? 'inválido');
+                    return (self::FIELD_LABELS[$path] ?? ($path !== '' ? $path : 'campo')).': '.rtrim((string) ($f['message'] ?? 'inválido'), '.');
                 }, $fields)).'.';
             }
 
@@ -1339,11 +1460,15 @@ class OfficeWrites
         return Carbon::parse(substr($date, 0, 10))->format('d/m/Y');
     }
 
-    private static function clip(?string $text, int $max = 400): string
+    /** Texto dentro do limite do campo: o que passa é recusado, e não cortado sem a pessoa ver. */
+    private static function fit(string $text, int $max, string $what): string
     {
-        $text = trim((string) $text);
+        $length = mb_strlen($text);
+        if ($length > $max) {
+            throw self::no($what.' passa'.(str_ends_with($what, 'ões') ? 'm' : '').' do limite de '.number_format($max, 0, ',', '.').' caracteres ('.number_format($length, 0, ',', '.').'). Encurte o texto.');
+        }
 
-        return mb_strlen($text) > $max ? rtrim(mb_substr($text, 0, $max)).'…' : $text;
+        return $text;
     }
 
     private static function key(string $text): string
