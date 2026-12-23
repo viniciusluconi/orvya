@@ -38,15 +38,17 @@ import {
   type HomeZone,
 } from './homeLayout';
 
-const BLOCK: Record<HomeBlock, { label: string; short: string; icon: IconName }> = {
-  summary: {
-    label: 'Compromissos, processos e assinaturas',
-    short: 'Resumo',
-    icon: APP_NAV_ICONS.matters,
-  },
-  finance: { label: 'Financeiro e cobranças', short: 'Financeiro', icon: APP_NAV_ICONS.financial },
-  activities: { label: 'Atividades de hoje', short: 'Atividades', icon: 'tasks' },
-  calendar: { label: 'Calendário', short: 'Calendário', icon: APP_NAV_ICONS.calendar },
+const BLOCK: Record<HomeBlock, { label: string; short: string }> = {
+  summary: { label: 'Compromissos, processos e assinaturas', short: 'Resumo' },
+  finance: { label: 'Financeiro e cobranças', short: 'Financeiro' },
+  activities: { label: 'Atividades de hoje', short: 'Atividades' },
+  calendar: { label: 'Calendário', short: 'Calendário' },
+};
+const BLOCK_ICON: Record<HomeBlock, IconName> = {
+  summary: APP_NAV_ICONS.matters,
+  finance: APP_NAV_ICONS.financial,
+  activities: 'tasks',
+  calendar: APP_NAV_ICONS.calendar,
 };
 const ZONE: Record<HomeZone, string> = {
   top: 'Em cima',
@@ -111,7 +113,7 @@ function Tile({ block, narrow }: { block: HomeBlock; narrow: boolean }) {
     <>
       <span className="flex min-w-0 items-center gap-1 text-xs text-foreground">
         {/* Na lateral do desenho, só o nome: com o ícone, ele não cabe. */}
-        {!narrow && <Icon name={BLOCK[block].icon} aria-hidden className="size-3! shrink-0" />}
+        {!narrow && <Icon name={BLOCK_ICON[block]} aria-hidden className="size-3! shrink-0" />}
         <span className="min-w-0 truncate">{BLOCK[block].short}</span>
       </span>
       <Sketch block={block} narrow={narrow} />
