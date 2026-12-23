@@ -256,10 +256,10 @@ class Lote03RegrasTest extends TestCase
     }
 
     /** Sugestão do prazo de 15 dias de uma publicação do DJEN de 20/10/2026 (sem feriado do escritório, vence em 12/11/2026). */
-    private function suggested(array $owner, ?string $court, ?string $cnj, bool $linked = true, ?string $unit = null, ?string $class = null): array
+    private function suggested(array $owner, ?string $court, ?string $cnj, bool $linked = true, ?string $unit = null, ?string $class = null, ?string $journal = null): array
     {
         $matter = $court === null ? null : Matter::admin()->create(['tenantId' => $owner['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Processo '.self::uid(), 'responsibleId' => $owner['user']->id, 'createdById' => $owner['user']->id, 'cnjNumber' => $cnj, 'courtDivision' => $court, 'actionType' => $class]);
-        $publication = Publication::admin()->create(['tenantId' => $owner['tenant']->id, 'source' => 'DJEN', 'content' => 'Manifeste-se no prazo de 15 (quinze) dias.', 'publishedAt' => Carbon::parse('2026-10-20T15:00:00Z'), 'status' => 'RECEIVED', 'cnjNumber' => $cnj, 'courtUnit' => $unit, 'matterId' => $linked ? $matter?->id : null]);
+        $publication = Publication::admin()->create(['tenantId' => $owner['tenant']->id, 'source' => 'DJEN', 'content' => 'Manifeste-se no prazo de 15 (quinze) dias.', 'publishedAt' => Carbon::parse('2026-10-20T15:00:00Z'), 'status' => 'RECEIVED', 'cnjNumber' => $cnj, 'courtUnit' => $unit, 'journal' => $journal, 'matterId' => $linked ? $matter?->id : null]);
         $found = $owner['client']->get("/publications/{$publication->id}/suggestions");
         $found->assertOk();
 
@@ -370,6 +370,27 @@ class Lote03RegrasTest extends TestCase
         $court['client']->post('/holidays', ['date' => '2026-10-28', 'name' => 'Ponto facultativo do TJPR', 'scope' => 'FORENSE', 'uf' => 'PR'])->assertStatus(201);
         $this->assertSame('2026-11-13', $this->suggested($court, 'Vara Única de Palotina/PR', self::cnj('16', '0126'))['dueDate']);
         $this->assertSame('2026-11-12', $this->suggested($court, '3ª Vara Cível de Marília/SP', self::cnj('26', '0344'))['dueDate']);
+    }
+
+    public function test_feriado_do_estado_de_origem_nao_adia_o_prazo_no_tribunal_nacional_nem_no_regional(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-21T15:00:00Z'));
+        $owner = $this->createTenantWithOwner();
+        $owner['client']->post('/holidays', ['date' => '2026-10-28', 'name' => 'Data estadual', 'scope' => 'ESTADUAL', 'uf' => 'PR'])->assertStatus(201);
+        $doubt = 'Feriado fora da conta, porque não dá para confirmar se vale na comarca do processo: Data estadual (28/10/2026, PR). Se valer, vence em 13/11/2026.';
+        foreach ([['STJ', 'TERCEIRA TURMA', null], ['STJ', 'TERCEIRA TURMA', '1ª Vara Cível de Cascavel/PR'], ['STJ', null, '1ª Vara Cível de Cascavel/PR'], ['Superior Tribunal de Justiça', null, null], ['STF', 'Plenário', null]] as [$journal, $unit, $court]) {
+            $found = $this->suggested($owner, $court, self::cnj('16', '0021'), unit: $unit, journal: $journal);
+            $this->assertSame('2026-11-12', $found['dueDate'], "$journal $unit $court");
+            $this->assertStringStartsWith($doubt, $found['reason'], "$journal $unit $court");
+        }
+        // O tribunal regional federal reúne vários estados: a turma dele também não segue o feriado do estado de origem.
+        $federal = '5001234'.Validators::cnjCheckDigits('5001234', '2025', '4', '04', '7005').'20254047005';
+        $this->assertSame('2026-11-12', $this->suggested($owner, null, $federal, unit: '10ª Turma', journal: 'TRF4')['dueDate']);
+        foreach (['1ª Vara Federal de Cascavel', '1ª Turma Recursal do Paraná'] as $unit) {
+            $this->assertSame('2026-11-13', $this->suggested($owner, null, $federal, unit: $unit, journal: 'TRF4')['dueDate'], $unit);
+        }
+        // No tribunal do estado, o feriado do estado vale.
+        $this->assertSame('2026-11-13', $this->suggested($owner, null, self::cnj('16', '0021'), unit: '5ª Câmara Cível', journal: 'TJPR')['dueDate']);
     }
 
     public function test_processo_criminal_vinculado_muda_a_contagem_da_publicacao(): void

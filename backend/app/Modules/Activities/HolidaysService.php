@@ -9,6 +9,7 @@ use App\Core\Services\AuditService;
 use App\Core\Shared\CourtNames;
 use App\Core\Shared\Dates;
 use App\Core\Shared\Enums;
+use App\Core\Shared\Validators;
 use App\Core\Support\Js;
 use App\Models\Court;
 use App\Models\Holiday;
@@ -115,12 +116,16 @@ class HolidaysService
     /**
      * Onde corre o prazo, para saber quais feriados do escritório valem nele: a cidade e o estado do órgão que expediu a
      * publicação ($courtUnit) ou, sem a cidade no nome dele, do juízo do processo; sem eles, só o estado do número CNJ. Na
-     * publicação do tribunal, a comarca de origem do processo não conta.
+     * publicação do tribunal, a comarca de origem do processo não conta; na do tribunal que reúne vários estados ($journal, a
+     * sigla que o DJEN informa, ou turma do regional federal), o estado também não.
      *
      * @return array{uf: ?string, city: ?string}
      */
-    public static function placeOf(?Matter $matter, ?string $cnjNumber = null, ?string $courtUnit = null): array
+    public static function placeOf(?Matter $matter, ?string $cnjNumber = null, ?string $courtUnit = null, ?string $journal = null): array
     {
+        if (preg_match('/\b(?:stf|stj|tst|tse|stm|cnj|cjf|csjt|tnu)\b|\bsupremo tribunal\b|\bsuperior tribunal\b|\btribunal superior\b/', self::key((string) $journal))) {
+            return ['uf' => null, 'city' => null];
+        }
         $context = [
             'cnjNumber' => Js::truthy($matter?->cnjNumber) ? $matter->cnjNumber : $cnjNumber,
             'courtCode' => Js::truthy($matter?->courtId) ? Court::admin()->where('id', $matter->courtId)->value('code') : null,
@@ -129,6 +134,10 @@ class HolidaysService
         ];
         $unit = self::courtPlace(CourtNames::normalize($courtUnit, $context), $context);
         $appeal = preg_match('/\b(?:camaras?|turmas?|gabinetes?|gab|desembargador\w*|relator\w*|tribunal(?! do juri)|(?:vice )?presidencia|orgao especial)\b/', self::key((string) $courtUnit)) === 1;
+        $federal = (Validators::onlyDigits((string) $context['cnjNumber'])[13] ?? '') === '4';
+        if ($appeal && $federal && $unit['city'] === null && ! str_contains(self::key((string) $courtUnit), 'recursa')) {
+            return ['uf' => null, 'city' => null];
+        }
         if ($unit['city'] !== null || $matter === null || $appeal) {
             return $unit;
         }

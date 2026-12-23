@@ -149,7 +149,7 @@ final class PublicationRules
             : null;
         // Do ano da publicação em diante: 365 dias úteis cabem em menos de dois anos.
         $year = (int) $p->publishedAt->format('Y');
-        $calendar = app(HolidaysService::class)->calendar([$year, $year + 1, $year + 2], HolidaysService::placeOf($matter, $p->cnjNumber, $p->courtUnit));
+        $calendar = app(HolidaysService::class)->calendar([$year, $year + 1, $year + 2], HolidaysService::placeOf($matter, $p->cnjNumber, $p->courtUnit, $p->journal));
         $court = implode(' ', array_filter([$p->courtUnit, $matter?->courtDivision, $matter?->courtBranch, $matter?->courtForum], Js::truthy(...)));
 
         // Só a captura do DJEN traz a data de disponibilização; a importada é tratada como a data da publicação.
