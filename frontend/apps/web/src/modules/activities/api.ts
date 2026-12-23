@@ -79,7 +79,14 @@ export interface ActivityAttachment {
 
 export interface ActivityDetail extends Activity {
   matter:
-    | (NonNullable<Activity['matter']> & { parties: { contactName: string; roleName: string | null }[] })
+    | (NonNullable<Activity['matter']> & {
+        parties: {
+          contactName: string;
+          roleName: string | null;
+          /** Polo gravado na parte; ausente, vale o da qualificação. */
+          pole?: 'ACTIVE' | 'PASSIVE' | 'THIRD' | null;
+        }[];
+      })
     | null;
   attachments: ActivityAttachment[];
   /** Documentos do Orvya anexados sem novo envio (só os que quem pede vê). */
