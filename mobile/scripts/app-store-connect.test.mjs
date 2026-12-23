@@ -8,6 +8,7 @@ import {
   compareVersions,
   createToken,
   currentProfile,
+  describeCredentials,
   nextRelease,
   readPrivateKey,
 } from './app-store-connect.mjs';
@@ -51,6 +52,28 @@ test('assina o acesso no formato que a Apple confere', () => {
       Buffer.from(signature, 'base64url'),
     ),
   );
+});
+
+test('uma chave individual vai sem o emissor', () => {
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const claims = (issuerId) =>
+    JSON.parse(
+      Buffer.from(
+        createToken({ keyId: 'CHAVE', issuerId, privateKey }).split('.')[1],
+        'base64url',
+      ).toString(),
+    );
+  assert.deepEqual([claims('emissor').iss, claims('emissor').sub], ['emissor', undefined]);
+  assert.deepEqual([claims().iss, claims().sub], [undefined, 'user']);
+});
+
+test('com a chave recusada, diz o que conferir sem mostrar os valores', () => {
+  const issuerId = '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0';
+  const right = describeCredentials({ keyId: 'ABC123DEFG', issuerId });
+  assert.equal(right, 'ASC_KEY_ID: 10 letras, formato certo. ASC_ISSUER_ID: 36 letras, formato certo.');
+  const swapped = describeCredentials({ keyId: issuerId, issuerId: 'ABC123DEFG' });
+  assert.match(swapped, /36 letras, formato estranho.*10 letras, formato estranho/);
+  assert.ok(![right, swapped].some((text) => text.includes(issuerId) || text.includes('ABC123')));
 });
 
 test('lê a chave em qualquer formato em que ela costuma chegar, e nunca a mostra', () => {

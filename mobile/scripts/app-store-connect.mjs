@@ -17,12 +17,20 @@ const API = 'https://api.appstoreconnect.apple.com';
 
 const base64url = (value) => Buffer.from(value).toString('base64url');
 
-/** Token de acesso (ES256) válido por 15 minutos; a Apple recusa os de mais de 20. */
+/**
+ * Token de acesso (ES256) válido por 15 minutos; a Apple recusa os de mais de 20. Sem `issuerId`, é o de uma chave
+ * individual (criada no perfil da pessoa, e não na equipe).
+ */
 export function createToken({ keyId, issuerId, privateKey, now = Date.now() }) {
   const issuedAt = Math.floor(now / 1000);
   const header = base64url(JSON.stringify({ alg: 'ES256', kid: keyId, typ: 'JWT' }));
   const payload = base64url(
-    JSON.stringify({ iss: issuerId, iat: issuedAt, exp: issuedAt + 15 * 60, aud: 'appstoreconnect-v1' }),
+    JSON.stringify({
+      ...(issuerId ? { iss: issuerId } : { sub: 'user' }),
+      iat: issuedAt,
+      exp: issuedAt + 15 * 60,
+      aud: 'appstoreconnect-v1',
+    }),
   );
   const signature = sign('sha256', Buffer.from(`${header}.${payload}`), {
     key: privateKey,
@@ -96,6 +104,15 @@ export function currentProfile(profiles, now = Date.now()) {
   return valid.sort((a, b) => Date.parse(b.expirationDate) - Date.parse(a.expirationDate))[0] ?? null;
 }
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** O que dá para dizer dos segredos sem mostrar nenhum: com a chave recusada, aponta o que conferir. */
+export function describeCredentials({ keyId, issuerId }) {
+  const form = (value, right) =>
+    `${value.length} letras, formato ${right.test(value) ? 'certo' : 'estranho'}`;
+  return `ASC_KEY_ID: ${form(keyId, /^[A-Z0-9]{10}$/)}. ASC_ISSUER_ID: ${form(issuerId, UUID)}.`;
+}
+
 function readCredentials() {
   const { env } = process;
   const given = {
@@ -112,11 +129,26 @@ function readCredentials() {
   };
 }
 
+const request = (url, credentials) =>
+  fetch(url, { headers: { Authorization: `Bearer ${createToken(credentials)}` } });
+
 function client() {
-  const credentials = readCredentials();
+  let credentials = readCredentials();
   const get = async (path) => {
     const url = path.startsWith('http') ? path : `${API}${path}`;
-    const response = await fetch(url, { headers: { Authorization: `Bearer ${createToken(credentials)}` } });
+    let response = await request(url, credentials);
+    if (response.status === 401 && credentials.issuerId) {
+      const individual = { ...credentials, issuerId: undefined };
+      const second = await request(url, individual);
+      if (second.status === 401)
+        throw new Error(
+          'A Apple recusou a chave do App Store Connect, como chave de equipe e como individual. Os três segredos precisam ' +
+            `ser da mesma chave, e ela não pode ter sido revogada. ${describeCredentials(credentials)}`,
+        );
+      console.log('A chave é individual: o acesso vai sem o emissor.');
+      credentials = individual;
+      response = second;
+    }
     if (!response.ok) {
       const body = await response.json().catch(() => null);
       const reason =
