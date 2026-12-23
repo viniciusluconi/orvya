@@ -202,3 +202,28 @@ describe('Configurar envelope › campos no documento', () => {
     expect(screen.queryByText('E-mail recusado.')).toBeNull();
   });
 });
+
+describe('Configurar envelope › cópia', () => {
+  const fields = [{ id: 1, type: 'signature', page: 2, x: 100, y: 200 }];
+  const fieldsSection = () => screen.getByRole('button', { name: 'Campos no documento' });
+
+  it('avisa que os campos posicionados não vieram, abre a seção e diz quem assinava só pelo campo', async () => {
+    await compose('?copiar=e1', {
+      '/odsign/envelopes/e1': envelope({ fields }, { authMethod: null, authMethods: null }),
+    });
+    const notice = screen.getByText(/Cópia de “Contrato”/).closest('[data-slot=alert]')!;
+    expect(notice.textContent).toContain(
+      'A posição dos campos no documento não vem na cópia: posicione-os de novo em Campos no documento, ou as assinaturas vão para o fim.',
+    );
+    expect(notice.textContent).toContain(
+      'Erico Henrique assinava só pelo campo e ficou com Documento pessoal: confira a forma de autenticação.',
+    );
+    expect(fieldsSection().getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('sem campos no original, a cópia não avisa nem abre a seção', async () => {
+    await compose();
+    expect(screen.queryByText(/posição dos campos|assinava só pelo campo/)).toBeNull();
+    expect(fieldsSection().getAttribute('aria-expanded')).toBe('false');
+  });
+});

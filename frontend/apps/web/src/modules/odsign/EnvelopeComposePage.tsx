@@ -437,7 +437,9 @@ export default function EnvelopeComposePage() {
     loading: boolean;
     error?: unknown;
     copiedFrom?: string;
-    docsNote?: string;
+    notes?: string[];
+    /** A cópia deixou para trás os campos posicionados: a seção deles abre. */
+    lostFields?: boolean;
   }>({ loading: false });
   const [dirty, setDirty] = useState(false);
   const draft = useDraftGuard(dirty, !!submitting);
@@ -461,6 +463,13 @@ export default function EnvelopeComposePage() {
         setMessage(e.message ?? '');
         setSigningOrder(e.signingOrder);
         const names: Record<string, string> = {};
+        // O original de vários arquivos volta num PDF só, e o formato dos campos no detalhe do ODSign não foi confirmado:
+        // a posição não é copiada, e a pessoa é avisada.
+        const lostFields = e.fields.length > 0;
+        const byField = e.recipients.filter(
+          (r) => lostFields && signs(r.type) && !r.authMethods?.length && !r.authMethod,
+        );
+        const byFieldNames = byField.map((r) => r.name).join(', ');
         setRecipients(
           e.recipients.map((r) => {
             if (r.contact) names[r.contact.id] = r.contact.name;
@@ -505,10 +514,18 @@ export default function EnvelopeComposePage() {
         setPrefill({
           loading: false,
           copiedFrom: e.subject,
-          docsNote:
+          lostFields,
+          notes: [
             e.status === 'completed'
-              ? undefined
+              ? ''
               : 'O ODSign só libera os arquivos de envelopes concluídos: carregue os documentos de novo.',
+            lostFields
+              ? 'A posição dos campos no documento não vem na cópia: posicione-os de novo em Campos no documento, ou as assinaturas vão para o fim.'
+              : '',
+            byField.length
+              ? `${byFieldNames} ${byField.length === 1 ? 'assinava só pelo campo e ficou' : 'assinavam só pelo campo e ficaram'} com Documento pessoal: confira a forma de autenticação.`
+              : '',
+          ].filter(Boolean),
         });
         return;
       }
@@ -840,7 +857,13 @@ export default function EnvelopeComposePage() {
         ) : null}
         {prefill.copiedFrom && (
           <Banner tone="info" title={`Cópia de “${prefill.copiedFrom}”`}>
-            {prefill.docsNote}
+            {prefill.notes?.length
+              ? prefill.notes.map((note) => (
+                  <p key={note} className="m-0">
+                    {note}
+                  </p>
+                ))
+              : undefined}
           </Banner>
         )}
         {errors.envelope && (
@@ -1107,7 +1130,12 @@ export default function EnvelopeComposePage() {
           </div>
         </FormSection>
 
-        <FormSection collapsible title="Campos no documento" invalid={errorIn('fields')}>
+        <FormSection
+          collapsible
+          defaultOpen={prefill.lostFields}
+          title="Campos no documento"
+          invalid={errorIn('fields')}
+        >
           <FieldsEditor
             fields={fields}
             setFields={(f) => {
