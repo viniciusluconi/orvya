@@ -11,7 +11,7 @@ export interface CourtHearingDetection {
   meetingUrl: string | null;
   /**
    * Regra que escolheu a data (`EVENTO/CONTEXTO`, ex.: `SCHEDULED/AGENDADA_PARA`). Agrupa os votos de
-   * feedback dos usuários: veja docs/SUGESTOES_AUDIENCIA.md.
+   * feedback dos usuários (HearingFeedback, no backend).
    */
   rule: string;
   /** Confiança da extração local (0 a 1), antes do ajuste pelo histórico de feedback. */

@@ -1,6 +1,6 @@
 # Site público (orvya.net)
 
-O site público é um WordPress na Hostinger (fora deste servidor). Esta pasta guarda o código do tema ativo
+O site público é um WordPress, hospedado à parte do app. Esta pasta guarda o código do tema ativo
 e os geradores do conteúdo das páginas reestruturadas, para revisão e histórico.
 
 ## Tema `orvya-hs` (ativo desde 16/12/2026)
@@ -31,7 +31,7 @@ Gerado por `conteudo/home.py` (página inicial, ID 8) e `conteudo/lp.py` (campan
 monitoramento de publicações, ID 227, criada nesta mudança). O HTML gerado está em `conteudo/gerado/`.
 `conteudo/golive.php` publica o conteúdo e os metadados (SEO e FAQ em JSON-LD) com `wp eval-file`.
 
-Recursos e soluções (25 páginas e os 2 índices, exceto o Captain) são convertidos do HTML anterior por
+Recursos e soluções (25 páginas e os 2 índices, exceto a do Assistente) são convertidos do HTML anterior por
 `conteudo/convert.py` (`python3 convert.py <export-das-páginas.json> <saída>`); o resultado está em
 `conteudo/gerado/recursos-solucoes/`, nomeado pelo ID da página.
 
@@ -47,6 +47,5 @@ site, como antes: as conversões offline continuam atribuídas.
 
 ## Reverter
 
-Backups no servidor, em `~/backups/`: `orvya-tr-20261216145035.tgz` (tema anterior) e `site-pages-pre-hs.json`
-(conteúdo e metadados de todas as páginas antes da mudança). Para voltar: `wp theme activate orvya-tr` e restaurar
-o `post_content`/metadados das páginas 8 e 27 a partir do JSON; despublicar a página 227.
+Antes de publicar, guarde uma cópia do tema e exporte o conteúdo e os metadados das páginas que vão mudar. Para voltar,
+restaure essa cópia do tema e o `post_content` e os metadados das páginas a partir da exportação.

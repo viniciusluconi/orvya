@@ -73,6 +73,7 @@ Corpo: `{ sheet, user }`. `user` é o nome em "Gerado por". `sheet` é o `Sheet`
 | `POST /v1/documents/capabilities` | `{}` | `{ pdf: boolean }` | |
 | `POST /v1/documents/html/pdf` | `{ html, title }` (HTML já sanitizado) | `application/pdf` | |
 | `POST /v1/documents/html/docx` | `{ html, title }` | DOCX | |
+| `POST /v1/documents/piece` | `{ templateBase64?, values, logo?, markup, office: { name, city, dateLong, footer, signers } }`: peça do Assistente no timbrado do escritório | `{ docxBase64, warnings }` | 422 `INVALID_TEMPLATE` |
 
 ## PDFs simples
 
@@ -80,6 +81,7 @@ Corpo: `{ sheet, user }`. `user` é o nome em "Gerado por". `sheet` é o `Sheet`
 | --- | --- | --- |
 | `POST /v1/pdf/efi-receipt` | `{ line, officeName, accountName }`; `line` = `{ sourceLabel, statusLabel, amount, dateOnly, date, occurredAt, direction: 'IN'\|'OUT', counterpartName, counterpartDoc, counterpartBank, description, endToEndId, txid, chargeId }` | `application/pdf` |
 | `POST /v1/pdf/boletos` | `{ items: ({ id, pdfBase64 } \| { id, simulated: { payment: { id, value, dueDate, description? }, customer, line } })[] }`, na ordem do arquivo final | `{ pdfBase64, failed: string[] }`. 422 `BOLETO_UNAVAILABLE` sem nenhuma página |
+| `POST /v1/pdf/split` | `{ pdfBase64, ranges: { from, to }[] }`, até 60 intervalos de páginas | `{ totalPages, segments: { from, to, pages, pdfBase64 }[] }` |
 
 Em `/v1/pdf/boletos`, o Laravel consulta o provedor e baixa os PDFs; item que falhar ao baixar entra no `failed` do Laravel, e o que falhar ao ser lido volta no `failed` da resposta.
 
@@ -136,12 +138,12 @@ Corpo: `{ context, args: [...] }`, com os parâmetros do método do original, na
 
 | Método | `args` |
 | --- | --- |
-| `availability`, `credentials`, `coverage`, `reference`, `catalog`, `weeklyOabRerun`, `testCaptcha`, `clearCaptcha`, `dailyRun` | `[]` |
-| `overview`, `captcha` | `[period]` (`'24h'\|'7d'\|'30d'\|'all'`) |
+| `availability`, `credentials`, `coverage`, `publicStatus`, `publicCoverage`, `egress`, `catalog`, `weeklyOabRerun`, `testCaptcha`, `clearCaptcha`, `dailyRun` | `[]` |
+| `overview`, `board`, `captcha`, `trts` | `[period]` (`'24h'\|'7d'\|'30d'\|'all'`) |
 | `detail` | `[slug, period]` |
 | `events` | `[slug, page, limit]` |
 | `captchaSolves` | `[page, limit]` |
-| `saveCaptcha` | `[input]` |
+| `saveCaptcha`, `saveTrts` | `[input]` |
 | `saveCourt` | `[slug, input]` |
 | `testCourt` | `[slug, grade?]` |
 | `account` | `[slug, 'save'\|'delete'\|'test', input?]` |
@@ -150,6 +152,18 @@ Corpo: `{ context, args: [...] }`, com os parâmetros do método do original, na
 | `jobStatus` | `[id]`, de `dailyRun` |
 
 `saveCaptcha`, `saveCourt`, `account` e `saveSource` validam `input` com os mesmos esquemas do `search-api.controller.ts`. `context.userId` é obrigatório nos métodos que auditam ou limitam por usuário (`saveCourt`, `testCourt`, `account`, `saveCaptcha`, `testCaptcha`, `saveSource`, `testSource`, `jobStatus`). `dailyRun` roda a lista diária em segundo plano, neste processo; o estado de `jobStatus` fica em memória.
+
+### `POST /v1/court/documents/<método>`
+
+Documentos dos andamentos no Projudi e no eproc. `ref` = `{ system: 'PROJUDI'|'EPROC', grade: 'G1'|'G2', digits, sequence }`.
+
+| Método | Corpo | Resposta |
+| --- | --- | --- |
+| `list` | `{ ref }` | `{ items }` |
+| `list-many` | `{ batch }`: o `ref` com `sequences` (até 100) no lugar de `sequence` | `{ items }` |
+| `open` | `{ ref, id }` | O arquivo, com o nome em `X-Document-Name` |
+
+Erro do tribunal sai como `COURT_<código>`: 404 sem o documento, 422 quando o tribunal não oferece e 503 nos demais.
 
 ### `POST /v1/court/jobs/<nome>` (crons `searchApi.*`)
 
@@ -161,7 +175,6 @@ Corpo: `{ context?, data? }`. Resposta: `{ result, alerts }` (`alerts` como na c
 | `searchApi.captcha.balance` | `0 */6 * * *` | Confere o saldo do provedor de CAPTCHA |
 | `searchApi.dailyList` | `35 * * * *` | Lê a lista diária do CNJ |
 | `searchApi.probes` | `0 4 * * 1` | Testa os conectores ativos |
-| `searchApi.datajud.enrich` | `0 */8 * * *` | Completa capas pelo DataJud. **Antes**, o Laravel reconcilia as cotas com `monitoringQuota`, que aqui não faz nada |
 | `searchApi.metrics` | `15 3 * * *` | Grava métricas diárias |
 | `searchApi.cleanup` | `30 3 * * *` | Limpa eventos antigos |
 | `searchApi.publications` | `0 */2 * * *` | Captura publicações no DJEN; devolve `alerts`, `synced` e `failed` (situação por pesquisa, gravada pelo Laravel) |
