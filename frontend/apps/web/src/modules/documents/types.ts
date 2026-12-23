@@ -18,6 +18,8 @@ export interface DocumentItem {
   responsibleId: string;
   createdById: string;
   shareWithClient: boolean;
+  /** Compartilhado e visto por algum cliente com acesso ao portal; sem cliente ou sem portal, ninguém vê. */
+  clientCanView?: boolean;
   canEdit: boolean;
   createdAt: string;
   updatedAt: string;

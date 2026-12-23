@@ -51,23 +51,13 @@ class PortalService
         return $id;
     }
 
-    /**
-     * Processos do contato no portal: aqueles em que ele é parte marcada como cliente e, se o próprio cadastro é de
-     * cliente, também aqueles em que é parte e nenhuma parte está marcada como cliente (processos importados ou vindos
-     * da busca por OAB sem o cliente marcado, que o app já mostra no contato). Processo com outro cliente marcado não entra.
-     */
+    /** Processos do contato no portal (`PortalVisibility::matterWhere`). */
     private function clientMatter(): \Closure
     {
         $contactId = $this->contactId();
         $isClient = (bool) Contact::query()->where('id', $contactId)->whereNull('deletedAt')->value('isClient');
 
-        return static fn ($q) => $q->whereNull('deletedAt')->where(static function ($w) use ($contactId, $isClient) {
-            $w->whereHas('parties', static fn ($p) => $p->where('contactId', $contactId)->where('isClient', true));
-            if ($isClient) {
-                $w->orWhere(static fn ($o) => $o->whereHas('parties', static fn ($p) => $p->where('contactId', $contactId))
-                    ->whereDoesntHave('parties', static fn ($p) => $p->where('isClient', true)));
-            }
-        });
+        return PortalVisibility::matterWhere([$contactId], $isClient ? [$contactId] : []);
     }
 
     public function me(): array

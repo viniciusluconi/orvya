@@ -22,6 +22,7 @@ use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Tenant;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Portal\PortalVisibility;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
 use Illuminate\Support\Carbon;
@@ -105,7 +106,9 @@ class DocumentsService
         $consultations = $consultationIds !== [] ? Consultation::query()->whereIn('id', $consultationIds)->get(['id', 'subject'])->keyBy('id') : collect();
         $templates = $templateIds !== [] ? DocumentTemplate::query()->whereIn('id', $templateIds)->get(['id', 'title'])->keyBy('id') : collect();
 
-        return array_map(function (Document $r) use ($contacts, $consultations, $templates, $withContent) {
+        $seen = PortalVisibility::visibleDocuments($rows);
+
+        return array_map(function (Document $r) use ($contacts, $consultations, $templates, $withContent, $seen) {
             $row = $r->toArray();
             $template = Js::truthy($r->templateId) ? $templates->get($r->templateId) : null;
             $consultation = Js::truthy($r->consultationId) ? $consultations->get($r->consultationId) : null;
@@ -131,6 +134,8 @@ class DocumentsService
                 'responsibleId' => $r->responsibleId,
                 'createdById' => $r->createdById,
                 'shareWithClient' => $r->shareWithClient,
+                // Compartilhado e visto por algum cliente com acesso ao portal (sem cliente ou sem portal, ninguém vê).
+                'clientCanView' => isset($seen[$r->id]),
                 'canEdit' => $this->canEdit($r),
                 'createdAt' => $row['createdAt'],
                 'updatedAt' => $row['updatedAt'],
@@ -339,7 +344,13 @@ class DocumentsService
             }
         }
 
-        return ['updated' => $updated, 'failed' => $failed];
+        $out = ['updated' => $updated, 'failed' => $failed];
+        if ($input['action'] === 'SHARE') {
+            $seen = PortalVisibility::visibleDocuments(Document::query()->whereIn('id', $updated)->get(['id', 'shareWithClient', 'contactId', 'matterId'])->all());
+            $out['unseen'] = array_values(array_filter($updated, static fn (string $id) => ! isset($seen[$id])));
+        }
+
+        return $out;
     }
 
     public function createDraft(array $input): array
