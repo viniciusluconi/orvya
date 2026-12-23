@@ -76,6 +76,8 @@ class VinculosDosCadastrosTest extends TestCase
 
         return match ($model) {
             'Activity' => ['type' => 'TASK', 'title' => 'Tarefa', 'responsibleId' => $u, 'createdById' => $u],
+            // A série guarda o vínculo com o registro na lixeira; quem cria cada ocorrência confere a restrição (Lote03SeriesTest).
+            'ActivitySeries' => ['recurrenceRule' => 'WEEKLY', 'dueDate' => '2026-12-01', 'lastAt' => '2026-12-01', 'template' => ['type' => 'TASK']],
             'Alert' => ['userId' => $u, 'category' => 'OTHER', 'title' => 'Aviso'],
             'Bill' => ['number' => random_int(1, 999999), 'issueDate' => '2026-12-01', 'dueDate' => '2026-12-10', 'grossValue' => '10.00', 'netValue' => '10.00', 'taxes' => [], 'status' => 'OPEN'],
             'CaptainContactInsight' => ['userId' => $u, 'result' => ['topics' => []], 'notes' => []],
