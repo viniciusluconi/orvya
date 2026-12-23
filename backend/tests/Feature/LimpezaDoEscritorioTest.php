@@ -2,11 +2,26 @@
 
 namespace Tests\Feature;
 
+use App\Core\Services\StorageService;
 use App\Models\Bill;
+use App\Models\CaptainChat;
+use App\Models\CaptainChatMessage;
+use App\Models\CaptainContactInsight;
+use App\Models\CaptainRun;
 use App\Models\Contact;
+use App\Models\DebtCalculation;
 use App\Models\FinancialAccount;
 use App\Models\FinancialCategory;
 use App\Models\FinancialEntry;
+use App\Models\HearingSuggestionFeedback;
+use App\Models\Matter;
+use App\Models\OdsignConnection;
+use App\Models\OdsignEnvelope;
+use App\Models\ProcessMonitoring;
+use App\Models\ProviderCharge;
+use App\Models\ProviderCustomerLink;
+use App\Models\ProviderStatementLine;
+use App\Models\RgpsCalculation;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
@@ -14,6 +29,12 @@ use Tests\TestCase;
 class LimpezaDoEscritorioTest extends TestCase
 {
     use AcessoFixtures;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        app(StorageService::class)->ensureBucket();
+    }
 
     /** @param array{user: object, tenant: object} $o @param array<string, mixed> $extra */
     private static function lancamento(array $o, array $extra): FinancialEntry
@@ -53,5 +74,59 @@ class LimpezaDoEscritorioTest extends TestCase
         Bill::admin()->where('id', $fatura->id)->update(['chargeStatus' => 'CANCELED']);
         self::lancamento($o, ['chargeExternalId' => 'pay_3', 'chargeStatus' => 'PENDING', 'accountId' => FinancialAccount::admin()->create(['tenantId' => $tenant->id, 'name' => 'Antiga', 'kind' => 'CHECKING'])->id]);
         $client->post('/office/maintenance/cleanup-financial', ['confirm' => 'LIMPAR'])->assertOk()->assertJson(['entries' => 3, 'bills' => 1]);
+    }
+
+    public function test_limpeza_de_conta_nao_deixa_conversas_envelopes_calculos_nem_copias_do_provedor(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $outro = $this->escritorio();
+        $storage = app(StorageService::class);
+        $arquivos = [];
+        foreach ([[$tenant->id, $user->id], [$outro['tenant']->id, $outro['user']->id]] as [$tid, $uid]) {
+            $base = ['tenantId' => $tid];
+            $conta = FinancialAccount::admin()->where('tenantId', $tid)->firstOrFail();
+            $conta->update(['chargeEnabled' => true, 'chargeProvider' => 'EFI', 'chargeSyncedAt' => Carbon::now(), 'chargeSyncFrom' => '2026-01-01', 'statementSyncedAt' => Carbon::now()]);
+            $contato = Contact::admin()->create($base + ['kind' => 'PERSON', 'name' => 'Cliente', 'createdById' => $uid]);
+            $processo = Matter::admin()->create($base + ['type' => 'CASE', 'title' => 'Ação', 'responsibleId' => $uid, 'createdById' => $uid]);
+            foreach (['chat', 'gerado', 'demonstrativo'] as $nome) {
+                $arquivos[$tid][$nome] = $storage->key($tid, 'limpeza', "$nome.pdf");
+                $storage->put($arquivos[$tid][$nome], 'pdf', 'application/pdf');
+            }
+            $chat = CaptainChat::admin()->create($base + ['userId' => $uid, 'title' => 'Conversa', 'lastMessageAt' => Carbon::now()]);
+            CaptainChatMessage::admin()->create($base + ['chatId' => $chat->id, 'role' => 'USER', 'content' => 'Pergunta', 'parts' => [['type' => 'attachment', 'name' => 'a.pdf', 'mime' => 'application/pdf', 'size' => 3, 'key' => $arquivos[$tid]['chat']]]]);
+            CaptainChatMessage::admin()->create($base + ['chatId' => $chat->id, 'role' => 'ASSISTANT', 'content' => 'Resposta', 'proposals' => [['files' => [['key' => $arquivos[$tid]['gerado']]]]]]);
+            CaptainRun::admin()->create($base + ['userId' => $uid, 'kind' => 'PLAYGROUND', 'context' => ['question' => 'x']]);
+            CaptainContactInsight::admin()->create($base + ['contactId' => $contato->id, 'userId' => $uid, 'result' => ['x' => 1]]);
+            OdsignEnvelope::admin()->create($base + ['odsignId' => 'env-'.self::uid(), 'subject' => 'Contrato', 'status' => 'completed', 'contactId' => $contato->id]);
+            OdsignConnection::admin()->create($base + ['syncedUntil' => Carbon::now()->subMinutes(5)]);
+            DebtCalculation::admin()->create($base + ['matterId' => $processo->id, 'description' => 'Dívida', 'createdById' => $uid, 'updateDate' => '2026-11-01', 'indexCode' => 'NONE', 'interestRule' => ['kind' => 'NONE'], 'penalty' => ['kind' => 'NONE'], 'attorneyFee' => ['kind' => 'NONE']]);
+            RgpsCalculation::admin()->create($base + ['contactId' => $contato->id, 'kind' => 'BENEFICIOS', 'createdById' => $uid, 'pdfs' => ['tempo' => ['key' => $arquivos[$tid]['demonstrativo'], 'name' => 'd.pdf']]]);
+            ProviderCharge::admin()->create($base + ['accountId' => $conta->id, 'provider' => 'EFI', 'externalId' => 'c1', 'contactId' => $contato->id, 'status' => 'RECEIVED', 'billingType' => 'BOLETO', 'value' => '10.00', 'payment' => ['id' => 'c1']]);
+            ProviderStatementLine::admin()->create($base + ['accountId' => $conta->id, 'provider' => 'EFI', 'source' => 'PIX_IN', 'externalId' => 'e1', 'direction' => 'IN', 'amount' => '10.00', 'occurredAt' => Carbon::now(), 'counterpartName' => 'Cliente']);
+            ProviderCustomerLink::admin()->create($base + ['accountId' => $conta->id, 'provider' => 'EFI', 'contactId' => $contato->id, 'externalCustomerId' => '1']);
+            ProcessMonitoring::admin()->create($base + ['cnjNumber' => '10000000020268260100']);
+            HearingSuggestionFeedback::admin()->create($base + ['userId' => $uid, 'vote' => 'UP', 'source' => 'USER', 'rule' => 'R', 'action' => 'CREATE', 'signature' => 's', 'movementText' => 'Audiência designada', 'suggestion' => []]);
+        }
+        $modelos = [CaptainChat::class, CaptainChatMessage::class, CaptainRun::class, CaptainContactInsight::class, OdsignEnvelope::class, DebtCalculation::class, RgpsCalculation::class,
+            ProviderCharge::class, ProviderStatementLine::class, ProviderCustomerLink::class, ProcessMonitoring::class, HearingSuggestionFeedback::class];
+
+        $client->post('/office/maintenance/cleanup-account', ['confirm' => $tenant->name])->assertOk()
+            ->assertJson(['captainChats' => 1, 'odsignEnvelopes' => 1, 'calculations' => 2]);
+
+        $sobras = array_filter(array_combine($modelos, array_map(static fn (string $m) => $m::admin()->where('tenantId', $tenant->id)->count(), $modelos)));
+        $this->assertSame([], $sobras);
+        foreach ($modelos as $modelo) {
+            $this->assertGreaterThan(0, $modelo::admin()->where('tenantId', $outro['tenant']->id)->count(), $modelo);
+        }
+        foreach ($arquivos[$tenant->id] as $nome => $key) {
+            $this->assertNull($storage->size($key), $nome);
+            $this->assertSame(3, $storage->size($arquivos[$outro['tenant']->id][$nome]), $nome);
+        }
+        // A conta segue conectada: a próxima leitura refaz a cópia inteira, em vez de mostrar uma lista pela metade.
+        $conta = FinancialAccount::admin()->where('tenantId', $tenant->id)->firstOrFail();
+        $this->assertTrue($conta->chargeEnabled);
+        $this->assertSame([null, null, null], [$conta->chargeSyncedAt, $conta->chargeSyncFrom, $conta->statementSyncedAt]);
+        // A conferência do ODSign continua de agora: o que já existia lá não volta sozinho.
+        $this->assertTrue(OdsignConnection::admin()->where('tenantId', $tenant->id)->firstOrFail()->syncedUntil->isFuture());
     }
 }

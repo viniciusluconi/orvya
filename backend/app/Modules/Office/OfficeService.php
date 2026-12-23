@@ -15,25 +15,43 @@ use App\Models\Activity;
 use App\Models\ActivityAttachment;
 use App\Models\Alert;
 use App\Models\Bill;
+use App\Models\CaptainChat;
+use App\Models\CaptainChatMessage;
+use App\Models\CaptainContactInsight;
+use App\Models\CaptainRun;
 use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\Contact;
+use App\Models\DebtCalculation;
 use App\Models\Document;
 use App\Models\DocumentTemplate;
 use App\Models\Expense;
 use App\Models\FinancialAccount;
 use App\Models\FinancialEntry;
 use App\Models\Folder;
+use App\Models\HearingSuggestionFeedback;
 use App\Models\Honorary;
 use App\Models\LawsuitMonitor;
 use App\Models\Matter;
 use App\Models\Membership;
+use App\Models\OdsignConnection;
+use App\Models\OdsignEnvelope;
 use App\Models\OfficeBillingSettings;
+use App\Models\ProcessMonitoring;
+use App\Models\ProviderCharge;
+use App\Models\ProviderCustomerLink;
+use App\Models\ProviderStatementLine;
 use App\Models\Publication;
+use App\Models\RgpsCalculation;
 use App\Models\Session;
 use App\Models\Tenant;
 use App\Models\Transfer;
 use App\Modules\Captain\LegalBase\OfficeProfile;
+use App\Modules\Captain\Office\OfficeChatAttachments;
+use App\Modules\Captain\Office\OfficeChatLive;
+use App\Modules\Captain\Office\OfficeDocuments;
+use App\Modules\Odsign\OdsignEnvelopesService;
+use App\Modules\Rgps\RgpsCalculationsService;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -296,8 +314,13 @@ class OfficeService
             $expenses = Expense::admin()->where('tenantId', $tenantId)->whereRaw('cardinality("attachmentKeys") > 0')->get(['attachmentKeys']);
             $entries = FinancialEntry::admin()->where('tenantId', $tenantId)->whereRaw('cardinality("attachmentKeys") > 0')->get(['attachmentKeys']);
             $contacts = Contact::admin()->where('tenantId', $tenantId)->whereNotNull('photoKey')->pluck('photoKey')->all();
+            $calculations = RgpsCalculation::admin()->where('tenantId', $tenantId)->whereRaw('"pdfs" <> \'{}\'')->get(['pdfs']);
+            // Arquivos da conversa: os anexados à pergunta (`parts`) e os gerados pelo Assistente (`proposals`).
+            $messages = CaptainChatMessage::admin()->where('tenantId', $tenantId)->whereRaw('("parts"::text LIKE \'%"key"%\' OR "proposals"::text LIKE \'%"key"%\')')->get(['parts', 'proposals']);
             $storageKeys = [
                 ...$docs, ...$attachments,
+                ...$calculations->flatMap(static fn ($row) => RgpsCalculationsService::pdfKeys($row->pdfs))->all(),
+                ...$messages->flatMap(static fn ($row) => [...array_column(OfficeChatAttachments::of($row->parts), 'key'), ...OfficeDocuments::keys($row->proposals)])->all(),
                 ...$expenses->flatMap(static fn ($row) => $row->attachmentKeys)->all(),
                 ...$entries->flatMap(static fn ($row) => $row->attachmentKeys)->all(),
                 ...$contacts,
@@ -317,6 +340,25 @@ class OfficeService
             $where(LawsuitMonitor::class)->delete();
             $r['matters'] = $where(Matter::class)->delete();
             $where(Folder::class)->delete();
+            // Sem vínculo que os leve junto: ficariam para trás com o nome de clientes e o conteúdo dos processos.
+            foreach (CaptainChat::admin()->where('tenantId', $tenantId)->where('lastMessageAt', '>', Carbon::now()->subHour())->pluck('id') as $chatId) {
+                OfficeChatLive::stop($chatId, OfficeChatLive::DISCARD);
+            }
+            $r['captainChats'] = $where(CaptainChat::class)->delete();
+            $where(CaptainRun::class)->delete();
+            $where(CaptainContactInsight::class)->delete();
+            $where(HearingSuggestionFeedback::class)->delete();
+            $where(ProcessMonitoring::class)->delete();
+            $r['calculations'] = $where(DebtCalculation::class)->delete() + $where(RgpsCalculation::class)->delete();
+            $r['odsignEnvelopes'] = $where(OdsignEnvelope::class)->delete();
+            // A conta ODSign segue conectada: a conferência recua alguns minutos e traria de volta o último envelope. Contando
+            // de um pouco adiante, ela passa a ler só o que mudar daqui em diante.
+            OdsignConnection::admin()->where('tenantId', $tenantId)->update(['syncedUntil' => Carbon::now()->addMinutes(OdsignEnvelopesService::SYNC_OVERLAP_MINUTES)]);
+            // Cópias do provedor de cobrança. Com as datas em branco, a próxima leitura refaz a cópia inteira do que ainda existir lá.
+            $where(ProviderCharge::class)->delete();
+            $where(ProviderStatementLine::class)->delete();
+            $where(ProviderCustomerLink::class)->delete();
+            FinancialAccount::admin()->where('tenantId', $tenantId)->update(['chargeSyncedAt' => null, 'chargeSyncFrom' => null, 'statementSyncedAt' => null]);
             Membership::admin()->where('tenantId', $tenantId)->where('isCustomerPortal', true)->update(['status' => 'INACTIVE', 'inviteTokenHash' => null, 'inviteExpiresAt' => null]);
             // Como na desativação de um acesso: as sessões abertas no portal saem junto, sem esperar o vencimento.
             SessionService::revokeSessions(Session::admin()->where('tenantId', $tenantId)->where('kind', 'PORTAL')->whereNull('revokedAt'));
