@@ -13,6 +13,7 @@ use App\Models\Membership;
 use App\Models\StakeholderRole;
 use App\Models\Team;
 use App\Models\TeamMember;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -299,5 +300,25 @@ class SearchTest extends TestCase
         // O dia do atendimento é o de Brasília, não o de UTC.
         $this->assertSame('10/12/2026', collect($page['items'])->firstWhere('type', 'consultation')['subtitle']);
         $this->assertSame('{"items":[],"nextCursor":null,"total":0,"totals":{}}', $t['client']->get('/search?q=nada'.self::uid().'&totals=1')->getContent());
+    }
+
+    public function test_sugestoes_acham_com_ou_sem_acento(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        Contact::admin()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => 'João Conceição', 'nickname' => 'Açaí', 'isClient' => true, 'createdById' => $u]);
+        $this->matter($t, ['title' => 'Execução fiscal', 'actionType' => 'Execução']);
+        Consultation::admin()->create(['tenantId' => $tenantId, 'subject' => 'Pensão alimentícia', 'responsibleId' => $u, 'createdById' => $u]);
+        Team::admin()->create(['tenantId' => $tenantId, 'name' => 'Família']);
+        Folder::admin()->create(['tenantId' => $tenantId, 'name' => 'Sucessões', 'number' => '10']);
+        StakeholderRole::admin()->create(['tenantId' => $tenantId, 'name' => 'Curador à lide']);
+        foreach (['contact' => 'conceicao', 'client' => 'acai', 'matter' => 'EXECUCAO', 'lawsuit' => 'execução', 'consultation' => 'pensao', 'team' => 'familia', 'folder' => 'sucessoes', 'stakeholder-role' => 'curador a', 'action-type' => 'execucao', 'court' => 'justica'] as $type => $term) {
+            $this->assertNotSame([], $t['client']->get("/suggest?type=$type&q=".urlencode($term))->assertOk()->json(), "$type: $term");
+        }
+        // Pessoa: só quem tem o nome, com ou sem acento.
+        $member = $this->addMember($tenantId, 'COLLABORATOR')['user'];
+        User::admin()->where('id', $member->id)->update(['name' => 'Áurea Muniz']);
+        $this->assertSame([$member->id], array_column($t['client']->get('/suggest?type=user&q=aurea')->json(), 'id'));
     }
 }
