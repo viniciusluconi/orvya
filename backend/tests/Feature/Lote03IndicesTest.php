@@ -475,6 +475,18 @@ class Lote03IndicesTest extends TestCase
         $this->assertSame(str_repeat('😀', 196).' (cópia)', $c->get('/calculations/'.$r->json('id'))->json('input.description'));
     }
 
+    public function test_copia_de_beneficio_com_descricao_no_limite_segue_editavel_e_identificada(): void
+    {
+        $c = $this->a['client'];
+        foreach ([['a', 400, 392], ['😀', 200, 196]] as [$letter, $full, $kept]) {
+            $id = $this->rgpsId(['description' => str_repeat($letter, $full)]);
+            $copy = $c->get('/rgps-calculations/'.$c->post("/rgps-calculations/$id/duplicate")->assertCreated()->json('id'))->json();
+            $this->assertSame(str_repeat($letter, $kept).' (cópia)', $copy['description']);
+            $r = $c->put('/rgps-calculations/'.$copy['id'], ['kind' => 'BENEFICIOS', 'description' => $copy['description'], 'input' => self::benefits()]);
+            $this->assertSame(200, $r->status(), $r->getContent());
+        }
+    }
+
     public function test_salarios_fora_do_formato_apontam_o_periodo(): void
     {
         $this->integration();

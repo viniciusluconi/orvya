@@ -364,17 +364,22 @@ class CalculationsService
         return ['ok' => true];
     }
 
+    /** Descrição da cópia dentro do limite de 400, que conta como o JavaScript: um emoji ocupa duas posições. */
+    public static function copyDescription(string $description): string
+    {
+        while (Js::length($description.' (cópia)') > 400) {
+            $description = mb_substr($description, 0, -1);
+        }
+
+        return $description.' (cópia)';
+    }
+
     /** @return array{id: string} */
     public function duplicate(string $id): array
     {
         $row = $this->find($id);
         $input = self::inputOf($row);
-        $description = $input['description'];
-        // O limite de 400 da descrição conta como o JavaScript: um emoji ocupa duas posições.
-        while (Js::length($description.' (cópia)') > 400) {
-            $description = mb_substr($description, 0, -1);
-        }
-        $input['description'] = $description.' (cópia)';
+        $input['description'] = self::copyDescription($input['description']);
 
         return $this->create(['input' => $input, 'matterId' => $row->matterId, 'contactId' => $row->contactId], $row);
     }

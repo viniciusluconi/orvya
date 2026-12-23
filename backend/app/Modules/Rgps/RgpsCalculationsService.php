@@ -21,6 +21,7 @@ use App\Models\Document;
 use App\Models\Matter;
 use App\Models\RgpsCalculation;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Calculations\CalculationsService;
 use App\Modules\Calculations\Dates;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
@@ -377,7 +378,7 @@ class RgpsCalculationsService
                 'tenantId' => Ctx::tenantId(),
                 'createdById' => Ctx::userId(),
                 'kind' => $row->kind,
-                'description' => mb_substr(($row->description !== '' ? $row->description : RgpsCatalog::KIND_LABELS[$row->kind]).' (cópia)', 0, 400),
+                'description' => CalculationsService::copyDescription($row->description !== '' ? $row->description : RgpsCatalog::KIND_LABELS[$row->kind]),
                 'matterId' => $row->matterId,
                 'contactId' => $row->contactId,
                 'input' => $row->input ?? new \stdClass,
