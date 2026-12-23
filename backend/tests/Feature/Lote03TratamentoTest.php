@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Core\Shared\Validators;
 use App\Models\Activity;
+use App\Models\Alert;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Movement;
+use App\Models\OutboundMessage;
 use App\Models\Publication;
 use App\Models\Workflow;
 use App\Models\WorkflowStep;
@@ -120,5 +122,46 @@ class Lote03TratamentoTest extends TestCase
         self::deactivate($tenant->id, $ana->id);
         $r = $c->post("/publications/{$this->publication($tenant->id)->id}/assign", ['matterId' => $matter->id, 'workflowId' => $workflow->id])->assertOk();
         $this->assertSame([$me->id, 1], [$r->json('createdActivities.0.responsibleId'), $r->json('reassignedActivities')]);
+    }
+
+    public function test_prazo_criado_para_outra_pessoa_avisa_pela_preferencia_de_prazos_e_por_email(): void
+    {
+        ['client' => $c, 'user' => $me, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['user' => $ana] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        // Sem avisos de Publicações: o prazo atribuído a ela não depende dessa preferência.
+        $this->userPreferences($ana->id, ['email' => ['deadlines' => true, 'publications' => false], 'inApp' => ['deadlines' => true, 'publications' => false]]);
+        $matter = $this->newMatter($tenant->id, $me->id);
+        $created = $c->post("/publications/{$this->publication($tenant->id)->id}/assign", ['matterId' => $matter->id, 'createActivities' => [
+            ['type' => 'DEADLINE', 'title' => 'Contestação', 'dueDate' => '2027-02-01', 'responsibleId' => $ana->id],
+            ['type' => 'TASK', 'title' => 'Minha tarefa', 'responsibleId' => $me->id],
+        ]])->assertOk()->json('createdActivities');
+        $alert = Alert::admin()->where('userId', $ana->id)->sole();
+        $this->assertSame(['Prazo atribuído a você', 'Prazo: Contestação', 'CALENDAR', $created[0]['id'], "/app/calendar?activity={$created[0]['id']}"], [$alert->title, $alert->body, $alert->category, $alert->activityId, $alert->link]);
+        $this->assertSame(1, OutboundMessage::admin()->where('to', $ana->email)->count());
+        $this->assertSame(0, Alert::admin()->where('userId', $me->id)->count(), 'quem tratou não é avisado do que fez');
+    }
+
+    public function test_atividade_do_workflow_leva_a_prioridade_da_etapa_e_avisa_a_equipe(): void
+    {
+        ['client' => $c, 'user' => $me, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['user' => $ana] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $team = $this->makeTeam($tenant->id, 'Cível', [$ana->id, $me->id]);
+        $matter = $this->newMatter($tenant->id, $me->id, ['responsibleId' => null, 'responsibleTeamId' => $team->id]);
+        $workflow = $this->workflow($tenant->id, [['title' => 'Separar documentos', 'priority' => 2]]);
+        $id = $c->post("/publications/{$this->publication($tenant->id)->id}/assign", ['matterId' => $matter->id, 'workflowId' => $workflow->id])->assertOk()->json('createdActivities.0.id');
+        $this->assertSame(2, Activity::admin()->find($id)->priority);
+        $this->assertSame(['Tarefa atribuída à sua equipe'], Alert::admin()->where('userId', $ana->id)->where('activityId', $id)->pluck('title')->all());
+        $this->assertSame(0, Alert::admin()->where('userId', $me->id)->count());
+    }
+
+    public function test_aviso_da_publicacao_atribuida_vai_a_quem_responde_pelo_processo_com_plural_certo(): void
+    {
+        ['client' => $c, 'user' => $me, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['user' => $ana] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $matter = $this->newMatter($tenant->id, $ana->id);
+        $task = ['type' => 'TASK', 'title' => 'Tarefa', 'responsibleId' => $me->id];
+        $c->post("/publications/{$this->publication($tenant->id)->id}/assign", ['matterId' => $matter->id, 'createActivities' => [$task]])->assertOk();
+        $c->post("/publications/{$this->publication($tenant->id)->id}/assign", ['matterId' => $matter->id, 'createActivities' => [$task, $task]])->assertOk();
+        $this->assertEqualsCanonicalizing(['1 atividade criada a partir da publicação.', '2 atividades criadas a partir da publicação.'], Alert::admin()->where('userId', $ana->id)->pluck('body')->all());
     }
 }

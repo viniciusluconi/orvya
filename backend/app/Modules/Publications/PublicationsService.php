@@ -10,6 +10,7 @@ use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
 use App\Core\Shared\Dates;
+use App\Core\Shared\Enums;
 use App\Core\Shared\Matters;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
@@ -520,6 +521,25 @@ class PublicationsService
         return $able;
     }
 
+    /** Aviso a quem passou a responder pela atividade criada, como em POST /activities (ActivitiesService::notifyResponsible). */
+    private function notifyResponsible(Activity $a): void
+    {
+        $ids = array_values(array_filter(ActivityUtils::responsibleUserIds($a->responsibleId, $a->responsibleTeamId), static fn (string $userId) => $userId !== Ctx::userId()));
+        if ($ids === []) {
+            return;
+        }
+        $label = Enums::ACTIVITY_TYPE_LABEL[$a->type];
+        $this->alerts->notify($ids, [
+            'category' => ActivityUtils::ALERT_CATEGORY_OF[$a->type],
+            'prefKey' => ActivityUtils::PREF_KEY_OF[$a->type],
+            'title' => $label.(in_array($a->type, ['TASK', 'HEARING'], true) ? ' atribuída ' : ' atribuído ').($a->responsibleTeamId ? 'à sua equipe' : 'a você'),
+            'body' => "$label: {$a->title}",
+            'link' => ActivityUtils::activityLink($a->id, $a->type),
+            'email' => true,
+            'activityId' => $a->id,
+        ]);
+    }
+
     public function assign(string $id, array $b): array
     {
         $tenantId = Ctx::tenantId();
@@ -555,7 +575,7 @@ class PublicationsService
             throw Errors::field('workflowId', 'Workflow não encontrado.');
         }
 
-        $toCreate = array_map(static fn (array $a) => ['type' => $a['type'], 'title' => $a['title'], 'dueDate' => $a['dueDate'], 'startAt' => $a['startAt'], 'responsibleId' => $a['responsibleId'], 'responsibleTeamId' => null], $b['createActivities']);
+        $toCreate = array_map(static fn (array $a) => ['type' => $a['type'], 'title' => $a['title'], 'dueDate' => $a['dueDate'], 'startAt' => $a['startAt'], 'responsibleId' => $a['responsibleId'], 'responsibleTeamId' => null, 'priority' => 0], $b['createActivities']);
         // Atividades do workflow que não puderam ficar com quem o modelo previa (saiu do escritório ou não vê o processo).
         $reassigned = 0;
         if ($workflow) {
@@ -589,13 +609,13 @@ class PublicationsService
                     $reassigned++;
                 }
                 $timed = $step->type === 'HEARING' || $step->type === 'EVENT';
-                $toCreate[] = ['type' => $step->type, 'title' => $step->title, 'dueDate' => $timed ? null : $date, 'startAt' => $timed ? self::at9($date)->format('Y-m-d\TH:i:s.v\Z') : null, 'responsibleId' => $responsibleId, 'responsibleTeamId' => $responsibleTeamId];
+                $toCreate[] = ['type' => $step->type, 'title' => $step->title, 'dueDate' => $timed ? null : $date, 'startAt' => $timed ? self::at9($date)->format('Y-m-d\TH:i:s.v\Z') : null, 'responsibleId' => $responsibleId, 'responsibleTeamId' => $responsibleTeamId, 'priority' => $step->priority];
             }
         }
 
         $listBy = TaskList::query()->whereIn('ownerId', array_values(array_unique([$me->userId, ...array_filter(array_column($toCreate, 'responsibleId'))])))->where('isDefault', true)->pluck('id', 'ownerId')->all();
         $now = Carbon::now();
-        $created = Db::tx(static function () use ($pub, $tenantId, $matter, $me, $now, $toCreate, $listBy) {
+        $activities = Db::tx(static function () use ($pub, $tenantId, $matter, $me, $now, $toCreate, $listBy) {
             self::assertLinkVisible($pub->id);
             // Reserva a transição antes de qualquer efeito: requisições simultâneas precisam
             // ver o status gravado, não a leitura feita acima.
@@ -610,12 +630,13 @@ class PublicationsService
             $publishedOn = $pub->publishedAt->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y');
             foreach ($toCreate as $a) {
                 $startAt = Js::truthy($a['startAt']) ? Carbon::parse($a['startAt'])->utc() : null;
-                $activity = Activity::query()->create([
+                $acts[] = Activity::query()->create([
                     'tenantId' => $tenantId,
                     'type' => $a['type'],
                     'title' => $a['title'],
                     ...($a['type'] === 'TASK' ? TaskTitle::registerTaskTitle($tenantId, $a['title']) : []),
                     'status' => 'OPEN',
+                    'priority' => $a['priority'],
                     // Com horário (audiência, evento), o dia é o de Brasília do início, como em POST /activities (§10.7).
                     'dueDate' => Js::truthy($a['dueDate']) ? Dates::parseISODate($a['dueDate']) : ($startAt ? ActivityUtils::pureDate(ActivityUtils::spDateOf($startAt)) : null),
                     'startAt' => $startAt,
@@ -629,7 +650,6 @@ class PublicationsService
                     'sourcePublicationId' => $pub->id,
                     'description' => "Criada a partir da publicação de $publishedOn".(Js::truthy($pub->journal) ? " ({$pub->journal})" : '').'.',
                 ]);
-                $acts[] = array_intersect_key($activity->toArray(), array_flip(['id', 'type', 'title', 'dueDate', 'startAt', 'responsibleId']));
             }
             // O andamento já existe desde o vínculo (automático ou manual): aqui ele é criado, ou levado ao processo escolhido.
             PublicationLink::syncMovement($tenantId, $pub->id);
@@ -637,9 +657,11 @@ class PublicationsService
             return $acts;
         });
 
+        $created = array_map(static fn (Activity $a) => array_intersect_key($a->toArray(), array_flip(['id', 'type', 'title', 'dueDate', 'startAt', 'responsibleId'])), $activities);
+        array_walk($activities, $this->notifyResponsible(...));
         $search = Js::truthy($pub->searchId) ? PublicationSearch::query()->where('id', $pub->searchId)->first(['recipientIds']) : null;
         $recipients = array_values(array_filter(
-            array_unique(array_merge($search?->recipientIds ?? [], ActivityUtils::responsibleUserIds($matter->responsibleId, $matter->responsibleTeamId), Followers::ofMatter($tenantId, $matter->id), array_values(array_filter(array_column($created, 'responsibleId'), Js::truthy(...))))),
+            array_unique(array_merge($search?->recipientIds ?? [], ActivityUtils::responsibleUserIds($matter->responsibleId, $matter->responsibleTeamId), Followers::ofMatter($tenantId, $matter->id))),
             static fn (string $userId) => $userId !== $me->userId,
         ));
         if ($recipients !== []) {
@@ -647,7 +669,11 @@ class PublicationsService
                 'category' => 'PUBLICATION',
                 'prefKey' => 'publications',
                 'title' => "Publicação atribuída ao processo {$matter->title}",
-                'body' => $created !== [] ? count($created).' atividade(s) criada(s) a partir da publicação.' : 'A publicação foi vinculada ao processo.',
+                'body' => match (count($created)) {
+                    0 => 'A publicação foi vinculada ao processo.',
+                    1 => '1 atividade criada a partir da publicação.',
+                    default => count($created).' atividades criadas a partir da publicação.',
+                },
                 'link' => "/app/matters/{$matter->id}",
                 // Quem segue o processo (ou recebe pela pesquisa) e não o vê fica de fora.
                 'matterId' => $matter->id,
