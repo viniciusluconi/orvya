@@ -144,9 +144,10 @@ class GoogleAuthTest extends TestCase
     }
 
     /** @return array{agent: AcessoAgent, started: TestResponse, claims: Closure, finish: Closure} */
-    private function fluxoIdentidade(array $input = []): array
+    private function fluxoIdentidade(array $input = [], ?string $ip = null): array
     {
         $agent = AcessoAgent::guest($this);
+        $agent->ip = $ip;
         $started = $agent->post('/auth/google/identity/start', $input);
         $started->assertOk();
 
@@ -177,6 +178,27 @@ class GoogleAuthTest extends TestCase
         $this->assertSame([], $this->tokenCalls);
         $reused = ($flow['finish'])($this->assinar(($flow['claims'])($sub, $user->email)));
         $this->assertStringContainsString('erroGoogle=sessao-expirada', $reused->json('redirectTo'));
+    }
+
+    /** Escritório atrás de um IP só: a tela de login pede um nonce a cada abertura, e a entrada certa não gasta tentativas. */
+    public function test_gis_atende_mais_de_vinte_entradas_seguidas_do_mesmo_ip(): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $sub = 'gis-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub, 'googleEmail' => $user->email]);
+        config(['orvya.node_env' => 'development']); // na suíte os limites por IP ficam desligados
+        $ip = '198.51.100.'.random_int(10, 250);
+        $keys = ["google:identity:start:ip:$ip", "google:identity:verify:ip:$ip"];
+        array_map([app(RateLimitService::class), 'reset'], $keys);
+        try {
+            for ($i = 1; $i <= 22; $i++) {
+                $flow = $this->fluxoIdentidade(['next' => '/app/contacts', 'remember' => true], $ip);
+                $this->simularGoogle($this->baseClaims($sub, $user->email));
+                $this->assertSame('/app/contacts', ($flow['finish'])($this->assinar(($flow['claims'])($sub, $user->email)))->json('redirectTo'), "entrada $i");
+            }
+        } finally {
+            array_map([app(RateLimitService::class), 'reset'], $keys);
+        }
     }
 
     public static function casosInvalidos(): array

@@ -186,7 +186,8 @@ class GoogleAuthService
     /** Nonce do popup/One Tap: o estado fica cifrado no navegador e nunca aceita identidade não verificada. */
     public function startIdentity(Request $req, array $input): array
     {
-        $this->rate->hit('google:identity:start:ip:'.$req->ip(), 20, 300);
+        // A tela de login pede um nonce a cada abertura: limite próprio e mais largo, como no da Apple.
+        $this->rate->hit('google:identity:start:ip:'.$req->ip(), 60, 300);
         if (! $this->google->enabled()) {
             throw Errors::rule('GOOGLE_DISABLED', 'O Login com Google não está habilitado.');
         }
@@ -213,7 +214,10 @@ class GoogleAuthService
             // Redis torna o consumo atômico mesmo se duas respostas do SDK chegarem juntas.
             $this->rate->hit('google:identity:nonce:'.Crypto::sha256($st['nonce']), 1, (int) (self::OAUTH_MAX_AGE_MS / 1000));
 
-            return ['redirectTo' => $this->login($req, $st, $identity)];
+            $redirectTo = $this->login($req, $st, $identity);
+            $this->rate->refund('google:identity:verify:ip:'.$req->ip());
+
+            return ['redirectTo' => $redirectTo];
         } catch (Throwable $e) {
             return ['redirectTo' => self::errorPath($st, $this->codeOf($e))];
         }
@@ -258,7 +262,10 @@ class GoogleAuthService
         }
 
         // O iPhone mantém a sessão (como "Lembrar de mim"); expiração e revogação seguem no servidor.
-        return $this->auth->startSession($req, $user, true, 'GOOGLE');
+        $started = $this->auth->startSession($req, $user, true, 'GOOGLE');
+        $this->rate->refund('google:app:verify:ip:'.$req->ip());
+
+        return $started;
     }
 
     /**

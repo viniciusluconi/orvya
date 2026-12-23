@@ -214,6 +214,7 @@ class AuthTest extends TestCase
     {
         $rate = Mockery::mock(RateLimitService::class);
         $rate->shouldReceive('hit')->andReturn(1);
+        $rate->shouldReceive('refund');
         $rate->shouldReceive('reset')->andThrow(new \RuntimeException('redis fora'));
         $this->app->instance(RateLimitService::class, $rate);
         // O login dentro de `escritorio` confere 200 mesmo com a limpeza das tentativas falhando.

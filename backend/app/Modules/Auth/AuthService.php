@@ -257,6 +257,8 @@ class AuthService
             }
         }
         $started = $this->startSession($req, $user, $remember, 'PASSWORD');
+        // Um escritório inteiro sai pelo mesmo IP: quem acerta a senha não gasta as tentativas dos colegas.
+        $this->rate->refund('login:ip:'.$req->ip());
         $this->clearLoginAttempts($req, $email);
 
         return $started;

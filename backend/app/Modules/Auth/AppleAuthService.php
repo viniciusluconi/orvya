@@ -124,7 +124,10 @@ class AppleAuthService
 
         // O iPhone mantém a sessão (como "Lembrar de mim"); no navegador vale a caixa "Manter conectado". Expiração e
         // revogação seguem no servidor.
-        return $this->auth->startSession($req, $user, $web ? $remember : true, 'APPLE');
+        $started = $this->auth->startSession($req, $user, $web ? $remember : true, 'APPLE');
+        $this->rate->refund('apple:verify:ip:'.$req->ip());
+
+        return $started;
     }
 
     /**
