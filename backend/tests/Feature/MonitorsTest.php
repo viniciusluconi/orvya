@@ -805,6 +805,16 @@ class MonitorsTest extends TestCase
         $this->assertSame([3, 0], [$client->get("/lawsuit-monitors/$id")->json('importedCount'), $client->get("/lawsuit-monitors/$id")->json('importFailedCount')]);
     }
 
+    /** `lastSyncAt` da busca por OAB é o ponto de partida da próxima releitura: importar não pode empurrá-lo. */
+    public function test_importar_nao_encurta_o_periodo_da_proxima_releitura_oab(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $lastSync = Carbon::now()->subDays(5)->startOfSecond();
+        $id = $this->seedFound($tenant->id, $user->id, [$this->lawsuit(self::number()), $this->lawsuit(self::number())], ['lastSyncAt' => $lastSync]);
+        $this->assertSame(200, $client->post("/lawsuit-monitors/$id/import", ['resultIndex' => 0])->status());
+        $this->assertEquals($lastSync, LawsuitMonitor::admin()->find($id)->lastSyncAt);
+    }
+
     public function test_releitura_oab_nao_consulta_a_fonte_sem_a_busca_no_plano(): void
     {
         ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();

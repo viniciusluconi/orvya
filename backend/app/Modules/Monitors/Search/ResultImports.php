@@ -196,7 +196,8 @@ class ResultImports
             unset($next[$resultIndex]['importError']);
             $next[$resultIndex]['importedMatterId'] = $matterId;
             $allImported = ! array_filter($next, static fn ($r) => ! Js::truthy($r['importedMatterId'] ?? null));
-            $update = ['result' => JsonValue::encode($next), 'lastSyncAt' => Carbon::now()];
+            // Na busca por OAB, `lastSyncAt` é de onde parte a próxima releitura: só a leitura da fonte o avança.
+            $update = ['result' => JsonValue::encode($next)] + ($mon->mode === 'OAB_BATCH' ? [] : ['lastSyncAt' => Carbon::now()]);
             if ($mon->autoImport) {
                 $update['autoImportPending'] = SearchAttempt::isPending($latest->status) || AutoImport::hasOpen($next);
                 AutoImport::importSettled($tenantId, $next, $update['autoImportPending']);
