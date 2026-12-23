@@ -111,9 +111,7 @@ final class MemberRemoval
      */
     public static function handOverPublicationSearches(string $tenantId, ?string $successorId = null): int
     {
-        $admins = self::activeMembers($tenantId)->where('isAdmin', true)->orderBy('id')->pluck('userId')->all();
-        $owner = Tenant::admin()->where('id', $tenantId)->value('ownerUserId');
-        $successor = array_values(array_intersect([$successorId, $owner], $admins))[0] ?? $admins[0] ?? null;
+        $successor = self::activeAdmins($tenantId, $successorId)[0] ?? null;
         if ($successor === null) {
             return 0;
         }
@@ -134,8 +132,22 @@ final class MemberRemoval
                 ->where('m.status', 'ACTIVE')->where('m.isCustomerPortal', false)->where('u.isActive', true)->whereRaw('m."userId" = ANY("PublicationSearch"."recipientIds")'));
     }
 
-    /** @return Builder<Membership> */
-    private static function activeMembers(string $tenantId): Builder
+    /**
+     * Administradores que ainda entram no escritório, na ordem em que recebem o que ficou sem ninguém: `$preferredId`, o
+     * titular e os demais.
+     *
+     * @return list<string>
+     */
+    public static function activeAdmins(string $tenantId, ?string $preferredId = null): array
+    {
+        $admins = self::activeMembers($tenantId)->where('isAdmin', true)->orderBy('id')->pluck('userId')->all();
+        $first = array_intersect([$preferredId, Tenant::admin()->where('id', $tenantId)->value('ownerUserId')], $admins);
+
+        return array_values(array_unique([...$first, ...$admins]));
+    }
+
+    /** Quem ainda entra no escritório. @return Builder<Membership> */
+    public static function activeMembers(string $tenantId): Builder
     {
         return Membership::admin()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->whereHas('user', static fn ($u) => $u->where('isActive', true));
     }
