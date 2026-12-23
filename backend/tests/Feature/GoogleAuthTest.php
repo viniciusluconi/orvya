@@ -685,6 +685,23 @@ class GoogleAuthTest extends TestCase
         $owner->get('/auth/me')->assertJsonPath('tenant.id', $meBefore['tenant']['id']);
     }
 
+    /** Aceitar o convite pelo Google não comprova uma senha que a pessoa, cadastrada só com a Apple, nunca teve. */
+    public function test_convite_aceito_pelo_google_nao_da_senha_a_conta_criada_com_a_apple(): void
+    {
+        ['user' => $user, 'email' => $email] = $this->escritorio();
+        User::admin()->where('id', $user->id)->update(['appleSub' => 'apple-'.self::uid(), 'appleLinkedAt' => $user->createdAt, 'passwordChangedAt' => null]);
+        ['token' => $token] = $this->conviteDe($this->escritorio()['tenant']->id, $user->id);
+        $sub = 'g-'.self::uid();
+        $this->simularGoogle($this->baseClaims($sub, $email));
+        $agent = AcessoAgent::guest($this);
+        [$location] = $this->concluir($agent, $this->iniciar($agent, "purpose=INVITE&invite=$token"));
+        $this->assertSame('/app/workspace', parse_url($location, PHP_URL_PATH));
+
+        $fresh = User::admin()->find($user->id);
+        $this->assertSame([$sub, null], [$fresh->googleSub, $fresh->passwordChangedAt]);
+        $agent->get('/auth/me')->assertOk()->assertJsonPath('user.hasPassword', false);
+    }
+
     /** O gênero do usuário foi removido; a tela antiga ainda o envia no início do convite e no cadastro com Google. */
     public function test_genero_enviado_pela_tela_antiga_e_descartado_no_google(): void
     {

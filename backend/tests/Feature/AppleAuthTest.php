@@ -84,6 +84,7 @@ class AppleAuthTest extends TestCase
     public function test_conecta_o_id_apple_com_a_senha_e_entra_pelo_app_com_nonce_de_uso_unico(): void
     {
         ['user' => $user, 'tenant' => $tenant, 'agent' => $web] = $this->escritorio();
+        User::admin()->where('id', $user->id)->update(['passwordChangedAt' => null]);
         $sub = 'apple-'.self::uid();
         $other = AcessoAgent::guest($this);
         $other->login($user->email)->assertOk();
@@ -98,6 +99,7 @@ class AppleAuthTest extends TestCase
         $web->post('/auth/apple/link', ['identityToken' => $this->token($this->nonce($web), $sub, 'abc@privaterelay.appleid.com'), 'password' => self::PASSWORD])
             ->assertOk()->assertJsonPath('apple.email', 'abc@privaterelay.appleid.com');
         $this->assertSame('abc@privaterelay.appleid.com', $web->get('/auth/me')->assertOk()->json('user.apple.email'));
+        $this->assertNotNull(User::admin()->find($user->id)->passwordChangedAt, 'a senha acabou de ser conferida: a conta não vira "só Apple"');
         // Como no Google: as outras sessões caem ao ligar um novo meio de entrar.
         $other->get('/auth/me')->assertStatus(401);
 

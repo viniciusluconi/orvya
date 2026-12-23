@@ -123,10 +123,21 @@ class AuthService
         return preg_match('/^\$(argon2|2[aby]\$)/', $hash) === 1;
     }
 
-    /** A migração nem sempre trouxe a data da senha. No cadastro só com Google o hash é aleatório. */
+    /** A migração nem sempre trouxe a data da senha. No cadastro só com Google ou só com a Apple o hash é aleatório. */
     public static function hasOwnPassword(User $user): bool
     {
-        return $user->passwordChangedAt !== null || (! $user->googleSub && self::hasVerifiableHash($user->passwordHash));
+        return $user->passwordChangedAt !== null || (! $user->googleSub && ! self::signedUpWithApple($user) && self::hasVerifiableHash($user->passwordHash));
+    }
+
+    /**
+     * No cadastro pela Apple, o vínculo nasce junto com a confirmação do e-mail. Vínculo posterior foi feito em Meu perfil, que
+     * exige a senha mas até 12/2026 não gravava a data dela: a conta migrada que ligou a Apple continua com senha própria.
+     */
+    private static function signedUpWithApple(User $user): bool
+    {
+        $signedUpAt = $user->emailVerifiedAt ?? $user->createdAt;
+
+        return $user->appleSub && ! $user->appleLinkedAt?->gt($signedUpAt->copy()->addMinute());
     }
 
     public static function verifyPassword(string $hash, string $password): bool
@@ -650,6 +661,15 @@ class AuthService
         return $m;
     }
 
+    /**
+     * Quem já tem conta confirma a senha no convite, sem criar outra. A conta só com a Apple também: o convite não tem o botão
+     * da Apple, e criar a senha pelo link entregaria a conta a quem recebeu o convite.
+     */
+    private static function inviteConfirmsPassword(User $user): bool
+    {
+        return self::hasOwnPassword($user) || ($user->appleSub && ! $user->googleSub);
+    }
+
     /** @return array<string, mixed> */
     public function inviteInfo(string $token): array
     {
@@ -657,9 +677,11 @@ class AuthService
 
         return [
             'email' => $m->user->email, 'name' => MemberIdentity::memberName($m, $m->user), 'tenantName' => $m->tenant->name,
-            'hasPassword' => self::hasOwnPassword($m->user),
+            'hasPassword' => self::inviteConfirmsPassword($m->user),
             'requiresGoogle' => ! $m->user->passwordChangedAt && (bool) $m->user->googleSub,
             'portal' => $m->isCustomerPortal,
+            // Conta só da Apple: a tela manda definir a senha por e-mail em vez de pedir uma que a pessoa nunca teve.
+            'requiresApple' => $m->user->appleSub && ! $m->user->googleSub && ! self::hasOwnPassword($m->user),
         ];
     }
 
@@ -668,7 +690,7 @@ class AuthService
     {
         $m = $this->usableInvite($token);
         $this->rate->hit("invite:password:user:{$m->userId}", 10, 900);
-        $userHasPassword = self::hasOwnPassword($m->user);
+        $userHasPassword = self::inviteConfirmsPassword($m->user);
         if (! $userHasPassword && $m->user->googleSub) {
             throw Errors::rule('GOOGLE_SIGNIN_REQUIRED', 'Esta conta usa o Google. Aceite com Google ou defina sua senha por e-mail em "Esqueceu sua senha?".');
         }
