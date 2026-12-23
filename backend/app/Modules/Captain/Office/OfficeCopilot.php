@@ -32,12 +32,14 @@ use App\Modules\Activities\ActivityUtils;
 use App\Modules\Captain\Knowledge\AssistantService;
 use App\Modules\Captain\Knowledge\KnowledgeSearch;
 use App\Modules\Captain\LegalBase\LegalBaseService;
+use App\Modules\Financial\EntryValue;
 use App\Modules\Matters\CourtDocuments;
 use App\Modules\Matters\MattersService;
 use App\Modules\Publications\PublicationRules;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Str;
 use Throwable;
 use ZipArchive;
@@ -1018,7 +1020,7 @@ class OfficeCopilot
         $start = Carbon::parse("$m-01", OfficeContext::TZ)->startOfDay();
         $end = $start->copy()->endOfMonth();
         $base = FinancialEntry::query()->whereNull('deletedAt')->whereNull('transferId')->whereBetween('dueDate', [$start->toDateString(), $end->toDateString()]);
-        $sum = static fn ($q) => round((float) $q->sum('value'), 2);
+        $sum = static fn ($q) => round((float) $q->sum(Database::raw(EntryValue::sql())), 2);
         $open = (clone $base)->where('settled', false)->orderByDesc('value')->limit(10)->get(['id', 'direction', 'description', 'value', 'dueDate']);
         // Os valores entram; a descrição do que é de processo em segredo de justiça, não.
         $shown = array_fill_keys(FinancialEntry::query()->whereIn('id', $open->pluck('id'))->where(OfficeSecrecy::openEntries())->pluck('id')->all(), true);

@@ -7,15 +7,17 @@ import { api } from '@/lib/api';
 import { todayIso } from '@/lib/format';
 import { ChargesOverview } from './ChargesOverview';
 
+const plan = vi.hoisted(() => ({ financial: true }));
 vi.mock('@/lib/auth', () => ({
   useMe: () => ({ user: { id: 'usuario' }, tenant: { id: 'escritorio' } }),
-  usePerms: () => ({ can: () => true, readOnly: false }),
+  usePerms: () => ({ can: () => true, readOnly: false, feature: () => plan.financial }),
 }));
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   localStorage.clear();
+  plan.financial = true;
 });
 
 it('oculta valores por padrão e restaura a aba, o período e a visibilidade ao reabrir', async () => {
@@ -154,7 +156,10 @@ it('abre no Financeiro com os mesmos totais de Lançamentos: realizado, a recebe
     </QueryClientProvider>,
   );
   const hidden = await screen.findByRole('link', { name: 'Realizado: 3 lançamentos, valor oculto' });
-  expect(within(hidden).getByText('3 lançamentos', { ignore: '.sr-only' })).toBeTruthy();
+  // Realizado soma o que vence no mês, não o que foi baixado nele: o indicador diz isso, como em Lançamentos.
+  expect(within(hidden).getByText('3 lançamentos com vencimento no mês', { ignore: '.sr-only' })).toBeTruthy();
+  const receivable = screen.getByRole('link', { name: 'A receber: 4 lançamentos, valor oculto' });
+  expect(within(receivable).getByText('4 lançamentos', { ignore: '.sr-only' })).toBeTruthy();
   expect(screen.queryByText(/-R\$\s300,00/)).toBeNull();
   expect(screen.getByRole('link', { name: 'Saldo: 1 conta, valor oculto' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Mostrar valores em reais' }));
@@ -245,5 +250,22 @@ it('distingue falha ao consultar contas de ausência de credenciamento e oferece
     ),
   );
   view.unmount();
+  client.clear();
+});
+
+it('sem o Financeiro completo no plano, o Saldo não leva a uma página bloqueada', async () => {
+  plan.financial = false;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  client.setQueryData(['financial', 'accounts'], [{ id: 'account', isActive: true, balance: '10.00' }]);
+  vi.spyOn(api, 'get').mockResolvedValue({ items: [], total: 0, nextCursor: null });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <ChargesOverview />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText('Saldo: 1 conta, valor oculto')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: /^Saldo:/ })).toBeNull();
   client.clear();
 });

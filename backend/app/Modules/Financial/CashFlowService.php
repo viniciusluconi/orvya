@@ -19,8 +19,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Fluxo de caixa anual (doc 01 §3.12; F-13): por mês, realizado (lançamentos baixados pela data de baixa) e previsto
- * (realizado + pendentes pela data de vencimento). Transferências não entram nos totais por categoria; com filtro de
- * conta, aparecem na linha "Transferências (líquido)" e afetam os saldos.
+ * (realizado + pendentes pela data de vencimento; o que ficou em aberto de anos anteriores abre o ano). Transferências
+ * não entram nos totais por categoria; com filtro de conta, aparecem na linha "Transferências (líquido)" e afetam os
+ * saldos.
  */
 class CashFlowService
 {
@@ -60,13 +61,16 @@ class CashFlowService
         $entries = FinancialEntry::query()->where($filter)->where(static fn ($w) => $w
             ->where(static fn ($s) => $s->where('settled', true)->where('settledAt', '>=', $start)->where('settledAt', '<', $end))
             ->orWhere(static fn ($p) => $p->where('settled', false)->where('dueDate', '>=', $start)->where('dueDate', '<', $end)))
-            ->get(['direction', 'settled', 'settledAt', 'dueDate', 'value', 'categoryId', 'transferId']);
-        $before = FinancialEntry::query()->where($filter)->where('settled', true)->where('settledAt', '<', $start);
+            ->get(['direction', 'settled', 'settledAt', 'dueDate', 'categoryId', 'transferId', Database::raw(EntryValue::sql().' as "value"')]);
+        // Os anos anteriores abrem o ano: o baixado nos dois saldos e o que ficou em aberto só no previsto.
+        $before = FinancialEntry::query()->where($filter)->where(static fn ($w) => $w
+            ->where(static fn ($s) => $s->where('settled', true)->where('settledAt', '<', $start))
+            ->orWhere(static fn ($p) => $p->where('settled', false)->where('dueDate', '<', $start)));
         if (! $byAccount) {
             $before->whereNull('transferId');
         }
-        $before = $before->groupBy('direction')->get(['direction', Database::raw('sum("value") as "total"')]);
-        $accounts = $costCenterIds !== [] ? collect() : FinancialAccount::query()->when($byAccount, static fn ($a) => $a->whereIn('id', $accountIds))->get(['openingBalance']);
+        $before = $before->groupBy('direction', 'settled')->get(['direction', 'settled', Database::raw('sum('.EntryValue::sql().') as "total"')]);
+        $accounts = $costCenterIds !== [] ? collect() : FinancialAccount::query()->when($byAccount, static fn ($a) => $a->whereIn('id', $accountIds))->get(['openingBalance', 'startDate']);
         $catMap = FinancialCategory::query()->get(['id', 'name', 'color', 'parentId'])->keyBy('id');
 
         $inflows = [];
@@ -101,11 +105,23 @@ class CashFlowService
             unset($target);
         }
         $opening = 0;
+        // O saldo inicial entra no mês do Início da conta; sem a data, vale desde sempre.
+        $startsAt = array_fill(0, 12, 0);
         foreach ($accounts as $account) {
-            $opening += Money::toCents($account->openingBalance);
+            if ($account->startDate === null || $account->startDate < $start) {
+                $opening += Money::toCents($account->openingBalance);
+            } elseif ($account->startDate < $end) {
+                $startsAt[(int) $account->startDate->format('n') - 1] += Money::toCents($account->openingBalance);
+            }
         }
+        $pending = 0;
         foreach ($before as $s) {
-            $opening += $s->direction === 'IN' ? Money::toCents($s->total) : -Money::toCents($s->total);
+            $signed = $s->direction === 'IN' ? Money::toCents($s->total) : -Money::toCents($s->total);
+            if ($s->settled) {
+                $opening += $signed;
+            } else {
+                $pending += $signed;
+            }
         }
 
         $collator = new Collator('pt_BR');
@@ -144,8 +160,10 @@ class CashFlowService
         $periodRow = [];
         $closingRow = [];
         $accR = $opening;
-        $accF = $opening;
+        $accF = $opening + $pending;
         for ($i = 0; $i < 12; $i++) {
+            $accR += $startsAt[$i];
+            $accF += $startsAt[$i];
             $openingRow[] = self::cell($accR, $accF);
             $pr = $inT[$i]['r'] - $outT[$i]['r'] + $transfers[$i]['r'];
             $pf = $inT[$i]['f'] - $outT[$i]['f'] + $transfers[$i]['f'];
