@@ -335,3 +335,16 @@ it('escreve suspensos e vagas no singular e no plural', async () => {
   await reload('A');
   await screen.findByText('0 suspensos · 300 vagas');
 });
+
+it('não oferece o fuso do escritório, que nada usa', async () => {
+  open(office('A'));
+  const patch = vi.spyOn(api, 'patch').mockResolvedValue({} as never);
+  await notes();
+  expect(screen.queryByText('Fuso horário')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+  const drawer = await screen.findByRole('dialog', { name: 'Editar escritório' });
+  expect(within(drawer).queryByText('Fuso horário')).toBeNull();
+  fireEvent.click(within(drawer).getByRole('button', { name: 'Salvar alterações' }));
+  await waitFor(() => expect(patch).toHaveBeenCalled());
+  expect(patch.mock.calls[0][1]).not.toHaveProperty('timezone');
+});

@@ -77,7 +77,6 @@ export function OverviewTab({ t, onEdit }: { t: TenantDetail; onEdit: () => void
               ['OAB', t.oabNumber],
               ['CCM', t.ccm],
               ['Identificador dos links', t.slug],
-              ['Fuso horário', t.timezone],
             ]}
           />
         </Card>

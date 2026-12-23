@@ -38,7 +38,6 @@ export interface TenantDetail {
   phone: string | null;
   website: string | null;
   address: Record<string, string | null> | null;
-  timezone: string;
   status: string;
   trialEndsAt: string | null;
   suspendedAt: string | null;
@@ -189,18 +188,6 @@ export function useExportTracker(tenantId: string): TrackExport {
   };
 }
 
-const TZS = [
-  'America/Sao_Paulo',
-  'America/Manaus',
-  'America/Belem',
-  'America/Fortaleza',
-  'America/Recife',
-  'America/Cuiaba',
-  'America/Porto_Velho',
-  'America/Rio_Branco',
-  'America/Noronha',
-];
-
 function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
   const toast = useToast();
   const qc = useQueryClient();
@@ -213,7 +200,6 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
     email: t.email ?? '',
     phone: t.phone ?? '',
     website: t.website ?? '',
-    timezone: t.timezone || 'America/Sao_Paulo',
   });
   const [addr, setAddr] = useState<Record<string, string>>(() =>
     Object.fromEntries(Object.entries(officeAddress(t)).map(([k, x]) => [k, x ?? ''])),
@@ -325,17 +311,9 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
         {a('district', 'Bairro')}
         {a('city', 'Cidade')}
       </FormRow>
-      <FormRow cols={3}>
+      <FormRow>
         {a('state', 'UF')}
         {a('country', 'País')}
-        <Field label="Fuso horário" htmlFor="e-tz">
-          <Select
-            id="e-tz"
-            value={v.timezone}
-            onChange={set('timezone')}
-            options={TZS.map((z) => ({ value: z, label: z }))}
-          />
-        </Field>
       </FormRow>
     </FormModal>
   );
