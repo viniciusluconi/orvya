@@ -56,7 +56,7 @@
   {
     "id": 20,
     "caminho": "/planos/",
-    "motivo": "Concordância. Ícones das lojas livres, iguais aos do rodapé. A conta ODSign nasce com o cadastro do escritório; a tela se chama Assinatura digital. Preço anual com o desconto de 20% também antes de o catálogo carregar.",
+    "motivo": "Concordância. Ícones das lojas livres, iguais aos do rodapé. A conta ODSign nasce com o cadastro do escritório; a tela se chama Assinatura digital. Preço anual com o desconto de 20% também antes de o catálogo carregar. Endereços atuais da central de ajuda.",
     "pares": [
       {
         "antes": "Processos cadastrados ilimitado<",
@@ -97,6 +97,11 @@
         "antes": "R$ 699,00</strong><span>/mês</span></div><p class=\"plan-total\" data-f=\"total\">R$ 8.388,00 em uma cobrança anual",
         "depois": "R$ 559,20</strong><span>/mês</span></div><p class=\"plan-total\" data-f=\"total\">R$ 6.710,40 em uma cobrança anual",
         "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/planos\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/planos-e-assinaturas\"",
+        "conteudo": 1
       }
     ]
   },
@@ -120,7 +125,7 @@
   {
     "id": 49,
     "caminho": "/recursos/portal-do-cliente/",
-    "motivo": "O portal mostra sempre os processos, as audiências futuras e as faturas do cliente; andamento e documento só entram quando o escritório compartilha, e o andamento do tribunal não entra sozinho.",
+    "motivo": "O portal mostra sempre os processos, as audiências futuras e as faturas do cliente; andamento e documento só entram quando o escritório compartilha, e o andamento do tribunal não entra sozinho. Endereços atuais da central de ajuda.",
     "pares": [
       {
         "antes": "Dê ao cliente acesso ao que você compartilha",
@@ -152,6 +157,16 @@
         "antes": "O portal limita a consulta aos processos e informações liberados para o cliente autenticado.",
         "depois": "Cada cliente entra com o próprio acesso e vê só os processos, as audiências, as faturas e o que foi compartilhado no cadastro dele.",
         "conteudo": 2
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/consultar-o-portal-como-cliente\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/consultar-o-portal-como-cliente\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/clientes\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/clientes-e-atendimentos\"",
+        "conteudo": 1
       }
     ]
   },
@@ -360,7 +375,7 @@
   {
     "id": 38,
     "caminho": "/recursos/assinatura-eletronica/",
-    "motivo": "A conta ODSign nasce com o cadastro do escritório; a tela se chama Assinatura digital.",
+    "motivo": "A conta ODSign nasce com o cadastro do escritório; a tela se chama Assinatura digital. Endereços atuais da central de ajuda.",
     "pares": [
       {
         "antes": "Conecte sua conta ODSign ao Orvya, selecione documentos e signatários e acompanhe a situação dos envelopes no aplicativo.",
@@ -392,13 +407,23 @@
         "antes": "<p>Sim. A integração precisa estar liberada e o escritório deve vincular a sua conta ODSign.</p>",
         "depois": "<p>Sim, e ela é criada junto com o cadastro do escritório no Orvya. Quem já tinha conta no ODSign pode usá-la: um administrador do escritório a conecta pelo botão Conectar com ODSign, na tela Assinatura digital.</p>",
         "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/preparar-um-envelope-de-assinatura\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/preparar-um-envelope-de-assinatura\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/documentos\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/documentos-e-assinaturas\"",
+        "conteudo": 1
       }
     ]
   },
   {
     "id": 51,
     "caminho": "/recursos/publicacoes/",
-    "motivo": "A publicação que não é do escritório tem ação própria, e Dispensar é para o que não pede ação.",
+    "motivo": "A publicação que não é do escritório tem ação própria, e Dispensar é para o que não pede ação. Endereços atuais da central de ajuda.",
     "pares": [
       {
         "antes": "<p>Depois de conferir a identificação, use Dispensar. O registro fica disponível na lista de publicações dispensadas.</p>",
@@ -414,17 +439,37 @@
         "antes": "use Dispensar. A publicação passa para a lista de dispensadas.",
         "depois": "use Dispensar. A publicação passa para a aba Dispensadas e pode ser restaurada.",
         "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/adicionar-uma-atividade-a-uma-publicacao\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/adicionar-uma-atividade-a-uma-publicacao\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/publicacoes\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/publicacoes\"",
+        "conteudo": 1
       }
     ]
   },
   {
     "id": 39,
     "caminho": "/recursos/atendimentos/",
-    "motivo": "O parágrafo «Antes de começar» respondia a uma pergunta que não estava ali.",
+    "motivo": "O parágrafo «Antes de começar» respondia a uma pergunta que não estava ali. Endereços atuais da central de ajuda.",
     "pares": [
       {
         "antes": "Antes de começar</h2>\n<p>Sim. Abra o atendimento",
         "depois": "Antes de começar</h2>\n<p>Abra o atendimento",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/transformar-atendimento-em-processo\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/transformar-atendimento-em-processo\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/clientes\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/clientes-e-atendimentos\"",
         "conteudo": 1
       }
     ]
@@ -432,7 +477,7 @@
   {
     "id": 47,
     "caminho": "/recursos/financeiro/",
-    "motivo": "O financeiro está em todos os planos.",
+    "motivo": "O financeiro está em todos os planos. Endereços atuais da central de ajuda.",
     "pares": [
       {
         "antes": "A disponibilidade dos recursos também depende do plano do escritório.",
@@ -443,6 +488,651 @@
         "antes": "Os recursos também dependem do plano.",
         "depois": "O financeiro está em todos os planos.",
         "conteudo": 2
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/consultar-o-fluxo-de-caixa\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/consultar-o-fluxo-de-caixa\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/financeiro\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/financeiro-honorarios-e-cobrancas\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 14,
+    "caminho": "/contato/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 18,
+    "caminho": "/migracao/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/migracao\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/migracao-e-importacao\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 23,
+    "caminho": "/seguranca/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/escritorio\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/conta-equipe-e-permissoes\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 24,
+    "caminho": "/sobre/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 28,
+    "caminho": "/comparacoes/alternativa-ao-astrea/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/primeiros-passos\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/primeiros-passos\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 37,
+    "caminho": "/recursos/agenda-e-prazos/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/criar-um-prazo-com-responsavel\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/criar-um-prazo-com-responsavel\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/agenda\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/agenda-atividades-e-workflows\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 40,
+    "caminho": "/recursos/busca-de-processos/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/pesquisar-processos-por-oab\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/pesquisar-processos-por-oab\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/processos\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/processos-e-monitoramento\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 41,
+    "caminho": "/recursos/calculos-previdenciarios/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/conferir-periodos-contributivos\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/conferir-periodos-contributivos\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/calculos\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/calculos-juridicos-e-previdenciarios\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 42,
+    "caminho": "/recursos/calculos/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/atualizar-um-valor-e-gerar-a-memoria\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/atualizar-um-valor-e-gerar-a-memoria\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/calculos\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/calculos-juridicos-e-previdenciarios\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 43,
+    "caminho": "/recursos/cobrancas/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/faturar-honorarios-e-despesas\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/faturar-honorarios-e-despesas\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/financeiro\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/financeiro-honorarios-e-cobrancas\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 44,
+    "caminho": "/recursos/contatos/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/mesclar-contatos-duplicados\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/mesclar-contatos-duplicados\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/clientes\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/clientes-e-atendimentos\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 45,
+    "caminho": "/recursos/documentos/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/gerar-um-documento-por-modelo\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/gerar-um-documento-por-modelo\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/documentos\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/documentos-e-assinaturas\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 46,
+    "caminho": "/recursos/equipe-e-permissoes/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/alterar-o-perfil-de-um-membro\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/alterar-o-perfil-de-um-membro\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/escritorio\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/conta-equipe-e-permissoes\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 48,
+    "caminho": "/recursos/notificacoes/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/abrir-e-conferir-uma-notificacao\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/abrir-e-conferir-uma-notificacao\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/escritorio\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/conta-equipe-e-permissoes\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 50,
+    "caminho": "/recursos/processos/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/cadastrar-um-processo-e-suas-partes\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/cadastrar-um-processo-e-suas-partes\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/processos\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/processos-e-monitoramento\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 52,
+    "caminho": "/recursos/relatorios/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/gerar-um-relatorio-do-escritorio\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/gerar-um-relatorio-do-escritorio\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/relatorios\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/relatorios-e-indicadores\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 53,
+    "caminho": "/recursos/workflows/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/criar-e-simular-um-workflow\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/criar-e-simular-um-workflow\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/agenda\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/agenda-atividades-e-workflows\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 54,
+    "caminho": "/solucoes/advogados-autonomos/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR/categories/primeiros-passos\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/collections/primeiros-passos\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 55,
+    "caminho": "/solucoes/equipes-juridicas/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/criar-uma-equipe\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/criar-uma-equipe\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 56,
+    "caminho": "/solucoes/escritorios-em-crescimento/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/aplicar-um-workflow\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/aplicar-um-workflow\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 57,
+    "caminho": "/solucoes/gestao-de-escritorios/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/gerar-um-relatorio-do-escritorio\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/gerar-um-relatorio-do-escritorio\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 58,
+    "caminho": "/solucoes/organizacao-da-rotina/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/acrescentar-um-registro-ao-atendimento\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/acrescentar-um-registro-ao-atendimento\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 59,
+    "caminho": "/solucoes/pequenos-escritorios/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/convidar-um-usuario\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/convidar-um-usuario\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 60,
+    "caminho": "/solucoes/produtividade-juridica/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/articles/conferir-as-variaveis-de-um-modelo\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR/articles/conferir-as-variaveis-de-um-modelo\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 61,
+    "caminho": "/blog/como-avaliar-alternativas-ao-astrea-para-o-seu-escritorio/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 62,
+    "caminho": "/blog/como-conduzir-um-teste-de-software-juridico-em-sete-dias/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 63,
+    "caminho": "/blog/como-conferir-prazos-processuais-antes-de-lancar-na-agenda/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 65,
+    "caminho": "/blog/como-criar-um-workflow-para-a-preparacao-de-audiencias/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 66,
+    "caminho": "/blog/como-decidir-quais-processos-monitorar/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 67,
+    "caminho": "/blog/como-dimensionar-os-acessos-em-um-software-para-advogados/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 68,
+    "caminho": "/blog/como-escolher-indicadores-para-a-gestao-juridica/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 69,
+    "caminho": "/blog/como-escolher-um-software-juridico-para-o-escritorio/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 70,
+    "caminho": "/blog/como-fazer-a-triagem-diaria-das-publicacoes-do-djen/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 71,
+    "caminho": "/blog/como-montar-uma-revisao-semanal-de-produtividade-juridica/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 72,
+    "caminho": "/blog/como-organizar-as-financas-de-um-escritorio-de-advocacia/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 73,
+    "caminho": "/blog/como-organizar-o-primeiro-atendimento-juridico/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 74,
+    "caminho": "/blog/como-organizar-um-escritorio-de-advocacia-em-uma-semana/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 75,
+    "caminho": "/blog/como-organizar-versoes-de-documentos-juridicos/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 77,
+    "caminho": "/blog/como-preparar-a-migracao-de-um-software-juridico/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 78,
+    "caminho": "/blog/como-reduzir-cadastros-duplicados-de-clientes/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 79,
+    "caminho": "/blog/como-revisar-a-carteira-de-processos-sem-comecar-do-zero/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 82,
+    "caminho": "/blog/orvya-para-android-ja-esta-no-google-play/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 84,
+    "caminho": "/blog/planilha-ou-software-juridico-para-controlar-a-carteira/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 85,
+    "caminho": "/blog/quanto-custa-um-software-juridico-na-pratica/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 86,
+    "caminho": "/blog/software-juridico-para-quem-advoga-sozinho/",
+    "motivo": "Endereços atuais da central de ajuda.",
+    "pares": [
+      {
+        "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
+        "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
       }
     ]
   }

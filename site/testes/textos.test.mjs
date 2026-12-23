@@ -173,3 +173,9 @@ test('o financeiro aparece em todos os planos, em todas as páginas', () => {
   assert.match(gerado(47), /O financeiro está em todos os planos/);
   for (const [f, t] of geradores) assert.doesNotMatch(t, /também depende[m]? do plano/, f);
 });
+
+test('os links da central de ajuda usam os endereços atuais', () => {
+  const tema = ['404.php', 'inc/hs-nav.php'].map((f) => [f, ler(`site/tema-orvya-hs/${f}`)]);
+  for (const [f, t] of [...tema, ...geradores, ['textos', depois]]) assert.doesNotMatch(t, /ajuda\.orvya\.net\/hc\//, f);
+  assert.match(tema[1][1], /'https:\/\/ajuda\.orvya\.net\/pt-BR'/);
+});
