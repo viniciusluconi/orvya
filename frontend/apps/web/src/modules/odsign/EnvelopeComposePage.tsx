@@ -45,7 +45,7 @@ import {
   type RecipientDraft,
 } from './api';
 import { FIELD_TYPES, phoneNeeded, phoneValid, signs } from './labels';
-import { RecipientCard } from './RecipientCard';
+import { attachmentErrors, RecipientCard } from './RecipientCard';
 import { ConnectionBanner } from './ConnectionBanner';
 import { NotConnected } from './NotConnected';
 import { PlanUsageHint } from './PlanUsageHint';
@@ -64,6 +64,13 @@ type DocItem =
  * dos arquivos ou remover um não leva o campo para outro. Sem arquivo no envelope, a chave espera o primeiro que entrar.
  */
 type FieldRow = Omit<FieldDraft, 'documentIndex'> & { documentKey: string | null };
+
+/** Erros com lugar próprio na tela; os demais que o servidor mandar aparecem no aviso do topo, para o envio não parar calado. */
+const PLACED_ERROR = new RegExp(
+  '^(documents(\\.\\d+)?|contactId|matterId|subject|message|recipients' +
+    '|recipients\\.\\d+\\.(name|email|phone|routingOrder|signAs|signAsLabel|authMethods|attachmentRequests.*)' +
+    '|fields\\.\\d+\\.(recipientIndex|documentIndex|type|page|x|y|width|height))$',
+);
 
 let seq = 0;
 const key = () => `k${++seq}`;
@@ -256,6 +263,8 @@ function OrvyaDocumentsModal({
   );
 }
 
+/** Largura e altura mínimas de um campo (pontos PDF), as mesmas do servidor. */
+const FIELD_MIN = 8;
 const DOCUMENT_REMOVED = 'O arquivo deste campo saiu do envelope. Escolha outro ou remova o campo.';
 
 function FieldsEditor({
@@ -310,7 +319,7 @@ function FieldsEditor({
               ]}
             />
           </Field>
-          <Field label="Tipo">
+          <Field label="Tipo" error={errors[`fields.${i}.type`]}>
             <Select
               value={f.type}
               onChange={(e) => {
@@ -344,19 +353,19 @@ function FieldsEditor({
               onChange={(e) => update(i, { y: num(e.target.value) })}
             />
           </Field>
-          <Field label="Largura">
+          <Field label="Largura" error={errors[`fields.${i}.width`]}>
             <TextInput
               type="number"
-              min={8}
+              min={FIELD_MIN}
               placeholder={String(FIELD_TYPES.find((t) => t.value === f.type)?.width)}
               value={f.width ?? ''}
               onChange={(e) => update(i, { width: e.target.value ? Number(e.target.value) : null })}
             />
           </Field>
-          <Field label="Altura">
+          <Field label="Altura" error={errors[`fields.${i}.height`]}>
             <TextInput
               type="number"
-              min={8}
+              min={FIELD_MIN}
               placeholder={String(FIELD_TYPES.find((t) => t.value === f.type)?.height)}
               value={f.height ?? ''}
               onChange={(e) => update(i, { height: e.target.value ? Number(e.target.value) : null })}
@@ -677,7 +686,9 @@ export default function EnvelopeComposePage() {
       if (!contact) setContact({ id: patch.contactId, label: contactName });
     }
     setErrors((current) =>
-      Object.fromEntries(Object.entries(current).filter(([k]) => !k.startsWith(`recipients.${i}.`))),
+      Object.fromEntries(
+        Object.entries(current).filter(([k]) => k !== 'recipients' && !k.startsWith(`recipients.${i}.`)),
+      ),
     );
   };
 
@@ -732,12 +743,8 @@ export default function EnvelopeComposePage() {
             : 'Informe o celular que recebe o código para abrir o documento.';
         // Papel, rubrica e documentos pedidos: as regras da tela Preparar do ODSign.
         if (r.signAs.includes('other') && !r.signAsLabel.trim()) out[`${p}.signAsLabel`] = 'Informe o papel.';
-        const names = r.attachmentRequests.map((a) => a.name.trim().toLowerCase());
-        r.attachmentRequests.forEach((a, j) => {
-          if (!a.name.trim()) out[`${p}.attachmentRequests.${j}.name`] = 'Informe o nome do documento.';
-        });
-        if (new Set(names).size !== names.length)
-          out[`${p}.attachmentRequests`] = 'Cada documento pedido precisa de um nome diferente.';
+        for (const [k, message] of Object.entries(attachmentErrors(r.attachmentRequests)))
+          out[`${p}.${k}`] = message;
       }
       if (signingOrder && r.routingOrder !== null && (r.routingOrder < 1 || r.routingOrder > 50))
         out[`${p}.routingOrder`] = 'Use de 1 a 50.';
@@ -747,6 +754,8 @@ export default function EnvelopeComposePage() {
         out[`fields.${i}.documentIndex`] = DOCUMENT_REMOVED;
       if (f.recipientIndex >= recipients.length)
         out[`fields.${i}.recipientIndex`] = 'Destinatário inexistente.';
+      for (const side of ['width', 'height'] as const)
+        if ((f[side] ?? FIELD_MIN) < FIELD_MIN) out[`fields.${i}.${side}`] = `Mínimo de ${FIELD_MIN} pontos.`;
     });
     return out;
   };
@@ -832,6 +841,14 @@ export default function EnvelopeComposePage() {
   const errorIn = (...fields: string[]) =>
     Object.keys(errors).some((k) => fields.some((f) => k === f || k.startsWith(`${f}.`)));
 
+  const unplaced = [
+    ...new Set(
+      Object.entries(errors)
+        .filter(([k]) => !PLACED_ERROR.test(k))
+        .map(([, message]) => message),
+    ),
+  ];
+
   return (
     <form
       noValidate
@@ -866,9 +883,13 @@ export default function EnvelopeComposePage() {
               : undefined}
           </Banner>
         )}
-        {errors.envelope && (
+        {unplaced.length > 0 && (
           <Banner tone="danger" title="Não foi possível enviar">
-            {errors.envelope}
+            {unplaced.map((message) => (
+              <p key={message} className="m-0">
+                {message}
+              </p>
+            ))}
           </Banner>
         )}
 
@@ -982,6 +1003,11 @@ export default function EnvelopeComposePage() {
             <p className="mt-0 mb-4 text-sm text-muted-foreground">
               Cada ordem recebe o convite quando todos da anterior concluírem; destinatários com o mesmo
               número recebem juntos.
+            </p>
+          )}
+          {errors.recipients && (
+            <p role="alert" className="mt-0 mb-4 text-sm text-destructive">
+              {errors.recipients}
             </p>
           )}
           <div className="flex flex-col gap-4">

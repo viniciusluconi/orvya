@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -225,5 +225,103 @@ describe('Configurar envelope › cópia', () => {
     await compose();
     expect(screen.queryByText(/posição dos campos|assinava só pelo campo/)).toBeNull();
     expect(fieldsSection().getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
+const change = (role: 'combobox' | 'spinbutton' | 'textbox', name: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByRole(role, { name }), { target: { value } });
+
+describe('Configurar envelope › erros que seguram o envio', () => {
+  const dialog = () => screen.getByRole('dialog', { name: 'Solicitar documentos em arquivo' });
+  const inDialog = (name: string | RegExp) => fireEvent.click(within(dialog()).getByRole('button', { name }));
+  const card = () => screen.getByRole('region', { name: /Destinatário 1/ });
+
+  it('documento pedido sem nome: a janela não conclui, e o cartão e o resumo mostram o erro', async () => {
+    const upload = uploads();
+    await compose();
+    click('Solicitar documentos em arquivo');
+    inDialog('Pedir um documento');
+    inDialog('Concluir');
+    expect(within(dialog()).getByText('Informe o nome do documento.')).toBeTruthy();
+
+    // Fechada pelo X, a janela deixa o pedido incompleto: o cartão diz qual é, e o envio aponta para ele.
+    inDialog('Fechar');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(within(card()).getByText('Documento sem nome')).toBeTruthy();
+    send();
+    expect(await within(card()).findByText('Informe o nome do documento.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Solicitar documentos em arquivo' })).toBeTruthy();
+    expect(upload).not.toHaveBeenCalled();
+
+    click('Solicitar documentos em arquivo');
+    fireEvent.change(within(dialog()).getByRole('textbox', { name: /Nome do documento/ }), {
+      target: { value: 'RG' },
+    });
+    inDialog('Concluir');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(within(card()).queryByRole('alert')).toBeNull();
+    send();
+    await waitFor(() => expect(upload).toHaveBeenCalled());
+    expect(payload(upload).recipients[0].attachmentRequests).toMatchObject([{ name: 'RG' }]);
+  });
+
+  it('documentos pedidos com o mesmo nome também seguram a janela e aparecem no cartão', async () => {
+    const attachmentRequests = [
+      { name: 'CPF', help: null, required: true },
+      { name: 'cpf ', help: null, required: true },
+    ];
+    await compose('?copiar=e1', { '/odsign/envelopes/e1': envelope({}, { attachmentRequests }) });
+    send();
+    const message = 'Cada documento pedido precisa de um nome diferente.';
+    expect(await within(card()).findByText(message)).toBeTruthy();
+    click('Solicitar documentos em arquivo');
+    inDialog('Concluir');
+    expect(within(dialog()).getByText(message)).toBeTruthy();
+  });
+
+  it('a recusa do servidor num documento pedido aparece no cartão', async () => {
+    vi.spyOn(api, 'upload').mockRejectedValue(
+      refused([{ path: 'recipients.0.attachmentRequests.0.help', message: 'Instrução recusada.' }]),
+    );
+    const attachmentRequests = [{ name: 'CPF', help: 'x', required: true }];
+    await compose('?copiar=e1', { '/odsign/envelopes/e1': envelope({}, { attachmentRequests }) });
+    send();
+    expect(await within(card()).findByText('Instrução recusada.')).toBeTruthy();
+    click('Solicitar documentos em arquivo');
+    expect(within(dialog()).getByText('Instrução recusada.')).toBeTruthy();
+  });
+
+  it('Largura e Altura abaixo do mínimo são conferidas antes do envio, no próprio campo', async () => {
+    const upload = uploads();
+    await compose();
+    click('Campos no documento');
+    click('Adicionar campo');
+    change('spinbutton', 'Largura', '5');
+    change('spinbutton', 'Altura', '7');
+    send();
+    expect(await screen.findAllByText('Mínimo de 8 pontos.')).toHaveLength(2);
+    expect(screen.getByRole('spinbutton', { name: 'Largura' }).getAttribute('aria-invalid')).toBe('true');
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('a recusa do servidor em Tipo, nos contatos escolhidos e num caminho sem campo próprio aparece', async () => {
+    vi.spyOn(api, 'upload').mockRejectedValue(
+      refused([
+        { path: 'fields.0.type', message: 'Escolha o tipo do campo.' },
+        { path: 'recipients', message: 'Um dos contatos escolhidos não foi encontrado.' },
+        { path: 'recipients.0.type', message: 'Função fora do plano.' },
+      ]),
+    );
+    await compose();
+    click('Campos no documento');
+    click('Adicionar campo');
+    send();
+    expect(await screen.findByText('Escolha o tipo do campo.')).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Tipo' }).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Um dos contatos escolhidos não foi encontrado.')).toBeTruthy();
+    expect(screen.getByText('Função fora do plano.')).toBeTruthy();
+    // Trocado o destinatário, o aviso dos contatos sai.
+    fireEvent.change(within(card()).getByRole('textbox', { name: /Nome/ }), { target: { value: 'Outra' } });
+    expect(screen.queryByText('Um dos contatos escolhidos não foi encontrado.')).toBeNull();
   });
 });

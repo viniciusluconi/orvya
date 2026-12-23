@@ -104,6 +104,19 @@ const ROLE_IN_PERSON = 'type:in_person_signer';
 
 let attachmentSeq = 0;
 
+/** Pendências dos documentos pedidos (nome em falta ou repetido), nos mesmos caminhos do servidor dentro do destinatário. */
+export function attachmentErrors(requests: RecipientDraft['attachmentRequests']) {
+  const out: Record<string, string> = {};
+  const names = requests.map((a) => a.name.trim().toLowerCase());
+  names.forEach((name, i) => {
+    if (!name) out[`attachmentRequests.${i}.name`] = 'Informe o nome do documento.';
+  });
+  const filled = names.filter(Boolean);
+  if (new Set(filled).size !== filled.length)
+    out.attachmentRequests = 'Cada documento pedido precisa de um nome diferente.';
+  return out;
+}
+
 /**
  * "Solicitar documentos em arquivo", como na tela Preparar do ODSign: os documentos (RG, comprovante…) que a pessoa
  * envia antes de assinar, pedidos numa janela para não alongar o cartão do destinatário.
@@ -111,20 +124,27 @@ let attachmentSeq = 0;
 function AttachmentsModal({
   open,
   onClose,
-  index,
   value,
   onChange,
   errors,
 }: {
   open: boolean;
   onClose: () => void;
-  index: number;
   value: RecipientDraft;
   onChange: (patch: Partial<RecipientDraft>) => void;
+  /** Só os erros dos documentos pedidos, com o caminho a partir do destinatário. */
   errors: Record<string, string>;
 }) {
-  const e = (field: string) => errors[`recipients.${index}.${field}`];
   const requests = value.attachmentRequests;
+  // Concluir com pendência mantém a janela aberta e passa a apontar o que falta.
+  const [checked, setChecked] = useState(false);
+  const shown = checked ? { ...errors, ...attachmentErrors(requests) } : errors;
+  const general = Object.entries(shown).filter(([k]) => !k.endsWith('.name'));
+  const close = () => {
+    setChecked(false);
+    onClose();
+  };
+  const finish = () => (Object.keys(attachmentErrors(requests)).length ? setChecked(true) : close());
   const addRequest = (name = '') =>
     onChange({
       attachmentRequests: [...requests, { key: `a${++attachmentSeq}`, name, help: '', required: true }],
@@ -137,18 +157,18 @@ function AttachmentsModal({
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={close}
       size="wide"
       title="Solicitar documentos em arquivo"
       description={`A pessoa envia os documentos (PDF, JPG ou PNG) antes de assinar. Até ${MAX_ATTACHMENT_REQUESTS} por destinatário.`}
-      footer={<ModalActions onCancel={onClose} confirmLabel="Concluir" onConfirm={onClose} />}
+      footer={<ModalActions onCancel={close} confirmLabel="Concluir" onConfirm={finish} />}
     >
       <div className="flex flex-col gap-3">
-        {e('attachmentRequests') && (
-          <p role="alert" className="m-0 text-sm text-destructive">
-            {e('attachmentRequests')}
+        {general.map(([k, message]) => (
+          <p key={k} role="alert" className="m-0 text-sm text-destructive">
+            {message}
           </p>
-        )}
+        ))}
         {requests.length < MAX_ATTACHMENT_REQUESTS && unused.length > 0 && (
           <div className="flex flex-wrap gap-1.5" aria-label="Sugestões de documentos">
             {unused.map((sg) => (
@@ -170,7 +190,7 @@ function AttachmentsModal({
               <Field
                 label="Nome do documento"
                 required
-                error={e(`attachmentRequests.${at}.name`)}
+                error={shown[`attachmentRequests.${at}.name`]}
                 className="min-w-[12rem] flex-1"
               >
                 <TextInput
@@ -257,6 +277,14 @@ export function RecipientCard({
     : value.authMethods.includes('whatsapp')
       ? 'Celular que recebe o código pelo WhatsApp'
       : 'Celular que recebe o código para abrir';
+  // A janela dos documentos pedidos fica fechada: o que há de errado neles também aparece no cartão.
+  const prefix = `recipients.${index}.`;
+  const attachmentIssues = Object.fromEntries(
+    Object.entries(errors)
+      .filter(([k]) => k.startsWith(`${prefix}attachmentRequests`))
+      .map(([k, message]) => [k.slice(prefix.length), message]),
+  );
+  const attachmentMessages = [...new Set(Object.values(attachmentIssues))];
   const attachmentsAllowed = plan?.features?.signer_attachments !== false;
   // A pontuação nacional é só visual; o + explícito continua junto dos dígitos no rascunho do envelope.
   const setPhone = (phone: string) => onChange({ phone: phone.replace(/[()\s-]/g, '') });
@@ -575,6 +603,8 @@ export function RecipientCard({
                 variant="outline"
                 size="sm"
                 icon={<Icon name="file-alt" />}
+                aria-label="Solicitar documentos em arquivo"
+                aria-invalid={attachmentMessages.length ? true : undefined}
                 onClick={() => setDocsOpen(true)}
               >
                 Solicitar documentos em arquivo
@@ -593,11 +623,17 @@ export function RecipientCard({
         <ul aria-label="Documentos pedidos" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
           {value.attachmentRequests.map((a) => (
             <li key={a.key} className="min-w-0">
-              <Badge>{a.required ? a.name : `${a.name} (opcional)`}</Badge>
+              <Badge>{`${a.name.trim() || 'Documento sem nome'}${a.required ? '' : ' (opcional)'}`}</Badge>
             </li>
           ))}
         </ul>
       )}
+      {signer &&
+        attachmentMessages.map((message) => (
+          <p key={message} role="alert" className="m-0 text-sm text-destructive">
+            {message}
+          </p>
+        ))}
 
       {signer && (
         <Disclosure title="Código para abrir o documento (opção antiga)" className="text-sm">
@@ -622,10 +658,9 @@ export function RecipientCard({
       <AttachmentsModal
         open={docsOpen}
         onClose={() => setDocsOpen(false)}
-        index={index}
         value={value}
         onChange={onChange}
-        errors={errors}
+        errors={attachmentIssues}
       />
     </section>
   );
