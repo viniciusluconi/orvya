@@ -117,6 +117,19 @@ class CobrancaPadroesTest extends TestCase
         $this->assertStringNotContainsString('CANCELED', $csv);
     }
 
+    public function test_cobranca_cancelada_pelo_escritorio_sai_como_cancelada_no_detalhe_e_no_carne(): void
+    {
+        $t = $this->connected('EFI', 'SANDBOX');
+        $account = $t['account']->id;
+        $id = $this->charge($t)->json('id');
+        $t['client']->del("/financial/charges/$id?accountId=$account")->assertStatus(204);
+        $t['client']->get("/financial/charges/$id/detail?accountId=$account")->assertStatus(200)->assertJsonPath('charge.statusLabel', 'Cancelada');
+
+        $carnet = $this->charge($t, ['billingType' => 'CARNET', 'installmentCount' => 2])->assertStatus(201)->json('installment');
+        $canceled = $t['client']->post("/financial/charges/carnets/$carnet/cancel", ['accountId' => $account])->assertStatus(200);
+        $this->assertSame(['Cancelada', 'Cancelada'], array_column($canceled->json('parcels'), 'statusLabel'));
+    }
+
     public function test_planilhas_baixadas_a_noite_levam_a_data_de_hoje_no_nome(): void
     {
         // 22h30 de ontem em Brasília, já o dia seguinte em UTC. O acesso é feito nesse horário, para a sessão valer.
