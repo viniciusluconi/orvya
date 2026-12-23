@@ -12,6 +12,7 @@ use App\Core\Shared\Validators;
 use App\Models\Activity;
 use App\Models\ActivityAttachment;
 use App\Models\AuditLog;
+use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\DebtCalculation;
@@ -30,6 +31,7 @@ use App\Models\Movement;
 use App\Models\OdsignEnvelope;
 use App\Models\ProviderCharge;
 use App\Models\Publication;
+use App\Models\RecordFollower;
 use App\Models\RgpsCalculation;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
@@ -240,6 +242,7 @@ class TrashService
                         }
                         $this->purgeMatterData($row->id);
                     }
+                    $gone = false;
                     try {
                         $gone = Db::adminTx(static function () use ($type, $model, $row) {
                             if ($type === 'CONSULTATION' && ! self::releaseConsultation($row->id)) {
@@ -254,10 +257,12 @@ class TrashService
 
                             return $model::admin()->where('id', $row->id)->delete() > 0;
                         });
-                        $gone ? $purged++ : $kept++;
                     } catch (Throwable) {
                         // Ainda referenciado (lançamento, parte de processo encerrado): fica oculto, sem os dados.
-                        $kept++;
+                    }
+                    $gone ? $purged++ : $kept++;
+                    if (! $gone && $type === 'MATTER') {
+                        $this->stripMatter($row->id);
                     }
                 }
             } while ($rows->count() === self::BATCH);
@@ -349,15 +354,15 @@ class TrashService
     }
 
     /**
-     * Apaga os dados do processo que sai de vez: partes, andamentos, instâncias, demandas, buscas e as atividades que
-     * ficaram presas a ele (prazos e audiências da lixeira e os registros). Os registros saem junto: soltos do processo,
+     * Apaga os dados do processo que sai de vez: partes, andamentos, instâncias, demandas, buscas, comentários e as atividades
+     * que ficaram presas a ele (prazos e audiências da lixeira e os registros). Os registros saem junto: soltos do processo,
      * ficariam visíveis a todo o escritório mesmo vindo de processo privado.
      */
     private function purgeMatterData(string $matterId): void
     {
         try {
             $files = Db::adminTx(static function () use ($matterId) {
-                foreach ([Movement::class, Demand::class, MatterParty::class, LawsuitMonitor::class] as $child) {
+                foreach ([Movement::class, Demand::class, MatterParty::class, LawsuitMonitor::class, Comment::class, RecordFollower::class] as $child) {
                     $child::admin()->where('matterId', $matterId)->delete();
                 }
                 // Em segredo de justiça, os números dos recursos ficam com o registro, para reconhecer as publicações deles;
@@ -384,6 +389,22 @@ class TrashService
             } catch (Throwable $e) {
                 Log::error('trash.purge: anexo de atividade não removido: '.$e->getMessage());
             }
+        }
+    }
+
+    /**
+     * O registro do processo que fica depois dos 30 dias perde o que identifica o caso: seguem só o número, as marcas de
+     * sigilo e de visibilidade e os responsáveis, que dizem quem pode ver o que ainda aponta para ele.
+     */
+    private function stripMatter(string $matterId): void
+    {
+        try {
+            Matter::admin()->where('id', $matterId)->update([
+                'title' => 'Processo excluído', 'tagIds' => '{}',
+            ] + array_fill_keys(['notes', 'subject', 'actionType', 'folderId', 'instance', 'courtId', 'courtDivision', 'courtBranch', 'courtForum', 'tribunalUrl',
+                'claimValue', 'convictionValue', 'distributedAt', 'fromConsultationId'], null));
+        } catch (Throwable $e) {
+            Log::error('trash.purge: processo '.$matterId.': '.$e->getMessage());
         }
     }
 

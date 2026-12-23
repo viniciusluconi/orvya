@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Services\SettingsService;
 use App\Models\Activity;
 use App\Models\CaptainPublicationTriage;
+use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\DebtCalculation;
@@ -13,6 +14,7 @@ use App\Models\Document;
 use App\Models\FinancialAccount;
 use App\Models\FinancialCategory;
 use App\Models\FinancialEntry;
+use App\Models\Folder;
 use App\Models\Matter;
 use App\Models\MatterInstance;
 use App\Models\OdsignConnection;
@@ -409,5 +411,36 @@ class CaptainSigiloTest extends TestCase
         app(TrashService::class)->purge(Carbon::now()->addDays(61), $tid);
         $this->assertNull(Matter::admin()->find($secret->id));
         $this->assertSame(0, MatterInstance::admin()->where('matterId', $secret->id)->count());
+    }
+
+    public function test_processo_que_fica_oculto_depois_dos_30_dias_perde_o_que_identifica_o_caso(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tid = $t['tenant']->id;
+        $u = $t['user']->id;
+        $folder = Folder::admin()->create(['tenantId' => $tid, 'name' => 'Família']);
+        $data = ['judicialSecrecy' => true, 'visibility' => 'PRIVATE', 'cnjNumber' => self::CNJ, 'notes' => 'Relato sensível', 'subject' => 'Guarda', 'actionType' => 'Guarda e visitas', 'courtDivision' => '1ª Vara de Família', 'courtBranch' => 'Vara', 'courtForum' => 'Central',
+            'tribunalUrl' => 'https://exemplo.jus.br/1', 'claimValue' => '1000.00', 'convictionValue' => '500.00', 'distributedAt' => '2026-01-10', 'folderId' => $folder->id, 'tagIds' => ['tag-familia'], 'deletedAt' => Carbon::now()->subDays(31)];
+        // Ficam por motivos diferentes: um tem publicação; o outro, um documento solto que guarda a origem.
+        $withPublication = self::matter($t, 'Ana x Bruno, guarda', $data);
+        $withDocument = self::matter($t, 'Carla x Davi, guarda', ['cnjNumber' => null] + $data);
+        Publication::admin()->create(['tenantId' => $tid, 'source' => 'DJEN', 'publishedAt' => Carbon::now()->subDays(40), 'content' => 'Intimação.', 'status' => 'RECEIVED', 'matterId' => $withPublication->id]);
+        Document::admin()->create(['tenantId' => $tid, 'kind' => 'LINK', 'description' => 'Peça', 'url' => 'https://example.com', 'restrictedMatterId' => $withDocument->id, 'responsibleId' => $u, 'createdById' => $u]);
+        Comment::admin()->create(['tenantId' => $tid, 'matterId' => $withPublication->id, 'authorId' => $u, 'text' => 'Comentário sobre a menor', 'mentions' => []]);
+
+        $this->assertSame(['purged' => 0, 'kept' => 2], app(TrashService::class)->purge(Carbon::now(), $tid));
+
+        foreach ([$withPublication, $withDocument] as $m) {
+            $row = Matter::admin()->findOrFail($m->id);
+            $this->assertSame('Processo excluído', $row->title);
+            foreach (['notes', 'subject', 'actionType', 'courtDivision', 'courtBranch', 'courtForum', 'tribunalUrl', 'claimValue', 'convictionValue', 'distributedAt', 'folderId'] as $field) {
+                $this->assertNull($row->$field, $field);
+            }
+            $this->assertSame([], $row->tagIds);
+            // O que as regras de sigilo e de visibilidade usam continua.
+            $this->assertSame([true, 'PRIVATE', $u, $u, $m->cnjNumber], [$row->judicialSecrecy, $row->visibility, $row->responsibleId, $row->createdById, $row->cnjNumber]);
+            $this->assertNotNull($row->deletedAt);
+        }
+        $this->assertSame(0, Comment::admin()->where('matterId', $withPublication->id)->count());
     }
 }
