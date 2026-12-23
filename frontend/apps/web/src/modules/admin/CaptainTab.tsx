@@ -392,8 +392,9 @@ export default function CaptainTab() {
             </Suspense>
           ) : (
             <Banner tone="info">
-              O assistente do escritório usa a Base de conhecimento, que está desligada. Ligue em{' '}
-              <Link to={captainConfigHref('features')}>Funcionalidades</Link>.
+              A Base de conhecimento está desligada: o Assistente não consulta os documentos nem as perguntas do
+              escritório. As instruções e os cenários do assistente continuam valendo; para mudá-los, ligue a
+              base em <Link to={captainConfigHref('features')}>Funcionalidades</Link>.
             </Banner>
           ))}
       </div>

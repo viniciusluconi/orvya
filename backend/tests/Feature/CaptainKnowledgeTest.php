@@ -436,6 +436,24 @@ class CaptainKnowledgeTest extends TestCase
         $this->assertStringNotContainsString('buscar_na_base', $this->llm->calls[0]['system']);
     }
 
+    public function test_base_desligada_sai_do_chat_e_as_instrucoes_do_escritorio_ficam(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $t['client']->patch('/captain/knowledge/assistants/'.$assistantId, ['instructions' => 'Chame o cliente pelo primeiro nome.'])->assertOk();
+        $t['client']->post('/captain/knowledge/assistants/'.$assistantId.'/responses', ['question' => 'Qual o horário de atendimento?', 'answer' => 'Das 9h às 18h.'])->assertStatus(201);
+        $t['client']->put('/captain/account', ['features' => ['knowledge' => false]])->assertOk();
+
+        $this->llm->script = [['tools' => [['buscar_na_base', ['pergunta' => 'qual o horário de atendimento']]], 'text' => 'Pronto.']];
+        $t['client']->post('/captain/copilot', ['message' => 'qual o horário?'])->assertOk();
+        $this->assertNotContains('buscar_na_base', $this->llm->calls[0]['tools']);
+        $this->assertStringNotContainsString('buscar_na_base', $this->llm->calls[0]['system']);
+        $this->assertStringContainsString('Chame o cliente pelo primeiro nome.', $this->llm->calls[0]['system']);
+        // Nem se o modelo pedir a ferramenta mesmo assim.
+        $this->assertStringNotContainsString('9h às 18h', (string) json_encode($this->llm->toolResults[0]['result'], JSON_UNESCAPED_UNICODE));
+    }
+
     public function test_o_copilot_consulta_a_base_e_recebe_as_respostas_aprovadas(): void
     {
         $this->enable();
