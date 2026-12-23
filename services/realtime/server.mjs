@@ -146,21 +146,21 @@ const SSE_HEADERS = {
   'x-accel-buffering': 'no',
 };
 
+/** Um erro HTTP faria o EventSource desistir de vez; o 200 com `retry` o mantém tentando e espalha as reconexões. */
+function retryLater(res) {
+  res.writeHead(200, SSE_HEADERS);
+  res.end(retryFrame(10000 + Math.floor(Math.random() * 10001)));
+}
+
 async function stream(req, res) {
-  if (active >= MAX_STREAMS) {
-    // Como o pool PHP cheio (SseCapacity): um 503 faria o EventSource desistir de vez; o `retry` espalha as reconexões.
-    res.writeHead(200, SSE_HEADERS);
-    res.end(retryFrame(10000 + Math.floor(Math.random() * 10001)));
-    return;
-  }
+  // Como o pool PHP cheio (SseCapacity).
+  if (active >= MAX_STREAMS) return retryLater(res);
   let auth;
   try {
     auth = await authorize(req);
   } catch (err) {
-    res.writeHead(502, { 'content-type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ error: { code: 'UPSTREAM_ERROR', message: 'Tempo real indisponível. Tente de novo em instantes.' } }));
     log(`autorização falhou: ${err.message}`);
-    return;
+    return retryLater(res);
   }
   if (auth.status === 503) {
     // Manutenção de banco: um 503 faria o EventSource desistir de vez; o 200 com `retry` o mantém tentando.
@@ -169,6 +169,11 @@ async function stream(req, res) {
     res.writeHead(200, SSE_HEADERS);
     res.end(retryFrame(retryMs));
     return;
+  }
+  if (auth.status >= 500) {
+    await auth.arrayBuffer().catch(() => {});
+    log(`autorização falhou: HTTP ${auth.status}`);
+    return retryLater(res);
   }
   if (!auth.ok) {
     // 401, 403, 404, 409 do guard: a mesma resposta que o stream PHP daria.

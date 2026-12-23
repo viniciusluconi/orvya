@@ -184,6 +184,24 @@ test('abertura durante a manutenção: 200 com retry em vez do 503, que faria o 
   }
 });
 
+test('PHP fora do ar na abertura: 200 com retry, para a aba voltar sozinha', async () => {
+  const relay = await startRelay();
+  try {
+    relay.php.state.authorize = { status: 502, body: '' };
+    const refused = await openStream(relay.port);
+    relay.php.close();
+    const down = await openStream(relay.port);
+    for (const r of [refused, down]) {
+      assert.equal(r.status, 200);
+      assert.match(r.type, /^text\/event-stream/);
+      const ms = Number(/^retry: (\d+)\n\n$/.exec(r.body)?.[1]);
+      assert.ok(ms >= 10000 && ms <= 20000, r.body);
+    }
+  } finally {
+    relay.stop();
+  }
+});
+
 test('sessão revogada continua encerrando sem retry', async () => {
   const relay = await startRelay({ HEARTBEAT_MS: '150' });
   try {
