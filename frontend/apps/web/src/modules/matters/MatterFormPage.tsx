@@ -249,6 +249,9 @@ export default function MatterFormPage({
     kind: 'USER',
   });
   const [ready, setReady] = useState(!editing && !fromConsultation && !sp.get('clientId'));
+  // Falha ao trazer o atendimento ou o contato de origem: sem o aviso, o cadastro abria vazio e salvava sem o vínculo.
+  const [prefillError, setPrefillError] = useState<unknown>(null);
+  const [prefillAttempt, setPrefillAttempt] = useState(0);
 
   const form = useForm<FormValues>({
     resolver: (values, context, options) =>
@@ -366,6 +369,7 @@ export default function MatterFormPage({
   useEffect(() => {
     if (editing) return;
     let alive = true;
+    setPrefillError(null);
     (async () => {
       try {
         if (fromConsultation) {
@@ -400,10 +404,8 @@ export default function MatterFormPage({
             ) as FormValues['parties'],
           );
         } else if (sp.get('clientId')) {
-          const c = await api
-            .get<{ id: string; name: string }>(`/contacts/${sp.get('clientId')}`)
-            .catch(() => null);
-          if (alive && c)
+          const c = await api.get<{ id: string; name: string }>(`/contacts/${sp.get('clientId')}`);
+          if (alive)
             setValue(
               'parties',
               withEmptyPoles([
@@ -418,15 +420,16 @@ export default function MatterFormPage({
               ]) as FormValues['parties'],
             );
         }
-      } finally {
         if (alive) setReady(true);
+      } catch (error) {
+        if (alive) setPrefillError(error);
       }
     })();
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, fromConsultation]);
+  }, [editing, fromConsultation, prefillAttempt]);
 
   useEffect(() => setValue('type', type), [type, setValue]);
 
@@ -586,6 +589,18 @@ export default function MatterFormPage({
         title="Não foi possível carregar o processo."
         error={existing.error}
         onRetry={existing.refetch}
+      />
+    );
+  if (prefillError)
+    return (
+      <ErrorCard
+        title={
+          fromConsultation
+            ? 'Não foi possível carregar o atendimento.'
+            : 'Não foi possível carregar o contato.'
+        }
+        error={prefillError}
+        onRetry={() => setPrefillAttempt((n) => n + 1)}
       />
     );
   if ((editing && !initialMatter && existing.isLoading) || !ready)

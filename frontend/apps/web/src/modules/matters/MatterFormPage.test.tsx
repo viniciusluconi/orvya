@@ -502,3 +502,30 @@ it('aceita uma equipe como responsável e envia a equipe no lugar do usuário', 
     ),
   );
 });
+
+it('avisa quando o atendimento não carrega e só abre o cadastro depois de trazer os dados dele', async () => {
+  let fail = true;
+  vi.mocked(api.post).mockImplementation(async (path) => {
+    if (path !== '/consultations/atendimento/convert') return { id: 'saved' };
+    if (fail) throw new ApiError(503, 'UNAVAILABLE', 'Serviço temporariamente indisponível.');
+    return { title: 'x', clients: [{ id: 'c1', name: 'Ana Cliente' }], responsibleId: 'owner', notes: 'Relato inicial' };
+  });
+  open('/app/matters/new?type=LAWSUIT&fromConsultation=atendimento');
+  const alert = within(await screen.findByRole('alert'));
+  expect(alert.getByText('Não foi possível carregar o atendimento.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
+  fail = false;
+  fireEvent.click(alert.getByRole('button', { name: 'Tentar novamente' }));
+  expect((await screen.findByLabelText<HTMLTextAreaElement>('Observações')).value).toBe('Relato inicial');
+});
+
+it('avisa quando o contato do cadastro não carrega', async () => {
+  vi.mocked(api.get).mockImplementation(async (url) => {
+    if (url === '/contacts/c1') throw new ApiError(500, 'INTERNAL', 'Erro inesperado.');
+    return [];
+  });
+  open('/app/matters/new?clientId=c1');
+  expect(
+    within(await screen.findByRole('alert')).getByText('Não foi possível carregar o contato.'),
+  ).toBeTruthy();
+});
