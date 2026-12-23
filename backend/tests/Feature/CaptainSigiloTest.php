@@ -11,6 +11,7 @@ use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\DebtCalculation;
+use App\Models\DebtCalculationResult;
 use App\Models\Document;
 use App\Models\FinancialAccount;
 use App\Models\FinancialCategory;
@@ -554,5 +555,26 @@ class CaptainSigiloTest extends TestCase
         $other = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
         $this->assertStringContainsString('Acordo de sócios', $this->page($t['client'], "/app/odsign/envelopes/{$e->id}"));
         $this->assertStringNotContainsString('Acordo de sócios', $this->page($other['client'], "/app/odsign/envelopes/{$e->id}"));
+    }
+
+    public function test_calculo_em_rascunho_vai_sem_o_total_do_resultado_anterior(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $this->setPlanFunctions($t['tenant']->id, []);
+        $c = self::calculation($t, 'Dívida comum', null);
+        $old = self::calculation($t, 'Dívida antiga', null);
+        $old->update(['updateDate' => '1990-05-01']);
+        foreach ([$c, $old] as $x) {
+            DebtCalculationResult::admin()->create(['tenantId' => $t['tenant']->id, 'calculationId' => $x->id, 'grandTotalDisplay' => '1000.00', 'engineVersion' => 'teste', 'inputSnapshot' => ['v' => 1], 'resultJson' => ['v' => 1], 'indexVersions' => ['v' => 1], 'grandTotal' => '1000']);
+            $x->update(['status' => 'COMPUTED']);
+        }
+        $ask = fn () => $this->ask($t['client'], [['ver_calculo', ['id' => $c->id]], ['ver_calculo', ['id' => $old->id]], ['listar_calculos', []]]);
+        [$one, $before] = $ask();
+        $this->assertSame([['1000.00', 'R$'], ['1000.00', 'Cr$']], [[$one['total'], $one['moeda']], [$before['total'], $before['moeda']]]);
+
+        $c->update(['status' => 'DRAFT']);
+        [$one, , $list] = $ask();
+        $this->assertArrayNotHasKey('total', $one);
+        $this->assertArrayNotHasKey('total', collect($list['itens'])->firstWhere('id', $c->id));
     }
 }

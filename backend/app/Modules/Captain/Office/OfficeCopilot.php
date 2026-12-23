@@ -9,6 +9,7 @@ use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Services\FeatureAccess;
 use App\Core\Services\StorageService;
+use App\Core\Shared\Calc\Engine\Currency;
 use App\Core\Shared\Dates;
 use App\Core\Shared\Enums;
 use App\Core\Shared\Matters as MatterRules;
@@ -589,7 +590,7 @@ class OfficeCopilot
         $total = (clone $q)->count();
         $rows = $q->with(['matter:id,title', 'contact:id,name'])->orderByDesc('updatedAt')->orderBy('id')
             ->limit(15)->get(['id', 'description', 'updateDate', 'status', 'matterId', 'contactId']);
-        $totals = self::calculationTotals($rows->pluck('id')->all());
+        $totals = self::calculationTotals($rows->all());
 
         $items = $rows->map(static fn (DebtCalculation $c) => [
             'id' => $c->id,
@@ -598,7 +599,7 @@ class OfficeCopilot
             'situacao' => $c->status,
             'processo' => $c->matter?->title, 'processoId' => $c->matter?->id,
             'cliente' => $c->contact?->name, 'clienteId' => $c->contact?->id,
-            'total' => $totals[$c->id] ?? null,
+            ...($totals[$c->id] ?? []),
         ])->all();
 
         return self::listing($total, $items, 'refine pela descrição ou pelo processo para ver o resto.');
@@ -624,26 +625,29 @@ class OfficeCopilot
             'processo' => $c->matter?->title, 'processoId' => $c->matter?->id,
             'cnj' => Js::truthy($c->matter?->cnjNumber) ? Validators::formatCnj((string) $c->matter->cnjNumber) : null,
             'cliente' => $c->contact?->name, 'clienteId' => $c->contact?->id,
-            'total' => self::calculationTotals([$c->id])[$c->id] ?? null,
+            ...(self::calculationTotals([$c])[$c->id] ?? []),
         ];
     }
 
     /**
-     * O total do último resultado calculado de cada cálculo.
+     * O total do último resultado de cada cálculo, com a moeda da data de atualização. O rascunho não tem total: o
+     * resultado guardado é de antes da última alteração, como na tela.
      *
-     * @param  list<string>  $ids
-     * @return array<string, string>
+     * @param  array<DebtCalculation>  $rows
+     * @return array<string, array{total: string, moeda: string}>
      */
-    private static function calculationTotals(array $ids): array
+    private static function calculationTotals(array $rows): array
     {
-        if ($ids === []) {
+        $current = array_column(array_filter($rows, static fn (DebtCalculation $c) => $c->status !== 'DRAFT'), null, 'id');
+        if ($current === []) {
             return [];
         }
 
-        return DebtCalculationResult::query()->whereIn('calculationId', $ids)
+        return DebtCalculationResult::query()->whereIn('calculationId', array_keys($current))
             ->selectRaw('distinct on ("calculationId") "calculationId", "grandTotalDisplay"')
             ->orderBy('calculationId')->orderByDesc('computedAt')->orderByDesc('id')
-            ->pluck('grandTotalDisplay', 'calculationId')->all();
+            ->pluck('grandTotalDisplay', 'calculationId')
+            ->map(static fn (string $total, string $id) => ['total' => $total, 'moeda' => Currency::currencySymbol((string) ActivityUtils::isoOf($current[$id]->updateDate))])->all();
     }
 
     /** O assistente padrão do escritório, ligado: o que ele escreveu entra no prompt mesmo sem base de conhecimento. */
