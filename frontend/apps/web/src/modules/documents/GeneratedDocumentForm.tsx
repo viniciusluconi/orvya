@@ -18,7 +18,7 @@ import {
   useToast,
 } from '@orvya/ui';
 import { generatedDocumentSchema, hasTitleVariables, type TemplateCustomVariable } from '@orvya/shared';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { useFormErrors } from '@/lib/forms';
 import { suggest } from '@/lib/lookups';
@@ -87,7 +87,13 @@ export default function GeneratedDocumentForm({ context, onClose }: QuickAddProp
         }
         const custom = chosen.customVariables ?? [];
         // O campo sem dado some no arquivo: a pessoa vê quais são antes de salvar.
-        const blank = await api.post<{ missing: MissingVariable[] }>('/document-templates/generated-missing', body);
+        const blank = await api
+          .post<{ missing: MissingVariable[] }>('/document-templates/generated-missing', body)
+          .catch((e: unknown) => {
+            // A tela pode entrar no ar antes da API: sem esta rota (404), gera como antes, sem a conferência.
+            if (e instanceof ApiError && e.status === 404) return { missing: [] };
+            throw e;
+          });
         if (custom.length || blank.missing.length) {
           setMissing(blank.missing);
           setVariables(custom);
@@ -128,7 +134,9 @@ export default function GeneratedDocumentForm({ context, onClose }: QuickAddProp
     <Modal
       open
       size="wide"
-      title={!variables ? 'Gerar documento' : variables.length ? 'Completar o documento' : 'Conferir o documento'}
+      title={
+        !variables ? 'Gerar documento' : variables.length ? 'Completar o documento' : 'Conferir o documento'
+      }
       onClose={close}
       footer={
         variables ? (

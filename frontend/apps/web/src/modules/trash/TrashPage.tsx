@@ -2,7 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Dropdown, EmptyState, Icon, PageHeader, Pagination, Skeleton, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date, dateTime } from '@/lib/format';
 import { toCursorPage, usePagedQuery, type CursorPage } from '@/lib/usePagedQuery';
@@ -97,6 +97,14 @@ export default function TrashPage() {
       <div className="pt-4">
         {q.isLoading ? (
           <Skeleton height={56} count={4} />
+        ) : type === 'DOCUMENT' && q.error instanceof ApiError && q.error.status === 422 ? (
+          // A tela pode entrar no ar antes da API, que ainda recusa este tipo. A exclusão já fica registrada.
+          <EmptyState
+            compact
+            illustration="empty"
+            title="A lixeira de documentos ainda não está disponível"
+            description="Os documentos excluídos estão guardados e aparecerão aqui em breve."
+          />
         ) : q.isError ? (
           <ErrorCard error={q.error} onRetry={() => q.refetch()} />
         ) : !items.length ? (

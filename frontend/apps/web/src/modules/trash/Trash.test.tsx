@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import TrashPage from './TrashPage';
 import { DuplicateWarning } from '../contacts/DuplicateWarning';
 import ContactDuplicatesPage from '../contacts/ContactDuplicatesPage';
@@ -120,6 +120,13 @@ it('documento excluído aparece na lixeira e volta para a lista de documentos', 
   expect(await screen.findByRole('button', { name: 'Tipo de registro: Documentos' })).toBeTruthy();
   fireEvent.click(await screen.findByRole('button', { name: 'Restaurar Procuração' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/trash/DOCUMENT/d1/restore'));
+});
+
+it('com a API ainda sem a lixeira de documentos, explica em vez de mostrar erro', async () => {
+  vi.spyOn(api, 'get').mockRejectedValue(new ApiError(422, 'VALIDATION_ERROR', 'Verifique os campos.'));
+  renderAt(<TrashPage />, '/app/trash?type=DOCUMENT');
+  expect(await screen.findByText('A lixeira de documentos ainda não está disponível')).toBeTruthy();
+  expect(screen.queryByText('Verifique os campos.')).toBeNull();
 });
 
 it('aviso de contato repetido com o link para o existente', async () => {
