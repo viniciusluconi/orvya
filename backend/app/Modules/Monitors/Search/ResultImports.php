@@ -111,7 +111,7 @@ class ResultImports
                 }
                 Log::warning("Andamentos de {$item['cnjNumber']} ficam para a próxima sincronização: {$error->errorCode}");
                 $source = $item['provenance']['source'] ?? null;
-                $movements = array_map(static fn ($movement) => [...$movement, 'source' => $movement['source'] ?? $source], $item['movements'] ?? []);
+                $movements = array_map(static fn ($movement) => [...$movement, 'source' => $movement['source'] ?? $source, 'provisional' => true], $item['movements'] ?? []);
                 $movementsPending = true;
             }
         }

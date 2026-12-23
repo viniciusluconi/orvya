@@ -606,6 +606,26 @@ class MonitorsTest extends TestCase
         $this->assertSame(['Novo andamento recebido'], Alert::admin()->where('tenantId', $owner['tenant']->id)->where('category', 'MOVEMENT')->pluck('title')->all());
     }
 
+    public function test_importacao_com_andamentos_parciais_nao_avisa_o_historico_que_chega_depois(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $cnj = self::number();
+        // A busca trouxe só o 1º grau, e o recurso ainda não abriu na importação.
+        $id = $this->seedFound($tenant->id, $user->id, [$this->lawsuit($cnj, ['provenance' => ['source' => 'TJPR', 'complete' => false], 'movements' => [self::HISTORY]])]);
+        $this->court->moves = static fn () => throw Errors::upstream('O tribunal devolveu um histórico parcial. A sincronização será retomada.');
+        $imported = $client->post("/lawsuit-monitors/$id/import", ['resultIndex' => 0, 'monitor' => true]);
+        $this->assertSame([1, true, true], [$imported->json('movements'), $imported->json('movementsPending'), $imported->json('monitoring')]);
+        $monitoring = ProcessMonitoring::admin()->where('tenantId', $tenant->id)->where('cnjNumber', $cnj)->firstOrFail();
+        $appeal = [...self::HISTORY, 'occurredAt' => '2025-06-02T12:00:00Z', 'text' => 'Acórdão', 'sourceKey' => 'recurso-1'];
+        $today = [...self::HISTORY, 'occurredAt' => Carbon::now()->format('Y-m-d\TH:i:s\Z'), 'text' => 'Conclusos', 'sourceKey' => 'recurso-2'];
+        $this->court->moves = static fn () => [$today, $appeal, self::HISTORY];
+        ProcessMonitoring::admin()->where('id', $monitoring->id)->update(['nextAttemptAt' => Carbon::createFromTimestampUTC(0)]);
+        $result = Ctx::runAsTenant($tenant->id, fn () => $this->jobs()->runNow('monitors.collect', ['id' => $monitoring->id]));
+        $this->assertSame(['COMPLETED', 2], [$result['outcome'], $result['movementsAdded']]);
+        // O que saiu depois de o processo entrar no monitoramento continua avisado.
+        $this->assertSame(['Novo andamento recebido'], Alert::admin()->where('tenantId', $tenant->id)->where('category', 'MOVEMENT')->pluck('title')->all());
+    }
+
     public function test_falha_do_alerta_desfaz_andamentos_e_watermark(): void
     {
         $owner = $this->createTenantWithOwner();

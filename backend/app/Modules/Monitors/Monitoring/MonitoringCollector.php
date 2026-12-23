@@ -187,7 +187,10 @@ class MonitoringCollector
                     // Só o que é anterior ao último andamento conhecido é carga histórica.
                     $knownQuery = Movement::admin()->where('tenantId', $tenantId)->where('matterId', $matter->id)->where('source', 'AUTOMATIC');
                     $target->instanceId ? $knownQuery->where('instanceId', $target->instanceId) : $knownQuery->whereNull('instanceId');
-                    $knownAt = $target->initialized ? null : $knownQuery->max('occurredAt');
+                    // Os provisórios (importação que não leu o histórico inteiro) não dizem até onde ele foi lido: com eles, só
+                    // é novidade o que saiu depois de o processo entrar no monitoramento.
+                    $knownAt = $target->initialized ? null : ((clone $knownQuery)->whereRaw("coalesce(\"provenance\"->>'provisional', 'false') <> 'true'")->max('occurredAt')
+                        ?? ($knownQuery->exists() ? $row->enabledAt : null));
                     $firstAt = $target->initialized ? $knownQuery->min('occurredAt') : null;
                     $known = $knownAt ? Carbon::parse($knownAt, 'UTC') : null;
                     $fresh = AutomaticMovements::persistCourtMovements($tenantId, $matter->id, $route->moves, $target->instanceId, 'admin');
