@@ -131,6 +131,24 @@ it('02-2-27: sem as configurações da conta, avisa e não emite com juros e mul
   expect(post.mock.calls[0][1]).toMatchObject({ interestPct: 1, fine: { value: 2 } });
 });
 
+it('02-T2-38: o prazo de desconto da conta fora da lista aparece e é o que vai', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  provider = {
+    provider: 'ASAAS',
+    settings: { ...SETTINGS, discount: { value: 5, type: 'PERCENTAGE', dueDateLimitDays: 4 } },
+    capabilities: FULL_CAPABILITIES,
+  };
+  open(<ChargeFormModal accountId="acc" template={template} onClose={vi.fn()} />);
+  await fill();
+  expect(field('ch-disc-days').value).toBe('4');
+  expect(field('ch-disc-days').selectedOptions[0].textContent).toBe('Até 4 dias antes do vencimento');
+  fireEvent.change(field('ch-disc-days'), { target: { value: '0' } });
+  expect([...field('ch-disc-days').options].map((option) => option.value)).toContain('4');
+  submit();
+  await waitFor(() => expect(post).toHaveBeenCalled());
+  expect(post.mock.calls[0][1]).toMatchObject({ discount: { value: 5, dueDateLimitDays: 0 } });
+});
+
 it('02-2-28: replicar em lote abre no fim os boletos marcados para imprimir', async () => {
   provider = { provider: 'EFI', settings: SETTINGS, capabilities: EFI_CAPABILITIES };
   let n = 0;

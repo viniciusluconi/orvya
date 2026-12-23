@@ -42,10 +42,15 @@ const ADJUST_TYPES = [
   { value: 'PERCENTAGE', label: 'Percentual' },
   { value: 'FIXED', label: 'Valor fixo' },
 ];
-const DISCOUNT_DAYS = [0, 1, 2, 3, 5, 7, 10, 15, 20, 30].map((d) => ({
-  value: String(d),
-  label: d === 0 ? 'Até o dia do vencimento' : `Até ${d} dia${d > 1 ? 's' : ''} antes do vencimento`,
-}));
+const DISCOUNT_DAYS = [0, 1, 2, 3, 5, 7, 10, 15, 20, 30];
+/** Prazos da lista mais os que a conta ou a cobrança já usam (de 0 a 60 dias). */
+const discountDayOptions = (...extra: (number | undefined)[]) =>
+  [...new Set([...DISCOUNT_DAYS, ...extra.filter((d) => d !== undefined)])]
+    .sort((a, b) => a - b)
+    .map((d) => ({
+      value: String(d),
+      label: d === 0 ? 'Até o dia do vencimento' : `Até ${d} dia${d > 1 ? 's' : ''} antes do vencimento`,
+    }));
 const num = (v: string | null) => (v ? Number(v) : 0);
 const dec = (n: number | null | undefined) => (n ? Number(n).toFixed(2) : '0.00');
 
@@ -443,7 +448,7 @@ export function ChargeFormModal({
               id="ch-disc-days"
               value={discountDays}
               onChange={(e) => setDiscountDays(e.target.value)}
-              options={DISCOUNT_DAYS}
+              options={discountDayOptions(s?.discount?.dueDateLimitDays, charge?.discount?.dueDateLimitDays)}
               disabled={locked || carnet || !num(discount)}
             />
           </Field>
