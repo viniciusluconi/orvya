@@ -1701,6 +1701,9 @@ model PublicationSearch {
   /// Falha da última captura (cron searchApi.publications); limpa na próxima leitura concluída.
   lastError   String?
   lastErrorAt DateTime?
+  /// Comunicações que o DJEN devolveu sem identificador ou data: as já contadas (chave do conteúdo) e quantas falta avisar.
+  unreadableKeys    String[]
+  unreadablePending Int      @default(0)
   id           String   @id @default(cuid())
   tenantId     String
   kind         String   @default("DIARIO") // única modalidade; INTIMACAO foi descontinuada

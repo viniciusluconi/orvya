@@ -11,6 +11,8 @@ use App\Core\Database\Model;
  * @property \Illuminate\Support\Carbon|null $lastSyncAt
  * @property string|null $lastError
  * @property \Illuminate\Support\Carbon|null $lastErrorAt
+ * @property array $unreadableKeys
+ * @property int $unreadablePending
  * @property string $id
  * @property string $tenantId
  * @property string $kind
@@ -42,6 +44,8 @@ class PublicationSearch extends Model
     protected $casts = [
         'lastSyncAt' => 'datetime',
         'lastErrorAt' => 'datetime',
+        'unreadableKeys' => PgArray::class,
+        'unreadablePending' => 'integer',
         'homonymRisk' => 'boolean',
         'states' => PgArray::class,
         'recipientIds' => PgArray::class,
