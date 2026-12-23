@@ -2,10 +2,15 @@
 
 namespace App\Modules\Asaas;
 
+use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Support\Js;
+use App\Models\Bill;
 use App\Models\FinancialAccount;
+use App\Models\FinancialEntry;
+use App\Modules\Charges\ChargeGatewayUtils;
+use App\Modules\Subscription\BillingUtil;
 
 /**
  * Painel do provedor para uma cobrança ou um carnê (provedores com detalhe, hoje a Efí): detalhe, parcelas e totais do
@@ -96,7 +101,8 @@ class TenantChargeCarnets
     }
 
     /**
-     * Novo vencimento de uma cobrança ou parcela (a Efí exige data posterior a hoje).
+     * Novo vencimento de uma cobrança ou parcela (a Efí exige data posterior a hoje), também no lançamento ou na fatura
+     * que a gerou. Sem painel de detalhe no provedor, a resposta traz só a cobrança.
      *
      * @return array<string, mixed>
      */
@@ -110,11 +116,42 @@ class TenantChargeCarnets
         if (strcmp($input['dueDate'], TenantChargeFormat::todaySP()) <= 0) {
             throw Errors::field('dueDate', 'O novo vencimento deve ser posterior a hoje.');
         }
-        $gw->updatePayment($id, ['dueDate' => $input['dueDate']]);
+        $updated = $gw->updatePayment($id, ['dueDate' => $input['dueDate']]);
         $this->cache->invalidate($account->id);
         $this->audit->log(['action' => 'financial.charge.dueDate', 'entity' => 'Charge', 'entityId' => $id, 'before' => ['dueDate' => $p['dueDate'] ?? null], 'after' => ['dueDate' => $input['dueDate']]]);
+        $this->moveOrigin($id, $p, $updated, $input['dueDate']);
+        if (ChargeGatewayUtils::hasDetails($gw)) {
+            return $this->detail($id, $input['accountId']);
+        }
 
-        return $this->detail($id, $input['accountId']);
+        return ['provider' => $gw->provider, 'charge' => $this->views->view($updated, $this->data->customers($account, $gw, [$updated['customer'] ?? '']), []), 'customer' => null, 'history' => [], 'items' => [], 'links' => ['view' => $updated['invoiceUrl'] ?? null, 'pdf' => $updated['bankSlipUrl'] ?? null], 'carnet' => null, 'createdAt' => $updated['dateCreated'] ?? null];
+    }
+
+    /**
+     * O lançamento e a fatura de origem acompanham o vencimento da cobrança em vigor deles. A fatura vencida volta a
+     * ficar em aberto: a data nova é sempre posterior a hoje.
+     */
+    private function moveOrigin(string $id, array $before, array $updated, string $dueDate): void
+    {
+        $origin = TenantChargeFormat::originOf($before);
+        if (! $origin) {
+            return;
+        }
+        $data = ['dueDate' => BillingUtil::dateOf($dueDate)] + (Js::truthy($updated['status'] ?? null) ? ['chargeStatus' => $updated['status']] : []);
+        Db::tx(function () use ($id, $origin, $data, $dueDate) {
+            $entry = FinancialEntry::query()->where('chargeExternalId', $id)->where('settled', false)->whereNull('deletedAt')
+                ->where(static fn ($q) => $origin['kind'] === 'bill' ? $q->where('billId', $origin['id']) : $q->where('id', $origin['id']))->lockForUpdate()->first();
+            $bill = Bill::query()->where('chargeExternalId', $id)->whereIn('status', ['OPEN', 'OVERDUE'])
+                ->where('id', $origin['kind'] === 'bill' ? $origin['id'] : $entry?->billId)->lockForUpdate()->first();
+            foreach (['FinancialEntry' => $entry, 'Bill' => $bill] as $entity => $row) {
+                if (! $row) {
+                    continue;
+                }
+                $old = ['dueDate' => BillingUtil::isoOf($row->dueDate)];
+                $row->update($data + ($entity === 'Bill' ? ['status' => 'OPEN'] : []));
+                $this->audit->log(['action' => $entity === 'Bill' ? 'financial.bill.update' : 'financial.entry.update', 'entity' => $entity, 'entityId' => $row->id, 'before' => $old, 'after' => ['dueDate' => $dueDate]], 'pgsql');
+            }
+        });
     }
 
     public function cancelCarnetOf(FinancialAccount $account, object $gw, string $carnetId): void
