@@ -148,8 +148,8 @@ final class ContactNotifications
                 'contactNotificationId' => $n->id,
                 'unsubscribeUrl' => ContactUnsubscribe::url($n->id),
             ], 'admin', 'contact-notification:'.$n->id.':'.$from->getTimestampMs());
-            ContactNotification::admin()->where('id', $n->id)->where('tenantId', $tenantId)->firstOrFail()
-                ->update(['lastSentAt' => $now] + (isset($mail['sentHearings']) ? ['sentHearings' => $mail['sentHearings']] : []));
+            ContactNotification::admin()->where('id', $n->id)->where('tenantId', $tenantId)->first()
+                ?->update(['lastSentAt' => $now] + (isset($mail['sentHearings']) ? ['sentHearings' => $mail['sentHearings']] : []));
 
             return $out;
         });

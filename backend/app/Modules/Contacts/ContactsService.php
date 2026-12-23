@@ -350,7 +350,7 @@ class ContactsService
         }
         $keepId = $input['keepId'];
         $choices = $input['fieldChoices'] instanceof stdClass ? [] : $input['fieldChoices'];
-        [$all, $moved] = Db::tx(function () use ($keepId, $mergeIds, $choices) {
+        [$names, $moved] = Db::tx(function () use ($keepId, $mergeIds, $choices) {
             // As fichas ficam travadas até o fim: outra mescla ou edição ao mesmo tempo não se perde nem duplica vínculo.
             $byId = Contact::query()->whereIn('id', [$keepId, ...$mergeIds])->whereNull('deletedAt')->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             if ($byId->count() !== count($mergeIds) + 1) {
@@ -362,14 +362,15 @@ class ContactsService
             }
             // O mantido primeiro; os demais na ordem em que foram escolhidos.
             $all = collect([$keepId, ...$mergeIds])->map(static fn ($id) => $byId[$id]);
+            $names = $all->pluck('name')->all();
             $data = self::mergedData($all, $choices);
             $moved = self::moveLinks($keepId, $mergeIds);
             $byId[$keepId]->update($data);
             Contact::query()->whereIn('id', $mergeIds)->update(['deletedAt' => Carbon::now()]);
 
-            return [$all, $moved];
+            return [$names, $moved];
         });
-        $this->audit->log(['action' => 'contact.merge', 'entity' => 'Contact', 'entityId' => $keepId, 'before' => ['mergeIds' => $mergeIds, 'names' => $all->pluck('name')->all()], 'after' => ['fieldChoices' => $choices === [] ? new stdClass : $choices, 'moved' => $moved]]);
+        $this->audit->log(['action' => 'contact.merge', 'entity' => 'Contact', 'entityId' => $keepId, 'before' => ['mergeIds' => $mergeIds, 'names' => $names], 'after' => ['fieldChoices' => $choices === [] ? new stdClass : $choices, 'moved' => $moved]]);
 
         return ['contact' => $this->get($keepId), 'moved' => $moved];
     }

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\CaptainContactInsight;
 use App\Models\Comment;
 use App\Models\Contact;
@@ -108,7 +109,8 @@ class ContactsMergeTest extends TestCase
         $this->assertTrue($c['isDeceased'], 'A data do óbito não vem sem a marca');
 
         [$keep, $dup] = $new();
-        $c = $this->merge($t, $keep, [$dup], ['documents' => $dup->id])['contact'];
+        $c = $this->merge($t, $keep, [$dup], ['documents' => $dup->id, 'name' => $dup->id])['contact'];
+        $this->assertSame(['José da Silva', 'Jose da Silva'], AuditLog::admin()->where('action', 'contact.merge')->where('entityId', $keep->id)->firstOrFail()->before['names']);
         $this->assertSame(['52998224725', '22.222.222-2'], [$c['documents']['cpf'], $c['documents']['rg']['number']]);
 
         // Escolheu a ficha sem CPF: o CPF sai, o resto se soma.
