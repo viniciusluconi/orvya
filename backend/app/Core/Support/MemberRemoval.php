@@ -118,7 +118,12 @@ final class MemberRemoval
             return 0;
         }
 
-        return self::unattendedPublicationSearches($tenantId)->update(['recipientIds' => Database::raw('"recipientIds" || ARRAY['.Db::admin()->getPdo()->quote($successor).']::text[]')]);
+        $ids = self::unattendedPublicationSearches($tenantId)->pluck('id');
+        foreach ($ids as $id) {
+            Db::admin()->update('UPDATE "PublicationSearch" SET "recipientIds" = array_append("recipientIds", ?::text) WHERE "id" = ?', [$successor, $id]);
+        }
+
+        return $ids->count();
     }
 
     /** Pesquisas ativas cujos destinatários saíram ou foram desativados. @return Builder<PublicationSearch> */
