@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ComponentProps } from 'react';
 import {
   Autocomplete,
   Badge,
@@ -97,12 +97,53 @@ function ContactFill({ onPick }: { onPick: (c: ContactDetail) => void }) {
   );
 }
 
-const MOBILE = ['MOBILE_BUSINESS', 'MOBILE_PERSONAL', 'WHATSAPP'];
+/**
+ * Número que nunca fica sem valor (ordem, página, posição): o texto digitado prevalece enquanto a pessoa está no campo,
+ * para dar para apagar e digitar outro; ao sair, volta o valor em vigor.
+ */
+export function NumberInput({
+  value,
+  onChange,
+  ...props
+}: Omit<ComponentProps<typeof TextInput>, 'value' | 'onChange' | 'onBlur' | 'type'> & {
+  value: number;
+  onChange: (value: number | null) => void;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <TextInput
+      {...props}
+      type="number"
+      value={text ?? value}
+      onChange={(ev) => {
+        setText(ev.target.value);
+        onChange(ev.target.value === '' ? null : Number(ev.target.value));
+      }}
+      onBlur={() => setText(null)}
+    />
+  );
+}
+
+/** Tipos de telefone do contato que recebem o convite por WhatsApp ou SMS, escolhidos antes do fixo. */
+export const MOBILE = ['MOBILE_BUSINESS', 'MOBILE_PERSONAL', 'WHATSAPP'];
 
 /** Assinatura presencial: mantida no campo Papel só para não perder a escolha de um envelope copiado. */
 const ROLE_IN_PERSON = 'type:in_person_signer';
 
 let attachmentSeq = 0;
+
+/** Pendências dos documentos pedidos (nome em falta ou repetido), nos mesmos caminhos do servidor dentro do destinatário. */
+export function attachmentErrors(requests: RecipientDraft['attachmentRequests']) {
+  const out: Record<string, string> = {};
+  const names = requests.map((a) => a.name.trim().toLowerCase());
+  names.forEach((name, i) => {
+    if (!name) out[`attachmentRequests.${i}.name`] = 'Informe o nome do documento.';
+  });
+  const filled = names.filter(Boolean);
+  if (new Set(filled).size !== filled.length)
+    out.attachmentRequests = 'Cada documento pedido precisa de um nome diferente.';
+  return out;
+}
 
 /**
  * "Solicitar documentos em arquivo", como na tela Preparar do ODSign: os documentos (RG, comprovante…) que a pessoa
@@ -111,20 +152,27 @@ let attachmentSeq = 0;
 function AttachmentsModal({
   open,
   onClose,
-  index,
   value,
   onChange,
   errors,
 }: {
   open: boolean;
   onClose: () => void;
-  index: number;
   value: RecipientDraft;
   onChange: (patch: Partial<RecipientDraft>) => void;
+  /** Só os erros dos documentos pedidos, com o caminho a partir do destinatário. */
   errors: Record<string, string>;
 }) {
-  const e = (field: string) => errors[`recipients.${index}.${field}`];
   const requests = value.attachmentRequests;
+  // Concluir com pendência mantém a janela aberta e passa a apontar o que falta.
+  const [checked, setChecked] = useState(false);
+  const shown = checked ? { ...errors, ...attachmentErrors(requests) } : errors;
+  const general = Object.entries(shown).filter(([k]) => !k.endsWith('.name'));
+  const close = () => {
+    setChecked(false);
+    onClose();
+  };
+  const finish = () => (Object.keys(attachmentErrors(requests)).length ? setChecked(true) : close());
   const addRequest = (name = '') =>
     onChange({
       attachmentRequests: [...requests, { key: `a${++attachmentSeq}`, name, help: '', required: true }],
@@ -137,18 +185,18 @@ function AttachmentsModal({
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={close}
       size="wide"
       title="Solicitar documentos em arquivo"
       description={`A pessoa envia os documentos (PDF, JPG ou PNG) antes de assinar. Até ${MAX_ATTACHMENT_REQUESTS} por destinatário.`}
-      footer={<ModalActions onCancel={onClose} confirmLabel="Concluir" onConfirm={onClose} />}
+      footer={<ModalActions onCancel={close} confirmLabel="Concluir" onConfirm={finish} />}
     >
       <div className="flex flex-col gap-3">
-        {e('attachmentRequests') && (
-          <p role="alert" className="m-0 text-sm text-destructive">
-            {e('attachmentRequests')}
+        {general.map(([k, message]) => (
+          <p key={k} role="alert" className="m-0 text-sm text-destructive">
+            {message}
           </p>
-        )}
+        ))}
         {requests.length < MAX_ATTACHMENT_REQUESTS && unused.length > 0 && (
           <div className="flex flex-wrap gap-1.5" aria-label="Sugestões de documentos">
             {unused.map((sg) => (
@@ -170,7 +218,7 @@ function AttachmentsModal({
               <Field
                 label="Nome do documento"
                 required
-                error={e(`attachmentRequests.${at}.name`)}
+                error={shown[`attachmentRequests.${at}.name`]}
                 className="min-w-[12rem] flex-1"
               >
                 <TextInput
@@ -257,6 +305,17 @@ export function RecipientCard({
     : value.authMethods.includes('whatsapp')
       ? 'Celular que recebe o código pelo WhatsApp'
       : 'Celular que recebe o código para abrir';
+  /** Código para abrir fora do plano: não dá para marcar; o que já veio marcado de uma cópia ainda sai. */
+  const openBlocked = (method: 'sms' | 'whatsapp', chosen: boolean) =>
+    !chosen && planAvailability(plan, 'auth_methods', method)?.available === false;
+  // A janela dos documentos pedidos fica fechada: o que há de errado neles também aparece no cartão.
+  const prefix = `recipients.${index}.`;
+  const attachmentIssues = Object.fromEntries(
+    Object.entries(errors)
+      .filter(([k]) => k.startsWith(`${prefix}attachmentRequests`))
+      .map(([k, message]) => [k.slice(prefix.length), message]),
+  );
+  const attachmentMessages = [...new Set(Object.values(attachmentIssues))];
   const attachmentsAllowed = plan?.features?.signer_attachments !== false;
   // A pontuação nacional é só visual; o + explícito continua junto dos dígitos no rascunho do envelope.
   const setPhone = (phone: string) => onChange({ phone: phone.replace(/[()\s-]/g, '') });
@@ -314,7 +373,8 @@ export function RecipientCard({
       if (code === ROLE_VIEWER) return onChange({ type: 'viewer', signAs: [], authMethods: [] });
       if (code === ROLE_IN_PERSON) return onChange({ ...asSigner('in_person_signer'), signAs: [] });
     }
-    const next = [...value.signAs];
+    // "Assinar", no primeiro campo, é ficar sem papel nenhum; nos outros, a opção vazia tira só aquele.
+    const next = at === 0 && !code ? [] : [...value.signAs];
     if (!code) next.splice(at, 1);
     else next[at] = code;
     // Uma ação (aprovar, homologar, acusar recebimento) fica sozinha.
@@ -349,15 +409,12 @@ export function RecipientCard({
           <div className="flex min-w-0 gap-3">
             {signingOrder && (
               <Field label="Ordem" className="w-20 shrink-0" error={e('routingOrder')}>
-                <TextInput
-                  type="number"
+                <NumberInput
                   min={1}
                   max={50}
                   inputMode="numeric"
                   value={value.routingOrder ?? index + 1}
-                  onChange={(ev) =>
-                    onChange({ routingOrder: ev.target.value ? Number(ev.target.value) : null })
-                  }
+                  onChange={(routingOrder) => onChange({ routingOrder })}
                 />
               </Field>
             )}
@@ -462,7 +519,7 @@ export function RecipientCard({
                           { value: ROLE_VIEWER, label: 'Só visualiza' },
                         ]
                       : [
-                          { value: '', label: 'Tirar este papel' },
+                          { value: '', label: code ? 'Tirar este papel' : 'Escolha o papel' },
                           ...SIGN_AS.filter(
                             (r) => !r.action && (r.value === code || !value.signAs.includes(r.value)),
                           ).map((r) => ({ value: r.value, label: r.label })),
@@ -553,7 +610,7 @@ export function RecipientCard({
             <Checkbox
               checked={value.saveContact}
               onCheckedChange={(c) => onChange({ saveContact: c === true })}
-              label="Adicionar aos contatos"
+              label="Adicionar aos contatos do ODSign"
             />
           )
         )}
@@ -575,6 +632,8 @@ export function RecipientCard({
                 variant="outline"
                 size="sm"
                 icon={<Icon name="file-alt" />}
+                aria-label="Solicitar documentos em arquivo"
+                aria-invalid={attachmentMessages.length ? true : undefined}
                 onClick={() => setDocsOpen(true)}
               >
                 Solicitar documentos em arquivo
@@ -593,11 +652,17 @@ export function RecipientCard({
         <ul aria-label="Documentos pedidos" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
           {value.attachmentRequests.map((a) => (
             <li key={a.key} className="min-w-0">
-              <Badge>{a.required ? a.name : `${a.name} (opcional)`}</Badge>
+              <Badge>{`${a.name.trim() || 'Documento sem nome'}${a.required ? '' : ' (opcional)'}`}</Badge>
             </li>
           ))}
         </ul>
       )}
+      {signer &&
+        attachmentMessages.map((message) => (
+          <p key={message} role="alert" className="m-0 text-sm text-destructive">
+            {message}
+          </p>
+        ))}
 
       {signer && (
         <Disclosure title="Código para abrir o documento (opção antiga)" className="text-sm">
@@ -607,14 +672,18 @@ export function RecipientCard({
             </p>
             <Checkbox
               checked={value.smsAuth}
+              disabled={openBlocked('sms', value.smsAuth)}
               onCheckedChange={(c) => onChange({ smsAuth: c === true })}
               label="Exigir código por SMS para abrir o documento"
             />
+            <PlanReason plan={plan} kind="auth_methods" value="sms" />
             <Checkbox
               checked={value.whatsappAuth}
+              disabled={openBlocked('whatsapp', value.whatsappAuth)}
               onCheckedChange={(c) => onChange({ whatsappAuth: c === true })}
               label="Exigir código pelo WhatsApp para abrir o documento"
             />
+            <PlanReason plan={plan} kind="auth_methods" value="whatsapp" />
           </div>
         </Disclosure>
       )}
@@ -622,10 +691,9 @@ export function RecipientCard({
       <AttachmentsModal
         open={docsOpen}
         onClose={() => setDocsOpen(false)}
-        index={index}
         value={value}
         onChange={onChange}
-        errors={errors}
+        errors={attachmentIssues}
       />
     </section>
   );
@@ -645,7 +713,7 @@ function PlanReason({
   if (!a || a.available) return null;
   return (
     <p className="m-0 text-xs text-warning-soft-foreground">
-      {a.reason ?? `Indisponível no plano ${plan?.plan.name ?? ''} do ODSign.`}{' '}
+      {a.reason ?? `Indisponível no plano${plan?.plan.name ? ` ${plan.plan.name}` : ''} do ODSign.`}{' '}
       {plan?.links.plan && <OdsignAppLink url={plan.links.plan}>Ver o plano no ODSign</OdsignAppLink>}
     </p>
   );
