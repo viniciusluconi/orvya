@@ -80,7 +80,6 @@ interface FormValues {
   meetingUrl: string;
   alertAmount: string;
   alertUnit: string;
-  externalEmails: string;
   recurrenceRule: string;
   recurrenceUntil: string | null;
 }
@@ -227,7 +226,6 @@ function ActivityForm({
       meetingUrl: detected?.meetingUrl ?? existing?.meetingUrl ?? '',
       alertAmount: existing?.alertAmount ? String(existing.alertAmount) : '',
       alertUnit: existing?.alertUnit ?? (type === 'DEADLINE' ? 'DAYS' : 'HOURS'),
-      externalEmails: (existing?.externalEmails ?? []).join(', '),
       recurrenceRule: existing?.recurrenceRule ?? '',
       recurrenceUntil: existing?.recurrenceUntil ?? null,
     };
@@ -345,13 +343,7 @@ function ActivityForm({
       meetingUrl: timed && online ? v.meetingUrl || null : null,
       alertAmount: v.alertAmount ? Number(v.alertAmount) : null,
       alertUnit: v.alertAmount ? v.alertUnit : null,
-      externalEmails:
-        type === 'EVENT'
-          ? v.externalEmails
-              .split(/[,;\s]+/)
-              .map((e) => e.trim())
-              .filter(Boolean)
-          : (existing?.externalEmails ?? []),
+      externalEmails: existing?.externalEmails ?? [],
       recurrenceRule: type === 'EVENT' ? v.recurrenceRule || null : (existing?.recurrenceRule ?? null),
       recurrenceUntil: type === 'EVENT' && v.recurrenceRule ? v.recurrenceUntil : null,
       sourcePublicationId: context.publicationId ?? undefined,
@@ -855,13 +847,6 @@ function ActivityForm({
                   {responsibleField}
                 </FormRow>
                 {participantsField}
-                <Field label="Enviar resumo a pessoas externas" error={err('externalEmails')}>
-                  <TextInput
-                    placeholder="E-mails separados por vírgula"
-                    {...register('externalEmails')}
-                    aria-label="E-mails externos"
-                  />
-                </Field>
                 <Field label="Observações" htmlFor="af-desc">
                   <Textarea id="af-desc" placeholder="Digite as observações" {...register('description')} />
                 </Field>

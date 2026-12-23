@@ -257,6 +257,14 @@ it('atividade com processo e atendimento mantém os dois ao ser salva', async ()
   expect((await sent())[1]).toMatchObject({ matterId: 'm', consultationId: 'c' });
 });
 
+it('evento não promete o resumo a pessoas externas e guarda os e-mails que já tinha', async () => {
+  edit({ ...activity, externalEmails: ['a@exemplo.com'] });
+  await field('Data');
+  expect(screen.queryByText('Enviar resumo a pessoas externas')).toBeNull();
+  save();
+  expect((await sent())[1]).toMatchObject({ externalEmails: ['a@exemplo.com'] });
+});
+
 // ---------------- Hora e recorrência ----------------
 
 it('evento com hora exige a hora em vez de ir para a meia-noite', async () => {
