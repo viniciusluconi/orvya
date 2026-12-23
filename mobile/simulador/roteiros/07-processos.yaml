@@ -27,19 +27,17 @@ name: Processos
 - tapOn: 'Andamentos, .*'
 - waitForAnimationToEnd
 - takeScreenshot: 21-processo-andamentos
-# A faixa das seções rola para o lado.
-- swipe:
-    from:
-      text: 'Atividades.*'
-    direction: LEFT
-- swipe:
-    from:
-      text: 'Documentos.*'
-    direction: LEFT
-- swipe:
-    from:
-      text: 'Mensagens.*'
-    direction: LEFT
+# A faixa das seções acompanha a escolhida: de uma em uma, as últimas aparecem.
+- tapOn: 'Atividades, .*'
+- waitForAnimationToEnd
+- tapOn: 'Publicações, .*'
+- waitForAnimationToEnd
+- tapOn: 'Documentos, .*'
+- waitForAnimationToEnd
+- tapOn: 'Financeiro'
+- waitForAnimationToEnd
+- tapOn: 'Mensagens'
+- waitForAnimationToEnd
 - tapOn: 'Comentários'
 - extendedWaitUntil:
     visible: 'Novo comentário'
