@@ -23,6 +23,7 @@ use App\Modules\Activities\ActivityUtils;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Documents\DocumentEngine;
 use App\Modules\Documents\Files;
+use App\Modules\Financial\BillsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Log;
@@ -163,7 +164,10 @@ class PortalService
     public function invoices(): array
     {
         $rows = Bill::query()->where('clientId', $this->contactId())->where('status', '!=', 'CANCELED')->orderByDesc('dueDate')->orderByDesc('number')
-            ->get(['id', 'number', 'issueDate', 'dueDate', 'netValue', 'grossValue', 'status', 'paidAt', 'boletoUrl', 'chargeUrl', 'pixPayload', 'identificationField']);
+            ->get(['id', 'number', 'issueDate', 'dueDate', 'netValue', 'grossValue', 'status', 'paidAt', 'boletoUrl', 'chargeUrl', 'pixPayload', 'identificationField', 'chargeStatus'])->makeHidden('chargeStatus');
+        // Fatura paga ou cobrança cancelada: sem boleto, link nem Pix, para o cliente não pagar o que não vale mais.
+        $rows->reject(static fn (Bill $b) => $b->status !== 'PAID' && BillsService::chargeAwaitsPayment($b->chargeStatus))
+            ->each(static fn (Bill $b) => $b->forceFill(['boletoUrl' => null, 'chargeUrl' => null, 'pixPayload' => null, 'identificationField' => null]));
         $today = Carbon::now('UTC')->startOfDay();
 
         return $rows->map(static fn (Bill $b) => [...$b->toArray(), 'overdue' => $b->status !== 'PAID' && ! $b->paidAt && $b->dueDate->lt($today)])->all();

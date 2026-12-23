@@ -583,6 +583,7 @@ class BillsService
             $section('Honorários', $hon, array_sum(array_map(static fn (array $h) => Money::toCents($h['value']), $b['honoraries'])));
             $section('Despesas (reembolso)', $exp, array_sum(array_map(static fn (array $e) => Money::toCents($e['value']), $b['expenses'])));
         }
+        $open = in_array($b['status'], ['OPEN', 'OVERDUE'], true);
         $taxRows = [];
         foreach (is_array($taxes['items'] ?? null) ? $taxes['items'] : [] as $t) {
             if (Js::truthy($t['applied'] ?? null)) {
@@ -594,7 +595,7 @@ class BillsService
             [
                 'kind' => 'table',
                 'columns' => [['header' => 'Descrição', 'width' => 70], ['header' => 'Valor', 'width' => 30, 'align' => 'right']],
-                'rows' => [['Valor bruto', Reports::fmtMoney($b['grossValue'])], ...$taxRows, ['Valor líquido a pagar', Reports::fmtMoney($b['netValue'])]],
+                'rows' => [['Valor bruto', Reports::fmtMoney($b['grossValue'])], ...$taxRows, [$open ? 'Valor líquido a pagar' : 'Valor líquido', Reports::fmtMoney($b['netValue'])]],
             ],
         );
         if (Js::truthy($taxes['simplesNacional'] ?? null)) {
@@ -603,10 +604,11 @@ class BillsService
         if (Js::truthy($b['notes'])) {
             array_push($blocks, ['kind' => 'heading', 'text' => 'Observações'], ['kind' => 'text', 'text' => $b['notes']]);
         }
-        if (Js::truthy($b['identificationField'])) {
+        $payable = $open && self::chargeAwaitsPayment($b['chargeStatus']);
+        if ($payable && Js::truthy($b['identificationField'])) {
             array_push($blocks, ['kind' => 'heading', 'text' => 'Linha digitável'], ['kind' => 'text', 'text' => $b['identificationField']]);
         }
-        if (Js::truthy($b['chargeUrl'])) {
+        if ($payable && Js::truthy($b['chargeUrl'])) {
             $blocks[] = ['kind' => 'text', 'text' => "Pague online: {$b['chargeUrl']}"];
         }
         $options = ['title' => "Fatura nº {$b['number']}", 'blocks' => $blocks];

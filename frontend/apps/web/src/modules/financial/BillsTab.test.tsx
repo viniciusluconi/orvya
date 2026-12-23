@@ -167,3 +167,18 @@ it('pagamento confirmado pelo provedor não oferece desfazer: explica o estorno'
   openBill(bill({ status: 'PAID', paidAt: '2026-12-05T00:00:00.000Z' }));
   await screen.findByRole('button', { name: 'Desfazer pagamento' });
 });
+
+it('boleto cancelado: emite outro e não mostra mais os dados do antigo', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ status: 'PENDING' } as never);
+  openBill(bill(charge('CANCELED')));
+  fireEvent.click(await screen.findByRole('button', { name: 'Emitir boleto/PIX' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/financial/bills/b1/charge', { billingType: 'UNDEFINED' }),
+  );
+  expect(screen.getByText('Cobrança (boleto/PIX)')).toBeTruthy();
+  expect(screen.queryByText('34191.79001')).toBeNull();
+  cleanup();
+  openBill(bill(charge('PENDING')));
+  await screen.findByText('34191.79001');
+  expect(screen.queryByRole('button', { name: 'Emitir boleto/PIX' })).toBeNull();
+});

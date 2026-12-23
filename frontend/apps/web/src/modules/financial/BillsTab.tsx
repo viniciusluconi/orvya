@@ -48,6 +48,9 @@ const chargeOpen = (b: Bill) =>
   !!b.chargeExternalId &&
   ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS', 'DUNNING_REQUESTED'].includes(b.chargeStatus ?? 'PENDING');
 
+/** Cancelada, removida ou estornada: não impede emitir outra, e os dados de pagamento dela não valem mais. */
+const chargeDead = (b: Bill) => ['CANCELED', 'DELETED', 'REFUNDED'].includes(b.chargeStatus ?? '');
+
 /** Pagamento confirmado pelo provedor: só o estorno dele reabre a fatura. */
 const chargeReceived = (b: Bill) =>
   !!b.chargeExternalId && ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(b.chargeStatus ?? '');
@@ -733,7 +736,8 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
     viewApiFile(`/financial/bills/${id}/pdf`, { name: 'fatura.pdf', query: { layout } });
   const b = bill.data;
   const open = b && (b.status === 'OPEN' || b.status === 'OVERDUE');
-  const existingCharge = b ? chargeFromRecord(b) : null;
+  const lastCharge = b ? chargeFromRecord(b) : null;
+  const existingCharge = b && !chargeDead(b) ? lastCharge : null;
   return (
     <Modal
       open
@@ -923,9 +927,19 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
               {b.notes}
             </p>
           )}
-          {existingCharge && (
+          {lastCharge && (
             <Card title="Cobrança (boleto/PIX)">
-              <ChargeInfo c={existingCharge} />
+              <ChargeInfo
+                c={
+                  existingCharge ?? {
+                    status: lastCharge.status,
+                    invoiceUrl: null,
+                    bankSlipUrl: null,
+                    identificationField: null,
+                    pix: null,
+                  }
+                }
+              />
             </Card>
           )}
           {b.status === 'PAID' && chargeReceived(b) && (
