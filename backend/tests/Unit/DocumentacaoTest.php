@@ -2,7 +2,13 @@
 
 namespace Tests\Unit;
 
+use App\Core\Modules;
+use FilesystemIterator;
 use PHPUnit\Framework\TestCase;
+use RecursiveCallbackFilterIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
 
 /**
  * Trava a documentação do repositório contra o que já aconteceu: README vazio, comentário apontando para documento que
@@ -11,6 +17,9 @@ use PHPUnit\Framework\TestCase;
  */
 class DocumentacaoTest extends TestCase
 {
+    /** Pastas que não são código do projeto. */
+    private const SKIP_DIRS = ['.git', 'node_modules', 'vendor', 'dist', 'storage', 'test-results', 'playwright-report', 'gerado'];
+
     /**
      * Variáveis lidas por `backend/config` ou pelo Compose que não entram no `.env.example`, com o motivo.
      * Ajuste novo para quem instala vai para o `.env.example`, não para cá.
@@ -50,6 +59,26 @@ class DocumentacaoTest extends TestCase
         return (string) file_get_contents(self::root().'/'.$path);
     }
 
+    /** @return list<string> arquivos de texto do projeto, relativos à raiz */
+    private static function files(string $pattern): array
+    {
+        $root = self::root();
+        $tree = new RecursiveCallbackFilterIterator(
+            new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
+            static fn (SplFileInfo $f): bool => ! $f->isLink() && ! ($f->isDir() && in_array($f->getFilename(), self::SKIP_DIRS, true)),
+        );
+        $out = [];
+        foreach (new RecursiveIteratorIterator($tree) as $file) {
+            $path = substr($file->getPathname(), strlen($root) + 1);
+            if ($file->isFile() && preg_match($pattern, $path) === 1) {
+                $out[] = $path;
+            }
+        }
+        sort($out);
+
+        return $out;
+    }
+
     /** @return list<string> variáveis com entrada no `.env.example`, preenchidas ou comentadas */
     private static function documented(): array
     {
@@ -83,6 +112,41 @@ class DocumentacaoTest extends TestCase
         }
 
         return array_values(array_unique($out));
+    }
+
+    public function test_readme_tem_as_secoes_que_o_codigo_cita(): void
+    {
+        $readme = self::read('README.md');
+        foreach (['## Início', '## Comandos', '## Testes', '## Outro servidor', '**IP do cliente.**'] as $section) {
+            $this->assertStringContainsString($section, $readme, "README.md sem \"$section\"");
+        }
+        foreach (['CLAUDE.md', 'SECURITY.md', 'docs/README.md'] as $path) {
+            $this->assertFileExists(self::root().'/'.$path);
+        }
+    }
+
+    public function test_links_dos_documentos_abrem(): void
+    {
+        $broken = [];
+        foreach (self::files('/\.md$/') as $path) {
+            preg_match_all('/\]\(([^)\s]+)\)/', self::read($path), $m);
+            foreach (array_unique($m[1]) as $link) {
+                $target = explode('#', $link)[0];
+                if ($target === '' || preg_match('/^[a-z]+:/', $target) === 1) {
+                    continue;
+                }
+                if (! file_exists(self::root().'/'.dirname($path).'/'.$target)) {
+                    $broken[] = "$path aponta para $link";
+                }
+            }
+        }
+        $this->assertSame([], $broken);
+    }
+
+    public function test_todo_modulo_do_backend_esta_na_documentacao(): void
+    {
+        preg_match_all('/^\| `(\w+)` \|/m', self::read('docs/modulos/README.md'), $m);
+        $this->assertEqualsCanonicalizing(Modules::ALL, $m[1]);
     }
 
     public function test_env_example_explica_toda_variavel_lida(): void
