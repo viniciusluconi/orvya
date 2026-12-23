@@ -224,7 +224,7 @@ class CalculationsService
         $this->assertFeature();
         $where = DebtCalculation::query()->where($this->visible());
         if (Js::truthy($q['q'] ?? null)) {
-            $where->where('description', 'ilike', '%'.Db::likeEscape($q['q']).'%');
+            $where->whereRaw(Db::textLike('description'), ['%'.Db::likeEscape($q['q']).'%']);
         }
         foreach (['status', 'matterId', 'contactId'] as $field) {
             if (array_key_exists($field, $q)) {

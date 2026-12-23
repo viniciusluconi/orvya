@@ -519,6 +519,7 @@ export default function MattersListPage() {
   // Lotes que nem chegaram ao servidor: entram no desfecho da ação e continuam selecionados.
   const pendingBulkFailures = useRef<string[]>([]);
   const bulkMessages = useRef<JobMessages | null>(null);
+  const bulkAction = useRef<MatterBulkAction | null>(null);
   const jobs = useJobPolling(
     (st) => {
       const unsent = pendingBulkFailures.current;
@@ -526,7 +527,16 @@ export default function MattersListPage() {
       const failedIds = [...unsent, ...(st.result?.errors.map((e) => e.id) ?? [])];
       if (st.state !== 'failed') setSelected(failedIds);
       const messages = bulkMessages.current;
-      if (!messages || !failedIds.length || st.state === 'failed') return;
+      if (!messages || st.state === 'failed') return;
+      if (!failedIds.length)
+        // Encerrar desliga o monitoramento, e ativar não o religa: quem ativa precisa saber.
+        return bulkAction.current === 'ACTIVATE'
+          ? {
+              ...jobSummary(messages, st),
+              description:
+                'O monitoramento no tribunal não volta sozinho: use “Vincular ao tribunal” nos processos que quiser acompanhar.',
+            }
+          : undefined;
       const result = st.result && {
         ...st.result,
         total: st.result.total + unsent.length,
@@ -551,9 +561,9 @@ export default function MattersListPage() {
       if (
         action === 'CLOSE' &&
         !(await confirm({
-          title: `Encerrar ${ids.length} processos selecionados?`,
+          title: `Encerrar ${plural(ids.length, 'processo selecionado', 'processos selecionados')}?`,
           message:
-            'Somente os processos selecionados serão encerrados. Prazos, audiências e demais atividades abertas continuarão pendentes.',
+            'Somente os processos selecionados serão encerrados. Prazos, audiências e demais atividades abertas continuarão pendentes. O monitoramento no tribunal será desligado e não volta sozinho se eles forem ativados de novo.',
           confirmLabel: 'Encerrar processos',
         }))
       )
@@ -580,6 +590,7 @@ export default function MattersListPage() {
         }
         pendingBulkFailures.current = result.failed;
         bulkMessages.current = messages;
+        bulkAction.current = action;
         jobs.start(
           result.results.map((r) => r.jobId),
           messages,
@@ -979,8 +990,9 @@ export default function MattersListPage() {
                   (await confirm({
                     title: `Deseja excluir ${plural(selected.length, 'processo', 'processos')}?`,
                     message:
-                      'Esta operação irá excluir os processos, prazos e audiências vinculados e todas as informações relacionadas. Contatos e atendimentos serão mantidos; documentos e apensos serão desvinculados. Ela não poderá ser desfeita.',
-                    warning: 'Processos com lançamentos financeiros vinculados não serão excluídos.',
+                      'Os processos vão para a lixeira, onde ficam por 30 dias, com partes, andamentos, prazos, audiências, honorários a faturar e despesas sem fatura. Contatos, atendimentos, tarefas, eventos, documentos e processos apensados são mantidos, sem o vínculo. Restaurar pela lixeira refaz os vínculos; o monitoramento precisa ser ligado de novo.',
+                    warning:
+                      'Processos com lançamento no Financeiro, ou com honorário ou despesa já faturados, não serão excluídos.',
                     confirmLabel: 'Excluir mesmo assim',
                     danger: true,
                   })) && runBulk('DELETE'),

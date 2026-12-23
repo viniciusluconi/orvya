@@ -107,7 +107,7 @@ class ConsultationsService
             }
             if ($term !== '') {
                 $like = '%'.Db::likeEscape($term).'%';
-                $w->where(static fn ($o) => $o->where('subject', 'ilike', $like)->orWhereHas('notes', static fn ($n) => $n->where('contentHtml', 'ilike', $like)));
+                $w->where(static fn ($o) => $o->whereRaw(Db::textLike('subject'), [$like])->orWhereHas('notes', static fn ($n) => $n->whereRaw(...Db::longTextLike('contentHtml', $term))));
             }
         };
         $offset = Pagination::decodeCursor($q['cursor'] ?? null);

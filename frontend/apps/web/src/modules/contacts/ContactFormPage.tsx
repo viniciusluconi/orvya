@@ -321,7 +321,11 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
   useEffect(() => {
     if (existing.data && !formState.isDirty) {
       reset(toForm(existing.data));
-      setDocKind(existing.data.documents?.cnpj && !existing.data.documents?.cpf ? 'CNPJ' : 'CPF');
+      // Empresa abre no CNPJ, mesmo vazio; no CPF, só se for o único documento gravado.
+      const { cpf, cnpj } = existing.data.documents ?? {};
+      setDocKind(
+        existing.data.kind === 'COMPANY' ? (cpf && !cnpj ? 'CPF' : 'CNPJ') : cnpj && !cpf ? 'CNPJ' : 'CPF',
+      );
     }
   }, [existing.data, reset]);
 

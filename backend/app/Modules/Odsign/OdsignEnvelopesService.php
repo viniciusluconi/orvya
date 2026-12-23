@@ -400,8 +400,8 @@ class OdsignEnvelopesService
         if (Js::truthy($q['q'] ?? null)) {
             $term = '%'.Db::likeEscape(trim((string) $q['q'])).'%';
             $exact = trim((string) $q['q']);
-            $query->where(static fn ($w) => $w->where('subject', 'ilike', $term)->orWhere('recipientsText', 'ilike', $term)
-                ->orWhereRaw('"recipients"::text ILIKE ?', [$term])->orWhere('odsignId', $exact));
+            $query->where(static fn ($w) => $w->whereRaw(Db::textLike('subject'), [$term])->orWhereRaw(Db::textLike('recipientsText'), [$term])
+                ->orWhereRaw('f_unaccent(lower("recipients"::text)) LIKE f_unaccent(lower(?))', [$term])->orWhere('odsignId', $exact));
         }
 
         return $query;

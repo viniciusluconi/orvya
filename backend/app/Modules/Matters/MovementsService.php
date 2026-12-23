@@ -37,7 +37,7 @@ class MovementsService
             $term = Js::trim((string) ($q['q'] ?? ''));
             if ($term !== '') {
                 $like = '%'.Db::likeEscape($term).'%';
-                $w->where(static fn ($o) => $o->where('contentHtml', 'ilike', $like)->orWhereHas('matter', static fn ($m) => $m->where('title', 'ilike', $like)));
+                $w->where(static fn ($o) => $o->whereRaw(...Db::longTextLike('contentHtml', $term))->orWhereHas('matter', static fn ($m) => $m->whereRaw(Db::textLike('title'), [$like])));
             }
         };
     }

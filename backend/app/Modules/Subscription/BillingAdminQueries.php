@@ -36,7 +36,7 @@ class BillingAdminQueries
         $w->whereHas('tenant', static function ($t) use ($term) {
             $t->whereNull('deletedAt');
             if (mb_strlen($term) >= 2) {
-                $t->where(static fn ($o) => $o->where('name', 'ilike', '%'.Db::likeEscape($term).'%')
+                $t->where(static fn ($o) => $o->whereRaw(Db::textLike('name'), ['%'.Db::likeEscape($term).'%'])
                     ->orWhere('slug', 'like', '%'.Db::likeEscape(mb_strtolower($term)).'%'));
             }
         });

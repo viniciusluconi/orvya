@@ -4,6 +4,7 @@ namespace App\Core\Support;
 
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
+use App\Core\Services\AuditService;
 use App\Core\Services\SessionService;
 use App\Models\Activity;
 use App\Models\ActivityParticipant;
@@ -75,8 +76,10 @@ final class MemberRemoval
         if ($successor) {
             $version = ['version' => Database::raw('"version" + 1')];
             $responsible(Activity::class)->update(['responsibleId' => $successor->userId] + $version);
+            self::recordResponsible($member, $successor->userId, 'Matter', $responsible(Matter::class)->lockForUpdate()->pluck('id')->all());
             $responsible(Matter::class)->update(['responsibleId' => $successor->userId] + $version);
             // Responsáveis são referências ao vínculo, inclusive nos registros arquivados.
+            self::recordResponsible($member, $successor->userId, 'Consultation', $responsible(Consultation::class)->lockForUpdate()->pluck('id')->all());
             $responsible(Consultation::class)->update(['responsibleId' => $successor->userId]);
             $responsible(Document::class)->update(['responsibleId' => $successor->userId]);
             $responsible(Honorary::class)->update(['responsibleId' => $successor->userId]);
@@ -94,5 +97,18 @@ final class MemberRemoval
         Membership::admin()->where('id', $member->id)->delete();
 
         return ['userId' => $member->userId, 'reassignedTo' => $successor?->userId];
+    }
+
+    /**
+     * Troca do responsável no histórico de cada ficha.
+     *
+     * @param  list<string>  $ids
+     */
+    private static function recordResponsible(Membership $member, string $successorId, string $entity, array $ids): void
+    {
+        app(AuditService::class)->logMany(array_map(static fn (string $id) => [
+            'action' => mb_strtolower($entity).'.update', 'entity' => $entity, 'entityId' => $id, 'tenantId' => $member->tenantId,
+            'before' => ['responsibleId' => $member->userId], 'after' => ['responsibleId' => $successorId],
+        ], $ids));
     }
 }

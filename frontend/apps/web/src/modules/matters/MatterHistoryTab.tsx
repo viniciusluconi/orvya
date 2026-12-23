@@ -667,7 +667,19 @@ export function MatterEvents({
   // algumas vezes nos minutos seguintes para mostrar o que chegar.
   const [syncing, setSyncing] = useState(false);
   const [syncedAt, setSyncedAt] = useState(0);
-  const canSync = !publications && !perms.readOnly && matter.type === 'LAWSUIT' && !!matter.cnjNumber;
+  // Só onde o servidor aceita: processo ativo, com monitoramento ligado e fora da suspensão pela cota, para quem edita.
+  const monitored =
+    (matter.isMonitored && matter.monitorStatus !== 'SUSPENDED') ||
+    matter.instances.some((i) => i.isMonitored && i.status !== 'SUSPENDED');
+  const canSync =
+    !publications &&
+    !perms.readOnly &&
+    matter.type === 'LAWSUIT' &&
+    !!matter.cnjNumber &&
+    matter.status === 'ACTIVE' &&
+    monitored &&
+    matter.permissions.canEdit &&
+    perms.feature('lawsuitSearch');
   const sync = async () => {
     setSyncing(true);
     const id = toast.loading('Sincronizando com o tribunal…');

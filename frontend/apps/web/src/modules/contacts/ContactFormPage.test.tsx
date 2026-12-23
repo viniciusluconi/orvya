@@ -159,3 +159,33 @@ it.each([
     client.clear();
   },
 );
+
+it.each([
+  ['COMPANY', {}, 'CNPJ'],
+  ['COMPANY', { cnpj: '11222333000181', cpf: '52998224725' }, 'CNPJ'],
+  ['COMPANY', { cpf: '52998224725' }, 'CPF'],
+  ['PERSON', {}, 'CPF'],
+  ['PERSON', { cnpj: '11222333000181' }, 'CNPJ'],
+])('abre a edição no documento certo (%s, %o)', async (kind, documents, field) => {
+  const client = createAppQueryClient();
+  vi.spyOn(api, 'get').mockImplementation(
+    async (path) =>
+      (path === '/contacts/a'
+        ? { id: 'a', name: 'Contato', kind, isClient: false, phones: [], emails: [], websites: [], addresses: [], documents, bankAccount: {} }
+        : []) as never,
+  );
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/contacts/a']}>
+        <FeedbackProvider>
+          <Routes>
+            <Route path="/contacts/:id" element={<ContactFormPage />} />
+          </Routes>
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole('textbox', { name: field })).toBeTruthy();
+  expect(screen.queryByRole('textbox', { name: field === 'CPF' ? 'CNPJ' : 'CPF' })).toBeNull();
+  client.clear();
+});

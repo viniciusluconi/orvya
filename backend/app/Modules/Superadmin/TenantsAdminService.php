@@ -169,7 +169,7 @@ class TenantsAdminService
             $like = '%'.Db::likeEscape($term).'%';
             $lower = '%'.Db::likeEscape(mb_strtolower($term)).'%';
             $w->where(static function ($x) use ($like, $lower, $digits) {
-                $x->where('name', 'ilike', $like)->orWhere('slug', 'like', $lower);
+                $x->whereRaw(Db::textLike('name'), [$like])->orWhere('slug', 'like', $lower);
                 if (strlen($digits) >= 3) {
                     $x->orWhere('document', 'like', "%$digits%");
                 }

@@ -49,8 +49,8 @@ class MembersService
         $like = '%'.Db::likeEscape($term).'%';
 
         return static fn ($q) => $q
-            ->where(static fn ($accepted) => $accepted->whereNot(MemberIdentity::unaccepted())->whereHas('user', static fn ($u) => $u->select('id')->where(static fn ($w) => $w->where('name', 'ilike', $like)->orWhere('email', 'ilike', $like))))
-            ->orWhere(static fn ($invited) => $invited->where(MemberIdentity::unaccepted())->where(static fn ($s) => $s->where('inviteName', 'ilike', $like)->orWhereIn('userId', $invitedByEmail)));
+            ->where(static fn ($accepted) => $accepted->whereNot(MemberIdentity::unaccepted())->whereHas('user', static fn ($u) => $u->select('id')->where(static fn ($w) => $w->whereRaw(Db::textLike('name'), [$like])->orWhere('email', 'ilike', $like))))
+            ->orWhere(static fn ($invited) => $invited->where(MemberIdentity::unaccepted())->where(static fn ($s) => $s->whereRaw(Db::textLike('inviteName'), [$like])->orWhereIn('userId', $invitedByEmail)));
     }
 
     /** @return array<string, mixed> */

@@ -73,7 +73,7 @@ class OverviewService
 
     private static function contains($q, string $term): void
     {
-        $q->where('name', 'ilike', '%'.Db::likeEscape($term).'%');
+        $q->whereRaw(Db::textLike('name'), ['%'.Db::likeEscape($term).'%']);
     }
 
     public function planOptions(array $q): mixed
@@ -417,7 +417,7 @@ class OverviewService
         $term = isset($q['q']) ? Js::trim($q['q']) : '';
         if ($term !== '') {
             $like = '%'.Db::likeEscape($term).'%';
-            $where->where(static fn ($x) => $x->where('to', 'ilike', $like)->orWhere('subject', 'ilike', $like));
+            $where->where(static fn ($x) => $x->where('to', 'ilike', $like)->orWhereRaw(Db::textLike('subject'), [$like]));
         }
         $total = (clone $where)->count();
         $rows = $where->orderBy('createdAt', 'desc')->orderBy('id', 'desc')->offset($paging['skip'])->limit($paging['take'])->get(['id', 'tenantId', 'to', 'template', 'subject', 'status', 'error', 'attempts', 'lastAttemptAt', 'sentAt', 'createdAt']);

@@ -37,6 +37,7 @@ use App\Models\ProviderCharge;
 use App\Models\ProviderCustomerLink;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Matters\MatterHistory;
 use App\Modules\Tags\Schemas as TagSchemas;
 use App\Modules\Tags\TagsService;
 use Illuminate\Support\Carbon;
@@ -46,7 +47,7 @@ use Throwable;
 /** Contatos: lista com filtros, CRUD PF/PJ, exclusão protegida, mesclagem, resumo das abas, notificações, importação e exportação. */
 class ContactsService
 {
-    public function __construct(private AuditService $audit, private ContactDuplicates $duplicates) {}
+    public function __construct(private AuditService $audit, private ContactDuplicates $duplicates, private MatterHistory $matters) {}
 
     private static function dateOrNull(?string $value): ?Carbon
     {
@@ -307,6 +308,14 @@ class ContactsService
     }
 
     public function merge(array $input): array
+    {
+        // As partes mudam de contato, e o título com elas: entra no histórico de cada processo.
+        $matterIds = MatterParty::query()->whereIn('contactId', $input['mergeIds'])->distinct()->pluck('matterId')->all();
+
+        return $this->matters->recordMany($matterIds, fn () => $this->mergeContacts($input));
+    }
+
+    private function mergeContacts(array $input): array
     {
         $mergeIds = array_values(array_unique(array_filter($input['mergeIds'], static fn ($x) => $x !== $input['keepId'])));
         if ($mergeIds === []) {

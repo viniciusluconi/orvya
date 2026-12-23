@@ -12,6 +12,7 @@ use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Team;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Matters\MatterList;
 use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
@@ -194,7 +195,7 @@ class DashboardsService
     {
         return static function ($q) use ($clientId) {
             if (Js::truthy($clientId)) {
-                $q->whereHas('parties', static fn ($p) => $p->where('contactId', $clientId)->where('isClient', true));
+                $q->where(MatterList::ofClients([$clientId]));
             }
         };
     }
@@ -229,7 +230,9 @@ class DashboardsService
         $byType = Matter::query()->where($mWhere)->select('type', Database::raw('count(*) as n'))->groupBy('type')->toBase()->pluck('n', 'type');
 
         $tenantId = Ctx::tenantId();
-        $clientSql = Js::truthy($clientId) ? 'AND EXISTS (SELECT 1 FROM "MatterParty" p WHERE p."matterId" = mv."matterId" AND p."contactId" = ? AND p."isClient")' : '';
+        // Mesma regra de MatterList::ofClients.
+        $clientSql = Js::truthy($clientId) ? 'AND EXISTS (SELECT 1 FROM "MatterParty" p WHERE p."matterId" = mv."matterId" AND p."contactId" = ?
+                    AND (p."isClient" OR NOT EXISTS (SELECT 1 FROM "MatterParty" c WHERE c."matterId" = mv."matterId" AND c."isClient")))' : '';
         $clientBinding = Js::truthy($clientId) ? [$clientId] : [];
         [$year, $month, $weekday] = self::local($today);
         $weekFrom = $today - 7 * 11 * self::DAY - (($weekday + 6) % 7) * self::DAY;
