@@ -15,6 +15,7 @@ use App\Core\Support\Js;
 use App\Models\Activity;
 use App\Models\ActivityTitleItem;
 use App\Models\Contact;
+use App\Models\Document;
 use App\Models\Matter;
 use App\Models\MatterInstance;
 use App\Models\MatterParty;
@@ -55,7 +56,7 @@ class OfficeWrites
     public const TOOLS = [
         'criar_atividade', 'editar_atividade', 'mudar_situacao_atividade', 'excluir_atividade',
         'criar_processo', 'editar_processo', 'excluir_processo',
-        'criar_contato', 'editar_contato', 'excluir_contato',
+        'criar_contato', 'editar_contato', 'excluir_contato', 'salvar_documento',
     ];
 
     /** Rótulo da etapa enquanto o Assistente prepara cada alteração. */
@@ -63,7 +64,7 @@ class OfficeWrites
         'criar_atividade' => 'Preparando a atividade', 'editar_atividade' => 'Preparando a alteração', 'mudar_situacao_atividade' => 'Preparando a alteração',
         'excluir_atividade' => 'Preparando a exclusão', 'criar_processo' => 'Preparando o processo', 'editar_processo' => 'Preparando a alteração',
         'excluir_processo' => 'Preparando a exclusão', 'criar_contato' => 'Preparando o contato', 'editar_contato' => 'Preparando a alteração',
-        'excluir_contato' => 'Preparando a exclusão',
+        'excluir_contato' => 'Preparando a exclusão', 'salvar_documento' => 'Preparando para salvar',
     ];
 
     private const PRIORITY = [0 => 'Sem prioridade', 1 => 'Baixa', 2 => 'Média', 3 => 'Alta'];
@@ -112,6 +113,7 @@ class OfficeWrites
         private MattersService $matters,
         private ContactsService $contacts,
         private OfficeCopilot $copilot,
+        private OfficeDocuments $documents,
         private OfficeCharges $charges,
         private OfficeSignatures $signatures,
     ) {}
@@ -183,6 +185,7 @@ class OfficeWrites
             ['name' => 'criar_contato', 'description' => 'Cadastra um cliente ou contato. Antes, confira com buscar_contatos se ele já existe.'.$confirm, 'schema' => $obj([...$contact, 'telefones' => $list, 'emails' => $list], ['nome'])],
             ['name' => 'editar_contato', 'description' => 'Altera a ficha de um contato pelo id: mande só o que muda, tudo do mesmo contato numa chamada só. Telefones e e-mails entram e saem pelas listas de adicionar e remover; acrescentarObservacao junta um parágrafo ao fim das observações.'.$confirm, 'schema' => $obj(['id' => $s(), ...$contact, 'adicionarTelefones' => $list, 'removerTelefones' => $list, 'adicionarEmails' => $list, 'removerEmails' => $list, 'acrescentarObservacao' => $s()], ['id'])],
             ['name' => 'excluir_contato', 'description' => 'Exclui um contato pelo id. Ele fica na lixeira por 30 dias. Quem é parte de processo ativo não pode ser excluído.'.$confirm, 'schema' => $obj(['id' => $s()], ['id'])],
+            ['name' => 'salvar_documento', 'description' => 'Salva nos documentos do Orvya arquivos que você entregou nesta conversa (a peça de gerar_documento, um boleto ou um assinado baixado). Só quando a pessoa pedir. Sem processoId nem contatoId, vão os da peça.'.$confirm, 'schema' => $obj(['arquivos' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'O nome de cada arquivo, como foi entregue'], 'titulo' => $s('Padrão: o título da peça'), 'processoId' => $s(), 'contatoId' => $s()], ['arquivos'])],
             ...$this->charges->writeTools(),
             ...$this->signatures->writeTools(),
         ];
@@ -215,6 +218,7 @@ class OfficeWrites
                 'criar_contato' => $this->createContact($in),
                 'editar_contato' => $this->editContact($in),
                 'excluir_contato' => $this->removeContact($in),
+                'salvar_documento' => $this->saveFiles($in),
                 default => ['erro' => 'Ferramenta desconhecida.'],
             };
         } catch (Throwable $e) {
@@ -255,6 +259,7 @@ class OfficeWrites
                 'criar_contato' => $this->applyCreateContact($input),
                 'editar_contato' => $this->applyEditContact($input),
                 'excluir_contato' => $this->applyRemoveContact($input),
+                'salvar_documento' => $this->applySaveFiles($input),
                 default => ['erro' => 'Ferramenta desconhecida.'],
             };
         } catch (Throwable $e) {
@@ -1337,6 +1342,70 @@ class OfficeWrites
             $kind === 'cnpj' && strlen($digits) === 14 => substr($digits, 0, 2).'.'.substr($digits, 2, 3).'.'.substr($digits, 5, 3).'/'.substr($digits, 8, 4).'-'.substr($digits, 12, 2),
             default => $digits,
         };
+    }
+
+    // ---------------------------------------------------------------- arquivos da conversa
+
+    /** @param array<string, mixed> $in */
+    private function saveFiles(array $in): array
+    {
+        $names = array_values(array_unique(array_filter(array_map(static fn ($n) => is_scalar($n) ? trim((string) $n) : '', (array) ($in['arquivos'] ?? [])), static fn (string $n) => $n !== '')));
+        $delivered = array_values(array_filter(OfficeChatScope::files(), static fn (array $f) => $f['origin'] === 'gerado'));
+        $files = [];
+        foreach ($names as $name) {
+            foreach ($delivered as $f) {
+                if (self::key($f['name']) === self::key($name)) {
+                    $files[] = $f;
+
+                    continue 2;
+                }
+            }
+
+            return ['erro' => 'O arquivo «'.$name.'» não foi entregue nesta conversa.'.($delivered !== [] ? ' Arquivos: '.implode(', ', array_slice(array_unique(array_column($delivered, 'name')), 0, 15)).'.' : '')];
+        }
+        $files = array_values(array_filter($files, static fn (array $f) => $f['documentId'] === null || ! Document::query()->whereNull('deletedAt')->whereKey($f['documentId'])->exists()));
+        if ($files === []) {
+            return ['erro' => $names === [] ? 'Informe os arquivos a salvar.' : 'Os arquivos já estão salvos nos documentos.'];
+        }
+        $card = $files[0]['card'] ?? [];
+        $matterId = self::str($in, 'processoId') !== '' ? self::str($in, 'processoId') : (string) ($card['matterId'] ?? '');
+        $contactId = self::str($in, 'contatoId') !== '' ? self::str($in, 'contatoId') : (string) ($card['contactId'] ?? '');
+        $matter = $matterId !== '' ? $this->matterFor($matterId) : null;
+        $contact = $contactId !== '' ? $this->contactFor($contactId) : null;
+        $title = mb_substr(self::str($in, 'titulo') !== '' ? self::str($in, 'titulo') : (string) ($card['title'] ?? pathinfo($files[0]['name'], PATHINFO_FILENAME)), 0, 190);
+
+        return [
+            'card' => [
+                'title' => 'Salvar nos documentos',
+                'item' => $title,
+                'changes' => self::rows([
+                    [count($files) === 1 ? 'Arquivo' : 'Arquivos', null, implode('; ', array_column($files, 'name'))],
+                    ['Processo', null, $matter?->title],
+                    ['Pessoa', null, $contact?->name],
+                ]),
+            ],
+            'input' => ['files' => array_map(static fn (array $f) => ['key' => $f['key'], 'name' => $f['name']], $files), 'title' => $title, 'matterId' => $matter?->id, 'contactId' => $contact?->id],
+        ];
+    }
+
+    /** @param array<string, mixed> $input */
+    private function applySaveFiles(array $input): array
+    {
+        $matterId = Js::truthy($input['matterId'] ?? null) ? $this->matterFor((string) $input['matterId'])->id : null;
+        $ids = [];
+        $failed = [];
+        foreach ((array) ($input['files'] ?? []) as $f) {
+            try {
+                $ids[] = $this->documents->save(OfficeDocuments::token((string) $f['key'], (string) $f['name']), ['matterId' => $matterId, 'contactId' => $input['contactId'] ?? null, 'title' => (string) $input['title']])['id'];
+            } catch (Throwable $e) {
+                $failed[] = '«'.$f['name'].'»: '.self::failure($e);
+            }
+        }
+        if ($ids === []) {
+            return ['erro' => 'Nada foi salvo. '.implode(' ', $failed)];
+        }
+
+        return ['ok' => 'Salvo nos documentos.', 'id' => $ids[0], 'titulo' => (string) $input['title'], 'link' => '/app/documents/'.$ids[0].'/edit', ...($failed !== [] ? ['aviso' => 'Não foi salvo: '.implode(' ', $failed)] : [])];
     }
 
     // ---------------------------------------------------------------- equipe e auxiliares

@@ -122,7 +122,7 @@ final class OfficeDocuments
     /**
      * Gera os arquivos pedidos e põe o cartão na resposta.
      *
-     * @param  array{titulo: string, formato: string, conteudo: string, modeloId: string, valores: array<string, string>, salvar: bool, modeloEmBranco: bool}  $in
+     * @param  array{titulo: string, formato: string, conteudo: string, modeloId: string, valores: array<string, string>, modeloEmBranco: bool}  $in
      * @param  list<array<string, mixed>>  $proposals
      * @return array<string, mixed>
      */
@@ -186,17 +186,6 @@ final class OfficeDocuments
             $this->storage->put($key, Crypto::encryptBuffer($f['bytes']));
             $files[] = ['id' => self::token($key, $f['name']), 'name' => $f['name'], 'mime' => $f['mime'], 'format' => $f['format'], 'size' => strlen($f['bytes']), 'key' => $key, 'documentId' => null];
         }
-        $saved = [];
-        if ($in['salvar']) {
-            foreach ($files as $i => $f) {
-                try {
-                    $files[$i]['documentId'] = $this->createDocument($made[$i]['bytes'], $f['name'], $f['mime'], $title, $matter?->id, $contact?->id);
-                    $saved[] = $f['name'];
-                } catch (AppError $e) {
-                    $warnings[] = "«{$f['name']}» não foi salvo nos documentos: ".$e->getMessage();
-                }
-            }
-        }
         $proposals[] = [
             'type' => 'FILE', 'title' => mb_substr($title, 0, 200), 'source' => $source,
             'matterId' => $matter?->id, 'matterTitle' => $matter?->title, 'contactId' => $contact?->id, 'contactName' => $contact?->name,
@@ -205,7 +194,7 @@ final class OfficeDocuments
 
         $out = ['ok' => 'Arquivos entregues no chat, prontos para baixar: '.implode(', ', array_column($files, 'name')).'. Não repita o texto da peça; diga em poucas linhas o que conferir (dados assumidos, prazo, anexos).'];
         $out['timbrado'] = $source['letterhead'] ?? null;
-        $out['salvoNosDocumentos'] = $saved !== [] ? implode(', ', $saved) : 'não (só salve quando a pessoa pedir; ela também pode salvar pelo cartão)';
+        $out['salvoNosDocumentos'] = 'não: se a pessoa pediu para salvar, use salvar_documento com o nome dos arquivos; ela também pode salvar pelo cartão';
         if ($warnings !== []) {
             $out['avisos'] = array_values(array_unique($warnings));
         }
@@ -362,6 +351,32 @@ final class OfficeDocuments
         return ['id' => $id];
     }
 
+    /**
+     * Os cartões de uma resposta em andamento com a marca de salvo que o banco já tem.
+     *
+     * @param  list<array<string, mixed>>  $proposals
+     * @return list<array<string, mixed>>
+     */
+    public static function keepSaved(array $proposals, mixed $stored): array
+    {
+        $saved = [];
+        foreach (is_array($stored) ? $stored : [] as $p) {
+            foreach (is_array($p['files'] ?? null) ? $p['files'] : [] as $f) {
+                if (is_string($f['documentId'] ?? null)) {
+                    $saved[$f['id'] ?? ''] = $f['documentId'];
+                }
+            }
+        }
+
+        return $saved === [] ? $proposals : array_map(static function (array $p) use ($saved): array {
+            if (is_array($p['files'] ?? null)) {
+                $p['files'] = array_map(static fn ($f) => isset($saved[$f['id'] ?? '']) ? ['documentId' => $saved[$f['id']]] + $f : $f, $p['files']);
+            }
+
+            return $p;
+        }, $proposals);
+    }
+
     /** O arquivo vira um documento do Orvya (mesmo caminho do gerador de documentos). */
     private function createDocument(string $bytes, string $name, string $mime, string $title, ?string $matterId, ?string $contactId): string
     {
@@ -449,7 +464,7 @@ final class OfficeDocuments
     }
 
     /** Endereço do arquivo: chave, nome, escritório e pessoa, assinados. */
-    private static function token(string $key, string $name): string
+    public static function token(string $key, string $name): string
     {
         $payload = rtrim(strtr(base64_encode((string) json_encode([$key, $name, Ctx::tenantId(), Ctx::userId()])), '+/', '-_'), '=');
 

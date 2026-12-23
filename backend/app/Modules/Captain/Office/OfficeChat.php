@@ -993,6 +993,10 @@ class OfficeChat
     {
         $message = CaptainChatMessage::query()->find($live->messageId);
         if ($message !== null) {
+            if (is_array($columns['proposals'] ?? null)) {
+                // Salvo nos documentos enquanto a resposta seguia: a marca está só no banco.
+                $columns['proposals'] = OfficeDocuments::keepSaved($columns['proposals'], $message->proposals);
+            }
             $message->update($columns);
             $live->kept = OfficeDocuments::keys($message->proposals);
 

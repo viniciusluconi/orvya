@@ -5,12 +5,14 @@ namespace Tests\Feature;
 use App\Core\Errors\AppError;
 use App\Core\Services\StorageService;
 use App\Models\CaptainChatMessage;
+use App\Models\Document;
 use App\Models\Matter;
 use App\Modules\Captain\Office\OfficeChat;
 use App\Modules\Captain\Office\OfficeCopilot;
 use App\Modules\Captain\Office\OfficeDocuments;
 use App\Modules\Documents\DocumentEngine;
 use Illuminate\Support\Facades\Http;
+use Tests\ApiClient;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -67,6 +69,48 @@ class CaptainArquivosTest extends TestCase
         } catch (\Throwable) {
             return false;
         }
+    }
+
+    public function test_salvar_nos_documentos_so_com_o_ok_da_pessoa(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $m = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Souza x Banco', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $p = $this->propose($t['client'], [self::piece(['processoId' => $m->id, 'salvarNosDocumentos' => true]), ['salvar_documento', ['arquivos' => ['Notificação.pdf', 'Notificação.docx']]]]);
+        $this->assertSame(0, Document::admin()->where('tenantId', $t['tenant']->id)->count());
+        $this->assertSame(['Salvar nos documentos', 'Notificação', ['Arquivos' => 'Notificação.pdf; Notificação.docx', 'Processo' => 'Souza x Banco']], [$p['cards'][0]['title'], $p['cards'][0]['item'], self::lines($p['cards'][0])]);
+
+        $end = $this->answer($t['client'], $p)[0];
+        $docs = Document::admin()->where('tenantId', $t['tenant']->id)->orderBy('fileName')->get();
+        $this->assertSame([['Notificação.docx', $m->id], ['Notificação.pdf', $m->id]], $docs->map(static fn ($d) => [$d->fileName, $d->matterId])->all());
+        $this->assertSame('done', $end['state']);
+        // O cartão da peça mostra que os dois já estão salvos: pela tela, eles não entram em dobro.
+        $files = CaptainChatMessage::admin()->findOrFail($p['messageId'])->proposals[0]['files'];
+        $this->assertEqualsCanonicalizing($docs->pluck('id')->all(), array_column($files, 'documentId'));
+        $this->assertStringContainsString('já estão salvos', $this->refusalIn($t['client'], $p['chatId'], ['arquivos' => ['Notificação.pdf']]));
+        $this->assertStringContainsString('Arquivos: Notificação.docx, Notificação.pdf', $this->refusalIn($t['client'], $p['chatId'], ['arquivos' => ['Outro.pdf']]));
+    }
+
+    /** @param array<string, mixed> $input */
+    private function refusalIn(ApiClient $client, string $chatId, array $input): string
+    {
+        $this->propose($client, [['salvar_documento', $input]], $chatId);
+
+        return (string) end($this->llm->toolResults)['result']['erro'];
+    }
+
+    public function test_salvo_pela_tela_enquanto_a_resposta_segue_continua_marcado(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $saved = null;
+        OfficeChat::$aborted = function () use (&$saved, $t) {
+            $file = CaptainChatMessage::admin()->where('tenantId', $t['tenant']->id)->where('role', 'ASSISTANT')->first()?->proposals[0]['files'][0] ?? null;
+            $saved ??= $file !== null ? $t['client']->post("/captain/chat/files/{$file['id']}/save", [])->assertSuccessful()->json('id') : null;
+
+            return false;
+        };
+        $p = $this->propose($t['client'], [self::piece()]);
+        $this->assertNotNull($saved);
+        $this->assertSame($saved, CaptainChatMessage::admin()->findOrFail($p['messageId'])->proposals[0]['files'][0]['documentId']);
     }
 
     public function test_refazer_a_resposta_apaga_os_arquivos_da_anterior(): void
