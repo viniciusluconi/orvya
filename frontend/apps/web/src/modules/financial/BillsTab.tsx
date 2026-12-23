@@ -10,7 +10,7 @@ import {
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -226,12 +226,22 @@ function ToBillClientView({
   const [hon, setHon] = useState<string[]>([]);
   const [exp, setExp] = useState<string[]>([]);
   const [generating, setGenerating] = useState(false);
+  const seen = useRef(new Set<string>());
   useEffect(() => {
     const d = data.data;
     if (!d) return;
     const today = todayIso();
-    setHon(d.honoraries.filter((h) => !h.dueDate || h.dueDate.slice(0, 10) <= today).map((h) => h.id));
-    setExp(d.expenses.map((e) => e.id));
+    // A lista recarrega sozinha (cadastro pelo "+", volta da rede): só o item novo recebe a marcação padrão.
+    const known = seen.current;
+    seen.current = new Set([...d.honoraries, ...d.expenses].map((row) => row.id));
+    const marked = (row: { id: string }, current: string[], standard: boolean) =>
+      known.has(row.id) ? current.includes(row.id) : standard;
+    setHon((current) =>
+      d.honoraries
+        .filter((h) => marked(h, current, !h.dueDate || h.dueDate.slice(0, 10) <= today))
+        .map((h) => h.id),
+    );
+    setExp((current) => d.expenses.filter((e) => marked(e, current, true)).map((e) => e.id));
   }, [data.data]);
   const d = data.data;
   const sum = useMemo(() => {

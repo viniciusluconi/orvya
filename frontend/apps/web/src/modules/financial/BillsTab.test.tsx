@@ -251,3 +251,20 @@ it('detalhe da fatura: falha ao carregar mostra o erro, não um carregamento sem
   mount('/app/financial/bills?bill=b1');
   await screen.findByText('Fatura não encontrada.');
 });
+
+it('a seleção da pessoa continua quando entra um item novo na lista', async () => {
+  const routes = { '/financial/to-bill/c': toBillClient() as unknown };
+  answer(routes);
+  const client = mount('/app/financial/bills?client=c');
+  await screen.findByText(/^2 ite/);
+  const boxes = screen.getAllByRole('checkbox');
+  fireEvent.click(boxes[boxes.length - 1]);
+  await screen.findByText(/^1 item/);
+  routes['/financial/to-bill/c'] = toBillClient([
+    { id: 'h2', dueDate: '2026-11-02', description: 'Parcela 2', value: '20', matter: null },
+  ]);
+  await client.invalidateQueries({ queryKey: ['financial'] });
+  await screen.findByText('Parcela 2');
+  // Parcela 1 e a nova; a despesa desmarcada continua fora.
+  await waitFor(() => expect(screen.getByText(/bruto$/).textContent).toMatch(/^2 ite\S* · R\$\s30,00/));
+});
