@@ -20,6 +20,8 @@ use App\Core\Support\RequestIntent;
 use App\Core\Support\SheetReader;
 use App\Models\AuditLog;
 use App\Models\Bill;
+use App\Models\CaptainContactInsight;
+use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\ContactMessage;
@@ -33,13 +35,16 @@ use App\Models\Honorary;
 use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Models\Membership;
+use App\Models\OdsignEnvelope;
 use App\Models\ProviderCharge;
 use App\Models\ProviderCustomerLink;
+use App\Models\RgpsCalculation;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Tags\Schemas as TagSchemas;
 use App\Modules\Tags\TagsService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use stdClass;
 use Throwable;
 
@@ -282,12 +287,7 @@ class ContactsService
 
     // ---------------- Mesclagem ----------------
 
-    private const MERGE_SCALARS = ['name', 'nickname', 'kind', 'isClient', 'code', 'origin', 'treatment', 'birthDate', 'deathDate', 'isDeceased', 'gender', 'maritalStatus', 'profession', 'company', 'economicActivity', 'fatherName', 'motherName', 'birthplaceCity', 'birthplaceCountry', 'nationality', 'contactPerson', 'contactRole', 'simplesNacional', 'comments', 'documents', 'bankAccount'];
-
-    private static function emptyValue(mixed $value): bool
-    {
-        return $value === null || $value === '' || ($value instanceof stdClass && get_object_vars($value) === []);
-    }
+    private const MERGE_SCALARS = ['name', 'nickname', 'kind', 'isClient', 'code', 'origin', 'treatment', 'birthDate', 'deathDate', 'isDeceased', 'gender', 'maritalStatus', 'profession', 'company', 'economicActivity', 'fatherName', 'motherName', 'birthplaceCity', 'birthplaceCountry', 'nationality', 'contactPerson', 'contactRole', 'simplesNacional', 'comments', 'bankAccount'];
 
     /** @param list<array<string, mixed>> $items */
     private static function uniq(array $items, callable $key): array
@@ -306,24 +306,76 @@ class ContactsService
         return $out;
     }
 
+    /** `false` também cede: a marca de cliente, falecido ou Simples de um dos mesclados vale para o mantido. */
+    private static function emptyValue(mixed $value): bool
+    {
+        return $value === null || $value === '' || $value === false || ($value instanceof stdClass && get_object_vars($value) === []);
+    }
+
+    /**
+     * Documentos somados campo a campo: cada campo fica com o primeiro valor preenchido na ordem dada.
+     *
+     * @param  iterable<Contact>  $contacts
+     * @return array<string, mixed>
+     */
+    private static function mergeDocuments(iterable $contacts): array
+    {
+        $out = [];
+        foreach ($contacts as $contact) {
+            foreach (json_decode((string) json_encode($contact->documents), true) ?: [] as $key => $value) {
+                $filled = is_array($value) ? array_filter($value, static fn ($v) => $v !== null && $v !== '') !== [] : ! self::emptyValue($value);
+                if ($filled && ! isset($out[$key])) {
+                    $out[$key] = $value;
+                }
+            }
+        }
+
+        return $out;
+    }
+
     public function merge(array $input): array
     {
         $mergeIds = array_values(array_unique(array_filter($input['mergeIds'], static fn ($x) => $x !== $input['keepId'])));
         if ($mergeIds === []) {
             throw Errors::field('mergeIds', 'Selecione ao menos 2 contatos.');
         }
-        $all = Contact::query()->whereIn('id', [$input['keepId'], ...$mergeIds])->whereNull('deletedAt')->get();
-        if ($all->count() !== count($mergeIds) + 1) {
-            throw Errors::notFound('Contato não encontrado.');
-        }
-        $member = Ctx::member();
-        if (! $all->every(static fn ($c) => Permissions::canEditRecord($member, ['createdById' => $c->createdById]))) {
-            throw Errors::forbidden('Você não tem permissão para mesclar estes contatos.');
-        }
-        $byId = $all->keyBy('id');
-        $keep = $byId[$input['keepId']];
+        $keepId = $input['keepId'];
         $choices = $input['fieldChoices'] instanceof stdClass ? [] : $input['fieldChoices'];
+        [$all, $moved] = Db::tx(function () use ($keepId, $mergeIds, $choices) {
+            // As fichas ficam travadas até o fim: outra mescla ou edição ao mesmo tempo não se perde nem duplica vínculo.
+            $byId = Contact::query()->whereIn('id', [$keepId, ...$mergeIds])->whereNull('deletedAt')->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            if ($byId->count() !== count($mergeIds) + 1) {
+                throw Errors::notFound('Contato não encontrado.');
+            }
+            $member = Ctx::member();
+            if (! $byId->every(static fn ($c) => Permissions::canEditRecord($member, ['createdById' => $c->createdById]))) {
+                throw Errors::forbidden('Você não tem permissão para mesclar estes contatos.');
+            }
+            // O mantido primeiro; os demais na ordem em que foram escolhidos.
+            $all = collect([$keepId, ...$mergeIds])->map(static fn ($id) => $byId[$id]);
+            $data = self::mergedData($all, $choices);
+            $moved = self::moveLinks($keepId, $mergeIds);
+            $byId[$keepId]->update($data);
+            Contact::query()->whereIn('id', $mergeIds)->update(['deletedAt' => Carbon::now()]);
 
+            return [$all, $moved];
+        });
+        $this->audit->log(['action' => 'contact.merge', 'entity' => 'Contact', 'entityId' => $keepId, 'before' => ['mergeIds' => $mergeIds, 'names' => $all->pluck('name')->all()], 'after' => ['fieldChoices' => $choices === [] ? new stdClass : $choices, 'moved' => $moved]]);
+
+        return ['contact' => $this->get($keepId), 'moved' => $moved];
+    }
+
+    /**
+     * Campos do contato mantido depois da mescla.
+     *
+     * @param  Collection<int, Contact>  $all  o mantido primeiro
+     * @param  array<string, string>  $choices  campo => contato escolhido
+     * @return array<string, mixed>
+     */
+    private static function mergedData(Collection $all, array $choices): array
+    {
+        $byId = $all->keyBy('id');
+        $keep = $all->firstOrFail();
         // Campos escalares: valor do contato escolhido (padrão: mantido; se vazio, primeiro preenchido).
         $data = [];
         foreach (self::MERGE_SCALARS as $field) {
@@ -337,15 +389,15 @@ class ContactsService
                 }
             }
         }
-        if (! array_key_exists('documents', $choices)) {
-            $documents = [];
-            foreach ($all->filter(static fn ($c) => $c->id !== $keep->id) as $contact) {
-                $documents = array_merge($documents, (array) $contact->documents);
-            }
-            $data['documents'] = Js::obj(array_merge($documents, (array) $keep->documents));
+        // Documentos se somam. A escolha manda no CPF e no CNPJ (o que a tela mostra, mesmo vazio); RG, CNH e os demais
+        // que o escolhido não tem vêm dos outros.
+        $chosen = $byId[$choices['documents'] ?? ''] ?? null;
+        $documents = self::mergeDocuments($chosen ? [$chosen, ...$all] : $all);
+        if ($chosen) {
+            $documents = array_diff_key($documents, ['cpf' => true, 'cnpj' => true]) + array_intersect_key(self::mergeDocuments([$chosen]), ['cpf' => true, 'cnpj' => true]);
         }
-        $ordered = collect([$keep])->concat($all->filter(static fn ($c) => $c->id !== $keep->id));
-        $collect = static fn (string $field) => $ordered->flatMap(static fn ($c) => $c->{$field} ?? [])->values()->all();
+        $data['documents'] = Js::obj($documents);
+        $collect = static fn (string $field) => $all->flatMap(static fn ($c) => $c->{$field} ?? [])->values()->all();
         $data['phones'] = self::uniq($collect('phones'), static fn ($p) => Validators::onlyDigits($p['number'] ?? ''));
         $data['emails'] = self::uniq($collect('emails'), static fn ($e) => mb_strtolower((string) ($e['address'] ?? '')));
         $data['websites'] = self::uniq($collect('websites'), static fn ($w) => mb_strtolower((string) ($w['url'] ?? '')));
@@ -358,50 +410,125 @@ class ContactsService
         if ($optOut !== null) {
             $data['messagesOptOutAt'] = $optOut;
         }
+
+        return $data;
+    }
+
+    /**
+     * Passa para o contato mantido tudo o que aponta para os mesclados. Vínculo novo com contato entra aqui e na lixeira
+     * (`TrashService::contactKeptBy`); o `VinculosDosCadastrosTest` cobra pelo schema.
+     *
+     * @param  list<string>  $mergeIds
+     * @return array<string, int>
+     */
+    private static function moveLinks(string $keepId, array $mergeIds): array
+    {
         $tenantId = Ctx::tenantId();
-        $keepId = $keep->id;
-        $moved = Db::tx(function () use ($tenantId, $keepId, $mergeIds, $data) {
-            // A fusão muda todos os vínculos do contato. Não transfira nem amplie
-            // silenciosamente a identidade de um cliente com acesso ao portal.
-            $portal = Membership::query()->whereIn('contactId', [$keepId, ...$mergeIds])->where('isCustomerPortal', true)->whereIn('status', ['ACTIVE', 'INVITED'])->exists();
-            if ($portal) {
-                throw Errors::conflict('CONTACT_PORTAL_ACCESS', 'Desative os acessos e convites do portal destes contatos antes de mesclar. Revise e conceda o acesso novamente após a mesclagem.');
+        // A fusão muda todos os vínculos do contato. Não transfira nem amplie
+        // silenciosamente a identidade de um cliente com acesso ao portal.
+        $portal = Membership::query()->whereIn('contactId', [$keepId, ...$mergeIds])->where('isCustomerPortal', true)->whereIn('status', ['ACTIVE', 'INVITED'])->exists();
+        if ($portal) {
+            throw Errors::conflict('CONTACT_PORTAL_ACCESS', 'Desative os acessos e convites do portal destes contatos antes de mesclar. Revise e conceda o acesso novamente após a mesclagem.');
+        }
+        $r = [];
+        $r['matterParties'] = self::moveParties($keepId, $mergeIds);
+        $r['honoraries'] = Honorary::query()->whereIn('clientId', $mergeIds)->update(['clientId' => $keepId]);
+        $r['expenses'] = Expense::query()->whereIn('clientId', $mergeIds)->update(['clientId' => $keepId]);
+        $r['bills'] = Bill::query()->whereIn('clientId', $mergeIds)->update(['clientId' => $keepId]);
+        $r['financialEntries'] = FinancialEntry::query()->whereIn('counterpartId', $mergeIds)->update(['counterpartId' => $keepId]);
+        $r['documents'] = Document::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+        $r['notifications'] = self::moveNotifications($keepId, $mergeIds);
+        $r['messages'] = ContactMessage::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+        $r['comments'] = Comment::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+        FinancialAccount::query()->whereIn('managerContactId', $mergeIds)->update(['managerContactId' => $keepId]);
+        Membership::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+        // Cobranças espelhadas, cálculos, envelopes e clientes do provedor também seguem o contato mantido. Por conta de
+        // cobrança fica um único cliente do provedor: o do contato mantido, senão o mais antigo dos mesclados.
+        $r['providerCharges'] = ProviderCharge::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+        $r['calculations'] = DebtCalculation::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId])
+            + RgpsCalculation::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+        $r['envelopes'] = OdsignEnvelope::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+        $merge = Db::arrayParam($mergeIds);
+        Db::app()->delete('DELETE FROM "ProviderCustomerLink" l WHERE l."tenantId" = ? AND l."contactId" = ANY(?::text[])
+            AND EXISTS (SELECT 1 FROM "ProviderCustomerLink" o WHERE o."tenantId" = l."tenantId" AND o."accountId" = l."accountId" AND o.provider = l.provider
+              AND (o."contactId" = ? OR (o."contactId" = ANY(?::text[]) AND (o."createdAt", o.id) < (l."createdAt", l.id))))', [$tenantId, $merge, $keepId, $merge]);
+        ProviderCustomerLink::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+        // Resumo do Assistente: um por pessoa. Fica o do contato mantido, senão o mais recente dos mesclados.
+        Db::app()->delete('DELETE FROM "CaptainContactInsight" i WHERE i."tenantId" = ? AND i."contactId" = ANY(?::text[])
+            AND EXISTS (SELECT 1 FROM "CaptainContactInsight" o WHERE o."tenantId" = i."tenantId" AND o."userId" = i."userId"
+              AND (o."contactId" = ? OR (o."contactId" = ANY(?::text[]) AND (o."updatedAt", o.id) > (i."updatedAt", i.id))))', [$tenantId, $merge, $keepId, $merge]);
+        CaptainContactInsight::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+        $r['consultations'] = Db::app()->update('UPDATE "Consultation" SET "clientIds" = ARRAY(
+              SELECT DISTINCT x FROM unnest(array_append(array(SELECT unnest("clientIds") EXCEPT SELECT unnest(?::text[])), ?::text)) AS x
+            )
+            WHERE "tenantId" = ? AND "clientIds" && ?::text[]', [$merge, $keepId, $tenantId, $merge]);
+
+        return $r;
+    }
+
+    /**
+     * Partes de processo. Quando mais de um dos contatos está no mesmo processo, fica uma parte só, com a qualificação,
+     * o polo e a marca de cliente de todas; com qualificações ou polos diferentes, as duas ficam, no contato mantido.
+     *
+     * @param  list<string>  $mergeIds
+     */
+    private static function moveParties(string $keepId, array $mergeIds): int
+    {
+        $matterIds = MatterParty::query()->whereIn('contactId', $mergeIds)->distinct()->pluck('matterId')->all();
+        $byMatter = MatterParty::query()->whereIn('matterId', $matterIds)->whereIn('contactId', [$keepId, ...$mergeIds])
+            ->orderByRaw('"contactId" = ? DESC', [$keepId])->orderBy('id')->lockForUpdate()->get()->groupBy('matterId');
+        $moved = 0;
+        $agree = static fn (?string $a, ?string $b) => $a === null || $b === null || $a === $b;
+        foreach ($byMatter as $parties) {
+            /** @var list<MatterParty> $kept */
+            $kept = [];
+            foreach ($parties as $party) {
+                $moved += $party->contactId === $keepId ? 0 : 1;
+                $same = null;
+                foreach ($kept as $k) {
+                    if ($agree($k->roleId, $party->roleId) && $agree($k->pole, $party->pole)) {
+                        $same = $k;
+                        break;
+                    }
+                }
+                if ($same === null || $party->contactId === $keepId) {
+                    $party->contactId = $keepId;
+                    $kept[] = $party;
+
+                    continue;
+                }
+                $same->roleId ??= $party->roleId;
+                $same->pole ??= $party->pole;
+                $same->isClient = $same->isClient || $party->isClient;
+                $same->isMainClient = $same->isMainClient || $party->isMainClient;
+                $party->delete();
             }
-            $r = [];
-            // Partes de processo: evita duplicar o contato mantido no mesmo processo.
-            $keepMatters = MatterParty::query()->where('contactId', $keepId)->pluck('matterId')->all();
-            MatterParty::query()->whereIn('contactId', $mergeIds)->whereIn('matterId', $keepMatters)->delete();
-            $r['matterParties'] = MatterParty::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
-            $r['honoraries'] = Honorary::query()->whereIn('clientId', $mergeIds)->update(['clientId' => $keepId]);
-            $r['expenses'] = Expense::query()->whereIn('clientId', $mergeIds)->update(['clientId' => $keepId]);
-            $r['bills'] = Bill::query()->whereIn('clientId', $mergeIds)->update(['clientId' => $keepId]);
-            $r['financialEntries'] = FinancialEntry::query()->whereIn('counterpartId', $mergeIds)->update(['counterpartId' => $keepId]);
-            $r['documents'] = Document::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
-            $r['notifications'] = ContactNotification::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
-            $r['messages'] = ContactMessage::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
-            FinancialAccount::query()->whereIn('managerContactId', $mergeIds)->update(['managerContactId' => $keepId]);
-            Membership::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
-            // Cobranças espelhadas, cálculos e clientes do provedor também seguem o contato mantido. Por conta de
-            // cobrança fica um único cliente do provedor: o do contato mantido, senão o mais antigo dos mesclados.
-            $r['providerCharges'] = ProviderCharge::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
-            $r['calculations'] = DebtCalculation::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
-            $merge = Db::arrayParam($mergeIds);
-            Db::app()->delete('DELETE FROM "ProviderCustomerLink" l WHERE l."tenantId" = ? AND l."contactId" = ANY(?::text[])
-                AND EXISTS (SELECT 1 FROM "ProviderCustomerLink" o WHERE o."tenantId" = l."tenantId" AND o."accountId" = l."accountId" AND o.provider = l.provider
-                  AND (o."contactId" = ? OR (o."contactId" = ANY(?::text[]) AND (o."createdAt", o.id) < (l."createdAt", l.id))))', [$tenantId, $merge, $keepId, $merge]);
-            ProviderCustomerLink::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
-            $r['consultations'] = Db::app()->update('UPDATE "Consultation" SET "clientIds" = ARRAY(
-                  SELECT DISTINCT x FROM unnest(array_append(array(SELECT unnest("clientIds") EXCEPT SELECT unnest(?::text[])), ?::text)) AS x
-                )
-                WHERE "tenantId" = ? AND "clientIds" && ?::text[]', [$merge, $keepId, $tenantId, $merge]);
-            Contact::query()->findOrFail($keepId)->update($data);
-            Contact::query()->whereIn('id', $mergeIds)->update(['deletedAt' => Carbon::now()]);
+            foreach ($kept as $party) {
+                $party->save();
+            }
+        }
 
-            return $r;
-        });
-        $this->audit->log(['action' => 'contact.merge', 'entity' => 'Contact', 'entityId' => $keepId, 'before' => ['mergeIds' => $mergeIds, 'names' => $all->pluck('name')->all()], 'after' => ['fieldChoices' => $choices === [] ? new stdClass : $choices, 'moved' => $moved]]);
+        return $moved;
+    }
 
-        return ['contact' => $this->get($keepId), 'moved' => $moved];
+    /**
+     * Avisos ao cliente: o mesmo tipo para o mesmo e-mail vira um só, para o cliente não receber em dobro. O descadastro
+     * de qualquer um deles vale, e a janela continua do último envio.
+     *
+     * @param  list<string>  $mergeIds
+     */
+    private static function moveNotifications(string $keepId, array $mergeIds): int
+    {
+        $rows = ContactNotification::query()->whereIn('contactId', [$keepId, ...$mergeIds])
+            ->orderByRaw('"contactId" = ? DESC', [$keepId])->orderBy('createdAt')->orderBy('id')->lockForUpdate()->get();
+        $moved = $rows->whereIn('contactId', $mergeIds)->count();
+        foreach ($rows->groupBy(static fn (ContactNotification $n) => $n->type.'|'.mb_strtolower($n->email)) as $same) {
+            $first = $same->firstOrFail();
+            ContactNotification::query()->whereIn('id', $same->skip(1)->pluck('id')->all())->delete();
+            $first->update(['contactId' => $keepId, 'isActive' => $same->every('isActive', true), 'lastSentAt' => $same->pluck('lastSentAt')->filter()->max()]);
+        }
+
+        return $moved;
     }
 
     // ---------------- Resumo das abas e listas relacionadas ----------------
