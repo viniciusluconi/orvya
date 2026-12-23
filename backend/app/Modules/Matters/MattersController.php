@@ -3,6 +3,8 @@
 namespace App\Modules\Matters;
 
 use App\Core\Errors\Errors;
+use App\Core\Http\Attributes\AllowImpersonationWrite;
+use App\Core\Http\Attributes\AllowReadOnly;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
@@ -55,6 +57,9 @@ class MattersController extends Controller
         return $result['data'];
     }
 
+    /** Leitura: vai por POST porque os filtros vão no corpo. Por isso abre também no modo somente leitura. */
+    #[AllowReadOnly]
+    #[AllowImpersonationWrite]
     #[HttpCode(200)]
     public function search()
     {
