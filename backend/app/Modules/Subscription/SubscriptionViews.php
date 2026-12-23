@@ -69,7 +69,7 @@ class SubscriptionViews
             'cancelReason' => $s->cancelReason,
             'pendingPlan' => $pending ? ['code' => $pending->code, 'name' => $pending->name] : null,
             'pendingCycle' => $s->pendingCycle,
-            'pendingChangeAt' => $s->pendingChangeAt,
+            'pendingChangeAt' => $s->pendingChangeAt ? SubscriptionRows::effectiveOn($s->pendingChangeAt) : null,
             'pendingPrice' => B::money2($s->pendingPrice),
             'asaasCustomerId' => $s->asaasCustomerId,
             'asaasSubscriptionId' => $s->asaasSubscriptionId,
