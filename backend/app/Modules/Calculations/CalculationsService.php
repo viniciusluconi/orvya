@@ -242,7 +242,8 @@ class CalculationsService
 
         return [
             'items' => $rows->map(function (DebtCalculation $r) use ($latest) {
-                $display = $latest->get($r->id)?->grandTotalDisplay;
+                // Rascunho: o último resultado é de dados que já mudaram, como no detalhe.
+                $display = $r->status === 'DRAFT' ? null : $latest->get($r->id)?->grandTotalDisplay;
                 $item = $r->toArray();
                 unset($item['matterId'], $item['contactId']);
 

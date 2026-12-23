@@ -134,8 +134,8 @@ class RgpsCalculationsService
                 'kindLabel' => RgpsCatalog::KIND_LABELS[$r->kind] ?? $r->kind,
                 'description' => $r->description,
                 'status' => $r->status,
-                'summaryLabel' => $r->summaryLabel,
-                'summaryValue' => self::cents($r->summaryValue),
+                'summaryLabel' => $r->status === 'COMPUTED' ? $r->summaryLabel : null,
+                'summaryValue' => $r->status === 'COMPUTED' ? self::cents($r->summaryValue) : null,
                 'matter' => $r->matter ? ['id' => $r->matter->id, 'title' => $r->matter->title] : null,
                 'contact' => $r->contact ? ['id' => $r->contact->id, 'name' => $r->contact->name] : null,
                 'updatedAt' => Dates::iso($r->updatedAt),
@@ -202,7 +202,9 @@ class RgpsCalculationsService
         return [
             'items' => $rows->map(function ($r) use ($matters, $contacts, $totals) {
                 $debt = $r->type === 'DEBT';
-                $display = $debt ? $totals->get($r->id)?->grandTotalDisplay : null;
+                // O resultado guardado só vale para os dados atuais: rascunho, fila e falha não mostram o anterior.
+                $current = $debt ? $r->status !== 'DRAFT' : $r->status === 'COMPUTED';
+                $display = $debt && $current ? $totals->get($r->id)?->grandTotalDisplay : null;
 
                 return [
                     'id' => $r->id,
@@ -210,8 +212,8 @@ class RgpsCalculationsService
                     'typeLabel' => $debt ? 'Atualização judicial' : (RgpsCatalog::KIND_LABELS[$r->type] ?? $r->type),
                     'description' => $r->description,
                     'status' => $r->status,
-                    'summaryLabel' => $debt ? ($display !== null ? 'Total' : null) : $r->summaryLabel,
-                    'summaryValue' => $debt ? ($display !== null ? (string) $display : null) : self::cents($r->summaryValue),
+                    'summaryLabel' => $debt ? ($display !== null ? 'Total' : null) : ($current ? $r->summaryLabel : null),
+                    'summaryValue' => $debt ? ($display !== null ? (string) $display : null) : ($current ? self::cents($r->summaryValue) : null),
                     'matter' => $r->matterId && $matters->has($r->matterId) ? ['id' => $r->matterId, 'title' => $matters->get($r->matterId)] : null,
                     'contact' => $r->contactId && $contacts->has($r->contactId) ? ['id' => $r->contactId, 'name' => $contacts->get($r->contactId)] : null,
                     'updatedAt' => Dates::iso(Carbon::parse($r->updatedAt)),
@@ -231,8 +233,10 @@ class RgpsCalculationsService
 
     private function view(RgpsCalculation $r): array
     {
+        // Fora de "Calculado", o resultado e os demonstrativos guardados são da entrada anterior.
+        $current = $r->status === 'COMPUTED';
         // Na ordem do catálogo: o JSONB do Postgres não guarda a ordem das chaves.
-        $stored = self::arrayOf($r->pdfs);
+        $stored = $current ? self::arrayOf($r->pdfs) : [];
         $pdfs = [];
         foreach (RgpsCatalog::PDF_PARTS as $part) {
             $pdf = $stored[$part] ?? null;
@@ -249,12 +253,12 @@ class RgpsCalculationsService
             'status' => $r->status,
             'input' => $r->input ?? new \stdClass,
             'options' => $r->options ?? new \stdClass,
-            'result' => $r->status === 'COMPUTED' ? $r->result : null,
+            'result' => $current ? $r->result : null,
             'messages' => array_values((array) ($r->messages ?? [])),
             'error' => $r->errorMessage ? ['code' => $r->errorCode, 'message' => $r->errorMessage] : null,
-            'permalinks' => $r->permalinks ?? new \stdClass,
+            'permalinks' => $current ? ($r->permalinks ?? new \stdClass) : new \stdClass,
             'pdfs' => $pdfs,
-            'summary' => $r->summaryLabel ? ['label' => $r->summaryLabel, 'value' => self::cents($r->summaryValue)] : null,
+            'summary' => $current && $r->summaryLabel ? ['label' => $r->summaryLabel, 'value' => self::cents($r->summaryValue)] : null,
             'matter' => $r->matter ? ['id' => $r->matter->id, 'title' => $r->matter->title] : null,
             'contact' => $r->contact ? ['id' => $r->contact->id, 'name' => $r->contact->name] : null,
             'canManage' => $this->canManage($r->createdById),
@@ -426,6 +430,9 @@ class RgpsCalculationsService
     public function pdf(string $id, string $part): array
     {
         $row = $this->find($id);
+        if ($row->status !== 'COMPUTED') {
+            throw Errors::conflict('CALCULATION_DRAFT', 'Calcule antes de gerar o PDF.');
+        }
         $pdf = self::arrayOf($row->pdfs)[$part] ?? null;
         if (! is_array($pdf) || empty($pdf['key'])) {
             throw Errors::notFound('Este demonstrativo não foi gerado para o cálculo.');

@@ -12,6 +12,7 @@ use App\Models\GlobalSetting;
 use App\Models\MonetaryIndex;
 use App\Models\MonetaryIndexValue;
 use App\Models\MonetaryIndexValueHistory;
+use App\Models\RgpsCalculation;
 use App\Modules\Calculations\CalculationRuntime;
 use App\Modules\Calculations\Connectors\SourceHttp;
 use App\Modules\Calculations\Derive;
@@ -174,5 +175,37 @@ class Lote03IndicesTest extends TestCase
                 MonetaryIndex::admin()->where('code', $row['code'])->update(['firstDate' => $row['firstDate'], 'coveredThrough' => null]);
             }
         }
+    }
+
+    public function test_rascunho_alterado_nao_mostra_o_total_do_resultado_anterior(): void
+    {
+        $c = $this->a['client'];
+        $id = $this->debtId();
+        $c->post("/calculations/$id/run")->assertCreated();
+        $c->get('/calculations')->assertJsonPath('items.0.grandTotalDisplay', '1000.00');
+        $c->get('/saved-calculations')->assertJsonPath('items.0.summaryLabel', 'Total')->assertJsonPath('items.0.summaryValue', '1000.00');
+        $changed = self::debt();
+        $changed['items'][0]['value'] = '50000.00';
+        $c->put("/calculations/$id", ['input' => $changed])->assertOk();
+        $c->get('/calculations')->assertJsonPath('items.0.status', 'DRAFT')->assertJsonPath('items.0.grandTotalDisplay', null)->assertJsonPath('items.0.results', []);
+        $c->get('/saved-calculations')->assertJsonPath('items.0.status', 'DRAFT')->assertJsonPath('items.0.summaryLabel', null)->assertJsonPath('items.0.summaryValue', null);
+    }
+
+    public function test_beneficio_em_rascunho_ou_com_falha_nao_mostra_o_resultado_nem_entrega_o_demonstrativo_anterior(): void
+    {
+        $c = $this->a['client'];
+        $id = $this->computedRgps();
+        $c->get('/saved-calculations')->assertJsonPath('items.0.summaryValue', '3456.78');
+        $c->put("/rgps-calculations/$id", ['kind' => 'BENEFICIOS', 'description' => 'Benefício de teste', 'input' => self::benefits(['dataApuracao' => '2026-10-01']), 'options' => ['calcularRmi' => true]])->assertOk();
+        $assertHidden = function (string $status) use ($c, $id) {
+            $c->get('/saved-calculations')->assertJsonPath('items.0.status', $status)->assertJsonPath('items.0.summaryLabel', null)->assertJsonPath('items.0.summaryValue', null);
+            $c->get('/rgps-calculations')->assertJsonPath('items.0.status', $status)->assertJsonPath('items.0.summaryLabel', null)->assertJsonPath('items.0.summaryValue', null);
+            $c->get("/rgps-calculations/$id")->assertOk()->assertJsonPath('status', $status)->assertJsonPath('summary', null)->assertJsonPath('pdfs', []);
+            $c->get("/rgps-calculations/$id/pdf/tempo")->assertStatus(409)->assertJsonPath('error.message', 'Calcule antes de gerar o PDF.');
+            $c->post("/rgps-calculations/$id/save-pdf/tempo")->assertStatus(409);
+        };
+        $assertHidden('DRAFT');
+        RgpsCalculation::admin()->where('id', $id)->update(['status' => 'FAILED']);
+        $assertHidden('FAILED');
     }
 }
