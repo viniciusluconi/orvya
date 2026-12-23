@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Créditos da análise com IA (docs/modulos/creditos-ia.md).
+ * Créditos da análise com IA (removidos em 12/2026: docs/modulos/descontinuados.md).
  *
  * - "AiCreditBucket": cada lote de créditos de um escritório — a avaliação grátis (TRIAL, uma vez), a franquia do mês
  *   do plano (PLAN, uma por mês, vence no fim do mês), o pacote comprado (PURCHASE, um por fatura paga) e a concessão

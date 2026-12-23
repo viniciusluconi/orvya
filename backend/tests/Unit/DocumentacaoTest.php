@@ -20,6 +20,9 @@ class DocumentacaoTest extends TestCase
     /** Pastas que não são código do projeto. */
     private const SKIP_DIRS = ['.git', 'node_modules', 'vendor', 'dist', 'storage', 'test-results', 'playwright-report', 'gerado'];
 
+    /** Caminhos fictícios (repositório de mentira dos testes do Git) e o histórico, gravado pela publicação. */
+    private const FICTITIOUS = ['backend/tests/Feature/Repository/GitRepoFixture.php', 'backend/tests/Feature/Repository/GitTasksTest.php', 'CHANGELOG.md'];
+
     /**
      * Variáveis lidas por `backend/config` ou pelo Compose que não entram no `.env.example`, com o motivo.
      * Ajuste novo para quem instala vai para o `.env.example`, não para cá.
@@ -123,6 +126,23 @@ class DocumentacaoTest extends TestCase
         foreach (['CLAUDE.md', 'SECURITY.md', 'docs/README.md'] as $path) {
             $this->assertFileExists(self::root().'/'.$path);
         }
+    }
+
+    public function test_documento_citado_no_codigo_existe(): void
+    {
+        $missing = [];
+        foreach (self::files('/(\.(php|tsx?|mjs|cjs|js|css|md|ya?ml|sh|ps1|conf|prisma|sql|py|json)|\.env\.example|Dockerfile)$/') as $path) {
+            if (in_array($path, self::FICTITIOUS, true) || str_ends_with($path, 'tests/Unit/DocumentacaoTest.php')) {
+                continue;
+            }
+            preg_match_all('~(?<![\w./-])docs/[A-Za-z0-9_./-]*[A-Za-z0-9]~', self::read($path), $m);
+            foreach (array_unique($m[0]) as $cited) {
+                if (! file_exists(self::root().'/'.$cited)) {
+                    $missing[] = "$path cita $cited";
+                }
+            }
+        }
+        $this->assertSame([], $missing);
     }
 
     public function test_links_dos_documentos_abrem(): void
