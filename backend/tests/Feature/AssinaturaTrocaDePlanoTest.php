@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\PlatformInvoice;
 use App\Modules\Subscription\BillingUtil as B;
+use App\Modules\Subscription\SubscriptionService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -173,5 +174,28 @@ class AssinaturaTrocaDePlanoTest extends TestCase
         $r->assertOk();
         $this->assertSame(B::addDaysIso(B::todaySP(), 1), substr($r->json('prorationInvoice.dueDate'), 0, 10));
         $this->assertSame('PENDING', $r->json('prorationInvoice.status'));
+    }
+
+    /** Fatura sem emissão no provedor, inclusive as que já existem, não segura o cancelamento da assinatura. */
+    public function test_fatura_que_nunca_foi_emitida_nao_segura_o_cancelamento(): void
+    {
+        foreach (['agora', 'na data'] as $quando) {
+            $t = $this->ativo();
+            $fantasma = $this->ajusteAntigo($t, false);
+            $id = $this->sub($t)->id;
+            if ($quando === 'agora') {
+                $r = $t['sa']['client']->post("/superadmin/subscriptions/$id/cancel", ['when' => 'NOW', 'reason' => 'x'])->assertStatus(409);
+                $this->assertStringContainsString('minutos', $r->json('error.message'));
+            }
+            PlatformInvoice::admin()->where('id', $fantasma->id)->update(['updatedAt' => Carbon::now()->subMinutes(11)]);
+            if ($quando === 'agora') {
+                $t['sa']['client']->post("/superadmin/subscriptions/$id/cancel", ['when' => 'NOW', 'reason' => 'x'])->assertSuccessful();
+            } else {
+                $t['client']->post('/subscription/cancel', ['reason' => 'x'])->assertOk();
+                $this->sub($t)->update(['cancelAt' => Carbon::now()->subSecond()]);
+                app(SubscriptionService::class)->applyScheduled();
+            }
+            $this->assertSame(['CANCELED', 'CANCELED', 'CANCELED'], [$this->sub($t)->status, $this->tenantRow($t)->status, $fantasma->fresh()->status], $quando);
+        }
     }
 }

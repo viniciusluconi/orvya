@@ -112,7 +112,13 @@ class SubscriptionCancellation
         foreach ($uncertain as $inv) {
             $remote = B::arr($platform()->findPaymentByExternalReference($inv->externalReference));
             if (! $remote) {
-                throw Errors::conflict('ISSUANCE_VERIFYING', 'Há cobrança em verificação. Confira a emissão antes de cancelar a assinatura.');
+                if (! SubscriptionGateway::issuanceExpired($inv->updatedAt)) {
+                    throw Errors::conflict('ISSUANCE_VERIFYING', 'Ainda estamos confirmando com o provedor de pagamentos a emissão de uma fatura. Aguarde alguns minutos antes de cancelar a assinatura.');
+                }
+                // Nunca chegou ao provedor: não há o que pagar nem o que excluir lá.
+                $inv->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'failureReason' => 'A cobrança não chegou a ser emitida.']);
+
+                continue;
             }
             $this->invoices->upsertInvoiceFromPayment($s, $remote, $inv->kind, $inv->description);
             if (B::isPaid($remote['status'] ?? null)) {
