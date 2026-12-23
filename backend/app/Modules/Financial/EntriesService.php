@@ -324,91 +324,94 @@ class EntriesService
         if (Js::truthy($e->transferId)) {
             throw Errors::rule('ENTRY_IS_TRANSFER', 'Lançamentos de transferência não podem ser editados. Exclua a transferência e crie outra.');
         }
-        $has = static fn (string $k) => array_key_exists($k, $input);
-        $truthy = static fn (string $k) => Js::truthy($input[$k] ?? null);
-        $differs = static fn (string $k, mixed $current) => $truthy($k) && $input[$k] !== $current;
-        if (self::activeCharge($e) && (
-            ($has('value') && Money::toCents($input['value']) !== Money::toCents($e->value))
-            || ($truthy('dueDate') && $input['dueDate'] !== BillingUtil::isoOf($e->dueDate))
-            || $differs('accountId', $e->accountId)
-            || $differs('counterpartId', $e->counterpartId)
-            || ($has('settled') && $input['settled'] !== $e->settled)
-        )) {
+        // A tela e os apps mandam o formulário inteiro: só o que difere do lançamento aberto é alteração.
+        $changed = self::changedFields($e, $input);
+        $has = static fn (string $k) => array_key_exists($k, $changed);
+        if (self::activeCharge($e) && array_intersect_key($changed, array_flip(['value', 'dueDate', 'accountId', 'counterpartId', 'settled']))) {
             throw Errors::conflict('ENTRY_HAS_CHARGE', 'Este lançamento possui uma cobrança ativa no provedor de cobrança. Cancele a cobrança antes de alterar valor, vencimento, conta, contato ou situação.');
         }
-        if (Js::truthy($e->billId) && (($truthy('value') && Money::toCents($input['value']) !== Money::toCents($e->value)) || $differs('counterpartId', $e->counterpartId))) {
+        if (Js::truthy($e->billId) && ($has('value') || $has('counterpartId'))) {
             throw Errors::rule('ENTRY_FROM_BILL', 'Valor e contato de lançamento gerado por fatura não podem ser alterados.');
         }
-        $this->assertRefs([
-            'categoryId' => $differs('categoryId', $e->categoryId) ? $input['categoryId'] : null,
-            'accountId' => $differs('accountId', $e->accountId) ? $input['accountId'] : null,
-            'costCenterId' => $differs('costCenterId', $e->costCenterId) ? $input['costCenterId'] : null,
-            'counterpartId' => $input['counterpartId'] ?? null,
-            'matterId' => $input['matterId'] ?? null,
-        ]);
-        if ($truthy('kind')) {
+        $this->assertRefs($changed);
+        if ($has('kind')) {
             $kinds = $e->direction === 'IN' ? ['STANDALONE', 'ADVANCE', 'HONORARY'] : ['STANDALONE', 'CLIENT_EXPENSE'];
-            if (! in_array($input['kind'], $kinds, true)) {
+            if (! in_array($changed['kind'], $kinds, true)) {
                 throw Errors::field('kind', 'Tipo inválido');
             }
         }
-        $common = [];
-        foreach (['kind', 'counterpartId', 'description', 'value', 'categoryId', 'accountId'] as $field) {
-            if ($truthy($field)) {
-                $common[$field] = $input[$field];
-            }
-        }
-        foreach (['documentNumber', 'costCenterId', 'matterId'] as $field) {
-            if ($has($field)) {
-                $common[$field] = $input[$field];
-            }
-        }
+        $common = array_diff_key($changed, array_flip(['dueDate', 'settled', 'settledAt']));
 
         $own = $common;
-        if ($truthy('dueDate')) {
-            $own['dueDate'] = BillingUtil::dateOf($input['dueDate']);
+        if ($has('dueDate')) {
+            $own['dueDate'] = BillingUtil::dateOf($changed['dueDate']);
         }
         if ($has('settled') && ! Js::truthy($e->billId)) {
-            $own['settled'] = $input['settled'];
-            $own['settledAt'] = $input['settled'] ? BillingUtil::dateOf($input['settledAt'] ?? ($e->settledAt ? BillingUtil::isoOf($e->settledAt) : ($input['dueDate'] ?? BillingUtil::isoOf($e->dueDate)))) : null;
-        } elseif ($truthy('settledAt') && $e->settled) {
-            $own['settledAt'] = BillingUtil::dateOf($input['settledAt']);
+            $own['settled'] = $changed['settled'];
+            $own['settledAt'] = $changed['settled'] ? BillingUtil::dateOf($changed['settledAt'] ?? ($e->settledAt ? BillingUtil::isoOf($e->settledAt) : ($changed['dueDate'] ?? BillingUtil::isoOf($e->dueDate)))) : null;
+        } elseif ($has('settledAt') && $e->settled) {
+            $own['settledAt'] = BillingUtil::dateOf($changed['settledAt']);
         }
 
-        Db::tx(function () use ($id, $input, $e, $common, $own, $truthy, $has) {
+        Db::tx(function () use ($id, $input, $e, $changed, $common, $own) {
             $tenantId = Ctx::tenantId();
+            $series = Js::truthy($e->recurrenceGroupId);
+            if ($series) {
+                self::lockSeries($e->recurrenceGroupId);
+            }
+            if ($series && $input['scope'] === 'following') {
+                $this->updateFollowing($e, $common, $changed['dueDate'] ?? null);
+            }
             if ($own !== []) {
                 FinancialEntry::query()->where('id', $id)->where('tenantId', $tenantId)->update($own);
             }
-            if ($input['scope'] === 'following' && Js::truthy($e->recurrenceGroupId)) {
-                $following = FinancialEntry::query()->where('tenantId', $tenantId)->where('recurrenceGroupId', $e->recurrenceGroupId)->whereNull('deletedAt')->where('settled', false)
-                    ->where('dueDate', '>', $e->dueDate)->where('id', '<>', $id)
-                    ->get(['id', 'dueDate', 'value', 'accountId', 'counterpartId', 'billId', 'chargeExternalId', 'chargeStatus']);
-                foreach ($following as $f) {
-                    $data = $common;
-                    if ($truthy('dueDate')) {
-                        $data['dueDate'] = BillingUtil::dateOf(BillingUtil::addMonthsIso($input['dueDate'], self::monthsBetween(BillingUtil::isoOf($e->dueDate), BillingUtil::isoOf($f->dueDate))));
-                    }
-                    // Mesmas travas do lançamento atual: a ocorrência futura com cobrança ativa ou gerada por fatura
-                    // não muda de valor, vencimento, conta ou contato por arrasto da série.
-                    $moves = ($has('value') && Money::toCents($input['value']) !== Money::toCents($f->value))
-                        || (isset($data['dueDate']) && BillingUtil::isoOf($data['dueDate']) !== BillingUtil::isoOf($f->dueDate))
-                        || ($truthy('accountId') && $input['accountId'] !== $f->accountId)
-                        || ($truthy('counterpartId') && $input['counterpartId'] !== $f->counterpartId);
-                    if ($moves && (self::activeCharge($f) || Js::truthy($f->billId))) {
-                        throw Errors::conflict('ENTRY_HAS_CHARGE', 'Há lançamentos futuros com cobrança ativa ou gerados por fatura. Cancele as cobranças ou altere somente este lançamento.');
-                    }
-                    if ($data !== []) {
-                        FinancialEntry::query()->where('id', $f->id)->where('tenantId', $tenantId)->update($data);
-                    }
-                }
-            }
         });
-        if (Js::truthy($e->billId) && $truthy('dueDate')) {
-            Bill::query()->where('id', $e->billId)->whereIn('status', ['OPEN', 'OVERDUE'])->update(['dueDate' => BillingUtil::dateOf($input['dueDate'])]);
+        if (Js::truthy($e->billId) && $has('dueDate')) {
+            Bill::query()->where('id', $e->billId)->whereIn('status', ['OPEN', 'OVERDUE'])->update(['dueDate' => BillingUtil::dateOf($changed['dueDate'])]);
         }
-        // Antes e depois de cada campo alterado, para o histórico do lançamento.
-        $fresh = FinancialEntry::query()->findOrFail($id);
+        $this->auditUpdate($e, $input['scope'] ?? 'this');
+
+        return $this->get($id);
+    }
+
+    /**
+     * Campos do corpo que diferem do lançamento. Vazio só apaga o que é opcional (documento, centro de custo e processo).
+     *
+     * @return array<string, mixed>
+     */
+    private static function changedFields(FinancialEntry $e, array $input): array
+    {
+        $out = [];
+        foreach (['kind', 'counterpartId', 'description', 'categoryId', 'accountId'] as $field) {
+            if (Js::truthy($input[$field] ?? null) && $input[$field] !== $e->{$field}) {
+                $out[$field] = $input[$field];
+            }
+        }
+        foreach (['documentNumber', 'costCenterId', 'matterId'] as $field) {
+            if (array_key_exists($field, $input) && $input[$field] !== $e->{$field}) {
+                $out[$field] = $input[$field];
+            }
+        }
+        if (Js::truthy($input['value'] ?? null) && Money::toCents($input['value']) !== Money::toCents($e->value)) {
+            $out['value'] = $input['value'];
+        }
+        if (Js::truthy($input['dueDate'] ?? null) && $input['dueDate'] !== BillingUtil::isoOf($e->dueDate)) {
+            $out['dueDate'] = $input['dueDate'];
+        }
+        if (isset($input['settled']) && $input['settled'] !== $e->settled) {
+            $out['settled'] = $input['settled'];
+        }
+        if (Js::truthy($input['settledAt'] ?? null) && (! $e->settledAt || $input['settledAt'] !== BillingUtil::isoOf($e->settledAt))) {
+            $out['settledAt'] = $input['settledAt'];
+        }
+
+        return $out;
+    }
+
+    /** Antes e depois de cada campo alterado, para o histórico do lançamento. */
+    private function auditUpdate(FinancialEntry $e, string $scope, string $connection = 'admin'): void
+    {
+        $fresh = FinancialEntry::query()->findOrFail($e->id);
         [$old, $new] = FieldHistory::changes('FinancialEntry', FieldHistory::snapshot('FinancialEntry', $e), FieldHistory::snapshot('FinancialEntry', $fresh));
         // Baixa, data da baixa e tipo não têm histórico de campo (nem "Restaurar"), mas seguem na auditoria.
         foreach (['settled', 'settledAt', 'kind'] as $key) {
@@ -419,9 +422,7 @@ class EntriesService
                 $new[$key] = $b;
             }
         }
-        $this->audit->log(['action' => 'financial.entry.update', 'entity' => 'FinancialEntry', 'entityId' => $id, 'before' => $old, 'after' => $new + ['scope' => $input['scope'] ?? 'this']]);
-
-        return $this->get($id);
+        $this->audit->log(['action' => 'financial.entry.update', 'entity' => 'FinancialEntry', 'entityId' => $e->id, 'before' => $old, 'after' => $new + ['scope' => $scope]], $connection);
     }
 
     public function remove(string $id, string $scope = 'this'): void
@@ -445,6 +446,9 @@ class EntriesService
         Db::tx(function () use ($id, $e, $scope, $now) {
             $tenantId = Ctx::tenantId();
             $series = $scope === 'following' && Js::truthy($e->recurrenceGroupId);
+            if ($series) {
+                self::lockSeries($e->recurrenceGroupId);
+            }
             $future = static fn () => FinancialEntry::query()->where('tenantId', $tenantId)->where('recurrenceGroupId', $e->recurrenceGroupId)->whereNull('deletedAt')->where('settled', false)->where('dueDate', '>', $e->dueDate);
             if ($series) {
                 $charged = $future()->whereNotNull('chargeExternalId')->where(static fn ($w) => $w->whereNull('chargeStatus')->orWhereNotIn('chargeStatus', self::INACTIVE_CHARGE))->count();
@@ -795,5 +799,71 @@ class EntriesService
         }
 
         return count($data);
+    }
+
+    // ------------------------------------------------------------------ série mensal
+
+    /** Edição, exclusão e geração da mesma série não correm juntas. */
+    private static function lockSeries(string $groupId): void
+    {
+        Db::app()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["financial.recurring:$groupId"]);
+    }
+
+    private static function lastDay(string $iso): int
+    {
+        return (int) substr(BillingUtil::addMonthsIso(substr($iso, 0, 8).'31', 0), 8, 2);
+    }
+
+    /**
+     * Dia de vencimento da série (1 a 31): o que explica mais ocorrências, já que um mês curto esconde os dias 29 a 31.
+     * Em empate vale o dia de `$ref`; com `$matchRef`, só os dias que dão a data de `$ref` no mês dela.
+     *
+     * @param  list<string>  $dates
+     */
+    private static function seriesDay(array $dates, string $ref, bool $matchRef): int
+    {
+        $refDay = (int) substr($ref, 8, 2);
+        $fits = static fn (string $iso, int $day) => (int) substr($iso, 8, 2) === min($day, self::lastDay($iso));
+        $count = static fn (int $day) => count(array_filter($dates, static fn (string $iso) => $fits($iso, $day)));
+        $best = $refDay;
+        $most = $count($refDay);
+        for ($day = 1; $day <= 31; $day++) {
+            if ((! $matchRef || $fits($ref, $day)) && $count($day) > $most) {
+                [$best, $most] = [$day, $count($day)];
+            }
+        }
+
+        return $best;
+    }
+
+    /** Leva a alteração às ocorrências seguintes em aberto. */
+    private function updateFollowing(FinancialEntry $e, array $common, ?string $dueDate): void
+    {
+        $following = FinancialEntry::query()->where('recurrenceGroupId', $e->recurrenceGroupId)->where('settled', false)
+            ->whereNull('deletedAt')->where('dueDate', '>', $e->dueDate)->where('id', '<>', $e->id)->orderBy('dueDate')->get();
+        $from = BillingUtil::isoOf($e->dueDate);
+        $day = $dueDate === null ? null : self::seriesDay([$from, ...$following->map(static fn (FinancialEntry $f) => BillingUtil::isoOf($f->dueDate))->all()], $from, false);
+        foreach ($following as $f) {
+            $data = $common;
+            $current = BillingUtil::isoOf($f->dueDate);
+            // A ocorrência adiada ou antecipada sozinha (fora do dia da série) fica na data que a pessoa escolheu.
+            if ($day !== null && (int) substr($current, 8, 2) === min($day, self::lastDay($current))) {
+                $data['dueDate'] = BillingUtil::dateOf(BillingUtil::addMonthsIso($dueDate, self::monthsBetween($from, $current)));
+            }
+            if ($data === []) {
+                continue;
+            }
+            // Mesmas travas do lançamento atual: a ocorrência futura com cobrança ativa ou gerada por fatura
+            // não muda de valor, vencimento, conta ou contato por arrasto da série.
+            $moves = (isset($data['value']) && Money::toCents($data['value']) !== Money::toCents($f->value))
+                || (isset($data['dueDate']) && BillingUtil::isoOf($data['dueDate']) !== $current)
+                || (isset($data['accountId']) && $data['accountId'] !== $f->accountId)
+                || (isset($data['counterpartId']) && $data['counterpartId'] !== $f->counterpartId);
+            if ($moves && (self::activeCharge($f) || Js::truthy($f->billId))) {
+                throw Errors::conflict('ENTRY_HAS_CHARGE', 'Há lançamentos futuros com cobrança ativa ou gerados por fatura. Cancele as cobranças ou altere somente este lançamento.');
+            }
+            FinancialEntry::query()->where('id', $f->id)->update($data);
+            $this->auditUpdate($f, 'following', 'pgsql');
+        }
     }
 }
