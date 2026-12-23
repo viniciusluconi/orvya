@@ -138,7 +138,7 @@ function EntryForm({
   const [chargeError, setChargeError] = useState<unknown>(null);
   const [chargeBusy, setChargeBusy] = useState(false);
   const [charge, setCharge] = useState<ChargeResult | null>(null);
-  const { errors, validate, apiError, clear } = useFormErrors();
+  const { errors, setErrors, validate, apiError, clear } = useFormErrors();
 
   // O que estava salvo quando o formulário foi preenchido.
   const loaded = useRef<Entry | null>(null);
@@ -261,6 +261,14 @@ function EntryForm({
     const saved = savedValues(loaded.current);
     const now = payload();
     const keys = (Object.keys(saved) as (keyof typeof saved)[]).filter((key) => now[key] !== saved[key]);
+    if (scope === 'following' && keys.length === 0) {
+      setErrors({
+        scope:
+          'Os próximos só recebem o que for mudado nesta edição. Para levar a eles uma alteração já salva aqui, abra o próximo lançamento da série, faça a mesma alteração e escolha “Este e os próximos em aberto”.',
+      });
+      toast.error('Nenhum campo foi alterado.');
+      return null;
+    }
     if (keys.includes('settledAt') && !keys.includes('settled')) keys.push('settled');
     const changed = Object.fromEntries(keys.map((key) => [key, now[key]]));
     return validate(entryUpdateSchema.superRefine(settledNeedsDate), { ...changed, scope });
@@ -559,10 +567,13 @@ function EntryForm({
             </p>
           )}
           {editId && existing.data?.recurrenceGroupId && existing.data.recurringMonthly && (
-            <Field label="Aplicar alteração a">
+            <Field label="Aplicar alteração a" error={errors.scope}>
               <RadioGroup
                 value={scope}
-                onChange={setScope}
+                onChange={(v) => {
+                  setScope(v);
+                  clear('scope');
+                }}
                 options={[
                   { value: 'this', label: 'Somente este lançamento' },
                   { value: 'following', label: 'Este e os próximos em aberto' },

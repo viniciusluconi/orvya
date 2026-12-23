@@ -120,6 +120,23 @@ it('manda só o que mudou, sem desfazer a baixa registrada por outra pessoa', as
   expect(put.mock.calls[0][1]).toEqual({ description: 'Texto corrigido', scope: 'following' });
 });
 
+it('não diz que alterou os próximos quando nenhum campo mudou', async () => {
+  const { put, onClose } = abrir({ recurringMonthly: true, recurrenceGroupId: 'g1' });
+  await carregado();
+  fireEvent.click(screen.getByRole('radio', { name: 'Este e os próximos em aberto' }));
+  salvar();
+  expect(await screen.findByText(/abra o próximo lançamento da série/)).toBeTruthy();
+  expect(screen.queryByText('O lançamento foi alterado.')).toBeNull();
+  expect(put).not.toHaveBeenCalled();
+  expect(onClose).not.toHaveBeenCalled();
+
+  // Com a mudança feita agora, salva e leva aos próximos.
+  fireEvent.change(campo('Descrição'), { target: { value: 'Texto corrigido' } });
+  salvar();
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+  expect(put.mock.calls[0][1]).toEqual({ description: 'Texto corrigido', scope: 'following' });
+});
+
 it('mantém o processo que a pessoa não vê e só o desvincula de propósito', async () => {
   const { put } = abrir({ matterId: 'm1', matter: null });
   await carregado();
