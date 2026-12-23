@@ -294,7 +294,8 @@ class CalculationIndicesService
     {
         $where = IndexSyncJob::admin();
         if (Js::truthy($code)) {
-            $where->where('indexCode', $code);
+            // A série derivada é atualizada dentro do job da série de origem, como em `list`.
+            $where->whereIn('indexCode', array_filter([$code, Sync::DERIVED_SOURCE[$code] ?? null]));
         }
         $total = (clone $where)->count();
         $items = $where->orderByDesc('startedAt')->orderByDesc('id')->offset($offset)->limit(25)->get();

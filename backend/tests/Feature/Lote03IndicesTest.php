@@ -445,4 +445,22 @@ class Lote03IndicesTest extends TestCase
         $c->put("/rgps-calculations/$id", ['options' => ['calcularRmi' => false]] + $body)->assertOk();
         $c->get("/rgps-calculations/$id")->assertJsonPath('status', 'DRAFT')->assertJsonPath('result', null);
     }
+
+    public function test_historico_da_serie_derivada_mostra_as_execucoes_da_serie_de_origem(): void
+    {
+        $sa = $this->createSuperAdmin()['client'];
+        $jobs = array_map(static fn (array $j) => IndexSyncJob::admin()->create($j + ['status' => 'UPDATED'])->id, [
+            ['indexCode' => 'CDI_DIARIO', 'trigger' => 'MANUAL'], ['indexCode' => 'IPCA_15', 'trigger' => 'MANUAL'], ['indexCode' => 'IPCA_E', 'trigger' => 'BACKFILL'],
+        ]);
+        try {
+            $ids = static fn (string $code) => array_column($sa->get('/superadmin/calculation-indices/jobs?code='.$code)->assertOk()->json('items'), 'id');
+            $this->assertContains($jobs[0], $ids('CDI_MENSAL'));
+            // IPCA-E: a carga única é da própria série; as demais vêm do IPCA-15.
+            $this->assertContains($jobs[1], $ids('IPCA_E'));
+            $this->assertContains($jobs[2], $ids('IPCA_E'));
+            $this->assertNotContains($jobs[2], $ids('IPCA_15'));
+        } finally {
+            IndexSyncJob::admin()->whereIn('id', $jobs)->delete();
+        }
+    }
 }
