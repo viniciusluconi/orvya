@@ -60,6 +60,11 @@ const DEAD_CHARGE = ['CANCELED', 'DELETED', 'REFUNDED'];
 /** Lançamento de fatura emite pela fatura, para a cobrança levar o número e a referência dela. */
 const chargePath = (e: Entry) => `/financial/${e.billId ? `bills/${e.billId}` : `entries/${e.id}`}/charge`;
 
+const futureHint = (date: string | null) =>
+  date && date > todayIso()
+    ? 'Esta data está no futuro, mas o valor já entra no saldo de hoje. Confira o dia e o ano.'
+    : undefined;
+
 /** O lançamento no formato do envio: a edição manda só o que difere disto. */
 const savedValues = (e: Entry) => ({
   kind: e.kind,
@@ -428,7 +433,12 @@ function EntryForm({
               />
             </Field>
             {settled && (
-              <Field label={isIn ? 'Recebida em' : 'Paga em'} required error={errors.settledAt}>
+              <Field
+                label={isIn ? 'Recebida em' : 'Paga em'}
+                required
+                error={errors.settledAt}
+                hint={futureHint(settledAt)}
+              >
                 <DateInput
                   value={settledAt}
                   onChange={(v) => (clear('settledAt'), setSettledAt(v))}
@@ -680,7 +690,7 @@ function TransferForm({ context, onClose }: { context: QuickAddProps['context'];
           </Field>
         </FormRow>
         <FormRow>
-          <Field label="Data" required error={errors.date}>
+          <Field label="Data" required error={errors.date} hint={futureHint(f.date)}>
             <DateInput
               value={f.date}
               onChange={(v) => set({ date: v })}

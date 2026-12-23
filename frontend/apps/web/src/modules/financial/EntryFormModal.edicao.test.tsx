@@ -218,3 +218,16 @@ it('emite pela fatura o boleto do lançamento que veio dela', async () => {
     expect(post).toHaveBeenCalledWith('/financial/bills/f1/charge', { billingType: 'UNDEFINED' }),
   );
 });
+
+it.each([
+  ['do recebimento', 'FINANCIAL_IN', 'Recebida em'],
+  ['da transferência', 'TRANSFER', 'Data'],
+])('avisa quando a data %s está no futuro', async (_nome, kind, field) => {
+  const warning = /está no futuro, mas o valor já entra no saldo de hoje/;
+  abrir(undefined, kind);
+  if (kind !== 'TRANSFER') fireEvent.click(screen.getByRole('button', { name: 'Recebida' }));
+  expect(screen.queryByText(warning)).toBeNull();
+  fireEvent.change(campo(field), { target: { value: '05/01/2062' } });
+  fireEvent.blur(campo(field));
+  expect(await screen.findByText(warning)).toBeTruthy();
+});
