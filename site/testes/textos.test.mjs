@@ -153,3 +153,13 @@ test('a página da assinatura eletrônica descreve a conta ODSign como ela nasce
   assert.doesNotMatch(gerado(22), /Conecte sua conta ODSign/);
   assert.ok(pares('/planos/').some((x) => x.antes.includes('exige uma conta ODSign vinculada')));
 });
+
+test('a página de publicações indica a ação certa para o que não é do escritório', () => {
+  const tela = app('modules/publications/PublicationsPage.tsx');
+  assert.match(tela, /label: 'Não é do escritório'/);
+  assert.match(tela, /não voltará nas próximas capturas\. Esta ação não pode ser desfeita/);
+  assert.match(tela, /label: 'Dispensadas'/);
+  const [, resposta] = gerado(51).match(/não pertence à carteira\?<.*?<p>(.*?)<\/p>/);
+  assert.match(resposta, /use Não é do escritório: a publicação é excluída do Orvya e não volta nas próximas capturas/);
+  assert.match(resposta, /que não pede ação, use Dispensar/);
+});
