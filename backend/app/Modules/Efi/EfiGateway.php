@@ -62,6 +62,27 @@ final class EfiGateway
         return $lines !== [] ? implode("\n", array_slice($lines, 0, 4)) : null;
     }
 
+    /** Mensagem do carnê e do link: uma linha de até 80 letras, sem partir palavra. */
+    public static function shortMessage(string $text): string
+    {
+        $t = Js::trim((string) preg_replace('/\s+/u', ' ', $text));
+        if (mb_strlen($t) <= 80) {
+            return $t;
+        }
+
+        $cut = mb_substr($t, 0, 77);
+
+        return rtrim(mb_substr($t, 77, 1) === ' ' ? $cut : (string) preg_replace('/ \S*$/u', '', $cut), ' ,;:').'...';
+    }
+
+    /** Aviso para quem emite quando a mensagem enviada não levou o texto todo. */
+    public static function messageNotice(string $text, ?string $sent, string $where, int $max): ?string
+    {
+        $bare = static fn (?string $v) => (string) preg_replace('/\s+/u', '', (string) $v);
+
+        return $bare($text) === $bare($sent) ? null : "A mensagem $where aceita até $max letras: o texto saiu cortado.";
+    }
+
     /**
      * `custom_id` da Efí aceita só letras, números, `_` e `-` (validado em homologação: `^[a-zA-Z0-9_-s]+$`). As referências
      * do Orvya (`entry:<id>`, `bill:<id>`, `charge:<uuid>`) trocam o primeiro `:` por `-` na ida e voltam na leitura.

@@ -76,4 +76,54 @@ class EfiEmissaoTest extends TestCase
         self::assertSame("Pague em\n".str_repeat('b', 100)."\n".str_repeat('b', 50), EfiGateway::billetMessage('Pague em '.str_repeat('b', 150)));
         self::assertSame(4, substr_count((string) EfiGateway::billetMessage(str_repeat('c', 900)), "\n") + 1);
     }
+
+    public function test_carne_leva_o_prazo_para_pagar_depois_do_vencimento(): void
+    {
+        $this->gateway(30)->createPayment(self::carnet());
+        self::assertSame(['fine' => 0, 'interest' => 0, 'days_to_write_off' => 30], $this->sent('/v1/carnet')[0]['body']['configurations']);
+        $this->gateway()->createPayment(self::carnet());
+        self::assertArrayNotHasKey('days_to_write_off', $this->sent('/v1/carnet')[1]['body']['configurations']);
+    }
+
+    public function test_prazo_recusado_no_carne_nao_impede_a_emissao(): void
+    {
+        $this->efi->failNext['/v1/carnet'] = ['status' => 400, 'body' => ['code' => 3500034, 'error' => 'validation_error', 'error_description' => ['property' => '/configurations', 'message' => 'Propriedade não permitida: days_to_write_off']]];
+        $p = $this->gateway(30)->createPayment(self::carnet());
+        self::assertSame('CARNET', $p['billingType']);
+        self::assertStringContainsString('prazo', $p['notice']);
+        self::assertCount(2, $this->sent('/v1/carnet'));
+        self::assertArrayNotHasKey('days_to_write_off', $this->sent('/v1/carnet')[1]['body']['configurations']);
+        self::assertCount(1, $this->efi->carnets);
+    }
+
+    public function test_resposta_incerta_do_carne_nao_e_repetida(): void
+    {
+        $this->efi->failNext['/v1/carnet'] = ['status' => 503];
+        try {
+            $this->gateway(30)->createPayment(self::carnet());
+            self::fail('Era esperada a falha');
+        } catch (AppError $e) {
+            self::assertSame(502, $e->status);
+        }
+        self::assertCount(1, $this->sent('/v1/carnet'));
+        self::assertCount(0, $this->efi->carnets);
+    }
+
+    public function test_texto_que_nao_cabe_e_cortado_na_palavra_e_avisado(): void
+    {
+        $text = 'Honorários do acordo da ação trabalhista em doze parcelas mensais. Depois do vencimento, fale com o escritório.';
+        $p = $this->gateway()->createPayment(self::carnet(['description' => $text]));
+        $message = $this->sent('/v1/carnet')[0]['body']['message'];
+        self::assertLessThanOrEqual(80, mb_strlen($message));
+        self::assertSame('Honorários do acordo da ação trabalhista em doze parcelas mensais. Depois do...', $message);
+        self::assertStringContainsString('80', $p['notice']);
+        $link = $this->gateway()->createPayment(self::billet(['billingType' => 'CREDIT_CARD', 'description' => $text]));
+        self::assertSame($message, $this->sent('/v1/charge/one-step/link')[0]['body']['settings']['message']);
+        self::assertStringContainsString('80', $link['notice']);
+        self::assertSame(80, mb_strlen(EfiGateway::shortMessage(str_repeat('a', 120))));
+        $boleto = $this->gateway()->createPayment(self::billet(['description' => str_repeat('palavra ', 60)]));
+        self::assertStringContainsString('400', $boleto['notice']);
+        self::assertArrayNotHasKey('notice', $this->gateway()->createPayment(self::billet(['description' => $text])));
+        self::assertArrayNotHasKey('notice', $this->gateway()->createPayment(self::carnet(['description' => 'Acordo'])));
+    }
 }
