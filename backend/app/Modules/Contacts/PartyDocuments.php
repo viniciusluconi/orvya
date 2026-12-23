@@ -126,7 +126,7 @@ final class PartyDocuments
      * Monitoramento: as partes do processo pelo que o tribunal mostra. Cada parte do tribunal é a do processo com o
      * mesmo CPF/CNPJ ou o mesmo nome (sem acento, caixa ou espaços extras); senão, a do mesmo polo, sem documento e com
      * o nome escrito de outro jeito (80% parecido). Achada, recebe o documento ({@see fill}); pela semelhança, só quando
-     * não há outra parte nem outro contato parecido e a diferença é de grafia ({@see sameSpelling}): parentes no mesmo
+     * não há outra parte nem outro contato parecido e a diferença é só de grafia ({@see sameSpelling}): parentes no mesmo
      * polo têm nomes parecidos, e o CPF de um não pode ir para o outro. Sem nenhuma, entra no processo com o contato do escritório que tem o documento (ou o de mesmo nome, como na importação) ou um contato
      * novo, e fica marcada no histórico do processo: removida depois pelo escritório, não volta. Roda no papel
      * administrativo (a coleta não tem o escritório no contexto).
@@ -288,8 +288,9 @@ final class PartyDocuments
 
     /**
      * Mesmo nome com outra grafia ("Luiz" × "Luis", "Elaine" × "Eliane"), e não o de um parente: a mesma quantidade de
-     * palavras, cada uma igual, com as letras trocadas de lugar ou com uma letra de diferença. "Mario" × "Maria" e
-     * "Gabriel" × "Gabriela" são pessoas diferentes.
+     * palavras, cada uma igual pela pronúncia ({@see sound}). Só o sobrenome (do terceiro nome em diante, ou o último)
+     * aceita também um erro de digitação, uma letra de diferença ou fora do lugar: num prenome isso é outra pessoa
+     * ("Maria" × "Marta", "Carla" × "Clara"), e numa palavra curta ou com número, outra empresa.
      */
     private static function sameSpelling(string $a, string $b): bool
     {
@@ -301,15 +302,35 @@ final class PartyDocuments
         if (count($a) !== count($b)) {
             return false;
         }
+        $surnames = max(1, min(2, count($a) - 1));
         foreach ($a as $i => $word) {
-            $same = $word === $b[$i] || (str_ends_with($word, 'a') === str_ends_with($b[$i], 'a')
-                && (levenshtein($word, $b[$i]) === 1 || count_chars($word, 1) === count_chars($b[$i], 1)));
-            if (! $same) {
+            $other = $b[$i];
+            $typo = $i >= $surnames && min(strlen($word), strlen($other)) >= 5 && ! preg_match('/\d/', $word.$other)
+                && str_ends_with($word, 'a') === str_ends_with($other, 'a')
+                && (levenshtein($word, $other) === 1 || count_chars($word, 1) === count_chars($other, 1));
+            if (self::sound($word) !== self::sound($other) && ! $typo) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * A palavra sem as variações de grafia do mesmo nome: s/z, i/y, c/k, v/w, f/ph, g/j antes de e/i, m/n no fim, h e c
+     * mudos ("Thiago", "Victor"), consoante dobrada e "ai"/"ia" ("Elaine" × "Eliane"). Outra troca de letras vizinhas
+     * não conta: "Maíra" e "Maria" são nomes diferentes.
+     */
+    private static function sound(string $word): string
+    {
+        $word = str_replace('ph', 'f', strtr($word, 'zykw', 'sicv'));
+        $word = (string) preg_replace(
+            ['/chr/', '/(?<![cln])h/', '/ct/', '/g(?=[ei])/', '/m$/', '/([b-df-hj-np-tv])\1+/'],
+            ['cr', '', 't', 'j', 'n', '$1'],
+            $word,
+        );
+
+        return str_replace('ai', 'ia', $word);
     }
 
     /**

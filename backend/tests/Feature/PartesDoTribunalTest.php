@@ -84,8 +84,21 @@ class PartesDoTribunalTest extends TestCase
             'letras trocadas' => ['Eliane Souza Lima', 'ELAINE SOUZA LIMA', true],
             's por z' => ['Luiz Carlos de Sousa', 'LUIS CARLOS SOUZA', true],
             'tipo da empresa' => ['Distribuidora do Vale Azul Ltda', 'DISTRIBUIDORA VALE AZUL LTDA. - ME', true, 'cnpj'],
+            'consoante dobrada e h' => ['Matheus Pereira Lima', 'MATEUS PERREIRA LIMA', true],
+            'ph, w e y' => ['Raphael Wagner Silveira', 'RAFAEL VAGNER SYLVEIRA', true],
+            'sobrenome com uma letra a menos' => ['Ana Souza Oliveira', 'ANA SOUZA OLIVERA', true],
             'outro prenome' => ['José Carlos Pereira', 'JOÃO CARLOS PEREIRA', false],
             'segundo nome' => ['Ana Paula de Souza Lima', 'ANA CARLA DE SOUZA LIMA', false],
+            'prenome com uma letra diferente' => ['Maria de Souza Lima', 'MARTA DE SOUZA LIMA', false],
+            'prenome feminino com uma letra diferente' => ['Aline Souza Lima', 'ALICE SOUZA LIMA', false],
+            'prenome com as letras em outra ordem' => ['Carla Souza Lima', 'CLARA SOUZA LIMA', false],
+            'prenome com i e r trocados' => ['Maira Souza Lima', 'MARIA SOUZA LIMA', false],
+            'prenome com uma letra a mais' => ['Marina Souza Lima', 'MARIANA SOUZA LIMA', false],
+            'prenome com acento e outra letra' => ['José Carlos Pereira', 'JOSUÉ CARLOS PEREIRA', false],
+            'prenome masculino com uma letra diferente' => ['Diego Souza Lima', 'DIOGO SOUZA LIMA', false],
+            'segundo prenome com uma letra diferente' => ['Ana Aline Souza Lima', 'ANA ALICE SOUZA LIMA', false],
+            'empresa de outro número' => ['Residencial Vale Azul 11 SPE Ltda', 'RESIDENCIAL VALE AZUL 12 SPE LTDA', false, 'cnpj'],
+            'empresa de outro numeral romano' => ['Residencial Vale Azul II SPE Ltda', 'RESIDENCIAL VALE AZUL III SPE LTDA', false, 'cnpj'],
             'homem e mulher' => ['Mario de Souza Lima', 'MARIA DE SOUZA LIMA', false],
             'feminino do nome' => ['Gabriel Souza Lima', 'GABRIELA SOUZA LIMA', false],
             'empresa do grupo' => ['Banco Vale Azul S.A.', 'BANCO VALE AZUL S.A. LEASING', false, 'cnpj'],
@@ -109,6 +122,11 @@ class PartesDoTribunalTest extends TestCase
     {
         [$t, $matter] = $this->office();
         [$ana, $carla, $luis] = array_map(Validators::cpfFromBase(...), ['444555666', '111222333', '777888999']);
+        $close = [];
+        foreach (['Maria' => ['MARTA', '123456789'], 'Aline' => ['ALICE', '234567891'], 'Carla' => ['CLARA', '345678912']] as $name => [$other, $base]) {
+            $this->party($t, $matter, "$name de Souza Lima", 'ACTIVE', ['documents' => ['cpf' => Validators::cpfFromBase($base)]]);
+            $close[] = ['name' => "$other DE SOUZA LIMA", 'pole' => 'ACTIVE', 'document' => Validators::cpfFromBase($base)];
+        }
         $wrong = $this->party($t, $matter, 'Ana Paula de Souza Lima', 'ACTIVE', ['documents' => ['cpf' => $carla]]);
         $this->party($t, $matter, 'Luiz Carlos de Sousa', 'ACTIVE', ['documents' => ['cpf' => $luis]]);
         LawsuitMonitor::admin()->create(['tenantId' => $t['tenant']->id, 'mode' => 'CNJ', 'status' => 'FOUND', 'createdById' => $t['user']->id, 'result' => [['cnjNumber' => '1', 'parties' => [
@@ -116,11 +134,12 @@ class PartesDoTribunalTest extends TestCase
             ['name' => 'ANA PAULA DE SOUZA LIMA', 'pole' => 'ACTIVE', 'document' => $ana],
             ['name' => 'LUIS CARLOS SOUZA', 'pole' => 'ACTIVE', 'document' => $luis],
             ['name' => 'Sem documento', 'pole' => 'PASSIVE'],
+            ...$close,
         ]]]]);
 
         $this->assertSame(0, Artisan::call('orvya:cpf-de-outra-parte', ['--escritorio' => $t['tenant']->id]));
         $out = Artisan::output();
-        $this->assertMatchesRegularExpression('/nome parecido\s*\|\s*1\b/u', $out);
+        $this->assertMatchesRegularExpression('/nome parecido\s*\|\s*4\b/u', $out);
         $this->assertMatchesRegularExpression('/outro documento no tribunal\s*\|\s*1\b/u', $out);
         $this->assertStringNotContainsString('Ana Paula', $out);
         Artisan::call('orvya:cpf-de-outra-parte', ['--escritorio' => $t['tenant']->id, '--lista' => true]);
