@@ -117,7 +117,9 @@ it('marcar paga com boleto em aberto confirma e cancela a cobrança junto', asyn
 it('se a cobrança não puder ser cancelada, só marca como paga depois de avisar', async () => {
   const post = vi
     .spyOn(api, 'post')
-    .mockRejectedValueOnce(new ApiError(409, 'BILL_CHARGE_CANCEL_FAILED', 'Serviço de cobrança indisponível.'))
+    .mockRejectedValueOnce(
+      new ApiError(409, 'BILL_CHARGE_CANCEL_FAILED', 'Serviço de cobrança indisponível.'),
+    )
     .mockResolvedValue({} as never);
   openBill(bill(charge('OVERDUE')));
   await markPaid();
@@ -181,4 +183,42 @@ it('boleto cancelado: emite outro e não mostra mais os dados do antigo', async 
   openBill(bill(charge('PENDING')));
   await screen.findByText('34191.79001');
   expect(screen.queryByRole('button', { name: 'Emitir boleto/PIX' })).toBeNull();
+});
+
+const toBillRow = (patch: Record<string, unknown> = {}) => ({
+  clientId: 'c',
+  clientName: 'Ana',
+  clientDeleted: false,
+  expenses: '7.00',
+  honoraries: '10.00',
+  total: '17.00',
+  itemsCount: 1,
+  ...patch,
+});
+const toBillClient = (honoraries: unknown[] = []) => ({
+  client: { id: 'c', name: 'Ana', kind: 'PERSON', simplesNacional: false },
+  honoraries: [
+    { id: 'h1', dueDate: '2026-11-01', description: 'Parcela 1', value: '10', matter: null },
+    ...honoraries,
+  ],
+  expenses: [{ id: 'x1', date: '2026-11-01', description: 'Custas', value: '7', matter: null }],
+  simplesNacional: false,
+});
+const preview = {
+  gross: '17.00',
+  net: '17.00',
+  honoraries: '10.00',
+  expenses: '7.00',
+  taxes: { items: [], simplesNacional: false },
+};
+
+it('A faturar: cliente na Lixeira aparece com o que fazer, sem abrir uma tela de erro', async () => {
+  const get = answer({
+    '/financial/to-bill': { items: [toBillRow({ clientDeleted: true })], totals: {} },
+  });
+  mount('/app/financial/bills');
+  await screen.findByText(/na Lixeira/);
+  expect(screen.queryByRole('button', { name: 'Faturar' })).toBeNull();
+  fireEvent.click(screen.getByText('Ana'));
+  expect(get.mock.calls.map((c) => c[0])).toEqual(['/financial/to-bill']);
 });

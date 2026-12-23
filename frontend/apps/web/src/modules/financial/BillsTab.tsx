@@ -135,6 +135,8 @@ function ToBillList({ switcher, onOpen }: { switcher: ReactNode; onOpen: (client
         { signal },
       ),
   });
+  // Na Lixeira, os itens do cliente não se abrem nem se faturam até restaurar o contato.
+  const deleted = (r: ToBillRow & { clientDeleted?: boolean }) => !!r.clientDeleted;
   const rows = (list.data?.items ?? []).filter(
     (r) => !q || r.clientName.toLowerCase().includes(q.toLowerCase()),
   );
@@ -150,7 +152,7 @@ function ToBillList({ switcher, onOpen }: { switcher: ReactNode; onOpen: (client
         rows={rows}
         loading={list.isLoading || list.isPlaceholderData}
         error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
-        onRowClick={(r) => onOpen(r.clientId)}
+        onRowClick={(r) => !deleted(r) && onOpen(r.clientId)}
         columns={[
           {
             key: 'client',
@@ -159,6 +161,7 @@ function ToBillList({ switcher, onOpen }: { switcher: ReactNode; onOpen: (client
               <>
                 <span className="font-medium">{r.clientName}</span>
                 <Sub>{r.itemsCount} item(ns)</Sub>
+                {deleted(r) && <Sub>Cliente na Lixeira. Restaure o contato para faturar.</Sub>}
               </>
             ),
           },
@@ -185,11 +188,13 @@ function ToBillList({ switcher, onOpen }: { switcher: ReactNode; onOpen: (client
           },
         ]}
         actionsVisibility="always"
-        actions={(r) => (
-          <Button variant="link" size="sm" onClick={() => onOpen(r.clientId)}>
-            Faturar
-          </Button>
-        )}
+        actions={(r) =>
+          !deleted(r) && (
+            <Button variant="link" size="sm" onClick={() => onOpen(r.clientId)}>
+              Faturar
+            </Button>
+          )
+        }
         empty={
           <EmptyState
             compact
@@ -944,7 +949,8 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
           )}
           {b.status === 'PAID' && chargeReceived(b) && (
             <p className="muted" style={{ margin: 0 }}>
-              Pagamento confirmado pelo provedor de cobrança. Para reabrir a fatura, faça o estorno no provedor.
+              Pagamento confirmado pelo provedor de cobrança. Para reabrir a fatura, faça o estorno no
+              provedor.
             </p>
           )}
           {open && !existingCharge && b.entry?.account && !b.entry.account.chargeEnabled && (

@@ -17,4 +17,16 @@ class FaturasListaTest extends TestCase
         }
         $s['client']->get('/financial/bills?q=2147483647')->assertOk();
     }
+
+    public function test_cliente_na_lixeira_continua_a_faturar_mas_vem_marcado(): void
+    {
+        $s = $this->billable();
+        $this->assertFalse($s['client']->get('/financial/to-bill')->json('items.0.clientDeleted'));
+        $s['client']->del("/contacts/{$s['contact']->id}")->assertNoContent();
+        $list = $s['client']->get('/financial/to-bill')->assertOk();
+        $list->assertJsonPath('items.0.clientDeleted', true)->assertJsonPath('totals.total', '1700.00');
+        $this->assertStringContainsString('Lixeira', $s['client']->get("/financial/to-bill/{$s['contact']->id}")->assertStatus(404)->json('error.message'));
+        $refused = $s['client']->post('/financial/bills', ['clientId' => $s['contact']->id, 'honoraryIds' => [$s['hons'][0]['id']], 'dueDate' => self::today()])->assertStatus(422);
+        $this->assertStringContainsString('Lixeira', $refused->json('error.details.fieldErrors.0.message'));
+    }
 }

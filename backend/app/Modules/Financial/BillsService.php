@@ -47,6 +47,8 @@ class BillsService
     /** Vencidas há mais tempo já foram avisadas: a rotina só procura as que o provedor marcou nos últimos dias. */
     private const OVERDUE_NOTICE_DAYS = 7;
 
+    private const CLIENT_DELETED = 'Este cliente está na Lixeira. Restaure o contato para gerar a fatura.';
+
     private const MATTER = 'matter:id,title,visibility,createdById,responsibleId,responsibleTeamId,teamId';
 
     private const MATTER_CNJ = 'matter:id,title,cnjNumber,visibility,createdById,responsibleId,responsibleTeamId,teamId';
@@ -104,17 +106,20 @@ class BillsService
             }
         }
         $ids = array_map('strval', array_keys($map));
-        $names = $ids !== [] ? Contact::query()->whereIn('id', $ids)->pluck('name', 'id')->all() : [];
+        $clients = $ids !== [] ? Contact::query()->whereIn('id', $ids)->get(['id', 'name', 'deletedAt'])->keyBy('id') : collect();
         $term = $q !== null ? mb_strtolower(Js::trim($q), 'UTF-8') : '';
         $items = [];
         foreach ($map as $r) {
-            $name = $names[$r['clientId']] ?? '—';
+            $client = $clients->get($r['clientId']);
+            $name = $client->name ?? '—';
             if ($term !== '' && ! str_contains(mb_strtolower($name, 'UTF-8'), $term)) {
                 continue;
             }
             $items[] = [
                 'clientId' => (string) $r['clientId'],
                 'clientName' => $name,
+                // Na Lixeira, o valor continua a receber, mas só se fatura depois de restaurar o contato.
+                'clientDeleted' => (bool) $client?->deletedAt,
                 'expenses' => Money::fromCents($r['expenses']),
                 'honoraries' => Money::fromCents($r['honoraries']),
                 'total' => Money::fromCents($r['expenses'] + $r['honoraries']),
@@ -131,9 +136,12 @@ class BillsService
 
     public function toBillClient(string $clientId): array
     {
-        $client = Contact::query()->where('id', $clientId)->whereNull('deletedAt')->first(['id', 'name', 'kind', 'simplesNacional', 'documents']);
+        $client = Contact::query()->where('id', $clientId)->first(['id', 'name', 'kind', 'simplesNacional', 'documents', 'deletedAt']);
         if (! $client) {
             throw Errors::notFound('Cliente não encontrado.');
+        }
+        if ($client->deletedAt) {
+            throw Errors::notFound(self::CLIENT_DELETED);
         }
         $honoraries = Honorary::query()->with(self::MATTER)->where('clientId', $clientId)->whereNull('deletedAt')->where('status', 'TO_BILL')->whereNull('billId')->whereNotNull('value')->orderBy('dueDate')->get();
         $expenses = Expense::query()->with(self::MATTER)->where('clientId', $clientId)->whereNull('deletedAt')->where('kind', 'CLIENT_EXPENSE')->where('status', 'TO_REIMBURSE')->whereNull('billId')->orderBy('date')->get();
@@ -190,9 +198,12 @@ class BillsService
 
     public function create(array $input): array
     {
-        $client = Contact::query()->where('id', $input['clientId'])->whereNull('deletedAt')->first(['id', 'name']);
+        $client = Contact::query()->where('id', $input['clientId'])->first(['id', 'name', 'deletedAt']);
         if (! $client) {
             throw Errors::field('clientId', 'Cliente não encontrado');
+        }
+        if ($client->deletedAt) {
+            throw Errors::field('clientId', self::CLIENT_DELETED);
         }
         $tax = $this->taxConfig($client->id);
         $categoryId = $this->settings->categoryFor('HONORARY');
