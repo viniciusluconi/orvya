@@ -240,6 +240,40 @@ class Lote03CapturaTest extends TestCase
         $this->assertSame('Cancelada em 11/12/2026.', Alert::admin()->where('userId', $owner->id)->value('body'));
     }
 
+    public function test_cancelada_chega_a_quem_segue_o_processo_so_enquanto_ele_o_ve(): void
+    {
+        ['user' => $owner, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['user' => $follower] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        ['user' => $outsider] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $make = function (string $visibility, string $userId) use ($tenant, $owner): array {
+            $cnj = self::cnj();
+            $matter = Matter::admin()->create(['tenantId' => $tenant->id, 'type' => 'LAWSUIT', 'title' => "Caso $visibility", 'cnjNumber' => $cnj, 'responsibleId' => $owner->id, 'createdById' => $owner->id, 'visibility' => $visibility]);
+            RecordFollower::admin()->create(['tenantId' => $tenant->id, 'matterId' => $matter->id, 'userId' => $userId]);
+
+            return [$matter, $this->captured($tenant->id, [$owner->id], ['cnjNumber' => $cnj])];
+        };
+        [$open, $seen] = $make('PUBLIC', $follower->id);
+        [, $revoked] = $make('PUBLIC', $follower->id);
+        [$private, $hidden] = $make('PRIVATE', $outsider->id);
+        $this->round();
+        $this->assertEqualsCanonicalizing([$owner->id, $follower->id], $seen->refresh()->alertedUserIds);
+        $this->assertSame([$owner->id], $hidden->refresh()->alertedUserIds, 'quem segue e não vê o processo não foi avisado');
+        Alert::admin()->where('tenantId', $tenant->id)->delete();
+
+        // Um dos processos deixa de ser visto por quem o segue antes do cancelamento; o restrito passa a ser visto depois da captura.
+        Matter::admin()->where('id', $revoked->refresh()->matterId)->update(['visibility' => 'PRIVATE']);
+        Matter::admin()->where('id', $private->id)->update(['visibility' => 'PUBLIC']);
+        foreach ([$seen, $revoked, $hidden] as $pub) {
+            $pub->refresh()->update(['canceledAt' => Carbon::parse('2026-12-11T15:00:00Z'), 'alertPending' => true]);
+        }
+        $this->round();
+        $this->assertSame(['Publicação cancelada no DJEN: processo '.Validators::formatCnj($seen->cnjNumber)], $this->titles($follower->id));
+        $alert = Alert::admin()->where('userId', $follower->id)->firstOrFail();
+        $this->assertSame([$open->id, "/app/matters/{$open->id}?tab=events"], [$alert->matterId, $alert->link]);
+        $this->assertSame([], $this->titles($outsider->id));
+        $this->assertCount(3, $this->titles($owner->id));
+    }
+
     /** @return list<string> assuntos dos e-mails de alerta mandados ao Super Admin */
     private function opsMails(string $email): array
     {

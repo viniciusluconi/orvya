@@ -3,14 +3,18 @@
 namespace App\Modules\Publications;
 
 use App\Core\Context\Ctx;
+use App\Core\Context\MemberCtx;
 use App\Core\Database\Db;
 use App\Core\Services\MailTemplates;
+use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
 use App\Models\Activity;
 use App\Models\Matter;
+use App\Models\Membership;
 use App\Models\Movement;
 use App\Models\Publication;
 use App\Models\PublicationSearch;
+use App\Models\TeamMember;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Comments\Followers;
@@ -87,7 +91,7 @@ class PublicationCaptureAlerts
                 $byUser[$userId][] = $row->id;
             }
             if ($row->matterId) {
-                $followers[$row->matterId] ??= Followers::ofMatter($tenantId, $row->matterId);
+                $followers[$row->matterId] ??= $this->followersWhoSee($tenantId, $row->matterId);
                 foreach (array_diff($followers[$row->matterId], $known, $told[$row->id]) as $userId) {
                     $byMatter[$row->matterId][$userId][] = $row->id;
                     $told[$row->id][] = $userId;
@@ -113,7 +117,6 @@ class PublicationCaptureAlerts
         ]);
         $matters = $byMatter === [] ? [] : Matter::admin()->where('tenantId', $tenantId)->whereIn('id', array_keys($byMatter))->whereNull('deletedAt')->pluck('title', 'id')->all();
         foreach ($matters as $matterId => $title) {
-            // Com o processo no aviso, quem o segue e deixou de vê-lo fica de fora.
             $notify($byMatter[$matterId], static fn (int $count) => [
                 'title' => ($count === 1 ? 'Nova publicação' : "$count novas publicações")." no processo $title",
                 'link' => "/app/matters/$matterId?tab=events",
@@ -122,6 +125,27 @@ class PublicationCaptureAlerts
         }
 
         return $told;
+    }
+
+    /**
+     * Quem segue o processo e o vê: só ele é avisado e entra em `alertedUserIds`. Quem não o vê não soube da publicação e
+     * não pode saber do processo pelo aviso do cancelamento dela.
+     *
+     * @return list<string>
+     */
+    private function followersWhoSee(string $tenantId, string $matterId): array
+    {
+        $userIds = Followers::ofMatter($tenantId, $matterId);
+        $matter = $userIds === [] ? null : Matter::admin()->where('tenantId', $tenantId)->whereNull('deletedAt')->find($matterId);
+        if (! $matter) {
+            return [];
+        }
+        $teams = TeamMember::admin()->where('tenantId', $tenantId)->whereIn('userId', $userIds)->get(['userId', 'teamId']);
+
+        return Membership::admin()->where('tenantId', $tenantId)->whereIn('userId', $userIds)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
+            ->get(['userId', 'profile', 'isAdmin', 'canAccessFinancial', 'canAccessHonoraries'])
+            ->filter(static fn ($m) => Permissions::canViewMatter(MemberCtx::from($m, $teams->where('userId', $m->userId)->pluck('teamId')->values()->all()), $matter))
+            ->pluck('userId')->values()->all();
     }
 
     /**
@@ -141,26 +165,32 @@ class PublicationCaptureAlerts
         // Gravada antes da fila de avisos: sem o registro de quem soube, vale quem recebe pela pesquisa.
         $known = $row->alertUserIds === null
             ? (PublicationSearch::admin()->where('tenantId', $tenantId)->where('id', $row->searchId)->first(['recipientIds'])->recipientIds ?? [])
-            : ($row->alertedUserIds ?? []);
-        $this->alerts->notifyInTransaction([...$known, $row->treatedById], $notice + [
+            : array_intersect($row->alertedUserIds ?? [], $row->alertUserIds);
+        $direct = [...$known, $row->treatedById];
+        $notice += [
             'category' => 'PUBLICATION',
             'prefKey' => 'publications',
             'title' => 'Publicação cancelada no DJEN'.($row->cnjNumber ? ': processo '.Validators::formatCnj($row->cnjNumber) : ''),
             'body' => "Cancelada em $date.$cause",
-            'link' => "/app/publications/{$row->id}",
-        ], 'admin', $afterCommit);
+        ];
+        $this->alerts->notifyInTransaction($direct, ['link' => "/app/publications/{$row->id}"] + $notice, 'admin', $afterCommit);
+        // Quem soube por seguir o processo recebe pelo processo: o acesso a ele é conferido de novo na entrega.
+        $followers = array_values(array_diff($row->alertedUserIds ?? [], $direct));
+        if ($row->matterId && $followers !== []) {
+            $this->alerts->notifyInTransaction($followers, ['link' => "/app/matters/{$row->matterId}?tab=events", 'matterId' => $row->matterId] + $notice, 'admin', $afterCommit);
+        }
         $activities = Activity::admin()->where('tenantId', $tenantId)->where('sourcePublicationId', $row->id)->where('status', 'OPEN')->whereNull('deletedAt')->lockForUpdate()
             ->get(['id', 'type', 'title', 'description', 'version', 'responsibleId', 'responsibleTeamId']);
         foreach ($activities as $activity) {
             $activity->update(['description' => $activity->description.$note, 'version' => $activity->version + 1]);
-            $this->alerts->notifyInTransaction(ActivityUtils::responsibleUserIds($activity->responsibleId, $activity->responsibleTeamId), $notice + [
+            $this->alerts->notifyInTransaction(ActivityUtils::responsibleUserIds($activity->responsibleId, $activity->responsibleTeamId), [
                 'category' => ActivityUtils::ALERT_CATEGORY_OF[$activity->type],
                 'prefKey' => ActivityUtils::PREF_KEY_OF[$activity->type],
                 'title' => 'Publicação cancelada no DJEN: confira “'.mb_substr($activity->title, 0, 120).'”',
                 'body' => "A publicação que originou esta atividade foi cancelada em $date.$cause Confira se ela ainda é necessária.",
                 'link' => ActivityUtils::activityLink($activity->id, $activity->type),
                 'activityId' => $activity->id,
-            ], 'admin', $afterCommit);
+            ] + $notice, 'admin', $afterCommit);
         }
         $movement = Movement::admin()->where('tenantId', $tenantId)->where('source', 'PUBLICATION')->where('sourceKey', "publication:{$row->id}")->first(['id', 'contentHtml']);
         $movement?->update(['contentHtml' => $note.$movement->contentHtml]);
