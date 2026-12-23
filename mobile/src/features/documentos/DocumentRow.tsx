@@ -7,7 +7,7 @@ import { Text } from '@/components/Text';
 import { useMembers } from '@/features/comum/lookups';
 import { date } from '@/lib/format';
 import { colors, space } from '@/theme';
-import { ActionRow } from './ActionRow';
+import { ActionRow } from '@/components/ActionRow';
 import { documentDetail, documentFileName } from './rules';
 import type { DocumentItem } from './types';
 import type { DocumentActions } from './useDocumentActions';

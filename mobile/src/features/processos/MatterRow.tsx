@@ -15,7 +15,7 @@ import { colors, space } from '@/theme';
 import { openMatter } from './links';
 import { MonitorIcon } from './MonitorIcon';
 import { canEditMatterItem, idleDays, IDLE_FROM, matterNumber, monitorLook } from './rules';
-import { SwipeRow, type SwipeAction } from './SwipeRow';
+import { SwipeRow, type SwipeAction } from '@/components/SwipeRow';
 import type { MatterListItem } from './types';
 import type { MatterCommands } from './useMatterCommands';
 

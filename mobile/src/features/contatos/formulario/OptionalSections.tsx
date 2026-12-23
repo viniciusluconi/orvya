@@ -5,7 +5,7 @@ import { DateField } from '@/components/DateFields';
 import { Checkbox, RadioGroup, TextArea, TextField, type TextFieldProps } from '@/components/Field';
 import { SelectField } from '@/components/Select';
 import { Text } from '@/components/Text';
-import { FieldPair } from '@/features/processos/formularios/FieldPair';
+import { FieldPair } from '@/components/FieldPair';
 import { space } from '@/theme';
 import { CollapsibleSection } from './CollapsibleSection';
 import { ActivityCode, FormText } from './IdentityFields';

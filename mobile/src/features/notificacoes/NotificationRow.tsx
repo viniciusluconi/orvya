@@ -1,12 +1,7 @@
-import { useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import ReanimatedSwipeable, {
-  SwipeDirection,
-  type SwipeableMethods,
-} from 'react-native-gesture-handler/ReanimatedSwipeable';
-import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
-import { Icon, type IconName } from '@/components/Icon';
+import { Icon } from '@/components/Icon';
 import { Row } from '@/components/Row';
+import { SwipeRow } from '@/components/SwipeRow';
 import { Text } from '@/components/Text';
 import { showMenu } from '@/lib/dialogs';
 import { dateTime } from '@/lib/format';
@@ -46,7 +41,6 @@ export function NotificationRow({
   /** Marca ou desmarca a linha; fora da seleção, começa uma. */
   onSelect: () => void;
 }) {
-  const swipe = useRef<SwipeableMethods>(null);
   const unread = !alert.readAt;
   const title = alertText(alert.title);
   const context = alertContext(alert);
@@ -60,34 +54,25 @@ export function NotificationRow({
   ];
   const suggestions = alert.matter && !selection ? (alert.hearingSuggestions ?? []) : [];
   return (
-    <ReanimatedSwipeable
-      ref={swipe}
-      friction={1.5}
-      overshootFriction={8}
-      // A borda da tela fica para o gesto de voltar do iPhone.
-      hitSlop={{ left: -24 }}
+    <SwipeRow
       enabled={!selection}
-      renderLeftActions={(progress) => (
-        <Reveal
-          progress={progress}
-          icon={unread ? 'envelope-open' : 'envelope'}
-          label={unread ? 'Lida' : 'Não lida'}
-          color={colors.primary}
-        />
-      )}
-      renderRightActions={(progress) => (
-        <Reveal
-          progress={progress}
-          icon="exclamation"
-          label={alert.important ? 'Remover' : 'Importante'}
-          color={alert.important ? colors.muted : colors.danger}
-        />
-      )}
-      onSwipeableWillOpen={(direction) => {
-        swipe.current?.close();
-        if (direction === SwipeDirection.RIGHT) onToggleRead();
-        else onToggleImportant();
-      }}
+      direct="both"
+      leading={[
+        {
+          label: unread ? 'Lida' : 'Não lida',
+          icon: unread ? 'envelope-open' : 'envelope',
+          color: colors.primary,
+          onPress: onToggleRead,
+        },
+      ]}
+      trailing={[
+        {
+          label: alert.important ? 'Remover' : 'Importante',
+          icon: 'exclamation',
+          color: alert.important ? colors.muted : colors.danger,
+          onPress: onToggleImportant,
+        },
+      ]}
     >
       <View style={[styles.item, unread && styles.unread, selection?.checked && styles.checked]}>
         <Row
@@ -159,7 +144,7 @@ export function NotificationRow({
           </View>
         )}
       </View>
-    </ReanimatedSwipeable>
+    </SwipeRow>
   );
 }
 
@@ -184,34 +169,6 @@ function Mark({
     >
       {children}
     </Pressable>
-  );
-}
-
-/** O que aparece por baixo da linha arrastada: diz o que vai acontecer ao soltar. */
-function Reveal({
-  progress,
-  icon,
-  label,
-  color,
-}: {
-  progress: SharedValue<number>;
-  icon: IconName;
-  label: string;
-  color: string;
-}) {
-  // Com a linha fechada, um fio desta cor apareceria nas bordas dela.
-  const visibility = useAnimatedStyle(() => ({ opacity: progress.get() > 0 ? 1 : 0 }));
-  return (
-    <Animated.View
-      style={[styles.reveal, { backgroundColor: color }, visibility]}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <Icon name={icon} size={20} color={colors.inverse} />
-      <Text variant="tiny" tone="inverse" numberOfLines={1} maxFontSizeMultiplier={1.1}>
-        {label}
-      </Text>
-    </Animated.View>
   );
 }
 
@@ -246,5 +203,4 @@ const styles = StyleSheet.create({
     paddingRight: space.lg,
     paddingBottom: space.md,
   },
-  reveal: { width: 92, alignItems: 'center', justifyContent: 'center', gap: space.xs },
 });

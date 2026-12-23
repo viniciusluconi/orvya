@@ -4,7 +4,7 @@ import { Badge } from '@/components/Badge';
 import type { IconName } from '@/components/Icon';
 import { Row, RowText, RowTitle } from '@/components/Row';
 import { TagChips } from '@/features/etiquetas/Tags';
-import { SwipeRow } from '@/features/processos/SwipeRow';
+import { SwipeRow } from '@/components/SwipeRow';
 import { showMenu } from '@/lib/dialogs';
 import { colors, space } from '@/theme';
 import { KindIcon } from './KindIcon';

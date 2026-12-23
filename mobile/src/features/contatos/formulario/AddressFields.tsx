@@ -6,7 +6,7 @@ import { MaskField, TextField, type TextInputRef } from '@/components/Field';
 import { SelectField } from '@/components/Select';
 import { Text } from '@/components/Text';
 import { fillEmpty, findByZipCode } from '@/features/comum/cep';
-import { FieldPair } from '@/features/processos/formularios/FieldPair';
+import { FieldPair } from '@/components/FieldPair';
 import { space } from '@/theme';
 import { addressLabel } from '../labels';
 import { PLACE_TYPES, withCurrent } from './ChannelFields';

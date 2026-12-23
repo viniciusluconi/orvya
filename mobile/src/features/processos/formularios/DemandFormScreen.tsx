@@ -9,10 +9,10 @@ import { useToast } from '@/components/Toast';
 import { api, ApiError } from '@/lib/api';
 import { useRefreshAreas } from '@/lib/refresh';
 import type { DemandRow, Demands } from '../types';
-import { FieldPair } from './FieldPair';
-import { PendingForm } from './PendingForm';
+import { FieldPair } from '@/components/FieldPair';
+import { PendingForm } from '@/features/comum/PendingForm';
 import { unconfirmed } from './unconfirmed';
-import { useFormBase } from './useFormBase';
+import { useFormBase } from '@/features/comum/useFormBase';
 
 /** Valor em edição, com sobre o que incidem os juros e a multa. */
 type EditableDemand = DemandRow & { interestType: number | null; penaltyType: number | null };

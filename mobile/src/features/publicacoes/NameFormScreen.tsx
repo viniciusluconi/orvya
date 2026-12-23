@@ -10,7 +10,7 @@ import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { MembersField } from '@/features/comum/fields';
 import { useMembers } from '@/features/comum/lookups';
-import { PendingForm } from '@/features/processos/formularios/PendingForm';
+import { PendingForm } from '@/features/comum/PendingForm';
 import { api, ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { haptics } from '@/lib/haptics';

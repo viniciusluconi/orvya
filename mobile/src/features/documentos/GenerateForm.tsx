@@ -15,8 +15,9 @@ import { errorMessage } from '@/lib/errors';
 import { openFile } from '@/lib/files';
 import { goBack } from '@/lib/navigation';
 import { useRefreshAreas } from '@/lib/refresh';
+import { problemsOf } from '@/lib/validation';
 import { CancelHeader } from './CancelHeader';
-import { invalidLabels, LinkFields, problemsOf, useLinkDefaults } from './form';
+import { invalidLabels, LinkFields, useLinkDefaults } from './form';
 import { documentFile, linkIds } from './rules';
 import type { DocumentItem, DocumentTemplate } from './types';
 

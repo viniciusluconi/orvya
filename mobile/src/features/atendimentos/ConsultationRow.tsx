@@ -4,7 +4,7 @@ import { Badge } from '@/components/Badge';
 import { Row, RowText } from '@/components/Row';
 import { Text } from '@/components/Text';
 import { TagChips } from '@/features/etiquetas/Tags';
-import { SwipeRow, type SwipeAction } from '@/features/processos/SwipeRow';
+import { SwipeRow, type SwipeAction } from '@/components/SwipeRow';
 import { usePerms } from '@/lib/auth';
 import { showMenu } from '@/lib/dialogs';
 import { date, relative } from '@/lib/format';

@@ -16,7 +16,7 @@ import { activityColors, colors, hairline, size, space } from '@/theme';
 import { CourtDocuments, type CourtDocumentList } from './CourtDocuments';
 import { openActivity } from './links';
 import { movementAuthor, movementKind, movementWhen, parseMovement } from './movements';
-import { SwipeRow } from './SwipeRow';
+import { SwipeRow } from '@/components/SwipeRow';
 import type { LinkedActivity, Movement } from './types';
 
 /** Linhas do complemento antes de "Ler mais": sentenças e despachos chegam inteiros. */

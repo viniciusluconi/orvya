@@ -105,10 +105,6 @@ export const USAGE_FEATURES = [
   { key: 'KNOWLEDGE', label: 'Base de conhecimento' },
 ];
 
-/** "12" ou "3,5": uma casa, arredondando para baixo, como no web. */
-export const formatCredits = (value: number) =>
-  (Math.floor(value * 10) / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
-
 /** '2026-12' → '12/2026' */
 export const monthText = (month: string) => month.split('-').reverse().join('/');
 

@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { Badge, type BadgeTone } from '@/components/Badge';
 import { Row, RowText } from '@/components/Row';
 import { Text, type TextTone } from '@/components/Text';
-import { SwipeRow, type SwipeAction } from '@/features/financeiro/SwipeRow';
+import { SwipeRow, type SwipeAction } from '@/components/SwipeRow';
 import { showMenu } from '@/lib/dialogs';
 import { space } from '@/theme';
 
@@ -43,7 +43,7 @@ export function MoneyRow({
 }: MoneyRowProps) {
   const texts = lines.filter((line): line is string => !!line);
   return (
-    <SwipeRow actions={actions}>
+    <SwipeRow trailing={actions}>
       <Row
         last={last}
         onPress={onPress}

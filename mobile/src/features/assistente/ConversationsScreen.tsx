@@ -10,7 +10,7 @@ import { RowMeta } from '@/components/Row';
 import { GroupedList, GroupTitle, ListHeader } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
-import { ActionRow } from '@/features/documentos/ActionRow';
+import { ActionRow } from '@/components/ActionRow';
 import { usePerms } from '@/lib/auth';
 import { showMenu } from '@/lib/dialogs';
 import { goBack } from '@/lib/navigation';

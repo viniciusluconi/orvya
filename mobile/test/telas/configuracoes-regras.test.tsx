@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HELENA, holidaysOf, LIA, member, OFFICE, PAULO, RAFAEL, TAGS } from '../dados/configuracoes';
-import { formatCredits, monthText } from '@/features/configuracoes/assistente/account';
+import { formatCredits } from '@/features/assistente/credits';
+import { monthText } from '@/features/configuracoes/assistente/account';
 import { parseTeam } from '@/features/configuracoes/equipes/teams';
 import {
   addressText,

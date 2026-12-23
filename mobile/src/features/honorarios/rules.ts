@@ -7,6 +7,7 @@ import {
 import type { BadgeTone } from '@/components/Badge';
 import { addMonthsIso } from '@/lib/calendar';
 import type { PickedFile } from '@/lib/files';
+import { problemsOf } from '@/lib/validation';
 import type { Expense, ExpenseType, Fee, FeeKind, Honorary } from './types';
 
 const TONE: Record<string, BadgeTone> = {
@@ -129,15 +130,6 @@ export const expenseBody = (values: ExpenseValues) => ({
   })),
   ...linksBody(values),
 });
-
-/** Mensagens da conferência por campo, com o mesmo caminho das recusas do servidor (`items.0.value`). */
-function problemsOf(result: {
-  error?: { issues: { path: PropertyKey[]; message: string }[] };
-}): Record<string, string> {
-  const problems: Record<string, string> = {};
-  for (const { path, message } of result.error?.issues ?? []) problems[path.join('.')] ??= message;
-  return problems;
-}
 
 export function honoraryProblems(values: HonoraryValues) {
   const problems = problemsOf(honoraryCreateSchema.safeParse(honoraryBody(values)));

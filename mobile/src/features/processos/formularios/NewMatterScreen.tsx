@@ -23,7 +23,7 @@ import {
 import { AccessFields, invalidFields, NotesFields, ProcessFields, ValuesFields } from './MatterFields';
 import { clientParty, type PartyDraft } from './parties';
 import { PartiesField } from './PartiesField';
-import { PendingForm } from './PendingForm';
+import { PendingForm } from '@/features/comum/PendingForm';
 import { unconfirmed } from './unconfirmed';
 import { useCourtSearch } from './useCourtSearch';
 

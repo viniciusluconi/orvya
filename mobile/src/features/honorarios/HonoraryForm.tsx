@@ -2,10 +2,11 @@ import { useToday } from '@/components/Calendar';
 import { Button } from '@/components/Button';
 import { DateField } from '@/components/DateFields';
 import { Checkbox, MoneyField, TextArea, TextField } from '@/components/Field';
+import { FieldPair } from '@/components/FieldPair';
 import { FormScreen } from '@/components/FormScreen';
 import { Segmented } from '@/components/Tabs';
 import { api } from '@/lib/api';
-import { FieldPair, LineCard, PAIR_ITEM } from './LineCard';
+import { LineCard } from './LineCard';
 import { LinksFields } from './LinksFields';
 import {
   changesOf,
@@ -123,7 +124,6 @@ export function HonoraryForm({ honorary, success = false }: { honorary?: Honorar
                   value={line.dueDate}
                   error={errorOf(index, 'dueDate')}
                   onChange={(dueDate) => setLine(index, { dueDate })}
-                  style={PAIR_ITEM}
                 />
                 <MoneyField
                   label="Valor"
@@ -131,7 +131,6 @@ export function HonoraryForm({ honorary, success = false }: { honorary?: Honorar
                   value={line.value}
                   error={errorOf(index, 'value')}
                   onChangeValue={(value) => setLine(index, { value })}
-                  style={PAIR_ITEM}
                 />
               </FieldPair>
               <TextField

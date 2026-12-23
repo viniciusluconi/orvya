@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
 import { RowMeta } from '@/components/Row';
 import { Text } from '@/components/Text';
-import { ActionRow } from '@/features/documentos/ActionRow';
+import { ActionRow } from '@/components/ActionRow';
 import { dateTime } from '@/lib/format';
 import { space } from '@/theme';
 import { inProgress, STATUS, waitingText } from './labels';

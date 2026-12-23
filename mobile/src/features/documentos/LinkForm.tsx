@@ -5,7 +5,8 @@ import { FormScreen, useForm } from '@/components/FormScreen';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { useRefreshAreas } from '@/lib/refresh';
-import { DescriptionField, invalidLabels, LinkFields, problemsOf, useLinkDefaults } from './form';
+import { problemsOf } from '@/lib/validation';
+import { DescriptionField, invalidLabels, LinkFields, useLinkDefaults } from './form';
 import { linkIds } from './rules';
 
 /** Endereço de uma página ou pasta da internet guardado como documento. */

@@ -16,7 +16,7 @@ import { date, dateTime } from '@/lib/format';
 import { useRefreshAreas } from '@/lib/refresh';
 import { colors, space } from '@/theme';
 import { openDemandForm } from './links';
-import { SwipeRow } from './SwipeRow';
+import { SwipeRow } from '@/components/SwipeRow';
 import type { DemandRow, Demands } from './types';
 import { useMatterCommands } from './useMatterCommands';
 

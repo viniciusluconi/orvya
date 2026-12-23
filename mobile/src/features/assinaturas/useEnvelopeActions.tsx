@@ -3,7 +3,7 @@ import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import type { IconName } from '@/components/Icon';
 import { useToast } from '@/components/Toast';
-import type { QuickAction } from '@/features/documentos/ActionRow';
+import type { QuickAction } from '@/components/ActionRow';
 import { useFileOpener } from '@/features/documentos/useFileOpener';
 import { usePerms } from '@/lib/auth';
 import { confirm, showMenu, type MenuAction } from '@/lib/dialogs';

@@ -10,7 +10,7 @@ import { date } from '@/lib/format';
 import { colors, space } from '@/theme';
 import { chargeStatusLabel } from './charges';
 import { dayOf, entryAbilities, entryDocument, entryStatus, entryTitle, type Entry } from './entries';
-import { SwipeRow, type SwipeAction } from './SwipeRow';
+import { SwipeRow, type SwipeAction } from '@/components/SwipeRow';
 import type { EntryActions } from './useEntryActions';
 
 /** Lançamento na lista: toque abre, gesto ou toque longo dão baixa, desfazem, editam e excluem. */
@@ -70,7 +70,7 @@ export function EntryRow({
     });
 
   return (
-    <SwipeRow lead={lead} actions={swipes}>
+    <SwipeRow leading={lead && [lead]} trailing={swipes} direct="leading">
       <Row
         onPress={() => actions.open(entry)}
         onLongPress={menu.length ? () => showMenu(menu, { title }) : undefined}

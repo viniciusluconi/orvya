@@ -23,8 +23,8 @@ import {
 import { AccessFields, invalidFields, NotesFields, ProcessFields, ValuesFields } from './MatterFields';
 import type { PartyDraft } from './parties';
 import { PartiesField } from './PartiesField';
-import { PendingForm } from './PendingForm';
-import { useFormBase } from './useFormBase';
+import { PendingForm } from '@/features/comum/PendingForm';
+import { useFormBase } from '@/features/comum/useFormBase';
 
 const GROUPS: Record<MatterEditGroup, { title: string; fields: string[] }> = {
   process: {

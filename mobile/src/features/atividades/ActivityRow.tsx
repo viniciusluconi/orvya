@@ -1,24 +1,20 @@
 import { router, type Href } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import ReanimatedSwipeable, {
-  SwipeDirection,
-  type SwipeableMethods,
-} from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, {
   Easing,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withTiming,
-  type SharedValue,
 } from 'react-native-reanimated';
 import { ACTIVITY_TYPE_LABEL } from '@orvya/shared';
 import { AvatarStack } from '@/components/Avatar';
 import { Badge } from '@/components/Badge';
 import { useToday } from '@/components/Calendar';
-import { Icon, type IconName } from '@/components/Icon';
+import { Icon } from '@/components/Icon';
 import { Row, RowMeta, RowText } from '@/components/Row';
+import { SwipeRow, type SwipeAction } from '@/components/SwipeRow';
 import { Text } from '@/components/Text';
 import { useMembers } from '@/features/comum/lookups';
 import { useMe, usePerms } from '@/lib/auth';
@@ -47,9 +43,6 @@ const NEXT_STATUS: Partial<Record<ActivityChange, ActivityStatus>> = {
   reopen: 'OPEN',
 };
 
-/** Só uma linha fica com as ações à mostra: abrir outra fecha a anterior, como no Mail. */
-let openRow: SwipeableMethods | null = null;
-
 /**
  * Atividade numa lista: concluir no círculo, abrir ao tocar, e reagendar, trocar responsável, editar e excluir por gesto ou
  * toque longo, conforme as permissões. Usada na Agenda, no Início, nas filas e no processo.
@@ -75,7 +68,6 @@ export function ActivityRow({
   const { nameOf } = useMembers();
   const today = useToday();
   const reducedMotion = useReducedMotion();
-  const swipe = useRef<SwipeableMethods>(null);
   const height = useSharedValue(0);
   const collapse = useSharedValue(0);
   /** Situação já confirmada, mostrada até os dados novos chegarem. */
@@ -122,6 +114,36 @@ export function ActivityRow({
   const locked = !!settled || actions.busy;
   const options = locked ? [] : actions.actionsOf(activity);
 
+  const toggle: SwipeAction = {
+    label: closed ? 'Reabrir' : 'Concluir',
+    icon: closed ? 'undo' : 'check',
+    color: colors.success,
+    onPress: () => actions.toggle(activity),
+  };
+  const manage: SwipeAction[] = [];
+  if (can.canEdit && !record)
+    manage.push(
+      {
+        label: 'Reagendar',
+        icon: 'calendar-alt',
+        color: colors.primary,
+        onPress: () => actions.reschedule(activity),
+      },
+      {
+        label: 'Responsável',
+        icon: 'user',
+        color: colors.muted,
+        onPress: () => actions.changeResponsible(activity),
+      },
+    );
+  if (can.canDelete)
+    manage.push({
+      label: 'Excluir',
+      icon: 'trash-alt',
+      color: colors.danger,
+      onPress: () => void actions.remove(activity),
+    });
+
   const people = [
     ...activity.participantIds
       .filter((id) => id !== activity.responsibleId)
@@ -152,75 +174,12 @@ export function ActivityRow({
       }}
       style={[styles.clip, collapsing]}
     >
-      <ReanimatedSwipeable
-        ref={swipe}
-        friction={1.5}
-        overshootFriction={8}
-        // A borda da tela fica para o gesto de voltar do iPhone.
-        hitSlop={{ left: -24 }}
-        enabled={!locked && (can.canComplete || can.canEdit || can.canDelete)}
-        renderLeftActions={
-          can.canComplete
-            ? (progress) => (
-                <SwipePanel progress={progress}>
-                  <SwipeAction
-                    icon={closed ? 'undo' : 'check'}
-                    label={closed ? 'Reabrir' : 'Concluir'}
-                    color={colors.success}
-                  />
-                </SwipePanel>
-              )
-            : undefined
-        }
-        renderRightActions={
-          can.canEdit || can.canDelete
-            ? (progress, _translation, row) => (
-                <SwipePanel progress={progress} reverse>
-                  {can.canDelete && (
-                    <SwipeAction
-                      icon="trash-alt"
-                      label="Excluir"
-                      color={colors.danger}
-                      onPress={() => {
-                        row.close();
-                        void actions.remove(activity);
-                      }}
-                    />
-                  )}
-                  {can.canEdit && !record && (
-                    <>
-                      <SwipeAction
-                        icon="user"
-                        label="Responsável"
-                        color={colors.muted}
-                        onPress={() => {
-                          row.close();
-                          actions.changeResponsible(activity);
-                        }}
-                      />
-                      <SwipeAction
-                        icon="calendar-alt"
-                        label="Reagendar"
-                        color={colors.primary}
-                        onPress={() => {
-                          row.close();
-                          actions.reschedule(activity);
-                        }}
-                      />
-                    </>
-                  )}
-                </SwipePanel>
-              )
-            : undefined
-        }
-        onSwipeableWillOpen={(direction) => {
-          if (openRow !== swipe.current) openRow?.close();
-          openRow = swipe.current;
-          // Arrastar para a direita já é a ação: a folha (ou a pergunta) confirma em seguida.
-          if (direction !== SwipeDirection.RIGHT) return;
-          swipe.current?.close();
-          actions.toggle(activity);
-        }}
+      <SwipeRow
+        enabled={!locked}
+        // Arrastar para a direita já é a ação: a folha (ou a pergunta) confirma em seguida.
+        direct="leading"
+        leading={can.canComplete ? [toggle] : []}
+        trailing={manage}
       >
         <View>
           <View style={[styles.stripe, { backgroundColor: activityColors[activity.type] }]} />
@@ -300,7 +259,7 @@ export function ActivityRow({
             </View>
           )}
         </View>
-      </ReanimatedSwipeable>
+      </SwipeRow>
       {actions.sheets}
     </Animated.View>
   );
@@ -309,57 +268,6 @@ export function ActivityRow({
 const Circle = ({ closed }: { closed: boolean }) => (
   <View style={[styles.circle, closed && styles.circleClosed]} />
 );
-
-/**
- * Ações atrás da linha. Fora do gesto elas somem: numa altura quebrada, a cor delas apareceria na divisa das linhas. O
- * VoiceOver, que não arrasta a linha, tem as mesmas ações na própria linha.
- */
-function SwipePanel({
-  progress,
-  reverse,
-  children,
-}: {
-  progress: SharedValue<number>;
-  reverse?: boolean;
-  children: ReactNode;
-}) {
-  const visible = useAnimatedStyle(() => ({ opacity: progress.get() > 0 ? 1 : 0 }));
-  return (
-    <Animated.View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={[styles.panel, reverse && styles.panelReverse, visible]}
-    >
-      {children}
-    </Animated.View>
-  );
-}
-
-function SwipeAction({
-  icon,
-  label,
-  color,
-  onPress,
-}: {
-  icon: IconName;
-  label: string;
-  color: string;
-  onPress?: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={[styles.action, { backgroundColor: color }]}
-    >
-      <Icon name={icon} size={20} color={colors.inverse} />
-      <Text variant="tiny" tone="inverse" numberOfLines={1} maxFontSizeMultiplier={1.1}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
 
 const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
@@ -384,7 +292,4 @@ const styles = StyleSheet.create({
   whenLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 26 },
   when: { flex: 1 },
   resultLabel: { fontFamily: fonts.medium, color: colors.muted },
-  panel: { flexDirection: 'row' },
-  panelReverse: { flexDirection: 'row-reverse' },
-  action: { width: 84, alignItems: 'center', justifyContent: 'center', gap: space.xs },
 });

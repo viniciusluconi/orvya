@@ -125,15 +125,6 @@ export function DescriptionField({
   );
 }
 
-/** Primeira mensagem de cada campo, na recusa de um esquema do `@orvya/shared`. */
-export function problemsOf(result: {
-  error?: { issues: { path: PropertyKey[]; message: string }[] };
-}): Record<string, string> {
-  const problems: Record<string, string> = {};
-  for (const { path, message } of result.error?.issues ?? []) problems[path.join('.')] ??= message;
-  return problems;
-}
-
 const FIELD_LABELS: Record<string, string> = {
   files: 'Arquivos',
   file: 'Arquivo',

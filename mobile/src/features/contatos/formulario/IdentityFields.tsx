@@ -3,7 +3,7 @@ import { Button } from '@/components/Button';
 import { DateField } from '@/components/DateFields';
 import { Checkbox, MaskField, TextField, type TextFieldProps } from '@/components/Field';
 import { SelectField } from '@/components/Select';
-import { FieldPair } from '@/features/processos/formularios/FieldPair';
+import { FieldPair } from '@/components/FieldPair';
 import { GENDER_LABEL } from '../labels';
 import { DuplicateWarning, type Duplicates } from './Duplicates';
 import type { ContactForm, TextName } from './values';

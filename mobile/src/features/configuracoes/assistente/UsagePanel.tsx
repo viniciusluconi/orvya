@@ -4,16 +4,10 @@ import { Card, Divider, ProgressBar } from '@/components/Card';
 import { Skeleton } from '@/components/Loading';
 import { Banner, QueryView } from '@/components/States';
 import { Text } from '@/components/Text';
+import { formatCredits } from '@/features/assistente/credits';
 import { plural } from '@/lib/format';
 import { colors, space } from '@/theme';
-import {
-  formatCredits,
-  monthText,
-  USAGE_FEATURES,
-  usageQuery,
-  type AssistantAccount,
-  type AssistantUsage,
-} from './account';
+import { monthText, USAGE_FEATURES, usageQuery, type AssistantAccount, type AssistantUsage } from './account';
 
 /** Créditos do mês: o que resta e onde foram gastos. Só leitura. */
 export function UsagePanel({ account }: { account: AssistantAccount }) {

@@ -1,7 +1,7 @@
 import { CONTACT_EMAIL_TYPE_LABEL, CONTACT_PHONE_TYPE_LABEL } from '@orvya/shared';
 import { MaskField, TextField } from '@/components/Field';
 import { SelectField } from '@/components/Select';
-import { FieldPair } from '@/features/processos/formularios/FieldPair';
+import { FieldPair } from '@/components/FieldPair';
 import { DuplicateWarning, type Duplicates } from './Duplicates';
 import { optionsOf } from './IdentityFields';
 import { Repeatable } from './Repeatable';

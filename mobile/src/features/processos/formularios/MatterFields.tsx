@@ -10,7 +10,7 @@ import { suggest, useMembers, type Suggestion } from '@/features/comum/lookups';
 import { space } from '@/theme';
 import type { MatterDetail, MatterType } from '../types';
 import { CnjField } from './CnjField';
-import { FieldPair } from './FieldPair';
+import { FieldPair } from '@/components/FieldPair';
 import type { MatterValues } from './matterForm';
 
 /** O que os campos precisam do formulário (`useForm`). */

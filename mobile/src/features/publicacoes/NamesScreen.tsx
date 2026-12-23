@@ -12,7 +12,7 @@ import { Banner, EmptyState, QueryView } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { useMembers } from '@/features/comum/lookups';
-import { SwipeRow } from '@/features/processos/SwipeRow';
+import { SwipeRow } from '@/components/SwipeRow';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { confirm, inform, showMenu, type MenuAction } from '@/lib/dialogs';

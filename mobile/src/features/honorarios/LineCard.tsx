@@ -30,14 +30,6 @@ export function LineCard({
   );
 }
 
-/** Dois campos curtos lado a lado; um embaixo do outro quando a letra é grande ou a tela é estreita. */
-export function FieldPair({ children }: { children: ReactNode }) {
-  return <View style={styles.pair}>{children}</View>;
-}
-
-/** Estilo de cada campo do par. */
-export const PAIR_ITEM = { flexGrow: 1, flexShrink: 1, flexBasis: 150 } as const;
-
 const styles = StyleSheet.create({
   fields: { gap: space.lg },
   card: {
@@ -49,5 +41,4 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: 'row', alignItems: 'center', marginVertical: -space.xs },
   title: { flex: 1 },
-  pair: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
 });

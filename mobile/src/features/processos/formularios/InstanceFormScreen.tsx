@@ -24,7 +24,7 @@ import { courtError, instanceName } from '../rules';
 import type { MatterInstance } from '../types';
 import { CnjField } from './CnjField';
 import { withFormFields } from './matterForm';
-import { PendingForm } from './PendingForm';
+import { PendingForm } from '@/features/comum/PendingForm';
 import { unconfirmed } from './unconfirmed';
 import { COURT_TIMEOUT } from './useCourtSearch';
 

@@ -1,6 +1,6 @@
 import type { IconName } from '@/components/Icon';
 import { Row, type RowProps } from '@/components/Row';
-import { SwipeRow } from '@/features/processos/SwipeRow';
+import { SwipeRow } from '@/components/SwipeRow';
 import { showMenu } from '@/lib/dialogs';
 import { colors } from '@/theme';
 

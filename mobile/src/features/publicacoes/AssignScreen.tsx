@@ -9,7 +9,7 @@ import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { RecordField } from '@/features/comum/fields';
-import { PendingForm } from '@/features/processos/formularios/PendingForm';
+import { PendingForm } from '@/features/comum/PendingForm';
 import { api } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';

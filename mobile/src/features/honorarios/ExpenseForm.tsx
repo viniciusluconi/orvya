@@ -3,12 +3,13 @@ import { Button } from '@/components/Button';
 import { useToday } from '@/components/Calendar';
 import { DateField } from '@/components/DateFields';
 import { MoneyField, TextField } from '@/components/Field';
+import { FieldPair } from '@/components/FieldPair';
 import { FormScreen } from '@/components/FormScreen';
 import { Segmented } from '@/components/Tabs';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { appendFile, takePhoto, totalBytes, validateFiles, type PickedFile } from '@/lib/files';
-import { FieldPair, LineCard, PAIR_ITEM } from './LineCard';
+import { LineCard } from './LineCard';
 import { LinksFields } from './LinksFields';
 import {
   changesOf,
@@ -118,7 +119,6 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
               value={line.date}
               error={errorOf(index, 'date')}
               onChange={(date) => setLine(index, { date })}
-              style={PAIR_ITEM}
             />
             <MoneyField
               label="Valor"
@@ -126,7 +126,6 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
               value={line.value}
               error={errorOf(index, 'value')}
               onChangeValue={(value) => setLine(index, { value })}
-              style={PAIR_ITEM}
             />
           </FieldPair>
           <TextField

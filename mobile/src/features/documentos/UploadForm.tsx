@@ -13,8 +13,9 @@ import { ApiError, errorMessage } from '@/lib/errors';
 import type { PickedFile } from '@/lib/files';
 import { plural } from '@/lib/format';
 import { useRefreshAreas } from '@/lib/refresh';
+import { problemsOf } from '@/lib/validation';
 import { colors, radius, space } from '@/theme';
-import { DescriptionField, invalidLabels, LinkFields, problemsOf, useLinkDefaults } from './form';
+import { DescriptionField, invalidLabels, LinkFields, useLinkDefaults } from './form';
 import { linkIds } from './rules';
 import { checkFiles, DOCUMENT_LIMITS, suggestedDescription, uploadDocuments } from './uploads';
 
