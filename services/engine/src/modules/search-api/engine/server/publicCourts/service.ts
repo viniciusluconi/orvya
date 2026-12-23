@@ -33,6 +33,7 @@ import type { FetchLike } from './session';
 import {
   PUBLIC_ERROR_MESSAGES,
   PublicCourtError,
+  SYSTEM_DOWN_CODES,
   type CaptchaTrace,
   type PublicProcess,
   type PublicCourtErrorCode,
@@ -97,6 +98,11 @@ export type PublicQueryContext = {
    * tribunal (`chosenCourtRoute`). Nos demais, vale o número.
    */
   court?: PublicCourt;
+  /**
+   * Portal que o teste do painel já viu fora do ar: a consulta vai direto aos outros sistemas do tribunal. Com `error`, o
+   * "não encontrado" deles não vale como resposta (o número de teste, que não existe em nenhum, dispensa).
+   */
+  downPortal?: { url: string; error: PublicCourtError | null };
   /** Recurso da coleta anterior (o sistema que respondeu vai primeiro). */
   previousAppellate?: PublicProcess['appellate'];
 };
@@ -351,7 +357,7 @@ async function gradeQuery(
   const definitions = gradeProfiles(court, grade, digits, {
     useAccount: config.useAccount,
     preferredSystem: context.preferredSystem,
-  });
+  }).filter((definition) => definition.portalUrl !== context.downPortal?.url);
   if (!definitions.length) return unsupported(court);
   // Ritmo e circuito da instância: o serviço do perfil (`PUBLIC_<TRIBUNAL>_G2` no 2º grau).
   const service = definitions[0].service;
@@ -453,7 +459,7 @@ async function gradeQuery(
       )
         throw new PublicCourtError('DAILY_LIMIT');
       // Perfil que recusou o acesso ou está fora do ar: o "não encontrado" dos seguintes não prova que o número não existe.
-      let skipped: PublicCourtError | null = null;
+      let skipped: PublicCourtError | null = context.downPortal?.error ?? null;
       let skippedSystem: PublicSystem | null = null;
       for (const [index, definition] of definitions.entries()) {
         const last = index === definitions.length - 1;
@@ -471,7 +477,7 @@ async function gradeQuery(
           return process;
         } catch (error) {
           const code = error instanceof PublicCourtError ? error.code : null;
-          if ((code === 'BLOCKED' || code === 'UNAVAILABLE' || code === 'TIMEOUT') && !last && !context.signal?.aborted) {
+          if (code && SYSTEM_DOWN_CODES.has(code) && !last && !context.signal?.aborted) {
             skipped ??= error as PublicCourtError;
             skippedSystem ??= definition.system;
             continue;
@@ -497,11 +503,7 @@ async function gradeQuery(
         if (!known) logServerFailure(`publicCourts/${court}`, error);
         const current = known ?? new PublicCourtError('INTERNAL');
         // Recusa do firewall também repete uma vez: no TJRJ, parte dos acessos ao eproc volta 403.
-        if (
-          solves === 0 &&
-          attempt < 2 &&
-          (current.code === 'UNAVAILABLE' || current.code === 'TIMEOUT' || current.code === 'BLOCKED')
-        ) {
+        if (solves === 0 && attempt < 2 && SYSTEM_DOWN_CODES.has(current.code)) {
           await new Promise((resolve) => setTimeout(resolve, PUBLIC_QUERY_TIMING.transientRetryMs));
           continue;
         }

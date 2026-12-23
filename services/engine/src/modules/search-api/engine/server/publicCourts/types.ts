@@ -204,6 +204,9 @@ export const CIRCUIT_FAILURES: ReadonlySet<PublicCourtErrorCode> = new Set([
   'CAPTCHA_FAILED',
 ]);
 
+/** Falhas só do sistema consultado: a consulta e o teste do painel passam aos outros sistemas do tribunal. */
+export const SYSTEM_DOWN_CODES: ReadonlySet<PublicCourtErrorCode> = new Set(['BLOCKED', 'UNAVAILABLE', 'TIMEOUT']);
+
 /** Desfecho do CAPTCHA numa consulta (vai para `PublicLookupEvent.captcha`). */
 /** `REUSED`: o PJe-JT aceitou o token de um CAPTCHA anterior (decisão D2 do plano dos TRTs), sem custo. */
 export type CaptchaTrace = 'NONE' | 'SOLVED' | 'FAILED' | 'SKIPPED' | 'REUSED';
