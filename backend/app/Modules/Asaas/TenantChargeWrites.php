@@ -2,12 +2,16 @@
 
 namespace App\Modules\Asaas;
 
+use App\Core\Context\Ctx;
+use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Support\Js;
+use App\Core\Support\RequestIntent;
 use App\Models\Contact;
 use App\Models\FinancialAccount;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -17,6 +21,11 @@ use Throwable;
  */
 class TenantChargeWrites
 {
+    /** Recibos da mesma solicitação: a referência escolhida antes de chamar o provedor e a cobrança que ele devolveu. */
+    private const STARTED = 'financial.charge.start';
+
+    private const ISSUED = 'financial.charge.create';
+
     public function __construct(
         private TenantAsaasService $tenantAsaas,
         private AuditService $audit,
@@ -28,31 +37,70 @@ class TenantChargeWrites
         private TenantChargeCarnets $carnets,
     ) {}
 
-    /** @return array<string, mixed> */
-    public function create(array $input): array
+    /**
+     * `$key` identifica a solicitação (cabeçalho Idempotency-Key): repetida depois de uma resposta perdida, devolve a
+     * cobrança que o provedor já aceitou. Sem ela (aplicativos antigos), cada chamada emite uma cobrança.
+     *
+     * @return array<string, mixed>
+     */
+    public function create(array $input, ?string $key = null): array
     {
         [$account, $gw] = $this->accounts->credentialed($input['accountId']);
-        if (! $account->isActive) {
-            throw Errors::field('accountId', 'Conta inativa');
+        if ($key === null || $key === '') {
+            return $this->issue($account, $gw, $input, null);
         }
-        if (strcmp($input['dueDate'], TenantChargeFormat::todaySP()) < 0) {
-            throw Errors::field('dueDate', 'A data de vencimento deve ser hoje ou futura.');
-        }
+
+        return $this->exclusive($key, function () use ($account, $gw, $input, $key) {
+            $issued = Db::tx(static fn () => RequestIntent::find($key, self::ISSUED, $input));
+            if ($issued) {
+                $payment = $this->rules->payment($gw, $issued['ids'][0]);
+
+                return $this->views->view($payment, $this->data->customers($account, $gw, [$payment['customer'] ?? '']), []);
+            }
+
+            return $this->issue($account, $gw, $input, $key);
+        });
+    }
+
+    /**
+     * A chamada ao provedor não cabe na transação do recibo: a referência externa é gravada antes dela, e a repetição
+     * procura por essa referência no provedor antes de emitir.
+     *
+     * @return array<string, mixed>
+     */
+    private function issue(FinancialAccount $account, object $gw, array $input, ?string $key): array
+    {
         $contact = Contact::query()->where('id', $input['contactId'])->whereNull('deletedAt')->first();
         if (! $contact) {
             throw Errors::field('contactId', 'Cliente não encontrado.');
         }
-        $this->rules->requireSupported($gw, $input);
-        ['customer' => $customer, 'payer' => $payer] = $this->tenantAsaas->customerFor($account, $gw, $contact);
         $value = Js::number($input['value']);
-        $externalReference = 'charge:'.Str::uuid();
-        $payment = $gw->createPayment(array_merge(
-            ['customer' => $customer, 'payer' => $payer, 'billingType' => $input['billingType'], 'dueDate' => $input['dueDate']],
-            ($input['description'] ?? null) !== null ? ['description' => $input['description']] : [],
-            ['externalReference' => $externalReference, 'postalService' => $input['postalService']],
-            $this->rules->adjustments($input),
-            $input['installmentCount'] > 1 ? ['installmentCount' => $input['installmentCount'], 'totalValue' => $value] : ['value' => $value],
-        ));
+        $started = $key !== null ? Db::tx(static fn () => RequestIntent::find($key, self::STARTED, $input)) : null;
+        $externalReference = $started['ids'][0] ?? 'charge:'.Str::uuid();
+        $payment = $started ? $gw->findPaymentByExternalReference($externalReference) : null;
+        if ($payment === null) {
+            if (! $account->isActive) {
+                throw Errors::field('accountId', 'Conta inativa');
+            }
+            if (strcmp($input['dueDate'], TenantChargeFormat::todaySP()) < 0) {
+                throw Errors::field('dueDate', 'A data de vencimento deve ser hoje ou futura.');
+            }
+            $this->rules->requireSupported($gw, $input);
+            ['customer' => $customer, 'payer' => $payer] = $this->tenantAsaas->customerFor($account, $gw, $contact);
+            if ($key !== null) {
+                Db::tx(static fn () => RequestIntent::accept($key, self::STARTED, $input, static fn () => [$externalReference]));
+            }
+            $payment = $gw->createPayment(array_merge(
+                ['customer' => $customer, 'payer' => $payer, 'billingType' => $input['billingType'], 'dueDate' => $input['dueDate']],
+                ($input['description'] ?? null) !== null ? ['description' => $input['description']] : [],
+                ['externalReference' => $externalReference, 'postalService' => $input['postalService']],
+                $this->rules->adjustments($input),
+                $input['installmentCount'] > 1 ? ['installmentCount' => $input['installmentCount'], 'totalValue' => $value] : ['value' => $value],
+            ));
+        }
+        if ($key !== null) {
+            Db::tx(static fn () => RequestIntent::accept($key, self::ISSUED, $input, static fn () => [$payment['id']]));
+        }
         $this->cache->invalidate($account->id);
         $this->audit->log([
             'action' => 'financial.charge.create',
@@ -60,11 +108,31 @@ class TenantChargeWrites
             'entityId' => $payment['id'],
             'after' => ['accountId' => $account->id, 'contactId' => $contact->id, 'billingType' => $input['billingType'], 'value' => $value, 'dueDate' => $input['dueDate'], 'installmentCount' => $input['installmentCount'], 'externalReference' => $externalReference],
         ]);
-        $cus = [$customer => ['name' => $contact->name, 'email' => $contact->emails[0]['address'] ?? null, 'contactId' => $contact->id]];
+        $cus = [($payment['customer'] ?? '') => ['name' => $contact->name, 'email' => $contact->emails[0]['address'] ?? null, 'contactId' => $contact->id]];
         // O boleto (ou cada parcela do carnê) vai sozinho para os documentos do cliente.
         app(ChargeSlipArchive::class)->schedule($account, $payment + ['billingType' => $input['billingType'], 'externalReference' => $externalReference], $contact->id, null, (string) ($input['description'] ?? $contact->name));
 
         return $this->views->view($payment, $cus, []);
+    }
+
+    /** Uma emissão por vez para a mesma solicitação: a segunda espera a primeira terminar para reaproveitá-la. */
+    private function exclusive(string $key, callable $fn): array
+    {
+        $lock = 'lock:charge:'.Ctx::tenantId().':'.hash('sha256', Ctx::userId().':'.$key);
+        $token = bin2hex(random_bytes(24));
+        if (! Redis::connection()->set($lock, $token, 'EX', 300, 'NX')) {
+            throw Errors::conflict('CHARGE_IN_PROGRESS', 'A cobrança já está sendo emitida. Aguarde alguns segundos e tente de novo.');
+        }
+        try {
+            return $fn();
+        } finally {
+            // Redis fora: a trava expira no TTL; a falha ao soltar não pode mascarar a cobrança já emitida.
+            try {
+                Redis::connection()->eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", 1, $lock, $token);
+            } catch (Throwable) {
+                // expira no TTL
+            }
+        }
     }
 
     /** @return array<string, mixed> */

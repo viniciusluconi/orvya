@@ -50,9 +50,9 @@ class TenantChargesService
     // ------------------------------------------------------------------ emissão, edição e remoção
 
     /** @return array<string, mixed> */
-    public function create(array $input): array
+    public function create(array $input, ?string $key = null): array
     {
-        return $this->writes->create($input);
+        return $this->writes->create($input, $key);
     }
 
     /** @return array<string, mixed> */

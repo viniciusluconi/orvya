@@ -6,6 +6,7 @@ use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
 use App\Core\Http\Http;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /** Financeiro › Cobranças: cobranças avulsas da conta credenciada no provedor (doc 06 §A.11; Efí: doc 11). */
@@ -95,9 +96,9 @@ class TenantChargesController extends Controller
         return $this->svc->byContact($contactId);
     }
 
-    public function create()
+    public function create(Request $request)
     {
-        return $this->svc->create($this->body(Schemas::tenantCharge()));
+        return $this->svc->create($this->body(Schemas::tenantCharge()), $request->header('idempotency-key'));
     }
 
     #[HttpCode(200)]
