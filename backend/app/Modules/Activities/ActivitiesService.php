@@ -1163,6 +1163,10 @@ class ActivitiesService
         if ($a->type === 'TASK' && Js::truthy($patch['taskListId'] ?? null) && $patch['taskListId'] !== $a->taskListId) {
             $patch = array_merge($patch, $this->queueMove($a, $patch));
         }
+        // Fora de evento, o formulário não mostra a recorrência e a envia sempre sem o fim: com a mesma regra, o fim fica.
+        if ($a->type !== 'EVENT' && ($patch['recurrenceRule'] ?? null) === $a->recurrenceRule && ! Js::truthy($patch['recurrenceUntil'] ?? null)) {
+            unset($patch['recurrenceUntil']);
+        }
         $changed = static function (string $k) use (&$patch, $current) {
             return array_key_exists($k, $patch) && json_encode($patch[$k]) !== json_encode($current[$k] ?? null);
         };

@@ -397,4 +397,23 @@ class Lote03SeriesTest extends TestCase
         $c->put("/activities/{$rows[3]->id}?scope=following", ['dueDate' => null, 'recurrenceRule' => null])->assertOk();
         $this->assertSame(3, Activity::admin()->where('tenantId', $this->tenantId)->whereNull('deletedAt')->count());
     }
+
+    public function test_prazo_em_serie_pela_tela_nao_perde_o_fim_da_recorrencia(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $matter = $this->newMatter($this->tenantId, $user->id);
+        $first = $this->addDays($this->spToday(), 1);
+        $until = $this->addDays($first, 22);
+        $c->post('/activities', $this->catalogTitle($c, 'DEADLINE', 'Relatório') + ['dueDate' => $first, 'responsibleId' => $user->id, 'matterId' => $matter->id, 'recurrenceRule' => 'WEEKLY', 'recurrenceUntil' => $until])->assertStatus(201);
+        $rows = fn () => Activity::admin()->where('tenantId', $this->tenantId)->whereNull('deletedAt')->orderBy('dueDate')->get()->all();
+        $a = $rows()[1];
+        // O formulário não mostra a recorrência fora de evento e a manda sempre sem o fim.
+        $body = ['title' => $a->title, 'titleItemId' => $a->titleItemId, 'description' => 'Conferir', 'dueDate' => $a->dueDate->format('Y-m-d'), 'matterId' => $matter->id, 'responsibleId' => $user->id, 'recurrenceRule' => 'WEEKLY', 'recurrenceUntil' => null];
+        $c->put("/activities/{$a->id}?scope=this", $body)->assertOk()->assertJsonPath('description', 'Conferir')->assertJsonPath('recurrenceUntil', $until);
+        $c->put("/activities/{$a->id}?scope=following", ['description' => 'Rever'] + $body)->assertOk()->assertJsonPath('following.created', 0);
+        $this->assertCount(4, $rows());
+        // Sem a regra junto, tirar o fim é um pedido de verdade.
+        $c->put("/activities/{$a->id}?scope=following", ['recurrenceUntil' => null])->assertOk();
+        $this->assertGreaterThan(4, count($rows()));
+    }
 }
