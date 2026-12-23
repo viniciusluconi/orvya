@@ -14,8 +14,8 @@ import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { Banner, Button, EmptyState, PageHeader, PageLoading, useConfirm, useToast } from '@orvya/ui';
 import { CONTACT_MERGE_FIELDS, MARITAL_STATUS_LABEL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
-import { date } from '@/lib/format';
-import { docLabel, type Contact } from './types';
+import { date, plural } from '@/lib/format';
+import { docLabel, type Contact, type ContactSummary } from './types';
 
 const show = (c: Contact, key: string): string => {
   const v = (c as unknown as Record<string, unknown>)[key];
@@ -43,6 +43,23 @@ const show = (c: Contact, key: string): string => {
   }
 };
 
+/** Vínculos que a pessoa vê, por extenso: "3 processos, 1 documento". */
+const linksLabel = (all: ContactSummary['counts'][]) => {
+  const sum = (key: keyof ContactSummary['counts']) => all.reduce((n, c) => n + (c[key] ?? 0), 0);
+  return (
+    [
+      [sum('matters'), 'processo', 'processos'],
+      [sum('consultations'), 'atendimento', 'atendimentos'],
+      [sum('documents'), 'documento', 'documentos'],
+      [sum('honoraries'), 'honorário', 'honorários'],
+      [sum('expenses'), 'despesa', 'despesas'],
+    ] as const
+  )
+    .filter(([n]) => n > 0)
+    .map(([n, one, many]) => plural(n, one, many))
+    .join(', ');
+};
+
 /** Mesclar contatos: escolher o contato mantido e o valor de cada campo (doc 01 §3.7). */
 export default function ContactMergePage() {
   const [sp] = useSearchParams();
@@ -60,6 +77,15 @@ export default function ContactMergePage() {
     })),
   });
   const contacts = results.map((r) => r.data).filter(Boolean) as Contact[];
+  const summaries = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ['contacts', 'summary', id],
+      enabled: ids.length <= 10,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        api.get<ContactSummary>(`/contacts/${id}/summary`, undefined, { signal }),
+    })),
+  });
+  const countsOf = (id: string) => summaries[ids.indexOf(id)]?.data?.counts;
   const loading = results.some((r) => r.isLoading);
   const [keepId, setKeepId] = useState<string>('');
   const [choices, setChoices] = useState<Record<string, string>>({});
@@ -67,16 +93,22 @@ export default function ContactMergePage() {
     if (!keepId && contacts.length) setKeepId(contacts[0].id);
   }, [contacts, keepId]);
 
+  const others = contacts.filter((c) => c.id !== keepId);
+  // Sem escolha: o valor do mantido ou, se ele não tem, o do primeiro que tem (a mesma regra do servidor).
+  const chosenOf = (key: string) => {
+    if (choices[key]) return choices[key];
+    const keep = contacts.find((c) => c.id === keepId);
+    const has = (c: Contact) => (key === 'isClient' ? c.isClient : show(c, key) !== '');
+    return keep && has(keep) ? keepId : (others.find(has)?.id ?? keepId);
+  };
+
   const merge = useMutation({
-    mutationFn: () => {
-      const fieldChoices: Record<string, string> = {};
-      for (const f of CONTACT_MERGE_FIELDS) fieldChoices[f.key] = choices[f.key] ?? keepId;
-      return api.post<{ contact: Contact }>('/contacts/merge', {
+    mutationFn: () =>
+      api.post<{ contact: Contact }>('/contacts/merge', {
         keepId,
-        mergeIds: contacts.map((c) => c.id).filter((x) => x !== keepId),
-        fieldChoices,
-      });
-    },
+        mergeIds: others.map((c) => c.id),
+        fieldChoices: choices,
+      }),
     onMutate: () => toast.loading('Mesclando contatos…'),
     onSuccess: (r, _v, id) => {
       toast.success('Os contatos foram mesclados.', { id });
@@ -130,9 +162,10 @@ export default function ContactMergePage() {
       <PageHeader title="Mesclar contatos" />
       <div className="stack">
         <Banner tone="gray">
-          Escolha o contato mantido e o valor de cada campo. Telefones, e-mails, sites e endereços de todos se
-          somam; processos, atendimentos, documentos, honorários, despesas e lançamentos passam para o contato
-          mantido, e os demais são excluídos.
+          Escolha o contato mantido e o valor de cada campo. Telefones, e-mails, sites, endereços e documentos
+          de identificação de todos se somam; processos, atendimentos, documentos, honorários, despesas,
+          lançamentos, comentários e os outros vínculos passam para o contato mantido, e os demais contatos
+          vão para a lixeira.
         </Banner>
         <div className="min-w-0 overflow-x-auto">
           <TableSurface
@@ -175,7 +208,7 @@ export default function ContactMergePage() {
                   <MatrixCell>{f.label}</MatrixCell>
                   {contacts.map((c) => {
                     const v = show(c, f.key);
-                    const chosen = (choices[f.key] ?? keepId) === c.id;
+                    const chosen = chosenOf(f.key) === c.id;
                     return (
                       <MatrixCell key={c.id}>
                         <label className="row" style={{ alignItems: 'flex-start' }}>
@@ -203,6 +236,17 @@ export default function ContactMergePage() {
                   </MatrixCell>
                 ))}
               </MatrixRow>
+              <MatrixRow>
+                <MatrixCell>Vínculos</MatrixCell>
+                {contacts.map((c) => {
+                  const counts = countsOf(c.id);
+                  return (
+                    <MatrixCell key={c.id}>
+                      {counts ? linksLabel([counts]) || <span className="muted">Sem vínculos</span> : '—'}
+                    </MatrixCell>
+                  );
+                })}
+              </MatrixRow>
             </MatrixBody>
           </TableSurface>
         </div>
@@ -214,10 +258,20 @@ export default function ContactMergePage() {
             loading={merge.isPending}
             onClick={async () => {
               const keep = contacts.find((c) => c.id === keepId);
+              const counts = others.map((c) => countsOf(c.id)).filter((c) => c !== undefined);
+              const links = counts.length === others.length ? linksLabel(counts) : '';
               if (
                 await confirm({
                   title: 'Mesclar contatos',
-                  message: `Os ${contacts.length} contatos serão mesclados em "${keep?.name}". Esta ação não pode ser desfeita.`,
+                  message: `${
+                    links
+                      ? `Passam para "${keep?.name}": ${links}.`
+                      : `Os ${contacts.length} contatos serão mesclados em "${keep?.name}".`
+                  } ${
+                    others.length === 1
+                      ? 'O outro contato vai para a lixeira, sem os vínculos.'
+                      : `Os outros ${others.length} contatos vão para a lixeira, sem os vínculos.`
+                  } Esta ação não pode ser desfeita.`,
                   confirmLabel: 'Mesclar',
                   danger: true,
                 })
