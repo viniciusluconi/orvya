@@ -50,6 +50,7 @@ type Item = {
   grandTotalDisplay: string | null;
   matter: { title: string } | null;
   contact: { name: string } | null;
+  canManage: boolean;
 };
 type CalcPage = { items: Item[]; total: number; offset: number; limit: number };
 
@@ -254,10 +255,15 @@ export default function CalculationsPage() {
                       label: 'Duplicar cálculos',
                       run: (row) => api.post(`/calculations/${row.id}/duplicate`),
                     },
-                    { label: 'Recalcular', run: (row) => api.post(`/calculations/${row.id}/run`) },
+                    {
+                      label: 'Recalcular',
+                      when: (row) => row.canManage,
+                      run: (row) => api.post(`/calculations/${row.id}/run`),
+                    },
                     {
                       label: 'Excluir cálculos',
                       danger: true,
+                      when: (row) => row.canManage,
                       run: (row) => api.del(`/calculations/${row.id}`),
                     },
                   ]

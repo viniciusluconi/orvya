@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -73,5 +73,22 @@ describe('ações em lote dos cálculos', () => {
     });
     expect(await screen.findByText('2 de 2 registros processados.')).toBeTruthy();
     expect(download).toHaveBeenCalledTimes(4);
+  });
+
+  it('oferece recalcular e excluir só nos cálculos que a pessoa gerencia', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(
+      page([debt('c1'), debt('c2', { canManage: false, status: 'STALE' })]),
+    );
+    show(<CalculationsPage />, '/app/calculos');
+    const row = (await screen.findByText('Cálculo c2')).closest('tr')!;
+    fireEvent.click(within(row).getByRole('checkbox'));
+    const action = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+    await screen.findByRole('button', { name: 'Excluir cálculos' });
+    expect(action('Excluir cálculos').disabled).toBe(true);
+    expect(action('Recalcular').disabled).toBe(true);
+    expect(action('Duplicar cálculos').disabled).toBe(false);
+    expect(action('Baixar PDFs').disabled).toBe(false);
+    fireEvent.click(within(screen.getByText('Cálculo c1').closest('tr')!).getByRole('checkbox'));
+    await waitFor(() => expect(action('Excluir cálculos').disabled).toBe(false));
   });
 });
