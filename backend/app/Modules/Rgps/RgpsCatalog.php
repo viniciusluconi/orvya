@@ -8,7 +8,7 @@ namespace App\Modules\Rgps;
  */
 final class RgpsCatalog
 {
-    /** Chave do /auth/me (features.rgpsCalculations): esconde as telas novas até a liberação pelo Super Admin. */
+    /** Função do plano (features.rgpsCalculations no /auth/me): sem ela, as telas previdenciárias não aparecem. */
     public const FEATURE = 'rgpsCalculations';
 
     /** RGPS Benefícios (tempo de contribuição, análise de benefícios e RMI), RGPS Atrasados e valor da causa. */
@@ -76,6 +76,9 @@ final class RgpsCatalog
     /** Espécies aceitas pela Fábrica. */
     public const ESPECIES = [21, 25, 31, 32, 36, 41, 42, 46, 57, 80, 87, 88, 91, 92, 93, 94, 95];
 
-    /** Tamanho máximo da entrada salva (JSON), folgado para extratos CNIS longos. */
-    public const INPUT_MAX_BYTES = 4 * 1024 * 1024;
+    /**
+     * Tamanho máximo da entrada salva (JSON), folgado para extratos CNIS longos. Fica abaixo do corpo aceito pela API
+     * (ParseRequest, 2 MiB), que recusa antes do módulo e sem a explicação do cálculo.
+     */
+    public const INPUT_MAX_BYTES = 2_000_000;
 }

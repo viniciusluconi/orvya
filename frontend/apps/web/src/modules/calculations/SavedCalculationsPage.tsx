@@ -20,6 +20,7 @@ import {
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
+import { date } from '@/lib/format';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { titleCell } from '@/modules/matters/styles';
 import { STATUS as DEBT_STATUS } from './CalculationsPage';
@@ -103,12 +104,14 @@ export default function SavedCalculationsPage() {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setParam('q', text.trim()), 350);
   };
+  // Cálculos de um processo ou de uma pessoa, pelo endereço (`?matterId=` ou `?contactId=`).
+  const links = { matterId: sp.get('matterId'), contactId: sp.get('contactId') };
   const { query, rows, total, pagination } = usePagedQuery({
-    queryKey: ['saved-calculations', appliedQ, type],
+    queryKey: ['saved-calculations', appliedQ, type, links.matterId, links.contactId],
     queryFn: ({ limit }, signal, offset) =>
       api.get<Page>(
         '/saved-calculations',
-        { q: appliedQ || undefined, type: type || undefined, offset, limit },
+        { q: appliedQ || undefined, type: type || undefined, ...links, offset, limit },
         { signal },
       ),
   });
@@ -116,7 +119,7 @@ export default function SavedCalculationsPage() {
     queryKey: ['saved-calculations', 'grand-total'],
     queryFn: ({ signal }) => api.get<Page>('/saved-calculations', { limit: 1 }, { signal }),
   });
-  const filtering = !!appliedQ || !!type;
+  const filtering = !!appliedQ || !!type || !!links.matterId || !!links.contactId;
   const empty = !query.isLoading && !query.isError && grand.data?.total === 0;
   const columns: Column<Item>[] = [
     {
@@ -154,7 +157,7 @@ export default function SavedCalculationsPage() {
       key: 'updatedAt',
       header: 'Atualização',
       width: COLUMN_WIDTH.date,
-      render: (r) => r.updatedAt.slice(0, 10).split('-').reverse().join('/'),
+      render: (r) => date(r.updatedAt),
     },
     {
       key: 'summary',
