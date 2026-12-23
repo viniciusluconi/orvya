@@ -12,8 +12,8 @@ test('cores da identidade em uso no web', () => {
   expect(activityColors.DEADLINE).toBe(colors.danger);
 });
 
-test('medidas do web: cartão de 12, controles de 38 e toque de 44', () => {
-  expect(radius).toMatchObject({ card: 12, pill: 999 });
+test('controles de 38, como no web, toque de 44 e cantos mais redondos, como no iOS', () => {
+  expect(radius).toMatchObject({ badge: 4, control: 12, card: 16, sheet: 34, pill: 999 });
   expect(size).toMatchObject({ control: 38, touch: 44 });
   expect(space).toEqual({ xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24 });
 });

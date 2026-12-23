@@ -4,7 +4,7 @@ import Animated, {
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from 'react-native-reanimated';
 import { haptics } from '@/lib/haptics';
 import { colors, hairline, radius, space } from '@/theme';
@@ -20,6 +20,8 @@ export interface TabItem<T extends string = string> {
   /** O que o ícone diz além do nome, lido depois dele pelo VoiceOver. */
   description?: string;
 }
+
+const SLIDE = { duration: 380, dampingRatio: 0.82, reduceMotion: ReduceMotion.System };
 
 /** Abas com o traço azul do web, numa barra que rola para os lados e mantém a aba atual à vista. */
 export function Tabs<T extends string>({
@@ -42,6 +44,7 @@ export function Tabs<T extends string>({
   style?: StyleProp<ViewStyle>;
 }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const line = useSharedValue({ x: 0, width: 0 });
   const [positions, setPositions] = useState<Partial<Record<string, { x: number; width: number }>>>({});
   const [viewport, setViewport] = useState(0);
   const current = positions[value];
@@ -52,6 +55,17 @@ export function Tabs<T extends string>({
         animated: true,
       });
   }, [current, viewport]);
+  const drawn = useRef(false);
+  useEffect(() => {
+    if (!current) return;
+    // O traço nasce na aba atual; só desliza quando a pessoa troca.
+    line.set(drawn.current ? withSpring(current, SLIDE) : current);
+    drawn.current = true;
+  }, [current, line]);
+  const underline = useAnimatedStyle(() => ({
+    width: Math.max(0, line.get().width - 4),
+    transform: [{ translateX: line.get().x + 2 }],
+  }));
   return (
     <View style={[styles.bar, style]} accessibilityRole="tablist">
       <ScrollView
@@ -102,17 +116,15 @@ export function Tabs<T extends string>({
                   </Text>
                 </View>
               )}
-              {active && <View style={styles.underline} />}
             </Pressable>
           );
         })}
+        <Animated.View pointerEvents="none" style={[styles.underline, underline]} />
       </ScrollView>
       {trailing}
     </View>
   );
 }
-
-const SLIDE = { duration: 180, reduceMotion: ReduceMotion.System };
 
 /** Escolha entre poucas opções numa pílula cinza, com a opção atual em branco. */
 export function Segmented<T extends string>({
@@ -139,7 +151,7 @@ export function Segmented<T extends string>({
   useEffect(() => {
     if (!step) return;
     // A marca já nasce na opção atual; só desliza quando a pessoa troca.
-    offset.set(placed.current ? withTiming(index * step, SLIDE) : index * step);
+    offset.set(placed.current ? withSpring(index * step, SLIDE) : index * step);
     placed.current = true;
   }, [index, step, offset]);
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: offset.get() }] }));
@@ -205,8 +217,7 @@ const styles = StyleSheet.create({
   },
   underline: {
     position: 'absolute',
-    left: 2,
-    right: 2,
+    left: 0,
     bottom: 0,
     height: 2,
     borderRadius: 2,

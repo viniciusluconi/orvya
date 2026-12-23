@@ -26,6 +26,8 @@ jest.mock('react-native-reanimated', () => {
     useAnimatedStyle: () => ({}),
     useEvent: () => undefined,
     useSharedValue: (initial: number) => useStable({ get: () => initial, set: () => undefined })[0],
+    withDelay: (_delay: number, value: number) => value,
+    withSpring: (value: number) => value,
     withTiming: (_value: number, _config: unknown, onEnd?: (finished: boolean) => void) => onEnd?.(true),
   };
 });

@@ -1,7 +1,8 @@
-import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { haptics } from '@/lib/haptics';
 import { colors, radius, size as sizes, space } from '@/theme';
 import { Icon, type IconName } from './Icon';
+import { PressScale } from './PressScale';
 import { Text } from './Text';
 
 /** Botões em pílula, como no web: azul na ação principal, cinza claro nas demais, vermelho nas que destroem. */
@@ -57,7 +58,7 @@ export function Button({
   const height = HEIGHT[size];
   const off = disabled || loading;
   return (
-    <Pressable
+    <PressScale
       {...props}
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel ?? title}
@@ -68,18 +69,18 @@ export function Button({
         if (haptic) haptics.tap();
         onPress();
       }}
-      style={({ pressed }) => [
+      style={[
         styles.button,
         {
           minHeight: height,
           paddingHorizontal: variant === 'link' ? space.sm : size === 'sm' ? space.lg : space.xl,
-          backgroundColor: pressed ? look.pressed : look.background,
+          backgroundColor: look.background,
         },
         block && styles.block,
-        pressed && styles.pressed,
         disabled && styles.disabled,
         style,
       ]}
+      pressedStyle={{ backgroundColor: look.pressed }}
     >
       {loading ? (
         <ActivityIndicator size="small" color={look.text} />
@@ -96,7 +97,7 @@ export function Button({
           {menu && <Icon name="angle-down" size={16} color={look.text} />}
         </>
       )}
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -141,27 +142,29 @@ export function IconButton({
   const slop = Math.max(0, (sizes.touch - size) / 2);
   const tint = color ?? (variant === 'primary' ? colors.inverse : colors.icon);
   return (
-    <Pressable
+    <PressScale
       testID={testID}
+      to={0.88}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading, selected }}
       disabled={disabled || loading}
       hitSlop={slop}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.icon,
-        { width: size, height: size, backgroundColor: pressed || selected ? pressedBackground : background },
+        { width: size, height: size, backgroundColor: selected ? pressedBackground : background },
         disabled && styles.disabled,
         style,
       ]}
+      pressedStyle={{ backgroundColor: pressedBackground }}
     >
       {loading ? (
         <ActivityIndicator size="small" color={tint} />
       ) : (
         <Icon name={icon} size={iconSize} color={tint} />
       )}
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -176,7 +179,6 @@ const styles = StyleSheet.create({
   },
   block: { alignSelf: 'stretch' },
   large: { fontSize: 16, lineHeight: 22 },
-  pressed: { transform: [{ scale: 0.98 }] },
   disabled: { opacity: 0.5 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   icon: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },

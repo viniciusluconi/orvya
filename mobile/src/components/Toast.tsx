@@ -22,7 +22,7 @@ import { FullWindowOverlay } from 'react-native-screens';
 import { useAuth } from '@/lib/auth';
 import { errorMessage, isStale } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
-import { colors, floatingShadow, radius, space, typography } from '@/theme';
+import { colors, glassShadow, hairline, radius, space, typography } from '@/theme';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
@@ -197,9 +197,15 @@ function ToastList({
         return (
           <Animated.View
             key={item.id}
-            entering={FadeInDown.duration(200).reduceMotion(ReduceMotion.System)}
+            entering={FadeInDown.springify()
+              .dampingRatio(0.8)
+              .duration(380)
+              .reduceMotion(ReduceMotion.System)}
             exiting={FadeOutDown.duration(180).reduceMotion(ReduceMotion.System)}
-            layout={LinearTransition.duration(180).reduceMotion(ReduceMotion.System)}
+            layout={LinearTransition.springify()
+              .dampingRatio(0.9)
+              .duration(320)
+              .reduceMotion(ReduceMotion.System)}
             style={styles.toast}
           >
             {look ? (
@@ -258,11 +264,12 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 440,
     padding: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
+    borderWidth: hairline,
+    borderColor: colors.glassEdge,
+    borderRadius: radius.toast,
+    borderCurve: 'continuous',
     backgroundColor: colors.background,
-    ...floatingShadow,
+    ...glassShadow,
   },
   icon: { marginTop: 2 },
   text: { flex: 1, gap: 2 },

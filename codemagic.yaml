@@ -11,7 +11,7 @@ workflows:
       app_store_connect: Orvya ASC
     environment:
       node: 22
-      # O 27 desenha as barras do iOS 27, sem a opção que mantém o visual plano do web.
+      # A mesma versão do workflow do GitHub.
       xcode: 26.6
       cocoapods: default
       groups:

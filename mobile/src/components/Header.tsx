@@ -3,14 +3,17 @@ import { colors, fonts, space, typography } from '@/theme';
 import { IconButton, type IconButtonProps } from './Button';
 import { Text } from './Text';
 
-/** Barra de navegação das telas em pilha e das folhas: branca, com a linha fina do web e a Inter. */
+/**
+ * Barra de navegação das telas em pilha e das folhas: branca, sem linha, com a Inter. Do iOS 26 em diante, o sistema põe os
+ * botões dela em cápsulas de vidro.
+ */
 export const stackHeaderOptions = {
   headerStyle: { backgroundColor: colors.background },
   headerTintColor: colors.primary,
   headerTitleStyle: { fontFamily: fonts.semibold, fontSize: typography.bar.fontSize, color: colors.text },
   headerBackTitleStyle: { fontFamily: fonts.regular },
   headerBackButtonDisplayMode: 'minimal',
-  headerShadowVisible: true,
+  headerShadowVisible: false,
   contentStyle: { backgroundColor: colors.background },
 } as const;
 

@@ -49,8 +49,6 @@ const config: ExpoConfig = {
     infoPlist: {
       CFBundleDevelopmentRegion: 'pt-BR',
       CFBundleLocalizations: ['pt-BR'],
-      // Barras e folhas planas, como o web, também no iOS 26.
-      UIDesignRequiresCompatibility: true,
       UISupportedInterfaceOrientations: [PORTRAIT],
       'UISupportedInterfaceOrientations~ipad': ALL_ORIENTATIONS,
       LSApplicationQueriesSchemes: ['whatsapp', 'tel', 'mailto', 'webcal'],

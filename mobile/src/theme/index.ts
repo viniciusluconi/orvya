@@ -50,7 +50,13 @@ export const colors = {
   searchBorder: alpha(ink, 0.4),
   tabCount: alpha(ink, 0.09),
   tabCountActive: alpha(ink, 0.14),
-  overlay: alpha(token['identity-overlay'], 0.4),
+  overlay: alpha(token['identity-overlay'], 0.32),
+  /** Cobre a tela ao lado do menu aberto. */
+  dim: alpha(token['identity-overlay'], 0.14),
+  /** Contorno do vidro onde o sistema não o desenha. */
+  glassEdge: alpha(ink, 0.08),
+  /** Marca da aba atual, dentro da barra de vidro. */
+  glassMark: alpha(ink, 0.08),
 
   success: token['identity-success'],
   successSoft: token['identity-success-soft'],
@@ -107,13 +113,18 @@ export const space = {
   xxl: px(token['space-7']), // 24
 } as const;
 
+/**
+ * Cantos do app. As etiquetas seguem o web; campos, cartões e folhas são mais redondos do que lá, para conversar com as
+ * superfícies de vidro do iOS.
+ */
 export const radius = {
   badge: px(token['identity-radius-badge']),
-  control: px(token['identity-radius-control']),
   /** Etiquetas cinza, azuis e vermelhas e chips. */
   chip: 6,
-  card: 12,
-  sheet: 16,
+  control: 12,
+  card: 16,
+  toast: 22,
+  sheet: 34,
   pill: 999,
 } as const;
 
@@ -127,6 +138,11 @@ export const size = {
 } as const;
 
 export const hairline = StyleSheet.hairlineWidth;
+
+/** Sombra leve das superfícies que flutuam sobre a tela, como a barra de abas: separa sem pesar. */
+export const glassShadow = {
+  boxShadow: `0px 8px 24px ${alpha(token['identity-overlay'], 0.1)}, 0px 1px 3px ${alpha(token['identity-overlay'], 0.06)}`,
+} as const;
 
 /** Única sombra do web, das superfícies que flutuam: folhas, avisos e menus. */
 export const floatingShadow = {

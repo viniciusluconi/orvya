@@ -9,6 +9,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,7 +42,7 @@ const openSheets = new Set<() => void>();
 /** Fecha as folhas abertas, para quem muda de tela por fora delas (um aviso do iPhone tocado). As travadas ficam. */
 export const closeSheets = () => openSheets.forEach((close) => close());
 
-const OPEN = { duration: 280, easing: Easing.bezier(0.2, 0, 0, 1), reduceMotion: ReduceMotion.System };
+const OPEN = { duration: 420, dampingRatio: 0.9, reduceMotion: ReduceMotion.System };
 const CLOSE = { duration: 200, easing: Easing.in(Easing.ease), reduceMotion: ReduceMotion.System };
 
 /**
@@ -85,7 +86,7 @@ export function Sheet({
     if (!mounted) return;
     if (open) {
       drag.set(0);
-      progress.set(withTiming(1, OPEN));
+      progress.set(withSpring(1, OPEN));
     } else {
       progress.set(
         withTiming(0, CLOSE, (finished) => {
@@ -103,7 +104,7 @@ export function Sheet({
       const closing = event.translationY > 120 || event.velocityY > 900;
       if (closing) scheduleOnRN(onClose);
       // Quem pergunta antes de fechar pode desistir: a folha que continua aberta volta ao lugar.
-      drag.set(closing ? withDelay(CLOSE.duration + 100, withTiming(0, OPEN)) : withTiming(0, OPEN));
+      drag.set(closing ? withDelay(CLOSE.duration + 100, withTiming(0)) : withSpring(0, OPEN));
     });
 
   const surface = useAnimatedStyle(() => ({
@@ -134,7 +135,7 @@ export function Sheet({
           </Animated.View>
           <KeyboardAvoidingView
             behavior="padding"
-            style={[styles.host, { paddingTop: insets.top }]}
+            style={[styles.host, !tall && styles.inset, { paddingTop: insets.top }]}
             pointerEvents="box-none"
           >
             <SheetSurface animated={surface} pan={pan} maxHeight={height * 0.9} tall={tall}>
@@ -191,8 +192,10 @@ function SheetSurface({
       accessibilityViewIsModal
       style={[
         styles.surface,
-        { maxHeight, paddingBottom: Math.max(insets.bottom, space.lg) },
-        tall && { height: maxHeight },
+        { maxHeight },
+        tall
+          ? [styles.full, { height: maxHeight, paddingBottom: Math.max(insets.bottom, space.lg) }]
+          : [styles.loose, { marginBottom: Math.max(insets.bottom - space.lg, space.sm) }],
         animated,
       ]}
     >
@@ -210,16 +213,18 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   backdrop: { backgroundColor: colors.overlay },
   host: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
+  inset: { paddingHorizontal: space.sm },
   surface: {
     // Com o teclado aberto, a folha encolhe: sem isso, o título e a pesquisa sairiam pelo alto da tela.
     flexShrink: 1,
     width: '100%',
     maxWidth: size.content,
     backgroundColor: colors.background,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
     borderCurve: 'continuous',
   },
+  full: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
+  // Folha curta: solta das bordas, como as do iOS.
+  loose: { paddingBottom: space.lg, borderRadius: radius.sheet },
   grabberArea: { alignItems: 'center', paddingTop: space.sm, paddingBottom: space.sm },
   grabber: { width: 36, height: 5, borderRadius: 3, backgroundColor: colors.border },
   header: {
