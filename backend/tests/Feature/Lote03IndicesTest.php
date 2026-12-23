@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Core\Database\Db;
+use App\Core\Errors\AppError;
 use App\Core\Jobs\HandlerJob;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\EngineClient;
@@ -260,5 +262,21 @@ class Lote03IndicesTest extends TestCase
         $c->post('/calculations', ['input' => self::debt(), 'contactId' => $kept->id])->assertStatus(422);
         $c->put("/rgps-calculations/$rgps", $body + ['contactId' => $other->id])->assertStatus(422);
         $c->post('/rgps-calculations', $body + ['contactId' => $kept->id])->assertStatus(422);
+    }
+
+    public function test_agendamento_com_atualizacao_em_andamento_termina_sem_falha(): void
+    {
+        $jobs = app(JobsService::class);
+        Db::adminTx(function () use ($jobs) {
+            Db::admin()->statement('SELECT pg_advisory_xact_lock(734271098)');
+            $this->assertSame(['ok' => true, 'failed' => [], 'busy' => true], $jobs->runNow('calculations.indices.tick'));
+            // O pedido manual precisa do erro: é ele que faz a fila tentar de novo.
+            try {
+                $jobs->runNow('calculations.indices.sync', ['code' => 'IGP_M']);
+                $this->fail('o pedido manual deveria avisar que há uma atualização em andamento');
+            } catch (AppError $e) {
+                $this->assertSame('INDEX_SYNC_BUSY', $e->errorCode);
+            }
+        });
     }
 }

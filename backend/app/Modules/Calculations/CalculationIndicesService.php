@@ -2,6 +2,7 @@
 
 namespace App\Modules\Calculations;
 
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobHandle;
 use App\Core\Jobs\JobsService;
@@ -57,7 +58,16 @@ class CalculationIndicesService
     /** Cron `calculations.indices.tick`, a cada minuto. @param array<string, mixed> $data */
     public function tickJob(array $data = [], ?JobHandle $job = null): array
     {
-        return $this->whileWorkerRuns(fn () => $this->tick());
+        try {
+            return $this->whileWorkerRuns(fn () => $this->tick());
+        } catch (AppError $e) {
+            if ($e->errorCode !== 'INDEX_SYNC_BUSY') {
+                throw $e;
+            }
+
+            // A rodada anterior ainda está em andamento: o próximo minuto confere de novo, sem contar como falha.
+            return ['ok' => true, 'failed' => [], 'busy' => true];
+        }
     }
 
     /** `jobs.onWorkerStopping`: repassa SIGTERM/SIGQUIT do worker à rotina e mantém o tratamento original do worker. */
