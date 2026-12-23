@@ -41,14 +41,17 @@ final class EfiGateway
         $lines = [];
         $cur = '';
         foreach ($words as $w) {
-            $candidate = Js::trim("$cur $w");
-            if (Js::length($candidate) > 100) {
-                $lines[] = $cur;
-                $cur = mb_substr($w, 0, 100);
-            } else {
-                $cur = $candidate;
+            // Palavra maior que a linha (um endereço de pagamento, por exemplo) continua na seguinte.
+            foreach (mb_str_split($w, 100) as $part) {
+                $candidate = Js::trim("$cur $part");
+                if (Js::length($candidate) > 100) {
+                    $lines[] = $cur;
+                    $cur = $part;
+                } else {
+                    $cur = $candidate;
+                }
             }
-            if (count($lines) === 4) {
+            if (count($lines) >= 4) {
                 break;
             }
         }
@@ -56,7 +59,28 @@ final class EfiGateway
             $lines[] = $cur;
         }
 
-        return $lines !== [] ? implode("\n", $lines) : null;
+        return $lines !== [] ? implode("\n", array_slice($lines, 0, 4)) : null;
+    }
+
+    /** Mensagem do carnê e do link: uma linha de até 80 letras, sem partir palavra. */
+    public static function shortMessage(string $text): string
+    {
+        $t = Js::trim((string) preg_replace('/\s+/u', ' ', $text));
+        if (mb_strlen($t) <= 80) {
+            return $t;
+        }
+
+        $cut = mb_substr($t, 0, 77);
+
+        return rtrim(mb_substr($t, 77, 1) === ' ' ? $cut : (string) preg_replace('/ \S*$/u', '', $cut), ' ,;:').'...';
+    }
+
+    /** Aviso para quem emite quando a mensagem enviada não levou o texto todo. */
+    public static function messageNotice(string $text, ?string $sent, string $where, int $max): ?string
+    {
+        $bare = static fn (?string $v) => (string) preg_replace('/\s+/u', '', (string) $v);
+
+        return $bare($text) === $bare($sent) ? null : "A mensagem $where aceita até $max letras: o texto saiu cortado.";
     }
 
     /**
@@ -84,6 +108,17 @@ final class EfiGateway
         $b = $pay['banking_billet'] ?? $pay['carnet'] ?? $raw['banking_billet'] ?? [];
 
         return is_array($b) ? $b : [];
+    }
+
+    /**
+     * Dados do link de pagamento (`link`: vencimento, forma aceita e endereço) no detalhe e na listagem. No boleto, o
+     * mesmo nome traz só o endereço, em texto.
+     *
+     * @return array<string, mixed>
+     */
+    public static function linkOf(mixed $raw): array
+    {
+        return is_array($raw['link'] ?? null) ? $raw['link'] : [];
     }
 
     /**
@@ -128,8 +163,9 @@ final class EfiGateway
         $today ??= EfiStatus::todaySP();
         $pay = is_array($raw['payment'] ?? null) ? $raw['payment'] : [];
         $billet = self::billetOf($raw);
-        $method = $pay['method'] ?? $pay['payment_method'] ?? (is_string($raw['payment'] ?? null) ? $raw['payment'] : null);
-        $dueDate = substr(self::str($billet['expire_at'] ?? $raw['expire_at'] ?? ''), 0, 10);
+        $link = self::linkOf($raw);
+        $method = $pay['method'] ?? $pay['payment_method'] ?? (is_string($raw['payment'] ?? null) ? $raw['payment'] : null) ?? $link['payment_method'] ?? null;
+        $dueDate = substr(self::str($billet['expire_at'] ?? $raw['expire_at'] ?? $link['expire_at'] ?? $meta['dueDate'] ?? ''), 0, 10);
         $cust = is_array($raw['customer'] ?? null) ? $raw['customer'] : [];
         $jp = is_array($cust['juridical_person'] ?? null) ? $cust['juridical_person'] : [];
         $payerMeta = is_array($meta['payer'] ?? null) ? $meta['payer'] : null;
@@ -166,12 +202,17 @@ final class EfiGateway
             'dueDate' => $dueDate,
             'paymentDate' => $paidDate,
             'clientPaymentDate' => $paidDate,
-            'invoiceUrl' => $billet['parcel_link'] ?? $billet['link'] ?? $raw['link'] ?? $raw['payment_url'] ?? $meta['invoiceUrl'] ?? null,
+            'invoiceUrl' => $billet['parcel_link'] ?? $billet['link'] ?? $link['payment_url'] ?? (is_string($raw['link'] ?? null) ? $raw['link'] : null) ?? $raw['payment_url'] ?? $meta['invoiceUrl'] ?? null,
             'bankSlipUrl' => $billet['pdf']['charge'] ?? $raw['pdf']['charge'] ?? $raw['billet_link'] ?? $meta['bankSlipUrl'] ?? null,
             'externalReference' => self::fromEfiRef($raw['custom_id'] ?? null),
             'description' => $description,
             'deleted' => ($raw['status'] ?? null) === 'canceled',
         ];
+        // Com juros, multa ou desconto, o que entrou na conta difere do valor da cobrança (`value`).
+        $paidCents = $pay['paid_value'] ?? $meta['paidCents'] ?? null;
+        if (is_numeric($paidCents) && $paidCents > 0) {
+            $out['paidValue'] = EfiStatus::fromCents($paidCents);
+        }
         if (Js::truthy($raw['created_at'] ?? null)) {
             $out['dateCreated'] = substr(self::str($raw['created_at']), 0, 10);
         }
