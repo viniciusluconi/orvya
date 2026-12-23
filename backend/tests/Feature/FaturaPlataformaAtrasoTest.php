@@ -57,6 +57,44 @@ class FaturaPlataformaAtrasoTest extends TestCase
         $this->assertSame(['PAST_DUE', 'PAST_DUE', 1], $this->situacao($t));
     }
 
+    public function test_a_mesma_fatura_que_volta_a_vencer_avisa_de_novo_antes_de_suspender(): void
+    {
+        app(DunningService::class)->savePolicy(self::POLITICA);
+        $regua = app(DunningService::class);
+        foreach (['prorrogada', 'recebimento desfeito'] as $caso) {
+            $t = $this->ativo();
+            $sa = $t['sa']['client'];
+            $inv = $this->renovacao($t);
+            $rodada = function () use ($inv, $regua, $t): array {
+                OutboundMessage::admin()->where('tenantId', $t['tenant']->id)->where('template', 'like', 'dunning%')->update(['status' => 'SENT']);
+                $antes = count($this->emails($t, 'dunning%'));
+                foreach ([1, 5, 10, 16] as $dias) {
+                    $this->vencer($inv->id, $dias);
+                    $regua->run();
+                    // Rodar outra vez no mesmo dia não repete o aviso.
+                    $regua->run();
+                }
+                $this->assertSame(['SUSPENDED', 'SUSPENDED', 4], $this->situacao($t));
+
+                return array_slice($this->emails($t, 'dunning%'), $antes);
+            };
+            $avisos = ['dunning-overdue-1', 'dunning-overdue-2', 'dunning-overdue-3', 'dunning-suspended'];
+            $this->assertSame($avisos, $rodada(), $caso);
+            if ($caso === 'prorrogada') {
+                $sa->post("/superadmin/invoices/{$inv->id}/due-date", ['dueDate' => self::emDias(10)])->assertOk();
+                $this->assertSame(['ACTIVE', 'ACTIVE', 0], $this->situacao($t));
+                $this->assertSame($avisos, $rodada(), $caso);
+            } else {
+                $sa->post("/superadmin/invoices/{$inv->id}/receive-in-cash", ['paymentDate' => B::todaySP(), 'value' => '219.00', 'notifyCustomer' => false])->assertOk();
+                $this->assertSame(['ACTIVE', 'ACTIVE', 0], $this->situacao($t));
+                $sa->post("/superadmin/invoices/{$inv->id}/undo-receive-in-cash")->assertOk();
+                $regua->run();
+                $this->assertSame(['SUSPENDED', 'SUSPENDED', 4], $this->situacao($t));
+                $this->assertSame([...$avisos, 'dunning-suspended'], $this->emails($t, 'dunning%'));
+            }
+        }
+    }
+
     public function test_vencimento_prorrogado_no_provedor_chega_pelo_evento_e_pela_sincronia(): void
     {
         foreach (['evento', 'sincronia', 'divergencia'] as $via) {
