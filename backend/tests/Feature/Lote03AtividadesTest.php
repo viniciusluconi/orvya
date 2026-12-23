@@ -110,4 +110,36 @@ class Lote03AtividadesTest extends TestCase
         $this->assertSame($this->defaultList($c), Activity::admin()->find($id)->taskListId);
         $c->post("/activities/$id/reschedule", ['preset' => 'TOMORROW'])->assertOk();
     }
+
+    // ---------------- Responsável e envolvidos ----------------
+
+    public function test_quem_nao_ve_o_processo_restrito_nao_vira_responsavel_nem_envolvido(): void
+    {
+        ['client' => $c, 'user' => $owner, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['user' => $ana] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $matter = $this->newMatter($tenant->id, $owner->id, ['visibility' => 'PRIVATE']);
+        $open = $this->newMatter($tenant->id, $owner->id);
+        $team = $this->makeTeam($tenant->id, 'Triagem', [$ana->id]);
+        $base = $this->catalogTitle($c, 'DEADLINE', 'Prazo') + ['dueDate' => $this->addDays($this->spToday(), 3)];
+        $refused = function ($response, string $path) use ($ana) {
+            $response->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', $path);
+            $this->assertStringContainsString($path === 'responsibleTeamId' ? 'equipe' : $ana->name, $response->json('error.details.fieldErrors.0.message'));
+        };
+
+        $refused($c->post('/activities', $base + ['responsibleId' => $ana->id, 'matterId' => $matter->id]), 'responsibleId');
+        $refused($c->post('/activities', $base + ['responsibleId' => $owner->id, 'participantIds' => [$ana->id], 'matterId' => $matter->id]), 'participantIds');
+        $this->assertStringContainsString('equipe', $c->post('/activities', $base + ['responsibleTeamId' => $team->id, 'matterId' => $matter->id])->assertStatus(422)->json('error.details.fieldErrors.0.message'));
+
+        // Na edição: trocar o responsável, envolver alguém ou levar a atividade para o processo restrito.
+        $id = $c->post('/activities', $base + ['responsibleId' => $owner->id, 'matterId' => $matter->id])->assertStatus(201)->json('id');
+        $refused($c->patch("/activities/$id/quick", ['responsibleId' => $ana->id]), 'responsibleId');
+        $refused($c->put("/activities/$id", ['participantIds' => [$ana->id]]), 'participantIds');
+        $other = $c->post('/activities', $base + ['responsibleId' => $ana->id, 'matterId' => $open->id])->assertStatus(201)->json('id');
+        $refused($c->put("/activities/$other", ['matterId' => $matter->id]), 'responsibleId');
+        $c->put("/activities/$other", ['matterId' => $matter->id, 'responsibleId' => $owner->id])->assertOk();
+
+        // O que já estava assim não trava a edição de outro campo.
+        Activity::admin()->where('id', $id)->update(['responsibleId' => $ana->id]);
+        $c->put("/activities/$id", ['description' => 'Conferir a guia.'])->assertOk();
+    }
 }

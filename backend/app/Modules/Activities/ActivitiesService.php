@@ -246,11 +246,11 @@ class ActivitiesService
     }
 
     /**
-     * Dos usuários informados, os integrantes ativos que veem uma atividade com estes vínculos: aos outros não chega aviso,
-     * lembrete nem resumo, e a atividade nem abre.
+     * Dos usuários informados, os integrantes ativos, dizendo se cada um vê uma atividade com estes vínculos: a quem não vê
+     * não chega aviso, lembrete nem resumo, e a atividade nem abre.
      *
      * @param  list<string|null>  $userIds
-     * @return array<string, true>
+     * @return array<string, bool>
      */
     private function whoSees(array $userIds, ?string $matterId, ?string $consultationId): array
     {
@@ -265,13 +265,8 @@ class ActivitiesService
         $sees = [];
         foreach ($members as $member) {
             $ctx = MemberCtx::from($member, $teams->where('userId', $member->userId)->pluck('teamId')->values()->all());
-            if ($matter && ! Permissions::canViewMatter($ctx, $matter)) {
-                continue;
-            }
-            if ($consultationId && ! Consultation::query()->where('id', $consultationId)->where(ActivityUtils::visibleConsultationWhere($ctx))->exists()) {
-                continue;
-            }
-            $sees[$member->userId] = true;
+            $sees[$member->userId] = (! $matter || Permissions::canViewMatter($ctx, $matter))
+                && (! $consultationId || Consultation::query()->where('id', $consultationId)->where(ActivityUtils::visibleConsultationWhere($ctx))->exists());
         }
 
         return $sees;
@@ -281,8 +276,9 @@ class ActivitiesService
      * Valida referências (responsável, envolvidos, lista, processo, atendimento, pai).
      *
      * @param  array<string, mixed>  $a
+     * @param  string|null  $restrictedMatterId  processo restrito de que a atividade foi solta, que continua valendo
      */
-    private function assertRefs(MemberCtx $m, array $a, ?Closure $changed = null): void
+    private function assertRefs(MemberCtx $m, array $a, ?Closure $changed = null, ?string $restrictedMatterId = null): void
     {
         $changed ??= static fn (string $key) => true;
         $has = static fn (string $key) => Js::truthy($a[$key] ?? null);
@@ -324,6 +320,39 @@ class ActivitiesService
             }
             if (! Publication::query()->where('id', $a['sourcePublicationId'])->exists()) {
                 throw Errors::field('sourcePublicationId', 'Publicação não encontrada.');
+            }
+        }
+        $this->assertSeen($a, $changed, $restrictedMatterId);
+    }
+
+    /**
+     * Quem responde pela atividade ou se envolve nela precisa vê-la: em processo ou atendimento restrito, ficaria com um
+     * prazo que não abre nem avisa. Vale para a pessoa que entra e, quando o vínculo muda, para todos.
+     *
+     * @param  array<string, mixed>  $a
+     */
+    private function assertSeen(array $a, Closure $changed, ?string $restrictedMatterId): void
+    {
+        $matterId = Js::truthy($a['matterId'] ?? null) ? $a['matterId'] : $restrictedMatterId;
+        $consultationId = Js::truthy($a['consultationId'] ?? null) ? $a['consultationId'] : null;
+        $linked = $changed('matterId') || $changed('consultationId');
+        $people = static fn (string $key) => $linked || $changed($key) ? array_values(array_filter((array) ($a[$key] ?? []), Js::truthy(...))) : [];
+        $responsible = $people('responsibleId');
+        $participants = $people('participantIds');
+        $team = $responsible === [] && $people('responsibleTeamId') !== [] ? ActivityUtils::responsibleUserIds(null, $a['responsibleTeamId']) : [];
+        $sees = $this->whoSees([...$responsible, ...$participants, ...$team], $matterId, $consultationId);
+        // Na fila, a tarefa que ninguém da equipe vê espera o gestor, que a tira de lá (TeamQueuesService::distribute).
+        if ($team !== [] && array_filter($sees, static fn (bool $seen, string $userId) => $seen && in_array($userId, $team, true), ARRAY_FILTER_USE_BOTH) === []
+            && ! TaskList::query()->where('id', $a['taskListId'] ?? null)->where('teamId', $a['responsibleTeamId'])->exists()) {
+            throw Errors::field('responsibleId', 'Nenhum membro ativo da equipe vê a atividade (processo ou atendimento restrito).');
+        }
+        foreach (['responsibleId' => $responsible, 'participantIds' => $participants] as $path => $ids) {
+            $blind = array_values(array_filter($ids, static fn (string $userId) => ($sees[$userId] ?? true) === false));
+            if ($blind !== []) {
+                $names = array_values($this->userNames($blind));
+                sort($names);
+                $last = array_pop($names);
+                throw Errors::field($path, ($names === [] ? "$last não vê" : implode(', ', $names)." e $last não veem").' a atividade (processo ou atendimento restrito).');
             }
         }
     }
@@ -783,7 +812,7 @@ class ActivitiesService
         // Na edição, só revalida o que mudou (um responsável que saiu do escritório não impede corrigir o texto).
         $this->assertRefs($m, $next, static function (string $key) use ($before, &$next) {
             return ! $before || json_encode($before->getAttribute($key)) !== json_encode($next[$key] ?? null);
-        });
+        }, $before?->restrictedMatterId);
 
         return ['title' => $title, 'description' => $description, 'matterId' => $b['matterId'], 'responsibleId' => $responsibleId, 'startAt' => MattersUtil::localDateTime($b['date'], $b['time'] ?? null), 'allDay' => ! Js::truthy($b['time'] ?? null)];
     }
@@ -934,7 +963,7 @@ class ActivitiesService
             $patch['title'] = $merged['title'];
             $patch['titleItemId'] = $merged['titleItemId'];
         }
-        $this->assertRefs($m, $merged, $changed);
+        $this->assertRefs($m, $merged, $changed, $a->restrictedMatterId);
         $data = self::stampDescription($this->dataOf($a->type, $merged), $a);
         $extra = [];
         foreach (['startAt', 'dueDate', 'alertAmount', 'alertUnit'] as $k) {
@@ -1362,7 +1391,7 @@ class ActivitiesService
         // Quem saiu do escritório ou não vê a atividade não recebe aviso, lembrete nem resumo: a etapa vai para o
         // responsável da atividade de origem, a equipe dela ou, por fim, quem aplicou.
         $team = ActivityUtils::responsibleUserIds(null, $a->responsibleTeamId);
-        $able = $this->whoSees([$a->responsibleId, ...$wf->steps->pluck('responsibleUserId')->all(), ...$team], $a->matterId ?? $a->restrictedMatterId, $a->consultationId);
+        $able = array_filter($this->whoSees([$a->responsibleId, ...$wf->steps->pluck('responsibleUserId')->all(), ...$team], $a->matterId ?? $a->restrictedMatterId, $a->consultationId));
         $teamAble = array_intersect($team, array_keys($able)) !== [];
         [$created, $reassigned] = Db::tx(function () use ($a, $wf, $m, $dates, $able, $teamAble) {
             Db::app()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [Ctx::tenantId().":workflow:{$a->id}:{$wf->id}"]);
