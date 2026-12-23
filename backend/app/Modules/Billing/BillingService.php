@@ -510,7 +510,21 @@ class BillingService
             throw Errors::field('files', 'Selecione ao menos um arquivo');
         }
         $keys = $this->storeAttachments($files);
-        $e->update(['attachmentKeys' => [...$e->attachmentKeys, ...$keys]]);
+        try {
+            Db::tx(function () use ($id, $keys) {
+                // Acrescenta à lista atual no banco: dois envios ao mesmo tempo não perdem anexo um do outro.
+                $updated = Db::app()->update(
+                    'UPDATE "Expense" SET "attachmentKeys" = array_cat("attachmentKeys", ?::text[]) WHERE id = ? AND "tenantId" = ? AND "deletedAt" IS NULL',
+                    [Db::arrayParam($keys), $id, Ctx::tenantId()],
+                );
+                if (! $updated) {
+                    throw Errors::notFound('Despesa não encontrada.');
+                }
+            });
+        } catch (Throwable $error) {
+            $this->discardAttachments($keys, $files);
+            throw $error;
+        }
 
         return $this->getExpense($id);
     }

@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Core\Context\Ctx;
 use App\Core\Services\StorageService;
 use App\Models\Expense;
 use App\Modules\Billing\BillingUtil;
+use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Testing\TestResponse;
 use Tests\ApiClient;
@@ -101,6 +103,48 @@ class DespesasLoteAnexosTest extends TestCase
             Expense::flushEventListeners();
         }
         $this->assertSame(0, Expense::admin()->where('tenantId', $o['tenant']->id)->count());
+        $this->assertSame(0, (int) $o['tenant']->fresh()->storageUsedBytes);
+    }
+
+    public function test_envios_simultaneos_nao_perdem_anexo(): void
+    {
+        $o = $this->office();
+        $e = $this->despesa($o);
+        // Outra pessoa grava um anexo entre a leitura da despesa e a gravação do envio.
+        $this->app->instance(PlanLimitsService::class, new class($this->app->make(PlanLimitsService::class), $e->id) extends PlanLimitsService
+        {
+            public function __construct(private PlanLimitsService $real, private string $expenseId) {}
+
+            public function reserveStorage(int|float $bytes, ?string $tenantId = null): void
+            {
+                Expense::admin()->where('id', $this->expenseId)->firstOrFail()->update(['attachmentKeys' => ['tenants/'.Ctx::tenantId().'/expenses/outro.pdf']]);
+                $this->real->reserveStorage($bytes, $tenantId);
+            }
+        });
+        $res = $o['client']->upload("/expenses/{$e->id}/attachments", 'files', 'meu', 'meu.pdf')->assertStatus(201);
+        $this->assertSame(['outro.pdf', 'meu.pdf'], array_column($res->json('attachments'), 'name'));
+    }
+
+    public function test_despesa_excluida_durante_o_envio_devolve_o_espaco(): void
+    {
+        $o = $this->office();
+        $e = $this->despesa($o);
+        $this->app->instance(PlanLimitsService::class, new class($this->app->make(PlanLimitsService::class), $e->id) extends PlanLimitsService
+        {
+            public function __construct(private PlanLimitsService $real, private string $expenseId) {}
+
+            public function reserveStorage(int|float $bytes, ?string $tenantId = null): void
+            {
+                Expense::admin()->where('id', $this->expenseId)->update(['deletedAt' => now()]);
+                $this->real->reserveStorage($bytes, $tenantId);
+            }
+
+            public function addStorage(int|float $bytes, ?string $tenantId = null): void
+            {
+                $this->real->addStorage($bytes, $tenantId);
+            }
+        });
+        $o['client']->upload("/expenses/{$e->id}/attachments", 'files', 'meu', 'meu.pdf')->assertStatus(404);
         $this->assertSame(0, (int) $o['tenant']->fresh()->storageUsedBytes);
     }
 }
