@@ -26,6 +26,7 @@ final class Schemas
             'options' => Z::object([
                 'calcularRmi' => Z::boolean()->optional(),
                 'porGrupos' => Z::boolean()->optional(),
+                'acessoriosSeparados' => Z::boolean()->optional(),
             ])->default([]),
             'expectedUpdatedAt' => Z::string()->datetime()->optional(),
         ]);

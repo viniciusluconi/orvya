@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { BadgeTone } from '@orvya/ui';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 
 /** Cálculos previdenciários (RGPS) feitos pela API da Fábrica de Cálculos do TRF3 (docs/modulos/calculos-previdenciarios.md). */
@@ -16,7 +16,8 @@ export interface RgpsDetail<I = Record<string, unknown>, R = unknown> {
   description: string;
   status: RgpsStatus;
   input: I;
-  options: { calcularRmi?: boolean; porGrupos?: boolean };
+  /** acessoriosSeparados: nos atrasados, os acessórios não seguem o principal nem quando os critérios coincidem. */
+  options: { calcularRmi?: boolean; porGrupos?: boolean; acessoriosSeparados?: boolean };
   result: R | null;
   messages: string[];
   error: { code: string | null; message: string } | null;
@@ -29,6 +30,8 @@ export interface RgpsDetail<I = Record<string, unknown>, R = unknown> {
   createdAt: string;
   updatedAt: string;
   queuedAt: string | null;
+  /** Na fila há mais tempo do que uma tentativa pode levar, pelo relógio do servidor: só um novo envio traz o resultado. */
+  stalled?: boolean;
   computedAt: string | null;
 }
 
@@ -88,6 +91,10 @@ type ReadingState<T> =
   | { state: 'done'; fileName: string; result: T; messages: string[] }
   | { state: 'failed'; fileName: string; error: string };
 
+/** Consultas seguidas sem resposta (rede ou servidor) antes de desistir: a leitura continua na fila enquanto isso. */
+const READING_MAX_FAILURES = 6;
+const isTransient = (e: unknown) => !(e instanceof ApiError) || e.status >= 500 || e.status === 429;
+
 /**
  * Leitura de documento pela Fábrica (CNIS, carta de concessão, RDCTC, PAP, PrevJud ou arquivo .calc): envia o arquivo,
  * acompanha o job e devolve o resultado para a tela usar. Nada é gravado até a pessoa salvar o cálculo.
@@ -97,8 +104,16 @@ export function useReading<T = unknown>(onDone?: (result: T, messages: string[])
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const done = useRef(onDone);
   done.current = onDone;
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const poll = (id: string, fileName: string, attempt = 0) => {
+  // Muda a cada envio e ao sair da tela: a resposta que chegar depois não é mais desta leitura.
+  const current = useRef(0);
+  useEffect(
+    () => () => {
+      current.current++;
+      clearTimeout(timer.current);
+    },
+    [],
+  );
+  const poll = (run: number, id: string, fileName: string, attempt = 0, failures = 0) => {
     timer.current = setTimeout(
       async () => {
         try {
@@ -108,6 +123,7 @@ export function useReading<T = unknown>(onDone?: (result: T, messages: string[])
             messages?: string[];
             error?: string;
           }>(`/rgps/readings/${id}`);
+          if (run !== current.current) return;
           if (r.state === 'running') {
             if (attempt > 150)
               setReading({
@@ -115,7 +131,7 @@ export function useReading<T = unknown>(onDone?: (result: T, messages: string[])
                 fileName,
                 error: 'A leitura demorou mais que o esperado. Envie o arquivo de novo.',
               });
-            else poll(id, fileName, attempt + 1);
+            else poll(run, id, fileName, attempt + 1);
             return;
           }
           if (r.state === 'failed') {
@@ -125,7 +141,10 @@ export function useReading<T = unknown>(onDone?: (result: T, messages: string[])
           setReading({ state: 'done', fileName, result: r.result as T, messages: r.messages ?? [] });
           done.current?.(r.result as T, r.messages ?? []);
         } catch (e) {
-          setReading({ state: 'failed', fileName, error: errorMessage(e) });
+          if (run !== current.current) return;
+          if (isTransient(e) && failures + 1 < READING_MAX_FAILURES)
+            poll(run, id, fileName, attempt + 1, failures + 1);
+          else setReading({ state: 'failed', fileName, error: errorMessage(e) });
         }
       },
       attempt < 5 ? 1500 : 3000,
@@ -133,14 +152,16 @@ export function useReading<T = unknown>(onDone?: (result: T, messages: string[])
   };
   const start = async (type: ReadingType, file: File) => {
     clearTimeout(timer.current);
+    const run = ++current.current;
     setReading({ state: 'running', fileName: file.name });
     try {
       const form = new FormData();
       form.append('file', file);
       const r = await api.upload<{ id: string }>(`/rgps/readings/${type}`, form);
-      poll(r.id, file.name);
+      if (run === current.current) poll(run, r.id, file.name);
     } catch (e) {
-      setReading({ state: 'failed', fileName: file.name, error: errorMessage(e) });
+      if (run === current.current)
+        setReading({ state: 'failed', fileName: file.name, error: errorMessage(e) });
     }
   };
   return { reading, start, reset: () => setReading({ state: 'idle' }) };
