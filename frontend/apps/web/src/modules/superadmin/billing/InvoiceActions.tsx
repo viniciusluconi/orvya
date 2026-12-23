@@ -224,7 +224,12 @@ export function InvoiceActionModal({
       onDone?.();
       onClose();
     },
-    onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
+    onError: (e, _v, toastId) => {
+      toast.error(errorMessage(e), { id: toastId });
+      // A recusa pode vir de uma situação que mudou no provedor (estorno já feito): a tela mostra a atual.
+      qc.invalidateQueries({ queryKey: ['sa', 'invoices'] });
+      qc.invalidateQueries({ queryKey: ['sa', 'invoice'] });
+    },
   });
 
   const recipients = useQuery({

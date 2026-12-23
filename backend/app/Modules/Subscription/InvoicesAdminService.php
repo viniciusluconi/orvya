@@ -166,6 +166,11 @@ class InvoicesAdminService
         );
     }
 
+    public function tenantOf(string $id): string
+    {
+        return $this->find($id)->tenantId;
+    }
+
     private function find(string $id): PlatformInvoice
     {
         $inv = PlatformInvoice::admin()->with(['subscription.tenant:id,name', 'subscription.plan:id,code,name'])->find($id);
@@ -453,17 +458,52 @@ class InvoicesAdminService
         }
         $this->mustBeRemote($inv);
         $value = $valueCents / 100;
-        $p = B::arr($this->asaas()->platform($inv->asaasPaymentId)->refund($inv->asaasPaymentId, ['value' => $value, 'description' => $input['reason']]));
+        $gw = $this->asaas()->platform($inv->asaasPaymentId);
+        // Um estorno anterior pode ter valido no provedor sem resposta: repetir agora devolveria o valor em dobro.
+        $remoteRefunded = self::refundedCents(B::arr($gw->getPayment($inv->asaasPaymentId)));
+        if ($remoteRefunded > $alreadyRefunded) {
+            $this->applyRefund($inv, $remoteRefunded);
+            throw Errors::conflict('REFUND_CHANGED', 'O provedor já registra '.Money::formatBRL($remoteRefunded / 100).' estornados nesta fatura, e a situação foi atualizada. Confira o saldo antes de estornar de novo.');
+        }
+        try {
+            $p = B::arr($gw->refund($inv->asaasPaymentId, ['value' => $value, 'description' => $input['reason']]));
+        } catch (Throwable $e) {
+            // Resposta perdida: só a consulta diz se o estorno valeu. Nunca repete a operação.
+            $p = B::uncertain($e) ? B::arr($gw->getPayment($inv->asaasPaymentId)) : null;
+            if (self::refundedCents($p) < $alreadyRefunded + $valueCents) {
+                throw $e;
+            }
+        }
         $this->audit->log(['action' => 'billing.invoice.refund', 'entity' => 'PlatformInvoice', 'entityId' => $id, 'tenantId' => $inv->tenantId, 'after' => ['value' => $value], 'reason' => $input['reason']]);
-        $refundedCents = isset($p['refundedValue']) ? B::cents($p['refundedValue']) : $alreadyRefunded + $valueCents;
+        $this->applyRefund($inv, max(self::refundedCents($p), $alreadyRefunded + $valueCents));
+
+        return $this->detail($id)['invoice'];
+    }
+
+    /** Total já estornado na cobrança do provedor: o acumulado, ou a soma dos estornos listados que não foram recusados. */
+    private static function refundedCents(?array $payment): int
+    {
+        if (isset($payment['refundedValue'])) {
+            return B::cents($payment['refundedValue']);
+        }
+        $cents = 0;
+        foreach (B::arrList($payment['refunds'] ?? []) as $refund) {
+            if (($refund['status'] ?? null) !== 'CANCELLED') {
+                $cents += B::cents($refund['value'] ?? 0);
+            }
+        }
+
+        return $cents;
+    }
+
+    private function applyRefund(PlatformInvoice $inv, int $refundedCents): void
+    {
         $refunded = $refundedCents / 100;
-        if ($refundedCents >= $invoiceCents) {
+        if ($refundedCents >= B::cents($inv->value)) {
             $this->applyLocal('PAYMENT_REFUNDED', $this->remoteOf($inv, ['status' => 'REFUNDED', 'refundedValue' => $refunded]));
         } else {
             $this->applyLocal('PAYMENT_PARTIALLY_REFUNDED', $this->remoteOf($inv, ['refundedValue' => $refunded]));
         }
-
-        return $this->detail($id)['invoice'];
     }
 
     public function updateDueDate(string $id, string $dueDate): array
