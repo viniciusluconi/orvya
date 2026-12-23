@@ -32,12 +32,14 @@ use App\Modules\Activities\ActivityUtils;
 use App\Modules\Captain\Knowledge\AssistantService;
 use App\Modules\Captain\Knowledge\KnowledgeSearch;
 use App\Modules\Captain\LegalBase\LegalBaseService;
+use App\Modules\Financial\EntryValue;
 use App\Modules\Matters\CourtDocuments;
 use App\Modules\Matters\MattersService;
 use App\Modules\Publications\PublicationRules;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Str;
 use Throwable;
 use ZipArchive;
@@ -259,7 +261,7 @@ class OfficeCopilot
             $tools[] = ['name' => 'ver_calculo', 'description' => 'Um cálculo pelo id: descrição, data de atualização, situação, processo, cliente e o total do último resultado calculado. Não refaz o cálculo nem altera nada.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])];
         }
         // A base de conhecimento é do escritório todo e só tem o que o escritório cadastrou: não depende de permissão
-        // por processo. A ferramenta só aparece quando há FAQ aprovada para encontrar.
+        // por processo. A ferramenta só aparece com a base ligada e quando há FAQ aprovada para encontrar.
         if ($this->knowledgeAssistant() !== null) {
             $tools[] = ['name' => 'buscar_na_base', 'description' => 'Procura na base de conhecimento do escritório (os documentos e as orientações que o escritório cadastrou) o que responde a uma pergunta. Use para dúvida sobre como o escritório faz as coisas, procedimento interno, orientação ao cliente ou assunto que não esteja nos processos, nas atividades nem no financeiro.', 'schema' => $obj(['pergunta' => ['type' => 'string', 'description' => 'A pergunta, com as palavras de quem perguntou']], ['pergunta'])];
         }
@@ -660,7 +662,7 @@ class OfficeCopilot
         if ($this->knowledgeAssistant !== false) {
             return $this->knowledgeAssistant;
         }
-        $assistant = $this->officeAssistant();
+        $assistant = OfficeAccountService::featureOn('knowledge') ? $this->officeAssistant() : null;
         $hasResponses = $assistant !== null && CaptainResponse::query()
             ->where('assistantId', $assistant->id)->where('status', 'APPROVED')->whereNotNull('embedding')->exists();
 
@@ -1018,7 +1020,7 @@ class OfficeCopilot
         $start = Carbon::parse("$m-01", OfficeContext::TZ)->startOfDay();
         $end = $start->copy()->endOfMonth();
         $base = FinancialEntry::query()->whereNull('deletedAt')->whereNull('transferId')->whereBetween('dueDate', [$start->toDateString(), $end->toDateString()]);
-        $sum = static fn ($q) => round((float) $q->sum('value'), 2);
+        $sum = static fn ($q) => round((float) $q->sum(Database::raw(EntryValue::sql())), 2);
         $open = (clone $base)->where('settled', false)->orderByDesc('value')->limit(10)->get(['id', 'direction', 'description', 'value', 'dueDate']);
         // Os valores entram; a descrição do que é de processo em segredo de justiça, não.
         $shown = array_fill_keys(FinancialEntry::query()->whereIn('id', $open->pluck('id'))->where(OfficeSecrecy::openEntries())->pluck('id')->all(), true);
@@ -1054,7 +1056,7 @@ class OfficeCopilot
             return ['erro' => 'Informe o nome, o apelido, o CPF ou o CNPJ.'];
         }
         $like = '%'.self::like($term).'%';
-        $digits = (string) preg_replace('/\D/', '', $term);
+        $digits = Validators::documentTerm($term);
         $q = Contact::query()->whereNull('deletedAt')
             ->where(static function ($w) use ($like, $digits) {
                 $w->whereRaw(self::unaccent('"name"'), [$like])->orWhereRaw(self::unaccent('"nickname"'), [$like]);

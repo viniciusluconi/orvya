@@ -167,7 +167,11 @@ it('exige confirmação para excluir e mantém o download', async () => {
   expect(download).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Baixar anterior.pdf' }));
   await waitFor(() =>
-    expect(download).toHaveBeenCalledWith('/financial/entries/entry/attachments/0', undefined, 'anterior.pdf'),
+    expect(download).toHaveBeenCalledWith(
+      '/financial/entries/entry/attachments/old-file',
+      undefined,
+      'anterior.pdf',
+    ),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Excluir anterior.pdf' }));
   const dialog = await screen.findByRole('dialog', { name: 'Excluir documento?' });

@@ -74,7 +74,15 @@ class HttpToolRunner
             $raw = substr($raw, 0, self::MAX_RESPONSE);
         }
         if (! $r->successful()) {
-            return ['erro' => 'O sistema do escritório respondeu com erro (HTTP '.$r->status().').', 'resposta' => mb_substr($raw, 0, 500)];
+            Log::warning('Assistente: o sistema do escritório respondeu com erro à ferramenta', ['ferramenta' => $tool->slug, 'status' => $r->status()]);
+            $message = match (true) {
+                in_array($r->status(), [401, 403], true) => 'O sistema do escritório recusou o acesso. Confira a autenticação da ferramenta.',
+                in_array($r->status(), [404, 410], true) => 'O sistema do escritório não encontrou o que foi pedido. Confira os valores e o endereço da ferramenta.',
+                $r->serverError() => 'O sistema do escritório está com problema agora. Tente de novo mais tarde.',
+                default => 'O sistema do escritório não aceitou o pedido. Confira os valores e o endereço da ferramenta.',
+            };
+
+            return ['erro' => $message, 'resposta' => mb_substr($raw, 0, 500)];
         }
 
         return ['ok' => true, 'resposta' => $this->format($tool, $raw)];

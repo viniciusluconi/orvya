@@ -6,6 +6,7 @@ import { AttachmentList } from '@/components/AttachmentList';
 import { canViewDocument, viewApiFile } from '@/components/document-viewer';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
+import { plural } from '@/lib/format';
 import type { Entry } from './api';
 
 type Attachment = NonNullable<Entry['attachments']>[number];
@@ -38,12 +39,20 @@ export function EntryAttachments({
     qc.setQueryData(key, value);
     void qc.invalidateQueries({ queryKey: ['financial'] });
   };
+  // Uma exclusão por vez: o servidor recusa a que chega com a lista de anexos já mudada pela anterior.
+  const removeSelected = (file: Attachment) => {
+    busy.current = true;
+    onPendingChange?.(true);
+    return api.del(`/financial/entries/${entryId}/attachments/${file.id}`);
+  };
   const upload = useMutation({
     mutationFn: (form: FormData) => api.upload<Entry>(`/financial/entries/${entryId}/attachments`, form),
     onMutate: () => toast.loading('Enviando documentos…'),
-    onSuccess: (value, _form, id) => {
+    onSuccess: (value, form, id) => {
       update(value);
-      toast.success('Arquivo(s) anexado(s).', { id });
+      toast.success(`${plural(form.getAll('files').length, 'arquivo anexado', 'arquivos anexados')}.`, {
+        id,
+      });
     },
     onError: (error, _form, id) => toast.error(errorMessage(error), { id }),
     onSettled: finish,
@@ -92,19 +101,23 @@ export function EntryAttachments({
     <section aria-label="Documentos do lançamento" className="flex min-w-0 flex-col gap-3">
       <AttachmentList
         selectionScope={entryId}
-        onBulkComplete={() => qc.invalidateQueries({ queryKey: key })}
+        onBulkComplete={() => {
+          if (!pending) finish();
+          return qc.invalidateQueries({ queryKey: key });
+        }}
         bulkActions={[
           {
             label: 'Baixar anexos',
             run: (file) =>
-              api.download(`/financial/entries/${entryId}/attachments/${file.index}`, undefined, file.name),
+              api.download(`/financial/entries/${entryId}/attachments/${file.id}`, undefined, file.name),
           },
           ...(canEdit
             ? [
                 {
                   label: 'Excluir anexos',
                   danger: true,
-                  run: (file: Attachment) => api.del(`/financial/entries/${entryId}/attachments/${file.id}`),
+                  concurrency: 1,
+                  run: removeSelected,
                 },
               ]
             : []),
@@ -114,18 +127,18 @@ export function EntryAttachments({
         onRemove={canEdit ? (file) => void askRemove(file) : undefined}
         onOpen={(file) =>
           canViewDocument(file.name)
-            ? viewApiFile(`/financial/entries/${entryId}/attachments/${file.index}`, {
+            ? viewApiFile(`/financial/entries/${entryId}/attachments/${file.id}`, {
                 name: file.name,
                 // Word (.docx): botão Editar no visualizador (desde 17/12/2026).
                 edit:
                   canEdit && /\.docx$/i.test(file.name)
-                    ? { type: 'entryAttachment', id: entryId, index: file.index }
+                    ? { type: 'entryAttachment', id: entryId, index: file.index, attachmentId: file.id }
                     : undefined,
                 onSaved: () => void qc.invalidateQueries({ queryKey: key }),
               })
             : void toast
                 .promise(
-                  api.download(`/financial/entries/${entryId}/attachments/${file.index}`, undefined, file.name),
+                  api.download(`/financial/entries/${entryId}/attachments/${file.id}`, undefined, file.name),
                   { loading: 'Baixando arquivo…', success: 'Arquivo baixado.' },
                 )
                 .catch(() => undefined)
@@ -133,7 +146,7 @@ export function EntryAttachments({
         onDownload={(file) => {
           void toast
             .promise(
-              api.download(`/financial/entries/${entryId}/attachments/${file.index}`, undefined, file.name),
+              api.download(`/financial/entries/${entryId}/attachments/${file.id}`, undefined, file.name),
               { loading: 'Baixando arquivo…', success: 'Arquivo baixado.' },
             )
             .catch(() => undefined);

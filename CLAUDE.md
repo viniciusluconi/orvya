@@ -42,4 +42,4 @@ O README mostra como rodá-las no contêiner isolado. Antes de enviar, rode pelo
 - **Vínculo novo** com contato, processo ou atendimento entra em cinco lugares: mescla, exclusão, restauração, expurgo e a lista do que segura o contato.
 - **Assistente:** é o nome na tela; no código, nas rotas e nas tabelas ele se chama `captain`.
 - **Planos:** o código compara `ESSENCIAL`, `PROFISSIONAL`, `BUSINESS` e `ENTERPRISE`; o nome e o preço que a pessoa vê vêm do catálogo (Super Admin › Planos).
-- **Cores:** só pelos tokens; o `frontend-lint` recusa cor escrita à mão.
+- **Cores:** só pelos tokens; o `frontend-lint` recusa cor escrita à mão. Mudou `packages/tokens/tokens.json`? Rode `pnpm --filter @orvya/tokens sync:backend` em `frontend/`: é a cópia que os e-mails usam.

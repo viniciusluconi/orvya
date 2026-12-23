@@ -104,14 +104,15 @@ Tempo das chamadas: passe um `timeout` alto no `EngineClient` (busca por OAB e j
 | Método | Corpo | Resposta |
 | --- | --- | --- |
 | `searchByCnj` | `{ context, cnj, courtCode?, options? }` | `{ result: CourtLawsuit \| null }` |
-| `searchByOab` | `{ context, oabNumber, uf, courtCode?, since?, options?, stream? }` | `{ result: CourtLawsuit[] }` |
+| `searchByOab` | `{ context, oabNumber, uf, courtCode?, since?, options?, stream? }` | `{ result: CourtLawsuit[], gaps: { incomplete, withoutParties } \| null }` |
 | `fetchMovements` | `{ context, cnj, courtCode?, since?, options? }` | `{ result: CourtMovement[], snapshot: CourtLawsuit \| null }` |
 
 `options` (`CourtSearchOptions`/`CourtCollectionOptions`, sem as funções): `idempotencyKey`, `selectedSource`, `modalityId`, `parameters`, `resumeSearchId`, `grade`, `automatic`. As funções do original foram trocadas assim:
 
 - `assertActive`: `options.assertActive = { lawsuitMonitorId, attempt }` confere o `LawsuitMonitor` no banco a cada etapa e encerra com 409 `SEARCH_STOPPED`, como `assertSearchActive`.
 - `onSnapshot`: a última capa volta em `snapshot`.
-- `onResults` (lotes prontos de `searchByOab`): com `"stream": true`, a resposta é NDJSON (`application/x-ndjson`), uma linha por evento: `{"event":"results","lawsuits":[...]}`, e por último `{"event":"result","result":[...]}` ou `{"event":"error","error":{...}}`. Consumir com `Http::withOptions(['stream' => true])`. Sem `stream`, os lotes não são emitidos e o resultado completo vem no fim.
+- `onResults` (lotes prontos de `searchByOab`): com `"stream": true`, a resposta é NDJSON (`application/x-ndjson`), uma linha por evento: `{"event":"results","lawsuits":[...]}`, e por último `{"event":"result","result":[...],"gaps":...}` ou `{"event":"error","error":{...}}`. Consumir com `Http::withOptions(['stream' => true])`. Sem `stream`, os lotes não são emitidos e o resultado completo vem no fim.
+- `onGaps`: volta em `gaps`, só quando a busca por OAB terminou com algo de fora (fonte que falhou, prazo ou processo sem as duas partes).
 - `onAccepted`: não é chamado pelo provedor real.
 
 Erros relevantes do original: 422 `SEARCH_NOT_CONFIGURED`, `SEARCH_INVALID`, `SEARCH_SOURCE_UNAVAILABLE`, `JUSBR_QUOTA`; 429 `COURT_CAPACITY`, `RATE_LIMITED`; 502 `UPSTREAM_ERROR`.
@@ -124,13 +125,18 @@ Erros relevantes do original: 422 `SEARCH_NOT_CONFIGURED`, `SEARCH_INVALID`, `SE
 | `oabPreview` | `{ oabNumber, uf, since, until, maxPages }` (datas `AAAA-MM-DD`) | `{ result: { publications, matters, complete, pagesRead } }`: só contagens, para a busca pública pela OAB, na prioridade baixa do limitador do DJEN |
 
 A captura do DJEN roda pelo cron `searchApi.publications` (`POST /v1/court/jobs/searchApi.publications`, abaixo) e devolve
-`{ result: { searches, added, synced, failed }, alerts: [{ userIds, input }] }`. `alerts` são as notificações que a captura faria: o Laravel entrega com `AlertsService::notify($a['userIds'], $a['input'])`.
+`{ result: { searches, added, synced, failed } }`. O aviso das publicações novas não vem na resposta: a captura grava, no
+mesmo commit, `Publication.alertPending` e quem deve saber dela (`alertUserIds`), e o Laravel entrega a partir do banco,
+mesmo que a rodada caia (`PublicationCaptureAlerts`). A comunicação que o DJEN devolve sem identificador ou data segue o
+mesmo caminho: `PublicationSearch.unreadableKeys` guarda as já contadas e `unreadablePending`, quantas falta avisar.
+A comunicação que o DJEN cancela depois de capturada (vista na releitura dos últimos 7 dias) não é excluída: ganha
+`canceledAt` e `cancelReason` e volta à fila de avisos.
 `synced` e `failed` são os ids das pesquisas lidas e das que falharam (pesquisa ocupada por outra captura, `BUSY`, não
 entra em nenhuma): o Laravel grava `PublicationSearch.lastError`/`lastErrorAt` nas que falharam e limpa nas lidas
 (`SearchApiJobs::capturePublications`). A falha não avança `lastSyncAt`, então o período é lido de novo na rodada
-seguinte. Depois que as publicações e o `lastSyncAt` são gravados, uma falha no vínculo automático, no aviso ou na
+seguinte. Depois que as publicações e o `lastSyncAt` são gravados, uma falha no vínculo automático, no aviso da ilegível ou na
 auditoria só vai ao log: a pesquisa conta como lida (`synced`), não como falha do DJEN. Na abrangência por estado (`ONE_STATE`, `MANY_STATES`), a consulta inclui os tribunais superiores
-(`Court.kind = 'SUPERIOR'`, sem o STF, que não é consultado no DJEN).
+(`Court.kind = 'SUPERIOR'`, sem o STF, que não é consultado no DJEN) e os TRTs e TRFs que atendem o estado, mesmo com a sede em outro.
 
 ### `POST /v1/court/admin/<método>` (`SearchApiService`, painel API Buscas)
 
@@ -167,7 +173,7 @@ Erro do tribunal sai como `COURT_<código>`: 404 sem o documento, 422 quando o t
 
 ### `POST /v1/court/jobs/<nome>` (crons `searchApi.*`)
 
-Corpo: `{ context?, data? }`. Resposta: `{ result, alerts }` (`alerts` como na captura do DJEN, acima). Quem agenda é o Laravel, no fuso `America/Sao_Paulo`:
+Corpo: `{ context?, data? }`. Resposta: `{ result }`. Quem agenda é o Laravel, no fuso `America/Sao_Paulo`:
 
 | Job | Cron | Efeito |
 | --- | --- | --- |
@@ -175,9 +181,10 @@ Corpo: `{ context?, data? }`. Resposta: `{ result, alerts }` (`alerts` como na c
 | `searchApi.captcha.balance` | `0 */6 * * *` | Confere o saldo do provedor de CAPTCHA |
 | `searchApi.dailyList` | `35 * * * *` | Lê a lista diária do CNJ |
 | `searchApi.probes` | `0 4 * * 1` | Testa os conectores ativos |
+| `searchApi.probes.retry` | `0 11,15 * * 1-5` | Testa de novo os que estão em vermelho no painel |
 | `searchApi.metrics` | `15 3 * * *` | Grava métricas diárias |
 | `searchApi.cleanup` | `30 3 * * *` | Limpa eventos antigos |
-| `searchApi.publications` | `0 */2 * * *` | Captura publicações no DJEN; devolve `alerts`, `synced` e `failed` (situação por pesquisa, gravada pelo Laravel) |
+| `searchApi.publications` | `0 */2 * * *` | Captura publicações no DJEN e as põe na fila de avisos; devolve `synced` e `failed` (situação por pesquisa, gravada pelo Laravel) |
 
 ## Build e desenvolvimento
 

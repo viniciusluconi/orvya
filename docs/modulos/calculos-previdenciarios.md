@@ -27,6 +27,7 @@ Sem chave, as calculadoras que dependem da Fábrica ficam indisponíveis, e as u
 3. Concluído, o Orvya guarda o resultado, os links da Fábrica e os demonstrativos em PDF, que podem ir para Documentos.
 4. Cota esgotada ou Fábrica fora do ar repete sozinho. Dados ou chave recusados terminam em falha, com a explicação.
 5. Editar no meio do caminho descarta o resultado que chegar depois (`runToken`).
+6. Parado na fila há mais de 20 minutos, o cálculo pode ser editado, enviado de novo ou excluído.
 
 Situações: `DRAFT`, `QUEUED`, `RUNNING`, `COMPUTED` e `FAILED`.
 

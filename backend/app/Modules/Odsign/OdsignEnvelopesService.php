@@ -48,7 +48,7 @@ class OdsignEnvelopesService
     private const FULL_SYNC_PAGES = 100;
 
     /** Sobreposição da conferência incremental, para alterações gravadas no mesmo instante da anterior. */
-    private const SYNC_OVERLAP_MINUTES = 10;
+    public const SYNC_OVERLAP_MINUTES = 10;
 
     /** Situações avisadas a todo o escritório (preferência `odsign`), com o início do título do aviso. */
     private const STATUS_NOTICE = [

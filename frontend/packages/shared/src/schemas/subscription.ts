@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { couponCode } from './coupons';
-import { isValidCpfCnpj, onlyDigits } from '../validators';
+import { cleanCpfCnpj, isValidCpfCnpj } from '../validators';
 import { email, isoDate, money } from './common';
 
 // Schemas Zod de Plano de uso / assinatura do escritório e cobrança Asaas (doc 06 Parte A).
@@ -88,7 +88,7 @@ export const billingCustomerSchema = z.object({
   cpfCnpj: z
     .string({ error: 'Informe o CPF/CNPJ.' })
     .refine((v) => isValidCpfCnpj(v), 'CPF/CNPJ inválido.')
-    .transform((v) => onlyDigits(v)),
+    .transform((v) => cleanCpfCnpj(v)),
   email,
   phone: optText(20),
   postalCode: optText(9),
@@ -153,9 +153,18 @@ export const chargeAccountSettingsSchema = z.object({
   interestPct: z.coerce.number().min(0, 'Mínimo 0').max(10, 'Máximo 10').default(1),
   discount: z
     .object({
-      value: z.coerce.number().min(0),
+      value: z.coerce.number().min(0, 'Mínimo 0'),
       type: z.enum(['FIXED', 'PERCENTAGE']).default('PERCENTAGE'),
-      dueDateLimitDays: z.coerce.number().int().min(0).max(60).default(0),
+      dueDateLimitDays: z.coerce
+        .number()
+        .int('Informe um número inteiro.')
+        .min(0, 'Mínimo 0')
+        .max(60, 'Máximo 60')
+        .default(0),
+    })
+    .superRefine((v, ctx) => {
+      if (v.type === 'PERCENTAGE' && v.value >= 100)
+        ctx.addIssue({ code: 'custom', path: ['value'], message: 'O desconto deve ser menor que 100%.' });
     })
     .nullable()
     .optional(),

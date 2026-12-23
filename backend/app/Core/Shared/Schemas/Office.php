@@ -104,17 +104,20 @@ class Office
 
     public static function taxRule(): Schema
     {
+        // Campo em branco viraria 0 no coerce; o imposto de 0% tem de ser digitado.
+        $filled = static fn (Schema $number) => Z::preprocess(static fn ($v) => $v === null || (is_string($v) && Js::trim($v) === '') ? Z::undefined() : $v, $number);
+
         return Z::object([
             'name' => self::required(),
-            'pct' => Z::coerceNumber('Obrigatório')->min(0, 'Valor inválido')->max(100, 'Valor inválido'),
-            'minRetention' => Z::coerceNumber('Obrigatório')->min(0, 'Valor inválido'),
+            'pct' => $filled(Z::coerceNumber('Obrigatório')->min(0, 'Valor inválido')->max(100, 'Valor inválido')),
+            'minRetention' => $filled(Z::coerceNumber('Obrigatório')->min(0, 'Valor inválido')),
         ]);
     }
 
     public static function billingSettings(): Schema
     {
         return Z::object([
-            'nextInvoiceNumber' => Z::coerceNumber('Obrigatório')->int('Número inválido')->min(1, 'Número inválido'),
+            'nextInvoiceNumber' => Z::coerceNumber('Obrigatório')->int('Número inválido')->min(1, 'Número inválido')->max(2147483646, 'Informe um número de até 2.147.483.646'),
             'serviceType' => Common::optStr(),
             'notes' => Z::string()->trim()->max(2000, 'Máximo de 2000 caracteres')->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? $v : null),
             'taxes' => Z::array(self::taxRule())->max(10)->default([]),

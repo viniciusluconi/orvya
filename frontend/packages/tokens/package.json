@@ -12,6 +12,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "sync:backend": "node build.mjs && cp dist/flat.json ../../../backend/resources/orvya/tokens.json",
     "typecheck": "echo ok",
     "lint": "node lint-hex.mjs ../../apps/web/src ../ui/src",
     "test": "node --test *.test.mjs"

@@ -1,4 +1,4 @@
-# Base jurídica do assistente (Assistente)
+# Base jurídica do Assistente
 
 Conhecimento jurídico comum a todos os escritórios, versionado, que o Assistente segue ao redigir e analisar peças.
 Implantado em 11/12/2026 (versão 2.8.0). Arquivo da versão 1: `backend/resources/captain/base-juridica-v1.md`
@@ -71,13 +71,17 @@ Testes: `BaseJuridicaVersao2Test` (divisão igual à da versão 1 e exemplos de 
 
 ## Documento limpo
 
-Bloqueiam a geração de DOCX/PDF da minuta do Assistente e de documento feito de modelo: colchetes de pendência e campos
+Bloqueiam a geração de DOCX/PDF da peça que o Assistente escreve: colchetes de pendência e campos
 entre colchetes (inclusive em caixa alta, como [COMARCA]), `${...}`, `{{...}}`, "XX" como marcador ("mov. XX",
 "XX.X"; o inciso XX e o século XX passam), "R$ 0,00 (zero)", parágrafos que começam com NOTA:, OBS:, OBSERVAÇÃO:,
 COMENTÁRIO:, PENDÊNCIA: ou ATENÇÃO:, "NÃO PROTOCOLAR", "CONFERIR ANTES DO PROTOCOLO" e MINUTA/RASCUNHO no começo do
-parágrafo. "[...]" e "[sic]" passam. O Assistente também recebe a recusa em `propor_documento` e corrige antes de
-mostrar. "Modelo em branco" (marcado pela pessoa ou pedido expressamente ao Assistente) libera os campos. Os .docx
-gerados saem sem título, assunto, descrição, palavras-chave e comentários do Word, com o escritório como autor.
+parágrafo. "[...]" e "[sic]" passam. No chat, `gerar_documento` devolve a recusa com as pendências, e o Assistente corrige
+antes de entregar. "Modelo em branco" (marcado pela pessoa ou pedido expressamente ao Assistente) libera os campos.
+
+O documento feito de **modelo do escritório** não é bloqueado: os campos que ele deixa abertos saem como estão, para
+completar no Word. Quando é o Assistente que o gera, cada pendência vira um aviso "Completar no Word" no chat.
+
+Os .docx gerados saem sem título, assunto, descrição, palavras-chave e comentários do Word, com o escritório como autor.
 
 ## Variáveis do Anexo E e os campos do Orvya
 

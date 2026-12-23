@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { BulkTable } from '@/components/BulkTable';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
-import { COLUMN_WIDTH, Icon, IconButton, Sub, Tooltip } from '@orvya/ui';
+import { Badge, COLUMN_WIDTH, Icon, IconButton, Sub, Tooltip } from '@orvya/ui';
 import { DOCUMENT_KIND_LABEL } from '@orvya/shared';
 import { bytes, date, dateTime } from '@/lib/format';
 import type { DocumentItem } from './types';
@@ -79,6 +79,15 @@ export function DocumentList({
                       ? `Modelo: ${d.template.title}`
                       : 'Documento padrão'}
               </Sub>
+              {d.shareWithClient && (
+                <div className="mt-1.5">
+                  <Badge tone={d.clientCanView === false ? 'warning' : 'info'} wrap>
+                    {d.clientCanView === false
+                      ? 'Compartilhado, mas nenhum cliente vê'
+                      : 'Compartilhado com o cliente'}
+                  </Badge>
+                </div>
+              )}
             </>
           ),
         },

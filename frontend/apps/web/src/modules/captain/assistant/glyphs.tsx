@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { CAPTAIN_SPARK_MAIN, CAPTAIN_SPARK_SMALL, CAPTAIN_VIEWBOX } from '../icons';
 import { cn } from '@orvya/ui/lib/utils';
 
-// Ícones do assistente do Assistente no formato do Breeze do HubSpot (16/12/2026): os traços do Lucide, que é o desenho do
+// Ícones do Assistente no formato do Breeze do HubSpot (16/12/2026): os traços do Lucide, que é o desenho do
 // app, nos símbolos que o catálogo não tem (os três layouts, histórico, expandir). O degradê da marca sai dos tokens.
 
 const PATHS = {
@@ -81,7 +81,7 @@ const HEAD =
 const EYES =
   'M150.485 213.282C150.485 200.856 160.559 190.782 172.985 190.782C185.411 190.782 195.485 200.856 195.485 213.282V265.282C195.485 277.709 185.411 287.782 172.985 287.782C160.559 287.782 150.485 277.709 150.485 265.282V213.282ZM222.485 213.282C222.485 200.856 232.559 190.782 244.985 190.782C257.411 190.782 267.485 200.856 267.485 213.282V265.282C267.485 277.709 257.411 287.782 244.985 287.782C232.559 287.782 222.485 277.709 222.485 265.282V213.282Z';
 
-/** A marca do Assistente no degradê azul primário → laranja forte (17/12/2026). */
+/** A marca do Assistente no degradê azul primário → azul bebê (17/12/2026). */
 /** Marca do Assistente numa cor só (`currentColor`), para usar sobre o degradê (selo da barra do rodapé). */
 export function SolidMark({
   size = 16,

@@ -2,19 +2,20 @@ import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Dropdown, EmptyState, Icon, PageHeader, Pagination, Skeleton, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date, dateTime } from '@/lib/format';
 import { toCursorPage, usePagedQuery, type CursorPage } from '@/lib/usePagedQuery';
 
-export type TrashType = 'CONTACT' | 'MATTER' | 'CONSULTATION';
+export type TrashType = 'CONTACT' | 'MATTER' | 'CONSULTATION' | 'DOCUMENT';
 interface TrashItem {
   id: string;
   type: TrashType;
   title: string;
   subtitle: string | null;
   deletedAt: string;
-  purgeAt: string;
+  /** `null` no documento excluído antes de existir a lixeira de documentos: a rotina diária não o apaga. */
+  purgeAt: string | null;
   deletedByName: string | null;
 }
 
@@ -22,15 +23,17 @@ const TABS: { key: TrashType; label: string }[] = [
   { key: 'CONTACT', label: 'Contatos' },
   { key: 'MATTER', label: 'Processos' },
   { key: 'CONSULTATION', label: 'Atendimentos' },
+  { key: 'DOCUMENT', label: 'Documentos' },
 ];
 const LIST_KEY: Record<TrashType, string> = {
   CONTACT: 'contacts',
   MATTER: 'matters',
   CONSULTATION: 'consultations',
+  DOCUMENT: 'documents',
 };
 
 /**
- * Lixeira de contatos, processos e atendimentos: o que foi excluído nos últimos 30 dias, com "Restaurar". Depois de 30
+ * Lixeira de contatos, processos, atendimentos e documentos: o que foi excluído nos últimos 30 dias, com "Restaurar". Depois de 30
  * dias, a rotina diária apaga de vez.
  */
 export default function TrashPage() {
@@ -72,7 +75,7 @@ export default function TrashPage() {
     <>
       <PageHeader
         title="Lixeira"
-        subtitle="Contatos, processos e atendimentos excluídos ficam aqui por 30 dias. Depois, são apagados de vez."
+        subtitle="Contatos, processos, atendimentos e documentos excluídos ficam aqui por 30 dias. Depois, são apagados de vez."
       />
       {/* Tipo de registro numa lista suspensa, no formato dos filtros com lista (desde 16/12/2026; antes, abas). */}
       <Dropdown
@@ -95,6 +98,14 @@ export default function TrashPage() {
       <div className="pt-4">
         {q.isLoading ? (
           <Skeleton height={56} count={4} />
+        ) : type === 'DOCUMENT' && q.error instanceof ApiError && q.error.status === 422 ? (
+          // A tela pode entrar no ar antes da API, que ainda recusa este tipo. A exclusão já fica registrada.
+          <EmptyState
+            compact
+            illustration="empty"
+            title="A lixeira de documentos ainda não está disponível"
+            description="Os documentos excluídos estão guardados e aparecerão aqui em breve."
+          />
         ) : q.isError ? (
           <ErrorCard error={q.error} onRetry={() => q.refetch()} />
         ) : !items.length ? (
@@ -113,7 +124,7 @@ export default function TrashPage() {
                       {[
                         item.subtitle,
                         `Excluído em ${dateTime(item.deletedAt)}${item.deletedByName ? ` por ${item.deletedByName}` : ''}`,
-                        `apagado de vez em ${date(item.purgeAt)}`,
+                        item.purgeAt && `apagado de vez em ${date(item.purgeAt)}`,
                       ]
                         .filter(Boolean)
                         .join(' · ')}

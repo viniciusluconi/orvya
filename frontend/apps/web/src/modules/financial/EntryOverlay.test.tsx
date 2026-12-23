@@ -144,3 +144,30 @@ it('respeita o modo somente leitura inclusive nos anexos', async () => {
   );
   expect(screen.queryByRole('button', { name: /Arraste os documentos aqui/ })).toBeNull();
 });
+it('mostra o valor recebido quando a cobrança foi paga com juros, multa ou desconto', async () => {
+  Object.assign(entry, {
+    settled: true,
+    status: 'settled',
+    settledAt: '2026-11-05',
+    chargeStatus: 'RECEIVED',
+    chargePaidValue: '103.5',
+  });
+  setup();
+  expect((await screen.findByText('Valor recebido')).parentElement!.textContent).toMatch(/R\$\s103,50/);
+  cleanup();
+  // Estornada e recebida por fora depois: vale o lançamento.
+  entry.chargeStatus = 'REFUNDED';
+  setup();
+  await screen.findByText('R$ 100,00');
+  expect(screen.queryByText('Valor recebido')).toBeNull();
+});
+it('só diz que é mensal enquanto a série continua', async () => {
+  entry.recurrenceGroupId = 'grupo';
+  setup();
+  await screen.findByText('Categoria');
+  expect(screen.queryByText('Recorrência')).toBeNull();
+  cleanup();
+  entry.recurringMonthly = true;
+  setup();
+  expect(await screen.findByText('Recorrência')).toBeTruthy();
+});

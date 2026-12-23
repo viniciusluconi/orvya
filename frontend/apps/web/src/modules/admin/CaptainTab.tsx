@@ -50,7 +50,7 @@ const FEATURES: { key: CaptainFeature; label: string; hint: string }[] = [
   {
     key: 'triage',
     label: 'Triagem automática das publicações',
-    hint: 'Cada publicação que chega é lida sozinha: urgência, resumo e prazo calculado, para conferir. Usa até 80% das respostas do plano no mês, nunca respostas extras.',
+    hint: 'Cada publicação que chega é lida sozinha: urgência, resumo e prazo calculado, para conferir. Para quando o escritório usa 80% dos créditos do mês, somando o chat e os outros usos, e volta no dia 1º. Publicação com mais de 3 dias não é lida sozinha: use o botão na página dela.',
   },
   { key: 'matters', label: 'Processos', hint: 'Resumo, situação atual, linha do tempo e próximos passos.' },
   {
@@ -78,6 +78,13 @@ const FEATURE_USAGE: Record<string, string> = {
   KNOWLEDGE: 'Base de conhecimento',
 };
 
+const TriagePaused = () => (
+  <Banner tone="warning">
+    A triagem automática parou: acabou a parte dos créditos do mês que ela pode usar (80%). Ela volta no dia
+    1º; até lá, as publicações chegam sem urgência, resumo nem prazo sugerido.
+  </Banner>
+);
+
 /** A base jurídica do assistente, comum a todos os escritórios: só a versão e a data. */
 function LegalBaseCard() {
   const q = useQuery({
@@ -92,7 +99,7 @@ function LegalBaseCard() {
   const b = q.data?.legalBase;
   if (!b) return null;
   return (
-    <Card className="mt-5" title="Base jurídica do assistente" icon={<Icon name="book-open" />}>
+    <Card title="Base jurídica do assistente" icon={<Icon name="book-open" />}>
       <p className="m-0 text-sm">
         O Assistente redige e analisa peças seguindo a base jurídica do assistente, versão {b.version}, de{' '}
         {b.baseDate}. As instruções, diretrizes e limites do assistente do escritório valem mais que ela.
@@ -193,11 +200,13 @@ export default function CaptainTab() {
       <div className="flex min-w-0 flex-1 flex-col gap-5">
         {!a.ready && (
           <Banner tone="warning">
-            O Assistente está indisponível no momento. A equipe do Orvya já foi avisada.
+            O Assistente está indisponível no momento. Tente mais tarde. Se continuar, fale com o suporte do
+            Orvya.
           </Banner>
         )}
         {section === 'features' && (
-          <div>
+          <div className="flex flex-col gap-5">
+            {a.triagePaused && <TriagePaused />}
             <Card className="captain-card" title="Funcionalidades" icon={<Icon name="sliders-h" />}>
               <FormStack>
                 {FEATURES.map((f) => (
@@ -326,6 +335,7 @@ export default function CaptainTab() {
                   ) : u.low ? (
                     <Banner tone="warning">Restam menos de 20% dos créditos do mês.</Banner>
                   ) : null}
+                  {a.triagePaused && <TriagePaused />}
                 </div>
                 {usage.data && (
                   <>
@@ -364,7 +374,9 @@ export default function CaptainTab() {
                       )}
                       {usage.data.failed > 0 && (
                         <p className="m-0 mt-2 text-xs text-muted-foreground">
-                          {usage.data.failed} pedido(s) falharam e não gastaram créditos.
+                          {usage.data.failed === 1
+                            ? '1 pedido falhou e não gastou créditos.'
+                            : `${usage.data.failed} pedidos falharam e não gastaram créditos.`}
                         </p>
                       )}
                     </div>
@@ -381,8 +393,9 @@ export default function CaptainTab() {
             </Suspense>
           ) : (
             <Banner tone="info">
-              O assistente do escritório usa a Base de conhecimento, que está desligada. Ligue em{' '}
-              <Link to={captainConfigHref('features')}>Funcionalidades</Link>.
+              A Base de conhecimento está desligada: o Assistente não consulta os documentos nem as perguntas do
+              escritório. As instruções e os cenários do assistente continuam valendo; para mudá-los, ligue a
+              base em <Link to={captainConfigHref('features')}>Funcionalidades</Link>.
             </Banner>
           ))}
       </div>

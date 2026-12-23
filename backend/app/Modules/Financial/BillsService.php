@@ -5,6 +5,7 @@ namespace App\Modules\Financial;
 use App\Core\Context\Ctx;
 use App\Core\Database\Cuid;
 use App\Core\Database\Db;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Http\Http;
 use App\Core\Services\AuditService;
@@ -15,6 +16,7 @@ use App\Core\Support\Js;
 use App\Core\Support\MatterAccess;
 use App\Core\Support\Reports;
 use App\Models\Alert;
+use App\Models\AuditLog;
 use App\Models\Bill;
 use App\Models\Contact;
 use App\Models\Expense;
@@ -26,11 +28,14 @@ use App\Models\OfficeBillingSettings;
 use App\Models\Tenant;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Alerts\PushService;
+use App\Modules\Asaas\TenantAsaasService;
 use App\Modules\Billing\BillingUtil;
+use App\Modules\Charges\ChargeProviderRegistry;
 use Collator;
 use DateTimeInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -40,6 +45,11 @@ use Throwable;
 /** Central de cobrança: itens a faturar, emissão, consulta, baixa, reabertura, cancelamento, PDF e o job de vencidas (bills.service.ts). */
 class BillsService
 {
+    /** Vencidas há mais tempo já foram avisadas: a rotina só procura as que o provedor marcou nos últimos dias. */
+    private const OVERDUE_NOTICE_DAYS = 7;
+
+    private const CLIENT_DELETED = 'Este cliente está na Lixeira. Restaure o contato para gerar a fatura.';
+
     private const MATTER = 'matter:id,title,visibility,createdById,responsibleId,responsibleTeamId,teamId';
 
     private const MATTER_CNJ = 'matter:id,title,cnjNumber,visibility,createdById,responsibleId,responsibleTeamId,teamId';
@@ -49,11 +59,18 @@ class BillsService
         private AuditService $audit,
         private EventsService $events,
         private PushService $push,
+        private TenantAsaasService $charges,
     ) {}
 
     private static function activeCharge(?string $status): bool
     {
         return ! in_array($status ?? '', ['CANCELED', 'DELETED', 'REFUNDED'], true);
+    }
+
+    /** O cliente ainda consegue pagar o boleto/PIX: a cobrança não foi cancelada, estornada nem recebida. */
+    public static function chargeAwaitsPayment(?string $status): bool
+    {
+        return in_array($status ?? 'PENDING', ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS', 'DUNNING_REQUESTED'], true);
     }
 
     /** @return array{rules: list<array<string, mixed>>, simplesNacional: bool} */
@@ -90,17 +107,20 @@ class BillsService
             }
         }
         $ids = array_map('strval', array_keys($map));
-        $names = $ids !== [] ? Contact::query()->whereIn('id', $ids)->pluck('name', 'id')->all() : [];
+        $clients = $ids !== [] ? Contact::query()->whereIn('id', $ids)->get(['id', 'name', 'deletedAt'])->keyBy('id') : collect();
         $term = $q !== null ? mb_strtolower(Js::trim($q), 'UTF-8') : '';
         $items = [];
         foreach ($map as $r) {
-            $name = $names[$r['clientId']] ?? '—';
+            $client = $clients->get($r['clientId']);
+            $name = $client->name ?? '—';
             if ($term !== '' && ! str_contains(mb_strtolower($name, 'UTF-8'), $term)) {
                 continue;
             }
             $items[] = [
                 'clientId' => (string) $r['clientId'],
                 'clientName' => $name,
+                // Na Lixeira, o valor continua a receber, mas só se fatura depois de restaurar o contato.
+                'clientDeleted' => (bool) $client?->deletedAt,
                 'expenses' => Money::fromCents($r['expenses']),
                 'honoraries' => Money::fromCents($r['honoraries']),
                 'total' => Money::fromCents($r['expenses'] + $r['honoraries']),
@@ -117,9 +137,12 @@ class BillsService
 
     public function toBillClient(string $clientId): array
     {
-        $client = Contact::query()->where('id', $clientId)->whereNull('deletedAt')->first(['id', 'name', 'kind', 'simplesNacional', 'documents']);
+        $client = Contact::query()->where('id', $clientId)->first(['id', 'name', 'kind', 'simplesNacional', 'documents', 'deletedAt']);
         if (! $client) {
             throw Errors::notFound('Cliente não encontrado.');
+        }
+        if ($client->deletedAt) {
+            throw Errors::notFound(self::CLIENT_DELETED);
         }
         $honoraries = Honorary::query()->with(self::MATTER)->where('clientId', $clientId)->whereNull('deletedAt')->where('status', 'TO_BILL')->whereNull('billId')->whereNotNull('value')->orderBy('dueDate')->get();
         $expenses = Expense::query()->with(self::MATTER)->where('clientId', $clientId)->whereNull('deletedAt')->where('kind', 'CLIENT_EXPENSE')->where('status', 'TO_REIMBURSE')->whereNull('billId')->orderBy('date')->get();
@@ -176,9 +199,12 @@ class BillsService
 
     public function create(array $input): array
     {
-        $client = Contact::query()->where('id', $input['clientId'])->whereNull('deletedAt')->first(['id', 'name']);
+        $client = Contact::query()->where('id', $input['clientId'])->first(['id', 'name', 'deletedAt']);
         if (! $client) {
             throw Errors::field('clientId', 'Cliente não encontrado');
+        }
+        if ($client->deletedAt) {
+            throw Errors::field('clientId', self::CLIENT_DELETED);
         }
         $tax = $this->taxConfig($client->id);
         $categoryId = $this->settings->categoryFor('HONORARY');
@@ -277,7 +303,8 @@ class BillsService
             $like = '%'.Db::likeEscape($term).'%';
             $query->where(static function ($w) use ($term, $like) {
                 $w->whereHas('client', static fn ($c) => $c->whereRaw(Db::textLike('name'), [$like]));
-                if (preg_match('/^\d+$/D', $term)) {
+                // A coluna é integer: um CPF ou telefone não cabe nela e não é número de fatura.
+                if (preg_match('/^\d+$/D', $term) && Js::number($term) <= 2147483647) {
                     $w->orWhere('number', Js::number($term));
                 }
             });
@@ -340,15 +367,98 @@ class BillsService
     // ------------------------------------------------------------------ baixa / reabertura / cancelamento
 
     /**
-     * Marca a fatura como paga: baixa o lançamento e os itens (honorário recebe o valor líquido proporcional).
-     * `$inTransaction` equivale ao `client` do original: quem já abriu `Db::tx` grava na transação ambiente.
+     * Trava o lançamento e depois a fatura, na ordem do evento do provedor (`TenantAsaasService::applyEvent`), e relê a
+     * fatura: a situação conferida antes da transação pode ter mudado por outra pessoa ou por um pagamento.
      */
-    public function markPaid(string $id, string $date, ?string $accountId = null, bool $inTransaction = false): array
+    private function lock(Bill $b): Bill
     {
-        $b = $this->find($id);
+        if ($b->entryId) {
+            FinancialEntry::query()->where('id', $b->entryId)->where('tenantId', $b->tenantId)->lockForUpdate()->value('id');
+        }
+
+        return Bill::query()->where('id', $b->id)->where('tenantId', $b->tenantId)->lockForUpdate()->first() ?? throw Errors::notFound('Fatura não encontrada.');
+    }
+
+    private static function assertCancelable(Bill $b): void
+    {
+        if ($b->status === 'PAID') {
+            throw Errors::conflict('BILL_PAID', 'Fatura paga não pode ser cancelada. Desfaça o pagamento antes.');
+        }
+        if ($b->status === 'CANCELED') {
+            throw Errors::conflict('BILL_CANCELED', 'Esta fatura já foi cancelada.');
+        }
+        if (self::chargeReceived($b)) {
+            throw Errors::conflict('BILL_HAS_CHARGE', 'A cobrança desta fatura já foi paga no provedor de cobrança. Marque a fatura como paga ou, se o valor foi devolvido, faça o estorno no provedor antes de cancelar.');
+        }
+        if (Js::truthy($b->chargeExternalId) && self::activeCharge($b->chargeStatus)) {
+            throw Errors::conflict('BILL_HAS_CHARGE', 'Esta fatura possui uma cobrança em andamento no provedor de cobrança. Cancele a cobrança antes.');
+        }
+    }
+
+    private static function assertPayable(Bill $b, ?bool $cancelCharge): void
+    {
         if ($b->status === 'CANCELED') {
             throw Errors::conflict('BILL_CANCELED', 'Fatura cancelada não pode ser marcada como paga.');
         }
+        if ($cancelCharge !== false && self::hasOpenCharge($b) && self::chargeReachable($b)) {
+            throw Errors::conflict('BILL_HAS_CHARGE', 'Esta fatura tem uma cobrança em aberto no provedor de cobrança. Cancele a cobrança antes de marcar como paga, para o cliente não pagar duas vezes.');
+        }
+    }
+
+    private static function hasOpenCharge(Bill $b): bool
+    {
+        return Js::truthy($b->chargeExternalId) && self::chargeAwaitsPayment($b->chargeStatus);
+    }
+
+    /**
+     * A conta ainda usa o provedor que emitiu a cobrança: dá para cancelá-la por aqui, e o pagamento dela é reconhecido.
+     * Sem isso, a cobrança em aberto não trava a baixa, senão a fatura ficaria sem saída.
+     */
+    private static function chargeReachable(Bill $b): bool
+    {
+        $account = $b->entryId ? FinancialEntry::query()->with('account:id,chargeProvider,chargeEnabled')->where('id', $b->entryId)->first(['id', 'accountId'])?->account : null;
+
+        return $account?->chargeEnabled && ChargeProviderRegistry::providerOf($account) === ChargeProviderRegistry::providerOf($b);
+    }
+
+    /** Cancela no provedor a cobrança da fatura recebida por fora; a recusa interrompe a baixa. */
+    private function cancelOpenCharge(string $id): void
+    {
+        try {
+            $this->charges->cancelCharge('bill', $id);
+        } catch (AppError $e) {
+            throw Errors::conflict('BILL_CHARGE_CANCEL_FAILED', 'A fatura não foi marcada como paga porque a cobrança em aberto não pôde ser cancelada. '.$e->getMessage());
+        }
+    }
+
+    /**
+     * Pagamento confirmado pelo provedor: só o estorno dele desfaz a baixa. É toda cobrança que não está em aberto nem
+     * morta, o que inclui a recuperada, a contestada e a que espera o estorno.
+     */
+    private static function chargeReceived(Bill $b): bool
+    {
+        return Js::truthy($b->chargeExternalId) && self::activeCharge($b->chargeStatus) && ! self::chargeAwaitsPayment($b->chargeStatus);
+    }
+
+    private static function assertReopenable(Bill $b): void
+    {
+        if ($b->status !== 'PAID') {
+            throw Errors::conflict('BILL_NOT_PAID', 'A fatura não está paga.');
+        }
+        if (self::chargeReceived($b)) {
+            throw Errors::conflict('BILL_PAID_BY_CHARGE', 'Este pagamento foi confirmado pelo provedor de cobrança e não pode ser desfeito aqui. Faça o estorno no provedor: a fatura volta a ficar em aberto quando ele for confirmado.');
+        }
+    }
+
+    /**
+     * Marca a fatura como paga: baixa o lançamento e os itens (honorário recebe o valor líquido proporcional).
+     * `$inTransaction` equivale ao `client` do original: quem já abriu `Db::tx` grava na transação ambiente.
+     * Com boleto/PIX em aberto, `$cancelCharge` decide: `true` cancela a cobrança antes da baixa, `false` a mantém e
+     * `null` recusa, salvo se a conta perdeu o provedor que a emitiu.
+     */
+    public function markPaid(string $id, string $date, ?string $accountId = null, bool $inTransaction = false, ?bool $cancelCharge = null): array
+    {
+        $b = $this->find($id);
         if ($b->status === 'PAID') {
             return $this->get($id);
         }
@@ -361,13 +471,23 @@ class BillsService
                 throw Errors::field('accountId', 'Conta inativa');
             }
         }
-        $run = function () use ($b, $id, $date, $accountId) {
+        if ($cancelCharge && self::hasOpenCharge($b)) {
+            $this->cancelOpenCharge($id);
+        } elseif (Js::truthy($accountId) && self::hasOpenCharge($b) && self::chargeReachable($b)
+            && FinancialEntry::query()->where('id', $b->entryId)->value('accountId') !== $accountId) {
+            // O pagamento do boleto só é reconhecido na conta que o emitiu (`TenantAsaasService::applyEvent`).
+            throw Errors::field('accountId', 'Com a cobrança em aberto, o recebimento fica na conta que a emitiu. Cancele a cobrança para receber em outra conta.');
+        }
+        $run = function () use ($b, $id, $date, $accountId, $cancelCharge) {
             $tenantId = Ctx::tenantId();
-            $ratio = BillingUtil::netRatio($b->taxes);
-            $updated = Bill::query()->where('id', $id)->where('tenantId', $tenantId)->whereIn('status', ['OPEN', 'OVERDUE'])->update(['status' => 'PAID', 'paidAt' => BillingUtil::dateOf($date)]);
-            if (! $updated) {
+            $b = $this->lock($b);
+            if ($b->status === 'PAID') {
                 return;
             }
+            self::assertPayable($b, $cancelCharge);
+            $ratio = BillingUtil::netRatio($b->taxes);
+            Bill::query()->where('id', $id)->where('tenantId', $tenantId)->update(['status' => 'PAID', 'paidAt' => BillingUtil::dateOf($date)]);
+            $previousAccount = $b->entryId ? FinancialEntry::query()->where('id', $b->entryId)->value('accountId') : null;
             if ($b->entryId) {
                 FinancialEntry::query()->where('id', $b->entryId)->where('tenantId', $tenantId)->update(['settled' => true, 'settledAt' => BillingUtil::dateOf($date)] + (Js::truthy($accountId) ? ['accountId' => $accountId] : []));
             }
@@ -375,7 +495,7 @@ class BillsService
                 Honorary::query()->where('id', $h->id)->where('tenantId', $tenantId)->update(['status' => 'RECEIVED', 'receivedValue' => BillingUtil::receivedValue($h->value, $ratio)]);
             }
             Expense::query()->where('tenantId', $tenantId)->where('billId', $id)->update(['status' => 'REIMBURSED']);
-            $this->audit->log(['action' => 'financial.bill.markPaid', 'entity' => 'Bill', 'entityId' => $id, 'before' => ['status' => $b->status], 'after' => ['status' => 'PAID', 'date' => $date, 'accountId' => $accountId]], 'pgsql');
+            $this->audit->log(['action' => 'financial.bill.markPaid', 'entity' => 'Bill', 'entityId' => $id, 'before' => ['status' => $b->status, 'accountId' => $previousAccount], 'after' => ['status' => 'PAID', 'date' => $date, 'accountId' => $accountId]], 'pgsql');
         };
         if ($inTransaction) {
             $run();
@@ -386,19 +506,38 @@ class BillsService
         return $this->get($id);
     }
 
-    /** Desfaz o pagamento (estorno/baixa indevida): fatura volta a Em aberto/Vencida e itens a Faturado. */
+    /**
+     * Conta que a baixa manual trocou, para a reabertura devolvê-la: na conta errada, o boleto não pode ser reemitido e o
+     * pagamento dele não é reconhecido. Conta mudada depois da baixa fica como está.
+     *
+     * @return array{accountId?: string}
+     */
+    private function accountBeforePayment(Bill $b): array
+    {
+        $payment = AuditLog::query()->where('entity', 'Bill')->where('entityId', $b->id)->where('action', 'financial.bill.markPaid')->orderByDesc('createdAt')->first(['before', 'after']);
+        $previous = data_get($payment?->before, 'accountId');
+        $used = data_get($payment?->after, 'accountId');
+        if (! Js::truthy($previous) || ! Js::truthy($used) || $previous === $used) {
+            return [];
+        }
+        $unchanged = FinancialEntry::query()->where('id', $b->entryId)->where('accountId', $used)->exists();
+
+        return $unchanged && FinancialAccount::query()->where('id', $previous)->exists() ? ['accountId' => $previous] : [];
+    }
+
+    /** Desfaz a baixa manual (a do provedor só se desfaz pelo estorno): fatura volta a Em aberto/Vencida e itens a Faturado. */
     public function reopen(string $id): array
     {
         $b = $this->find($id);
-        if ($b->status !== 'PAID') {
-            throw Errors::conflict('BILL_NOT_PAID', 'A fatura não está paga.');
-        }
-        $status = strcmp(BillingUtil::isoOf($b->dueDate), BillingUtil::todayIsoSP()) < 0 ? 'OVERDUE' : 'OPEN';
-        Db::tx(function () use ($b, $id, $status) {
+        self::assertReopenable($b);
+        Db::tx(function () use ($b, $id) {
             $tenantId = Ctx::tenantId();
+            $b = $this->lock($b);
+            self::assertReopenable($b);
+            $status = strcmp(BillingUtil::isoOf($b->dueDate), BillingUtil::todayIsoSP()) < 0 ? 'OVERDUE' : 'OPEN';
             Bill::query()->where('id', $id)->where('tenantId', $tenantId)->update(['status' => $status, 'paidAt' => null]);
             if ($b->entryId) {
-                FinancialEntry::query()->where('id', $b->entryId)->where('tenantId', $tenantId)->update(['settled' => false, 'settledAt' => null]);
+                FinancialEntry::query()->where('id', $b->entryId)->where('tenantId', $tenantId)->update(['settled' => false, 'settledAt' => null] + $this->accountBeforePayment($b));
             }
             Honorary::query()->where('tenantId', $tenantId)->where('billId', $id)->update(['status' => 'BILLED', 'receivedValue' => null]);
             Expense::query()->where('tenantId', $tenantId)->where('billId', $id)->update(['status' => 'BILLED']);
@@ -411,17 +550,11 @@ class BillsService
     public function cancel(string $id): array
     {
         $b = $this->find($id);
-        if ($b->status === 'PAID') {
-            throw Errors::conflict('BILL_PAID', 'Fatura paga não pode ser cancelada. Desfaça o pagamento antes.');
-        }
-        if ($b->status === 'CANCELED') {
-            throw Errors::conflict('BILL_CANCELED', 'Esta fatura já foi cancelada.');
-        }
-        if (Js::truthy($b->chargeExternalId) && self::activeCharge($b->chargeStatus)) {
-            throw Errors::conflict('BILL_HAS_CHARGE', 'Esta fatura possui uma cobrança em andamento no provedor de cobrança. Cancele a cobrança antes.');
-        }
+        self::assertCancelable($b);
         Db::tx(function () use ($b, $id) {
             $tenantId = Ctx::tenantId();
+            $b = $this->lock($b);
+            self::assertCancelable($b);
             Honorary::query()->where('tenantId', $tenantId)->where('billId', $id)->update(['status' => 'TO_BILL', 'billId' => null, 'receivedValue' => null]);
             Expense::query()->where('tenantId', $tenantId)->where('billId', $id)->update(['status' => 'TO_REIMBURSE', 'billId' => null]);
             if ($b->entryId) {
@@ -479,6 +612,7 @@ class BillsService
             $section('Honorários', $hon, array_sum(array_map(static fn (array $h) => Money::toCents($h['value']), $b['honoraries'])));
             $section('Despesas (reembolso)', $exp, array_sum(array_map(static fn (array $e) => Money::toCents($e['value']), $b['expenses'])));
         }
+        $open = in_array($b['status'], ['OPEN', 'OVERDUE'], true);
         $taxRows = [];
         foreach (is_array($taxes['items'] ?? null) ? $taxes['items'] : [] as $t) {
             if (Js::truthy($t['applied'] ?? null)) {
@@ -490,7 +624,7 @@ class BillsService
             [
                 'kind' => 'table',
                 'columns' => [['header' => 'Descrição', 'width' => 70], ['header' => 'Valor', 'width' => 30, 'align' => 'right']],
-                'rows' => [['Valor bruto', Reports::fmtMoney($b['grossValue'])], ...$taxRows, ['Valor líquido a pagar', Reports::fmtMoney($b['netValue'])]],
+                'rows' => [['Valor bruto', Reports::fmtMoney($b['grossValue'])], ...$taxRows, [$open ? 'Valor líquido a pagar' : 'Valor líquido', Reports::fmtMoney($b['netValue'])]],
             ],
         );
         if (Js::truthy($taxes['simplesNacional'] ?? null)) {
@@ -499,10 +633,11 @@ class BillsService
         if (Js::truthy($b['notes'])) {
             array_push($blocks, ['kind' => 'heading', 'text' => 'Observações'], ['kind' => 'text', 'text' => $b['notes']]);
         }
-        if (Js::truthy($b['identificationField'])) {
+        $payable = $open && self::chargeAwaitsPayment($b['chargeStatus']);
+        if ($payable && Js::truthy($b['identificationField'])) {
             array_push($blocks, ['kind' => 'heading', 'text' => 'Linha digitável'], ['kind' => 'text', 'text' => $b['identificationField']]);
         }
-        if (Js::truthy($b['chargeUrl'])) {
+        if ($payable && Js::truthy($b['chargeUrl'])) {
             $blocks[] = ['kind' => 'text', 'text' => "Pague online: {$b['chargeUrl']}"];
         }
         $options = ['title' => "Fatura nº {$b['number']}", 'blocks' => $blocks];
@@ -519,47 +654,32 @@ class BillsService
 
     // ------------------------------------------------------------------ job: faturas vencidas
 
-    /** @return array{overdue: int, failed: int} */
+    /**
+     * Marca as vencidas e avisa quem cuida do financeiro, na mesma transação: sem o aviso gravado, a fatura continua em
+     * aberto e entra na próxima rodada. A que o evento do provedor já marcou como vencida avisa aqui, uma vez por vencimento.
+     *
+     * @return array{overdue: int, failed: int}
+     */
     public function markOverdue(?DateTimeInterface $now = null): array
     {
         $today = BillingUtil::dateOf(BillingUtil::todayIsoSP($now));
-        $due = Bill::admin()->with('client:id,name')->where('status', 'OPEN')->where('dueDate', '<', $today)->get(['id', 'tenantId', 'number', 'netValue', 'clientId']);
+        $due = Bill::admin()->with('client:id,name')->where('dueDate', '<', $today)
+            ->where(static fn ($q) => $q->where('status', 'OPEN')
+                ->orWhere(static fn ($w) => $w->where('status', 'OVERDUE')->where('dueDate', '>=', $today->copy()->subDays(self::OVERDUE_NOTICE_DAYS))))
+            ->get(['id', 'tenantId', 'number', 'netValue', 'clientId', 'status', 'dueDate']);
         $failed = 0;
         foreach ($due->groupBy('tenantId') as $tenantId => $bills) {
             $tenantId = (string) $tenantId;
             // Falha de um escritório não deixa os seguintes com faturas OPEN até o próximo ciclo (REL-06).
             try {
                 Ctx::runAsTenant($tenantId, function () use ($tenantId, $bills) {
-                    Bill::query()->whereIn('id', $bills->pluck('id')->all())->where('status', 'OPEN')->update(['status' => 'OVERDUE']);
-                    $users = Membership::admin()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('canAccessFinancial', true)->where('isCustomerPortal', false)->pluck('userId')->all();
-                    // Quem desligou "Financeiro" em Meu perfil › Notificações não recebe o aviso de fatura vencida.
-                    $users = AlertsService::withInApp($users, 'financial');
-                    if ($users === []) {
-                        return;
-                    }
-                    $alerts = [];
-                    $alertIds = [];
-                    foreach ($users as $userId) {
-                        foreach ($bills as $b) {
-                            $alerts[] = [
-                                'id' => $alertIds[$userId][] = Cuid::generate(),
-                                'tenantId' => $tenantId,
-                                'userId' => $userId,
-                                'category' => 'FINANCIAL',
-                                'title' => "Fatura nº {$b->number} vencida",
-                                'body' => "{$b->client->name} — ".Reports::fmtMoney($b->netValue),
-                                'link' => "/app/financial/bills?bill={$b->id}",
-                            ];
-                        }
-                    }
-                    Alert::insertRows($alerts);
-                    foreach ($users as $userId) {
+                    foreach (Db::tx(fn () => $this->overdueAlerts($tenantId, $bills)) as $userId => $alertIds) {
                         try {
-                            $this->events->publish($userId, 'alert.created', ['category' => 'FINANCIAL', 'count' => $bills->count()]);
+                            $this->events->publish($userId, 'alert.created', ['category' => 'FINANCIAL', 'count' => count($alertIds)]);
                         } catch (Throwable) {
                             // O aviso em tempo real não é a fonte de verdade.
                         }
-                        $this->push->queue($tenantId, $userId, $alertIds[$userId], ['prefKey' => 'financial']);
+                        $this->push->queue($tenantId, $userId, $alertIds, ['prefKey' => 'financial']);
                     }
                 });
             } catch (Throwable $e) {
@@ -567,10 +687,60 @@ class BillsService
                 Log::error("bills.overdue: falha no escritório $tenantId: {$e->getMessage()}");
             }
         }
-        if ($due->count()) {
-            Log::info("bills.overdue: {$due->count()} fatura(s) vencida(s)");
+        $overdue = $due->where('status', 'OPEN')->count();
+        if ($overdue) {
+            Log::info("bills.overdue: $overdue fatura(s) vencida(s)");
         }
 
-        return ['overdue' => $due->count(), 'failed' => $failed];
+        return ['overdue' => $overdue, 'failed' => $failed];
+    }
+
+    /**
+     * @param  Collection<int, Bill>  $bills
+     * @return array<string, list<string>> avisos gravados, por usuário
+     */
+    private function overdueAlerts(string $tenantId, Collection $bills): array
+    {
+        $ids = $bills->pluck('id')->all();
+        Bill::query()->whereIn('id', $ids)->where('status', 'OPEN')->update(['status' => 'OVERDUE']);
+        // Paga ou cancelada depois da leitura: não avisa.
+        $bills = $bills->whereIn('id', Bill::query()->whereIn('id', $ids)->where('status', 'OVERDUE')->pluck('id')->all());
+        $users = Membership::admin()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('canAccessFinancial', true)->where('isCustomerPortal', false)->pluck('userId')->all();
+        // Quem desligou "Financeiro" em Meu perfil › Notificações não recebe o aviso de fatura vencida.
+        $users = AlertsService::withInApp($users, 'financial');
+        if ($users === [] || $bills->isEmpty()) {
+            return [];
+        }
+        $link = static fn (Bill $b) => "/app/financial/bills?bill={$b->id}";
+        $key = static fn (Bill $b) => "bill-overdue:{$b->id}:".BillingUtil::isoOf($b->dueDate);
+        // Os avisos gravados antes da chave se reconhecem pelo link e pelo título.
+        $sent = [];
+        foreach (Alert::query()->where('category', 'FINANCIAL')->where(static fn ($q) => $q->whereIn('dedupeKey', $bills->map($key)->all())
+            ->orWhere(static fn ($w) => $w->whereNull('dedupeKey')->whereIn('link', $bills->where('status', 'OVERDUE')->map($link)->all())->where('title', 'like', 'Fatura nº % vencida')))
+            ->get(['userId', 'dedupeKey', 'link']) as $a) {
+            $sent[$a->userId][$a->dedupeKey ?? $a->link] = true;
+        }
+        $alerts = [];
+        $alertIds = [];
+        foreach ($users as $userId) {
+            foreach ($bills as $b) {
+                if (isset($sent[$userId][$key($b)]) || isset($sent[$userId][$link($b)])) {
+                    continue;
+                }
+                $alerts[] = [
+                    'id' => $alertIds[$userId][] = Cuid::generate(),
+                    'tenantId' => $tenantId,
+                    'userId' => $userId,
+                    'category' => 'FINANCIAL',
+                    'title' => "Fatura nº {$b->number} vencida",
+                    'body' => "{$b->client->name} — ".Reports::fmtMoney($b->netValue),
+                    'link' => $link($b),
+                    'dedupeKey' => $key($b),
+                ];
+            }
+        }
+        Alert::insertRows($alerts);
+
+        return $alertIds;
     }
 }

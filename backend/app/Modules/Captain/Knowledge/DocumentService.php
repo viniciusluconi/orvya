@@ -3,13 +3,17 @@
 namespace App\Modules\Captain\Knowledge;
 
 use App\Core\Context\Ctx;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
 use App\Core\Services\StorageService;
 use App\Core\Support\Crypto;
+use App\Models\CaptainAccount;
 use App\Models\CaptainDocument;
 use App\Models\CaptainResponse;
+use App\Modules\Captain\Office\OfficeAccountService;
+use App\Modules\Captain\Office\OfficeContext;
 use App\Modules\Captain\Office\OfficePolicy;
 use Illuminate\Support\Carbon;
 use Throwable;
@@ -33,9 +37,9 @@ class DocumentService
     /** Releitura das páginas com acompanhamento ligado. */
     public const SYNC_JOB = 'captain.document.sync';
 
-    public const SYNC_EVERY_HOURS = 24;
+    private const EMPTY = 'Não foi encontrado conteúdo aproveitável neste documento.';
 
-    /** Páginas relidas por volta do cron, para não disparar tudo de uma vez. */
+    /** Páginas relidas por minuto na volta do cron, para não disparar tudo de uma vez. */
     public const SYNC_BATCH = 20;
 
     /**
@@ -267,25 +271,40 @@ class DocumentService
             // Documento excluído entre o enfileiramento e a execução.
             return ['status' => 'GONE'];
         }
+        $wasEmpty = $d->error === self::EMPTY;
         $d->update(['status' => 'PROCESSING', 'error' => null, 'lastSyncAttemptedAt' => Carbon::now()]);
         try {
             $read = $this->source->read($d);
             // O texto lido fica guardado: é o que a releitura compara e o que a tela mostra.
             if ($read['text'] !== $d->content) {
                 $d->update(['content' => $read['text']]);
+            } elseif ($wasEmpty && ! $force) {
+                // O mesmo conteúdo que não rendeu pergunta nenhuma: consultar o modelo de novo só gastaria crédito.
+                $d->update(['status' => 'FAILED', 'error' => self::EMPTY]);
+
+                return ['status' => 'EMPTY'];
+            }
+            $hash = self::contentHash($read['text']);
+            if (! $force && $hash !== null && $hash === $d->contentHash) {
+                // A releitura trouxe o mesmo documento: as FAQs de antes continuam valendo, sem gastar crédito.
+                $kept = (int) CaptainResponse::query()->where('documentId', $d->id)->count();
+                $d->update(['status' => 'READY', 'responseCount' => $kept, 'lastSyncedAt' => Carbon::now()]);
+
+                return ['status' => 'UNCHANGED', 'faqs' => $kept];
             }
             $faqs = $this->generator->generate($d, $read['text'], $read['attachments']);
         } catch (Throwable $e) {
-            $d->update(['status' => 'FAILED', 'error' => mb_substr($e->getMessage(), 0, 500)]);
+            // Só o recado escrito para a pessoa aparece na tela; o detalhe de uma falha inesperada fica no job.
+            $d->update(['status' => 'FAILED', 'error' => $e instanceof AppError ? mb_substr($e->getMessage(), 0, 500) : 'Não foi possível ler este documento. Tente de novo.']);
 
             throw $e;
         }
         if ($faqs === []) {
-            $d->update(['status' => 'FAILED', 'error' => 'Não foi encontrado conteúdo aproveitável neste documento.']);
+            $d->update(['status' => 'FAILED', 'error' => self::EMPTY]);
 
             return ['status' => 'EMPTY'];
         }
-        $written = $this->replaceResponses($d, $faqs, $force);
+        $written = $this->replaceResponses($d, $faqs, $hash);
         $d->update([
             'status' => 'READY',
             'error' => null,
@@ -300,13 +319,8 @@ class DocumentService
      * @param  list<array{question: string, answer: string}>  $faqs
      * @return int quantas FAQs o documento tem agora
      */
-    private function replaceResponses(CaptainDocument $d, array $faqs, bool $force): int
+    private function replaceResponses(CaptainDocument $d, array $faqs, ?string $hash): int
     {
-        $content = self::contentHash($d->refresh());
-        if (! $force && $content !== null && $content === $d->contentHash) {
-            // A releitura trouxe o mesmo documento: as FAQs de antes continuam valendo.
-            return (int) CaptainResponse::query()->where('documentId', $d->id)->count();
-        }
         CaptainResponse::query()->where('documentId', $d->id)->where('edited', false)->delete();
         $kept = CaptainResponse::query()->where('documentId', $d->id)->pluck('question')->all();
         $keptFingerprints = array_map(static fn (string $q) => mb_strtolower(trim($q)), $kept);
@@ -325,42 +339,58 @@ class DocumentService
             ]);
             $this->responses->embed($r);
         }
-        if ($content !== null) {
-            $d->update(['contentHash' => $content]);
+        if ($hash !== null) {
+            $d->update(['contentHash' => $hash]);
         }
 
         return (int) CaptainResponse::query()->where('documentId', $d->id)->count();
     }
 
     /** O hash do texto lido, para a releitura saber se mudou algo. */
-    private static function contentHash(CaptainDocument $d): ?string
+    private static function contentHash(string $text): ?string
     {
         // Do PDF o conteúdo não passa por aqui (vai direto ao modelo): sem texto, sem hash.
-        return $d->content !== '' ? hash('sha256', $d->content) : null;
+        return $text !== '' ? hash('sha256', $text) : null;
     }
 
-    /** Releitura das páginas acompanhadas, uma volta do cron. */
+    /**
+     * Releitura das páginas acompanhadas, uma volta do cron: todas as que ainda não foram lidas hoje, em levas de
+     * {@see SYNC_BATCH} por minuto. Fica de fora a do escritório sem o Assistente no plano ou com a base desligada: a
+     * leitura só falharia.
+     */
     public function syncDue(): array
     {
-        $cutoff = Carbon::now()->subHours(self::SYNC_EVERY_HOURS);
+        // O dia de Brasília, e não um número de horas: a página lida ontem à tarde também é relida nesta madrugada.
+        $today = Carbon::now(OfficeContext::TZ)->startOfDay()->utc();
         $due = CaptainDocument::admin()->where('kind', 'URL')->where('syncEnabled', true)
-            ->where('status', '!=', 'PROCESSING')
-            ->where(static fn ($w) => $w->whereNull('lastSyncAttemptedAt')->orWhere('lastSyncAttemptedAt', '<', $cutoff))
+            ->where(static fn ($w) => $w->whereNull('lastSyncAttemptedAt')->orWhere('lastSyncAttemptedAt', '<', $today))
             ->orderByRaw('"lastSyncAttemptedAt" nulls first')
-            ->limit(self::SYNC_BATCH)
             ->get(['id', 'tenantId']);
+        $uses = [];
+        $queued = 0;
         foreach ($due as $d) {
-            $this->jobs->enqueue(self::JOB, ['documentId' => $d->id, '__tenantId' => $d->tenantId], self::INDEX_OPTS);
+            if (! ($uses[$d->tenantId] ??= $this->usesKnowledge($d->tenantId))) {
+                continue;
+            }
+            $this->jobs->enqueue(self::JOB, ['documentId' => $d->id, '__tenantId' => $d->tenantId], self::INDEX_OPTS + ['delay' => intdiv($queued, self::SYNC_BATCH) * 60_000]);
+            $queued++;
         }
 
-        return ['enfileirados' => $due->count()];
+        return ['enfileirados' => $queued];
+    }
+
+    private function usesKnowledge(string $tenantId): bool
+    {
+        $a = CaptainAccount::admin()->where('tenantId', $tenantId)->first();
+
+        return $this->policy->availableFor($tenantId) && ($a === null || OfficeAccountService::features($a)['knowledge']);
     }
 
     private function assertDocumentLimit(): void
     {
         $limit = $this->policy->documentLimit(OfficePolicy::planOf(Ctx::tenantId()));
         if (CaptainDocument::query()->count() >= $limit) {
-            throw Errors::planLimit("O plano permite $limit documentos na base de conhecimento.");
+            throw Errors::planLimit('O plano permite '.($limit === 1 ? '1 documento' : "$limit documentos").' na base de conhecimento.');
         }
     }
 

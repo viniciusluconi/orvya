@@ -14,7 +14,7 @@ use Throwable;
  * são públicos. Toda resposta vem no envelope da PDPJ-br: `{status: "ok", code, messages, result, permalink?,
  * demonstrativoPdf?}` ou `{status: "error", code, errorCode?, messages, result: null}`.
  *
- * O Orvya só chama a Fábrica com a integração ligada (FabricaSettings). Cálculos e leituras rodam em jobs com novas
+ * O Orvya só chama a Fábrica com a chave cadastrada (FabricaSettings). Cálculos e leituras rodam em jobs com novas
  * tentativas (RgpsModule); aqui a falha só é classificada (FabricaException).
  */
 class FabricaClient

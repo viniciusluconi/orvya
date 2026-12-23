@@ -129,7 +129,7 @@ final class EfiGateway
      */
     public static function efiCustomer(array $p): array
     {
-        $doc = Validators::onlyDigits((string) ($p['document'] ?? ''));
+        $doc = Validators::cleanCpfCnpj((string) ($p['document'] ?? ''));
         $phone = Js::truthy($p['phone'] ?? null) ? (string) preg_replace('/^55(?=\d{10,11}$)/D', '', Validators::onlyDigits((string) $p['phone'])) : '';
         $base = [];
         if (Js::truthy($p['email'] ?? null)) {
@@ -169,7 +169,7 @@ final class EfiGateway
         $cust = is_array($raw['customer'] ?? null) ? $raw['customer'] : [];
         $jp = is_array($cust['juridical_person'] ?? null) ? $cust['juridical_person'] : [];
         $payerMeta = is_array($meta['payer'] ?? null) ? $meta['payer'] : null;
-        $document = Validators::onlyDigits(self::str($jp['cnpj'] ?? $cust['cnpj'] ?? $cust['cpf'] ?? $payerMeta['document'] ?? ''));
+        $document = Validators::cleanCpfCnpj(self::str($jp['cnpj'] ?? $cust['cnpj'] ?? $cust['cpf'] ?? $payerMeta['document'] ?? ''));
         $name = $jp['corporate_name'] ?? $cust['name'] ?? $payerMeta['name'] ?? null;
         $status = EfiStatus::efiStatus($raw['status'] ?? null, $dueDate !== '' ? $dueDate : null, $today);
         $cfg = is_array($billet['configurations'] ?? null) ? $billet['configurations'] : [];
@@ -266,7 +266,7 @@ final class EfiGateway
             ];
             $address = implode(' · ', array_map(self::str(...), array_filter($parts, Js::truthy(...))));
         }
-        $document = Validators::onlyDigits(self::str($jp['cnpj'] ?? $cust['cnpj'] ?? $cust['cpf'] ?? $fallback['document'] ?? ''));
+        $document = Validators::cleanCpfCnpj(self::str($jp['cnpj'] ?? $cust['cnpj'] ?? $cust['cpf'] ?? $fallback['document'] ?? ''));
 
         return [
             'name' => $jp['corporate_name'] ?? $cust['name'] ?? $fallback['name'] ?? null,

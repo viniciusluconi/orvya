@@ -1,13 +1,13 @@
 <?php
 /**
- * Listagem de artigos (blog, temas e autor) com cabeçalho, abas de temas, cards e paginação.
+ * Listagem de artigos (blog, temas e autor) e do resultado da busca, com cabeçalho, abas de temas, cards e paginação.
  *
- * @var array $args eyebrow, title, lede, trail, heading, current_cat
+ * @var array $args eyebrow, title, lede, trail, heading, current_cat, empty
  */
 if (!defined('ABSPATH')) {
     exit;
 }
-$a = wp_parse_args($args ?? [], ['eyebrow' => 'Conteúdos do Orvya', 'title' => 'Blog', 'lede' => '', 'trail' => [], 'heading' => 'Artigos', 'current_cat' => null]);
+$a = wp_parse_args($args ?? [], ['eyebrow' => 'Conteúdos do Orvya', 'title' => 'Blog', 'lede' => '', 'trail' => [], 'heading' => 'Artigos', 'current_cat' => null, 'empty' => 'Nenhum artigo encontrado.']);
 ?>
 <header class="index-intro tr-page-head">
     <div class="tr-page-head__bg" aria-hidden="true"></div>
@@ -29,7 +29,7 @@ $a = wp_parse_args($args ?? [], ['eyebrow' => 'Conteúdos do Orvya', 'title' => 
         </div>
         <?php echo orvya_tr_pagination(); ?>
     <?php else : ?>
-        <p class="lede">Nenhum artigo encontrado.</p>
+        <p class="lede"><?php echo esc_html($a['empty']); ?></p>
     <?php endif; ?>
 </section>
 <?php echo do_shortcode(orvya_tr_blog_action_band());

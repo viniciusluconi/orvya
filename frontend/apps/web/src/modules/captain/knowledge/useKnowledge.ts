@@ -9,7 +9,8 @@ import { ASSISTANTS_KEY } from './api';
 
 /**
  * Executa uma gravação, avisa a pessoa do resultado e recarrega o que mudou. Devolve `true` quando deu certo, para o
- * painel fechar o formulário só nesse caso.
+ * painel fechar o formulário só nesse caso. `message` pode sair do resultado: `{ warning }` é a gravação que deu certo,
+ * mas deixou algo a resolver (o servidor salvo que não conectou).
  */
 export function useSave() {
   const toast = useToast();
@@ -17,14 +18,20 @@ export function useSave() {
   const [saving, setSaving] = useState(false);
 
   const save = useCallback(
-    async (run: () => Promise<unknown>, message: string, invalidate: QueryKey[] = []) => {
+    async <T,>(
+      run: () => Promise<T>,
+      message: string | ((result: T) => string | { warning: string }),
+      invalidate: QueryKey[] = [],
+    ) => {
       setSaving(true);
       try {
-        await run();
+        const result = await run();
         for (const key of [...invalidate, ASSISTANTS_KEY]) {
           void qc.invalidateQueries({ queryKey: key });
         }
-        toast.success(message);
+        const said = typeof message === 'function' ? message(result) : message;
+        if (typeof said === 'string') toast.success(said);
+        else toast.warning(said.warning);
         return true;
       } catch (e) {
         toast.error(errorMessage(e));

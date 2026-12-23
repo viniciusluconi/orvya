@@ -292,7 +292,7 @@ class CaptainChatTest extends TestCase
         $this->llm->script = [['throw' => ['UPSTREAM', 'A Anthropic está sobrecarregada.']]];
         $events = self::events($t['client']->post('/captain/chat/messages', ['content' => 'Olá']));
         $error = self::last($events, 'error');
-        $this->assertSame('A Anthropic está sobrecarregada.', $error['message']);
+        $this->assertSame('O Assistente não conseguiu responder agora. Tente de novo.', $error['message']);
         $this->assertSame('FAILED', $error['assistant']['status']);
         $chatId = self::last($events, 'start')['chat']['id'];
         $this->assertSame(['OK', 'FAILED'], CaptainChatMessage::admin()->where('chatId', $chatId)->orderBy('createdAt')->orderBy('id')->pluck('status')->all());

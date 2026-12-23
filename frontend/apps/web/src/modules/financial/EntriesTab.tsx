@@ -31,6 +31,7 @@ import { api, errorMessage } from '@/lib/api';
 import { date, todayIso } from '@/lib/format';
 import {
   ENTRY_STATUS_LABEL,
+  paidValue,
   useAccounts,
   useCategories,
   useCostCenters,
@@ -64,9 +65,12 @@ export default function EntriesTab() {
   );
   const [q, setQ] = useUrlState('q', '');
   const [accountId, setAccountId] = useUrlState('accountId', '');
-  const balanceAccounts = (accounts.data ?? []).filter(
-    (account) => account.isActive && (!accountId || account.id === accountId),
+  // Sem filtro, só as contas ativas, como na Área de trabalho; a escolhida no filtro entra mesmo inativa.
+  const balanceAccounts = (accounts.data ?? []).filter((account) =>
+    accountId ? account.id === accountId : account.isActive,
   );
+  const inactiveBalance =
+    !accountId && (accounts.data ?? []).some((account) => !account.isActive && Number(account.balance) !== 0);
   const balance = balanceAccounts.reduce((sum, account) => sum + Number(account.balance), 0);
   const forecast = balanceAccounts.reduce((sum, account) => sum + Number(account.forecastBalance), 0);
   // A conta só aparece na lista quando há mais de uma e nenhuma foi escolhida no filtro.
@@ -247,10 +251,10 @@ export default function EntriesTab() {
             <Kpi
               label="Saldo"
               value={formatBRL(balance)}
-              hint={`${formatBRL(forecast)} previsto`}
+              hint={`${formatBRL(forecast)} previsto${inactiveBalance ? ', só contas ativas' : ''}`}
               srLabel={`Saldo: ${balanceAccounts.length} ${balanceAccounts.length === 1 ? 'conta' : 'contas'}, ${formatBRL(balance)}`}
               tone={balance < 0 ? 'danger' : 'accent'}
-              to="/app/financial/settings?section=accounts"
+              to={perms.feature('financial') ? '/app/financial/settings?section=accounts' : undefined}
               loading={accounts.isLoading}
             />
           )}
@@ -259,7 +263,9 @@ export default function EntriesTab() {
               key={t.label}
               label={t.label}
               value={formatBRL(t.value)}
-              hint={`${t.count} ${t.count === 1 ? 'lançamento' : 'lançamentos'}`}
+              hint={[`${t.count} ${t.count === 1 ? 'lançamento' : 'lançamentos'}`, t.period]
+                .filter(Boolean)
+                .join(' ')}
               srLabel={`${t.label}: ${t.count} ${t.count === 1 ? 'lançamento' : 'lançamentos'}, ${formatBRL(t.value)}`}
               share={t.total ? t.count / t.total : 0}
               tone={t.tone}
@@ -295,6 +301,8 @@ export default function EntriesTab() {
                 },
                 {
                   label: 'Desfazer baixas',
+                  confirmation:
+                    'Os lançamentos voltam a ficar em aberto e as datas de recebimento e de pagamento serão apagadas. O saldo das contas será recalculado; esta ação não estorna pagamentos no provedor.',
                   when: (row) => row.status === 'settled' && !row.billId && !row.isTransfer,
                   run: (row) => api.post(`/financial/entries/${row.id}/unsettle`),
                 },
@@ -353,7 +361,9 @@ export default function EntriesTab() {
                 <>
                   <span className="row font-medium" style={{ gap: 'var(--space-2)' }}>
                     {e.isTransfer && <Icon name="exchange" size="xs" aria-label="Transferência" />}
-                    {e.recurrenceGroupId && <Icon name="repeat" size="xs" aria-label="Lançamento mensal" />}
+                    {e.recurrenceGroupId && e.recurringMonthly && (
+                      <Icon name="repeat" size="xs" aria-label="Lançamento mensal" />
+                    )}
                     {e.description}
                   </span>
                   {meta && <Sub>{meta}</Sub>}
@@ -392,10 +402,13 @@ export default function EntriesTab() {
             width: COLUMN_WIDTH.money,
             align: 'right',
             render: (e) => (
-              <span className={`${e.direction === 'IN' ? 'money-in' : 'money-out'} whitespace-nowrap`}>
-                {e.direction === 'OUT' ? '− ' : ''}
-                {formatBRL(e.value)}
-              </span>
+              <>
+                <span className={`${e.direction === 'IN' ? 'money-in' : 'money-out'} whitespace-nowrap`}>
+                  {e.direction === 'OUT' ? '− ' : ''}
+                  {formatBRL(e.value)}
+                </span>
+                {paidValue(e) && <Sub>Recebido {formatBRL(paidValue(e)!)}</Sub>}
+              </>
             ),
           },
           {
@@ -431,6 +444,7 @@ export default function EntriesTab() {
                 label={e.direction === 'IN' ? 'Marcar como recebida' : 'Marcar como paga'}
                 variant="ghost"
                 className="completion-action"
+                disabled={perms.readOnly}
                 onClick={() => setSettling(e)}
                 size="icon-sm"
               >
@@ -441,6 +455,7 @@ export default function EntriesTab() {
               <IconButton
                 label="Desfazer baixa"
                 variant="ghost"
+                disabled={perms.readOnly}
                 onClick={async () => {
                   if (
                     await confirm({
@@ -461,6 +476,7 @@ export default function EntriesTab() {
               <IconButton
                 label="Editar"
                 variant="ghost"
+                disabled={perms.readOnly}
                 onClick={() =>
                   quickAdd(e.direction === 'IN' ? 'FINANCIAL_IN' : 'FINANCIAL_OUT', { editId: e.id })
                 }
@@ -469,7 +485,13 @@ export default function EntriesTab() {
                 <Icon name="edit" />
               </IconButton>
             )}
-            <IconButton label="Excluir" variant="ghost" onClick={() => askDelete(e)} size="icon-sm">
+            <IconButton
+              label="Excluir"
+              variant="ghost"
+              disabled={perms.readOnly}
+              onClick={() => askDelete(e)}
+              size="icon-sm"
+            >
               <Icon name="trash-alt" />
             </IconButton>
           </>

@@ -88,3 +88,30 @@ it('com logotipo, mostra a imagem e remove depois de confirmar', async () => {
   fireEvent.click(within(dialog).getByRole('button', { name: 'Remover' }));
   await waitFor(() => expect(remove).toHaveBeenCalledWith('/office/logo'));
 });
+
+it('a limpeza do financeiro diz para qual situação voltam os honorários e as despesas', async () => {
+  open();
+  await screen.findByText('Silva Advogados');
+  fireEvent.click(screen.getByRole('button', { name: 'Limpar dados do financeiro' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Limpar dados do financeiro' });
+  expect(dialog.textContent).toContain(
+    'Os honorários que estavam em fatura voltam para "A faturar" e as despesas, para "A reembolsar", inclusive os já recebidos e as já reembolsadas.',
+  );
+});
+
+it('a limpeza da conta diz o que sai, o que fica e o que não é excluído fora do Orvya', async () => {
+  open();
+  await screen.findByText('Silva Advogados');
+  fireEvent.click(screen.getByRole('button', { name: 'Limpar toda a conta' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Limpeza de conta' });
+  expect(dialog.textContent).not.toContain('Todas as informações do escritório');
+  for (const text of [
+    'conversas do Assistente',
+    'envelopes',
+    'cálculos',
+    'publicações',
+    'Usuários, equipes, modelos',
+  ])
+    expect(dialog.textContent).toContain(text);
+  expect(dialog.textContent).toContain('As cobranças no provedor e os envelopes no ODSign continuam lá');
+});

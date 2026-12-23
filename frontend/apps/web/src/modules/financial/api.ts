@@ -78,6 +78,8 @@ export interface Entry {
   boletoUrl: string | null;
   identificationField: string | null;
   pixPayload: string | null;
+  /** Valor que o provedor de cobrança recebeu (com juros, multa ou desconto); nulo sem pagamento por ele. */
+  chargePaidValue?: string | null;
   recurrenceCount?: number;
   bill?: { id: string; number: number; status: string } | null;
 }
@@ -136,6 +138,7 @@ export interface Bill {
   paidAt: string | null;
   entryId: string | null;
   notes: string | null;
+  chargeProvider?: string | null;
   chargeExternalId: string | null;
   chargeStatus: string | null;
   chargeUrl: string | null;
@@ -147,7 +150,7 @@ export interface Bill {
     settled: boolean;
     settledAt: string | null;
     accountId: string;
-    account?: { id: string; name: string; chargeEnabled: boolean };
+    account?: { id: string; name: string; chargeProvider?: string | null; chargeEnabled: boolean };
   } | null;
 }
 export interface BillDetail extends Bill {
@@ -199,19 +202,41 @@ export const useCostCenters = () =>
       api.get<CostCenter[]>('/financial/cost-centers', undefined, { signal }),
   });
 
-/** Opções de categoria para selects: só ativas que permitem lançamento, filhas indentadas sob o pai. */
+/** Opções de categoria para selects: só ativas que permitem lançamento, e a já escolhida (`current`); filhas indentadas sob o pai. */
 export function categoryOptions(items: Category[] | undefined, current?: string | null) {
   const out: { value: string; label: string; disabled?: boolean }[] = [];
   for (const c of items ?? []) {
     const visible = c.status === 'ACTIVE' || c.id === current;
     const kids = (c.children ?? []).filter((k) => k.status === 'ACTIVE' || k.id === current);
     if (!visible && !kids.length) continue;
-    if (c.allowsEntries && visible) out.push({ value: c.id, label: c.name });
+    if (visible && (c.allowsEntries || c.id === current)) out.push({ value: c.id, label: c.name });
     else if (kids.length) out.push({ value: `__${c.id}`, label: c.name, disabled: true });
-    for (const k of kids) if (k.allowsEntries) out.push({ value: k.id, label: `   ${k.name}` });
+    for (const k of kids)
+      if (k.allowsEntries || k.id === current) out.push({ value: k.id, label: `   ${k.name}` });
   }
   return out;
 }
+
+const PAID_CHARGE_STATUS = [
+  'RECEIVED',
+  'CONFIRMED',
+  'RECEIVED_IN_CASH',
+  'DUNNING_RECEIVED',
+  'REFUND_REQUESTED',
+  'REFUND_IN_PROGRESS',
+  'CHARGEBACK_REQUESTED',
+  'CHARGEBACK_DISPUTE',
+  'AWAITING_CHARGEBACK_REVERSAL',
+];
+
+/** Valor que entrou quando difere do lançamento (juros, multa ou desconto da cobrança): a regra dos saldos em `EntryValue.php`. */
+export const paidValue = (e: Pick<Entry, 'settled' | 'value' | 'chargePaidValue' | 'chargeStatus'>) =>
+  e.settled &&
+  Number(e.chargePaidValue) > 0 &&
+  Number(e.chargePaidValue) !== Number(e.value) &&
+  PAID_CHARGE_STATUS.includes(e.chargeStatus ?? '')
+    ? e.chargePaidValue!
+    : null;
 
 export const ENTRY_STATUS_LABEL = {
   settled: { IN: 'Recebida', OUT: 'Paga' },

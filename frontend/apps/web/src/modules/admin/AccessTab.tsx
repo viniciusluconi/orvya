@@ -230,7 +230,8 @@ function UsersPane() {
             label: 'Desativar usuários',
             danger: true,
             when: (row) => !row.isMe && row.status !== 'INACTIVE',
-            confirmation: 'O acesso ao escritório e as sessões dos usuários selecionados serão encerrados.',
+            confirmation:
+              'O acesso ao escritório e as sessões dos usuários selecionados serão encerrados. As pesquisas de publicações que só avisavam essas pessoas passam a avisar você.',
             run: (row) => api.patch(`/office/members/${row.id}`, { status: 'INACTIVE' }),
           },
           {
@@ -345,7 +346,7 @@ function UsersPane() {
                   if (
                     await confirm({
                       title: 'Desativar usuário',
-                      message: `${r.name} perderá o acesso ao escritório imediatamente e suas sessões serão encerradas. Os registros dele serão mantidos.`,
+                      message: `${r.name} perderá o acesso ao escritório imediatamente e suas sessões serão encerradas. Os registros dele serão mantidos. As pesquisas de publicações que só avisavam essa pessoa passam a avisar você.`,
                       confirmLabel: 'Desativar',
                       danger: true,
                     })

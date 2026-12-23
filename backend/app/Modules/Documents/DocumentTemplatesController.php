@@ -57,6 +57,13 @@ class DocumentTemplatesController extends Controller
         return $this->templates->previewTitle($this->body(Schemas::generatedDocument()));
     }
 
+    /** Campos do modelo sem dado no cadastro, para a pessoa ver antes de salvar o documento. */
+    #[HttpCode(200)]
+    public function missing()
+    {
+        return ['missing' => $this->templates->missing($this->body(Schemas::generatedDocument()))];
+    }
+
     public function validate(Request $request)
     {
         return $this->templates->inspect(self::firstFile($request));

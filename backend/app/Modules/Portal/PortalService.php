@@ -23,6 +23,7 @@ use App\Modules\Activities\ActivityUtils;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Documents\DocumentEngine;
 use App\Modules\Documents\Files;
+use App\Modules\Financial\BillsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Log;
@@ -51,23 +52,13 @@ class PortalService
         return $id;
     }
 
-    /**
-     * Processos do contato no portal: aqueles em que ele é parte marcada como cliente e, se o próprio cadastro é de
-     * cliente, também aqueles em que é parte e nenhuma parte está marcada como cliente (processos importados ou vindos
-     * da busca por OAB sem o cliente marcado, que o app já mostra no contato). Processo com outro cliente marcado não entra.
-     */
+    /** Processos do contato no portal (`PortalVisibility::matterWhere`). */
     private function clientMatter(): \Closure
     {
         $contactId = $this->contactId();
         $isClient = (bool) Contact::query()->where('id', $contactId)->whereNull('deletedAt')->value('isClient');
 
-        return static fn ($q) => $q->whereNull('deletedAt')->where(static function ($w) use ($contactId, $isClient) {
-            $w->whereHas('parties', static fn ($p) => $p->where('contactId', $contactId)->where('isClient', true));
-            if ($isClient) {
-                $w->orWhere(static fn ($o) => $o->whereHas('parties', static fn ($p) => $p->where('contactId', $contactId))
-                    ->whereDoesntHave('parties', static fn ($p) => $p->where('isClient', true)));
-            }
-        });
+        return PortalVisibility::matterWhere([$contactId], $isClient ? [$contactId] : []);
     }
 
     public function me(): array
@@ -163,7 +154,10 @@ class PortalService
     public function invoices(): array
     {
         $rows = Bill::query()->where('clientId', $this->contactId())->where('status', '!=', 'CANCELED')->orderByDesc('dueDate')->orderByDesc('number')
-            ->get(['id', 'number', 'issueDate', 'dueDate', 'netValue', 'grossValue', 'status', 'paidAt', 'boletoUrl', 'chargeUrl', 'pixPayload', 'identificationField']);
+            ->get(['id', 'number', 'issueDate', 'dueDate', 'netValue', 'grossValue', 'status', 'paidAt', 'boletoUrl', 'chargeUrl', 'pixPayload', 'identificationField', 'chargeStatus'])->makeHidden('chargeStatus');
+        // Fatura paga ou cobrança cancelada: sem boleto, link nem Pix, para o cliente não pagar o que não vale mais.
+        $rows->reject(static fn (Bill $b) => $b->status !== 'PAID' && BillsService::chargeAwaitsPayment($b->chargeStatus))
+            ->each(static fn (Bill $b) => $b->forceFill(['boletoUrl' => null, 'chargeUrl' => null, 'pixPayload' => null, 'identificationField' => null]));
         $today = Carbon::now('UTC')->startOfDay();
 
         return $rows->map(static fn (Bill $b) => [...$b->toArray(), 'overdue' => $b->status !== 'PAID' && ! $b->paidAt && $b->dueDate->lt($today)])->all();

@@ -61,15 +61,16 @@ class FaturaPlataformaEmissaoTest extends TestCase
         $this->assertSame('PENDING', $this->fatura($id)->status);
     }
 
-    public function test_proporcional_cancelada_sem_emissao_e_refeita_volta_a_ser_cobrada(): void
+    public function test_proporcional_encerrada_sem_emissao_e_refeita_volta_a_ser_cobrada(): void
     {
         $t = $this->ativo();
         $troca = ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY'];
         ProvedorFatura::$antes['createPayment'] = true;
         $t['client']->post('/subscription/change-plan', $troca)->assertStatus(502);
+        // A troca que falhou já deixa o ajuste encerrado: não há o que o Super Admin cancelar.
         $id = PlatformInvoice::admin()->where('tenantId', $t['tenant']->id)->where('kind', 'PRORATION')->firstOrFail()->id;
-        PlatformInvoice::admin()->where('id', $id)->update(['createdAt' => Carbon::now()->subHour()]);
-        $t['sa']['client']->post("/superadmin/invoices/$id/cancel", ['reason' => 'Não saiu'])->assertOk();
+        $this->assertSame('CANCELED', $this->fatura($id)->status);
+        $t['sa']['client']->post("/superadmin/invoices/$id/cancel", ['reason' => 'Não saiu'])->assertStatus(409);
 
         $r = $t['client']->post('/subscription/change-plan', $troca);
         $r->assertOk();

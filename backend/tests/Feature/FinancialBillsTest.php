@@ -33,7 +33,7 @@ class FinancialBillsTest extends TestCase
         $today = self::today();
         $toBill = $c->get('/financial/to-bill');
         $toBill->assertOk();
-        $this->assertSame([['clientId' => $contact->id, 'clientName' => $contact->name, 'expenses' => '200.00', 'honoraries' => '1500.00', 'total' => '1700.00', 'itemsCount' => 3]], $toBill->json('items'));
+        $this->assertSame([['clientId' => $contact->id, 'clientName' => $contact->name, 'clientDeleted' => false, 'expenses' => '200.00', 'honoraries' => '1500.00', 'total' => '1700.00', 'itemsCount' => 3]], $toBill->json('items'));
         $this->assertSame(['expenses' => '200.00', 'honoraries' => '1500.00', 'total' => '1700.00'], $toBill->json('totals'));
         $this->assertSame([], $c->get('/financial/to-bill?q=inexistente')->json('items'));
         $this->assertCount(1, $c->get('/financial/to-bill?q='.rawurlencode(mb_strtoupper($contact->name)))->json('items'));

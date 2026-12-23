@@ -1,5 +1,6 @@
 // Apoio dos testes do site: abre uma página do orvya.net num DOM de mentira (jsdom do frontend), com o módulo que o
 // tema carrega. Nada sai para a rede: `fetch` só registra o que seria enviado.
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -63,4 +64,52 @@ export function abrir(url, { corpo = '', local = guarda(), sessao = guarda(), bl
     rodar: (arquivo) => window.eval(readFileSync(arquivo, 'utf8')),
     clicar: (seletor) => window.document.querySelector(seletor).click(),
   };
+}
+
+/** HTML que o PHP do tema produz com o WordPress de mentira. `dados` descreve a página (ver tema-de-mentira.php). */
+export function doTema(modelos, dados = {}) {
+  return execFileSync('php', [`${RAIZ}site/testes/tema-de-mentira.php`, JSON.stringify(dados), ...[modelos].flat()], { encoding: 'utf8' });
+}
+
+/** Regras de uma folha do tema que valem na largura pedida, na ordem do arquivo. */
+function regras(folha, largura, reduzido) {
+  const { document } = new JSDOM(`<style>${ler(`site/tema-orvya-hs/assets/css/${folha}`)}</style>`).window;
+  const vale = (midia) => midia.split(',').some((m) => m.split(' and ').every((c) => {
+    const [, nome, valor] = c.match(/\(([\w-]+)\s*:\s*([\w.-]+)\)/) ?? [];
+    if (nome === 'max-width') return largura <= parseFloat(valor);
+    if (nome === 'min-width') return largura >= parseFloat(valor);
+    if (nome === 'prefers-reduced-motion') return reduzido;
+    return false;
+  }));
+  const abrir = (lista) => [...lista].flatMap((r) => {
+    if (r.media) return vale(r.media.mediaText) ? abrir(r.cssRules) : [];
+    return r.selectorText ? [r] : [];
+  });
+  return abrir(document.styleSheets[0].cssRules);
+}
+
+const peso = (seletor) => {
+  const conta = (re) => (seletor.match(re) ?? []).length;
+  return conta(/#[\w-]+/g) * 1e4 + conta(/\.[\w-]+|\[[^\]]+\]|(?<!:):(?!not|is|has|where)[\w-]+/g) * 100 + conta(/(?:^|[\s>+~(])[a-z][\w-]*/g);
+};
+
+/**
+ * Valor que o CSS do tema dá a uma propriedade do elemento, na largura pedida (o jsdom não aplica @media).
+ * Aceita a forma curta junto da longa: ['overflow-x', 'overflow'].
+ */
+export function estilo(elemento, propriedades, { largura = 1280, reduzido = false, folha = 'hs.css' } = {}) {
+  let melhor = { chave: -1, valor: '' };
+  for (const r of regras(folha, largura, reduzido)) {
+    for (const seletor of r.selectorText.split(/,(?![^(]*\))/)) {
+      let casa = false;
+      try { casa = elemento.matches(seletor); } catch { /* seletor que o jsdom não conhece */ }
+      if (!casa) continue;
+      for (const nome of [propriedades].flat()) {
+        const valor = r.style.getPropertyValue(nome);
+        const chave = peso(seletor.trim()) + (r.style.getPropertyPriority(nome) ? 1e6 : 0);
+        if (valor && chave >= melhor.chave) melhor = { chave, valor };
+      }
+    }
+  }
+  return melhor.valor;
 }

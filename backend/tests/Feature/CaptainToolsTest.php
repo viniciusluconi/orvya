@@ -13,6 +13,7 @@ use App\Modules\Captain\Office\FakeOfficeLlm;
 use App\Modules\Captain\Office\OfficeLlm;
 use App\Modules\Captain\Office\OfficePolicy;
 use App\Modules\Captain\Tools\RunService;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -161,6 +162,37 @@ class CaptainToolsTest extends TestCase
         $this->assertSame([], $r->json('pending'));
         $this->assertSame(['ok' => true, 'resposta' => ['saldo' => '1.200,00']], $this->llm->toolResults[0]['result']);
         Http::assertSent(static fn ($request) => $request->url() === 'https://ferramenta.teste/saldo/12345678900');
+    }
+
+    public function test_testar_agora_diz_se_a_ferramenta_respondeu_e_o_que_veio(): void
+    {
+        [$t, $assistantId] = $this->office();
+        $id = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
+            'title' => 'Consultar saldo',
+            'endpointUrl' => 'https://ferramenta.teste/saldo/{{ cpf }}',
+            'httpMethod' => 'GET',
+            'params' => [['name' => 'cpf', 'required' => true]],
+        ])->json('id');
+
+        Http::fake([
+            'ferramenta.teste/saldo/123' => Http::response(['saldo' => '1.200,00'], 200),
+            'ferramenta.teste/saldo/401' => Http::response('', 401),
+            'ferramenta.teste/saldo/404' => Http::response('', 404),
+            'ferramenta.teste/saldo/503' => Http::response('', 503),
+            'ferramenta.teste/*' => Http::response('Falta o CPF', 400),
+        ]);
+        $t['client']->post("/captain/tools/custom/$id/test", ['input' => ['cpf' => '123']])->assertOk()
+            ->assertJsonPath('ok', true)->assertJsonPath('error', null)->assertJsonPath('result.resposta.saldo', '1.200,00');
+        // Cada falha diz o que conferir, sem código técnico.
+        foreach ([
+            '999' => 'O sistema do escritório não aceitou o pedido. Confira os valores e o endereço da ferramenta.',
+            '401' => 'O sistema do escritório recusou o acesso. Confira a autenticação da ferramenta.',
+            '404' => 'O sistema do escritório não encontrou o que foi pedido. Confira os valores e o endereço da ferramenta.',
+            '503' => 'O sistema do escritório está com problema agora. Tente de novo mais tarde.',
+        ] as $cpf => $recado) {
+            $t['client']->post("/captain/tools/custom/$id/test", ['input' => ['cpf' => (string) $cpf]])->assertOk()
+                ->assertJsonPath('ok', false)->assertJsonPath('error', $recado);
+        }
     }
 
     // ---------- A confirmação explícita ----------
@@ -433,6 +465,60 @@ class CaptainToolsTest extends TestCase
         $this->assertNotNull($server['lastError']);
         $this->assertTrue($server['hasToken']);
         $this->assertStringNotContainsString('token-do-escritorio', json_encode($server, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_trocar_o_endereco_do_servidor_rele_as_ferramentas_e_tira_o_aval(): void
+    {
+        [$t, $assistantId] = $this->office();
+        $tool = ['name' => 'buscar_cliente', 'description' => 'Busca um cliente.', 'inputSchema' => ['type' => 'object'], 'annotations' => ['readOnlyHint' => true]];
+        $answers = static fn () => static fn ($request) => Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => $request->data()['method'] === 'initialize' ? ['protocolVersion' => '2025-06-18'] : ['tools' => [$tool]]], 200);
+        Http::fake(['ferramenta.teste/mcp' => $answers(), 'ferramenta.teste/novo' => $answers(), 'ferramenta.teste/*' => Http::response('', 500)]);
+        $server = $t['client']->post("/captain/tools/assistants/$assistantId/mcp", ['name' => 'Exemplo', 'url' => 'https://ferramenta.teste/mcp'])->assertStatus(201)->json();
+        $t['client']->patch('/captain/tools/mcp/tools/'.$server['items'][0]['id'], ['approved' => true])->assertOk();
+
+        // Só o nome: nada é relido e o aval fica.
+        $t['client']->patch('/captain/tools/mcp/'.$server['id'], ['name' => 'Exemplo 2', 'url' => 'https://ferramenta.teste/mcp', 'authType' => 'none'])->assertOk()
+            ->assertJsonPath('name', 'Exemplo 2')->assertJsonPath('approvedTools', 1);
+        Http::assertSentCount(2);
+
+        // Endereço novo é outro servidor: a lista é relida lá e cada ferramenta volta a esperar aprovação.
+        $t['client']->patch('/captain/tools/mcp/'.$server['id'], ['url' => 'https://ferramenta.teste/novo'])->assertOk()
+            ->assertJsonPath('url', 'https://ferramenta.teste/novo')->assertJsonPath('status', 'ACTIVE')->assertJsonPath('tools', 1)->assertJsonPath('approvedTools', 0);
+        Http::assertSent(static fn ($request) => $request->url() === 'https://ferramenta.teste/novo');
+
+        // Endereço que não responde e token recusado não dizem "conectado".
+        $t['client']->patch('/captain/tools/mcp/'.$server['id'], ['url' => 'https://ferramenta.teste/fora'])->assertOk()->assertJsonPath('status', 'FAILED');
+        $t['client']->patch('/captain/tools/mcp/'.$server['id'], ['authType' => 'token', 'token' => 'novo'])->assertOk()->assertJsonPath('status', 'FAILED');
+
+        // As mesmas regras da criação.
+        $t['client']->patch('/captain/tools/mcp/'.$server['id'], ['url' => 'http://ferramenta.teste/sem-https'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'url');
+        $outro = $t['client']->post("/captain/tools/assistants/$assistantId/mcp", ['name' => 'Outro', 'url' => 'https://ferramenta.teste/mcp'])->assertStatus(201)->json('id');
+        $t['client']->patch('/captain/tools/mcp/'.$server['id'], ['url' => 'https://ferramenta.teste/mcp'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'url');
+        // Nome repetido no mesmo assistente: recado no campo, ao criar e ao editar.
+        $t['client']->patch('/captain/tools/mcp/'.$outro, ['name' => 'Exemplo 2'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'name');
+        $t['client']->post("/captain/tools/assistants/$assistantId/mcp", ['name' => 'Outro', 'url' => 'https://ferramenta.teste/mais-um'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'name');
+    }
+
+    public function test_servidor_que_nao_responde_mostra_recado_sem_detalhe_tecnico(): void
+    {
+        [$t, $assistantId] = $this->office();
+        Http::fake(['ferramenta.teste/*' => static fn () => throw new ConnectionException('cURL error 28: Operation timed out')]);
+        $server = $t['client']->post("/captain/tools/assistants/$assistantId/mcp", ['name' => 'Exemplo', 'url' => 'https://ferramenta.teste/mcp'])->assertStatus(201)->json();
+        $this->assertSame(['FAILED', 'Não foi possível falar com o servidor. Confira o endereço e se ele está no ar.'], [$server['status'], $server['lastError']]);
+    }
+
+    public function test_servidor_que_responde_com_erro_mostra_recado_sem_codigo(): void
+    {
+        [$t, $assistantId] = $this->office();
+        Http::fake(['ferramenta.teste/500' => Http::response('', 500), 'ferramenta.teste/404' => Http::response('', 404), 'ferramenta.teste/400' => Http::response('', 400)]);
+        foreach ([
+            '500' => 'O servidor está com problema agora. Tente de novo mais tarde.',
+            '404' => 'O servidor não atende nesse endereço. Confira o endereço.',
+            '400' => 'O servidor não aceitou a conexão. Confira o endereço e a autenticação.',
+        ] as $path => $recado) {
+            $server = $t['client']->post("/captain/tools/assistants/$assistantId/mcp", ['name' => 'Servidor '.$path, 'url' => 'https://ferramenta.teste/'.$path])->assertStatus(201)->json();
+            $this->assertSame(['FAILED', $recado], [$server['status'], $server['lastError']]);
+        }
     }
 
     // ---------- As ferramentas novas do Copilot ----------

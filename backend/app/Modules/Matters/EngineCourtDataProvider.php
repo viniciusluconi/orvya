@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\Http;
  * `POST /v1/court/provider/<método>` com `{ context, cnj | oabNumber + uf, courtCode, since, options }` e resposta `{ result }`.
  * Callbacks não atravessam HTTP: `assertActive` que seja callable roda antes e depois da chamada, e no formato
  * `{ lawsuitMonitorId, attempt }` é conferido pelo serviço a cada etapa; `onSnapshot` recebe o `snapshot` da resposta;
- * `onResults` usa a resposta NDJSON (`stream: true`), com cada lote entregue assim que chega. `onAccepted` não é chamado
- * pelo provedor real.
+ * `onResults` usa a resposta NDJSON (`stream: true`), com cada lote entregue assim que chega; `onGaps` recebe o `gaps` da
+ * busca por OAB. `onAccepted` não é chamado pelo provedor real.
  */
 class EngineCourtDataProvider implements CourtDataProvider
 {
@@ -109,8 +109,16 @@ class EngineCourtDataProvider implements CourtDataProvider
             return $this->streamOab($args, $options);
         }
         $response = $this->call('searchByOab', $args, $options, self::OAB_TIMEOUT);
+        self::reportGaps($options, $response['gaps'] ?? null);
 
         return is_array($response['result'] ?? null) ? self::withCourtCodes($response['result']) : [];
+    }
+
+    private static function reportGaps(?array $options, mixed $gaps): void
+    {
+        if (isset($options['onGaps']) && is_array($gaps)) {
+            ($options['onGaps'])($gaps);
+        }
     }
 
     /**
@@ -140,7 +148,8 @@ class EngineCourtDataProvider implements CourtDataProvider
         $body = $response->toPsrResponse()->getBody();
         $buffer = '';
         $result = null;
-        $consume = static function (string $line) use ($options, &$result) {
+        $gaps = null;
+        $consume = static function (string $line) use ($options, &$result, &$gaps) {
             if (Js::trim($line) === '') {
                 return;
             }
@@ -150,7 +159,7 @@ class EngineCourtDataProvider implements CourtDataProvider
             }
             match ($event['event'] ?? null) {
                 'results' => ($options['onResults'])(self::withCourtCodes(is_array($event['lawsuits'] ?? null) ? $event['lawsuits'] : [])),
-                'result' => $result = $event['result'] ?? [],
+                'result' => [$result, $gaps] = [$event['result'] ?? [], $event['gaps'] ?? null],
                 'error' => throw self::streamError($event['error'] ?? []),
                 default => null,
             };
@@ -167,6 +176,7 @@ class EngineCourtDataProvider implements CourtDataProvider
             throw new AppError(502, 'UPSTREAM_ERROR', 'Falha no serviço de processamento.');
         }
         self::assertActive($options);
+        self::reportGaps($options, $gaps);
 
         return self::withCourtCodes(is_array($result) ? $result : []);
     }

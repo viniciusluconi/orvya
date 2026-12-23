@@ -83,6 +83,8 @@ export const Permissions = {
       return isResponsible(m, a);
     }
     if (m.profile === 'COLLABORATOR') return isResponsible(m, a);
+    // O advogado com autonomia também conclui o que criou para outra pessoa, como já edita.
+    if (m.profile === 'AUTONOMOUS_LAWYER' && a.createdById === m.userId) return true;
     return involved;
   },
 
