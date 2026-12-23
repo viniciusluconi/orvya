@@ -328,13 +328,14 @@ final class OfficeCharges
      */
     private static function mirrorNotice(?array $mirror, array $q): array
     {
+        $limited = Js::truthy($mirror['limited'] ?? null);
         $notice = array_filter([
             match ($mirror['problem'] ?? null) {
                 'UNAVAILABLE' => 'As cobranças estão sem as últimas mudanças do provedor, que não respondeu. '.$mirror['message'],
                 'BUSY' => 'A conta está sendo sincronizada com o provedor: as cobranças podem estar incompletas. Consulte de novo em alguns minutos.',
                 default => null,
             },
-            isset($mirror['from']) && ! Js::truthy($q['from'] ?? null) ? 'Só há cobranças emitidas desde '.self::br($mirror['from']).'; para as anteriores, busque com a data inicial do vencimento.' : null,
+            isset($mirror['from']) && ($limited || ! Js::truthy($q['from'] ?? null)) ? 'Só há cobranças emitidas desde '.self::br($mirror['from']).($limited ? '. Do provedor, o Orvya traz só as dos últimos 5 anos.' : '; para as anteriores, busque com a data inicial do vencimento.') : null,
         ]);
 
         return $notice === [] ? [] : ['aviso' => implode(' ', $notice)];

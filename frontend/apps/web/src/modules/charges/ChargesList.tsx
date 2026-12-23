@@ -1075,7 +1075,7 @@ export function ChargesList({
             )
           }
         />
-        {data && !range.from && <MirrorCoverage mirror={data.mirror} />}
+        {data && <MirrorCoverage mirror={data.mirror} from={range.from} />}
         {data && data.total > 0 && (
           <>
             <TableCount>

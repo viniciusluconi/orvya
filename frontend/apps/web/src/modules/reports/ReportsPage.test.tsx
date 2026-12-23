@@ -333,3 +333,24 @@ it('02-1b-14 e 02-1b-15: o relatório de cobranças avisa se a conta não sincro
   expect(await screen.findByText('Lista sem as últimas mudanças da Efí')).toBeTruthy();
   expect(screen.getByText(/emitidas desde 10\/08\/2025.*informe a data inicial do período/)).toBeTruthy();
 });
+
+it('02-1b-26: o relatório de cobranças diz quando o período pedido passa do limite de 5 anos', async () => {
+  const get = vi.mocked(api.get).getMockImplementation()!;
+  const mirror = { syncedAt: null, from: '2021-12-23', problem: null, message: null, limited: true };
+  vi.mocked(api.get).mockImplementation(async (path, ...rest) =>
+    path === '/reports/charges/count'
+      ? ({ count: 0, unit: 'registros', mirror } as never)
+      : get(path, ...rest),
+  );
+  open('?tab=charges');
+  await screen.findByRole('option', { name: 'Conta Efí' });
+  fireEvent.change(screen.getByLabelText(/^Conta de cobrança/), { target: { value: 'efi' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
+  const title = 'Podem faltar cobranças antigas neste período';
+  expect((await screen.findByText(/emitidas desde 23\/12\/2021/)).textContent).not.toMatch(/informe/);
+  expect(screen.queryByText(title)).toBeNull();
+  fireEvent.change(screen.getByLabelText(/^Período de vencimento/), { target: { value: 'last30' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
+  expect(await screen.findByText(title)).toBeTruthy();
+  expect(screen.getByText(/emitidas desde 23\/12\/2021.*últimos 5 anos/)).toBeTruthy();
+});

@@ -257,9 +257,11 @@ export default function ReportsPage() {
             {!dirty && !selection && (
               <>
                 <MirrorNotice mirror={count.data?.mirror} />
-                {!period.from && (
-                  <MirrorCoverage mirror={count.data?.mirror} older="informe a data inicial do período" />
-                )}
+                <MirrorCoverage
+                  mirror={count.data?.mirror}
+                  from={period.from}
+                  older="informe a data inicial do período"
+                />
               </>
             )}
           </div>

@@ -52,6 +52,12 @@ class CobrancaEspelhoAvisoTest extends TestCase
         [$period] = $ask([['buscar_cobrancas', ['conta' => $t['id'], 'de' => self::day(0)]]]);
         $this->assertArrayNotHasKey('aviso', $period);
         $this->assertSame([2, 2, '180.00'], [$period['total'], $period['cobrancas'], $period['valorTotal']]);
+
+        // Além dos 5 anos: o período pedido diz o que ficou de fora e "todo o período" não promete trazer as anteriores.
+        [$old, $all] = $ask([['buscar_cobrancas', ['conta' => $t['id'], 'de' => self::day(-2600)]], ['resumo_cobrancas', ['conta' => $t['id']]]]);
+        $this->assertStringContainsString('só as dos últimos 5 anos', $old['aviso'] ?? json_encode($old));
+        $this->assertStringContainsString('só as dos últimos 5 anos', $all['aviso'] ?? json_encode($all));
+        $this->assertStringNotContainsString('busque com a data inicial', $all['aviso']);
     }
 
     public function test_relatorio_de_cobrancas_diz_se_a_conta_nao_sincronizou(): void

@@ -37,10 +37,10 @@ class TenantChargeListing
     ) {}
 
     /**
-     * Situação do espelho das cobranças (Efí): desde quando ele cobre e se a leitura saiu sem sincronizar. Null quando a
-     * consulta vai direto ao provedor.
+     * Situação do espelho das cobranças (Efí): desde quando ele cobre, se a leitura saiu sem sincronizar e se o período
+     * passa do limite da busca. Null quando a consulta vai direto ao provedor.
      *
-     * @return array{syncedAt: ?string, from: ?string, problem: ?string, message: ?string}|null
+     * @return array{syncedAt: ?string, from: ?string, problem: ?string, message: ?string, limited: bool}|null
      */
     private function mirrorState(FinancialAccount $account, object $gw, array $q): ?array
     {

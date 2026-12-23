@@ -22,19 +22,34 @@ export function MirrorNotice({ mirror, action }: { mirror?: ChargeMirror | null;
   return null;
 }
 
-/** "Todo o período" da Efí começa numa data de emissão; antes dela, só informando o período no relatório. */
+/**
+ * "Todo o período" da Efí começa numa data de emissão; antes dela, só informando o período no relatório, até o limite da
+ * busca. O período escolhido só avisa quando passa desse limite.
+ */
 export function MirrorCoverage({
   mirror,
+  from,
   older = 'informe o período em Relatórios › Cobranças',
 }: {
   mirror?: ChargeMirror | null;
+  /** Data inicial do período escolhido. */
+  from?: string;
   /** Como trazer as anteriores, a partir da tela em que o aviso está. */
   older?: string;
 }) {
-  if (!mirror?.from) return null;
+  if (!mirror?.from || (from && !mirror.limited)) return null;
+  if (from)
+    return (
+      <Banner tone="warning" title="Podem faltar cobranças antigas neste período">
+        Aparecem só as emitidas desde {date(mirror.from)}. Da Efí, o Orvya traz só as dos últimos 5 anos.
+      </Banner>
+    );
   return (
     <p className="m-0 text-xs text-muted-foreground">
-      Mostra as cobranças emitidas desde {date(mirror.from)}. Para trazer as anteriores, {older}.
+      Mostra as cobranças emitidas desde {date(mirror.from)}.{' '}
+      {mirror.limited
+        ? 'Da Efí, o Orvya traz só as dos últimos 5 anos.'
+        : `Para trazer as anteriores, ${older}.`}
     </p>
   );
 }

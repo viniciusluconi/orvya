@@ -112,6 +112,25 @@ class CobrancaEspelhoTest extends TestCase
         $this->assertCount($before, $this->efi->requests);
     }
 
+    /** 02-1b-26: o limite de 5 anos não pode parecer falta de cobrança; o período inteiro dentro dele não avisa nada. */
+    public function test_periodo_alem_dos_cinco_anos_diz_que_foi_cortado(): void
+    {
+        $t = $this->office();
+        $this->efi->addExternal(['total' => 5000, 'created_at' => self::day(-2500).' 10:00:00', 'expire_at' => self::day(-2490), 'status' => 'settled', 'customer' => ['name' => 'Antigo', 'cpf' => '52998224725']]);
+        $limited = fn (array $q) => [$this->list($t, $q)['mirror']['limited'], $t['client']->get('/financial/charges/summary?'.http_build_query(['accountId' => $t['id']] + $q))->assertStatus(200)->json('mirror.limited'), $t['client']->get('/reports/charges/count?'.http_build_query(['filters' => json_encode(['accountId' => $t['id']] + $q)]))->assertStatus(200)->json('mirror.limited')];
+        $none = [false, false, false];
+        $all = [true, true, true];
+        $this->assertSame([$none, $none], [$limited([]), $limited(['from' => self::day(0)])]);
+        $within = self::day(365 - ProviderChargeMirrorService::MAX_COVER_DAYS);
+        $this->assertSame($none, $limited(['from' => $within]));
+        $this->assertSame(0, $this->list($t, $old = ['from' => self::day(-2600), 'to' => self::day(-2400)])['total']);
+        $this->assertSame($all, $limited($old));
+        // O que vence depois do limite pode ter sido emitido antes dele.
+        $this->assertSame($all, $limited(['from' => self::day(364 - ProviderChargeMirrorService::MAX_COVER_DAYS)]));
+        // "Todo o período", com a busca já no limite: não há como trazer as anteriores.
+        $this->assertSame([$all, $none], [$limited([]), $limited(['from' => $within])]);
+    }
+
     /** 02-1b-13: a paga sem data no provedor é consultada uma vez, e a vez passa para as seguintes. */
     public function test_pagas_sem_data_nao_gastam_o_limite_de_consultas_para_sempre(): void
     {

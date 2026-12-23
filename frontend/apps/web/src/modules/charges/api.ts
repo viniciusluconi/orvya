@@ -79,6 +79,8 @@ export interface ChargeMirror {
   from: string | null;
   problem: 'UNAVAILABLE' | 'BUSY' | null;
   message: string | null;
+  /** O período passa do limite da busca na Efí ou, sem data inicial, ela já está no limite: não há como trazer mais. */
+  limited?: boolean;
 }
 
 /** Espelho local das cobranças (Efí): situação da sincronização e o botão "Sincronizar". */

@@ -419,16 +419,29 @@ class ProviderChargeMirrorService
      * Deixa o espelho pronto para uma leitura. Sincroniza quando: nunca sincronizou, houve emissão/ação/notificação desde
      * a última sincronização, o período pede cobranças mais antigas que as cobertas ou o usuário pediu "Sincronizar"
      * (`fresh`). Com o espelho já preenchido, a falha do provedor (`UNAVAILABLE`) ou outra sincronização em andamento
-     * (`BUSY`) não impede a leitura: `problem` diz por que a lista pode estar incompleta.
+     * (`BUSY`) não impede a leitura: `problem` diz por que a lista pode estar incompleta. `limited`: o período pede
+     * cobranças anteriores ao limite da busca ou, sem data inicial, a busca já está nele e não há como trazer mais.
      *
      * @param  array{from?: ?string, fresh?: bool}  $q
-     * @return array{syncedAt: ?string, from: ?string, problem: 'BUSY'|'UNAVAILABLE'|null, message: ?string}
+     * @return array{syncedAt: ?string, from: ?string, problem: 'BUSY'|'UNAVAILABLE'|null, message: ?string, limited: bool}
      */
     public function refresh(FinancialAccount $account, array $q): array
     {
         $today = self::todaySP();
+        $oldest = self::addDays($today, -self::MAX_COVER_DAYS);
         // A cobrança que vence no período pode ter sido criada até um ano antes.
-        $need = max(self::addDays($q['from'] ?? $today, -365), self::addDays($today, -self::MAX_COVER_DAYS));
+        $asked = Js::truthy($q['from'] ?? null) ? self::addDays($q['from'], -365) : null;
+        $state = $this->readiness($account, $q, max($asked ?? self::addDays($today, -365), $oldest));
+
+        return $state + ['limited' => $state['from'] !== null && ($asked === null ? $state['from'] <= $oldest : $asked < $oldest && $asked < $state['from'])];
+    }
+
+    /**
+     * @param  array{fresh?: bool}  $q
+     * @return array{syncedAt: ?string, from: ?string, problem: 'BUSY'|'UNAVAILABLE'|null, message: ?string}
+     */
+    private function readiness(FinancialAccount $account, array $q, string $need): array
+    {
         $cur = self::redisGet(self::versionKey($account->id));
         $synced = self::redisGet(self::mirrorVersionKey($account->id));
         $stale = ! $account->chargeSyncedAt || ($cur ?? '0') !== ($synced ?? '');

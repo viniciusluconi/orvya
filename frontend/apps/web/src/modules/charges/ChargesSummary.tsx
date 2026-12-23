@@ -100,7 +100,7 @@ export function ChargesSummary({
           ))}
         </KpiRow>
       )}
-      {!range.from && <MirrorCoverage mirror={data.mirror} />}
+      <MirrorCoverage mirror={data.mirror} from={range.from} />
     </>
   );
 }
