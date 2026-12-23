@@ -321,9 +321,8 @@
   line-height: 1.3;
 }
 
-/* Letra das respostas do Assistente (.captain-response, a MessageContent do MessageView), desde 10/12/2026, a pedido do
-   dono: o texto na Inter do app e os títulos na Source Serif 4 (styles/fonts/source-serif-4.css), no lugar da Plus
-   Jakarta Sans do resto do chat (hoje a HubSpot Sans, a do app). Os negritos e títulos vão até 600 (22/12/2026). */
+/* Letra das respostas do Assistente (.captain-response, a MessageContent do MessageView): a do app (Inter), no texto e nos
+   títulos. Os negritos e títulos vão até 600 (22/12/2026). */
 .captain-response {
   font-family: var(--identity-font-family);
 }
@@ -352,10 +351,11 @@
 }
 
 /*
- * Chat do Assistente (/app/captain, `.captain-chat` na raiz da página), desde 10/12/2026: índigo no lugar do azul do app,
- * a letra do app (HubSpot Sans desde 16/12/2026; antes a Plus Jakarta Sans) e nenhum peso acima de 600 (500 até 22/12/2026), nem nos
- * títulos e negritos das respostas. Os ícones são os do Material Symbols no peso 600 (modules/captain/chat/symbols.ts, pelo IconSetProvider).
- * As variáveis do azul primário são trocadas aqui: botões, links, foco e o composer seguem o índigo sem mudar os
+ * Chat do Assistente (/app/captain, `.captain-chat` na raiz da página), desde 10/12/2026: a escala do Assistente
+ * (`--identity-captain-*`, o azul primário) no lugar das variáveis do app, a letra do app e nenhum peso acima de 600
+ * (500 até 22/12/2026), nem nos títulos e negritos das respostas. Os ícones são os do Material Symbols no peso 600
+ * (modules/captain/chat/symbols.ts, pelo IconSetProvider).
+ * As variáveis do azul primário são trocadas aqui: botões, links, foco e o composer seguem essa escala sem mudar os
  * componentes. Os menus e modais abertos do chat vão para fora da página (portal): ficam com a letra e as cores do app,
  * e só os ícones seguem o Material (o contexto do React atravessa o portal).
  */
