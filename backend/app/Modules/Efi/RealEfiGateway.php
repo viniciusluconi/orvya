@@ -376,8 +376,9 @@ class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirro
     {
         $today = EfiStatus::todaySP();
         $found = $this->list(EfiGateway::addDays($today, -30), $today, ['custom_id' => EfiGateway::toEfiRef($ref)]);
+        // Boleto expirado ou estornado não aceita pagamento: não vale como a cobrança procurada.
         // Carnê adotado: a parcela de vencimento mais próximo é a 1ª.
-        $found = array_values(array_filter($found, static fn (array $p) => $p['externalReference'] === $ref && ! $p['deleted']));
+        $found = array_values(array_filter($found, static fn (array $p) => $p['externalReference'] === $ref && ! in_array($p['status'], ['CANCELED', 'REFUNDED'], true)));
         usort($found, static fn ($a, $b) => strcmp($a['dueDate'], $b['dueDate']));
 
         return $found[0] ?? null;
