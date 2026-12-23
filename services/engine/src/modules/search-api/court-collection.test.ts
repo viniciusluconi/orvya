@@ -283,6 +283,32 @@ describe('eproc com mais de 100 eventos', () => {
   });
 });
 
+describe('tribunal com mais de um sistema', () => {
+  const cover = readFileSync(join(__dirname, '../../../test/fixtures/search-api/eproc-detail.html'), 'utf8');
+  const form = '<form id="frmProcessoLista" action="externo_controlador.php?acao=processo_consulta_publica"><input type="text" name="txtNumProcesso" value=""></form>';
+  // Número do PJe do TJRJ (08): o PJe vai primeiro, e o eproc depois.
+  const TJRJ = '08012346820268190001';
+  const read = (eproc: () => Response) =>
+    queryPublicCourt(TJRJ, {
+      kind: 'MONITORING',
+      tenantId: 't',
+      fetch: (async (url: URL, init: RequestInit) => {
+        if (url.hostname === 'tjrj.pje.jus.br') throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } });
+        return init.method === 'POST' ? eproc() : html(form);
+      }) as never,
+    });
+
+  it('sistema fora do ar não impede a leitura no outro', async () => {
+    const result = await read(() => html(cover.replaceAll('6001234-20.2026.8.16.0021', '0801234-68.2026.8.19.0001')));
+    expect(result).toMatchObject({ ok: true, process: { system: 'EPROC', digits: TJRJ } });
+  });
+
+  it('com um sistema fora do ar, "não encontrado" no outro não vale como resposta', async () => {
+    const result = await read(() => html('<textarea id="txaInfraValidacao">Processo não encontrado.</textarea>'));
+    expect(result).toMatchObject({ ok: false, error: { code: 'UNAVAILABLE', message: 'O tribunal interrompeu a conexão.' } });
+  });
+});
+
 describe('segredo de justiça', () => {
   it('o motivo sobrevive ao cache compartilhado', async () => {
     const digits = '10000015120268110041';

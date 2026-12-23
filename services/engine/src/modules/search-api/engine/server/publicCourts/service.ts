@@ -46,7 +46,7 @@ import { appealFromMovements, appealHint, mergeAppeal } from './appeal';
  * monitoramento e pelo "Testar conexão" do painel. Escolhe o conector pelo número CNJ, confere o
  * interruptor e o teto diário, reserva a vez no limitador do tribunal, executa (com uma nova
  * tentativa depois de falha passageira de rede ou recusa do firewall, e passando aos outros sistemas
- * do tribunal quando um não encontra o número ou recusa o acesso) e grava o registro com o
+ * do tribunal quando um não encontra o número, recusa o acesso ou está fora do ar) e grava o registro com o
  * resultado do tribunal.
  * Ordem das fontes do número: (1) a conta da plataforma no tribunal (consulta autenticada), quando
  * configurada; (2) a consulta pública do mesmo tribunal, com o 2Captcha; (3) o JUS.BR, decidido por
@@ -450,8 +450,8 @@ async function gradeQuery(
         (await todayCount(court)) >= dailyLimitFor(config.dailyLimit, context.kind)
       )
         throw new PublicCourtError('DAILY_LIMIT');
-      // Perfil que recusou o acesso: o "não encontrado" dos seguintes não prova que o número não existe.
-      let blocked: PublicCourtError | null = null;
+      // Perfil que recusou o acesso ou está fora do ar: o "não encontrado" dos seguintes não prova que o número não existe.
+      let skipped: PublicCourtError | null = null;
       for (const [index, definition] of definitions.entries()) {
         const last = index === definitions.length - 1;
         try {
@@ -464,15 +464,16 @@ async function gradeQuery(
           return process;
         } catch (error) {
           const code = error instanceof PublicCourtError ? error.code : null;
-          if (code === 'BLOCKED' && !last) {
-            blocked ??= error as PublicCourtError;
+          if ((code === 'BLOCKED' || code === 'UNAVAILABLE' || code === 'TIMEOUT') && !last && !context.signal?.aborted) {
+            skipped ??= error as PublicCourtError;
             continue;
           }
-          if (code === 'NOT_FOUND' && last && blocked) throw blocked;
+          // Fora do ar é passageiro: vale a nova tentativa, seja qual for a falha do outro sistema.
+          if (last && skipped && (code === 'NOT_FOUND' || (code !== null && skipped.code !== 'BLOCKED'))) throw skipped;
           if (code !== 'NOT_FOUND' || last) throw error;
         }
       }
-      throw blocked ?? new PublicCourtError('NOT_FOUND');
+      throw skipped ?? new PublicCourtError('NOT_FOUND');
     };
     let process: PublicProcess | null = null;
     for (let attempt = 1; ; attempt++) {
