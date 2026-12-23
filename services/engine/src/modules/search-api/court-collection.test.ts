@@ -3,7 +3,8 @@
  * falhas. Portal, banco, limitador e cache simulados; nenhum pedido sai da máquina.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PublicProcess } from './engine/server/publicCourts/types';
+import { parseRegionalProcess } from './engine/server/publicCourts/regional';
+import { PUBLIC_SEALED_MESSAGE, type PublicProcess } from './engine/server/publicCourts/types';
 
 type Shared = {
   validate: (value: unknown) => unknown;
@@ -142,5 +143,17 @@ describe('e-SAJ com histórico maior que o teto de páginas', () => {
     const second = await read(esaj(history(40), [], (cursor) => (cursor === 'cursor-antes-de-25' ? html('<p>Sessão encerrada</p>') : null)));
     expect(second.movements).toHaveLength(15);
     expect(second).toMatchObject({ movementsComplete: false, movementsCursor: null });
+  });
+});
+
+describe('segredo de justiça', () => {
+  it('o motivo sobrevive ao cache compartilhado', async () => {
+    const digits = '10000015120268110041';
+    const answer = Response.json({ totalRegistros: 1, itens: [{ numeroUnico: digits, segredoJustica: true }] });
+    const result = await queryPublicCourt(digits, { kind: 'MONITORING', tenantId: 't', fetch: (async () => answer) as never });
+    expect(result).toMatchObject({ ok: false, error: { code: 'NOT_FOUND', message: PUBLIC_SEALED_MESSAGE } });
+  });
+  it('TJRR: o processo sigiloso traz o motivo, não um "não encontrado" qualquer', () => {
+    expect(() => parseRegionalProcess({ segredoJustica: true }, { court: 'TJRR' }, '1')).toThrow(PUBLIC_SEALED_MESSAGE);
   });
 });

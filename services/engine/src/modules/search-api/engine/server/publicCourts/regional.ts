@@ -18,7 +18,7 @@ function judgeOf(value: Record<string, unknown>): string | null {
   return null;
 }
 import { CourtSession } from './session';
-import { PublicCourtError, unreadableReason, type PublicMovement, type PublicParty, type PublicProcess } from './types';
+import { PUBLIC_SEALED_MESSAGE, PublicCourtError, unreadableReason, type PublicMovement, type PublicParty, type PublicProcess } from './types';
 import { PUBLIC_COURT_DEFS } from './courts';
 import { solveChallenge, type ConnectorDeps } from './connectors';
 import type { PageResponse } from './session';
@@ -36,7 +36,7 @@ export function parseRegionalProcess(
 ): PublicProcess {
   if (!record(value)) throw new PublicCourtError('INVALID_RESPONSE');
   if (value.segredo === true || value.segredoJustica === true || value.sigiloso === true)
-    throw new PublicCourtError('NOT_FOUND');
+    throw new PublicCourtError('NOT_FOUND', PUBLIC_SEALED_MESSAGE);
   const number = text(value.numeroUnico ?? value.numeroProcesso);
   if (!number || number.replace(/\D/g, '') !== digits) throw new PublicCourtError('INVALID_RESPONSE');
   const parties: PublicParty[] = [];

@@ -177,6 +177,10 @@ export class PublicCourtError extends Error {
     this.code = code;
     this.retryAfterMs = retryAfterMs;
   }
+  /** Com a mensagem, que o JSON de um `Error` não leva: o motivo (segredo de justiça) sobrevive ao cache compartilhado. */
+  toJSON() {
+    return { code: this.code, message: this.message, retryAfterMs: this.retryAfterMs };
+  }
 }
 
 /**

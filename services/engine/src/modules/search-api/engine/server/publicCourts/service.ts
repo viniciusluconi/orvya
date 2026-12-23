@@ -653,7 +653,7 @@ export async function queryPublicCourt(
           shareable: true,
           error: new PublicCourtError(
             error.code as PublicCourtErrorCode,
-            undefined,
+            typeof error.message === 'string' && error.message ? error.message : undefined,
             typeof error.retryAfterMs === 'number' ? error.retryAfterMs : null,
           ),
         };
