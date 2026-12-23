@@ -16,6 +16,8 @@ import { nounOf } from './rules';
 import type { Activity, ActivityDetail } from './types';
 
 const MAX_RESULT = 5000;
+/** Um envio com arquivos pode trocar as quebras de linha. */
+const plain = (text: string | null) => (text ?? '').replace(/\r\n?/g, '\n').trim();
 
 /** "Concluir prazo" e "Cancelar prazo": o resultado (ou o motivo) e os documentos, tudo opcional. */
 export function CompletionSheet({
@@ -24,23 +26,29 @@ export function CompletionSheet({
   activity,
   onClose,
   onDone,
+  onUnsaved,
 }: {
   open: boolean;
   mode: 'complete' | 'cancel';
   activity: Pick<Activity, 'id' | 'type' | 'title'>;
   onClose: () => void;
   onDone: (detail: ActivityDetail) => void;
+  /** Outra pessoa encerrou antes, e o texto desta não foi salvo. Chamado quando ela fecha o aviso. */
+  onUnsaved: (detail: ActivityDetail) => void;
 }) {
   const [result, setResult] = useState('');
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  /** O servidor manteve o texto de quem encerrou antes: o desta pessoa continua na folha, para não se perder. */
+  const [unsaved, setUnsaved] = useState<ActivityDetail | null>(null);
   /** Mesma chave enquanto se repete o mesmo envio; outros arquivos, outra chave. */
   const intent = useRef({ files: '', key: '' });
   const canceling = mode === 'cancel';
   const title = `${canceling ? 'Cancelar' : 'Concluir'} ${nounOf(activity.type)}`;
 
   const dismiss = async () => {
+    if (unsaved) return onUnsaved(unsaved);
     if ((result.trim() || files.length > 0) && !(await confirmDiscard())) return;
     onClose();
   };
@@ -52,7 +60,11 @@ export function CompletionSheet({
     setSaving(true);
     setError('');
     try {
-      onDone(await closeActivity(activity.id, mode, { result, files, key: intent.current.key }));
+      const detail = await closeActivity(activity.id, mode, { result, files, key: intent.current.key });
+      if (plain(result) && plain(detail.completionResult) !== plain(result)) {
+        haptics.warning();
+        setUnsaved(detail);
+      } else onDone(detail);
     } catch (failure) {
       haptics.error();
       setError(errorMessage(failure));
@@ -69,30 +81,42 @@ export function CompletionSheet({
       description={activity.title}
       locked={saving}
       footer={
-        <>
-          {canceling && (
+        unsaved ? (
+          <Button title="Fechar" size="lg" style={styles.fill} onPress={() => onUnsaved(unsaved)} />
+        ) : (
+          <>
+            {canceling && (
+              <Button
+                title="Voltar"
+                variant="neutral"
+                size="lg"
+                style={styles.fill}
+                disabled={saving}
+                onPress={() => void dismiss()}
+              />
+            )}
             <Button
-              title="Voltar"
-              variant="neutral"
+              title={canceling ? title : 'Concluir'}
+              variant={canceling ? 'danger' : 'primary'}
               size="lg"
               style={styles.fill}
-              disabled={saving}
-              onPress={() => void dismiss()}
+              loading={saving}
+              haptic
+              onPress={() => void submit()}
             />
-          )}
-          <Button
-            title={canceling ? title : 'Concluir'}
-            variant={canceling ? 'danger' : 'primary'}
-            size="lg"
-            style={styles.fill}
-            loading={saving}
-            haptic
-            onPress={() => void submit()}
-          />
-        </>
+          </>
+        )
       }
     >
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        {unsaved && (
+          <Banner
+            tone="warning"
+            title={`Esta atividade já tinha sido ${canceling ? 'cancelada' : 'concluída'}`}
+          >
+            {`${canceling ? 'O motivo' : 'O resultado'} que você escreveu não foi salvo${files.length ? ', só os documentos' : ''}. Para guardá-lo nas observações, copie o texto antes de fechar.`}
+          </Banner>
+        )}
         {!!error && (
           <Banner tone="danger">
             {`${error} ${canceling ? 'O motivo' : 'O resultado'} e os documentos foram mantidos. Se a conexão caiu, confira a atividade antes de tentar de novo.`}
@@ -112,17 +136,21 @@ export function CompletionSheet({
           autoFocus
           disabled={saving}
         />
-        <PickedFiles
-          files={files}
-          disabled={saving}
-          onRemove={(file) => setFiles(files.filter((other) => other !== file))}
-        />
-        <AddFileButton
-          label="Adicionar arquivos"
-          current={files}
-          disabled={saving}
-          onPick={(picked) => setFiles([...files, ...picked])}
-        />
+        {!unsaved && (
+          <>
+            <PickedFiles
+              files={files}
+              disabled={saving}
+              onRemove={(file) => setFiles(files.filter((other) => other !== file))}
+            />
+            <AddFileButton
+              label="Adicionar arquivos"
+              current={files}
+              disabled={saving}
+              onPick={(picked) => setFiles([...files, ...picked])}
+            />
+          </>
+        )}
       </ScrollView>
     </Sheet>
   );

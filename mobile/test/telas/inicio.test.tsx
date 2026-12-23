@@ -174,6 +174,12 @@ test('o calendário mostra os compromissos do dia e abre a semana dele', async (
   expect(screen).toHavePathnameWithParams(`/agenda?visao=semana&dia=${month}-10`);
 });
 
+test('"Mostrar agenda completa" pede a semana, sem ficar no último atalho aberto', async () => {
+  await open();
+  await fireEvent.press(await screen.findByText('Mostrar agenda completa'));
+  expect(screen).toHavePathnameWithParams('/agenda?visao=semana');
+});
+
 test('escritório sem nenhuma atividade convida a adicionar a primeira', async () => {
   const shown = menuItems('Prazo');
   await open({ 'GET /activities': page([]) });

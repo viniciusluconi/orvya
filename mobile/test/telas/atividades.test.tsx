@@ -99,6 +99,22 @@ test('busca todas as páginas, porque os grupos mostram o total', async () => {
   });
 });
 
+test('uma página que falha não deixa os totais curtos em silêncio', async () => {
+  await open([], {
+    'GET /activities': ({ query }: { query: URLSearchParams }) =>
+      query.get('cursor') ? new Refusal(422) : page([activity()], { nextCursor: 'seguinte' }),
+  });
+  expect(await screen.findByText('Não foi possível carregar mais itens.')).toBeTruthy();
+  server.on({
+    'GET /activities': ({ query }: { query: URLSearchParams }) =>
+      query.get('cursor')
+        ? page([activity({ id: 'a2', title: 'Réplica' })])
+        : page([activity()], { nextCursor: 'seguinte' }),
+  });
+  await fireEvent.press(await row('Tentar novamente'));
+  expect(await row('Em aberto (2)')).toBeTruthy();
+});
+
 test('processo sem atividades e falha ao carregar', async () => {
   await open([]);
   expect(await screen.findByText('Nenhuma atividade neste processo')).toBeTruthy();
@@ -115,7 +131,9 @@ test('falha ao carregar oferece tentar de novo', async () => {
 
 test('conclui pelo círculo, com o resultado, e só então atualiza a lista', async () => {
   await open([activity()], {
-    'POST /activities/a1/complete': detail(activity({ status: 'DONE', version: 4 })),
+    'POST /activities/a1/complete': detail(
+      activity({ status: 'DONE', completionResult: 'Protocolada.', version: 4 }),
+    ),
   });
   await fireEvent.press(await row('Concluir prazo'));
   await fireEvent.changeText(await screen.findByLabelText('Resultado'), '  Protocolada.  ');
@@ -139,6 +157,22 @@ test('mantém o que foi escrito quando a conclusão falha', async () => {
     ),
   ).toBeTruthy();
   expect(screen.getByLabelText('Resultado').props.value).toBe('Protocolada.');
+});
+
+test('se outra pessoa concluiu antes, o resultado escrito não some em silêncio', async () => {
+  await open([activity()], {
+    // O servidor responde com sucesso e mantém o resultado de quem chegou primeiro.
+    'POST /activities/a1/complete': detail(
+      activity({ status: 'DONE', completionResult: 'Feito pela Juliana.', version: 5 }),
+    ),
+  });
+  await fireEvent.press(await row('Concluir prazo'));
+  await fireEvent.changeText(await screen.findByLabelText('Resultado'), 'Protocolo 77.');
+  await fireEvent.press(await row('Concluir'));
+  expect(await screen.findByText('Esta atividade já tinha sido concluída')).toBeTruthy();
+  expect(screen.getByLabelText('Resultado').props.value).toBe('Protocolo 77.');
+  expect(screen.queryByText('Atividade concluída.')).toBeNull();
+  expect(server.sent('POST /activities/a1/complete')).toHaveLength(1);
 });
 
 test('pergunta antes de reabrir', async () => {
@@ -186,6 +220,22 @@ describe('menu do toque longo', () => {
     });
   });
 
+  test('a recusa por outro campo diz o que falta e leva à edição', async () => {
+    menuAnswers('Reagendar');
+    // Tarefa criada por uma publicação, sem lista: o servidor não aceita nem a data nova.
+    await open([activity({ type: 'TASK' })], {
+      'POST /activities/a1/reschedule': new Refusal(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+        fieldErrors: [{ path: 'taskListId', message: 'Obrigatório' }],
+      }),
+    });
+    await fireEvent(await row(/^Tarefa: Contestação/), 'longPress');
+    await fireEvent.press(await row('Amanhã'));
+    await fireEvent.press(await row('Reagendar'));
+    expect(await screen.findByText('Antes, falta preencher: Lista de tarefas.')).toBeTruthy();
+    await fireEvent.press(await screen.findByText('Editar'));
+    expect(screen).toHavePathname('/atividades/a1/editar');
+  });
+
   test('passa para uma equipe', async () => {
     menuAnswers('Alterar responsável');
     await open([activity()], { 'PATCH /activities/a1/quick': detail(activity({ version: 4 })) });
@@ -203,7 +253,9 @@ describe('menu do toque longo', () => {
   test('cancela com o motivo, num diálogo sem dois "Cancelar"', async () => {
     menuAnswers('Cancelar prazo');
     await open([activity()], {
-      'POST /activities/a1/cancel': detail(activity({ status: 'CANCELED', version: 4 })),
+      'POST /activities/a1/cancel': detail(
+        activity({ status: 'CANCELED', completionResult: 'Acordo homologado.', version: 4 }),
+      ),
     });
     await longPress();
     expect(await row('Voltar')).toBeTruthy();
@@ -244,6 +296,32 @@ describe('menu do toque longo', () => {
     expect(server.sent('DELETE /activities/a1')[0].query.get('scope')).toBe('following');
     // As demais datas não voltam uma a uma: não há o que desfazer.
     expect(screen.queryByText('Desfazer')).toBeNull();
+  });
+
+  test('encerrar a série na última data também não oferece desfazer', async () => {
+    let menus = 0;
+    jest
+      .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+      .mockImplementation((options, callback) =>
+        callback(options.options.indexOf(++menus === 1 ? 'Excluir' : 'Excluir esta e as próximas')),
+      );
+    await open([activity({ recurrenceParentId: 'a0', recurrenceRule: 'WEEKLY' })], {
+      'DELETE /activities/a1': { deleted: 1 },
+    });
+    await longPress();
+    expect(await screen.findByText('A atividade foi excluída.')).toBeTruthy();
+    expect(screen.queryByText('Desfazer')).toBeNull();
+  });
+
+  test('avisa que, sem o primeiro evento, a série para de criar datas', async () => {
+    const messages: (string | undefined)[] = [];
+    jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, callback) => {
+      messages.push(options.message);
+      if (messages.length === 1) callback(options.options.indexOf('Excluir'));
+    });
+    await open([activity({ recurrenceRule: 'WEEKLY' })]);
+    await longPress();
+    expect(messages[1]).toContain('Este é o primeiro evento da série');
   });
 });
 

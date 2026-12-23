@@ -123,6 +123,8 @@ export function TaskListField({
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
   const known = lists.data?.find((list) => list.id === value);
+  /** Sem as listas não há o que escolher, e a tarefa não pode ser salva. */
+  const failed = !lists.data && lists.isError;
   const create = async () => {
     setSaving(true);
     try {
@@ -143,10 +145,16 @@ export function TaskListField({
         label="Lista de tarefas"
         required
         value={value}
-        error={error}
+        error={failed ? 'Não foi possível carregar as listas.' : error}
         placeholder={lists.isPending ? 'Carregando…' : 'Selecione'}
         hint={known?.isQueue ? 'Fila da equipe: a tarefa entra sem responsável até alguém pegar.' : undefined}
-        extra={<Button title="Criar nova lista" variant="link" size="sm" onPress={() => setCreating(true)} />}
+        extra={
+          failed ? (
+            <Button title="Tentar novamente" variant="link" size="sm" onPress={() => void lists.refetch()} />
+          ) : (
+            <Button title="Criar nova lista" variant="link" size="sm" onPress={() => setCreating(true)} />
+          )
+        }
         options={[
           ...(lists.data ?? []).map((list) => ({
             value: list.id,

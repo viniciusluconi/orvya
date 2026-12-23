@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { RECURRENCE_LABEL } from '@orvya/shared';
 import { Badge } from '@/components/Badge';
@@ -43,6 +43,8 @@ interface ActivityDetailContentProps {
   onAdvance: (reason: AdvanceReason) => void;
   /** Põe "Compartilhar" e "Mais ações" à direita da barra da tela. Desligue nas páginas fora da vista. */
   header?: boolean;
+  /** Observações escritas e ainda não salvas: recebe como descartá-las, ou `null` quando não há nenhuma. */
+  onDraft?: (discard: (() => void) | null) => void;
 }
 
 /**
@@ -54,19 +56,22 @@ export function ActivityDetailContent(props: ActivityDetailContentProps) {
   return <Content key={props.id} {...props} />;
 }
 
-function Content({ id, onAdvance, header = true }: ActivityDetailContentProps) {
+function Content({ id, onAdvance, header = true, onDraft }: ActivityDetailContentProps) {
   const perms = usePerms();
   const { nameOf } = useMembers();
   const askAssistant = useAskAssistant();
   const query = useActivity(id);
   const activity = query.data;
   const notes = useNotes(activity);
+  const { dirty, clear } = notes;
+  useEffect(() => {
+    if (header) onDraft?.(dirty ? clear : null);
+  }, [header, dirty, clear, onDraft]);
   /** Excluída aqui agora: os dados continuam à vista enquanto a tela sai ou a fila passa à próxima. */
   const [removed, setRemoved] = useState(false);
   const actions = useActivityActions({
     onChange: (change) => {
       if (change === 'reopen' || change === 'update') return;
-      if (change !== 'reschedule') notes.release();
       if (change === 'delete') {
         setRemoved(true);
         void pause(LEAVING).then(() => setRemoved(false));
@@ -100,6 +105,10 @@ function Content({ id, onAdvance, header = true }: ActivityDetailContentProps) {
     if (notes.dirty && !(await confirmDiscard())) return;
     notes.clear();
     action();
+  };
+  /** Quem passa a atividade a outra pessoa pode deixar de editá-la: o que foi escrito é salvo antes. */
+  const delegate = async () => {
+    if (await notes.save()) actions.changeResponsible(activity);
   };
   const ask = askAssistant({ type: 'activity', id: activity.id, label: activity.title });
   const more = () =>
@@ -212,7 +221,7 @@ function Content({ id, onAdvance, header = true }: ActivityDetailContentProps) {
           activity={activity}
           canEdit={can.canEdit}
           onReschedule={() => actions.reschedule(activity)}
-          onResponsible={() => actions.changeResponsible(activity)}
+          onResponsible={() => void delegate()}
           onQuick={(body) => void actions.quick(activity, body)}
           onEdit={(body) => void actions.update(activity, body)}
         />

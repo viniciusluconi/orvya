@@ -1,3 +1,4 @@
+import { router, Tabs } from 'expo-router';
 import { ActionSheetIOS } from 'react-native';
 import { State, type Gesture } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
@@ -52,6 +53,12 @@ const open = (
     { others: ['atividades/[id]', 'atividades/nova', 'inicio'], me },
   );
 
+/** A agenda dentro das abas, para tocar na dela. */
+const AgendaTab = () => (
+  <Tabs>
+    <Tabs.Screen name="agenda" options={{ title: 'Agenda' }} />
+  </Tabs>
+);
 const button = (name: string | RegExp) => screen.findByRole('button', { name });
 const tab = (name: string) => screen.findByRole('tab', { name });
 /** Consultas do calendário, sem a que confere se o escritório tem atividades. */
@@ -256,6 +263,55 @@ test('o atalho das atrasadas mostra todas, de qualquer data, e sai pelo filtro',
   await waitFor(() => expect(screen).toHaveSearchParams({}));
   await fireEvent.press(await button('Remover Situação: Atrasadas'));
   expect(await screen.findByText('Dezembro de 2026')).toBeTruthy();
+});
+
+describe('com filtros guardados, os atalhos mostram tudo o que o número contou', () => {
+  const OWN = {
+    view: 'semana',
+    filters: { people: ['u-carla'], roles: ['RESPONSIBLE'], types: ['DEADLINE'], status: 'DONE' },
+  };
+  beforeEach(() => storage.set(PREFERENCES, OWN));
+
+  test('e, ao sair do atalho, os filtros da pessoa voltam', async () => {
+    await open({}, { url: '/agenda?situacao=atrasadas' });
+    expect(await screen.findByText('Atividades atrasadas (4)')).toBeTruthy();
+    expect(queries()).toEqual([{ view: 'calendar', status: 'OVERDUE' }]);
+    await act(async () => router.navigate('/agenda?visao=lista&de=2026-12-22&ate=2026-12-22'));
+    await waitFor(() => expect(queries()).toHaveLength(2));
+    expect(queries()[1]).toEqual({
+      view: 'calendar',
+      from: '2026-12-22',
+      to: '2026-12-22',
+      status: 'OPEN',
+    });
+    expect(screen.queryByText('Pessoas: minhas atribuições')).toBeNull();
+    await fireEvent.press(await button('Hoje'));
+    expect(await screen.findByText('Pessoas: minhas atribuições')).toBeTruthy();
+    expect(queries().at(-1)).toMatchObject({ people: 'u-carla', types: 'DEADLINE', status: 'DONE' });
+    expect(storage.get(PREFERENCES)).toEqual(OWN);
+  });
+
+  test('e o que se filtra dentro do atalho não vira preferência', async () => {
+    await open({}, { url: '/agenda?visao=lista&de=2026-12-22&ate=2026-12-28' });
+    await fireEvent.press(await button('Remover Situação: A concluir'));
+    await waitFor(() => expect(queries().at(-1)).not.toHaveProperty('status'));
+    expect(storage.get(PREFERENCES)).toEqual(OWN);
+    await fireEvent.press(await tab('Mês'));
+    expect(await screen.findByText('Situação: Concluídas')).toBeTruthy();
+    expect(storage.get(PREFERENCES)).toEqual({ ...OWN, view: 'mes' });
+  });
+
+  test('e tocar na aba volta à agenda da pessoa', async () => {
+    await openScreen(
+      '/agenda?situacao=atrasadas',
+      { _layout: AgendaTab, agenda: AgendaScreen },
+      { ...LOOKUPS, 'GET /activities': inRange(ITEMS) },
+    );
+    expect(await screen.findByText('Atividades atrasadas (4)')).toBeTruthy();
+    await fireEvent.press((await screen.findAllByText('Agenda')).at(-1)!);
+    expect(await screen.findByText('20/12 – 26/12/2026')).toBeTruthy();
+    expect(screen.getByText('Pessoas: minhas atribuições')).toBeTruthy();
+  });
 });
 
 test('"Adicionar" usa o dia à vista e só os tipos que o perfil cria', async () => {

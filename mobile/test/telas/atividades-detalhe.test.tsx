@@ -228,6 +228,30 @@ describe('observações', () => {
     ]);
   });
 
+  test('são salvas antes de a atividade passar a outra pessoa', async () => {
+    const saved = detail(activity({ description: 'Juntar a procuração.', version: 4 }));
+    // Quem não criou o prazo deixa de editá-lo ao passá-lo adiante.
+    const delegated = detail(
+      activity({ description: 'Juntar a procuração.', responsibleId: 'u-juliana', version: 5 }),
+      { permissions: { canEdit: false, canDelete: false, canComplete: false } },
+    );
+    await open(detail(), { 'PUT /activities/a1': saved, 'PATCH /activities/a1/quick': delegated });
+    await write('Juntar a procuração.');
+    server.on({ 'GET /activities/a1': saved });
+    await press('Responsável: Rafael Costa');
+    await waitFor(() =>
+      expect(sent('PUT /activities/a1')?.body).toEqual({ description: 'Juntar a procuração.' }),
+    );
+    server.on({ 'GET /activities/a1': delegated });
+    await press('Juliana Prado');
+    await waitFor(() =>
+      expect(sent('PATCH /activities/a1/quick')?.body).toEqual({ responsibleId: 'u-juliana' }),
+    );
+    expect(await screen.findByLabelText('Responsável: Juliana Prado')).toBeTruthy();
+    expect(screen.getByText('Juntar a procuração.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
+  });
+
   test('não passam por cima do que outra pessoa escreveu', async () => {
     const asked = alertAnswers('Ver versão atual');
     await open(detail(), {
@@ -241,6 +265,21 @@ describe('observações', () => {
       'Esta atividade foi alterada por outra pessoa. O que você escreveu ainda não foi salvo.',
     ]);
   });
+});
+
+test('se outra pessoa concluiu antes, a tela fica na atividade, para o texto não se perder', async () => {
+  const closed = detail(activity({ status: 'DONE', completionResult: 'Feito pela Juliana.', version: 5 }));
+  await open(detail(), { 'POST /activities/a1/complete': closed });
+  await press('Concluir');
+  await fireEvent.changeText(await screen.findByLabelText('Resultado'), 'Protocolo 77.');
+  server.on({ 'GET /activities/a1': closed });
+  await fireEvent.press((await screen.findAllByRole('button', { name: 'Concluir' })).at(-1)!);
+  await screen.findByText('Esta atividade já tinha sido concluída');
+  await fireEvent.press((await screen.findAllByRole('button', { name: 'Fechar' })).at(-1)!);
+  expect(await screen.findByText('Feito pela Juliana.')).toBeTruthy();
+  expect(await button('Reabrir')).toBeTruthy();
+  expect(screen).toHavePathname('/atividades/a1');
+  expect(screen.queryByText('Atividade concluída.')).toBeNull();
 });
 
 test('concluir fecha a tela; reabrir e reagendar mantêm', async () => {

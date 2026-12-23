@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ActivityType } from '@orvya/shared';
 import { HeaderButton } from '@/components/Header';
@@ -45,6 +45,10 @@ export function EditActivityScreen() {
   const perms = usePerms();
   const query = useActivity(id);
   const activity = query.data;
+  // Aberto, o formulário não sai da tela se a permissão acabar (o prazo passou a outra pessoa): apagaria o que foi escrito.
+  // Ao salvar, o servidor recusa e explica.
+  const [allowed, setAllowed] = useState(false);
+  if (activity && !allowed && activityPermissions(activity, perms).canEdit) setAllowed(true);
   if (!activity)
     return (
       <Shell title="Editar atividade">
@@ -53,7 +57,7 @@ export function EditActivityScreen() {
         </QueryView>
       </Shell>
     );
-  if (!activityPermissions(activity, perms).canEdit)
+  if (!allowed)
     return (
       <Blocked title={`Editar ${nounOf(activity.type)}`} reason="Você não tem permissão para esta ação." />
     );

@@ -3,6 +3,7 @@ import { SectionList, StyleSheet } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { SearchField } from '@/components/Field';
 import { SkeletonRows } from '@/components/Loading';
+import { OptionRow } from '@/components/Select';
 import { Sheet } from '@/components/Sheet';
 import { ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -11,7 +12,6 @@ import { useMe } from '@/lib/auth';
 import { plural } from '@/lib/format';
 import { normalizeText } from '@/lib/text';
 import { space } from '@/theme';
-import { ChoiceRow } from './ChoiceRow';
 
 /** Quem responde pela atividade: uma pessoa ou uma equipe. */
 export interface Responsible {
@@ -87,9 +87,9 @@ export function ResponsibleSheet({
         renderItem={({ item }) => {
           const selected = value?.id === item.id && value.kind === item.kind;
           return (
-            <ChoiceRow
+            <OptionRow
               label={item.label}
-              detail={item.detail}
+              description={item.detail}
               selected={selected}
               leading={
                 <Avatar

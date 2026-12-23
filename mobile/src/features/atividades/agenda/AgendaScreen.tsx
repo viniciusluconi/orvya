@@ -30,7 +30,7 @@ import { WeekView } from './WeekView';
 export function AgendaScreen() {
   const perms = usePerms();
   const agenda = useAgenda();
-  const { state, go, choose, today, query, items, unused } = agenda;
+  const { state, go, leave, chooseView, applyFilters, today, query, items, unused } = agenda;
   const { view, day, range, overdue, filters } = state;
   const applied = useAppliedFilters(agenda);
   const actions = useActivityActions();
@@ -49,9 +49,7 @@ export function AgendaScreen() {
       title="Agenda"
       actions={
         <>
-          {away && !unused && (
-            <HeaderButton title="Hoje" onPress={() => go({ day: today, range: null, overdue: false })} />
-          )}
+          {away && !unused && <HeaderButton title="Hoje" onPress={() => leave({ day: today })} />}
           {adding.length > 0 && (
             <IconButton icon="plus" label="Adicionar atividade" color={colors.text} onPress={add} />
           )}
@@ -98,7 +96,7 @@ export function AgendaScreen() {
             accessibilityLabel="Visualização da agenda"
             items={VIEWS}
             value={view}
-            onChange={(next) => choose({ view: next, range: null, overdue: false })}
+            onChange={chooseView}
             style={styles.fill}
           />
           {narrow ? (
@@ -152,14 +150,14 @@ export function AgendaScreen() {
         onApply={(next) => {
           // Mudar os tipos ou a situação sai das atrasadas; mudar só as pessoas continua nelas.
           const same = next.status === filters.status && next.types.join() === filters.types.join();
-          choose({ filters: next, overdue: overdue && same });
+          applyFilters(next, { overdue: overdue && same });
         }}
       />
       <JumpSheet
         open={jumping}
         day={day}
         onClose={() => setJumping(false)}
-        onSelect={(next) => go({ day: next, range: null })}
+        onSelect={(next) => leave({ day: next })}
       />
       {actions.sheets}
     </View>

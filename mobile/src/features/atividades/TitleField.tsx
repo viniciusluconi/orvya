@@ -11,6 +11,7 @@ import { Button } from '@/components/Button';
 import { PickerField, SearchField, TextArea, TextField } from '@/components/Field';
 import { useForm } from '@/components/FormScreen';
 import { SkeletonRows } from '@/components/Loading';
+import { OptionRow } from '@/components/Select';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState, ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -20,7 +21,6 @@ import { usePerms } from '@/lib/auth';
 import { confirmDiscard } from '@/lib/dialogs';
 import { normalizeText } from '@/lib/text';
 import { space } from '@/theme';
-import { ChoiceRow } from './ChoiceRow';
 import { addActivityTitle, useActivityTitles } from './queries';
 
 /** Título escolhido na tabela do tipo. O que falta é cadastrado ali mesmo e já volta escolhido. */
@@ -103,7 +103,7 @@ export function TitleField({
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           renderItem={({ item }) => (
-            <ChoiceRow label={item.name} selected={item.id === selectedId} onPress={() => choose(item)} />
+            <OptionRow label={item.name} selected={item.id === selectedId} onPress={() => choose(item)} />
           )}
           ListEmptyComponent={
             titles.data === undefined ? (

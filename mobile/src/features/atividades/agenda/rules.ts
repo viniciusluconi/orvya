@@ -71,6 +71,11 @@ export interface AgendaState {
   /** Todas as atrasadas, de qualquer data. */
   overdue: boolean;
   filters: AgendaFilters;
+  /**
+   * Aberta por um atalho (um número do Início, um aviso): mostra o escritório todo, como o número contou, e o que muda
+   * aqui não vira preferência.
+   */
+  visiting: boolean;
 }
 
 const isListOf = (value: unknown, allowed: readonly string[]) =>
@@ -186,7 +191,7 @@ const minutesOf = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clo
 
 export interface Slot {
   activity: Activity;
-  /** Minutos desde a meia-noite. */
+  /** Onde o bloco começa e termina na grade, em minutos desde a meia-noite. */
   start: number;
   end: number;
   /** Coluna entre as que se sobrepõem. */
@@ -201,10 +206,15 @@ export function layoutDay(items: Activity[]): { slots: Slot[]; hidden: { hour: n
     .filter(isTimed)
     .map((activity) => {
       const { start: from, end: to } = scheduleOf(activity);
-      const start = minutesOf(from);
+      // O bloco nunca fica menor que meia hora: o que começa depois das 23:30 sobe um pouco, para caber até a meia-noite.
+      const start = Math.min(minutesOf(from), END_OF_DAY - HALF_HOUR);
       const end = to ? minutesOf(to) : start + 60;
-      // Termina depois da meia-noite: vai até o fim do dia. O bloco nunca fica menor que meia hora.
-      return { activity, start, end: end < start ? END_OF_DAY : Math.max(end, start + HALF_HOUR) };
+      // Termina depois da meia-noite: vai até o fim do dia.
+      return {
+        activity,
+        start,
+        end: end < start ? END_OF_DAY : Math.min(END_OF_DAY, Math.max(end, start + HALF_HOUR)),
+      };
     })
     .sort((a, b) => a.start - b.start || b.end - a.end)
     .filter(({ start }) => {

@@ -75,6 +75,8 @@ export function ActivitiesPanel({ matterId }: { matterId: string }) {
       loading={list.query.isPending}
       error={list.query.data ? undefined : list.query.error}
       onRefresh={() => list.query.refetch()}
+      // Uma página que falha aparece no fim, com "Tentar novamente": sem ela, os totais ficariam curtos em silêncio.
+      more={list}
       empty={<EmptyState illustration="tasks" title="Nenhuma atividade neste processo" />}
     />
   );

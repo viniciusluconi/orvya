@@ -7,7 +7,7 @@ import { useMemberOptions } from '@/features/comum/fields';
 import { useMembers } from '@/features/comum/lookups';
 import { useMe } from '@/lib/auth';
 import { activityColors, radius, space } from '@/theme';
-import { CLEARED, ROLES, STATUSES, TYPES, type AgendaFilters, type AgendaState } from './rules';
+import { CLEARED, ROLES, STATUSES, TYPES, type AgendaFilters } from './rules';
 import type { Agenda } from './useAgenda';
 
 /** Liga ou desliga um item, mantendo a ordem da tela. */
@@ -107,7 +107,7 @@ export const filterCount = ({ people, types, status }: AgendaFilters) =>
   [people.length > 0, types.length < CLEARED.types.length, status !== CLEARED.status].filter(Boolean).length;
 
 /** Filtros em vigor, com os textos do web e o que cada X desfaz. */
-export function useAppliedFilters({ state, go, choose }: Agenda): AppliedFilter[] {
+export function useAppliedFilters({ state, leave, applyFilters }: Agenda): AppliedFilter[] {
   const me = useMe();
   const { all } = useMembers();
   const { filters, overdue } = state;
@@ -115,8 +115,7 @@ export function useAppliedFilters({ state, go, choose }: Agenda): AppliedFilter[
   const names = filters.people.map((id) =>
     id === me.user.id ? 'eu' : (all.find((member) => member.userId === id)?.name ?? 'pessoa removida'),
   );
-  const change = (patch: Partial<AgendaFilters>, rest: Partial<AgendaState> = {}) =>
-    choose({ filters: { ...filters, ...patch }, ...rest });
+  const change = (patch: Partial<AgendaFilters>) => applyFilters({ ...filters, ...patch });
   if (names.length)
     applied.push({
       key: 'people',
@@ -131,8 +130,7 @@ export function useAppliedFilters({ state, go, choose }: Agenda): AppliedFilter[
         .join(', ')}`,
       onRemove: () => change({ types: CLEARED.types }),
     });
-  if (overdue)
-    applied.push({ key: 'overdue', label: 'Situação: Atrasadas', onRemove: () => go({ overdue: false }) });
+  if (overdue) applied.push({ key: 'overdue', label: 'Situação: Atrasadas', onRemove: () => leave() });
   else if (filters.status !== 'ALL')
     applied.push({
       key: 'status',

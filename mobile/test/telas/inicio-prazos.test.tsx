@@ -1,9 +1,10 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
-import { ActionSheetIOS } from 'react-native';
+import { ActionSheetIOS, Alert } from 'react-native';
 import { activityDetail, MEMBERS } from '../dados/inicio';
-import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
+import { act, fireEvent, openScreen, person, Refusal, screen, server, testRouter, waitFor } from '../telas';
 import { DeadlineRunScreen } from '@/features/inicio/DeadlineRunScreen';
+import { goBack } from '@/lib/navigation';
 
 const RUN = {
   total: 3,
@@ -126,6 +127,54 @@ test('as ações da barra são sempre as da atividade à vista', async () => {
   await fireEvent.press(await screen.findByLabelText('Mais ações'));
   expect(titles).toEqual(['Atividade a1', 'Atividade a2']);
   menu.mockRestore();
+});
+
+test('com observações por salvar, sair da página pergunta antes, e o gesto espera', async () => {
+  const asked: string[] = [];
+  let answer = 'Continuar editando';
+  jest.spyOn(Alert, 'alert').mockImplementation((title, _message, buttons) => {
+    asked.push(title ?? '');
+    buttons?.find((option) => option.text === answer)?.onPress?.();
+  });
+  await open();
+  await measure();
+  await screen.findByText('Atividade a1');
+  expect(screen.getByTestId('fila').props.scrollEnabled).toBe(true);
+  await fireEvent.changeText(screen.getByLabelText('Observações'), 'Falta a procuração.');
+  await waitFor(() => expect(screen.getByTestId('fila').props.scrollEnabled).toBe(false));
+  await fireEvent.press(screen.getByLabelText('Próxima'));
+  expect(asked).toEqual(['Descartar alterações?']);
+  await findTitle('1 de 3 · Atrasados');
+  expect(screen.getByLabelText('Observações').props.value).toBe('Falta a procuração.');
+
+  answer = 'Descartar alterações';
+  await fireEvent.press(screen.getByLabelText('Próxima'));
+  await findTitle('2 de 3 · Atrasados');
+  await waitFor(() => expect(screen.getByTestId('fila').props.scrollEnabled).toBe(true));
+  expect(asked).toHaveLength(2);
+  jest.restoreAllMocks();
+});
+
+test('de volta a uma atividade já concluída, fechar pergunta antes de perder o que se escreveu', async () => {
+  const asked: string[] = [];
+  jest.spyOn(Alert, 'alert').mockImplementation((title) => void asked.push(title ?? ''));
+  await open(
+    { 'POST /activities/a1/complete': activityDetail('a1', { status: 'DONE' }) },
+    { url: '/inicio' },
+  );
+  await testRouter.push('/prazos?escopo=atrasados');
+  await measure();
+  await screen.findByText('Atividade a1');
+  await complete();
+  await findTitle('2 de 3 · Atrasados');
+  await fireEvent.press(screen.getByLabelText('Anterior'));
+  await findTitle('1 de 3 · Atrasados');
+  await fireEvent.changeText(screen.getByLabelText('Observações'), 'Falta juntar o comprovante.');
+  await waitFor(() => expect(screen.getByTestId('fila').props.scrollEnabled).toBe(false));
+  await act(async () => goBack());
+  expect(asked).toEqual(['Descartar alterações?']);
+  expect(screen).toHavePathname('/prazos');
+  jest.restoreAllMocks();
 });
 
 test('fechar sai do modo e volta ao Início', async () => {

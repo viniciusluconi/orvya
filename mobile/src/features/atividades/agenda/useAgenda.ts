@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { useToday } from '@/components/Calendar';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
@@ -8,12 +8,15 @@ import { storage } from '@/lib/storage';
 import type { Activity } from '../types';
 import {
   byDay,
+  CLEARED,
   queryOf,
   rangeOf,
   requestOf,
   savedAgenda,
+  type AgendaFilters,
   type AgendaParams,
   type AgendaState,
+  type AgendaView,
 } from './rules';
 
 const NONE: Activity[] = [];
@@ -27,7 +30,8 @@ interface CalendarPage {
 
 /**
  * Situação da agenda. A visão e os filtros ficam guardados no aparelho, por pessoa e escritório; a data começa sempre em
- * hoje. Os atalhos de outras telas chegam pelo endereço (`/agenda?situacao=atrasadas`).
+ * hoje. Os atalhos de outras telas chegam pelo endereço (`/agenda?situacao=atrasadas`) e valem sem os filtros da pessoa,
+ * que voltam quando ela sai dele.
  */
 export function useAgenda() {
   const me = useMe();
@@ -40,14 +44,29 @@ export function useAgenda() {
     day: today,
     range: null,
     overdue: false,
+    visiting: false,
   }));
 
   const requested = requestOf(params);
   const request = requested && JSON.stringify(requested);
   const [answered, setAnswered] = useState<string | null>(null);
+  const [lastToday, setLastToday] = useState(today);
   if (request !== answered) {
     setAnswered(request);
-    if (requested) setState({ ...state, day: today, range: null, overdue: false, ...requested });
+    if (requested)
+      setState({
+        ...state,
+        filters: CLEARED,
+        day: today,
+        range: null,
+        overdue: false,
+        ...requested,
+        visiting: true,
+      });
+  } else if (today !== lastToday) {
+    // Na virada do dia, quem estava em hoje continua em hoje.
+    setLastToday(today);
+    if (state.day === lastToday && !state.range) setState({ ...state, day: today });
   }
   useEffect(() => {
     // O pedido vale uma vez: com o endereço limpo, o mesmo atalho tocado de novo volta a valer.
@@ -61,22 +80,29 @@ export function useAgenda() {
       } as never);
   }, [request, navigation]);
 
-  // Na virada do dia, quem estava em hoje continua em hoje.
-  const [lastToday, setLastToday] = useState(today);
-  if (today !== lastToday) {
-    setLastToday(today);
-    if (state.day === lastToday && !state.range) setState({ ...state, day: today });
-  }
-
   /** Anda pela agenda. A função recebe a situação mais recente: um toque pode escolher o dia e trocar o mês. */
   const go = (patch: Partial<AgendaState> | ((current: AgendaState) => Partial<AgendaState>)) =>
     setState((current) => ({ ...current, ...(typeof patch === 'function' ? patch(current) : patch) }));
-  /** Escolhe a visão ou os filtros, que valem também na próxima vez. */
-  const choose = (patch: Partial<AgendaState>) => {
-    const { view, filters } = { ...state, ...patch };
-    storage.set(key, { view, filters });
-    go(patch);
+  /** O que a pessoa escolheu da última vez. */
+  const preferred = () => savedAgenda(storage.get(key));
+  /** Sai do atalho e do período próprio, de volta aos filtros da pessoa. */
+  const leave = (patch: Partial<AgendaState> = {}) =>
+    go({ filters: preferred().filters, range: null, overdue: false, visiting: false, ...patch });
+  /** Escolhe a visão, que vale também na próxima vez. */
+  const chooseView = (view: AgendaView) => {
+    storage.set(key, { ...preferred(), view });
+    leave({ view });
   };
+  /** Aplica os filtros, que valem também na próxima vez, a não ser dentro de um atalho. */
+  const applyFilters = (filters: AgendaFilters, patch: Partial<AgendaState> = {}) => {
+    if (!state.visiting) storage.set(key, { ...preferred(), filters });
+    go({ ...patch, filters });
+  };
+  // Tocar na aba encerra o atalho: sem isto, ela continuaria só nas atrasadas até a pessoa escolher outra visão.
+  const onTabPress = useEffectEvent(() => {
+    if (state.visiting) leave({ view: preferred().view, day: today });
+  });
+  useEffect(() => navigation.addListener('tabPress' as never, () => onTabPress()), [navigation]);
 
   const filter = queryOf(state);
   const query = useQuery({
@@ -105,7 +131,7 @@ export function useAgenda() {
   const days = useMemo(() => byDay(items, from && to ? { from, to } : null), [items, from, to]);
   // Depois da primeira atividade a conferência fica desligada, com a resposta antiga: valem as duas juntas.
   const unused = query.data?.total === 0 && any.data?.total === 0;
-  return { state, go, choose, today, range, query, items, days, unused };
+  return { state, go, leave, chooseView, applyFilters, today, range, query, items, days, unused };
 }
 
 export type Agenda = ReturnType<typeof useAgenda>;

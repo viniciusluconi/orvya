@@ -16,6 +16,7 @@ import { htmlToText, isEmptyHtml } from '@/lib/html';
 import { useRefreshAreas } from '@/lib/refresh';
 import { space } from '@/theme';
 import { ActivityAttachments } from './ActivityAttachments';
+import { confirmConflict } from './ActivityNotes';
 import { PendingAttachments } from './FormFields';
 import { useActivityDraft } from './openActivityForm';
 import { activityKey } from './queries';
@@ -31,6 +32,27 @@ const LABEL: Record<string, string> = {
   time: 'Hora',
 };
 
+interface RecordValues {
+  matter: LookupItem | null;
+  contentHtml: string;
+  responsibleId: string | null;
+  date: string | null;
+  time: string | null;
+}
+
+/** Valores de um registro que já existe, com a data e a hora de Brasília, como o servidor guarda. */
+function storedValues(existing: ActivityDetail, me: string): RecordValues {
+  const start = existing.startAt ? brasiliaParts(existing.startAt) : null;
+  return {
+    matter: existing.matter && { id: existing.matter.id, label: existing.matter.title },
+    contentHtml: existing.description ?? '',
+    // Sem responsável, o servidor põe quem salva.
+    responsibleId: existing.responsibleId ?? me,
+    date: start?.date ?? todayIso(),
+    time: start && !existing.allDay ? start.time : null,
+  };
+}
+
 /** "Registro": anotação livre num processo, com a data e a hora do que aconteceu. */
 export function RecordForm({ existing }: { existing: ActivityDetail | null }) {
   const me = useMe();
@@ -41,20 +63,20 @@ export function RecordForm({ existing }: { existing: ActivityDetail | null }) {
   const { matter: origin } = useRecordContext();
   const added = useNewActivity('RECORD');
   const [attaching, setAttaching] = useState(false);
-  const known = existing?.matter
-    ? { id: existing.matter.id, label: existing.matter.title }
-    : origin && { id: origin.id, label: origin.label || 'Processo' };
-  const [opening] = useState(() => {
-    const start = existing?.startAt ? brasiliaParts(existing.startAt) : null;
-    return {
-      matter: known as LookupItem | null,
-      contentHtml: existing?.description ?? '',
-      responsibleId: (existing?.responsibleId ?? me.user.id) as string | null,
-      date: (start?.date ?? draft.date ?? todayIso()) as string | null,
-      time: (start ? (existing?.allDay ? null : start.time) : draft.time) as string | null,
-    };
-  });
-  const { values, set, errors, submit, submitting, dirty } = useForm(opening);
+  const [opening] = useState<RecordValues>(() =>
+    existing
+      ? storedValues(existing, me.user.id)
+      : {
+          matter: origin ? { id: origin.id, label: origin.label || 'Processo' } : null,
+          contentHtml: '',
+          responsibleId: me.user.id,
+          date: draft.date ?? todayIso(),
+          time: draft.time,
+        },
+  );
+  const { values, set, reset, errors, submit, submitting, dirty } = useForm(opening);
+  /** Versão do registro que está sendo editado. */
+  const [version, setVersion] = useState(existing?.version);
 
   const save = () =>
     submit(
@@ -72,17 +94,24 @@ export function RecordForm({ existing }: { existing: ActivityDetail | null }) {
           time: values.time,
         };
         if (existing) {
+          // Nos registros o servidor grava por cima sem conferir a versão: a conferência é feita aqui, logo antes.
+          const current = await api.get<ActivityDetail>(`/activities/${existing.id}`);
+          if (current.version !== version) {
+            client.setQueryData(activityKey(existing.id), current);
+            setVersion(current.version);
+            if (await confirmConflict()) reset(storedValues(current, me.user.id));
+            return false;
+          }
           finish(await api.put<ActivityDetail>(`/activities/records/${existing.id}`, body));
           toast.success('O registro foi atualizado.');
           return;
         }
-        const text = htmlToText(values.contentHtml);
-        const saved = await added.create(
-          '/activities/records',
-          body,
-          (activity) =>
-            activity.matterId === body.matterId && htmlToText(activity.description ?? '') === text,
-        );
+        const saved = await added.create('/activities/records', body, {
+          matches: (activity, sent) =>
+            activity.matterId === sent.matterId &&
+            htmlToText(activity.description ?? '') === htmlToText(sent.contentHtml),
+          update: (created) => api.put<ActivityDetail>(`/activities/records/${created.id}`, body),
+        });
         const elsewhere = await added.conclude(saved.id);
         finish(saved);
         return elsewhere;
@@ -104,7 +133,7 @@ export function RecordForm({ existing }: { existing: ActivityDetail | null }) {
       disabled={attaching}
       invalid={Object.keys(errors).map((field) => LABEL[field] ?? field)}
     >
-      {!known && (
+      {!opening.matter && (
         <RecordField
           type="matter"
           label="Processo"

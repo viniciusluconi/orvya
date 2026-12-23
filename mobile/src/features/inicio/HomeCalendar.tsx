@@ -28,7 +28,8 @@ export function HomeCalendar() {
         title="Mostrar agenda completa"
         variant="link"
         style={styles.link}
-        onPress={() => router.navigate('/agenda')}
+        // Pede a semana: sem pedir nada, a agenda voltaria no último atalho aberto (só as atrasadas, por exemplo).
+        onPress={() => router.navigate({ pathname: '/agenda', params: { visao: 'semana' } })}
       />
     </View>
   );

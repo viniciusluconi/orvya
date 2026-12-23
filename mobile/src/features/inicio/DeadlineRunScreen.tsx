@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   FlatList,
@@ -16,6 +16,7 @@ import { SkeletonRows } from '@/components/Loading';
 import { EmptyState, QueryView } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { ActivityDetailContent } from '@/features/atividades/ActivityDetailContent';
+import { confirmDiscard } from '@/lib/dialogs';
 import { haptics } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
 import { colors, hairline, space } from '@/theme';
@@ -65,13 +66,24 @@ function Run({ queue, scope }: { queue: RunItem[]; scope: RunScope }) {
   const [index, setIndex] = useState(0);
   const total = queue.length;
 
-  const goTo = (next: number) => {
+  /**
+   * Como descartar as observações escritas e ainda não salvas na página à vista. As páginas distantes saem da memória, e
+   * o texto sumiria: com ele, o gesto lateral espera, e as setas perguntam antes.
+   */
+  const [draft, setDraft] = useState<{ discard: () => void } | null>(null);
+  const onDraft = useCallback((discard: (() => void) | null) => setDraft(discard && { discard }), []);
+
+  const goTo = async (next: number) => {
+    if (draft) {
+      if (!(await confirmDiscard())) return;
+      draft.discard();
+    }
     setIndex(next);
     pager.current?.scrollToIndex({ index: next, animated: true });
     AccessibilityInfo.announceForAccessibility(`${next + 1} de ${total}`);
   };
   const advance = () => {
-    if (index < total - 1) return goTo(index + 1);
+    if (index < total - 1) return void goTo(index + 1);
     haptics.success();
     toast.success(runDoneText(scope, total));
     goBack();
@@ -100,7 +112,7 @@ function Run({ queue, scope }: { queue: RunItem[]; scope: RunScope }) {
           icon="angle-left"
           label="Anterior"
           disabled={index === 0}
-          onPress={() => goTo(index - 1)}
+          onPress={() => void goTo(index - 1)}
         />
         <View style={styles.progress}>
           <ProgressBar value={(index + 1) / total} />
@@ -109,7 +121,7 @@ function Run({ queue, scope }: { queue: RunItem[]; scope: RunScope }) {
           icon="angle-right"
           label="Próxima"
           disabled={index === total - 1}
-          onPress={() => goTo(index + 1)}
+          onPress={() => void goTo(index + 1)}
         />
       </View>
       <FlatList
@@ -117,6 +129,7 @@ function Run({ queue, scope }: { queue: RunItem[]; scope: RunScope }) {
         testID="fila"
         horizontal
         pagingEnabled
+        scrollEnabled={!draft}
         data={queue}
         extraData={index}
         keyExtractor={(item) => item.id}
@@ -136,7 +149,12 @@ function Run({ queue, scope }: { queue: RunItem[]; scope: RunScope }) {
         }}
         renderItem={({ item, index: position }) => (
           <View style={{ width, height }} aria-hidden={position !== index}>
-            <ActivityDetailContent id={item.id} header={position === index} onAdvance={advance} />
+            <ActivityDetailContent
+              id={item.id}
+              header={position === index}
+              onAdvance={advance}
+              onDraft={onDraft}
+            />
           </View>
         )}
         style={styles.fill}

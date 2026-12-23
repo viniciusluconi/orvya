@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { TextArea } from '@/components/Field';
 import { useUnsavedGuard } from '@/components/FormScreen';
@@ -10,6 +10,7 @@ import { confirm } from '@/lib/dialogs';
 import { useRefreshAreas } from '@/lib/refresh';
 import { colors, radius, space } from '@/theme';
 import { activityKey } from './queries';
+import { toastRefusal } from './refusal';
 import type { ActivityDetail } from './types';
 
 const MAX_NOTES = 10_000;
@@ -27,7 +28,9 @@ export const confirmConflict = () =>
  * Rascunho das observações. Enquanto difere do salvo, a ação principal da tela vira "Salvar", e sair pergunta antes. Se
  * outra pessoa mudar as observações nesse meio-tempo, nada é gravado por cima sem perguntar.
  */
-export function useNotes(activity: Pick<ActivityDetail, 'id' | 'description' | 'version'> | undefined) {
+export function useNotes(
+  activity: Pick<ActivityDetail, 'id' | 'type' | 'description' | 'version'> | undefined,
+) {
   const toast = useToast();
   const client = useQueryClient();
   const refresh = useRefreshAreas();
@@ -37,10 +40,13 @@ export function useNotes(activity: Pick<ActivityDetail, 'id' | 'description' | '
   const [saving, setSaving] = useState(false);
   const running = useRef(false);
   const dirty = draft !== null && draft.text.trim() !== saved.trim();
-  const release = useUnsavedGuard(dirty, saving);
+  useUnsavedGuard(dirty, saving);
+  const clear = useCallback(() => setDraft(null), []);
 
-  const save = async () => {
-    if (!activity || !draft || !dirty || running.current) return;
+  /** `true` quando não resta nada por salvar. */
+  const save = async (): Promise<boolean> => {
+    if (!activity || !draft || !dirty) return true;
+    if (running.current) return false;
     running.current = true;
     setSaving(true);
     const key = activityKey(activity.id);
@@ -57,15 +63,17 @@ export function useNotes(activity: Pick<ActivityDetail, 'id' | 'description' | '
       setDraft(null);
       toast.success('Atividade atualizada.', { id });
       void refresh('activities');
+      return true;
     } catch (error) {
       if (!(error instanceof ApiError) || error.code !== 'VERSION_CONFLICT') {
-        toast.error(error, { id });
-        return;
+        toastRefusal(toast, error, activity, id);
+        return false;
       }
       toast.dismiss(id);
       const [discard] = await Promise.all([confirmConflict(), client.refetchQueries({ queryKey: key })]);
       const current = client.getQueryData<ActivityDetail>(key)?.description ?? '';
       setDraft(discard ? null : { text: draft.text, base: current });
+      return false;
     } finally {
       running.current = false;
       setSaving(false);
@@ -78,9 +86,7 @@ export function useNotes(activity: Pick<ActivityDetail, 'id' | 'description' | '
     dirty,
     saving,
     save,
-    clear: () => setDraft(null),
-    /** Libera a saída da tela sem perguntar, depois de a atividade ser encerrada ou excluída. */
-    release,
+    clear,
   };
 }
 

@@ -97,14 +97,12 @@ export function ActivityForm({
   );
   const form = useForm<ActivityValues>(opening);
   const { values } = form;
-  /** O que o servidor tinha quando o formulário abriu: base da comparação e da versão enviada. */
-  const [stored, setStored] = useState(
-    () =>
-      existing && {
-        version: existing.version,
-        payload: payloadOf(type, storedValues(type, existing), existing),
-      },
-  );
+  /**
+   * A atividade como estava quando o formulário abriu, para comparar e calcular a duração. `existing` muda sozinha quando
+   * os dados são buscados de novo: com ela, o que outra pessoa alterou entraria no envio como se fosse desta.
+   */
+  const [base, setBase] = useState(existing);
+  const [version, setVersion] = useState(existing?.version);
   const [attaching, setAttaching] = useState(false);
   const timed = type === 'EVENT' || type === 'HEARING';
   const errors = Object.fromEntries(
@@ -132,44 +130,48 @@ export function ActivityForm({
     return { ...patch, description };
   };
 
-  // O título proposto entra uma vez, quando a tabela chega e nada foi escolhido ainda.
+  // O título proposto entra uma vez, quando a tabela chega e nada foi escolhido ainda. Vai junto com a lista padrão: com as
+  // duas tabelas já no aparelho, um preenchimento de cada vez desfaria o outro.
   const [suggested, setSuggested] = useState(!!existing || !(draft.titleItemId || draft.title));
+  const proposed: Partial<ActivityValues> = {};
   if (!suggested && titles.data) {
     setSuggested(true);
     const wanted = normalizeText(draft.title ?? '');
     const match =
       titles.data.find((item) => item.id === draft.titleItemId) ??
       titles.data.find((item) => normalizeText(item.name) === wanted);
-    if (match && !values.titleItemId) fill(withTitle(match));
+    if (match && !values.titleItemId) Object.assign(proposed, withTitle(match));
   }
   if (type === 'TASK' && !values.taskListId && lists.data?.length)
-    fill({ taskListId: (lists.data.find((list) => list.isDefault) ?? lists.data[0]).id });
+    proposed.taskListId = (lists.data.find((list) => list.isDefault) ?? lists.data[0]).id;
+  if (Object.keys(proposed).length) fill(proposed);
 
   const save = async () => {
-    const problems = problemsOf(type, values, existing);
+    const problems = problemsOf(type, values, base);
     let scope: 'this' | 'following' = 'this';
     let changes = {};
-    if (stored && existing && !Object.keys(problems).length) {
-      changes = changedFields(stored.payload, payloadOf(type, values, existing));
+    if (base && !Object.keys(problems).length) {
+      const before = payloadOf(type, storedValues(type, base), base);
+      changes = changedFields(before, payloadOf(type, values, base));
       // Sem mudança não há o que gravar, a não ser a ligação com o andamento do tribunal que sugeriu a audiência.
       if (!Object.keys(changes).length && !draft.movementId) return true;
-      if (inSeries(existing)) scope = await askScope();
+      if (inSeries(base)) scope = await askScope();
     }
     return form.submit(
       () => problems,
       async () => {
-        if (!existing || !stored) return create();
+        if (!base) return create();
         try {
           const saved = await api.put<ActivityDetail>(
-            `/activities/${existing.id}`,
+            `/activities/${base.id}`,
             { ...changes, ...(draft.movementId ? { sourceMovementId: draft.movementId } : null) },
-            { query: { scope }, headers: { 'If-Match': String(stored.version) } },
+            { query: { scope }, headers: { 'If-Match': String(version) } },
           );
           toast.success(`${capitalize(nounOf(type))} atualizad${endingOf(type)}.`);
           finish(saved);
         } catch (error) {
           if (!(error instanceof ApiError) || error.code !== 'VERSION_CONFLICT') throw error;
-          await resolveConflict(existing.id);
+          await resolveConflict(base.id);
           return false;
         }
       },
@@ -185,11 +187,18 @@ export function ActivityForm({
         sourcePublicationId: context.publication?.id,
         sourceMovementId: draft.movementId ?? undefined,
       },
-      (activity) =>
-        activity.titleItemId === payload.titleItemId &&
-        activity.matterId === payload.matterId &&
-        activity.consultationId === payload.consultationId &&
-        (timed ? activity.startAt === payload.startAt : activity.dueDate === payload.dueDate),
+      {
+        matches: (activity, sent) =>
+          activity.titleItemId === sent.titleItemId &&
+          activity.matterId === sent.matterId &&
+          activity.consultationId === sent.consultationId &&
+          (timed ? activity.startAt === sent.startAt : activity.dueDate === sent.dueDate),
+        update: (created, sent) =>
+          api.put<ActivityDetail>(`/activities/${created.id}`, changedFields(sent, payload), {
+            query: { scope: inSeries(created) ? 'following' : 'this' },
+            headers: { 'If-Match': String(created.version) },
+          }),
+      },
     );
     const elsewhere = await added.conclude(saved.id);
     finish(saved);
@@ -202,18 +211,18 @@ export function ActivityForm({
     void refresh('activities');
   };
 
-  /** Alguém gravou antes: ver a versão atual descarta o que foi escrito; continuar grava só o que a pessoa mudou. */
+  /**
+   * Alguém gravou antes: ver a versão atual descarta o que foi escrito; continuar grava só o que a pessoa mudou desde a
+   * abertura, sem desfazer o que a outra alterou.
+   */
   const resolveConflict = async (id: string) => {
     const fresh = await api.get<ActivityDetail>(`/activities/${id}`);
     client.setQueryData(activityKey(id), fresh);
-    const current = storedValues(type, fresh);
-    if (await confirmConflict()) {
-      setStored({ version: fresh.version, payload: payloadOf(type, current, fresh) });
-      form.reset(current);
-    } else {
-      // A comparação continua com a abertura: o que a outra pessoa mudou não volta atrás.
-      setStored((opened) => opened && { ...opened, version: fresh.version });
-    }
+    const discard = await confirmConflict();
+    setVersion(fresh.version);
+    if (!discard) return;
+    setBase(fresh);
+    form.reset(storedValues(type, fresh));
   };
 
   const dateField = timed ? (

@@ -21,22 +21,34 @@ export function useNewActivity(type: ActivityType) {
   const toast = useToast();
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [documents, setDocuments] = useState<PickedDocument[]>([]);
-  /** O último envio ficou sem resposta. */
-  const unanswered = useRef(false);
+  /** O corpo do último envio, quando ficou sem resposta: o servidor pode ter criado a atividade mesmo assim. */
+  const unanswered = useRef<object | null>(null);
   const added =
     type === 'RECORD'
       ? 'O registro foi adicionado'
       : `${capitalize(nounOf(type))} adicionad${endingOf(type)}`;
 
-  const create = async (path: string, body: unknown, matches: (activity: Activity) => boolean) => {
-    if (unanswered.current) {
-      const existing = await findJustCreated(type, me.user.id, matches);
-      if (existing) return existing;
-    }
+  const create = async <B extends object>(
+    path: string,
+    body: B,
+    {
+      matches,
+      update,
+    }: {
+      /** A atividade é a que saiu daquele corpo. */
+      matches: (activity: Activity, sent: B) => boolean;
+      /** Grava na atividade já criada o que a pessoa mudou depois do envio sem resposta. */
+      update: (created: ActivityDetail, sent: B) => Promise<ActivityDetail>;
+    },
+  ) => {
+    const sent = unanswered.current as B | null;
+    const created = sent && (await findJustCreated(type, me.user.id, (activity) => matches(activity, sent)));
+    if (sent && created)
+      return JSON.stringify(sent) === JSON.stringify(body) ? created : update(created, sent);
     try {
       return await api.post<ActivityDetail>(path, body);
     } catch (error) {
-      unanswered.current = isOffline(error);
+      unanswered.current = isOffline(error) ? body : null;
       throw error;
     }
   };

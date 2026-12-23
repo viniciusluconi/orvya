@@ -21,6 +21,7 @@ const state = (changes: Partial<AgendaState> = {}): AgendaState => ({
   range: null,
   overdue: false,
   filters: CLEARED,
+  visiting: false,
   ...changes,
 });
 
@@ -152,6 +153,28 @@ describe('grade do dia', () => {
   it('para na meia-noite o que termina no dia seguinte', () => {
     const { slots } = layoutDay([at('a', '01:00', '22T05:00')].map((item) => ({ ...item })));
     expect(slots[0]).toMatchObject({ start: 1320, end: 1440 });
+  });
+
+  it('no fim da noite, o bloco sobe para caber inteiro antes da meia-noite', () => {
+    const late = (id: string, startAt: string, endAt: string | null) =>
+      event({ id, startAt: `2026-12-23T${startAt}:00.000Z`, endAt: endAt && `2026-12-23T${endAt}:00.000Z` });
+    // 23:45, 23:59 e 23:40 em Brasília.
+    const { slots } = layoutDay([
+      late('a', '02:45', '03:15'),
+      late('b', '02:59', '03:29'),
+      late('c', '02:40', null),
+    ]);
+    expect(slots.map(({ start, end }) => [start, end])).toEqual([
+      [1410, 1440],
+      [1410, 1440],
+      [1410, 1440],
+    ]);
+    // Dividem a largura, para nenhum esconder o outro.
+    expect(slots.map(({ column, columns }) => [column, columns])).toEqual([
+      [0, 3],
+      [1, 3],
+      [2, 3],
+    ]);
   });
 
   it('mostra quatro por hora e conta as demais', () => {

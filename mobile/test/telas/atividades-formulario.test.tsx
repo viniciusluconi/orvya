@@ -1,3 +1,4 @@
+import { focusManager } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { ActionSheetIOS, Alert } from 'react-native';
 import { pickDocuments } from '@/lib/files';
@@ -221,6 +222,21 @@ describe('nova atividade', () => {
     expect(sent('POST /activities').body).toMatchObject({ taskListId: 'l-nova', priority: 3, dueDate: null });
   });
 
+  test('o título proposto e a lista padrão entram juntos quando os dois já estão no aparelho', async () => {
+    await create({ tipo: 'TASK', titulo: 'ligar para o cliente' });
+    await button('Título da tarefa, obrigatório');
+    await press('Cancelar');
+    await leftForm();
+    // Na segunda abertura, títulos e listas chegam no mesmo instante.
+    await testRouter.push('/atividades/nova?tipo=TASK&titulo=ligar+para+o+cliente');
+    expect(await button('Título da tarefa, obrigatório')).toHaveAccessibilityValue({
+      text: 'Ligar para o cliente',
+    });
+    expect(await button('Lista de tarefas, obrigatório')).toHaveAccessibilityValue({
+      text: 'Lista de tarefas',
+    });
+  });
+
   test('escolhe um atendimento mesmo com processos na pesquisa', async () => {
     await create({ tipo: 'TASK' });
     await press('Processo ou atendimento');
@@ -321,6 +337,56 @@ describe('nova atividade', () => {
     expect(server.sent('POST /activities')).toHaveLength(1);
     await fireEvent.press(await screen.findByText('Abrir'));
     expect(screen).toHavePathname('/atividades/primeira');
+  });
+
+  test('o que mudou depois do envio sem resposta é gravado na atividade já criada', async () => {
+    let lost = true;
+    const created = activity({
+      id: 'primeira',
+      dueDate: '2026-12-23',
+      matterId: null,
+      matter: null,
+      version: 1,
+      createdAt: '2026-12-22T14:59:00.000Z',
+    });
+    await create(
+      { tipo: 'DEADLINE', data: '2026-12-23' },
+      {
+        'POST /activities': () => {
+          if (lost) throw new TypeError('Network request failed');
+          return detail(activity({ id: 'segunda' }));
+        },
+        'GET /activities': page([created]),
+        'GET /activities/primeira': detail(created),
+        'PUT /activities/primeira': detail(created),
+      },
+    );
+    await chooseTitle('Título do prazo', 'Contestação');
+    await press('Salvar');
+    await screen.findByText('Sem conexão com o servidor. Verifique sua internet e tente novamente.');
+    lost = false;
+    await press('Data limite, obrigatório');
+    await press('Próxima segunda');
+    await fireEvent.changeText(screen.getByLabelText('Observações'), 'Juntar a procuração.');
+    await press('Salvar');
+    await leftForm();
+    expect(server.sent('POST /activities')).toHaveLength(1);
+    expect(sent('PUT /activities/primeira').body).toEqual({
+      dueDate: '2026-12-28',
+      description: 'Juntar a procuração.',
+    });
+    expect(sent('PUT /activities/primeira').headers['If-Match']).toBe('1');
+  });
+
+  test('sem as listas, a tarefa oferece buscá-las de novo', async () => {
+    await create({ tipo: 'TASK' }, { 'GET /task-lists': new Refusal(422) });
+    expect(await screen.findByText('Não foi possível carregar as listas.')).toBeTruthy();
+    server.on({ 'GET /task-lists': LOOKUPS['GET /task-lists'] });
+    await press('Tentar novamente');
+    await waitFor(() => expect(screen.queryByText('Não foi possível carregar as listas.')).toBeNull());
+    expect(await button('Lista de tarefas, obrigatório')).toHaveAccessibilityValue({
+      text: 'Lista de tarefas',
+    });
   });
 
   test('os anexos vão depois; se falham, a pessoa é levada à atividade criada', async () => {
@@ -491,6 +557,15 @@ describe('sugestão de audiência', () => {
   });
 });
 
+/** Anexo de outra pessoa: aparece no formulário quando a versão nova da atividade chega. */
+const ATTACHED = {
+  id: 'f1',
+  fileName: 'contrato.pdf',
+  mimeType: 'application/pdf',
+  sizeBytes: 1024,
+  createdAt: '',
+};
+
 describe('edição', () => {
   test('envia só o que mudou, com a versão da abertura', async () => {
     await edit(detail(), { 'PUT /activities/a1': detail(activity({ version: 4 })) });
@@ -553,6 +628,57 @@ describe('edição', () => {
     await leftForm();
     expect(sent('PUT /activities/a1').headers['If-Match']).toBe('9');
     expect(sent('PUT /activities/a1').body).toEqual({ description: 'Meu texto' });
+  });
+
+  test('o horário que outra pessoa mudou não volta atrás com a minha alteração', async () => {
+    alertAnswers('Continuar editando');
+    let first = true;
+    // Aberto com uma hora de duração; no meio-tempo, outra pessoa o passou para o dia inteiro.
+    const opened = event({ id: 'a1' });
+    const changed = event({
+      id: 'a1',
+      allDay: true,
+      startAt: '2026-12-23T03:00:00.000Z',
+      endAt: '2026-12-23T03:00:00.000Z',
+      dueDate: '2026-12-23',
+      version: 9,
+    });
+    await edit(detail(opened), {
+      'PUT /activities/a1': () => {
+        if (!first) return detail(changed);
+        first = false;
+        return new Refusal(409, 'VERSION_CONFLICT', 'Recarregue para ver a versão mais recente.');
+      },
+    });
+    await fireEvent.changeText(await screen.findByLabelText('Observações'), 'Levar o contrato.');
+    server.on({ 'GET /activities/a1': detail(changed, { attachments: [ATTACHED] }) });
+    await press('Salvar');
+    await screen.findByText(ATTACHED.fileName);
+    await press('Salvar');
+    await leftForm();
+    expect(sent('PUT /activities/a1').headers['If-Match']).toBe('9');
+    expect(sent('PUT /activities/a1').body).toEqual({ description: 'Levar o contrato.' });
+  });
+
+  test('perder a permissão com o formulário aberto não apaga o que foi escrito', async () => {
+    await edit(detail(), {
+      'PUT /activities/a1': new Refusal(403, 'FORBIDDEN', 'Você não tem permissão para esta ação.'),
+    });
+    await fireEvent.changeText(await screen.findByLabelText('Observações'), 'Meu texto');
+    server.on({
+      'GET /activities/a1': detail(activity({ responsibleId: 'u-juliana', version: 4 }), {
+        permissions: { canEdit: false, canDelete: false, canComplete: false },
+        attachments: [ATTACHED],
+      }),
+    });
+    await act(async () => focusManager.setFocused(false));
+    jest.setSystemTime(Date.now() + 60_000);
+    await act(async () => focusManager.setFocused(true));
+    await screen.findByText(ATTACHED.fileName);
+    expect(screen.getByLabelText('Observações').props.value).toBe('Meu texto');
+    await press('Salvar');
+    expect(await screen.findByText('Você não tem permissão para esta ação.')).toBeTruthy();
+    expect(screen.getByLabelText('Observações').props.value).toBe('Meu texto');
   });
 
   test('se outra pessoa gravou antes, ver a versão atual troca o que estava escrito', async () => {

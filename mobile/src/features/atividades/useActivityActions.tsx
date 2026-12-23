@@ -9,6 +9,7 @@ import { combineDateTime, plural } from '@/lib/format';
 import { useRefreshAreas } from '@/lib/refresh';
 import { CompletionSheet } from './CompletionSheet';
 import { activityKey } from './queries';
+import { toastRefusal } from './refusal';
 import { RescheduleSheet } from './RescheduleSheet';
 import { ResponsibleSheet } from './ResponsibleSheet';
 import { activityPermissions, completionLabel, endingOf, inSeries, nounOf } from './rules';
@@ -66,19 +67,14 @@ export function useActivityActions({
   };
 
   /** A recusa do servidor quase sempre quer dizer que a tela está atrasada: além do aviso, os dados se atualizam. */
-  const failed = (error: unknown, id: number) => {
-    const conflict = error instanceof ApiError && error.code === 'VERSION_CONFLICT';
-    toast.error(
-      conflict
-        ? 'Esta atividade foi alterada por outra pessoa. Confira a versão atual e tente de novo.'
-        : error,
-      { id },
-    );
+  const failed = (error: unknown, activity: AnyActivity, id: number) => {
+    toastRefusal(toast, error, activity, id);
     if (error instanceof ApiError) void refresh('activities');
   };
 
   /** Uma gravação por vez: toques repetidos enquanto o servidor responde não contam. */
   const run = async (
+    activity: AnyActivity,
     change: ActivityChange,
     texts: { loading: string; done: string },
     send: () => Promise<ActivityDetail>,
@@ -92,7 +88,7 @@ export function useActivityActions({
       toast.success(texts.done, { id });
       await settle(change, detail);
     } catch (error) {
-      failed(error, id);
+      failed(error, activity, id);
     } finally {
       running.current = false;
       setBusy(false);
@@ -101,13 +97,13 @@ export function useActivityActions({
 
   /** Edição rápida: responsável, prioridade, data ou início. */
   const quick = (activity: AnyActivity, body: Record<string, unknown>) =>
-    run('update', { loading: 'Atualizando atividade…', done: 'Atividade atualizada.' }, () =>
+    run(activity, 'update', { loading: 'Atualizando atividade…', done: 'Atividade atualizada.' }, () =>
       api.patch<ActivityDetail>(`/activities/${activity.id}/quick`, body),
     );
 
   /** Edição de campos que a rápida não aceita (local, aviso), só desta data de uma série. */
   const update = (activity: ActivityDetail, body: Partial<ActivityDetail>) =>
-    run('update', { loading: 'Atualizando atividade…', done: 'Atividade atualizada.' }, () =>
+    run(activity, 'update', { loading: 'Atualizando atividade…', done: 'Atividade atualizada.' }, () =>
       api.put<ActivityDetail>(`/activities/${activity.id}`, body, {
         query: { scope: 'this' },
         headers: { 'If-Match': String(activity.version) },
@@ -115,7 +111,7 @@ export function useActivityActions({
     );
 
   const reschedule = (activity: AnyActivity, day: string | null, time?: string) =>
-    run('reschedule', { loading: 'Reagendando atividade…', done: 'Atividade atualizada.' }, () => {
+    run(activity, 'reschedule', { loading: 'Reagendando atividade…', done: 'Atividade atualizada.' }, () => {
       const path = `/activities/${activity.id}`;
       if (day && time)
         return api.patch<ActivityDetail>(`${path}/quick`, { startAt: combineDateTime(day, time) });
@@ -132,7 +128,7 @@ export function useActivityActions({
       confirmLabel: 'Reabrir',
     });
     if (confirmed)
-      await run('reopen', { loading: 'Reabrindo atividade…', done: 'Atividade reaberta.' }, () =>
+      await run(activity, 'reopen', { loading: 'Reabrindo atividade…', done: 'Atividade reaberta.' }, () =>
         api.post<ActivityDetail>(`/activities/${activity.id}/reopen`),
       );
   };
@@ -163,11 +159,13 @@ export function useActivityActions({
       else
         toast.success(`A ${noun} foi excluída.`, {
           id,
-          action: { label: 'Desfazer', onPress: () => void restore(activity.id) },
+          // Com as próximas, a série também foi encerrada: devolver só esta data não a retomaria.
+          action:
+            scope === 'this' ? { label: 'Desfazer', onPress: () => void restore(activity.id) } : undefined,
         });
       await settle('delete');
     } catch (error) {
-      failed(error, id);
+      failed(error, activity, id);
     } finally {
       running.current = false;
       setBusy(false);
@@ -190,7 +188,15 @@ export function useActivityActions({
             onPress: () => void erase(activity, 'following'),
           },
         ],
-        { title, message: 'O que for excluído ficará na lixeira por 30 dias.' },
+        {
+          title,
+          // O servidor cria as datas seguintes a partir do primeiro evento.
+          message: `O que for excluído ficará na lixeira por 30 dias.${
+            activity.recurrenceParentId
+              ? ''
+              : ' Este é o primeiro evento da série: excluindo somente ele, as datas que já estão na agenda continuam, mas não aparecem novas.'
+          }`,
+        },
       );
       return;
     }
@@ -240,6 +246,11 @@ export function useActivityActions({
             closeSheet();
             toast.success(kind === 'complete' ? 'Atividade concluída.' : 'Atividade cancelada.');
             void pause(SHEET_EXIT).then(() => settle(kind, detail));
+          }}
+          // A tela fica na atividade: é onde a pessoa pode guardar o texto que não foi salvo.
+          onUnsaved={(detail) => {
+            closeSheet();
+            void pause(SHEET_EXIT).then(() => settle('update', detail));
           }}
         />
       );
