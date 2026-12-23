@@ -102,7 +102,7 @@ export function EfiCertificateCard({ accountId, canEdit }: { accountId: string; 
                   await confirm({
                     title: 'Remover certificado?',
                     message:
-                      'O saldo e o extrato da conta deixam de ser atualizados. As cobranças não são afetadas.',
+                      'O saldo e o extrato da conta deixam de ser atualizados. O extrato já sincronizado continua em Relatórios. As cobranças não são afetadas.',
                     confirmLabel: 'Remover',
                     danger: true,
                   })

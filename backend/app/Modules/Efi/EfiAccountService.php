@@ -147,6 +147,12 @@ class EfiAccountService
         return $a->chargeEnabled && $a->chargeProvider === 'EFI' && ($a->chargeEnvironment === 'SIMULATED' || Js::truthy($a->chargeCertificateEnc));
     }
 
+    /** Sem o certificado, o extrato já sincronizado continua disponível para consulta. */
+    private function hasStatement(FinancialAccount $a): bool
+    {
+        return $this->available($a) || $a->statementSyncedAt !== null;
+    }
+
     private function certificateOf(FinancialAccount $a): string
     {
         if (! Js::truthy($a->chargeCertificateEnc)) {
@@ -206,7 +212,7 @@ class EfiAccountService
             'expired' => $expiresAt !== null && (int) $expiresAt->valueOf() < Js::now(),
             'available' => $this->available($a),
             'statementSyncedAt' => self::iso($a->statementSyncedAt),
-            'statementWarnings' => $this->available($a) ? $this->statementWarnings($a, self::todaySP()) : [],
+            'statementWarnings' => $this->hasStatement($a) ? $this->statementWarnings($a, self::todaySP()) : [],
         ];
     }
 
@@ -270,12 +276,12 @@ class EfiAccountService
         return $this->certificateView($a) + ['probes' => $probes];
     }
 
+    /** O extrato já sincronizado fica: a credencial continua a mesma, e um certificado novo retoma de onde parou. */
     public function removeCertificate(string $accountId): void
     {
         $a = $this->account($accountId);
-        FinancialAccount::query()->where('id', $a->id)->update(['chargeCertificateEnc' => null, 'chargeCertificateExpiresAt' => null, 'chargeCertificateFingerprint' => null, 'statementSyncedAt' => null]);
-        ProviderStatementLine::query()->where('accountId', $a->id)->delete();
-        Redis::connection()->del($this->balanceKey($a->id));
+        FinancialAccount::query()->where('id', $a->id)->update(['chargeCertificateEnc' => null, 'chargeCertificateExpiresAt' => null, 'chargeCertificateFingerprint' => null]);
+        Redis::connection()->del($this->balanceKey($a->id), $this->refusedKey($a->id));
         $this->audit->log(['action' => 'financial.account.efi.certificate.remove', 'entity' => 'FinancialAccount', 'entityId' => $a->id, 'before' => ['fingerprint' => $a->chargeCertificateFingerprint]]);
     }
 
@@ -592,7 +598,7 @@ class EfiAccountService
     public function statement(string $accountId, array $q): array
     {
         $a = $this->account($accountId);
-        if (! $this->available($a)) {
+        if (! $this->hasStatement($a)) {
             throw Errors::rule('EFI_CERTIFICATE_MISSING', 'Envie o certificado da API Pix da Efí nas configurações da conta para ver saldo e extrato.');
         }
         $to = $q['to'] ?? self::todaySP();
