@@ -192,7 +192,8 @@ const fromPct = (pct: string | null) =>
 const toMoney = (value: number | null | undefined) => (value == null ? null : value.toFixed(2));
 const fromMoney = (value: string | null) => (value == null || value === '' ? null : Number(value));
 
-const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
+/** Ano com quatro algarismos plausíveis: "05/03/2024" colado inteiro não vale como maio do ano 320. */
+const MONTH = /^((?:19|20)\d{2})-(0[1-9]|1[0-2])$/;
 /** Texto digitado → MM/AAAA. O teclado numérico do celular não tem barra, e "3/2024" vale como "03/2024". */
 const monthText = (raw: string) => {
   const digits = raw
@@ -208,6 +209,8 @@ const monthText = (raw: string) => {
  */
 function MonthInput({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
   const valid = MONTH.test(value);
+  const shown = value.replace(MONTH, '$2/$1');
+  const change = (text: string) => onChange(text.replace(/^(0[1-9]|1[0-2])\/((?:19|20)\d{2})$/, '$2-$1'));
   return (
     <div>
       <TextInput
@@ -216,10 +219,16 @@ function MonthInput({ id, value, onChange }: { id: string; value: string; onChan
         placeholder="MM/AAAA"
         invalid={!valid}
         aria-describedby={valid ? undefined : `${id}-erro`}
-        value={value.replace(MONTH, '$2/$1')}
+        value={shown}
         onChange={(e) => {
-          const text = monthText(e.target.value);
-          onChange(text.replace(/^(0[1-9]|1[0-2])\/(\d{4})$/, '$2-$1'));
+          const raw = e.target.value.trim();
+          if (MONTH.test(raw)) onChange(raw);
+          // A máscara só completa o que cresce no fim: ao apagar ou corrigir no meio, ela formaria outro mês.
+          else if (raw.length > shown.length && raw.startsWith(shown)) change(monthText(raw));
+          else change(raw.replace(/[^\d/]/g, ''));
+        }}
+        onBlur={() => {
+          if (/^(\d\/|\d{2})\d{4}$/.test(shown)) change(monthText(shown));
         }}
       />
       {!valid && (

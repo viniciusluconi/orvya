@@ -576,6 +576,62 @@ describe('atrasados: atualizar até', () => {
     expect(screen.getByText('Informe o mês no formato mm/aaaa.')).toBeTruthy();
     expect((await savedInput()).opcoesCalculo.dataAtualizacao).toBe(sent);
   });
+
+  /** Teclas com o cursor onde ele está no campo ("<" apaga para trás), como o navegador faz. */
+  const typeAtCursor = (field: HTMLInputElement, text: string) => {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    for (const key of text) {
+      const at = field.selectionStart!;
+      const from = key === '<' ? Math.max(0, at - 1) : at;
+      const typed = key === '<' ? '' : key;
+      act(() => {
+        setValue.call(field, field.value.slice(0, from) + typed + field.value.slice(at));
+        field.setSelectionRange(from + typed.length, from + typed.length);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+  };
+  const filledWith = async (text: string) => {
+    show(ARREARS);
+    await button('Salvar rascunho');
+    return keys(/Atualizar até/, text);
+  };
+
+  it.each([
+    ['só o mês', 2, '<<03', '03/2026'],
+    ['só o primeiro algarismo do mês', 1, '<0', '02/2026'],
+    ['só o ano', 7, '<<25', '12/2025'],
+    ['o ano pelo meio', 6, '<3', '12/2036'],
+  ])('corrigir %s de um valor preenchido muda só o que foi digitado', async (_, cursor, text, shown) => {
+    const field = await filledWith('12/2026');
+    field.setSelectionRange(cursor, cursor);
+    typeAtCursor(field, text);
+    expect(field.value).toBe(shown);
+    expect((await savedInput()).opcoesCalculo.dataAtualizacao).toBe(shown.split('/').reverse().join('-'));
+  });
+
+  it('algarismo a mais no meio ou ano fora da faixa é acusado, nunca vira outro mês', async () => {
+    const field = await filledWith('12/2026');
+    field.setSelectionRange(0, 0);
+    typeAtCursor(field, '0');
+    fireEvent.blur(field);
+    expect([field.value, field.getAttribute('aria-invalid')]).toEqual(['012/2026', 'true']);
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.change(field, { target: { value: '05/03/2024' } });
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect((await savedInput()).opcoesCalculo.dataAtualizacao).not.toMatch(/^\d{4}-\d{2}$/);
+  });
+
+  it.each(['2024-03', '032024', '03-2024', '3/2024'])(
+    'colar %s sobre o mês atual vale março de 2024',
+    async (text) => {
+      const field = await filledWith('12/2026');
+      fireEvent.change(field, { target: { value: text } });
+      fireEvent.blur(field);
+      expect(field.value).toBe('03/2024');
+      expect((await savedInput()).opcoesCalculo.dataAtualizacao).toBe('2024-03');
+    },
+  );
 });
 
 describe('atrasados: índices e critérios', () => {
