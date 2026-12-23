@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## [2.17.0] — 23/12/2026
+
+- CLI no Super Admin: terminal do servidor no navegador, em tela cheia, com abas, painéis, arquivos, comandos guardados e histórico
+- Acesso à CLI ligado por pessoa em Configurações › Equipe, desligado para todos no início
+- Aviso por e-mail aos Super Admins quando alguém entra na CLI
+
 ## [2.16.0] — 23/12/2026
 
 - Processos do eproc com mais de 100 eventos lidos até a distribuição, com os documentos dos eventos antigos
