@@ -730,6 +730,8 @@ export type EsajMovementPage = {
   cursor: string | null;
   /** Linhas sem data ou texto, deixadas de fora. */
   unreadable: number;
+  /** Há outra página, mas o cursor dela não foi reconhecido. */
+  brokenCursor: boolean;
 };
 
 /**
@@ -769,7 +771,7 @@ export function parseEsajMovements(html: string): EsajMovementPage {
     meta && /data-tem-mais-paginas\s*=\s*["']true["']/i.test(meta)
       ? meta.match(/data-cursor\s*=\s*["']([^"']+)["']/i)?.[1]
       : null;
-  const cursor = (first?.[1] ?? next?.[1] ?? more ?? null)?.trim() || null;
+  const cursor = decodeEntities(first?.[1] ?? next?.[1] ?? more ?? '').trim() || null;
   if (
     movements.length === 0 &&
     unreadable === 0 &&
@@ -780,8 +782,9 @@ export function parseEsajMovements(html: string): EsajMovementPage {
       /<td\b[^>]*>\s*\d{2}\/\d{2}\/\d{4}/i.test(html))
   )
     throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal mudou o formato dos andamentos.');
-  if (cursor && !/^[A-Za-z0-9_\-=.]{8,600}$/.test(cursor)) throw new PublicCourtError('INVALID_RESPONSE');
-  return { movements, cursor, unreadable };
+  // Um cursor fora do formato não descarta a página que o trouxe.
+  const brokenCursor = cursor !== null && !/^[\w\-=.+/%:~]{8,600}$/.test(cursor);
+  return { movements, cursor: brokenCursor ? null : cursor, unreadable, brokenCursor };
 }
 
 /**

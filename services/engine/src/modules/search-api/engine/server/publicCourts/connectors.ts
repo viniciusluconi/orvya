@@ -78,7 +78,8 @@ import { attribute, decodeEntities, elementById, htmlText } from './html';
  *
  * e-SAJ (1º grau `cpopg` e 2º grau `cposg`, com os nomes de campo de cada um): GET `search.do` pelo número unificado → detalhe (ou a lista, que abre o item) → os
  * andamentos por `carregarMovimentacoesAjax.do`, página a página, até o fim, até o teto do
- * conector ou até achar um andamento já gravado (`knownKeys`, monitoramento). Busca que volta ao
+ * conector (a coleta seguinte continua dali, `resume`) ou até achar um andamento já gravado
+ * (`knownKeys`, monitoramento). Busca que volta ao
  * formulário com `uuidCaptcha` (TJMS, 15/10/2026): o identificador de `captchaControleAcesso.do` e
  * o token do reCAPTCHA v3 da página (ação `consulta`) pelo solver, e a mesma busca com os dois;
  * o formulário de novo é o token recusado (uma resolução por coleta).
@@ -92,6 +93,8 @@ export type ConnectorDeps = {
   solver: CaptchaSolver | null;
   /** Chaves de andamentos já gravados (para a leitura das páginas do e-SAJ mais cedo). */
   knownKeys?: ReadonlySet<string>;
+  /** Coleta anterior que parou no meio do histórico (e-SAJ): os andamentos já lidos e a página seguinte. */
+  resume?: { cursor: string; movements: PublicMovement[] };
   signal?: AbortSignal;
   fetch?: FetchLike;
   /** Desfecho do CAPTCHA, preenchido pelo conector (vai para o registro). */
@@ -608,23 +611,57 @@ export async function runEsaj(digits: string, deps: ConnectorDeps): Promise<Publ
   }
   if (!result.processCode) throw new PublicCourtError('INVALID_RESPONSE');
   const ajax = { Referer: page.url, 'X-Requested-With': 'XMLHttpRequest', Accept: 'text/html, */*; q=0.01' };
-  const collected: EsajMovementPage['movements'] = [];
+  let collected: EsajMovementPage['movements'] = [];
   let unreadable = 0;
   let cursor: string | null = null;
   let reachedKnown = false;
+  let resume = deps.resume;
+  let resumed = false;
+  /** Por que a leitura parou antes do fim. */
+  let stopped: string | null = null;
   const seenCursors = new Set<string>();
   for (let index = 0; index < deps.config.maxMovementPages; index++) {
     const url = new URL(`${def.baseUrl}/carregarMovimentacoesAjax.do`);
     url.searchParams.set(result.codeParam ?? 'processo.codigo', result.processCode);
     if (cursor) url.searchParams.set('cursor', cursor);
-    const movementPage = parseEsajMovements((await session.get(url, ajax)).text);
+    let movementPage: EsajMovementPage;
+    try {
+      movementPage = parseEsajMovements((await session.get(url, ajax)).text);
+    } catch (error) {
+      // Falha no meio: o que já foi lido vale, e a próxima coleta continua desta página.
+      if (!index || !(error instanceof PublicCourtError) || WHOLE_QUERY_CODES.has(error.code)) throw error;
+      stopped = `uma página dos andamentos não abriu, ${collected.length} andamentos lidos`;
+      // O cursor guardado, ou a página dele, não vale mais: a próxima coleta recomeça.
+      if (error.code === 'INVALID_RESPONSE') cursor = null;
+      break;
+    }
     collected.push(...movementPage.movements);
     unreadable += movementPage.unreadable;
     cursor = movementPage.cursor;
-    if (cursor && seenCursors.has(cursor))
-      throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal repetiu a página de andamentos.');
+    if (movementPage.brokenCursor) stopped = 'a página seguinte dos andamentos não foi reconhecida';
+    if (cursor && seenCursors.has(cursor)) {
+      stopped = 'o tribunal repetiu a página de andamentos';
+      cursor = null;
+    }
     if (cursor) seenCursors.add(cursor);
-    if (!cursor || movementPage.movements.length + movementPage.unreadable === 0) break;
+    if (cursor && movementPage.movements.length + movementPage.unreadable === 0) {
+      stopped = 'o tribunal devolveu uma página de andamentos vazia';
+      cursor = null;
+    }
+    if (!cursor) break;
+    // Os andamentos novos terminam onde começam os da coleta anterior: dali, a leitura salta para onde ela parou.
+    const fresh = resume && !resumed ? esajFreshCount(collected, resume.movements) : null;
+    if (resume && fresh !== null) {
+      collected = [
+        ...collected.slice(0, fresh),
+        ...resume.movements.map(({ at, description, detail, sequence }) => ({ at, description, detail, sequence })),
+      ];
+      cursor = resume.cursor;
+      seenCursors.add(cursor);
+      resumed = true;
+      resume = undefined;
+      continue;
+    }
     const known = deps.knownKeys?.size
       ? keyEsajMovements(collected, deps.court).find((movement) => deps.knownKeys?.has(movement.key))
       : null;
@@ -633,14 +670,37 @@ export async function runEsaj(digits: string, deps: ConnectorDeps): Promise<Publ
       break;
     }
   }
-  const partialReason = unreadableReason(collected.length, unreadable);
+  if (cursor && !reachedKnown) stopped ??= `histórico longo, ${collected.length} andamentos lidos`;
+  const partialReason = unreadableReason(collected.length, unreadable) ?? stopped;
   // Completo: todas as páginas lidas ou a leitura chegou a um andamento já gravado.
   return {
     ...detail,
     movements: keyEsajMovements(collected, deps.court),
-    movementsComplete: (cursor === null || reachedKnown) && !partialReason,
+    movementsComplete: !partialReason,
     partialReason,
+    movementsCursor: stopped ? cursor : null,
   };
+}
+
+/** Quantos andamentos lidos agora são mais novos que os da coleta anterior (`null`: as duas ainda não se encontraram). */
+function esajFreshCount(
+  now: EsajMovementPage['movements'],
+  before: Pick<PublicMovement, 'at' | 'description' | 'detail'>[],
+): number | null {
+  for (let fresh = 0; fresh < now.length; fresh++) {
+    const overlap = now.slice(fresh);
+    if (
+      overlap.length <= before.length &&
+      overlap.every(
+        (item, index) =>
+          item.at === before[index].at &&
+          item.description === before[index].description &&
+          item.detail === before[index].detail,
+      )
+    )
+      return fresh;
+  }
+  return null;
 }
 
 // ---------- Projudi ----------

@@ -59,6 +59,8 @@ export type PublicQueryContext = {
   /** Espera máxima pela vez no tribunal (ms). */
   waitMs?: number;
   knownKeys?: ReadonlySet<string>;
+  /** Coleta anterior que parou no meio do histórico (`PublicProcess.movementsCursor`). */
+  resume?: ConnectorDeps['resume'];
   signal?: AbortSignal;
   /** Testes: `fetch` e solver no lugar dos reais. */
   fetch?: FetchLike;
@@ -258,6 +260,8 @@ async function externalPublicQuery(digits: string, context: PublicQueryContext):
   }
   const first = await gradeQuery(route.court, route.grade, digits, context, config);
   if (!first.ok || route.grade !== 'G1' || context.grade === 'G1') return first;
+  // Histórico que continua na próxima coleta: o recurso entra quando o 1º grau terminar.
+  if (first.process.movementsCursor) return first;
   const appealCourt = appealCourtOf(route.court);
   const grade =
     context.appealGrade ?? appealFromMovements(first.process.movements) ?? (await appealHint(digits));
@@ -280,7 +284,7 @@ async function externalPublicQuery(digits: string, context: PublicQueryContext):
       appealCourt,
       item,
       digits,
-      { ...context, preferredSystem: previous?.grade === item ? previous.system : undefined },
+      { ...context, resume: undefined, preferredSystem: previous?.grade === item ? previous.system : undefined },
       appealConfig,
     );
     captcha = [captcha, second.captcha].includes('SOLVED')
@@ -390,6 +394,7 @@ async function gradeQuery(
         context.knownKeys && grade !== 'G1'
           ? new Set([...context.knownKeys].map((key) => stripGradeMovementKey(key, grade)))
           : context.knownKeys,
+      resume: context.resume,
       signal: context.signal,
       fetch: Object.assign(
         async (url: URL, init: RequestInit) => {
@@ -674,6 +679,7 @@ export async function queryPublicCourt(
       shareable: (value) => value.shareable === true,
       async task(signal, previous, collectionId) {
         const full = previous?.ok && previous.process.movementsComplete ? previous.process : null;
+        const partial = previous?.ok ? previous.process : null;
         const previousCollectionId = publicCollectionKey(court, digits, [
           'public-v2',
           config.maxMovementPages,
@@ -691,6 +697,9 @@ export async function queryPublicCourt(
           ],
           preferredSystem: full?.system,
           previousAppellate: full?.appellate,
+          resume: partial?.movementsCursor
+            ? { cursor: partial.movementsCursor, movements: partial.movements }
+            : undefined,
           knownKeys: full ? new Set(full.movements.map((movement) => movement.key)) : undefined,
         });
         if (!value.ok) return { ...value, shareable: value.shareable !== false };

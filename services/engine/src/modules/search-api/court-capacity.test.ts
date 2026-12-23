@@ -141,3 +141,22 @@ describe('coleta parcial do tribunal', () => {
     expect((await run(() => provider.fetchMovements(CNJ, null, null, { automatic: true }))).map((item) => item.sourceKey)).toEqual(['PDPJ:1']);
   });
 });
+
+describe('histórico longo que continua na próxima coleta', () => {
+  const movements = ['2026-12-10T10:00', '2026-12-01T10:00'].map((at, index) => ({ key: `K${index}`, at, description: 'Ato', detail: null, sequence: null }));
+  const process = {
+    court: 'TJSP', system: 'ESAJ', number: '', digits: CNJ, filedAt: null, status: null, division: null, judge: null, classe: null,
+    subjects: [], parties: [], claimAmount: null, movementsComplete: false, movementsCursor: 'cursor-guardado', movements,
+  };
+  const collect = (since: Date | null) => run(() => provider.fetchMovements(CNJ, null, since, { automatic: true }));
+  it('primeira carga: espera o resto, para os antigos não virarem novidade', async () => {
+    queryPublicCourt.mockResolvedValue({ ok: true, court: 'TJSP', process, eventId: null, captcha: 'NONE' });
+    await expect(collect(null)).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
+    await expect(collect(new Date('2026-11-01T00:00:00Z'))).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
+    expect(fetchMovementPage).not.toHaveBeenCalled();
+  });
+  it('já lido além da última coleta completa: os novos são gravados na hora', async () => {
+    queryPublicCourt.mockResolvedValue({ ok: true, court: 'TJSP', process, eventId: null, captcha: 'NONE' });
+    expect(await collect(new Date('2026-12-05T00:00:00Z'))).toHaveLength(2);
+  });
+});

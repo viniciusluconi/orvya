@@ -299,3 +299,17 @@ describe('Projudi com a conta: páginas de andamentos', () => {
     expect(process).toMatchObject({ movementsComplete: false, partialReason: 'a página 3 dos andamentos não abriu' });
   });
 });
+
+describe('e-SAJ: cursor da página seguinte', () => {
+  const page = (cursor: string) =>
+    `<table id="tabelaTodasMovimentacoes"><tr class="containerMovimentacao"><td class="dataMovimentacao">24/05/2026</td><td class="descricaoMovimentacao">Conclusos</td></tr></table><input id="cursorMovimentacoesPaginado" value="${cursor}">`;
+  it('com entidades do HTML ou caracteres de base64 é aceito', () => {
+    expect(parseEsajMovements(page('abc/def&#x2B;ghi&#61;&#61;'))).toMatchObject({ cursor: 'abc/def+ghi==', brokenCursor: false });
+  });
+  it('fora do formato não descarta a página: a coleta fica parcial', async () => {
+    expect(parseEsajMovements(page('x y'))).toMatchObject({ cursor: null, brokenCursor: true });
+    const process = await connectorFor('TJSP')(ESAJ, deps('TJSP', portal((url) => (url.pathname.endsWith('search.do') ? esajDetail : page('x y')))));
+    expect(process).toMatchObject({ movementsComplete: false, partialReason: 'a página seguinte dos andamentos não foi reconhecida' });
+    expect(process.movements).toHaveLength(1);
+  });
+});

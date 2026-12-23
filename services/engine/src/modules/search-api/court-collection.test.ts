@@ -82,3 +82,65 @@ describe('registro da coleta parcial', () => {
     expect(events[0].message).toBe('Coleta parcial dos andamentos públicos: 1 andamento sem data ou texto.');
   });
 });
+
+describe('e-SAJ com histórico maior que o teto de páginas', () => {
+  const day = (n: number) => `${String((n % 28) + 1).padStart(2, '0')}/${String((Math.floor(n / 28) % 12) + 1).padStart(2, '0')}/2025`;
+  const history = (total: number) => Array.from({ length: total }, (_, index) => total - index).map((n) => ({ n, date: day(n) }));
+  /** Portal de 5 em 5, como o real, com o cursor pelo número do próximo andamento. */
+  const esaj = (acts: { n: number; date: string }[], requests: string[], down?: (cursor: string | null) => Response | null) => (url: URL) => {
+    if (url.pathname.endsWith('search.do')) return html(detail);
+    const cursor = url.searchParams.get('cursor');
+    requests.push(cursor ?? 'início');
+    const refused = down?.(cursor);
+    if (refused) return refused;
+    const from = cursor ? acts.findIndex((act) => `cursor-antes-de-${act.n}` === cursor) : 0;
+    const next = acts[from + 5];
+    return html(
+      `${table(acts.slice(from, from + 5).map((act) => line(act.date, `Ato ${act.n}`)).join(''))}` +
+        (next ? `<table><tr id="trCursorMovimentacoes" data-cursor="cursor-antes-de-${next.n}"></tr></table>` : ''),
+    );
+  };
+  const read = async (answer: (url: URL) => Response) => {
+    const result = await collect(answer);
+    expect(result.ok).toBe(true);
+    return (result as { process: PublicProcess }).process;
+  };
+
+  it('continua de onde parou até o fim, inclusive com andamentos novos no meio', async () => {
+    courtConfig = { maxMovementPages: 3 };
+    const requests: string[] = [];
+    const first = await read(esaj(history(40), requests));
+    expect(first).toMatchObject({ movementsComplete: false, movementsCursor: 'cursor-antes-de-25' });
+    expect(events.at(-1)!.message).toBe('Coleta parcial dos andamentos públicos: histórico longo, 15 andamentos lidos.');
+    requests.length = 0;
+    const second = await read(esaj(history(42), requests));
+    expect(requests).toEqual(['início', 'cursor-antes-de-25', 'cursor-antes-de-20']);
+    expect(second.movements.map((item) => item.description).slice(0, 4)).toEqual(['Ato 42', 'Ato 41', 'Ato 40', 'Ato 39']);
+    const third = await read(esaj(history(42), requests));
+    const last = await read(esaj(history(42), requests));
+    expect(third.movementsComplete).toBe(false);
+    expect(last).toMatchObject({ movementsComplete: true, movementsCursor: null });
+    // O mesmo resultado, com as mesmas chaves, de uma leitura inteira.
+    cache.clear();
+    courtConfig = {};
+    const whole = await read(esaj(history(42), requests));
+    expect(last.movements.map((item) => item.key)).toEqual(whole.movements.map((item) => item.key));
+  });
+
+  it('página fora do ar no meio: guarda as já lidas e continua dela', async () => {
+    const requests: string[] = [];
+    let down = true;
+    const portal = esaj(history(40), requests, (cursor) => (down && cursor === 'cursor-antes-de-30' ? html('', 502) : null));
+    expect(await read(portal)).toMatchObject({ movementsComplete: false, movementsCursor: 'cursor-antes-de-30' });
+    down = false;
+    expect((await read(portal)).movements).toHaveLength(40);
+  });
+
+  it('cursor que o tribunal não aceita mais: fica o que foi lido e a próxima coleta recomeça', async () => {
+    courtConfig = { maxMovementPages: 3 };
+    await read(esaj(history(40), []));
+    const second = await read(esaj(history(40), [], (cursor) => (cursor === 'cursor-antes-de-25' ? html('<p>Sessão encerrada</p>') : null)));
+    expect(second.movements).toHaveLength(15);
+    expect(second).toMatchObject({ movementsComplete: false, movementsCursor: null });
+  });
+});

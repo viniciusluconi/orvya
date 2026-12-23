@@ -79,6 +79,8 @@ export type PublicProcess = {
   movementsComplete: boolean;
   /** Por que a coleta ficou parcial, para o registro do conector. */
   partialReason?: string | null;
+  /** e-SAJ: página em que a leitura parou; a próxima coleta continua dela (`PublicQueryContext.resume`). */
+  movementsCursor?: string | null;
   /** Falha do recurso em andamento: `movements` traz só o 1º grau (`service.ts`). */
   appealError?: PublicCourtErrorCode | null;
   /** Instância da capa: ausente é o 1º grau (coletas gravadas antes do 2º grau). */

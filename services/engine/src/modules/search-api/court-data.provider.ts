@@ -831,6 +831,11 @@ export class RealCourtDataProvider implements CourtDataProvider {
       // ilegível jogava fora também o 1º grau, e o processo ficava sem andamentos novos.
       if (r.ok && (r.process.movementsComplete || r.process.movements.length)) {
         const snapshot = this.mapPublic(r.process, r.collectedAt);
+        // Histórico longo, que continua na próxima coleta: entra inteiro, para os antigos não virarem novidade. Quando a
+        // leitura já passou da última coleta completa, os novos são gravados na hora.
+        const read = snapshot.movements!.map((movement) => movement.occurredAt).sort()[0];
+        if (r.process.movementsCursor && !(since && read < since.toISOString()))
+          throw Errors.upstream('O tribunal devolveu um histórico parcial. A sincronização será retomada.');
         options?.onSnapshot?.(snapshot);
         const appeal =
           r.process.appealError && !only && !APPEAL_RETRY_CODES.has(r.process.appealError)
