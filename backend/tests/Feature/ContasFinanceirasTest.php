@@ -36,4 +36,17 @@ class ContasFinanceirasTest extends TestCase
             $this->assertStringStartsWith("$what possui lançamentos já excluídos, que continuam no histórico, e não pode ser", $c->del($path)->assertStatus(409)->json('error.message'));
         }
     }
+
+    public function test_ano_impossivel_e_recusado_nas_datas_do_financeiro(): void
+    {
+        $o = $this->office();
+        $c = $o['client'];
+        $this->entry($o, ['dueDate' => '0026-12-10', 'settled' => true, 'settledAt' => '0026-12-10'])->assertStatus(422)
+            ->assertJsonPath('error.details.fieldErrors', [['path' => 'dueDate', 'message' => 'Data inválida'], ['path' => 'settledAt', 'message' => 'Data inválida']]);
+        $id = $this->entry($o)->assertStatus(201)->json('id');
+        $c->post("/financial/entries/$id/settle", ['date' => '0026-12-10'])->assertStatus(422);
+        $c->put("/financial/entries/$id", ['settled' => true, 'settledAt' => '0026-12-10'])->assertStatus(422);
+        $c->post('/financial/accounts', ['name' => 'Conta', 'startDate' => '0026-12-10'])->assertStatus(422);
+        $c->post('/financial/accounts', ['name' => 'Conta', 'startDate' => '1998-05-01'])->assertStatus(201);
+    }
 }
