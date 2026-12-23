@@ -155,7 +155,12 @@ class McpClient
             throw new McpException('O servidor recusou as credenciais.', credentials: true);
         }
         if (! $r->successful()) {
-            throw new McpException('O servidor respondeu HTTP '.$r->status().'.');
+            Log::warning('Assistente: o servidor de ferramentas respondeu com erro', ['servidor' => $server->id, 'status' => $r->status()]);
+            throw new McpException(match (true) {
+                in_array($r->status(), [404, 410], true) => 'O servidor não atende nesse endereço. Confira o endereço.',
+                $r->serverError() => 'O servidor está com problema agora. Tente de novo mais tarde.',
+                default => 'O servidor não aceitou a conexão. Confira o endereço e a autenticação.',
+            });
         }
 
         return [

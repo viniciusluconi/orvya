@@ -174,11 +174,25 @@ class CaptainToolsTest extends TestCase
             'params' => [['name' => 'cpf', 'required' => true]],
         ])->json('id');
 
-        Http::fake(['ferramenta.teste/saldo/123' => Http::response(['saldo' => '1.200,00'], 200), 'ferramenta.teste/*' => Http::response('Falta o CPF', 400)]);
+        Http::fake([
+            'ferramenta.teste/saldo/123' => Http::response(['saldo' => '1.200,00'], 200),
+            'ferramenta.teste/saldo/401' => Http::response('', 401),
+            'ferramenta.teste/saldo/404' => Http::response('', 404),
+            'ferramenta.teste/saldo/503' => Http::response('', 503),
+            'ferramenta.teste/*' => Http::response('Falta o CPF', 400),
+        ]);
         $t['client']->post("/captain/tools/custom/$id/test", ['input' => ['cpf' => '123']])->assertOk()
             ->assertJsonPath('ok', true)->assertJsonPath('error', null)->assertJsonPath('result.resposta.saldo', '1.200,00');
-        $falha = $t['client']->post("/captain/tools/custom/$id/test", ['input' => ['cpf' => '999']])->assertOk()->assertJsonPath('ok', false);
-        $this->assertStringContainsString('respondeu com erro', (string) $falha->json('error'));
+        // Cada falha diz o que conferir, sem código técnico.
+        foreach ([
+            '999' => 'O sistema do escritório não aceitou o pedido. Confira os valores e o endereço da ferramenta.',
+            '401' => 'O sistema do escritório recusou o acesso. Confira a autenticação da ferramenta.',
+            '404' => 'O sistema do escritório não encontrou o que foi pedido. Confira os valores e o endereço da ferramenta.',
+            '503' => 'O sistema do escritório está com problema agora. Tente de novo mais tarde.',
+        ] as $cpf => $recado) {
+            $t['client']->post("/captain/tools/custom/$id/test", ['input' => ['cpf' => (string) $cpf]])->assertOk()
+                ->assertJsonPath('ok', false)->assertJsonPath('error', $recado);
+        }
     }
 
     // ---------- A confirmação explícita ----------
@@ -491,6 +505,20 @@ class CaptainToolsTest extends TestCase
         Http::fake(['ferramenta.teste/*' => static fn () => throw new ConnectionException('cURL error 28: Operation timed out')]);
         $server = $t['client']->post("/captain/tools/assistants/$assistantId/mcp", ['name' => 'Exemplo', 'url' => 'https://ferramenta.teste/mcp'])->assertStatus(201)->json();
         $this->assertSame(['FAILED', 'Não foi possível falar com o servidor. Confira o endereço e se ele está no ar.'], [$server['status'], $server['lastError']]);
+    }
+
+    public function test_servidor_que_responde_com_erro_mostra_recado_sem_codigo(): void
+    {
+        [$t, $assistantId] = $this->office();
+        Http::fake(['ferramenta.teste/500' => Http::response('', 500), 'ferramenta.teste/404' => Http::response('', 404), 'ferramenta.teste/400' => Http::response('', 400)]);
+        foreach ([
+            '500' => 'O servidor está com problema agora. Tente de novo mais tarde.',
+            '404' => 'O servidor não atende nesse endereço. Confira o endereço.',
+            '400' => 'O servidor não aceitou a conexão. Confira o endereço e a autenticação.',
+        ] as $path => $recado) {
+            $server = $t['client']->post("/captain/tools/assistants/$assistantId/mcp", ['name' => 'Servidor '.$path, 'url' => 'https://ferramenta.teste/'.$path])->assertStatus(201)->json();
+            $this->assertSame(['FAILED', $recado], [$server['status'], $server['lastError']]);
+        }
     }
 
     // ---------- As ferramentas novas do Copilot ----------

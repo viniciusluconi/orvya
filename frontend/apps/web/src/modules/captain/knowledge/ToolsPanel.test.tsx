@@ -102,14 +102,14 @@ it('mostra o motivo quando a ferramenta não responde e avisa quando o teste alt
   open([{ ...TOOL, httpMethod: 'POST', readOnly: false, params: [] }], []);
   vi.spyOn(api, 'post').mockResolvedValue({
     ok: false,
-    error: 'O sistema do escritório respondeu com erro (HTTP 500).',
-    result: { erro: 'O sistema do escritório respondeu com erro (HTTP 500).' },
+    error: 'O sistema do escritório está com problema agora. Tente de novo mais tarde.',
+    result: { erro: 'O sistema do escritório está com problema agora. Tente de novo mais tarde.' },
   } as never);
   await choose('Consultar saldo', 'Testar');
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByText(/a alteração é feita de verdade/)).toBeTruthy();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Testar' }));
-  expect(await within(dialog).findByText(/respondeu com erro/)).toBeTruthy();
+  expect(await within(dialog).findByText(/está com problema agora/)).toBeTruthy();
   expect(within(dialog).queryByText('A ferramenta respondeu.')).toBeNull();
 });
 
@@ -128,7 +128,7 @@ it('a situação do servidor aparece em português, também quando a conexão fa
 
 it('conexão que falhou não diz "conectado", ao criar, ao editar e ao reler', async () => {
   open([], [SERVER]);
-  const failed = { ...SERVER, status: 'FAILED', lastError: 'O servidor respondeu HTTP 500.' };
+  const failed = { ...SERVER, status: 'FAILED', lastError: 'O servidor está com problema agora. Tente de novo mais tarde.' };
   vi.spyOn(api, 'post').mockResolvedValue(failed as never);
   vi.spyOn(api, 'patch').mockResolvedValue(failed as never);
   fireEvent.click(await screen.findByRole('button', { name: 'Conectar servidor' }));
