@@ -197,7 +197,7 @@ class EntriesService
         if (empty($q['accountId'])) {
             $totals->whereNull('transferId');
         }
-        $rows = FinancialEntry::query()->with(self::ENTRY_INCLUDE)->where($where)->orderBy('dueDate')->orderBy('createdAt')->offset($offset)->limit($q['limit'] + 1)->get();
+        $rows = FinancialEntry::query()->with(self::ENTRY_INCLUDE)->where($where)->orderBy('dueDate')->orderBy('createdAt')->orderBy('id')->offset($offset)->limit($q['limit'] + 1)->get();
         $total = FinancialEntry::query()->where($where)->count();
         $sums = $totals->groupBy('direction', 'settled')->get(['direction', 'settled', Database::raw('sum("value") as "total"'), Database::raw('count(*) as "n"')]);
         $t = ['in' => 0, 'out' => 0, 'inSettled' => 0, 'outSettled' => 0];
@@ -225,7 +225,10 @@ class EntriesService
             }
         }
 
-        return Pagination::toPage($rows->map(self::entryOut(...))->all(), $offset, $q['limit'], $total) + [
+        $bills = Bill::query()->whereIn('id', $rows->pluck('billId')->filter()->unique()->values()->all())->get(['id', 'number', 'status'])->keyBy('id');
+        $items = $rows->map(static fn (FinancialEntry $e) => self::entryOut($e) + ['bill' => $bills->get($e->billId)?->toArray()])->all();
+
+        return Pagination::toPage($items, $offset, $q['limit'], $total) + [
             'totals' => $counts + [
                 'in' => Money::fromCents($t['in']),
                 'out' => Money::fromCents($t['out']),
