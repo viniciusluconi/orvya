@@ -21,6 +21,7 @@ import { haptics } from '@/lib/haptics';
 import { colors, radius, size as sizes, space } from '@/theme';
 import { IconButton } from './Button';
 import { Chevron } from './Chevron';
+import { GlassPressable } from './Glass';
 import { Icon } from './Icon';
 import { Text } from './Text';
 
@@ -119,20 +120,20 @@ export function MonthCalendar({
     );
 
   const title = (
-    <Pressable
+    <GlassPressable
+      height={sizes.control}
       accessibilityRole="button"
       accessibilityLabel={monthLabel(month)}
       accessibilityHint="Escolher mês"
       accessibilityLiveRegion="polite"
-      hitSlop={{ left: space.sm, right: space.sm }}
       onPress={() => setPicking(true)}
-      style={({ pressed }) => [styles.title, pressed && { backgroundColor: colors.pressed }]}
+      contentStyle={styles.title}
     >
       <Text variant={header === 'left' ? 'headingMedium' : 'body'} numberOfLines={1}>
         {monthLabel(month)}
       </Text>
       <Icon name="angle-down" size={14} color={colors.muted} />
-    </Pressable>
+    </GlassPressable>
   );
   const previous = (
     <IconButton
@@ -382,18 +383,18 @@ export function MonthPicker({ value, onSelect, min, max, style }: MonthPickerPro
           disabled={(choosingYear ? page : year) <= firstYear}
           onPress={() => move(-1)}
         />
-        <Pressable
+        <GlassPressable
+          height={sizes.control}
           accessibilityRole="button"
           accessibilityLabel={choosingYear ? `${page} a ${page + YEARS_PER_PAGE - 1}` : String(year)}
           accessibilityHint={choosingYear ? 'Voltar aos meses' : 'Escolher ano'}
           accessibilityLiveRegion="polite"
-          hitSlop={{ left: space.lg, right: space.lg }}
           onPress={() => setChoosingYear(!choosingYear)}
-          style={({ pressed }) => [styles.title, pressed && { backgroundColor: colors.pressed }]}
+          contentStyle={styles.title}
         >
           <Text>{choosingYear ? `${page} – ${page + YEARS_PER_PAGE - 1}` : year}</Text>
           <Chevron open={choosingYear} size={14} />
-        </Pressable>
+        </GlassPressable>
         <IconButton
           icon="angle-right"
           label={choosingYear ? 'Próximos anos' : 'Próximo ano'}
@@ -468,7 +469,8 @@ export function PeriodNav({
         onPress={onPrevious}
       />
       {onPress ? (
-        <Pressable
+        <GlassPressable
+          height={sizes.control}
           accessibilityRole="button"
           accessibilityLabel={label}
           accessibilityHint="Escolher período"
@@ -476,18 +478,14 @@ export function PeriodNav({
           accessibilityState={{ disabled: !!disabled }}
           disabled={disabled}
           onPress={onPress}
-          style={({ pressed }) => [
-            styles.title,
-            styles.periodLabel,
-            pressed && { backgroundColor: colors.pressed },
-            disabled && styles.disabled,
-          ]}
+          style={[styles.periodLabel, styles.shrink]}
+          contentStyle={styles.title}
         >
           <Text numberOfLines={1} style={styles.shrink}>
             {label}
           </Text>
           <Icon name="angle-down" size={14} color={colors.muted} />
-        </Pressable>
+        </GlassPressable>
       ) : (
         <Text
           align="center"
@@ -515,15 +513,7 @@ const styles = StyleSheet.create({
     minHeight: sizes.touch,
   },
   arrows: { flexDirection: 'row', gap: space.xs },
-  title: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs,
-    minHeight: sizes.touch,
-    paddingHorizontal: space.sm,
-    borderRadius: radius.control,
-  },
+  title: { flexDirection: 'row', gap: space.xs, paddingHorizontal: space.lg },
   week: { flexDirection: 'row' },
   weekday: { flex: 1, minHeight: WEEKDAY_HEIGHT, paddingVertical: space.xs },
   day: { flex: 1, minHeight: sizes.touch, alignItems: 'center', justifyContent: 'center' },

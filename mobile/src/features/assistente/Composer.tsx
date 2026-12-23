@@ -1,7 +1,8 @@
 import { useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { Keyboard, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Keyboard, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { IconButton } from '@/components/Button';
 import type { TextInputRef } from '@/components/Field';
+import { GlassPressable } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
@@ -226,7 +227,8 @@ export function Composer({
           <IconButton
             icon="plus"
             label="Mais opções"
-            iconSize={24}
+            size={36}
+            iconSize={20}
             loading={attaching}
             disabled={blocked}
             onPress={more}
@@ -234,7 +236,8 @@ export function Composer({
           <IconButton
             icon="briefcase"
             label="Habilidades"
-            iconSize={22}
+            size={36}
+            iconSize={18}
             disabled={blocked || !!skill}
             onPress={() => {
               Keyboard.dismiss();
@@ -242,27 +245,30 @@ export function Composer({
             }}
           />
           {deep && (
-            <Pressable
+            <GlassPressable
+              height={32}
+              selected
               accessibilityRole="button"
               accessibilityLabel="Desligar a análise profunda"
               hitSlop={8}
               onPress={() => change({ deep: false })}
-              style={styles.deep}
+              style={styles.shrink}
+              contentStyle={styles.deep}
             >
               <Icon name="layer-group" size={14} color={colors.primaryPressed} />
               <Text variant="small" numberOfLines={1} style={styles.deepText}>
                 {DEEP.label}
               </Text>
               <Icon name="times" size={12} color={colors.primaryPressed} />
-            </Pressable>
+            </GlassPressable>
           )}
           <View style={styles.space} />
           {answering ? (
-            <SquareButton label="Parar a resposta" onPress={onStop}>
+            <SendButton label="Parar a resposta" onPress={onStop}>
               <View style={styles.stop} />
-            </SquareButton>
+            </SendButton>
           ) : (
-            <SquareButton
+            <SendButton
               label="Enviar"
               disabled={!ready}
               onPress={() => {
@@ -272,7 +278,7 @@ export function Composer({
               }}
             >
               <Icon name="arrow-up" size={20} color={colors.inverse} strokeWidth={2} />
-            </SquareButton>
+            </SendButton>
           )}
         </View>
       </View>
@@ -293,7 +299,7 @@ export function Composer({
 }
 
 /** Enviar e parar, no mesmo lugar da caixa. */
-function SquareButton({
+function SendButton({
   label,
   disabled,
   onPress,
@@ -305,17 +311,19 @@ function SquareButton({
   children: React.ReactNode;
 }) {
   return (
-    <Pressable
+    <GlassPressable
+      tone="primary"
+      height={36}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       hitSlop={6}
       onPress={onPress}
-      style={({ pressed }) => [styles.square, pressed && styles.squarePressed, disabled && styles.disabled]}
+      style={styles.send}
     >
       {children}
-    </Pressable>
+    </GlassPressable>
   );
 }
 
@@ -353,30 +361,11 @@ const styles = StyleSheet.create({
     paddingRight: space.sm,
     paddingBottom: space.sm - 2,
   },
-  deep: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm - 2,
-    flexShrink: 1,
-    minHeight: 28,
-    paddingHorizontal: space.sm + 2,
-    borderWidth: 1,
-    borderColor: colors.primary200,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primarySoft,
-  },
+  shrink: { flexShrink: 1 },
+  deep: { flexDirection: 'row', gap: space.sm - 2, paddingHorizontal: space.md },
   deepText: { flexShrink: 1, color: colors.primaryPressed },
   space: { flex: 1 },
-  square: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-    backgroundColor: colors.primary,
-  },
-  squarePressed: { backgroundColor: colors.primaryPressed },
-  disabled: { opacity: 0.4 },
+  send: { width: 36 },
   stop: { width: 12, height: 12, borderRadius: 2, backgroundColor: colors.inverse },
   offline: { paddingTop: space.sm },
 });

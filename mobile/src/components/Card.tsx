@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   titles: { flex: 1, gap: 2 },
-  action: { marginVertical: -7, marginRight: -8 },
+  action: { marginVertical: -7 },
   kpi: { padding: space.lg, gap: space.xs },
   kpiLabel: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   track: {

@@ -141,5 +141,5 @@ const styles = StyleSheet.create({
   list: { gap: space.xs },
   item: { flexDirection: 'row', gap: space.sm, paddingLeft: space.xs },
   itemText: { flex: 1 },
-  link: { alignSelf: 'flex-start', marginLeft: -space.sm },
+  link: { alignSelf: 'flex-start' },
 });

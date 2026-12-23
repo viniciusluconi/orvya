@@ -94,7 +94,6 @@ function Overview({ owner }: { owner: string }) {
           <IconButton
             icon={visible ? 'eye' : 'eye-slash'}
             label={visible ? 'Ocultar valores em reais' : 'Mostrar valores em reais'}
-            variant="neutral"
             iconSize={18}
             onPress={() => change({ visible: !visible })}
           />

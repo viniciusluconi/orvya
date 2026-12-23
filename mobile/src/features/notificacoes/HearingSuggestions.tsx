@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { MovementHearingSuggestion } from '@orvya/shared';
 import { Card } from '@/components/Card';
+import { GlassPressable } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { api } from '@/lib/api';
 import { showMenu } from '@/lib/dialogs';
-import { colors, radius, space } from '@/theme';
+import { colors, space } from '@/theme';
 import { needsCheck, suggestionLabel, type SuggestionOrigin } from './hearing';
 import { HearingSheet } from './HearingSheet';
 import { useSuggestionVotes } from './useSuggestionVotes';
@@ -74,8 +75,9 @@ export function HearingChips({
           { label: 'Sugestão incorreta', onPress: () => void vote(suggestion, 'DOWN') },
         ];
         return (
-          <Pressable
+          <GlassPressable
             key={suggestion.movementId}
+            height={32}
             accessibilityRole="button"
             accessibilityLabel={`Sugestão: ${label}`}
             accessibilityHint={
@@ -91,17 +93,18 @@ export function HearingChips({
               setOpen(true);
             }}
             onLongPress={() => showMenu(votes, { title: label })}
-            style={({ pressed }) => [
-              styles.chip,
-              needsCheck(suggestion) && styles.dashed,
-              pressed && { backgroundColor: colors.primary100 },
-            ]}
+            style={styles.chip}
+            contentStyle={styles.content}
           >
-            <Icon name="calendar-check" size={14} color={colors.primary} />
+            <Icon
+              name={needsCheck(suggestion) ? 'calendar-alt' : 'calendar-check'}
+              size={14}
+              color={colors.primary}
+            />
             <Text variant="tiny" tone="primary" style={styles.text}>
               {label}
             </Text>
-          </Pressable>
+          </GlassPressable>
         );
       })}
       {current && (
@@ -119,19 +122,12 @@ export function HearingChips({
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  chip: {
+  chip: { maxWidth: '100%' },
+  content: {
     flexDirection: 'row',
-    alignItems: 'center',
     gap: space.sm - 2,
-    maxWidth: '100%',
-    minHeight: 32,
-    paddingHorizontal: space.sm + 2,
+    paddingHorizontal: space.md,
     paddingVertical: space.xs,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.chip,
-    backgroundColor: colors.background,
   },
-  dashed: { borderStyle: 'dashed' },
   text: { flexShrink: 1, textTransform: 'uppercase' },
 });

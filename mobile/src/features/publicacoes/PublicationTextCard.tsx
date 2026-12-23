@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Button, IconButton } from '@/components/Button';
 import { Card, Details, type Detail } from '@/components/Card';
 import { Chevron } from '@/components/Chevron';
+import { GlassPressable } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { dateTime } from '@/lib/format';
@@ -134,20 +135,23 @@ function PublicationFacts({ publication: p }: { publication: PublicationDetail }
   ];
   return (
     <View style={styles.facts}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${dateLabel} ${publicationDate(p)}. Detalhes da publicação`}
-        accessibilityState={{ expanded: open }}
-        hitSlop={8}
-        onPress={() => setOpen(!open)}
-        style={styles.factsLine}
-      >
+      <View style={styles.factsLine}>
         <Text tone="muted" style={styles.factsDate}>
           {`${dateLabel} ${publicationDate(p)}`}
         </Text>
-        <Text tone="primary">Detalhes</Text>
-        <Chevron open={open} color={colors.primary} />
-      </Pressable>
+        <GlassPressable
+          height={32}
+          accessibilityRole="button"
+          accessibilityLabel="Detalhes da publicação"
+          accessibilityState={{ expanded: open }}
+          hitSlop={6}
+          onPress={() => setOpen(!open)}
+          contentStyle={styles.details}
+        >
+          <Text tone="primary">Detalhes</Text>
+          <Chevron open={open} color={colors.primary} />
+        </GlassPressable>
+      </View>
       {open && <Details items={items} />}
     </View>
   );
@@ -203,6 +207,7 @@ const styles = StyleSheet.create({
   facts: { gap: space.lg },
   factsLine: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   factsDate: { flex: 1 },
+  details: { flexDirection: 'row', gap: space.xs, paddingHorizontal: space.md },
   number: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   marks: {
     flexDirection: 'row',
@@ -218,7 +223,7 @@ const styles = StyleSheet.create({
   switch: { transform: [{ scale: 0.8 }], marginLeft: -space.xs },
   marksLabel: { flexGrow: 1, minHeight: size.touch / 2, textAlignVertical: 'center' },
   legend: { flexDirection: 'row', gap: space.md },
-  skip: { alignSelf: 'flex-start', marginTop: space.sm, marginLeft: -space.sm },
+  skip: { alignSelf: 'flex-start', marginTop: space.sm },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   swatch: { width: 12, height: 12, borderRadius: 3 },
   deadlineSwatch: {

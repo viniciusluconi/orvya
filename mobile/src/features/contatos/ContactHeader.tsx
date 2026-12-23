@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
+import { GlassPressable } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { TagChips } from '@/features/etiquetas/Tags';
@@ -68,31 +69,38 @@ function QuickAction({
   onPress?: () => void;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={onPress ? undefined : missing}
-      accessibilityState={{ disabled: !onPress }}
-      disabled={!onPress}
-      onPress={() => {
-        haptics.tap();
-        onPress?.();
-      }}
-      style={[styles.action, !onPress && styles.disabled]}
-    >
-      {({ pressed }) => (
-        <>
-          <View style={[styles.circle, pressed && { backgroundColor: colors.primary100 }]}>
-            <Icon name={icon} size={22} color={colors.primary} />
-          </View>
-          <Text variant="small" numberOfLines={1} maxFontSizeMultiplier={1.2}>
-            {label}
-          </Text>
-        </>
-      )}
-    </Pressable>
+    <View style={styles.action}>
+      <GlassPressable
+        height={CIRCLE}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint={onPress ? undefined : missing}
+        accessibilityState={{ disabled: !onPress }}
+        disabled={!onPress}
+        // O nome embaixo também conta como botão.
+        hitSlop={{ bottom: 24, left: space.sm, right: space.sm }}
+        onPress={() => {
+          haptics.tap();
+          onPress?.();
+        }}
+        style={styles.circle}
+      >
+        <Icon name={icon} size={22} color={colors.primary} />
+      </GlassPressable>
+      <Text
+        aria-hidden
+        variant="small"
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.2}
+        style={!onPress && styles.disabled}
+      >
+        {label}
+      </Text>
+    </View>
   );
 }
+
+const CIRCLE = size.touch + 4;
 
 const styles = StyleSheet.create({
   header: { gap: space.xl },
@@ -101,13 +109,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   actions: { flexDirection: 'row' },
   action: { flex: 1, alignItems: 'center', gap: space.xs + 2 },
-  circle: {
-    width: size.touch + 4,
-    height: size.touch + 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: size.touch,
-    backgroundColor: colors.primarySoft,
-  },
+  circle: { width: CIRCLE },
   disabled: { opacity: 0.4 },
 });

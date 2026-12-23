@@ -200,6 +200,6 @@ export function ActivityAttachments({
 }
 
 const styles = StyleSheet.create({
-  add: { columnGap: space.lg, rowGap: space.xs, paddingTop: space.xs, marginLeft: -space.sm },
+  add: { columnGap: space.lg, rowGap: space.xs, paddingTop: space.xs },
   link: { alignSelf: 'flex-start' },
 });

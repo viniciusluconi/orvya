@@ -1,16 +1,31 @@
 import { BlurView } from 'expo-blur';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
-import type { ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
-import { colors, glassShadow, hairline } from '@/theme';
+import { createContext, use, type ReactNode } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  type PressableProps,
+  type StyleProp,
+  type ViewProps,
+  type ViewStyle,
+} from 'react-native';
+import { alpha, colors, glassShadow, hairline, pillShadow } from '@/theme';
+import { PressScale } from './PressScale';
 
-/** O vidro de verdade existe do iOS 26 em diante. Antes dele, um desfoque com contorno e sombra faz o papel. */
+/** O vidro de verdade existe do iOS 26 em diante. Antes dele, um desenho com contorno, brilho e sombra faz o papel. */
 export const LIQUID_GLASS = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
-/**
- * Superfície de vidro do iOS para o que flutua sobre a tela: barra de abas, botões da barra do alto e avisos. Não a use em
- * cartões, listas e formulários, que são o conteúdo e continuam brancos.
- */
+/** Já em cima de um vidro, um botão não desenha outro. */
+const OnGlass = createContext(false);
+export const useOnGlass = () => use(OnGlass);
+
+/** Para as barras em que o próprio iOS põe os botões no vidro. */
+export const SystemGlass = ({ children }: { children: ReactNode }) => (
+  <OnGlass value={true}>{children}</OnGlass>
+);
+
+/** Superfície de vidro que flutua sobre a tela: a barra de abas e os grupos de botões do cabeçalho. */
 export function Glass({
   interactive,
   style,
@@ -25,23 +40,132 @@ export function Glass({
   if (LIQUID_GLASS)
     return (
       <GlassView {...props} colorScheme="light" isInteractive={interactive} style={style}>
-        {children}
+        <SystemGlass>{children}</SystemGlass>
       </GlassView>
     );
   const { borderRadius, borderCurve } = StyleSheet.flatten(style) ?? {};
   return (
-    <View {...props} style={[styles.plain, style]}>
+    <View {...props} style={[styles.surface, style]}>
       <BlurView
         intensity={80}
         tint="systemChromeMaterialLight"
         style={[StyleSheet.absoluteFill, styles.blur, { borderRadius, borderCurve }]}
       />
-      {children}
+      <SystemGlass>{children}</SystemGlass>
     </View>
   );
 }
 
+/** `plain`, vidro sem cor; `primary`, a ação principal; `danger`, a que destrói. */
+export type GlassTone = 'plain' | 'primary' | 'danger';
+
+const TINT: Record<GlassTone, string | undefined> = {
+  plain: undefined,
+  primary: colors.primary,
+  danger: colors.danger,
+};
+const PRESSED: Record<GlassTone, ViewStyle> = {
+  plain: { backgroundColor: colors.neutral },
+  primary: { backgroundColor: colors.primaryPressed },
+  danger: { backgroundColor: colors.dangerText },
+};
+
+export interface GlassPressableProps extends Omit<PressableProps, 'style' | 'children'> {
+  tone?: GlassTone;
+  /** Altura da pílula: dela vem o arredondamento. */
+  height: number;
+  selected?: boolean;
+  /** Por fora do vidro: margens, largura e alinhamento. */
+  style?: StyleProp<ViewStyle>;
+  /** Por dentro: respiro e disposição do conteúdo. */
+  contentStyle?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}
+
+/** Botão em pílula de vidro. Todo botão do app passa por aqui. */
+export function GlassPressable({
+  tone = 'plain',
+  height,
+  selected,
+  disabled,
+  style,
+  contentStyle,
+  children,
+  ...props
+}: GlassPressableProps) {
+  const onGlass = useOnGlass();
+  const shape = { minHeight: height, borderRadius: height / 2 };
+  if (onGlass)
+    return (
+      <PressScale
+        {...props}
+        disabled={disabled}
+        style={[shape, styles.content, contentStyle, disabled && styles.disabled, style]}
+        pressedStyle={{ backgroundColor: colors.neutralPressed }}
+      >
+        {children}
+      </PressScale>
+    );
+  if (LIQUID_GLASS) {
+    const tint = selected ? colors.primary200 : TINT[tone];
+    return (
+      // O toque fica por fora: a folga dele passa da borda, o que dentro do vidro não aconteceria.
+      <Pressable {...props} disabled={disabled} style={style}>
+        <GlassView
+          colorScheme="light"
+          isInteractive={!disabled}
+          // O vidro não aceita transparência: apagado, ele perde a cor, e o conteúdo clareia.
+          tintColor={tint && disabled ? alpha(tint, 0.45) : tint}
+          style={[shape, styles.fill]}
+        >
+          <View style={[styles.fill, styles.content, contentStyle, disabled && styles.disabled]}>
+            {children}
+          </View>
+        </GlassView>
+      </Pressable>
+    );
+  }
+  return (
+    <PressScale
+      {...props}
+      disabled={disabled}
+      style={[
+        shape,
+        styles.content,
+        styles[tone],
+        selected && styles.selected,
+        contentStyle,
+        disabled && styles.disabled,
+        style,
+      ]}
+      pressedStyle={PRESSED[tone]}
+    >
+      {children}
+    </PressScale>
+  );
+}
+
+/** Brilho na borda de cima e uma sombra na cor do vidro. */
+const gloss = (color: string) => ({
+  borderWidth: hairline,
+  borderColor: alpha(color, 0.5),
+  backgroundColor: color,
+  boxShadow: `inset 0px 1px 1px ${alpha(colors.inverse, 0.35)}, 0px 4px 12px ${alpha(color, 0.25)}`,
+});
+
 const styles = StyleSheet.create({
-  plain: { borderWidth: hairline, borderColor: colors.glassEdge, ...glassShadow },
+  surface: { borderWidth: hairline, borderColor: colors.glassEdge, ...glassShadow },
   blur: { overflow: 'hidden' },
+  content: { alignItems: 'center', justifyContent: 'center' },
+  fill: { flexGrow: 1 },
+  plain: {
+    borderWidth: hairline,
+    borderColor: colors.glassEdge,
+    backgroundColor: colors.background,
+    ...pillShadow,
+  },
+  primary: gloss(colors.primary),
+  danger: gloss(colors.danger),
+  selected: { backgroundColor: colors.primary100 },
+  disabled: { opacity: 0.5 },
 });

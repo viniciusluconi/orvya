@@ -185,6 +185,7 @@ export function PasswordField(props: Omit<TextFieldProps, 'secureTextEntry' | 't
       trailing={
         <IconButton
           icon={visible ? 'eye-slash' : 'eye'}
+          variant="plain"
           label={visible ? 'Ocultar senha' : 'Mostrar senha'}
           color={colors.muted}
           size={36}
@@ -299,6 +300,7 @@ export function PickerField({
         {clear && (
           <IconButton
             icon="times"
+            variant="plain"
             label={`Limpar ${label ?? 'seleção'}`}
             color={colors.muted}
             size={36}
@@ -378,6 +380,7 @@ export function SearchField({
       {!!text && (
         <IconButton
           icon="times"
+          variant="plain"
           label="Limpar busca"
           color={colors.muted}
           size={32}

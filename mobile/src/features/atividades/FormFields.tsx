@@ -365,5 +365,5 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.control,
   },
-  pick: { alignSelf: 'flex-start', marginLeft: -space.sm },
+  pick: { alignSelf: 'flex-start' },
 });

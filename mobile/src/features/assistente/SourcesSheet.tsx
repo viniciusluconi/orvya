@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { GlassPressable } from '@/components/Glass';
 import { Sheet } from '@/components/Sheet';
 import { Text } from '@/components/Text';
 import { haptics } from '@/lib/haptics';
-import { colors, hairline, radius, space } from '@/theme';
+import { colors, hairline, space } from '@/theme';
 import { CopyButton } from './CopyButton';
 import { openAnswerLink } from './links';
 import type { Source } from './sources';
@@ -32,8 +33,10 @@ export function SourcesSheet({
             {filters.map(({ site, label }) => {
               const selected = site === host;
               return (
-                <Pressable
+                <GlassPressable
                   key={label}
+                  height={32}
+                  selected={selected}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   hitSlop={6}
@@ -41,12 +44,12 @@ export function SourcesSheet({
                     haptics.selection();
                     setHost(site);
                   }}
-                  style={[styles.filter, selected && styles.selected]}
+                  contentStyle={styles.filter}
                 >
                   <Text variant="small" style={selected && { color: colors.primaryPressed }}>
                     {label}
                   </Text>
-                </Pressable>
+                </GlassPressable>
               );
             })}
           </View>
@@ -83,15 +86,7 @@ export function SourcesSheet({
 const styles = StyleSheet.create({
   content: { paddingHorizontal: space.lg },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingBottom: space.sm },
-  filter: {
-    minHeight: 32,
-    justifyContent: 'center',
-    paddingHorizontal: space.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.pill,
-  },
-  selected: { borderColor: colors.primary200, backgroundColor: colors.primarySoft },
+  filter: { paddingHorizontal: space.md },
   source: {
     flexDirection: 'row',
     alignItems: 'center',

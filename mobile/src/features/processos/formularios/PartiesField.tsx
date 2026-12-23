@@ -3,6 +3,7 @@ import type { MatterPartyPole } from '@orvya/shared';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Badge } from '@/components/Badge';
+import { Button } from '@/components/Button';
 import { Checkbox, Field } from '@/components/Field';
 import { Icon } from '@/components/Icon';
 import type { LookupItem } from '@/components/Select';
@@ -107,14 +108,13 @@ export function PartiesField({
                   />
                 ))}
               {pole !== 'THIRD' && (
-                <Pressable
-                  accessibilityRole="button"
+                <Button
+                  title={`Adicionar ao ${POLE_LABEL[pole].toLowerCase()}`}
+                  icon="plus"
+                  variant="link"
                   onPress={() => add(pole)}
-                  style={({ pressed }) => [styles.add, pressed && styles.pressed]}
-                >
-                  <Icon name="plus" size={16} color={colors.primary} />
-                  <Text tone="primary">{`Adicionar ao ${POLE_LABEL[pole].toLowerCase()}`}</Text>
-                </Pressable>
+                  style={styles.add}
+                />
               )}
             </View>
           </View>
@@ -241,12 +241,6 @@ const styles = StyleSheet.create({
     borderLeftWidth: hairline,
     borderLeftColor: colors.border,
   },
-  add: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    minHeight: size.touch,
-    paddingHorizontal: space.lg,
-  },
+  add: { alignSelf: 'flex-start', margin: space.md },
   pressed: { backgroundColor: colors.pressed },
 });

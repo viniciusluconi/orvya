@@ -6,18 +6,18 @@ import {
   MATTER_TYPE_LABEL,
   MONITOR_STATUSES,
 } from '@orvya/shared';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Button } from '@/components/Button';
 import { useToday } from '@/components/Calendar';
 import { DateRangeField } from '@/components/DateFields';
 import { Checkbox, Field, RadioGroup } from '@/components/Field';
 import { SelectField } from '@/components/Select';
-import { Text } from '@/components/Text';
 import { FilterSheet } from '@/components/Toolbar';
 import { MemberField, RecordField } from '@/features/comum/fields';
 import { useTeams } from '@/features/comum/lookups';
 import { TagsFilterField } from '@/features/etiquetas/Tags';
 import { haptics } from '@/lib/haptics';
-import { colors, radius, space } from '@/theme';
+import { space } from '@/theme';
 import { MONITOR_LABEL, NO_FILTERS, periodOf, PERIODS, settlePeriod, type MatterFilters } from './filters';
 import { useContactName } from './useContactName';
 
@@ -141,21 +141,16 @@ function PeriodFields({
           const range = periodOf(days, today);
           const selected = period.from === range.from && period.to === range.to;
           return (
-            <Pressable
+            <Button
               key={label}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              hitSlop={{ top: 6, bottom: 6 }}
+              title={label}
+              size="sm"
+              variant={selected ? 'primary' : 'neutral'}
               onPress={() => {
                 haptics.selection();
                 set(range);
               }}
-              style={[styles.preset, selected && styles.presetSelected]}
-            >
-              <Text tone={selected ? 'inverse' : 'default'} maxFontSizeMultiplier={1.2}>
-                {label}
-              </Text>
-            </Pressable>
+            />
           );
         })}
       </View>
@@ -205,12 +200,4 @@ const styles = StyleSheet.create({
   options: { gap: space.lg, paddingTop: space.xs },
   period: { gap: space.md },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  preset: {
-    minHeight: 32,
-    justifyContent: 'center',
-    paddingHorizontal: space.md,
-    borderRadius: radius.pill,
-    backgroundColor: colors.neutral,
-  },
-  presetSelected: { backgroundColor: colors.primary },
 });

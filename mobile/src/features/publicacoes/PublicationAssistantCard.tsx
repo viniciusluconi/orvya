@@ -152,5 +152,5 @@ const SHORT = 130;
 
 const styles = StyleSheet.create({
   block: { gap: space.xs },
-  toggle: { alignSelf: 'flex-start', marginLeft: -space.sm },
+  toggle: { alignSelf: 'flex-start' },
 });

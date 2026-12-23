@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
     columnGap: space.sm,
     rowGap: space.xs,
   },
-  more: { marginTop: -space.sm, marginRight: -space.sm },
+  more: { marginTop: -space.xs },
   ghost: { position: 'absolute', left: 0, right: 0, top: 0, opacity: 0 },
   mark: { backgroundColor: colors.primary100 },
   shrink: { flexShrink: 1 },

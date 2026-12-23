@@ -146,6 +146,11 @@ export const glassShadow = {
   boxShadow: `0px 8px 24px ${alpha(token['identity-overlay'], 0.1)}, 0px 1px 3px ${alpha(token['identity-overlay'], 0.06)}`,
 } as const;
 
+/** Sombra curta dos botões de vidro, que ficam no meio do conteúdo. */
+export const pillShadow = {
+  boxShadow: `0px 3px 10px ${alpha(token['identity-overlay'], 0.07)}, 0px 1px 2px ${alpha(token['identity-overlay'], 0.05)}`,
+} as const;
+
 /** Única sombra do web, das superfícies que flutuam: folhas, avisos e menus. */
 export const floatingShadow = {
   boxShadow: `0px 4px 6px -1px ${alpha(token['identity-overlay'], 0.1)}, 0px 2px 4px -2px ${alpha(token['identity-overlay'], 0.1)}`,

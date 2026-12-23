@@ -101,6 +101,7 @@ function ChoiceField({
         {onClear && (
           <IconButton
             icon="times"
+            variant="plain"
             label={`Limpar ${accessibilityLabel}`}
             color={colors.muted}
             size={36}

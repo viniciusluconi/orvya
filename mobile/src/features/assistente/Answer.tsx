@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
   answer: { gap: space.md },
   text: { gap: space.xs },
   sources: { alignSelf: 'flex-start' },
-  actions: { flexDirection: 'row', gap: space.xs, marginLeft: -space.sm },
+  actions: { flexDirection: 'row', gap: space.sm },
   suggestions: { gap: space.sm, paddingTop: space.sm },
   suggestion: {
     flexDirection: 'row',

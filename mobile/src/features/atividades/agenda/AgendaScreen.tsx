@@ -103,7 +103,6 @@ export function AgendaScreen() {
             <IconButton
               icon="filter"
               label={count ? `Filtrar (${count})` : 'Filtrar'}
-              variant="neutral"
               onPress={() => setFiltering(true)}
             />
           ) : (

@@ -135,5 +135,5 @@ const styles = StyleSheet.create({
   track: { borderTopRightRadius: 4, borderBottomRightRadius: 4, overflow: 'hidden' },
   // Reta no começo, arredondada na ponta, como as barras do web.
   bar: { height: THICKNESS, borderTopRightRadius: 4, borderBottomRightRadius: 4, overflow: 'hidden' },
-  all: { alignSelf: 'flex-start', marginLeft: -space.sm },
+  all: { alignSelf: 'flex-start' },
 });

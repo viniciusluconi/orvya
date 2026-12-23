@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
 import { IconButton } from '@/components/Button';
 import { useToast } from '@/components/Toast';
-import { colors, size } from '@/theme';
+import { colors } from '@/theme';
 import { RUN_PARAM, runQuery, type RunScope } from './run';
 
 /** Play que percorre as atividades do cartão uma a uma. */
@@ -28,10 +29,13 @@ export function StartRunButton({ scope }: { scope: RunScope }) {
       icon="play"
       label={scope === 'today' ? 'Começar as atividades de hoje' : 'Começar as atividades atrasadas'}
       color={colors.primary}
-      size={size.touch}
-      iconSize={16}
+      size={34}
+      iconSize={14}
+      style={styles.button}
       loading={busy}
       onPress={() => void start()}
     />
   );
 }
+
+const styles = StyleSheet.create({ button: { alignSelf: 'center' } });

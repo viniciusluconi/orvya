@@ -167,5 +167,5 @@ const styles = StyleSheet.create({
   when: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   date: { flexGrow: 3, flexBasis: 150 },
   time: { flexGrow: 1, flexBasis: 96 },
-  remove: { alignSelf: 'flex-start', marginLeft: -space.sm },
+  remove: { alignSelf: 'flex-start' },
 });

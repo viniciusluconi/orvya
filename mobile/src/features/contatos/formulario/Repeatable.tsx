@@ -61,5 +61,5 @@ const styles = StyleSheet.create({
   row: { gap: space.lg },
   divided: { paddingTop: space.lg, borderTopWidth: hairline, borderTopColor: colors.border },
   remove: { marginLeft: 'auto', marginVertical: -4 },
-  add: { alignSelf: 'flex-start', marginLeft: -space.sm },
+  add: { alignSelf: 'flex-start' },
 });

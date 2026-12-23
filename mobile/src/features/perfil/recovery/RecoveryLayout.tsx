@@ -1,10 +1,8 @@
 import { router, Stack } from 'expo-router';
 import { createContext, useContext, useState } from 'react';
 import type { PasswordResetChallenge } from '@orvya/shared';
-import { IconButton } from '@/components/Button';
-import { stackHeaderOptions } from '@/components/Header';
+import { HeaderIcons, stackHeaderOptions } from '@/components/Header';
 import { useAuthState } from '@/lib/auth';
-import { colors } from '@/theme';
 
 export interface ResetRequest extends PasswordResetChallenge {
   email: string;
@@ -55,13 +53,7 @@ export function RecoveryLayout() {
           options={{
             // Primeira tela de uma pilha dentro de outra: o iPhone não desenha o botão de voltar sozinho.
             headerLeft: () => (
-              <IconButton
-                icon="angle-left"
-                label="Voltar"
-                color={colors.text}
-                iconSize={26}
-                onPress={leave}
-              />
+              <HeaderIcons items={[{ icon: 'angle-left', label: 'Voltar', iconSize: 26, onPress: leave }]} />
             ),
           }}
         />

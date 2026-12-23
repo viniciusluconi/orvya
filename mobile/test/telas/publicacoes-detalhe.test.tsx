@@ -93,7 +93,7 @@ describe('leitura', () => {
     expect(screen.getByText(/^Intimação: fica a parte autora/)).toBeTruthy();
     expect(screen.queryByText('Nome acompanhado')).toBeNull();
 
-    await press('Disponibilizada em 21/12/2026. Detalhes da publicação');
+    await press('Detalhes da publicação');
     expect(screen.getByText('Recebida automaticamente')).toBeTruthy();
     expect(screen.getByText('Carla Mendes · OAB/SP 123456')).toBeTruthy();
     expect(screen.getByText('21/12/2026, 15:20')).toBeTruthy();
@@ -107,7 +107,8 @@ describe('leitura', () => {
   test('adicionada à mão muda o nome da data; uma origem interna não aparece', async () => {
     await open({ source: 'PROVIDER', content: '<p>Vistos.</p>' });
     await ready();
-    await press(/^Data da publicação 21\/12\/2026/);
+    expect(await screen.findByText('Data da publicação 21/12/2026')).toBeTruthy();
+    await press('Detalhes da publicação');
     expect(screen.queryByText('Origem')).toBeNull();
     expect(screen.queryByText('PROVIDER')).toBeNull();
     expect(screen.getByText('Vistos.')).toBeTruthy();

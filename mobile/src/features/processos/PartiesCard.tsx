@@ -110,5 +110,5 @@ const styles = StyleSheet.create({
   name: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.sm, rowGap: 2 },
   shrink: { flexShrink: 1 },
   pressed: { opacity: 0.6 },
-  more: { alignSelf: 'flex-start', marginLeft: -space.sm },
+  more: { alignSelf: 'flex-start' },
 });

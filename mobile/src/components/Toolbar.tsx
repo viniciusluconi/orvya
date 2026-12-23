@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { colors, radius, space } from '@/theme';
+import { colors, size, space } from '@/theme';
 import { Chip } from './Badge';
 import { Button } from './Button';
 import { SearchField } from './Field';
+import { GlassPressable } from './Glass';
 import { Icon } from './Icon';
-import { PressScale } from './PressScale';
 import { Sheet } from './Sheet';
 import { Text } from './Text';
 
@@ -20,13 +20,13 @@ export function FilterButton({
   label?: string;
 }) {
   return (
-    <PressScale
+    <GlassPressable
+      height={size.control}
       accessibilityRole="button"
       accessibilityLabel={count ? `${label} (${count})` : label}
       hitSlop={3}
       onPress={onPress}
-      style={styles.filter}
-      pressedStyle={{ backgroundColor: colors.neutralPressed }}
+      contentStyle={styles.filter}
     >
       <Icon name="filter" size={16} />
       <Text>{label}</Text>
@@ -37,7 +37,7 @@ export function FilterButton({
           </Text>
         </View>
       )}
-    </PressScale>
+    </GlassPressable>
   );
 }
 
@@ -153,16 +153,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   toolbar: { gap: space.sm + 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  filter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    height: 38,
-    paddingLeft: space.md,
-    paddingRight: space.lg,
-    borderRadius: radius.pill,
-    backgroundColor: colors.neutral,
-  },
+  filter: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.md + 2 },
   count: {
     minWidth: 18,
     height: 18,

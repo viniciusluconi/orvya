@@ -360,7 +360,6 @@ function SelectionBar({
         <IconButton
           icon="ellipsis-h"
           label="Mais ações das selecionadas"
-          variant="neutral"
           size={48}
           disabled={disabled}
           onPress={() =>

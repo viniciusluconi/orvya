@@ -1,20 +1,25 @@
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { haptics } from '@/lib/haptics';
 import { colors, radius, size as sizes, space } from '@/theme';
+import { GlassPressable, type GlassTone } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { PressScale } from './PressScale';
 import { Text } from './Text';
 
-/** Botões em pílula, como no web: azul na ação principal, cinza claro nas demais, vermelho nas que destroem. */
+/**
+ * Botões em pílula de vidro: azul na ação principal, vermelho nas que destroem e sem cor nas demais, com o texto na cor do
+ * papel de cada uma.
+ */
 export type ButtonVariant = 'primary' | 'neutral' | 'danger' | 'dangerSoft' | 'link';
 
-const VARIANTS: Record<ButtonVariant, { background: string; pressed: string; text: string }> = {
-  primary: { background: colors.primary, pressed: colors.primaryPressed, text: colors.inverse },
-  neutral: { background: colors.neutral, pressed: colors.neutralPressed, text: colors.text },
-  danger: { background: colors.danger, pressed: colors.dangerText, text: colors.inverse },
-  /** Fundo neutro com texto vermelho (ex.: "Não é do escritório"). */
-  dangerSoft: { background: colors.neutral, pressed: colors.neutralPressed, text: colors.danger },
-  link: { background: 'transparent', pressed: colors.primarySoft, text: colors.primary },
+const VARIANTS: Record<ButtonVariant, { tone: GlassTone; text: string }> = {
+  primary: { tone: 'primary', text: colors.inverse },
+  neutral: { tone: 'plain', text: colors.text },
+  danger: { tone: 'danger', text: colors.inverse },
+  /** Sem cor, com o texto vermelho (ex.: "Não é do escritório"). */
+  dangerSoft: { tone: 'plain', text: colors.danger },
+  /** Sem cor, com o texto azul: ação de apoio, como "Selecionar". */
+  link: { tone: 'plain', text: colors.primary },
 };
 
 export interface ButtonProps {
@@ -58,8 +63,10 @@ export function Button({
   const height = HEIGHT[size];
   const off = disabled || loading;
   return (
-    <PressScale
+    <GlassPressable
       {...props}
+      tone={look.tone}
+      height={height}
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel ?? title}
       accessibilityState={{ disabled: !!off, busy: !!loading }}
@@ -69,18 +76,8 @@ export function Button({
         if (haptic) haptics.tap();
         onPress();
       }}
-      style={[
-        styles.button,
-        {
-          minHeight: height,
-          paddingHorizontal: variant === 'link' ? space.sm : size === 'sm' ? space.lg : space.xl,
-          backgroundColor: look.background,
-        },
-        block && styles.block,
-        disabled && styles.disabled,
-        style,
-      ]}
-      pressedStyle={{ backgroundColor: look.pressed }}
+      style={[block ? styles.block : variant === 'link' && styles.hug, style]}
+      contentStyle={[styles.button, { paddingHorizontal: size === 'sm' ? space.md + 2 : space.xl }]}
     >
       {loading ? (
         <ActivityIndicator size="small" color={look.text} />
@@ -97,7 +94,7 @@ export function Button({
           {menu && <Icon name="angle-down" size={16} color={look.text} />}
         </>
       )}
-    </PressScale>
+    </GlassPressable>
   );
 }
 
@@ -111,7 +108,8 @@ export interface IconButtonProps {
   /** Nome da ação, lido pelo VoiceOver: o botão só tem o ícone. */
   label: string;
   onPress: () => void;
-  variant?: 'plain' | 'neutral' | 'primary';
+  /** `plain`, sem vidro: só para o que faz parte de um campo, como o X que limpa. */
+  variant?: 'glass' | 'plain' | 'primary';
   color?: string;
   size?: number;
   iconSize?: number;
@@ -122,12 +120,12 @@ export interface IconButtonProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Botão redondo só com ícone (38, como no web, com área de toque de 44). */
+/** Botão redondo de vidro, só com o ícone (38, como no web, com área de toque de 44). */
 export function IconButton({
   icon,
   label,
   onPress,
-  variant = 'plain',
+  variant = 'glass',
   color,
   size = sizes.control,
   iconSize = 20,
@@ -137,48 +135,48 @@ export function IconButton({
   testID,
   style,
 }: IconButtonProps) {
-  const background = { plain: 'transparent', neutral: colors.neutral, primary: colors.primary }[variant];
-  const pressedBackground = variant === 'primary' ? colors.primaryPressed : colors.neutralPressed;
-  const slop = Math.max(0, (sizes.touch - size) / 2);
   const tint = color ?? (variant === 'primary' ? colors.inverse : colors.icon);
+  const common = {
+    testID,
+    accessibilityRole: 'button',
+    accessibilityLabel: label,
+    accessibilityState: { disabled: !!(disabled || loading), busy: !!loading, selected },
+    disabled: disabled || loading,
+    hitSlop: Math.max(0, (sizes.touch - size) / 2),
+    onPress,
+    children: loading ? (
+      <ActivityIndicator size="small" color={tint} />
+    ) : (
+      <Icon name={icon} size={iconSize} color={tint} />
+    ),
+  } as const;
+  const square = { width: size, height: size };
+  if (variant === 'plain')
+    return (
+      <PressScale
+        {...common}
+        to={0.88}
+        style={[styles.icon, square, disabled && styles.disabled, style]}
+        pressedStyle={{ backgroundColor: colors.neutralPressed }}
+      />
+    );
   return (
-    <PressScale
-      testID={testID}
-      to={0.88}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading, selected }}
-      disabled={disabled || loading}
-      hitSlop={slop}
-      onPress={onPress}
-      style={[
-        styles.icon,
-        { width: size, height: size, backgroundColor: selected ? pressedBackground : background },
-        disabled && styles.disabled,
-        style,
-      ]}
-      pressedStyle={{ backgroundColor: pressedBackground }}
-    >
-      {loading ? (
-        <ActivityIndicator size="small" color={tint} />
-      ) : (
-        <Icon name={icon} size={iconSize} color={tint} />
-      )}
-    </PressScale>
+    <GlassPressable
+      {...common}
+      tone={variant === 'primary' ? 'primary' : 'plain'}
+      height={size}
+      selected={selected}
+      style={[square, style]}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm - 2,
-    borderRadius: radius.pill,
-    paddingVertical: 6,
-  },
+  button: { flexDirection: 'row', gap: space.sm - 2, paddingVertical: 6 },
   block: { alignSelf: 'stretch' },
-  large: { fontSize: 16, lineHeight: 22 },
+  // Sozinha numa coluna, a ação de apoio não vira uma faixa.
+  hug: { alignSelf: 'center' },
+  large: { fontSize: 17, lineHeight: 22 },
   disabled: { opacity: 0.5 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   icon: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },

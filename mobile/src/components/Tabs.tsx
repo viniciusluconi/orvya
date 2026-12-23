@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { haptics } from '@/lib/haptics';
-import { colors, hairline, radius, space } from '@/theme';
+import { colors, hairline, pillShadow, radius, space } from '@/theme';
 import { motion } from '@/theme/motion';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
@@ -231,6 +231,7 @@ const styles = StyleSheet.create({
     left: 4,
     borderRadius: radius.pill,
     backgroundColor: colors.background,
+    ...pillShadow,
   },
   segment: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm },
 });

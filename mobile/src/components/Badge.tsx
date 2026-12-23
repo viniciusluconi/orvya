@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { alpha, colors, radius } from '@/theme';
+import { GlassPressable } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
@@ -108,6 +109,9 @@ export function Counter({
   );
 }
 
+/** Altura dos filtros aplicados. */
+const CHIP = 32;
+
 /** Etiqueta de filtro aplicado ou de seleção, com o X para remover. */
 export function Chip({
   children,
@@ -118,23 +122,27 @@ export function Chip({
   onRemove?: () => void;
   icon?: IconName;
 }) {
-  return (
-    <View style={styles.chip}>
+  const content = (
+    <>
       {icon && <Icon name={icon} size={12} color={colors.muted} />}
       <Text variant="small" numberOfLines={1} style={styles.chipText}>
         {children}
       </Text>
-      {onRemove && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Remover ${children}`}
-          hitSlop={{ top: 12, bottom: 12, left: 6, right: 12 }}
-          onPress={onRemove}
-        >
-          <Icon name="times" size={12} color={colors.muted} />
-        </Pressable>
-      )}
-    </View>
+    </>
+  );
+  if (!onRemove) return <View style={[styles.chip, styles.still]}>{content}</View>;
+  return (
+    <GlassPressable
+      height={CHIP}
+      accessibilityRole="button"
+      accessibilityLabel={`Remover ${children}`}
+      hitSlop={{ top: 6, bottom: 6 }}
+      onPress={onRemove}
+      contentStyle={styles.chip}
+    >
+      {content}
+      <Icon name="times" size={12} color={colors.muted} />
+    </GlassPressable>
   );
 }
 
@@ -169,17 +177,12 @@ const styles = StyleSheet.create({
   },
   chip: {
     flexDirection: 'row',
-    alignItems: 'center',
     gap: 6,
     // Cabe um período inteiro ("Último andamento 23/09/2026 a 22/12/2026").
     maxWidth: 300,
-    height: 28,
-    paddingHorizontal: 10,
-    borderRadius: radius.chip,
-    borderWidth: 1,
-    borderColor: alpha(colors.text, 0.08),
-    backgroundColor: colors.field,
+    paddingHorizontal: 12,
   },
+  still: { alignItems: 'center', height: CHIP, borderRadius: CHIP / 2, backgroundColor: colors.field },
   chipText: { flexShrink: 1 },
   dot: { width: 8, height: 8, borderRadius: 4 },
 });

@@ -59,7 +59,6 @@ export function ChartCard({
             <IconButton
               icon="table"
               label={`Ver dados: ${title}`}
-              variant="neutral"
               size={36}
               iconSize={18}
               style={styles.dataButton}

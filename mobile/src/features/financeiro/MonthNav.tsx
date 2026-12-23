@@ -43,6 +43,7 @@ export function MonthNav({ month, onChange }: { month: string; onChange: (month:
 const styles = StyleSheet.create({
   bar: {
     alignItems: 'center',
+    paddingVertical: space.sm,
     borderBottomWidth: hairline,
     borderBottomColor: colors.border,
     backgroundColor: colors.background,

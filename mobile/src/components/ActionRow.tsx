@@ -3,7 +3,7 @@ import { IconButton } from './Button';
 import type { IconName } from './Icon';
 import { Row, type RowProps } from './Row';
 import { SwipeRow } from './SwipeRow';
-import { colors, size, space } from '@/theme';
+import { colors, space } from '@/theme';
 
 /** Ação que aparece ao arrastar a linha para a esquerda; está também no menu. */
 export interface QuickAction {
@@ -60,6 +60,7 @@ export function ActionRow({
           icon="ellipsis-h"
           label={`Mais ações de ${name}`}
           color={colors.muted}
+          size={MENU}
           loading={busy}
           onPress={onMenu}
           style={styles.more}
@@ -69,7 +70,10 @@ export function ActionRow({
   );
 }
 
+/** Botão "…", na margem do conteúdo. */
+const MENU = 34;
+
 const styles = StyleSheet.create({
-  row: { paddingRight: size.touch + space.sm },
-  more: { position: 'absolute', top: space.xs, right: space.xs },
+  row: { paddingRight: space.lg + MENU + space.md },
+  more: { position: 'absolute', top: space.sm + 2, right: space.lg },
 });

@@ -155,7 +155,6 @@ export function Sheet({
                   <IconButton
                     icon="times"
                     label="Fechar"
-                    variant="neutral"
                     size={32}
                     iconSize={16}
                     disabled={locked}

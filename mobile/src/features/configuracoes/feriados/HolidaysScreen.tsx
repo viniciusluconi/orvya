@@ -132,7 +132,6 @@ function HolidayRow({ holiday, onRemove }: { holiday: Holiday; onRemove?: () => 
               label={`Remover ${holiday.name}`}
               color={colors.muted}
               onPress={onRemove}
-              style={styles.remove}
             />
           )}
         </View>
@@ -148,7 +147,6 @@ const styles = StyleSheet.create({
   row: { alignItems: 'center' },
   trailing: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   scope: { alignSelf: 'center' },
-  remove: { marginRight: -space.sm },
 });
 
 export const HolidaysScreen = adminOnly(TITLE, Holidays);

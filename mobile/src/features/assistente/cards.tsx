@@ -312,7 +312,7 @@ function RecordLine({
 const styles = StyleSheet.create({
   block: { gap: space.xs },
   timeline: { gap: space.xs, paddingLeft: space.md, borderLeftWidth: 1, borderLeftColor: colors.border },
-  link: { alignSelf: 'flex-start', marginLeft: -space.sm },
+  link: { alignSelf: 'flex-start' },
   sources: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm - 2, paddingTop: 2 },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 36 },
   lineText: { flexShrink: 1 },

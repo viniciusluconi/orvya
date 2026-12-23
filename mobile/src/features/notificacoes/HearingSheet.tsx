@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
   content: { gap: space.lg, paddingHorizontal: space.lg, paddingBottom: space.sm },
   heading: { gap: 2 },
   excerpt: { gap: space.xs },
-  more: { alignSelf: 'flex-start', marginLeft: -space.sm },
+  more: { alignSelf: 'flex-start' },
   feedback: { gap: space.sm },
   votes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
 });

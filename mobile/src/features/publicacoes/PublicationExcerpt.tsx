@@ -49,6 +49,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     backgroundColor: colors.field,
   },
-  more: { alignSelf: 'flex-start', marginLeft: -space.sm },
+  more: { alignSelf: 'flex-start' },
   text: { paddingHorizontal: space.lg, paddingBottom: space.xxl },
 });

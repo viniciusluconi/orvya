@@ -9,6 +9,7 @@ import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reani
 import { Badge } from '@/components/Badge';
 import { Button, IconButton } from '@/components/Button';
 import { Checkbox } from '@/components/Field';
+import { GlassPressable } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { AssistantSymbol } from '@/components/Logo';
 import { Text } from '@/components/Text';
@@ -103,17 +104,19 @@ export function PublicationCard({
         {treatable && (
           <View style={styles.buttons}>
             {onSuggested && (
-              <Pressable
+              <GlassPressable
+                height={36}
                 accessibilityRole="button"
                 hitSlop={{ top: 4, bottom: 4 }}
                 onPress={onSuggested}
-                style={({ pressed }) => [styles.suggested, pressed && { backgroundColor: colors.primary100 }]}
+                style={styles.suggested}
+                contentStyle={styles.suggestedContent}
               >
                 <AssistantSymbol size={14} color={colors.primaryPressed} />
                 <Text variant="medium" style={{ color: colors.primaryPressed }}>
                   Atividade sugerida
                 </Text>
-              </Pressable>
+              </GlassPressable>
             )}
             {treatments.map(({ action, label }) => (
               <Button
@@ -129,7 +132,6 @@ export function PublicationCard({
             <IconButton
               icon="ellipsis-h"
               label="Mais ações da publicação"
-              variant="neutral"
               size={32}
               iconSize={16}
               disabled={!!busy}
@@ -351,18 +353,8 @@ const styles = StyleSheet.create({
   analysisText: { flex: 1, lineHeight: 21 },
   deadline: { ...fonts.semibold, color: colors.primary },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
-  suggested: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm - 2,
-    width: '100%',
-    minHeight: 36,
-    borderWidth: 1,
-    borderColor: colors.primary200,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primarySoft,
-  },
+  suggested: { width: '100%' },
+  suggestedContent: { flexDirection: 'row', gap: space.sm - 2 },
   swipe: { borderRadius: radius.card, borderCurve: 'continuous' },
   panel: {
     flex: 1,

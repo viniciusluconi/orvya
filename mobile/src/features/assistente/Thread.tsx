@@ -1,11 +1,10 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { KeyboardChatScrollView, type KeyboardChatScrollViewRef } from 'react-native-keyboard-controller';
-import { Button } from '@/components/Button';
+import { Button, IconButton } from '@/components/Button';
 import { useToday } from '@/components/Calendar';
-import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
-import { colors, floatingShadow, radius, size, space } from '@/theme';
+import { size, space } from '@/theme';
 import { Answer, type AnswerProps } from './Answer';
 import { QuestionBubble } from './QuestionBubble';
 import { dayLabel, dayOf } from './time';
@@ -165,15 +164,7 @@ export function Thread({
       </KeyboardChatScrollView>
       {away && (
         <View style={styles.latest} pointerEvents="box-none">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Ir para o fim da conversa"
-            hitSlop={6}
-            onPress={toEnd}
-            style={({ pressed }) => [styles.latestButton, pressed && { backgroundColor: colors.neutral }]}
-          >
-            <Icon name="arrow-down" size={18} />
-          </Pressable>
+          <IconButton icon="arrow-down" label="Ir para o fim da conversa" iconSize={18} onPress={toEnd} />
         </View>
       )}
     </View>
@@ -195,15 +186,4 @@ const styles = StyleSheet.create({
   },
   earlier: { alignSelf: 'center' },
   latest: { position: 'absolute', left: 0, right: 0, bottom: space.md, alignItems: 'center' },
-  latestButton: {
-    width: 38,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.pill,
-    backgroundColor: colors.background,
-    ...floatingShadow,
-  },
 });

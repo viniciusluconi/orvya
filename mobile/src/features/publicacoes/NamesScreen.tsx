@@ -18,7 +18,7 @@ import { usePerms } from '@/lib/auth';
 import { confirm, inform, showMenu, type MenuAction } from '@/lib/dialogs';
 import { dateTime } from '@/lib/format';
 import { useRefreshAreas } from '@/lib/refresh';
-import { colors, hairline, size, space } from '@/theme';
+import { colors, hairline, space } from '@/theme';
 import { PublicationsGate } from './access';
 import { SEARCHES, useSearches } from './queries';
 import { searchStatus } from './rules';
@@ -222,6 +222,7 @@ function NameRow({ search, now, last }: { search: PublicationSearch; now: number
             icon="ellipsis-h"
             label={`Ações de ${search.name}`}
             color={colors.muted}
+            size={MENU}
             onPress={openMenu}
             style={styles.menu}
           />
@@ -232,7 +233,7 @@ function NameRow({ search, now, last }: { search: PublicationSearch; now: number
 }
 
 /** Largura do botão "…", ao lado do texto. */
-const MENU = size.control;
+const MENU = 34;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
@@ -245,6 +246,6 @@ const styles = StyleSheet.create({
   },
   name: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.sm, rowGap: 2 },
   nameText: { flexShrink: 1 },
-  withMenu: { paddingRight: MENU + space.lg },
-  menu: { position: 'absolute', top: space.xs, right: space.sm },
+  withMenu: { paddingRight: space.lg + MENU + space.md },
+  menu: { position: 'absolute', top: space.sm + 2, right: space.lg },
 });

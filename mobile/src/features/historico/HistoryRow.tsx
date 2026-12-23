@@ -121,5 +121,5 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   values: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: space.xs },
   arrow: { height: 20 },
-  more: { alignSelf: 'flex-start', marginLeft: -space.sm },
+  more: { alignSelf: 'flex-start' },
 });

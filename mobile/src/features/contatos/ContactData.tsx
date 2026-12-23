@@ -183,7 +183,6 @@ function ContactChannels({ contact }: { contact: Contact }) {
                     <IconButton
                       icon="envelope"
                       label={`Escrever para ${address} no aplicativo de e-mail`}
-                      variant="neutral"
                       size={36}
                       iconSize={18}
                       onPress={() =>
@@ -231,7 +230,6 @@ function ContactChannels({ contact }: { contact: Contact }) {
                       <IconButton
                         icon="map-marker-alt"
                         label={`Ver no mapa: ${spoken(text)}`}
-                        variant="neutral"
                         size={36}
                         iconSize={18}
                         onPress={() =>
@@ -267,7 +265,6 @@ function PhoneLine({ contact, phone }: { contact: ContactListItem; phone: Contac
         <IconButton
           icon="phone"
           label={`Ligar para ${phone.number}`}
-          variant="neutral"
           size={36}
           iconSize={18}
           onPress={call}
@@ -277,7 +274,6 @@ function PhoneLine({ contact, phone }: { contact: ContactListItem; phone: Contac
         <IconButton
           icon="whatsapp"
           label={`WhatsApp para ${phone.number}`}
-          variant="neutral"
           size={36}
           iconSize={18}
           onPress={whatsapp}

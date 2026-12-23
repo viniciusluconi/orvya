@@ -32,7 +32,6 @@ export function SelectionBar({
       <IconButton
         icon="ellipsis-h"
         label="Mais ações"
-        variant="neutral"
         size={48}
         disabled={busy || possible.length < 2}
         onPress={() =>

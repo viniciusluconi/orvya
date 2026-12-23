@@ -65,7 +65,7 @@ const openProfile = (user: Partial<Me['user']> = {}, answers = {}) =>
     },
   );
 
-const row = (name: RegExp) => screen.findByRole('button', { name });
+const button = (name: string) => screen.findByRole('button', { name });
 
 beforeEach(() => {
   clearDevice();
@@ -92,7 +92,7 @@ test('mostra os dados da pessoa e leva a cada parte do perfil', async () => {
 describe('dados pessoais', () => {
   test('o nome é salvo sem apagar o apelido, e a tela mostra o novo', async () => {
     await openProfile({ nickname: 'Carlinha' }, { 'PUT /me/profile': {} });
-    await fireEvent.press(await row(/^Nome, Carla Mendes/));
+    await fireEvent.press(await button('Alterar nome'));
     await fireEvent.changeText(await screen.findByTestId('nome'), 'C');
     await fireEvent.press(screen.getByText('Salvar'));
     expect(screen.getByText('Informe seu nome.')).toBeTruthy();
@@ -103,13 +103,13 @@ describe('dados pessoais', () => {
     expect(server.sent('PUT /me/profile').map((request) => request.body)).toEqual([
       { name: 'Carla Mendes Prado', nickname: 'Carlinha' },
     ]);
-    expect(await row(/^Nome, Carla Mendes Prado/)).toBeTruthy();
+    expect(await screen.findByLabelText('Nome, Carla Mendes Prado')).toBeTruthy();
     expect(screen.getByText('Perfil atualizado.')).toBeTruthy();
   });
 
   test('o celular vai só com os números; telefone fixo e recusa do servidor ficam no campo', async () => {
     await openProfile({}, { 'PUT /auth/phone': { phone: '45999991234' } });
-    await fireEvent.press(await row(/^Celular, Não informado/));
+    await fireEvent.press(await button('Informar celular'));
     await fireEvent.changeText(await screen.findByTestId('celular'), '4533334444');
     await fireEvent.press(screen.getByText('Salvar celular'));
     expect(screen.getByText('Informe um celular válido com DDD, como (45) 99999-9999.')).toBeTruthy();
@@ -146,7 +146,7 @@ describe('senha', () => {
         }),
       },
     );
-    await fireEvent.press(await row(/^Senha, Definida/));
+    await fireEvent.press(await button('Alterar senha'));
     await type('', 'abc');
     expect(screen.getByText('Informe a senha atual')).toBeTruthy();
     expect(screen.getByText('A senha deve ter pelo menos 6 caracteres.')).toBeTruthy();
@@ -167,7 +167,7 @@ describe('senha', () => {
 
   test('quem não lembra a atual fecha o formulário e recebe um código, depois de avisado', async () => {
     await openProfile();
-    await fireEvent.press(await row(/^Senha, Definida/));
+    await fireEvent.press(await button('Alterar senha'));
     await fireEvent.press(await screen.findByText('Não sei minha senha'));
     await waitFor(() => expect(screen).toHavePathname('/perfil'));
     await answerAlert('Continuar');
@@ -178,11 +178,11 @@ describe('senha', () => {
 
   test('conta criada só com o Google define a senha pelo código', async () => {
     await openProfile({ hasPassword: false, google: GOOGLE });
-    await fireEvent.press(await row(/^Senha, Não definida/));
+    await fireEvent.press(await button('Definir senha'));
     await answerAlert('Cancelar');
     expect(screen).toHavePathname('/perfil');
     // Desconectar também depende da senha: em vez de um campo sem resposta possível, o caminho para criar uma.
-    await fireEvent.press(await row(/^Conta Google/));
+    await fireEvent.press(await button('Desconectar conta Google'));
     expect(screen.queryByText('Desconectar conta Google')).toBeNull();
     await answerAlert('Continuar');
     await waitFor(() => expect(screen).toHavePathname('/recuperar-senha'));
@@ -204,7 +204,7 @@ describe('contas conectadas', () => {
         }),
       },
     );
-    await fireEvent.press(await row(/^Conta Google/));
+    await fireEvent.press(await button('Desconectar conta Google'));
     await confirmWith('');
     expect(screen.getByText('Informe sua senha atual.')).toBeTruthy();
     await confirmWith('errada');
@@ -222,7 +222,7 @@ describe('contas conectadas', () => {
       { 'DELETE /auth/apple/link': new Refusal(409, 'APPLE_LINK_CHANGED', 'Atualize a tela') },
     );
     expect(await screen.findByText('Conectado')).toBeTruthy();
-    await fireEvent.press(await row(/^ID Apple/));
+    await fireEvent.press(await button('Desconectar ID Apple'));
     await confirmWith('segredo');
     expect(await screen.findByText('A conta conectada mudou. Confira e tente de novo.')).toBeTruthy();
   });
@@ -232,7 +232,7 @@ describe('contas conectadas', () => {
     const credential = requestAppleCredential as jest.Mock;
     credential.mockResolvedValueOnce(null);
     await openProfile({}, { 'POST /auth/apple/link': { apple: { email: null, linkedAt: null } } });
-    await fireEvent.press(await row(/^ID Apple, Não conectado/));
+    await fireEvent.press(await button('Conectar ID Apple'));
     await confirmWith('segredo');
     await waitFor(() => expect(credential).toHaveBeenCalledTimes(1));
     expect(server.sent('POST /auth/apple/link')).toEqual([]);

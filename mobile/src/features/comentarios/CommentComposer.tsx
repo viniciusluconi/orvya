@@ -1,16 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { IconButton } from '@/components/Button';
 import { FieldFrame, type TextInputRef } from '@/components/Field';
+import { GlassPressable } from '@/components/Glass';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { useMembers } from '@/features/comum/lookups';
 import { useMe } from '@/lib/auth';
 import { haptics } from '@/lib/haptics';
 import { normalizeText } from '@/lib/text';
-import { colors, fonts, hairline, radius, size, space, typography } from '@/theme';
+import { colors, fonts, hairline, size, space, typography } from '@/theme';
 import {
   editDraft,
   EMPTY_DRAFT,
@@ -91,7 +92,8 @@ export function CommentComposer({
       {mention && <Suggestions members={members} term={mention.term} onChoose={choose} />}
       <View style={styles.bar}>
         <FieldFrame focused={focused} style={styles.frame}>
-          <Pressable
+          <GlassPressable
+            height={36}
             accessibilityRole="button"
             accessibilityLabel="Mencionar um colega"
             disabled={sending}
@@ -100,12 +102,12 @@ export function CommentComposer({
               if (!mention) change(startMention(draft));
               input.current?.focus();
             }}
-            style={({ pressed }) => [styles.at, pressed && { backgroundColor: colors.neutralPressed }]}
+            style={styles.at}
           >
             <Text variant="heading" tone="muted" maxFontSizeMultiplier={1.2} style={styles.atText}>
               @
             </Text>
-          </Pressable>
+          </GlassPressable>
           <TextInput
             ref={input}
             accessibilityLabel="Novo comentário"
@@ -126,7 +128,9 @@ export function CommentComposer({
           <IconButton
             icon="paper-plane"
             label="Comentar"
-            color={colors.primary}
+            variant="primary"
+            size={36}
+            iconSize={18}
             loading={sending}
             disabled={!draft.text.trim()}
             onPress={() => void send()}
@@ -177,18 +181,20 @@ function Suggestions({
       contentContainerStyle={styles.people}
     >
       {people.map((member) => (
-        <Pressable
+        <GlassPressable
           key={member.userId}
+          height={40}
           accessibilityRole="button"
           accessibilityLabel={`Mencionar ${member.name}`}
           onPress={() => onChoose({ id: member.userId, name: member.name })}
-          style={({ pressed }) => [styles.person, pressed && { backgroundColor: colors.neutralPressed }]}
+          style={styles.person}
+          contentStyle={styles.personContent}
         >
           <Avatar name={member.name} size={24} />
           <Text variant="medium" numberOfLines={1}>
             {member.name}
           </Text>
-        </Pressable>
+        </GlassPressable>
       ))}
     </ScrollView>
   );
@@ -222,14 +228,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   send: { margin: 3 },
-  at: {
-    width: 38,
-    height: 38,
-    margin: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-  },
+  at: { width: 36, margin: space.xs },
   atText: fonts.regular,
   suggestions: {
     flexGrow: 0,
@@ -240,16 +239,12 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   people: { gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm },
-  person: {
+  person: { maxWidth: 260 },
+  personContent: {
     flexDirection: 'row',
-    alignItems: 'center',
     gap: space.sm,
-    minHeight: size.touch,
-    maxWidth: 260,
     paddingLeft: space.sm + 2,
     paddingRight: space.lg,
-    borderRadius: radius.pill,
-    backgroundColor: colors.neutral,
   },
   message: { paddingHorizontal: space.lg, paddingVertical: space.md },
 });

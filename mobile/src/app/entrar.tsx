@@ -3,12 +3,13 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { loginSchema } from '@orvya/shared';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Checkbox, PasswordField, TextField, type TextInputRef } from '@/components/Field';
+import { GlassPressable } from '@/components/Glass';
 import { KeyboardScroll, MainAction } from '@/components/KeyboardScroll';
 import { GoogleMark, Logo } from '@/components/Logo';
 import { Banner } from '@/components/States';
@@ -171,25 +172,26 @@ export default function SignInScreen() {
               <AppleAuthentication.AppleAuthenticationButton
                 buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
                 buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-                cornerRadius={radius.control}
+                cornerRadius={PROVIDER / 2}
                 style={styles.apple}
                 onPress={() => void enter('apple', () => signInWithApple(keep))}
               />
             )}
             {google && (
-              <Pressable
+              <GlassPressable
+                height={PROVIDER}
                 accessibilityRole="button"
                 accessibilityLabel="Continuar com o Google"
                 accessibilityState={{ busy: busy === 'google', disabled: !!busy }}
                 disabled={!!busy}
                 onPress={() => void enter('google', () => signInWithGoogle(keep))}
-                style={({ pressed }) => [styles.google, pressed && { backgroundColor: colors.pressed }]}
+                contentStyle={styles.google}
               >
                 <GoogleMark size={18} />
                 <Text variant="medium" style={styles.providerText}>
                   Continuar com o Google
                 </Text>
-              </Pressable>
+              </GlassPressable>
             )}
             {previous && previous.method !== 'password' && (
               <Text variant="small" tone="muted" align="center">
@@ -329,6 +331,9 @@ export default function SignInScreen() {
   );
 }
 
+/** Altura dos botões de entrar com a Apple e com o Google. */
+const PROVIDER = size.button + 2;
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: {
@@ -342,18 +347,8 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 24, lineHeight: 32, marginTop: space.xl },
   providers: { gap: space.sm },
-  apple: { height: size.button + 2 },
-  google: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-    height: size.button + 2,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.control,
-    backgroundColor: colors.background,
-  },
+  apple: { height: PROVIDER },
+  google: { flexDirection: 'row', gap: space.sm },
   providerText: { fontSize: 17, lineHeight: 22 },
   or: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   line: { flex: 1, height: hairline, backgroundColor: colors.border },

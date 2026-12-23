@@ -15,7 +15,6 @@ import { useMe, usePerms } from '@/lib/auth';
 import { errorMessage, isNotFound } from '@/lib/errors';
 import { isCivilDate, plural } from '@/lib/format';
 import { refreshAreas } from '@/lib/refresh';
-import { space } from '@/theme';
 import { ClosedForm, PublicationsFormGate } from './access';
 import { ActivityDraftCard } from './ActivityDraftCard';
 import {
@@ -266,5 +265,5 @@ function WorkflowField({
 }
 
 const styles = StyleSheet.create({
-  add: { alignSelf: 'flex-start', marginLeft: -space.sm },
+  add: { alignSelf: 'flex-start' },
 });

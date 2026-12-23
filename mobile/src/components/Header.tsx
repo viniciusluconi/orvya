@@ -1,6 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { colors, fonts, space, typography } from '@/theme';
 import { IconButton, type IconButtonProps } from './Button';
+import { SystemGlass } from './Glass';
 import { Text } from './Text';
 
 /**
@@ -60,13 +61,15 @@ export function HeaderButton({
 /** Ícones de ação à direita da barra. */
 export function HeaderIcons({ items }: { items: (IconButtonProps & { hidden?: boolean })[] }) {
   return (
-    <View style={styles.icons}>
-      {items
-        .filter((item) => !item.hidden)
-        .map(({ hidden: _hidden, ...item }) => (
-          <IconButton key={item.label} color={colors.text} size={36} {...item} />
-        ))}
-    </View>
+    <SystemGlass>
+      <View style={styles.icons}>
+        {items
+          .filter((item) => !item.hidden)
+          .map(({ hidden: _hidden, ...item }) => (
+            <IconButton key={item.label} color={colors.text} size={36} {...item} />
+          ))}
+      </View>
+    </SystemGlass>
   );
 }
 

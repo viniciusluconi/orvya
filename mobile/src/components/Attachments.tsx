@@ -259,39 +259,16 @@ export function AddFileButton({
 
   return (
     <View style={style}>
-      {variant === 'link' ? (
-        <Button
-          title={label}
-          variant="link"
-          icon="paperclip"
-          loading={busy}
-          disabled={disabled}
-          onPress={choose}
-          style={styles.link}
-        />
-      ) : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          accessibilityState={{ disabled: !!disabled || busy, busy }}
-          disabled={disabled || busy}
-          onPress={choose}
-          style={({ pressed }) => [
-            styles.box,
-            pressed && { borderColor: colors.primary, backgroundColor: colors.pressed },
-            disabled && styles.disabled,
-          ]}
-        >
-          <Text variant="support" tone="muted" style={styles.boxLabel}>
-            {label}
-          </Text>
-          {busy ? (
-            <ActivityIndicator size="small" color={colors.muted} />
-          ) : (
-            <Icon name="file-upload" size={16} color={colors.muted} />
-          )}
-        </Pressable>
-      )}
+      <Button
+        title={label}
+        variant={variant === 'link' ? 'link' : 'neutral'}
+        size={variant === 'link' ? 'md' : 'lg'}
+        icon={variant === 'link' ? 'paperclip' : 'file-upload'}
+        loading={busy}
+        disabled={disabled}
+        onPress={choose}
+        style={variant === 'link' && styles.link}
+      />
       {messages.length > 0 && (
         <View style={styles.messages}>
           {messages.map((message, index) => (
