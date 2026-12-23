@@ -271,6 +271,12 @@ it('celular em branco não vai no cadastro e o número digitado torto trava ante
   );
 });
 
+it('o rodapé do acesso não consulta nem anuncia a situação dos tribunais', async () => {
+  open('/login');
+  expect(await screen.findByText(/Todos os direitos reservados/)).toBeTruthy();
+  expect(vi.mocked(api.get).mock.calls.map(([url]) => url)).not.toContain('/public/status');
+});
+
 it('cadastro desligado mostra o aviso e o caminho do login', async () => {
   settings = { ...settings, signupEnabled: false };
   open('/signup');
