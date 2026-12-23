@@ -65,9 +65,12 @@ export default function EntriesTab() {
   );
   const [q, setQ] = useUrlState('q', '');
   const [accountId, setAccountId] = useUrlState('accountId', '');
-  const balanceAccounts = (accounts.data ?? []).filter(
-    (account) => account.isActive && (!accountId || account.id === accountId),
+  // Sem filtro, só as contas ativas, como na Área de trabalho; a escolhida no filtro entra mesmo inativa.
+  const balanceAccounts = (accounts.data ?? []).filter((account) =>
+    accountId ? account.id === accountId : account.isActive,
   );
+  const inactiveBalance =
+    !accountId && (accounts.data ?? []).some((account) => !account.isActive && Number(account.balance) !== 0);
   const balance = balanceAccounts.reduce((sum, account) => sum + Number(account.balance), 0);
   const forecast = balanceAccounts.reduce((sum, account) => sum + Number(account.forecastBalance), 0);
   // A conta só aparece na lista quando há mais de uma e nenhuma foi escolhida no filtro.
@@ -248,7 +251,7 @@ export default function EntriesTab() {
             <Kpi
               label="Saldo"
               value={formatBRL(balance)}
-              hint={`${formatBRL(forecast)} previsto`}
+              hint={`${formatBRL(forecast)} previsto${inactiveBalance ? ', só contas ativas' : ''}`}
               srLabel={`Saldo: ${balanceAccounts.length} ${balanceAccounts.length === 1 ? 'conta' : 'contas'}, ${formatBRL(balance)}`}
               tone={balance < 0 ? 'danger' : 'accent'}
               to="/app/financial/settings?section=accounts"

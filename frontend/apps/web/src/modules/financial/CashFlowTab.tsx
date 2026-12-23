@@ -87,6 +87,7 @@ export default function CashFlowTab() {
       api.get<CashFlow>('/financial/cash-flow', params, { signal }),
   });
   const d = cf.data;
+  const hasInactive = !accountId && (accounts.data ?? []).some((a) => !a.isActive && Number(a.balance) !== 0);
   const groups: FilterGroup[] = [
     {
       key: 'accountId',
@@ -278,6 +279,7 @@ export default function CashFlowTab() {
           <p className="muted" style={{ margin: 0 }}>
             Realizado: pela data da baixa. Previsto: o realizado mais os lançamentos em aberto, pelo
             vencimento. O saldo inicial de cada conta entra no mês do Início cadastrado.
+            {hasInactive && ' Os saldos incluem as contas inativas.'}
           </p>
         </>
       )}

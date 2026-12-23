@@ -106,6 +106,23 @@ it('desfazer baixas em lote pede confirmação antes de mexer nos lançamentos',
   await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
 });
 
+it('filtrar por uma conta inativa mostra o saldo dela', async () => {
+  accounts = [account('velha', false, '300.00'), account('nova', true, '5.00')];
+  await setup('/?month=2026-11&accountId=velha');
+  expect(await screen.findByText(`Saldo: 1 conta, ${brl(300)}`)).toBeTruthy();
+});
+
+it('sem filtro avisa que o saldo soma só as contas ativas quando uma inativa ainda tem saldo', async () => {
+  accounts = [account('velha', false, '300.00'), account('nova', true, '5.00')];
+  await setup();
+  expect(await screen.findByText(`${brl(5)} previsto, só contas ativas`)).toBeTruthy();
+  cleanup();
+  client.clear();
+  accounts = [account('velha', false, '0.00'), account('nova', true, '5.00')];
+  await setup();
+  expect(await screen.findByText(`${brl(5)} previsto`)).toBeTruthy();
+});
+
 it('mostra o valor recebido quando o cliente pagou com juros, multa ou desconto', async () => {
   entries = [
     entry('e1', { chargeStatus: 'RECEIVED', chargePaidValue: '103.50' }),
