@@ -144,7 +144,9 @@ trait AssinaturaFixtures
         $due = B::addDaysIso(B::todaySP(), -$dias);
         $this->gateway()->mutateSilently($inv->asaasPaymentId, ['dueDate' => $due]);
         $inv->update(['dueDate' => B::dateOf($due)]);
-        $this->sub($t)->update(['currentPeriodEnd' => B::dateOf($due)]);
+        $inicio = B::dateOf(B::addDaysIso($due, -30));
+        PlatformInvoice::admin()->where('id', $t['first'])->update(['dueDate' => $inicio]);
+        $this->sub($t)->update(['currentPeriodStart' => $inicio, 'currentPeriodEnd' => B::dateOf($due)]);
         $this->evento(['status' => 'OVERDUE'] + $this->gateway()->getPayment($inv->asaasPaymentId), 'PAYMENT_OVERDUE');
 
         return $due;

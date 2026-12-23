@@ -266,10 +266,10 @@ class SubscriptionGateway
                     $gw->deletePayment($p['id']);
                     $open->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'updatedAt' => Carbon::now()]);
                 } else {
-                    $touched[] = $p + ['localCycle' => (clone $open)->value('cycle')];
+                    $touched[] = $p + ['local' => (clone $open)->first(['cycle', 'description'])];
                     $updated = B::arr($gw->updatePayment($p['id'], ['value' => $value, 'billingType' => $billingType, 'description' => SubscriptionRows::description($plan, $cycle)]));
                     $this->invoices->upsertInvoiceFromPayment(['id' => $s->id, 'tenantId' => $s->tenantId, 'cycle' => $cycle], $updated);
-                    $open->update(['cycle' => $cycle, 'updatedAt' => Carbon::now()]);
+                    $open->update(['cycle' => $cycle, 'description' => SubscriptionRows::description($plan, $cycle), 'updatedAt' => Carbon::now()]);
                 }
             }
         } catch (Throwable $e) {
@@ -292,7 +292,9 @@ class SubscriptionGateway
             foreach ($payments as $p) {
                 $restored = B::arr($gw->updatePayment($p['id'], ['value' => $p['value'], 'billingType' => B::hostedBillingType($p['billingType'] ?? null), 'description' => $p['description'] ?? null]));
                 $this->invoices->upsertInvoiceFromPayment($s, $restored);
-                PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->whereIn('status', ['PENDING', 'OVERDUE'])->update(['cycle' => $p['localCycle'], 'updatedAt' => Carbon::now()]);
+                if ($p['local']) {
+                    PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->whereIn('status', ['PENDING', 'OVERDUE'])->update($p['local']->only(['cycle', 'description']) + ['updatedAt' => Carbon::now()]);
+                }
             }
         } catch (Throwable $e) {
             Log::error("Assinatura {$s->id}: a mudança falhou e as condições anteriores não voltaram ao provedor. Confira o valor da recorrência. ".$e->getMessage());

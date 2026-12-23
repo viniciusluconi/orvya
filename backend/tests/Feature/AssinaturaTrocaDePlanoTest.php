@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
+use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Modules\Subscription\BillingUtil as B;
 use App\Modules\Subscription\SubscriptionService;
@@ -251,5 +252,28 @@ class AssinaturaTrocaDePlanoTest extends TestCase
         $this->sub($cortesia)->update(['status' => 'ACTIVE', 'isComplimentary' => true]);
         $pagante = $this->ativo('ESSENCIAL');
         $this->assertEquals([0, 0, 300], [$delta($teste), $delta($cortesia), $delta($pagante)]);
+    }
+
+    /** A cobrança dos dias já usados é decisão do dono; o que a pessoa lê precisa bater com o que foi feito. */
+    public function test_plano_menor_agendado_com_a_renovacao_vencida_nao_vale_em_data_passada(): void
+    {
+        $t = $this->ativo('BUSINESS');
+        $vencida = $this->aberta($t);
+        $this->vencer($t, $vencida, 14);
+        $amanha = B::addDaysIso(B::todaySP(), 1);
+        $previa = $t['client']->post('/subscription/change-plan/preview', ['planCode' => 'ESSENCIAL', 'cycle' => 'MONTHLY'])->assertOk();
+        $this->assertSame($amanha, substr($previa->json('effectiveAt'), 0, 10));
+        $r = $this->trocar($t, 'ESSENCIAL')->assertOk();
+        $this->assertSame([true, $amanha, $amanha], [$r->json('scheduled'), substr($r->json('effectiveAt'), 0, 10), substr($r->json('subscription.pendingChangeAt'), 0, 10)]);
+
+        $vencida->refresh();
+        $this->assertSame('119.00', B::fixed2($vencida->value));
+        $this->assertStringContainsString(Plan::admin()->where('code', 'ESSENCIAL')->value('name'), $vencida->description);
+
+        // Desfeita a mudança, valor e descrição voltam.
+        $t['client']->del('/subscription/scheduled-change')->assertOk();
+        $vencida->refresh();
+        $this->assertSame('419.00', B::fixed2($vencida->value));
+        $this->assertStringContainsString(Plan::admin()->where('code', 'BUSINESS')->value('name'), $vencida->description);
     }
 }

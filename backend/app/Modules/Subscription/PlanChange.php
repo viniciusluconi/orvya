@@ -158,7 +158,7 @@ class PlanChange
             'current' => ['planCode' => $s->plan->code, 'planName' => $s->plan->name, 'cycle' => $s->cycle, 'price' => B::fixed2($curPrice)],
             'next' => ['planCode' => $plan->code, 'planName' => $plan->name, 'cycle' => $cycle, 'price' => B::fixed2($newPrice)],
             'when' => $when,
-            'effectiveAt' => $when === 'NEXT_RENEWAL' ? B::isoOf($s->currentPeriodEnd ?? $now) : B::todaySP(),
+            'effectiveAt' => $when === 'NEXT_RENEWAL' ? B::isoOf(SubscriptionRows::effectiveOn($s->currentPeriodEnd ?? $now)) : B::todaySP(),
             'renewalAt' => B::isoOf($when !== 'NEXT_RENEWAL' && $paid && $s->cycle === 'MONTHLY' && $cycle === 'YEARLY' ? B::addCycle($today, 'YEARLY') : $s->currentPeriodEnd),
             'prorationAmount' => B::fixed2(max(0, $charge)),
             'excess' => $excess,
@@ -340,7 +340,7 @@ class PlanChange
                     $this->audit->log(['action' => $auditAction, 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => $before, 'after' => ['pendingPlan' => $plan->code, 'pendingCycle' => $cycle, 'at' => $at, 'when' => $when]]);
                 });
 
-                return ['subscription' => $this->views->subscriptionView($this->lookup->load($tenantId)), 'prorationInvoice' => null, 'scheduled' => true, 'effectiveAt' => $at];
+                return ['subscription' => $this->views->subscriptionView($this->lookup->load($tenantId)), 'prorationInvoice' => null, 'scheduled' => true, 'effectiveAt' => SubscriptionRows::effectiveOn($at)];
             }
 
             $prorationInvoice = null;
