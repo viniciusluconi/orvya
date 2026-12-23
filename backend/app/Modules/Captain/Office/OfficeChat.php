@@ -410,7 +410,7 @@ class OfficeChat
                 'activity' => Activity::query()->whereNull('deletedAt')->whereIn('type', array_keys(OfficeCopilot::ACTIVITY_TYPES))->where(ActivityUtils::visibleActivityWhere($member))
                     ->where(OfficeSecrecy::openItems())
                     ->when($term !== '', static fn ($w) => $w->whereRaw(self::unaccent('title'), [self::like($term)])->orderByRaw('coalesce("dueDate", "startAt") desc nulls last'),
-                        static fn ($w) => $w->where('status', 'OPEN')->where(static fn ($x) => $x->where('dueDate', '>=', Carbon::now(OfficeContext::TZ)->toDateString())->orWhere('startAt', '>=', Carbon::now()->startOfDay()))->orderByRaw('coalesce("dueDate", "startAt") asc'))
+                        static fn ($w) => $w->where('status', 'OPEN')->where(static fn ($x) => $x->where('dueDate', '>=', Carbon::now(OfficeContext::TZ)->toDateString())->orWhere('startAt', '>=', Carbon::now(OfficeContext::TZ)->startOfDay()->utc()))->orderByRaw('coalesce("dueDate", "startAt") asc'))
                     ->with('matter:id,title')->limit($limit)->get(['id', 'type', 'title', 'dueDate', 'startAt', 'endAt', 'allDay', 'matterId', 'status'])
                     ->map(static fn (Activity $a) => ['type' => 'activity', 'id' => $a->id, 'label' => $a->title, 'sublabel' => implode(' · ', array_filter([
                         ucfirst(OfficeCopilot::ACTIVITY_TYPES[$a->type] ?? ''), OfficeContext::activityWhen($a), $a->matter?->title, ['DONE' => 'concluída', 'CANCELED' => 'cancelada'][$a->status] ?? null,

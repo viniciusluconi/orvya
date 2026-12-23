@@ -530,4 +530,17 @@ class CaptainSigiloTest extends TestCase
         // Cada pedido de ferramenta continua com o seu resultado.
         $this->assertSame(array_column($sent[1]['content'], 'id'), array_column($sent[2]['content'], 'tool_use_id'));
     }
+
+    public function test_arroba_de_atividade_comeca_no_dia_de_brasilia(): void
+    {
+        // 23h de 10/03 em Brasília: já é dia 11 em UTC, e a audiência das 9h ainda é de hoje.
+        Carbon::setTestNow('2027-03-11T02:00:00Z');
+        try {
+            $t = $this->createTenantWithOwner();
+            Activity::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'EVENT', 'title' => 'Audiência da manhã', 'startAt' => '2027-03-10T12:00:00Z', 'endAt' => '2027-03-10T13:00:00Z', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+            $t['client']->get('/captain/chat/mentions?type=activity')->assertOk()->assertJsonPath('0.label', 'Audiência da manhã');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }
