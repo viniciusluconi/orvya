@@ -5,7 +5,7 @@ namespace App\Modules\Trash;
 use App\Core\Jobs\JobsService;
 use Illuminate\Support\ServiceProvider;
 
-/** Rotina da lixeira de contatos, processos e atendimentos. */
+/** Rotina da lixeira de contatos, processos, atendimentos e documentos. */
 class TrashModule extends ServiceProvider
 {
     public const CRON = 'crm.trash.purge';

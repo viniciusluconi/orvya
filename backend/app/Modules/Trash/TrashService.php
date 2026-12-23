@@ -7,6 +7,7 @@ use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\StorageService;
+use App\Core\Shared\Permissions;
 use App\Core\Support\Pagination;
 use App\Models\Activity;
 use App\Models\ActivityAttachment;
@@ -41,21 +42,28 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Lixeira de 30 dias de contatos, processos e atendimentos. Excluir é exclusão lógica (`deletedAt`); a lixeira mostra o
+ * Lixeira de 30 dias de contatos, processos, atendimentos e documentos. Excluir é exclusão lógica (`deletedAt`); a lixeira mostra o
  * que a pessoa pode excluir e restaura. O processo volta com partes, andamentos, instâncias e demandas, e reata os
  * prazos, audiências, tarefas, atendimentos, documentos e honorários que a exclusão soltou. A rotina diária apaga de
- * vez o que passou de 30 dias.
+ * vez o que passou de 30 dias. Documentos entraram em 23/12/2026: vão e voltam sozinhos, e na saída o arquivo também é
+ * apagado do armazenamento.
  */
 class TrashService
 {
-    public const TYPES = ['CONTACT', 'MATTER', 'CONSULTATION'];
+    public const TYPES = ['CONTACT', 'MATTER', 'CONSULTATION', 'DOCUMENT'];
 
     public const DAYS = 30;
 
-    /** Prefixo das ações auditadas de cada tipo. */
-    private const ACTION = ['CONTACT' => 'contact', 'MATTER' => 'matter', 'CONSULTATION' => 'consultation'];
+    /**
+     * Desde quando a rotina apaga de vez os documentos excluídos. O acumulado de antes, de quando não havia lixeira de
+     * documentos, só sai pelo comando `orvya:expurgar-documentos-excluidos`.
+     */
+    public const DOCUMENTS_SINCE = '2026-12-23T00:00:00Z';
 
-    private const ENTITY = ['CONTACT' => 'Contact', 'MATTER' => 'Matter', 'CONSULTATION' => 'Consultation'];
+    /** Prefixo das ações auditadas de cada tipo. */
+    private const ACTION = ['CONTACT' => 'contact', 'MATTER' => 'matter', 'CONSULTATION' => 'consultation', 'DOCUMENT' => 'document'];
+
+    private const ENTITY = ['CONTACT' => 'Contact', 'MATTER' => 'Matter', 'CONSULTATION' => 'Consultation', 'DOCUMENT' => 'Document'];
 
     /** Lote de leitura da rotina. */
     private const BATCH = 500;
@@ -76,6 +84,9 @@ class TrashService
      */
     private function deleted(string $type): Builder
     {
+        if ($type === 'DOCUMENT') {
+            return self::deletedDocuments();
+        }
         $model = match ($type) {
             'CONTACT' => Contact::class,
             'MATTER' => Matter::class,
@@ -87,6 +98,17 @@ class TrashService
             ->when($member->profile !== 'COORDINATOR', static fn ($q) => $q->where('createdById', $member->userId))
             ->when($type === 'MATTER', fn ($q) => $q->where($this->matters->visibilityWhere($member)))
             ->when($type === 'CONSULTATION', static fn ($q) => $q->where(ActivityUtils::visibleConsultationWhere($member)));
+    }
+
+    /** Documentos: quem podia excluir (criou, responde por ele ou edita os dos outros) é quem restaura. */
+    private static function deletedDocuments(): Builder
+    {
+        $member = Ctx::member();
+
+        return Document::query()->whereNotNull('deletedAt')->where('deletedAt', '>=', self::since())
+            ->where(ActivityUtils::visibleDocumentWhere($member))
+            ->when(! Permissions::can($member, 'records.editOthers'), static fn ($q) => $q
+                ->where(static fn ($w) => $w->where('createdById', $member->userId)->orWhere('responsibleId', $member->userId)));
     }
 
     /**
@@ -109,9 +131,14 @@ class TrashService
             'title' => (string) match ($type) {
                 'CONTACT' => $row->name,
                 'MATTER' => $row->title,
+                'DOCUMENT' => $row->description,
                 default => $row->subject,
             },
-            'subtitle' => $type === 'MATTER' ? $row->cnjNumber : null,
+            'subtitle' => match ($type) {
+                'MATTER' => $row->cnjNumber,
+                'DOCUMENT' => $row->fileName ?? $row->url,
+                default => null,
+            },
             'deletedAt' => $row->deletedAt->copy()->utc()->format('Y-m-d\TH:i:s.v\Z'),
             'purgeAt' => $row->deletedAt->copy()->addDays(self::DAYS)->utc()->format('Y-m-d\TH:i:s.v\Z'),
             'deletedByName' => isset($by[$row->getKey()]) ? ($names[$by[$row->getKey()]] ?? null) : null,
@@ -134,9 +161,15 @@ class TrashService
 
                 return;
             }
-            $model = $type === 'CONTACT' ? Contact::class : Consultation::class;
-            $model::query()->where('id', $id)->update(['deletedAt' => null]);
+            $model = ['CONTACT' => Contact::class, 'DOCUMENT' => Document::class][$type] ?? Consultation::class;
+            if (! $model::query()->where('id', $id)->whereNotNull('deletedAt')->update(['deletedAt' => null])) {
+                throw Errors::notFound('Registro não encontrado na lixeira.');
+            }
         });
+        // O espaço do arquivo saiu da conta na exclusão e volta com ele.
+        if ($type === 'DOCUMENT' && (int) $row->sizeBytes !== 0) {
+            $this->limits->addStorage((int) $row->sizeBytes);
+        }
         $this->audit->log(['action' => self::ACTION[$type].'.restore', 'entity' => self::ENTITY[$type], 'entityId' => $id, 'reason' => 'Restaurado da lixeira']);
 
         return $out;
@@ -201,7 +234,9 @@ class TrashService
     public function purge(Carbon $now, ?string $onlyTenant = null): array
     {
         $limit = $now->copy()->subDays(self::DAYS);
-        $purged = 0;
+        $since = Carbon::parse(self::DOCUMENTS_SINCE);
+        // Antes dos contatos: o contato fica enquanto houver documento dele.
+        $purged = $limit->gt($since) ? $this->purgeDocuments(self::expiredDocuments($since, $limit, $onlyTenant)) : 0;
         $kept = 0;
         foreach (['MATTER' => Matter::class, 'CONSULTATION' => Consultation::class, 'CONTACT' => Contact::class] as $type => $model) {
             // Em lotes, pelo id: um registro que fica (ainda referenciado) não trava a fila dos seguintes.
@@ -245,6 +280,49 @@ class TrashService
         }
 
         return ['purged' => $purged, 'kept' => $kept];
+    }
+
+    /**
+     * Documentos excluídos no período que ainda têm registro ou arquivo a apagar. Fica de fora a via assinada da
+     * assinatura digital descontinuada: o arquivo dela sai com o expurgo daquele arquivo.
+     */
+    public static function expiredDocuments(?Carbon $from, Carbon $until, ?string $onlyTenant = null): Builder
+    {
+        return Document::admin()->whereNotNull('deletedAt')->where('deletedAt', '<', $until)
+            ->when($from, static fn ($q) => $q->where('deletedAt', '>=', $from))
+            ->when($onlyTenant, static fn ($q) => $q->where('tenantId', $onlyTenant))
+            ->where(static fn ($q) => $q->whereNull('storageKey')->orWhere('storageKey', 'not like', 'tenants/%/signatures/%'))
+            ->where(static fn ($q) => $q->whereNotNull('storageKey')->orWhere(static fn ($w) => $w->whereNull('sourceKey')->whereDoesntHave('odsignEnvelopes')));
+    }
+
+    /**
+     * Apaga o arquivo do armazenamento e o registro. Boleto (`sourceKey`) e contrato assinado ficam só como marca, sem
+     * arquivo nem texto: sem ela, a rotina que os guarda traria de volta o que o escritório excluiu. Se o arquivo não
+     * puder ser apagado, o documento fica para a próxima rodada.
+     */
+    public function purgeDocuments(Builder $expired): int
+    {
+        $purged = 0;
+        $cursor = '';
+        do {
+            $rows = (clone $expired)->where('id', '>', $cursor)->orderBy('id')->limit(self::BATCH)->withExists('odsignEnvelopes')->get(['id', 'storageKey', 'sourceKey']);
+            foreach ($rows as $row) {
+                $cursor = $row->id;
+                try {
+                    if ($row->storageKey) {
+                        $this->storage->remove($row->storageKey);
+                    }
+                    $document = Document::admin()->where('id', $row->id)->whereNotNull('deletedAt');
+                    $purged += $row->sourceKey || $row->odsign_envelopes_exists
+                        ? $document->update(['description' => 'Documento apagado', 'fileName' => null, 'storageKey' => null, 'contentHtml' => null, 'url' => null, 'contactId' => null])
+                        : $document->delete();
+                } catch (Throwable $e) {
+                    Log::error("trash.purge: documento {$row->id}: ".$e->getMessage());
+                }
+            }
+        } while ($rows->count() === self::BATCH);
+
+        return $purged;
     }
 
     /**

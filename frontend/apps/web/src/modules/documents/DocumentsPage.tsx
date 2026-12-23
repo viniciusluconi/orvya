@@ -24,6 +24,7 @@ import {
   Modal,
   PageHeader,
   Pagination,
+  RowMenu,
   SearchField,
   Select,
   TableCount,
@@ -440,6 +441,16 @@ export default function DocumentsPage() {
             >
               Modelos
             </Button>
+            <RowMenu
+              label="Mais ações dos documentos"
+              items={[
+                {
+                  label: 'Lixeira',
+                  icon: <Icon name="trash-alt" />,
+                  onClick: () => navigate('/app/trash?type=DOCUMENT'),
+                },
+              ]}
+            />
             {addMenu}
           </>
         }
@@ -577,7 +588,7 @@ export default function DocumentsPage() {
                   if (
                     await confirm({
                       title: `Excluir ${docs(selected.length)}?`,
-                      message: 'Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.',
+                      message: 'Os documentos selecionados ficarão na lixeira por 30 dias e poderão ser restaurados.',
                       danger: true,
                       confirmLabel: 'Excluir',
                     })
@@ -604,7 +615,7 @@ export default function DocumentsPage() {
               if (
                 await confirm({
                   title: 'Deseja excluir este documento?',
-                  message: d.description,
+                  message: `“${d.description}” ficará na lixeira por 30 dias e poderá ser restaurado.`,
                   danger: true,
                   confirmLabel: 'Excluir',
                 })

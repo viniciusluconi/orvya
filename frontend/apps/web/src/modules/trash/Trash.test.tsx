@@ -103,6 +103,25 @@ it('lixeira pagina e mostra o total', async () => {
   );
 });
 
+it('documento excluído aparece na lixeira e volta para a lista de documentos', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue([
+    {
+      id: 'd1',
+      type: 'DOCUMENT',
+      title: 'Procuração',
+      subtitle: 'procuracao.pdf',
+      deletedAt: '2026-12-10T12:00:00.000Z',
+      purgeAt: '2027-01-09T12:00:00.000Z',
+      deletedByName: 'Ana',
+    },
+  ] as never);
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  renderAt(<TrashPage />, '/app/trash?type=DOCUMENT');
+  expect(await screen.findByRole('button', { name: 'Tipo de registro: Documentos' })).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: 'Restaurar Procuração' }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/trash/DOCUMENT/d1/restore'));
+});
+
 it('aviso de contato repetido com o link para o existente', async () => {
   const get = vi
     .spyOn(api, 'get')

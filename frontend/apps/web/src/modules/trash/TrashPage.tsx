@@ -7,7 +7,7 @@ import { usePerms } from '@/lib/auth';
 import { date, dateTime } from '@/lib/format';
 import { toCursorPage, usePagedQuery, type CursorPage } from '@/lib/usePagedQuery';
 
-export type TrashType = 'CONTACT' | 'MATTER' | 'CONSULTATION';
+export type TrashType = 'CONTACT' | 'MATTER' | 'CONSULTATION' | 'DOCUMENT';
 interface TrashItem {
   id: string;
   type: TrashType;
@@ -22,15 +22,17 @@ const TABS: { key: TrashType; label: string }[] = [
   { key: 'CONTACT', label: 'Contatos' },
   { key: 'MATTER', label: 'Processos' },
   { key: 'CONSULTATION', label: 'Atendimentos' },
+  { key: 'DOCUMENT', label: 'Documentos' },
 ];
 const LIST_KEY: Record<TrashType, string> = {
   CONTACT: 'contacts',
   MATTER: 'matters',
   CONSULTATION: 'consultations',
+  DOCUMENT: 'documents',
 };
 
 /**
- * Lixeira de contatos, processos e atendimentos: o que foi excluído nos últimos 30 dias, com "Restaurar". Depois de 30
+ * Lixeira de contatos, processos, atendimentos e documentos: o que foi excluído nos últimos 30 dias, com "Restaurar". Depois de 30
  * dias, a rotina diária apaga de vez.
  */
 export default function TrashPage() {
@@ -72,7 +74,7 @@ export default function TrashPage() {
     <>
       <PageHeader
         title="Lixeira"
-        subtitle="Contatos, processos e atendimentos excluídos ficam aqui por 30 dias. Depois, são apagados de vez."
+        subtitle="Contatos, processos, atendimentos e documentos excluídos ficam aqui por 30 dias. Depois, são apagados de vez."
       />
       {/* Tipo de registro numa lista suspensa, no formato dos filtros com lista (desde 16/12/2026; antes, abas). */}
       <Dropdown
