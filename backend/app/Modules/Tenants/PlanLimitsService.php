@@ -7,6 +7,7 @@ use App\Core\Database\Cuid;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
+use App\Core\Shared\Dates;
 use App\Core\Shared\Money;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
@@ -54,7 +55,7 @@ class PlanLimitsService
         $custom = is_array($custom) ? $custom : [];
         $pick = static function (string $key, mixed $base) use ($custom) {
             $override = $custom[$key] ?? null;
-            if (is_array($override) && (! Js::truthy($override['expiresAt'] ?? null) || self::future($override['expiresAt']))) {
+            if (self::customActive($override)) {
                 return Js::number($override['value'] ?? 0);
             }
 
@@ -71,10 +72,24 @@ class PlanLimitsService
         ];
     }
 
-    private static function future(mixed $value): bool
+    /**
+     * A exceção de capacidade vale no dia dado (AAAA-MM-DD; hoje em São Paulo, se omitido)? "Válido até" inclui o dia
+     * inteiro. Regra única: a ficha do escritório, a troca de plano e a rotina que retira as vencidas usam esta.
+     */
+    public static function customActive(mixed $entry, ?string $day = null): bool
     {
+        if (! is_array($entry)) {
+            return false;
+        }
+        $until = $entry['expiresAt'] ?? null;
+        if (! Js::truthy($until)) {
+            return true;
+        }
+        if (Dates::isValidISODate($until)) {
+            return $until >= ($day ?? Carbon::now('America/Sao_Paulo')->toDateString());
+        }
         try {
-            return Carbon::parse((string) $value)->gt(Carbon::now());
+            return Carbon::parse((string) $until)->gt($day === null ? Carbon::now() : Carbon::parse($day));
         } catch (Throwable) {
             return false;
         }

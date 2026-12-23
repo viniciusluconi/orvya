@@ -18,7 +18,7 @@ import {
 } from '@orvya/ui';
 import { BILLING_TYPE_LABEL, INVOICE_KIND_LABEL, invoiceBillingTypeLabel } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
-import { date, money } from '@/lib/format';
+import { date, money, plural } from '@/lib/format';
 import { ErrorCard, StatusBadge, useSaPerms, type AdminPage } from '../../ui';
 import type { TenantDetail } from '../../components/TenantActionModal';
 import { cycleLabel } from '../../format';
@@ -157,12 +157,12 @@ export function BillingTab({ t }: { t: TenantDetail }) {
                   'Período atual',
                   s.currentPeriodStart ? `${date(s.currentPeriodStart)} – ${date(s.currentPeriodEnd)}` : '—',
                 ],
-                ['Próximo vencimento', date(t.billingSummary?.nextDueAt ?? s.currentPeriodEnd) || '—'],
+                ['Próximo vencimento', date(t.billingSummary?.nextDueAt) || '—'],
                 ...(t.billingSummary?.overdueDays
                   ? [
                       [
                         'Pagamento vencido',
-                        `${money(t.billingSummary.overdueValue)} em atraso há ${t.billingSummary.overdueDays} dias`,
+                        `${money(t.billingSummary.overdueValue)} em atraso há ${plural(t.billingSummary.overdueDays, 'dia', 'dias')}`,
                       ] as Row,
                     ]
                   : []),

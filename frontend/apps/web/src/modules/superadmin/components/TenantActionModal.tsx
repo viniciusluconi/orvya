@@ -38,7 +38,6 @@ export interface TenantDetail {
   phone: string | null;
   website: string | null;
   address: Record<string, string | null> | null;
-  timezone: string;
   status: string;
   trialEndsAt: string | null;
   suspendedAt: string | null;
@@ -83,6 +82,12 @@ export interface TenantDetail {
   billingSummary?: { nextDueAt: string | null; overdueDays: number; overdueValue: string };
   activeMembers: number;
   recentExport: { id: string; finishedAt: string; expiresAt: string } | null;
+}
+
+/** O endereço com o CEP no campo que o cadastro usa (`zipCode`); `postalCode` é o nome que esta tela gravava antes. */
+export function officeAddress(t: Pick<TenantDetail, 'address'>): Record<string, string | null> {
+  const { postalCode, ...address } = t.address ?? {};
+  return address.zipCode || !postalCode ? address : { ...address, zipCode: postalCode };
 }
 
 export interface MemberRow {
@@ -183,18 +188,6 @@ export function useExportTracker(tenantId: string): TrackExport {
   };
 }
 
-const TZS = [
-  'America/Sao_Paulo',
-  'America/Manaus',
-  'America/Belem',
-  'America/Fortaleza',
-  'America/Recife',
-  'America/Cuiaba',
-  'America/Porto_Velho',
-  'America/Rio_Branco',
-  'America/Noronha',
-];
-
 function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
   const toast = useToast();
   const qc = useQueryClient();
@@ -207,10 +200,9 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
     email: t.email ?? '',
     phone: t.phone ?? '',
     website: t.website ?? '',
-    timezone: t.timezone || 'America/Sao_Paulo',
   });
   const [addr, setAddr] = useState<Record<string, string>>(() =>
-    Object.fromEntries(Object.entries(t.address ?? {}).map(([k, x]) => [k, x ?? ''])),
+    Object.fromEntries(Object.entries(officeAddress(t)).map(([k, x]) => [k, x ?? ''])),
   );
   const [errs, setErrs] = useState<Record<string, string>>({});
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) =>
@@ -232,19 +224,24 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
     },
   });
   const a = (k: string, label: string, mask?: 'cep') => (
-    <Field label={label} htmlFor={`addr-${k}`}>
+    <Field label={label} htmlFor={`addr-${k}`} error={errs[`address.${k}`]}>
       {mask ? (
         <MaskedInput
           id={`addr-${k}`}
           mask={mask}
           value={addr[k] ?? ''}
           onChange={(x) => setAddr((o) => ({ ...o, [k]: x }))}
+          invalid={!!errs[`address.${k}`]}
         />
       ) : (
         <TextInput
           id={`addr-${k}`}
           value={addr[k] ?? ''}
-          onChange={(e) => setAddr((o) => ({ ...o, [k]: e.target.value }))}
+          onChange={(e) =>
+            setAddr((o) => ({ ...o, [k]: k === 'state' ? e.target.value.toUpperCase() : e.target.value }))
+          }
+          maxLength={k === 'state' ? 2 : undefined}
+          invalid={!!errs[`address.${k}`]}
         />
       )}
     </Field>
@@ -280,20 +277,21 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
             invalid={!!errs.document}
           />
         </Field>
-        <Field label="OAB" htmlFor="e-oab">
-          <TextInput id="e-oab" value={v.oabNumber} onChange={set('oabNumber')} />
+        <Field label="OAB" error={errs.oabNumber} htmlFor="e-oab">
+          <TextInput id="e-oab" value={v.oabNumber} onChange={set('oabNumber')} invalid={!!errs.oabNumber} />
         </Field>
-        <Field label="CCM" htmlFor="e-ccm">
-          <TextInput id="e-ccm" value={v.ccm} onChange={set('ccm')} />
+        <Field label="CCM" error={errs.ccm} htmlFor="e-ccm">
+          <TextInput id="e-ccm" value={v.ccm} onChange={set('ccm')} invalid={!!errs.ccm} />
         </Field>
       </FormRow>
       <FormRow cols={3}>
-        <Field label="Telefone" htmlFor="e-phone">
+        <Field label="Telefone" error={errs.phone} htmlFor="e-phone">
           <MaskedInput
             id="e-phone"
             mask="phone"
             value={v.phone}
             onChange={(x) => setV((o) => ({ ...o, phone: x }))}
+            invalid={!!errs.phone}
           />
         </Field>
         <Field label="E-mail" error={errs.email} htmlFor="e-email">
@@ -305,12 +303,12 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
             invalid={!!errs.email}
           />
         </Field>
-        <Field label="Site" htmlFor="e-site">
-          <TextInput id="e-site" value={v.website} onChange={set('website')} />
+        <Field label="Site" error={errs.website} htmlFor="e-site">
+          <TextInput id="e-site" value={v.website} onChange={set('website')} invalid={!!errs.website} />
         </Field>
       </FormRow>
       <FormRow cols={3}>
-        {a('postalCode', 'CEP', 'cep')}
+        {a('zipCode', 'CEP', 'cep')}
         {a('street', 'Rua')}
         {a('number', 'Número')}
       </FormRow>
@@ -319,17 +317,9 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
         {a('district', 'Bairro')}
         {a('city', 'Cidade')}
       </FormRow>
-      <FormRow cols={3}>
+      <FormRow>
         {a('state', 'UF')}
         {a('country', 'País')}
-        <Field label="Fuso horário" htmlFor="e-tz">
-          <Select
-            id="e-tz"
-            value={v.timezone}
-            onChange={set('timezone')}
-            options={TZS.map((z) => ({ value: z, label: z }))}
-          />
-        </Field>
       </FormRow>
     </FormModal>
   );
@@ -497,6 +487,12 @@ function SuspendModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) 
   const [reason, setReason] = useState('');
   const [detail, setDetail] = useState('');
   const [notify, setNotify] = useState(true);
+  // Suspender só muda o acesso: a assinatura no provedor continua gerando cobrança.
+  const charging =
+    !!t.subscription &&
+    !t.subscription.isComplimentary &&
+    !t.subscription.cancelAt &&
+    ['ACTIVE', 'PAST_DUE'].includes(t.subscription.status);
   const m = useTenantMutation(
     () => api.post(`/superadmin/tenants/${t.id}/suspend`, { reason, detail: detail || null, notify }),
     'Suspendendo escritório…',
@@ -518,6 +514,9 @@ function SuspendModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) 
         Administradores do escritório passam a acessar em somente leitura; os demais usuários ficam bloqueados
         e têm as sessões revogadas.
       </p>
+      {charging && (
+        <p className="m-0">A cobrança da assinatura continua. Para encerrá-la, use Cancelar assinatura.</p>
+      )}
       <Field label="Motivo" required htmlFor="su-reason">
         <Select
           id="su-reason"

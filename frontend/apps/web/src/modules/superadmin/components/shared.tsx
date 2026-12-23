@@ -1,6 +1,8 @@
 import { draftRegistry, useConfirm } from '@orvya/ui';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import {
+  Banner,
+  Button,
   DescriptionList,
   Disclosure,
   EmptyState,
@@ -34,7 +36,7 @@ import {
 } from '@orvya/ui';
 import { LIMIT_LABEL } from '@orvya/shared';
 import { ApiError, api, errorMessage } from '@/lib/api';
-import { dateTime } from '@/lib/format';
+import { dateTime, plural, todayIso } from '@/lib/format';
 import { ErrorCard, useSaPerms, type AdminPage } from '../ui';
 
 // Componentes compartilhados entre as telas de escritórios, usuários, auditoria e limites.
@@ -218,6 +220,23 @@ export const auditColumns = (withTenant = true): Column<AuditItem>[] => [
     : []),
 ];
 
+/** A releitura falhou, mas o que já estava na tela continua: diz que pode estar desatualizado e tenta de novo. */
+export function StaleNotice({ what, onRetry }: { what: string; onRetry: () => void }) {
+  return (
+    <Banner
+      tone="warning"
+      className="mb-4"
+      action={
+        <Button variant="link" className="underline" onClick={onRetry}>
+          Tentar novamente
+        </Button>
+      }
+    >
+      Não foi possível atualizar {what}. Os dados abaixo são da última leitura.
+    </Banner>
+  );
+}
+
 /** Lista paginada local de auditoria (abas de escritório e usuário). */
 export function AuditList({
   path,
@@ -240,12 +259,13 @@ export function AuditList({
       api.get<AdminPage<AuditItem>>(path, { ...query, page, pageSize }, { signal }),
     placeholderData: keepPreviousData,
   });
-  if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
+  if (q.isError && !q.data) return <ErrorCard error={q.error} onRetry={q.refetch} />;
   if (!q.data) return <Skeleton count={6} height={20} />;
   if (q.data.total === 0)
     return <EmptyState compact illustration="history" title="Nenhum registro no histórico" />;
   return (
     <>
+      {q.isError && <StaleNotice what="o histórico" onRetry={() => void q.refetch()} />}
       <Table
         caption="Histórico de alterações"
         columns={auditColumns(withTenant)}
@@ -375,67 +395,124 @@ export function ImpersonateModal({
   );
 }
 
+/** Limite digitado: inteiro, com ou sem o ponto de milhar que a própria tela escreve; o resto é ambíguo (null). */
+function parseLimit(text: string): number | null {
+  if (!/^(\d+|[1-9]\d{0,2}(\.\d{3})+)$/.test(text)) return null;
+  const value = Number(text.replaceAll('.', ''));
+  return Number.isSafeInteger(value) ? value : null;
+}
+
 /** Modal "Conceder exceção de capacidade" (doc 05 §4.2.5). `custom` = Tenant.customLimits. */
 export function LimitsModal({
   tenant,
   planLimits,
   custom,
+  limits,
+  usage,
   onClose,
 }: {
   tenant: { id: string; name: string } | null;
   planLimits?: Partial<Limits>;
   custom?: Record<string, { value: number; expiresAt?: string | null }> | null;
+  /** Limites em vigor e uso atual: gravar abaixo do uso pede confirmação. */
+  limits: Partial<Limits>;
+  usage: Record<string, number>;
   onClose: () => void;
 }) {
   const toast = useToast();
   const qc = useQueryClient();
+  const confirm = useConfirm();
+  const today = todayIso();
   const init = () =>
     Object.fromEntries(
       LIMIT_KEYS.map((k) => {
-        const c = custom?.[k];
+        // A exceção vencida já não vale: a linha abre como limite do plano.
+        const until = custom?.[k]?.expiresAt?.slice(0, 10);
+        const c = until && until < today ? undefined : custom?.[k];
         const v = c ? String(c.value) : '';
         return [
           k,
           {
             usePlan: !c,
             value: v,
-            expiresAt: c?.expiresAt ? String(c.expiresAt).slice(0, 10) : (null as string | null),
+            expiresAt: c ? (until ?? null) : null,
           },
         ];
       }),
     ) as Record<LimitKey, { usePlan: boolean; value: string; expiresAt: string | null }>;
   const [state, setState] = useState(init);
   const [reason, setReason] = useState('');
+  const [errs, setErrs] = useState<Record<string, string>>({});
   const m = useMutation({
-    mutationFn: () =>
-      api.put(`/superadmin/tenants/${tenant!.id}/limits`, {
-        limits: Object.fromEntries(
-          LIMIT_KEYS.map((k) => {
-            const s = state[k];
-            if (s.usePlan || s.value === '') return [k, null];
-            const n = Number(s.value.replace(',', '.'));
-            if (!Number.isFinite(n) || n < 0)
-              throw new ApiError(422, 'INVALID_LIMIT', `Informe um valor válido para ${LIMIT_LABEL[k]}.`);
-            return [k, { value: Math.round(n), expiresAt: s.expiresAt || null }];
-          }),
-        ),
-        reason: reason || null,
-      }),
+    mutationFn: (values: Record<LimitKey, { value: number; expiresAt: string | null } | null>) =>
+      api.put(`/superadmin/tenants/${tenant!.id}/limits`, { limits: values, reason: reason || null }),
     onMutate: () => toast.loading('Salvando limites…'),
     onSuccess: (_r, _v, id) => {
       toast.success('Limites atualizados.', { id });
       qc.invalidateQueries({ queryKey: ['sa'] });
       onClose();
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => {
+      if (e instanceof ApiError) setErrs(e.fieldErrors);
+      toast.error(errorMessage(e), { id });
+    },
   });
+  /** Linhas em que o novo limite fica abaixo do que o escritório já usa. */
+  const reductions = (values: Parameters<typeof m.mutate>[0]) =>
+    LIMIT_KEYS.flatMap((k) => {
+      const next = values[k]?.value ?? planLimits?.[k];
+      const now = limits[k] ?? 0;
+      const used = (usage[k] ?? 0) + (k === 'monitoredLawsuits' ? (usage.suspendedMonitorings ?? 0) : 0);
+      if (next === undefined || next >= used || next >= now) return [];
+      const lost = Math.min(used, now) - next;
+      const effect =
+        k === 'monitoredLawsuits'
+          ? `Ao salvar, ${plural(lost, 'processo deixa de ser acompanhado', 'processos deixam de ser acompanhados')}.`
+          : 'O que já existe continua, mas nada novo pode ser incluído.';
+      return [`${LIMIT_LABEL[k]}: ${fmtLimit(used)} em uso e novo limite de ${fmtLimit(next)}. ${effect}`];
+    });
+  const submit = async () => {
+    const found: Record<string, string> = {};
+    const values = Object.fromEntries(
+      LIMIT_KEYS.map((k) => {
+        const s = state[k];
+        if (s.usePlan) return [k, null];
+        const value = parseLimit(s.value);
+        if (value === null)
+          found[`limits.${k}.value`] = s.value
+            ? 'Informe um número inteiro, como 1500 ou 1.500.'
+            : 'Informe o valor ou marque "Usar do plano".';
+        if (s.expiresAt && s.expiresAt < today)
+          found[`limits.${k}.expiresAt`] = 'Escolha hoje ou uma data futura.';
+        return [k, { value: value ?? 0, expiresAt: s.expiresAt || null }];
+      }),
+    ) as Parameters<typeof m.mutate>[0];
+    setErrs(found);
+    if (Object.keys(found).length) return;
+    const below = reductions(values);
+    if (
+      below.length &&
+      !(await confirm({
+        title: 'Salvar limite abaixo do uso atual?',
+        message: below.map((text) => (
+          <p key={text} className="m-0">
+            {text}
+          </p>
+        )),
+        confirmLabel: 'Salvar limites',
+        danger: true,
+      }))
+    )
+      return;
+    m.mutate(values);
+  };
   return (
     <FormModal
       open={!!tenant}
       onClose={onClose}
       title={`Limites de "${tenant?.name ?? ''}"`}
       confirmLabel="Salvar limites"
-      onConfirm={() => m.mutate()}
+      onConfirm={() => void submit()}
       loading={m.isPending}
     >
       <TableSurface compact caption="Limites personalizados">
@@ -468,22 +545,26 @@ export function LimitsModal({
                   />
                 </MatrixCell>
                 <MatrixCell>
-                  <TextInput
-                    aria-label={`Valor — ${LIMIT_LABEL[k]}`}
-                    inputMode="decimal"
-                    disabled={s.usePlan}
-                    value={s.value}
-                    onChange={(e) => set({ value: e.target.value.replace(/[^\d.,]/g, '') })}
-                    className="w-28"
-                  />
+                  <Field error={s.usePlan ? undefined : errs[`limits.${k}.value`]}>
+                    <TextInput
+                      aria-label={`Valor — ${LIMIT_LABEL[k]}`}
+                      inputMode="decimal"
+                      disabled={s.usePlan}
+                      value={s.value}
+                      onChange={(e) => set({ value: e.target.value.replace(/[^\d.,]/g, '') })}
+                      className="w-28"
+                    />
+                  </Field>
                 </MatrixCell>
                 <MatrixCell>
-                  <DateInput
-                    aria-label={`Validade — ${LIMIT_LABEL[k]}`}
-                    value={s.expiresAt}
-                    onChange={(v) => set({ expiresAt: v })}
-                    disabled={s.usePlan}
-                  />
+                  <Field error={s.usePlan ? undefined : errs[`limits.${k}.expiresAt`]}>
+                    <DateInput
+                      aria-label={`Validade — ${LIMIT_LABEL[k]}`}
+                      value={s.expiresAt}
+                      onChange={(v) => set({ expiresAt: v })}
+                      disabled={s.usePlan}
+                    />
+                  </Field>
                 </MatrixCell>
               </MatrixRow>
             );
