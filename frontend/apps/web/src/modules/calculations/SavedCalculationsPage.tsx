@@ -20,6 +20,7 @@ import {
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
+import { date } from '@/lib/format';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { titleCell } from '@/modules/matters/styles';
 import { STATUS as DEBT_STATUS } from './CalculationsPage';
@@ -154,7 +155,7 @@ export default function SavedCalculationsPage() {
       key: 'updatedAt',
       header: 'Atualização',
       width: COLUMN_WIDTH.date,
-      render: (r) => r.updatedAt.slice(0, 10).split('-').reverse().join('/'),
+      render: (r) => date(r.updatedAt),
     },
     {
       key: 'summary',

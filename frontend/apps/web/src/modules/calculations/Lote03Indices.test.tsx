@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
 import CalculationsPage from './CalculationsPage';
+import SavedCalculationsPage from './SavedCalculationsPage';
 
 vi.mock('@/lib/auth', async (original) => ({
   ...(await original<typeof import('@/lib/auth')>()),
@@ -90,5 +91,29 @@ describe('ações em lote dos cálculos', () => {
     expect(action('Baixar PDFs').disabled).toBe(false);
     fireEvent.click(within(screen.getByText('Cálculo c1').closest('tr')!).getByRole('checkbox'));
     await waitFor(() => expect(action('Excluir cálculos').disabled).toBe(false));
+  });
+});
+
+describe('Meus cálculos', () => {
+  const saved = {
+    id: 'r1',
+    type: 'BENEFICIOS',
+    typeLabel: 'RGPS Benefícios',
+    description: 'Aposentadoria',
+    status: 'COMPUTED',
+    summaryLabel: 'Maior RMI',
+    summaryValue: '3456.78',
+    matter: { id: 'm1', title: 'Processo 1' },
+    contact: null,
+    updatedAt: '2026-12-24T01:00:00.000Z',
+    canManage: true,
+  };
+
+  it('mostra a data da alteração no fuso de Brasília, não em UTC', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(page([saved]));
+    show(<SavedCalculationsPage />, '/app/calculos/meus');
+    await screen.findByText('Aposentadoria');
+    expect(screen.getByText('23/12/2026')).toBeTruthy();
+    expect(screen.queryByText('24/12/2026')).toBeNull();
   });
 });
