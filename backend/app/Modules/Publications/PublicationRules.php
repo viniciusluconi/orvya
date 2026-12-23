@@ -124,8 +124,8 @@ final class PublicationRules
     }
 
     /**
-     * Sugestões de uma publicação do escritório, pelo processo dela que a pessoa vê (o vinculado ou, sem vínculo, o de mesmo
-     * número): os feriados que valem na comarca e a contagem do juízo e da classe.
+     * Sugestões de uma publicação do escritório, pelo órgão que a expediu (o DJEN informa) e pelo processo dela que a pessoa vê
+     * (o vinculado ou, sem vínculo, o de mesmo número): os feriados que valem na comarca e a contagem do juízo e da classe.
      *
      * @return list<array<string, mixed>>
      */
@@ -138,8 +138,8 @@ final class PublicationRules
             : null;
         // Do ano da publicação em diante: 365 dias úteis cabem em menos de dois anos.
         $year = (int) $p->publishedAt->format('Y');
-        $calendar = app(HolidaysService::class)->calendar([$year, $year + 1, $year + 2], HolidaysService::placeOf($matter, $p->cnjNumber));
-        $court = $matter ? implode(' ', array_filter([$matter->courtDivision, $matter->courtBranch, $matter->courtForum, $matter->actionType], Js::truthy(...))) : '';
+        $calendar = app(HolidaysService::class)->calendar([$year, $year + 1, $year + 2], HolidaysService::placeOf($matter, $p->cnjNumber, $p->courtUnit));
+        $court = implode(' ', array_filter([$p->courtUnit, $matter?->courtDivision, $matter?->courtBranch, $matter?->courtForum, $matter?->actionType], Js::truthy(...)));
 
         // Só a captura do DJEN traz a data de disponibilização; a importada é tratada como a data da publicação.
         return self::suggestFromText($p->content, $p->publishedAt, $calendar['holidays'], null, $p->source !== 'DJEN', $suspension, $court, $calendar['uncertain']);
@@ -253,7 +253,7 @@ final class PublicationRules
         $court = (string) preg_replace("/[$s]+/u", ' ', self::norm($court));
         $criminal = self::criminal($plain, $court);
         $noSuspension = preg_match(self::NO_SUSPENSION, "$court $plain") === 1;
-        $childhood = $criminal === false && preg_match(self::CHILDHOOD, $court !== '' ? $court : $plain) === 1;
+        $childhood = $criminal === false && preg_match(self::CHILDHOOD, "$court $plain") === 1;
 
         preg_match_all("/\\bprazo(?:[$s,]+(?:e[$s]+)?(?:".self::DEADLINE_KINDS."))*[$s,]+de[$s]+(?:ate[$s]+)?(\\d{1,3}|[a-z]+(?:[$s]+e[$s]+[a-z]+){0,2})[$s]*(?:\\([$s]*(\\d{1,3}|[a-z$s]+)[$s]*\\)[$s]*)?dias?\\b/u", $n, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         $seen = [];

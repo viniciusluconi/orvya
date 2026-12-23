@@ -221,10 +221,10 @@ class Lote03RegrasTest extends TestCase
     }
 
     /** Sugestão do prazo de 15 dias de uma publicação do DJEN de 20/10/2026 (sem feriado do escritório, vence em 12/11/2026). */
-    private function suggested(array $owner, ?string $court, ?string $cnj, bool $linked = true): array
+    private function suggested(array $owner, ?string $court, ?string $cnj, bool $linked = true, ?string $unit = null): array
     {
         $matter = $court === null ? null : Matter::admin()->create(['tenantId' => $owner['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Processo '.self::uid(), 'responsibleId' => $owner['user']->id, 'createdById' => $owner['user']->id, 'cnjNumber' => $cnj, 'courtDivision' => $court]);
-        $publication = Publication::admin()->create(['tenantId' => $owner['tenant']->id, 'source' => 'DJEN', 'content' => 'Manifeste-se no prazo de 15 (quinze) dias.', 'publishedAt' => Carbon::parse('2026-10-20T15:00:00Z'), 'status' => 'RECEIVED', 'cnjNumber' => $cnj, 'matterId' => $linked ? $matter?->id : null]);
+        $publication = Publication::admin()->create(['tenantId' => $owner['tenant']->id, 'source' => 'DJEN', 'content' => 'Manifeste-se no prazo de 15 (quinze) dias.', 'publishedAt' => Carbon::parse('2026-10-20T15:00:00Z'), 'status' => 'RECEIVED', 'cnjNumber' => $cnj, 'courtUnit' => $unit, 'matterId' => $linked ? $matter?->id : null]);
         $found = $owner['client']->get("/publications/{$publication->id}/suggestions");
         $found->assertOk();
 
@@ -304,6 +304,28 @@ class Lote03RegrasTest extends TestCase
         $owner = $this->createTenantWithOwner();
         // 15 dias corridos a partir de 22/10: quinta 05/11/2026.
         $this->assertSame('2026-11-05', $this->suggested($owner, '4ª Vara Criminal de Cascavel/PR', self::cnj('16', '0021'))['dueDate']);
+    }
+
+    public function test_orgao_que_o_djen_informa_diz_a_comarca_e_a_materia(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-21T15:00:00Z'));
+        $owner = $this->createTenantWithOwner();
+        $owner['client']->post('/holidays', ['date' => '2026-10-28', 'name' => 'Aniversário da cidade', 'scope' => 'MUNICIPAL', 'uf' => 'PR', 'city' => 'Cascavel'])->assertStatus(201);
+        $cnj = self::cnj('16', '0021');
+        // Sem processo cadastrado: a comarca e a matéria vêm do órgão que expediu a publicação.
+        $this->assertSame('2026-11-13', $this->suggested($owner, null, $cnj, unit: '2ª VARA CÍVEL DA COMARCA DE CASCAVEL')['dueDate']);
+        $other = $this->suggested($owner, null, self::cnj('16', '0030'), unit: '2ª Vara Cível de Foz do Iguaçu');
+        $this->assertSame('2026-11-12', $other['dueDate']);
+        $this->assertStringStartsWith('Publicação menciona', $other['reason']);
+        $this->assertSame('2026-11-05', $this->suggested($owner, null, self::cnj('16', '0030'), unit: '1ª Vara Criminal de Foz do Iguaçu')['dueDate']);
+        // Processo de Cascavel, publicação do tribunal: o feriado da comarca de origem não adia o prazo do recurso.
+        $appeal = $this->suggested($owner, '1ª Vara Cível de Cascavel/PR', $cnj, unit: '5ª Câmara Cível');
+        $this->assertSame('2026-11-12', $appeal['dueDate']);
+        $this->assertStringStartsWith('Feriado fora da conta', $appeal['reason']);
+        // Órgão de 1º grau sem a cidade no nome: vale a do processo.
+        $this->assertSame('2026-11-13', $this->suggested($owner, '1ª Vara Cível de Cascavel/PR', $cnj, unit: 'Cartório da 1ª Vara Cível')['dueDate']);
+        // Infância e juventude no texto continua avisando quando o órgão é uma câmara.
+        $this->assertStringStartsWith('Há indício de matéria da infância e juventude', self::suggest('Origem: Vara da Infância e Juventude. Manifeste-se no prazo de 10 dias.', court: '12ª Câmara Cível')[0]['reason']);
     }
 
     public function test_feriado_municipal_ou_estadual_exige_o_local(): void

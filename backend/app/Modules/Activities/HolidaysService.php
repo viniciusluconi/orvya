@@ -113,12 +113,13 @@ class HolidaysService
     }
 
     /**
-     * Onde corre o processo, para saber quais feriados do escritório valem nele: a cidade e o estado do juízo no formato único
-     * ("3ª Vara Cível de Cascavel/PR") ou, sem eles, só o estado do número CNJ.
+     * Onde corre o prazo, para saber quais feriados do escritório valem nele: a cidade e o estado do órgão que expediu a
+     * publicação ($courtUnit) ou, sem a cidade no nome dele, do juízo do processo; sem eles, só o estado do número CNJ. Na
+     * publicação do tribunal, a comarca de origem do processo não conta.
      *
      * @return array{uf: ?string, city: ?string}
      */
-    public static function placeOf(?Matter $matter, ?string $cnjNumber = null): array
+    public static function placeOf(?Matter $matter, ?string $cnjNumber = null, ?string $courtUnit = null): array
     {
         $context = [
             'cnjNumber' => Js::truthy($matter?->cnjNumber) ? $matter->cnjNumber : $cnjNumber,
@@ -126,7 +127,21 @@ class HolidaysService
             'actionType' => $matter?->actionType,
             'instance' => $matter?->instance,
         ];
-        $court = $matter ? (string) CourtNames::normalizeMatter([$matter->courtDivision, $matter->courtBranch, $matter->courtForum], $context) : '';
+        $unit = self::courtPlace(CourtNames::normalize($courtUnit, $context), $context);
+        $appeal = preg_match('/\b(?:camaras?|turmas?|gabinetes?|gab|desembargador\w*|relator\w*|tribunal(?! do juri)|(?:vice )?presidencia|orgao especial)\b/', self::key((string) $courtUnit)) === 1;
+        if ($unit['city'] !== null || $matter === null || $appeal) {
+            return $unit;
+        }
+
+        return self::courtPlace((string) CourtNames::normalizeMatter([$matter->courtDivision, $matter->courtBranch, $matter->courtForum], $context), $context);
+    }
+
+    /**
+     * @param  array{cnjNumber?: ?string, courtCode?: ?string, actionType?: ?string, instance?: ?string}  $context
+     * @return array{uf: ?string, city: ?string}
+     */
+    private static function courtPlace(string $court, array $context): array
+    {
         // O foro regional vem depois, entre parênteses: "1ª Vara Cível de São Paulo/SP (Foro Regional I - Santana)".
         if (! preg_match('~^(.+)/([A-Z]{2})(?:\s*\([^()]*\))?$~u', $court, $m)) {
             return ['uf' => CourtNames::courtUf($context), 'city' => null];
