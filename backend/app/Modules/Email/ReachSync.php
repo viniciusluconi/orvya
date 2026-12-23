@@ -190,34 +190,43 @@ final class ReachSync
         }
 
         // Descadastros: no Orvya (preferência desligada) -> Reach; no Reach -> preferência desligada no Orvya. `offUsers`
-        // guarda quem terminou a rodada anterior desligado dos dois lados: se a preferência reaparece ligada, foi a pessoa
-        // que a religou em Meu perfil, e não um descadastro novo pelo link do e-mail.
+        // guarda quem está desligado dos dois lados: se a preferência reaparece ligada, foi a pessoa que a religou em Meu
+        // perfil, e não um descadastro novo pelo link do e-mail. A lista é gravada antes das tags e mesmo se um pedido
+        // falhar: quem já foi reinscrito e sair depois pelo link não pode ser inscrito de novo pela rodada seguinte.
         $unsubscribed = 0;
         $optedOutInApp = 0;
         $resubscribed = 0;
-        $wasOff = array_fill_keys((array) ($this->raw()['offUsers'] ?? []), true);
-        $off = [];
-        foreach ($people as $p) {
-            $c = $existing[$p['email']] ?? null;
-            if (! $c) {
-                continue;
-            }
-            $reachOff = in_array($c['status'], ['unsubscribed', 'bounced', 'complained'], true);
-            if (! $p['news'] && ! $reachOff) {
-                $this->call($token, fn (PendingRequest $h) => $h->patch($base.'/contacts/'.rawurlencode($c['uuid']), ['subscription_status' => 'unsubscribed']), true);
-                $unsubscribed++;
-            } elseif ($p['news'] && $c['status'] === 'unsubscribed' && isset($wasOff[$p['userId']])) {
-                $this->call($token, fn (PendingRequest $h) => $h->patch($base.'/contacts/'.rawurlencode($c['uuid']), ['subscription_status' => 'subscribed']), true);
-                $resubscribed++;
+        $off = array_intersect_key(array_fill_keys((array) ($this->raw()['offUsers'] ?? []), true), array_fill_keys(array_column($people, 'userId'), true));
+        try {
+            foreach ($people as $p) {
+                $c = $existing[$p['email']] ?? null;
+                if (! $c) {
+                    unset($off[$p['userId']]);
 
-                continue;
-            } elseif ($p['news'] && $c['status'] === 'unsubscribed') {
-                Unsubscribe::apply($p['userId'], 'news');
-                $optedOutInApp++;
-            } elseif ($p['news']) {
-                continue;
+                    continue;
+                }
+                $reachOff = in_array($c['status'], ['unsubscribed', 'bounced', 'complained'], true);
+                if (! $p['news'] && ! $reachOff) {
+                    $this->call($token, fn (PendingRequest $h) => $h->patch($base.'/contacts/'.rawurlencode($c['uuid']), ['subscription_status' => 'unsubscribed']), true);
+                    $unsubscribed++;
+                } elseif ($p['news'] && $c['status'] === 'unsubscribed' && isset($off[$p['userId']])) {
+                    $this->call($token, fn (PendingRequest $h) => $h->patch($base.'/contacts/'.rawurlencode($c['uuid']), ['subscription_status' => 'subscribed']), true);
+                    $resubscribed++;
+                    unset($off[$p['userId']]);
+
+                    continue;
+                } elseif ($p['news'] && $c['status'] === 'unsubscribed') {
+                    Unsubscribe::apply($p['userId'], 'news');
+                    $optedOutInApp++;
+                } elseif ($p['news']) {
+                    unset($off[$p['userId']]);
+
+                    continue;
+                }
+                $off[$p['userId']] = true;
             }
-            $off[] = $p['userId'];
+        } finally {
+            $this->settings->set(self::KEY, array_merge($this->raw(), ['offUsers' => array_keys($off)]));
         }
 
         // Tags: cada tag gerenciada fica exatamente com os contatos do público que devem tê-la.
@@ -255,7 +264,7 @@ final class ReachSync
                 $this->call($token, fn (PendingRequest $h) => $h->delete($base.'/tags/'.rawurlencode($uuid).'/contacts', ['contact_uuids' => $chunk]), true);
             }
         }
-        $this->settings->set(self::KEY, array_merge($this->raw(), ['managedTags' => array_keys($wanted), 'offUsers' => $off]));
+        $this->settings->set(self::KEY, array_merge($this->raw(), ['managedTags' => array_keys($wanted)]));
 
         return ['contacts' => count($people), 'created' => $created, 'unsubscribed' => $unsubscribed, 'optedOutInApp' => $optedOutInApp, 'resubscribed' => $resubscribed, 'tags' => count($wanted)];
     }
