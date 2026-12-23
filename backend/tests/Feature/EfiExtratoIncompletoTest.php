@@ -87,4 +87,13 @@ class EfiExtratoIncompletoTest extends TestCase
         $simulated = $this->office('SIMULATED');
         self::assertSame([], $simulated['client']->get("{$simulated['base']}/statement")->json('warnings'));
     }
+
+    public function test_todas_as_paginas_entram_mesmo_com_paginas_menores_que_o_pedido(): void
+    {
+        $t = $this->officeWithCertificate();
+        $this->porPagina = 2;
+        $this->pix['recebidos'] = array_map(static fn (int $i) => self::received("P$i", '10.00', 3600 + $i), range(1, 5));
+        $t['client']->post("{$t['base']}/statement/sync")->assertStatus(200);
+        self::assertSame('50.00', $t['client']->get("{$t['base']}/statement")->json('totals.in'));
+    }
 }

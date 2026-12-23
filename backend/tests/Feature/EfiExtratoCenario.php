@@ -25,6 +25,9 @@ trait EfiExtratoCenario
     /** @var list<array{path: string, inicio: ?string, fim: ?string}> */
     private array $pixCalls = [];
 
+    /** Itens que a Efí devolve por página, qualquer que seja o número pedido. */
+    private int $porPagina = 1000;
+
     /** Roda no meio de cada consulta, para simular concorrência. */
     private ?\Closure $aoConsultar = null;
 
@@ -62,7 +65,9 @@ trait EfiExtratoCenario
             return $at >= strtotime($q['inicio']) && $at <= strtotime($q['fim']);
         }));
 
-        return Http::response(['pix' => $items, 'parametros' => ['paginacao' => ['quantidadeDePaginas' => 1]]], 200);
+        $pages = max(1, (int) ceil(count($items) / $this->porPagina));
+
+        return Http::response(['pix' => array_slice($items, (int) ($q['paginacao.paginaAtual'] ?? 0) * $this->porPagina, $this->porPagina), 'parametros' => ['paginacao' => ['quantidadeDePaginas' => $pages]]], 200);
     }
 
     private static function p12(): string
