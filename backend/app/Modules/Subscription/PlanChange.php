@@ -368,7 +368,9 @@ class PlanChange
                 $this->gateway->updateRemoteValue($this->gateway->asaas()->platform(), $s, $newPrice, $cycle, $plan);
             }
 
-            Db::adminTx(function () use ($s, $plan, $cycle, $newPrice, $customPrice, $periodData, $auditAction, $tenantId, $before, $when, $prorationInvoice, $newMonthly, $curMonthly) {
+            // Teste, cortesia e suspenso não somam receita: mudar o plano deles não é expansão nem perda.
+            $deltaMrr = in_array($s->status, ['ACTIVE', 'PAST_DUE'], true) && ! $s->isComplimentary ? B::round2($newMonthly - $curMonthly) : 0;
+            Db::adminTx(function () use ($s, $plan, $cycle, $newPrice, $customPrice, $periodData, $auditAction, $tenantId, $before, $when, $prorationInvoice, $deltaMrr) {
                 SubscriptionRows::saveSub($s->id, [
                     'planId' => $plan->id, 'cycle' => $cycle, 'contractedPrice' => B::fixed2($newPrice), 'planVersion' => SubscriptionRows::planVersionUp(),
                     'billingType' => Js::truthy($s->billingType) ? Schemas::planBillingType($s->billingType) : null, 'lastAsaasOpAt' => Carbon::now(), 'customPrice' => $customPrice,
@@ -379,7 +381,7 @@ class PlanChange
                 }
                 $this->audit->log([
                     'action' => $auditAction, 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => $before,
-                    'after' => ['planCode' => $plan->code, 'cycle' => $cycle, 'when' => $when, 'proration' => $prorationInvoice ? B::money2($prorationInvoice->value) : null, 'deltaMrr' => B::round2($newMonthly - $curMonthly)],
+                    'after' => ['planCode' => $plan->code, 'cycle' => $cycle, 'when' => $when, 'proration' => $prorationInvoice ? B::money2($prorationInvoice->value) : null, 'deltaMrr' => $deltaMrr],
                 ]);
             });
             $this->quota->syncMonitoringQuota($tenantId);

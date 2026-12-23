@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\PlatformInvoice;
 use App\Modules\Subscription\BillingUtil as B;
 use App\Modules\Subscription\SubscriptionService;
@@ -233,5 +234,22 @@ class AssinaturaTrocaDePlanoTest extends TestCase
         PlatformInvoice::admin()->findOrFail($t['first'])->update(['dueDate' => $dia(-90)]);
         $previa = $t['client']->post('/subscription/change-plan/preview', ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY']);
         $this->assertSame('200.00', $previa->json('prorationAmount'));
+    }
+
+    /** Só quem paga entra em expansão e perda: teste, cortesia e suspenso não têm receita que mude. */
+    public function test_mudar_o_plano_de_quem_nao_paga_nao_conta_como_receita(): void
+    {
+        $sa = $this->createSuperAdmin()['client'];
+        $delta = function (array $t) use ($sa) {
+            $id = $this->sub($t)->id;
+            $sa->post("/superadmin/subscriptions/$id/change-plan", ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY', 'when' => 'NOW_NO_CHARGE'])->assertOk();
+
+            return AuditLog::admin()->where('entityId', $id)->where('action', 'tenant.plan.change')->firstOrFail()->after['deltaMrr'];
+        };
+        $teste = $this->trial('ESSENCIAL');
+        $cortesia = $this->escritorio('ESSENCIAL');
+        $this->sub($cortesia)->update(['status' => 'ACTIVE', 'isComplimentary' => true]);
+        $pagante = $this->ativo('ESSENCIAL');
+        $this->assertEquals([0, 0, 300], [$delta($teste), $delta($cortesia), $delta($pagante)]);
     }
 }
