@@ -286,3 +286,36 @@ it('gerar fatura: o vencimento sugerido conta a partir de hoje no fuso da pessoa
     expect(post).toHaveBeenCalledWith('/financial/bills', expect.objectContaining({ dueDate: '2026-12-20' })),
   );
 });
+
+it('gerar fatura: o erro de um campo aparece nele, e Observações respeita o limite', async () => {
+  answer({ '/financial/to-bill/c': toBillClient() });
+  vi.spyOn(api, 'post').mockImplementation(async (path) => {
+    if (path === '/financial/bills/preview') return preview as never;
+    throw new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+      fieldErrors: [{ path: 'notes', message: 'Máximo de 2000 caracteres' }],
+    });
+  });
+  mount('/app/financial/bills?client=c');
+  await waitFor(() => expect(button('Gerar fatura').disabled).toBe(false));
+  fireEvent.click(button('Gerar fatura'));
+  const notes = await screen.findByLabelText<HTMLTextAreaElement>(/Observações/);
+  expect(notes.maxLength).toBe(2000);
+  await waitFor(() => {
+    const all = screen.getAllByRole<HTMLButtonElement>('button', { name: 'Gerar fatura' });
+    expect(all[all.length - 1].disabled).toBe(false);
+  });
+  const all = screen.getAllByRole('button', { name: 'Gerar fatura' });
+  fireEvent.click(all[all.length - 1]);
+  await screen.findByText('Máximo de 2000 caracteres');
+});
+
+it('marcar paga: o aviso diz o motivo da recusa do campo', async () => {
+  vi.spyOn(api, 'post').mockRejectedValue(
+    new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+      fieldErrors: [{ path: 'accountId', message: 'Conta inativa' }],
+    }),
+  );
+  openBill(bill());
+  await markPaid();
+  await screen.findByText('Conta inativa');
+});

@@ -55,6 +55,11 @@ const chargeDead = (b: Bill) => ['CANCELED', 'DELETED', 'REFUNDED'].includes(b.c
 const chargeReceived = (b: Bill) =>
   !!b.chargeExternalId && ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(b.chargeStatus ?? '');
 
+/** Motivo do erro para o aviso: o de um campo que não está na tela vale mais do que "Revise os campos indicados". */
+const failure = (e: unknown, shown: string[] = []) =>
+  (e instanceof ApiError && Object.entries(e.fieldErrors).find(([field]) => !shown.includes(field))?.[1]) ||
+  errorMessage(e);
+
 /** Situação das faturas emitidas, no botão único de filtros. */
 const BILL_GROUPS: FilterGroup[] = [
   {
@@ -399,6 +404,7 @@ function GenerateBillModal({
   const qc = useQueryClient();
   const [dueDate, setDueDate] = useState<string | null>(() => addDaysIso(todayIso(), 10));
   const [notes, setNotes] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const sel = { clientId, honoraryIds, expenseIds };
   const preview = useQuery({
     queryKey: ['financial', 'bill-preview', sel],
@@ -414,7 +420,10 @@ function GenerateBillModal({
       qc.invalidateQueries({ queryKey: ['billing'] });
       onIssued(b.id);
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => {
+      setErrors(e instanceof ApiError ? e.fieldErrors : {});
+      toast.error(failure(e, ['dueDate', 'notes']), { id });
+    },
   });
   const editor = useEditorGuard({ dueDate, notes, honoraryIds, expenseIds }, create.isPending);
   const requestClose = () => editor.close(onClose);
@@ -439,11 +448,22 @@ function GenerateBillModal({
       }
     >
       <div className="stack-sm">
-        <Field label="Vencimento" required error={dueDate ? undefined : 'Obrigatório'}>
+        <Field label="Vencimento" required error={dueDate ? errors.dueDate : 'Obrigatório'}>
           <DateInput value={dueDate} onChange={setDueDate} aria-label="Vencimento" />
         </Field>
-        <Field label="Observações" htmlFor="bill-notes" hint="Aparecem na fatura impressa">
-          <Textarea id="bill-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <Field
+          label="Observações"
+          htmlFor="bill-notes"
+          hint="Aparecem na fatura impressa"
+          error={errors.notes}
+        >
+          <Textarea
+            id="bill-notes"
+            rows={2}
+            maxLength={2000}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
         </Field>
         {preview.isError ? (
           <ErrorCard error={preview.error} onRetry={() => preview.refetch()} />
@@ -712,7 +732,11 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
       setPaying(false);
       refresh();
     },
-    onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
+    onError: (e, _v, toastId) => {
+      toast.error(failure(e), { id: toastId });
+      // A recusa por conflito vem de uma situação que mudou: a tela mostra a atual.
+      if (e instanceof ApiError && e.status === 409) refresh();
+    },
   });
   /** Com boleto/PIX em aberto, a baixa cancela a cobrança junto; mantê-la só depois de a pessoa saber que falhou. */
   const markPaid = async (value: { date: string; accountId: string | null }) => {
