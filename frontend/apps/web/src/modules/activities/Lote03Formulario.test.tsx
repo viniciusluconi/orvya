@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { setTimeZone } from '@/lib/format';
 import ActivityFormModal from './ActivityFormModal';
 import ActivityRecordModal from './ActivityRecordModal';
@@ -406,3 +406,30 @@ it('a última ocorrência depois do fim da série continua editável', async () 
   fireEvent.click(await screen.findByRole('button', { name: 'Somente esta' }));
   expect((await sent())[0]).toBe('/activities/a1?scope=this');
 });
+
+it.each([
+  ['evento', series, 'Data', '100220270900'],
+  [
+    'tarefa',
+    { ...task, recurrenceRule: 'WEEKLY', recurrenceUntil: '2027-01-30', recurrenceParentId: 'a0' },
+    'Data',
+    '10022027',
+  ],
+] as const)(
+  'série de %s levada para depois do próprio fim mostra a recusa na tela',
+  async (noun, value, name, typed) => {
+    vi.mocked(api.put).mockRejectedValue(
+      new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+        fieldErrors: [
+          { path: 'recurrenceUntil', message: 'A repetição não pode terminar antes da data da atividade.' },
+        ],
+      }),
+    );
+    edit(value);
+    fireEvent.change(await field(name), { target: { value: typed } });
+    save();
+    const dialog = await screen.findByRole('dialog', { name: `Editar ${noun} recorrente` });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Esta e as próximas' }));
+    await screen.findByText('A repetição não pode terminar antes da data da atividade.');
+  },
+);

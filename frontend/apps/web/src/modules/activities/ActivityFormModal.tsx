@@ -362,7 +362,10 @@ function ActivityForm({
   };
 
   const fail = (path: string, message: string) => {
-    const f = (FIELD_MAP[path] ?? path) as keyof FormValues;
+    // Só o evento mostra a recorrência: nos demais, o erro do fim da série aparece na data.
+    const field =
+      path === 'recurrenceUntil' && type !== 'EVENT' ? (type === 'HEARING' ? 'startAt' : 'dueDate') : path;
+    const f = (FIELD_MAP[field] ?? field) as keyof FormValues;
     setError(f, { message });
   };
 

@@ -62,6 +62,19 @@ class Lote03FormularioTest extends TestCase
         // Só a última ocorrência passa do fim da série: a data dela muda sem mexer na recorrência.
         $last = Activity::admin()->where('recurrenceParentId', $id)->firstOrFail();
         $c->put("/activities/{$last->id}?scope=this", $at($this->addDays($day, 9)))->assertOk();
+        $c->put("/activities/{$last->id}?scope=following", ['location' => 'Sala 2'])->assertOk();
+    }
+
+    public function test_serie_nao_passa_inteira_para_depois_do_proprio_fim(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->createTenantWithOwner();
+        $at = static fn (string $day) => ['startAt' => "{$day}T13:00:00.000Z", 'endAt' => "{$day}T13:30:00.000Z"];
+        $day = $this->addDays($this->spToday(), 20);
+        $id = $c->post('/activities', $this->catalogTitle($c, 'EVENT', 'Reunião') + $at($day) + ['responsibleId' => $user->id, 'recurrenceRule' => 'WEEKLY', 'recurrenceUntil' => $this->addDays($day, 14)])->assertCreated()->json('id');
+        $c->put("/activities/$id?scope=following", $at($this->addDays($day, 40)))->assertStatus(422)
+            ->assertJsonPath('error.details.fieldErrors.0.path', 'recurrenceUntil')
+            ->assertJsonPath('error.details.fieldErrors.0.message', 'A repetição não pode terminar antes da data da atividade.');
+        $c->put("/activities/$id?scope=following", $at($this->addDays($day, 1)))->assertOk()->assertJsonPath('following.changed', 2);
     }
 
     public function test_detalhe_diz_de_quem_e_a_lista_da_tarefa(): void

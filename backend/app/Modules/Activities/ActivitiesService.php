@@ -1197,8 +1197,8 @@ class ActivitiesService
         // O que já faltava antes (tarefa antiga sem lista, por exemplo) não impede mudar outro campo.
         $known = array_column(Activities::validateActivityByType($a->type, $current), 'message', 'path');
         $issues = array_values(array_filter(Activities::validateActivityByType($a->type, $merged), static fn (array $issue) => $issue['path'] === 'recurrenceUntil'
-            // A última ocorrência pode passar do fim da série: só quem mexe na recorrência responde por ele.
-            ? $changed('recurrenceUntil') || $changed('recurrenceRule')
+            // Uma ocorrência sozinha pode passar do fim da série: responde por ele quem mexe na recorrência ou leva a série.
+            ? $changed('recurrenceUntil') || $changed('recurrenceRule') || ($scope === 'following' && ! isset($known['recurrenceUntil']))
             : ($known[$issue['path']] ?? null) !== $issue['message'] || $changed($issue['path'])));
         if ($issues !== []) {
             throw Errors::validation($issues);
