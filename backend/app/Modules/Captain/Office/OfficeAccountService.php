@@ -300,7 +300,8 @@ class OfficeAccountService
      * os créditos ({@see CHARGE_QUESTION}, {@see CHARGE_EXACT} ou {@see CHARGE_NONE}).
      *
      * Na rota Forte, uma falha do motor antes de qualquer texto chegar à pessoa passa a resposta para a Reserva (se
-     * estiver ligada). A tentativa que falhou fica registrada, sem cobrar.
+     * estiver ligada), que segue da última volta completa, sem repetir as consultas. A tentativa que falhou fica registrada
+     * com o custo real, sem cobrar.
      *
      * Com `$onEvent`, a resposta chega em tempo real ({@see OfficeLlm::run()}); interrompida pela pessoa, é cobrada (os
      * tokens foram gastos) e volta com `stopped`.
@@ -329,7 +330,7 @@ class OfficeAccountService
         try {
             $r = $llm->run($key, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
         } catch (OfficeLlmException $e) {
-            $this->record($a, $feature, $task, $target['model'], $route, 'FAILED', error: $e->getMessage());
+            $this->recordFailure($a, $feature, $task, $target['model'], $route, $e);
             // A assinatura falhou antes de qualquer texto: com a chave de API configurada, a resposta vai por ela.
             $apiKey = $subscription && ! $emitted ? $this->platform->apiKey() : null;
             if ($apiKey !== null) {
@@ -339,7 +340,7 @@ class OfficeAccountService
                     $subscription = false;
                     $this->subscriptionFailed($e);
                 } catch (OfficeLlmException $again) {
-                    $this->record($a, $feature, $task, $target['model'], $route, 'FAILED', error: $again->getMessage());
+                    $this->recordFailure($a, $feature, $task, $target['model'], $route, $again);
                     $this->subscriptionFailed($e, $again->kind !== 'AUTH');
                     $this->fail($again);
                 }
@@ -355,9 +356,9 @@ class OfficeAccountService
             $route = OfficePolicy::FALLBACK;
             $target = $fallback;
             try {
-                $r = $llm->run($key, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
+                $r = $llm->run($key, $target['model'], $system, $e->transcript !== [] ? $e->transcript : $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
             } catch (OfficeLlmException $again) {
-                $this->record($a, $feature, $task, $target['model'], $route, 'FAILED', error: $again->getMessage());
+                $this->recordFailure($a, $feature, $task, $target['model'], $route, $again);
                 $this->fail($again, $subscription);
             }
         }
@@ -405,7 +406,7 @@ class OfficeAccountService
             try {
                 $r = $llm->run($key, $target['model'], $system, [['role' => 'user', 'content' => $content]], [], null, $maxTokens, null, $target['effort']);
             } catch (OfficeLlmException $e) {
-                $this->record($a, 'copilot', $task, $target['model'], OfficePolicy::LIGHT, 'FAILED', error: $e->getMessage());
+                $this->recordFailure($a, 'copilot', $task, $target['model'], OfficePolicy::LIGHT, $e);
 
                 return null;
             }
@@ -471,6 +472,13 @@ class OfficeAccountService
             'REQUEST' => Errors::upstream('O Assistente não conseguiu atender a este pedido. Se continuar assim, fale com o suporte do Orvya.'),
             default => Errors::upstream($e->userMessage ?? 'O Assistente não conseguiu responder agora. Tente de novo.'),
         };
+    }
+
+    /** A tentativa que falhou, com o que ela gastou: sai do custo da plataforma, não dos créditos do escritório. */
+    private function recordFailure(CaptainAccount $a, string $feature, string $task, string $model, string $route, OfficeLlmException $e): void
+    {
+        [$in, $out, $read, $write, $write1h] = array_map(static fn (string $k) => $e->usage[$k] ?? 0, ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'cacheWrite1hTokens']);
+        $this->record($a, $feature, $task, $model, $route, 'FAILED', $in, $out, $read, $write, $this->policy->cost($model, $in, $out, $read, $write, $write1h), error: $e->getMessage());
     }
 
     private function record(CaptainAccount $a, string $feature, string $task, string $model, string $route, string $status, int $in = 0, int $out = 0, int $cacheRead = 0, int $cacheWrite = 0, float $cost = 0.0, float $credits = 0.0, ?string $error = null): void

@@ -179,6 +179,47 @@ class CaptainOfficeTest extends TestCase
         $t['client']->post("/captain/tasks/matters/{$matter->id}")->assertStatus(502);
     }
 
+    public function test_falha_no_meio_registra_o_custo_e_a_reserva_segue_dali(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $matter = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Silva x Banco', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $this->llm->script = [['tools' => [['ver_processo', ['id' => $matter->id]]], 'throw' => ['UPSTREAM', 'Sobrecarga.']], ['text' => 'Resumo pronto.']];
+        $t['client']->post('/captain/chat/messages', ['content' => 'Analise o processo a fundo', 'deep' => true])->assertOk()->streamedContent();
+
+        // A Reserva recebe o que a Forte já tinha consultado, em vez de recomeçar.
+        $this->assertCount(2, $this->llm->calls);
+        $this->assertSame(['user', 'assistant', 'user'], array_column($this->llm->calls[1]['messages'], 'role'));
+        $this->assertSame('tool_result', $this->llm->calls[1]['messages'][2]['content'][0]['type']);
+        $this->assertCount(1, $this->llm->toolResults);
+
+        $rows = CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->where('route', '!=', 'LIGHT')->orderBy('createdAt')->get()->keyBy('status');
+        $this->assertSame([100, 20, '0'], [$rows['FAILED']->inputTokens, $rows['FAILED']->outputTokens, (string) $rows['FAILED']->credits]);
+        $this->assertGreaterThan(0, (float) $rows['FAILED']->costUsd);
+    }
+
+    public function test_cliente_que_falha_na_segunda_volta_devolve_o_gasto_e_a_conversa(): void
+    {
+        $transport = new class implements ClientInterface
+        {
+            private int $n = 0;
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                return ++$this->n === 1
+                    ? new PsrResponse(200, ['Content-Type' => 'application/json'], (string) json_encode(['id' => 'msg_1', 'type' => 'message', 'role' => 'assistant', 'model' => 'claude-opus-5-5', 'stop_reason' => 'tool_use', 'stop_sequence' => null, 'usage' => ['input_tokens' => 30, 'output_tokens' => 7], 'content' => [['type' => 'tool_use', 'id' => 'tu_1', 'name' => 'buscar', 'input' => ['termo' => 'Silva']]]]))
+                    : new PsrResponse(400, ['Content-Type' => 'application/json'], (string) json_encode(['type' => 'error', 'error' => ['type' => 'invalid_request_error', 'message' => 'x']]));
+            }
+        };
+        try {
+            (new OfficeLlmClient(['transporter' => $transport, 'maxRetries' => 0]))->run('sk-ant-x', 'claude-opus-5-5', 's', [['role' => 'user', 'content' => 'Busque']], [['name' => 'buscar', 'description' => 'd', 'schema' => ['type' => 'object', 'properties' => (object) []]]], static fn () => ['ok' => 1]);
+            $this->fail('Deveria ter falhado.');
+        } catch (OfficeLlmException $e) {
+            $this->assertSame([30, 7], [$e->usage['inputTokens'] ?? null, $e->usage['outputTokens'] ?? null]);
+            $this->assertSame(['user', 'assistant', 'user'], array_column($e->transcript, 'role'));
+        }
+    }
+
     public function test_chave_da_plataforma_cifrada_nunca_exposta_e_conferida_pelo_botao_testar(): void
     {
         $sa = $this->createSuperAdmin();

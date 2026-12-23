@@ -12,6 +12,12 @@ use RuntimeException;
  */
 class OfficeLlmException extends RuntimeException
 {
+    /** O que a tentativa gastou antes de falhar, nas chaves de {@see OfficeLlm::run()} (`inputTokens`…); vazio se não chegou ao modelo. @var array<string, int> */
+    public array $usage = [];
+
+    /** A conversa até a última volta completa, para outra rota seguir dali sem repetir as ferramentas; vazia na primeira volta. @var list<array<string, mixed>> */
+    public array $transcript = [];
+
     public function __construct(public readonly string $kind, string $message, public readonly ?string $userMessage = null)
     {
         parent::__construct($message);

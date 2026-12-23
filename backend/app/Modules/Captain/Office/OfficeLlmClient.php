@@ -272,6 +272,25 @@ class OfficeLlmClient implements OfficeLlm
 
     public function run(string $apiKey, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, ?string $effort = null): array
     {
+        $usage = [];
+        $transcript = [];
+        try {
+            return $this->converse($apiKey, $model, $system, $messages, $tools, $execute, $maxTokens, $onEvent, $effort, $usage, $transcript);
+        } catch (OfficeLlmException $e) {
+            [$e->usage, $e->transcript] = [$usage, $transcript];
+            throw $e;
+        }
+    }
+
+    /**
+     * O ciclo de {@see run()}. `$usage` e `$transcript` guardam o gasto e a conversa das voltas já completas, para a falha
+     * no meio.
+     *
+     * @param  array<string, int>  $usage
+     * @param  list<array<string, mixed>>  $transcript
+     */
+    private function converse(string $apiKey, string $model, string $system, array $messages, array $tools, ?callable $execute, int $maxTokens, ?callable $onEvent, ?string $effort, array &$usage, array &$transcript): array
+    {
         $client = new Client(apiKey: $apiKey, requestOptions: $this->requestOptions !== [] ? $this->requestOptions : null);
         $systemParam = self::systemBlocks($system);
         $cacheWrite1h = 0;
@@ -333,6 +352,7 @@ class OfficeLlmClient implements OfficeLlm
             $cacheRead += (int) ($res['usage']['cache_read_input_tokens'] ?? 0);
             $cacheWrite += (int) ($res['usage']['cache_creation_input_tokens'] ?? 0);
             $cacheWrite1h += (int) ($res['usage']['cache_creation']['ephemeral_1h_input_tokens'] ?? 0);
+            $usage = ['inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite, 'cacheWrite1hTokens' => $cacheWrite1h];
             $content = is_array($res['content'] ?? null) ? $res['content'] : [];
             if (is_string($res['container']['id'] ?? null)) {
                 $container = $res['container']['id'];
@@ -387,6 +407,7 @@ class OfficeLlmClient implements OfficeLlm
                 ];
             }
             $msgs[] = ['role' => 'user', 'content' => $results];
+            $transcript = $msgs;
         }
 
         $message = 'O Assistente usou ferramentas demais nesta pergunta. Reformule de forma mais específica.';
