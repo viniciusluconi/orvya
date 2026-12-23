@@ -218,7 +218,7 @@ class OfficeCopilot
             ['name' => 'ler_documento_do_andamento', 'description' => 'Abre no tribunal um documento de um andamento e entrega o conteúdo para leitura (PDF, inclusive digitalizado, HTML, Word ou imagem). Use os ids de listar_documentos_dos_andamentos. Cada leitura leva alguns segundos: leia primeiro o último ato e os documentos de que o pedido depende.', 'schema' => $obj([
                 'processoId' => ['type' => 'string'], 'andamentoId' => ['type' => 'string'], 'documentoId' => ['type' => 'string'],
             ], ['processoId', 'andamentoId', 'documentoId'])],
-            ['name' => 'calcular_prazo', 'description' => 'Calcula o vencimento de um prazo processual com os feriados nacionais e do escritório (CPC, arts. 219, 220 e 224). marco: "disponibilizacao" (data em que saiu no Diário, a publicação é o dia útil seguinte) ou "publicacao" (data da publicação, intimação ou ciência; padrão).', 'schema' => $obj([
+            ['name' => 'calcular_prazo', 'description' => 'Calcula o vencimento de um prazo processual com os feriados nacionais e do escritório (CPC, arts. 219, 220 e 224). marco: "disponibilizacao" (data em que saiu no Diário, a publicação é o dia útil seguinte) ou "publicacao" (data da publicação, intimação ou ciência; padrão). Para a data de uma publicação do Orvya, use o marco que ela traz (marco em listar_publicacoes, ver_publicacao e buscar_andamentos).', 'schema' => $obj([
                 'data' => ['type' => 'string', 'description' => 'AAAA-MM-DD'], 'dias' => ['type' => 'integer'], 'diasUteis' => ['type' => 'boolean', 'description' => 'Padrão: true'], 'marco' => ['type' => 'string', 'enum' => ['disponibilizacao', 'publicacao']],
             ], ['data', 'dias'])],
             ['name' => 'propor_atividade', 'description' => 'Propõe criar um prazo, tarefa, audiência ou evento. Não cria: a pessoa confere no formulário e salva. O título vem da tabela de títulos do escritório: use o nome exato de um dos cadastrados para o tipo, o que melhor descreve o pedido, sem acrescentar palavras. O que for específico do caso (assunto, parte, peça, documento) vai na descrição. Os títulos cadastrados estão nas instruções, em «Títulos de atividade do escritório».', 'schema' => $obj([
@@ -240,8 +240,8 @@ class OfficeCopilot
             ['name' => 'ver_modelo', 'description' => 'Texto de um modelo do escritório pelo id, com as variáveis ${...}, para usar como base da peça (o modelo do escritório vale sobre os modelos-base da base jurídica).', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
         ];
         if (Permissions::can($member, 'publications.access') && FeatureAccess::enabled('publications', $tenantId)) {
-            $tools[] = ['name' => 'listar_publicacoes', 'description' => 'Publicações recebidas nos últimos dias (padrão 7, até 60), com trecho do texto.', 'schema' => $obj(['dias' => ['type' => 'integer'], 'somenteNaoTratadas' => ['type' => 'boolean']])];
-            $tools[] = ['name' => 'ver_publicacao', 'description' => 'Texto completo de uma publicação, pelo id.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])];
+            $tools[] = ['name' => 'listar_publicacoes', 'description' => 'Publicações recebidas nos últimos dias (padrão 7, até 60), com trecho do texto. marco diz o que é a data: "disponibilizacao" (saiu no DJEN, a publicação é o dia útil seguinte) ou "publicacao"; é o marco de calcular_prazo.', 'schema' => $obj(['dias' => ['type' => 'integer'], 'somenteNaoTratadas' => ['type' => 'boolean']])];
+            $tools[] = ['name' => 'ver_publicacao', 'description' => 'Texto completo de uma publicação, pelo id, com o marco da data dela para calcular_prazo.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])];
         }
         if ($member->canAccessFinancial && FeatureAccess::enabled('financial', $tenantId)) {
             $tools[] = ['name' => 'resumo_financeiro', 'description' => 'Totais a receber e a pagar de um mês (AAAA-MM; padrão: mês atual), recebidos/pagos e em aberto, e os 10 maiores lançamentos em aberto.', 'schema' => $obj(['mes' => ['type' => 'string']])];
@@ -427,8 +427,9 @@ class OfficeCopilot
         $rows = $q->with('matter:id,title,cnjNumber')
             ->orderByDesc('occurredAt')->orderByDesc('createdAt')->orderByDesc('id')
             ->limit(self::MOVEMENT_LIMIT)->get(['id', 'matterId', 'occurredAt', 'contentHtml', 'source', 'sourceKey', 'provenance']);
+        $marks = OfficeContext::movementMarks($rows);
 
-        return $rows->map(static function (Movement $mv) {
+        return $rows->map(static function (Movement $mv) use ($marks) {
             $text = PublicationRules::stripHtml((string) $mv->contentHtml);
 
             return [
@@ -437,6 +438,7 @@ class OfficeCopilot
                 'processo' => $mv->matter?->title, 'processoId' => $mv->matter?->id,
                 'cnj' => Js::truthy($mv->matter?->cnjNumber) ? Validators::formatCnj((string) $mv->matter->cnjNumber) : null,
                 'origem' => $mv->source,
+                ...(isset($marks[$mv->id]) ? ['marco' => $marks[$mv->id]] : []),
                 'texto' => mb_strlen($text) > self::MOVEMENT_CHARS ? mb_substr($text, 0, self::MOVEMENT_CHARS).' [cortado]' : $text,
                 ...(CourtDocuments::supports($mv) ? ['documentosNoTribunal' => true] : []),
             ];
@@ -955,9 +957,9 @@ class OfficeCopilot
             $q->whereNull('treatedAt');
         }
 
-        return $q->orderByDesc('publishedAt')->limit(20)->get(['id', 'publishedAt', 'journal', 'cnjNumber', 'content', 'status'])
+        return $q->orderByDesc('publishedAt')->limit(20)->get(['id', 'source', 'publishedAt', 'journal', 'cnjNumber', 'content', 'status'])
             ->map(static fn (Publication $p) => [
-                'id' => $p->id, 'data' => OfficeContext::date($p->publishedAt), 'diario' => $p->journal, 'situacao' => $p->status,
+                'id' => $p->id, 'data' => OfficeContext::date($p->publishedAt), 'marco' => OfficeContext::publicationMark($p), 'diario' => $p->journal, 'situacao' => $p->status,
                 'cnj' => Js::truthy($p->cnjNumber) ? Validators::formatCnj((string) $p->cnjNumber) : null,
                 'trecho' => mb_substr(PublicationRules::stripHtml($p->content), 0, 400),
             ])->all();
@@ -1331,7 +1333,7 @@ class OfficeCopilot
         $text = PublicationRules::stripHtml($p->content);
 
         return [
-            'id' => $p->id, 'data' => OfficeContext::date($p->publishedAt), 'diario' => $p->journal, 'origem' => $p->source, 'situacao' => $p->treatedAt ? 'tratada' : 'não tratada',
+            'id' => $p->id, 'data' => OfficeContext::date($p->publishedAt), 'marco' => OfficeContext::publicationMark($p), 'diario' => $p->journal, 'origem' => $p->source, 'situacao' => $p->treatedAt ? 'tratada' : 'não tratada',
             'cnj' => Js::truthy($p->cnjNumber) ? Validators::formatCnj((string) $p->cnjNumber) : null, 'processo' => $restricted ? 'processo sem acesso para quem pergunta' : $matter?->title, 'processoId' => $matter?->id,
             'texto' => mb_substr($text, 0, 15000), 'cortado' => mb_strlen($text) > 15000,
         ];

@@ -414,7 +414,7 @@ class OfficeTasks
         $out = [];
         $br = static fn (Carbon $d) => $d->format('d/m/Y');
         if ($deadline !== null) {
-            $fromPublication = $p->source !== 'DJEN';
+            $fromPublication = OfficeContext::publicationMark($p) === 'publicacao';
             $suspension = (bool) (Tenant::admin()->where('id', Ctx::tenantId())->value('deadlineRecessSuspension') ?? true);
             $base = Dates::parseISODate(Dates::toISODate($p->publishedAt->copy()->utc()->subHours(3)));
             $year = (int) $base->format('Y');

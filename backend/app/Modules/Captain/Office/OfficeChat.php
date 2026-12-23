@@ -127,7 +127,7 @@ class OfficeChat
         'publicacoes' => [
             'label' => 'Triagem de publicações', 'group' => 'Processos e agenda', 'description' => 'O que cada publicação nova pede, a urgência e o prazo calculado.',
             'mention' => 'publication', 'placeholder' => 'Cite uma publicação com @ ou peça a triagem do dia', 'needs' => 'publications',
-            'prompt' => 'Com uma publicação citada ou aberta na tela, faça a triagem dela. Sem nenhuma, liste as não tratadas dos últimos 3 dias (listar_publicacoes). Para cada uma: processo, o que pede em uma linha e a urgência. Quando houver prazo, calcule o vencimento com calcular_prazo (a data da publicação, marco "publicacao") e proponha o prazo com propor_atividade. Não proponha prazo sem base no texto.',
+            'prompt' => 'Com uma publicação citada ou aberta na tela, faça a triagem dela. Sem nenhuma, liste as não tratadas dos últimos 3 dias (listar_publicacoes). Para cada uma: processo, o que pede em uma linha e a urgência. Quando houver prazo, calcule o vencimento com calcular_prazo (a data e o marco que a publicação traz) e proponha o prazo com propor_atividade. Não proponha prazo sem base no texto.',
         ],
         'audiencia' => [
             'label' => 'Preparar audiência', 'group' => 'Processos e agenda', 'description' => 'Roteiro, perguntas, documentos e checklist do dia.',
@@ -167,7 +167,7 @@ class OfficeChat
         'prazo' => [
             'label' => 'Calcular prazo', 'group' => 'Cálculos e organização', 'description' => 'Vencimento em dias úteis com os feriados do escritório (CPC, arts. 219, 220 e 224).',
             'mention' => null, 'placeholder' => 'Ex.: 15 dias úteis a partir da publicação de 02/12', 'needs' => null,
-            'prompt' => 'Calcule com calcular_prazo (se faltar a data ou o número de dias, pergunte; padrão: dias úteis, marco "publicacao"). Mostre o vencimento com o dia da semana, o início da contagem e o fundamento, e ofereça criar o prazo com propor_atividade.',
+            'prompt' => 'Calcule com calcular_prazo (se faltar a data ou o número de dias, pergunte; padrão: dias úteis, marco "publicacao"; se a data for de uma publicação do Orvya, o marco que ela traz). Mostre o vencimento com o dia da semana, o início da contagem e o fundamento, e ofereça criar o prazo com propor_atividade.',
         ],
         'tarefas' => [
             'label' => 'Transformar em tarefas', 'group' => 'Cálculos e organização', 'description' => 'Providências com data viram prazos, tarefas e compromissos para conferir.',
