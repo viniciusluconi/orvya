@@ -42,6 +42,9 @@ use Illuminate\Support\Facades\DB as Database;
 /** Pesquisas em diários e tratamento das publicações: Recebidas → Atribuídas | Descartadas (publications.service.ts). */
 class PublicationsService
 {
+    /** Colunas da importação como a pessoa as conhece, nos erros por linha. */
+    private const IMPORT_LABELS = ['publishedAt' => 'Data', 'journal' => 'Diário', 'content' => 'Conteúdo', 'cnjNumber' => 'Número do processo'];
+
     private const PERIOD_DAYS = ['7d' => 7, '30d' => 30, '90d' => 90, '365d' => 365];
 
     /** Carência dos nomes criados ou com termos alterados à mão: a captura começa 48 horas depois. */
@@ -459,22 +462,28 @@ class PublicationsService
         foreach ($raw as $i => $item) {
             $r = $schema->safeParse($item);
             if (! $r['success']) {
-                $errors[] = ['line' => $i + 1, 'message' => implode('; ', array_map(static function (array $x) {
-                    $path = implode('.', $x['path']);
+                $errors[$i] = implode('; ', array_map(static function (array $x) {
+                    $label = self::IMPORT_LABELS[$x['path'][0] ?? ''] ?? null;
 
-                    return ($path !== '' ? $path : 'linha').': '.$x['message'];
-                }, $r['error']->issues))];
+                    // "Data inválida" e "Conteúdo muito curto" já dizem a coluna.
+                    return $label === null || str_starts_with($x['message'], $label) ? $x['message'] : "$label: {$x['message']}";
+                }, $r['error']->issues));
 
                 continue;
             }
             $publishedAt = PublicationCsv::parsePubDate($r['data']['publishedAt']);
             if (! $publishedAt) {
-                $errors[] = ['line' => $i + 1, 'message' => 'publishedAt: Data inválida'];
+                $errors[$i] = 'Data inválida';
 
                 continue;
             }
             // O id sai daqui para o e-mail do aviso reproduzir as publicações importadas (AlertMail).
             $data[] = ['id' => Cuid::generate(), 'tenantId' => $tenantId, 'searchId' => $search?->id, 'source' => 'IMPORT', 'publishedAt' => $publishedAt, 'journal' => $r['data']['journal'], 'content' => $r['data']['content'], 'cnjNumber' => $r['data']['cnjNumber'], 'status' => 'RECEIVED'];
+        }
+        $rejected = array_values(array_intersect_key($raw, $errors));
+        if ($errors !== []) {
+            $lines = empty($b['items']) ? self::csvLines($b['csv'], count($raw)) : range(1, count($raw));
+            $errors = array_map(static fn (int $i, string $message) => ['line' => $lines[$i] ?? $i + 1, 'message' => $message], array_keys($errors), $errors);
         }
         if ($data === []) {
             throw Errors::rule('IMPORT_INVALID', 'Nenhuma publicação válida para importar.', ['errors' => $errors]);
@@ -492,8 +501,7 @@ class PublicationsService
         if ($data === [] && $errors === []) {
             throw Errors::rule('IMPORT_DUPLICATED', $valid === 1 ? 'Esta publicação já foi importada.' : 'Estas publicações já foram importadas.', ['duplicated' => $duplicated]);
         }
-        $rejected = array_column($errors, 'line');
-        $result = ['imported' => count($data), 'duplicated' => $duplicated, 'rejected' => count($errors), 'errors' => $errors, 'rejectedItems' => array_values(array_filter($raw, static fn (int $index) => in_array($index + 1, $rejected, true), ARRAY_FILTER_USE_KEY))];
+        $result = ['imported' => count($data), 'duplicated' => $duplicated, 'rejected' => count($errors), 'errors' => $errors, 'rejectedItems' => $rejected];
         if ($data === []) {
             return $result;
         }
@@ -515,6 +523,37 @@ class PublicationsService
         $this->audit->log(['action' => 'publication.import', 'entity' => 'Publication', 'after' => ['imported' => count($data), 'duplicated' => $duplicated, 'rejected' => count($errors)]]);
 
         return $result;
+    }
+
+    /**
+     * Linha do arquivo em que começa cada uma das `$count` publicações do CSV: o cabeçalho, as linhas em branco e as
+     * quebras dentro das aspas também contam, como no editor em que a pessoa vai corrigir.
+     *
+     * @return list<int>
+     */
+    private static function csvLines(string $csv, int $count): array
+    {
+        $physical = (array) preg_split('/\r\n|\r|\n/', $csv);
+        // Uma linha só com o separador do arquivo: a leitura o detecta nela e a ignora por estar em branco.
+        $blank = substr_count($physical[0], ';') >= substr_count($physical[0], ',') ? ';' : ',';
+        $starts = [];
+        $record = '';
+        $start = 1;
+        foreach ($physical as $i => $line) {
+            $record .= ($record === '' ? '' : "\n").$line;
+            // Aspas ímpares: o campo continua na linha seguinte.
+            if (substr_count($record, '"') % 2 === 1 && $i < count($physical) - 1) {
+                continue;
+            }
+            if (PublicationCsv::parseCsv("$blank\n$record") !== []) {
+                $starts[] = $start;
+            }
+            $record = '';
+            $start = $i + 2;
+        }
+
+        // Com cabeçalho reconhecido, a leitura descarta a primeira.
+        return array_slice($starts, -$count);
     }
 
     /**

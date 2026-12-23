@@ -221,4 +221,18 @@ class Lote03TratamentoTest extends TestCase
         $this->assertSame([1, 3], [$more->json('imported'), $more->json('duplicated')]);
         $this->assertSame([3, 2], [Publication::admin()->where('tenantId', $tenant->id)->count(), $alerts()]);
     }
+
+    public function test_erro_da_importacao_indica_a_linha_do_arquivo_e_o_nome_da_coluna(): void
+    {
+        ['client' => $c] = $this->createTenantWithOwner();
+        $csv = "data;diario;conteudo;cnj\r\n\r\n20/10/2026;DJE;\"Publicação válida\r\ncom quebra; de linha.\";\r\n;;;\r\nxx;DJE;curto;123\r\n21/10/2026;".str_repeat('d', 201).";;\r\n";
+        $r = $c->post('/publications/import', ['csv' => $csv])->assertStatus(201);
+        $this->assertSame([
+            ['line' => 6, 'message' => 'Data inválida (use AAAA-MM-DD ou DD/MM/AAAA); Conteúdo muito curto; Número do processo: Número CNJ inválido'],
+            ['line' => 7, 'message' => 'Diário: Máximo de 200 caracteres; Conteúdo muito curto'],
+        ], $r->json('errors'));
+        $this->assertSame(['xx', '21/10/2026'], array_column($r->json('rejectedItems'), 'publishedAt'));
+        // Sem cabeçalho, a contagem começa na primeira linha.
+        $c->post('/publications/import', ['csv' => 'xx;DJE;Publicação com data errada.;'])->assertStatus(422)->assertJsonPath('error.details.errors.0.line', 1);
+    }
 }
