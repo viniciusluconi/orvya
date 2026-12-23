@@ -8,6 +8,7 @@ import { NavigationCoordinator } from '@/app/NavigationCoordinator';
 import { api, ApiError } from '@/lib/api';
 import { createAppQueryClient } from '@/lib/queryClient';
 import { routes } from '../routes';
+import { parseSalaries } from './BenefitsPage';
 
 const perms = { readOnly: false };
 vi.mock('@/lib/auth', async (original) => ({
@@ -606,5 +607,20 @@ describe('atrasados: índices e critérios', () => {
     expect(interest().map((field) => field.value)).toEqual(['FIXO_UM', 'SEM_JUROS']);
     fireEvent.click(box());
     expect(interest()).toHaveLength(1);
+  });
+});
+
+describe('salários do período', () => {
+  it('três casas depois do ponto são milhar, com ou sem centavos', () => {
+    expect(parseSalaries('01/2020 2.500\n02/2020 R$ 12.500\n03/2020 1.250.000\n04/2020 2600.5')).toEqual({
+      salaries: [
+        { competencia: '2020-01', valor: 2500, origem: 'USUARIO' },
+        { competencia: '2020-02', valor: 12500, origem: 'USUARIO' },
+        { competencia: '2020-03', valor: 1250000, origem: 'USUARIO' },
+        { competencia: '2020-04', valor: 2600.5, origem: 'USUARIO' },
+      ],
+      errors: [],
+    });
+    expect(parseSalaries('01/2020 1.2.3').errors).toHaveLength(1);
   });
 });

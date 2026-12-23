@@ -781,7 +781,7 @@ function PeriodsCard({ editor, action }: { editor: RgpsEditor<BenefitsInput>; ac
   );
 }
 
-/** Lê "01/2020 2.500,00" ou "2020-01;2500.00", uma competência por linha. */
+/** Lê "01/2020 2.500,00" ou "2020-01;2500.00", uma competência por linha. Três casas depois do ponto são milhar. */
 export function parseSalaries(text: string): { salaries: Salario[]; errors: string[] } {
   const salaries: Salario[] = [];
   const errors: string[] = [];
@@ -800,7 +800,8 @@ export function parseSalaries(text: string): { salaries: Salario[]; errors: stri
       }
       const competencia = m[1] ? `${m[2]}-${m[1]}` : `${m[3]}-${m[4]}`;
       const raw = m[5];
-      const valor = raw.includes(',') ? Number(raw.replace(/\./g, '').replace(',', '.')) : Number(raw);
+      const thousands = raw.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(raw);
+      const valor = Number((thousands ? raw.replace(/\./g, '') : raw).replace(',', '.'));
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(competencia) || !Number.isFinite(valor)) {
         errors.push(`Linha ${i + 1}: competência ou valor inválido.`);
         return;
