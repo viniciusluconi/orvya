@@ -91,4 +91,39 @@ class ContactNotificationsTest extends TestCase
         $hearing->update(['startAt' => $now->copy()->addDays(22)]);
         $this->assertStringContainsString('remarcada', $this->round($t, $now->copy()->addDay())[0]);
     }
+
+    public function test_audiencia_reaberta_sem_mudanca_nao_avisa_de_novo(): void
+    {
+        $now = Carbon::now()->startOfSecond();
+        [$t, $matter, $n] = $this->setupClient('HEARINGS');
+        $hearing = static fn (string $title, int $days) => Activity::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'HEARING', 'title' => $title, 'startAt' => $now->copy()->addDays($days), 'matterId' => $matter->id, 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        [$first, $second] = [$hearing('Conciliação', 20), $hearing('Perícia', 3)];
+        $this->assertStringContainsString('2 audiências', $this->round($t, $now->copy()->addMinute())[0]);
+
+        // Concluída por engano, e outra audiência é avisada nesse meio-tempo.
+        $first->update(['status' => 'DONE']);
+        $third = $hearing('Instrução', 30);
+        $this->assertCount(1, $this->round($t, $now->copy()->addDay()));
+        $first->update(['status' => 'OPEN']);
+        $this->assertSame([], $this->round($t, $now->copy()->addDays(2)));
+
+        // Remarcada enquanto estava concluída: é novidade. A que já passou sai do registro.
+        $first->update(['startAt' => $now->copy()->addDays(25)]);
+        $this->assertStringContainsString('audiência remarcada para', $this->round($t, $now->copy()->addDays(5))[0]);
+        $this->assertArrayNotHasKey($second->id, (array) $n->fresh()->sentHearings);
+
+        // Remarcada só depois da data: ainda diz "remarcada".
+        $third->update(['startAt' => $now->copy()->addDays(40)]);
+        $this->assertStringContainsString('audiência remarcada para', $this->round($t, $now->copy()->addDays(32))[0]);
+    }
+
+    public function test_cadastro_anterior_a_regra_lembra_a_audiencia_que_estava_concluida(): void
+    {
+        $now = Carbon::now()->startOfSecond();
+        [$t, $matter] = $this->setupClient('HEARINGS', $now->copy()->subDay());
+        $hearing = Activity::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'HEARING', 'title' => 'Instrução', 'status' => 'DONE', 'startAt' => $now->copy()->addDays(20), 'createdAt' => $now->copy()->subDays(5), 'matterId' => $matter->id, 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $this->assertSame([], $this->round($t, $now));
+        $hearing->update(['status' => 'OPEN']);
+        $this->assertSame([], $this->round($t, $now->copy()->addDay()));
+    }
 }

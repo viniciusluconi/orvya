@@ -232,16 +232,19 @@ final class ContactNotifications
         }
         $today = Carbon::parse($now->copy()->setTimezone('America/Sao_Paulo')->format('Y-m-d').'T00:00:00Z');
         $rows = Activity::admin()->where('tenantId', $tenantId)->whereIn('matterId', $matters->keys()->all())
-            ->where('type', 'HEARING')->where('status', 'OPEN')->whereNull('deletedAt')->where('createdAt', '<=', $now)
+            ->where('type', 'HEARING')->whereNull('deletedAt')->where('createdAt', '<=', $now)
             ->where(static fn ($q) => $q->where('startAt', '>=', $now)->orWhere(static fn ($w) => $w->whereNull('startAt')->where('dueDate', '>=', $today)))
             ->orderByRaw('"startAt" ASC NULLS LAST')->orderBy('dueDate')->orderBy('id')->limit(500)
-            ->get(['id', 'matterId', 'title', 'startAt', 'dueDate', 'allDay', 'location', 'modality', 'meetingUrl', 'createdAt']);
-        $current = $rows->mapWithKeys(static fn (Activity $a) => [$a->id => self::hearingState($a)])->all();
+            ->get(['id', 'matterId', 'title', 'startAt', 'dueDate', 'allDay', 'location', 'modality', 'meetingUrl', 'createdAt', 'status']);
         // Cadastro que já enviava antes de `sentHearings`: as criadas até o último envio já foram avisadas como estão.
         $legacy = $n->sentHearings === null && $n->lastSentAt !== null;
-        $known = $legacy
-            ? array_intersect_key($current, $rows->where('createdAt', '<=', $n->lastSentAt)->keyBy('id')->all())
-            : array_intersect_key((array) $n->sentHearings, $current);
+        $before = $legacy ? $rows->where('createdAt', '<=', $n->lastSentAt)->mapWithKeys(static fn (Activity $a) => [$a->id => self::hearingState($a)])->all() : [];
+        $rows = $rows->where('status', 'OPEN');
+        $current = $rows->mapWithKeys(static fn (Activity $a) => [$a->id => self::hearingState($a)])->all();
+        // A que hoje não está na lista (concluída por engano, cliente desmarcado) segue lembrada até a data dela passar: se
+        // voltar igual, não é novidade.
+        $known = $legacy ? $before : array_filter((array) $n->sentHearings,
+            static fn (array $sent, string $id) => isset($current[$id]) || substr($sent['when'], 0, 10) >= $today->format('Y-m-d'), ARRAY_FILTER_USE_BOTH);
         $rows = $rows->filter(static fn (Activity $a) => ($known[$a->id] ?? null) != $current[$a->id])->take(50)->values();
         if ($rows->isEmpty()) {
             if ($legacy && ! $dryRun) {
