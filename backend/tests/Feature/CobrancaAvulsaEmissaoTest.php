@@ -159,6 +159,19 @@ class CobrancaAvulsaEmissaoTest extends TestCase
         $this->assertSame([], Redis::connection()->keys("*lock:charge:{$t['tenant']->id}:*"));
     }
 
+    public function test_instrucoes_da_conta_entram_na_descricao_da_avulsa_e_do_carne(): void
+    {
+        $t = $this->setupOffice(['instructions' => 'Não receber após 30 dias.']);
+        $t['client']->post('/financial/charges', self::body($t))->assertStatus(201)->assertJsonPath('description', 'Honorários de consulta — Não receber após 30 dias.');
+        $t['client']->post('/financial/charges', self::body($t, ['description' => null]))->assertStatus(201)->assertJsonPath('description', 'Não receber após 30 dias.');
+        // Replicada de outra cobrança, a descrição já traz as instruções.
+        $t['client']->post('/financial/charges', self::body($t, ['description' => 'Acordo — Não receber após 30 dias.']))->assertStatus(201)->assertJsonPath('description', 'Acordo — Não receber após 30 dias.');
+
+        FinancialAccount::admin()->where('id', $t['account']->id)->update(['chargeEnabled' => false]);
+        $t['client']->post("/financial/accounts/{$t['account']->id}/charge-provider/connect", ['provider' => 'EFI', 'environment' => 'SIMULATED'])->assertStatus(200);
+        $t['client']->post('/financial/charges', self::body($t, ['billingType' => 'CARNET', 'installmentCount' => 2, 'description' => 'Acordo']))->assertStatus(201)->assertJsonPath('description', 'Parcela 1 de 2. Acordo — Não receber após 30 dias.');
+    }
+
     private function beforePost(callable $fn): void
     {
         $done = false;

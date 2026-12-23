@@ -90,9 +90,10 @@ class TenantChargeWrites
             if ($key !== null) {
                 Db::tx(static fn () => RequestIntent::accept($key, self::STARTED, $input, static fn () => [$externalReference]));
             }
+            $description = self::description($account, $input['description'] ?? null);
             $payment = $gw->createPayment(array_merge(
                 ['customer' => $customer, 'payer' => $payer, 'billingType' => $input['billingType'], 'dueDate' => $input['dueDate']],
-                ($input['description'] ?? null) !== null ? ['description' => $input['description']] : [],
+                $description !== '' ? ['description' => $description] : [],
                 ['externalReference' => $externalReference, 'postalService' => $input['postalService']],
                 $this->rules->adjustments($input),
                 $input['installmentCount'] > 1 ? ['installmentCount' => $input['installmentCount'], 'totalValue' => $value] : ['value' => $value],
@@ -113,6 +114,19 @@ class TenantChargeWrites
         app(ChargeSlipArchive::class)->schedule($account, $payment + ['billingType' => $input['billingType'], 'externalReference' => $externalReference], $contact->id, null, (string) ($input['description'] ?? $contact->name));
 
         return $this->views->view($payment, $cus, []);
+    }
+
+    /**
+     * Descrição com as instruções da conta, como na cobrança de lançamento ou fatura. A replicada de outra cobrança já as
+     * traz no fim.
+     */
+    private static function description(FinancialAccount $account, ?string $text): string
+    {
+        $text = Js::trim((string) $text);
+        $instructions = Js::trim((string) (((array) ($account->chargeSettings ?? []))['instructions'] ?? ''));
+        $parts = array_filter([$text, str_ends_with($text, $instructions) ? '' : $instructions], static fn ($part) => $part !== '');
+
+        return mb_substr(implode(' — ', $parts), 0, 500);
     }
 
     /** Uma emissão por vez para a mesma solicitação: a segunda espera a primeira terminar para reaproveitá-la. */
