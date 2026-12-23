@@ -8,6 +8,7 @@ use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Permissions;
+use App\Core\Shared\Validators;
 use App\Models\Activity;
 use App\Models\ActivityAttachment;
 use App\Models\AuditLog;
@@ -310,10 +311,16 @@ class TrashService
     private static function secrecyKeptBy(string $tenantId, string $matterId): bool
     {
         $m = Matter::admin()->where('tenantId', $tenantId)->where('id', $matterId)->where('judicialSecrecy', true)->first(['id', 'cnjNumber']);
+        if ($m === null) {
+            return false;
+        }
+        // O número dele e os dos recursos e desdobramentos: por eles a publicação sem vínculo é reconhecida.
+        $numbers = [$m->cnjNumber, ...MatterInstance::admin()->where('tenantId', $tenantId)->where('matterId', $matterId)->pluck('cnjNumber')->all()];
+        $numbers = array_values(array_filter(array_map(Validators::onlyDigits(...), $numbers)));
 
-        return $m !== null && (OdsignEnvelope::admin()->where('tenantId', $tenantId)->where('matterId', $matterId)->exists()
+        return OdsignEnvelope::admin()->where('tenantId', $tenantId)->where('matterId', $matterId)->exists()
             || Publication::admin()->where('tenantId', $tenantId)->where('status', '!=', 'EXCLUDED')
-                ->where(static fn ($q) => $q->where('matterId', $matterId)->when($m->cnjNumber, static fn ($w) => $w->orWhere('cnjNumber', $m->cnjNumber)))->exists());
+                ->where(static fn ($q) => $q->where('matterId', $matterId)->orWhereIn('cnjNumber', $numbers))->exists();
     }
 
     /** `Consultation.clientIds` é lista, sem chave estrangeira: o contato citado num atendimento não sai de vez. */
@@ -350,9 +357,13 @@ class TrashService
     {
         try {
             $files = Db::adminTx(static function () use ($matterId) {
-                foreach ([Movement::class, Demand::class, MatterInstance::class, MatterParty::class, LawsuitMonitor::class] as $child) {
+                foreach ([Movement::class, Demand::class, MatterParty::class, LawsuitMonitor::class] as $child) {
                     $child::admin()->where('matterId', $matterId)->delete();
                 }
+                // Em segredo de justiça, os números dos recursos ficam com o registro, para reconhecer as publicações deles;
+                // quando ele sai, o banco os apaga junto.
+                MatterInstance::admin()->where('matterId', $matterId)
+                    ->where(static fn ($q) => $q->whereNull('cnjNumber')->orWhereHas('matter', static fn ($m) => $m->where('judicialSecrecy', false)))->delete();
                 $ids = Activity::admin()->where('matterId', $matterId)->pluck('id')->all();
                 $files = $ids === [] ? collect() : ActivityAttachment::admin()->whereIn('activityId', $ids)->get(['storageKey', 'sizeBytes', 'tenantId']);
                 if ($ids !== []) {

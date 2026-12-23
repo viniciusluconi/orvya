@@ -14,6 +14,7 @@ use App\Models\FinancialAccount;
 use App\Models\FinancialCategory;
 use App\Models\FinancialEntry;
 use App\Models\Matter;
+use App\Models\MatterInstance;
 use App\Models\OdsignConnection;
 use App\Models\OdsignEnvelope;
 use App\Models\Publication;
@@ -23,6 +24,7 @@ use App\Modules\Captain\Office\OfficeContext;
 use App\Modules\Captain\Office\OfficeLlm;
 use App\Modules\Captain\Office\OfficePolicy;
 use App\Modules\Captain\Office\OfficeTasks;
+use App\Modules\Publications\PublicationLink;
 use App\Modules\Trash\TrashService;
 use Illuminate\Support\Carbon;
 use Tests\ApiClient;
@@ -365,5 +367,47 @@ class CaptainSigiloTest extends TestCase
         $t['client']->del("/matters/$new")->assertStatus(204);
         $t['client']->post("/trash/MATTER/$new/restore")->assertSuccessful();
         $this->assertSame([$new, $new], [Document::admin()->findOrFail($doc->id)->matterId, Consultation::admin()->findOrFail($cons->id)->matterId]);
+    }
+
+    public function test_publicacao_com_o_numero_do_recurso_de_processo_em_segredo_fica_fora(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tid = $t['tenant']->id;
+        $secret = self::matter($t, 'Guarda reservada', ['judicialSecrecy' => true, 'cnjNumber' => self::CNJ]);
+        $common = self::matter($t, 'Cobrança comum');
+        $appeal = static fn (string $matterId, string $number) => MatterInstance::admin()->create(['tenantId' => $tid, 'matterId' => $matterId, 'kind' => 'APPEAL', 'instance' => 'SECOND', 'cnjNumber' => $number]);
+        $appeal($secret->id, '20012345620268260000');
+        $appeal($common->id, '20099999920268260000');
+        $make = static fn (string $number, string $content) => Publication::admin()->create(['tenantId' => $tid, 'source' => 'DJEN', 'publishedAt' => Carbon::now()->subDay(), 'content' => $content, 'cnjNumber' => $number, 'status' => 'RECEIVED']);
+        $p = $make('20012345620268260000', 'Agravo: intimação sobre a guarda da menor.');
+        $shown = $make('20099999920268260000', 'Apelação da cobrança: contrarrazões.');
+        PublicationLink::linkPublicationsToMatters($tid);
+
+        $hidden = function () use ($t, $tid, $p, $shown): void {
+            [$list, $one, $ok] = $this->ask($t['client'], [['listar_publicacoes', []], ['ver_publicacao', ['id' => $p->id]], ['ver_publicacao', ['id' => $shown->id]]]);
+            $this->assertStringNotContainsString('guarda', mb_strtolower(self::text([$list, $one])));
+            $this->assertSame(OfficeContext::SECRECY, $one['erro'] ?? null);
+            $this->assertStringContainsString('contrarrazões', self::text($list));
+            $this->assertStringContainsString('contrarrazões', self::text($ok));
+            $this->assertSame([], $t['client']->get('/captain/chat/mentions?q=guarda&type=publication')->assertOk()->json());
+            $calls = count($this->llm->calls);
+            CaptainPublicationTriage::admin()->where('publicationId', $p->id)->delete();
+            $this->assertSame('SKIPPED', Ctx::runAsTenant($tid, static fn () => app(OfficeTasks::class)->autoTriage(Publication::query()->findOrFail($p->id))));
+            $this->assertCount($calls, $this->llm->calls, 'A triagem automática não pode mandar o texto ao modelo.');
+        };
+        $hidden();
+
+        // Na lixeira e depois dos 30 dias, o número do recurso segue com o registro do processo.
+        $t['client']->del("/matters/{$secret->id}")->assertStatus(204);
+        $hidden();
+        app(TrashService::class)->purge(Carbon::now()->addDays(31), $tid);
+        app(TrashService::class)->purge(Carbon::now()->addDays(60), $tid);
+        $hidden();
+
+        // Sem a publicação, o registro e os números dele saem de vez.
+        Publication::admin()->where('id', $p->id)->delete();
+        app(TrashService::class)->purge(Carbon::now()->addDays(61), $tid);
+        $this->assertNull(Matter::admin()->find($secret->id));
+        $this->assertSame(0, MatterInstance::admin()->where('matterId', $secret->id)->count());
     }
 }

@@ -48,12 +48,18 @@ final class OfficeSecrecy
                     ->orWhere(static fn ($y) => $y->whereNull('matterId')->whereIn('restrictedMatterId', self::matterIds())))));
     }
 
-    /** Publicações: a do processo e a que chegou sem vínculo com o número de um processo em segredo (na lixeira ou repetido). */
+    /**
+     * Publicações: a do processo e a que chegou sem vínculo com o número de um processo em segredo (na lixeira ou
+     * repetido) ou de um recurso ou desdobramento dele, que a captura não vincula.
+     */
     public static function openPublications(): Closure
     {
         return static fn ($q) => $q->where(self::open())
             ->where(static fn ($w) => $w->whereNotNull('matterId')->orWhereNull('cnjNumber')
-                ->orWhereNotIn('cnjNumber', static fn ($m) => $m->select('cnjNumber')->from('Matter')->where('judicialSecrecy', true)->whereNotNull('cnjNumber')));
+                ->orWhere(static fn ($n) => $n
+                    ->whereNotIn('cnjNumber', static fn ($m) => $m->select('cnjNumber')->from('Matter')->where('judicialSecrecy', true)->whereNotNull('cnjNumber'))
+                    ->whereNotIn('cnjNumber', static fn ($i) => $i->selectRaw("regexp_replace(\"cnjNumber\", '[^0-9]', '', 'g')")->from('MatterInstance')
+                        ->whereIn('matterId', self::matterIds())->whereNotNull('cnjNumber'))));
     }
 
     /** Lançamentos: o do processo e a tarifa do provedor, que copia a descrição do lançamento cobrado e não tem processo. */
