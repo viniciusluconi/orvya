@@ -216,6 +216,17 @@ class DocumentacaoTest extends TestCase
         $this->assertSame([], array_values(array_filter(array_unique($m[1]), static fn (string $tool): bool => ! str_contains($code, "'$tool'"))));
     }
 
+    public function test_nome_de_codigo_nao_vira_o_nome_da_tela(): void
+    {
+        // "Assistente" é o nome na tela; classes, tabelas e pastas se chamam Captain.
+        $wrong = [];
+        foreach (self::files('/\.md$/') as $path) {
+            preg_match_all('/`Assistente(?:::|\*)[^`]*`|"Assistente" → "Assistente"/', self::read($path), $m);
+            array_push($wrong, ...array_map(static fn (string $name): string => "$path: $name", $m[0]));
+        }
+        $this->assertSame([], $wrong);
+    }
+
     public function test_links_dos_documentos_abrem(): void
     {
         $broken = [];
