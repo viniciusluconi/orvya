@@ -4,7 +4,6 @@ import { JobsService } from '../core/jobs.service';
 import { PrismaService } from '../core/prisma.service';
 import { RateLimitService } from '../core/rate-limit.service';
 import { RedisService } from '../core/redis.service';
-import { AlertsService } from '../modules/alerts/alerts.service';
 import { RealCourtDataProvider } from '../modules/search-api/court-data.provider';
 import { DjenPublicationProvider } from '../modules/search-api/djen.provider';
 import { PublicationCaptureService } from '../modules/search-api/publication-capture.service';
@@ -18,11 +17,10 @@ function compose() {
   const jobs = new JobsService();
   const audit = new AuditService(prisma);
   const rate = new RateLimitService(redis);
-  const alerts = new AlertsService();
   const searchApi = new SearchApiService(prisma, crypto, audit, rate, jobs);
   const provider = new RealCourtDataProvider(prisma, searchApi);
   const publications = new DjenPublicationProvider(searchApi, prisma);
-  const capture = new PublicationCaptureService(prisma, publications, audit, crypto, alerts, jobs);
+  const capture = new PublicationCaptureService(prisma, publications, audit, crypto, jobs);
   return { prisma, jobs, searchApi, provider, publications, capture };
 }
 

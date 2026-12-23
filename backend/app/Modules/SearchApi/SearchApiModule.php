@@ -28,7 +28,7 @@ class SearchApiModule extends ServiceProvider
         $jobs->cron('searchApi.quota.reconcile', '0 */8 * * *', [SearchApiJobs::class, 'reconcileMonitoringQuotas'], JobsService::LONG);
         // A captura grava, por pesquisa, a situação da última rodada (falha visível em Configurar publicações).
         $jobs->cron('searchApi.publications', '0 */2 * * *', [SearchApiJobs::class, 'capturePublications'], JobsService::LONG);
-        // Aviso por e-mail aos Super Admins quando o JUS.BR fica suspenso (só lê o banco; fila principal).
+        // Aviso por e-mail aos Super Admins quando o JUS.BR ou o DJEN fica parado (só lê o banco; fila principal).
         $jobs->cron('searchApi.health.alert', '*/10 * * * *', [SearchApiJobs::class, 'alertSourceHealth']);
     }
 }
