@@ -41,6 +41,20 @@ class LancamentosCobrancaTest extends TestCase
         $c->get($t['path'])->assertJsonPath('settled', true);
     }
 
+    public function test_cobranca_recuperada_ou_contestada_tambem_nao_se_desfaz_a_mao(): void
+    {
+        $t = $this->emitida();
+        $entry = static fn (array $data) => FinancialEntry::admin()->where('id', $t['entry']->id)->update($data);
+        foreach (['DUNNING_RECEIVED', 'CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE', 'AWAITING_CHARGEBACK_REVERSAL'] as $status) {
+            $entry(['chargeStatus' => $status, 'settled' => true, 'settledAt' => BillingUtil::dateOf(self::todaySP())]);
+            $t['client']->post("{$t['path']}/unsettle")->assertStatus(409)->assertJsonPath('error.code', 'ENTRY_HAS_PAID_CHARGE');
+            $t['client']->del($t['path'])->assertStatus(409)->assertJsonPath('error.code', 'ENTRY_HAS_PAID_CHARGE');
+            // Quem já tinha desfeito a baixa consegue dá-la de novo.
+            $entry(['settled' => false, 'settledAt' => null]);
+            $t['client']->post("{$t['path']}/settle", ['date' => self::todaySP()])->assertOk()->assertJsonPath('settled', true);
+        }
+    }
+
     public function test_lancamento_ja_travado_aceita_a_baixa_de_novo(): void
     {
         foreach (['settle', 'edicao'] as $via) {

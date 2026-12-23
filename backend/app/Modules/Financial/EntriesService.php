@@ -50,7 +50,8 @@ class EntriesService
         'matter:id,title,visibility,createdById,responsibleId,responsibleTeamId,teamId',
     ];
 
-    private const PAID_CHARGE = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];
+    /** Pagamento reconhecido pelo provedor, inclusive o contestado, que só volta a ficar em aberto com o estorno. */
+    private const PAID_CHARGE = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH', 'DUNNING_RECEIVED', 'CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE', 'AWAITING_CHARGEBACK_REVERSAL'];
 
     private const INACTIVE_CHARGE = ['CANCELED', 'DELETED', 'REFUNDED'];
 
