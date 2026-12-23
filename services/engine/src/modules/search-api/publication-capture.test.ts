@@ -1,5 +1,4 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import type { AlertsService } from '../alerts/alerts.service';
 import type { AuditService } from '../../core/audit.service';
 import type { CryptoService } from '../../core/crypto.service';
 import type { JobsService } from '../../core/jobs.service';
@@ -9,6 +8,7 @@ import { DjenPublicationProvider } from './djen.provider';
 import type { SearchApiService } from './search-api.service';
 import { PublicationCaptureService, captureSince } from './publication-capture.service';
 import { forEachCommunicationPage } from './engine/server/cnj/djen';
+import { linkPublicationsToMatters } from '../publications/publications.service';
 
 vi.mock('./engine/server/operationLease', () => ({
   withOperationLease: async (_name: string, _options: unknown, task: (lease: unknown) => Promise<unknown>) => task({}),
@@ -26,7 +26,7 @@ const search = (id: string) => ({
   lastSyncAt: new Date('2026-11-10T00:00:00Z'), createdAt: new Date('2026-10-01T00:00:00Z'),
 });
 
-function capture(fetchNew: DjenPublicationProvider['fetchNew'], notify: () => Promise<number> = async () => 0) {
+function capture(fetchNew: DjenPublicationProvider['fetchNew']) {
   const searches = [search('ok'), search('falha'), search('ocupada')];
   const updated: string[] = [];
   const tx = {
@@ -46,7 +46,6 @@ function capture(fetchNew: DjenPublicationProvider['fetchNew'], notify: () => Pr
     { fetchNew } as unknown as DjenPublicationProvider,
     { log: vi.fn(async () => {}) } as unknown as AuditService,
     { sha256: (value: string) => value } as unknown as CryptoService,
-    { notify: vi.fn(notify) } as unknown as AlertsService,
     { cron: () => {} } as unknown as JobsService,
   );
   return { service, updated };
@@ -64,17 +63,13 @@ it('devolve as pesquisas lidas e as que falharam, sem avançar a leitura das que
   expect(updated).toEqual(['ok']);
 });
 
-it('falha no aviso de comunicação ilegível, depois de gravar, não marca a pesquisa como falha do DJEN', async () => {
-  const notify = vi.fn(async (): Promise<number> => { throw new Error('fila de alertas indisponível'); });
-  const { service, updated } = capture(
-    async (_search, _since, hooks) => {
-      hooks?.onUnreadable?.(['ilegível']);
-      return [{ publishedAt: new Date('2026-11-10T15:00:00Z'), journal: 'TJSP', content: 'Intimação', cnjNumber: null, externalId: '1' }];
-    },
-    notify,
-  );
+it('falha no vínculo com os processos, depois de gravar, não marca a pesquisa como falha do DJEN', async () => {
+  vi.mocked(linkPublicationsToMatters).mockRejectedValue(new Error('banco indisponível'));
+  const { service, updated } = capture(async () => [
+    { publishedAt: new Date('2026-11-10T15:00:00Z'), journal: 'TJSP', content: 'Intimação', cnjNumber: null, externalId: '1' },
+  ]);
   const result = await service.capture();
-  expect(notify).toHaveBeenCalled();
+  expect(linkPublicationsToMatters).toHaveBeenCalledTimes(3);
   // As publicações e a marca de leitura já estavam gravadas: as três pesquisas contam como lidas.
   expect(result).toEqual({ searches: 3, added: 3, synced: ['ok', 'falha', 'ocupada'], failed: [] });
   expect(updated).toEqual(['ok', 'falha', 'ocupada']);

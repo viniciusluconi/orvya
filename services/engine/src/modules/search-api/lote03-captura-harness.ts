@@ -1,5 +1,4 @@
 import { vi } from 'vitest';
-import type { AlertsService } from '../alerts/alerts.service';
 import type { AuditService } from '../../core/audit.service';
 import type { CryptoService } from '../../core/crypto.service';
 import type { JobsService } from '../../core/jobs.service';
@@ -29,6 +28,7 @@ export const storedPublication = (extra: Partial<StoredPublication>): StoredPubl
 export const captureSearch = (id: string, extra: Record<string, unknown> = {}) => ({
   id, tenantId: 't1', kind: 'DIARIO', personKind: 'PF', name: `Nome ${id}`, homonymRisk: false, oabNumber: '123456', oabUf: 'SP',
   cpf: null, scope: 'ALL', states: [], recipientIds: ['u1'], isActive: true, activeFrom: new Date('2026-10-01T00:00:00Z'),
+  unreadableKeys: [] as string[], unreadablePending: 0,
   lastSyncAt: new Date('2026-11-10T00:00:00Z') as Date | null, createdAt: new Date('2026-10-01T00:00:00Z'), ...extra,
 });
 
@@ -49,8 +49,11 @@ export function captureHarness(
     $queryRaw: vi.fn(async () => []),
     publicationSearch: {
       findFirst: vi.fn(async ({ where }: { where: { id: string } }) => searches.find((s) => s.id === where.id) ?? null),
-      updateMany: vi.fn(async ({ where, data }: { where: { id: string }; data: object }) => {
-        Object.assign(searches.find((s) => s.id === where.id)!, data);
+      updateMany: vi.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+        const search = searches.find((s) => s.id === where.id)!;
+        const { unreadablePending, ...plain } = data as { unreadablePending?: { increment: number } };
+        Object.assign(search, plain);
+        search.unreadablePending += unreadablePending?.increment ?? 0;
         return { count: 1 };
       }),
     },
@@ -76,14 +79,12 @@ export function captureHarness(
     admin: { publicationSearch: { findMany }, tenant: { findUnique: vi.fn(async () => ({ status: 'ACTIVE', deletedAt: null })) } },
     tx: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
   };
-  const notify = vi.fn(async () => 1);
   const service = new PublicationCaptureService(
     prisma as unknown as PrismaService,
     { fetchNew } as unknown as DjenPublicationProvider,
     { log: vi.fn(async () => {}) } as unknown as AuditService,
     { sha256: (value: string) => value } as unknown as CryptoService,
-    { notify } as unknown as AlertsService,
     { cron: () => {} } as unknown as JobsService,
   );
-  return { service, table, notify, findMany };
+  return { service, table, findMany };
 }

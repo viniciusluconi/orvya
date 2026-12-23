@@ -315,6 +315,33 @@ class Lote03CapturaTest extends TestCase
         $this->assertSame(['Publicação cancelada no DJEN: confira “Réplica”'], $this->titles($lawyer->id));
     }
 
+    public function test_comunicacao_ilegivel_avisa_uma_vez_so_mesmo_quem_recebe_apenas_por_email(): void
+    {
+        ['user' => $owner, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['user' => $mailOnly, 'email' => $email] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        UserPreference::admin()->updateOrCreate(['userId' => $mailOnly->id], ['notificationPrefs' => ['inApp' => ['publications' => false]], 'widgetsConfig' => [], 'icalToken' => self::uid().self::uid()]);
+        $mails = static fn () => OutboundMessage::admin()->where('to', $email)->where('template', 'alert.publication')->orderBy('createdAt')->orderBy('id')->get();
+        $search = $this->search($tenant->id, [$owner->id, $mailOnly->id]);
+        $read = static fn (int $count) => static fn () => PublicationSearch::admin()->where('id', $search->id)->update(['unreadablePending' => $count, 'lastSyncAt' => Carbon::now()]);
+
+        $this->round(during: $read(2));
+        $this->round();
+        $this->round();
+        $this->assertSame(['2 comunicações do DJEN não puderam ser lidas'], $this->titles($owner->id));
+        $alert = Alert::admin()->where('userId', $owner->id)->firstOrFail();
+        $this->assertSame([true, '/app/publications', 'Elas chegaram sem identificador ou data e não entraram em Publicações. Consulte “Ana Ribeiro Prado” em comunica.pje.jus.br para não perder um prazo.'], [$alert->important, $alert->link, $alert->body]);
+        $this->assertSame([], $this->titles($mailOnly->id));
+        $this->assertCount(1, $mails());
+
+        // O serviço contou mais uma e a rodada caiu: o aviso sai assim mesmo, só dela.
+        $this->round(500, $read(1));
+        $this->round();
+        $this->assertSame('1 comunicação do DJEN não pôde ser lida', $this->titles($owner->id)[1] ?? null);
+        $this->assertCount(2, $this->titles($owner->id));
+        $this->assertCount(2, $mails());
+        $this->assertSame(0, $search->refresh()->unreadablePending);
+    }
+
     /** @return list<string> assuntos dos e-mails de alerta mandados ao Super Admin */
     private function opsMails(string $email): array
     {

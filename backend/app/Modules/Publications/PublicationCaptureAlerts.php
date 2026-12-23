@@ -36,7 +36,9 @@ class PublicationCaptureAlerts
      */
     public function deliver(): void
     {
-        foreach (Publication::admin()->where('alertPending', true)->distinct()->orderBy('tenantId')->pluck('tenantId') as $tenantId) {
+        $offices = Publication::admin()->where('alertPending', true)->distinct()->pluck('tenantId')
+            ->merge(PublicationSearch::admin()->where('unreadablePending', '>', 0)->pluck('tenantId'))->unique()->sort();
+        foreach ($offices as $tenantId) {
             try {
                 Ctx::runAsTenant($tenantId, fn () => $this->deliverOffice($tenantId));
             } catch (Throwable $error) {
@@ -60,6 +62,7 @@ class PublicationCaptureAlerts
             foreach ($rows as $row) {
                 $row->update(['alertPending' => false, 'alertedUserIds' => array_values(array_unique([...($row->alertedUserIds ?? []), ...($told[$row->id] ?? [])]))]);
             }
+            $this->announceUnreadable($tenantId, $afterCommit);
         });
         foreach ($afterCommit as $after) {
             try {
@@ -124,6 +127,28 @@ class PublicationCaptureAlerts
         }
 
         return $told;
+    }
+
+    /**
+     * Comunicação que o DJEN devolveu sem identificador ou data: não há como gravá-la, e quem recebe as publicações precisa
+     * conferi-la na fonte. O serviço conta cada uma só na primeira vez que a encontra (`unreadablePending`).
+     *
+     * @param  list<callable>  $afterCommit
+     */
+    private function announceUnreadable(string $tenantId, array &$afterCommit): void
+    {
+        $searches = PublicationSearch::admin()->where('tenantId', $tenantId)->where('unreadablePending', '>', 0)->orderBy('id')->lockForUpdate()->get(['id', 'name', 'recipientIds', 'unreadablePending']);
+        foreach ($searches as $search) {
+            $one = $search->unreadablePending === 1;
+            $this->alerts->notifyInTransaction($search->recipientIds, [
+                'tenantId' => $tenantId, 'category' => 'PUBLICATION', 'prefKey' => 'publications', 'important' => true, 'email' => true,
+                'title' => $one ? '1 comunicação do DJEN não pôde ser lida' : "{$search->unreadablePending} comunicações do DJEN não puderam ser lidas",
+                'body' => ($one ? 'Ela chegou sem identificador ou data e não entrou' : 'Elas chegaram sem identificador ou data e não entraram')
+                    ." em Publicações. Consulte “{$search->name}” em comunica.pje.jus.br para não perder um prazo.",
+                'link' => '/app/publications',
+            ], 'admin', $afterCommit);
+            $search->update(['unreadablePending' => 0]);
+        }
     }
 
     /**

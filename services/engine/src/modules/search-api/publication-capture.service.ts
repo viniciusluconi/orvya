@@ -1,4 +1,3 @@
-import { AlertsService, type NotifyInput } from '../alerts/alerts.service';
 import type { CanceledPublication } from '../publications/publication.provider';
 import { cleanHtml } from '../../core/sanitize';
 import { Injectable, Logger } from '@nestjs/common';
@@ -47,25 +46,6 @@ export function captureSince(search: { lastSyncAt: Date | null; activeFrom: Date
   return lookback > search.activeFrom ? lookback : search.activeFrom;
 }
 
-/**
- * Comunicação que o DJEN devolveu sem identificador ou data: não há como gravá-la, e quem recebe as publicações precisa
- * conferi-la na fonte. Ela volta em toda releitura do período; a chave do conteúdo faz o aviso sair uma vez só.
- */
-function unreadableNotice(search: { id: string; tenantId: string; name: string }, keys: string[], hash: (value: string) => string): NotifyInput {
-  const one = keys.length === 1;
-  return {
-    tenantId: search.tenantId,
-    category: 'PUBLICATION',
-    prefKey: 'publications',
-    important: true,
-    email: true,
-    title: one ? '1 comunicação do DJEN não pôde ser lida' : `${keys.length} comunicações do DJEN não puderam ser lidas`,
-    body: `${one ? 'Ela chegou' : 'Elas chegaram'} sem identificador ou data e não ${one ? 'entrou' : 'entraram'} em Publicações. Consulte “${search.name}” em comunica.pje.jus.br para não perder um prazo.`,
-    link: '/app/publications',
-    dedupeKey: `djen-unreadable:${search.id}:${hash([...keys].sort().join())}`,
-  };
-}
-
 @Injectable()
 export class PublicationCaptureService {
   private readonly log = new Logger('DjenCapture');
@@ -74,7 +54,6 @@ export class PublicationCaptureService {
     private readonly provider: DjenPublicationProvider,
     private readonly audit: AuditService,
     private readonly crypto: CryptoService,
-    private readonly alerts: AlertsService,
     jobs: JobsService,
   ) {
     jobs.cron('searchApi.publications', '0 */2 * * *', () => this.capture());
@@ -86,7 +65,7 @@ export class PublicationCaptureService {
    *
    * Aviso: cada publicação entra na fila (`alertPending`) com quem deve saber dela, no mesmo commit da gravação, e o Laravel
    * o entrega a partir do banco, com o total por pessoa. Assim ele não depende de a rodada inteira terminar, e a primeira
-   * leitura de uma pesquisa avisa como as demais.
+   * leitura de uma pesquisa avisa como as demais. A comunicação ilegível segue o mesmo caminho (`unreadablePending`).
    */
   async capture() {
     // As lidas há mais tempo primeiro: com a ordem fixa, a rodada que para no meio deixava sempre as mesmas para trás.
@@ -165,15 +144,24 @@ export class PublicationCaptureService {
                     where: { id: publicationId(item), tenantId: search.tenantId, status: { not: 'EXCLUDED' }, canceledAt: null },
                     data: { canceledAt: item.canceledAt ?? startedAt, cancelReason: item.reason, alertPending: true },
                   });
+                // Devolvida sem identificador ou data, a comunicação não tem como ser gravada, e quem recebe as publicações
+                // precisa conferi-la na fonte. Ela volta em toda releitura do período: só a que ainda não foi contada avisa.
+                const newlyUnreadable = [...new Set(unreadable)].filter((key) => !current.unreadableKeys.includes(key));
                 await tx.publicationSearch.updateMany({
                   where: { id: search.id, tenantId: search.tenantId, isActive: true },
-                  data: { lastSyncAt: startedAt },
+                  data: {
+                    lastSyncAt: startedAt,
+                    ...(newlyUnreadable.length && {
+                      unreadableKeys: [...current.unreadableKeys, ...newlyUnreadable],
+                      unreadablePending: { increment: newlyUnreadable.length },
+                    }),
+                  },
                 });
-                return { added: count.count, recipientIds: current.recipientIds };
+                return { added: count.count };
               });
               if (!result) return null;
-              // As publicações já estão gravadas e `lastSyncAt` avançou: uma falha no vínculo, no aviso ou na
-              // auditoria não é falha do DJEN e não pode marcar a pesquisa com "Falha na captura".
+              // As publicações já estão gravadas e `lastSyncAt` avançou: uma falha no vínculo ou na auditoria não é falha do
+              // DJEN e não pode marcar a pesquisa com "Falha na captura".
               const settle = async (step: string, task: () => Promise<unknown>) => {
                 try {
                   await task();
@@ -182,10 +170,6 @@ export class PublicationCaptureService {
                 }
               };
               if (result.added > 0) await settle('link', () => linkPublicationsToMatters(this.prisma, search.tenantId));
-              if (unreadable.length && result.recipientIds.length)
-                await settle('alert', () =>
-                  this.alerts.notify(result.recipientIds, unreadableNotice(search, unreadable, (value) => this.crypto.sha256(value))),
-                );
               await settle('audit', () =>
                 this.audit.log({
                   action: 'searchApi.publications.capture',

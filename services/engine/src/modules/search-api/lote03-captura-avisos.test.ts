@@ -12,11 +12,10 @@ const raw = (externalId: string): RawPublication => ({
 });
 
 it('a publicação entra na fila de avisos junto com a gravação, inclusive na primeira leitura', async () => {
-  const { service, table, notify } = captureHarness([captureSearch('nova', { lastSyncAt: null })], async () => [raw('1'), raw('2')]);
+  const { service, table } = captureHarness([captureSearch('nova', { lastSyncAt: null })], async () => [raw('1'), raw('2')]);
   expect(await service.capture()).toMatchObject({ added: 2, synced: ['nova'] });
   expect([...table.values()].map((p) => [p.alertPending, p.alertUserIds])).toEqual([[true, ['u1']], [true, ['u1']]]);
   // Quem entrega é o Laravel, a partir do banco: um aviso que só existisse na resposta sumiria com a queda da rodada.
-  expect(notify).not.toHaveBeenCalled();
 });
 
 it('publicação comum a duas pesquisas avisa os destinatários das duas, uma vez cada', async () => {
