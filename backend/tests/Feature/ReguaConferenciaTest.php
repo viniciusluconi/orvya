@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Core\Services\SettingsService;
+use App\Models\PlatformInvoice;
 use App\Models\ReconciliationItem;
 use App\Models\ReconciliationRun;
 use App\Modules\Subscription\BillingUtil as B;
@@ -148,6 +149,41 @@ class ReguaConferenciaTest extends TestCase
         $this->conferir();
         $this->conferir();
         $this->assertSame(['VALUE_MISMATCH OPEN'], $this->casos($t));
+    }
+
+    public function test_paga_com_juros_e_o_aviso_perdido_mantem_o_valor_da_fatura(): void
+    {
+        $pago = ['status' => 'RECEIVED', 'paymentDate' => B::todaySP(), 'clientPaymentDate' => B::todaySP(), 'value' => 225.57, 'originalValue' => 219];
+        $t = $this->ativo();
+        $inv = $this->renovacao($t);
+        $this->vencer($inv->id, 5);
+        $this->gateway()->mutateSilently($inv->asaasPaymentId, $pago);
+        $this->conferir();
+        $this->assertSame(['RECEIVED', 219.0], [$this->fatura($inv->id)->status, (float) (string) $this->fatura($inv->id)->value]);
+        $this->assertSame(['STATUS_MISMATCH AUTO_FIXED'], $this->casos($t));
+        $this->conferir();
+        $this->assertSame(['STATUS_MISMATCH AUTO_FIXED'], $this->casos($t));
+
+        // O mesmo ao sincronizar a assinatura, e quando a fatura nem tinha chegado aqui.
+        $t = $this->ativo();
+        $inv = $this->renovacao($t);
+        $this->vencer($inv->id, 5);
+        $this->gateway()->mutateSilently($inv->asaasPaymentId, $pago);
+        $t['sa']['client']->post("/superadmin/subscriptions/{$this->sub($t)->id}/sync")->assertSuccessful();
+        $this->assertSame(['RECEIVED', 219.0], [$this->fatura($inv->id)->status, (float) (string) $this->fatura($inv->id)->value]);
+        $id = $inv->asaasPaymentId;
+        $inv->delete();
+        $this->conferir();
+        $nova = PlatformInvoice::admin()->where('asaasPaymentId', $id)->firstOrFail();
+        $this->assertSame(['RECEIVED', 219.0], [$nova->status, (float) (string) $nova->value]);
+        $this->assertSame(0, ReconciliationItem::admin()->where('asaasPaymentId', $id)->where('status', 'OPEN')->count());
+
+        // Estornada depois, a fatura também continua com o valor dela.
+        $nova->update(['status' => 'REFUNDED', 'refundedValue' => '225.57']);
+        $this->gateway()->mutateSilently($id, ['status' => 'REFUNDED']);
+        $this->conferir();
+        $this->assertSame(0, ReconciliationItem::admin()->where('asaasPaymentId', $id)->where('status', 'OPEN')->count());
+        $this->assertSame(219.0, (float) (string) $nova->fresh()->value);
     }
 
     public function test_recorrencia_com_valor_ou_ciclo_de_outra_contratacao_aparece(): void

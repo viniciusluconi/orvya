@@ -32,7 +32,7 @@ class PlatformInvoiceWrites
         $subTenant = B::g($sub, 'tenantId');
         $net = $p['netValue'] ?? null;
         $data = [
-            'value' => B::fixed2($p['value'] ?? null),
+            'value' => B::fixed2(B::invoiceValue($p)),
             'netValue' => $net !== null ? B::fixed2($net) : null,
             'dueDate' => B::dateOf((string) $p['dueDate']),
             'billingType' => $p['billingType'] ?? null,

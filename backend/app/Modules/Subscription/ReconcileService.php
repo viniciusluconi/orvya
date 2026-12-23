@@ -216,9 +216,7 @@ class ReconcileService
             return ['UNKNOWN_STATUS'];
         }
         $types = $target !== $inv->status ? ['STATUS_MISMATCH'] : [];
-        // Pago com juros, multa ou desconto: o provedor passa a mostrar o valor pago e guarda o da fatura em `originalValue`.
-        $value = B::isPaid($inv->status) && isset($p['originalValue']) ? $p['originalValue'] : $p['value'] ?? 0;
-        if (B::cents($value) !== B::cents($inv->value)) {
+        if (B::cents(B::invoiceValue($p) ?? 0) !== B::cents($inv->value)) {
             $types[] = 'VALUE_MISMATCH';
         } elseif (($p['dueDate'] ?? null) !== B::isoOf($inv->dueDate)) {
             $types[] = 'DUE_DATE_MISMATCH';
