@@ -604,6 +604,9 @@ class CaptainOfficeTest extends TestCase
         $sa['client']->put('/superadmin/captain/offices/policy', ['plans' => [['id' => $plan, 'enabled' => true, 'credits' => 40]]])->assertOk();
         $last = Carbon::now('America/Sao_Paulo')->startOfMonth()->subDays(10);
         $month = $last->format('Y-m');
+        // O gasto por rota soma todos os escritórios: conta o que este teste acrescentou.
+        $routes = static fn () => collect($sa['client']->get('/superadmin/captain/offices?month='.$month)->assertOk()->json('routes'))->keyBy('route');
+        $before = $routes();
         $base = ['tenantId' => $t['tenant']->id, 'feature' => 'COPILOT', 'task' => 'chat', 'model' => 'claude-opus-5-5', 'createdAt' => $last->copy()->utc()];
         foreach (range(1, 3) as $i) {
             CaptainUsage::admin()->create($base + ['route' => 'STRONG', 'status' => 'OK', 'inputTokens' => 1000, 'outputTokens' => 100, 'costUsd' => '0.006', 'credits' => '2']);
@@ -615,10 +618,10 @@ class CaptainOfficeTest extends TestCase
         $this->assertSame([3, 40], [$row['actions'], $row['totalCredits']]);
         $this->assertEqualsWithDelta(6.01, $row['credits'], 0.0001);
         $this->assertEqualsWithDelta(0.09, $row['costBrl'], 0.001);
-        $routes = collect($list->json('routes'))->keyBy('route');
-        $this->assertSame([3, 1, 3300], [$routes['strong']['answers'], $routes['strong']['failed'], $routes['strong']['inputTokens'] + $routes['strong']['outputTokens']]);
-        $this->assertSame(1, $routes['light']['answers']);
-        $this->assertSame(0, $routes['standard']['answers']);
+        $after = $routes();
+        $added = static fn (string $route, string $field) => $after[$route][$field] - $before[$route][$field];
+        $this->assertSame([3, 1, 3300], [$added('strong', 'answers'), $added('strong', 'failed'), $added('strong', 'inputTokens') + $added('strong', 'outputTokens')]);
+        $this->assertSame([1, 0], [$added('light', 'answers'), $added('standard', 'answers')]);
         // A cobrança de respostas extras saiu: o Assistente para quando os créditos acabam.
         $sa['client']->post("/superadmin/captain/offices/{$t['tenant']->id}/invoice", ['month' => $month])->assertStatus(404);
     }
