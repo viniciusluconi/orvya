@@ -14,6 +14,7 @@ import { readMoney } from '@/lib/money-input';
 import { colors, fonts, radius, size as sizes, space, typography } from '@/theme';
 import { IconButton } from './Button';
 import { Icon, type IconName } from './Icon';
+import { Pop } from './Pop';
 import { Text } from './Text';
 
 export interface FieldProps {
@@ -422,7 +423,9 @@ export function Checkbox({
       style={[styles.option, disabled && styles.disabled]}
     >
       <View style={[styles.checkbox, checked && styles.checked]}>
-        {checked && <Icon name="check" size={14} color={colors.inverse} strokeWidth={2.4} />}
+        <Pop on={checked}>
+          <Icon name="check" size={14} color={colors.inverse} strokeWidth={2.4} />
+        </Pop>
       </View>
       {!!label && (
         <View style={styles.optionText}>
@@ -483,7 +486,9 @@ export function RadioGroup<T extends string>({
             style={[styles.option, off && styles.disabled]}
           >
             <View style={[styles.radio, selected && styles.radioSelected]}>
-              {selected && <View style={styles.radioDot} />}
+              <Pop on={selected}>
+                <View style={styles.radioDot} />
+              </Pop>
             </View>
             <View style={styles.optionText}>
               <Text>{option.label}</Text>
@@ -519,7 +524,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     paddingHorizontal: 10,
     paddingVertical: 10,
-    fontFamily: fonts.regular,
+    ...fonts.regular,
     fontSize: typography.input.fontSize,
     color: colors.text,
   },
@@ -546,7 +551,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     paddingVertical: 0,
-    fontFamily: fonts.regular,
+    ...fonts.regular,
     fontSize: typography.input.fontSize,
     color: colors.text,
   },

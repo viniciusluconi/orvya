@@ -3,8 +3,7 @@ import { tokenValues as token } from '@orvya/tokens';
 import type { ActivityType } from '@orvya/shared';
 
 /**
- * Tema do app: cores e medidas de packages/tokens, a mesma fonte do web, com as medidas que o web usa na largura de um
- * celular. Só o tema claro, como no web.
+ * Tema do app: cores e medidas de packages/tokens, na largura de um celular, com a fonte e os cantos do iOS. Só o tema claro, como no web.
  */
 
 /** Cor com transparência, a partir de um token em hexadecimal. */
@@ -123,7 +122,8 @@ export const radius = {
   chip: 6,
   control: 12,
   card: 16,
-  toast: 22,
+  /** Avisos e a caixa de mensagem do Assistente. */
+  panel: 22,
   sheet: 34,
   pill: 999,
 } as const;
@@ -149,42 +149,44 @@ export const floatingShadow = {
   boxShadow: `0px 4px 6px -1px ${alpha(token['identity-overlay'], 0.1)}, 0px 2px 4px -2px ${alpha(token['identity-overlay'], 0.1)}`,
 } as const;
 
-/** Pesos do web: 300, 400, 500 e 600, nunca 700. Cada peso é um arquivo; não combine com `fontWeight`. */
+/**
+ * SF Pro, a fonte do próprio iPhone, pedida pelo peso: o sistema escolhe o desenho e o espaço entre as letras de cada
+ * tamanho. Os pesos são os do web: 300, 400, 500 e 600, nunca 700.
+ */
 export const fonts = {
-  light: 'Inter-Light',
-  regular: 'Inter-Regular',
-  medium: 'Inter-Medium',
-  semibold: 'Inter-SemiBold',
-  italic: 'Inter-Italic',
-} as const;
+  light: { fontWeight: '300' },
+  regular: { fontWeight: '400' },
+  medium: { fontWeight: '500' },
+  semibold: { fontWeight: '600' },
+} as const satisfies Record<string, TextStyle>;
 
-/** Escala tipográfica do web na largura de um celular. */
+/** Os papéis de texto do web nos tamanhos do iOS, que ocupam o mesmo espaço que a Inter ocupa lá. */
 export const typography = {
   /** Título de página. */
-  title: { fontFamily: fonts.regular, fontSize: 24, lineHeight: 32, letterSpacing: -0.24 },
+  title: { ...fonts.regular, fontSize: 24, lineHeight: 32 },
   /** Título do resumo de um registro (nome do processo, da pessoa). */
-  record: { fontFamily: fonts.medium, fontSize: 22, lineHeight: 30, letterSpacing: -0.22 },
+  record: { ...fonts.medium, fontSize: 22, lineHeight: 30 },
   /** Título de seção e números de destaque. */
-  section: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 28, letterSpacing: -0.2 },
+  section: { ...fonts.semibold, fontSize: 20, lineHeight: 28 },
   /** Título de folha e de barra de navegação. */
-  bar: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22 },
+  bar: { ...fonts.semibold, fontSize: 17, lineHeight: 22 },
   /** Título de cartão e de grupo de campos. */
-  heading: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 24 },
+  heading: { ...fonts.semibold, fontSize: 17, lineHeight: 24 },
   /** Título de estado vazio. */
-  headingMedium: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 24 },
+  headingMedium: { ...fonts.medium, fontSize: 17, lineHeight: 24 },
   /** Texto digitado nos campos. */
-  input: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22 },
-  body: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
+  input: { ...fonts.regular, fontSize: 17, lineHeight: 22 },
+  body: { ...fonts.regular, fontSize: 15, lineHeight: 20 },
   /** Texto de apoio: dica de campo, descrição de cartão, de diálogo e de estado vazio. */
-  support: { fontFamily: fonts.light, fontSize: 14, lineHeight: 20 },
+  support: { ...fonts.light, fontSize: 15, lineHeight: 20 },
   /** Texto longo para leitura (publicação, resposta do Assistente). */
-  reading: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 24 },
-  medium: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20 },
-  strong: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20 },
-  small: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16 },
-  smallStrong: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
+  reading: { ...fonts.regular, fontSize: 16, lineHeight: 24 },
+  medium: { ...fonts.medium, fontSize: 15, lineHeight: 20 },
+  strong: { ...fonts.semibold, fontSize: 15, lineHeight: 20 },
+  small: { ...fonts.regular, fontSize: 13, lineHeight: 18 },
+  smallStrong: { ...fonts.semibold, fontSize: 13, lineHeight: 18 },
   /** Etiquetas e contadores. */
-  tiny: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 14 },
+  tiny: { ...fonts.regular, fontSize: 11, lineHeight: 14 },
 } satisfies Record<string, TextStyle>;
 
 export type TypographyVariant = keyof typeof typography;

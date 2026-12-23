@@ -21,7 +21,7 @@ import { ApiError } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { useRefreshAreas } from '@/lib/refresh';
-import { activityColors, colors, hairline, space } from '@/theme';
+import { colors, hairline, space } from '@/theme';
 import { useActivityGroups } from './ActivityGroups';
 import { useActivities } from './queries';
 import { taskGroups, WAITING } from './rules';
@@ -114,7 +114,6 @@ function QueueTasks({ list }: { list: TaskList }) {
         renderItem={(task, { key }) =>
           key === WAITING && (canClaim || canManage) ? (
             <View style={styles.task}>
-              <View style={styles.stripe} />
               <ActivityRow activity={task} last stays />
               <View style={styles.actions}>
                 {canClaim && (
@@ -214,15 +213,5 @@ const styles = StyleSheet.create({
   header: { gap: space.md, padding: space.lg, paddingBottom: space.sm },
   distribute: { alignSelf: 'flex-start' },
   task: { borderBottomWidth: hairline, borderBottomColor: colors.border },
-  // A faixa do tipo continua ao lado dos botões.
-  stripe: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    width: 3,
-    zIndex: 1,
-    backgroundColor: activityColors.TASK,
-  },
   actions: { flexDirection: 'row', gap: space.sm, paddingLeft: TEXT_INSET, paddingBottom: space.md },
 });

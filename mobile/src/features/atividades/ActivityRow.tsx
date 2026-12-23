@@ -19,7 +19,7 @@ import { Text } from '@/components/Text';
 import { useMembers } from '@/features/comum/lookups';
 import { useMe, usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
-import { activityColors, colors, fonts, size, space } from '@/theme';
+import { colors, fonts, size, space } from '@/theme';
 import {
   activityPermissions,
   completionLabel,
@@ -182,7 +182,6 @@ export function ActivityRow({
         trailing={manage}
       >
         <View>
-          <View style={[styles.stripe, { backgroundColor: activityColors[activity.type] }]} />
           <Row
             last={last}
             onPress={() => router.push(`/atividades/${activity.id}` as Href)}
@@ -271,7 +270,6 @@ const Circle = ({ closed }: { closed: boolean }) => (
 
 const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
-  stripe: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 3, zIndex: 1 },
   circleSpace: { width: 24 },
   circleArea: {
     position: 'absolute',
@@ -291,5 +289,5 @@ const styles = StyleSheet.create({
   badge: { marginTop: 1 },
   whenLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 26 },
   when: { flex: 1 },
-  resultLabel: { fontFamily: fonts.medium, color: colors.muted },
+  resultLabel: { ...fonts.medium, color: colors.muted },
 });

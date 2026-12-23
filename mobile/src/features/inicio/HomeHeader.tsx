@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.badge,
+    borderRadius: radius.pill,
     backgroundColor: colors.danger,
   },
 });

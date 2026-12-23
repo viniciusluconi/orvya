@@ -82,7 +82,7 @@ export function ColumnChart({
         <View
           style={[
             styles.axis,
-            { width: space.sm + number(top).length * 8 * Math.min(AXIS_SCALE, fontScale) },
+            { width: space.sm + number(top).length * 9 * Math.min(AXIS_SCALE, fontScale) },
           ]}
         >
           {ticks.map((tick) => (

@@ -4,14 +4,13 @@ import { IconButton, type IconButtonProps } from './Button';
 import { Text } from './Text';
 
 /**
- * Barra de navegação das telas em pilha e das folhas: branca, sem linha, com a Inter. Do iOS 26 em diante, o sistema põe os
- * botões dela em cápsulas de vidro.
+ * Barra de navegação das telas em pilha e das folhas: branca, sem linha, com a seta de voltar do iPhone em preto. Do iOS 26
+ * em diante, o sistema põe os botões dela em cápsulas de vidro.
  */
 export const stackHeaderOptions = {
   headerStyle: { backgroundColor: colors.background },
-  headerTintColor: colors.primary,
-  headerTitleStyle: { fontFamily: fonts.semibold, fontSize: typography.bar.fontSize, color: colors.text },
-  headerBackTitleStyle: { fontFamily: fonts.regular },
+  headerTintColor: colors.text,
+  headerTitleStyle: { ...fonts.semibold, fontSize: typography.bar.fontSize, color: colors.text },
   headerBackButtonDisplayMode: 'minimal',
   headerShadowVisible: false,
   contentStyle: { backgroundColor: colors.background },
@@ -50,12 +49,7 @@ export function HeaderButton({
       {loading ? (
         <ActivityIndicator size="small" color={colors.primary} />
       ) : (
-        <Text
-          variant="input"
-          tone="primary"
-          maxFontSizeMultiplier={1.2}
-          style={strong && { fontFamily: fonts.semibold }}
-        >
+        <Text variant="input" tone="primary" maxFontSizeMultiplier={1.2} style={strong && fonts.semibold}>
           {title}
         </Text>
       )}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Icon } from '@/components/Icon';
+import { Chevron } from '@/components/Chevron';
 import type { ListSection } from '@/components/Screen';
 import { Text } from '@/components/Text';
 import type { Activity } from '@/features/atividades/types';
@@ -48,7 +48,7 @@ export function useActivityGroups(groups: ActivityGroup[]) {
           <Text variant="heading" style={styles.title}>
             {label}
           </Text>
-          <Icon name={open ? 'angle-up' : 'angle-down'} size={16} color={colors.muted} />
+          <Chevron open={open} />
         </Pressable>
       );
     },

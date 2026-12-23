@@ -13,7 +13,7 @@ import {
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRefresh, type CursorList } from '@/lib/lists';
-import { alpha, colors, hairline, radius, size, space } from '@/theme';
+import { alpha, colors, hairline, size, space } from '@/theme';
 import { useBottomSpace } from './BottomSpace';
 import { Button } from './Button';
 import { Glass } from './Glass';
@@ -351,14 +351,14 @@ const styles = StyleSheet.create({
   headerTitles: { flex: 1, minWidth: 0 },
   // Divide a linha com os botões: um pouco menor que o título das telas do web.
   headerTitle: { fontSize: 21, lineHeight: 28 },
-  headerMenu: { width: size.touch, height: size.touch, borderRadius: radius.pill },
+  headerMenu: { width: size.touch, height: size.touch, borderRadius: size.touch / 2 },
   headerMenuButton: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: size.touch,
     paddingHorizontal: 3,
-    borderRadius: radius.pill,
+    borderRadius: size.touch / 2,
   },
   content: { flexGrow: 1, width: '100%', maxWidth: size.content, alignSelf: 'center' },
   list: { flexGrow: 1, width: '100%', maxWidth: 900, alignSelf: 'center' },

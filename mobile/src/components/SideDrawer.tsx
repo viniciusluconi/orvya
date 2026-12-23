@@ -1,16 +1,11 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Keyboard, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, {
-  interpolate,
-  ReduceMotion,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
+import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { haptics } from '@/lib/haptics';
 import { colors, glassShadow, radius } from '@/theme';
+import { motion } from '@/theme/motion';
 
 interface DrawerControl {
   opened: boolean;
@@ -26,7 +21,6 @@ export const useSideDrawer = () => use(DrawerContext);
 /** Faixa da esquerda em que o arrasto puxa o menu: as linhas com ações ao arrastar a deixam livre. */
 const EDGE = 24;
 const WIDTH = { share: 0.82, max: 340 };
-const SPRING = { duration: 420, dampingRatio: 0.92, reduceMotion: ReduceMotion.System };
 
 /**
  * Menu que entra pela esquerda e empurra a tela para a direita, como no ChatGPT do iPhone. Abre pelo botão ou puxando da
@@ -58,7 +52,7 @@ export function SideDrawer({ menu, children }: { menu: ReactNode; children: Reac
   useEffect(() => {
     if (used.current) haptics.tap();
     used.current = true;
-    progress.set(withSpring(opened ? 1 : 0, SPRING));
+    progress.set(withSpring(opened ? 1 : 0, motion.surface));
   }, [opened, progress]);
   useEffect(() => {
     const timer = setTimeout(() => setMounted(true), 1_000);
@@ -81,7 +75,7 @@ export function SideDrawer({ menu, children }: { menu: ReactNode; children: Reac
       const fast = Math.abs(event.velocityX) > 500;
       const next = fast ? event.velocityX > 0 : progress.get() > 0.5;
       // Solta de onde o dedo parou, com a velocidade dele, mesmo quando o menu volta para onde estava.
-      progress.set(withSpring(next ? 1 : 0, { ...SPRING, velocity: event.velocityX / width }));
+      progress.set(withSpring(next ? 1 : 0, { ...motion.surface, velocity: event.velocityX / width }));
       scheduleOnRN(settle, next);
     });
   // Fechado, só a borda escuta o arrasto: o resto da tela tem rolagens e linhas próprias.

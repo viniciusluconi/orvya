@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   single: { justifyContent: 'center' },
-  name: { fontFamily: fonts.medium },
+  name: fonts.medium,
   struck: { textDecorationLine: 'line-through' },
   hourMore: {
     position: 'absolute',

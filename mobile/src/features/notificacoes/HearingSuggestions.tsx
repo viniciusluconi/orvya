@@ -7,7 +7,7 @@ import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { api } from '@/lib/api';
 import { showMenu } from '@/lib/dialogs';
-import { alpha, colors, radius, space } from '@/theme';
+import { colors, radius, space } from '@/theme';
 import { needsCheck, suggestionLabel, type SuggestionOrigin } from './hearing';
 import { HearingSheet } from './HearingSheet';
 import { useSuggestionVotes } from './useSuggestionVotes';
@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.sm + 2,
     paddingVertical: space.xs,
     borderWidth: 1,
-    borderColor: alpha(colors.primary, 0.6),
+    borderColor: colors.border,
     borderRadius: radius.chip,
     backgroundColor: colors.background,
   },

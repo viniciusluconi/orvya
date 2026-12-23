@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Icon } from '@/components/Icon';
+import { Chevron } from '@/components/Chevron';
 import { Text } from '@/components/Text';
 import { haptics } from '@/lib/haptics';
 import { colors, hairline, space } from '@/theme';
@@ -45,7 +45,7 @@ export function CollapsibleSection({
             {summary}
           </Text>
         )}
-        <Icon name={open ? 'angle-up' : 'angle-down'} size={16} color={colors.muted} />
+        <Chevron open={open} />
       </Pressable>
       {open && children}
     </View>

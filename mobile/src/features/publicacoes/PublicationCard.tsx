@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
   },
   analysisText: { flex: 1, lineHeight: 21 },
-  deadline: { fontFamily: fonts.semibold, color: colors.primary },
+  deadline: { ...fonts.semibold, color: colors.primary },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   suggested: {
     flexDirection: 'row',

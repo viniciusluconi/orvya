@@ -15,6 +15,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { colors, radius, size, space } from '@/theme';
+import { motion } from '@/theme/motion';
 import { IconButton } from './Button';
 import { Text } from './Text';
 
@@ -42,7 +43,6 @@ const openSheets = new Set<() => void>();
 /** Fecha as folhas abertas, para quem muda de tela por fora delas (um aviso do iPhone tocado). As travadas ficam. */
 export const closeSheets = () => openSheets.forEach((close) => close());
 
-const OPEN = { duration: 420, dampingRatio: 0.9, reduceMotion: ReduceMotion.System };
 const CLOSE = { duration: 200, easing: Easing.in(Easing.ease), reduceMotion: ReduceMotion.System };
 
 /**
@@ -86,7 +86,7 @@ export function Sheet({
     if (!mounted) return;
     if (open) {
       drag.set(0);
-      progress.set(withSpring(1, OPEN));
+      progress.set(withSpring(1, motion.surface));
     } else {
       progress.set(
         withTiming(0, CLOSE, (finished) => {
@@ -104,7 +104,7 @@ export function Sheet({
       const closing = event.translationY > 120 || event.velocityY > 900;
       if (closing) scheduleOnRN(onClose);
       // Quem pergunta antes de fechar pode desistir: a folha que continua aberta volta ao lugar.
-      drag.set(closing ? withDelay(CLOSE.duration + 100, withTiming(0)) : withSpring(0, OPEN));
+      drag.set(closing ? withDelay(CLOSE.duration + 100, withTiming(0)) : withSpring(0, motion.surface));
     });
 
   const surface = useAnimatedStyle(() => ({

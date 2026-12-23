@@ -12,7 +12,7 @@ afterEach(() => jest.clearAllMocks());
 
 test('desenha parágrafos com 12 entre eles e ignora os vazios', async () => {
   await render(<RichTextView html="<p>a</p><p></p><p>b</p><p><br></p>" />);
-  expect(screen.getByText('a')).toHaveStyle({ fontSize: 14, lineHeight: 22.75, color: colors.text });
+  expect(screen.getByText('a')).toHaveStyle({ fontSize: 15, lineHeight: 23, color: colors.text });
   const [first, second, blank] = screen.root!.children as (typeof screen.root)[];
   expect(first).not.toHaveStyle({ marginTop: 12 });
   expect(second).toHaveStyle({ marginTop: 12 });
@@ -31,12 +31,12 @@ test('aplica negrito, itálico, sublinhado, riscado, cores, código e marca-text
       }
     />,
   );
-  expect(screen.getByText('negrito')).toHaveStyle({ fontFamily: fonts.semibold });
-  expect(screen.getByText('itálico')).toHaveStyle({ fontFamily: fonts.italic, fontStyle: 'italic' });
-  expect(screen.getByText('ambos')).toHaveStyle({ fontFamily: fonts.semibold, fontStyle: 'normal' });
+  expect(screen.getByText('negrito')).toHaveStyle(fonts.semibold);
+  expect(screen.getByText('itálico')).toHaveStyle({ ...fonts.regular, fontStyle: 'italic' });
+  expect(screen.getByText('ambos')).toHaveStyle({ ...fonts.semibold, fontStyle: 'italic' });
   expect(screen.getByText('riscado')).toHaveStyle({ textDecorationLine: 'underline line-through' });
   expect(screen.getByText('cor')).toHaveStyle({ color: '#ff0000' });
-  expect(screen.getByText('código')).toHaveStyle({ backgroundColor: colors.neutral, fontSize: 12.6 });
+  expect(screen.getByText('código')).toHaveStyle({ backgroundColor: colors.neutral, fontSize: 13.5 });
   expect(screen.getByText('marca')).toHaveStyle({ backgroundColor: colors.warningSoft });
   expect(screen.getByText('verde')).toHaveStyle({ backgroundColor: '#00ff00' });
 });
@@ -52,11 +52,11 @@ test('títulos, alinhamento, citação e listas', async () => {
   );
   expect(screen.getByRole('header', { name: 'Título' })).toHaveStyle({ fontSize: 20, textAlign: 'center' });
   expect(screen.getByText('Título')).toHaveStyle({
-    fontFamily: fonts.semibold,
+    ...fonts.semibold,
     fontSize: 20,
     lineHeight: 27.5,
   });
-  expect(screen.getByText('citação')).toHaveStyle({ fontFamily: fonts.italic, color: colors.muted });
+  expect(screen.getByText('citação')).toHaveStyle({ fontStyle: 'italic', color: colors.muted });
   expect(screen.getByText('•')).toBeTruthy();
   expect(screen.getByText('1.')).toBeTruthy();
   expect(screen.getByText('2.')).toBeTruthy();
@@ -68,7 +68,7 @@ test('tabela larga rola para o lado e a estreita ocupa a largura', async () => {
     `<table><tr>${'<th>x</th>'.repeat(cells)}</tr><tr><td colspan="${cells}">fim</td></tr></table>`;
   await render(<RichTextView html={table(3)} />);
   expect(screen.getAllByText('x')).toHaveLength(3);
-  expect(screen.getAllByText('x')[0]).toHaveStyle({ fontFamily: fonts.semibold });
+  expect(screen.getAllByText('x')[0]).toHaveStyle(fonts.semibold);
   expect(JSON.stringify(screen.toJSON())).not.toContain('ScrollView');
   await screen.rerender(<RichTextView html={table(5)} />);
   expect(JSON.stringify(screen.toJSON())).toContain('ScrollView');

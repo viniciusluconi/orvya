@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     paddingVertical: space.md,
     textAlign: 'center',
-    fontFamily: fonts.medium,
+    ...fonts.medium,
     fontSize: 24,
     letterSpacing: 8,
     color: colors.text,

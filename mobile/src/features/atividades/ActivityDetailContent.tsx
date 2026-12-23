@@ -18,7 +18,7 @@ import { usePerms } from '@/lib/auth';
 import { confirmDiscard, showMenu } from '@/lib/dialogs';
 import { isNotFound } from '@/lib/errors';
 import { date } from '@/lib/format';
-import { activityColors, colors, space } from '@/theme';
+import { colors, space } from '@/theme';
 import { ActivityAttachments } from './ActivityAttachments';
 import { ActivityFacts } from './ActivityFacts';
 import { ActivityNotes, TextBlock, useNotes } from './ActivityNotes';
@@ -247,36 +247,33 @@ function Content({ id, onAdvance, header = true, onDraft }: ActivityDetailConten
   );
 }
 
-/** Título com a faixa na cor do tipo, a situação e a repetição. */
+/** Título, a situação e a repetição. */
 function Heading({ activity }: { activity: ActivityDetail }) {
   const { status, overdue, recurrenceRule, recurrenceUntil } = activity;
   return (
     <View style={styles.heading}>
-      <View style={[styles.stripe, { backgroundColor: activityColors[activity.type] }]} />
-      <View style={styles.headingText}>
-        <Text
-          variant="record"
-          accessibilityRole="header"
-          // O título do registro é o começo do próprio texto, que aparece inteiro embaixo.
-          numberOfLines={activity.type === 'RECORD' ? 2 : undefined}
-          style={status === 'DONE' && styles.struck}
-        >
-          {activity.title}
-        </Text>
-        {(overdue || status !== 'OPEN') && (
-          <Badge solid tone={status === 'DONE' ? 'success' : 'danger'}>
-            {status === 'DONE' ? 'Concluída' : status === 'CANCELED' ? 'Cancelada' : 'Atrasada'}
-          </Badge>
-        )}
-        {recurrenceRule && (
-          <View style={styles.recurrence}>
-            <Icon name="repeat" size={14} color={colors.muted} style={styles.recurrenceIcon} />
-            <Text tone="muted" style={styles.fill}>
-              {`${RECURRENCE_LABEL[recurrenceRule]}${recurrenceUntil ? ` até ${date(recurrenceUntil)}` : ''}. As próximas datas aparecem até 90 dias à frente.`}
-            </Text>
-          </View>
-        )}
-      </View>
+      <Text
+        variant="record"
+        accessibilityRole="header"
+        // O título do registro é o começo do próprio texto, que aparece inteiro embaixo.
+        numberOfLines={activity.type === 'RECORD' ? 2 : undefined}
+        style={status === 'DONE' && styles.struck}
+      >
+        {activity.title}
+      </Text>
+      {(overdue || status !== 'OPEN') && (
+        <Badge solid tone={status === 'DONE' ? 'success' : 'danger'}>
+          {status === 'DONE' ? 'Concluída' : status === 'CANCELED' ? 'Cancelada' : 'Atrasada'}
+        </Badge>
+      )}
+      {recurrenceRule && (
+        <View style={styles.recurrence}>
+          <Icon name="repeat" size={14} color={colors.muted} style={styles.recurrenceIcon} />
+          <Text tone="muted" style={styles.fill}>
+            {`${RECURRENCE_LABEL[recurrenceRule]}${recurrenceUntil ? ` até ${date(recurrenceUntil)}` : ''}. As próximas datas aparecem até 90 dias à frente.`}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -294,9 +291,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   // Cada botão parte do tamanho do texto: numa tela estreita, nenhum dos dois é cortado.
   action: { flexGrow: 1, flexShrink: 1 },
-  heading: { flexDirection: 'row', gap: space.md },
-  stripe: { width: 4, borderRadius: 2 },
-  headingText: { flex: 1, gap: space.sm },
+  heading: { gap: space.sm },
   struck: { textDecorationLine: 'line-through' },
   recurrence: { flexDirection: 'row', gap: space.sm - 2 },
   recurrenceIcon: { marginTop: 3 },

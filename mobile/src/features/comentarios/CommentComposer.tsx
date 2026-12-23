@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xs,
     paddingTop: 11,
     paddingBottom: 11,
-    fontFamily: fonts.regular,
+    ...fonts.regular,
     fontSize: typography.input.fontSize,
     lineHeight: 22,
     color: colors.text,
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: radius.pill,
   },
-  atText: { fontFamily: fonts.regular },
+  atText: fonts.regular,
   suggestions: {
     flexGrow: 0,
     width: '100%',

@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { colors, radius, space } from '@/theme';
 import { Chip } from './Badge';
 import { Button } from './Button';
 import { SearchField } from './Field';
 import { Icon } from './Icon';
+import { PressScale } from './PressScale';
 import { Sheet } from './Sheet';
 import { Text } from './Text';
 
@@ -19,12 +20,13 @@ export function FilterButton({
   label?: string;
 }) {
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityLabel={count ? `${label} (${count})` : label}
       hitSlop={3}
       onPress={onPress}
-      style={({ pressed }) => [styles.filter, pressed && { backgroundColor: colors.neutralPressed }]}
+      style={styles.filter}
+      pressedStyle={{ backgroundColor: colors.neutralPressed }}
     >
       <Icon name="filter" size={16} />
       <Text>{label}</Text>
@@ -35,7 +37,7 @@ export function FilterButton({
           </Text>
         </View>
       )}
-    </Pressable>
+    </PressScale>
   );
 }
 

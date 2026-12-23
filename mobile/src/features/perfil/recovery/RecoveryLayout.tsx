@@ -58,7 +58,7 @@ export function RecoveryLayout() {
               <IconButton
                 icon="angle-left"
                 label="Voltar"
-                color={colors.primary}
+                color={colors.text}
                 iconSize={26}
                 onPress={leave}
               />

@@ -81,7 +81,7 @@ export function Counter({
   tone = 'neutral',
   label,
 }: {
-  value: number;
+  value: number | string;
   tone?: 'neutral' | 'danger';
   label?: string;
 }) {
@@ -102,7 +102,7 @@ export function Counter({
         maxFontSizeMultiplier={1.1}
         style={{ color: alert ? colors.inverse : colors.icon }}
       >
-        {value > 99 ? '99+' : String(value)}
+        {typeof value === 'number' && value > 99 ? '99+' : String(value)}
       </Text>
     </View>
   );

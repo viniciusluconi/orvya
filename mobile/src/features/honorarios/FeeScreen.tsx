@@ -229,5 +229,5 @@ const styles = StyleSheet.create({
   loading: { padding: space.lg },
   hero: { gap: space.xs },
   amount: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },
-  value: { fontFamily: fonts.semibold },
+  value: fonts.semibold,
 });

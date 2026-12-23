@@ -3,10 +3,10 @@ import { router, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AddFileButton, PickedFiles } from '@/components/Attachments';
+import { Chevron } from '@/components/Chevron';
 import { DateField } from '@/components/DateFields';
 import { Checkbox, Field, MoneyField, RadioGroup, TextField } from '@/components/Field';
 import { FormScreen, useForm } from '@/components/FormScreen';
-import { Icon } from '@/components/Icon';
 import { SelectField } from '@/components/Select';
 import { Banner } from '@/components/States';
 import { Segmented } from '@/components/Tabs';
@@ -339,7 +339,7 @@ function MoreDetails({
         style={({ pressed }) => [styles.moreTitle, pressed && styles.pressed]}
       >
         <Text variant="heading">Mais detalhes</Text>
-        <Icon name={open ? 'angle-up' : 'angle-down'} size={18} color={colors.muted} />
+        <Chevron open={open} size={18} />
       </Pressable>
       {open && children}
     </View>

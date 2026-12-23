@@ -15,7 +15,7 @@ import { colors, fonts, hairline, radius, space } from '@/theme';
 import { Text } from './Text';
 
 /** Medidas do texto formatado no web (packages/ui/src/components/RichText.tsx). */
-const BODY = { fontSize: 14, lineHeight: 22.75 };
+const BODY = { fontSize: 15, lineHeight: 23 };
 const HEADINGS = {
   h1: { fontSize: 24, lineHeight: 30 },
   h2: { fontSize: 20, lineHeight: 27.5 },
@@ -62,14 +62,12 @@ export async function openRichTextLink(url: string): Promise<void> {
 /** Um `Text` dentro de outro não herda nada do kit: cada trecho leva o estilo completo. */
 function runStyle(run: TextRun, base: Base): TextStyle {
   const bold = run.bold || base.bold;
-  // Não há arquivo de negrito em itálico: nos dois juntos, o negrito diz mais.
-  const italic = !bold && (run.italic || base.italic);
+  const italic = run.italic || base.italic;
   const lines = [(run.underline || run.href) && 'underline', run.strike && 'line-through'].filter(Boolean);
   const background =
     run.background ?? (run.highlight ? colors.warningSoft : run.code ? colors.neutral : undefined);
   return {
-    fontFamily: bold ? fonts.semibold : italic ? fonts.italic : fonts.regular,
-    // Sem isto o iOS troca a Inter-Italic pela reta da mesma família.
+    ...(bold ? fonts.semibold : fonts.regular),
     fontStyle: italic ? 'italic' : 'normal',
     fontSize: run.code ? base.fontSize * CODE_SCALE : base.fontSize,
     lineHeight: base.lineHeight,

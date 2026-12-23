@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import { Icon } from '@/components/Icon';
+import { Chevron } from '@/components/Chevron';
 import { GroupedList } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -68,7 +68,7 @@ export function ActivitiesPanel({ matterId }: { matterId: string }) {
             <Text variant="heading" style={styles.title}>
               {title}
             </Text>
-            <Icon name={expanded ? 'angle-up' : 'angle-down'} size={18} color={colors.muted} />
+            <Chevron open={expanded} size={18} />
           </Pressable>
         );
       }}

@@ -20,7 +20,7 @@ export interface TextProps extends NativeTextProps {
   align?: 'left' | 'center' | 'right';
 }
 
-/** Texto do app, na Inter e na escala do web. Cresce com o tamanho de letra do iPhone, até 1,4×, sem quebrar as telas. */
+/** Texto do app, na fonte do iPhone. Cresce com o tamanho de letra dele, até 1,4×, sem quebrar as telas. */
 export function Text({ variant = 'body', tone = 'default', align, style, ...props }: TextProps) {
   return (
     <NativeText

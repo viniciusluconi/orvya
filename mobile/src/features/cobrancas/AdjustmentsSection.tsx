@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Chevron } from '@/components/Chevron';
 import { MoneyField } from '@/components/Field';
-import { Icon } from '@/components/Icon';
 import { SelectField } from '@/components/Select';
 import { Segmented } from '@/components/Tabs';
 import { Text } from '@/components/Text';
@@ -96,7 +96,7 @@ export function AdjustmentsSection({
           <Text variant="heading">Juros, multa e desconto</Text>
           <Text tone="muted">{summary.charAt(0).toUpperCase() + summary.slice(1)}</Text>
         </View>
-        <Icon name={open ? 'angle-up' : 'angle-down'} size={16} color={colors.muted} />
+        <Chevron open={open} />
       </Pressable>
       {open && (
         <>

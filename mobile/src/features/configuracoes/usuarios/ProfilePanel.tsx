@@ -51,7 +51,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
     backgroundColor: colors.neutral,
   },
-  name: { fontFamily: fonts.semibold },
+  name: fonts.semibold,
   rules: { gap: space.xs },
   rule: { flexDirection: 'row', gap: space.sm },
   mark: { marginTop: 3 },

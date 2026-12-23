@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Button, IconButton } from '@/components/Button';
 import { Card, Details, type Detail } from '@/components/Card';
+import { Chevron } from '@/components/Chevron';
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { dateTime } from '@/lib/format';
@@ -145,7 +146,7 @@ function PublicationFacts({ publication: p }: { publication: PublicationDetail }
           {`${dateLabel} ${publicationDate(p)}`}
         </Text>
         <Text tone="primary">Detalhes</Text>
-        <Icon name={open ? 'angle-up' : 'angle-down'} size={16} color={colors.primary} />
+        <Chevron open={open} color={colors.primary} />
       </Pressable>
       {open && <Details items={items} />}
     </View>

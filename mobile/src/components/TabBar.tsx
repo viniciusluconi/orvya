@@ -2,22 +2,18 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
-import Animated, {
-  ReduceMotion,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { alpha, colors, fonts, radius, space } from '@/theme';
+import { motion } from '@/theme/motion';
 import { BottomSpace } from './BottomSpace';
 import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
+import { AssistantSymbol } from './Logo';
 import { Text } from './Text';
 
 const HEIGHT = 62;
 const INSET = 4;
-const SPRING = { duration: 420, dampingRatio: 0.82, reduceMotion: ReduceMotion.System };
 
 /** Distância do fim da tela: perto da barra de início do iPhone, sem encostar nela. */
 const useTabBarBottom = () => Math.max(useSafeAreaInsets().bottom - 10, space.md);
@@ -52,7 +48,7 @@ export interface TabBarItem {
   /** Nome da rota da aba. */
   name: string;
   label: string;
-  icon: IconName;
+  icon: IconName | 'assistant';
   badge?: string;
   /** O que o VoiceOver diz, com a posição. */
   spoken: string;
@@ -78,16 +74,16 @@ export function TabBar({
   useEffect(() => {
     if (!step || index < 0) return;
     // A marca nasce na aba atual; só desliza quando a pessoa troca.
-    offset.set(offset.get() < 0 ? index * step : withSpring(index * step, SPRING));
+    offset.set(offset.get() < 0 ? index * step : withSpring(index * step, motion.slide));
   }, [index, step, offset]);
   const away = useSharedValue(0);
   useEffect(() => {
-    away.set(withSpring(hidden ? 1 : 0, SPRING));
+    away.set(withSpring(hidden ? 1 : 0, motion.slide));
   }, [hidden, away]);
 
   const mark = useAnimatedStyle(() => ({ transform: [{ translateX: Math.max(0, offset.get()) }] }));
   const bar = useAnimatedStyle(() => ({
-    transform: [{ translateY: away.get() * (HEIGHT + bottom + space.xl) }],
+    transform: [{ translateY: away.get() * (HEIGHT + bottom + space.md) }],
   }));
   const routes = useMemo(() => new Map(state.routes.map((route) => [route.name, route])), [state.routes]);
 
@@ -126,10 +122,18 @@ export function TabBar({
   );
 }
 
+/** Ícone de uma aba, na barra e no menu. O do Assistente é a marca dele, na mesma cor dos outros. */
+export const TabIcon = ({ name, size, color }: { name: TabBarItem['icon']; size: number; color: string }) =>
+  name === 'assistant' ? (
+    <AssistantSymbol size={size} color={color} />
+  ) : (
+    <Icon name={name} size={size} color={color} />
+  );
+
 function TabButton({ item, focused, onPress }: { item: TabBarItem; focused: boolean; onPress: () => void }) {
   const lift = useSharedValue(focused ? 1 : 0);
   useEffect(() => {
-    lift.set(withSpring(focused ? 1 : 0, SPRING));
+    lift.set(withSpring(focused ? 1 : 0, motion.slide));
   }, [focused, lift]);
   const icon = useAnimatedStyle(() => ({ transform: [{ scale: 1 + lift.get() * 0.06 }] }));
   const color = focused ? colors.primary : colors.icon;
@@ -142,7 +146,7 @@ function TabButton({ item, focused, onPress }: { item: TabBarItem; focused: bool
       style={styles.tab}
     >
       <Animated.View style={icon}>
-        <Icon name={item.icon} size={24} color={color} />
+        <TabIcon name={item.icon} size={24} color={color} />
         {!!item.badge && (
           <View style={styles.badge}>
             <Text variant="tiny" tone="inverse" maxFontSizeMultiplier={1}>
@@ -171,7 +175,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: 'center',
-    paddingTop: space.xl,
+    paddingTop: space.md,
     paddingHorizontal: space.xl,
   },
   // O conteúdo clareia ao passar por trás da barra, para os nomes das abas continuarem legíveis.
@@ -185,7 +189,7 @@ const styles = StyleSheet.create({
     maxWidth: 440,
     height: HEIGHT,
     padding: INSET,
-    borderRadius: radius.pill,
+    borderRadius: HEIGHT / 2,
   },
   mark: {
     position: 'absolute',
@@ -196,7 +200,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.glassMark,
   },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 2 },
-  label: { fontFamily: fonts.medium, fontSize: 10, lineHeight: 13 },
+  label: { ...fonts.medium, fontSize: 10, lineHeight: 13 },
   badge: {
     position: 'absolute',
     top: -5,

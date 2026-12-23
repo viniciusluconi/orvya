@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     padding: 14,
     borderWidth: hairline,
     borderColor: colors.glassEdge,
-    borderRadius: radius.toast,
+    borderRadius: radius.panel,
     borderCurve: 'continuous',
     backgroundColor: colors.background,
     ...glassShadow,

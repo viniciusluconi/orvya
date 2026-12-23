@@ -7,11 +7,11 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { motion } from '@/theme/motion';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const DOWN = { duration: 110, reduceMotion: ReduceMotion.System };
-const UP = { duration: 360, dampingRatio: 0.55, reduceMotion: ReduceMotion.System };
 
 export interface PressScaleProps extends Omit<PressableProps, 'style' | 'children'> {
   children: ReactNode;
@@ -45,7 +45,7 @@ export function PressScale({
       }}
       onPressOut={(event) => {
         setPressed(false);
-        down.set(withSpring(0, UP));
+        down.set(withSpring(0, motion.touch));
         onPressOut?.(event);
       }}
       style={[style, pressed && pressedStyle, scale]}

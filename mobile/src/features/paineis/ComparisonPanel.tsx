@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     borderCurve: 'continuous',
   },
-  metricValue: { fontFamily: fonts.semibold },
+  metricValue: fonts.semibold,
   line: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 10 },
   lineLabel: { flex: 1 },
 });

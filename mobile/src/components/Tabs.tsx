@@ -1,13 +1,9 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, {
-  ReduceMotion,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { haptics } from '@/lib/haptics';
 import { colors, hairline, radius, space } from '@/theme';
+import { motion } from '@/theme/motion';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
@@ -20,8 +16,6 @@ export interface TabItem<T extends string = string> {
   /** O que o ícone diz além do nome, lido depois dele pelo VoiceOver. */
   description?: string;
 }
-
-const SLIDE = { duration: 380, dampingRatio: 0.82, reduceMotion: ReduceMotion.System };
 
 /** Abas com o traço azul do web, numa barra que rola para os lados e mantém a aba atual à vista. */
 export function Tabs<T extends string>({
@@ -59,7 +53,7 @@ export function Tabs<T extends string>({
   useEffect(() => {
     if (!current) return;
     // O traço nasce na aba atual; só desliza quando a pessoa troca.
-    line.set(drawn.current ? withSpring(current, SLIDE) : current);
+    line.set(drawn.current ? withSpring(current, motion.slide) : current);
     drawn.current = true;
   }, [current, line]);
   const underline = useAnimatedStyle(() => ({
@@ -151,7 +145,7 @@ export function Segmented<T extends string>({
   useEffect(() => {
     if (!step) return;
     // A marca já nasce na opção atual; só desliza quando a pessoa troca.
-    offset.set(placed.current ? withSpring(index * step, SLIDE) : index * step);
+    offset.set(placed.current ? withSpring(index * step, motion.slide) : index * step);
     placed.current = true;
   }, [index, step, offset]);
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: offset.get() }] }));

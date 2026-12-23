@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     paddingHorizontal: 10,
     paddingVertical: 10,
-    fontFamily: fonts.regular,
+    ...fonts.regular,
     fontSize: typography.input.fontSize,
     lineHeight: typography.input.lineHeight,
     color: colors.text,

@@ -175,7 +175,7 @@ export function HistoryCard({ history }: { history: HistoryEntry[] | null }) {
 const styles = StyleSheet.create({
   hero: { gap: space.xs },
   amount: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },
-  value: { fontFamily: fonts.semibold },
+  value: fonts.semibold,
   events: { gap: space.md },
   event: { gap: 2 },
 });

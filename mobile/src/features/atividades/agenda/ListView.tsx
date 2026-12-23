@@ -1,6 +1,6 @@
 import { useState, type ReactElement } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Icon } from '@/components/Icon';
+import { Chevron } from '@/components/Chevron';
 import { GroupedList, GroupTitle, type ListSection } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -75,7 +75,7 @@ export function ListView({ agenda, notice }: { agenda: Agenda; notice: ReactElem
             <Text variant="strong" tone={late ? 'danger' : 'default'} style={styles.fill}>
               {section.title}
             </Text>
-            <Icon name={pastOpen ? 'angle-up' : 'angle-down'} size={18} color={colors.muted} />
+            <Chevron open={pastOpen} size={18} />
           </Pressable>
         ) : (
           <DayHeader day={section.key} title={section.title} />

@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   fill: { flex: 1 },
   hero: { gap: space.xs, paddingBottom: space.xs },
-  value: { fontFamily: fonts.semibold },
+  value: fonts.semibold,
   status: {
     flexDirection: 'row',
     flexWrap: 'wrap',

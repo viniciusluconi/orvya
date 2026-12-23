@@ -20,6 +20,7 @@ import {
 import { haptics } from '@/lib/haptics';
 import { colors, radius, size as sizes, space } from '@/theme';
 import { IconButton } from './Button';
+import { Chevron } from './Chevron';
 import { Icon } from './Icon';
 import { Text } from './Text';
 
@@ -391,7 +392,7 @@ export function MonthPicker({ value, onSelect, min, max, style }: MonthPickerPro
           style={({ pressed }) => [styles.title, pressed && { backgroundColor: colors.pressed }]}
         >
           <Text>{choosingYear ? `${page} – ${page + YEARS_PER_PAGE - 1}` : year}</Text>
-          <Icon name={choosingYear ? 'angle-up' : 'angle-down'} size={14} color={colors.muted} />
+          <Chevron open={choosingYear} size={14} />
         </Pressable>
         <IconButton
           icon="angle-right"
