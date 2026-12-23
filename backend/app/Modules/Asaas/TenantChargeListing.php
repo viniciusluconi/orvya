@@ -23,6 +23,12 @@ use Throwable;
  */
 class TenantChargeListing
 {
+    /** Situação da nota fiscal na planilha: os rótulos da tela (CHARGE_INVOICE_STATUS_LABEL em packages/shared). */
+    private const INVOICE_STATUS_LABEL = [
+        'SCHEDULED' => 'Agendada', 'SYNCHRONIZED' => 'Enviada à prefeitura', 'AUTHORIZED' => 'Emitida', 'PROCESSING_CANCELLATION' => 'Cancelamento em processamento',
+        'CANCELED' => 'Cancelada', 'CANCELLATION_DENIED' => 'Cancelamento negado', 'ERROR' => 'Erro na emissão',
+    ];
+
     public function __construct(
         private TenantChargeAccount $accounts,
         private TenantChargeProviderData $data,
@@ -252,7 +258,7 @@ class TenantChargeListing
         foreach ($rows as $r) {
             $lines[] = implode(';', array_map($esc, [
                 $r['customerName'], $r['customerEmail'], $num($r['value']), $num($r['netValue']), $r['description'], $r['billingTypeLabel'], $br($r['dueDate']), $br($r['paymentDate']), $r['statusLabel'],
-                $r['installmentNumber'] ?? '', $r['invoice'] ? ($r['invoice']['number'] ?? $r['invoice']['status']) : '', $r['invoiceUrl'], $r['id'],
+                $r['installmentNumber'] ?? '', $r['invoice'] ? ($r['invoice']['number'] ?? self::INVOICE_STATUS_LABEL[$r['invoice']['status']] ?? 'Em processamento') : '', $r['invoiceUrl'], $r['id'],
             ]));
         }
 
