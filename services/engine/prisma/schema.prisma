@@ -860,6 +860,8 @@ model ContactNotification {
   lastSentAt DateTime?
   /// Data e local de cada audiência futura já avisada (atividade => assinatura), para avisar de novo só quando mudam.
   sentHearings Json?
+  /// Avisos iguais que a mescla de contatos juntou neste: o link de descadastro dos e-mails deles vale para ele.
+  mergedIds  String[]  @default([])
   isActive   Boolean   @default(true)
   createdAt  DateTime  @default(now())
   contact    Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
