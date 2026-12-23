@@ -33,7 +33,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { suggest } from '@/lib/lookups';
-import { bytes } from '@/lib/format';
+import { bytes, plural } from '@/lib/format';
 import {
   envelopePath,
   ODSIGN_KEY,
@@ -647,14 +647,16 @@ export default function EnvelopeComposePage() {
         rejected.push(`${file.name}: passa de ${rules.maxMb} MB, o limite do ODSign por arquivo.`);
       else accepted.push({ key: key(), source: 'upload', file, name: file.name, size: file.size });
     }
-    setDocs((current) => {
-      const next = [...current, ...accepted];
-      if (next.length > rules.maxFiles) rejected.push(`Um envelope aceita até ${rules.maxFiles} documentos.`);
-      return next.slice(0, rules.maxFiles);
-    });
+    const added = accepted.slice(0, Math.max(0, rules.maxFiles - docs.length));
+    const left = accepted.length - added.length;
+    if (left)
+      rejected.push(
+        `Um envelope aceita até ${plural(rules.maxFiles, 'documento', 'documentos')}: ${plural(left, 'ficou', 'ficaram')} de fora.`,
+      );
     if (rejected.length) toast.error(rejected[0], { description: rejected.slice(1).join(' ') || undefined });
-    if (accepted.length) {
+    if (added.length) {
       touch();
+      setDocs([...docs, ...added]);
       setErrors(({ documents: _d, ...rest }) => rest);
     }
   };

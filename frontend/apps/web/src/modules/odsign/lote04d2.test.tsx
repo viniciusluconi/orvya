@@ -345,3 +345,13 @@ describe('Configurar envelope › contato da ficha', () => {
     expect(await phone([landline])).toBe('(11) 3333-4444');
   });
 });
+
+describe('Configurar envelope › limite de arquivos', () => {
+  it('diz quantos arquivos carregados ficaram de fora', async () => {
+    await compose('');
+    await addFiles(...Array.from({ length: 9 }, (_, i) => `a${i}.pdf`));
+    await addFiles('b1.pdf', 'b2.pdf', 'b3.pdf');
+    expect(files()).toHaveLength(10);
+    expect(await screen.findByText('Um envelope aceita até 10 documentos: 2 ficaram de fora.')).toBeTruthy();
+  });
+});
