@@ -925,18 +925,18 @@ export default function CaptainChat({
   const chatMenu = (chat: ChatSummary, at: 'list' | 'header') => [
     {
       label: chat.pinned ? 'Desafixar' : 'Fixar',
-      icon: <Icon name="pin" size="sm" aria-hidden />,
+      icon: <Icon name="pin" className="size-[17px]!" aria-hidden />,
       onClick: () => void updateChat(chat, { pinned: !chat.pinned }),
     },
     {
       label: 'Renomear',
-      icon: <Icon name="edit" size="sm" aria-hidden />,
+      icon: <Icon name="edit" className="size-[17px]!" aria-hidden />,
       onClick: () => setRenaming({ id: chat.id, at }),
     },
     { separator: true },
     {
       label: 'Excluir',
-      icon: <Icon name="trash-alt" size="sm" aria-hidden />,
+      icon: <Icon name="trash-alt" className="size-[17px]!" aria-hidden />,
       danger: true,
       onClick: () => void removeChat(chat),
     },
@@ -960,23 +960,23 @@ export default function CaptainChat({
       align="end"
       trigger={(p) => (
         <IconButton {...p} size="icon-sm" variant="ghost" label="Alterar layout" className={TOOL}>
-          <Glyph name={mode} size={16} />
+          <Glyph name={mode} />
         </IconButton>
       )}
       items={[
         {
           label: layoutLabel('side', 'Barra lateral'),
-          icon: <Glyph name="side" size={16} />,
+          icon: <Glyph name="side" />,
           onClick: () => onMode('side'),
         },
         {
           label: layoutLabel('floating', 'Flutuante'),
-          icon: <Glyph name="floating" size={16} />,
+          icon: <Glyph name="floating" />,
           onClick: () => onMode('floating'),
         },
         {
           label: layoutLabel('full', 'Tela cheia'),
-          icon: <Glyph name="full" size={16} />,
+          icon: <Glyph name="full" />,
           onClick: () => onMode('full'),
         },
       ]}
@@ -1181,7 +1181,7 @@ export default function CaptainChat({
                 onClick={() => pick(skill)}
                 className="captain-breeze-skill"
               >
-                <Icon name={skillIcon(skill.id)} className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <Icon name={skillIcon(skill.id)} className="mt-0.5 size-[17px] shrink-0" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm text-foreground">{skill.label}</span>
                   <span className="block text-xs leading-snug text-muted-foreground">
@@ -1197,7 +1197,7 @@ export default function CaptainChat({
       // Conversa nova, como a do Jus IA: a saudação no meio da tela, logo acima da caixa; as sugestões vêm embaixo dela.
       <div className={cn(col, 'captain-start')}>
         <div className="captain-start-hello motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
-          <GradientMark size={28} />
+          <GradientMark size={29} />
           <h2 className="captain-start-title">Como posso ajudar{first ? `, ${first}` : ''}?</h2>
         </div>
       </div>
@@ -1278,7 +1278,7 @@ export default function CaptainChat({
         </ConversationContent>
         {/* Ir para o fim: a seta num círculo branco com borda, como o "Mais recente" do Jus IA. */}
         <ConversationScrollButton variant="outline" className="no-fill captain-latest">
-          <Icon name="arrow-down" className="size-4" />
+          <Icon name="arrow-down" className="size-[17px]" />
         </ConversationScrollButton>
       </Conversation>
     );
@@ -1363,7 +1363,7 @@ export default function CaptainChat({
                   align="start"
                   trigger={(p) => (
                     <button {...p} type="button" aria-label="Assistente" className="captain-breeze-brand">
-                      <SolidMark size={22} className="captain-brand-mark" />
+                      <SolidMark size={23} className="captain-brand-mark" />
                       <span>Assistente</span>
                       <Glyph name="chevron" className="text-muted-foreground" />
                     </button>
@@ -1385,7 +1385,7 @@ export default function CaptainChat({
                       : openPanel(documentContent(documents[0]))
                   }
                 >
-                  <Icon name="file-alt" className="size-4" aria-hidden />1
+                  <Icon name="file-alt" className="size-[17px]" aria-hidden />1
                 </button>
               )}
               {documents.length > 1 && pane === 'chat' && (
@@ -1399,13 +1399,13 @@ export default function CaptainChat({
                       aria-label={`${documents.length} documentos desta conversa`}
                       title="Documentos desta conversa"
                     >
-                      <Icon name="file-alt" className="size-4" aria-hidden />
+                      <Icon name="file-alt" className="size-[17px]" aria-hidden />
                       {documents.length}
                     </button>
                   )}
                   items={documents.map((doc) => ({
                     label: doc.title,
-                    icon: <Icon name="file-alt" size="sm" aria-hidden />,
+                    icon: <Icon name="file-alt" className="size-[17px]!" aria-hidden />,
                     onClick: () => openPanel(documentContent(doc)),
                   }))}
                 />
@@ -1478,7 +1478,7 @@ export default function CaptainChat({
                       {visibleStarters.map((item) => (
                         <div key={item.key} role="listitem">
                           <button type="button" className="captain-starter" onClick={item.run}>
-                            <Glyph name="message" size={16} />
+                            <Glyph name="message" />
                             <span className="min-w-0 truncate">{item.label}</span>
                           </button>
                         </div>
@@ -1578,7 +1578,7 @@ function FullNav({
       onClick={onClick}
       className={cn(sidebarNavigationItemClass, 'captain-breeze-nav-item h-9 shrink-0 px-3')}
     >
-      <Glyph name={glyph} className="size-4!" />
+      <Glyph name={glyph} />
       <span className="min-w-0 truncate">{label}</span>
     </button>
   );
@@ -1588,7 +1588,7 @@ function FullNav({
       <div className="-mt-0.5 mb-1.5 flex h-8 items-center gap-2 pl-3">
         {/* Marca, nome e selo na cor do texto; no hover, só a marca ganha a cor do Assistente. */}
         <span className="captain-brand">
-          <SolidMark size={22} className="captain-brand-mark" />
+          <SolidMark size={23} className="captain-brand-mark" />
           <span className="text-sm font-medium">Assistente</span>
           <Badge
             tone="neutral"

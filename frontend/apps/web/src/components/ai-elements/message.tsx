@@ -229,7 +229,7 @@ export const MessageBranchPrevious = ({ children, ...props }: MessageBranchPrevi
       variant="ghost"
       {...props}
     >
-      {children ?? <Icon name="angle-left" className="size-3.5" />}
+      {children ?? <Icon name="angle-left" className="size-[15px]" />}
     </Button>
   );
 };
@@ -249,7 +249,7 @@ export const MessageBranchNext = ({ children, ...props }: MessageBranchNextProps
       variant="ghost"
       {...props}
     >
-      {children ?? <Icon name="angle-right" className="size-3.5" />}
+      {children ?? <Icon name="angle-right" className="size-[15px]" />}
     </Button>
   );
 };
@@ -436,7 +436,7 @@ export function MessageAttachment({
           type="button"
           variant="ghost"
         >
-          <Icon name="times" className="size-3" />
+          <Icon name="times" className="size-[13px]" />
         </Button>
       )}
     </div>

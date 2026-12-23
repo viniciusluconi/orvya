@@ -57,6 +57,15 @@
   }
 }
 .captain-breeze-host,
+/* Ícones do chat com 1 px a mais que os do app (23/12/2026, pedido do dono): os degraus da escala valem aqui dentro. Os menus
+   abrem fora deste nó e levam o tamanho na classe do ícone. */
+.captain-breeze-node {
+  --icon-xs: 13px;
+  --icon-sm: 17px;
+  --icon-md: 17px;
+  --icon-lg: 21px;
+  --icon-xl: 33px;
+}
 .captain-breeze-node {
   display: flex;
   min-height: 0;

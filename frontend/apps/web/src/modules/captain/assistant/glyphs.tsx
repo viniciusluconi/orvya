@@ -48,19 +48,10 @@ const PATHS = {
 
 export type BreezeGlyphName = keyof typeof PATHS;
 
-export function Glyph({
-  name,
-  size = 16,
-  className,
-}: {
-  name: BreezeGlyphName;
-  size?: number;
-  className?: string;
-}) {
+/** 17 px, 1 px a mais que os ícones do app, como todos os do chat (23/12/2026, pedido do dono). */
+export function Glyph({ name, className }: { name: BreezeGlyphName; className?: string }) {
   return (
     <svg
-      width={size}
-      height={size}
       // A mesma moldura e o mesmo traço dos ícones do app (SymbolIcon, packages/ui/src/icons.tsx).
       viewBox="1 1 22 22"
       fill="none"
@@ -69,7 +60,7 @@ export function Glyph({
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
-      className={cn('shrink-0', className)}
+      className={cn('size-[17px]! shrink-0', className)}
     >
       <path d={PATHS[name]} />
     </svg>

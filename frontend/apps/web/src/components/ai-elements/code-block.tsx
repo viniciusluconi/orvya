@@ -169,7 +169,7 @@ export const CodeBlockCopyButton = ({
       title={isCopied ? 'Copiado' : 'Copiar código'}
       {...props}
     >
-      {children ?? <Icon name={isCopied ? 'copy-check' : 'copy'} className="size-3.5" />}
+      {children ?? <Icon name={isCopied ? 'copy-check' : 'copy'} className="size-[15px]" />}
     </Button>
   );
 };

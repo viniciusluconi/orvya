@@ -322,7 +322,7 @@ function PanelButton({
       disabled={disabled || loading}
       onClick={onClick}
     >
-      <Icon name={loading ? 'spinner-third' : icon} className={cn('size-4', loading && 'animate-spin')} aria-hidden />
+      <Icon name={loading ? 'spinner-third' : icon} className={cn('size-[17px]', loading && 'animate-spin')} aria-hidden />
       {!iconOnly && <span aria-hidden>{label}</span>}
     </button>
   );

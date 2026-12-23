@@ -107,7 +107,7 @@ function ItemBlock({ code, isIncomplete }: CustomRendererProps) {
             className={cn('flex flex-col gap-1.5 py-2', n > 0 && 'border-t border-border')}
           >
             <div className="flex min-w-0 items-center gap-1.5">
-              <Icon name={kindIcon(s.kind)} aria-hidden className="size-3.5! shrink-0 captain-mark" />
+              <Icon name={kindIcon(s.kind)} aria-hidden className="size-[15px]! shrink-0 captain-mark" />
               <p className="m-0 min-w-0 flex-1 truncate" title={title}>
                 {showKind && <span className="text-muted-foreground">{s.kind} · </span>}
                 <span className="font-medium text-foreground">{inline(s.title, TITLE_LINK)}</span>
