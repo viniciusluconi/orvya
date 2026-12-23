@@ -26,10 +26,6 @@
   --cw-alpha-2: color-mix(in srgb, var(--foreground) 6%, transparent);
   --cw-button-hover: color-mix(in srgb, var(--foreground) 5%, var(--card));
 
-  /* Superfícies em 12 px (rounded-xl) e painéis suspensos (menus, listas, seletores) também em 12 px. */
-  --radius: 12px;
-  --identity-radius-floating: 12px;
-
   /* Hover das ações, dos filtros e das linhas no alpha-2. */
   --action-hover: var(--cw-alpha-2);
   --filter-hover: var(--cw-alpha-2);
@@ -71,8 +67,7 @@
   border-color: transparent;
   background-color: var(--secondary);
   color: var(--foreground);
-  /* Pílula, como os botões do HubSpot (17/12/2026). */
-  border-radius: 999px;
+  border-radius: var(--identity-radius-control);
 }
 :is([data-slot='button'], .group\/button)[data-variant='filter']:is(:hover, [aria-expanded='true']):not(
     :disabled,
@@ -87,8 +82,7 @@
   border-color: transparent;
   background-color: var(--secondary);
   color: var(--foreground);
-  /* Pílula, como os botões do HubSpot (17/12/2026). */
-  border-radius: 999px;
+  border-radius: var(--identity-radius-control);
 }
 :is([data-slot='button'], .group\/button):is([data-variant='outline'], [data-variant='secondary']):is(
     :hover,
@@ -152,16 +146,18 @@
   ) {
   border-color: var(--cw-strong);
 }
-/* Campo ativo (em foco ou com a lista aberta): borda azul, com ou sem o mouse em cima. O atributo repetido iguala a
-   especificidade da regra do hover, que deixaria a borda cinza. */
+/* Campo ativo (em foco ou com a lista aberta): o foco dos campos do login (23/12/2026, pedido do dono) — fundo branco, linha
+   azul de 1 px e anel azul claro de 2 px por fora, com ou sem o mouse em cima. O atributo repetido iguala a especificidade
+   da regra do hover, que deixaria a borda cinza. A pesquisa das páginas, em cinza claro, tem a regra dela mais abaixo. */
 [data-field-frame][data-field-frame]:is(
     :focus-within,
     :has([aria-expanded='true']),
     [aria-expanded='true'],
     [data-open]
   ) {
-  border-color: var(--field-error-focus, var(--primary));
-  box-shadow: none;
+  border-color: var(--field-error-focus, var(--primary-action));
+  background-color: var(--background);
+  box-shadow: 0 0 0 2px var(--field-error-ring, var(--focus-ring));
 }
 /* O controle dentro do grupo não tem fundo próprio: o fundo é da moldura. */
 [data-field-frame] :is([data-slot='input-group-control'], input, textarea) {
@@ -242,19 +238,22 @@
 }
 
 /* ---- Selos (etiquetas): a etiqueta do Chatwoot (Label) — texto sem caixa alta, cantos de 6 px, fundo levemente tingido e contorno fino no tom do selo. A cor vem do próprio selo
-   (currentColor): o azul de CLIENTE, o vermelho dos avisos e o cinza dos neutros continuam. Os selos de fundo sólido
+   (currentColor): o vermelho dos avisos e o cinza dos neutros continuam. Os selos de fundo sólido
    (o `cn` troca o bg-transparent da base, como o "99+" do menu) mantêm o fundo e só perdem a caixa alta. ---- */
 [data-slot='badge'] {
   text-transform: none;
   letter-spacing: 0;
 }
 [data-slot='badge'][class*='bg-transparent'] {
-  border-radius: 6px;
+  border-radius: var(--identity-radius-control);
   background-color: color-mix(in srgb, currentColor 8%, transparent);
   outline-color: color-mix(in srgb, currentColor 18%, transparent);
 }
-/* Neutros (secundário, contorno e fantasma): o cinza do Chatwoot, com o texto na cor do texto. */
+/* Neutros (secundário, contorno e fantasma) e os azuis (`default`: "Em dia", "Cliente"…, 23/12/2026, pedido do dono): o mesmo
+   cinza dos filtros aplicados, com o texto na cor do texto. O azul fica só no selo clicável que está escolhido (período do
+   filtro de Processos). */
 [data-slot='badge'][class*='bg-transparent']:is(
+    [data-variant='default']:not([aria-pressed='true']),
     [data-variant='secondary'],
     [data-variant='outline'],
     [data-variant='ghost']
@@ -266,7 +265,7 @@
 
 /* ---- Chips de filtro e de ação: texto normal (sem caixa alta) e cantos de 8 px, como os filtros ativos do Chatwoot ---- */
 [data-slot='action-chip'] {
-  border-radius: 8px;
+  border-radius: var(--identity-radius-control);
 }
 [data-slot='action-chip'],
 [data-slot='action-chip'] * {
@@ -317,7 +316,7 @@
   position: absolute;
   inset: 4px 2px;
   z-index: -1;
-  border-radius: 6px;
+  border-radius: var(--identity-radius-control);
   background: transparent;
   transition: background-color 0.15s ease-out;
 }

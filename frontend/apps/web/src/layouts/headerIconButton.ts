@@ -4,7 +4,7 @@
  * e aberto e transição de 400 ms; ícone de 20 px.
  */
 export const HEADER_ICON_LOOK =
-  'size-9.5 shrink-0 rounded-full border-[1.5px] border-transparent transition-[background-color,border-color] duration-400 ease-out motion-reduce:transition-none hover:bg-action-hover! focus-visible:border-border focus-visible:bg-action-hover focus-visible:ring-0 [&_:is(svg,[data-symbol])]:size-5!';
+  'size-9.5 shrink-0 rounded-control-md border-[1.5px] border-transparent transition-[background-color,border-color] duration-400 ease-out motion-reduce:transition-none hover:bg-action-hover! focus-visible:border-border focus-visible:bg-action-hover focus-visible:ring-0 [&_:is(svg,[data-symbol])]:size-5!';
 /**
  * Glifos cheios do cabeçalho (sino, Assistente e Monitor de buscas): 22,5 px, como no desenho do dono de 25/11/2026. Os
  * ícones de traço (tema) ficam nos 20 px do `HEADER_ICON_LOOK`.

@@ -88,7 +88,7 @@ export const ConversationScrollButton = ({
         title={label}
         {...props}
       >
-        {children ?? <Icon name="arrow-down" className="size-[17px]" />}
+        {children ?? <Icon name="arrow-down" className="size-4" />}
       </Button>
     )
   );

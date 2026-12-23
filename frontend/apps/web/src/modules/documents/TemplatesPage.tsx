@@ -232,7 +232,7 @@ export default function TemplatesPage() {
         error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
         onRowClick={isAdmin ? (t) => setEditing(t) : undefined}
         columns={[
-          { key: 'title', header: 'Título', render: (t) => <span className="font-medium">{t.title}</span> },
+          { key: 'title', header: 'Título', render: (t) => <span className="list-title">{t.title}</span> },
           { key: 'author', header: 'Autor', width: COLUMN_WIDTH.person, render: (t) => t.authorName ?? '—' },
           { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (t) => date(t.updatedAt) },
         ]}

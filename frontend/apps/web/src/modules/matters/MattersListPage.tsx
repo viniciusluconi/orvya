@@ -4,7 +4,7 @@ import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { SearchField, COLUMN_WIDTH, CopyButton, ModalActions } from '@orvya/ui';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
@@ -59,18 +59,34 @@ import { DEFAULT_FILTERS, type MatterListItem, type MattersPage } from './types'
 import { SavedViewTabs } from '@/modules/views/SavedViewTabs';
 import { hideColumns } from '@/modules/views/ColumnsMenu';
 import { useHiddenColumns } from '@/modules/views/useListViews';
-import { Toggle } from '@orvya/ui/shadcn/toggle';
 import { filterChips, titleCell } from './styles';
 
 import { AddActionButton } from '@/components/AddButton';
 import { useTags } from '../tags/api';
 import { TagChips, TagDot } from '../tags/TagChips';
 import { BulkTagModal } from '../tags/BulkTagModal';
-/** Atalhos de período no filtro: pílulas que ficam destacadas quando selecionadas. */
-/** Períodos rápidos, "Definir" e "Limpar" num só formato compacto: 26 px de altura, mesmo texto e mesmo padding. */
-const presetToggle =
-  'h-6.5 min-h-0 min-w-0 rounded-control-sm border border-border bg-border px-2.5 py-0 text-foreground shadow-none hover:bg-border hover:text-foreground ' +
-  'data-[state=on]:border-primary data-[state=on]:bg-primary-action data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary-action';
+/** Atalho de período no filtro ("Hoje", "7 dias"…): o mesmo selo dos filtros aplicados (`Chip filter`), clicável; azul no escolhido. */
+function PeriodChip({
+  pressed,
+  onClick,
+  children,
+}: {
+  pressed?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Badge
+      asChild
+      tone={pressed ? 'info' : 'neutral'}
+      className="cursor-pointer tabular-nums [&:is(button,a)]:min-h-[18px]"
+    >
+      <button type="button" aria-pressed={pressed} onClick={onClick}>
+        {children}
+      </button>
+    </Badge>
+  );
+}
 const filterGrid = 'grid grid-cols-[minmax(0,200px)_minmax(0,1fr)] items-start gap-3 max-md:grid-cols-1';
 
 const STATUS_OPTS = [
@@ -194,34 +210,22 @@ function AdvancedFilters({
             <div className="stack-sm">
               <div className="flex flex-wrap gap-1" role="group" aria-label="Defina o período">
                 {PRESETS.map((p) => (
-                  <Toggle
+                  <PeriodChip
                     key={p.key}
-                    variant="outline"
-                    size="sm"
-                    className={presetToggle}
                     pressed={preset === p.key}
-                    onPressedChange={() => {
+                    onClick={() => {
                       setPreset(p.key);
                       setLm({ from: minusDays(today, p.days), to: today });
                     }}
                   >
                     {p.label}
-                  </Toggle>
+                  </PeriodChip>
                 ))}
-                <Toggle
-                  variant="outline"
-                  size="sm"
-                  className={presetToggle}
-                  pressed={preset === 'custom'}
-                  onPressedChange={() => setPreset('custom')}
-                >
+                <PeriodChip pressed={preset === 'custom'} onClick={() => setPreset('custom')}>
                   Definir
-                </Toggle>
+                </PeriodChip>
                 {(lm.from || lm.to) && (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    className={presetToggle}
+                  <PeriodChip
                     onClick={() => {
                       setPreset('');
                       setF({
@@ -231,7 +235,7 @@ function AdvancedFilters({
                     }}
                   >
                     Limpar
-                  </Button>
+                  </PeriodChip>
                 )}
               </div>
               {preset === 'custom' && (
@@ -696,12 +700,12 @@ export default function MattersListPage() {
         return (
           <span className={`${titleCell} leading-snug`}>
             <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-              {/* Link de verdade: abre em outra aba com o botão do meio ou Ctrl+clique. Número do processo em 600, com o
+              {/* Link de verdade: abre em outra aba com o botão do meio ou Ctrl+clique. Número do processo em 400, com o
                   botão de copiar e o vínculo com o tribunal à direita, os dois com 14 px. */}
               <span className="inline-flex items-center gap-1.5">
                 <Link
                   to={`/app/matters/${m.id}`}
-                  className="font-medium whitespace-nowrap text-foreground tabular-nums no-underline underline-offset-2 hover:text-foreground hover:underline"
+                  className="list-title whitespace-nowrap tabular-nums no-underline underline-offset-2 hover:underline"
                 >
                   {m.cnjNumber ? formatCnj(m.cnjNumber) : `Ficha ${m.recordNumber}`}
                 </Link>

@@ -593,6 +593,8 @@ export function ScheduleButton({
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
           size="icon-sm"
+          className="rounded-full!"
+          data-round-action=""
         >
           <Icon name="calendar-alt" />
         </RowActionButton>

@@ -34,7 +34,7 @@ test('todos os aliases do catálogo resolvem, com as cores da identidade visual 
   assert.equal(values['color-text-muted'], '#666666');
   assert.equal(values['identity-line'], '#CCCCCC');
   assert.equal(values['identity-navy'], '#141414');
-  assert.deepEqual([values['identity-radius-control'], values['identity-radius-surface']], ['8px', '8px']);
+  assert.deepEqual([values['identity-radius-control'], values['identity-radius-surface']], ['9px', '9px']);
   assert.deepEqual(
     [values['color-success'], values['color-warning'], values['color-danger']],
     ['#067D4D', '#A24E00', '#BA3630'],

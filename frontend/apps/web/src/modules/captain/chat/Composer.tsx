@@ -86,7 +86,7 @@ const MENTION_ICON: Record<MentionType, IconName> = {
 export const skillIcon = (id: string | null | undefined): IconName => (id && SKILL_ICON[id]) || 'sparkles';
 
 /** Glifo da lista do @: 14 px no cinza claro, sem caixa nem cor de módulo (09/12/2026). */
-const PICKER_ICON = 'mt-0.5 size-[15px]! shrink-0 text-muted-foreground/70';
+const PICKER_ICON = 'mt-0.5 size-3.5! shrink-0 text-muted-foreground/70';
 export const mentionIcon = (type: MentionType): IconName => MENTION_ICON[type] ?? 'file-alt';
 
 // Gatilhos pelo texto antes do cursor: "@" (até cinco palavras, para nomes com sobrenome) e "/" (uma palavra), sempre
@@ -844,13 +844,13 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
             items={[
               {
                 label: 'Escolher processo ou cliente',
-                icon: <Icon name={APP_NAV_ICONS.matters} className="size-[17px]!" aria-hidden />,
+                icon: <Icon name={APP_NAV_ICONS.matters} aria-hidden />,
                 disabled: mentions.length >= MAX_MENTIONS,
                 onClick: () => openMentionFor(null),
               },
               {
                 label: 'Análise profunda',
-                icon: <Icon name={deep ? 'check' : 'layer-group'} className="size-[17px]!" aria-hidden />,
+                icon: <Icon name={deep ? 'check' : 'layer-group'} aria-hidden />,
                 onClick: () => {
                   setDeep((v) => !v);
                   input.current?.focus({ preventScroll: true });
@@ -859,7 +859,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
               { separator: true, hidden: !onNewChat },
               {
                 label: 'Nova conversa',
-                icon: <Icon name="pen-to-square" className="size-[17px]!" aria-hidden />,
+                icon: <Icon name="pen-to-square" aria-hidden />,
                 hidden: !onNewChat,
                 onClick: onNewChat,
               },
@@ -875,7 +875,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
             onMouseDown={(e) => e.preventDefault()}
             onClick={toggleSkills}
           >
-            <Icon name="briefcase" size="md" aria-hidden />
+            <Icon name="briefcase" className="size-4" aria-hidden />
           </PromptInputButton>
           {/* Análise profunda: ligada no "+" ou por /analisar, vale para a próxima mensagem; o clique desliga. */}
           {deep && (
@@ -933,13 +933,13 @@ function MoreOptions({
           size="icon-xs"
           disabled={disabled}
         >
-          <Icon name="plus" size="md" aria-hidden />
+          <Icon name="plus" className="size-[17px]!" aria-hidden />
         </PromptInputButton>
       )}
       items={[
         {
           label: 'Anexar imagem ou arquivo',
-          icon: <Icon name="paperclip" className="size-[17px]!" aria-hidden />,
+          icon: <Icon name="paperclip" aria-hidden />,
           disabled: !canAttach,
           onClick: attachments.openFileDialog,
         },
@@ -968,7 +968,7 @@ function Chip({
     <span
       title={title}
       className={cn(
-        'inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pr-1 pl-2 text-xs',
+        'inline-flex max-w-full items-center gap-1.5 rounded-control-sm border py-0.5 pr-1 pl-2 text-xs',
         tone === 'captain' ? 'captain-chip font-medium' : 'border-border bg-muted text-foreground',
       )}
     >

@@ -109,7 +109,7 @@ export default function HolidaysTab() {
             {
               key: 'name',
               header: 'Feriado',
-              render: (r) => <span className="font-medium">{r.name}</span>,
+              render: (r) => <span className="list-title">{r.name}</span>,
             },
             {
               key: 'scope',

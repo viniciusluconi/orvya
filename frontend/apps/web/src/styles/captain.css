@@ -3,8 +3,8 @@
  * e a faixa quadriculada do Super Admin (.sa-pixel-band) nos mesmos tons. Fora das camadas do Tailwind de propósito: vence as variantes do Button e o
  * anel do Card sem !important.
  *
- * - .captain-mark: a marca (CaptainMark e o ícone `captain`) em azul;
- * - .captain-text: o nome "Assistente", na cor do texto;
+ * - .captain-mark: a marca (CaptainMark e o ícone `captain`) no cinza escuro dos ícones do app;
+ * - .captain-text: o nome "Assistente" com o texto em degradê;
  * - .captain-card: cartão com anel azul, sem faixa nem grade no topo (17/12/2026);
  * - .captain-link: ação em texto (Usar o Assistente) em azul;
  * - .captain-chip: selo suave (Em uso, Assistente incluído);
@@ -26,8 +26,9 @@
   --captain-soft: color-mix(in srgb, var(--identity-captain-500) 16%, var(--card));
 }
 
+/* No cinza escuro dos ícones do app (23/12/2026, pedido do dono; antes, no azul do Assistente). */
 .captain-mark {
-  color: var(--captain-accent);
+  color: var(--secondary-foreground);
 }
 
 /* O nome "Assistente" sempre na cor do texto (preto no claro), sem degradê, a pedido do dono (17/12/2026). */

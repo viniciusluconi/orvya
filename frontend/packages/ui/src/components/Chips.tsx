@@ -31,7 +31,7 @@ export function Chip({
   return (
     <ShadBadge
       variant="secondary"
-      className={cn('max-w-full', filter && 'rounded-floating tabular-nums', onRemove && 'gap-1 pr-1')}
+      className={cn('max-w-full', filter && 'rounded-control-sm tabular-nums', onRemove && 'gap-1 pr-1')}
     >
       {icon}
       <span className="truncate">{children}</span>
@@ -291,7 +291,7 @@ export function ActionChip({
       role={actions ? 'group' : undefined}
       aria-label={actions ? groupLabel : undefined}
       className={cn(
-        'inline-flex min-h-6 max-w-full shrink-0 items-stretch overflow-hidden rounded-xs text-[11px] leading-[normal] font-normal uppercase',
+        'inline-flex min-h-6 max-w-full shrink-0 items-stretch overflow-hidden rounded-control-sm text-[11px] leading-[normal] font-normal uppercase',
         ACTION_CHIP_TONE[tone],
         dashed && 'outline-dashed',
         className,

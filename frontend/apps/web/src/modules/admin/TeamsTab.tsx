@@ -171,7 +171,7 @@ export default function TeamsTab() {
             key: 'name',
             header: 'Nome',
             width: COLUMN_WIDTH.primary,
-            render: (r) => <strong>{r.name}</strong>,
+            render: (r) => <span className="list-title">{r.name}</span>,
           },
           { key: 'members', header: 'Envolvidos', render: (r) => r.members.map((m) => m.name).join(', ') },
           {

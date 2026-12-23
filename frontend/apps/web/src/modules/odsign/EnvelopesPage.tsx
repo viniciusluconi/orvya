@@ -87,7 +87,7 @@ function EnvelopeName({ e }: { e: EnvelopeItem }) {
     <>
       <Link
         to={envelopePath(e.id)}
-        className="font-medium text-foreground no-underline underline-offset-2 hover:text-foreground hover:underline"
+        className="list-title no-underline underline-offset-2 hover:underline"
         onClick={(ev) => ev.stopPropagation()}
       >
         {e.subject}

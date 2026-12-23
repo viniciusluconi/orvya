@@ -493,10 +493,13 @@ export function Segmented<V extends string>({
   options,
   ariaLabel,
   idPrefix,
+  emphasis,
 }: {
   value: V;
   onChange: (v: V) => void;
   options: (Omit<Option<V>, 'label'> & { label: ReactNode })[];
+  /** A opção atual no azul primário, para uma escolha que pede destaque (ex.: anual ou mensal nos planos). */
+  emphasis?: boolean;
   ariaLabel?: string;
   /** Liga as abas aos painéis de TabPanel e habilita navegação por setas. */
   idPrefix?: string;
@@ -510,7 +513,7 @@ export function Segmented<V extends string>({
       // Trilho cinza na altura dos controles (38 px), com 4 px de respiro e a opção atual num cartão branco com sombra leve (desde 29/11/2026; antes,
       // pílula com a opção atual em cinza). No celular, rótulos que não cabem na largura dividem a linha e quebram (a
       // barra de rolagem fica escondida e a última opção sumiria sem sinal); quando cabem, nada muda.
-      className="segmented inline-flex h-(--control-h-md) w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-1 pointer-coarse:h-10 max-sm:h-auto! max-sm:min-h-(--control-h-md) max-sm:items-stretch max-sm:pointer-coarse:min-h-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="segmented inline-flex h-(--control-h-md) w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-control-md bg-muted p-1 pointer-coarse:h-10 max-sm:h-auto! max-sm:min-h-(--control-h-md) max-sm:items-stretch max-sm:pointer-coarse:min-h-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {options.map((o) => (
         <OptionButton
@@ -522,7 +525,11 @@ export function Segmented<V extends string>({
           aria-pressed={idPrefix ? undefined : value === o.value}
           onClick={() => onChange(o.value)}
           disabled={o.disabled}
-          className="segmented-option inline-flex self-stretch shrink-0 items-center justify-center gap-1.5 rounded-full border border-transparent bg-transparent px-3 py-0.5 text-sm font-medium whitespace-nowrap max-sm:shrink max-sm:whitespace-normal max-sm:text-center max-sm:leading-tight text-muted-foreground transition-[color,background-color,box-shadow] outline-none hover:text-foreground disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm aria-selected:bg-background aria-selected:text-foreground aria-selected:shadow-sm data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm dark:aria-pressed:border-input dark:aria-pressed:bg-input/40 dark:aria-selected:border-input dark:aria-selected:bg-input/40 dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/40"
+          className={cn(
+            'segmented-option inline-flex self-stretch shrink-0 items-center justify-center gap-1.5 rounded-control-md border border-transparent bg-transparent px-3 py-0.5 text-sm font-medium whitespace-nowrap max-sm:shrink max-sm:whitespace-normal max-sm:text-center max-sm:leading-tight text-muted-foreground transition-[color,background-color,box-shadow] outline-none hover:text-foreground disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm aria-selected:bg-background aria-selected:text-foreground aria-selected:shadow-sm data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm dark:aria-pressed:border-input dark:aria-pressed:bg-input/40 dark:aria-selected:border-input dark:aria-selected:bg-input/40 dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/40',
+            emphasis &&
+              'aria-pressed:bg-primary-action aria-pressed:text-primary-foreground dark:aria-pressed:border-transparent dark:aria-pressed:bg-primary-action',
+          )}
         >
           {o.label}
         </OptionButton>

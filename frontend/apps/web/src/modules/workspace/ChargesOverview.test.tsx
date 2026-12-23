@@ -9,6 +9,7 @@ import { ChargesOverview } from './ChargesOverview';
 
 const plan = vi.hoisted(() => ({ financial: true }));
 vi.mock('@/lib/auth', () => ({
+  ME_KEY: ['auth', 'me'],
   useMe: () => ({ user: { id: 'usuario' }, tenant: { id: 'escritorio' } }),
   usePerms: () => ({ can: () => true, readOnly: false, feature: () => plan.financial }),
 }));

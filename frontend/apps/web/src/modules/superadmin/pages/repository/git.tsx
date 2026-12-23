@@ -1,17 +1,18 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, Card, Field, Textarea, useConfirm, useToast } from '@orvya/ui';
+import { Banner, Button, Card, Field, Icon, IconButton, Textarea, useConfirm, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { repositoryPath } from '../../paths';
 import { executorTaskText } from '../integrations/executor';
 import type { AdminTask, GitHubConfig } from '../integrations/types';
 
-type GitTaskKind = 'git.status' | 'git.commit' | 'git.push' | 'git.pull';
+type GitTaskKind = 'git.status' | 'git.message' | 'git.commit' | 'git.push' | 'git.pull';
 
 const GIT_TASK_LOADING: Record<GitTaskKind, string> = {
   'git.status': 'Consultando o repositório…',
+  'git.message': 'Escrevendo a mensagem do commit…',
   'git.commit': 'Criando commit…',
   'git.push': 'Enviando ao GitHub…',
   'git.pull': 'Trazendo as alterações do GitHub…',
@@ -19,9 +20,9 @@ const GIT_TASK_LOADING: Record<GitTaskKind, string> = {
 
 /**
  * Acompanha uma tarefa do executor (estado do repositório, commit ou envio) até o desfecho. `quiet` (leitura automática
- * do estado ao abrir) não mostra avisos, só atualiza a tela.
+ * do estado ao abrir) não mostra avisos, só atualiza a tela. `onText` recebe a mensagem de commit escrita pela IA.
  */
-function useGitTask(onSettled: () => void) {
+function useGitTask(onSettled: () => void, onText: (text: string) => void) {
   const toast = useToast();
   const [taskId, setTaskId] = useState<string | null>(null);
   const [toastId, setToastId] = useState<string | number | null>(null);
@@ -29,7 +30,7 @@ function useGitTask(onSettled: () => void) {
   const task = useQuery({
     queryKey: ['sa', 'integrations', 'github', 'task', taskId],
     queryFn: ({ signal }) =>
-      api.get<AdminTask<{ message?: string; commits?: { sha: string; message: string }[] }>>(
+      api.get<AdminTask<{ message?: string; text?: string; commits?: { sha: string; message: string }[] }>>(
         `/superadmin/integrations/github/tasks/${taskId}`,
         undefined,
         { signal },
@@ -49,6 +50,7 @@ function useGitTask(onSettled: () => void) {
         );
       else toast.error(t.error ?? 'A operação falhou.', toastId !== null ? { id: toastId } : undefined);
     }
+    if (t.status === 'DONE' && t.kind === 'git.message' && t.result?.text) onText(t.result.text);
     setTaskId(null);
     onSettled();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -102,7 +104,7 @@ export function GitOperations({
   const [message, setMessage] = useState('');
   const git = useGitTask(() => {
     void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
-  });
+  }, setMessage);
   const repo = c.repository;
   const blocker = gitBlocker(c);
   const stale = !repo || Date.now() - new Date(repo.checkedAt).getTime() > 10 * 60_000;
@@ -193,14 +195,39 @@ export function GitOperations({
               htmlFor={messageId}
               hint="Primeira linha: o resumo; as demais, o detalhe."
             >
-              <Textarea
-                id={messageId}
-                rows={3}
-                maxLength={2000}
-                value={message}
-                disabled={!!blocker}
-                onChange={(e) => setMessage(e.target.value)}
-              />
+              <div className="relative">
+                <Textarea
+                  id={messageId}
+                  rows={3}
+                  maxLength={2000}
+                  value={message}
+                  disabled={!!blocker}
+                  className={c.commitMessageAi ? 'pr-11' : undefined}
+                  onChange={(e) => setMessage(e.target.value)}
+                />
+                {c.commitMessageAi && (
+                  <IconButton
+                    label="Escrever a mensagem com IA"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="no-fill absolute! top-1 right-1 bg-transparent! text-secondary-foreground hover:bg-transparent! hover:text-foreground"
+                    disabled={git.busy || !!blocker || !repo?.pending}
+                    onClick={async () => {
+                      if (
+                        !message.trim() ||
+                        (await confirm({
+                          title: 'Trocar a mensagem?',
+                          message: 'O texto escrito pela IA entra no lugar do que está no campo.',
+                          confirmLabel: 'Trocar',
+                        }))
+                      )
+                        git.run({ kind: 'git.message' });
+                    }}
+                  >
+                    <Icon name="sparkles" aria-hidden />
+                  </IconButton>
+                )}
+              </div>
             </Field>
             <div className="flex flex-wrap gap-2">
               <Button

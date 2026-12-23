@@ -14,20 +14,6 @@
     0 0 0 1px var(--captain-breeze-soft-line), 0 1px 4px color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 
-/* Degradê do Assistente (17/12/2026): só o azul primário do app e o azul bebê, sem tom no meio. */
-.captain-breeze-stop-a {
-  stop-color: var(--identity-captain-600);
-}
-.captain-breeze-stop-c {
-  stop-color: var(--identity-captain-glow);
-}
-:root.dark .captain-breeze-stop-a {
-  stop-color: var(--identity-captain-400);
-}
-:root.dark .captain-breeze-stop-c {
-  stop-color: var(--identity-captain-glow-dark);
-}
-
 /* ---------- molduras ---------- */
 
 .captain-breeze-dock {
@@ -57,15 +43,6 @@
   }
 }
 .captain-breeze-host,
-/* Ícones do chat com 1 px a mais que os do app (23/12/2026, pedido do dono): os degraus da escala valem aqui dentro. Os menus
-   abrem fora deste nó e levam o tamanho na classe do ícone. */
-.captain-breeze-node {
-  --icon-xs: 13px;
-  --icon-sm: 17px;
-  --icon-md: 17px;
-  --icon-lg: 21px;
-  --icon-xl: 33px;
-}
 .captain-breeze-node {
   display: flex;
   min-height: 0;
@@ -128,7 +105,7 @@
   height: 28px;
   flex: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--identity-radius-control);
   background: transparent;
   color: var(--muted-foreground);
   cursor: pointer;
@@ -157,7 +134,7 @@
   flex: none;
   padding: 0 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--identity-radius-control);
   background: transparent;
   color: var(--foreground);
   font-weight: 500;
@@ -185,8 +162,7 @@
 }
 
 /* A caixa do chat (Composer) no desenho do Jus IA (22/12/2026), nas cores do Orvya: branca, borda clara de 1 px, raio de
-   16 px, sem sombra; o campo em cima (14 px) e, embaixo, botões quadrados de 36 px (raio de 8 px). O enviar é o azul
-   primário e fica cinza claro enquanto não há o que enviar. */
+   16 px, sem sombra; o campo em cima (14 px) e, embaixo, botões quadrados de 36 px só com o ícone. */
 .captain-breeze .captain-composer > [data-slot='input-group'] {
   border-color: var(--border);
   border-radius: 16px;
@@ -206,34 +182,32 @@
 /* Dentro de @layer base: o `[data-field-frame] [data-size^=icon]` da camada components zera o fundo dos botões só de
    ícone com !important, e um !important em camada só perde para outro de camada anterior. */
 @layer base {
-  .captain-breeze .captain-composer [data-slot='input-group'] button[data-slot='button'][aria-label='Enviar'],
+  /* Enviar e parar só com o ícone, sem fundo em nenhum estado (23/12/2026, pedido do dono): no cinza escuro dos botões do app,
+     na cor do texto com o ponteiro e mais claro enquanto não há o que enviar. */
   .captain-breeze
     .captain-composer
     [data-slot='input-group']
-    button[data-slot='button'][aria-label='Parar a resposta'] {
+    button[data-slot='button']:is([aria-label='Enviar'], [aria-label='Parar a resposta']) {
     width: 36px !important;
     height: 36px !important;
-    border-radius: 8px !important;
-    background-color: var(--button-primary) !important;
-    color: var(--captain-on) !important;
+    border-color: transparent !important;
+    border-radius: var(--identity-radius-control) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--secondary-foreground) !important;
   }
   .captain-breeze
     .captain-composer
     [data-slot='input-group']
-    button[data-slot='button'][aria-label='Enviar']:hover:not(:disabled),
-  .captain-breeze
-    .captain-composer
-    [data-slot='input-group']
-    button[data-slot='button'][aria-label='Parar a resposta']:hover {
-    background-color: var(--button-primary-hover) !important;
+    button[data-slot='button']:is([aria-label='Enviar'], [aria-label='Parar a resposta']):hover:not(:disabled) {
+    color: var(--foreground) !important;
   }
   .captain-breeze
     .captain-composer
     [data-slot='input-group']
     button[data-slot='button'][aria-label='Enviar']:disabled {
-    background-color: var(--secondary) !important;
     color: var(--muted-foreground) !important;
-    opacity: 1;
+    opacity: 0.6;
   }
 }
 .captain-breeze .captain-composer[data-expanded] > [data-slot='input-group'] {
@@ -268,9 +242,10 @@
   width: 36px;
   height: 36px;
   border: 0 !important;
-  border-radius: 8px !important;
+  border-radius: var(--identity-radius-control) !important;
   background-color: transparent !important;
-  color: var(--foreground);
+  /* O cinza dos botões só de ícone do app. */
+  color: var(--secondary-foreground);
 }
 .captain-breeze
   .captain-composer
@@ -282,19 +257,6 @@
   ) {
   background-color: var(--secondary) !important;
 }
-/* O "+" e a maleta no tamanho e no traço dos botões só de ícone do app (23/12/2026, pedido do dono; antes, 22 px e traço de
-   2). O seletor vence a regra do InputGroup que prende os ícones em 14 px. */
-.captain-breeze
-  .captain-composer
-  [data-slot='input-group']
-  [data-composer-area='tools']
-  [data-slot]
-  > .app-icon {
-  --icon-size: var(--icon-md) !important;
-  width: var(--icon-md) !important;
-  height: var(--icon-md) !important;
-}
-
 /* Habilidades */
 .captain-breeze-skill {
   display: flex;
@@ -303,7 +265,7 @@
   width: 100%;
   padding: 8px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--identity-radius-control);
   background: transparent;
   color: var(--captain-accent);
   text-align: left;
@@ -437,7 +399,7 @@
   height: 36px;
   padding: 0 8px 0 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--identity-radius-control);
   background: transparent;
   color: var(--sidebar-foreground);
   text-align: left;

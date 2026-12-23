@@ -122,7 +122,7 @@ function EconomicIndexes() {
               {
                 key: 'code',
                 header: 'Índice',
-                render: (r: EconomicSeries) => <span className="font-medium">{r.code}</span>,
+                render: (r: EconomicSeries) => <span className="list-title">{r.code}</span>,
               },
               {
                 key: 'count',
@@ -231,7 +231,7 @@ export default function IndicesPage() {
       header: 'Índice',
       render: (i) => (
         <span className="block lg:min-w-48">
-          <span className="block">{i.label}</span>
+          <span className="list-title block">{i.label}</span>
           <span className="block text-xs text-muted-foreground">{i.code}</span>
         </span>
       ),

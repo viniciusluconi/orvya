@@ -165,7 +165,7 @@ function ToBillList({ switcher, onOpen }: { switcher: ReactNode; onOpen: (client
             header: 'Cliente',
             render: (r) => (
               <>
-                <span className="font-medium">{r.clientName}</span>
+                <span className="list-title">{r.clientName}</span>
                 <Sub>{plural(r.itemsCount, 'item', 'itens')}</Sub>
                 {deleted(r) && <Sub>Cliente na Lixeira. Restaure o contato para faturar.</Sub>}
               </>
@@ -314,7 +314,7 @@ function ToBillClientView({
                 header: 'Descrição',
                 render: (h) => (
                   <>
-                    <span className="font-medium">{h.description}</span>
+                    <span className="list-title">{h.description}</span>
                     <Sub>{h.matter?.title ?? ''}</Sub>
                   </>
                 ),
@@ -364,7 +364,7 @@ function ToBillClientView({
                 header: 'Descrição',
                 render: (e) => (
                   <>
-                    <span className="font-medium">{e.description}</span>
+                    <span className="list-title">{e.description}</span>
                     <Sub>{e.matter?.title ?? ''}</Sub>
                   </>
                 ),
@@ -665,7 +665,7 @@ function IssuedBills({
             key: 'number',
             header: 'Número',
             width: COLUMN_WIDTH.number,
-            render: (b) => <strong>{b.number}</strong>,
+            render: (b) => <span className="list-title">{b.number}</span>,
           },
           { key: 'issue', header: 'Emissão', width: COLUMN_WIDTH.date, render: (b) => date(b.issueDate) },
           { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (b) => date(b.dueDate) },

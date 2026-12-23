@@ -20,6 +20,7 @@ import {
   useToast,
   COLUMN_WIDTH,
 } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import { normalizeOption } from '@orvya/ui/shadcn/option-search';
 import {
   ADDON_LABEL,
@@ -177,21 +178,31 @@ export default function PlanPage() {
   const view = sub.data;
   const current = view?.subscription;
   const cycleParam = params.get('cycle');
-  // Sem escolha explícita, a vitrine abre no ciclo da assinatura atual (valores coerentes com "Sua assinatura").
-  const cycle: Cycle =
-    cycleParam === 'YEARLY' || cycleParam === 'MONTHLY'
-      ? cycleParam
-      : current?.cycle === 'YEARLY'
-        ? 'YEARLY'
-        : 'MONTHLY';
   const subscribed = !!current && ['ACTIVE', 'PAST_DUE', 'SUSPENDED'].includes(current.status);
   const pending = current?.status === 'PENDING_PAYMENT';
   const list = plans.data ?? [];
+  // Sem escolha explícita, a vitrine abre no anual (23/12/2026, pedido do dono; antes, no ciclo da assinatura atual).
+  const noYearly = list.length > 0 && !list.some((p) => priceView(p, 'YEARLY').available);
+  const cycle: Cycle =
+    cycleParam === 'YEARLY' || cycleParam === 'MONTHLY' ? cycleParam : noYearly ? 'MONTHLY' : 'YEARLY';
   const cycleLabel = (value: Cycle, label: string) => {
     const offers = list.map((p) => priceView(p, value)).filter((p) => p.available && p.originalTotal > 0);
-    return offers.length && offers.every((p) => p.promotion && p.percent === offers[0].percent)
-      ? `${label} · Economize ${offers[0].percent.toLocaleString('pt-BR')}%`
-      : label;
+    const same = offers.length > 0 && offers.every((p) => p.promotion && p.percent === offers[0].percent);
+    return (
+      <>
+        {label}
+        {same && (
+          <span
+            className={cn(
+              'rounded-full px-2 py-0.5 text-xs',
+              value === cycle ? 'bg-white/20' : 'bg-success-soft text-success-soft-foreground',
+            )}
+          >
+            Economize {offers[0].percent.toLocaleString('pt-BR')}%
+          </span>
+        )}
+      </>
+    );
   };
   const currentPlan = list.find((p) => p.code === current?.plan.code);
   const addonSource = currentPlan ?? list.find((p) => p.addons.length) ?? list[0];
@@ -535,11 +546,12 @@ export default function PlanPage() {
           )
         ))}
       <section aria-labelledby="available-plans" className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 id="available-plans" className="text-lg">
+        <div className="flex flex-col items-start gap-3">
+          <h2 id="available-plans" className="m-0 text-lg">
             Um plano para cada fase do escritório
           </h2>
           <Segmented<Cycle>
+            emphasis
             ariaLabel="Ciclo de cobrança"
             value={cycle}
             onChange={(value) =>
@@ -646,7 +658,7 @@ export default function PlanPage() {
                     header: 'Descrição',
                     render: (r) => (
                       <div className="max-w-80">
-                        <span className="font-medium">
+                        <span className="list-title">
                           {r.description ?? INVOICE_KIND_LABEL[r.kind] ?? r.kind}
                         </span>
                         {r.failureReason && (

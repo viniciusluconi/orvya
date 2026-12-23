@@ -39,7 +39,7 @@ function CommandDialog({
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <DialogContent
-        className={cn('top-1/3 self-start overflow-hidden rounded-[8px]! p-0', className)}
+        className={cn('top-1/3 self-start overflow-hidden rounded-lg! p-0', className)}
         showCloseButton={showCloseButton}
       >
         {children}

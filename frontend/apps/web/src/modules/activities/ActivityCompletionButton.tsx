@@ -29,9 +29,11 @@ export function ActivityCompletionButton({
     <RowActionButton
       label={label}
       aria-pressed={status === 'DONE'}
+      data-round-action=""
       disabled={disabled}
       onClick={onClick}
-      className={cn('no-fill cursor-pointer', transitioning && 'disabled:opacity-100')}
+      // Fundo do hover em círculo, como o próprio ícone (23/12/2026, pedido do dono); os demais botões seguem com 9 px.
+      className={cn('no-fill cursor-pointer rounded-full!', transitioning && 'disabled:opacity-100')}
     >
       <span
         aria-hidden="true"

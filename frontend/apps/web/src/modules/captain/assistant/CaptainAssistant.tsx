@@ -16,6 +16,9 @@ import {
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { cn } from '@orvya/ui/lib/utils';
+import { readPreference, useSavePreference } from '@/lib/accountPreference';
+import { useMe } from '@/lib/auth';
+import { isNewUser } from '@/modules/workspace/homeLayout';
 import { useCaptainFeature } from '../api';
 import type { CaptainChatPrefill } from '../CaptainChatButton';
 import type { ChatMention } from '../chat/api';
@@ -31,6 +34,9 @@ import { pageContext, type PageContext } from './pageContext';
  *
  * A conversa é uma instância só nos três modos: ela é desenhada num nó fixo (portal) que muda de moldura. Trocar de modo,
  * fechar o painel ou mudar de página não interrompe a resposta que está chegando nem apaga o texto da caixa.
+ *
+ * Contas novas (23/12/2026, pedido do dono): no Início, o painel já vem aberto na barra lateral, e fechar ou trocar o layout
+ * fica salvo na conta. Só no Início: nas outras páginas ele abre quando a pessoa pede. As contas anteriores seguem como eram.
  */
 
 export type CaptainMode = 'side' | 'floating' | 'full';
@@ -130,6 +136,12 @@ function readOpen(): boolean {
   }
 }
 
+const MODES = ['side', 'floating', 'full'] as const;
+const HOME_CHOICES = ['open', 'closed'] as const;
+const HOME_PATH = '/app/workspace';
+/** Abaixo disso o painel cobriria a página ou a deixaria estreita demais para vir aberto sozinho. */
+const roomForPanel = () => window.matchMedia?.('(min-width: 1024px)').matches ?? true;
+
 const isFullPath = (pathname: string) =>
   pathname === CAPTAIN_CHAT_PATH || pathname.startsWith(`${CAPTAIN_CHAT_PATH}/`);
 
@@ -139,9 +151,17 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
   const { pathname, search } = useLocation();
   const onFullRoute = isFullPath(pathname);
 
-  const [mode, setModeState] = useState<CaptainMode>(readMode);
+  const me = useMe();
+  const personal = isNewUser(me.user.id);
+  const save = useSavePreference();
+  const onHome = pathname === HOME_PATH;
+  const [mode, setModeState] = useState<CaptainMode>(() =>
+    personal ? (readPreference(me.preferences?.widgetsConfig, 'captain_mode', MODES) ?? 'side') : readMode(),
+  );
   const [open, setOpen] = useState(readOpen);
   const [started, setStarted] = useState(open);
+  const startedRef = useRef(started);
+  startedRef.current = started;
   useEffect(() => {
     try {
       if (open) sessionStorage.setItem(OPEN_KEY, '1');
@@ -207,7 +227,8 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
       chatIdRef.current = id;
       setChatIdState(id);
       persistChat(id);
-      if (onFullRef.current) navigate(`${CAPTAIN_CHAT_PATH}${id ? `/${id}` : ''}`, { replace: opts?.replace });
+      if (onFullRef.current)
+        navigate(`${CAPTAIN_CHAT_PATH}${id ? `/${id}` : ''}`, { replace: opts?.replace });
     },
     [navigate],
   );
@@ -220,7 +241,50 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
     persistChat(id);
   }, []);
 
+  const personalRef = useRef(personal);
+  personalRef.current = personal;
+  const onHomeRef = useRef(onHome);
+  onHomeRef.current = onHome;
+  const openRef = useRef(open);
+  openRef.current = open;
+  /** Conta nova: o painel vem aberto no Início? Muda quando a pessoa o fecha ou reabre lá. */
+  const homeOpen = useRef(
+    readPreference(me.preferences?.widgetsConfig, 'captain_home', HOME_CHOICES) !== 'closed',
+  );
+  const persistHome = (next: boolean) => {
+    if (!personalRef.current || !onHomeRef.current || homeOpen.current === next) return;
+    homeOpen.current = next;
+    save('captain_home', HOME_CHOICES, next ? 'open' : 'closed');
+  };
+  /** O painel que se abriu sozinho no Início, com a conversa daquele momento: sem uso, ele fecha ao sair de lá. */
+  const autoOpened = useRef<{ chat: string | null } | null>(null);
+  const settled = useRef(false);
+  /** A conversa foi montada por essa abertura: a caixa não pede o foco ao aparecer. */
+  const [quiet, setQuiet] = useState(false);
+  const ready = feature.usable;
+  useEffect(() => {
+    if (!personal) return;
+    if (!onHome) {
+      settled.current = true;
+      const auto = autoOpened.current;
+      autoOpened.current = null;
+      if (auto && !onFullRoute && auto.chat === chatIdRef.current) setOpen(false);
+      return;
+    }
+    if (!ready) return;
+    // Ao atualizar a página, o painel aberto no Início continua sendo o que se abriu sozinho.
+    const reloaded = !settled.current;
+    settled.current = true;
+    if (!homeOpen.current || modeRef.current === 'full' || !roomForPanel()) return;
+    if (openRef.current && !reloaded) return;
+    autoOpened.current = { chat: chatIdRef.current };
+    if (!startedRef.current) setQuiet(true);
+    setStarted(true);
+    setOpen(true);
+  }, [personal, onHome, onFullRoute, ready]);
+
   const persistMode = (next: CaptainMode) => {
+    if (personalRef.current && next !== modeRef.current) save('captain_mode', MODES, next);
     modeRef.current = next;
     setModeState(next);
     try {
@@ -239,6 +303,7 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
         if (!onFullRef.current)
           navigate(`${CAPTAIN_CHAT_PATH}${chatIdRef.current ? `/${chatIdRef.current}` : ''}`);
       } else {
+        persistHome(true);
         setOpen(true);
         setFocusKey((k) => k + 1);
         if (onFullRef.current) navigate(lastPath.current);
@@ -271,6 +336,9 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
         const id = fresh ? null : chatIdRef.current;
         navigate(`${CAPTAIN_CHAT_PATH}${id ? `/${id}` : ''}`);
       } else {
+        persistHome(true);
+        // Aberto a pedido: segue aberto nas outras páginas.
+        autoOpened.current = null;
         setOpen(true);
         if (onFullRef.current) navigate(lastPath.current);
       }
@@ -279,8 +347,9 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
   );
 
   const close = useCallback(() => {
-    if (onFullRef.current) navigate(lastPath.current);
-    else setOpen(false);
+    if (onFullRef.current) return navigate(lastPath.current);
+    persistHome(false);
+    setOpen(false);
   }, [navigate]);
 
   const panelOpen = open && !onFullRoute && mode !== 'full';
@@ -349,6 +418,7 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
                 onRequestDone={clearRequest}
                 getPage={getPage}
                 focusKey={focusKey}
+                quiet={quiet}
                 onMode={setMode}
                 onClose={close}
               />

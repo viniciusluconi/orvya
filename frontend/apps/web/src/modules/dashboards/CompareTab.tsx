@@ -163,7 +163,12 @@ export function CompareTab() {
             loading={q.isLoading}
             rowKey={(r) => r.key}
             columns={[
-              { key: 'name', header: 'Responsável', width: COLUMN_WIDTH.secondary, render: (r) => r.name },
+              {
+                key: 'name',
+                header: 'Responsável',
+                width: COLUMN_WIDTH.secondary,
+                render: (r) => <span className="list-title">{r.name}</span>,
+              },
               ...TABLE_METRICS.map((key) => ({
                 key,
                 header: d?.metrics.find((m) => m.key === key)?.label ?? key,

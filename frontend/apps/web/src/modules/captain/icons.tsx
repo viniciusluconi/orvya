@@ -21,7 +21,7 @@ const EYE_RIGHT =
   'M222.485 213.282C222.485 200.856 232.559 190.782 244.985 190.782C257.411 190.782 267.485 200.856 267.485 213.282V265.282C267.485 277.709 257.411 287.782 244.985 287.782C232.559 287.782 222.485 277.709 222.485 265.282V213.282Z';
 
 /**
- * Marca do Captain, parada: o glifo do Chatwoot. Na cor do Captain (`captain-mark`, styles/captain.css);
+ * Marca do Captain, parada: o glifo do Chatwoot. No cinza escuro dos ícones do app (`captain-mark`, styles/captain.css);
  * `className` troca a cor.
  */
 export function CaptainMark({

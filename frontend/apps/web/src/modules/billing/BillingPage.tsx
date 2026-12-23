@@ -268,7 +268,7 @@ function HonorariesTab({ totals }: { totals: Totals }) {
       header: 'Descrição',
       render: (h) => (
         <>
-          <span className="font-medium">{h.description}</span>
+          <span className="list-title">{h.description}</span>
           {h.kind === 'SUCCESS_PERCENTAGE' && <Sub>{percentText(h.successPct)}% no êxito</Sub>}
         </>
       ),
@@ -547,7 +547,7 @@ function ExpensesTab({ totals }: { totals: Totals }) {
             header: 'Descrição',
             render: (e) => (
               <span className="row" style={{ gap: 'var(--space-2)' }}>
-                {e.description}
+                <span className="list-title">{e.description}</span>
                 {e.attachments.length > 0 && (
                   <Icon
                     name="paperclip"
