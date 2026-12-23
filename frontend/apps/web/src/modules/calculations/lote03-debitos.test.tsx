@@ -199,6 +199,71 @@ describe('avisos do cálculo', () => {
   });
 });
 
+const noCoverage = () =>
+  new ApiError(422, 'CALCULATION_INVALID', 'Confira os dados do cálculo.', {
+    errors: [{ code: 'INDEX_NOT_AVAILABLE', message: 'Use data de atualização até 30/11/2026.' }],
+  });
+const button = (name: string) => screen.findByRole('button', { name });
+const idle = async () =>
+  waitFor(async () =>
+    expect(((await button('Salvar e calcular')) as HTMLButtonElement).disabled).toBe(false),
+  );
+
+describe('"Salvar e calcular" recusado no cálculo', () => {
+  it('no cálculo salvo, a tentativa seguinte não acusa outra sessão', async () => {
+    save(input());
+    server.runError = noCoverage();
+    const router = open('/app/calculos/c1');
+    fireEvent.click(await button('Salvar e calcular'));
+    expect(await screen.findByText('Use data de atualização até 30/11/2026.')).toBeTruthy();
+    await idle();
+    server.runError = null;
+    fireEvent.change(screen.getByLabelText('Descrição'), { target: { value: 'Corrigido' } });
+    fireEvent.click(await button('Salvar e calcular'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/calculos/c1/memoria'));
+    expect(screen.queryByText(/outra sessão/)).toBeNull();
+    expect(server.saved.get('c1')!.input.description).toBe('Corrigido');
+  });
+
+  it('resposta do cálculo perdida na rede também não trava a próxima gravação', async () => {
+    save(input());
+    const router = open('/app/calculos/c1');
+    const post = vi.mocked(api.post);
+    const original = post.getMockImplementation()!;
+    post.mockImplementationOnce(async (path, body) => {
+      await original(path, body);
+      throw new TypeError('Failed to fetch');
+    });
+    fireEvent.click(await button('Salvar e calcular'));
+    await button('Ver memória de cálculo');
+    await idle();
+    fireEvent.click(await button('Salvar e calcular'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/calculos/c1/memoria'));
+  });
+
+  it('no cálculo novo, abre o que já foi salvo, com o motivo, e não cria outro', async () => {
+    server.runError = noCoverage();
+    const router = open('/app/calculos/novo');
+    fireEvent.click(await button('Salvar e calcular'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/calculos/c1'));
+    expect(await screen.findByRole('heading', { name: 'Cálculo de débitos' })).toBeTruthy();
+    expect(await screen.findByText('Use data de atualização até 30/11/2026.')).toBeTruthy();
+    // O motivo não volta ao recarregar a página nem com o "voltar" do navegador.
+    await waitFor(() => expect(router.state.location.state).toBeNull());
+    await idle();
+    server.runError = null;
+    fireEvent.click(await button('Salvar e calcular'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/calculos/c1/memoria'));
+    expect(server.saved.size).toBe(1);
+  });
+
+  it('no cálculo novo aceito, segue para a memória', async () => {
+    const router = open('/app/calculos/novo');
+    fireEvent.click(await button('Salvar e calcular'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/calculos/c1/memoria'));
+  });
+});
+
 it('SELIC com índice de correção avisa já no formulário', async () => {
   save(input({ index: 'IPCA' }));
   open('/app/calculos/c1');

@@ -7,7 +7,7 @@ import {
 } from '@orvya/ui/shadcn/table';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@orvya/ui/lib/utils';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AddLink,
@@ -119,6 +119,19 @@ type IndexInfo = {
 };
 type SectionProps = { input: CalculationInput; change: (patch: Partial<CalculationInput>) => void };
 
+/**
+ * Motivos que o servidor detalha, um por linha. A mensagem já começa por "Parcela N" quando o erro é de uma parcela: o
+ * número só entra quando ela não o traz.
+ */
+const reasons = (e: unknown): string =>
+  e instanceof ApiError
+    ? ((e.details?.errors ?? []) as { message: string; seq?: number }[])
+        .map(({ message, seq }) =>
+          seq && /^Parcela (\d+)/.exec(message)?.[1] !== String(seq) ? `Parcela ${seq}: ${message}` : message,
+        )
+        .join('\n')
+    : '';
+
 const row = (): CalculationItemInput => ({
   seq: 1,
   date: null,
@@ -133,6 +146,7 @@ export default function CalculationPage() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
@@ -141,7 +155,7 @@ export default function CalculationPage() {
   const [matter, setMatter] = useState<AcOption | null>(null);
   const [contact, setContact] = useState<AcOption | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => (location.state as { error?: string } | null)?.error ?? '');
   const detail = useQuery({
     queryKey: ['calculation', id],
     enabled: !!id,
@@ -153,6 +167,12 @@ export default function CalculationPage() {
   });
   const loadedId = useRef<string | undefined>(undefined);
   const editor = useEditorGuard({ input, matter, contact }, busy, !id || !!detail.data, detail.data);
+  const latest = useRef(editor);
+  latest.current = editor;
+  useEffect(() => {
+    // O motivo trazido do cálculo novo vale só para esta abertura: recarregar a página ou voltar a ela não o repete.
+    if (location.state) navigate(`${location.pathname}${location.search}`, { replace: true });
+  }, []);
   useEffect(() => {
     if (!detail.data || (editor.dirty && loadedId.current === id)) return;
     loadedId.current = id;
@@ -205,22 +225,8 @@ export default function CalculationPage() {
     try {
       toast.success(await fn(toastId), { id: toastId });
     } catch (e) {
-      const errors =
-        e instanceof ApiError
-          ? (e.details?.errors as { message: string; seq?: number }[] | undefined)
-          : undefined;
-      // Os erros de cada parcela ficam junto ao formulário; o aviso informa a falha da ação. A mensagem do servidor já
-      // começa por "Parcela N" quando o erro é de uma parcela: o número só entra quando ela não o traz.
-      if (errors?.length)
-        setError(
-          errors
-            .map((e) =>
-              e.seq && /^Parcela (\d+)/.exec(e.message)?.[1] !== String(e.seq)
-                ? `Parcela ${e.seq}: ${e.message}`
-                : e.message,
-            )
-            .join('\n'),
-        );
+      // Os motivos ficam junto ao formulário; o aviso informa a falha da ação.
+      setError(reasons(e));
       toast.error(errorMessage(e), { id: toastId });
     } finally {
       setBusy(false);
@@ -239,7 +245,9 @@ export default function CalculationPage() {
       : await api.post<{ id: string }>('/calculations', body);
     editor.commit();
     await qc.invalidateQueries({ queryKey: ['calculations'] });
-    if (!id && !stay) navigate(`/app/calculos/${r.id}`, { replace: true });
+    // Cada gravação muda a versão: sem relê-la, a seguinte levaria a antiga e seria recusada como de outra sessão.
+    if (id) await detail.refetch();
+    else if (!stay) navigate(`/app/calculos/${r.id}`, { replace: true });
     return r.id;
   };
   const duplicate = () =>
@@ -267,15 +275,22 @@ export default function CalculationPage() {
   const saveDraft = () =>
     action('Salvando cálculo…', async () => {
       await save();
-      if (id) await detail.refetch();
       return 'Cálculo salvo.';
     });
   const saveAndRun = () =>
     action('Salvando cálculo…', async (toastId) => {
       const savedId = await save(true);
       toast.loading('Cálculo salvo. Calculando os valores…', { id: toastId });
-      const { result } = await api.post<ComputeResponse>(`/calculations/${savedId}/run`);
+      const { result } = await api.post<ComputeResponse>(`/calculations/${savedId}/run`).catch((e) => {
+        // O cálculo novo já existe: segue para a tela dele, com o motivo, para a próxima tentativa não criar outro.
+        if (!id) {
+          latest.current.commit();
+          navigate(`/app/calculos/${savedId}`, { replace: true, state: { error: reasons(e) } });
+        } else void detail.refetch(); // a resposta pode ter se perdido com o cálculo já gravado
+        throw e;
+      });
       await qc.invalidateQueries({ queryKey: ['calculation', savedId] });
+      latest.current.commit();
       navigate(`/app/calculos/${savedId}/memoria`, { replace: !id });
       return warningNotes(result.warnings).length
         ? 'Cálculo salvo e calculado. Confira os avisos na memória.'
