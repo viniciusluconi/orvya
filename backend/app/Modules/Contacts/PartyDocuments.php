@@ -271,6 +271,14 @@ final class PartyDocuments
         return $best ? [$best[0], ! $rivals && count($alike) === 1 && self::sameSpelling($best[2], $key)] : [null, false];
     }
 
+    /** O nome do contato e o da parte do tribunal se parecem, mas são de pessoas diferentes (ver {@see sameSpelling}). */
+    public static function lookalike(string $contactName, string $partyName): bool
+    {
+        [$a, $b] = [self::nameKey($contactName), self::nameKey($partyName)];
+
+        return $a !== $b && self::similarity($a, $b) >= 80 && ! self::sameSpelling($a, $b);
+    }
+
     private static function similarity(string $a, string $b): float
     {
         similar_text($a, $b, $percent);

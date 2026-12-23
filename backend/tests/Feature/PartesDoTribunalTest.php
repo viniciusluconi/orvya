@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Core\Shared\Validators;
 use App\Models\Contact;
+use App\Models\LawsuitMonitor;
 use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Modules\Contacts\PartyDocuments;
+use Illuminate\Support\Facades\Artisan;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -101,5 +103,28 @@ class PartesDoTribunalTest extends TestCase
             $this->assertNull($this->parties($matter)['Eliane Souza Lima']);
             $this->assertCount(2, $this->parties($matter));
         }
+    }
+
+    public function test_comando_conta_o_cpf_de_outra_parte_sem_gravar(): void
+    {
+        [$t, $matter] = $this->office();
+        [$ana, $carla, $luis] = array_map(Validators::cpfFromBase(...), ['444555666', '111222333', '777888999']);
+        $wrong = $this->party($t, $matter, 'Ana Paula de Souza Lima', 'ACTIVE', ['documents' => ['cpf' => $carla]]);
+        $this->party($t, $matter, 'Luiz Carlos de Sousa', 'ACTIVE', ['documents' => ['cpf' => $luis]]);
+        LawsuitMonitor::admin()->create(['tenantId' => $t['tenant']->id, 'mode' => 'CNJ', 'status' => 'FOUND', 'createdById' => $t['user']->id, 'result' => [['cnjNumber' => '1', 'parties' => [
+            ['name' => 'ANA CARLA DE SOUZA LIMA', 'pole' => 'ACTIVE', 'document' => $carla],
+            ['name' => 'ANA PAULA DE SOUZA LIMA', 'pole' => 'ACTIVE', 'document' => $ana],
+            ['name' => 'LUIS CARLOS SOUZA', 'pole' => 'ACTIVE', 'document' => $luis],
+            ['name' => 'Sem documento', 'pole' => 'PASSIVE'],
+        ]]]]);
+
+        $this->assertSame(0, Artisan::call('orvya:cpf-de-outra-parte', ['--escritorio' => $t['tenant']->id]));
+        $out = Artisan::output();
+        $this->assertMatchesRegularExpression('/nome parecido\s*\|\s*1\b/u', $out);
+        $this->assertMatchesRegularExpression('/outro documento no tribunal\s*\|\s*1\b/u', $out);
+        $this->assertStringNotContainsString('Ana Paula', $out);
+        Artisan::call('orvya:cpf-de-outra-parte', ['--escritorio' => $t['tenant']->id, '--lista' => true]);
+        $this->assertStringContainsString($wrong->id, Artisan::output());
+        $this->assertSame($carla, $wrong->refresh()->documents['cpf']);
     }
 }
