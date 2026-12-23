@@ -161,3 +161,13 @@ it('mostra o valor recebido quando a cobrança foi paga com juros, multa ou desc
   await screen.findByText('R$ 100,00');
   expect(screen.queryByText('Valor recebido')).toBeNull();
 });
+it('só diz que é mensal enquanto a série continua', async () => {
+  entry.recurrenceGroupId = 'grupo';
+  setup();
+  await screen.findByText('Categoria');
+  expect(screen.queryByText('Recorrência')).toBeNull();
+  cleanup();
+  entry.recurringMonthly = true;
+  setup();
+  expect(await screen.findByText('Recorrência')).toBeTruthy();
+});

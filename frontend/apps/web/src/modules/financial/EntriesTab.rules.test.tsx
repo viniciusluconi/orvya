@@ -132,6 +132,15 @@ it('em somente leitura a linha não oferece baixa, desfazer, edição nem exclus
       expect((button as HTMLButtonElement).disabled, name).toBe(true);
 });
 
+it('só marca como mensal o lançamento de série que continua', async () => {
+  entries = [
+    entry('e1', { recurrenceGroupId: 'g1', recurringMonthly: false }),
+    entry('e2', { recurrenceGroupId: 'g2', recurringMonthly: true }),
+  ];
+  await setup();
+  expect(screen.getAllByRole('img', { name: 'Lançamento mensal' })).toHaveLength(1);
+});
+
 it('o Saldo só leva às contas quando o plano inclui as configurações do Financeiro', async () => {
   await setup();
   expect((await screen.findByRole('link', { name: /^Saldo:/ })).getAttribute('href')).toContain('settings');

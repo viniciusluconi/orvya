@@ -266,7 +266,7 @@ export function EntryViewModal({
                   </Meta>
                 )}
                 {entry.bill && <Meta label="Fatura">Nº {entry.bill.number}</Meta>}
-                {entry.recurrenceGroupId && <Meta label="Recorrência">Mensal</Meta>}
+                {entry.recurrenceGroupId && entry.recurringMonthly && <Meta label="Recorrência">Mensal</Meta>}
               </div>
               <div className="flex min-w-0 flex-col gap-4 px-4 py-5 md:px-5">
                 {entry.isTransfer && (
