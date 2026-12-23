@@ -733,16 +733,21 @@ class OfficeChat
             'ver_contato' => (string) ($result['nome'] ?? 'Ficha lida'),
             'propor_atividade' => 'Proposta pronta para conferir',
             'gerar_documento' => 'Arquivo pronto para baixar',
-            'listar_modelos' => count(is_array($result['modelos'] ?? null) ? $result['modelos'] : []).' modelos do escritório',
+            'listar_modelos' => self::plural(count(is_array($result['modelos'] ?? null) ? $result['modelos'] : []), 'modelo do escritório', 'modelos do escritório'),
             'resumo_financeiro' => 'Mês '.($result['mes'] ?? ''),
             'baixar_boletos' => 'PDF pronto para baixar',
-            'contas_de_cobranca' => count(is_array($result['contas'] ?? null) ? $result['contas'] : []).' conta(s) de cobrança',
+            'contas_de_cobranca' => self::plural(count(is_array($result['contas'] ?? null) ? $result['contas'] : []), 'conta de cobrança', 'contas de cobrança'),
             'ver_cobranca' => (string) ($result['cliente'] ?? $result['situacao'] ?? 'Cobrança lida'),
             'baixar_envelope' => 'PDF pronto para baixar',
             'resumo_assinaturas' => ($result['conectado'] ?? false) ? 'Assinatura digital conectada' : 'Assinatura digital sem conexão',
-            'sincronizar_envelopes' => sprintf('%d novo(s), %d atualizado(s)', (int) ($result['novos'] ?? 0), (int) ($result['atualizados'] ?? 0)),
+            'sincronizar_envelopes' => self::plural((int) ($result['novos'] ?? 0), 'novo', 'novos').', '.self::plural((int) ($result['atualizados'] ?? 0), 'atualizado', 'atualizados'),
             default => is_array($result) && isset($result['titulo']) ? (string) $result['titulo'] : 'Consulta feita',
         };
+    }
+
+    private static function plural(int $n, string $one, string $many): string
+    {
+        return $n.' '.($n === 1 ? $one : $many);
     }
 
     private static function frame(string $event, array $data): string
@@ -1410,7 +1415,7 @@ class OfficeChat
         $call->update(['status' => $failed ? 'FAILED' : 'DONE', 'result' => $result, 'error' => $failed ? mb_substr((string) $result['erro'], 0, 500) : null]);
         $decided = $failed
             ? ['state' => 'failed', 'error' => (string) $result['erro']] + $approval
-            : ['state' => 'done', 'result' => ['label' => isset($result['titulo']) ? (string) $result['titulo'] : null, 'href' => isset($result['link']) ? (string) $result['link'] : null]] + $approval;
+            : ['state' => 'done', 'result' => ['label' => isset($result['titulo']) ? (string) $result['titulo'] : null, 'href' => isset($result['link']) ? (string) $result['link'] : null, ...(isset($result['aviso']) ? ['notice' => (string) $result['aviso']] : [])]] + $approval;
 
         return [
             ['type' => 'tool_result', 'tool_use_id' => $call->callId, 'content' => (string) json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ...($failed ? ['is_error' => true] : [])],

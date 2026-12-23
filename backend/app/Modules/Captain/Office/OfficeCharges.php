@@ -7,6 +7,7 @@ use App\Core\Errors\AppError;
 use App\Core\Http\Controller;
 use App\Core\Http\Http;
 use App\Core\Services\FeatureAccess;
+use App\Core\Shared\Money;
 use App\Core\Support\Js;
 use App\Models\Contact;
 use App\Models\FinancialAccount;
@@ -14,9 +15,11 @@ use App\Models\FinancialEntry;
 use App\Modules\Asaas\Schemas as ChargeSchemas;
 use App\Modules\Asaas\TenantChargeAccount;
 use App\Modules\Asaas\TenantChargeFormat;
+use App\Modules\Asaas\TenantChargeProviderData;
 use App\Modules\Asaas\TenantChargeRules;
 use App\Modules\Asaas\TenantChargesService;
 use App\Modules\Asaas\TenantChargeViews;
+use App\Modules\Asaas\TenantChargeWrites;
 use App\Modules\Charges\ChargeGatewayUtils;
 use App\Modules\Charges\ChargeProviderRegistry;
 use Illuminate\Support\Carbon;
@@ -63,6 +66,14 @@ final class OfficeCharges
 
     private const STATUS = ['recebidas' => 'RECEIVED', 'confirmadas' => 'CONFIRMED', 'pendentes' => 'PENDING', 'vencidas' => 'OVERDUE', 'outras' => 'OTHER'];
 
+    /** Nome dos campos nos erros de validação, para o Assistente e para o cartão. */
+    private const FIELD_LABELS = [
+        'accountId' => 'conta', 'contactId' => 'cliente', 'billingType' => 'forma de pagamento', 'value' => 'valor', 'dueDate' => 'vencimento', 'installmentCount' => 'parcelas',
+        'interestPct' => 'juros', 'fine' => 'multa', 'discount' => 'desconto', 'description' => 'descrição', 'postalService' => 'Correios', 'email' => 'e-mail', 'entryId' => 'lançamento',
+        'serviceDescription' => 'descrição do serviço', 'observations' => 'observações', 'deductions' => 'deduções', 'effectiveDate' => 'data de emissão',
+        'municipalServiceId' => 'serviço municipal', 'municipalServiceCode' => 'serviço municipal', 'municipalServiceName' => 'serviço municipal', 'taxes' => 'impostos',
+    ];
+
     private const LINK = '/app/charges';
 
     /** Itens por consulta: a lista traz o total para o Assistente refinar. */
@@ -75,6 +86,7 @@ final class OfficeCharges
         private TenantChargeAccount $accounts,
         private TenantChargeRules $rules,
         private TenantChargeViews $views,
+        private TenantChargeProviderData $data,
         private OfficeDocuments $documents,
     ) {}
 
@@ -298,7 +310,7 @@ final class OfficeCharges
         }
         $p = $this->rules->payment($gw, $id);
 
-        return self::row(self::shield([$this->views->view($p, [], [])])[0]) + ['link' => self::LINK];
+        return self::row(self::shield([$this->named($account, $gw, $p)])[0]) + ['link' => self::LINK];
     }
 
     /** @return array<string, mixed> */
@@ -468,6 +480,9 @@ final class OfficeCharges
     private function prepareCreate(array $in): array
     {
         $account = $this->account($in);
+        if (! $account->isActive) {
+            return ['erro' => 'A conta '.$account->name.' está inativa: use outra conta ou ative esta em Financeiro › Configurações › Contas.'];
+        }
         [, $gw] = $this->accounts->credentialed($account->id);
         $contact = Contact::query()->whereNull('deletedAt')->find(self::str($in, 'contatoId'));
         if ($contact === null) {
@@ -512,9 +527,15 @@ final class OfficeCharges
         if (strcmp($valid['dueDate'], TenantChargeFormat::todaySP()) < 0) {
             return ['erro' => 'O vencimento deve ser hoje ou futuro.'];
         }
-        $this->rules->requireSupported($gw, $valid);
+        // O que o provedor cobra de verdade: o cartão mostra os mesmos encargos e a mesma descrição que vão para ele.
+        $terms = TenantChargeWrites::terms($gw, $valid);
+        $this->rules->requireSupported($gw, $terms);
+        $description = TenantChargeWrites::description($account, $valid['description'] ?? null);
+        $slip = in_array($valid['billingType'], ['BOLETO', 'CARNET'], true);
+        $label = ChargeSchemas::CHARGE_BILLING_TYPE_LABEL[$valid['billingType']];
         $total = Js::number($valid['value']);
-        $parcel = $count > 1 ? $total / $count : $total;
+        $cents = Money::toCents($total);
+        $parcel = $count.'× de '.self::brl(intdiv($cents, $count) / 100).($cents % $count !== 0 ? ', com a diferença de centavos numa delas' : '');
         $dates = [];
         for ($i = 0; $i < min($count, 12); $i++) {
             $dates[] = Carbon::parse($valid['dueDate'])->addMonthsNoOverflow($i)->format('d/m/Y');
@@ -527,19 +548,19 @@ final class OfficeCharges
 
         return [
             'card' => [
-                'title' => $count > 1 ? 'Emitir carnê' : 'Emitir cobrança',
+                'title' => $count === 1 ? 'Emitir cobrança' : ($slip ? 'Emitir carnê' : 'Emitir cobrança parcelada'),
                 'item' => $contact->name.' — '.self::brl($total),
                 'warning' => $warning !== [] ? implode(' ', $warning) : null,
                 'changes' => self::rows([
                     ['Conta', null, $account->name.' ('.TenantChargeFormat::label($gw).')'],
-                    ['Forma', null, $count > 1 && $valid['billingType'] !== 'CARNET' ? 'Carnê ('.ChargeSchemas::CHARGE_BILLING_TYPE_LABEL[$valid['billingType']].' parcelado)' : ChargeSchemas::CHARGE_BILLING_TYPE_LABEL[$valid['billingType']]],
+                    ['Forma', null, $count === 1 || $valid['billingType'] === 'CARNET' ? $label : ($slip ? 'Carnê ('.$label.' parcelado)' : $label.' (parcelado)')],
                     ['Valor total', null, self::brl($total)],
-                    ['Parcelas', null, $count > 1 ? $count.'× de '.self::brl($parcel) : null],
+                    ['Parcelas', null, $count > 1 ? $parcel : null],
                     ['Vencimento', null, $count > 1 ? implode(', ', $dates) : $dates[0]],
-                    ['Juros ao mês', null, self::pct($valid['interestPct'])],
-                    ['Multa', null, $valid['fine']['value'] > 0 ? ($valid['fine']['type'] === 'FIXED' ? self::brl($valid['fine']['value']) : self::pct($valid['fine']['value'])) : null],
-                    ['Desconto', null, $valid['discount']['value'] > 0 ? ($valid['discount']['type'] === 'FIXED' ? self::brl($valid['discount']['value']) : self::pct($valid['discount']['value'])).($valid['discount']['dueDateLimitDays'] > 0 ? ' até '.$valid['discount']['dueDateLimitDays'].' dias antes' : ' até o vencimento') : null],
-                    ['Descrição', null, $valid['description']],
+                    ['Juros ao mês', null, $terms['interestPct'] > 0 ? self::pct($terms['interestPct']) : null],
+                    ['Multa', null, $terms['fine']['value'] > 0 ? self::adjust($terms['fine']) : null],
+                    ['Desconto', null, $valid['discount']['value'] > 0 ? self::discount($valid['discount']) : null],
+                    ['Descrição', null, $description !== '' ? $description : null],
                     ['Correios', null, $valid['postalService'] ? 'Sim' : null],
                 ]),
             ],
@@ -551,16 +572,17 @@ final class OfficeCharges
     private function applyCreate(array $input): array
     {
         $view = $this->charges->create(Controller::validated(ChargeSchemas::tenantCharge(), $input));
-        $carnet = $input['installmentCount'] > 1 && Js::truthy($view['installment'] ?? null) ? 'carnet:'.$view['installment'] : null;
+        $group = $input['installmentCount'] > 1 && Js::truthy($view['installment'] ?? null) ? 'carnet:'.$view['installment'] : null;
+        $slip = in_array($input['billingType'], ['BOLETO', 'CARNET'], true);
 
         return array_filter([
-            'ok' => $carnet ? "Carnê emitido com {$input['installmentCount']} parcelas." : 'Cobrança emitida.',
-            'id' => $carnet ?? $view['id'],
+            'ok' => $group ? ($slip ? 'Carnê emitido' : 'Cobrança parcelada emitida')." com {$input['installmentCount']} parcelas." : 'Cobrança emitida.',
+            'id' => $group ?? $view['id'],
             'titulo' => ($view['customerName'] ?? 'Cobrança').' — '.self::brl(Js::number($input['value'])),
             'link' => self::LINK,
             'boleto' => $view['bankSlipUrl'] ?? null,
             'fatura' => $view['invoiceUrl'] ?? null,
-            'proximo' => 'Ofereça o PDF '.($carnet ? 'do carnê' : 'do boleto').' com baixar_boletos (ids ["'.($carnet ?? $view['id']).'"]).',
+            'proximo' => Js::truthy($view['bankSlipUrl'] ?? null) ? 'Ofereça o PDF '.($group ? 'do carnê' : 'do boleto').' com baixar_boletos (ids ["'.($group ?? $view['id']).'"]).' : null,
         ], static fn ($v) => $v !== null);
     }
 
@@ -600,15 +622,19 @@ final class OfficeCharges
         if (! TenantChargeFormat::isEditable($p['status'] ?? null)) {
             return ['erro' => 'Só cobranças aguardando pagamento ou vencidas podem ser alteradas.'];
         }
+        if (strcmp($valid['dueDate'], TenantChargeFormat::todaySP()) < 0 && $valid['dueDate'] !== ($p['dueDate'] ?? null)) {
+            return ['erro' => 'O vencimento deve ser hoje ou futuro.'];
+        }
         $this->rules->requireEditable($gw, $p, $valid);
         $rows = self::rows([
             ['Forma', ChargeSchemas::CHARGE_BILLING_TYPE_LABEL[$p['billingType'] ?? ''] ?? null, ChargeSchemas::CHARGE_BILLING_TYPE_LABEL[$valid['billingType']] ?? null],
             ['Valor', self::brl(Js::number($p['value'] ?? 0)), self::brl(Js::number($valid['value']))],
             ['Vencimento', self::br((string) ($p['dueDate'] ?? '')), self::br($valid['dueDate'])],
             ['Juros ao mês', self::pct((float) ($p['interest']['value'] ?? 0)), self::pct($valid['interestPct'])],
-            ['Multa', self::pct((float) ($fine['value'] ?? 0)), self::pct($valid['fine']['value'])],
-            ['Desconto', self::pct((float) ($discount['value'] ?? 0)), self::pct($valid['discount']['value'])],
-            ['Descrição', $p['description'] ?? null, $valid['description']],
+            ['Multa', self::adjust($fine), self::adjust($valid['fine'])],
+            ['Desconto', self::discount($discount), self::discount($valid['discount'])],
+            ['Descrição', (string) ($p['description'] ?? '') !== '' ? $p['description'] : '—', (string) ($valid['description'] ?? '') !== '' ? $valid['description'] : '—'],
+            ['Correios', Js::truthy($p['postalService'] ?? null) ? 'Sim' : 'Não', $valid['postalService'] ? 'Sim' : 'Não'],
         ]);
         $rows = array_values(array_filter($rows, static fn ($r) => $r['before'] !== $r['after']));
         if ($rows === []) {
@@ -616,15 +642,23 @@ final class OfficeCharges
         }
 
         return [
-            'card' => ['title' => 'Alterar cobrança', 'item' => self::shield([$this->views->view($p, [], [])])[0]['description'] ?: 'Cobrança '.$id, 'changes' => $rows],
-            'input' => ['id' => $id, 'payload' => $valid],
+            'card' => ['title' => 'Alterar cobrança', 'item' => self::item($this->named($account, $gw, $p)), 'changes' => $rows],
+            'input' => ['id' => $id, 'payload' => $valid, 'visto' => self::state($p)],
         ];
     }
 
     /** @return array<string, mixed> */
     private function applyEdit(array $input): array
     {
-        $view = $this->charges->update((string) $input['id'], Controller::validated(ChargeSchemas::tenantChargeUpdate(), (array) $input['payload']));
+        $payload = Controller::validated(ChargeSchemas::tenantChargeUpdate(), (array) $input['payload']);
+        // A alteração grava todos os campos: os que o cartão não mostrou são os lidos quando ele foi montado.
+        if (is_array($input['visto'] ?? null)) {
+            [, $gw] = $this->accounts->credentialed($payload['accountId']);
+            if ($input['visto'] != self::state($this->rules->payment($gw, (string) $input['id']))) {
+                return ['erro' => 'A cobrança mudou depois do pedido e nada foi gravado. Consulte de novo e peça a alteração outra vez.'];
+            }
+        }
+        $view = $this->charges->update((string) $input['id'], $payload);
 
         return ['ok' => 'Cobrança alterada.', 'id' => $view['id'], 'titulo' => ($view['customerName'] ?? 'Cobrança').' — '.self::brl(Js::number($view['value'])), 'link' => self::LINK];
     }
@@ -641,6 +675,7 @@ final class OfficeCharges
             return ['erro' => 'Informe de 1 a 50 ids.'];
         }
         $rows = [];
+        $names = [];
         foreach ($ids as $id) {
             if (str_starts_with($id, 'carnet:')) {
                 if (ChargeGatewayUtils::hasDetails($gw)) {
@@ -649,13 +684,14 @@ final class OfficeCharges
                     if ($open === 0) {
                         return ['erro' => "O carnê $id não tem parcelas em aberto para cancelar."];
                     }
-                    $rows[] = ['Carnê', null, ($c['customer']['name'] ?? 'Carnê').' — '.$open.' parcela(s) em aberto de '.$c['parcelsCount']];
+                    $rows[] = ['Carnê', null, ($c['customer']['name'] ?? 'Carnê').' — '.self::parcels($open).' em aberto de '.$c['parcelsCount']];
+                    $names[$id] = 'Carnê de '.($c['customer']['name'] ?? 'cliente não identificado');
                 } else {
                     $open = array_values(array_filter($this->installmentParcels($account, substr($id, 7)), static fn ($p) => TenantChargeFormat::isEditable($p['status'] ?? null)));
                     if ($open === []) {
                         return ['erro' => "O carnê $id não tem parcelas em aberto para cancelar."];
                     }
-                    $rows[] = ['Carnê', null, ($open[0]['customerName'] ?? 'Carnê').' — '.count($open).' parcela(s) em aberto'];
+                    $rows[] = ['Carnê', null, ($open[0]['customerName'] ?? 'Carnê').' — '.self::parcels(count($open)).' em aberto, no total de '.self::brl(array_sum(array_map(static fn ($p) => Js::number($p['value']), $open)))];
                 }
 
                 continue;
@@ -667,8 +703,9 @@ final class OfficeCharges
             if (! TenantChargeFormat::isEditable($p['status'] ?? null)) {
                 return ['erro' => "A cobrança $id não está em aberto e não pode ser removida."];
             }
-            $view = $this->views->view($p, [], []);
-            $rows[] = ['Cobrança', null, self::brl(Js::number($view['value'])).' — vence '.self::br((string) $view['dueDate']).($view['description'] ? ' — '.mb_substr((string) $view['description'], 0, 80) : '').($view['origin'] ? ' (de '.($view['origin'] === 'bill' ? 'fatura' : 'lançamento').')' : '')];
+            $view = $this->named($account, $gw, $p);
+            $names[$id] = self::item($view);
+            $rows[] = ['Cobrança', null, $names[$id].($view['description'] ? ' — '.$view['description'] : '').($view['origin'] ? ' (de '.($view['origin'] === 'bill' ? 'fatura' : 'lançamento').')' : '')];
         }
 
         return [
@@ -677,7 +714,7 @@ final class OfficeCharges
                 'item' => $account->name, 'danger' => true, 'changes' => self::rows($rows),
                 'warning' => 'O cancelamento vai para o provedor e não dá para desfazer. Parcelas já pagas continuam pagas.',
             ],
-            'input' => ['accountId' => $account->id, 'ids' => $ids],
+            'input' => ['accountId' => $account->id, 'ids' => $ids, 'nomes' => $names],
         ];
     }
 
@@ -687,6 +724,7 @@ final class OfficeCharges
         $accountId = (string) $input['accountId'];
         [$account, $gw] = $this->accounts->credentialed($accountId);
         $ids = array_values(array_filter((array) $input['ids'], 'is_string'));
+        $names = (array) ($input['nomes'] ?? []);
         $done = 0;
         $failed = [];
         $plain = [];
@@ -704,25 +742,27 @@ final class OfficeCharges
                     foreach ($this->installmentParcels($account, substr($id, 7)) as $p) {
                         if (TenantChargeFormat::isEditable($p['status'] ?? null)) {
                             $plain[] = (string) $p['id'];
+                            $names[(string) $p['id']] = self::item($p);
                         }
                     }
                 }
             } catch (Throwable $e) {
-                $failed[] = $id.': '.self::failure($e);
+                $failed[] = ($names[$id] ?? $id).': '.self::failure($e);
             }
         }
         if ($plain !== []) {
             $r = $this->charges->removeMany($accountId, array_values(array_unique($plain)));
             $done += (int) $r['removed'];
             foreach ($r['failed'] as $f) {
-                $failed[] = $f['id'].': '.$f['message'];
+                $failed[] = ($names[$f['id']] ?? $f['id']).': '.$f['message'];
             }
         }
-        if ($done === 0 && $failed !== []) {
-            return ['erro' => 'Nada foi removido. '.implode('; ', $failed)];
+        if ($done === 0) {
+            return ['erro' => 'Nada foi removido. '.($failed !== [] ? implode('; ', $failed) : 'As parcelas não estão mais em aberto.')];
         }
+        $count = count($failed);
 
-        return array_filter(['ok' => $done === 1 ? '1 cobrança removida.' : "$done cobranças removidas.", 'titulo' => $account->name, 'link' => self::LINK, 'falhas' => $failed !== [] ? $failed : null], static fn ($v) => $v !== null);
+        return array_filter(['ok' => $done === 1 ? '1 cobrança removida.' : "$done cobranças removidas.", 'titulo' => 'Cobranças', 'link' => self::LINK, 'aviso' => $count > 0 ? ($count === 1 ? '1 cobrança não foi removida' : "$count cobranças não foram removidas").': '.implode('; ', $failed) : null], static fn ($v) => $v !== null);
     }
 
     // ---------------------------------------------------------------- baixa, reenvio e anotação (Efí)
@@ -741,12 +781,12 @@ final class OfficeCharges
         if (! TenantChargeFormat::isEditable($p['status'] ?? null)) {
             return ['erro' => 'Só cobranças aguardando pagamento ou vencidas podem ser marcadas como pagas.'];
         }
-        [$view] = self::shield([$this->views->view($p, [], [])]);
+        $view = $this->named($account, $gw, $p);
 
         return [
             'card' => [
-                'title' => 'Marcar como paga', 'item' => ($view['description'] ?: 'Cobrança '.$id),
-                'changes' => self::rows([['Valor', null, self::brl(Js::number($view['value']))], ['Vencimento', null, self::br((string) $view['dueDate'])], ['Situação', $view['statusLabel'], 'Paga (baixa manual)']]),
+                'title' => 'Marcar como paga', 'item' => self::item($view),
+                'changes' => self::rows([['Descrição', null, $view['description']], ['Situação', $view['statusLabel'], 'Paga (baixa manual)']]),
                 'warning' => 'A baixa manual vai para o provedor; o boleto deixa de valer.',
             ],
             'input' => ['accountId' => $account->id, 'id' => $id],
@@ -756,9 +796,9 @@ final class OfficeCharges
     /** @return array<string, mixed> */
     private function applySettle(array $input): array
     {
-        $d = $this->charges->settle((string) $input['id'], (string) $input['accountId']);
+        $this->charges->settle((string) $input['id'], (string) $input['accountId']);
 
-        return ['ok' => 'Baixa registrada.', 'id' => $input['id'], 'titulo' => 'Cobrança '.($d['charge']['statusLabel'] ?? 'paga'), 'link' => self::LINK];
+        return ['ok' => 'Baixa registrada.', 'id' => $input['id'], 'titulo' => 'Cobranças', 'link' => self::LINK];
     }
 
     /** @return array<string, mixed> */
@@ -780,7 +820,7 @@ final class OfficeCharges
         $valid = Controller::validated(ChargeSchemas::chargeResend(), ['accountId' => $account->id, 'email' => $email]);
 
         return [
-            'card' => ['title' => str_starts_with($id, 'carnet:') ? 'Reenviar carnê' : 'Reenviar boleto', 'item' => $id, 'changes' => self::rows([['Para', null, $valid['email']]])],
+            'card' => ['title' => str_starts_with($id, 'carnet:') ? 'Reenviar carnê' : 'Reenviar boleto', 'item' => $this->itemOf($account, $gw, $id), 'changes' => self::rows([['Para', null, $valid['email']]])],
             'input' => ['id' => $id] + $valid,
         ];
     }
@@ -792,7 +832,7 @@ final class OfficeCharges
         $target = str_starts_with($id, 'carnet:') ? ['carnetId' => substr($id, 7)] : ['chargeId' => $id];
         $this->charges->resend($target, Controller::validated(ChargeSchemas::chargeResend(), ['accountId' => $input['accountId'], 'email' => $input['email']]));
 
-        return ['ok' => 'Reenviado para '.$input['email'].'.', 'titulo' => 'E-mail enviado', 'link' => self::LINK];
+        return ['ok' => 'Reenviado para '.$input['email'].'.', 'titulo' => 'Cobranças', 'link' => self::LINK];
     }
 
     /** @return array<string, mixed> */
@@ -805,7 +845,7 @@ final class OfficeCharges
         $id = self::str($in, 'id');
 
         return [
-            'card' => ['title' => 'Anotar no histórico', 'item' => $id, 'changes' => self::rows([['Anotação', null, $valid['description']]])],
+            'card' => ['title' => 'Anotar no histórico', 'item' => $this->itemOf($account, $gw, $id), 'changes' => self::rows([['Anotação', null, $valid['description']]])],
             'input' => ['id' => $id] + $valid,
         ];
     }
@@ -817,7 +857,7 @@ final class OfficeCharges
         $target = str_starts_with($id, 'carnet:') ? ['carnetId' => substr($id, 7)] : ['chargeId' => $id];
         $this->charges->addNote($target, Controller::validated(ChargeSchemas::chargeNote(), ['accountId' => $input['accountId'], 'description' => $input['description']]));
 
-        return ['ok' => 'Anotação gravada.', 'titulo' => 'Histórico atualizado', 'link' => self::LINK];
+        return ['ok' => 'Anotação gravada.', 'titulo' => 'Cobranças', 'link' => self::LINK];
     }
 
     // ---------------------------------------------------------------- vínculos
@@ -834,7 +874,7 @@ final class OfficeCharges
         $valid = Controller::validated(ChargeSchemas::chargeContact(), ['accountId' => $account->id, 'contactId' => $contact->id]);
 
         return [
-            'card' => ['title' => 'Vincular ao contato', 'item' => $id, 'changes' => self::rows([['Contato', null, $contact->name]])],
+            'card' => ['title' => 'Vincular ao contato', 'item' => $this->itemOf($account, $this->accounts->credentialed($account->id)[1], $id), 'changes' => self::rows([['Contato', null, $contact->name]])],
             'input' => ['id' => $id] + $valid,
         ];
     }
@@ -862,7 +902,7 @@ final class OfficeCharges
         $valid = Controller::validated(ChargeSchemas::chargeLink(), ['accountId' => $account->id, 'entryId' => $entry->id]);
 
         return [
-            'card' => ['title' => 'Vincular ao lançamento', 'item' => $id, 'changes' => self::rows([['Lançamento', null, $entry->description.' — '.self::brl((float) $entry->value).' — vence '.self::br($entry->dueDate->format('Y-m-d'))]])],
+            'card' => ['title' => 'Vincular ao lançamento', 'item' => $this->itemOf($account, $this->accounts->credentialed($account->id)[1], $id), 'changes' => self::rows([['Lançamento', null, $entry->description.' — '.self::brl((float) $entry->value).' — vence '.self::br($entry->dueDate->format('Y-m-d'))]])],
             'input' => ['id' => $id] + $valid,
         ];
     }
@@ -872,7 +912,7 @@ final class OfficeCharges
     {
         $this->charges->linkEntry((string) $input['id'], Controller::validated(ChargeSchemas::chargeLink(), ['accountId' => $input['accountId'], 'entryId' => $input['entryId']]));
 
-        return ['ok' => 'Cobrança vinculada ao lançamento.', 'titulo' => 'Lançamento vinculado', 'link' => '/app/financial/entries'];
+        return ['ok' => 'Cobrança vinculada ao lançamento.', 'titulo' => 'Lançamentos', 'link' => '/app/financial/entries'];
     }
 
     // ---------------------------------------------------------------- nota fiscal (Asaas)
@@ -898,12 +938,12 @@ final class OfficeCharges
 
         return [
             'card' => [
-                'title' => 'Emitir nota fiscal', 'item' => 'Cobrança '.$id,
+                'title' => 'Emitir nota fiscal', 'item' => self::item($this->named($account, $gw, $p)),
                 'changes' => self::rows([
-                    ['Serviço', null, self::clip($valid['serviceDescription'], 300)], ['Serviço municipal', null, $valid['municipalServiceName']],
+                    ['Serviço', null, $valid['serviceDescription']], ['Serviço municipal', null, $valid['municipalServiceName'].(Js::truthy($valid['municipalServiceCode'] ?? null) ? ' ('.$valid['municipalServiceCode'].')' : '')],
                     ['Valor', null, self::brl(Js::number($valid['value']))], ['Deduções', null, Js::number($valid['deductions']) > 0 ? self::brl(Js::number($valid['deductions'])) : null],
                     ['Data de emissão', null, self::br($valid['effectiveDate'])], ['Impostos', null, $taxes !== [] ? implode(', ', array_map(static fn ($k, $v) => "$k ".self::pct($v), array_keys($taxes), $taxes)) : null],
-                    ['Retém ISS', null, $valid['taxes']['retainIss'] ? 'Sim' : null], ['Observações', null, $valid['observations'] !== '' ? self::clip($valid['observations'], 300) : null],
+                    ['Retém ISS', null, $valid['taxes']['retainIss'] ? 'Sim' : null], ['Observações', null, $valid['observations'] !== '' ? $valid['observations'] : null],
                 ]),
                 'warning' => 'A nota é emitida pela prefeitura via provedor e não dá para desfazer pelo Orvya.',
             ],
@@ -914,9 +954,9 @@ final class OfficeCharges
     /** @return array<string, mixed> */
     private function applyInvoice(array $input): array
     {
-        $r = $this->charges->issueInvoice((string) $input['id'], Controller::validated(ChargeSchemas::chargeInvoice(), (array) $input['payload']));
+        $this->charges->issueInvoice((string) $input['id'], Controller::validated(ChargeSchemas::chargeInvoice(), (array) $input['payload']));
 
-        return ['ok' => 'Nota fiscal agendada.', 'titulo' => 'NFS-e '.($r['status'] ?? ''), 'link' => self::LINK];
+        return ['ok' => 'Nota fiscal agendada.', 'titulo' => 'Cobranças', 'link' => self::LINK];
     }
 
     // ================================================================ apoio
@@ -971,6 +1011,65 @@ final class OfficeCharges
         }
 
         return $out;
+    }
+
+    /**
+     * A cobrança lida do provedor com o nome do cliente (no Asaas, ele vem do cadastro, e não da cobrança).
+     *
+     * @param  array<string, mixed>  $p
+     * @return array<string, mixed>
+     */
+    private function named(FinancialAccount $account, object $gw, array $p): array
+    {
+        return $this->views->view($p, $this->data->customers($account, $gw, [(string) ($p['customer'] ?? '')]), []);
+    }
+
+    /** A cobrança no cabeçalho do cartão: de quem é, quanto e quando vence. @param array<string, mixed> $view */
+    private static function item(array $view): string
+    {
+        return $view['customerName'].' — '.self::brl(Js::number($view['value'])).' — vence '.self::br((string) ($view['dueDate'] ?? ''));
+    }
+
+    /** O mesmo pelo id, também do carnê. */
+    private function itemOf(FinancialAccount $account, object $gw, string $id): string
+    {
+        if (! str_starts_with($id, 'carnet:')) {
+            return self::item($this->named($account, $gw, $this->rules->payment($gw, $id)));
+        }
+        if (ChargeGatewayUtils::hasDetails($gw)) {
+            $c = $this->charges->carnet(substr($id, 7), $account->id);
+            [$name, $count, $value] = [$c['customer']['name'] ?? 'cliente não identificado', $c['parcelsCount'], Js::number($c['value'])];
+        } else {
+            $parcels = $this->installmentParcels($account, substr($id, 7));
+            if ($parcels === []) {
+                throw self::no('Carnê não encontrado.');
+            }
+            [$name, $count, $value] = [$parcels[0]['customerName'], count($parcels), array_sum(array_map(static fn ($p) => Js::number($p['value']), $parcels))];
+        }
+
+        return 'Carnê de '.$name.' — '.self::parcels($count).' — '.self::brl($value);
+    }
+
+    private static function parcels(int $n): string
+    {
+        return $n === 1 ? '1 parcela' : "$n parcelas";
+    }
+
+    /**
+     * Os campos que a alteração grava, como estavam no provedor.
+     *
+     * @param  array<string, mixed>  $p
+     * @return array<string, mixed>
+     */
+    private static function state(array $p): array
+    {
+        [$fine, $discount] = [(array) ($p['fine'] ?? []), (array) ($p['discount'] ?? [])];
+
+        return [
+            'value' => TenantChargeFormat::fix2($p['value'] ?? 0), 'dueDate' => (string) ($p['dueDate'] ?? ''), 'billingType' => (string) ($p['billingType'] ?? ''),
+            'description' => (string) ($p['description'] ?? ''), 'postalService' => Js::truthy($p['postalService'] ?? null), 'interest' => self::pct((float) ($p['interest']['value'] ?? 0)),
+            'fine' => self::adjust($fine), 'discount' => self::discount($discount),
+        ];
     }
 
     /** O contato do Orvya ligado à primeira cobrança do PDF (para o cartão), quando houver. */
@@ -1093,17 +1192,28 @@ final class OfficeCharges
 
     private static function pct(float|int|string $v): string
     {
-        return rtrim(rtrim(number_format((float) $v, 2, ',', '.'), '0'), ',').'%';
+        return rtrim(rtrim(number_format((float) $v, 4, ',', '.'), '0'), ',').'%';
+    }
+
+    /** Multa ou desconto no tipo em que é gravado: em reais ou em porcentagem. @param array<string, mixed> $a */
+    private static function adjust(array $a, string $none = 'Nenhuma'): string
+    {
+        $value = (float) ($a['value'] ?? 0);
+
+        return $value <= 0 ? $none : (($a['type'] ?? null) === 'FIXED' ? self::brl($value) : self::pct($value));
+    }
+
+    /** O desconto e até quando ele vale. @param array<string, mixed> $d */
+    private static function discount(array $d): string
+    {
+        $days = (int) ($d['dueDateLimitDays'] ?? 0);
+
+        return self::adjust($d, 'Nenhum').((float) ($d['value'] ?? 0) <= 0 ? '' : ' até '.($days > 0 ? ($days === 1 ? '1 dia antes do vencimento' : "$days dias antes do vencimento") : 'o vencimento'));
     }
 
     private static function br(string $date): string
     {
         return preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $date, $m) ? "$m[3]/$m[2]/$m[1]" : $date;
-    }
-
-    private static function clip(string $text, int $max): string
-    {
-        return mb_strlen($text) > $max ? rtrim(mb_substr($text, 0, $max)).'…' : $text;
     }
 
     /** @param list<array{0: string, 1: ?string, 2: ?string}> $rows */
@@ -1136,7 +1246,7 @@ final class OfficeCharges
         if ($e instanceof AppError) {
             $fields = $e->details['fieldErrors'] ?? null;
             if (is_array($fields) && $fields !== []) {
-                return 'Dados inválidos: '.implode('; ', array_map(static fn ($f) => ($f['path'] ?? 'campo').': '.rtrim((string) ($f['message'] ?? 'inválido'), '.'), $fields)).'.';
+                return 'Dados inválidos: '.implode('; ', array_map(static fn ($f) => (self::FIELD_LABELS[explode('.', (string) ($f['path'] ?? ''))[0]] ?? 'campo').': '.rtrim((string) ($f['message'] ?? 'inválido'), '.'), $fields)).'.';
             }
 
             return $e->getMessage();
