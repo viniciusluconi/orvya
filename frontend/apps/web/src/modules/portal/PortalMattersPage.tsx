@@ -6,7 +6,7 @@ import { Icon, Badge, Card, EmptyState, PageHeader, Pagination, Skeleton } from 
 import { api } from '@/lib/api';
 import { date, plural } from '@/lib/format';
 import { useBackendSince } from '@/lib/lookups';
-import { offsetCursor, usePagedQuery, type CursorPage } from '@/lib/usePagedQuery';
+import { toCursorPage, usePagedQuery, type CursorPage } from '@/lib/usePagedQuery';
 
 interface PortalMatter {
   id: string;
@@ -73,25 +73,6 @@ function OtherDocuments() {
   );
 }
 
-/**
- * Página da lista. A API pagina a partir da versão com `limit` em /portal/matters; antes dela devolve a lista toda,
- * que é fatiada aqui com o mesmo formato.
- */
-async function fetchMatters(
-  page: { limit: number; cursor: string | undefined },
-  signal: AbortSignal,
-  offset: number,
-): Promise<CursorPage<PortalMatter>> {
-  const res = await api.get<PortalMatter[] | CursorPage<PortalMatter>>('/portal/matters', page, { signal });
-  if (!Array.isArray(res)) return res;
-  const end = offset + page.limit;
-  return {
-    items: res.slice(offset, end),
-    total: res.length,
-    nextCursor: end < res.length ? offsetCursor(end) : null,
-  };
-}
-
 /** Portal: Meus processos (30 por página, página na URL), com os documentos compartilhados fora dos processos. */
 export default function PortalMattersPage() {
   const {
@@ -101,7 +82,12 @@ export default function PortalMattersPage() {
   } = usePagedQuery({
     queryKey: ['portal', 'matters'],
     paginationKey: 'matters',
-    queryFn: fetchMatters,
+    queryFn: async (page, signal, offset) =>
+      toCursorPage(
+        await api.get<PortalMatter[] | CursorPage<PortalMatter>>('/portal/matters', page, { signal }),
+        offset,
+        page.limit,
+      ),
   });
   // Sempre 30 por página: o portal não oferece a escolha de linhas.
   const pager = { ...pagination, onPageSize: undefined };
