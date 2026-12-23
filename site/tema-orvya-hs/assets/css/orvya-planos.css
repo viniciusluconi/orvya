@@ -24,7 +24,7 @@
 @media (width<=580px){.pricing .plan-grid{gap:22px}}
 .pricing .plan-card:has(.plan-save:not([hidden])) .plan-benefit{display:none}
 .pricing [data-offer-banner],.pricing .offer-banner{display:none!important}
-.pricing [data-pricing-state],.pricing .pricing-source{display:none!important}
+.pricing [data-pricing-state]:not([data-pricing-state=indisponivel]){display:none!important}
 .pricing .plan-mobile-app{display:flex;align-items:center;gap:.45em;margin-top:.2rem;padding:.5rem .65rem;border-radius:10px;background:#f3f7fb;border:1px solid #e1eaf3;font-weight:500;color:#0d1b2e}
 .pricing .plan-store-icons{display:inline-flex;align-items:center;gap:5px;flex:none}
 .pricing .plan-store-icons img{display:block;width:14px;height:16px;object-fit:contain}
