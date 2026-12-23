@@ -439,4 +439,18 @@ class Lote03SeriesTest extends TestCase
         $after = $this->open();
         $this->assertSame('13:00', end($after)->startAt->format('H:i'));
     }
+
+    public function test_serie_mensal_do_dia_31_antecipada_nao_repete_o_mes(): void
+    {
+        $this->travelTo(Carbon::parse('2027-02-05T15:00:00Z'));
+        ['client' => $c, 'user' => $user] = $this->office();
+        $c->post('/activities', $this->catalogTitle($c, 'EVENT', 'Fechamento') + ['startAt' => '2027-01-31T13:00:00Z', 'endAt' => '2027-01-31T14:00:00Z', 'responsibleId' => $user->id, 'recurrenceRule' => 'MONTHLY'])->assertStatus(201);
+        $rows = $this->open();
+        $this->assertSame(['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30'], self::days($rows));
+        $c->put("/activities/{$rows[2]->id}?scope=following", ['startAt' => '2027-03-28T13:00:00Z', 'endAt' => '2027-03-28T14:00:00Z'])->assertOk()->assertJsonPath('following.changed', 1);
+        $this->assertSame(['2027-01-31', '2027-02-28', '2027-03-28', '2027-04-28'], self::days($this->open()));
+        $this->travelTo(Carbon::parse('2027-03-05T15:00:00Z'));
+        app(JobsService::class)->runNow('activities.recurrence', ['tenantId' => $this->tenantId]);
+        $this->assertSame(['2027-01-31', '2027-02-28', '2027-03-28', '2027-04-28', '2027-05-28'], self::days($this->open()));
+    }
 }

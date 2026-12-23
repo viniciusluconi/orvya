@@ -1393,7 +1393,7 @@ class ActivitiesService
                 Activity::query()->whereIn('id', $drop->pluck('id')->all())->update(['deletedAt' => Carbon::now()]);
                 $out['removed'] = $drop->count();
             }
-            $changed = $this->copyToFollowing($a, $updated, $editable->values(), $rebuild || $rule === null);
+            $changed = $this->copyToFollowing($a, $updated, $series, $editable->values(), $rebuild || $rule === null);
             $out['changed'] = $changed ?? 0;
             $out['kept'] += $changed === null ? 0 : $editable->count() - $changed;
 
@@ -1427,7 +1427,7 @@ class ActivitiesService
      * @param  Collection<int, Activity>  $rows
      * @return int|null quantas receberam tudo; nulo quando não há o que copiar
      */
-    private function copyToFollowing(Activity $a, Activity $updated, Collection $rows, bool $keepDates): ?int
+    private function copyToFollowing(Activity $a, Activity $updated, ActivitySeries $series, Collection $rows, bool $keepDates): ?int
     {
         $plain = $this->changedFields($a, $updated);
         $linkMoved = $a->matterId !== $updated->matterId || $a->consultationId !== $updated->consultationId;
@@ -1437,6 +1437,7 @@ class ActivitiesService
         if ($plain === [] && ! $linkMoved && $added === [] && $dropped === [] && $shift === null && ! $untilMoved) {
             return null;
         }
+        $dates = $shift === null ? [] : self::movedDates($series, $shift);
         $newTeam = ActivityUtils::responsibleUserIds(null, $updated->responsibleTeamId);
         $people = array_values(array_unique([...$rows->pluck('responsibleId')->filter()->all(), ...$rows->flatMap(static fn (Activity $f) => $f->participants->pluck('userId'))->all(), ...$added, ...array_filter([$updated->responsibleId]), ...$newTeam]));
         $known = [];
@@ -1470,7 +1471,7 @@ class ActivitiesService
                     $whole = false;
                 }
             }
-            $data += $shift === null ? [] : self::shifted($f, $shift);
+            $data += $shift === null ? [] : self::shifted($f, $shift, $dates[($f->startAt ?? $f->dueDate)?->getTimestampMs()] ?? null);
             // Mesma regra da edição individual: aviso recalculado volta a poder ser enviado.
             $alertOf = static fn (array $over = []) => ActivityUtils::computeAlertAt(array_merge(['startAt' => $f->startAt, 'dueDate' => $f->dueDate, 'alertAmount' => $f->alertAmount, 'alertUnit' => $f->alertUnit], $over));
             $data['alertAt'] = $alertOf(array_intersect_key($data, array_flip(['startAt', 'dueDate', 'alertAmount', 'alertUnit'])));
@@ -1519,7 +1520,10 @@ class ActivitiesService
             ];
         } else {
             $shift = self::dateShift($a, $updated);
-            $data += $shift === null ? [] : self::shifted($series, $shift) + ['lastAt' => $series->lastAt->copy()->addMilliseconds($shift['ms'])];
+            if ($shift !== null) {
+                $dates = self::movedDates($series, $shift);
+                $data += self::shifted($series, $shift) + ['lastAt' => end($dates)];
+            }
             if ($untilChanged) {
                 // O que passou do fim, antigo ou novo, foi excluído: se a série se estender de novo, essas datas voltam a nascer.
                 $ends = array_filter([$series->recurrenceUntil, $updated->recurrenceUntil]);
@@ -1576,15 +1580,18 @@ class ActivitiesService
 
     /**
      * @param  array{ms: int, days: int, duration: ?int, allDay: ?bool}  $shift
+     * @param  Carbon|null  $at  a data nova, quando já se sabe
      * @return array<string, Carbon|null>
      */
-    private static function shifted(Activity|ActivitySeries $f, array $shift): array
+    private static function shifted(Activity|ActivitySeries $f, array $shift, ?Carbon $at = null): array
     {
         if (! $f->startAt) {
-            return ['dueDate' => $f->dueDate?->copy()->addMilliseconds($shift['ms'])];
+            return ['dueDate' => $at ?? $f->dueDate?->copy()->addMilliseconds($shift['ms'])];
         }
         $wasAllDay = (bool) ($f instanceof Activity ? $f->allDay : $f->template['allDay']);
-        if ($shift['allDay'] ?? $wasAllDay) {
+        if ($at) {
+            $start = $at;
+        } elseif ($shift['allDay'] ?? $wasAllDay) {
             // Cada uma pode ter a própria hora: o que se move é o dia.
             $start = ActivityUtils::spDayStart(ActivityUtils::addDaysIso(ActivityUtils::spDateOf($f->startAt), $shift['days']));
         } elseif ($shift['allDay'] === false && ! $wasAllDay) {
@@ -1595,6 +1602,28 @@ class ActivitiesService
         $duration = $shift['duration'] ?? ($f->endAt ? $f->endAt->getTimestampMs() - $f->startAt->getTimestampMs() : null);
 
         return ['startAt' => $start, 'endAt' => $duration !== null ? $start->copy()->addMilliseconds($duration) : null, 'dueDate' => ActivityUtils::pureDate(ActivityUtils::spDateOf($start))];
+    }
+
+    /**
+     * Datas já criadas da série, da primeira à última, com a data nova na mesma posição da regra. Do dia 31 para o 28, por
+     * exemplo, a de 30 de abril vai para 28, e não para 27.
+     *
+     * @param  array{ms: int, days: int, duration: ?int, allDay: ?bool}  $shift
+     * @return non-empty-array<int, Carbon>
+     */
+    private static function movedDates(ActivitySeries $series, array $shift): array
+    {
+        $base = $series->startAt ?? $series->dueDate;
+        $moved = self::shifted($series, $shift);
+        $next = $moved['startAt'] ?? $moved['dueDate'];
+        $out = [$base->getTimestampMs() => $next];
+        $old = ActivityUtils::occurrencesAfter($base, $series->recurrenceRule, $series->lastAt, PHP_INT_MAX);
+        $new = ActivityUtils::occurrencesAfter($next, $series->recurrenceRule, $next->copy()->addYears(200), count($old));
+        foreach ($old as $i => $date) {
+            $out[$date->getTimestampMs()] = $new[$i];
+        }
+
+        return $out;
     }
 
     // ---------------------------------------------------------------- exclusão / lixeira
