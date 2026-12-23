@@ -327,6 +327,85 @@ it('mostra o motivo quando o servidor recusa o processo ou a pessoa', async () =
   expect((await screen.findByRole('alert')).textContent).toContain('Pessoa não encontrada.');
 });
 
+describe('"Gerar parcelas mensais"', () => {
+  const values = (label: RegExp) =>
+    screen.getAllByLabelText(label).map((field) => (field as HTMLInputElement).value);
+  const generate = async (count: number) => {
+    fireEvent.change(await screen.findByLabelText('Quantidade de parcelas'), {
+      target: { value: `${count}` },
+    });
+    fireEvent.click(await button('Gerar parcelas mensais'));
+  };
+
+  it('pergunta antes de trocar pagamentos e custas já lançados', async () => {
+    save(
+      input({
+        items: [
+          item(),
+          item({ value: '-300.00' }),
+          item({ value: '50.00', kind: 'COST', description: 'Guia' }),
+        ],
+      }),
+    );
+    open('/app/calculos/c1');
+    await generate(2);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('Substituir as parcelas?');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(values(/^Valor da parcela/)).toEqual(['1.000,00', '-300,00', '50,00']);
+    await generate(2);
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Substituir' }));
+    await waitFor(() => expect(values(/^Valor da parcela/)).toEqual(['1.000,00', '1.000,00']));
+  });
+
+  it('com só a primeira parcela preenchida, gera sem perguntar', async () => {
+    save(input({ items: [item({ date: '2026-01-31' }), item({ date: null, value: null })] }));
+    open('/app/calculos/c1');
+    await generate(3);
+    await waitFor(() =>
+      expect(values(/^Data da parcela/)).toEqual(['31/01/2026', '28/02/2026', '31/03/2026']),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it.each([
+    ['acompanha o vencimento', '2026-01-10', ['10/01/2026', '10/02/2026', '10/03/2026']],
+    [
+      'data da citação vale até o vencimento de cada parcela',
+      '2026-02-20',
+      ['20/02/2026', '20/02/2026', '10/03/2026'],
+    ],
+    ['em branco continua em branco', null, ['', '', '']],
+  ])('"Juros a partir de": %s', async (_, interestFrom, expected) => {
+    save(input({ items: [item({ interestFrom })] }));
+    open('/app/calculos/c1');
+    await generate(3);
+    await waitFor(() => expect(values(/^Juros da parcela/)).toEqual(expected));
+  });
+
+  it.each(['31/02/2026', '10/01', ''])(
+    'explica o que falta quando a data da parcela 1 é "%s"',
+    async (typed) => {
+      save(input());
+      open('/app/calculos/c1');
+      fireEvent.change(await screen.findByLabelText('Data da parcela 1'), { target: { value: typed } });
+      await generate(3);
+      expect(
+        await screen.findByText('Informe uma data válida na parcela 1 para gerar as demais.'),
+      ).toBeTruthy();
+      expect(values(/^Valor da parcela/)).toEqual(['1.000,00']);
+    },
+  );
+
+  it('explica o limite da quantidade', async () => {
+    save(input());
+    open('/app/calculos/c1');
+    await generate(481);
+    expect(await screen.findByText('Informe de 1 a 480 parcelas.')).toBeTruthy();
+  });
+});
+
 describe('parcela anterior ao Real', () => {
   const HELP = /Informe o valor na moeda vigente na data da parcela/;
   it('o campo mostra a moeda da época e a tela explica a conversão', async () => {

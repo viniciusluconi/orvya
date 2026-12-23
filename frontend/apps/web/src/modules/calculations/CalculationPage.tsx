@@ -53,7 +53,7 @@ import {
 import { isValidLocalDate, plusMonthsClamped } from '@orvya/shared/calc/engine/local-date';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { date } from '@/lib/format';
+import { date, plural } from '@/lib/format';
 import { suggest } from '@/lib/lookups';
 import { usePerms } from '@/lib/auth';
 import { useEditorGuard } from '@/lib/useEditorGuard';
@@ -675,6 +675,8 @@ function AdjustmentsCard({ input, change }: SectionProps) {
 
 /** Parcelas, pagamentos (valores negativos) e custas, com geração de parcelas mensais a partir da primeira. */
 function InstallmentsCard({ input, change }: SectionProps) {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [count, setCount] = useState(12);
   const items = input.items;
   /** Símbolo da moeda da parcela anterior ao Real; `undefined` em reais ou sem data válida. */
@@ -683,17 +685,43 @@ function InstallmentsCard({ input, change }: SectionProps) {
     return symbol === 'R$' ? undefined : symbol;
   };
   const first = items[0];
-  const canGenerate = !!first?.date && Number.isInteger(count) && count >= 1 && count <= MAX_ITEMS;
   const changeItem = (n: number, patch: Partial<CalculationItemInput>) =>
     change({ items: items.map((it, i) => (i === n ? { ...it, ...patch } : it)) });
-  const generate = () =>
+  const generate = async () => {
+    const start = first?.date;
+    const from = first?.interestFrom;
+    if (!start || !isValidLocalDate(start)) {
+      toast.error('Informe uma data válida na parcela 1 para gerar as demais.');
+      return;
+    }
+    if (from && !isValidLocalDate(from)) {
+      toast.error('Corrija a data de “Juros a partir de” da parcela 1 para gerar as demais.');
+      return;
+    }
+    if (!Number.isInteger(count) || count < 1 || count > MAX_ITEMS) {
+      toast.error(`Informe de 1 a ${MAX_ITEMS} parcelas.`);
+      return;
+    }
+    if (items.slice(1).some((it) => it.date || it.value || it.interestFrom || it.description)) {
+      const ok = await confirm({
+        title: 'Substituir as parcelas?',
+        message: `A lista atual, com os pagamentos e as custas, será trocada por ${plural(count, 'parcela mensal', 'parcelas mensais')} a partir da primeira.`,
+        confirmLabel: 'Substituir',
+        danger: true,
+      });
+      if (!ok) return;
+    }
     change({
-      items: Array.from({ length: count }, (_, i) => ({
-        ...first,
-        seq: i + 1,
-        date: plusMonthsClamped(first.date!, i),
-      })),
+      items: Array.from({ length: count }, (_, i) => {
+        const date = plusMonthsClamped(start, i);
+        // Os juros não começam antes do vencimento de cada parcela: a data que acompanha a primeira avança com ela; a
+        // posterior, igual para todas (citação), vale enquanto for posterior ao vencimento.
+        const interestFrom =
+          !from || i === 0 ? from : from <= start ? plusMonthsClamped(from, i) : from > date ? from : date;
+        return { ...first, seq: i + 1, date, interestFrom: interestFrom ?? null };
+      }),
     });
+  };
   return (
     <Card
       title="Parcelas, pagamentos e custas"
@@ -794,7 +822,7 @@ function InstallmentsCard({ input, change }: SectionProps) {
               onChange={(e) => setCount(Number(e.target.value))}
             />
           </Field>
-          <Button variant="outline" disabled={!canGenerate} onClick={generate}>
+          <Button variant="outline" onClick={generate}>
             Gerar parcelas mensais
           </Button>
         </div>
