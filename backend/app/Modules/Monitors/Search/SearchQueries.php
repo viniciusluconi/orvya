@@ -293,7 +293,7 @@ class SearchQueries
             'id' => $row->id, 'status' => $row->pausedAt ? 'PAUSED' : $row->status, 'pending' => ! $row->pausedAt && $row->autoImportPending,
             'found' => count($results), 'imported' => $imported, 'monitored' => $monitored,
             'monitoringFull' => $monitored < $imported && $this->limits->monitoringQuotaView()['available'] === 0,
-            'failed' => count(array_filter($results, static fn ($i) => Js::truthy($i['importError'] ?? null))), 'errorMessage' => $row->errorMessage,
+            'failed' => count(array_filter($results, static fn ($i) => Js::truthy($i['importError'] ?? null))), 'errorCode' => $row->errorCode, 'errorMessage' => $row->errorMessage,
         ];
     }
 

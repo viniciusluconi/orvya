@@ -1050,6 +1050,14 @@ class MonitorsTest extends TestCase
         $this->assertSame(1, Alert::admin()->where('userId', $client->userId)->where('title', 'Busca de processos concluída')->count());
     }
 
+    public function test_boas_vindas_com_busca_parcial_devolve_o_motivo(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $this->seedFound($tenant->id, $user->id, [$this->lawsuit(self::number())], ['autoImport' => true, 'errorCode' => 'SEARCH_PARTIAL', 'errorMessage' => 'A lista pode estar incompleta.']);
+        $search = $client->get('/lawsuit-monitors/welcome-oab')->json('search');
+        $this->assertSame(['SEARCH_PARTIAL', 'A lista pode estar incompleta.'], [$search['errorCode'], $search['errorMessage']]);
+    }
+
     public function test_releitura_oab_incompleta_guarda_o_achado_avisa_e_nao_avanca_a_data(): void
     {
         ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
