@@ -1,5 +1,29 @@
 # Histórico de versões
 
+## [2.16.0] — 23/12/2026
+
+- Processos do eproc com mais de 100 eventos lidos até a distribuição, com os documentos dos eventos antigos
+- Publicações canceladas no DJEN identificadas, com data e motivo no andamento do processo
+- Atividades recorrentes continuam quando a primeira da série é alterada ou excluída
+- Avisos ao cliente quando um andamento é compartilhado depois ou uma audiência é remarcada
+- Prazos sem responsável ativo avisam um administrador em vez de se perder
+- Título do processo segue o polo de cada parte
+- Datas das etapas do workflow aparecem antes de salvar
+- Correções em Financeiro, Cobranças, Assinatura digital, Assistente, Cálculos, Publicações, Plano e Contatos
+
+## [2.15.2] — 23/12/2026
+
+- Certidões, despachos e decisões do eproc do TJPR abrem nos andamentos do processo
+
+## [2.15.1] — 23/12/2026
+
+- Início em blocos: cada pessoa escolhe quais aparecem e arrasta para o lugar que quiser, com a escolha salva na conta
+- Assistente encaixado no Início para contas novas
+- Modelos Claude Opus 5.6, Sonnet 5.6 e Fable 5.2 no Assistente, com botão para atualizar a lista no Super Admin
+- Mensagem do commit escrita pela IA em Super Admin › Repositório
+- Títulos das listas em azul, foco dos campos e selos padronizados
+- Planos abrem no ciclo anual, com as abas em destaque
+
 ## [2.15.0] — 22/12/2026
 
 - Assistente com conversa em novo layout: etapas com tempo, sugestões de continuação e documentos e fontes abertos ao lado do chat
