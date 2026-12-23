@@ -119,6 +119,12 @@ class Publications
         ]);
     }
 
+    /** "Não é do escritório": o que fazer com as atividades em aberto criadas da publicação (omitido: a exclusão é recusada se houver). */
+    public static function publicationExclude(): Schema
+    {
+        return Z::object(['cancelActivities' => Z::boolean()->optional()->nullable()]);
+    }
+
     private static function pubDate(): Schema
     {
         $isoDateTime = Common::isoDateTime();

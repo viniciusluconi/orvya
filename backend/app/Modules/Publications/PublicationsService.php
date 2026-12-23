@@ -17,6 +17,7 @@ use App\Core\Shared\Validators;
 use App\Core\Support\Js;
 use App\Core\Support\Pagination;
 use App\Models\Activity;
+use App\Models\CaptainPublicationTriage;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Publication;
@@ -26,6 +27,7 @@ use App\Models\TeamMember;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Workflow;
+use App\Modules\Activities\ActivitiesService;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Activities\TaskTitle;
 use App\Modules\Alerts\AlertsService;
@@ -714,21 +716,38 @@ class PublicationsService
      * "Não é do escritório": a publicação chegou por engano. O conteúdo e os dados são apagados, com o andamento que o
      * vínculo criou; fica só o registro mínimo (status `EXCLUDED`) com o mesmo id, que impede a captura de trazê-la de
      * novo. Não aparece em nenhuma lista nem contagem.
+     *
+     * Atividades em aberto criadas dela continuariam na agenda, com lembrete e sem origem: sem `cancelActivities`, a
+     * exclusão é recusada com a quantidade; `true` as cancela junto e `false` as mantém.
+     *
+     * @param  array{cancelActivities?: ?bool}  $b
      */
-    public function exclude(string $id): array
+    public function exclude(string $id, array $b = []): array
     {
         $pub = $this->findActive($id);
         if ($pub->status === 'ASSIGNED') {
             throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações concluídas não podem ser excluídas.');
         }
-        Db::tx(static function () use ($id) {
+        $cancel = $b['cancelActivities'] ?? null;
+        Db::tx(static function () use ($id, $cancel) {
             self::assertLinkVisible($id);
+            $open = $cancel === false ? [] : Activity::query()->where('sourcePublicationId', $id)->where('status', 'OPEN')->where('type', '!=', 'RECORD')
+                ->where(ActivityUtils::visibleActivityWhere(Ctx::member()))->whereNull('deletedAt')->pluck('id')->all();
+            if ($open !== [] && ! $cancel) {
+                $one = count($open) === 1;
+                throw Errors::conflict('PUBLICATION_HAS_OPEN_ACTIVITIES', 'Esta publicação tem '.($one ? '1 atividade' : count($open).' atividades').' em aberto na agenda. '.($one ? 'Cancele-a' : 'Cancele-as').' antes de excluir a publicação.', ['openActivities' => count($open)]);
+            }
+            foreach ($open as $activityId) {
+                app(ActivitiesService::class)->setStatus($activityId, 'CANCELED', ['result' => 'A publicação de origem não era do escritório.']);
+            }
             $removed = Publication::query()->where('id', $id)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])
                 ->update(['status' => 'EXCLUDED', 'content' => '', 'journal' => null, 'cnjNumber' => null, 'matterId' => null, 'treatedById' => Ctx::userId(), 'treatedAt' => Carbon::now()]);
             if (! $removed) {
                 throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações concluídas não podem ser excluídas.');
             }
             PublicationLink::removeMovement(Ctx::tenantId(), $id);
+            // O resumo do Assistente repete partes, ato e prazo do texto apagado.
+            CaptainPublicationTriage::query()->where('publicationId', $id)->delete();
         });
         MarketingEvents::publicationTreated(Ctx::tenantId());
         $this->audit->log(['action' => 'publication.exclude', 'entity' => 'Publication', 'entityId' => $id, 'after' => ['reason' => 'NOT_OURS']]);

@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Core\Shared\Validators;
 use App\Models\Activity;
 use App\Models\Alert;
+use App\Models\CaptainPublicationTriage;
+use App\Models\Comment;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Movement;
@@ -163,5 +165,39 @@ class Lote03TratamentoTest extends TestCase
         $c->post("/publications/{$this->publication($tenant->id)->id}/assign", ['matterId' => $matter->id, 'createActivities' => [$task]])->assertOk();
         $c->post("/publications/{$this->publication($tenant->id)->id}/assign", ['matterId' => $matter->id, 'createActivities' => [$task, $task]])->assertOk();
         $this->assertEqualsCanonicalizing(['1 atividade criada a partir da publicação.', '2 atividades criadas a partir da publicação.'], Alert::admin()->where('userId', $ana->id)->pluck('body')->all());
+    }
+
+    public function test_excluir_publicacao_com_atividades_abertas_avisa_e_so_cancela_a_pedido(): void
+    {
+        ['client' => $c, 'user' => $me, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $pub = $this->publication($tenant->id);
+        $activity = static fn (Publication $p, string $status = 'OPEN') => Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'DEADLINE', 'title' => 'Prazo', 'status' => $status, 'createdById' => $me->id, 'responsibleId' => $me->id, 'dueDate' => Carbon::parse('2027-01-25'), 'sourcePublicationId' => $p->id]);
+        $open = $activity($pub);
+        $done = $activity($pub, 'DONE');
+        $refused = $c->post("/publications/{$pub->id}/exclude")->assertStatus(409)->assertJsonPath('error.code', 'PUBLICATION_HAS_OPEN_ACTIVITIES');
+        $this->assertSame('Esta publicação tem 1 atividade em aberto na agenda. Cancele-a antes de excluir a publicação.', $refused->json('error.message'));
+        $this->assertSame(1, $refused->json('error.details.openActivities'));
+        $this->assertSame(['RECEIVED', 'OPEN'], [Publication::admin()->find($pub->id)->status, Activity::admin()->find($open->id)->status]);
+
+        $c->post("/publications/{$pub->id}/exclude", ['cancelActivities' => true])->assertOk()->assertExactJson(['id' => $pub->id, 'excluded' => true]);
+        $canceled = Activity::admin()->find($open->id);
+        $this->assertSame(['CANCELED', 'A publicação de origem não era do escritório.'], [$canceled->status, $canceled->completionResult]);
+        $this->assertSame(1, Comment::admin()->where('activityId', $open->id)->where('kind', 'AUTOMATIC')->count());
+        $this->assertSame('DONE', Activity::admin()->find($done->id)->status);
+
+        // Manter é escolha de quem exclui.
+        $kept = $activity($other = $this->publication($tenant->id));
+        $c->post("/publications/{$other->id}/exclude", ['cancelActivities' => false])->assertOk();
+        $this->assertSame('OPEN', Activity::admin()->find($kept->id)->status);
+    }
+
+    public function test_excluir_a_publicacao_apaga_o_resumo_do_assistente(): void
+    {
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $triage = fn (Publication $p) => CaptainPublicationTriage::admin()->create(['tenantId' => $tenant->id, 'publicationId' => $p->id, 'status' => 'OK', 'urgency' => 'ALTA', 'result' => ['summary' => 'Resumo com o nome da parte'], 'notes' => []]);
+        $triage($gone = $this->publication($tenant->id));
+        $triage($kept = $this->publication($tenant->id));
+        $c->post("/publications/{$gone->id}/exclude")->assertOk();
+        $this->assertSame([$kept->id], CaptainPublicationTriage::admin()->where('tenantId', $tenant->id)->pluck('publicationId')->all());
     }
 }
