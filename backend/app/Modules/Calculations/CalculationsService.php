@@ -404,14 +404,15 @@ class CalculationsService
     public function pdf(?string $id, mixed $body = null): array
     {
         $this->assertFeature();
-        $this->rate->hit('calculations:pdf:'.Ctx::userId(), 10, 60);
-        if (Js::truthy($id)) {
+        $saved = Js::truthy($id);
+        // O cálculo salvo só é impresso, e a lista baixa a seleção inteira de uma vez; a simulação refaz o cálculo.
+        $this->rate->hit(($saved ? 'calculations:pdf-saved:' : 'calculations:pdf:').Ctx::userId(), $saved ? 120 : 10, 60);
+        if ($saved) {
             $row = $this->find($id);
-            $saved = $row->status === 'DRAFT' ? null : $this->result($id);
-            if ($saved === null) {
+            $response = $row->status === 'DRAFT' ? null : $this->result($id);
+            if ($response === null) {
                 throw Errors::conflict('CALCULATION_DRAFT', 'Calcule antes de gerar o PDF.');
             }
-            $response = $saved;
         } else {
             $response = $this->compute($body);
         }

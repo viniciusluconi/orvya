@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Core\Jobs\HandlerJob;
 use App\Core\Jobs\JobsService;
+use App\Core\Services\EngineClient;
 use App\Core\Services\SettingsService;
 use App\Core\Shared\Calc\Presentation\Defaults;
 use App\Core\Support\Crypto;
@@ -207,5 +208,34 @@ class Lote03IndicesTest extends TestCase
         $assertHidden('DRAFT');
         RgpsCalculation::admin()->where('id', $id)->update(['status' => 'FAILED']);
         $assertHidden('FAILED');
+    }
+
+    public function test_pdfs_de_calculos_salvos_nao_param_no_decimo_primeiro(): void
+    {
+        $engine = new class extends EngineClient
+        {
+            public function __construct() {}
+
+            public function binary(string $path, array $payload = [], int $timeout = 120): string
+            {
+                return '%PDF-1.4';
+            }
+        };
+        $this->app->instance(EngineClient::class, $engine);
+        $c = $this->a['client'];
+        $id = $this->debtId();
+        $c->post("/calculations/$id/run")->assertCreated();
+        // Uma página inteira da lista (100) de uma vez.
+        $status = [];
+        for ($i = 0; $i < 100; $i++) {
+            $status[] = $c->get("/calculations/$id/pdf")->getStatusCode();
+        }
+        $this->assertSame([200 => 100], array_count_values($status));
+        // A simulação, que refaz o cálculo a cada pedido, segue limitada a 10 por minuto.
+        $status = [];
+        for ($i = 0; $i < 11; $i++) {
+            $status[] = $c->post('/calculations/pdf', self::debt())->getStatusCode();
+        }
+        $this->assertSame([201 => 10, 429 => 1], array_count_values($status));
     }
 }
