@@ -570,3 +570,27 @@ describe('Configurar envelope › agenda do ODSign', () => {
     expect(screen.queryByRole('checkbox', { name: 'Adicionar aos contatos' })).toBeNull();
   });
 });
+
+describe('Configurar envelope › envio sem confirmação', () => {
+  const uncertain =
+    'Não foi possível confirmar o envio. O envelope pode ter sido criado: confira a lista antes de enviar de novo, para não duplicar.';
+
+  it.each([
+    ['a conexão cai no meio', new TypeError('Failed to fetch')],
+    ['o servidor desiste de esperar', new ApiError(504, 'HTTP_ERROR', 'Gateway Timeout')],
+    ['o servidor falha depois de chamar o ODSign', new ApiError(500, 'INTERNAL', 'Erro interno.')],
+  ])('%s: a mensagem manda conferir a lista em vez de repetir', async (_, error) => {
+    vi.spyOn(api, 'upload').mockRejectedValue(error);
+    await compose();
+    send();
+    expect(await screen.findByText(uncertain)).toBeTruthy();
+  });
+
+  it('quando se sabe que nada foi criado, fica a mensagem do servidor', async () => {
+    const message = 'O ODSign recusou o acesso da integração.';
+    vi.spyOn(api, 'upload').mockRejectedValue(new ApiError(502, 'ODSIGN_UNAUTHORIZED', message));
+    await compose();
+    send();
+    expect(await screen.findByText(message)).toBeTruthy();
+  });
+});
