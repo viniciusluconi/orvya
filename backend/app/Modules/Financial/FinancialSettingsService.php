@@ -49,7 +49,7 @@ class FinancialSettingsService
     {
         $accounts = FinancialAccount::query()->orderBy('isDefault', 'desc')->orderBy('name')->get(self::ACCOUNT_SELECT);
         $sums = FinancialEntry::query()->whereNull('deletedAt')->groupBy('accountId', 'direction', 'settled')
-            ->get(['accountId', 'direction', 'settled', Database::raw('sum("value") as "total"')]);
+            ->get(['accountId', 'direction', 'settled', Database::raw('sum('.EntryValue::sql().') as "total"')]);
         $managerIds = $accounts->pluck('managerContactId')->filter(Js::truthy(...))->values()->all();
         $managers = $managerIds !== [] ? Contact::query()->whereIn('id', $managerIds)->get(['id', 'name'])->keyBy('id') : collect();
 

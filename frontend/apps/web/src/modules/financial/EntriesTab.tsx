@@ -31,6 +31,7 @@ import { api, errorMessage } from '@/lib/api';
 import { date, todayIso } from '@/lib/format';
 import {
   ENTRY_STATUS_LABEL,
+  paidValue,
   useAccounts,
   useCategories,
   useCostCenters,
@@ -392,10 +393,13 @@ export default function EntriesTab() {
             width: COLUMN_WIDTH.money,
             align: 'right',
             render: (e) => (
-              <span className={`${e.direction === 'IN' ? 'money-in' : 'money-out'} whitespace-nowrap`}>
-                {e.direction === 'OUT' ? '− ' : ''}
-                {formatBRL(e.value)}
-              </span>
+              <>
+                <span className={`${e.direction === 'IN' ? 'money-in' : 'money-out'} whitespace-nowrap`}>
+                  {e.direction === 'OUT' ? '− ' : ''}
+                  {formatBRL(e.value)}
+                </span>
+                {paidValue(e) && <Sub>Recebido {formatBRL(paidValue(e)!)}</Sub>}
+              </>
             ),
           },
           {

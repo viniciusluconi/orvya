@@ -9,7 +9,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
-import { ENTRY_STATUS_LABEL, type Entry } from './api';
+import { ENTRY_STATUS_LABEL, paidValue, type Entry } from './api';
 import { ChargeResultModal, chargeFromRecord } from './ChargeResult';
 import { DeleteScopeDialog, SettleDialog } from './common';
 import { EntryAttachments } from './EntryAttachments';
@@ -226,6 +226,11 @@ export function EntryViewModal({
                     {formatBRL(entry.value)}
                   </span>
                 </Meta>
+                {paidValue(entry) && (
+                  <Meta label="Valor recebido">
+                    <span className="money-in whitespace-nowrap">{formatBRL(paidValue(entry)!)}</span>
+                  </Meta>
+                )}
                 <Meta label="Situação">
                   <Badge
                     tone={

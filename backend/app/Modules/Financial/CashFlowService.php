@@ -61,7 +61,7 @@ class CashFlowService
         $entries = FinancialEntry::query()->where($filter)->where(static fn ($w) => $w
             ->where(static fn ($s) => $s->where('settled', true)->where('settledAt', '>=', $start)->where('settledAt', '<', $end))
             ->orWhere(static fn ($p) => $p->where('settled', false)->where('dueDate', '>=', $start)->where('dueDate', '<', $end)))
-            ->get(['direction', 'settled', 'settledAt', 'dueDate', 'value', 'categoryId', 'transferId']);
+            ->get(['direction', 'settled', 'settledAt', 'dueDate', 'categoryId', 'transferId', Database::raw(EntryValue::sql().' as "value"')]);
         // Os anos anteriores abrem o ano: o baixado nos dois saldos e o que ficou em aberto só no previsto.
         $before = FinancialEntry::query()->where($filter)->where(static fn ($w) => $w
             ->where(static fn ($s) => $s->where('settled', true)->where('settledAt', '<', $start))
@@ -69,7 +69,7 @@ class CashFlowService
         if (! $byAccount) {
             $before->whereNull('transferId');
         }
-        $before = $before->groupBy('direction', 'settled')->get(['direction', 'settled', Database::raw('sum("value") as "total"')]);
+        $before = $before->groupBy('direction', 'settled')->get(['direction', 'settled', Database::raw('sum('.EntryValue::sql().') as "total"')]);
         $accounts = $costCenterIds !== [] ? collect() : FinancialAccount::query()->when($byAccount, static fn ($a) => $a->whereIn('id', $accountIds))->get(['openingBalance', 'startDate']);
         $catMap = FinancialCategory::query()->get(['id', 'name', 'color', 'parentId'])->keyBy('id');
 

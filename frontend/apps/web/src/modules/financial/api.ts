@@ -78,6 +78,8 @@ export interface Entry {
   boletoUrl: string | null;
   identificationField: string | null;
   pixPayload: string | null;
+  /** Valor que o provedor de cobrança recebeu (com juros, multa ou desconto); nulo sem pagamento por ele. */
+  chargePaidValue?: string | null;
   recurrenceCount?: number;
   bill?: { id: string; number: number; status: string } | null;
 }
@@ -212,6 +214,27 @@ export function categoryOptions(items: Category[] | undefined, current?: string 
   }
   return out;
 }
+
+const PAID_CHARGE_STATUS = [
+  'RECEIVED',
+  'CONFIRMED',
+  'RECEIVED_IN_CASH',
+  'DUNNING_RECEIVED',
+  'REFUND_REQUESTED',
+  'REFUND_IN_PROGRESS',
+  'CHARGEBACK_REQUESTED',
+  'CHARGEBACK_DISPUTE',
+  'AWAITING_CHARGEBACK_REVERSAL',
+];
+
+/** Valor que entrou quando difere do lançamento (juros, multa ou desconto da cobrança): a regra dos saldos em `EntryValue.php`. */
+export const paidValue = (e: Pick<Entry, 'settled' | 'value' | 'chargePaidValue' | 'chargeStatus'>) =>
+  e.settled &&
+  Number(e.chargePaidValue) > 0 &&
+  Number(e.chargePaidValue) !== Number(e.value) &&
+  PAID_CHARGE_STATUS.includes(e.chargeStatus ?? '')
+    ? e.chargePaidValue!
+    : null;
 
 export const ENTRY_STATUS_LABEL = {
   settled: { IN: 'Recebida', OUT: 'Paga' },
