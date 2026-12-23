@@ -172,7 +172,6 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
   });
   const [expKind, setExpKind] = useState<'CLIENT_EXPENSE' | 'ADVANCE'>('CLIENT_EXPENSE');
   const [exp, setExp] = useState<ExpRow[]>([emptyExp()]);
-  const [savedExpenseSignature, setSavedExpenseSignature] = useState('');
   const [savedExpense, setSavedExpense] = useState<unknown>(null);
   const [attachmentPending, setAttachmentPending] = useState(false);
   const { errors, setErrors, validate, apiError, clear } = useFormErrors();
@@ -185,6 +184,8 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
   });
   /** O registro como estava quando preencheu o formulário: a edição envia só o que difere dele. */
   const loaded = useRef<EditRow | null>(null);
+  /** O que esta janela já gravou com o formulário ainda aberto (anexos recusados), por cima do registro carregado. */
+  const sent = useRef<Record<string, unknown>>({});
   const attachments = existing.data?.attachments ?? [];
   // O servidor recusa mudar o que já está numa fatura: o formulário abre só para consulta.
   const billed =
@@ -195,6 +196,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
     if (!r || editor.dirty) return;
     editor.hydrate();
     loaded.current = r;
+    sent.current = {};
     setLink(linkOption(r));
     setClient(r.client ? { id: r.client.id, label: r.client.name ?? '' } : null);
     setResponsible({ id: r.responsibleId, label: '' });
@@ -251,6 +253,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       ...linkIds(linkOption(r)),
       clientId: r.client?.id ?? '',
       responsibleId: r.responsibleId,
+      ...sent.current,
     };
     return changedFields(body, now, saved);
   };
@@ -296,12 +299,12 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       if (kind === 'EXPENSE') {
         if (editId) {
           const r = exp[0];
+          const now: Record<string, unknown> = { ...expBody(expKind, r), ...common() };
+          const changed = Object.keys(body as object);
           const saved =
-            savedExpense && savedExpenseSignature === JSON.stringify(body)
-              ? savedExpense
-              : await api.put(`/expenses/${editId}`, body);
+            savedExpense && !changed.length ? savedExpense : await api.put(`/expenses/${editId}`, body);
           setSavedExpense(saved);
-          setSavedExpenseSignature(JSON.stringify(body));
+          for (const key of changed) sent.current[key] = now[key];
           if (r.files.length) {
             const fd = new FormData();
             r.files.forEach((f) => fd.append('files', f));

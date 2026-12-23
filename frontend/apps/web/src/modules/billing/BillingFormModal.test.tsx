@@ -272,6 +272,41 @@ it('anexo recusado depois de gravar a despesa: a lista mostra o valor novo', asy
   expect(value('Valor linha 1')).toBe('150,00');
 });
 
+it('anexo recusado depois de gravar: voltar ao valor de antes grava de novo, só o que mudou', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({ ...expense, value: '150.00' } as never);
+  const upload = vi
+    .spyOn(api, 'upload')
+    .mockRejectedValue(new ApiError(400, 'INVALID_FILE', 'Falha sintética.'));
+  const { onClose } = mount('EXPENSE', { ...expense, value: '100.25' });
+  await loaded('Valor linha 1', '100,25');
+  const type = (label: string, text: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value: text } });
+  const save = async (times: number) => {
+    click('Salvar');
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(times));
+    await waitFor(() =>
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Salvar' }).disabled).toBe(false),
+    );
+  };
+  type('Valor linha 1', '15000');
+  pick(['nota.pdf']);
+  await save(1);
+  type('Valor linha 1', '10025');
+  type('Descrição linha 1', 'Custas iniciais');
+  await save(2);
+  type('Descrição linha 1', 'Custas');
+  await save(3);
+  // Sem mais nada a mudar, só os anexos vão de novo.
+  upload.mockResolvedValue([] as never);
+  click('Salvar');
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(put.mock.calls.map(([, body]) => body)).toEqual([
+    { value: '150.00' },
+    { value: '100.25', description: 'Custas iniciais' },
+    { description: 'Custas' },
+  ]);
+});
+
 it('mais de 30 anexos no mesmo envio: explica o limite antes de enviar', async () => {
   const upload = vi.spyOn(api, 'upload').mockResolvedValue([] as never);
   mount('EXPENSE', undefined, { contactId: 'c1', contactLabel: 'Cliente Um' });
