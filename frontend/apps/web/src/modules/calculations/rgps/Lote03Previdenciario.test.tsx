@@ -813,4 +813,44 @@ describe('textos do resultado', () => {
       'Coeficiente: 70,00% · Fator previdenciário: 0,8123 (não aplicado)',
     ]);
   });
+
+  it('usa o singular e o plural certos nos benefícios', async () => {
+    server.rows.c1 = row({
+      input: benefitsInput({
+        periodosContribuicao: [
+          {
+            dataInicial: '2020-01-01',
+            dataFinal: '2020-01-31',
+            descricao: 'A',
+            salarios: [{ competencia: '2020-01', valor: 1 }],
+          },
+        ],
+        salariosAnoCivil: [{ competencia: '2020-01', valor: 1 }],
+      }),
+    });
+    show(`${BENEFITS}/c1`);
+    await button('1 salário');
+    expect(screen.getByText('1 período · 1 salário consolidado por ano civil')).toBeTruthy();
+  });
+
+  it('usa o singular e o plural certos nos atrasados', async () => {
+    server.rows.c1 = computed({
+      kind: 'ATRASADOS',
+      input: { descontos: [{}], acrescimos: [], periodosBeneficioVantajoso: [{}, {}] },
+      result: {
+        atrasados: {
+          dadosRra: { mesesAnteriores: 1, totalAnteriores: 10, mesesCorrente: 2, totalCorrente: 5 },
+          tabelaAtualizacao: [{ competencia: '2020-01' }],
+        },
+      },
+    });
+    show(`${ARREARS}/c1`);
+    expect(
+      await screen.findByText(
+        /trouxe 1 desconto e 2 períodos de benefício mais vantajoso\. Esses dados seguem/,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/acumuladamente: 1 mês de exercícios anteriores/)).toBeTruthy();
+    expect(screen.getByText('Tabela de atualização (1 competência)')).toBeTruthy();
+  });
 });

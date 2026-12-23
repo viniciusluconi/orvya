@@ -38,6 +38,7 @@ import {
   VALOR_CAUSA_SITUACAO,
 } from '@orvya/shared/calc/rgps/labels';
 import { ErrorCard } from '@/components/ErrorCard';
+import { plural } from '@/lib/format';
 import { brl, dateBR, num, todayIso, ymBR } from './api';
 import {
   ReadingButton,
@@ -512,9 +513,16 @@ export default function ArrearsPage() {
             input.acrescimos.length > 0 ||
             input.periodosBeneficioVantajoso.length > 0) && (
             <Banner tone="info">
-              O arquivo da Fábrica trouxe {input.descontos.length} desconto(s), {input.acrescimos.length}{' '}
-              acréscimo(s) e {input.periodosBeneficioVantajoso.length} período(s) de benefício mais vantajoso.
-              Eles seguem no cálculo; para revisá-los, reabra-o na Fábrica.
+              O arquivo da Fábrica trouxe{' '}
+              {new Intl.ListFormat('pt-BR').format(
+                [
+                  input.descontos.length > 0 && plural(input.descontos.length, 'desconto', 'descontos'),
+                  input.acrescimos.length > 0 && plural(input.acrescimos.length, 'acréscimo', 'acréscimos'),
+                  input.periodosBeneficioVantajoso.length > 0 &&
+                    `${plural(input.periodosBeneficioVantajoso.length, 'período', 'períodos')} de benefício mais vantajoso`,
+                ].filter((item) => item !== false),
+              )}
+              . Esses dados seguem no cálculo; para revisá-los, reabra o arquivo na Fábrica.
             </Banner>
           )}
         </fieldset>
@@ -1199,10 +1207,10 @@ function ArrearsResult({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
         )}
         {r.atrasados?.dadosRra && (
           <p className="m-0 text-sm text-muted-foreground">
-            Rendimentos recebidos acumuladamente: {r.atrasados.dadosRra.mesesAnteriores ?? 0} meses de
-            exercícios anteriores ({brl(r.atrasados.dadosRra.totalAnteriores)}) e{' '}
-            {r.atrasados.dadosRra.mesesCorrente ?? 0} do exercício corrente (
-            {brl(r.atrasados.dadosRra.totalCorrente)}).
+            Rendimentos recebidos acumuladamente:{' '}
+            {plural(r.atrasados.dadosRra.mesesAnteriores ?? 0, 'mês', 'meses')} de exercícios anteriores (
+            {brl(r.atrasados.dadosRra.totalAnteriores)}) e {r.atrasados.dadosRra.mesesCorrente ?? 0} do
+            exercício corrente ({brl(r.atrasados.dadosRra.totalCorrente)}).
           </p>
         )}
         {r.dadosAlcada ? (
@@ -1217,7 +1225,9 @@ function ArrearsResult({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
           <p className="m-0 text-sm text-muted-foreground">{r.motivoAlcadaNaoApurada}</p>
         ) : null}
         {table.length > 0 && (
-          <Disclosure title={`Tabela de atualização (${table.length} competências)`}>
+          <Disclosure
+            title={`Tabela de atualização (${plural(table.length, 'competência', 'competências')})`}
+          >
             <TableSurface caption="Tabela de atualização dos atrasados" compact>
               <TableHeader>
                 <TableRow>

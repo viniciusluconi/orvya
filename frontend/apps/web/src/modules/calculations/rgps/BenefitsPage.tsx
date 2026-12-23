@@ -42,6 +42,7 @@ import {
 } from '@orvya/shared/calc/rgps/labels';
 import { formatDuration } from '@orvya/shared/calc/rgps/time';
 import { ErrorCard } from '@/components/ErrorCard';
+import { plural } from '@/lib/format';
 import { brl, dateBR, num, todayIso, ymBR } from './api';
 import {
   ReadingButton,
@@ -689,7 +690,7 @@ function PeriodsCard({ editor, action }: { editor: RgpsEditor<BenefitsInput>; ac
       action={action}
       meta={
         periods.length
-          ? `${periods.length} ${periods.length === 1 ? 'período' : 'períodos'}${input.salariosAnoCivil?.length ? ` · ${input.salariosAnoCivil.length} salários consolidados por ano civil` : ''}`
+          ? `${plural(periods.length, 'período', 'períodos')}${input.salariosAnoCivil?.length ? ` · ${plural(input.salariosAnoCivil.length, 'salário consolidado', 'salários consolidados')} por ano civil` : ''}`
           : undefined
       }
     >
@@ -774,7 +775,7 @@ function PeriodsCard({ editor, action }: { editor: RgpsEditor<BenefitsInput>; ac
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     <Button variant="link" size="inline" onClick={() => setSalaryIndex(i)}>
-                      {p.salarios?.length ? `${p.salarios.length} salários` : 'Incluir'}
+                      {p.salarios?.length ? plural(p.salarios.length, 'salário', 'salários') : 'Incluir'}
                     </Button>
                   </TableCell>
                   <TableCell>
@@ -1144,12 +1145,12 @@ function TempoView({ tempo, card }: { tempo: TempoResult; card?: boolean }) {
           <Total
             label="Tempo simples"
             value={t.simples == null ? '—' : formatDuration(t.simples, 'full')}
-            hint={t.simples == null ? undefined : `${t.simples.toLocaleString('pt-BR')} dias`}
+            hint={t.simples == null ? undefined : plural(t.simples, 'dia', 'dias')}
           />
           <Total
             label="Tempo convertido"
             value={t.convertido == null ? '—' : formatDuration(t.convertido, 'full')}
-            hint={t.convertido == null ? undefined : `${t.convertido.toLocaleString('pt-BR')} dias`}
+            hint={t.convertido == null ? undefined : plural(t.convertido, 'dia', 'dias')}
           />
           <Total
             label="Carência"
