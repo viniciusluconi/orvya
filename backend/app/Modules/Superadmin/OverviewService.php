@@ -306,7 +306,8 @@ class OverviewService
             $rows = $rows->filter(static fn ($r) => (bool) $r['custom']);
         }
         if (($q['customExpiring'] ?? null) === '1') {
-            $rows = $rows->filter(static fn ($r) => $r['customExpiresAt'] && Carbon::parse($r['customExpiresAt'])->lte(Carbon::now()->addDays(7)));
+            $limit = Carbon::now('America/Sao_Paulo')->addDays(7)->toDateString();
+            $rows = $rows->filter(static fn ($r) => $r['customExpiresAt'] && substr($r['customExpiresAt'], 0, 10) <= $limit);
         }
         $rows = $rows->sortByDesc('maxPct')->values();
 

@@ -46,13 +46,14 @@ class PlanChange
      */
     public function limitExcess(string $tenantId, Plan $plan, ?Carbon $effectiveAt = null): array
     {
-        $effectiveAt ??= Carbon::now();
+        // O fim do período é data pura (meia-noite UTC); um instante conta pelo dia em São Paulo.
+        $day = $effectiveAt?->copy()->setTimezone($effectiveAt->isStartOfDay() ? 'UTC' : 'America/Sao_Paulo')->toDateString();
         $usage = $this->limits->usage($tenantId);
         $custom = Tenant::admin()->where('id', $tenantId)->first(['customLimits'])?->customLimits;
         $custom = is_array($custom) ? $custom : [];
-        $eff = static function (string $k, int|float $base) use ($custom, $effectiveAt) {
+        $eff = static function (string $k, int|float $base) use ($custom, $day) {
             $o = $custom[$k] ?? null;
-            if (is_array($o) && (! Js::truthy($o['expiresAt'] ?? null) || Carbon::parse((string) $o['expiresAt'])->gt($effectiveAt))) {
+            if (PlanLimitsService::customActive($o, $day)) {
                 return Js::number($o['value'] ?? null);
             }
 

@@ -248,11 +248,6 @@ class TenantsAdminService
         return BillingUtil::monthlyValue($s, $s->plan);
     }
 
-    private static function customActive(?array $entry): bool
-    {
-        return $entry !== null && (empty($entry['expiresAt']) || Carbon::parse($entry['expiresAt'])->gt(Carbon::now()));
-    }
-
     private function listItems($rows): array
     {
         $ids = $rows->pluck('id')->all();
@@ -262,7 +257,7 @@ class TenantsAdminService
         return $rows->map(function (Tenant $t) use ($owners, $users) {
             $s = $t->subscription;
             $custom = (array) ($t->customLimits ?? []);
-            $eff = static fn (string $k, $base) => self::customActive($custom[$k] ?? null) ? Js::number($custom[$k]['value']) : $base;
+            $eff = static fn (string $k, $base) => PlanLimitsService::customActive($custom[$k] ?? null) ? Js::number($custom[$k]['value']) : $base;
             $owner = $t->ownerUserId ? $owners->get($t->ownerUserId) : null;
 
             return [
@@ -336,7 +331,7 @@ class TenantsAdminService
         $custom = (array) ($t->customLimits ?? []);
         $sources = [];
         foreach (array_keys(Schemas::LIMIT_LABEL) as $key) {
-            $sources[$key] = self::customActive($custom[$key] ?? null) ? 'CUSTOM' : 'PLAN';
+            $sources[$key] = PlanLimitsService::customActive($custom[$key] ?? null) ? 'CUSTOM' : 'PLAN';
         }
         $first = $open->first();
         $overdueCents = 0;

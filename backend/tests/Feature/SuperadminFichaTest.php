@@ -4,7 +4,13 @@ namespace Tests\Feature;
 
 use App\Core\Services\AuditService;
 use App\Models\AuditLog;
+use App\Models\Plan;
 use App\Models\Tenant;
+use App\Modules\Subscription\BillingUtil;
+use App\Modules\Subscription\PlanChange;
+use App\Modules\Superadmin\OverviewService;
+use App\Modules\Superadmin\TenantsAdminService;
+use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
@@ -132,5 +138,66 @@ class SuperadminFichaTest extends TestCase
         $enviar(1500, Carbon::now('America/Sao_Paulo')->subDay()->toDateString())->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0', ['path' => 'limits.monitoredLawsuits.expiresAt', 'message' => 'Escolha hoje ou uma data futura.']);
         $this->assertNull(Tenant::admin()->findOrFail($id)->customLimits);
         $enviar(1500)->assertStatus(200)->assertJsonPath('effectiveLimits.monitoredLawsuits', 1500);
+    }
+
+    /** Relógio de São Paulo parado numa hora do dia: `21:30` já é o dia seguinte em UTC. */
+    private function relogio(string $hora): void
+    {
+        Carbon::setTestNow(Carbon::parse('2030-03-10 '.$hora, 'America/Sao_Paulo')->utc());
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    public function test_excecao_valida_ate_um_dia_vale_o_dia_inteiro_em_sao_paulo(): void
+    {
+        ['id' => $id] = $this->escritorio();
+        $limites = app(PlanLimitsService::class);
+        $gravar = static fn (string $ate) => Tenant::admin()->findOrFail($id)->update(['customLimits' => ['maxUsers' => ['value' => 50, 'expiresAt' => $ate]]]);
+        $doPlano = $limites->limits($id)['maxUsers'];
+        $this->assertNotSame(50, $doPlano);
+        foreach (['00:10', '12:00', '21:30', '23:50'] as $hora) {
+            $this->relogio($hora);
+            foreach (['2030-03-11' => 50, '2030-03-10' => 50, '2030-03-09' => $doPlano] as $ate => $esperado) {
+                $gravar($ate);
+                $this->assertSame($esperado, $limites->limits($id)['maxUsers'], "até $ate, às $hora");
+                $this->assertSame($esperado === 50 ? 'CUSTOM' : 'PLAN', app(TenantsAdminService::class)->detail($id)['limitSources']['maxUsers'], "origem até $ate, às $hora");
+            }
+        }
+    }
+
+    public function test_troca_de_plano_conta_a_excecao_no_dia_em_que_passa_a_valer(): void
+    {
+        ['id' => $id] = $this->escritorio();
+        $this->addMember($id, 'COLLABORATOR');
+        $plano = new Plan(['maxUsers' => 1, 'publicationNames' => 9, 'monitoredLawsuits' => 9]);
+        $excede = function (string $ate, ?Carbon $em) use ($id, $plano): bool {
+            Tenant::admin()->findOrFail($id)->update(['customLimits' => ['maxUsers' => ['value' => 5, 'expiresAt' => $ate]]]);
+
+            return app(PlanChange::class)->limitExcess($id, $plano, $em) !== [];
+        };
+        $this->relogio('21:30');
+        $this->assertFalse($excede('2030-03-10', null));
+        $this->assertTrue($excede('2030-03-09', null));
+        // A renovação é data pura: a exceção precisa alcançar aquele dia.
+        $renovacao = BillingUtil::dateOf('2030-04-10');
+        $this->assertFalse($excede('2030-04-10', $renovacao));
+        $this->assertTrue($excede('2030-04-09', $renovacao));
+    }
+
+    public function test_filtro_de_excecoes_vencendo_conta_sete_dias_a_partir_de_hoje(): void
+    {
+        ['id' => $id] = $this->escritorio();
+        foreach (['12:00', '21:30'] as $hora) {
+            $this->relogio($hora);
+            foreach (['2030-03-17' => true, '2030-03-18' => false] as $ate => $entra) {
+                Tenant::admin()->findOrFail($id)->update(['customLimits' => ['maxUsers' => ['value' => 50, 'expiresAt' => $ate]]]);
+                $linhas = app(OverviewService::class)->limitsList(['customExpiring' => '1', 'pageSize' => 100])['data'];
+                $this->assertSame($entra, in_array($id, array_column(array_column($linhas, 'tenant'), 'id'), true), "até $ate, às $hora");
+            }
+        }
     }
 }
