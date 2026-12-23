@@ -899,8 +899,14 @@ class ActivitiesService
             self::lockSeries($rootId);
             /** @var Activity|null $root */
             $root = Activity::query()->where('id', $rootId)->with('participants')->first();
-            if (! $root || $root->seriesId !== null) {
-                return $root?->seriesId;
+            if (! $root) {
+                return null;
+            }
+            if ($root->seriesId !== null) {
+                self::lockSeries($root->seriesId);
+                $this->adoptOccurrences(ActivitySeries::query()->where('id', $root->seriesId)->firstOrFail());
+
+                return $root->seriesId;
             }
             $base = $root->startAt ?? $root->dueDate;
             if (! $root->recurrenceRule || ! $base) {
@@ -921,6 +927,16 @@ class ActivitiesService
 
             return $series->id;
         });
+    }
+
+    /** Ocorrências criadas sem a série, por uma volta à versão anterior, passam a fazer parte dela e não nascem de novo. */
+    private function adoptOccurrences(ActivitySeries $series): void
+    {
+        $orphans = static fn () => Activity::query()->whereNull('seriesId')->whereIn('recurrenceParentId', Activity::query()->where('seriesId', $series->id)->select('id'));
+        $last = $orphans()->max($series->startAt ? 'startAt' : 'dueDate');
+        if ($orphans()->update(['seriesId' => $series->id]) && $last) {
+            $series->update(['lastAt' => Carbon::parse($last, 'UTC')->max($series->lastAt)]);
+        }
     }
 
     /** Série de que a ocorrência faz parte. */
@@ -954,6 +970,9 @@ class ActivitiesService
         return Ctx::runAsTenant($tenantId, fn () => Db::tx(function () use ($seriesId, $tenantId, $windowDays) {
             self::lockSeries($seriesId);
             $series = ActivitySeries::query()->where('id', $seriesId)->first();
+            if ($series) {
+                $this->adoptOccurrences($series);
+            }
             $links = $series ? $this->seriesLinks($series) : null;
             $base = $series?->startAt ?? $series?->dueDate;
             if (! $series || $links === null || ! $base) {

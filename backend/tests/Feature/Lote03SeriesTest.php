@@ -453,4 +453,19 @@ class Lote03SeriesTest extends TestCase
         app(JobsService::class)->runNow('activities.recurrence', ['tenantId' => $this->tenantId]);
         $this->assertSame(['2027-01-31', '2027-02-28', '2027-03-28', '2027-04-28', '2027-05-28'], self::days($this->open()));
     }
+
+    public function test_ocorrencia_criada_pela_versao_anterior_entra_na_serie(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $root = $this->series($c, $user->id);
+        $rows = $this->open();
+        $last = end($rows);
+        $old = Activity::admin()->create($last->only(['tenantId', 'type', 'title', 'createdById', 'responsibleId', 'recurrenceRule']) + [
+            'startAt' => $last->startAt->copy()->addDays(7), 'endAt' => $last->endAt->copy()->addDays(7), 'dueDate' => $last->dueDate->copy()->addDays(7), 'recurrenceParentId' => $root,
+        ]);
+        $this->assertSame(0, $this->runLater(7));
+        $this->assertCount(count($rows) + 1, $this->open());
+        $this->assertSame($last->seriesId, Activity::admin()->find($old->id)->seriesId);
+        $this->assertSame(1, $this->runLater(14));
+    }
 }
