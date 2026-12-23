@@ -20,6 +20,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { PendingAttachmentsField, linkPendingDocuments, uploadPendingAttachments } from './PendingAttachments';
 import type { OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
 import { useMe } from '@/lib/auth';
+import { brasiliaDateTime, toBrasilia } from '@/lib/brasilia';
 import { applyApiErrors } from '@/lib/forms';
 import { isCivilDate, splitDateTime, todayIso } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
@@ -66,8 +67,11 @@ function RecordForm({
   const toast = useToast();
   const qc = useQueryClient();
   const { members } = useMembers();
+  // Só com a data, vale o dia gravado; com hora, a do fuso da pessoa.
   const initial = existing?.startAt
-    ? splitDateTime(existing.startAt)
+    ? existing.allDay
+      ? brasiliaDateTime(existing.startAt)
+      : splitDateTime(existing.startAt)
     : { date: context.date ?? todayIso(), time: context.time ?? '' };
   const matterId = existing?.matterId ?? context.matterId;
   const [matter, setMatter] = useState<AcOption | null>(
@@ -102,8 +106,7 @@ function RecordForm({
           contentHtml: html,
           matterId: matter!.id,
           responsibleId,
-          date: day,
-          time: time || null,
+          ...toBrasilia(day!, time),
         };
         const saved = existing
           ? await api.put<ActivityDetail>(`/activities/records/${existing.id}`, body)

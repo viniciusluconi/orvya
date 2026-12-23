@@ -147,3 +147,37 @@ it('evento de vários dias mantém os dias, e o novo de dia inteiro cai no dia e
   save();
   expect((await sent('post'))[1]).toMatchObject({ allDay: true, startAt: '2026-12-28T03:00:00.000Z' });
 });
+
+const record = {
+  ...activity,
+  type: 'RECORD',
+  description: '<p>Cliente ligou</p>',
+  startAt: '2026-12-10T13:00:00.000Z',
+  endAt: null,
+  dueDate: null,
+  allDay: false,
+  matterId: 'm',
+  matter: { id: 'm', title: 'Processo', parties: [] },
+};
+it.each([
+  ['America/Cuiaba', '10/12/2026 09:00'],
+  ['America/Manaus', '10/12/2026 09:00'],
+  ['America/Noronha', '10/12/2026 11:00'],
+])('registro com hora mostra a hora de %s e não muda ao ser salvo', async (zone, shown) => {
+  setTimeZone(zone);
+  edit(record, ActivityRecordModal);
+  expect((await field('Data e hora')).value).toBe(shown);
+  save();
+  expect((await sent())[1]).toMatchObject({ date: '2026-12-10', time: '10:00' });
+});
+
+it.each(['America/Cuiaba', 'America/Manaus', 'America/Noronha'])(
+  'registro só com a data mantém o dia em %s',
+  async (zone) => {
+    setTimeZone(zone);
+    edit({ ...record, startAt: '2026-12-10T03:00:00.000Z', allDay: true }, ActivityRecordModal);
+    expect((await field('Data e hora')).value).toBe('10/12/2026');
+    save();
+    expect((await sent())[1]).toMatchObject({ date: '2026-12-10', time: null });
+  },
+);
