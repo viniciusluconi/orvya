@@ -186,6 +186,31 @@ class ReguaConferenciaTest extends TestCase
         $this->assertSame(219.0, (float) (string) $nova->fresh()->value);
     }
 
+    public function test_ignorada_que_se_resolveu_volta_a_avisar_se_acontecer_de_novo(): void
+    {
+        $t = $this->ativo();
+        $id = $this->sub($t)->asaasSubscriptionId;
+        $this->gateway()->updateSubscription($id, ['status' => 'INACTIVE']);
+        $this->conferir();
+        $this->resolver($t, $this->itens($t)[0], 'IGNORE')->assertOk();
+        $this->conferir();
+        $this->assertSame(['SUBSCRIPTION_MISMATCH IGNORED'], $this->casos($t));
+
+        $this->gateway()->updateSubscription($id, ['status' => 'ACTIVE']);
+        $this->conferir();
+        $this->conferir();
+        $this->assertSame(['SUBSCRIPTION_MISMATCH IGNORED'], $this->casos($t));
+        $this->assertSame('Conferido', $this->itens($t)[0]->note);
+
+        $this->gateway()->updateSubscription($id, ['status' => 'INACTIVE']);
+        $this->conferir();
+        $this->assertSame(['SUBSCRIPTION_MISMATCH IGNORED', 'SUBSCRIPTION_MISMATCH OPEN'], $this->casos($t));
+        // Ignorada outra vez, volta a ficar calada enquanto nada mudar.
+        $this->resolver($t, $this->itens($t)->firstWhere('status', 'OPEN'), 'IGNORE')->assertOk();
+        $this->conferir();
+        $this->assertSame(['SUBSCRIPTION_MISMATCH IGNORED', 'SUBSCRIPTION_MISMATCH IGNORED'], $this->casos($t));
+    }
+
     public function test_recorrencia_com_valor_ou_ciclo_de_outra_contratacao_aparece(): void
     {
         foreach ([['value' => 419], ['cycle' => 'YEARLY']] as $errado) {

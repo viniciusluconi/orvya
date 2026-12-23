@@ -141,7 +141,7 @@ class ReconcileService
     }
 
     /**
-     * Divergências que uma pessoa já decidiu ignorar: só voltam a aparecer se os dados mudarem.
+     * Divergências que uma pessoa já decidiu ignorar: só voltam a aparecer se os dados mudarem ou se elas sumirem e se repetirem.
      *
      * @param  array<string, mixed>  $it
      * @return list<string>
@@ -173,13 +173,26 @@ class ReconcileService
         $this->recount($runs);
     }
 
-    /** Divergência aberta que esta conferência reviu e não encontrou mais. @param array<string, list<string>> $seen tipos encontrados por cobrança ou assinatura */
+    /**
+     * Divergência que esta conferência reviu e não encontrou mais: a aberta se encerra, e a ignorada deixa de valer para
+     * a próxima vez que acontecer (a marca nos dados daqui faz `ignored()` não a reconhecer mais).
+     *
+     * @param  array<string, list<string>>  $seen  tipos encontrados por cobrança ou assinatura
+     */
     private function closeSettled(array $seen): void
     {
         $runs = [];
-        foreach (ReconciliationItem::admin()->where('status', 'OPEN')->get(['id', 'runId', 'type', 'asaasPaymentId', 'localRef']) as $i) {
+        $items = ReconciliationItem::admin()->where(static fn ($w) => $w->where('status', 'OPEN')
+            ->orWhere(static fn ($o) => $o->where('status', 'IGNORED')->whereRaw('"localSnapshot"->>\'settledAt\' IS NULL')))
+            ->get(['id', 'runId', 'type', 'asaasPaymentId', 'localRef', 'status', 'localSnapshot']);
+        foreach ($items as $i) {
             $types = $seen[$i->asaasPaymentId ?? $i->localRef] ?? null;
-            if ($types !== null && ! in_array($i->type, $types, true)) {
+            if ($types === null || in_array($i->type, $types, true)) {
+                continue;
+            }
+            if ($i->status === 'IGNORED') {
+                $i->update(['localSnapshot' => (is_array($i->localSnapshot) ? $i->localSnapshot : []) + ['settledAt' => Js::isoFromMs(Js::now())]]);
+            } else {
                 $i->update(['status' => 'AUTO_FIXED', 'resolvedAt' => Carbon::now(), 'note' => 'Sem diferença na conferência seguinte.']);
                 $runs[] = $i->runId;
             }
