@@ -61,7 +61,7 @@ export function interestHeader(rule: InterestRule): string {
       return `Juros de mora: Taxa Legal desde ${formatDate(tl0)}; ${twelve}; 6% a.a. antes`;
     }
     case 'SAVINGS':
-      return 'Juros de mora: juros da poupança (sem TR)';
+      return 'Juros de mora: juros da poupança (sem TR), uma taxa mensal a cada virada de mês';
     case 'SELIC_DAILY':
       return 'Juros de mora: SELIC diária';
   }

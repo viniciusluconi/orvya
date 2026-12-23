@@ -484,7 +484,9 @@ function InterestCard({ input, change }: SectionProps) {
   const hint =
     interest.kind === 'SELIC_DAILY' && input.index !== 'NONE'
       ? warningMessage({ code: 'SELIC_WITH_CORRECTION' })
-      : undefined;
+      : interest.kind === 'SAVINGS'
+        ? 'Uma taxa mensal a cada virada de mês, sem proporcional aos dias.'
+        : undefined;
   const switchInterest = (kind: InterestKind) =>
     change({
       interest:

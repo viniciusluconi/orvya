@@ -6,6 +6,7 @@ use App\Core\Shared\Calc\Engine\Calculate;
 use App\Core\Shared\Calc\Engine\InMemoryProvider;
 use App\Core\Shared\Calc\Engine\Validate;
 use App\Core\Shared\Calc\Presentation\Defaults;
+use App\Core\Shared\Calc\Presentation\Messages;
 use App\Core\Shared\Calc\Presentation\Sheet;
 use PHPUnit\Framework\TestCase;
 
@@ -75,5 +76,10 @@ class Lote03DebitosTest extends TestCase
         $this->assertSame([['code' => 'FUTURE_ITEMS']], $result['warnings']);
         $this->assertCount(2, $sheet['notes']);
         $this->assertStringStartsWith('(*) Parcela com vencimento posterior', $sheet['notes'][0]);
+    }
+
+    public function test_a_planilha_diz_como_a_poupanca_conta_os_meses(): void
+    {
+        $this->assertSame('Juros de mora: juros da poupança (sem TR), uma taxa mensal a cada virada de mês', Messages::interestHeader(['kind' => 'SAVINGS']));
     }
 }

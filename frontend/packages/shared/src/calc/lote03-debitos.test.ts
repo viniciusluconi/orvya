@@ -4,6 +4,7 @@ import { InMemoryProvider } from './engine/in-memory-provider';
 import type { CalculationInput } from './engine/types';
 import { validateInput } from './engine/validate';
 import { defaultInput } from './presentation/defaults';
+import { interestHeader } from './presentation/messages';
 import { buildSheet } from './presentation/sheet';
 
 // Mesmos casos de backend/tests/Unit/Lote03DebitosTest.php: a tela usa este código e o PDF usa o PHP.
@@ -91,4 +92,10 @@ describe('avisos do motor na planilha', () => {
     expect(sheet.notes).toHaveLength(2);
     expect(sheet.notes[0]).toMatch(/^\(\*\) Parcela com vencimento posterior/);
   });
+});
+
+it('a planilha diz como a poupança conta os meses', () => {
+  expect(interestHeader({ kind: 'SAVINGS' })).toBe(
+    'Juros de mora: juros da poupança (sem TR), uma taxa mensal a cada virada de mês',
+  );
 });

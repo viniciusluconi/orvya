@@ -205,7 +205,7 @@ final class Messages
 
                 return 'Juros de mora: Taxa Legal desde '.Format::formatDate($tl0).'; '.$twelve.'; 6% a.a. antes';
             case 'SAVINGS':
-                return 'Juros de mora: juros da poupança (sem TR)';
+                return 'Juros de mora: juros da poupança (sem TR), uma taxa mensal a cada virada de mês';
             case 'SELIC_DAILY':
                 return 'Juros de mora: SELIC diária';
             default: // NONE

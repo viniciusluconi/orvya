@@ -335,3 +335,10 @@ it('SELIC com índice de correção avisa já no formulário', async () => {
   fireEvent.change(screen.getByLabelText('Índice de correção'), { target: { value: 'NONE' } });
   expect(screen.queryByText(/A SELIC já inclui atualização monetária/)).toBeNull();
 });
+
+it('a modalidade Poupança diz como conta os meses', async () => {
+  save(input());
+  open('/app/calculos/c1');
+  fireEvent.change(await screen.findByLabelText('Modalidade'), { target: { value: 'SAVINGS' } });
+  expect(screen.getByText('Uma taxa mensal a cada virada de mês, sem proporcional aos dias.')).toBeTruthy();
+});
