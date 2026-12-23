@@ -1,6 +1,6 @@
 import { CHARGE_BILLING_TYPE_LABEL, CHARGE_BILLING_TYPES, type ChargeGroup } from '@orvya/shared';
 import type { BadgeTone } from '@/components/Badge';
-import { chargeStatusLabel } from '@/features/financeiro/charges';
+import { chargeStatusLabel, isPixExpired } from '@/features/financeiro/charges';
 import { addMonths, endOfMonth, monthOf, startOfMonth } from '@/lib/calendar';
 import { addDaysIso, date, money } from '@/lib/format';
 import type { Charge, ChargeAccountInfo } from './types';
@@ -113,7 +113,7 @@ export function codesOf(
   entry: {
     dueDate: string;
     pixPayload: string | null;
-    pixExpiresAt: string | null;
+    pixExpiresAt?: string | null;
     identificationField: string | null;
   },
   charge: Pick<Charge, 'dueDate' | 'dateCreated'>,
@@ -123,8 +123,7 @@ export function codesOf(
   // Lançamento já vencido: a cobrança sai com o vencimento no dia da emissão.
   const issued = charge.dateCreated && due < charge.dateCreated ? charge.dateCreated : due;
   if (issued !== charge.dueDate) return { pix: null, line: null };
-  const expired = !!entry.pixExpiresAt && Date.parse(entry.pixExpiresAt) < now;
-  return { pix: expired ? null : entry.pixPayload, line: entry.identificationField };
+  return { pix: isPixExpired(entry, now) ? null : entry.pixPayload, line: entry.identificationField };
 }
 
 // ---------------------------------------------------------------- textos

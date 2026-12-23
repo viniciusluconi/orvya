@@ -6,6 +6,7 @@ import { MonthCalendar, useToday } from '@/components/Calendar';
 import { TextArea, TextField } from '@/components/Field';
 import { Sheet } from '@/components/Sheet';
 import { monthOf } from '@/lib/calendar';
+import { confirmDiscard } from '@/lib/dialogs';
 import { addDaysIso, date } from '@/lib/format';
 import { space } from '@/theme';
 
@@ -106,10 +107,14 @@ const NOTE_LENGTH = 255;
 
 export function NoteSheet({ open, busy, onClose, onSave }: SheetProps & { onSave: (text: string) => void }) {
   const [text, setText] = useState('');
+  const close = async () => {
+    if (text.trim() && !(await confirmDiscard())) return;
+    onClose();
+  };
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={() => void close()}
       locked={busy}
       title="Adicionar anotação"
       footer={

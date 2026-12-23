@@ -32,7 +32,7 @@ const submit = async () => press('Adicionar cobrança');
 /** Espera os padrões da conta, que liberam o envio. */
 const ready = () => screen.findByText(/^Juros de 1%/);
 /** Preenche o que é obrigatório, com vencimento amanhã. */
-const fill = async (value = '90000', type = 'Boleto Bancário') => {
+const fill = async (value = '900,00', type = 'Boleto Bancário') => {
   await ready();
   await choose('Cliente, obrigatório', 'Marina Duarte, Cliente');
   await fireEvent.changeText(await screen.findByLabelText('Valor'), value);
@@ -93,7 +93,7 @@ test('parcela depois de haver um valor, e o texto dos campos acompanha', async (
   expect((await screen.findByLabelText('Parcelas')).props.accessibilityState).toMatchObject({
     disabled: true,
   });
-  await fill('2000', 'Pix');
+  await fill('20,00', 'Pix');
   await press('Parcelas');
   const tooSmall = await screen.findByLabelText('5x de R$ 4,00');
   expect(tooSmall.props.accessibilityState).toMatchObject({ disabled: true });
@@ -111,15 +111,15 @@ test('juros, multa e desconto próprios, em percentual ou em reais', async () =>
   await open(undefined, { 'POST /financial/charges': charge() });
   await fill();
   await fireEvent.press(screen.getByLabelText(/^Juros, multa e desconto/));
-  await fireEvent.changeText(screen.getByLabelText('Juros ao mês'), '250');
+  await fireEvent.changeText(screen.getByLabelText('Juros ao mês'), '2,50');
   // O primeiro par é o da multa; o segundo, o do desconto.
   await fireEvent.press(screen.getAllByRole('tab', { name: 'Valor fixo' })[0]);
-  await fireEvent.changeText(screen.getByLabelText('Multa por atraso'), '90000');
-  await fireEvent.changeText(screen.getByLabelText('Desconto'), '1000');
+  await fireEvent.changeText(screen.getByLabelText('Multa por atraso'), '900,00');
+  await fireEvent.changeText(screen.getByLabelText('Desconto'), '10,00');
   await choose('Prazo do desconto', 'Até 5 dias antes do vencimento');
   await submit();
   expect(await screen.findByText('A multa deve ser menor que o valor da parcela.')).toBeTruthy();
-  await fireEvent.changeText(screen.getByLabelText('Multa por atraso'), '1500');
+  await fireEvent.changeText(screen.getByLabelText('Multa por atraso'), '15,00');
   await submit();
   await waitFor(() => expect(sent()).toHaveLength(1));
   expect(sent()[0]).toMatchObject({
@@ -222,7 +222,7 @@ describe('recusas', () => {
     server.offline = true;
     await submit();
     expect(
-      await screen.findByText('Não foi possível confirmar. Confira a lista antes de tentar de novo.'),
+      await screen.findByText('Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.'),
     ).toBeTruthy();
     expect(screen).toHavePathname('/cobrancas/nova');
   });
@@ -253,10 +253,10 @@ test('nenhuma conta emite cobranças', async () => {
 });
 
 test.each([
-  ['sem o financeiro', person({ membership: { canAccessFinancial: false } as never })],
-  ['escritório só para consulta', person({ tenant: { readOnly: true } })],
-])('quem não pode emitir vê a explicação: %s', async (_case, me) => {
+  ['Acesso restrito', person({ membership: { canAccessFinancial: false } as never })],
+  ['Escritório em modo somente leitura', person({ tenant: { readOnly: true } })],
+])('quem não pode emitir vê a explicação: %s', async (reason, me) => {
   await open(undefined, {}, { me });
-  expect(await screen.findByText('Acesso restrito')).toBeTruthy();
+  expect(await screen.findByText(reason)).toBeTruthy();
   expect(screen.queryByLabelText('Adicionar cobrança')).toBeNull();
 });

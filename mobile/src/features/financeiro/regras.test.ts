@@ -69,7 +69,7 @@ describe('textos das recusas', () => {
 
   test('sem resposta ao criar, pede para conferir antes de repetir', () => {
     expect(creationError(new NetworkError(true))).toMatchObject({
-      message: 'Não foi possível confirmar. Confira a lista antes de tentar de novo.',
+      message: 'Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.',
     });
   });
 });

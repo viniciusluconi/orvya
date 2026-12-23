@@ -59,17 +59,18 @@ describe('situação', () => {
     expect(screen.getByText('Vencimento: Este mês')).toBeTruthy();
   });
 
-  test('troca o período', async () => {
-    await open();
+  test('troca o período, que continua o mesmo na outra conta', async () => {
+    const november = { from: '2026-11-01', to: '2026-11-30' };
+    const lastTotals = () => queries('GET /financial/charges/summary').at(-1);
+    await open(CHARGE_ACCOUNTS);
     await fireEvent.press(await screen.findByLabelText('Período: Este mês'));
     await fireEvent.press(await screen.findByLabelText('Mês passado'));
-    await waitFor(() =>
-      expect(queries('GET /financial/charges/summary').at(-1)).toEqual({
-        accountId: 'a-1',
-        from: '2026-11-01',
-        to: '2026-11-30',
-      }),
-    );
+    await waitFor(() => expect(lastTotals()).toEqual({ accountId: 'a-1', ...november }));
+    await fireEvent.press(screen.getByLabelText('Conta: Conta principal'));
+    await fireEvent.press(await screen.findByLabelText('Conta de carnês'));
+    expect(await screen.findByLabelText('Conta: Conta de carnês')).toBeTruthy();
+    expect(screen.getByLabelText('Período: Mês passado')).toBeTruthy();
+    await waitFor(() => expect(lastTotals()).toEqual({ accountId: 'a-2', ...november }));
   });
 
   test('a falha dos totais não esconde a lista', async () => {

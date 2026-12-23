@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { HeaderButton } from '@/components/Header';
 import { SkeletonCards } from '@/components/Loading';
 import { EmptyState, ErrorState } from '@/components/States';
+import { READ_ONLY } from '@/features/comum/readOnly';
 import { usePerms } from '@/lib/auth';
 import { goBack } from '@/lib/navigation';
 import { colors, space } from '@/theme';
@@ -17,10 +18,6 @@ interface Denial {
 const NO_ACCESS: Denial = {
   title: 'Acesso restrito',
   description: 'Você não tem permissão para fazer lançamentos. Solicite ao administrador do escritório.',
-};
-const READ_ONLY: Denial = {
-  title: 'Escritório em modo somente leitura',
-  description: 'No momento, só é possível consultar.',
 };
 
 /**

@@ -194,7 +194,7 @@ export const useChargeSource = (accountId: string, charge: Charge | undefined) =
   useQuery({
     queryKey: ['financial', 'entries', 'by-charge', accountId, charge?.id, charge?.dueDate],
     queryFn: async ({ signal }): Promise<ChargeSource | null> => {
-      const { items } = await api.get<{ items: (Entry & { pixExpiresAt: string | null })[] }>(
+      const { items } = await api.get<{ items: Entry[] }>(
         '/financial/entries',
         { accountId, direction: 'IN', q: charge?.customerName, limit: 200 },
         { signal },

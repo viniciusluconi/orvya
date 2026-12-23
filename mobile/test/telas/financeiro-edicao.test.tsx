@@ -119,10 +119,31 @@ describe('edição', () => {
   test('na série mensal, pergunta se vale para os próximos', async () => {
     await openEdit(RENT);
     await screen.findByLabelText('Valor');
-    await typeIn('Valor', '260000');
+    await typeIn('Valor', '2600,00');
     await fireEvent.press(screen.getByLabelText('Este e os próximos em aberto'));
     await save();
     await waitFor(() => expect(sent('l-3')).toEqual({ value: '2600.00', scope: 'following' }));
+  });
+
+  test('sem mudar nada neste, os próximos em aberto recebem o que ele tem', async () => {
+    await openEdit({ ...RENT, matterId: 'm-oculto', matter: null });
+    await screen.findByLabelText('Valor');
+    await fireEvent.press(screen.getByLabelText('Este e os próximos em aberto'));
+    await save();
+    // A baixa e o vencimento são de cada um, e o processo que a pessoa não pode ver não vai.
+    await waitFor(() =>
+      expect(sent('l-3')).toEqual({
+        kind: 'STANDALONE',
+        counterpartId: 'p-imobiliaria',
+        description: 'Aluguel do escritório',
+        value: '2500',
+        documentNumber: null,
+        categoryId: 'k-aluguel',
+        costCenterId: null,
+        accountId: 'a-caixa',
+        scope: 'following',
+      }),
+    );
   });
 
   test('com cobrança em aberto, trava o que o servidor não deixa mudar', async () => {
@@ -155,7 +176,7 @@ describe('edição', () => {
       ),
     });
     await screen.findByLabelText('Valor');
-    await typeIn('Valor', '1000');
+    await typeIn('Valor', '10,00');
     await save();
     expect(await screen.findByText(/^Há lançamentos futuros com cobrança em aberto/)).toBeTruthy();
   });
@@ -181,7 +202,7 @@ describe('transferência', () => {
   const fill = async () => {
     await choose('Conta de origem, obrigatório', 'Caixa do escritório');
     await choose('Conta de destino, obrigatório', 'Banco Exemplo');
-    await typeIn('Valor', '40000');
+    await typeIn('Valor', '400,00');
     await typeIn('Descrição', 'Reforço de caixa');
   };
 

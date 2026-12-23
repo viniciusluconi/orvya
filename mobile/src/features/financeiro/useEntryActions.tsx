@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { confirm, showMenu, type MenuAction } from '@/lib/dialogs';
+import { ApiError } from '@/lib/errors';
+import { date } from '@/lib/format';
 import { hasCharge } from './charges';
 import { entryAbilities, entryKey, entryTitle, settleLabel, type Entry, type EntryDetail } from './entries';
-import { SettleSheet } from './SettleSheet';
+import { SettleSheet, type SettleValues } from './SettleSheet';
 import { useFinancialAction } from './useFinancialAction';
 
 type Scope = 'this' | 'following';
@@ -26,6 +28,19 @@ export function useEntryActions({ onRemoved }: { onRemoved?: () => void } = {}) 
   const settle = (entry: Entry) => {
     setSettling(entry);
     setAsking(true);
+  };
+
+  /** Outra pessoa pode ter dado a baixa com esta tela aberta: gravar por cima trocaria a data e a conta que ela registrou. */
+  const sendSettlement = async (entry: Entry, values: SettleValues) => {
+    const path = `/financial/entries/${entry.id}`;
+    const current = await api.get<EntryDetail>(path);
+    if (!current.settled) return api.post<EntryDetail>(`${path}/settle`, values);
+    setAsking(false);
+    throw new ApiError(
+      409,
+      'ENTRY_ALREADY_SETTLED',
+      `Este lançamento já foi baixado, com a data de ${date(current.settledAt)}.`,
+    );
   };
 
   const unsettle = async (entry: Entry) => {
@@ -90,6 +105,7 @@ export function useEntryActions({ onRemoved }: { onRemoved?: () => void } = {}) 
 
   return {
     busy,
+    run,
     open,
     settle,
     unsettle,
@@ -119,7 +135,7 @@ export function useEntryActions({ onRemoved }: { onRemoved?: () => void } = {}) 
           run({
             loading: 'Registrando baixa…',
             done: 'Baixa registrada.',
-            send: () => api.post<EntryDetail>(`/financial/entries/${settling.id}/settle`, values),
+            send: () => sendSettlement(settling, values),
             onDone: keep,
           })
         }

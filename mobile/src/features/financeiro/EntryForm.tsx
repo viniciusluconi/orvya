@@ -30,6 +30,7 @@ import {
   invalidLabels,
   newEntryBody,
   newEntryProblems,
+  seriesData,
   type EntryValues,
 } from './form';
 import { wayOut } from './useFinancialAction';
@@ -114,16 +115,20 @@ export function EntryForm({
     return () => router.replace(`/financeiro/lancamentos/${saved.id}` as Href);
   };
 
-  const update = async (id: string) => {
+  const changesOf = (record: EntryDetail) => {
     const changes = entryChanges(opened, values);
+    return Object.keys(changes).length || values.scope === 'this' ? changes : seriesData(record, values);
+  };
+  const update = async (record: EntryDetail) => {
+    const changes = changesOf(record);
     if (!Object.keys(changes).length) return;
     try {
-      const saved = await api.put<EntryDetail>(`/financial/entries/${id}`, {
+      const saved = await api.put<EntryDetail>(`/financial/entries/${record.id}`, {
         ...changes,
         scope: values.scope,
       });
       // A folha fecha já com o lançamento novo por baixo.
-      client.setQueryData(entryKey(id), saved);
+      client.setQueryData(entryKey(record.id), saved);
     } catch (error) {
       throw neutralError(error);
     }
@@ -133,8 +138,8 @@ export function EntryForm({
 
   const submit = (charge: boolean) =>
     form.submit(
-      () => (entry ? changeProblems(entryChanges(opened, values)) : newEntryProblems(direction, values)),
-      () => (entry ? update(entry.id) : create(charge)),
+      () => (entry ? changeProblems(changesOf(entry)) : newEntryProblems(direction, values)),
+      () => (entry ? update(entry) : create(charge)),
     );
 
   return (

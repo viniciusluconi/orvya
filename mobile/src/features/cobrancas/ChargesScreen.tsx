@@ -45,6 +45,8 @@ export function ChargesScreen() {
   const perms = usePerms();
   const { query, accounts, main } = useChargeAccounts();
   const [chosen, setChosen] = useState<string | null>(null);
+  /** Continua o mesmo ao trocar de conta, para comparar as duas. */
+  const [period, setPeriod] = useState<ChargePeriod>('this-month');
   const account = accounts.find((item) => item.id === chosen) ?? main;
   return (
     <>
@@ -69,7 +71,14 @@ export function ChargesScreen() {
       {!perms.can('financial.access') ? (
         <RestrictedCharges />
       ) : account ? (
-        <AccountCharges key={account.id} account={account} accounts={accounts} onAccount={setChosen} />
+        <AccountCharges
+          key={account.id}
+          account={account}
+          accounts={accounts}
+          period={period}
+          onAccount={setChosen}
+          onPeriod={setPeriod}
+        />
       ) : query.isPending ? (
         <Waiting />
       ) : query.error ? (
@@ -105,16 +114,19 @@ const SOURCE_OPTIONS = CHARGE_SOURCES.map((source) => ({
 function AccountCharges({
   account,
   accounts,
+  period,
   onAccount,
+  onPeriod,
 }: {
   account: Account;
   accounts: Account[];
+  period: ChargePeriod;
   onAccount: (id: string | null) => void;
+  onPeriod: (period: ChargePeriod) => void;
 }) {
   const client = useQueryClient();
   const perms = usePerms();
   const today = useToday();
-  const [period, setPeriod] = useState<ChargePeriod>('this-month');
   const [filters, setFilters] = useState(CLEARED);
   const [sheet, setSheet] = useState<'account' | 'period' | 'filters' | null>(null);
   const info = useChargeAccountInfo(account.id).data;
@@ -248,7 +260,7 @@ function AccountCharges({
         title="Período do vencimento"
         value={period}
         options={PERIOD_OPTIONS}
-        onSelect={(next) => next && setPeriod(next)}
+        onSelect={(next) => next && onPeriod(next)}
       />
       <FilterSheet
         open={sheet === 'filters'}

@@ -1,5 +1,5 @@
 import { CHARGE_STATUS_LABEL } from '@orvya/shared';
-import { ApiError, isOffline } from '@/lib/errors';
+import { ApiError, unconfirmed } from '@/lib/errors';
 
 /** Cobrança (boleto e Pix) de um lançamento ou de uma fatura: os dois registros guardam os mesmos campos. */
 export interface ChargeFields {
@@ -11,6 +11,8 @@ export interface ChargeFields {
   /** Linha digitável. */
   identificationField: string | null;
   pixPayload: string | null;
+  /** Fim da validade do Pix. A fatura não o informa. */
+  pixExpiresAt?: string | null;
 }
 
 /** As cobranças são consultadas e emitidas fora do Orvya: a resposta pode levar mais de um minuto. */
@@ -29,6 +31,10 @@ export const hasActiveCharge = (record: ChargeFields) =>
 
 export const isPaidByCharge = (record: ChargeFields) =>
   !!record.chargeExternalId && PAID.includes(record.chargeStatus ?? '');
+
+/** O banco recusa o Pix copiado depois da validade. */
+export const isPixExpired = ({ pixExpiresAt }: Pick<ChargeFields, 'pixExpiresAt'>, now: number) =>
+  !!pixExpiresAt && Date.parse(pixExpiresAt) < now;
 
 /** O cliente ainda pode pagar. */
 export const isOpenCharge = (record: ChargeFields) =>
@@ -82,11 +88,5 @@ export function neutralError(error: unknown): unknown {
   return new ApiError(error.status, error.code, neutralText(error), error.details, error.requestId);
 }
 
-/**
- * Criar não tem como ser reconhecido se for repetido: sem resposta do servidor, o registro pode ter sido gravado, e a pessoa
- * confere antes de tentar de novo.
- */
-export const creationError = (error: unknown): unknown =>
-  isOffline(error)
-    ? new ApiError(0, 'UNCONFIRMED', 'Não foi possível confirmar. Confira a lista antes de tentar de novo.')
-    : neutralError(error);
+/** Erro de um lançamento, honorário ou cobrança nova: pede para conferir quando a resposta não chegou. */
+export const creationError = (error: unknown): unknown => neutralError(unconfirmed(error));

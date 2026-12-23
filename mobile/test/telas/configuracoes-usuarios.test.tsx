@@ -379,21 +379,51 @@ describe('convite e edição', () => {
     expect(await screen.findByText('Usuário atualizado.')).toBeTruthy();
     expect(server.sent('PATCH /office/members/m-rafael')[0].body).toEqual({
       profile: 'SUPERVISED_LAWYER',
-      isAdmin: false,
       canAccessFinancial: false,
-      canAccessHonoraries: false,
     });
     await waitFor(() => expect(screen).toHavePathname('/configuracoes/usuarios/m-rafael'));
   });
 
-  test('quem deixa de administrar perde estas telas na hora', async () => {
+  test('o acesso que outro administrador acabou de retirar não volta ao salvar', async () => {
+    await open('/configuracoes/usuarios/m-rafael', { 'PATCH /office/members/m-rafael': RAFAEL });
+    expect(await screen.findByText('Acesso ao módulo financeiro')).toBeTruthy();
+    server.on({ 'GET /office/members': [CARLA, { ...RAFAEL, canAccessFinancial: false }] });
+    await press('Editar');
+    const financial = await screen.findByRole('checkbox', { name: 'Acesso ao módulo financeiro' });
+    expect(financial).not.toBeChecked();
+    // Outra mudança, já com o formulário aberto, também fica como está: só vai o que esta pessoa mudou.
+    await fireEvent.press(screen.getByRole('radio', { name: 'Advogado supervisionado' }));
+    await press('Salvar');
+    expect(await screen.findByText('Usuário atualizado.')).toBeTruthy();
+    expect(server.sent('PATCH /office/members/m-rafael')[0].body).toEqual({ profile: 'SUPERVISED_LAWYER' });
+  });
+
+  test('salvar sem mudar nada fecha sem enviar', async () => {
+    await open('/configuracoes/usuarios/m-rafael');
+    await press('Editar');
+    await screen.findByText('O próprio usuário altera o nome no perfil.');
+    await press('Salvar');
+    await waitFor(() => expect(screen).toHavePathname('/configuracoes/usuarios/m-rafael'));
+    expect(server.requests.filter(({ method }) => method !== 'GET')).toEqual([]);
+  });
+
+  test('deixar de administrar pergunta antes; confirmado, estas telas fecham na hora', async () => {
+    const alert = answerAlert('Cancelar');
     await open('/configuracoes/usuarios/m-carla', { 'PATCH /office/members/m-carla': CARLA });
     await press('Editar');
     await fireEvent.press(await screen.findByRole('checkbox', { name: 'Administrador do escritório' }));
     server.on({ 'GET /auth/me': person({ membership: { isAdmin: false } }) });
     await press('Salvar');
+    expect(alert.mock.calls[0].slice(0, 2)).toEqual([
+      'Deixar de ser administrador?',
+      'Você perderá o acesso às configurações do escritório. Só outro administrador poderá devolver esse acesso.',
+    ]);
+    expect(server.sent('PATCH /office/members/m-carla')).toEqual([]);
+    alert.mockRestore();
+    answerAlert('Deixar de ser administrador');
+    await press('Salvar');
     expect(await screen.findByText('Acesso restrito')).toBeTruthy();
-    expect(server.sent('PATCH /office/members/m-carla')[0].body).toMatchObject({ isAdmin: false });
+    expect(server.sent('PATCH /office/members/m-carla')[0].body).toEqual({ isAdmin: false });
   });
 
   test('a recusa sobre a administração aparece junto da opção', async () => {
@@ -402,6 +432,7 @@ describe('convite e edição', () => {
         fieldErrors: [{ path: 'isAdmin', message: 'O perfil Colaborador não pode ser administrador.' }],
       }),
     });
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'Administrador do escritório' }));
     await press('Salvar');
     expect(await screen.findByText('O perfil Colaborador não pode ser administrador.')).toBeTruthy();
   });

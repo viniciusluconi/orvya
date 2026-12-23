@@ -157,6 +157,55 @@ describe('baixa e exclusão', () => {
     });
   });
 
+  test('a baixa que outra pessoa deu enquanto a folha estava aberta não é trocada', async () => {
+    await open(entry(), { 'POST /financial/entries/l-1/settle': entry() });
+    await fireEvent.press(await screen.findByText('Marcar como recebida'));
+    const confirm = await screen.findByText('Confirmar recebimento');
+    server.on({
+      'GET /financial/entries/l-1': entry({
+        settled: true,
+        status: 'settled',
+        settledAt: day('2026-12-10'),
+      }),
+    });
+    await fireEvent.press(confirm);
+    expect(await screen.findByText('Este lançamento já foi baixado, com a data de 10/12/2026.')).toBeTruthy();
+    expect(server.sent('POST /financial/entries/l-1/settle')).toEqual([]);
+    // A folha sai, e a tela mostra a baixa que vale.
+    expect(await screen.findByText('Desfazer baixa')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Confirmar recebimento')).toBeNull());
+  });
+
+  test('a baixa que dá certo na segunda tentativa não deixa a falha na tela', async () => {
+    await open(entry(), {
+      'POST /financial/entries/l-1/settle': new Refusal(503, 'SERVICE_UNAVAILABLE', 'Fora do ar.'),
+    });
+    await fireEvent.press(await screen.findByText('Marcar como recebida'));
+    await fireEvent.press(await screen.findByText('Confirmar recebimento'));
+    expect(await screen.findByText(/^O servidor está indisponível/)).toBeTruthy();
+    server.on({ 'POST /financial/entries/l-1/settle': entry({ settled: true, status: 'settled' }) });
+    await fireEvent.press(screen.getByText('Confirmar recebimento'));
+    expect(await screen.findByText('Baixa registrada.')).toBeTruthy();
+    expect(screen.queryByText(/^O servidor está indisponível/)).toBeNull();
+  });
+
+  test('sem a resposta da baixa, a tela mostra o que ficou gravado, e repetir não grava de novo', async () => {
+    await open(entry(), {
+      'POST /financial/entries/l-1/settle': () => {
+        const settled = entry({ settled: true, status: 'settled', settledAt: day('2026-12-22') });
+        server.on({ 'GET /financial/entries/l-1': settled });
+        throw new TypeError('Network request failed');
+      },
+    });
+    await fireEvent.press(await screen.findByText('Marcar como recebida'));
+    await fireEvent.press(await screen.findByText('Confirmar recebimento'));
+    expect(await screen.findByText(/^Sem conexão com o servidor/)).toBeTruthy();
+    expect(await screen.findByText('Desfazer baixa')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Confirmar recebimento'));
+    expect(await screen.findByText('Este lançamento já foi baixado, com a data de 22/12/2026.')).toBeTruthy();
+    expect(server.sent('POST /financial/entries/l-1/settle')).toHaveLength(1);
+  });
+
   test('desfazer a baixa pergunta antes', async () => {
     const asked = answerAlert('Desfazer baixa');
     await open(entry({ ...SETTLED, id: 'l-1' }), {
@@ -220,7 +269,8 @@ describe('cobrança do cliente', () => {
 
     await fireEvent.press(screen.getByText('Compartilhar cobrança'));
     expect(share.mock.calls[0][0]).toEqual({
-      message: `Olá! Segue o link para pagamento (R$\u00a01.500,00, vencimento 22/12/2026): ${CHARGE.chargeUrl}`,
+      // Sem o vencimento: o da cobrança de um lançamento atrasado é outro.
+      message: `Olá! Segue o link para pagamento (R$\u00a01.500,00): ${CHARGE.chargeUrl}`,
     });
 
     await fireEvent.press(screen.getByText('Ver boleto'));
@@ -232,6 +282,15 @@ describe('cobrança do cliente', () => {
     );
     await fireEvent.press(screen.getByText('Abrir página de pagamento'));
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(CHARGE.chargeUrl);
+  });
+
+  test('o Pix vencido não é oferecido, e a página que não abre avisa', async () => {
+    await open(charged({ pixExpiresAt: '2026-12-22T02:59:59.000Z' }));
+    expect(await screen.findByLabelText('Copiar linha digitável')).toBeTruthy();
+    expect(screen.queryByLabelText('Copiar pix copia e cola')).toBeNull();
+    (WebBrowser.openBrowserAsync as jest.Mock).mockRejectedValueOnce(new Error('sem navegador'));
+    await fireEvent.press(screen.getByText('Abrir página de pagamento'));
+    expect(await screen.findByText('Não foi possível abrir a página.')).toBeTruthy();
   });
 
   test('sem o boleto no servidor, abre o endereço dele', async () => {
@@ -282,6 +341,18 @@ describe('cobrança do cliente', () => {
     expect(screen.getByLabelText('Copiar linha digitável')).toBeTruthy();
     expect(screen.queryByText('Emitir boleto/Pix')).toBeNull();
     expect(server.sent('POST /financial/entries/l-1/charge')).toHaveLength(1);
+  });
+
+  test('enquanto a cobrança é emitida, o mesmo valor não pode ser baixado nem alterado', async () => {
+    let finish = () => {};
+    await open(entry({ accountId: BANK.id, account: CHARGING }), {
+      'POST /financial/entries/l-1/charge': () => new Promise((resolve) => (finish = () => resolve({}))),
+    });
+    await fireEvent.press(await screen.findByLabelText('Emitir boleto/Pix'));
+    for (const action of ['Marcar como recebida', 'Editar', 'Mais ações'])
+      expect(screen.getByLabelText(action)).toBeDisabled();
+    finish();
+    await waitFor(() => expect(screen.getByLabelText('Marcar como recebida')).toBeEnabled());
   });
 
   test('sem CPF ou CNPJ do cliente, leva ao cadastro dele', async () => {

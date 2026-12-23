@@ -24,7 +24,7 @@ import { hasActiveCharge, isOpenCharge } from './charges';
 import { DetailSkeleton } from './DetailSkeleton';
 import { LinkValue } from './LinkValue';
 import { SettleSheet, type SettleValues } from './SettleSheet';
-import { useFinancialAction } from './useFinancialAction';
+import { useFinancialAction, type FinancialActions } from './useFinancialAction';
 
 /** Fatura emitida: valor a receber, itens, retenções, cobrança do cliente e o PDF. */
 export function BillScreen() {
@@ -32,7 +32,8 @@ export function BillScreen() {
   const perms = usePerms();
   const toast = useToast();
   const client = useQueryClient();
-  const { busy, run } = useFinancialAction();
+  const action = useFinancialAction();
+  const { busy, run } = action;
   const query = useBill(id);
   useRefetchOnFocus(query);
   const [paying, setPaying] = useState(false);
@@ -120,7 +121,7 @@ export function BillScreen() {
           <Content
             bill={data}
             path={path}
-            busy={busy}
+            action={action}
             preparing={preparing}
             onRefresh={() => query.refetch()}
             onOpenPdf={() => void pdf(openFile, data.number, 'grouped')}
@@ -145,7 +146,7 @@ export function BillScreen() {
 function Content({
   bill,
   path,
-  busy,
+  action,
   preparing,
   onRefresh,
   onOpenPdf,
@@ -153,7 +154,7 @@ function Content({
 }: {
   bill: BillDetail;
   path: string;
-  busy: boolean;
+  action: FinancialActions;
   /** O PDF está sendo gerado. */
   preparing: boolean;
   onRefresh: () => Promise<unknown>;
@@ -169,10 +170,10 @@ function Content({
       path={path}
       record={bill}
       value={bill.netValue}
-      dueDate={bill.dueDate}
       accountId={bill.entry?.accountId ?? null}
       canIssue={can.issueCharge}
       canCancel={can.cancelCharge}
+      action={action}
       onChanged={onRefresh}
     />
   );
@@ -186,7 +187,7 @@ function Content({
             icon="check"
             size="lg"
             style={styles.fill}
-            disabled={busy}
+            disabled={action.busy}
             onPress={onPay}
           />
         ) : undefined

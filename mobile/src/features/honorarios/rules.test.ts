@@ -11,6 +11,7 @@ import {
   nextInstallment,
   problemLabels,
   statusOf,
+  type HonoraryLine,
   type HonoraryValues,
 } from './rules';
 
@@ -34,9 +35,28 @@ test('só o que ainda não foi faturado pode mudar', () => {
   expect(isOpen(expense({ status: 'ADVANCED', kind: 'ADVANCE' }))).toBe(true);
 });
 
-test('a parcela seguinte cai no mês seguinte, no último dia quando o mês é mais curto', () => {
+describe('a parcela seguinte', () => {
   const line = { dueDate: '2027-01-31', value: '100.00', description: 'Mensal', recurringMonthly: true };
-  expect(nextInstallment(line)).toEqual({ ...line, dueDate: '2027-02-28', recurringMonthly: false });
+  /** Vencimentos de `count` parcelas criadas em seguida. */
+  const add = (lines: (typeof line)[], count: number) => {
+    const all: HonoraryLine[] = [...lines];
+    for (let index = 0; index < count; index++) all.push(nextInstallment(all));
+    return all.map(({ dueDate }) => dueDate);
+  };
+
+  test('repete o valor e a descrição um mês depois, sem a repetição mensal', () => {
+    expect(nextInstallment([line])).toEqual({ ...line, dueDate: '2027-02-28', recurringMonthly: false });
+  });
+
+  test('volta ao dia da primeira depois de um mês mais curto', () => {
+    expect(add([line], 4)).toEqual(['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30', '2027-05-31']);
+    // Também com uma parcela retirada do meio.
+    expect(add([line, { ...line, dueDate: '2027-04-30' }], 1)).toContain('2027-05-31');
+  });
+
+  test('segue a última quando a pessoa mudou o dia dela', () => {
+    expect(add([line, { ...line, dueDate: '2027-02-10' }], 2).slice(2)).toEqual(['2027-03-10', '2027-04-10']);
+  });
 });
 
 describe('conferência', () => {
@@ -73,6 +93,7 @@ describe('conferência', () => {
     expect(success('')).toBe('Obrigatório');
     expect(success('0')).toBe('Informe o percentual');
     expect(success('101')).toBe('Percentual inválido');
+    expect(success('1,,5')).toBe('Percentual inválido');
     expect(success('12,5')).toBeUndefined();
   });
 

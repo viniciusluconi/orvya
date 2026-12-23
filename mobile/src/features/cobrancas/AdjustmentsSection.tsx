@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { decimalToMoneyInput, formatMoneyInput, moneyInputToDecimal } from '@orvya/ui/masks';
-import { MoneyField, TextField, type TextFieldProps } from '@/components/Field';
+import { MoneyField } from '@/components/Field';
 import { Icon } from '@/components/Icon';
 import { SelectField } from '@/components/Select';
 import { Segmented } from '@/components/Tabs';
@@ -21,27 +20,6 @@ const TYPES = [
   { value: 'FIXED', label: 'Valor fixo' },
 ];
 
-/** Percentual com duas casas, digitado como os valores em reais. */
-function PercentField({
-  value,
-  onChangeValue,
-  ...props
-}: Omit<TextFieldProps, 'value' | 'onChangeText' | 'prefix' | 'keyboardType'> & {
-  value: string | null;
-  onChangeValue: (value: string | null) => void;
-}) {
-  return (
-    <TextField
-      placeholder="0,00"
-      {...props}
-      prefix="%"
-      keyboardType="number-pad"
-      value={decimalToMoneyInput(value)}
-      onChangeText={(text) => onChangeValue(moneyInputToDecimal(formatMoneyInput(text)))}
-    />
-  );
-}
-
 /** Tipo e valor da multa ou do desconto. */
 function AdjustField({
   label,
@@ -49,7 +27,6 @@ function AdjustField({
   value,
   error,
   fixed,
-  disabled,
   onChange,
 }: {
   label: string;
@@ -58,19 +35,11 @@ function AdjustField({
   error?: string;
   /** A conta aceita valor em reais. */
   fixed: boolean;
-  disabled?: boolean;
   onChange: (patch: Partial<Adjust>) => void;
 }) {
-  const field = {
-    label,
-    value: value.value,
-    error,
-    disabled,
-    onChangeValue: (next: string | null) => onChange({ value: next }),
-  };
   return (
     <View style={styles.fields}>
-      {fixed && !disabled && (
+      {fixed && (
         <Segmented
           accessibilityLabel={typeLabel}
           items={TYPES}
@@ -78,7 +47,13 @@ function AdjustField({
           onChange={(type) => onChange({ type, value: null })}
         />
       )}
-      {value.type === 'FIXED' ? <MoneyField {...field} /> : <PercentField {...field} />}
+      <MoneyField
+        label={label}
+        prefix={value.type === 'FIXED' ? 'R$' : '%'}
+        value={value.value}
+        error={error}
+        onChangeValue={(next) => onChange({ value: next })}
+      />
     </View>
   );
 }
@@ -125,8 +100,9 @@ export function AdjustmentsSection({
       </Pressable>
       {open && (
         <>
-          <PercentField
+          <MoneyField
             label="Juros ao mês"
+            prefix="%"
             value={value.interest}
             error={errors.interestPct}
             onChangeValue={(interest) => onChange({ ...value, interest })}

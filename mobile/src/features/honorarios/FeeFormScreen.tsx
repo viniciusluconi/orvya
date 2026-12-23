@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { HeaderButton } from '@/components/Header';
 import { SkeletonCards } from '@/components/Loading';
 import { EmptyState, QueryView } from '@/components/States';
+import { READ_ONLY } from '@/features/comum/readOnly';
 import { usePerms } from '@/lib/auth';
 import { goBack } from '@/lib/navigation';
 import { space } from '@/theme';
@@ -21,7 +22,11 @@ function FeeFormGate({ title, children }: { title: string; children: ReactNode }
   return (
     <>
       <Stack.Screen options={{ title, headerLeft: Cancel }} />
-      <RestrictedFees />
+      {perms.can('honoraries.access') ? (
+        <EmptyState illustration="lock" {...READ_ONLY} />
+      ) : (
+        <RestrictedFees />
+      )}
     </>
   );
 }

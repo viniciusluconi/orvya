@@ -243,6 +243,19 @@ describe('conta com consulta por cobrança', () => {
     });
   });
 
+  test('fechar a folha com uma anotação escrita pergunta antes', async () => {
+    await open(PATH, DETAIL);
+    await press('Adicionar anotação');
+    await fireEvent.changeText(await screen.findByLabelText('Anotação'), 'Ligar na sexta.');
+    const asked = answerAlert('Continuar editando');
+    await fireEvent.press(screen.getAllByLabelText('Fechar')[0]);
+    expect(asked[0]).toMatch(/^Descartar alterações\?/);
+    expect(screen.getByLabelText('Anotação').props.value).toBe('Ligar na sexta.');
+    answerAlert('Descartar alterações');
+    await fireEvent.press(screen.getAllByLabelText('Fechar')[0]);
+    await waitFor(() => expect(screen.queryByLabelText('Anotação')).toBeNull());
+  });
+
   test('cancelar pergunta, cancela e sai da tela; a recusa fica nela', async () => {
     await open(PATH, {
       'GET /financial/charges/501/detail': detail({ origin: 'entry' }),

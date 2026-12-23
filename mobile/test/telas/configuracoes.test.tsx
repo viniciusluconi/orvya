@@ -111,6 +111,22 @@ test.each<[string, ComponentType]>([
   expect(server.requests).toEqual([]);
 });
 
+test.each([
+  ['Acesso restrito', OfficeFormScreen, NOT_ADMIN],
+  ['Escritório em modo somente leitura', OfficeFormScreen, READ_ONLY],
+  ['Escritório em modo somente leitura', InviteScreen, READ_ONLY],
+  ['Escritório em modo somente leitura', NewTeamScreen, READ_ONLY],
+  ['Escritório em modo somente leitura', NewTagScreen, READ_ONLY],
+  ['Escritório em modo somente leitura', HolidayFormScreen, READ_ONLY],
+])('formulário aberto por um link diz por que não abre e tem por onde sair: %s', async (reason, Form, me) => {
+  await openScreen('/tela', { _layout: Stack as ComponentType, tela: Form }, {}, { me, others: ['inicio'] });
+  expect(await screen.findByText(reason)).toBeTruthy();
+  expect(screen.queryByText('Salvar')).toBeNull();
+  expect(server.requests).toEqual([]);
+  await press('Cancelar');
+  expect(screen).toHavePathname('/inicio');
+});
+
 describe('dados do escritório', () => {
   test('mostra os dados na ordem do web, com "—" no que falta', async () => {
     await open('/configuracoes/escritorio');

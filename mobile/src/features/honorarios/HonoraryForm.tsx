@@ -158,9 +158,7 @@ export function HonoraryForm({ honorary, success = false }: { honorary?: Honorar
               icon="plus"
               variant="link"
               style={{ alignSelf: 'flex-start' }}
-              onPress={() =>
-                set({ items: [...values.items, nextInstallment(values.items[values.items.length - 1])] })
-              }
+              onPress={() => set({ items: [...values.items, nextInstallment(values.items)] })}
             />
           )}
         </>

@@ -7,10 +7,11 @@ import { MoneyField, TextArea } from '@/components/Field';
 import { FormScreen, useForm } from '@/components/FormScreen';
 import { HeaderButton } from '@/components/Header';
 import { SelectField } from '@/components/Select';
-import { Banner, ErrorState } from '@/components/States';
+import { Banner, EmptyState, ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useRecordContext } from '@/features/comum/context';
 import { RecordField } from '@/features/comum/fields';
+import { READ_ONLY } from '@/features/comum/readOnly';
 import { useContact } from '@/features/contatos/queries';
 import type { Account } from '@/features/financeiro/accounts';
 import { creationError } from '@/features/financeiro/charges';
@@ -44,8 +45,8 @@ export function ChargeFormScreen() {
   const perms = usePerms();
   const { query, accounts, main } = useChargeAccounts();
   const account = accounts.find((item) => item.id === conta) ?? main;
-  const allowed = perms.can('financial.access') && !perms.readOnly;
-  if (allowed && account) return <ChargeForm account={account} accounts={accounts} />;
+  const allowed = perms.can('financial.access');
+  if (allowed && !perms.readOnly && account) return <ChargeForm account={account} accounts={accounts} />;
   return (
     <>
       <Stack.Screen
@@ -56,6 +57,8 @@ export function ChargeFormScreen() {
       />
       {!allowed ? (
         <RestrictedCharges />
+      ) : perms.readOnly ? (
+        <EmptyState illustration="lock" {...READ_ONLY} />
       ) : query.isPending ? (
         <Waiting />
       ) : query.error ? (

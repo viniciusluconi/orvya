@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HELENA, holidaysOf, LIA, member, OFFICE, PAULO, RAFAEL, TAGS } from '../dados/configuracoes';
+import { CARLA, HELENA, holidaysOf, LIA, member, OFFICE, PAULO, RAFAEL, TAGS } from '../dados/configuracoes';
 import { formatCredits } from '@/features/assistente/credits';
 import { monthText } from '@/features/configuracoes/assistente/account';
 import { parseTeam } from '@/features/configuracoes/equipes/teams';
@@ -20,6 +20,7 @@ import {
   parseMember,
   seatError,
   memberValues,
+  type MemberValues,
 } from '@/features/configuracoes/usuarios/members';
 import { PROFILE_INFO } from '@/features/configuracoes/usuarios/profiles';
 import { fillEmpty } from '@/features/comum/cep';
@@ -65,7 +66,7 @@ describe('escritório', () => {
   test('telefone brasileiro liga com o código do país; outros, como digitados', () => {
     expect(phoneLink('(11) 98888-7777')).toBe('tel:+5511988887777');
     expect(phoneLink('3000-2026')).toBe('tel:30002026');
-    expect(phoneLink('0800 123 4567')).toBe('tel:+5508001234567');
+    expect(phoneLink('0800 123 4567')).toBe('tel:08001234567');
   });
 
   test('site com e sem o começo do endereço', () => {
@@ -143,13 +144,13 @@ describe('usuários', () => {
     expect(refused.message).toMatch(/^O escritório está com todas as vagas/);
   });
 
-  test('na edição, o nome e o email não vão', () => {
-    expect(parseMember(memberValues(RAFAEL), true).data).toEqual({
-      profile: 'AUTONOMOUS_LAWYER',
-      isAdmin: false,
-      canAccessFinancial: true,
-      canAccessHonoraries: false,
-    });
+  test('na edição vai só o que mudou', () => {
+    const changed = (changes: Partial<MemberValues>, one = RAFAEL) =>
+      parseMember({ ...memberValues(one), ...changes }, one).data;
+    expect(changed({})).toEqual({});
+    expect(changed({ canAccessFinancial: false })).toEqual({ canAccessFinancial: false });
+    // Passar a Colaborador leva a administração junto.
+    expect(changed({ profile: 'COLLABORATOR' }, CARLA)).toEqual({ profile: 'COLLABORATOR', isAdmin: false });
   });
 });
 

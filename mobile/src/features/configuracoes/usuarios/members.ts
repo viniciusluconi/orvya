@@ -110,8 +110,14 @@ const inviteSchema = z.object({
   ...access,
 });
 
-/** O convite leva o nome e o email; na edição eles são da própria pessoa e não vão. Colaborador nunca é administrador. */
-export function parseMember(values: MemberValues, editing: boolean) {
+/**
+ * O convite leva o nome e o email; na edição eles são da própria pessoa e não vão. Dela vai só o que mudou: o que outro
+ * administrador alterou enquanto o formulário estava aberto fica como ele deixou. Colaborador nunca é administrador.
+ */
+export function parseMember(values: MemberValues, member?: OfficeMember) {
   const body = { ...values, isAdmin: values.profile !== 'COLLABORATOR' && values.isAdmin };
-  return editing ? z.object(access).safeParse(body) : inviteSchema.safeParse(body);
+  if (!member) return inviteSchema.safeParse(body);
+  const opened: Record<string, unknown> = { ...memberValues(member) };
+  const changes = Object.entries(body).filter(([field, value]) => value !== opened[field]);
+  return z.object(access).partial().safeParse(Object.fromEntries(changes));
 }

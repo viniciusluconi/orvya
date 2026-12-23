@@ -1,5 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/Field';
 import { FormScreen, useForm } from '@/components/FormScreen';
@@ -7,12 +5,12 @@ import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { useRefreshAreas } from '@/lib/refresh';
 import { problemsOf } from '@/lib/validation';
-import { adminOnly } from '../adminOnly';
+import { adminForm } from '../adminOnly';
 import { FormQuery } from '../FormQuery';
-import { byId, invalidLabels } from '../records';
+import { invalidLabels, useEditedRecord } from '../records';
 import { useFormRemoval } from '../useFormRemoval';
 import { TagColorField } from './TagColorField';
-import { parseTag, tagsQuery, tagValues, type Tag } from './tags';
+import { parseTag, tagValues, type Tag } from './tags';
 import { useTagRemoval } from './useTagRemoval';
 
 const NEW_TITLE = 'Nova etiqueta';
@@ -24,8 +22,7 @@ function NewTag() {
 }
 
 function TagEditor() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const tag = useQuery({ ...tagsQuery, select: byId<Tag>(id) });
+  const tag = useEditedRecord<Tag>('/tags');
   return (
     <FormQuery title={EDIT_TITLE} query={tag}>
       {(data) => <TagForm tag={data} />}
@@ -94,5 +91,5 @@ function TagForm({ tag }: { tag?: Tag }) {
   );
 }
 
-export const NewTagScreen = adminOnly(NEW_TITLE, NewTag);
-export const TagFormScreen = adminOnly(EDIT_TITLE, TagEditor);
+export const NewTagScreen = adminForm(NEW_TITLE, NewTag);
+export const TagFormScreen = adminForm(EDIT_TITLE, TagEditor);

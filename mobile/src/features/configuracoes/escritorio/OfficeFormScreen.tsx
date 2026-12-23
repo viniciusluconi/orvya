@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent } from 'react';
 import { UFS } from '@orvya/shared';
 import { Checkbox, Field, MaskField, TextField, type TextFieldProps } from '@/components/Field';
@@ -6,10 +6,11 @@ import { FormScreen, FormSection, useForm } from '@/components/FormScreen';
 import { SelectField } from '@/components/Select';
 import { useToast } from '@/components/Toast';
 import { fillEmpty, findByZipCode, type ZipCodePlace } from '@/features/comum/cep';
+import { useFormBase } from '@/features/comum/useFormBase';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { problemsOf } from '@/lib/validation';
-import { adminOnly } from '../adminOnly';
+import { adminForm } from '../adminOnly';
 import { FormQuery } from '../FormQuery';
 import { invalidLabels } from '../records';
 import {
@@ -26,7 +27,7 @@ const STATES = UFS.map((uf) => ({ value: uf as string, label: uf as string }));
 
 /** O PUT troca todos os dados: o formulário parte sempre do que está gravado agora, e nunca do que ficou na tela. */
 function OfficeEditor() {
-  const office = useQuery({ ...officeQuery, queryKey: ['office', 'edit'], staleTime: 0, gcTime: 0 });
+  const office = useFormBase<Office>('/office');
   return (
     <FormQuery title={TITLE} query={office}>
       {(data) => <OfficeForm office={data} />}
@@ -182,4 +183,4 @@ function useZipCodeLookup(zipCode: string, saved: string, onFound: (place: ZipCo
   }, [zipCode, saved]);
 }
 
-export const OfficeFormScreen = adminOnly(TITLE, OfficeEditor);
+export const OfficeFormScreen = adminForm(TITLE, OfficeEditor);

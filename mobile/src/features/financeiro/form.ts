@@ -89,6 +89,15 @@ export function entryChanges(before: EntryValues, after: EntryValues): Record<st
   );
 }
 
+/**
+ * O que este lançamento já tem, para levar aos próximos da série sem mudar nada nele, como no web: é o caminho de quem mudou
+ * primeiro só este. Fica de fora o que é de cada um: a baixa e o dia do vencimento, que num mês curto é outro.
+ */
+export function seriesData(entry: Pick<EntryDetail, 'matter'>, values: EntryValues): Record<string, unknown> {
+  const { settled: _settled, settledAt: _settledAt, dueDate: _dueDate, matterId, ...data } = fieldsOf(values);
+  return matterId && !entry.matter ? data : { ...data, matterId };
+}
+
 export function changeProblems(changes: Record<string, unknown>) {
   const blank = Object.keys(changes).filter((field) => changes[field] === undefined);
   return {

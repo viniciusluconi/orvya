@@ -13,7 +13,6 @@ import { api } from '@/lib/api';
 import { confirm } from '@/lib/dialogs';
 import { ApiError } from '@/lib/errors';
 import { openFile } from '@/lib/files';
-import { date } from '@/lib/format';
 import { openExternalLink } from '@/lib/links';
 import { colors, hairline, space } from '@/theme';
 import {
@@ -22,10 +21,11 @@ import {
   hasActiveCharge,
   hasCharge,
   isOpenCharge,
+  isPixExpired,
   SLOW_CHARGES,
   type ChargeFields,
 } from './charges';
-import { useFinancialAction } from './useFinancialAction';
+import type { FinancialActions } from './useFinancialAction';
 
 /** Emite boleto e Pix: `UNDEFINED` deixa a forma de pagamento para o cliente, como no web. */
 export const issueCharge = (path: string) =>
@@ -39,20 +39,21 @@ export function ChargeSection({
   path,
   record,
   value,
-  dueDate,
   accountId,
   canIssue,
   canCancel,
+  action: { busy, run },
   onChanged,
 }: {
   /** Endereço do registro na API. */
   path: string;
   record: ChargeFields;
   value: string;
-  dueDate: string;
   accountId: string | null;
   canIssue: boolean;
   canCancel: boolean;
+  /** As alterações da tela: enquanto a cobrança é emitida ou cancelada, a baixa do mesmo valor espera. */
+  action: FinancialActions;
   /**
    * Busca o registro de novo. A resposta da cobrança não o traz, e o botão de emitir só pode voltar a responder quando a tela
    * já mostrar a cobrança nova.
@@ -60,8 +61,9 @@ export function ChargeSection({
   onChanged: () => Promise<unknown>;
 }) {
   const toast = useToast();
-  const { busy, run } = useFinancialAction();
   const [opening, setOpening] = useState(false);
+  const [issuing, setIssuing] = useState(false);
+  const [now] = useState(() => Date.now());
   const issued = hasCharge(record);
   if (!issued && !canIssue) return null;
   const open = isOpenCharge(record);
@@ -73,12 +75,15 @@ export function ChargeSection({
   const share = async () => {
     try {
       await Share.share({
-        message: `Olá! Segue o link para pagamento (${formatBRL(value)}, vencimento ${date(dueDate)}): ${link}`,
+        // Sem o vencimento: a cobrança de um valor atrasado vence no dia da emissão, e não na data do lançamento.
+        message: `Olá! Segue o link para pagamento (${formatBRL(value)}): ${link}`,
       });
     } catch {
       toast.error('Não foi possível abrir o compartilhamento.');
     }
   };
+  const openPage = (url: string) =>
+    openExternalLink(url).catch(() => toast.error('Não foi possível abrir a página.'));
   const openBoleto = async (url: string) => {
     setOpening(true);
     try {
@@ -90,7 +95,7 @@ export function ChargeSection({
       });
     } catch (error) {
       // A conta pode ter deixado de emitir cobranças: o boleto continua no endereço dele.
-      if (error instanceof ApiError) await openExternalLink(url);
+      if (error instanceof ApiError) await openPage(url);
       else toast.error(error);
     } finally {
       setOpening(false);
@@ -111,16 +116,23 @@ export function ChargeSection({
       send: () => api.del(`${path}/charge`, undefined, { timeout: SLOW_CHARGES }).then(onChanged),
     });
   };
-  const issue = () =>
-    run({
+  const issue = async () => {
+    setIssuing(true);
+    await run({
       loading: 'Emitindo cobrança…',
       done: 'Cobrança emitida.',
       send: () => issueCharge(path).then(onChanged),
     });
+    setIssuing(false);
+  };
 
   const codes = [
     { label: 'Linha digitável', value: record.identificationField, done: 'Linha digitável copiada.' },
-    { label: 'Pix copia e cola', value: record.pixPayload, done: 'Código Pix copiado.' },
+    {
+      label: 'Pix copia e cola',
+      value: isPixExpired(record, now) ? null : record.pixPayload,
+      done: 'Código Pix copiado.',
+    },
     { label: 'Link de pagamento', value: chargeUrl, done: 'Link copiado.' },
   ].filter((code): code is typeof code & { value: string } => open && !!code.value);
 
@@ -154,7 +166,8 @@ export function ChargeSection({
               title="Emitir boleto/Pix"
               icon="qrcode"
               variant="neutral"
-              loading={busy}
+              loading={issuing}
+              disabled={busy && !issuing}
               onPress={() => void issue()}
             />
           </>
@@ -177,7 +190,7 @@ export function ChargeSection({
               icon="external-link"
               label="Abrir página de pagamento"
               last={!canCancel}
-              onPress={() => void openExternalLink(chargeUrl)}
+              onPress={() => void openPage(chargeUrl)}
             />
           )}
           {canCancel && (

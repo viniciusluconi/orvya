@@ -1,5 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
 import { useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ACCESS_PROFILE_LABEL, ACCESS_PROFILES } from '@orvya/shared';
@@ -10,13 +8,14 @@ import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { confirm } from '@/lib/dialogs';
 import { useRefreshAreas } from '@/lib/refresh';
 import { problemsOf } from '@/lib/validation';
 import { space } from '@/theme';
-import { adminOnly } from '../adminOnly';
+import { adminForm } from '../adminOnly';
 import { FormQuery } from '../FormQuery';
-import { byId, invalidLabels } from '../records';
-import { membersQuery, memberValues, parseMember, seatError, type OfficeMember } from './members';
+import { invalidLabels, useEditedRecord } from '../records';
+import { memberValues, parseMember, seatError, type OfficeMember } from './members';
 import { ProfilePanel } from './ProfilePanel';
 
 const INVITE_TITLE = 'Adicionar usuário';
@@ -34,14 +33,23 @@ function InviteForm() {
 }
 
 function MemberEditor() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const member = useQuery({ ...membersQuery, select: byId<OfficeMember>(id) });
+  const member = useEditedRecord<OfficeMember>('/office/members');
   return (
     <FormQuery title={EDIT_TITLE} query={member}>
       {(data) => <MemberForm member={data} />}
     </FormQuery>
   );
 }
+
+/** Quem tira a própria administração não a devolve a si mesmo. */
+const confirmLeaving = () =>
+  confirm({
+    title: 'Deixar de ser administrador?',
+    message:
+      'Você perderá o acesso às configurações do escritório. Só outro administrador poderá devolver esse acesso.',
+    confirmLabel: 'Deixar de ser administrador',
+    destructive: true,
+  });
 
 /** Convite de um usuário novo ou, com `member`, o perfil e os acessos de quem já está no escritório. */
 function MemberForm({ member }: { member?: OfficeMember }) {
@@ -52,11 +60,13 @@ function MemberForm({ member }: { member?: OfficeMember }) {
   const { values, set, errors } = form;
   const email = useRef<TextInputRef>(null);
 
-  const submit = () => {
-    const parsed = parseMember(values, !!member);
+  const submit = async () => {
+    const parsed = parseMember(values, member);
+    if (member?.isMe && parsed.data?.isAdmin === false && !(await confirmLeaving())) return false;
     return form.submit(
       () => problemsOf(parsed),
       async () => {
+        if (member && !Object.keys(parsed.data ?? {}).length) return;
         try {
           if (member) await api.patch(`/office/members/${member.id}`, parsed.data);
           else await api.post('/office/members', parsed.data);
@@ -160,5 +170,5 @@ const styles = StyleSheet.create({
   access: { gap: space.lg },
 });
 
-export const InviteScreen = adminOnly(INVITE_TITLE, InviteForm);
-export const MemberFormScreen = adminOnly(EDIT_TITLE, MemberEditor);
+export const InviteScreen = adminForm(INVITE_TITLE, InviteForm);
+export const MemberFormScreen = adminForm(EDIT_TITLE, MemberEditor);

@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { useRefreshAreas } from '@/lib/refresh';
 import { problemsOf } from '@/lib/validation';
-import { adminOnly } from '../adminOnly';
+import { adminForm } from '../adminOnly';
 import { invalidLabels } from '../records';
 import { holidayValues, LAST_PLACE_KEY, parseHoliday, SCOPES, type HolidayPlace } from './holidays';
 
@@ -90,4 +90,4 @@ function HolidayForm() {
   );
 }
 
-export const HolidayFormScreen = adminOnly(TITLE, HolidayForm);
+export const HolidayFormScreen = adminForm(TITLE, HolidayForm);

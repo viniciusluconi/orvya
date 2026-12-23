@@ -22,7 +22,13 @@ const open = (answers: Record<string, unknown> = {}, options = {}, url = '/finan
   openScreen(
     url,
     { _layout: Stack as ComponentType, financeiro: FinancialScreen },
-    { ...LISTS, 'GET /financial/entries': page(ITEMS), ...answers },
+    {
+      ...LISTS,
+      'GET /financial/entries': page(ITEMS),
+      'GET /financial/entries/l-1': entry(),
+      'GET /financial/entries/l-3': RENT,
+      ...answers,
+    },
     {
       others: [
         'financeiro/lancamentos/[id]',

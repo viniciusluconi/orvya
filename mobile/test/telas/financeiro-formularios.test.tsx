@@ -40,7 +40,7 @@ const openNew = (params: string, answers: Record<string, unknown> = {}, options 
 const created = () => server.sent('POST /financial/entries')[0]?.body;
 
 async function fillIncome() {
-  await typeIn('Valor', '125050');
+  await typeIn('Valor', '1250,50');
   await typeIn('Descrição', 'Consulta sobre contrato');
   await choose('Recebida de, obrigatório', 'Marina Duarte');
   await choose('Categoria, obrigatório', 'Aluguel');
@@ -64,6 +64,25 @@ describe('nova entrada', () => {
     // Corrigir um campo tira só o erro dele.
     await typeIn('Valor', '1');
     expect(screen.getAllByText('Obrigatório')).toHaveLength(3);
+  });
+
+  test('o valor colado vale como está escrito; o digitado entra como centavos; o que não cabe não entra', async () => {
+    await openNew('tipo=entrada');
+    await screen.findByLabelText('Valor');
+    const shown = async (text: string) => {
+      await typeIn('Valor', text);
+      return screen.getByLabelText('Valor').props.value;
+    };
+    expect(await shown('R$ 1.500')).toBe('1.500,00');
+    expect(await shown('1.500,007')).toBe('15.000,07');
+    expect(await shown('98765432109876543210')).toBe('15.000,07');
+    expect(await shown('')).toBe('');
+    for (const [keys, value] of [
+      ['1', '0,01'],
+      ['0,015', '0,15'],
+      ['0,150', '1,50'],
+    ])
+      expect(await shown(keys)).toBe(value);
   });
 
   test('envia todos os campos, com a conta padrão e o valor em decimal', async () => {
@@ -147,7 +166,7 @@ describe('nova entrada', () => {
     await fillIncome();
     await save();
     expect(
-      await screen.findByText('Não foi possível confirmar. Confira a lista antes de tentar de novo.'),
+      await screen.findByText('Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.'),
     ).toBeTruthy();
     expect(server.sent('POST /financial/entries')).toHaveLength(1);
   });
@@ -171,7 +190,7 @@ describe('nova entrada', () => {
   test('a repetição mensal explica e avisa que criou a série', async () => {
     await openNew('tipo=saida', { 'POST /financial/entries': RENT });
     await screen.findByLabelText('Valor');
-    await typeIn('Valor', '250000');
+    await typeIn('Valor', '2500,00');
     await typeIn('Descrição', 'Aluguel do escritório');
     await choose('Paga para, obrigatório', 'Marina Duarte');
     await choose('Categoria, obrigatório', 'IRRF');

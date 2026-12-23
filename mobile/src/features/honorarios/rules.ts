@@ -91,12 +91,23 @@ export interface ExpenseValues extends FeeLinks {
 /** Limite do servidor para um envio só. */
 export const MAX_LINES = 60;
 
-/** A parcela seguinte sai pronta: um mês depois, com o mesmo valor e a mesma descrição. */
-export const nextInstallment = (line: HonoraryLine): HonoraryLine => ({
-  ...line,
-  dueDate: line.dueDate && addMonthsIso(line.dueDate, 1),
-  recurringMonthly: false,
-});
+const monthNumber = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7));
+
+/**
+ * A parcela seguinte sai pronta: um mês depois, com o mesmo valor e a mesma descrição. Quando a última segue o dia da
+ * primeira, ela também segue: depois de 31/01 e 28/02 vem 31/03, como na repetição mensal do servidor.
+ */
+export function nextInstallment(lines: HonoraryLine[]): HonoraryLine {
+  const last = lines[lines.length - 1];
+  const { dueDate } = last;
+  const first = lines[0].dueDate;
+  const months = first && dueDate ? monthNumber(dueDate) - monthNumber(first) : 0;
+  const next =
+    first && addMonthsIso(first, months) === dueDate
+      ? addMonthsIso(first, months + 1)
+      : dueDate && addMonthsIso(dueDate, 1);
+  return { ...last, dueDate: next, recurringMonthly: false };
+}
 
 const pctNumber = (text: string) => (text.trim() ? Number(text.replace(',', '.')) : undefined);
 const amount = (value: string | null) => (value === null ? undefined : Number(value).toFixed(2));
@@ -136,6 +147,8 @@ export function honoraryProblems(values: HonoraryValues) {
   // O schema só confere estes campos depois que os outros passam; aqui a pessoa vê de uma vez tudo o que falta.
   if (!values.link) problems.matterId ??= 'Obrigatório';
   if (values.success && !values.successPct.trim()) problems.successPct ??= 'Obrigatório';
+  if (values.success && Number.isNaN(pctNumber(values.successPct)))
+    problems.successPct = 'Percentual inválido';
   if (values.success && !values.description.trim()) problems.description ??= 'Obrigatório';
   return problems;
 }

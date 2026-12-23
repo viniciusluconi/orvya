@@ -1,5 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/Field';
 import { FormScreen, useForm } from '@/components/FormScreen';
@@ -8,11 +6,11 @@ import { RecordsField } from '@/features/comum/fields';
 import { api } from '@/lib/api';
 import { useRefreshAreas } from '@/lib/refresh';
 import { problemsOf } from '@/lib/validation';
-import { adminOnly } from '../adminOnly';
+import { adminForm } from '../adminOnly';
 import { FormQuery } from '../FormQuery';
-import { byId, invalidLabels } from '../records';
+import { invalidLabels, useEditedRecord } from '../records';
 import { useFormRemoval } from '../useFormRemoval';
-import { parseTeam, teamsQuery, teamValues, type OfficeTeam } from './teams';
+import { parseTeam, teamValues, type OfficeTeam } from './teams';
 import { useTeamRemoval } from './useTeamRemoval';
 
 const NEW_TITLE = 'Adicionar equipe';
@@ -24,8 +22,7 @@ function NewTeam() {
 }
 
 function TeamEditor() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const team = useQuery({ ...teamsQuery, select: byId<OfficeTeam>(id) });
+  const team = useEditedRecord<OfficeTeam>('/office/teams');
   return (
     <FormQuery title={EDIT_TITLE} query={team}>
       {(data) => <TeamForm team={data} />}
@@ -96,5 +93,5 @@ function TeamForm({ team }: { team?: OfficeTeam }) {
   );
 }
 
-export const NewTeamScreen = adminOnly(NEW_TITLE, NewTeam);
-export const TeamFormScreen = adminOnly(EDIT_TITLE, TeamEditor);
+export const NewTeamScreen = adminForm(NEW_TITLE, NewTeam);
+export const TeamFormScreen = adminForm(EDIT_TITLE, TeamEditor);

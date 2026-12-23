@@ -47,10 +47,10 @@ export function addressText(address: Office['address']): string | null {
     .join(' · ');
 }
 
-/** Ligação para o número brasileiro do escritório; sem DDD, disca como foi digitado. */
+/** Ligação para o número brasileiro do escritório; sem DDD, ou num 0800, disca como foi digitado. */
 export function phoneLink(phone: string): string {
   const digits = onlyDigits(phone);
-  return `tel:${digits.length === 10 || digits.length === 11 ? '+55' : ''}${digits}`;
+  return `tel:${/^[1-9]\d{9,10}$/.test(digits) ? '+55' : ''}${digits}`;
 }
 
 /** Endereço que abre no navegador, mesmo quando o site foi digitado sem "https://". */

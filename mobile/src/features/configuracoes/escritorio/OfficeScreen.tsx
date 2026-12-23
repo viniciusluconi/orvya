@@ -8,7 +8,7 @@ import { QueryView } from '@/components/States';
 import { Text } from '@/components/Text';
 import { usePerms } from '@/lib/auth';
 import { plural } from '@/lib/format';
-import { useRefetchOnFocus } from '@/features/processos/queries';
+import { useRefetchOnFocus } from '@/lib/lists';
 import { adminOnly } from '../adminOnly';
 import { useOpenOrCopy } from '../useOpenOrCopy';
 import { addressText, documentText, officeQuery, phoneLink, siteLink, type Office } from './office';

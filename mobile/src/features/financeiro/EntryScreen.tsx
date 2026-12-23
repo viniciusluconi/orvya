@@ -74,8 +74,19 @@ export function EntryScreen() {
             entry ? (
               <HeaderIcons
                 items={[
-                  { icon: 'edit', label: 'Editar', hidden: !can?.edit, onPress: () => actions.edit(entry) },
-                  { icon: 'ellipsis-h', label: 'Mais ações', onPress: () => more(entry) },
+                  {
+                    icon: 'edit',
+                    label: 'Editar',
+                    hidden: !can?.edit,
+                    disabled: actions.busy,
+                    onPress: () => actions.edit(entry),
+                  },
+                  {
+                    icon: 'ellipsis-h',
+                    label: 'Mais ações',
+                    disabled: actions.busy,
+                    onPress: () => more(entry),
+                  },
                 ]}
               />
             ) : null,
@@ -107,10 +118,10 @@ function Content({
       path={`/financial/entries/${entry.id}`}
       record={entry}
       value={entry.value}
-      dueDate={entry.dueDate}
       accountId={entry.accountId}
       canIssue={can.issueCharge}
       canCancel={can.cancelCharge}
+      action={actions}
       onChanged={onRefresh}
     />
   );

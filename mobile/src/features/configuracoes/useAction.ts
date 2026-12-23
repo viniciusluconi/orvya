@@ -15,6 +15,8 @@ export function useAction() {
   const toast = useToast();
   const refresh = useRefreshAreas();
   const running = useRef(false);
+  /** Um aviso só: o da falha dura mais que uma nova tentativa, e ao lado do resultado dela confundiria. */
+  const notice = useRef<number>(undefined);
   const [busy, setBusy] = useState(false);
 
   const run = async (
@@ -25,7 +27,8 @@ export function useAction() {
     if (running.current) return false;
     running.current = true;
     setBusy(true);
-    const id = toast.loading(texts.loading);
+    const id = toast.loading(texts.loading, { id: notice.current });
+    notice.current = id;
     try {
       await request();
       toast.success(texts.done, { id });

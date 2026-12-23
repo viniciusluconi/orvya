@@ -53,7 +53,7 @@ describe('novo honorário', () => {
     await choose('Processo ou atendimento, obrigatório', 'Primeira conversa');
     await choose('Cliente, obrigatório', 'Marina Duarte, Cliente');
     await choose('Responsável, obrigatório', 'Rafael Costa');
-    await fireEvent.changeText(screen.getByLabelText('Valor'), '150000');
+    await fireEvent.changeText(screen.getByLabelText('Valor'), '1500,00');
     await fireEvent.changeText(screen.getByLabelText('Descrição'), ' Honorários iniciais ');
     // Cada correção tira só o próprio erro.
     expect(screen.queryByText('Obrigatório')).toBeNull();
@@ -80,12 +80,12 @@ describe('novo honorário', () => {
 
   test('parcelas: a seguinte sai pronta, pode ser alterada e removida', async () => {
     await open(`/honorarios/novo?tipo=honorario&${FROM_MATTER}`, { 'POST /honoraries': [] });
-    await fireEvent.changeText(await screen.findByLabelText('Valor'), '50000');
+    await fireEvent.changeText(await screen.findByLabelText('Valor'), '500,00');
     await fireEvent.changeText(screen.getByLabelText('Descrição'), 'Parcela');
     await fireEvent.press(screen.getByLabelText('Adicionar outra parcela'));
     await fireEvent.press(screen.getByLabelText('Adicionar outra parcela'));
     expect(screen.getByText('Parcela 3')).toBeTruthy();
-    await fireEvent.changeText(screen.getAllByLabelText('Valor')[2], '75000');
+    await fireEvent.changeText(screen.getAllByLabelText('Valor')[2], '750,00');
     await fireEvent.press(screen.getByLabelText('Remover Parcela 2'));
     await save();
     await waitFor(() => expect(server.sent('POST /honoraries')).toHaveLength(1));
@@ -101,7 +101,7 @@ describe('novo honorário', () => {
 
   test('remover uma parcela não deixa o erro dela na que tomou o lugar', async () => {
     await open(`/honorarios/novo?tipo=honorario&${FROM_MATTER}`);
-    await fireEvent.changeText(await screen.findByLabelText('Valor'), '50000');
+    await fireEvent.changeText(await screen.findByLabelText('Valor'), '500,00');
     await fireEvent.changeText(screen.getByLabelText('Descrição'), 'Parcela');
     await fireEvent.press(screen.getByLabelText('Adicionar outra parcela'));
     await fireEvent.press(screen.getByLabelText('Adicionar outra parcela'));
@@ -116,7 +116,7 @@ describe('novo honorário', () => {
 
   test('repetir mensalmente vai marcado na linha', async () => {
     await open(`/honorarios/novo?tipo=honorario&${FROM_MATTER}`, { 'POST /honoraries': [] });
-    await fireEvent.changeText(await screen.findByLabelText('Valor'), '50000');
+    await fireEvent.changeText(await screen.findByLabelText('Valor'), '500,00');
     await fireEvent.changeText(screen.getByLabelText('Descrição'), 'Assessoria');
     await fireEvent.press(screen.getByLabelText('Repetir mensalmente'));
     await save();
@@ -155,7 +155,7 @@ describe('novo honorário', () => {
         fieldErrors: [{ path: 'matterId', message: 'Processo ou caso não encontrado' }],
       }),
     });
-    await fireEvent.changeText(await screen.findByLabelText('Valor'), '50000');
+    await fireEvent.changeText(await screen.findByLabelText('Valor'), '500,00');
     await fireEvent.changeText(screen.getByLabelText('Descrição'), 'Assessoria');
     await save();
     expect(await screen.findByText('Processo ou caso não encontrado')).toBeTruthy();
@@ -165,12 +165,12 @@ describe('novo honorário', () => {
 
   test('sem resposta do servidor, manda conferir antes de repetir e mantém o que foi escrito', async () => {
     await open(`/honorarios/novo?tipo=honorario&${FROM_MATTER}`);
-    await fireEvent.changeText(await screen.findByLabelText('Valor'), '50000');
+    await fireEvent.changeText(await screen.findByLabelText('Valor'), '500,00');
     await fireEvent.changeText(screen.getByLabelText('Descrição'), 'Assessoria');
     server.offline = true;
     await save();
     expect(
-      await screen.findByText('Não foi possível confirmar. Confira a lista antes de tentar de novo.'),
+      await screen.findByText('Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.'),
     ).toBeTruthy();
     expect(screen.getByLabelText('Descrição').props.value).toBe('Assessoria');
   });
@@ -187,7 +187,7 @@ describe('editar', () => {
     // Na edição não há outra parcela nem repetição.
     expect(screen.queryByLabelText('Adicionar outra parcela')).toBeNull();
     expect(screen.queryByLabelText('Repetir mensalmente')).toBeNull();
-    await fireEvent.changeText(value, '175000');
+    await fireEvent.changeText(value, '1750,00');
     await save();
     await waitFor(() => expect(server.sent('PUT /honoraries/h-1')).toHaveLength(1));
     expect(server.sent('PUT /honoraries/h-1')[0].body).toEqual({ value: '1750.00' });
@@ -235,11 +235,11 @@ describe('editar', () => {
 });
 
 test.each([
-  ['escritório só para consulta', person({ tenant: { readOnly: true } })],
-  ['sem acesso a honorários', person({ features: { billing: false } })],
-])('quem não pode lançar vê a explicação, com por onde sair: %s', async (_case, me) => {
+  ['Escritório em modo somente leitura', person({ tenant: { readOnly: true } })],
+  ['Acesso restrito', person({ features: { billing: false } })],
+])('quem não pode lançar vê a explicação, com por onde sair: %s', async (reason, me) => {
   await open('/honorarios/h-1/editar?tipo=honorario', { 'GET /honoraries/h-1': honorary() }, { me });
-  expect(await screen.findByText('Acesso restrito')).toBeTruthy();
+  expect(await screen.findByText(reason)).toBeTruthy();
   expect(server.sent('GET /honoraries/h-1')).toEqual([]);
   expect(screen.queryByLabelText('Salvar')).toBeNull();
   await fireEvent.press(screen.getByText('Cancelar'));
@@ -254,7 +254,7 @@ describe('nova despesa', () => {
     await open('/honorarios/novo?tipo=despesa&contato=p-marina&contatoNome=Marina%20Duarte', {
       'POST /expenses': [expense()],
     });
-    await fireEvent.changeText(await screen.findByLabelText('Valor'), '8050');
+    await fireEvent.changeText(await screen.findByLabelText('Valor'), '80,50');
     await fireEvent.changeText(screen.getByLabelText('Descrição'), 'Custas iniciais');
     await save();
     expect(await screen.findByText('A despesa foi salva.')).toBeTruthy();
@@ -275,10 +275,10 @@ describe('nova despesa', () => {
     answerMenu('Arquivos');
     await fireEvent.press(await screen.findByLabelText('Fotografar comprovante'));
     expect(await screen.findByText('Foto.jpg')).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('Valor'), '1000');
+    await fireEvent.changeText(screen.getByLabelText('Valor'), '10,00');
     await fireEvent.changeText(screen.getByLabelText('Descrição'), 'Táxi');
     await fireEvent.press(screen.getByLabelText('Adicionar outra despesa'));
-    await fireEvent.changeText(screen.getAllByLabelText('Valor')[1], '2000');
+    await fireEvent.changeText(screen.getAllByLabelText('Valor')[1], '20,00');
     await fireEvent.changeText(screen.getAllByLabelText('Descrição')[1], 'Guia');
     await fireEvent.press(screen.getAllByLabelText('Carregar documento (comprovante)')[1]);
     expect(await screen.findByText('guia.pdf')).toBeTruthy();
