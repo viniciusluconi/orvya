@@ -440,7 +440,7 @@ const PREFS: Pref[] = [
     key: 'clientViewed',
     icon: 'eye',
     label: 'Cliente visualizou',
-    hint: 'Boleto ou fatura aberta, envelope do ODSign visualizado e documento baixado no Portal do Cliente.',
+    hint: 'Boleto ou fatura aberta (só nas contas do Asaas), envelope do ODSign visualizado e documento baixado no Portal do Cliente.',
     ...toggle('clientViewed'),
   },
   // Vem ligada: todos recebem os envelopes do escritório, inclusive os enviados por outra pessoa ou direto no ODSign.
@@ -476,7 +476,7 @@ const PREFS: Pref[] = [
     key: 'tasks',
     icon: 'user-check',
     label: 'Tarefas delegadas',
-    hint: 'Quando alguém delegar uma tarefa para você.',
+    hint: 'Tarefa delegada a você ou à sua equipe, recebida pela fila ou em que você foi envolvido, o lembrete dela e a conclusão da que você criou.',
     ...channel(['tasks']),
   },
   {

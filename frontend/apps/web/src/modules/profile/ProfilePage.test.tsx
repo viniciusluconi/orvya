@@ -90,6 +90,17 @@ it('as preferências de notificação mostram só avisos que existem, com o padr
   expect(
     screen.getByText('Resumo diário, às 19h, das atividades do dia cumpridas, não cumpridas e pendentes.'),
   ).toBeTruthy();
+  // A dica diz tudo o que a opção liga ou desliga, e onde o aviso não existe.
+  expect(
+    screen.getByText(
+      'Tarefa delegada a você ou à sua equipe, recebida pela fila ou em que você foi envolvido, o lembrete dela e a conclusão da que você criou.',
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      'Boleto ou fatura aberta (só nas contas do Asaas), envelope do ODSign visualizado e documento baixado no Portal do Cliente.',
+    ),
+  ).toBeTruthy();
   client.clear();
 });
 
