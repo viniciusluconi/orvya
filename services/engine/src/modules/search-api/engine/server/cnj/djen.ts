@@ -75,7 +75,7 @@ function limitError(error: unknown): DjenError {
     );
   if (error instanceof CnjLimitError) {
     if (error.code === 'CIRCUIT_OPEN')
-      return new DjenError('CIRCUIT_OPEN', circuitMessage('DJEN', new Date(Date.now() + error.retryAfterMs)));
+      return new DjenError('CIRCUIT_OPEN', circuitMessage('DJEN', new Date(Date.now() + error.retryAfterMs)), error.retryAfterMs);
     return new DjenError(error.code, ERROR_MESSAGES[error.code], error.retryAfterMs);
   }
   if (error instanceof CnjNetworkError) return new DjenError('UNAVAILABLE');

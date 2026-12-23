@@ -8,6 +8,7 @@ import { AuditService } from '../../core/audit.service';
 import { CryptoService } from '../../core/crypto.service';
 import { Ctx } from '../../core/context';
 import { DjenPublicationProvider } from './djen.provider';
+import { DjenError } from './engine/server/cnj/djen';
 import { withOperationLease } from './engine/server/operationLease';
 import { AppError, Errors } from '../../core/errors';
 import { linkPublicationsToMatters } from '../publications/publications.service';
@@ -19,6 +20,17 @@ import { linkPublicationsToMatters } from '../publications/publications.service'
  * são descartadas pelo id (`skipDuplicates`), sem alerta.
  */
 const RECAPTURE_DAYS = 7;
+
+/**
+ * Pausa pedida pelo DJEN (429) ou aberta por falhas seguidas: a rodada espera e segue de onde estava, desde que a espera
+ * termine neste prazo, contado do início dela (o Laravel aguarda a rodada por 30 minutos). Antes, as pesquisas seguintes
+ * falhavam em segundos e só voltavam na outra rodada, duas horas depois.
+ */
+const MAX_PAUSE_MS = 15 * 60_000;
+
+function pauseOf(error: unknown): number | null {
+  return error instanceof DjenError && (error.code === 'PAUSED' || error.code === 'CIRCUIT_OPEN') ? error.retryAfterMs : null;
+}
 
 /**
  * Início do período lido no DJEN. A primeira leitura começa em `activeFrom`: 48 horas no futuro para os nomes cadastrados
@@ -77,11 +89,17 @@ export class PublicationCaptureService {
    * leitura de uma pesquisa avisa como as demais.
    */
   async capture() {
-    const searches = await this.prisma.admin.publicationSearch.findMany({ where: { isActive: true, activeFrom: { lte: new Date() } } });
+    // As lidas há mais tempo primeiro: com a ordem fixa, a rodada que para no meio deixava sempre as mesmas para trás.
+    const searches = await this.prisma.admin.publicationSearch.findMany({
+      where: { isActive: true, activeFrom: { lte: new Date() } },
+      orderBy: [{ lastSyncAt: { sort: 'asc', nulls: 'first' } }, { id: 'asc' }],
+    });
+    const pausesUntil = Date.now() + MAX_PAUSE_MS;
     let added = 0;
     const synced: string[] = [];
     const failed: string[] = [];
-    for (const search of searches) {
+    for (let index = 0; index < searches.length; index++) {
+      const search = searches[index];
       try {
         const outcome = await Ctx.runAsTenant(search.tenantId, () =>
           withOperationLease(
@@ -185,6 +203,12 @@ export class PublicationCaptureService {
           synced.push(search.id);
         }
       } catch (error) {
+        const pauseMs = pauseOf(error);
+        if (pauseMs !== null && Date.now() + pauseMs <= pausesUntil) {
+          await new Promise((resolve) => setTimeout(resolve, Math.max(1_000, pauseMs)));
+          index--; // a mesma pesquisa, do começo
+          continue;
+        }
         if (!(error instanceof AppError && error.code === 'BUSY')) failed.push(search.id);
         this.log.warn({ searchId: search.id, error: error instanceof Error ? error.name : 'UnknownError' });
       }
