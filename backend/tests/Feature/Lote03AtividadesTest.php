@@ -246,4 +246,32 @@ class Lote03AtividadesTest extends TestCase
         $c->get('/activities/print')->assertOk();
         Http::assertSent(static fn ($request) => in_array(['Partes', 'Banco x Ana; Perito'], $request['blocks'][0]['items'], true));
     }
+
+    // ---------------- Listas ----------------
+
+    public function test_periodo_acha_evento_de_varios_dias_que_ainda_nao_terminou(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $base = ['tenantId' => $tenant->id, 'type' => 'EVENT', 'createdById' => $user->id, 'responsibleId' => $user->id];
+        Activity::admin()->create($base + ['title' => 'Congresso', 'allDay' => true, 'startAt' => '2026-10-08T03:00:00Z', 'endAt' => '2026-10-10T03:00:00Z', 'dueDate' => '2026-10-08']);
+        Activity::admin()->create($base + ['title' => 'Plantão', 'startAt' => '2026-10-08T23:00:00Z', 'endAt' => '2026-10-09T03:00:00Z', 'dueDate' => '2026-10-08']);
+        $titles = static fn (string $day) => array_column($c->get("/activities?view=calendar&from=$day&to=$day")->json('items'), 'title');
+        $this->assertEqualsCanonicalizing(['Congresso', 'Plantão'], $titles('2026-10-08'));
+        $this->assertSame(['Congresso'], $titles('2026-10-09'));
+        $this->assertSame(['Congresso'], $titles('2026-10-10'));
+        $this->assertSame([], $titles('2026-10-11'));
+        $this->assertSame([], $titles('2026-10-07'));
+    }
+
+    public function test_minhas_nao_traz_a_tarefa_da_fila_que_outra_pessoa_pegou(): void
+    {
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['client' => $ana, 'user' => $anaUser] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $team = $this->makeTeam($tenant->id, 'Triagem', [$anaUser->id]);
+        $queue = $c->post('/task-lists/queues', ['name' => 'Triagem', 'teamId' => $team->id])->assertSuccessful()->json('id');
+        $id = $c->post('/activities', $this->catalogTitle($c, 'TASK', 'Responder cliente') + ['taskListId' => $queue, 'responsibleTeamId' => $team->id])->assertStatus(201)->json('id');
+        $ana->post("/activities/$id/claim")->assertOk();
+        $this->assertSame([], $c->get('/activities?mine=true')->json('items'));
+        $this->assertSame([$id], array_column($ana->get('/activities?mine=true')->json('items'), 'id'));
+    }
 }

@@ -620,7 +620,7 @@ class ActivitiesService
                 $w->where('taskListId', $q['taskListId']);
             }
             if ($has('mine')) {
-                $w->where(static fn ($or) => $or->where(ActivityUtils::myResponsibleWhere($m))->orWhereHas('taskList', static fn ($t) => $t->where('ownerId', $m->userId)));
+                $w->where(static fn ($or) => $or->where(ActivityUtils::myResponsibleWhere($m))->orWhereHas('taskList', static fn ($t) => $t->where('ownerId', $m->userId)->whereNull('teamId')));
             }
             if ($has('unassigned')) {
                 $w->whereNull('responsibleId');
@@ -638,7 +638,10 @@ class ActivitiesService
             if ($from !== null || $to !== null) {
                 $range = static function ($r) use ($from, $to) {
                     if ($from !== null) {
-                        $r->where('dueDate', '>=', ActivityUtils::pureDate($from));
+                        // O evento de vários dias começado antes ainda conta enquanto não termina.
+                        $dayStart = ActivityUtils::spDayStart($from);
+                        $r->where(static fn ($or) => $or->where('dueDate', '>=', ActivityUtils::pureDate($from))->orWhere('endAt', '>', $dayStart)
+                            ->orWhere(static fn ($all) => $all->where('allDay', true)->where('endAt', $dayStart)));
                     }
                     if ($to !== null) {
                         $r->where('dueDate', '<=', ActivityUtils::pureDate($to));
