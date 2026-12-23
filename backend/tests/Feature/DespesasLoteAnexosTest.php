@@ -1,0 +1,106 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Core\Services\StorageService;
+use App\Models\Expense;
+use App\Modules\Billing\BillingUtil;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Testing\TestResponse;
+use Tests\ApiClient;
+use Tests\TestCase;
+
+/** Despesas em lote (tudo ou nada) e anexos: envios simultâneos, identidade do anexo e auditoria. */
+class DespesasLoteAnexosTest extends TestCase
+{
+    use FinancialFixtures;
+
+    private static function arquivo(string $name, string $body): UploadedFile
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'up');
+        file_put_contents($tmp, $body);
+
+        return new UploadedFile($tmp, $name, null, null, true);
+    }
+
+    /** Envio como o da interface: `data` com o JSON e os arquivos de cada linha. @param array<string, mixed> $files */
+    private function lote(ApiClient $c, array $o, int $rows, array $files): TestResponse
+    {
+        $data = json_encode([
+            'kind' => 'CLIENT_EXPENSE',
+            'items' => array_map(static fn (int $i) => ['date' => '2026-10-01', 'value' => '10', 'description' => "Linha $i"], range(1, $rows)),
+            'matterId' => $o['matter']->id, 'clientId' => $o['contact']->id, 'responsibleId' => $o['user']->id,
+        ]);
+
+        return $this->call('POST', '/api/v1/expenses', ['data' => $data], (new \ReflectionMethod($c, 'cookies'))->invoke($c), $files, ['HTTP_ACCEPT' => 'application/json', 'HTTP_X_CSRF_TOKEN' => (new \ReflectionClass($c))->getConstant('CSRF'), 'CONTENT_TYPE' => 'multipart/form-data; boundary=x']);
+    }
+
+    /** @param list<string> $names */
+    private function despesa(array $o, array $names = []): Expense
+    {
+        $keys = array_map(static fn (string $n) => "tenants/{$o['tenant']->id}/expenses/$n", $names);
+        foreach ($keys as $key) {
+            app(StorageService::class)->put($key, "conteudo de $key", 'text/plain');
+        }
+
+        return Expense::admin()->create(['tenantId' => $o['tenant']->id, 'kind' => 'CLIENT_EXPENSE', 'date' => BillingUtil::dateOf('2026-10-10'), 'value' => '10', 'description' => 'Custas', 'attachmentKeys' => $keys, 'matterId' => $o['matter']->id, 'clientId' => $o['contact']->id, 'responsibleId' => $o['user']->id]);
+    }
+
+    public function test_falha_no_segundo_anexo_nao_grava_nenhuma_despesa(): void
+    {
+        $o = $this->office();
+        $storage = new class extends StorageService
+        {
+            public function __construct() {}
+
+            /** @var list<string> */
+            public array $stored = [];
+
+            public int $fail = 2;
+
+            public function put(string $key, string $body, string $contentType = 'application/octet-stream', ?array $to = null): array
+            {
+                if (--$this->fail === 0) {
+                    throw new \RuntimeException('falha sintética do armazenamento');
+                }
+                $this->stored[$key] = $key;
+
+                return [];
+            }
+
+            public function remove(string $key, ?array $at = null): void
+            {
+                unset($this->stored[$key]);
+            }
+        };
+        $this->app->instance(StorageService::class, $storage);
+        $files = fn () => ['files_0' => self::arquivo('a.pdf', 'um'), 'files_1' => self::arquivo('b.pdf', 'dois')];
+        $this->lote($o['client'], $o, 3, $files())->assertStatus(500);
+        $this->assertSame(0, Expense::admin()->where('tenantId', $o['tenant']->id)->count());
+        $this->assertSame([], $storage->stored);
+        $this->assertSame(0, (int) $o['tenant']->fresh()->storageUsedBytes);
+
+        // Salvar de novo grava cada despesa uma vez só.
+        $this->lote($o['client'], $o, 3, $files())->assertStatus(201);
+        $this->assertSame(['Linha 1', 'Linha 2', 'Linha 3'], Expense::admin()->where('tenantId', $o['tenant']->id)->orderBy('description')->pluck('description')->all());
+        $this->assertCount(2, $storage->stored);
+        $this->assertSame(6, (int) $o['tenant']->fresh()->storageUsedBytes);
+    }
+
+    public function test_falha_do_banco_no_meio_do_lote_desfaz_as_despesas_e_os_arquivos(): void
+    {
+        $o = $this->office();
+        Expense::creating(static function (Expense $e) {
+            if ($e->description === 'Linha 2') {
+                throw new \RuntimeException('falha sintética do banco');
+            }
+        });
+        try {
+            $this->lote($o['client'], $o, 2, ['files_0' => self::arquivo('a.pdf', 'um')])->assertStatus(500);
+        } finally {
+            Expense::flushEventListeners();
+        }
+        $this->assertSame(0, Expense::admin()->where('tenantId', $o['tenant']->id)->count());
+        $this->assertSame(0, (int) $o['tenant']->fresh()->storageUsedBytes);
+    }
+}

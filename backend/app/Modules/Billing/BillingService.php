@@ -335,26 +335,44 @@ class BillingService
         if ($files === []) {
             return [];
         }
-        $total = array_sum(array_map(static fn (UploadFile $f) => $f->size, $files));
-        $this->limits->reserveStorage($total);
+        $this->limits->reserveStorage(self::totalSize($files));
         $keys = [];
-        $stored = 0;
         try {
             foreach ($files as $f) {
                 $name = Files::fixFileName($f->originalname);
                 $key = $this->storage->key(Ctx::tenantId(), 'expenses').'/'.rawurlencode(Files::safeName($name));
                 $this->storage->put($key, $f->buffer, $f->mimetype !== '' ? $f->mimetype : 'application/octet-stream');
-                $stored += $f->size;
                 $keys[] = $key;
             }
-        } finally {
-            // Devolve o que foi reservado e não chegou ao armazenamento.
-            if ($stored < $total) {
-                $this->limits->addStorage($stored - $total);
-            }
+        } catch (Throwable $error) {
+            $this->discardAttachments($keys, $files);
+            throw $error;
         }
 
         return $keys;
+    }
+
+    /** @param list<UploadFile> $files */
+    private static function totalSize(array $files): int
+    {
+        return array_sum(array_map(static fn (UploadFile $f) => $f->size, $files));
+    }
+
+    /** Desfaz um envio que não foi gravado: apaga os arquivos e devolve o espaço reservado. @param list<string> $keys @param list<UploadFile> $files */
+    private function discardAttachments(array $keys, array $files): void
+    {
+        foreach ($keys as $key) {
+            try {
+                $this->storage->remove($key);
+            } catch (Throwable) {
+                // A limpeza não esconde o erro principal.
+            }
+        }
+        try {
+            $this->limits->addStorage(-self::totalSize($files));
+        } catch (Throwable $cleanup) {
+            Log::warning('Falha ao reverter uso de armazenamento: '.$cleanup->getMessage());
+        }
     }
 
     /**
@@ -379,28 +397,41 @@ class BillingService
         return $map;
     }
 
-    /** @param list<array{fieldname: string, file: UploadFile}> $files @return list<array<string, mixed>> */
+    /** Grava todas as linhas ou nenhuma: a tela mantém o formulário e reenvia tudo. @param list<array{fieldname: string, file: UploadFile}> $files @return list<array<string, mixed>> */
     public function createExpenses(array $input, array $files = []): array
     {
         $this->assertLinks($input);
-        $byRow = self::filesByRow($files);
+        $byRow = array_intersect_key(self::filesByRow($files), $input['items']);
+        // Um envio só: ou todos os arquivos chegam ao armazenamento, ou nenhum fica.
+        $sent = array_merge(...array_values($byRow));
+        $keys = $this->storeAttachments($sent);
         $ids = [];
-        foreach ($input['items'] as $i => $row) {
-            $keys = $this->storeAttachments($byRow[$i] ?? []);
-            $e = Expense::query()->create([
-                'tenantId' => Ctx::tenantId(),
-                'kind' => $input['kind'],
-                'date' => BillingUtil::dateOf($row['date']),
-                'value' => $row['value'],
-                'description' => $row['description'],
-                'attachmentKeys' => $keys,
-                'status' => $input['kind'] === 'ADVANCE' ? 'ADVANCED' : 'TO_REIMBURSE',
-                'matterId' => $input['matterId'],
-                'consultationId' => $input['consultationId'],
-                'clientId' => $input['clientId'],
-                'responsibleId' => $input['responsibleId'],
-            ]);
-            $ids[] = $e->id;
+        try {
+            Db::tx(function () use ($input, $byRow, $keys, &$ids) {
+                $offsets = [];
+                foreach ($byRow as $i => $rowFiles) {
+                    $offsets[$i] = array_splice($keys, 0, count($rowFiles));
+                }
+                foreach ($input['items'] as $i => $row) {
+                    $e = Expense::query()->create([
+                        'tenantId' => Ctx::tenantId(),
+                        'kind' => $input['kind'],
+                        'date' => BillingUtil::dateOf($row['date']),
+                        'value' => $row['value'],
+                        'description' => $row['description'],
+                        'attachmentKeys' => $offsets[$i] ?? [],
+                        'status' => $input['kind'] === 'ADVANCE' ? 'ADVANCED' : 'TO_REIMBURSE',
+                        'matterId' => $input['matterId'],
+                        'consultationId' => $input['consultationId'],
+                        'clientId' => $input['clientId'],
+                        'responsibleId' => $input['responsibleId'],
+                    ]);
+                    $ids[] = $e->id;
+                }
+            });
+        } catch (Throwable $error) {
+            $this->discardAttachments($keys, $sent);
+            throw $error;
         }
         $rows = Expense::query()->whereIn('id', $ids)->orderBy('date')->get();
         $lab = $this->labels($rows);
