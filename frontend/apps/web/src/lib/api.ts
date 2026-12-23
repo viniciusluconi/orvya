@@ -71,7 +71,13 @@ async function request<T>(
   method: string,
   path: string,
   body?: unknown,
-  opts: { query?: Query; headers?: Record<string, string>; raw?: boolean; signal?: AbortSignal } = {},
+  opts: {
+    query?: Query;
+    headers?: Record<string, string>;
+    raw?: boolean;
+    signal?: AbortSignal;
+    switchesSession?: boolean;
+  } = {},
 ): Promise<T> {
   // Só o bootstrap da sessão e os fluxos públicos de autenticação dispensam a identidade da aba.
   const publicAuth =
@@ -101,6 +107,7 @@ async function request<T>(
   if (method !== 'GET') headers.set('X-CSRF-Token', await ensureCsrf());
   if (contextual && generation !== sessionContext.generation())
     throw new DOMException('Contexto alterado', 'AbortError');
+  const transitions = sessionContext.transitions();
   const res = await fetch(`/api/v1${path}${qs(opts.query)}`, {
     method,
     credentials: 'include',
@@ -113,19 +120,32 @@ async function request<T>(
     if (contextual && (identity !== sessionContext.identity() || generation !== sessionContext.generation()))
       throw new DOMException('Contexto alterado', 'AbortError');
   };
+  // O 401 de uma requisição que saiu com o cookie da sessão anterior não diz nada sobre a atual. Ele pode chegar antes
+  // da resposta que confirma a troca: por isso espera por ela, menos na própria troca.
+  const assertSameSession = async () => {
+    const switching = opts.switchesSession ? null : sessionContext.switching();
+    if (switching) await switching;
+    if (transitions !== sessionContext.transitions())
+      throw new DOMException('Contexto alterado', 'AbortError');
+    assertCurrent();
+  };
   assertCurrent();
   if (opts.raw) {
-    if (!res.ok) throw await toError(res, assertCurrent);
+    if (!res.ok) throw await toError(res, assertCurrent, assertSameSession);
     return { response: res, assertCurrent } as T;
   }
   if (res.status === 204) return undefined as T;
-  if (!res.ok) throw await toError(res, assertCurrent);
+  if (!res.ok) throw await toError(res, assertCurrent, assertSameSession);
   const text = await res.text();
   assertCurrent();
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-async function toError(res: Response, assertCurrent?: () => void): Promise<ApiError> {
+async function toError(
+  res: Response,
+  assertCurrent?: () => void,
+  assertSameSession?: () => Promise<void>,
+): Promise<ApiError> {
   let body: ApiErrorBody | null = null;
   try {
     body = await res.json();
@@ -143,7 +163,10 @@ async function toError(res: Response, assertCurrent?: () => void): Promise<ApiEr
     body?.error?.requestId ?? res.headers.get('X-Request-Id') ?? undefined,
   );
   if (e.code === 'SESSION_CONTEXT_CHANGED') sessionContext.block('changed');
-  if (res.status === 401 || e.code === 'UNAUTHENTICATED') onUnauthenticated?.();
+  if (res.status === 401 || e.code === 'UNAUTHENTICATED') {
+    await assertSameSession?.();
+    onUnauthenticated?.();
+  }
   if (e.code === 'INSTALL_REQUIRED') onInstallRequired?.();
   return e;
 }
@@ -192,6 +215,20 @@ export const api = {
     query?: Query,
     options: { signal?: AbortSignal; headers?: Record<string, string> } = {},
   ) => request<T>('POST', path, body ?? {}, { query, ...options }),
+  /**
+   * POST que revoga a sessão atual e troca o cookie por outra sessão. O 401 das requisições que saíram com o cookie
+   * antigo é descartado, chegue antes ou depois desta resposta. Quem chama recarrega `/auth/me` em seguida.
+   */
+  async switchSession<T>(path: string, body?: unknown) {
+    const finish = sessionContext.beginSwitch();
+    try {
+      const result = await request<T>('POST', path, body ?? {}, { switchesSession: true });
+      sessionContext.approveTransition();
+      return result;
+    } finally {
+      finish();
+    }
+  },
   put: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
     request<T>('PUT', path, body ?? {}, { headers }),
   patch: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
