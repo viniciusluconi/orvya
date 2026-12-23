@@ -119,8 +119,8 @@ class CobrancaPadroesTest extends TestCase
 
     public function test_planilhas_baixadas_a_noite_levam_a_data_de_hoje_no_nome(): void
     {
-        // 22h30 de Brasília, já o dia seguinte em UTC. O acesso é feito nesse horário, para a sessão valer.
-        $today = Carbon::now('America/Sao_Paulo')->format('Y-m-d');
+        // 22h30 de ontem em Brasília, já o dia seguinte em UTC. O acesso é feito nesse horário, para a sessão valer.
+        $today = Carbon::now('America/Sao_Paulo')->subDay()->format('Y-m-d');
         Carbon::setTestNow(Carbon::parse("$today 22:30", 'America/Sao_Paulo')->utc());
         $t = $this->connected('EFI');
         $name = static fn (TestResponse $r) => $r->assertStatus(200)->headers->get('content-disposition');
