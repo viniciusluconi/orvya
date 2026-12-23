@@ -766,3 +766,29 @@ describe('opções que deixam de valer', () => {
     expect(benefit.dadosReajuste.aplicarReajuste147EmSet91 ?? null).toBeNull();
   });
 });
+
+describe('textos do resultado', () => {
+  const benefit = (more: Row) => ({ especie: 42, descricao: 'B', dadosApuracao: { naApuracao: more } });
+  const computed = (more: Row = {}) => row({ status: 'COMPUTED', result: {}, ...more });
+
+  it('diz em texto se cada requisito foi cumprido', async () => {
+    server.rows.c1 = computed({
+      result: {
+        tempo: {
+          beneficios: {
+            cumpridos: [
+              benefit({
+                carencia: { rotulo: 'Carência', resultado: { cumprido: false, porExtenso: '150' } },
+                idade: { rotulo: 'Idade', resultado: { cumprido: true, porExtenso: '65' } },
+              }),
+            ],
+          },
+        },
+      },
+    });
+    show(`${BENEFITS}/c1`);
+    const line = async (name: string) => (await screen.findByText(`${name}:`)).closest('li')!.textContent;
+    expect(await line('Carência')).toBe('Não cumprido. Carência: 150');
+    expect(await line('Idade')).toBe('Cumprido. Idade: 65');
+  });
+});

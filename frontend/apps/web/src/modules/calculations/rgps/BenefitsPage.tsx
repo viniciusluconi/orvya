@@ -715,7 +715,10 @@ function PeriodsCard({ editor, action }: { editor: RgpsEditor<BenefitsInput>; ac
             <TableBody>
               {periods.map((p, i) => (
                 <TableRow key={i} className={p.excluido ? 'opacity-60' : undefined}>
-                  <TableCell className="tabular-nums">{i + 1}</TableCell>
+                  <TableCell className="tabular-nums">
+                    {i + 1}
+                    {p.excluido && <span className="sr-only"> (excluído da contagem)</span>}
+                  </TableCell>
                   <TableCell className="min-w-36">
                     <DateInput
                       aria-label={`Início do período ${i + 1}`}
@@ -1198,6 +1201,7 @@ function TempoView({ tempo, card }: { tempo: TempoResult; card?: boolean }) {
                   </TableCell>
                   <TableCell>
                     {p.descricao}
+                    {p.excluido && <span className="sr-only"> (excluído da contagem)</span>}
                     {p.notas?.length ? (
                       <span className="block text-xs text-muted-foreground">{p.notas.join(' ')}</span>
                     ) : null}
@@ -1286,6 +1290,9 @@ function BenefitList({
                       aria-hidden
                     />
                     <span>
+                      <span className="sr-only">
+                        {req?.resultado?.cumprido ? 'Cumprido. ' : 'Não cumprido. '}
+                      </span>
                       <span className="text-muted-foreground">{req?.rotulo ?? key}:</span>{' '}
                       {req?.resultado?.porExtenso ?? ''}
                       {req?.resultado?.nota ? ` (${req.resultado.nota})` : ''}
