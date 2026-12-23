@@ -33,8 +33,8 @@ class EfiAccountService
     private const BALANCE_TTL = 60;
 
     /**
-     * Histórico lido na primeira sincronização e de novo uma vez por dia; as demais recomeçam 1 dia antes da última. A
-     * API Pix filtra pela data do Pix, e a devolução pode vir até 90 dias depois dele.
+     * Histórico lido na primeira sincronização e de novo uma vez por dia; as demais leem só desde ontem. A API Pix
+     * filtra pela data do Pix, e a devolução pode vir até 90 dias depois dele.
      */
     private const HISTORY_DAYS = 91;
 
@@ -383,6 +383,37 @@ class EfiAccountService
         return is_array($scopes) ? array_values(array_intersect(array_keys(self::STATEMENT_SCOPES), $scopes)) : [];
     }
 
+    private function historyKey(string $accountId): string
+    {
+        return "efi:statement:history:$accountId";
+    }
+
+    /**
+     * Releitura do histórico, feita do dia mais novo para o mais antigo: dia em que começou, até onde já chegou e onde
+     * termina.
+     *
+     * @return array{day: string, reached: string, target: string}|null
+     */
+    private function historyMark(string $accountId): ?array
+    {
+        $raw = Redis::connection()->get($this->historyKey($accountId));
+        $mark = is_string($raw) ? json_decode($raw, true) : null;
+
+        return is_array($mark) && isset($mark['day'], $mark['reached'], $mark['target']) ? $mark : null;
+    }
+
+    /** @param array{day: string, reached: string, target: string} $mark */
+    private function saveHistoryMark(string $accountId, array $mark): void
+    {
+        Redis::connection()->set($this->historyKey($accountId), json_encode($mark), 'EX', 400 * 86400);
+    }
+
+    /** @param array{day: string, reached: string, target: string}|null $mark */
+    private static function historyPending(?array $mark): bool
+    {
+        return $mark !== null && strcmp($mark['reached'], $mark['target']) > 0;
+    }
+
     /**
      * O que pode faltar no extrato que termina em `$to`, em frases prontas para a tela e a planilha.
      *
@@ -402,6 +433,11 @@ class EfiAccountService
             $at = $synced->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y \à\s H:i');
             $out[] = "O Pix desta conta foi sincronizado pela última vez em $at. O que aconteceu depois não aparece.";
         }
+        $mark = $synced !== null ? $this->historyMark($a->id) : null;
+        if (self::historyPending($mark)) {
+            $day = implode('/', array_reverse(explode('-', $mark['reached'])));
+            $out[] = "Os Pix anteriores a $day, e as devoluções deles, ainda não foram conferidos por completo na Efí e podem faltar aqui.".($this->available($a) ? ' O Orvya tenta de novo a cada 30 minutos.' : '');
+        }
         if ($refused !== []) {
             $names = implode(' e ', array_map(static fn (string $s) => self::STATEMENT_SCOPES[$s], $refused));
             $out[] = "A Efí recusou a consulta de $names, que não aparecem no extrato. Ative a permissão na Efí (API › Aplicações) e clique em Testar no certificado da conta.";
@@ -410,9 +446,65 @@ class EfiAccountService
         return $out;
     }
 
+    /** Início do dia `$day` em São Paulo, em milissegundos. */
+    private static function startOf(string $day): int
+    {
+        return (int) Carbon::parse("{$day}T00:00:00".self::SP_OFFSET)->valueOf();
+    }
+
     /**
-     * Pix recebidos e enviados desde a última sincronização (−1 dia), em janelas de 5 dias. A primeira do dia e a pedida
-     * pela pessoa (`$history`) releem o histórico, para trazer devoluções e mudanças de situação de Pix antigos.
+     * Lê e grava uma janela. A consulta sem permissão entra em `$refused` e não é pedida de novo na mesma sincronização.
+     *
+     * @param  array<string, AppError>  $refused
+     * @param  array{lines: int, written: int}  $count
+     */
+    private function readWindow(FinancialAccount $a, EfiAccountGateway $gw, int $from, int $to, array &$refused, array &$count): void
+    {
+        $inicio = Carbon::createFromTimestampMsUTC($from);
+        $fim = Carbon::createFromTimestampMsUTC($to);
+        foreach (array_keys(array_diff_key(self::STATEMENT_SCOPES, $refused)) as $scope) {
+            try {
+                $batch = $scope === 'pix.read' ? $gw->received($inicio, $fim) : $gw->sent($inicio, $fim);
+            } catch (AppError $e) {
+                if ($e->errorCode !== 'EFI_PIX_SCOPE') {
+                    throw $e;
+                }
+                $refused[$scope] = $e;
+
+                continue;
+            }
+            $count['lines'] += count($batch);
+            $count['written'] += $this->upsertLines($a, $batch);
+        }
+    }
+
+    /**
+     * Continua a releitura do histórico em janelas de 5 dias. O recente já está gravado: uma falha aqui não o derruba, e
+     * a próxima sincronização segue de onde esta parou.
+     *
+     * @param  array{day: string, reached: string, target: string}  $mark
+     * @param  array<string, AppError>  $refused
+     * @param  array{lines: int, written: int}  $count
+     */
+    private function readHistory(FinancialAccount $a, EfiAccountGateway $gw, array $mark, array &$refused, array &$count): void
+    {
+        while (self::historyPending($mark)) {
+            $from = max($mark['target'], self::addDays($mark['reached'], -self::WINDOW_DAYS));
+            try {
+                $this->readWindow($a, $gw, self::startOf($from), self::startOf($mark['reached']) - 1000, $refused, $count);
+            } catch (AppError $e) {
+                Log::warning("[EfiAccount] Histórico do extrato da conta {$a->id} parou em {$mark['reached']}: ".$e->getMessage());
+
+                return;
+            }
+            $mark['reached'] = $from;
+            $this->saveHistoryMark($a->id, $mark);
+        }
+    }
+
+    /**
+     * Pix recebidos e enviados desde ontem e, na primeira vez do dia ou a pedido da pessoa (`$history`), também o
+     * histórico, para trazer devoluções, mudanças de situação de Pix antigos e o período em que a conta ficou parada.
      */
     public function sync(FinancialAccount $a, bool $history = false): array
     {
@@ -432,43 +524,29 @@ class EfiAccountService
         }
         try {
             $now = Carbon::now()->utc();
-            $nowMs = (int) $now->valueOf();
-            $oldest = self::addDays(self::todaySP(), -self::HISTORY_DAYS);
+            $today = self::todaySP();
+            $recent = self::addDays($today, -1);
             $lastDay = $a->statementSyncedAt !== null ? self::daySP($a->statementSyncedAt) : null;
-            $startDay = $lastDay !== null ? self::addDays($lastDay, -1) : $oldest;
-            if (($history || $lastDay !== self::todaySP()) && strcmp($oldest, $startDay) < 0) {
-                $startDay = $oldest;
-            }
-            $lines = 0;
-            $written = 0;
+            $mark = $lastDay !== null ? $this->historyMark($a->id) : null;
             $refused = [];
-            for ($from = (int) Carbon::parse("{$startDay}T00:00:00".self::SP_OFFSET)->valueOf(); $from < $nowMs; $from += self::WINDOW_DAYS * self::DAY_MS) {
-                $to = min($from + self::WINDOW_DAYS * self::DAY_MS - 1000, $nowMs);
-                $inicio = Carbon::createFromTimestampMsUTC($from);
-                $fim = Carbon::createFromTimestampMsUTC($to);
-                foreach (array_keys(array_diff_key(self::STATEMENT_SCOPES, $refused)) as $scope) {
-                    try {
-                        $batch = $scope === 'pix.read' ? $gw->received($inicio, $fim) : $gw->sent($inicio, $fim);
-                    } catch (AppError $e) {
-                        if ($e->errorCode !== 'EFI_PIX_SCOPE') {
-                            throw $e;
-                        }
-                        $refused[$scope] = $e;
-
-                        continue;
-                    }
-                    $lines += count($batch);
-                    $written += $this->upsertLines($a, $batch);
-                }
-            }
+            $count = ['lines' => 0, 'written' => 0];
+            $this->readWindow($a, $gw, self::startOf($recent), (int) $now->valueOf(), $refused, $count);
             $this->rememberRefused($a->id, array_keys($refused));
             if (count($refused) === count(self::STATEMENT_SCOPES)) {
                 throw reset($refused);
             }
+            if ($history || $mark === null || $lastDay !== $today || $mark['day'] !== $today) {
+                $target = min(self::addDays($today, -self::HISTORY_DAYS), self::addDays($lastDay ?? $today, -1), self::historyPending($mark) ? $mark['target'] : $today);
+                $mark = ['day' => $today, 'reached' => $recent, 'target' => $target];
+            }
+            // O recente já vale: a marca do que falta vem antes, para uma interrupção não dar o extrato por completo.
+            $this->saveHistoryMark($a->id, $mark);
             FinancialAccount::admin()->where('id', $a->id)->where('tenantId', $a->tenantId)->update(['statementSyncedAt' => $now]);
+            $this->readHistory($a, $gw, $mark, $refused, $count);
+            $this->rememberRefused($a->id, array_keys($refused));
             $redis->del($this->balanceKey($a->id));
 
-            return ['lines' => $lines, 'written' => $written];
+            return $count;
         } finally {
             try {
                 // Só a dona solta a trava: se o prazo venceu, ela já pode ser de outra sincronização.

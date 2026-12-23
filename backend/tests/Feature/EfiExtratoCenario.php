@@ -31,6 +31,9 @@ trait EfiExtratoCenario
     /** Roda no meio de cada consulta, para simular concorrência. */
     private ?\Closure $aoConsultar = null;
 
+    /** Resposta de erro da Efí para as janelas que começam antes de `antes` (instante em segundos). */
+    private ?array $falhaAntiga = null;
+
     private function fakePix(): void
     {
         EfiPixClient::reset();
@@ -54,6 +57,9 @@ trait EfiExtratoCenario
         }
         if (in_array($path, $this->pix['denied'], true)) {
             return Http::response(['title' => 'Acesso negado', 'detail' => 'Escopo não autorizado'], 403);
+        }
+        if ($this->falhaAntiga !== null && isset($q['inicio']) && strtotime($q['inicio']) < $this->falhaAntiga['antes']) {
+            return Http::response(['title' => 'Falha', 'detail' => 'Período não aceito'], $this->falhaAntiga['status']);
         }
         if ($path === '/v2/gn/saldo/') {
             return Http::response(['saldo' => '0.00'], 200);
