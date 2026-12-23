@@ -77,4 +77,15 @@ class ConviteBloqueadoTest extends TestCase
         }
         $this->assertFalse(Tenant::admin()->where('name', $nome)->exists());
     }
+
+    public function test_link_de_senha_do_super_admin_avisa_quando_a_caixa_nao_existe(): void
+    {
+        ['user' => $user, 'email' => $email] = $this->escritorio();
+        $sa = $this->superAdmin()['agent'];
+        Suppressions::recordBounce($email, '5.1.1', 'caixa inexistente');
+        $sa->post("/superadmin/users/{$user->id}/password-reset", ['delivery' => 'EMAIL'])->assertStatus(422)->assertJsonPath('error.message', self::MESSAGE);
+        $this->assertFalse(OutboundMessage::admin()->where('to', $email)->where('template', 'password.reset')->exists());
+        // O link para copiar não depende do e-mail.
+        $sa->post("/superadmin/users/{$user->id}/password-reset", ['delivery' => 'LINK'])->assertOk();
+    }
 }

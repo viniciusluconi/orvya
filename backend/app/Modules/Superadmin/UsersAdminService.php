@@ -292,6 +292,9 @@ class UsersAdminService
         if ($delivery === 'EMAIL' && ! $this->mail->smtpSettings()) {
             throw new AppError(503, 'SMTP_NOT_CONFIGURED', 'O SMTP não está configurado. Gere um link de redefinição.');
         }
+        if ($delivery === 'EMAIL') {
+            Suppressions::assertDeliverable($u->email, 'password.reset');
+        }
         $token = Crypto::token(32);
         $expiresAt = Carbon::now()->addHour();
         if (! PasswordResetIssue::forIdentity($u, ['tokenHash' => Crypto::sha256($token), 'expiresAt' => $expiresAt])) {
