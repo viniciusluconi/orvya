@@ -351,4 +351,21 @@ class Lote03SeriesTest extends TestCase
         $this->assertSame(['Reunião'], $series());
         $this->assertNull(Activity::admin()->find($kept));
     }
+
+    public function test_esta_e_as_proximas_leva_a_outro_processo_tambem_as_que_vao_nascer(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $gone = $this->newMatter($this->tenantId, $user->id);
+        $next = $this->newMatter($this->tenantId, $user->id);
+        $this->series($c, $user->id, ['matterId' => $gone->id]);
+        $rows = $this->open();
+        $c->del("/matters/{$gone->id}")->assertStatus(204);
+        // Mudança que não é de vínculo: restaurado o processo, a série ainda o acompanha.
+        $c->put("/activities/{$rows[0]->id}?scope=following", ['location' => 'Sala 2'])->assertOk();
+        $this->assertSame($gone->id, ActivitySeries::admin()->where('tenantId', $this->tenantId)->value('matterId'));
+
+        $c->put("/activities/{$rows[0]->id}?scope=following", ['matterId' => $next->id])->assertOk()->assertJsonPath('following.changed', count($rows) - 1);
+        $this->assertSame(1, $this->runLater(7));
+        $this->assertSame([$next->id], array_values(array_unique(array_map(static fn (Activity $a) => $a->matterId, $this->open()))));
+    }
 }

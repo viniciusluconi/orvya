@@ -1489,8 +1489,13 @@ class ActivitiesService
             $template['descriptionUpdatedById'] = $updated->descriptionUpdatedById;
         }
         $template['participantIds'] = array_values(array_unique([...array_diff($template['participantIds'], $dropped), ...$added]));
-        if ($series->matterId === $a->matterId && $series->consultationId === $a->consultationId) {
-            $data += $updated->only(['matterId', 'restrictedMatterId', 'consultationId']);
+        if ($a->matterId !== $updated->matterId || $a->consultationId !== $updated->consultationId) {
+            // O processo excluído já se soltou das ocorrências, e a série ainda o guarda, para o caso de ser restaurado.
+            $matterId = Matter::query()->where('id', $series->matterId)->whereNull('deletedAt')->value('id');
+            $consultationId = Consultation::query()->where('id', $series->consultationId)->value('id');
+            if ($matterId === $a->matterId && $consultationId === $a->consultationId) {
+                $data += $updated->only(['matterId', 'restrictedMatterId', 'consultationId']);
+            }
         }
         if ($updated->recurrenceRule === null || $rebuild) {
             $this->closeEarlier($a, $series, self::dayBefore($a));
