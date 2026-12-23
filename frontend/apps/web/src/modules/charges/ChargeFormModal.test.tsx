@@ -167,6 +167,16 @@ it('02-T2-21: ao editar, não promete que o cliente recebe a cobrança atualizad
   expect(await screen.findByText(/^O Asaas envia notificações ao cliente, conforme/)).toBeTruthy();
 });
 
+it('265.d: avisa que as instruções da conta entram na cobrança', async () => {
+  provider = {
+    provider: 'ASAAS',
+    settings: { ...SETTINGS, instructions: 'Não receber após 30 dias.' },
+    capabilities: FULL_CAPABILITIES,
+  };
+  open(<ChargeFormModal accountId="acc" template={template} onClose={vi.fn()} />);
+  expect(await screen.findByText('Impressa no boleto, seguida das instruções da conta.')).toBeTruthy();
+});
+
 it('02-2-28: replicar em lote abre no fim os boletos marcados para imprimir', async () => {
   provider = { provider: 'EFI', settings: SETTINGS, capabilities: EFI_CAPABILITIES };
   let n = 0;

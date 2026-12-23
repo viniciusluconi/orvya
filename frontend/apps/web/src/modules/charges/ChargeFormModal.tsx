@@ -458,7 +458,11 @@ export function ChargeFormModal({
           label="Descrição"
           error={errors.description}
           htmlFor="ch-desc"
-          hint="Impressa no boleto."
+          hint={
+            !editing && s?.instructions
+              ? 'Impressa no boleto, seguida das instruções da conta.'
+              : 'Impressa no boleto.'
+          }
           counter={{ value: description.length, max: 500 }}
         >
           <Textarea
