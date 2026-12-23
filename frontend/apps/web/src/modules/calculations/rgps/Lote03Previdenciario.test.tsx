@@ -547,3 +547,32 @@ describe('acompanhamento da leitura', () => {
     expect(readings()).toHaveLength(before + 1);
   });
 });
+
+/** Salva o rascunho e devolve a entrada como foi enviada ao servidor. */
+const savedInput = async () => {
+  await press('Salvar rascunho');
+  await waitFor(() => expect(Object.keys(server.rows)).toHaveLength(1));
+  return Object.values(server.rows)[0].input;
+};
+
+describe('atrasados: atualizar até', () => {
+  it.each(['032024', '03/2024', '3/2024'])('digitar %s vale março de 2024', async (text) => {
+    show(ARREARS);
+    await button('Salvar rascunho');
+    expect(keys(/Atualizar até/, text).value).toBe('03/2024');
+    expect((await savedInput()).opcoesCalculo.dataAtualizacao).toBe('2024-03');
+  });
+
+  it.each([
+    ['', ''],
+    ['0320', '03/20'],
+    ['132024', '13/2024'],
+  ])('digitar "%s" acusa o campo e não segue com o mês anterior', async (text, sent) => {
+    show(ARREARS);
+    await button('Salvar rascunho');
+    const field = keys(/Atualizar até/, text);
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Informe o mês no formato mm/aaaa.')).toBeTruthy();
+    expect((await savedInput()).opcoesCalculo.dataAtualizacao).toBe(sent);
+  });
+});

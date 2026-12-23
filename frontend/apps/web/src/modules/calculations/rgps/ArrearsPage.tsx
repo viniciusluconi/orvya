@@ -191,28 +191,42 @@ const fromPct = (pct: string | null) =>
 const toMoney = (value: number | null | undefined) => (value == null ? null : value.toFixed(2));
 const fromMoney = (value: string | null) => (value == null || value === '' ? null : Number(value));
 
-/** Competência AAAA-MM num campo MM/AAAA. */
+const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
+/** Texto digitado → MM/AAAA. O teclado numérico do celular não tem barra, e "3/2024" vale como "03/2024". */
+const monthText = (raw: string) => {
+  const digits = raw
+    .replace(/^(\d)\//, '0$1')
+    .replace(/^[2-9]/, '0$&')
+    .replace(/\D/g, '');
+  return digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2, 6)}` : digits;
+};
+
+/**
+ * Competência AAAA-MM num campo MM/AAAA. Como nas datas, o texto incompleto ou inválido segue no valor, para o servidor
+ * recusar: nunca vale o mês que estava antes.
+ */
 function MonthInput({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
-  const [text, setText] = useState(() => (value ? value.split('-').reverse().join('/') : ''));
-  const [last, setLast] = useState(value);
-  if (value !== last) {
-    setLast(value);
-    setText(value ? value.split('-').reverse().join('/') : '');
-  }
+  const valid = MONTH.test(value);
   return (
-    <TextInput
-      id={id}
-      inputMode="numeric"
-      placeholder="MM/AAAA"
-      maxLength={7}
-      value={text}
-      onChange={(e) => {
-        const raw = e.target.value.replace(/[^\d/]/g, '');
-        setText(raw);
-        const m = /^(0[1-9]|1[0-2])\/(\d{4})$/.exec(raw);
-        if (m) onChange(`${m[2]}-${m[1]}`);
-      }}
-    />
+    <div>
+      <TextInput
+        id={id}
+        inputMode="numeric"
+        placeholder="MM/AAAA"
+        invalid={!valid}
+        aria-describedby={valid ? undefined : `${id}-erro`}
+        value={value.replace(MONTH, '$2/$1')}
+        onChange={(e) => {
+          const text = monthText(e.target.value);
+          onChange(text.replace(/^(0[1-9]|1[0-2])\/(\d{4})$/, '$2-$1'));
+        }}
+      />
+      {!valid && (
+        <span id={`${id}-erro`} role="alert" className="text-xs text-destructive">
+          Informe o mês no formato mm/aaaa.
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -363,7 +377,7 @@ export default function ArrearsPage() {
                 <Field label="Atualizar até" required htmlFor="rgps-atualizacao">
                   <MonthInput
                     id="rgps-atualizacao"
-                    value={o.dataAtualizacao}
+                    value={o.dataAtualizacao ?? ''}
                     onChange={(v) => setO({ dataAtualizacao: v })}
                   />
                 </Field>
