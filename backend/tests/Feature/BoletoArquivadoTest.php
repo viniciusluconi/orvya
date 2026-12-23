@@ -4,14 +4,20 @@ namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
 use App\Core\Jobs\HandlerJob;
+use App\Models\Bill;
 use App\Models\Document;
 use App\Models\FinancialAccount;
+use App\Models\FinancialEntry;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Asaas\ChargeSlipArchive;
+use App\Modules\Asaas\SimulatedAsaasGateway;
+use App\Modules\Asaas\TenantAsaasService;
 use App\Modules\Asaas\TenantChargesService;
+use App\Modules\Asaas\WebhooksService;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use ReflectionMethod;
 use Tests\TestCase;
 
 /** O boleto guardado nos documentos acompanha a cobrança: mudou, o antigo fica marcado e o novo entra; cancelou, fica marcado. */
@@ -190,5 +196,76 @@ class BoletoArquivadoTest extends TestCase
             $t['client']->del("/financial/charges/$id?accountId={$t['account']->id}")->assertStatus(204);
         }
         $this->assertEqualsCanonicalizing(['Boleto cancelado — Cobrança da Maria', 'Boleto: Parecer — vence '.self::br(5)], $this->documents($t));
+    }
+
+    private function event(array $t, string $event, array $payment): void
+    {
+        app(WebhooksService::class)->ingest(['scope' => 'TENANT', 'provider' => 'ASAAS', 'tenantId' => $t['tenant']->id, 'accountId' => $t['account']->id, 'payload' => TenantAsaasService::simulatedPayload($event, $payment)], ['inline' => 'await']);
+    }
+
+    private function gateway(array $t): SimulatedAsaasGateway
+    {
+        return app(AsaasService::class)->simulatedForAccount($t['account']->id);
+    }
+
+    /** Lançamento com boleto emitido e já guardado. */
+    private function issuedEntry(array $t): string
+    {
+        $id = $t['client']->post("/financial/entries/{$t['entry']->id}/charge", ['billingType' => 'BOLETO'])->assertStatus(201)->json('chargeExternalId');
+        $this->runJobs($t);
+
+        return $id;
+    }
+
+    public function test_marcar_a_fatura_como_paga_cancelando_a_cobranca_marca_o_boleto(): void
+    {
+        $t = $this->setupOffice();
+        $bill = Bill::admin()->create(['tenantId' => $t['tenant']->id, 'number' => 7, 'clientId' => $t['contact']->id, 'issueDate' => now(), 'dueDate' => self::addDays(self::todaySP(), 5), 'grossValue' => '1500.00', 'taxes' => [], 'netValue' => '1500.00', 'status' => 'OPEN', 'entryId' => $t['entry']->id]);
+        FinancialEntry::admin()->where('id', $t['entry']->id)->update(['billId' => $bill->id]);
+        $t['client']->post("/financial/bills/{$bill->id}/charge", ['billingType' => 'BOLETO'])->assertStatus(201);
+        $this->runJobs($t);
+        $this->assertStringStartsWith('Boleto: Fatura nº 7 — vence ', $this->documents($t)[0]);
+        $t['client']->post("/financial/bills/{$bill->id}/mark-paid", ['date' => self::todaySP(), 'cancelCharge' => true])->assertStatus(200);
+        $this->assertStringStartsWith('Boleto cancelado: Fatura nº 7 — vence ', $this->documents($t)[0]);
+    }
+
+    public function test_cancelada_e_restaurada_no_provedor_acompanham_o_boleto_guardado(): void
+    {
+        $t = $this->setupOffice();
+        $id = $this->issuedEntry($t);
+        $gw = $this->gateway($t);
+        $payment = $gw->getPayment($id);
+        $gw->deletePayment($id);
+        $this->event($t, 'PAYMENT_DELETED', ['deleted' => true] + $payment);
+        $this->assertStringStartsWith('Boleto cancelado: Honorários iniciais', $this->documents($t)[0]);
+        (new ReflectionMethod(SimulatedAsaasGateway::class, 'write'))->invoke($gw, 'payment', $id, $payment);
+        $this->event($t, 'PAYMENT_RESTORED', $payment);
+        $this->runJobs($t);
+        $this->assertStringStartsWith('Boleto: Honorários iniciais', $this->documents($t)[1]);
+
+        // Cobrança avulsa: não há registro no Financeiro, mas o boleto também está guardado.
+        $loose = $this->issue($t, ['description' => 'Parecer'])['id'];
+        $this->event($t, 'PAYMENT_DELETED', ['deleted' => true] + $gw->getPayment($loose));
+        $this->assertContains('Boleto cancelado: Parecer — vence '.self::br(5), $this->documents($t));
+    }
+
+    public function test_alterada_no_provedor_o_boleto_novo_entra_uma_vez_so(): void
+    {
+        $t = $this->setupOffice();
+        $id = $this->issuedEntry($t);
+        $gw = $this->gateway($t);
+        // Aviso de atualização sem mudança no boleto: o guardado continua valendo.
+        $this->event($t, 'PAYMENT_UPDATED', $gw->getPayment($id));
+        $this->runJobs($t);
+        $this->assertCount(1, $this->documents($t));
+        $gw->mutateSilently($id, ['value' => 1600]);
+        foreach ([1, 2] as $_) {
+            $this->event($t, 'PAYMENT_UPDATED', $gw->getPayment($id));
+            $this->runJobs($t);
+            $docs = $this->documents($t);
+            $this->assertCount(2, $docs);
+            $this->assertStringStartsWith('Boleto substituído: Honorários iniciais', $docs[0]);
+            $this->assertStringStartsWith('Boleto: Honorários iniciais', $docs[1]);
+        }
     }
 }

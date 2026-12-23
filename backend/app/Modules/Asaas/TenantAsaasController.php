@@ -100,12 +100,6 @@ class TenantAsaasController extends Controller
         $this->svc->disconnect($id);
     }
 
-    private function cancelCharge(string $kind, string $id): void
-    {
-        $this->svc->cancelCharge($kind, $id);
-        app(ChargeSlipArchive::class)->cancel([$this->svc->getCharge($kind, $id)['chargeExternalId']]);
-    }
-
     // --- emissão (lançamento / fatura); `asaas-charge` é sinônimo de `charge` (doc 06 §A.12.2) ---
 
     public function chargeEntry(string $id)
@@ -121,7 +115,7 @@ class TenantAsaasController extends Controller
     #[HttpCode(204)]
     public function cancelEntry(string $id)
     {
-        $this->cancelCharge('entry', $id);
+        $this->svc->cancelCharge('entry', $id);
     }
 
     #[HttpCode(200)]
@@ -143,7 +137,7 @@ class TenantAsaasController extends Controller
     #[HttpCode(204)]
     public function cancelBill(string $id)
     {
-        $this->cancelCharge('bill', $id);
+        $this->svc->cancelCharge('bill', $id);
     }
 
     #[HttpCode(200)]

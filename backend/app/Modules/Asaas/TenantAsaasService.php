@@ -34,6 +34,7 @@ use App\Modules\Subscription\ReconcileService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
+use Illuminate\Support\Str;
 use Throwable;
 
 /** A2: cobrança dos escritórios aos seus clientes pelo provedor da conta (Asaas ou Efí; doc 06 §A.11), sempre sob RLS do escritório. */
@@ -919,7 +920,7 @@ class TenantAsaasService
             $this->ingestRemoteState($account, $gw->provider, $orphan, ['eventId' => 'adopt_'.$orphan['id'].'_'.($orphan['status'] ?? '')]);
         }
         // O boleto vai sozinho para os documentos do cliente (e do processo do lançamento).
-        app(ChargeSlipArchive::class)->schedule($account, $payment + ['billingType' => $input['billingType'], 'externalReference' => $externalReference], $contact->id, $t['entry']?->matterId, $kind === 'bill' ? "Fatura nº {$t['bill']->number}" : (string) $t['entry']->description);
+        app(ChargeSlipArchive::class)->schedule($account, $payment + ['billingType' => $input['billingType'], 'externalReference' => $externalReference], $contact->id, $t['entry']?->matterId, self::slipLabel($t['bill'], $t['entry']));
 
         // `dueDate` é o do registro; o da cobrança difere quando ele já venceu (o provedor não aceita data passada).
         return $this->chargeView($this->target($kind, $id)) + ['chargeDueDate' => substr((string) ($payment['dueDate'] ?? $dueDate), 0, 10)]
@@ -1008,7 +1009,8 @@ class TenantAsaasService
     }
 
     /**
-     * Grava no lançamento e na fatura a linha digitável e o PIX da cobrança alterada no provedor.
+     * Grava no lançamento e na fatura a linha digitável e o PIX da cobrança alterada no provedor. A linha traz o
+     * vencimento e o valor: se ela mudou, o boleto guardado nos documentos é trocado pelo atual.
      *
      * @param  array<string, mixed>  $p
      */
@@ -1020,8 +1022,14 @@ class TenantAsaasService
             return;
         }
         $slip = self::slipOf($gw, (string) $p['id'], $p['billingType'] ?? null);
-        FinancialEntry::query()->where('chargeExternalId', $p['id'])->where('tenantId', $tenantId)->update($slip);
-        Bill::query()->where('chargeExternalId', $p['id'])->where('tenantId', $tenantId)->update(array_diff_key($slip, ['pixExpiresAt' => true]));
+        $entry = static fn () => FinancialEntry::query()->where('chargeExternalId', $p['id'])->where('tenantId', $tenantId);
+        $bill = static fn () => Bill::query()->where('chargeExternalId', $p['id'])->where('tenantId', $tenantId);
+        $before = $entry()->value('identificationField') ?? $bill()->value('identificationField');
+        $entry()->update($slip);
+        $bill()->update(array_diff_key($slip, ['pixExpiresAt' => true]));
+        if ($before !== null && $slip['identificationField'] !== $before) {
+            app(ChargeSlipArchive::class)->replace($account->id, $p);
+        }
     }
 
     /** `.catch(() => null)`. */
@@ -1058,6 +1066,7 @@ class TenantAsaasService
             }
             $this->audit->log(['action' => 'financial.charge.cancel', 'entity' => $kind === 'bill' ? 'Bill' : 'FinancialEntry', 'entityId' => $id, 'before' => ['chargeExternalId' => $src->chargeExternalId]] + ($found ? [] : ['after' => ['notFoundAtProvider' => true]]), 'pgsql');
         });
+        app(ChargeSlipArchive::class)->cancel([$src->chargeExternalId]);
     }
 
     /**
@@ -1262,6 +1271,10 @@ class TenantAsaasService
         if (! $entry && ! $bill) {
             // Cobrança avulsa do Orvya: não há registro a baixar, só o aviso. O registro de origem que não existe mais é outro caso.
             if (str_starts_with($ref, 'charge:')) {
+                if ($event === 'PAYMENT_DELETED') {
+                    $afterCommit[] = static fn () => app(ChargeSlipArchive::class)->cancel([$paymentId]);
+                }
+
                 return $this->noticeLoose($event, $tenantId, $evt->accountId, $p, $afterCommit) ? 'PROCESSED' : 'IGNORED';
             }
             if ($paidEvent && preg_match('/^(entry|bill):/', $ref)) {
@@ -1334,6 +1347,13 @@ class TenantAsaasService
                 if ($bill) {
                     Bill::query()->where('id', $bill->id)->where('tenantId', $tenantId)->update(['chargeStatus' => $status] + ($status === 'OVERDUE' && $bill->status === 'OPEN' ? ['status' => 'OVERDUE'] : []) + $mark);
                 }
+                // O boleto guardado ficou com a marca de cancelado: o atual entra de novo.
+                $afterCommit[] = static function () use ($evt, $p, $bill, $entry) {
+                    $account = FinancialAccount::query()->where('id', $entry->accountId ?? $evt->accountId)->first();
+                    if ($account) {
+                        app(ChargeSlipArchive::class)->schedule($account, $p, $bill->clientId ?? $entry->counterpartId, $entry?->matterId, self::slipLabel($bill, $entry), 'charge-slip-'.Str::uuid());
+                    }
+                };
             }
 
             return 'PROCESSED';
@@ -1454,6 +1474,7 @@ class TenantAsaasService
             if ($bill) {
                 Bill::query()->where('id', $bill->id)->update(['chargeStatus' => 'CANCELED'] + $mark);
             }
+            $afterCommit[] = static fn () => app(ChargeSlipArchive::class)->cancel([$paymentId]);
 
             return 'PROCESSED';
         }
@@ -1680,6 +1701,12 @@ class TenantAsaasService
         return $open()->where('name', 'Tarifas Bancárias')->value('id')
             ?? ($last ? $open()->where('id', $last)->value('id') : null)
             ?? FinancialCategory::query()->create(['tenantId' => $tenantId, 'name' => 'Tarifas Bancárias', 'color' => '#6563CF'])->id;
+    }
+
+    /** Nome do boleto nos documentos do cliente. */
+    private static function slipLabel(?Bill $bill, ?FinancialEntry $entry): string
+    {
+        return $bill ? "Fatura nº {$bill->number}" : (string) $entry?->description;
     }
 
     /** Onde o aviso abre: a fatura ou o lançamento, no mês do vencimento dele. */
