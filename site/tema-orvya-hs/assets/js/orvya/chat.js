@@ -35,10 +35,13 @@
   document.body.append(box);
 
   let loading = false;
+  let wanted = false; // a pessoa clicou, inclusive durante a carga silenciosa
 
   /** Libera o botão. Só avisa quem pediu o chat: na volta de quem já conversou, a carga é silenciosa. */
-  function fail(script, warn) {
+  function fail(script) {
+    const warn = wanted;
     loading = false;
+    wanted = false;
     script.remove();
     button.removeAttribute('aria-busy');
     if (!warn || box.querySelector('[data-chat-error]')) return;
@@ -52,6 +55,7 @@
 
   /** Busca o atendimento. Com `open`, abre a janela assim que der; o botão daqui sai quando o do atendimento aparece. */
   function load(open) {
+    wanted ||= open;
     if (loading) return;
     loading = true;
     button.setAttribute('aria-busy', 'true');
@@ -62,16 +66,16 @@
     script.async = true;
     script.addEventListener('error', () => {
       clearInterval(timer);
-      fail(script, open);
+      fail(script);
     });
     if (!window.__libredeskWidgetLoaded) document.head.append(script);
     else if (!window.Libredesk?.iframe) window.Libredesk?.init(); // nova tentativa depois de uma falha do serviço
 
-    let shown = !open;
+    let shown = false;
     let tries = 0;
     const timer = setInterval(() => {
       const widget = window.Libredesk;
-      if (widget?.iframe && !shown) {
+      if (widget?.iframe && wanted && !shown) {
         shown = true;
         widget.show();
       }
@@ -80,7 +84,7 @@
         box.remove();
       } else if (++tries > 200) {
         clearInterval(timer);
-        fail(script, open);
+        fail(script);
       }
     }, 100);
   }
