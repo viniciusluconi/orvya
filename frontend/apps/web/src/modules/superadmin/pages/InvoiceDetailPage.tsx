@@ -197,6 +197,9 @@ export default function InvoiceDetailPage() {
               ['Tipo', INVOICE_KIND_LABEL[inv.kind] ?? inv.kind],
               ['Valor bruto', money(inv.value)],
               ['Valor líquido', inv.netValue ? money(inv.netValue) : '—'],
+              ...(inv.receivedValue
+                ? ([['Recebido em dinheiro', money(inv.receivedValue)]] as [string, string][])
+                : []),
               ['Estornado', Number(inv.refundedValue ?? 0) > 0 ? money(inv.refundedValue) : '—'],
               ['Vencimento', date(inv.dueDate)],
               ['Pago em', inv.paidAt ? date(inv.paidAt) : '—'],

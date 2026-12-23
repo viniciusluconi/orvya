@@ -26,6 +26,7 @@ use App\Modules\Asaas\WebhooksService;
 use App\Modules\Subscription\BillingUtil as B;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -136,7 +137,8 @@ class InvoicesAdminService
         $rows = $rows->offset($skip)->limit($take)->get();
         $total = $this->where(PlatformInvoice::admin(), $q)->count();
         $gross = $this->where(PlatformInvoice::admin(), $q)->sum('value');
-        $paid = $this->where(PlatformInvoice::admin(), $q)->whereIn('status', B::PAID_STATUSES)->sum('value');
+        // Pago de fato: o recebido em dinheiro pode ser outro valor, e o estornado sai, como em MetricsService::received.
+        $paid = $this->where(PlatformInvoice::admin(), $q)->whereIn('status', B::PAID_STATUSES)->sum(Database::raw('COALESCE("receivedValue", "value") - "refundedValue"'));
         $open = $this->where(PlatformInvoice::admin(), $q)->whereIn('status', B::OPEN_STATUSES)->sum('value');
         $mode = $this->asaas()->platformConfig()['mode'];
 
@@ -392,9 +394,9 @@ class InvoicesAdminService
         }
         $this->mustBeRemote($inv);
         $p = B::arr($this->asaas()->platform($inv->asaasPaymentId)->receiveInCash($inv->asaasPaymentId, ['paymentDate' => $input['paymentDate'], 'value' => (float) Js::number($input['value']), 'notifyCustomer' => $input['notifyCustomer']]));
-        PlatformInvoice::admin()->findOrFail($id)->update(['receivedInCashById' => Ctx::get()->userId ?? null]);
+        PlatformInvoice::admin()->findOrFail($id)->update(['receivedInCashById' => Ctx::get()->userId ?? null, 'receivedValue' => $input['value']]);
         $this->audit->log(['action' => 'billing.invoice.receive_in_cash', 'entity' => 'PlatformInvoice', 'entityId' => $id, 'tenantId' => $inv->tenantId, 'before' => ['status' => $inv->status], 'after' => $input]);
-        $this->applyLocal('PAYMENT_RECEIVED', $this->remoteOf($inv, array_merge($p ?? [], ['id' => $inv->asaasPaymentId, 'status' => 'RECEIVED_IN_CASH', 'paymentDate' => $input['paymentDate'], 'clientPaymentDate' => $input['paymentDate']])));
+        $this->applyLocal('PAYMENT_RECEIVED', $this->remoteOf($inv, array_merge($p ?? [], ['id' => $inv->asaasPaymentId, 'status' => 'RECEIVED_IN_CASH', 'paymentDate' => $input['paymentDate'], 'clientPaymentDate' => $input['paymentDate'], 'notifyCustomer' => $input['notifyCustomer']])));
 
         return $this->detail($id)['invoice'];
     }

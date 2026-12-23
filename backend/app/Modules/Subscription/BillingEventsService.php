@@ -246,7 +246,7 @@ class BillingEventsService
             $data['refundedValue'] = B::fixed2($p['refundedValue'] ?? $p['value'] ?? $invoice->value);
         }
         if ($event === 'PAYMENT_RECEIVED_IN_CASH_UNDONE') {
-            $data += ['paidAt' => null, 'receivedInCashById' => null];
+            $data += ['paidAt' => null, 'receivedInCashById' => null, 'receivedValue' => null];
         }
         if ($event === 'PAYMENT_REPROVED_BY_RISK_ANALYSIS' || $event === 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED') {
             $data['failureReason'] = $event === 'PAYMENT_REPROVED_BY_RISK_ANALYSIS' ? 'Pagamento reprovado na análise de risco.' : 'Captura do cartão recusada.';
@@ -254,6 +254,9 @@ class BillingEventsService
 
         $updated = PlatformInvoice::admin()->findOrFail($invoice->id);
         $updated->update($data);
+        if ($event === 'PAYMENT_RECEIVED_IN_CASH_UNDONE') {
+            $this->withdrawPeriod($updated, $p);
+        }
         $s = Subscription::admin()->findOrFail($sub->id);
         $tenant = Tenant::admin()->findOrFail($tenantId);
 
@@ -279,9 +282,13 @@ class BillingEventsService
         if (B::isPaid($target) && ! B::isPaid($cur)) {
             // Funil de aquisição (depois do commit): primeiro pagamento quando nenhuma outra fatura do escritório está paga.
             $first = ! PlatformInvoice::admin()->where('tenantId', $tenantId)->where('id', '!=', $updated->id)->whereIn('status', B::PAID_STATUSES)->exists();
-            $paidValue = Js::truthy($updated->value) ? (string) $updated->value : (string) ($updated->netValue ?? '0');
+            $paidValue = (string) ($updated->receivedValue ?? (Js::truthy($updated->value) ? $updated->value : ($updated->netValue ?? '0')));
             MarketingEvents::invoicePaid($tenantId, $updated->id, (int) round(((float) $paidValue) * 100), $updated->paidAt ?? Carbon::now(), $first, (string) $updated->kind);
-            $this->lifecycle->notifyTenantAdmins($tenantId, 'invoice-paid', 'Pagamento confirmado — Orvya', 'Pagamento confirmado', '<p>O pagamento de <strong>'.$this->subs->brl((string) $invoice->value).'</strong> referente à assinatura do escritório foi confirmado pelo provedor.</p><p>Você pode conferir a situação da fatura e da assinatura na gestão do plano. Se não reconhecer este pagamento, fale com o suporte.</p>', null, $delivery);
+            // Recebimento em dinheiro: só avisa se a pessoa pediu ao registrar, e com o valor recebido, que pode não ser o da fatura.
+            if (($p['notifyCustomer'] ?? true) !== false) {
+                $inCash = $target === 'RECEIVED_IN_CASH';
+                $this->lifecycle->notifyTenantAdmins($tenantId, 'invoice-paid', 'Pagamento confirmado — Orvya', 'Pagamento confirmado', '<p>O pagamento de <strong>'.$this->subs->brl($updated->receivedValue ?? $updated->value).'</strong> referente à assinatura do escritório foi '.($inCash ? 'registrado pela equipe do Orvya' : 'confirmado pelo provedor').'.</p><p>Você pode conferir a situação da fatura e da assinatura na gestão do plano. Se não reconhecer este pagamento, fale com o suporte.</p>', null, $delivery);
+            }
         } elseif ($target === 'REFUNDED' || str_starts_with($target, 'CHARGEBACK') || $target === 'AWAITING_CHARGEBACK_REVERSAL') {
             $this->lifecycle->notifySuperAdmins('invoice-alert', 'Fatura '.($target === 'REFUNDED' ? 'estornada' : 'com contestação de pagamento').' — Orvya', 'Confira a situação de uma fatura', '<p>O provedor informou '.($target === 'REFUNDED' ? 'um estorno' : 'uma atualização de contestação de pagamento').' para a fatura <strong>'.$this->lifecycle->esc($invoice->id).'</strong>, no valor de <strong>'.$this->subs->brl((string) $invoice->value).'</strong>.</p><p>Confira a situação atual, os registros do evento e as providências disponíveis no painel administrativo.</p>', $delivery);
         } elseif ($event === 'PAYMENT_REPROVED_BY_RISK_ANALYSIS' || $event === 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED') {
@@ -338,6 +345,16 @@ class BillingEventsService
         }
         if ($canActivate && $statusBefore !== 'CANCELED' && ! $overdueLeft && (in_array($tenant->status, ['TRIAL', 'PAST_DUE', 'SUSPENDED'], true) || ($tenant->status === 'CANCELED' && $statusBefore === 'PENDING_PAYMENT')) && ! $tenant->deletedAt && ! $manuallySuspended) {
             $this->lifecycle->transition($tenantId, 'ACTIVE', 'PAYMENT');
+        }
+    }
+
+    /** Desfeito o recebimento, o período que ele abriu volta a terminar na data da recorrência; um período posterior não muda. */
+    private function withdrawPeriod(PlatformInvoice $invoice, array $p): void
+    {
+        $s = Subscription::admin()->findOrFail($invoice->subscriptionId);
+        $start = self::recurrenceDate($invoice, $p);
+        if ($invoice->kind === 'SUBSCRIPTION' && $s->currentPeriodStart?->equalTo($start)) {
+            $s->update(['currentPeriodStart' => $s->cycle === 'YEARLY' ? $start->copy()->subYearNoOverflow() : $start->copy()->subMonthNoOverflow(), 'currentPeriodEnd' => $start]);
         }
     }
 

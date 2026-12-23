@@ -326,7 +326,7 @@ export function InvoiceActionModal({
             <MoneyInput aria-label="Valor recebido" value={value} onChange={setValue} />
           </Field>
           <Checkbox
-            label="Notificar o cliente"
+            label="Notificar o cliente por e-mail"
             checked={notify}
             onCheckedChange={(checked) => setNotify(checked === true)}
           />
