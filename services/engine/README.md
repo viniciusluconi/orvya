@@ -104,14 +104,15 @@ Tempo das chamadas: passe um `timeout` alto no `EngineClient` (busca por OAB e j
 | Método | Corpo | Resposta |
 | --- | --- | --- |
 | `searchByCnj` | `{ context, cnj, courtCode?, options? }` | `{ result: CourtLawsuit \| null }` |
-| `searchByOab` | `{ context, oabNumber, uf, courtCode?, since?, options?, stream? }` | `{ result: CourtLawsuit[] }` |
+| `searchByOab` | `{ context, oabNumber, uf, courtCode?, since?, options?, stream? }` | `{ result: CourtLawsuit[], gaps: { incomplete, withoutParties } \| null }` |
 | `fetchMovements` | `{ context, cnj, courtCode?, since?, options? }` | `{ result: CourtMovement[], snapshot: CourtLawsuit \| null }` |
 
 `options` (`CourtSearchOptions`/`CourtCollectionOptions`, sem as funções): `idempotencyKey`, `selectedSource`, `modalityId`, `parameters`, `resumeSearchId`, `grade`, `automatic`. As funções do original foram trocadas assim:
 
 - `assertActive`: `options.assertActive = { lawsuitMonitorId, attempt }` confere o `LawsuitMonitor` no banco a cada etapa e encerra com 409 `SEARCH_STOPPED`, como `assertSearchActive`.
 - `onSnapshot`: a última capa volta em `snapshot`.
-- `onResults` (lotes prontos de `searchByOab`): com `"stream": true`, a resposta é NDJSON (`application/x-ndjson`), uma linha por evento: `{"event":"results","lawsuits":[...]}`, e por último `{"event":"result","result":[...]}` ou `{"event":"error","error":{...}}`. Consumir com `Http::withOptions(['stream' => true])`. Sem `stream`, os lotes não são emitidos e o resultado completo vem no fim.
+- `onResults` (lotes prontos de `searchByOab`): com `"stream": true`, a resposta é NDJSON (`application/x-ndjson`), uma linha por evento: `{"event":"results","lawsuits":[...]}`, e por último `{"event":"result","result":[...],"gaps":...}` ou `{"event":"error","error":{...}}`. Consumir com `Http::withOptions(['stream' => true])`. Sem `stream`, os lotes não são emitidos e o resultado completo vem no fim.
+- `onGaps`: volta em `gaps`, só quando a busca por OAB terminou com algo de fora (fonte que falhou, prazo ou processo sem as duas partes).
 - `onAccepted`: não é chamado pelo provedor real.
 
 Erros relevantes do original: 422 `SEARCH_NOT_CONFIGURED`, `SEARCH_INVALID`, `SEARCH_SOURCE_UNAVAILABLE`, `JUSBR_QUOTA`; 429 `COURT_CAPACITY`, `RATE_LIMITED`; 502 `UPSTREAM_ERROR`.

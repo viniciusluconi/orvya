@@ -670,7 +670,7 @@ class PublicationsService
             throw Errors::field('workflowId', 'Workflow não encontrado.');
         }
 
-        $toCreate = array_map(static fn (array $a) => ['type' => $a['type'], 'title' => $a['title'], 'dueDate' => $a['dueDate'], 'startAt' => $a['startAt'], 'responsibleId' => $a['responsibleId'], 'responsibleTeamId' => null, 'priority' => 0, 'alertAmount' => $a['alertAmount'] ?? null, 'alertUnit' => $a['alertUnit']], $b['createActivities']);
+        $toCreate = array_map(static fn (array $a) => ['type' => $a['type'], 'title' => $a['title'], 'dueDate' => $a['dueDate'], 'startAt' => $a['startAt'], 'responsibleId' => $a['responsibleId'], 'responsibleTeamId' => null, 'priority' => 0, 'alertAmount' => $a['alertAmount'] ?? null, 'alertUnit' => $a['alertUnit'] ?? 'DAYS'], $b['createActivities']);
         // Atividades do workflow que não puderam ficar com quem o modelo previa (saiu do escritório ou não vê o processo).
         $reassigned = 0;
         if ($workflow) {

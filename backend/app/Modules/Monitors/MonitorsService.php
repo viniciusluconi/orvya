@@ -126,9 +126,9 @@ class MonitorsService
         return $this->runner->runSearch($id, $attempt, $job);
     }
 
-    public function importResult(string $id, int $resultIndex, bool $monitor = false, bool $automatic = false, ?int $expectedAttempt = null): array
+    public function importResult(string $id, int $resultIndex, bool $monitor = false, bool $automatic = false, ?int $expectedAttempt = null, bool $skipMonitoring = false): array
     {
-        return $this->imports->importResult($id, $resultIndex, $monitor, $automatic, $expectedAttempt);
+        return $this->imports->importResult($id, $resultIndex, $monitor, $automatic, $expectedAttempt, $skipMonitoring);
     }
 
     public function enqueueImportBatch(string $id, array $b): array
