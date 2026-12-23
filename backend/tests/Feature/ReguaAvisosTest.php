@@ -91,6 +91,16 @@ class ReguaAvisosTest extends TestCase
         $this->assertSame([[2, 4, 7], 20, 45], [$p->json('overdueNoticeDays'), $p->json('suspendAfterDays'), $p->json('cancelAfterDays')]);
     }
 
+    public function test_depois_de_uma_pausa_sai_so_o_aviso_do_dia(): void
+    {
+        $this->politica();
+        $t = $this->ativo();
+        $this->vencer($this->renovacao($t)->id, 12);
+        $this->regua()->run();
+        $this->assertSame(['dunning-overdue-3'], $this->emails($t, 'dunning%'));
+        $this->assertSame(['PAST_DUE', 'PAST_DUE', 3], $this->situacao($t));
+    }
+
     public function test_so_o_titular_recebe_quando_a_regra_manda(): void
     {
         $t = $this->ativo();

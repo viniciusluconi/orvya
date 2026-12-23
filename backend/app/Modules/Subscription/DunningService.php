@@ -206,8 +206,8 @@ class DunningService
                 return false;
             }
             ['s' => $s, 'oldest' => $oldest, 'days' => $days, 'target' => $target] = $found;
-            // Pula avisos intermediários quando já é hora de suspender.
-            $stage = $s->dunningStage < 4 && $target >= 4 ? 4 : $s->dunningStage + 1;
+            // Vai direto à etapa do dia: depois de uma pausa, os avisos que ficaram para trás não saem todos juntos.
+            $stage = $s->dunningStage < 4 ? min($target, 4) : $s->dunningStage + 1;
             if ($stage === 5) {
                 return ['days' => $days];
             }
