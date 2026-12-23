@@ -242,17 +242,7 @@ class TenantAsaasService
         $webhookId = null;
         $status = 'ACTIVE';
         try {
-            $webhookId = $gw->saveWebhook([
-                'name' => $this->webhookName($gw, $tenantId),
-                'url' => $this->asaas->webhookUrlForTenant($tenantId),
-                'email' => null,
-                'enabled' => true,
-                'interrupted' => false,
-                'apiVersion' => 3,
-                'authToken' => $token,
-                'sendType' => 'SEQUENTIALLY',
-                'events' => AsaasService::TENANT_WEBHOOK_EVENTS,
-            ])['id'] ?? null;
+            $webhookId = $this->registerWebhook($gw, $tenantId, $token);
         } catch (Throwable $e) {
             Log::warning("[TenantAsaas] Falha ao registrar webhook da conta {$a->id}: {$e->getMessage()}");
             $status = 'WEBHOOK_PENDING';
@@ -273,6 +263,9 @@ class TenantAsaasService
             'chargeLastCheckAt' => Carbon::now(),
             'chargeSettings' => $settings,
         ]);
+        if ($webhookId !== $a->chargeWebhookId) {
+            $this->handOverWebhook($a);
+        }
         $this->forgetForeignCustomers($a, $gw);
         $this->clearProviderCache($a->id);
         $this->audit->log([
@@ -285,6 +278,49 @@ class TenantAsaasService
         $view = $this->view($a->id);
 
         return array_merge($view, ['webhook' => ['status' => $status] + ($status === 'WEBHOOK_PENDING' ? ['manualSetup' => ['url' => $view['webhookUrl'], 'token' => $token]] : [])]);
+    }
+
+    /** Cadastra (ou atualiza) no provedor o webhook deste escritório, com o token da conta; devolve o id dele. */
+    private function registerWebhook(object $gw, string $tenantId, string $token): ?string
+    {
+        return $gw->saveWebhook([
+            'name' => $this->webhookName($gw, $tenantId),
+            'url' => $this->asaas->webhookUrlForTenant($tenantId),
+            'email' => null,
+            'enabled' => true,
+            'interrupted' => false,
+            'apiVersion' => 3,
+            'authToken' => $token,
+            'sendType' => 'SEQUENTIALLY',
+            'events' => AsaasService::TENANT_WEBHOOK_EVENTS,
+        ])['id'] ?? null;
+    }
+
+    /** Regrava o webhook com um token novo da conta. Se não der, ela fica pendente e sem token, até a próxima verificação. */
+    private function renewWebhook(FinancialAccount $a): string
+    {
+        $token = $this->asaas->newWebhookToken();
+        try {
+            $webhook = ['chargeWebhookId' => $this->registerWebhook($this->charges->forAccount($a), $a->tenantId, $token), 'chargeWebhookTokenHash' => Crypto::sha256($token), 'chargeStatus' => 'ACTIVE'];
+        } catch (Throwable $e) {
+            Log::warning("[TenantAsaas] Falha ao regravar o webhook da conta {$a->id}: {$e->getMessage()}");
+            $webhook = ['chargeWebhookId' => null, 'chargeWebhookTokenHash' => null, 'chargeStatus' => 'WEBHOOK_PENDING'];
+        }
+        FinancialAccount::query()->where('id', $a->id)->update($webhook + ['chargeLastCheckAt' => Carbon::now()]);
+
+        return $webhook['chargeStatus'];
+    }
+
+    /**
+     * Até 12/2026 a mesma conta do Asaas podia ser credenciada em duas contas financeiras, com um webhook só e o token da
+     * última. Quando uma delas o larga, ele passa para a que fica. Falso quando nenhuma outra o usa ou não deu para passar.
+     */
+    private function handOverWebhook(FinancialAccount $a): bool
+    {
+        $heir = ! Js::truthy($a->chargeWebhookId) ? null
+            : FinancialAccount::query()->where('id', '!=', $a->id)->where('chargeEnabled', true)->where('chargeWebhookId', $a->chargeWebhookId)->orderByDesc('chargeCredentialedAt')->first();
+
+        return $heir && $this->renewWebhook($heir) === 'ACTIVE';
     }
 
     /**
@@ -482,6 +518,9 @@ class TenantAsaasService
         if (! Js::truthy($gw->capabilities['webhookAutoSetup'] ?? null)) {
             return ['status' => $a->chargeStatus ?? 'ACTIVE', 'notApplicable' => true];
         }
+        if (! Js::truthy($a->chargeWebhookTokenHash)) {
+            return ['status' => $this->renewWebhook($a)];
+        }
         ['status' => $status, 'id' => $webhookId] = $this->webhookSituation($a, $gw);
         FinancialAccount::query()->where('id', $id)->update(['chargeStatus' => $status, 'chargeWebhookId' => $webhookId ?? $a->chargeWebhookId, 'chargeLastCheckAt' => Carbon::now()]);
 
@@ -508,12 +547,24 @@ class TenantAsaasService
         return ['status' => $found ? (Js::truthy($found['interrupted'] ?? null) ? 'ERROR' : 'ACTIVE') : 'WEBHOOK_PENDING', 'id' => $found['id'] ?? null];
     }
 
+    /** Apaga o webhook da conta, salvo se outro escritório com a mesma conta do Asaas o regravou para si. */
+    private function deleteOwnWebhook(FinancialAccount $a): void
+    {
+        $gw = $this->charges->forAccount($a);
+        foreach ($gw->listWebhooks() as $h) {
+            if (($h['id'] ?? null) === $a->chargeWebhookId && ! str_ends_with(rtrim((string) ($h['url'] ?? ''), '/'), "/webhooks/asaas/tenant/{$a->tenantId}")) {
+                return;
+            }
+        }
+        $gw->deleteWebhook($a->chargeWebhookId);
+    }
+
     public function disconnect(string $id): void
     {
         $a = $this->account($id);
-        if ($a->chargeEnabled && Js::truthy($a->chargeWebhookId)) {
+        if ($a->chargeEnabled && Js::truthy($a->chargeWebhookId) && ! $this->handOverWebhook($a)) {
             try {
-                $this->charges->forAccount($a)->deleteWebhook($a->chargeWebhookId);
+                $this->deleteOwnWebhook($a);
             } catch (Throwable) {
                 // melhor esforço
             }
