@@ -350,3 +350,13 @@ it('fechar a fatura aberta pelo aviso volta para Faturas emitidas', async () => 
   fireEvent.click(screen.getAllByRole('button', { name: /Fechar/ })[0]);
   await waitFor(() => expect(url).toBe('/app/financial/bills?view=issued'));
 });
+
+it('conta não credenciada: "Emitir boleto/PIX" fica desabilitado e a tela diz onde credenciar', async () => {
+  openBill(
+    bill({ entry: { id: 'e1', accountId: 'a', account: { id: 'a', name: 'Caixa', chargeEnabled: false } } }),
+  );
+  expect((await screen.findByRole<HTMLButtonElement>('button', { name: 'Emitir boleto/PIX' })).disabled).toBe(
+    true,
+  );
+  expect(screen.getByText(/Financeiro › Configurações › Contas/)).toBeTruthy();
+});

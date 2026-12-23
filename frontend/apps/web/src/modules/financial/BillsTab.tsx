@@ -871,6 +871,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
                 variant="outline"
                 icon={<Icon name="qrcode" />}
                 loading={emit.isPending}
+                disabled={b.entry?.account?.chargeEnabled === false}
                 onClick={() => emit.mutate()}
               >
                 Emitir boleto/PIX
@@ -1021,7 +1022,8 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
           )}
           {open && !existingCharge && b.entry?.account && !b.entry.account.chargeEnabled && (
             <p className="muted" style={{ margin: 0 }}>
-              Credencie a conta "{b.entry.account.name}" em Configurações › Contas para emitir boleto/PIX.
+              Credencie a conta "{b.entry.account.name}" em Financeiro › Configurações › Contas para emitir
+              boleto/PIX.
             </p>
           )}
         </div>
