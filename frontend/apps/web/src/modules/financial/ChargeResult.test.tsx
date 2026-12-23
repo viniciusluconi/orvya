@@ -52,3 +52,8 @@ test('emissão de registro vencido mostra o vencimento da cobrança e explica a 
   show({ dueDate: '2026-12-22', chargeDueDate: '2026-12-22' });
   expect(screen.queryByText(/já passou/)).toBeNull();
 });
+
+test('mostra o que o provedor não aceitou como foi pedido', () => {
+  show({ notice: 'A mensagem do boleto aceita até 400 letras: o texto saiu cortado.' });
+  expect(screen.getByText(/até 400 letras/)).toBeTruthy();
+});

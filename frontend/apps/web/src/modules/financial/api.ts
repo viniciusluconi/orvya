@@ -180,6 +180,8 @@ export interface ChargeResult {
   status: string | null;
   value?: string;
   dueDate?: string;
+  /** Na emissão: o que o provedor não aceitou como foi pedido (texto cortado, prazo recusado). */
+  notice?: string;
 }
 
 export const useAccounts = (enabled = true) =>

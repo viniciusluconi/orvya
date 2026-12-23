@@ -560,6 +560,7 @@ final class OfficeCharges
             'link' => self::LINK,
             'boleto' => $view['bankSlipUrl'] ?? null,
             'fatura' => $view['invoiceUrl'] ?? null,
+            'aviso' => $view['notice'] ?? null,
             'proximo' => 'Ofereça o PDF '.($carnet ? 'do carnê' : 'do boleto').' com baixar_boletos (ids ["'.($carnet ?? $view['id']).'"]).',
         ], static fn ($v) => $v !== null);
     }

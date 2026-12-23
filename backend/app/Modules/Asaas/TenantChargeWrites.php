@@ -55,7 +55,7 @@ class TenantChargeWrites
             if ($issued) {
                 $payment = $this->rules->payment($gw, $issued['ids'][0]);
 
-                return $this->views->view($payment, $this->data->customers($account, $gw, [$payment['customer'] ?? '']), []);
+                return $this->views->view($payment, $this->data->customers($account, $gw, [$payment['customer'] ?? '']), []) + self::notice($issued['ids'][1] ?? null);
             }
 
             return $this->issue($account, $gw, $input, $key);
@@ -101,7 +101,8 @@ class TenantChargeWrites
             ));
         }
         if ($key !== null) {
-            Db::tx(static fn () => RequestIntent::accept($key, self::ISSUED, $input, static fn () => [$payment['id']]));
+            // O aviso da emissão não volta do provedor depois: vai no recibo, ao lado do id, para a resposta repetida.
+            Db::tx(static fn () => RequestIntent::accept($key, self::ISSUED, $input, static fn () => [$payment['id'], ...array_values(self::notice($payment['notice'] ?? null))]));
         }
         $this->cache->invalidate($account->id);
         $this->audit->log([
@@ -114,7 +115,13 @@ class TenantChargeWrites
         // O boleto (ou cada parcela do carnê) vai sozinho para os documentos do cliente.
         app(ChargeSlipArchive::class)->schedule($account, $payment + ['billingType' => $input['billingType'], 'externalReference' => $externalReference], $contact->id, null, self::label($account, $input['description'] ?? null, $contact->name));
 
-        return $this->views->view($payment, $cus, []);
+        return $this->views->view($payment, $cus, []) + self::notice($payment['notice'] ?? null);
+    }
+
+    /** O que o provedor não aceitou como foi pedido; o campo só existe quando há aviso. @return array{notice?: string} */
+    private static function notice(?string $text): array
+    {
+        return Js::truthy($text) ? ['notice' => $text] : [];
     }
 
     /**

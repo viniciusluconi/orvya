@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Icon, Button, CopyButton, DescriptionList, Modal } from '@orvya/ui';
+import { Banner, Icon, Button, CopyButton, DescriptionList, Modal } from '@orvya/ui';
 import { CHARGE_STATUS_LABEL } from '@orvya/shared';
 import { date } from '@/lib/format';
 import type { ChargeResult } from './api';
@@ -41,7 +41,14 @@ export function ChargeInfo({
 }: {
   c: Pick<
     EmittedCharge,
-    'invoiceUrl' | 'bankSlipUrl' | 'identificationField' | 'pix' | 'status' | 'dueDate' | 'chargeDueDate'
+    | 'invoiceUrl'
+    | 'bankSlipUrl'
+    | 'identificationField'
+    | 'pix'
+    | 'status'
+    | 'dueDate'
+    | 'chargeDueDate'
+    | 'notice'
   >;
 }) {
   const items: [string, React.JSX.Element][] = [];
@@ -71,6 +78,7 @@ export function ChargeInfo({
     ]);
   return (
     <div className="stack-sm">
+      {c.notice && <Banner tone="warning">{c.notice}</Banner>}
       <DescriptionList items={items} />
       {dead && (
         <p className="muted" style={{ margin: 0 }}>

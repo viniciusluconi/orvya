@@ -244,3 +244,14 @@ async function fill1a() {
   fireEvent.change(screen.getByLabelText('Vencimento da 1ª parcela'), { target: { value: '10/01/2099' } });
   fireEvent.blur(screen.getByLabelText('Vencimento da 1ª parcela'));
 }
+
+it('265.e: o aviso da emissão (texto cortado, prazo recusado) aparece para quem emitiu', async () => {
+  vi.spyOn(api, 'post').mockResolvedValue(
+    row('p1', { notice: 'A mensagem do carnê aceita até 80 letras: o texto saiu cortado.' }) as never,
+  );
+  open(<ChargeFormModal accountId="acc" template={template} onClose={vi.fn()} />);
+  await fill();
+  submit();
+  expect(await screen.findByText('Cobrança criada.')).toBeTruthy();
+  expect(await screen.findByText(/até 80 letras/)).toBeTruthy();
+});

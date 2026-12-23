@@ -921,7 +921,8 @@ class TenantAsaasService
         app(ChargeSlipArchive::class)->schedule($account, $payment + ['billingType' => $input['billingType'], 'externalReference' => $externalReference], $contact->id, $t['entry']?->matterId, $kind === 'bill' ? "Fatura nº {$t['bill']->number}" : (string) $t['entry']->description);
 
         // `dueDate` é o do registro; o da cobrança difere quando ele já venceu (o provedor não aceita data passada).
-        return $this->chargeView($this->target($kind, $id)) + ['chargeDueDate' => substr((string) ($payment['dueDate'] ?? $dueDate), 0, 10)];
+        return $this->chargeView($this->target($kind, $id)) + ['chargeDueDate' => substr((string) ($payment['dueDate'] ?? $dueDate), 0, 10)]
+            + (Js::truthy($payment['notice'] ?? null) ? ['notice' => $payment['notice']] : []);
     }
 
     /**
