@@ -39,7 +39,7 @@ import {
 } from '@orvya/shared/calc/rgps/labels';
 import { ErrorCard } from '@/components/ErrorCard';
 import { plural } from '@/lib/format';
-import { brl, dateBR, num, todayIso, ymBR } from './api';
+import { brl, dateBR, num, todayIso, ymBR, type RgpsKind } from './api';
 import {
   ReadingButton,
   RgpsFormActions,
@@ -170,6 +170,16 @@ const defaults = (): ArrearsInput => ({
   multa: { baseIncidencia: 'NAO_APURAR' },
 });
 
+/**
+ * O valor da causa não mostra honorários, multa nem outros débitos: preenchidos antes de trocar o objetivo ou trazidos
+ * por um arquivo de atrasados, iriam escondidos ao cálculo.
+ */
+const relevantInput = (input: ArrearsInput, kind: RgpsKind): ArrearsInput => {
+  if (kind !== 'VALOR_CAUSA') return input;
+  const { honorarios, multa, outroDebitos } = defaults();
+  return { ...input, honorarios, multa, outroDebitos, honorariosContratuais: undefined };
+};
+
 const INPUT_KEYS = [
   'dadosProcesso',
   'opcoesCalculo',
@@ -279,7 +289,7 @@ export default function ArrearsPage() {
   );
   // Critérios separados podem coincidir por um tempo; sem guardar a escolha, voltariam a seguir o principal.
   const [separateAccessories, setSeparateAccessories] = useState(false);
-  const editor = useRgpsEditor<ArrearsInput>(kind, defaults);
+  const editor = useRgpsEditor<ArrearsInput>(kind, defaults, relevantInput);
   const confirm = useConfirm();
   const { input, patch } = editor;
   if (editor.id && editor.detail.isPending) return <PageLoading />;

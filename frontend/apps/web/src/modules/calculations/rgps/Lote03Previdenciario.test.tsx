@@ -855,6 +855,53 @@ describe('opções que deixam de valer', () => {
   });
 });
 
+describe('trocar o objetivo para valor da causa', () => {
+  const NONE = { baseIncidencia: 'NAO_APURAR' };
+
+  it('honorários, multa e outros débitos, que saem da tela, não vão ao cálculo; voltar ao objetivo os devolve', async () => {
+    show(ARREARS);
+    await button('Salvar rascunho');
+    type('Honorários sobre', 'VALOR_DA_CONDENACAO');
+    keys('Percentual', '1000');
+    type('Multa sobre', 'VALOR_ARBITRADO');
+    keys('Valor arbitrado', '50000');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Destacar os honorários contratuais/ }));
+    fireEvent.click(screen.getByText('Incluir débito'));
+    fireEvent.click(screen.getByText('Valor da causa (alçada)'));
+    expect(screen.queryByLabelText('Honorários sobre')).toBeNull();
+    fireEvent.click(screen.getByText('Liquidação dos atrasados'));
+    expect((screen.getByLabelText('Percentual') as HTMLInputElement).value).toBe('10,00');
+    fireEvent.click(screen.getByText('Valor da causa (alçada)'));
+    const input = await savedInput();
+    expect(Object.values(server.rows)[0].kind).toBe('VALOR_CAUSA');
+    expect(input.honorarios).toEqual({ ...NONE, descontarBeneficio: true, aplicarFaixasArt85Cpc: false });
+    expect(input.multa).toEqual(NONE);
+    expect(input.outroDebitos).toEqual([]);
+    expect(input.honorariosContratuais ?? null).toBeNull();
+  });
+
+  it('o arquivo de atrasados aberto em Valor da causa também não os leva', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.spyOn(api, 'upload').mockResolvedValue({ id: 'r1' } as never);
+    server.other = () => ({
+      state: 'done',
+      result: {
+        dadosProcesso: { numero: '0000001-00.2020.4.03.0000', protocolo: '2020-01-01' },
+        honorarios: { baseIncidencia: 'VALOR_DA_CONDENACAO', percentual: 0.1 },
+        outroDebitos: [{ data: '2020-01-01', valor: 10, descricao: 'Custas' }],
+      },
+    });
+    show(`${ARREARS}?tipo=valor-causa`);
+    const picker = (await button('Abrir arquivo .calc')).parentElement!.querySelector('input')!;
+    fireEvent.change(picker, { target: { files: [new File(['x'], 'a.calc')] } });
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Abrir' }));
+    expect(await screen.findByDisplayValue('0000001-00.2020.4.03.0000')).toBeTruthy();
+    const input = await savedInput();
+    expect([input.honorarios.baseIncidencia, input.outroDebitos]).toEqual(['NAO_APURAR', []]);
+  });
+});
+
 describe('textos do resultado', () => {
   const benefit = (more: Row) => ({ especie: 42, descricao: 'B', dadosApuracao: { naApuracao: more } });
   const computed = (more: Row = {}) => row({ status: 'COMPUTED', result: {}, ...more });

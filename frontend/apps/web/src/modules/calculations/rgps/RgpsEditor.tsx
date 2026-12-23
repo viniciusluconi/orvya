@@ -46,7 +46,12 @@ const fieldErrors = (e: unknown) => (e instanceof ApiError ? Object.values(e.fie
  * salvar e calcular (fila da Fábrica, acompanhada até o resultado), duplicar e excluir, com os vínculos de processo e
  * pessoa e o aviso de edição em outra sessão.
  */
-export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => I) {
+export function useRgpsEditor<I extends object>(
+  kind: RgpsKind,
+  defaults: () => I,
+  /** O que vai ao cálculo de cada tipo: sem o que a tela dele não mostra. */
+  relevant: (input: I, kind: RgpsKind) => I = (current) => current,
+) {
   const { id } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -165,7 +170,7 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
     const body = {
       kind: currentKind,
       description,
-      input,
+      input: relevant(input, currentKind),
       options,
       matterId: matter?.id ?? null,
       contactId: contact?.id ?? null,
