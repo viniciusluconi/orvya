@@ -16,6 +16,7 @@ import {
   Modal,
   Select,
   Segmented,
+  useConfirm,
   useToast,
   RichTextEditor,
   type AcOption,
@@ -45,15 +46,19 @@ export function MovementModal({
   movement,
   onClose,
   onSaved,
+  onReload,
 }: {
   matterId?: string;
   matterLabel?: string;
   movement?: Movement;
   onClose: () => void;
   onSaved?: (m: Movement) => void;
+  /** O andamento como outra pessoa o deixou, para reabrir o formulário com ele. */
+  onReload?: (current: Movement) => void;
 }) {
   const me = useMe();
   const toast = useToast();
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const { members } = useMembers();
   const initial = movement ? splitDateTime(movement.occurredAt) : { date: todayIso(), time: '' };
@@ -94,7 +99,11 @@ export function MovementModal({
           shareWithClient,
         };
         const saved = movement
-          ? await api.put<Movement>(`/matters/${matter!.id}/movements/${movement.id}`, body)
+          ? await api.put<Movement>(
+              `/matters/${matter!.id}/movements/${movement.id}`,
+              body,
+              ...(movement.version ? [{ 'If-Match': movement.version }] : []),
+            )
           : await api.post<Movement>(`/matters/${matter!.id}/movements`, body);
         qc.invalidateQueries({ queryKey: ['matters'] });
         qc.invalidateQueries({ queryKey: ['movements'] });
@@ -107,6 +116,22 @@ export function MovementModal({
       } catch (e) {
         if (e instanceof ApiError && e.code === 'VALIDATION_ERROR') setErrors(e.fieldErrors);
         applyApiErrors(e, null, toast, toastId);
+        const current =
+          e instanceof ApiError && e.code === 'VERSION_CONFLICT'
+            ? (e.details?.movement as Movement | undefined)
+            : undefined;
+        if (
+          current &&
+          onReload &&
+          (await confirm({
+            title: 'Andamento alterado por outra pessoa',
+            message:
+              'Alguém salvou este andamento enquanto você editava. Carregar a versão atual descarta o que você digitou aqui.',
+            confirmLabel: 'Carregar a versão atual',
+            cancelLabel: 'Continuar editando',
+          }))
+        )
+          onReload(current);
       } finally {
         setBusy(false);
       }

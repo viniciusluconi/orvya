@@ -43,6 +43,12 @@ class MovementsService
         };
     }
 
+    /** O que o formulário do andamento edita. */
+    private static function version(Movement $row): string
+    {
+        return md5((string) json_encode([$row->contentHtml, $row->occurredAt, $row->responsibleId, $row->instanceId, (bool) $row->shareWithClient]));
+    }
+
     /** @param iterable<Movement> $rows @return list<array<string, mixed>> */
     private function decorate(iterable $rows): array
     {
@@ -54,6 +60,7 @@ class MovementsService
             $editable = $r->source === 'MANUAL' && Permissions::canEditRecord($member, ['createdById' => $r->createdById ?? '', 'responsibleId' => $r->responsibleId]);
 
             return $r->toArray() + [
+                'version' => $r->source === 'MANUAL' ? self::version($r) : null,
                 'responsibleName' => Js::truthy($r->responsibleId) ? ($names[$r->responsibleId] ?? null) : null,
                 'createdByName' => Js::truthy($r->createdById) ? ($names[$r->createdById] ?? null) : null,
                 'courtDocuments' => CourtDocuments::supports($r),
@@ -179,23 +186,33 @@ class MovementsService
         return $row;
     }
 
-    public function update(string $matterId, string $id, array $b): array
+    public function update(string $matterId, string $id, array $b, ?string $ifMatch = null): array
     {
         $row = $this->getManual($matterId, $id);
         if (! Permissions::canEditRecord(Ctx::member(), ['createdById' => $row->createdById ?? '', 'responsibleId' => $row->responsibleId])) {
             throw Errors::forbidden();
         }
-        if ($b['shareWithClient'] && ! $row->shareWithClient) {
-            $this->matters->getEditable($matterId);
-        }
-        $html = $this->validate($matterId, $b, $row);
-        // Desde quando está compartilhado: o aviso ao cliente conta a novidade daqui, não da criação.
-        $sharedAt = match (true) {
-            ! $b['shareWithClient'] => null,
-            $row->shareWithClient => $row->sharedAt ?? $row->createdAt,
-            default => Carbon::now(),
-        };
-        $row->update(['contentHtml' => $html, 'occurredAt' => MattersUtil::localDateTime($b['date'], $b['time']), 'responsibleId' => $b['responsibleId'] ?? $row->responsibleId, 'shareWithClient' => $b['shareWithClient'], 'sharedAt' => $sharedAt, 'instanceId' => $b['instanceId']]);
+        $row = Db::tx(function () use ($matterId, $id, $b, $ifMatch) {
+            // Travado até gravar: de duas edições ao mesmo tempo, a segunda recebe o aviso.
+            $row = Movement::query()->where('id', $id)->where('matterId', $matterId)->lockForUpdate()->first() ?? throw Errors::notFound('Andamento não encontrado.');
+            $expected = trim((string) preg_replace('~^W/~', '', (string) $ifMatch), '"');
+            if ($expected !== '' && $expected !== self::version($row)) {
+                throw Errors::conflict('VERSION_CONFLICT', 'Este andamento foi alterado por outra pessoa enquanto você editava. Carregue a versão atual e refaça a sua alteração.', ['movement' => $this->decorate([$row])[0]]);
+            }
+            if ($b['shareWithClient'] && ! $row->shareWithClient) {
+                $this->matters->getEditable($matterId);
+            }
+            $html = $this->validate($matterId, $b, $row);
+            // Desde quando está compartilhado: o aviso ao cliente conta a novidade daqui, não da criação.
+            $sharedAt = match (true) {
+                ! $b['shareWithClient'] => null,
+                $row->shareWithClient => $row->sharedAt ?? $row->createdAt,
+                default => Carbon::now(),
+            };
+            $row->update(['contentHtml' => $html, 'occurredAt' => MattersUtil::localDateTime($b['date'], $b['time']), 'responsibleId' => $b['responsibleId'] ?? $row->responsibleId, 'shareWithClient' => $b['shareWithClient'], 'sharedAt' => $sharedAt, 'instanceId' => $b['instanceId']]);
+
+            return $row;
+        });
         $this->matters->refreshLastMovement($matterId);
 
         return $this->decorate([$row])[0];
