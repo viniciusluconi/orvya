@@ -161,6 +161,30 @@ class CaptainEscritasTest extends TestCase
         $this->assertSame(['ACTIVE', "Base\nDa colega\nDo Assistente"], [$m->fresh()->status, $m->fresh()->notes]);
     }
 
+    public function test_concluir_e_editar_a_mesma_atividade_na_mesma_resposta(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $task = static fn () => Activity::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'TASK', 'title' => 'Ligar', 'dueDate' => '2027-02-11', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $tools = static fn (Activity $a) => [['mudar_situacao_atividade', ['id' => $a->id, 'situacao' => 'concluida', 'resultado' => 'Atendeu']], ['editar_atividade', ['id' => $a->id, 'descricao' => 'Falei com o cliente']]];
+        foreach ([false, true] as $reverse) {
+            $a = $task();
+            $end = $this->answer($t['client'], $this->propose($t['client'], $reverse ? array_reverse($tools($a)) : $tools($a)));
+            $this->assertSame(['done', 'done'], array_column($end, 'state'), (string) json_encode($end, JSON_UNESCAPED_UNICODE));
+            $a = $a->fresh();
+            $this->assertSame(['DONE', 'Atendeu'], [$a->status, $a->completionResult]);
+            $this->assertStringContainsString('Falei com o cliente', (string) $a->description);
+        }
+
+        // Com a alteração de uma colega entre o cartão e o OK, a edição continua recusada.
+        $a = $task();
+        $p = $this->propose($t['client'], $tools($a));
+        Activity::admin()->where('id', $a->id)->update(['description' => 'Da colega', 'version' => $a->fresh()->version + 1]);
+        $end = $this->answer($t['client'], $p);
+        $this->assertSame(['done', 'failed'], array_column($end, 'state'));
+        $this->assertStringContainsString('alterada por outra pessoa', $end[1]['error']);
+        $this->assertSame('Da colega', $a->fresh()->description);
+    }
+
     public function test_todas_as_partes_do_pedido_entram_no_processo(): void
     {
         $t = $this->createTenantWithOwner();

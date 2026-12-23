@@ -442,7 +442,7 @@ class OfficeWrites
                     [$status === 'CANCELED' ? 'Motivo' : 'Resultado', null, $result !== '' ? $result : null],
                 ]),
             ],
-            'input' => ['id' => $a->id, 'status' => $status, 'result' => $result !== '' ? $result : null],
+            'input' => ['id' => $a->id, 'status' => $status, 'result' => $result !== '' ? $result : null, 'version' => (int) $a->version],
         ];
     }
 
@@ -451,6 +451,7 @@ class OfficeWrites
     {
         $a = $this->activityFor((string) ($input['id'] ?? ''));
         $out = $this->activities->setStatus($a->id, (string) ($input['status'] ?? ''), ['result' => $input['result'] ?? null]);
+        $this->wrote("activity:$a->id", (int) ($input['version'] ?? 0), (int) $a->version, (int) Activity::query()->where('id', $a->id)->value('version'), ['status' => $out['status']]);
 
         return ['ok' => 'Situação gravada: '.(self::STATUS[$out['status']] ?? $out['status']).'.', 'id' => $out['id'], 'titulo' => $out['title'], 'link' => '?activity='.$out['id']];
     }
