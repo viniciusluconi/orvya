@@ -1623,7 +1623,13 @@ class TenantAsaasService
     private static function feeCategory(string $tenantId): string
     {
         $open = static fn () => FinancialCategory::query()->where('tenantId', $tenantId)->where('allowsEntries', true)->where('status', 'ACTIVE');
-        $last = FinancialEntry::query()->where('tenantId', $tenantId)->where(static fn ($q) => $q->where('id', 'like', 'fee%')->orWhere('documentNumber', 'like', self::OLD_FEE_CODE.'%'))->orderByDesc('createdAt')->value('categoryId');
+        // A tarifa antiga não tem id próprio e pode já ter perdido o código (orvya:tarifas-sem-codigo): vale também a descrição dela.
+        $last = FinancialEntry::query()->where('tenantId', $tenantId)->where('direction', 'OUT')->where(static function ($q) {
+            $q->where('id', 'like', 'fee%')->orWhere('documentNumber', 'like', self::OLD_FEE_CODE.'%');
+            foreach (Schemas::CHARGE_PROVIDER_LABEL as $label) {
+                $q->orWhere('description', 'like', "Tarifa $label — %");
+            }
+        })->orderByDesc('createdAt')->value('categoryId');
 
         return $open()->where('name', 'Tarifas Bancárias')->value('id')
             ?? ($last ? $open()->where('id', $last)->value('id') : null)

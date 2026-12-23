@@ -43,6 +43,18 @@ class TarifaCobrancaTest extends TestCase
         $this->assertSame($cat->id, $this->fee($t, 'pay_b'.self::uid())->categoryId);
     }
 
+    public function test_categoria_renomeada_e_seguida_mesmo_depois_da_limpeza_das_tarifas_antigas(): void
+    {
+        foreach (['Asaas', 'Efí Bank'] as $label) {
+            $t = $this->ready();
+            $cat = $this->category($t, 'Tarifas Bancárias');
+            FinancialCategory::admin()->where('id', $cat->id)->update(['name' => 'Tarifas']);
+            FinancialEntry::admin()->create(['tenantId' => $t['tenant']->id, 'direction' => 'OUT', 'kind' => 'STANDALONE', 'dueDate' => '2026-11-10', 'settled' => true, 'description' => "Tarifa $label — Honorários", 'value' => '2.00', 'documentNumber' => 'asaas-fee:pay_antiga', 'categoryId' => $cat->id, 'accountId' => $t['account']->id, 'createdById' => $t['user']->id]);
+            $this->artisan('orvya:tarifas-sem-codigo', ['--executar' => true])->assertSuccessful();
+            $this->assertSame($cat->id, $this->fee($t, 'pay_n'.self::uid())->categoryId, $label);
+        }
+    }
+
     public function test_sem_a_categoria_ela_e_criada_em_vez_de_cair_em_outra_qualquer(): void
     {
         $t = $this->ready();
