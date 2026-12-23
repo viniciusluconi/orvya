@@ -766,7 +766,7 @@ class EntriesService
         if (! $to->isActive) {
             throw Errors::field('toAccountId', 'Conta inativa');
         }
-        if (! Membership::admin()->where('tenantId', Ctx::tenantId())->where('userId', $input['responsibleId'])->where('isCustomerPortal', false)->first()) {
+        if (! Membership::admin()->where('tenantId', Ctx::tenantId())->where('userId', $input['responsibleId'])->where('status', 'ACTIVE')->where('isCustomerPortal', false)->first()) {
             throw Errors::field('responsibleId', 'Responsável não encontrado');
         }
         $categoryId = $this->settings->categoryFor(FinancialSettingsService::TRANSFER_CATEGORY);
