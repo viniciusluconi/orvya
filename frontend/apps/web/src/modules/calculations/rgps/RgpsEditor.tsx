@@ -257,6 +257,7 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
     setContact,
     busy,
     errors,
+    readOnly: perms.readOnly,
     editable,
     running,
     stalled,
@@ -282,7 +283,7 @@ export function RgpsHeaderActions<I extends object>({ editor }: { editor: RgpsEd
           {RGPS_STATUS_LABEL[editor.detail.data.status]}
         </Badge>
       )}
-      <IconButton label="Duplicar" disabled={editor.busy} onClick={editor.duplicate}>
+      <IconButton label="Duplicar" disabled={editor.busy || editor.readOnly} onClick={editor.duplicate}>
         <Icon name="copy" />
       </IconButton>
       {editor.editable && (
@@ -495,7 +496,7 @@ export function RgpsOutputs<I extends object>({ editor }: { editor: RgpsEditor<I
               size="sm"
               icon={<Icon name="folder-open" />}
               loading={saving === pdf.part}
-              disabled={!!saving}
+              disabled={!!saving || editor.readOnly}
               onClick={() => void saveToDocuments(pdf.part, pdf.label)}
             >
               Salvar em Documentos

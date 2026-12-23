@@ -323,3 +323,18 @@ describe('duplicar', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`${BENEFITS}/n2`));
   });
 });
+
+describe('modo somente leitura', () => {
+  it('desativa Duplicar e Salvar em Documentos, e mantém Baixar', async () => {
+    perms.readOnly = true;
+    server.rows.c1 = row({
+      status: 'COMPUTED',
+      result: {},
+      pdfs: [{ part: 'tempo', label: 'Demonstrativo de tempo', name: 't.pdf', pages: 2, size: 10 }],
+    });
+    show(`${BENEFITS}/c1`);
+    await button('Baixar');
+    for (const name of ['Duplicar', 'Salvar em Documentos'])
+      expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
