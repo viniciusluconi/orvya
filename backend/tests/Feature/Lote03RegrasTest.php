@@ -413,5 +413,8 @@ class Lote03RegrasTest extends TestCase
         // Quinta 22/10: contada a partir de 23/10, vence na quinta 29/10.
         $this->assertSame('2026-10-29', $found['dueDate']);
         $this->assertStringContainsString('Data informada (22/10/2026)', $found['reason']);
+        // As que já estavam gravadas à meia-noite UTC também contam do dia que a tela mostra.
+        $stored = PublicationRules::suggestFromText('Manifeste-se no prazo de 5 dias.', Carbon::parse('2026-10-22T00:00:00Z'), self::nationals(2026), null, true)[0];
+        $this->assertSame('2026-10-29', $stored['dueDate']);
     }
 }

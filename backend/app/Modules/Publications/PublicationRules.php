@@ -245,7 +245,9 @@ final class PublicationRules
         $text = self::stripHtml($content);
         $n = self::norm($text);
         $out = [];
-        $pubIso = Dates::toISODate($publishedAt->copy()->utc()->subHours(3));
+        // A meia-noite UTC é uma data pura (importação antiga), como a tela a mostra.
+        $at = $publishedAt->copy()->utc();
+        $pubIso = Dates::toISODate($at->format('H:i:s') === '00:00:00' ? $at : $at->subHours(3));
         $base = Dates::parseISODate($pubIso);
         $todayIso = Dates::toISODate(($today ?? Carbon::now())->copy()->utc()->subHours(3));
         $s = self::JS_SPACE;
