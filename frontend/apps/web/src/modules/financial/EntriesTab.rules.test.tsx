@@ -123,6 +123,17 @@ it('sem filtro avisa que o saldo soma só as contas ativas quando uma inativa ai
   expect(await screen.findByText(`${brl(5)} previsto`)).toBeTruthy();
 });
 
+it('o Saldo só leva às contas quando o plano inclui as configurações do Financeiro', async () => {
+  await setup();
+  expect((await screen.findByRole('link', { name: /^Saldo:/ })).getAttribute('href')).toContain('settings');
+  cleanup();
+  client.clear();
+  perms.financial = false;
+  await setup();
+  expect(await screen.findByText(/^Saldo: 1 conta/)).toBeTruthy();
+  expect(screen.queryByRole('link', { name: /^Saldo:/ })).toBeNull();
+});
+
 it('mostra o valor recebido quando o cliente pagou com juros, multa ou desconto', async () => {
   entries = [
     entry('e1', { chargeStatus: 'RECEIVED', chargePaidValue: '103.50' }),

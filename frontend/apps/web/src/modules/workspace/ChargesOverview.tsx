@@ -231,7 +231,7 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
             }
             srLabel={`Saldo: ${contas(activeAccounts.length)}, ${showValues ? formatBRL(balance) : 'valor oculto'}`}
             tone={balance < 0 ? 'danger' : GROUP_TONE.CONFIRMED.tone}
-            to="/app/financial/settings?section=accounts"
+            to={perms.feature('financial') ? '/app/financial/settings?section=accounts' : undefined}
             loading={loading}
           />
           {financialTotals(totals).map((t) => (

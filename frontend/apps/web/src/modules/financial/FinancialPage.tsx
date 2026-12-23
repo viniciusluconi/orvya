@@ -76,7 +76,12 @@ export default function FinancialPage() {
     { key: 'accounts', label: 'Contas', icon: <Icon name="money-bill" /> },
     { key: 'categories', label: 'Categorias', icon: <Icon name="tag" /> },
     { key: 'cost-centers', label: 'Centros de custo', icon: <Icon name="sitemap" /> },
-    { key: 'billing', label: 'Faturamento', icon: <Icon name="receipt" />, hidden: !perms.can('admin.access') },
+    {
+      key: 'billing',
+      label: 'Faturamento',
+      icon: <Icon name="receipt" />,
+      hidden: !perms.can('admin.access'),
+    },
   ].map((item) => ({
     ...item,
     to: item.key === 'accounts' ? '/app/financial/settings' : `/app/financial/settings?section=${item.key}`,
@@ -86,18 +91,36 @@ export default function FinancialPage() {
     (item) =>
       included(item.key) && perms.can(item.key === 'honoraries' ? 'honoraries.access' : 'financial.access'),
   ).map((item) => (item.key === 'settings' ? { ...item, sectionMenu: settingsSections } : item));
+  // Presente também nos avisos de bloqueio: é por ela que se volta às abas liberadas.
+  const nav = tabs.length > 0 && (
+    <Tabs
+      items={tabs}
+      value={tab}
+      renderLink={(item, props, content) => (
+        <Link to={`/app/financial/${item.key}`} {...props}>
+          {content}
+        </Link>
+      )}
+      ariaLabel="Financeiro"
+    />
+  );
   if (!included(tab))
     return (
-      <EmptyState
-        illustration="lock"
-        title="Função fora do plano"
-        description="Esta função não está incluída no plano do escritório."
-      />
+      <>
+        <PageHeader title="Financeiro" />
+        {nav}
+        <EmptyState
+          illustration="lock"
+          title="Função fora do plano"
+          description="Esta função não está incluída no plano do escritório."
+        />
+      </>
     );
   if (tab !== 'honoraries' && !perms.can('financial.access'))
     return (
       <>
         <PageHeader title="Financeiro" />
+        {nav}
         <EmptyState
           illustration="lock"
           title="Acesso restrito"
@@ -117,16 +140,7 @@ export default function FinancialPage() {
           ) : undefined
         }
       />
-      <Tabs
-        items={tabs}
-        value={tab}
-        renderLink={(item, props, content) => (
-          <Link to={`/app/financial/${item.key}`} {...props}>
-            {content}
-          </Link>
-        )}
-        ariaLabel="Financeiro"
-      />
+      {nav}
       <div style={{ marginTop: 'var(--space-6)' }}>
         <Suspense fallback={<PageLoading />}>
           {tab === 'entries' && <EntriesTab />}

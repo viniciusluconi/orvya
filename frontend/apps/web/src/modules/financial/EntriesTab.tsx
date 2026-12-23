@@ -254,7 +254,7 @@ export default function EntriesTab() {
               hint={`${formatBRL(forecast)} previsto${inactiveBalance ? ', só contas ativas' : ''}`}
               srLabel={`Saldo: ${balanceAccounts.length} ${balanceAccounts.length === 1 ? 'conta' : 'contas'}, ${formatBRL(balance)}`}
               tone={balance < 0 ? 'danger' : 'accent'}
-              to="/app/financial/settings?section=accounts"
+              to={perms.feature('financial') ? '/app/financial/settings?section=accounts' : undefined}
               loading={accounts.isLoading}
             />
           )}
