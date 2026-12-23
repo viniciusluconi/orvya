@@ -22,6 +22,21 @@ class RealAsaasGateway implements AsaasGateway
         return Js::truthy($e->network ?? null) || Js::truthy($e->ambiguous ?? null);
     }
 
+    /**
+     * Consulta que confirma uma criação sem resposta conclusiva. Se ela também falhar, a criação segue incerta: quem
+     * chamou recebe o erro original, com a marca, e não o da consulta (que pareceria uma recusa).
+     *
+     * @param  callable(): mixed  $find
+     */
+    private static function lookup(callable $find): mixed
+    {
+        try {
+            return $find();
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
     private static function confirmedCreation(mixed $value): array
     {
         if (! is_array($value) || ! is_string($value['id'] ?? null) || $value['id'] === '') {
@@ -94,7 +109,7 @@ class RealAsaasGateway implements AsaasGateway
         } catch (Throwable $e) {
             // Nunca repete POST às cegas: resposta inconclusiva exige consulta por externalReference (doc 06 §A.1.3).
             if (self::uncertain($e) && Js::truthy($input['externalReference'] ?? null)) {
-                $found = $this->findSubscriptionByExternalReference($input['externalReference']);
+                $found = self::lookup(fn () => $this->findSubscriptionByExternalReference($input['externalReference']));
                 if ($found) {
                     return self::confirmedCreation($found);
                 }
@@ -175,7 +190,7 @@ class RealAsaasGateway implements AsaasGateway
             return self::confirmedCreation($this->client->request('POST', '/payments', $input));
         } catch (Throwable $e) {
             if (self::uncertain($e) && Js::truthy($input['externalReference'] ?? null)) {
-                $found = $this->findPaymentByExternalReference($input['externalReference']);
+                $found = self::lookup(fn () => $this->findPaymentByExternalReference($input['externalReference']));
                 if ($found) {
                     return self::confirmedCreation($found);
                 }
@@ -291,8 +306,7 @@ class RealAsaasGateway implements AsaasGateway
             return self::confirmedCreation($this->client->request('POST', '/invoices', $input));
         } catch (Throwable $e) {
             if (self::uncertain($e) && Js::truthy($input['externalReference'] ?? null)) {
-                $found = $this->client->request('GET', '/invoices', null, ['externalReference' => $input['externalReference']]);
-                $first = self::rows($found)[0] ?? null;
+                $first = self::lookup(fn () => self::rows($this->client->request('GET', '/invoices', null, ['externalReference' => $input['externalReference']]))[0] ?? null);
                 if (Js::truthy($first)) {
                     return self::confirmedCreation($first);
                 }
