@@ -186,7 +186,8 @@ class ActivityAttachmentsService
             if (! Permissions::canEditActivity($member, $this->activities->ref($current))) {
                 throw Errors::forbidden();
             }
-            $attachment = ActivityAttachment::query()->where('id', $attachmentId)->where('tenantId', $tenantId)->where('activityId', $activityId)->first();
+            // Sob trava: a segunda exclusão não devolve o espaço outra vez, e o arquivo recém-salvo pelo editor é o que sai.
+            $attachment = ActivityAttachment::query()->where('id', $attachmentId)->where('tenantId', $tenantId)->where('activityId', $activityId)->lockForUpdate()->first();
             if (! $attachment) {
                 throw Errors::notFound('Anexo não encontrado.');
             }
