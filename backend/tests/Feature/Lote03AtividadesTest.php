@@ -344,4 +344,20 @@ class Lote03AtividadesTest extends TestCase
         $ana->post("/activities/$id/cancel", ['result' => 'Acordo'])->assertOk();
         $this->assertStringContainsString('já cancelou', $c->post("/activities/$id/cancel", ['result' => 'Desistência'])->assertStatus(409)->json('error.message'));
     }
+
+    public function test_historico_diz_a_unidade_do_aviso_o_dia_inteiro_e_o_fim_da_recorrencia(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->createTenantWithOwner();
+        $d = $this->addDays($this->spToday(), 10);
+        $id = $c->post('/activities', $this->catalogTitle($c, 'EVENT', 'Reunião') + ['startAt' => "{$d}T13:00:00.000Z", 'endAt' => "{$d}T14:00:00.000Z", 'responsibleId' => $user->id, 'alertAmount' => 2, 'alertUnit' => 'DAYS'])->json('id');
+        $last = static fn () => Comment::admin()->where('activityId', $id)->orderByDesc('createdAt')->value('text');
+        $c->put("/activities/$id", ['alertUnit' => 'HOURS'])->assertOk();
+        $this->assertStringContainsString('alterou o alerta de "2 dias" para "2 horas"', $last());
+        $c->put("/activities/$id", ['alertAmount' => 1])->assertOk();
+        $this->assertStringContainsString('alterou o alerta de "2 horas" para "1 hora"', $last());
+        $c->put("/activities/$id", ['allDay' => true])->assertOk();
+        $this->assertStringContainsString('alterou “Dia inteiro” de "não" para "sim"', $last());
+        $c->put("/activities/$id", ['recurrenceRule' => 'YEARLY', 'recurrenceUntil' => '2030-01-15'])->assertOk();
+        $this->assertStringContainsString('alterou o fim da recorrência de "—" para "15/01/2030"', $last());
+    }
 }

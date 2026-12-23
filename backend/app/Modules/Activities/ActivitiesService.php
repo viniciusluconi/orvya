@@ -81,6 +81,7 @@ class ActivitiesService
         ['key' => 'title', 'label' => 'o título', 'kind' => null],
         ['key' => 'description', 'label' => 'as observações', 'kind' => 'skip'],
         ['key' => 'dueDate', 'label' => 'a data', 'kind' => 'date'],
+        ['key' => 'allDay', 'label' => '“Dia inteiro”', 'kind' => 'flag'],
         ['key' => 'startAt', 'label' => 'o início', 'kind' => 'instant'],
         ['key' => 'endAt', 'label' => 'o término', 'kind' => 'instant'],
         ['key' => 'responsibleId', 'label' => 'o responsável', 'kind' => 'responsible'],
@@ -92,8 +93,9 @@ class ActivitiesService
         ['key' => 'consultationId', 'label' => 'o atendimento', 'kind' => 'skip'],
         ['key' => 'taskListId', 'label' => 'a lista de tarefas', 'kind' => 'skip'],
         ['key' => 'participantIds', 'label' => 'os envolvidos', 'kind' => 'list'],
-        ['key' => 'alertAmount', 'label' => 'o alerta', 'kind' => null],
+        ['key' => 'alertAmount', 'label' => 'o alerta', 'kind' => 'alert'],
         ['key' => 'recurrenceRule', 'label' => 'a recorrência', 'kind' => 'skip'],
+        ['key' => 'recurrenceUntil', 'label' => 'o fim da recorrência', 'kind' => 'date'],
     ];
 
     public function __construct(
@@ -1320,12 +1322,18 @@ class ActivitiesService
                 'responsible' => $v,
                 'priority' => Enums::PRIORITY_LABEL[(int) $v] ?? (string) $v,
                 'modality' => Enums::MODALITY_LABEL[$v] ?? $v,
-                default => is_bool($v) ? ($v ? 'true' : 'false') : (string) $v,
+                'flag' => $v ? 'sim' : 'não',
+                default => (string) $v,
             };
         };
+        $valueOf = static fn (array $t, array $f) => match ($t['kind']) {
+            'responsible' => $responsibleOf($f),
+            'alert' => empty($f['alertAmount']) ? null : $f['alertAmount'].' '.($f['alertUnit'] === 'HOURS' ? ($f['alertAmount'] === 1 ? 'hora' : 'horas') : ($f['alertAmount'] === 1 ? 'dia' : 'dias')),
+            default => $f[$t['key']] ?? null,
+        };
         foreach (self::TRACKED as $t) {
-            $o = $t['kind'] === 'responsible' ? $responsibleOf($current) : ($current[$t['key']] ?? null);
-            $n = $t['kind'] === 'responsible' ? $responsibleOf($afterFields) : ($afterFields[$t['key']] ?? null);
+            $o = $valueOf($t, $current);
+            $n = $valueOf($t, $afterFields);
             if (json_encode($o) === json_encode($n)) {
                 continue;
             }
