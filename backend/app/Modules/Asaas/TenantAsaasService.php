@@ -1385,7 +1385,7 @@ class TenantAsaasService
 
                 return 'PROCESSED';
             }
-            $value = Js::number($p['value'] ?? 0);
+            $value = Js::number(self::paidValue($p) ?? 0);
             $net = array_key_exists('netValue', $p) && $p['netValue'] !== null ? Js::number($p['netValue']) : $value;
             if ($entry) {
                 FinancialEntry::query()->where('id', $entry->id)->where('tenantId', $tenantId)->update(['settled' => true, 'settledAt' => self::dateOf($paidDate), 'chargePaidValue' => number_format((float) $value, 2, '.', ''), 'chargeNetValue' => number_format((float) $net, 2, '.', '')] + $statusField + $mark);
@@ -1558,7 +1558,7 @@ class TenantAsaasService
         }
         $name = $this->payerName($accountId, $p, $bill, $entry);
         $this->noticeFinance($tenantId, [
-            'title' => "Boleto pago sem baixa: $name".self::amount($p['value'] ?? null),
+            'title' => "Boleto pago sem baixa: $name".self::amount(self::paidValue($p)),
             'body' => $reason,
             'link' => $bill || ($entry && ! $entry->deletedAt) ? self::recordLink($bill, $entry) : self::chargesLink($name),
             'prefKey' => 'billPaid',
@@ -1600,7 +1600,7 @@ class TenantAsaasService
         $cents = self::refundedCents($p);
         $ifEntered = 'Se este recebimento foi lançado no Financeiro, registre a devolução como saída.';
         [$title, $value, $body, $key] = match ($event) {
-            'PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED' => ['Boleto pago', $p['value'] ?? null, null, 'charge-paid'],
+            'PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED' => ['Boleto pago', self::paidValue($p), null, 'charge-paid'],
             'PAYMENT_CHARGEBACK_REQUESTED', 'PAYMENT_CHARGEBACK_DISPUTE', 'PAYMENT_AWAITING_CHARGEBACK_REVERSAL' => ['Pagamento contestado', $p['value'] ?? null, 'O cliente contestou o pagamento no cartão. Se a contestação for aceita, o valor é estornado. Confira o prazo de resposta no painel do provedor de cobrança.', 'charge-contested'],
             'PAYMENT_PARTIALLY_REFUNDED' => ['Estorno parcial', $cents > 0 ? $cents / 100 : null, "Parte do pagamento foi devolvida ao cliente pelo provedor de cobrança. $ifEntered", "charge-refund:$cents"],
             'PAYMENT_REFUNDED' => ['Pagamento estornado', $p['value'] ?? null, "O pagamento foi devolvido ao cliente pelo provedor de cobrança. $ifEntered", 'charge-refund:total'],
@@ -1640,6 +1640,12 @@ class TenantAsaasService
         $name = Js::truthy($contactId) ? Contact::query()->where('id', $contactId)->value('name') : null;
 
         return (string) ($name ?? $p['payer']['name'] ?? 'cliente');
+    }
+
+    /** O que o cliente pagou, com juros, multa ou desconto. O Asaas troca o próprio `value`; a Efí o mantém e informa o pago à parte. */
+    private static function paidValue(array $p): mixed
+    {
+        return $p['paidValue'] ?? $p['value'] ?? null;
     }
 
     /** " — R$ 10,00" no fim do título, quando há valor. */
