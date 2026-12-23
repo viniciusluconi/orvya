@@ -1,0 +1,178 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Core\Jobs\HandlerJob;
+use App\Core\Jobs\JobsService;
+use App\Core\Services\SettingsService;
+use App\Core\Shared\Calc\Presentation\Defaults;
+use App\Core\Support\Crypto;
+use App\Models\Contact;
+use App\Models\GlobalSetting;
+use App\Models\MonetaryIndex;
+use App\Models\MonetaryIndexValue;
+use App\Models\MonetaryIndexValueHistory;
+use App\Modules\Calculations\CalculationRuntime;
+use App\Modules\Calculations\Connectors\SourceHttp;
+use App\Modules\Calculations\Derive;
+use App\Modules\Calculations\Sync;
+use App\Modules\Rgps\FabricaSettings;
+use App\Modules\Rgps\RgpsCalculationsService;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
+use Tests\TestCase;
+
+/** Listas de cálculos, índices oficiais e servidor da integração previdenciária. */
+class Lote03IndicesTest extends TestCase
+{
+    private const BASE = 'https://fabrica-de-calculos.app.trf3.jus.br';
+
+    private array $a;
+
+    /** @var array<string, mixed>|null */
+    private ?array $settingBefore = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        SourceHttp::$hostDownUntil = [];
+        Sleep::fake();
+        $this->a = $this->createTenantWithOwner();
+        $this->settingBefore = GlobalSetting::admin()->find(FabricaSettings::SETTING)?->value;
+    }
+
+    protected function tearDown(): void
+    {
+        $settings = app(SettingsService::class);
+        $this->settingBefore === null ? $settings->remove(FabricaSettings::SETTING) : $settings->set(FabricaSettings::SETTING, $this->settingBefore);
+        Carbon::setTestNow();
+        Sleep::fake(false);
+        parent::tearDown();
+    }
+
+    private static function debt(array $overrides = []): array
+    {
+        return array_replace(Defaults::defaultInput('2026-10-01'), [
+            'description' => 'Débito de teste', 'index' => 'NONE', 'interest' => ['kind' => 'NONE'],
+            'items' => [['seq' => 1, 'date' => '2026-01-01', 'value' => '1000.00', 'interestFrom' => null, 'description' => 'Principal', 'kind' => 'DEBIT']],
+        ], $overrides);
+    }
+
+    private static function benefits(array $overrides = []): array
+    {
+        return array_replace([
+            'dataApuracao' => '2026-11-01',
+            'dadosSegurado' => ['nascimento' => '1960-05-10', 'sexo' => 'M', 'tipo' => 'COMUM'],
+            'opcoesContagem' => ['especie' => 42],
+            'periodosContribuicao' => [['dataInicial' => '1985-01-01', 'dataFinal' => '2019-11-13', 'descricao' => 'Empresa A', 'salarios' => []]],
+        ], $overrides);
+    }
+
+    private function debtId(array $extra = [], array $input = []): string
+    {
+        $r = $this->a['client']->post('/calculations', ['input' => self::debt($input)] + $extra);
+        $this->assertSame(201, $r->status(), $r->getContent());
+
+        return $r->json('id');
+    }
+
+    private function rgpsId(array $extra = [], array $input = []): string
+    {
+        $r = $this->a['client']->post('/rgps-calculations', $extra + ['kind' => 'BENEFICIOS', 'description' => 'Benefício de teste', 'input' => self::benefits($input), 'options' => ['calcularRmi' => true]]);
+        $this->assertSame(201, $r->status(), $r->getContent());
+
+        return $r->json('id');
+    }
+
+    private function integration(): void
+    {
+        app(SettingsService::class)->set(FabricaSettings::SETTING, ['apiKeyEnc' => Crypto::encrypt('chave-de-teste-0123456789abcdef'), 'apiKeyLast4' => 'cdef']);
+    }
+
+    private function queued(string $name): HandlerJob
+    {
+        $job = null;
+        Queue::assertPushed(HandlerJob::class, function (HandlerJob $j) use ($name, &$job) {
+            return $j->jobName === $name && ($job = $j);
+        });
+
+        return $job;
+    }
+
+    private function execute(HandlerJob $job, int $attempt = 0): void
+    {
+        app(JobsService::class)->execute($job->jobId, $job->jobName, $job->data, $attempt, $job->tries, $job->opts);
+    }
+
+    private static function ok(array $result): array
+    {
+        return ['status' => 'ok', 'code' => '200', 'messages' => [], 'result' => $result, 'demonstrativoPdf' => ['conteudoBase64' => base64_encode("%PDF-1.4\n% teste\n"), 'nomeArquivo' => 'demonstrativo.pdf', 'paginas' => 1]];
+    }
+
+    /** Cálculo de benefícios pronto, com a RMI de R$ 3.456,78 e os dois demonstrativos. */
+    private function computedRgps(array $extra = []): string
+    {
+        $this->integration();
+        $id = $this->rgpsId($extra);
+        Http::fake([
+            self::BASE.'/rgps/api/v1/calculos-tempo*' => Http::response(self::ok(['beneficios' => ['cumpridos' => []]])),
+            self::BASE.'/rgps/api/v1/calculos-rmi*' => Http::response(self::ok([['maiorRmi' => 3456.78]])),
+        ]);
+        Queue::fake();
+        $this->a['client']->post("/rgps-calculations/$id/run")->assertOk();
+        $this->execute($this->queued(RgpsCalculationsService::JOB));
+        $this->a['client']->get("/rgps-calculations/$id")->assertOk()->assertJsonPath('status', 'COMPUTED');
+
+        return $id;
+    }
+
+    private function trashedContact(): Contact
+    {
+        return Contact::admin()->create(['tenantId' => $this->a['tenant']->id, 'name' => 'Fulano '.self::uid(), 'kind' => 'PERSON', 'createdById' => $this->a['user']->id]);
+    }
+
+    public function test_feriado_sem_cotacao_nao_interrompe_a_cobertura_da_serie_diaria(): void
+    {
+        // Natal numa sexta e Ano-Novo numa sexta: a última cotação é a de quinta e não falta nenhum dia útil.
+        $this->assertSame('2026-12-27', Derive::dailyCoveredThrough('2026-12-24', '2026-12-28'));
+        $this->assertSame('2027-01-03', Derive::dailyCoveredThrough('2026-12-31', '2027-01-04'));
+        // Carnaval (segunda e terça) emendado com o fim de semana; feriado no meio da semana.
+        $this->assertSame('2026-02-17', Derive::dailyCoveredThrough('2026-02-13', '2026-02-18'));
+        $this->assertSame('2026-04-21', Derive::dailyCoveredThrough('2026-04-20', '2026-04-22'));
+        // Consciência Negra só é feriado nacional de 2024 em diante.
+        $this->assertSame('2023-11-19', Derive::dailyCoveredThrough('2023-11-17', '2023-11-21'));
+        // Dia útil sem cotação continua sendo buraco, e o próprio dia nunca é dado como coberto.
+        $this->assertSame('2026-12-23', Derive::dailyCoveredThrough('2026-12-23', '2026-12-28'));
+        $this->assertSame('2026-12-24', Derive::dailyCoveredThrough('2026-12-24', '2026-12-25'));
+    }
+
+    public function test_mes_que_termina_em_feriado_e_fim_de_semana_fecha_o_cdi_mensal(): void
+    {
+        $before = MonetaryIndex::admin()->whereIn('code', ['CDI_DIARIO', 'CDI_MENSAL'])->get(['code', 'firstDate', 'coveredThrough'])->map->getRawOriginal()->all();
+        try {
+            foreach (['CDI_DIARIO' => '2024-03-01', 'CDI_MENSAL' => '2024-03-01'] as $code => $first) {
+                MonetaryIndexValue::admin()->where('indexCode', $code)->delete();
+                MonetaryIndexValueHistory::admin()->where('indexCode', $code)->delete();
+                MonetaryIndex::admin()->where('code', $code)->update(['firstDate' => $first, 'coveredThrough' => null]);
+            }
+            Http::fake(['api.bcb.gov.br/dados/serie/bcdata.sgs.12/*' => Http::response('[{"data":"27/03/2024","valor":"0.05"},{"data":"28/03/2024","valor":"0.05"}]', 200, ['Content-Type' => 'application/json'])]);
+            Http::preventStrayRequests();
+            // Segunda, 01/04/2024: 29/03 foi Sexta-feira Santa.
+            Carbon::setTestNow('2024-04-01T12:00:00Z');
+            $this->assertTrue(CalculationRuntime::withCalculationRuntime([], static fn () => Sync::syncSeries('CDI_DIARIO', 'MANUAL')));
+            $covered = static fn (string $code) => MonetaryIndex::admin()->findOrFail($code)->coveredThrough?->format('Y-m-d');
+            $this->assertSame('2024-03-31', $covered('CDI_DIARIO'));
+            $this->assertSame('2024-03-31', $covered('CDI_MENSAL'));
+        } finally {
+            foreach (['CDI_DIARIO', 'CDI_MENSAL'] as $code) {
+                MonetaryIndexValue::admin()->where('indexCode', $code)->delete();
+                MonetaryIndexValueHistory::admin()->where('indexCode', $code)->delete();
+            }
+            foreach ($before as $row) {
+                MonetaryIndex::admin()->where('code', $row['code'])->update(['firstDate' => $row['firstDate'], 'coveredThrough' => null]);
+            }
+        }
+    }
+}
