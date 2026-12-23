@@ -36,7 +36,7 @@ import {
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
-import { applyApiErrors, onInvalid } from '@/lib/forms';
+import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
 import { ErrorCard } from '@/components/ErrorCard';
 import { EfiCertificateCard } from './EfiCertificateCard';
 
@@ -280,6 +280,8 @@ export function ChargeProviderSettings({
     ...(data.simulatedAvailable ? [{ value: 'SIMULATED' as Env, label: 'Simulado (demonstração)' }] : []),
   ];
 
+  const discountError = (name: 'value' | 'dueDateLimitDays') =>
+    fieldError(form.formState.errors, `discount.${name}`);
   const settingsFields = (
     <>
       <FormRow cols={3}>
@@ -347,11 +349,12 @@ export function ChargeProviderSettings({
             />
             {field.value && (
               <FormRow cols={3}>
-                <Field label="Desconto">
+                <Field label="Desconto" error={discountError('value')}>
                   {field.value.type === 'FIXED' ? (
                     <MoneyInput
                       aria-label="Valor do desconto"
                       disabled={!canEdit}
+                      invalid={!!discountError('value')}
                       value={field.value.value === '' ? null : String(field.value.value ?? '')}
                       onChange={(v) => field.onChange({ ...field.value, value: v ?? '' })}
                     />
@@ -359,6 +362,7 @@ export function ChargeProviderSettings({
                     <PercentInput
                       aria-label="Valor do desconto"
                       disabled={!canEdit}
+                      invalid={!!discountError('value')}
                       value={field.value.value === '' ? null : String(field.value.value ?? '')}
                       onChange={(v) => field.onChange({ ...field.value, value: v ?? '' })}
                     />
@@ -376,13 +380,14 @@ export function ChargeProviderSettings({
                     ]}
                   />
                 </Field>
-                <Field label="Dias antes do vencimento">
+                <Field label="Dias antes do vencimento" error={discountError('dueDateLimitDays')}>
                   <TextInput
                     aria-label="Dias antes do vencimento"
                     type="number"
                     min={0}
                     max={60}
                     disabled={!canEdit}
+                    invalid={!!discountError('dueDateLimitDays')}
                     value={String(field.value.dueDateLimitDays ?? 0)}
                     onChange={(e) => field.onChange({ ...field.value, dueDateLimitDays: e.target.value })}
                   />

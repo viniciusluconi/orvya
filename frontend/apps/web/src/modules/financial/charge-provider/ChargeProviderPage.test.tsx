@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -68,6 +68,10 @@ function mount(data: object = view) {
   );
   return router;
 }
+const invalid = () =>
+  [...document.querySelectorAll('[aria-invalid="true"]')].map(
+    (field) => field.getAttribute('aria-label') ?? field.id,
+  );
 
 it('02-3b-19: cancelar a troca de chave descarta o que foi digitado', async () => {
   const router = mount();
@@ -94,4 +98,25 @@ it('02-3b-19: cancelar a troca de chave mantém o que foi mudado nos padrões', 
   fireEvent.change(document.getElementById('as-key')!, { target: { value: '$aact_prod_abc' } });
   fireEvent.click(screen.getAllByRole('button', { name: 'Cancelar' }).at(-1)!);
   expect((document.getElementById('as-fine') as HTMLInputElement).value).toBe('3');
+});
+
+it('02-3b-20 e 02-1a-21: valor inválido no desconto marca o campo com o motivo', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue(view as never);
+  mount();
+  fireEvent.change(await screen.findByLabelText('Dias antes do vencimento'), { target: { value: '61' } });
+  fireEvent.change(screen.getByLabelText('Valor do desconto'), { target: { value: '150,00' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar padrões' }));
+  expect(await screen.findByText('Máximo 60')).toBeTruthy();
+  expect(screen.getByText('O desconto deve ser menor que 100%.')).toBeTruthy();
+  expect(invalid()).toEqual(['Valor do desconto', 'Dias antes do vencimento']);
+  expect(put).not.toHaveBeenCalled();
+
+  // Em reais, 150 é um desconto possível.
+  fireEvent.change(screen.getByLabelText('Dias antes do vencimento'), { target: { value: '4' } });
+  fireEvent.change(screen.getByLabelText('Tipo de desconto'), { target: { value: 'FIXED' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar padrões' }));
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+  expect(put.mock.calls[0][1]).toMatchObject({
+    discount: { value: 150, type: 'FIXED', dueDateLimitDays: 4 },
+  });
 });
