@@ -408,7 +408,9 @@ function SearchDetail({
   const refreshMe = useRefreshMe();
   const retry = useRetrySearch();
   const monitorsOnImport = lawsuitSearchMonitorsOnImport(search.mode);
-  const [monitor, setMonitor] = useState(false);
+  const [monitor, setMonitor] = useState(monitorsOnImport);
+  // A busca pelo número monitora por padrão no servidor: desmarcar precisa ir explícito.
+  const monitoring = { monitor, ...(monitorsOnImport && !monitor ? { skipMonitoring: true } : {}) };
   const [pick, setPick] = useState<Pick>(NO_PICK);
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: SEARCH_KEY });
@@ -422,7 +424,7 @@ function SearchDetail({
         movements: number;
         movementsPending?: boolean;
         monitoring?: boolean;
-      }>(`/lawsuit-monitors/${search.id}/import`, { resultIndex: index, monitor }),
+      }>(`/lawsuit-monitors/${search.id}/import`, { resultIndex: index, ...monitoring }),
     onMutate: () => toast.loading('Importando processo…'),
     onSuccess: (result, _index, id) => {
       const action = { label: 'Abrir processo', onClick: () => navigate(`/app/matters/${result.id}`) };
@@ -433,7 +435,7 @@ function SearchDetail({
             : 'Processo importado com os dados disponíveis, sem monitoramento ativo.',
           { id, action },
         );
-      else if (result.monitoring === false && (monitor || monitorsOnImport))
+      else if (result.monitoring === false && monitor)
         toast.warning(
           'Processo cadastrado sem monitoramento. Confira as vagas do plano e a situação do processo.',
           { id, action },
@@ -482,7 +484,13 @@ function SearchDetail({
     { key: IMPORT_JOB_KEY, invalidate: [[...SEARCH_KEY], ['matters']] },
   );
   const importBatch = useMutation({
-    mutationFn: (body: { all: boolean; resultIndexes: number[]; exclude: number[]; monitor: boolean }) =>
+    mutationFn: (body: {
+      all: boolean;
+      resultIndexes: number[];
+      exclude: number[];
+      monitor: boolean;
+      skipMonitoring?: boolean;
+    }) =>
       api.post<{ jobId: string; total: number }>(`/lawsuit-monitors/${search.id}/import-batch`, body),
     onMutate: () => toast.loading('Enviando processos para importação…', { id: jobToastId(IMPORT_JOB_KEY) }),
     // O mesmo aviso segue com o andamento real do job até a conclusão.
@@ -552,15 +560,15 @@ function SearchDetail({
     if (!pickedCount) return;
     const confirmed = await confirm({
       title: `Importar ${plural(pickedCount, 'processo', 'processos')}?`,
-      message: `O cadastro é feito em segundo plano, com os andamentos disponíveis. ${monitor || monitorsOnImport ? 'O monitoramento depende das vagas do plano.' : 'Eles não serão monitorados.'}`,
+      message: `O cadastro é feito em segundo plano, com os andamentos disponíveis. ${monitor ? 'Sem vaga no plano, o processo entra sem monitoramento.' : 'Eles não serão monitorados.'}`,
       confirmLabel: 'Importar processos',
     });
     if (!confirmed) return;
     importBatch.mutate(
       pick.all
-        ? { monitor, all: true, resultIndexes: [], exclude: [...pick.ids] }
+        ? { ...monitoring, all: true, resultIndexes: [], exclude: [...pick.ids] }
         : {
-            monitor,
+            ...monitoring,
             all: false,
             resultIndexes: [...pick.ids].filter((index) => !importedNow.has(index)),
             exclude: [],
@@ -576,18 +584,20 @@ function SearchDetail({
         {plural(search.resultCount, 'processo encontrado', 'processos encontrados')}
         {importable < search.resultCount ? ` · ${importable} a importar` : ''}
       </TableCount>
-      {canImport &&
-        (monitorsOnImport ? (
-          <p className="m-0 text-sm text-muted-foreground">
-            Os processos importados passam a ser monitorados quando houver vaga.
-          </p>
-        ) : (
+      {canImport && (
+        <>
           <Checkbox
             label="Monitorar os processos importados (usa uma vaga por CNJ distinto)"
             checked={monitor}
             onCheckedChange={(value) => setMonitor(value === true)}
           />
-        ))}
+          {monitor && (
+            <p className="m-0 text-sm text-muted-foreground">
+              Sem vaga no plano, o processo entra sem monitoramento. Quando houver vaga, ative-o no processo.
+            </p>
+          )}
+        </>
+      )}
       <BulkBar
         count={pickedCount}
         onClear={() => setPick(NO_PICK)}

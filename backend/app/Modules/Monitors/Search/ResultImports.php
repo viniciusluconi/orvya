@@ -64,7 +64,7 @@ class ResultImports
         private SearchAttempt $attempt,
     ) {}
 
-    public function importResult(string $id, int $resultIndex, bool $monitor = false, bool $automatic = false, ?int $expectedAttempt = null): array
+    public function importResult(string $id, int $resultIndex, bool $monitor = false, bool $automatic = false, ?int $expectedAttempt = null, bool $skipMonitoring = false): array
     {
         $tenantId = Ctx::tenantId();
         $userId = Ctx::userId();
@@ -131,7 +131,7 @@ class ResultImports
             throw Errors::forbidden();
         }
 
-        $monitorRequested = $monitor || Schemas::lawsuitSearchMonitorsOnImport($mon->mode);
+        $monitorRequested = ! $skipMonitoring && ($monitor || Schemas::lawsuitSearchMonitorsOnImport($mon->mode));
         // A busca de boas-vindas liga o monitoramento dos processos que ela cadastra, enquanto houver vaga no plano.
         // Um processo já cadastrado fica como o escritório o deixou, e um CNJ inválido entra sem monitoramento.
         $monitorCreated = $automatic && $mon->autoImport && Validators::isValidCnj($item['cnjNumber']);
@@ -324,7 +324,7 @@ class ResultImports
             throw Errors::rule('MONITOR_NOTHING_TO_IMPORT', 'Os processos selecionados já foram importados.');
         }
         $c = Ctx::get();
-        $data = ['id' => $id, 'indexes' => $indexes, 'monitor' => $b['monitor'], 'attempt' => $mon->searchAttempt];
+        $data = ['id' => $id, 'indexes' => $indexes, 'monitor' => $b['monitor'], 'skipMonitoring' => $b['skipMonitoring'], 'attempt' => $mon->searchAttempt];
         if ($c->impersonatedBy) {
             $data['impersonationSessionId'] = $c->sessionId;
         }
@@ -357,16 +357,17 @@ class ResultImports
         $pendingMovements = 0;
         $unmonitored = 0;
         $errors = [];
-        $monitorOn = ($data['monitor'] ?? false) === true;
+        $skipMonitoring = ($data['skipMonitoring'] ?? false) === true;
+        $monitorOn = ! $skipMonitoring && (($data['monitor'] ?? false) === true || Schemas::lawsuitSearchMonitorsOnImport($mon->mode));
         foreach ($indexes as $n => $index) {
             try {
                 $this->attempt->assertSearchActive($id, $mon->searchAttempt);
-                $imported = $this->importResult($id, $index, $monitorOn, false, $mon->searchAttempt);
+                $imported = $this->importResult($id, $index, $monitorOn, false, $mon->searchAttempt, $skipMonitoring);
                 $done++;
                 if ($imported['movementsPending']) {
                     $pendingMovements++;
                 }
-                if (($monitorOn || Schemas::lawsuitSearchMonitorsOnImport($mon->mode)) && ! $imported['monitoring']) {
+                if ($monitorOn && ! $imported['monitoring']) {
                     $unmonitored++;
                 }
             } catch (Throwable $error) {

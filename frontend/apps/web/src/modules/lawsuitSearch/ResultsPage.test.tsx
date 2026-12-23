@@ -329,6 +329,37 @@ it.each([
   expect((listed[0] as HTMLButtonElement).disabled).toBe(true);
 });
 
+it('deixa importar da busca por CNJ sem monitorar, com a caixa marcada por padrão', async () => {
+  monitor = {
+    ...monitor,
+    id: 'search',
+    mode: 'CNJ',
+    status: 'FOUND',
+    monitoringStatus: undefined,
+    errorMessage: null,
+    canManage: true,
+    importableCount: 1,
+    result: (monitor.result as object[]).map((row) => ({ ...row, importedMatterId: null })),
+  };
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ id: 'matter', created: true, movements: 1, monitoring: false } as never);
+  const modal = await setup('/app/lawsuit-search/results?tab=individual&search=search');
+  expect(within(modal).queryByText(/quando houver vaga/)).toBeNull();
+  expect(within(modal).getByText(/Sem vaga no plano, o processo entra sem monitoramento/)).toBeTruthy();
+  const option = within(modal).getByRole('checkbox', { name: /Monitorar os processos importados/ });
+  expect(option.getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(option);
+  fireEvent.click(within(modal).getByRole('button', { name: /^Importar processo/ }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/lawsuit-monitors/search/import', {
+      resultIndex: 0,
+      monitor: false,
+      skipMonitoring: true,
+    }),
+  );
+});
+
 it('mostra na busca OAB concluída a falha da última releitura semanal, mantendo os resultados', async () => {
   monitor = {
     ...monitor,

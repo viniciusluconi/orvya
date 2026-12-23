@@ -712,6 +712,20 @@ class MonitorsTest extends TestCase
         $this->assertSame($signalAt->format('Y-m-d H:i:s.v'), $after->nextAttemptAt->format('Y-m-d H:i:s.v'));
     }
 
+    /** A busca pelo número monitora por padrão (os apps não mandam a escolha); quem desmarca a caixa importa sem usar vaga. */
+    public function test_importacao_da_busca_por_cnj_pode_dispensar_o_monitoramento(): void
+    {
+        ['client' => $client, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        [$one, $two, $three] = $this->complete($client, ['mode' => 'CNJ', 'cnjNumbers' => [self::number(), self::number(), self::number()]])['body']['items'];
+        $this->assertFalse($client->post("/lawsuit-monitors/{$one['id']}/import", ['resultIndex' => 0, 'monitor' => false, 'skipMonitoring' => true])->json('monitoring'));
+        $this->assertTrue($client->post("/lawsuit-monitors/{$two['id']}/import", ['resultIndex' => 0, 'monitor' => false])->json('monitoring'));
+        $queued = $client->post("/lawsuit-monitors/{$three['id']}/import-batch", ['all' => true, 'skipMonitoring' => true]);
+        $this->assertSame(202, $queued->status(), $queued->getContent());
+        $done = $this->jobs()->runNow('monitors.import', $this->jobs()->find($queued->json('jobId'))['data']);
+        $this->assertSame([1, 0], [$done['done'], $done['unmonitored']]);
+        $this->assertSame([$two['cnjNumber']], ProcessMonitoring::admin()->where('tenantId', $tenant->id)->pluck('cnjNumber')->all());
+    }
+
     public function test_cota_zero_pesquisa_e_importa_sem_monitorar(): void
     {
         ['client' => $client, 'tenant' => $tenant] = $this->createTenantWithOwner();
