@@ -345,6 +345,8 @@ export const invoiceCreateSchema = z.object({
     .enum(BILLING_TYPES, { error: 'Selecione PIX, boleto ou cartão de crédito.' })
     .default(DEFAULT_BILLING_TYPE),
 });
+/** Avisos de atraso que a cobrança automática envia antes de suspender (o servidor aplica a mesma regra). */
+export const DUNNING_NOTICES = 3;
 export const dunningPolicySchema = z
   .object({
     enabled: z.boolean().default(true),
@@ -359,6 +361,18 @@ export const dunningPolicySchema = z
     for (const key of ['reminderBeforeDueDays', 'overdueNoticeDays'] as const)
       if (new Set(v[key]).size !== v[key].length)
         ctx.addIssue({ code: 'custom', path: [key], message: 'Não repita os dias.' });
+    if (v.overdueNoticeDays.length > DUNNING_NOTICES)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['overdueNoticeDays'],
+        message: 'Cadastre no máximo três avisos.',
+      });
+    if (v.overdueNoticeDays.some((day) => day >= v.suspendAfterDays))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['overdueNoticeDays'],
+        message: 'Os avisos precisam sair antes da suspensão.',
+      });
     if (v.cancelAfterDays !== 0 && v.cancelAfterDays <= v.suspendAfterDays)
       ctx.addIssue({
         code: 'custom',
