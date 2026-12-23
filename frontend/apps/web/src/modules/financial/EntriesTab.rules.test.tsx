@@ -162,3 +162,9 @@ it('mostra o valor recebido quando o cliente pagou com juros, multa ou desconto'
     `Recebido ${brl(103.5)}`,
   ]);
 });
+
+it('o Realizado diz que soma os lançamentos com vencimento no mês', async () => {
+  await setup();
+  expect(screen.getByText('2 lançamentos com vencimento no mês')).toBeTruthy();
+  expect(screen.getByText('1 lançamento')).toBeTruthy();
+});

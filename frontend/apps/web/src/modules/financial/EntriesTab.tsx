@@ -263,7 +263,9 @@ export default function EntriesTab() {
               key={t.label}
               label={t.label}
               value={formatBRL(t.value)}
-              hint={`${t.count} ${t.count === 1 ? 'lançamento' : 'lançamentos'}`}
+              hint={[`${t.count} ${t.count === 1 ? 'lançamento' : 'lançamentos'}`, t.period]
+                .filter(Boolean)
+                .join(' ')}
               srLabel={`${t.label}: ${t.count} ${t.count === 1 ? 'lançamento' : 'lançamentos'}, ${formatBRL(t.value)}`}
               share={t.total ? t.count / t.total : 0}
               tone={t.tone}
