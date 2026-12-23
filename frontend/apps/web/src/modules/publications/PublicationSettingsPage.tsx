@@ -115,6 +115,7 @@ export default function PublicationSettingsPage() {
                   : [
                       {
                         label: 'Excluir pesquisas',
+                        one: 'Excluir pesquisa',
                         danger: true,
                         run: (row) => api.del(`/publication-searches/${row.id}`),
                       },

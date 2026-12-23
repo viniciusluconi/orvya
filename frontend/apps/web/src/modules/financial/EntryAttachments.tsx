@@ -108,6 +108,7 @@ export function EntryAttachments({
         bulkActions={[
           {
             label: 'Baixar anexos',
+            one: 'Baixar anexo',
             run: (file) =>
               api.download(`/financial/entries/${entryId}/attachments/${file.id}`, undefined, file.name),
           },
@@ -115,6 +116,7 @@ export function EntryAttachments({
             ? [
                 {
                   label: 'Excluir anexos',
+                  one: 'Excluir anexo',
                   danger: true,
                   concurrency: 1,
                   run: removeSelected,

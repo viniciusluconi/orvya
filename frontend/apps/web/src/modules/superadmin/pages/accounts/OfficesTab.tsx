@@ -17,10 +17,12 @@ import {
   type FilterGroup,
   type MenuItem,
   COLUMN_WIDTH,
+  useToast,
 } from '@orvya/ui';
 import { Building2Icon } from '@orvya/ui/icons';
 import { AddButton } from '@/components/AddButton';
 import { api } from '@/lib/api';
+import { settleSelection } from '@/lib/bulkSelection';
 import { bytes, date, money } from '@/lib/format';
 import { CsvButton, ErrorCard, useSaPerms, type AdminPage } from '../../ui';
 import { ImpersonateModal } from '../../components/shared';
@@ -78,7 +80,9 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
   const navigate = useNavigate();
   const plans = usePlanOptions();
   const [selected, setSelected] = useState<string[]>([]);
-  const [bulk, setBulk] = useState<OfficeBulk | null>(null);
+  /** Ação aberta e os escritórios dela: os selecionados ou só o do botão direito. */
+  const [bulk, setBulk] = useState<{ action: OfficeBulk; ids: string[] } | null>(null);
+  const toast = useToast();
   const [impersonate, setImpersonate] = useState<{ id: string; name: string } | null>(null);
   const { status, ...rest } = list.filters;
   const query = useMemo(() => {
@@ -128,6 +132,49 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
         danger: true,
         onClick: () => go(row, 'delete'),
         ...a.delete,
+      },
+    ];
+  };
+  /** Botão direito: as ações em lote que cabem no escritório clicado, só nele. */
+  const contextMenu = (row: OfficeRow): MenuItem[] => {
+    const a = getTenantActions(row, perms);
+    const ids = [row.id];
+    return [
+      {
+        label: trialActionLabel(row),
+        hidden: !perms.canBilling || trialState(row) === null,
+        onClick: () => setBulk({ action: 'trial-extension', ids }),
+      },
+      {
+        label: 'Reativar',
+        hidden: !perms.canBilling || a.reactivate.disabled,
+        onClick: () => setBulk({ action: 'reactivate', ids }),
+      },
+      {
+        label: 'Encerrar sessões',
+        hidden: !perms.canWrite,
+        onClick: () => setBulk({ action: 'revoke-sessions', ids }),
+      },
+      {
+        label: 'Exportar CSV',
+        onClick: () =>
+          void toast
+            .promise(
+              api.download(
+                '/superadmin/tenants/export.csv',
+                { ids: row.id, includeDeleted: '1' },
+                `orvya-escritorio-${row.slug}.csv`,
+              ),
+              { loading: 'Gerando CSV…', success: 'CSV exportado.' },
+            )
+            .catch(() => undefined),
+      },
+      { separator: true },
+      {
+        label: 'Suspender',
+        danger: true,
+        hidden: !perms.canWrite || a.suspend.disabled,
+        onClick: () => setBulk({ action: 'suspend', ids }),
       },
     ];
   };
@@ -314,24 +361,32 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setBulk('trial-extension')}
+              onClick={() => setBulk({ action: 'trial-extension', ids: selected })}
               disabled={!selectedRows.some((row) => trialState(row) !== null)}
             >
               Estender teste grátis
             </Button>
           )}
           {perms.canWrite && (
-            <Button size="sm" variant="outline" onClick={() => setBulk('suspend')}>
+            <Button size="sm" variant="outline" onClick={() => setBulk({ action: 'suspend', ids: selected })}>
               Suspender
             </Button>
           )}
           {perms.canBilling && (
-            <Button size="sm" variant="outline" onClick={() => setBulk('reactivate')}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setBulk({ action: 'reactivate', ids: selected })}
+            >
               Reativar
             </Button>
           )}
           {perms.canWrite && (
-            <Button size="sm" variant="outline" onClick={() => setBulk('revoke-sessions')}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setBulk({ action: 'revoke-sessions', ids: selected })}
+            >
               Encerrar sessões
             </Button>
           )}
@@ -354,6 +409,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
           selectable={canBulk}
           selected={selected}
           onSelectedChange={setSelected}
+          contextMenu={canBulk ? contextMenu : undefined}
           isRowSelectable={(t) => !t.deletedAt}
           getRowLabel={(t) => t.name}
           rowMenu={menu}
@@ -389,10 +445,10 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
       </FilterSectionLayout>
       {bulk && (
         <OfficeBulkModal
-          action={bulk}
-          ids={selected}
+          action={bulk.action}
+          ids={bulk.ids}
           onClose={() => setBulk(null)}
-          onDone={() => setSelected([])}
+          onDone={() => setSelected(settleSelection(bulk.ids, []))}
         />
       )}
       {impersonate && <ImpersonateModal tenant={impersonate} onClose={() => setImpersonate(null)} />}

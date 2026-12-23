@@ -351,6 +351,7 @@ function HonorariesTab({ totals }: { totals: Totals }) {
             : [
                 {
                   label: 'Excluir honorários',
+                  one: 'Excluir honorário',
                   danger: true,
                   when: (row) => row.status === 'TO_BILL' || row.status === 'PENDING_SUCCESS',
                   run: (row) => api.del(`/honoraries/${row.id}`),
@@ -511,6 +512,7 @@ function ExpensesTab({ totals }: { totals: Totals }) {
             : [
                 {
                   label: kind === 'ADVANCE' ? 'Excluir adiantamentos' : 'Excluir despesas',
+                  one: kind === 'ADVANCE' ? 'Excluir adiantamento' : 'Excluir despesa',
                   danger: true,
                   when: (row) => row.status === 'TO_REIMBURSE' || row.status === 'ADVANCED',
                   run: (row) => api.del(`/expenses/${row.id}`),

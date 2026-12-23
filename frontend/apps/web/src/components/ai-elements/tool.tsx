@@ -37,13 +37,13 @@ const STATUS_LABEL: Record<ToolState, string> = {
 };
 
 const STATUS_ICON: Record<ToolState, ReactNode> = {
-  'input-streaming': <Icon name="circle" className="size-4" />,
-  'input-available': <Icon name="clock" className="size-4 motion-safe:animate-pulse" />,
-  'approval-requested': <Icon name="clock" className="size-4 text-warning" />,
-  'approval-responded': <Icon name="check-circle" className="size-4 text-primary-text" />,
-  'output-available': <Icon name="check-circle" className="size-4 text-success" />,
-  'output-error': <Icon name="times-circle" className="size-4 text-destructive" />,
-  'output-denied': <Icon name="times-circle" className="size-4 text-destructive" />,
+  'input-streaming': <Icon name="circle" className="size-[17px]" />,
+  'input-available': <Icon name="clock" className="size-[17px] motion-safe:animate-pulse" />,
+  'approval-requested': <Icon name="clock" className="size-[17px] text-warning" />,
+  'approval-responded': <Icon name="check-circle" className="size-[17px] text-primary-text" />,
+  'output-available': <Icon name="check-circle" className="size-[17px] text-success" />,
+  'output-error': <Icon name="times-circle" className="size-[17px] text-destructive" />,
+  'output-denied': <Icon name="times-circle" className="size-[17px] text-destructive" />,
 };
 
 export const getStatusBadge = (status: ToolState) => (
@@ -59,13 +59,13 @@ export const ToolHeader = ({ className, title, type, state, ...props }: ToolHead
     {...props}
   >
     <div className="flex min-w-0 items-center gap-2">
-      <Icon name="wrench" className="size-4 shrink-0 text-muted-foreground" />
+      <Icon name="wrench" className="size-[17px] shrink-0 text-muted-foreground" />
       <span className="truncate text-sm font-medium">{title ?? type.split('-').slice(1).join('-')}</span>
       {getStatusBadge(state)}
     </div>
     <Icon
       name="angle-down"
-      className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none"
+      className="size-[17px] shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none"
     />
   </CollapsibleTrigger>
 );

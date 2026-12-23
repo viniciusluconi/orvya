@@ -93,7 +93,7 @@ function ShowcaseMark() {
           </linearGradient>
         </defs>
       </svg>
-      <CaptainMark size={440} className="" />
+      <CaptainMark size={366} className="" />
     </div>
   );
 }

@@ -309,7 +309,13 @@ function TrashList({
     onComplete: () => invalidateActivities(qc),
     actions: perms.readOnly
       ? []
-      : [{ label: 'Restaurar atividades', run: (row) => api.post(`/activities/${row.id}/restore`) }],
+      : [
+          {
+            label: 'Restaurar atividades',
+            one: 'Restaurar atividade',
+            run: (row) => api.post(`/activities/${row.id}/restore`),
+          },
+        ],
   });
   if (loading) return <Skeleton height={48} count={3} />;
   return (
@@ -325,7 +331,7 @@ function TrashList({
           {!perms.readOnly && <div className="mb-3">{selection.pageCheckbox}</div>}
           <ul className={listClass}>
             {items.map((a) => (
-              <li key={a.id} className={rowClass}>
+              <li key={a.id} className={rowClass} {...selection.rowProps(a)}>
                 {!perms.readOnly && (
                   <Checkbox
                     aria-label={`Selecionar ${a.title}`}

@@ -5,6 +5,7 @@ import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import TagsTab from '../admin/TagsTab';
+import { TagChoiceModal } from './BulkTagModal';
 import { TagPicker } from './TagPicker';
 
 const permissions = vi.hoisted(() => ({ readOnly: false, can: () => true }));
@@ -111,4 +112,37 @@ it('depois de gravar, a ficha volta a seguir o servidor, inclusive a mudança de
       tagIds: ['ind', 'vip'],
     }),
   );
+});
+
+it('etiquetar: as caixas vêm com as etiquetas atuais; marcar acrescenta, desmarcar tira e a parcial só muda se clicada', () => {
+  vi.spyOn(api, 'get').mockResolvedValue(TAGS as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  const onConfirm = vi.fn();
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <MemoryRouter>
+          <TagChoiceModal
+            entity="CONTACT"
+            records={[['vip', 'ind'], ['vip']]}
+            onConfirm={onConfirm}
+            onClose={vi.fn()}
+          />
+        </MemoryRouter>
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
+  return screen.findByRole('checkbox', { name: 'VIP' }).then((vip) => {
+    const ind = screen.getByRole('checkbox', { name: 'Indicação' });
+    expect(vip.getAttribute('aria-checked')).toBe('true');
+    expect(ind.getAttribute('aria-checked')).toBe('mixed');
+    expect((screen.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(vip);
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(onConfirm).toHaveBeenLastCalledWith({ add: [], remove: ['vip'] });
+    fireEvent.click(ind);
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(onConfirm).toHaveBeenLastCalledWith({ add: ['ind'], remove: ['vip'] });
+  });
 });

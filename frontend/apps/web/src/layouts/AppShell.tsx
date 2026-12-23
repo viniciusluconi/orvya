@@ -3,10 +3,7 @@ import { HEADER_ICON_BUTTON, HEADER_ICON_GLYPH, HEADER_ICON_LOOK } from './heade
 import {
   CaptainAssistantProvider,
   CaptainSideDock,
-  useCaptainAssistant,
 } from '@/modules/captain/assistant/CaptainAssistant';
-import { setPillHidden, usePillHidden } from '@/modules/captain/assistant/pillPrefs';
-import { CaptainHomePill } from '@/modules/captain/assistant/CaptainHomePill';
 import { CaptainCreditsBadge } from '@/modules/captain/CaptainCreditsBadge';
 import { AddActionButton } from '@/components/AddButton';
 import { sessionContext } from '@/lib/sessionContext';
@@ -23,8 +20,6 @@ import {
   CheckIcon,
   ChevronDownIcon,
   CreditCardIcon,
-  EyeIcon,
-  Inbox,
   SearchIcon,
   SupportIcon,
   LogOutIcon,
@@ -94,9 +89,6 @@ import { ShellProfileButton } from './ShellUser';
 import { OfficeNotices, TrialHeaderNotice } from './PlanCard';
 import { APP_NAV_ICONS } from './navIcons';
 import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
-
-/** Atendimento da plataforma (Libredesk), no menu de perfil dos Super Admins. */
-const ATENDE_URL = 'https://atende.orvya.net';
 
 const ActivityOverlayHost = lazy(() => import('../modules/activities/ActivityOverlay'));
 const EntryOverlayHost = lazy(() => import('../modules/financial/EntryOverlay'));
@@ -366,7 +358,7 @@ function MainNavigation() {
         {/* 1 px entre os itens (desde 09/12/2026; antes, 2 px). */}
         <SidebarMenu className="gap-px">{[...items, ...secondary].map(render)}</SidebarMenu>
         {/* "Experimente o Assistente" saiu do menu em 17/12/2026, a pedido do dono: o Assistente abre pelo botão ao lado da
-            pesquisa e pela pílula no rodapé das páginas. */}
+            pesquisa. */}
       </SidebarGroup>
     </ShellSidebar>
   );
@@ -382,8 +374,6 @@ function Header() {
   const ambient = useAmbientQuickAdd().context;
   const pageContext = ambient?.matterId ? ambient : undefined;
   const toast = useToast();
-  const assistant = useCaptainAssistant();
-  const pillHidden = usePillHidden();
   const refresh = useRefreshMe();
   const unread = useAlertCounts().data?.unread ?? 0;
   useSupportChat(me.supportChat, me.user);
@@ -593,24 +583,10 @@ function Header() {
               <BookOpen />
               Central de ajuda
             </DropdownMenuItem>
-            {/* A barra do Assistente no rodapé foi ocultada pelo ⋮ dela: daqui ela volta. */}
-            {assistant.available && pillHidden && (
-              <DropdownMenuItem onSelect={() => setPillHidden(false)}>
-                <EyeIcon />
-                Mostrar barra do Assistente
-              </DropdownMenuItem>
-            )}
             {me.user.platformRole !== 'NONE' && !me.impersonation && (
               <DropdownMenuItem onSelect={() => navigate('/superadmin')}>
                 <ShieldIcon />
                 Console Admin
-              </DropdownMenuItem>
-            )}
-            {/* Atendimento da plataforma (Libredesk), só para Super Admin: abre em outra aba. */}
-            {me.user.platformRole === 'SUPER_ADMIN' && !me.impersonation && (
-              <DropdownMenuItem onSelect={() => window.open(ATENDE_URL, '_blank', 'noopener,noreferrer')}>
-                <Inbox />
-                atende.orvya.net
               </DropdownMenuItem>
             )}
             {me.memberships.length > 1 && (
@@ -754,7 +730,6 @@ export function AppShell() {
                   </Suspense>
                 </RecoveryBoundary>
               </div>
-              <CaptainHomePill />
             </div>
           </SidebarInset>
         </div>

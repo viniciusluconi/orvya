@@ -1,5 +1,5 @@
 import { SearchBox } from '@orvya/ui';
-import { collectCursorResults, runIdBatches } from '@/lib/bulkSelection';
+import { collectCursorResults, runIdBatches, settleSelection } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { Tooltip, COLUMN_WIDTH } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
@@ -30,6 +30,7 @@ import {
   useConfirm,
   useToast,
   type FilterGroup,
+  type MenuItem,
 } from '@orvya/ui';
 import {
   CONTACT_NOTIFICATION_TYPE_LABEL,
@@ -129,7 +130,8 @@ export default function ContactsListPage() {
   }, [dq]);
   const [selected, setSelected] = useState<string[]>([]);
   const [importOpen, setImportOpen] = useState(false);
-  const [tagging, setTagging] = useState(false);
+  /** Contatos que recebem as etiquetas: os selecionados ou só o do botão direito. */
+  const [tagging, setTagging] = useState<string[] | null>(null);
   const tags = useTags();
   const tagGroup = tagFilterGroup(tags.data);
   const filterGroups = tagGroup ? [...FILTERS, tagGroup] : FILTERS;
@@ -183,10 +185,9 @@ export default function ContactsListPage() {
   const hasFilters = !!(dq || isClient || notifications || notificationType || tagIds);
 
   const batch = useMutation({
-    mutationFn: async (action: ContactBatchInput['action']) => {
+    mutationFn: async ({ action, ids }: { action: ContactBatchInput['action']; ids: string[] }) => {
       if (perms.readOnly) throw new Error('Escritório em modo somente leitura.');
       const scope = JSON.stringify(filters);
-      const ids = [...selected];
       const result = await runIdBatches(
         ids,
         100,
@@ -210,9 +211,16 @@ export default function ContactsListPage() {
         ],
       };
     },
-    onMutate: (action) => toast.loading(`${BATCH_RUNNING[action](selected.length)}…`, { id: BATCH_TOAST }),
-    onSuccess: (result, action, id) => {
-      if (result.scope === JSON.stringify(filters)) setSelected(result.failed.map((item) => item.id));
+    onMutate: ({ action, ids }) =>
+      toast.loading(`${BATCH_RUNNING[action](ids.length)}…`, { id: BATCH_TOAST }),
+    onSuccess: (result, { action, ids }, id) => {
+      if (result.scope === JSON.stringify(filters))
+        setSelected(
+          settleSelection(
+            ids,
+            result.failed.map((item) => item.id),
+          ),
+        );
 
       qc.invalidateQueries({ queryKey: ['contacts'] });
       const ok = result.updated.length,
@@ -237,6 +245,59 @@ export default function ContactsListPage() {
     },
     onError: (error, _a, id) => toast.error(errorMessage(error), { id }),
   });
+
+  /** Ações em lote; com `row` (botão direito), só as que cabem naquele contato e só nele. */
+  const contactActions = (ids: string[], row?: ContactListItem): MenuItem[] => {
+    const locked = !!row && row.canEdit === false;
+    return [
+      {
+        label: row ? 'Definir como cliente' : 'Definir como clientes',
+        icon: <Icon name="user" />,
+        hidden: !!row && (row.isClient || locked),
+        onClick: () => batch.mutate({ action: 'SET_CLIENT', ids }),
+      },
+      {
+        label: row ? 'Definir como contato' : 'Definir como contatos',
+        icon: <Icon name="user" />,
+        hidden: !!row && (!row.isClient || locked),
+        onClick: () => batch.mutate({ action: 'SET_CONTACT', ids }),
+      },
+      { label: 'Etiquetar', icon: <Icon name="tag" />, hidden: locked, onClick: () => setTagging(ids) },
+      { separator: true },
+      {
+        label:
+          ids.length > 10
+            ? 'Mesclar contatos (no máximo 10)'
+            : ids.length < 2
+              ? 'Mesclar contatos (ao menos 2)'
+              : 'Mesclar contatos',
+        icon: <Icon name="code-merge" />,
+        hidden: !!row,
+        disabled: ids.length < 2 || ids.length > 10 || perms.readOnly,
+        onClick: () => navigate(`/app/contacts/merge?ids=${ids.join(',')}`),
+      },
+      { separator: true },
+      {
+        label: row ? 'Excluir' : 'Excluir selecionados',
+        icon: <Icon name="trash-alt" />,
+        danger: true,
+        hidden: !!row && row.canDelete === false,
+        onClick: async () => {
+          if (
+            await confirm({
+              title: row ? `Excluir ${row.name}?` : `Excluir ${contactsCount(ids.length)}?`,
+              message: row
+                ? 'Se estiver vinculado a processos ativos, o contato não será excluído.'
+                : 'Contatos vinculados a processos ativos não serão excluídos e continuarão selecionados.',
+              confirmLabel: 'Excluir',
+              danger: true,
+            })
+          )
+            batch.mutate({ action: 'DELETE', ids });
+        },
+      },
+    ];
+  };
 
   return (
     <>
@@ -339,49 +400,7 @@ export default function ContactsListPage() {
         onSelectAll={allResults.selectAll}
         selectingAll={allResults.loading}
         disabled={batch.isPending || perms.readOnly || query.isLoading || q !== urlQuery}
-        actions={[
-          {
-            label: 'Definir como clientes',
-            icon: <Icon name="user" />,
-            onClick: () => batch.mutate('SET_CLIENT'),
-          },
-          {
-            label: 'Definir como contatos',
-            icon: <Icon name="user" />,
-            onClick: () => batch.mutate('SET_CONTACT'),
-          },
-          { label: 'Etiquetar', icon: <Icon name="tag" />, onClick: () => setTagging(true) },
-          { separator: true },
-          {
-            label:
-              selected.length > 10
-                ? 'Mesclar contatos (no máximo 10)'
-                : selected.length < 2
-                  ? 'Mesclar contatos (ao menos 2)'
-                  : 'Mesclar contatos',
-            icon: <Icon name="code-merge" />,
-            disabled: selected.length < 2 || selected.length > 10 || perms.readOnly,
-            onClick: () => navigate(`/app/contacts/merge?ids=${selected.join(',')}`),
-          },
-          { separator: true },
-          {
-            label: 'Excluir selecionados',
-            icon: <Icon name="trash-alt" />,
-            danger: true,
-            onClick: async () => {
-              if (
-                await confirm({
-                  title: `Excluir ${contactsCount(selected.length)}?`,
-                  message:
-                    'Contatos vinculados a processos ativos não serão excluídos e continuarão selecionados.',
-                  confirmLabel: 'Excluir',
-                  danger: true,
-                })
-              )
-                batch.mutate('DELETE');
-            },
-          },
-        ]}
+        actions={contactActions(selected)}
       />
       {!query.isLoading && !query.isError && totalAll === 0 && !hasFilters ? (
         <EmptyState
@@ -420,6 +439,11 @@ export default function ContactsListPage() {
           selected={selected}
           onSelectedChange={setSelected}
           selectingAllResults={allResults.loading}
+          contextMenu={
+            !perms.readOnly && q === urlQuery && !query.isLoading
+              ? (r) => (batch.isPending ? [] : contactActions([r.id], r))
+              : undefined
+          }
           onRowClick={(r) => navigate(`/app/contacts/${r.id}/data`)}
           columns={hideColumns(
             [
@@ -504,9 +528,10 @@ export default function ContactsListPage() {
       {tagging && (
         <BulkTagModal
           entity="CONTACT"
-          ids={selected}
-          onClose={() => setTagging(false)}
-          onDone={setSelected}
+          ids={tagging}
+          tagsOf={(id) => [...rows, ...allResults.rows].find((row) => row.id === id)?.tags}
+          onClose={() => setTagging(null)}
+          onDone={(failed) => setSelected(settleSelection(tagging, failed))}
         />
       )}
     </>

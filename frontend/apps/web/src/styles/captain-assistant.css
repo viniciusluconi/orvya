@@ -10,8 +10,8 @@
   --captain-breeze-canvas: var(--muted);
   --captain-breeze-gap: 12px;
   --captain-breeze-radius: 16px;
-  --captain-breeze-ring: 0 0 0 1px var(--captain-breeze-soft-line),
-    0 1px 4px color-mix(in srgb, var(--foreground) 6%, transparent);
+  --captain-breeze-ring:
+    0 0 0 1px var(--captain-breeze-soft-line), 0 1px 4px color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 
 /* Degradê do Assistente (17/12/2026): só o azul primário do app e o azul bebê, sem tom no meio. */
@@ -57,6 +57,15 @@
   }
 }
 .captain-breeze-host,
+/* Ícones do chat com 1 px a mais que os do app (23/12/2026, pedido do dono): os degraus da escala valem aqui dentro. Os menus
+   abrem fora deste nó e levam o tamanho na classe do ícone. */
+.captain-breeze-node {
+  --icon-xs: 13px;
+  --icon-sm: 17px;
+  --icon-md: 17px;
+  --icon-lg: 21px;
+  --icon-xl: 33px;
+}
 .captain-breeze-node {
   display: flex;
   min-height: 0;
@@ -154,79 +163,25 @@
   font-weight: 500;
   cursor: pointer;
 }
-.captain-breeze-brand {
-  transition: color 0.15s ease;
-}
 .captain-breeze-brand:hover,
 .captain-breeze-brand[aria-expanded='true'] {
   background: transparent;
-  color: var(--captain-ink);
 }
-
-/* Sugestões da caixa compacta da barra do rodapé */
-.captain-breeze-suggested {
-  padding: 8px;
-  border: 1px solid var(--captain-breeze-line);
-  border-radius: 16px;
-  background: var(--background);
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--foreground) 8%, transparent);
-}
-.captain-breeze-suggested-title {
-  display: flex;
+/* Marca do Assistente no topo do chat (painel e menu da tela cheia), na cor do texto; no hover do conjunto, só ela ganha a
+   cor oficial (23/12/2026, pedido do dono). */
+.captain-brand {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin: 0;
-  padding: 6px 10px 8px;
   color: var(--foreground);
+  cursor: default;
 }
-.captain-breeze-suggestion {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--foreground);
-  text-align: left;
-  cursor: pointer;
+.captain-brand-mark {
+  transition: color 0.2s ease;
 }
-.captain-breeze-suggestion:hover {
-  background: var(--captain-soft);
-}
-.captain-breeze-suggestion svg,
-.captain-breeze-suggested-title svg {
+:is(.captain-brand, .captain-breeze-brand):hover .captain-brand-mark,
+.captain-breeze-brand[aria-expanded='true'] .captain-brand-mark {
   color: var(--captain-accent);
-}
-
-/* Aba "Escolher processo ou cliente" acima da caixa compacta da barra do rodapé */
-.captain-breeze-scope {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: calc(100% - 16px);
-  margin: 0 8px;
-  padding: 4px 12px 8px;
-  border: 0;
-  border-radius: 10px 10px 0 0;
-  /* Sólida (o cinza já misturado ao fundo): o que está atrás da caixa compacta não aparece por ela. */
-  background: color-mix(in srgb, var(--foreground) 6%, var(--background));
-  color: var(--muted-foreground);
-  font-size: 12px;
-  line-height: 16px;
-  cursor: pointer;
-}
-.captain-breeze-scope:hover:not(:disabled) {
-  color: var(--foreground);
-}
-.captain-breeze-scope:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-.captain-breeze-scope + * {
-  position: relative;
-  margin-top: -4px;
 }
 
 /* A caixa do chat (Composer) no desenho do Jus IA (22/12/2026), nas cores do Orvya: branca, borda clara de 1 px, raio de
@@ -252,18 +207,30 @@
    ícone com !important, e um !important em camada só perde para outro de camada anterior. */
 @layer base {
   .captain-breeze .captain-composer [data-slot='input-group'] button[data-slot='button'][aria-label='Enviar'],
-  .captain-breeze .captain-composer [data-slot='input-group'] button[data-slot='button'][aria-label='Parar a resposta'] {
+  .captain-breeze
+    .captain-composer
+    [data-slot='input-group']
+    button[data-slot='button'][aria-label='Parar a resposta'] {
     width: 36px !important;
     height: 36px !important;
     border-radius: 8px !important;
     background-color: var(--button-primary) !important;
     color: var(--captain-on) !important;
   }
-  .captain-breeze .captain-composer [data-slot='input-group'] button[data-slot='button'][aria-label='Enviar']:hover:not(:disabled),
-  .captain-breeze .captain-composer [data-slot='input-group'] button[data-slot='button'][aria-label='Parar a resposta']:hover {
+  .captain-breeze
+    .captain-composer
+    [data-slot='input-group']
+    button[data-slot='button'][aria-label='Enviar']:hover:not(:disabled),
+  .captain-breeze
+    .captain-composer
+    [data-slot='input-group']
+    button[data-slot='button'][aria-label='Parar a resposta']:hover {
     background-color: var(--button-primary-hover) !important;
   }
-  .captain-breeze .captain-composer [data-slot='input-group'] button[data-slot='button'][aria-label='Enviar']:disabled {
+  .captain-breeze
+    .captain-composer
+    [data-slot='input-group']
+    button[data-slot='button'][aria-label='Enviar']:disabled {
     background-color: var(--secondary) !important;
     color: var(--muted-foreground) !important;
     opacity: 1;
@@ -293,7 +260,11 @@
   min-width: 0;
   padding: 4px 8px 8px !important;
 }
-.captain-breeze .captain-composer [data-slot='input-group'] [data-composer-area='tools'] :is(button, [data-slot='dropdown-menu-trigger'])[data-slot] {
+.captain-breeze
+  .captain-composer
+  [data-slot='input-group']
+  [data-composer-area='tools']
+  :is(button, [data-slot='dropdown-menu-trigger'])[data-slot] {
   width: 36px;
   height: 36px;
   border: 0 !important;
@@ -301,27 +272,27 @@
   background-color: transparent !important;
   color: var(--foreground);
 }
-.captain-breeze .captain-composer [data-slot='input-group'] [data-composer-area='tools'] :is(button, [data-slot='dropdown-menu-trigger'])[data-slot]:is(:hover:not(:disabled), [aria-expanded='true']) {
+.captain-breeze
+  .captain-composer
+  [data-slot='input-group']
+  [data-composer-area='tools']
+  :is(button, [data-slot='dropdown-menu-trigger'])[data-slot]:is(
+    :hover:not(:disabled),
+    [aria-expanded='true']
+  ) {
   background-color: var(--secondary) !important;
 }
-/* O "+" e a maleta no mesmo tamanho e no mesmo peso: o traço de 2 na maleta acompanha o do "+".
-   Caixa de 22 px, com 4 px de respiro: desenho de 18 px (22/12/2026, a pedido do dono; antes 14 e 22). */
-.captain-breeze .captain-composer [data-slot='input-group'] [data-composer-area='tools'] [data-slot] > .app-icon {
-  --icon-size: 22px !important;
-  width: 22px !important;
-  height: 22px !important;
-}
-.captain-breeze .captain-composer [data-composer-area='tools'] [aria-label='Habilidades'] > .app-icon path {
-  stroke-width: 2;
-}
-.captain-breeze-mini-box textarea:focus,
-.captain-breeze-mini-box textarea:focus-visible {
-  outline: none !important;
-  box-shadow: none !important;
-}
-.captain-breeze-mini-box:focus-within {
-  border-color: color-mix(in srgb, var(--foreground) 24%, transparent) !important;
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--foreground) 14%, transparent) !important;
+/* O "+" e a maleta no tamanho e no traço dos botões só de ícone do app (23/12/2026, pedido do dono; antes, 22 px e traço de
+   2). O seletor vence a regra do InputGroup que prende os ícones em 14 px. */
+.captain-breeze
+  .captain-composer
+  [data-slot='input-group']
+  [data-composer-area='tools']
+  [data-slot]
+  > .app-icon {
+  --icon-size: var(--icon-md) !important;
+  width: var(--icon-md) !important;
+  height: var(--icon-md) !important;
 }
 
 /* Habilidades */
@@ -441,9 +412,9 @@
   width: var(--captain-nav-w, 260px);
   flex: none;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   overflow-y: auto;
-  padding: 16px 12px;
+  padding: 16px 8px;
   border-right: 1px solid var(--border);
 }
 @media (max-width: 767px) {
@@ -451,491 +422,56 @@
     display: none;
   }
 }
+/* Itens e conversas do menu no desenho do menu lateral do app (23/12/2026, pedido do dono): o item usa a classe de lá
+   (sidebarNavigationItemClass); a conversa repete as medidas e as cores. */
 .captain-breeze-nav-item,
 .captain-breeze-recent {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 9px 8px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--foreground);
-  text-align: left;
-  cursor: pointer;
-}
-.captain-breeze-nav-item {
-  font-weight: 600 !important;
-}
-.captain-breeze-nav-item svg {
-  color: var(--muted-foreground);
+  font-size: 14px !important;
+  font-weight: 400 !important;
 }
 .captain-breeze-recent {
-  padding-block: 7px;
-  padding-right: 36px;
-  color: color-mix(in srgb, var(--foreground) 85%, transparent);
-}
-.captain-breeze-nav-item:hover,
-.captain-breeze-recent:hover {
-  background: var(--action-hover, var(--muted));
-}
-/* Recentes (17/12/2026, pedido do dono): o ⋯ faz parte da linha; o fundo do hover é da linha inteira (também com o ponteiro
-   no ⋯ ou com o menu dele aberto) e o botão não ganha fundo próprio. */
-.captain-breeze-recent-row:is(:hover, :has([aria-expanded='true'])) > .captain-breeze-recent:not([aria-current='page']) {
-  background: var(--action-hover, var(--muted));
-}
-.captain-breeze-nav-item[aria-current='page'],
-.captain-breeze-recent[aria-current='page'] {
-  background: var(--captain-soft);
-  color: var(--captain-ink);
-}
-.captain-breeze-nav-item[aria-current='page'] svg {
-  color: var(--captain-ink);
-}
-
-/* ---------- barra do rodapé ---------- */
-
-/* Barra do Assistente no formato da "Faça qualquer pergunta" do HubSpot (17/12/2026): branca, 336 × 48, borda de 1 px em
-   degradê (azul primário → azul bebê; altura de 48 px a pedido do dono), abrir no painel à esquerda, novo chat / histórico / ⋮ à direita, alça
-   em cima para arrastar até a esquerda, o centro ou a direita da página. */
-.captain-pill-pos {
-  position: fixed;
-  bottom: 16px;
-  z-index: 44;
-  --captain-pill-area: 0px;
-  --captain-pill-gutter: 16px;
-}
-@media (min-width: 768px) {
-  .captain-pill-pos {
-    --captain-pill-gutter: 24px;
-  }
-}
-@media (min-width: 1024px) {
-  .captain-pill-pos {
-    --captain-pill-area: var(--shell-sidebar-width, 0px);
-  }
-}
-.captain-pill-pos[data-dock='center'] {
-  left: calc(50% + var(--captain-pill-area) / 2);
-  translate: -50% 0;
-}
-.captain-pill-pos[data-dock='left'] {
-  left: calc(var(--captain-pill-area) + var(--captain-pill-gutter));
-}
-.captain-pill-pos[data-dock='right'] {
-  right: var(--captain-pill-gutter);
-}
-/* À direita, a barra para antes do botão redondo do chat de suporte (48 px no canto de baixo). */
-@media (min-width: 768px) {
-  .captain-pill-pos[data-dock='right'] {
-    right: calc(var(--captain-pill-gutter) + 64px);
-  }
-}
-/* Em telas estreitas não cabem três vagas: a barra fica sempre no centro e a alça some. */
-@media (max-width: 767px) {
-  .captain-pill-pos[data-dock] {
-    left: 50%;
-    right: auto;
-    translate: -50% 0;
-  }
-  .captain-bar-grip {
-    display: none;
-  }
-}
-
-/* Seletores com duas classes onde há sombra: a regra global `:focus-within { box-shadow: none }` (global.css) apagava a
-   sombra e o contorno da barra e dos menus assim que um botão de dentro recebia o foco, e o menu ficava branco no branco. */
-.captain-bar.captain-breeze {
   display: flex;
   align-items: center;
-  gap: 2px;
-  width: 336px;
-  max-width: calc(100vw - 32px);
-  height: 48px;
-  padding: 0 6px;
-  border-radius: 999px;
-  isolation: isolate;
-  background: var(--background);
-  box-shadow:
-    0 4px 14px color-mix(in srgb, var(--foreground) 10%, transparent),
-    0 1px 3px color-mix(in srgb, var(--foreground) 6%, transparent);
-  transition: box-shadow 0.2s ease;
-}
-.captain-bar::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  padding: 1px;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(90deg, var(--identity-captain-600), var(--identity-captain-glow));
-  -webkit-mask:
-    linear-gradient(black 0 0) content-box,
-    linear-gradient(black 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-}
-:root.dark .captain-bar::before {
-  background: linear-gradient(90deg, var(--identity-captain-400), var(--identity-captain-glow-dark));
-}
-.captain-bar.captain-breeze[data-dragging] {
-  right: auto;
-  bottom: auto;
-  translate: none;
-  z-index: 46;
-  cursor: grabbing;
-  box-shadow:
-    0 14px 32px color-mix(in srgb, var(--foreground) 18%, transparent),
-    0 3px 8px color-mix(in srgb, var(--foreground) 10%, transparent);
-}
-
-/* Alça de arrastar: um traço cinza logo acima da borda, que aparece com o ponteiro sobre a barra. */
-.captain-bar-grip {
-  position: absolute;
-  top: -11px;
-  left: 50%;
-  translate: -50% 0;
-  width: 40px;
-  height: 14px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: grab;
-  opacity: 0;
-  touch-action: none;
-  transition: opacity 0.15s ease;
-}
-.captain-bar-grip::before {
-  content: '';
-  position: absolute;
-  top: 5px;
-  left: 8px;
-  right: 8px;
-  height: 4px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--foreground) 26%, transparent);
-}
-.captain-bar:hover .captain-bar-grip,
-.captain-bar:focus-within .captain-bar-grip,
-.captain-bar[data-dragging] .captain-bar-grip {
-  opacity: 1;
-}
-.captain-bar[data-dragging] .captain-bar-grip {
-  cursor: grabbing;
-}
-.captain-bar-grip:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
-  border-radius: 6px;
-}
-
-/* Vagas que aparecem enquanto a barra é arrastada; a mais próxima fica escura, com contorno. */
-.captain-bar-zone {
-  width: 336px;
-  max-width: calc(100vw - 32px);
-  height: 48px;
-  z-index: 43;
-  border-radius: 999px;
-  pointer-events: none;
-  background: color-mix(in srgb, var(--foreground) 12%, transparent);
-  animation: captain-bar-zone-in 0.15s ease-out both;
-  transition:
-    background-color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-.captain-bar-zone[data-active] {
-  background: color-mix(in srgb, var(--foreground) 34%, transparent);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--foreground) 72%, transparent);
-}
-@keyframes captain-bar-zone-in {
-  from {
-    opacity: 0;
-  }
-}
-
-.captain-bar-tool,
-.captain-bar-lead {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: color-mix(in srgb, var(--foreground) 72%, var(--background));
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
-.captain-bar-tool:hover,
-.captain-bar-tool[aria-expanded='true'] {
-  background: color-mix(in srgb, var(--foreground) 8%, transparent);
-  color: var(--foreground);
-}
-.captain-bar-lead:hover {
-  color: var(--foreground);
-}
-.captain-bar-tool:focus-visible,
-.captain-bar-lead:focus-visible,
-.captain-bar-text:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
-}
-/* O botão da esquerda mostra a marca do Assistente; com o ponteiro sobre a barra (ou ela em foco), o ícone de abrir no
-   painel (pedido do dono, 17/12/2026). */
-.captain-bar-lead > span {
-  grid-area: 1 / 1;
-  display: inline-grid;
-  place-items: center;
-  transition: opacity 0.15s ease;
-}
-.captain-bar-lead .captain-bar-lead-expand,
-.captain-bar:is(:hover, :focus-within, [data-dragging]) .captain-bar-lead-mark {
-  opacity: 0;
-}
-.captain-bar:is(:hover, :focus-within, [data-dragging]) .captain-bar-lead-expand {
-  opacity: 1;
-}
-.captain-bar-text {
-  flex: 1;
-  min-width: 0;
-  height: 32px;
-  padding: 0 6px;
-  overflow: hidden;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  padding: 0 8px 0 12px;
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--muted-foreground);
-  font-size: 14px;
-  font-weight: 400;
+  color: var(--sidebar-foreground);
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: text;
-}
-.captain-bar-text[data-continue] {
-  color: var(--foreground);
   cursor: pointer;
+}
+/* Recentes (17/12/2026, pedido do dono): o ⋯ faz parte da linha; o fundo do hover é da linha inteira (também com o ponteiro
+   no ⋯ ou com o menu dele aberto) e o botão não ganha fundo próprio. A conversa aberta fica igual ao hover, como no menu. */
+.captain-breeze-recent-row:is(:hover, :has([aria-expanded='true'])) > .captain-breeze-recent,
+.captain-breeze-recent:hover,
+.captain-breeze-recent[aria-current='page'] {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
 }
 
-/* Menus acima da barra: "Chats recentes" e o ⋮. */
-.captain-bar .captain-bar-pop {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 10px);
-  z-index: 1;
-  max-width: calc(100vw - 32px);
-  padding: 6px;
-  border-radius: 16px;
-  background: var(--background);
-  box-shadow:
-    0 0 0 1px var(--captain-breeze-soft-line),
-    0 10px 28px color-mix(in srgb, var(--foreground) 12%, transparent),
-    0 2px 6px color-mix(in srgb, var(--foreground) 6%, transparent);
-  transform-origin: 100% 100%;
-  animation: captain-bar-pop-in 0.14s ease-out both;
+/* Linhas de conversa, no menu e na lista Conversas (23/12/2026, pedido do dono): em repouso o título usa a linha toda e o
+   alfinete fica no limite direito; quando o ⋯ aparece (ponteiro, foco nele ou menu aberto), abre espaço e empurra os dois. */
+.captain-chat-row > button {
+  padding-right: 8px;
+  transition:
+    padding-right 0.15s ease,
+    background-color 0.15s ease;
 }
-.captain-bar .captain-bar-pop-history {
-  width: 300px;
-  padding: 10px 8px 8px;
+.captain-chat-row:is(:hover, :has([aria-haspopup='menu']:is(:focus, [aria-expanded='true']))) > button {
+  padding-right: 34px;
 }
-.captain-bar-pop h3 {
-  margin: 0;
-  padding: 2px 8px 8px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.captain-bar-pop ul {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.captain-bar-pop-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--foreground);
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.captain-bar-pop-item svg {
-  color: var(--muted-foreground);
-}
-.captain-bar-pop-item:hover,
-.captain-bar-pop-item:focus-visible,
-.captain-bar-pop-item[aria-current='true'] {
-  outline: 0;
-  background: color-mix(in srgb, var(--foreground) 6%, transparent);
-}
-.captain-bar-pop-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.captain-bar-pop-time {
-  flex: none;
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
-.captain-bar-pop-empty {
-  margin: 0;
-  padding: 4px 8px 8px;
-  font-size: 13px;
-  color: var(--muted-foreground);
-}
-@keyframes captain-bar-pop-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
+/* No celular o ⋯ da lista Conversas fica sempre à vista. */
+@media (max-width: 767px) {
+  .captain-chat-row > button {
+    padding-right: 34px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .captain-bar-pop,
-  .captain-bar-zone {
-    animation: none;
-  }
-}
-.captain-breeze-mini {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 400px;
-  max-width: calc(100vw - 32px);
-}
-.captain-breeze-mini .captain-breeze-suggested {
-  /* Caixa compacta aberta: tudo sólido (17/12/2026). */
-  background: var(--background);
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--foreground) 8%, transparent);
-}
-.captain-breeze-mini .captain-breeze-mini-box {
-  position: relative;
-  margin-top: -4px;
-  border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
-  border-radius: 20px;
-  background: var(--background);
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--foreground) 12%, transparent);
-}
-.captain-breeze-mini-box:focus-within {
-  border-color: var(--captain-line);
-}
-.captain-breeze-mini-box textarea {
-  display: block;
-  width: 100%;
-  min-height: 44px;
-  max-height: 160px;
-  padding: 14px 14px 6px;
-  border: 0;
-  outline: 0;
-  resize: none;
-  background: transparent;
-  color: var(--foreground);
-  font: inherit;
-}
-.captain-breeze-mini-box textarea::placeholder {
-  color: var(--muted-foreground);
-}
-.captain-breeze-mini-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px 8px;
-}
-.captain-breeze-send {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 999px;
-  background: linear-gradient(
-    135deg,
-    var(--identity-captain-600),
-    var(--identity-captain-glow)
-  );
-  color: var(--color-white);
-  cursor: pointer;
-}
-.captain-breeze-send:disabled {
-  background: color-mix(in srgb, var(--foreground) 15%, transparent);
-  cursor: default;
-}
-
-/* Páginas de altura total (o chat, listas que rolam por dentro) não precisam do espaço reservado no fim. */
-#conteudo:has([data-full-bleed]) .captain-breeze-pill-spacer {
-  display: none;
-}
-
-/* Transição da barra para a caixa maior (17/12/2026): a caixa cresce a partir do rodapé, do lado da vaga em que a barra
-   está, e o cartão das sugestões entra logo depois; ao fechar, encolhe de volta antes de a barra reaparecer. */
-.captain-breeze-mini {
-  transform-origin: 50% 100%;
-}
-.captain-breeze-mini[data-dock='left'] {
-  transform-origin: 0 100%;
-}
-.captain-breeze-mini[data-dock='right'] {
-  transform-origin: 100% 100%;
-}
-.captain-breeze-mini[data-state='open'] {
-  animation: captain-breeze-grow 280ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
-}
-.captain-breeze-mini[data-state='open'] .captain-breeze-suggested {
-  animation: captain-breeze-rise 320ms cubic-bezier(0.2, 0.9, 0.25, 1) 60ms both;
-}
-.captain-breeze-mini[data-state='closing'] {
-  animation: captain-breeze-shrink 180ms ease-in both;
-  pointer-events: none;
-}
-@keyframes captain-breeze-grow {
-  from {
-    opacity: 0.4;
-    transform: scale(0.9, 0.55);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes captain-breeze-rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes captain-breeze-shrink {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-  to {
-    opacity: 0;
-    transform: scale(0.92, 0.6);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .captain-breeze-mini,
-  .captain-breeze-mini .captain-breeze-suggested {
-    animation: none !important;
+  .captain-chat-row > button {
+    transition: none;
   }
 }
 
@@ -990,102 +526,4 @@
 }
 .captain-breeze-pill-mark {
   color: color-mix(in srgb, var(--foreground) 88%, var(--background));
-}
-
-/* Barra compacta em repouso (17/12/2026, pedido do dono): 240 × 40 só com a marca do Assistente (24 px) e a frase; com o
-   ponteiro, o foco, um menu aberto ou durante o arraste, volta a 336 × 48 com as ferramentas da direita. */
-.captain-bar.captain-breeze {
-  transition:
-    box-shadow 0.2s ease,
-    width 0.2s ease,
-    height 0.2s ease;
-}
-.captain-bar.captain-breeze:not(:hover, :focus-within, [data-dragging]) {
-  width: 240px;
-  height: 40px;
-}
-.captain-bar:not(:hover, :focus-within, [data-dragging]) .captain-bar-tool {
-  width: 0;
-  opacity: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.captain-bar-tool {
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease,
-    width 0.2s ease,
-    opacity 0.15s ease;
-}
-.captain-bar-lead {
-  width: 34px;
-  height: 34px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .captain-bar.captain-breeze,
-  .captain-bar-tool {
-    transition: none;
-  }
-}
-
-/* Selo do Assistente na barra (17/12/2026, pedido do dono): círculo de 28 px com o degradê do Assistente, a marca em
-   branco e um brilho (sparkles) de 14 px no canto superior direito, no azul do Assistente. */
-.captain-bar-avatar {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, var(--identity-captain-600), var(--identity-captain-glow));
-  color: #ffffff; /* lint-allow-hex */
-}
-:root.dark .captain-bar-avatar {
-  background: linear-gradient(135deg, var(--identity-captain-400), var(--identity-captain-glow-dark));
-}
-.captain-bar-avatar .captain-bar-avatar-spark {
-  position: absolute;
-  top: -5px;
-  right: -6px;
-  width: 14px;
-  height: 14px;
-  color: var(--identity-captain-600);
-  filter: drop-shadow(0 0 1px var(--background)) drop-shadow(0 0 1px var(--background));
-}
-:root.dark .captain-bar-avatar .captain-bar-avatar-spark {
-  color: var(--identity-captain-400);
-}
-
-/* Selo maior (17/12/2026, segundo ajuste do dono): círculo de 34 px, com ~3 px de folga das bordas da barra compacta,
-   marca de 20 px e o brilho preenchido (duas estrelas) saindo um pouco para fora da barra, por cima, com contorno branco. */
-.captain-bar-lead {
-  width: 36px;
-  height: 36px;
-  overflow: visible;
-}
-.captain-bar-avatar {
-  width: 34px;
-  height: 34px;
-}
-.captain-bar-avatar .captain-bar-avatar-spark {
-  top: -11px;
-  right: -9px;
-  z-index: 2;
-  width: 18px;
-  height: 18px;
-  fill: var(--identity-captain-600);
-  filter: drop-shadow(0 0 1.5px var(--background)) drop-shadow(0 0 1px var(--background))
-    drop-shadow(0 1px 2px color-mix(in srgb, var(--foreground) 18%, transparent));
-}
-:root.dark .captain-bar-avatar .captain-bar-avatar-spark {
-  fill: var(--identity-captain-400);
-}
-.captain-bar.captain-breeze,
-.captain-bar-lead-mark {
-  overflow: visible;
-}
-
-/* Menos espaço à esquerda do selo (~4 px, como em cima e embaixo na barra compacta). */
-.captain-bar.captain-breeze {
-  padding-left: 3px;
 }

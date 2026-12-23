@@ -59,6 +59,7 @@ export function AttachmentList<T extends { id: string; name: string }>({
         {files.map((file) => (
           <li
             key={file.id}
+            {...(bulkActions?.length ? selection.rowProps(file) : undefined)}
             className={cn(
               'group/row flex min-w-0 items-center gap-2 border-b border-border',
               plain
@@ -108,17 +109,17 @@ export function AttachmentList<T extends { id: string; name: string }>({
                   </RowActionButton>
                 )}
                 {onRemove && (
-                <RowActionButton
-                  label={`Excluir ${file.name}`}
-                  size="icon-sm"
-                  disabled={disabled || selection.busy}
-                  className={
-                    plain ? 'text-destructive! hover:bg-transparent! hover:text-destructive/80!' : undefined
-                  }
-                  onClick={() => onRemove(file)}
-                >
-                  <Icon name="trash-alt" />
-                </RowActionButton>
+                  <RowActionButton
+                    label={`Excluir ${file.name}`}
+                    size="icon-sm"
+                    disabled={disabled || selection.busy}
+                    className={
+                      plain ? 'text-destructive! hover:bg-transparent! hover:text-destructive/80!' : undefined
+                    }
+                    onClick={() => onRemove(file)}
+                  >
+                    <Icon name="trash-alt" />
+                  </RowActionButton>
                 )}
               </div>
             )}

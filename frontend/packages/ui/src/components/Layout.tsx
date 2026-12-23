@@ -61,9 +61,12 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
 import { Illustration, type IllustrationName } from './Illustration';
-import { TabSectionMenu, type TabSection } from './TabSectionMenu';
+import { TabSectionItems, TabSectionMenu, TabSectionTab, useHoverMenu, type TabSection } from './TabSectionMenu';
 
 export interface TabItem<K extends string = string> {
   key: K;
@@ -248,7 +251,10 @@ function TabRuler<K extends string>({
   );
 }
 
-/** "Mais": as abas que não couberam, num menu no fim da barra (links de rota com `renderLink`). */
+/**
+ * "Mais": as abas que não couberam, num menu no fim da barra (links de rota com `renderLink`). Abre com o ponteiro, como as
+ * abas com seções; a aba que tem seções vira um submenu, sem link próprio (23/12/2026, pedido do dono).
+ */
 function TabMore<K extends string>({
   items,
   onPick,
@@ -258,17 +264,32 @@ function TabMore<K extends string>({
   onPick?: (k: K) => void;
   renderLink?: TabLinkRenderer<K>;
 }) {
+  const menu = useHoverMenu();
   return (
-    <DropdownMenu>
+    <DropdownMenu {...menu.root}>
       <DropdownMenuTrigger asChild>
-        <button type="button" className="orvya-tab inline-flex items-center gap-1.5" data-tab-more="">
+        <button
+          type="button"
+          className="orvya-tab inline-flex items-center gap-1.5"
+          data-tab-more=""
+          {...menu.trigger}
+        >
           Mais
           <ChevronDownIcon className="size-4" aria-hidden />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" sideOffset={4} collisionPadding={8} {...menu.content}>
         {items.map((item) =>
-          renderLink ? (
+          renderLink && tabHasSections(item) ? (
+            <DropdownMenuSub key={item.key}>
+              <DropdownMenuSubTrigger>
+                <TabContent item={item} />
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent {...menu.sub}>
+                <TabSectionItems sections={item.sectionMenu!} onPick={menu.close} />
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : renderLink ? (
             <DropdownMenuItem key={item.key} asChild>
               {renderLink(item, { className: '' }, <TabContent item={item} />)}
             </DropdownMenuItem>
@@ -340,16 +361,23 @@ export function Tabs<K extends string>({
         <NavigationMenuList>
           {inBar.map((item) => (
             <NavigationMenuItem key={item.key} className="shrink-0">
-              <NavigationMenuLink asChild active={value === item.key} className="orvya-tab">
-                {renderLink(
-                  item,
-                  { className: '', 'aria-current': value === item.key ? 'page' : undefined },
-                  <>
-                    <TabContent item={item} />
-                    {tabHasSections(item) && <TabSectionMenu sections={item.sectionMenu!} label={tabLabel(item)} />}
-                  </>,
-                )}
-              </NavigationMenuLink>
+              {tabHasSections(item) ? (
+                <TabSectionTab
+                  sections={item.sectionMenu!}
+                  label={tabLabel(item)}
+                  active={value === item.key}
+                >
+                  <TabContent item={item} />
+                </TabSectionTab>
+              ) : (
+                <NavigationMenuLink asChild active={value === item.key} className="orvya-tab">
+                  {renderLink(
+                    item,
+                    { className: '', 'aria-current': value === item.key ? 'page' : undefined },
+                    <TabContent item={item} />,
+                  )}
+                </NavigationMenuLink>
+              )}
             </NavigationMenuItem>
           ))}
           {extra.length > 0 && (

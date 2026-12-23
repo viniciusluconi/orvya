@@ -110,16 +110,19 @@ export default function AlertsPage() {
     actions: [
       {
         label: 'Marcar como lidas',
+        one: 'Marcar como lida',
         when: (row) => !row.readAt,
         run: (row) => api.post(`/alerts/${row.id}/read`, { createdAt: row.createdAt }),
       },
       {
         label: 'Marcar como não lidas',
+        one: 'Marcar como não lida',
         when: (row) => !!row.readAt,
         run: (row) => api.post(`/alerts/${row.id}/unread`, { createdAt: row.createdAt }),
       },
       {
         label: 'Marcar como importantes',
+        one: 'Marcar como importante',
         when: (row) => !row.important,
         run: (row) => api.patch(`/alerts/${row.id}/important`, { important: true }),
       },
@@ -228,6 +231,7 @@ export default function AlertsPage() {
                     onOpen={() => marks.open(a, navigate)}
                     onToggleRead={() => marks.toggleRead(a)}
                     onToggleImportant={() => marks.toggleImportant(a)}
+                    rowProps={selection.rowProps(a)}
                     selection={{
                       checked: selection.selected.includes(a.id),
                       disabled: selection.busy,

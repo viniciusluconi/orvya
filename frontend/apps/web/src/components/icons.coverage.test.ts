@@ -135,10 +135,8 @@ function collect() {
     used.set(name, (used.get(name) ?? new Set()).add(where));
   };
   for (const [file, text] of Object.entries(sources)) {
-    // Os catálogos gerados são definições, não consumidores: os valores dos mapas são traçados SVG (o do app e o
-    // dos desenhos do chat do Assistente, de apps/web/scripts/captain-symbols.mjs).
-    if (file.endsWith('/packages/ui/src/icon-paths.ts') || file.endsWith('/modules/captain/chat/symbols.ts'))
-      continue;
+    // O catálogo é definição, não consumidor: os valores dos mapas são traçados SVG.
+    if (file.endsWith('/packages/ui/src/icon-paths.ts')) continue;
     if (!/\bIcon\b|\bIconName\b/.test(text)) continue;
     const source = ts.createSourceFile(
       file,
@@ -237,9 +235,8 @@ describe('catálogo de ícones do app', () => {
         expect(viewBox).toBe('0 128 1536 1536');
         expect(stroke).toBe(false);
       } else if (name === 'captain') {
-        // A grade 556 × 556 do glifo do Chatwoot cresceu para caber o brilho (duas estrelas no canto superior direito,
-        // desde 17/12/2026): a mesma moldura de CAPTAIN_VIEWBOX em modules/captain/icons.tsx.
-        expect(viewBox).toBe('0 -84 640 640');
+        // A cabeça no tamanho dos demais ícones; o brilho (duas estrelas no canto superior direito) passa da caixa: a mesma moldura de CAPTAIN_VIEWBOX em modules/captain/icons.tsx.
+        expect(viewBox).toBe('43 -17 534 534');
         expect(stroke).toBe(false);
       } else {
         expect(viewBox, name).toBe('1 1 22 22');

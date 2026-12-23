@@ -238,16 +238,19 @@ export default function ResultsPage() {
                 },
                 {
                   label: 'Pausar buscas',
+                  one: 'Pausar busca',
                   when: (row) => canCreate && canPauseSearch(row),
                   run: (row) => api.post(`/lawsuit-monitors/${row.id}/pause`),
                 },
                 {
                   label: 'Retomar buscas',
+                  one: 'Retomar busca',
                   when: (row) => canCreate && canResumeSearch(row),
                   run: (row) => api.post(`/lawsuit-monitors/${row.id}/resume`),
                 },
                 {
                   label: 'Remover buscas',
+                  one: 'Remover busca',
                   danger: true,
                   when: (row) => !perms.readOnly && canManageSearch(row),
                   confirmation: REMOVE_SEARCH_MESSAGE,

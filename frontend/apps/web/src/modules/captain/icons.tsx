@@ -10,9 +10,10 @@ const EYE_LEFT =
   'M150.485 213.282C150.485 200.856 160.559 190.782 172.985 190.782C185.411 190.782 195.485 200.856 195.485 213.282V265.282C195.485 277.709 185.411 287.782 172.985 287.782C160.559 287.782 150.485 277.709 150.485 265.282V213.282Z';
 /**
  * Brilho do Assistente (17/12/2026, pedido do dono): uma estrela grande e uma pequena, preenchidas, no canto superior
- * direito. A moldura cresce para `0 -84 640 640` e a cabeça continua no mesmo lugar, sem encostar nas estrelas.
+ * direito. A moldura é menor que o desenho (23/12/2026, pedido do dono): com a de `0 -84 640 640`, que continha as
+ * estrelas, a cabeça ficava menor que os demais ícones. As pontas passam da caixa (`overflow="visible"`).
  */
-export const CAPTAIN_VIEWBOX = '0 -84 640 640';
+export const CAPTAIN_VIEWBOX = '43 -17 534 534';
 export const CAPTAIN_SPARK_MAIN = 'M572 -82Q584.8 -30.8 636 -18Q584.8 -5.2 572 46Q559.2 -5.2 508 -18Q559.2 -30.8 572 -82Z';
 export const CAPTAIN_SPARK_SMALL = 'M492 -76Q496.4 -58.4 514 -54Q496.4 -49.6 492 -32Q487.6 -49.6 470 -54Q487.6 -58.4 492 -76Z';
 
@@ -33,6 +34,7 @@ export function CaptainMark({
   return (
     <svg
       viewBox={CAPTAIN_VIEWBOX}
+      overflow="visible"
       width={size}
       height={size}
       fill="currentColor"
@@ -63,7 +65,14 @@ export function CaptainEmblem({ size = 56, working = false }: { size?: number; w
       data-working={working || undefined}
       style={{ width: size, height: size }}
     >
-      <svg viewBox={CAPTAIN_VIEWBOX} width={size} height={size} aria-hidden className="captain-emblem-mark">
+      <svg
+        viewBox={CAPTAIN_VIEWBOX}
+        overflow="visible"
+        width={size}
+        height={size}
+        aria-hidden
+        className="captain-emblem-mark"
+      >
         <defs>
           <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" className="captain-emblem-from" />

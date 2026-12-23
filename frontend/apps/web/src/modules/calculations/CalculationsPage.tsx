@@ -248,11 +248,13 @@ export default function CalculationsPage() {
                 : [
                     {
                       label: 'Baixar PDFs',
+                      one: 'Baixar PDF',
                       when: (row) => row.status !== 'DRAFT',
                       run: (row) => downloadPdf(row.id),
                     },
                     {
                       label: 'Duplicar cálculos',
+                      one: 'Duplicar cálculo',
                       run: (row) => api.post(`/calculations/${row.id}/duplicate`),
                     },
                     {
@@ -262,6 +264,7 @@ export default function CalculationsPage() {
                     },
                     {
                       label: 'Excluir cálculos',
+                      one: 'Excluir cálculo',
                       danger: true,
                       when: (row) => row.canManage,
                       run: (row) => api.del(`/calculations/${row.id}`),

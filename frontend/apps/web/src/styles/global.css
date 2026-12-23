@@ -890,19 +890,18 @@ button[aria-current='date']:hover {
 .header-search-no-active [data-slot='command-item'][data-selected='true']:not(:hover) {
   background: transparent;
 }
-/* Busca do cabeçalho em pílula, com o texto à esquerda e a lupa no canto direito; ativa, borda externa de 1,5 px no azul
+/* Busca do cabeçalho em pílula, com a lupa à esquerda do texto (23/12/2026, pedido do dono; antes, no canto direito); ativa, borda externa de 1,5 px no azul
    primário sólido (17/12/2026, pedido do dono). */
 .header-search [data-slot='input-group'],
 .header-search [data-slot='input-group-control'] {
   border-radius: 999px;
 }
 .header-search [data-slot='input-group-control'] {
-  padding-left: 16px;
-  padding-right: 4px;
+  padding-left: 4px;
+  padding-right: 16px;
 }
 .header-search [data-slot='input-group-addon'][data-align='inline-start'] {
-  order: 2;
-  padding: 8px 14px 8px 4px;
+  padding: 8px 4px 8px 14px;
 }
 /* Parada e no hover, sem sombra e com a borda no cinza das demais bordas do app (17/12/2026). Seletores reforçados para
    vencer o `box-shadow` e as bordas dos campos do chatwoot.css. */
@@ -1404,4 +1403,9 @@ body:has(
     [aria-expanded='true']
   ) {
   background-color: transparent !important;
+}
+
+/* Linha com o menu do botão direito aberto: o mesmo fundo do hover, enquanto o ponteiro está no menu. */
+[data-menu-open='true'] {
+  background-color: var(--list-row-hover) !important;
 }

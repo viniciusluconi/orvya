@@ -16,7 +16,7 @@ import { Button, IconButton } from './Button';
 import { Checkbox, Select } from './Form';
 import { EmptyState } from './Layout';
 import { Icon } from './Icon';
-import { Dropdown, type MenuItem } from './Popover';
+import { Dropdown, useContextMenu, type MenuItem } from './Popover';
 
 /** Estrutura compartilhada para matrizes, cabeçalhos agrupados e linhas arrastáveis. */
 export function TableSurface({
@@ -128,6 +128,11 @@ export interface TableProps<T> {
   /** Menu ⋮ da linha, sempre visível (no lugar de `actions`). */
   rowMenu?: (row: T) => MenuItem[];
   rowMenuLabel?: (row: T) => string;
+  /**
+   * Menu do botão direito na linha: as ações em lote que cabem naquele registro, aplicadas só a ele, sem precisar
+   * selecionar. As linhas que não podem ser selecionadas ficam sem o menu.
+   */
+  contextMenu?: (row: T) => MenuItem[];
   /** Linha esmaecida (ex.: registro excluído). */
   muted?: (row: T) => boolean;
   /** Recarregando com a página anterior visível. */
@@ -252,6 +257,7 @@ export function Table<T>({
   renderRowLink,
   rowMenu,
   rowMenuLabel,
+  contextMenu,
   muted,
   refreshing,
   renderExpanded,
@@ -259,6 +265,7 @@ export function Table<T>({
   expandAt = 'end',
 }: TableProps<T>) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const context = useContextMenu();
   const toggleExpanded = (id: string) =>
     setExpanded((current) => {
       const next = new Set(current);
@@ -467,6 +474,12 @@ export function Table<T>({
                     <TableRow
                       data-state={selection.has(id) ? 'selected' : undefined}
                       data-muted={muted?.(r) || undefined}
+                      data-menu-open={context.openKey === id || undefined}
+                      onContextMenu={
+                        contextMenu && (!isRowSelectable || isRowSelectable(r))
+                          ? (e) => context.open(e, id, () => contextMenu(r))
+                          : undefined
+                      }
                       className={cn(
                         'group/row',
                         onRowClick && 'cursor-pointer',
@@ -613,6 +626,7 @@ export function Table<T>({
       {!loading &&
         rows.length === 0 &&
         (empty ?? <EmptyState compact illustration="search" title="Nenhum resultado encontrado" />)}
+      {context.menu}
     </div>
   );
 }
@@ -654,7 +668,9 @@ export function BulkBar({
 }) {
   if (!count) return null;
   // Até seis ações cabem na barra; com mais, as cinco primeiras ficam nela e o resto vai para o "Mais".
-  const items = (actions ?? []).filter((item) => !item.hidden && !item.separator && !item.group && item.label);
+  const items = (actions ?? []).filter(
+    (item) => !item.hidden && !item.separator && !item.group && item.label,
+  );
   const inlineActions = items.length <= 6 ? items : items.slice(0, 5);
   const moreActions = items.length <= 6 ? [] : items.slice(5);
   return (

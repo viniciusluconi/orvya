@@ -644,6 +644,20 @@ function SearchDetail({
         isRowSelectable={(result) => !result.importedMatterId}
         selected={results.filter(isPicked).map((result) => String(result.resultIndex))}
         onSelectedChange={onPickChange}
+        contextMenu={
+          canImport
+            ? (result) =>
+                importBusy
+                  ? []
+                  : [
+                      {
+                        label: 'Importar processo',
+                        icon: <Icon name="download" />,
+                        onClick: () => importOne.mutate(result.resultIndex),
+                      },
+                    ]
+            : undefined
+        }
         columns={[
           {
             key: 'title',

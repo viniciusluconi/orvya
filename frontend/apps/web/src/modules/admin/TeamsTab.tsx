@@ -153,6 +153,7 @@ export default function TeamsTab() {
         bulkActions={[
           {
             label: 'Excluir equipes',
+            one: 'Excluir equipe',
             danger: true,
             confirmInPrepare: true,
             prepare: async (chosen) => ((await confirmRemoval(chosen)) ? removeTeam : null),

@@ -90,3 +90,13 @@ export async function runBulkItems(
   }
   return { succeeded, failed };
 }
+
+/**
+ * Seleção depois de uma ação: saem os registros que deram certo e ficam os que falharam. Pelo botão direito, a ação é num
+ * registro só, e o resto da seleção continua como estava.
+ */
+export const settleSelection = (ids: string[], failed: string[]) => (current: string[]) => {
+  const done = new Set(ids);
+  const kept = new Set(failed);
+  return current.filter((id) => !done.has(id) || kept.has(id));
+};

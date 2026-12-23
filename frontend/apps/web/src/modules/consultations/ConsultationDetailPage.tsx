@@ -79,6 +79,7 @@ export default function ConsultationDetailPage() {
       : [
           {
             label: 'Excluir registros',
+            one: 'Excluir registro',
             danger: true,
             concurrency: 1,
             when: (row) => row.permissions.canDelete && (q.data?.notes.length ?? 0) > 1,
@@ -388,7 +389,11 @@ export default function ConsultationDetailPage() {
           {c.notes.map((n) => {
             const [d, t] = dateTime(n.occurredAt).replace(',', '').split(' ');
             return (
-              <div key={n.id} className={timelineItem}>
+              <div
+                key={n.id}
+                className={timelineItem}
+                {...(perms.readOnly ? undefined : selection.rowProps(n))}
+              >
                 <div className={timelineDate}>
                   {!perms.readOnly && (
                     <Checkbox

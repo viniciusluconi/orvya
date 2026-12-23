@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { TagEntity } from './api';
+import type { TagEntity, TagRef } from './api';
 import { TagChoiceModal, type TagChoice } from './BulkTagModal';
 
 /**
@@ -8,20 +8,20 @@ import { TagChoiceModal, type TagChoice } from './BulkTagModal';
  */
 export function useTagPrompt(entity: TagEntity) {
   const resolver = useRef<((choice: TagChoice | null) => void) | null>(null);
-  const [count, setCount] = useState<number | null>(null);
+  const [records, setRecords] = useState<string[][] | null>(null);
   const finish = (choice: TagChoice | null) => {
     resolver.current?.(choice);
     resolver.current = null;
-    setCount(null);
+    setRecords(null);
   };
-  const prompt = (n: number) =>
+  const prompt = (rows: { tags?: TagRef[] }[]) =>
     new Promise<TagChoice | null>((resolve) => {
       resolver.current = resolve;
-      setCount(n);
+      setRecords(rows.map((row) => (row.tags ?? []).map((tag) => tag.id)));
     });
   const element =
-    count === null ? null : (
-      <TagChoiceModal entity={entity} count={count} onClose={() => finish(null)} onConfirm={finish} />
+    records === null ? null : (
+      <TagChoiceModal entity={entity} records={records} onClose={() => finish(null)} onConfirm={finish} />
     );
   return { prompt, element };
 }

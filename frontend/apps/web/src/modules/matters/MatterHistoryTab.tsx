@@ -40,7 +40,12 @@ import { usePerms } from '@/lib/auth';
 import { HearingSuggestionBadges } from '../alerts/HearingSuggestions';
 import { instanceLabel, plural } from './types';
 import { MovementModal } from './MatterSubFormModal';
-import { CourtDocumentLinks, CourtDocumentsList, CourtDocumentsToggle, useCourtDocumentsOf } from './MovementCourtDocuments';
+import {
+  CourtDocumentLinks,
+  CourtDocumentsList,
+  CourtDocumentsToggle,
+  useCourtDocumentsOf,
+} from './MovementCourtDocuments';
 import type { MatterDetail, Movement } from './types';
 import { SectionAction } from '@/components/SectionAction';
 
@@ -217,7 +222,11 @@ function MovementText({
           clamp="line-clamp-4"
           open={!!term}
           // Com o "+" antes do título (12 px + 4 px), a descrição recua o mesmo tanto e começa alinhada ao título.
-          className={cn('text-sm whitespace-pre-line', parsed.title && 'mt-0.5 text-muted-foreground', parsed.title && lead && 'pl-4')}
+          className={cn(
+            'text-sm whitespace-pre-line',
+            parsed.title && 'mt-0.5 text-muted-foreground',
+            parsed.title && lead && 'pl-4',
+          )}
         >
           <Highlight text={parsed.body} term={term} />
         </Expandable>
@@ -338,6 +347,7 @@ export function MovementList({
       ? [
           {
             label: 'Excluir andamentos',
+            one: 'Excluir andamento',
             danger: true,
             when: (row) => !!row.permissions?.canDelete,
             run: (row) => api.del(`/matters/${row.matterId}/movements/${row.id}`),
@@ -385,9 +395,7 @@ export function MovementList({
             {hasEvents && (
               <TableHead className={cn('hidden w-24 @md:table-cell', firstInset)}>Evento</TableHead>
             )}
-            <TableHead className={cn('hidden w-28 @md:table-cell', !hasEvents && firstInset)}>
-              Data
-            </TableHead>
+            <TableHead className={cn('hidden w-28 @md:table-cell', !hasEvents && firstInset)}>Data</TableHead>
             <TableHead className={cn(!canBulkDelete && '@max-md:pl-(--movement-inset)')}>Movimento</TableHead>
             <TableHead className="hidden w-48 @2xl:table-cell">Movimentado por</TableHead>
             {hasActions && (
@@ -413,6 +421,7 @@ export function MovementList({
                 ref={mv.id === focusedId ? focusedRow : undefined}
                 data-focused={mv.id === focusedId || undefined}
                 data-state={selection.selected.includes(mv.id) ? 'selected' : undefined}
+                {...(canBulkDelete ? selection.rowProps(mv) : undefined)}
                 className="movement-row group/row hover:bg-list-hover focus-within:bg-list-hover"
               >
                 {canBulkDelete && (

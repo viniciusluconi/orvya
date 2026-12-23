@@ -1,5 +1,5 @@
 import { openDocument, viewDocument } from './openDocument';
-import { collectCursorResults, runBulkItems, runIdBatches } from '@/lib/bulkSelection';
+import { collectCursorResults, runBulkItems, runIdBatches, settleSelection } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { ErrorCard } from '@/components/ErrorCard';
 import { DocumentList } from './DocumentList';
@@ -32,6 +32,7 @@ import {
   useToast,
   type AcOption,
   ModalActions,
+  type MenuItem,
 } from '@orvya/ui';
 import { DOCUMENT_KIND_LABEL, type DocumentBatchInput } from '@orvya/shared';
 import { usePerms } from '@/lib/auth';
@@ -170,7 +171,8 @@ export default function DocumentsPage() {
   const [sort, setSort] = useState('UPDATED_DESC');
   const [selected, setSelected] = useState<string[]>([]);
   const [batchResponsible, setBatchResponsible] = useState('');
-  const [responsibleModal, setResponsibleModal] = useState(false);
+  /** Documentos da janela "Alterar responsável": os selecionados ou só o do botão direito. */
+  const [responsibleModal, setResponsibleModal] = useState<string[] | null>(null);
 
   const [downloading, setDownloading] = useState(false);
   const [kind, setKind] = useState('');
@@ -243,10 +245,9 @@ export default function DocumentsPage() {
       ),
   });
   const batch = useMutation({
-    mutationFn: async (action: DocumentBatchInput['action']) => {
+    mutationFn: async ({ action, ids }: { action: DocumentBatchInput['action']; ids: string[] }) => {
       if (perms.readOnly) throw new Error('Escritório em modo somente leitura.');
       const scope = JSON.stringify(filters);
-      const ids = [...selected];
       const result = await runIdBatches(
         ids,
         100,
@@ -269,9 +270,10 @@ export default function DocumentsPage() {
         failed: [...result.failed, ...result.results.flatMap((r) => r.failed)],
       };
     },
-    onMutate: (action) => toast.loading(`${BATCH_TEXT[action][0](selected.length)}…`, { id: BATCH_TOAST }),
-    onSuccess: (result, action, id) => {
-      if (result.scope === JSON.stringify(filters)) setSelected(result.failed);
+    onMutate: ({ action, ids }) =>
+      toast.loading(`${BATCH_TEXT[action][0](ids.length)}…`, { id: BATCH_TOAST }),
+    onSuccess: (result, { action, ids }, id) => {
+      if (result.scope === JSON.stringify(filters)) setSelected(settleSelection(ids, result.failed));
 
       qc.invalidateQueries({ queryKey: ['documents'] });
       const ok = result.updated.length,
@@ -279,7 +281,10 @@ export default function DocumentsPage() {
       const [, one, many] = BATCH_TEXT[action];
       const unseen = result.unseen.length;
       const description = [
-        failed && 'Verifique suas permissões. Os que falharam permanecem selecionados.',
+        failed &&
+          (ids.length === 1
+            ? 'Verifique suas permissões.'
+            : 'Verifique suas permissões. Os que falharam permanecem selecionados.'),
         unseen && UNSEEN_HELP,
       ]
         .filter(Boolean)
@@ -426,6 +431,88 @@ export default function DocumentsPage() {
     />
   );
 
+  const askResponsible = (ids: string[]) => {
+    setBatchResponsible('');
+    setResponsibleModal(ids);
+  };
+  const askRemove = async (d: DocumentItem) => {
+    if (
+      await confirm({
+        title: 'Deseja excluir este documento?',
+        message: `“${d.description}” ficará na lixeira por 30 dias e poderá ser restaurado.`,
+        danger: true,
+        confirmLabel: 'Excluir',
+      })
+    )
+      remove.mutate(d.id);
+  };
+  const bulkActions: MenuItem[] = [
+    { label: 'Baixar arquivos', icon: <Icon name="download" />, onClick: () => void downloadSelected() },
+    { label: 'Alterar responsável', icon: <Icon name="user" />, onClick: () => askResponsible(selected) },
+    {
+      label: 'Compartilhar com clientes',
+      icon: <Icon name="share-alt" />,
+      onClick: () => batch.mutate({ action: 'SHARE', ids: selected }),
+    },
+    {
+      label: 'Ocultar dos clientes',
+      icon: <Icon name="eye-slash" />,
+      onClick: () => batch.mutate({ action: 'UNSHARE', ids: selected }),
+    },
+    { separator: true },
+    {
+      label: 'Excluir',
+      icon: <Icon name="trash-alt" />,
+      danger: true,
+      onClick: async () => {
+        if (
+          await confirm({
+            title: `Excluir ${docs(selected.length)}?`,
+            message: 'Os documentos selecionados ficarão na lixeira por 30 dias e poderão ser restaurados.',
+            danger: true,
+            confirmLabel: 'Excluir',
+          })
+        )
+          batch.mutate({ action: 'DELETE', ids: selected });
+      },
+    },
+  ];
+  /** Botão direito: as ações em lote que cabem no documento clicado, só nele. */
+  const rowActions = (d: DocumentItem): MenuItem[] => [
+    {
+      label: 'Baixar arquivo',
+      icon: <Icon name="download" />,
+      hidden: d.kind === 'LINK',
+      onClick: () => void open(d),
+    },
+    {
+      label: 'Alterar responsável',
+      icon: <Icon name="user" />,
+      hidden: !d.canEdit,
+      onClick: () => askResponsible([d.id]),
+    },
+    {
+      label: 'Compartilhar com clientes',
+      icon: <Icon name="share-alt" />,
+      hidden: !d.canEdit || d.shareWithClient,
+      onClick: () => batch.mutate({ action: 'SHARE', ids: [d.id] }),
+    },
+    {
+      label: 'Ocultar dos clientes',
+      icon: <Icon name="eye-slash" />,
+      hidden: !d.canEdit || !d.shareWithClient,
+      onClick: () => batch.mutate({ action: 'UNSHARE', ids: [d.id] }),
+    },
+    { separator: true },
+    {
+      label: 'Excluir',
+      icon: <Icon name="trash-alt" />,
+      danger: true,
+      hidden: !d.canEdit,
+      onClick: () => void askRemove(d),
+    },
+  ];
+
   const isEmpty = !list.isLoading && !list.isError && total === 0 && !hasFilters;
 
   return (
@@ -554,49 +641,7 @@ export default function DocumentsPage() {
             onSelectAll={allResults.selectAll}
             selectingAll={allResults.loading}
             disabled={batch.isPending || downloading || perms.readOnly}
-            actions={[
-              {
-                label: 'Baixar arquivos',
-                icon: <Icon name="download" />,
-                onClick: () => void downloadSelected(),
-              },
-              {
-                label: 'Alterar responsável',
-                icon: <Icon name="user" />,
-                onClick: () => {
-                  setBatchResponsible('');
-                  setResponsibleModal(true);
-                },
-              },
-
-              {
-                label: 'Compartilhar com clientes',
-                icon: <Icon name="share-alt" />,
-                onClick: () => batch.mutate('SHARE'),
-              },
-              {
-                label: 'Ocultar dos clientes',
-                icon: <Icon name="eye-slash" />,
-                onClick: () => batch.mutate('UNSHARE'),
-              },
-              { separator: true },
-              {
-                label: 'Excluir',
-                icon: <Icon name="trash-alt" />,
-                danger: true,
-                onClick: async () => {
-                  if (
-                    await confirm({
-                      title: `Excluir ${docs(selected.length)}?`,
-                      message: 'Os documentos selecionados ficarão na lixeira por 30 dias e poderão ser restaurados.',
-                      danger: true,
-                      confirmLabel: 'Excluir',
-                    })
-                  )
-                    batch.mutate('DELETE');
-                },
-              },
-            ]}
+            actions={bulkActions}
           />
           <DocumentList
             caption="Documentos"
@@ -611,40 +656,39 @@ export default function DocumentsPage() {
             onOpen={view}
             onDownload={open}
             onEdit={edit}
-            onDelete={async (d) => {
-              if (
-                await confirm({
-                  title: 'Deseja excluir este documento?',
-                  message: `“${d.description}” ficará na lixeira por 30 dias e poderá ser restaurado.`,
-                  danger: true,
-                  confirmLabel: 'Excluir',
-                })
-              )
-                remove.mutate(d.id);
-            }}
+            onDelete={askRemove}
+            contextMenu={
+              perms.readOnly ? undefined : (d) => (batch.isPending || downloading ? [] : rowActions(d))
+            }
             empty={<EmptyState compact filtered title="Nenhum documento encontrado" />}
           />
           <Pagination {...pagination} />
         </div>
       )}
       <Modal
-        open={responsibleModal}
-        onClose={() => setResponsibleModal(false)}
+        open={!!responsibleModal}
+        onClose={() => setResponsibleModal(null)}
         title="Alterar responsável"
         smallTitle
         size="medium"
         footer={
           <ModalActions
-            onCancel={() => setResponsibleModal(false)}
+            onCancel={() => setResponsibleModal(null)}
             confirmLabel="Aplicar"
-            onConfirm={() => batch.mutate('RESPONSIBLE', { onSettled: () => setResponsibleModal(false) })}
+            onConfirm={() =>
+              batch.mutate(
+                { action: 'RESPONSIBLE', ids: responsibleModal ?? [] },
+                { onSettled: () => setResponsibleModal(null) },
+              )
+            }
             loading={batch.isPending}
             disabled={!batchResponsible}
           />
         }
       >
         <p className="muted">
-          {docs(selected.length)} {selected.length === 1 ? 'selecionado' : 'selecionados'}.
+          {docs(responsibleModal?.length ?? 0)}{' '}
+          {responsibleModal?.length === 1 ? 'selecionado' : 'selecionados'}.
         </p>
         <Select
           aria-label="Novo responsável"

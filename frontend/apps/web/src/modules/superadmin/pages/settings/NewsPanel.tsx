@@ -143,6 +143,7 @@ export function NewsPanel() {
               ? [
                   {
                     label: 'Excluir novidades',
+                    one: 'Excluir novidade',
                     danger: true,
                     run: (row) => api.del(`/superadmin/notices/${row.id}`),
                   },

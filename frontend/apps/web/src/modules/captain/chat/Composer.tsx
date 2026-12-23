@@ -86,7 +86,7 @@ const MENTION_ICON: Record<MentionType, IconName> = {
 export const skillIcon = (id: string | null | undefined): IconName => (id && SKILL_ICON[id]) || 'sparkles';
 
 /** Glifo da lista do @: 14 px no cinza claro, sem caixa nem cor de módulo (09/12/2026). */
-const PICKER_ICON = 'mt-0.5 size-3.5! shrink-0 text-muted-foreground/70';
+const PICKER_ICON = 'mt-0.5 size-[15px]! shrink-0 text-muted-foreground/70';
 export const mentionIcon = (type: MentionType): IconName => MENTION_ICON[type] ?? 'file-alt';
 
 // Gatilhos pelo texto antes do cursor: "@" (até cinco palavras, para nomes com sobrenome) e "/" (uma palavra), sempre
@@ -844,13 +844,13 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
             items={[
               {
                 label: 'Escolher processo ou cliente',
-                icon: <Icon name={APP_NAV_ICONS.matters} size="sm" aria-hidden />,
+                icon: <Icon name={APP_NAV_ICONS.matters} className="size-[17px]!" aria-hidden />,
                 disabled: mentions.length >= MAX_MENTIONS,
                 onClick: () => openMentionFor(null),
               },
               {
                 label: 'Análise profunda',
-                icon: <Icon name={deep ? 'check' : 'layer-group'} size="sm" aria-hidden />,
+                icon: <Icon name={deep ? 'check' : 'layer-group'} className="size-[17px]!" aria-hidden />,
                 onClick: () => {
                   setDeep((v) => !v);
                   input.current?.focus({ preventScroll: true });
@@ -859,7 +859,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
               { separator: true, hidden: !onNewChat },
               {
                 label: 'Nova conversa',
-                icon: <Icon name="pen-to-square" size="sm" aria-hidden />,
+                icon: <Icon name="pen-to-square" className="size-[17px]!" aria-hidden />,
                 hidden: !onNewChat,
                 onClick: onNewChat,
               },
@@ -875,8 +875,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
             onMouseDown={(e) => e.preventDefault()}
             onClick={toggleSkills}
           >
-            {/* A classe `size-*` tira o ícone da regra do InputGroup que o prende em 14 px. */}
-            <Icon name="briefcase" className="size-5.5" aria-hidden />
+            <Icon name="briefcase" size="md" aria-hidden />
           </PromptInputButton>
           {/* Análise profunda: ligada no "+" ou por /analisar, vale para a próxima mensagem; o clique desliga. */}
           {deep && (
@@ -890,9 +889,9 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
               }}
               className="captain-chip captain-deep"
             >
-              <Icon name="layer-group" className="size-3.5" aria-hidden />
+              <Icon name="layer-group" size="xs" aria-hidden />
               Análise profunda
-              <Icon name="times" className="size-3" aria-hidden />
+              <Icon name="times" size="xs" aria-hidden />
             </button>
           )}
         </PromptInputTools>
@@ -914,19 +913,33 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
 });
 
 /** O "+": anexar e as outras opções, no menu suspenso padrão do app (Dropdown, 22/12/2026). */
-function MoreOptions({ disabled, canAttach, items }: { disabled: boolean; canAttach: boolean; items: MenuItem[] }) {
+function MoreOptions({
+  disabled,
+  canAttach,
+  items,
+}: {
+  disabled: boolean;
+  canAttach: boolean;
+  items: MenuItem[];
+}) {
   const attachments = usePromptInputAttachments();
   return (
     <Dropdown
       trigger={(p) => (
-        <PromptInputButton {...p} aria-label="Mais opções" title="Mais opções" size="icon-xs" disabled={disabled}>
-          <Icon name="plus" className="size-5.5" aria-hidden />
+        <PromptInputButton
+          {...p}
+          aria-label="Mais opções"
+          title="Mais opções"
+          size="icon-xs"
+          disabled={disabled}
+        >
+          <Icon name="plus" size="md" aria-hidden />
         </PromptInputButton>
       )}
       items={[
         {
           label: 'Anexar imagem ou arquivo',
-          icon: <Icon name="paperclip" size="sm" aria-hidden />,
+          icon: <Icon name="paperclip" className="size-[17px]!" aria-hidden />,
           disabled: !canAttach,
           onClick: attachments.openFileDialog,
         },

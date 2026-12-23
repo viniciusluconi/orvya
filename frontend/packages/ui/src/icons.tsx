@@ -85,7 +85,14 @@ export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: Ico
           : style
       }
     >
-      <svg viewBox={viewBox} {...drawing} aria-hidden="true" focusable="false">
+      {/* O brilho da marca do Assistente passa da caixa: a cabeça fica no tamanho dos demais ícones. */}
+      <svg
+        viewBox={viewBox}
+        overflow={symbol === 'captain' ? 'visible' : undefined}
+        {...drawing}
+        aria-hidden="true"
+        focusable="false"
+      >
         <path d={d} />
       </svg>
     </span>

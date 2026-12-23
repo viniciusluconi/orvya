@@ -19,8 +19,6 @@ import {
   EmptyState,
   Icon,
   IconButton,
-  IconSetProvider,
-  type IconSet,
   SearchBox,
   Skeleton,
   isAbortError,
@@ -29,6 +27,7 @@ import {
   type MenuItem,
 } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
+import { sidebarNavigationItemClass } from '@orvya/ui/shadcn/sidebar';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import {
@@ -42,8 +41,7 @@ import { STATUS_KEY, formatCredits, useCaptainFeature, useCaptainStatus } from '
 import type { CaptainMode, CaptainRequest, CaptainRequestEnvelope } from '../assistant/CaptainAssistant';
 import { usePageSuggestions } from '../assistant/suggestions';
 import type { PageContext } from '../assistant/pageContext';
-import { Glyph, GradientMark, type BreezeGlyphName } from '../assistant/glyphs';
-import { setPillHidden, usePillHidden } from '../assistant/pillPrefs';
+import { Glyph, GradientMark, SolidMark, type BreezeGlyphName } from '../assistant/glyphs';
 import { NavResizer, readNavWidth } from './NavResizer';
 import { ConversationItem, PinnedMark, TitleTip } from './ConversationRow';
 import {
@@ -67,11 +65,15 @@ import { attachmentBody } from './attachments';
 import { DocumentPanel } from './DocumentPanel';
 import { AssistantMessage, UserMessage } from './MessageView';
 import { PanelContext, documentContent, documentKey, type DocumentLike, type PanelContent } from './panel';
-import { WRITING, advance, dayLabel, followProgress, phaseOf, startProgress, type Progress } from './progress';
-import { CAPTAIN_SYMBOLS, CAPTAIN_SYMBOL_VIEWBOX } from './symbols';
-
-/** Os ícones do chat no Material Symbols, peso 600 (symbols.ts); os que faltam lá seguem o catálogo do app. */
-const CHAT_ICONS: IconSet = { viewBox: CAPTAIN_SYMBOL_VIEWBOX, paths: CAPTAIN_SYMBOLS };
+import {
+  WRITING,
+  advance,
+  dayLabel,
+  followProgress,
+  phaseOf,
+  startProgress,
+  type Progress,
+} from './progress';
 
 /** Mensagens do Assistente montadas na tela (ainda chegando, ou interrompidas antes de o servidor mandar a versão gravada). */
 const LOCAL_ASSISTANT = 'captain-local-';
@@ -102,7 +104,8 @@ function skipApprovals(m: ChatMessage): ChatMessage {
  * Botões só de ícone do topo do chat no padrão do app (IconButton com o catálogo de ícones), sem fundo em repouso, no
  * hover e com o menu aberto (`no-fill`, como o copiar e refazer das respostas): o hover só escurece o ícone.
  */
-const TOOL = 'no-fill text-muted-foreground hover:bg-transparent! hover:text-foreground aria-expanded:bg-transparent! aria-expanded:text-foreground';
+const TOOL =
+  'no-fill text-muted-foreground hover:bg-transparent! hover:text-foreground aria-expanded:bg-transparent! aria-expanded:text-foreground';
 
 /** Habilidades que completam as sugestões da conversa nova, com o texto da linha. */
 const STARTERS: { id: string; label: string }[] = [
@@ -189,8 +192,6 @@ export default function CaptainChat({
   const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
-  /** A barra do rodapé foi ocultada pelo ⋮ dela: o menu "Assistente ▾" a mostra de novo. */
-  const pillHidden = usePillHidden();
   const confirm = useConfirm();
   const me = useMe();
   const perms = usePerms();
@@ -793,10 +794,7 @@ export default function CaptainChat({
     }));
     // O servidor usa a página em que a pergunta foi feita; esta só vale para as mensagens antigas, que não a guardaram.
     const page = getPage();
-    void run(
-      { kind: 'send', body: { chatId: id, regenerate: true, ...(page ? { page } : {}) } },
-      null,
-    );
+    void run({ kind: 'send', body: { chatId: id, regenerate: true, ...(page ? { page } : {}) } }, null);
   };
 
   const suggest = (skill: ChatSkill) => {
@@ -927,18 +925,18 @@ export default function CaptainChat({
   const chatMenu = (chat: ChatSummary, at: 'list' | 'header') => [
     {
       label: chat.pinned ? 'Desafixar' : 'Fixar',
-      icon: <Icon name="pin" size="sm" aria-hidden />,
+      icon: <Icon name="pin" className="size-[17px]!" aria-hidden />,
       onClick: () => void updateChat(chat, { pinned: !chat.pinned }),
     },
     {
       label: 'Renomear',
-      icon: <Icon name="edit" size="sm" aria-hidden />,
+      icon: <Icon name="edit" className="size-[17px]!" aria-hidden />,
       onClick: () => setRenaming({ id: chat.id, at }),
     },
     { separator: true },
     {
       label: 'Excluir',
-      icon: <Icon name="trash-alt" size="sm" aria-hidden />,
+      icon: <Icon name="trash-alt" className="size-[17px]!" aria-hidden />,
       danger: true,
       onClick: () => void removeChat(chat),
     },
@@ -954,7 +952,7 @@ export default function CaptainChat({
   const layoutLabel = (value: CaptainMode, label: string) => (
     <span className="flex w-full min-w-40 items-center gap-6">
       {label}
-      {mode === value && <Glyph name="check" size={15} className="ml-auto" />}
+      {mode === value && <Glyph name="check" className="ml-auto" />}
     </span>
   );
   const layoutMenu = (
@@ -962,23 +960,23 @@ export default function CaptainChat({
       align="end"
       trigger={(p) => (
         <IconButton {...p} size="icon-sm" variant="ghost" label="Alterar layout" className={TOOL}>
-          <Glyph name={mode} size={16} />
+          <Glyph name={mode} />
         </IconButton>
       )}
       items={[
         {
           label: layoutLabel('side', 'Barra lateral'),
-          icon: <Glyph name="side" size={14} />,
+          icon: <Glyph name="side" />,
           onClick: () => onMode('side'),
         },
         {
           label: layoutLabel('floating', 'Flutuante'),
-          icon: <Glyph name="floating" size={14} />,
+          icon: <Glyph name="floating" />,
           onClick: () => onMode('floating'),
         },
         {
           label: layoutLabel('full', 'Tela cheia'),
-          icon: <Glyph name="full" size={14} />,
+          icon: <Glyph name="full" />,
           onClick: () => onMode('full'),
         },
       ]}
@@ -988,8 +986,18 @@ export default function CaptainChat({
   // menu recolhido, ou escondido no celular, fica aqui.
   const headTools = (
     <>
-      {isFull && navOpen && feature.visible ? <span className="flex md:hidden">{layoutMenu}</span> : layoutMenu}
-      <IconButton size="icon-sm" variant="ghost" label="Fechar o Assistente" className={TOOL} onClick={onClose}>
+      {isFull && navOpen && feature.visible ? (
+        <span className="flex md:hidden">{layoutMenu}</span>
+      ) : (
+        layoutMenu
+      )}
+      <IconButton
+        size="icon-sm"
+        variant="ghost"
+        label="Fechar o Assistente"
+        className={TOOL}
+        onClick={onClose}
+      >
         <Icon name="times" size="md" aria-hidden />
       </IconButton>
     </>
@@ -1041,7 +1049,11 @@ export default function CaptainChat({
 
   // Conversa nova: as sugestões da página aberta e, depois, as habilidades mais usadas.
   const starters = [
-    ...pageSuggestions.map((item) => ({ key: item.key, label: item.label, run: () => handleRequest(item.request) })),
+    ...pageSuggestions.map((item) => ({
+      key: item.key,
+      label: item.label,
+      run: () => handleRequest(item.request),
+    })),
     ...STARTERS.flatMap(({ id, label }) => {
       const skill = skills.find((s) => s.id === id);
       const repeated = pageSuggestions.some((item) => item.request.skill === id);
@@ -1066,7 +1078,10 @@ export default function CaptainChat({
   const ask = (content: string) => void send({ content, mentions: [], skill: null, attachments: [] });
   /** Habilidade da pergunta que a resposta `n` atende. */
   const skillOf = (n: number) => {
-    const question = thread.messages.slice(0, n).filter((m) => m.role === 'USER').at(-1);
+    const question = thread.messages
+      .slice(0, n)
+      .filter((m) => m.role === 'USER')
+      .at(-1);
     return question?.skill ? (skills.find((s) => s.id === question.skill)?.label ?? null) : null;
   };
 
@@ -1096,12 +1111,6 @@ export default function CaptainChat({
     { label: 'Novo chat', icon: <Glyph name="newChat" />, onClick: newChat },
     { label: 'Conversas', icon: <Glyph name="chats" />, onClick: () => setPane('history') },
     { label: 'Habilidades', icon: <Glyph name="skills" />, onClick: () => setPane('skills') },
-    {
-      label: 'Mostrar barra inferior',
-      icon: <Glyph name="eye" />,
-      hidden: !pillHidden,
-      onClick: () => setPillHidden(false),
-    },
     { separator: true, hidden: !admin },
     {
       label: 'Base de conhecimento',
@@ -1172,10 +1181,12 @@ export default function CaptainChat({
                 onClick={() => pick(skill)}
                 className="captain-breeze-skill"
               >
-                <Icon name={skillIcon(skill.id)} className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <Icon name={skillIcon(skill.id)} className="mt-0.5 size-[17px] shrink-0" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm text-foreground">{skill.label}</span>
-                  <span className="block text-xs leading-snug text-muted-foreground">{skill.description}</span>
+                  <span className="block text-xs leading-snug text-muted-foreground">
+                    {skill.description}
+                  </span>
                 </span>
               </button>
             </li>
@@ -1186,7 +1197,7 @@ export default function CaptainChat({
       // Conversa nova, como a do Jus IA: a saudação no meio da tela, logo acima da caixa; as sugestões vêm embaixo dela.
       <div className={cn(col, 'captain-start')}>
         <div className="captain-start-hello motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
-          <GradientMark size={28} />
+          <GradientMark size={29} />
           <h2 className="captain-start-title">Como posso ajudar{first ? `, ${first}` : ''}?</h2>
         </div>
       </div>
@@ -1198,7 +1209,10 @@ export default function CaptainChat({
         className="min-h-0"
       >
         <ConversationContent
-          className={cn(col, 'gap-8 pt-6 pb-8 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300')}
+          className={cn(
+            col,
+            'gap-8 pt-6 pb-8 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300',
+          )}
         >
           {loadingChat &&
             [0, 1].map((n) => (
@@ -1264,233 +1278,245 @@ export default function CaptainChat({
         </ConversationContent>
         {/* Ir para o fim: a seta num círculo branco com borda, como o "Mais recente" do Jus IA. */}
         <ConversationScrollButton variant="outline" className="no-fill captain-latest">
-          <Icon name="arrow-down" className="size-4" />
+          <Icon name="arrow-down" className="size-[17px]" />
         </ConversationScrollButton>
       </Conversation>
     );
 
   return (
     // Escape fecha o histórico ou as habilidades, ou para a resposta (o composer, os menus e o renomear tratam o deles antes).
-    <IconSetProvider value={CHAT_ICONS}>
+    <>
       <PanelContext.Provider value={panelApi}>
-      <div
-        ref={root}
-        data-mode={mode}
-        data-panel={panel ? '' : undefined}
-        onKeyDown={onPageKeyDown}
-        className="captain-chat captain-breeze relative flex h-full min-h-0 w-full overflow-hidden"
-      >
-        <p className="sr-only" role="status">
-          {announce}
-        </p>
-        {/* O menu fica montado e a largura anima de 280 px a 0 ao recolher (17/12/2026); recolhido, sai do foco e da leitura. */}
-        {isFull && (
-          <div
-            className="captain-breeze-nav-slot"
-            data-open={navOpen || undefined}
-            data-resizing={navResizing || undefined}
-            style={{ '--captain-nav-w': `${navWidth}px` } as CSSProperties}
-            inert={!navOpen}
-            aria-hidden={!navOpen || undefined}
-          >
-          <FullNav
-            admin={admin}
-            pane={pane}
-            empty={empty}
-            chatId={chatId}
-            recent={recent.data ?? []}
-            renaming={renaming}
-            onNewChat={newChat}
-            onPane={setPane}
-            onSearch={(value) => {
-              setSearch(value);
-              if (value) setPane('history');
-            }}
-            onOpen={openChat}
-            onRename={setRenaming}
-            onSaveTitle={(chat, value) => {
-              setRenaming(null);
-              if (value !== chat.title) void updateChat(chat, { title: value });
-            }}
-            menu={(chat) => chatMenu(chat, 'list')}
-            onConfig={(href) => navigate(href)}
-            tools={layoutMenu}
-          />
-          </div>
-        )}
-        {isFull && navOpen && (
-          <NavResizer
-            width={navWidth}
-            resizing={navResizing}
-            onWidth={setNavWidth}
-            onResizing={setNavResizing}
-          />
-        )}
-        <section className="relative flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Conversa com o Assistente">
-          {/* Topo: na tela cheia, o botão do menu e o título da conversa; no painel, o "Assistente ▾" (que arrasta a janela
-              flutuante). À direita, as opções da conversa, o layout (na tela cheia, no menu) e fechar. */}
-          <header data-captain-drag="" className="captain-breeze-head">
-            {isFull ? (
-              <IconButton
-                size="icon-sm"
-                variant="ghost"
-                label={navOpen ? 'Recolher o menu' : 'Abrir o menu'}
-                aria-expanded={navOpen}
-                className={TOOL}
-                onClick={() => setNavOpen((v) => !v)}
-              >
-                <Icon name="bars" size="md" aria-hidden />
-              </IconButton>
-            ) : (
-              <Dropdown
-                align="start"
-                trigger={(p) => (
-                  <button {...p} type="button" aria-label="Assistente" className="captain-breeze-brand">
-                    <GradientMark size={16} />
-                    <span>Assistente</span>
-                    <Glyph name="chevron" size={14} className="text-muted-foreground" />
-                  </button>
-                )}
-                items={brandItems}
-              />
-            )}
-            {headerTitle}
-            {documents.length === 1 && pane === 'chat' && (
-              <button
-                type="button"
-                className="captain-docs-button"
-                aria-label="Documento desta conversa"
-                title="Documento desta conversa"
-                aria-pressed={openKey === documentKey(documents[0])}
-                onClick={() =>
-                  openKey === documentKey(documents[0]) ? closePanel() : openPanel(documentContent(documents[0]))
-                }
-              >
-                <Icon name="file-alt" className="size-4" aria-hidden />1
-              </button>
-            )}
-            {documents.length > 1 && pane === 'chat' && (
-              <Dropdown
-                align="end"
-                trigger={(p) => (
-                  <button
-                    {...p}
-                    type="button"
-                    className="captain-docs-button"
-                    aria-label={`${documents.length} documentos desta conversa`}
-                    title="Documentos desta conversa"
-                  >
-                    <Icon name="file-alt" className="size-4" aria-hidden />
-                    {documents.length}
-                  </button>
-                )}
-                items={documents.map((doc) => ({
-                  label: doc.title,
-                  icon: <Icon name="file-alt" size="sm" aria-hidden />,
-                  onClick: () => openPanel(documentContent(doc)),
-                }))}
-              />
-            )}
-            {thread.chat && pane === 'chat' && (
-              <Dropdown
-                align="end"
-                trigger={(p) => (
-                  <IconButton {...p} size="icon-sm" variant="ghost" label="Opções da conversa" className={TOOL}>
-                    <Icon name="ellipsis-h" size="md" aria-hidden />
-                  </IconButton>
-                )}
-                items={chatMenu(thread.chat, 'header')}
-              />
-            )}
-            {headTools}
-          </header>
-
-          {!feature.usable && feature.reason && (
-            <div className={cn(col, 'pt-2')}>
-              <Banner tone="warning" title="O Assistente não pode responder agora">
-                {feature.reason}
-              </Banner>
-            </div>
-          )}
-          {feature.usable && status.data?.credits?.low && (
-            <div className={cn(col, 'pt-2')}>
-              <Banner tone="warning">
-                Restam {formatCredits(status.data.credits.left)} dos {formatCredits(status.data.credits.total)}{' '}
-                créditos do Assistente neste mês. Quando acabarem, ele volta a responder no dia 1º.
-              </Banner>
-            </div>
-          )}
-
-          {body}
-
-          {/* A caixa fica montada também no histórico e nas habilidades (escondida), para não perder o texto. */}
-          {!missing && (
+        <div
+          ref={root}
+          data-mode={mode}
+          data-panel={panel ? '' : undefined}
+          onKeyDown={onPageKeyDown}
+          className="captain-chat captain-breeze relative flex h-full min-h-0 w-full overflow-hidden"
+        >
+          <p className="sr-only" role="status">
+            {announce}
+          </p>
+          {/* O menu fica montado e a largura anima de 280 px a 0 ao recolher (17/12/2026); recolhido, sai do foco e da leitura. */}
+          {isFull && (
             <div
-              data-start={empty || undefined}
-              className={cn(col, 'captain-dock relative shrink-0 pb-2', pane !== 'chat' && 'hidden')}
+              className="captain-breeze-nav-slot"
+              data-open={navOpen || undefined}
+              data-resizing={navResizing || undefined}
+              style={{ '--captain-nav-w': `${navWidth}px` } as CSSProperties}
+              inert={!navOpen}
+              aria-hidden={!navOpen || undefined}
             >
-              <Composer
-                ref={composer}
-                autoFocus
-                stacked
-                listSide={empty ? 'bottom' : 'top'}
-                placeholder="Digite sua mensagem ou use / para habilidades"
-                {...composerProps}
+              <FullNav
+                admin={admin}
+                pane={pane}
+                empty={empty}
+                chatId={chatId}
+                recent={recent.data ?? []}
+                renaming={renaming}
+                onNewChat={newChat}
+                onPane={setPane}
+                onSearch={(value) => {
+                  setSearch(value);
+                  if (value) setPane('history');
+                }}
+                onOpen={openChat}
+                onRename={setRenaming}
+                onSaveTitle={(chat, value) => {
+                  setRenaming(null);
+                  if (value !== chat.title) void updateChat(chat, { title: value });
+                }}
+                menu={(chat) => chatMenu(chat, 'list')}
+                onConfig={(href) => navigate(href)}
+                tools={layoutMenu}
               />
-              {!empty && (
-                <p className="m-0 pt-2 text-center text-xs text-muted-foreground">
-                  O Assistente pode cometer erros. Confira prazos e informações importantes.
-                </p>
-              )}
             </div>
           )}
-          {empty && pane === 'chat' && (
-            <div className={cn(col, 'captain-start-below')}>
-              {feature.usable && starters.length > 0 && (
-                <>
-                  <div role="list" aria-label="Sugerido" className="captain-starters">
-                    {visibleStarters.map((item) => (
-                      <div key={item.key} role="listitem">
-                        <button type="button" className="captain-starter" onClick={item.run}>
-                          <Glyph name="message" size={16} />
-                          <span className="min-w-0 truncate">{item.label}</span>
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                  {starters.length > STARTERS_SHOWN && (
-                    <button
-                      type="button"
-                      className="captain-starters-more"
-                      aria-expanded={moreStarters}
-                      onClick={() => setMoreStarters((v) => !v)}
-                    >
-                      {moreStarters ? 'Mostrar menos' : 'Mostrar mais sugestões'}
+          {isFull && navOpen && (
+            <NavResizer
+              width={navWidth}
+              resizing={navResizing}
+              onWidth={setNavWidth}
+              onResizing={setNavResizing}
+            />
+          )}
+          <section
+            className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+            aria-label="Conversa com o Assistente"
+          >
+            {/* Topo: na tela cheia, o botão do menu e o título da conversa; no painel, o "Assistente ▾" (que arrasta a janela
+              flutuante). À direita, as opções da conversa, o layout (na tela cheia, no menu) e fechar. */}
+            <header data-captain-drag="" className="captain-breeze-head">
+              {isFull ? (
+                <IconButton
+                  size="icon-sm"
+                  variant="ghost"
+                  label={navOpen ? 'Recolher o menu' : 'Abrir o menu'}
+                  aria-expanded={navOpen}
+                  className={TOOL}
+                  onClick={() => setNavOpen((v) => !v)}
+                >
+                  <Icon name="bars" size="md" aria-hidden />
+                </IconButton>
+              ) : (
+                <Dropdown
+                  align="start"
+                  trigger={(p) => (
+                    <button {...p} type="button" aria-label="Assistente" className="captain-breeze-brand">
+                      <SolidMark size={23} className="captain-brand-mark" />
+                      <span>Assistente</span>
+                      <Glyph name="chevron" className="text-muted-foreground" />
                     </button>
                   )}
-                </>
+                  items={brandItems}
+                />
               )}
-              <p className="m-0 mt-auto pt-4 pb-2 text-center text-xs text-muted-foreground">
-                O Assistente pode cometer erros. Confira prazos e informações importantes.
-              </p>
-            </div>
+              {headerTitle}
+              {documents.length === 1 && pane === 'chat' && (
+                <button
+                  type="button"
+                  className="captain-docs-button"
+                  aria-label="Documento desta conversa"
+                  title="Documento desta conversa"
+                  aria-pressed={openKey === documentKey(documents[0])}
+                  onClick={() =>
+                    openKey === documentKey(documents[0])
+                      ? closePanel()
+                      : openPanel(documentContent(documents[0]))
+                  }
+                >
+                  <Icon name="file-alt" className="size-[17px]" aria-hidden />1
+                </button>
+              )}
+              {documents.length > 1 && pane === 'chat' && (
+                <Dropdown
+                  align="end"
+                  trigger={(p) => (
+                    <button
+                      {...p}
+                      type="button"
+                      className="captain-docs-button"
+                      aria-label={`${documents.length} documentos desta conversa`}
+                      title="Documentos desta conversa"
+                    >
+                      <Icon name="file-alt" className="size-[17px]" aria-hidden />
+                      {documents.length}
+                    </button>
+                  )}
+                  items={documents.map((doc) => ({
+                    label: doc.title,
+                    icon: <Icon name="file-alt" className="size-[17px]!" aria-hidden />,
+                    onClick: () => openPanel(documentContent(doc)),
+                  }))}
+                />
+              )}
+              {thread.chat && pane === 'chat' && (
+                <Dropdown
+                  align="end"
+                  trigger={(p) => (
+                    <IconButton
+                      {...p}
+                      size="icon-sm"
+                      variant="ghost"
+                      label="Opções da conversa"
+                      className={TOOL}
+                    >
+                      <Icon name="ellipsis-h" size="md" aria-hidden />
+                    </IconButton>
+                  )}
+                  items={chatMenu(thread.chat, 'header')}
+                />
+              )}
+              {headTools}
+            </header>
+
+            {!feature.usable && feature.reason && (
+              <div className={cn(col, 'pt-2')}>
+                <Banner tone="warning" title="O Assistente não pode responder agora">
+                  {feature.reason}
+                </Banner>
+              </div>
+            )}
+            {feature.usable && status.data?.credits?.low && (
+              <div className={cn(col, 'pt-2')}>
+                <Banner tone="warning">
+                  Restam {formatCredits(status.data.credits.left)} dos{' '}
+                  {formatCredits(status.data.credits.total)} créditos do Assistente neste mês. Quando
+                  acabarem, ele volta a responder no dia 1º.
+                </Banner>
+              </div>
+            )}
+
+            {body}
+
+            {/* A caixa fica montada também no histórico e nas habilidades (escondida), para não perder o texto. */}
+            {!missing && (
+              <div
+                data-start={empty || undefined}
+                className={cn(col, 'captain-dock relative shrink-0 pb-2', pane !== 'chat' && 'hidden')}
+              >
+                <Composer
+                  ref={composer}
+                  autoFocus
+                  stacked
+                  listSide={empty ? 'bottom' : 'top'}
+                  placeholder="Digite sua mensagem ou use / para habilidades"
+                  {...composerProps}
+                />
+                {!empty && (
+                  <p className="m-0 pt-2 text-center text-xs text-muted-foreground">
+                    O Assistente pode cometer erros. Confira prazos e informações importantes.
+                  </p>
+                )}
+              </div>
+            )}
+            {empty && pane === 'chat' && (
+              <div className={cn(col, 'captain-start-below')}>
+                {feature.usable && starters.length > 0 && (
+                  <>
+                    <div role="list" aria-label="Sugerido" className="captain-starters">
+                      {visibleStarters.map((item) => (
+                        <div key={item.key} role="listitem">
+                          <button type="button" className="captain-starter" onClick={item.run}>
+                            <Glyph name="message" />
+                            <span className="min-w-0 truncate">{item.label}</span>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    {starters.length > STARTERS_SHOWN && (
+                      <button
+                        type="button"
+                        className="captain-starters-more"
+                        aria-expanded={moreStarters}
+                        onClick={() => setMoreStarters((v) => !v)}
+                      >
+                        {moreStarters ? 'Mostrar menos' : 'Mostrar mais sugestões'}
+                      </button>
+                    )}
+                  </>
+                )}
+                <p className="m-0 mt-auto pt-4 pb-2 text-center text-xs text-muted-foreground">
+                  O Assistente pode cometer erros. Confira prazos e informações importantes.
+                </p>
+              </div>
+            )}
+          </section>
+          {/* Na tela cheia, o documento entra aqui, ao lado da conversa; nas outras molduras, num portal junto da janela. */}
+          {panel && shown && (
+            <DocumentPanel
+              content={panel.content}
+              takeFocus={panel.clicked}
+              mode={mode}
+              root={root}
+              saved={savedDocs}
+              onSaved={(key, id) => setSavedDocs((now) => ({ ...now, [key]: id }))}
+              onClose={closePanel}
+            />
           )}
-        </section>
-        {/* Na tela cheia, o documento entra aqui, ao lado da conversa; nas outras molduras, num portal junto da janela. */}
-        {panel && shown && (
-          <DocumentPanel
-            content={panel.content}
-            takeFocus={panel.clicked}
-            mode={mode}
-            root={root}
-            saved={savedDocs}
-            onSaved={(key, id) => setSavedDocs((now) => ({ ...now, [key]: id }))}
-            onClose={closePanel}
-          />
-        )}
-      </div>
+        </div>
       </PanelContext.Provider>
-    </IconSetProvider>
+    </>
   );
 }
 
@@ -1544,29 +1570,33 @@ function FullNav({
   /** Botões à direita do "Assistente", no topo do menu. */
   tools: ReactNode;
 }) {
+  // O mesmo item do menu lateral do app (AppShell): 36 px, cantos de 8 px, peso 400 e ícone de 16 px.
   const item = (current: boolean, glyph: BreezeGlyphName, label: string, onClick: () => void) => (
     <button
       type="button"
       aria-current={current ? 'page' : undefined}
       onClick={onClick}
-      className="captain-breeze-nav-item"
+      className={cn(sidebarNavigationItemClass, 'captain-breeze-nav-item h-9 shrink-0 px-3')}
     >
       <Glyph name={glyph} />
-      {label}
+      <span className="min-w-0 truncate">{label}</span>
     </button>
   );
   const list = recent.slice(0, 20);
   return (
     <nav aria-label="Menu do Assistente" className="captain-breeze-nav">
-      <div className="-mt-0.5 mb-1.5 flex h-8 items-center gap-2 pl-2">
-        <GradientMark size={16} />
-        <span className="text-sm font-medium text-foreground">Assistente</span>
-        <Badge
-          tone="info"
-          className="h-[18px] min-h-[18px] px-1.5 py-0.5 leading-[1.4px] [text-box:trim-both_cap_alphabetic]"
-        >
-          Beta
-        </Badge>
+      <div className="-mt-0.5 mb-1.5 flex h-8 items-center gap-2 pl-3">
+        {/* Marca, nome e selo na cor do texto; no hover, só a marca ganha a cor do Assistente. */}
+        <span className="captain-brand">
+          <SolidMark size={23} className="captain-brand-mark" />
+          <span className="text-sm font-medium">Assistente</span>
+          <Badge
+            tone="neutral"
+            className="h-[18px] min-h-[18px] px-1.5 py-0.5 leading-[1.4px] text-foreground! [text-box:trim-both_cap_alphabetic]"
+          >
+            Beta
+          </Badge>
+        </span>
         <span className="ml-auto flex">{tools}</span>
       </div>
       <SearchBox
@@ -1582,7 +1612,7 @@ function FullNav({
       {item(pane === 'skills', 'skills', 'Habilidades', () => onPane('skills'))}
       {admin && (
         <>
-          <span aria-hidden className="mx-2 my-2 h-px bg-border" />
+          <span aria-hidden className="mx-3 my-2 h-px shrink-0 bg-border" />
           {item(false, 'knowledge', 'Base de conhecimento', () => onConfig(captainConfigHref('assistant')))}
           {item(false, 'settings', 'Configurações', () =>
             onConfig(captainConfigHref(CAPTAIN_CONFIG_SECTIONS[0].key)),
@@ -1591,7 +1621,7 @@ function FullNav({
       )}
       {list.length > 0 && (
         <>
-          <p className="m-0 px-2 pt-5 pb-1 text-xs font-semibold text-muted-foreground">Últimas conversas</p>
+          <p className="m-0 px-3 pt-5 pb-1 text-xs font-semibold text-muted-foreground">Últimas conversas</p>
           <ul className="m-0 flex list-none flex-col gap-px p-0">
             {list.map((chat) => (
               <ConversationItem key={chat.id} className="captain-breeze-recent-row group/chat relative">

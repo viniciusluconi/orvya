@@ -181,7 +181,7 @@ function StepRow({ icon, active, note, title, children }: {
 }) {
   return (
     <li className="captain-act" data-state={active ? 'active' : 'done'} aria-current={active ? 'step' : undefined} title={title}>
-      <Icon name={icon} className={cn('size-4! shrink-0', icon === 'spinner-third' && 'animate-spin')} aria-hidden />
+      <Icon name={icon} className={cn('size-[17px]! shrink-0', icon === 'spinner-third' && 'animate-spin')} aria-hidden />
       <span className="min-w-0 truncate">
         {children}
         {note && <span className="captain-act-note"> · {note}</span>}
@@ -461,7 +461,7 @@ function ApprovalCard({
         <Icon
           name={approvalIcon(name)}
           aria-hidden
-          className={cn('size-3.5! shrink-0', a.danger ? 'text-danger' : 'captain-mark')}
+          className={cn('size-[15px]! shrink-0', a.danger ? 'text-danger' : 'captain-mark')}
         />
         <ConfirmationTitle className="block min-w-0 flex-1 truncate text-left text-[13px]">
           <span className="text-muted-foreground">{a.title}</span>
@@ -492,7 +492,7 @@ function ApprovalCard({
             a.danger ? 'text-danger' : 'text-muted-foreground',
           )}
         >
-          <Icon name="exclamation-triangle" aria-hidden className="mt-0.5 size-3! shrink-0" />
+          <Icon name="exclamation-triangle" aria-hidden className="mt-0.5 size-[13px]! shrink-0" />
           {a.warning}
         </p>
       )}
@@ -530,7 +530,7 @@ function ApprovalCard({
       )}
       {waiting && sending && (
         <p className="m-0 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Icon name="spinner-third" aria-hidden className="size-3! animate-spin" />
+          <Icon name="spinner-third" aria-hidden className="size-[13px]! animate-spin" />
           {choice ? 'Gravando…' : 'Avisando o Assistente…'}
         </p>
       )}
@@ -543,7 +543,7 @@ function ApprovalCard({
         )}
         {a.state === 'done' ? (
           <p className="m-0 flex flex-wrap items-center gap-1.5 text-xs font-medium text-success">
-            <Icon name="check-circle" aria-hidden className="size-3.5!" /> Feito
+            <Icon name="check-circle" aria-hidden className="size-[15px]!" /> Feito
             {a.result?.href && (
               <Link to={a.result.href} className="font-normal text-primary no-underline hover:underline">
                 {a.result.label ? `Abrir ${a.result.label}` : 'Abrir'}
@@ -552,14 +552,14 @@ function ApprovalCard({
           </p>
         ) : (
           <p className="m-0 flex items-start gap-1.5 text-xs text-danger">
-            <Icon name="exclamation-circle" aria-hidden className="mt-0.5 size-3.5! shrink-0" />
+            <Icon name="exclamation-circle" aria-hidden className="mt-0.5 size-[15px]! shrink-0" />
             Não deu certo{a.error ? `: ${a.error}` : '.'}
           </p>
         )}
       </ConfirmationAccepted>
       {(a.state === 'denied' || a.state === 'skipped' || a.state === 'expired') && (
         <p className="m-0 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Icon name="times-circle" aria-hidden className="size-3.5!" /> {APPROVAL_END[a.state]}
+          <Icon name="times-circle" aria-hidden className="size-[15px]!" /> {APPROVAL_END[a.state]}
         </p>
       )}
     </Confirmation>
@@ -774,7 +774,7 @@ export function AssistantMessage({
               className={MESSAGE_ACTION}
               onClick={() => void copy()}
             >
-              <Icon name={copied ? 'copy-check' : 'copy'} className="size-4!" aria-hidden />
+              <Icon name={copied ? 'copy-check' : 'copy'} className="size-[17px]!" aria-hidden />
             </MessageAction>
           )}
           {last && regenerate && (
@@ -784,7 +784,7 @@ export function AssistantMessage({
               className={MESSAGE_ACTION}
               onClick={regenerate}
             >
-              <Icon name="sync-alt" className="size-4!" aria-hidden />
+              <Icon name="sync-alt" className="size-[17px]!" aria-hidden />
             </MessageAction>
           )}
         </MessageActions>
@@ -797,7 +797,7 @@ export function AssistantMessage({
             <button key={label} type="button" className="captain-next-item" onClick={() => onAsk?.(label)}>
               <span className="min-w-0 flex-1">{label}</span>
               <span aria-hidden className="captain-next-arrow">
-                <Icon name="arrow-up" className="size-4" />
+                <Icon name="arrow-up" className="size-[17px]" />
               </span>
             </button>
           ))}
@@ -869,7 +869,7 @@ function ReadyDocument({ proposal: p, createdAt }: { proposal: DocumentLike; cre
         {!open && (
           <span className="captain-panel-button" aria-hidden>
             <span>Abrir</span>
-            <Icon name="external-link" className="size-4" />
+            <Icon name="external-link" className="size-[17px]" />
           </span>
         )}
       </button>

@@ -45,7 +45,7 @@ export const ArtifactClose = ({
     variant={variant}
     {...props}
   >
-    {children ?? <Icon name="times" className="size-4" />}
+    {children ?? <Icon name="times" className="size-[17px]" />}
     <span className="sr-only">Fechar</span>
   </Button>
 );
@@ -92,7 +92,7 @@ export const ArtifactAction = ({
       variant={variant}
       {...props}
     >
-      {ActionIcon ? <ActionIcon className="size-4" /> : children}
+      {ActionIcon ? <ActionIcon className="size-[17px]" /> : children}
       <span className="sr-only">{label || tooltip}</span>
     </Button>
   );

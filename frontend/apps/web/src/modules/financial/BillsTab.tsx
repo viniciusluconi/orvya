@@ -231,7 +231,8 @@ function ToBillClientView({
   });
   const [hon, setHon] = useState<string[]>([]);
   const [exp, setExp] = useState<string[]>([]);
-  const [generating, setGenerating] = useState(false);
+  /** Itens da fatura a gerar: os marcados nas duas listas ou só o do botão direito. */
+  const [generating, setGenerating] = useState<{ hon: string[]; exp: string[] } | null>(null);
   const seen = useRef(new Set<string>());
   useEffect(() => {
     const d = data.data;
@@ -293,6 +294,17 @@ function ToBillClientView({
             selectable
             selected={hon}
             onSelectedChange={setHon}
+            contextMenu={
+              perms.readOnly
+                ? undefined
+                : (h) => [
+                    {
+                      label: 'Gerar fatura só com este item',
+                      icon: <Icon name="file-alt" />,
+                      onClick: () => setGenerating({ hon: [h.id], exp: [] }),
+                    },
+                  ]
+            }
             rowKey={(h) => h.id}
             rows={d.honoraries}
             columns={[
@@ -332,6 +344,17 @@ function ToBillClientView({
             selectable
             selected={exp}
             onSelectedChange={setExp}
+            contextMenu={
+              perms.readOnly
+                ? undefined
+                : (e) => [
+                    {
+                      label: 'Gerar fatura só com este item',
+                      icon: <Icon name="file-alt" />,
+                      onClick: () => setGenerating({ hon: [], exp: [e.id] }),
+                    },
+                  ]
+            }
             rowKey={(e) => e.id}
             rows={d.expenses}
             columns={[
@@ -367,7 +390,7 @@ function ToBillClientView({
         <Button
           icon={<Icon name="file-alt" />}
           disabled={!count || perms.readOnly}
-          onClick={() => setGenerating(true)}
+          onClick={() => setGenerating({ hon, exp })}
         >
           Gerar fatura
         </Button>
@@ -376,9 +399,9 @@ function ToBillClientView({
         <GenerateBillModal
           clientId={clientId}
           clientName={d.client.name}
-          honoraryIds={hon}
-          expenseIds={exp}
-          onClose={() => setGenerating(false)}
+          honoraryIds={generating.hon}
+          expenseIds={generating.exp}
+          onClose={() => setGenerating(null)}
           onIssued={onIssued}
         />
       )}
@@ -588,16 +611,19 @@ function IssuedBills({
         bulkActions={[
           {
             label: 'Baixar faturas agrupadas',
+            one: 'Baixar fatura agrupada',
             run: (row) => api.download(`/financial/bills/${row.id}/pdf`, { layout: 'grouped' }),
           },
           {
             label: 'Baixar faturas separadas',
+            one: 'Baixar fatura separada',
             run: (row) => api.download(`/financial/bills/${row.id}/pdf`, { layout: 'separated' }),
           },
           ...(!perms.readOnly
             ? [
                 {
                   label: 'Marcar como pagas',
+                  one: 'Marcar como paga',
                   when: (row: Bill) => ['OPEN', 'OVERDUE'].includes(row.status) && !chargeOpen(row),
                   run: (row: Bill) => api.post(`/financial/bills/${row.id}/mark-paid`),
                   prepare: async () => {
@@ -611,12 +637,14 @@ function IssuedBills({
                 },
                 {
                   label: 'Desfazer pagamentos',
+                  one: 'Desfazer pagamento',
                   when: (row: Bill) => row.status === 'PAID' && !chargeReceived(row),
                   confirmation: 'As faturas voltarão a ficar em aberto.',
                   run: (row: Bill) => api.post(`/financial/bills/${row.id}/reopen`),
                 },
                 {
                   label: 'Cancelar faturas',
+                  one: 'Cancelar fatura',
                   danger: true,
                   when: (row: Bill) => ['OPEN', 'OVERDUE'].includes(row.status),
                   confirmation:

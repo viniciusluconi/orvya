@@ -207,14 +207,17 @@ export default function TemplatesPage() {
             ? [
                 {
                   label: 'Baixar modelos',
+                  one: 'Baixar modelo',
                   run: (row) => api.download(`/document-templates/${row.id}/download`),
                 },
                 {
                   label: 'Duplicar modelos',
+                  one: 'Duplicar modelo',
                   run: (row) => api.post(`/document-templates/${row.id}/duplicate`),
                 },
                 {
                   label: 'Excluir modelos',
+                  one: 'Excluir modelo',
                   danger: true,
                   confirmation: 'Documentos já gerados não serão afetados.',
                   run: (row) => api.del(`/document-templates/${row.id}`),

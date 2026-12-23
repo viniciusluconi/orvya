@@ -21,6 +21,7 @@ import {
 } from '@orvya/ui';
 import { PLATFORM_ROLE_LABEL } from '@orvya/shared';
 import { api } from '@/lib/api';
+import { settleSelection } from '@/lib/bulkSelection';
 import { date, relative, time } from '@/lib/format';
 import { CsvButton, ErrorCard, useSaPerms, type AdminPage } from '../../ui';
 import { accountsPath, officePath, userPath } from '../../paths';
@@ -63,7 +64,8 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
   const perms = useSaPerms();
   const navigate = useNavigate();
   const [selected, setSelected] = useState<string[]>([]);
-  const [bulk, setBulk] = useState<UserBulk | null>(null);
+  /** Ação aberta e as pessoas dela: as selecionadas ou só a do botão direito. */
+  const [bulk, setBulk] = useState<{ action: UserBulk; ids: string[] } | null>(null);
   const { status, tenantName } = list.filters;
   const query = useMemo(() => {
     const { status: _status, tenantName: _name, ...rest } = list.apiQuery;
@@ -182,6 +184,20 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
     { label: 'Ver sessões', onClick: () => navigate(userPath(row.id, 'sessions')) },
     { label: 'Ver atividades', onClick: () => navigate(userPath(row.id, 'audit')) },
   ];
+  /** Botão direito: as ações em lote que cabem na pessoa clicada, só nela. */
+  const contextMenu = (row: UserRow): MenuItem[] => [
+    {
+      label: 'Desbloquear',
+      hidden: !row.lockedUntil || new Date(row.lockedUntil) <= new Date(),
+      onClick: () => setBulk({ action: 'unlock', ids: [row.id] }),
+    },
+    {
+      label: 'Enviar redefinição de senha',
+      hidden: !row.isActive,
+      onClick: () => setBulk({ action: 'password-reset', ids: [row.id] }),
+    },
+    { label: 'Encerrar sessões', onClick: () => setBulk({ action: 'revoke-sessions', ids: [row.id] }) },
+  ];
   return (
     <>
       <FilterSectionLayout
@@ -246,13 +262,21 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
           )}
         </FilterChips>
         <BulkBar count={selected.length} onClear={() => setSelected([])}>
-          <Button size="sm" variant="outline" onClick={() => setBulk('revoke-sessions')}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setBulk({ action: 'revoke-sessions', ids: selected })}
+          >
             Encerrar sessões
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setBulk('unlock')}>
+          <Button size="sm" variant="outline" onClick={() => setBulk({ action: 'unlock', ids: selected })}>
             Desbloquear
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setBulk('password-reset')}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setBulk({ action: 'password-reset', ids: selected })}
+          >
             Enviar redefinição de senha
           </Button>
         </BulkBar>
@@ -269,6 +293,7 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
           selectable={perms.canWrite}
           selected={selected}
           onSelectedChange={setSelected}
+          contextMenu={perms.canWrite ? contextMenu : undefined}
           getRowLabel={(row) => row.name}
           rowMenu={menu}
           rowMenuLabel={(row) => `Ações para ${row.name}`}
@@ -300,10 +325,10 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
       </FilterSectionLayout>
       {bulk && (
         <UserBulkModal
-          action={bulk}
-          ids={selected}
+          action={bulk.action}
+          ids={bulk.ids}
           onClose={() => setBulk(null)}
-          onDone={() => setSelected([])}
+          onDone={() => setSelected(settleSelection(bulk.ids, []))}
         />
       )}
     </>

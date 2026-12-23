@@ -287,21 +287,24 @@
 
 /* ---------- topo ---------- */
 
-/* Créditos, no cabeçalho principal (CaptainCreditsBadge): ícone e número, sem borda nem fundo; o ponteiro só escurece os dois. */
+/* Créditos, no cabeçalho principal (CaptainCreditsBadge): só o ícone, numa pílula com a mesma borda da pesquisa. No hover, o
+   fundo cinza dos demais botões e o ícone no azul oficial do Assistente (o de .captain-mark), com os olhos piscando e as
+   estrelas cintilando sem parar. */
 .captain-credits {
-  --credits: var(--captain-ink);
+  /* O cinza escuro dos botões de ícone do cabeçalho (styles/global.css). */
+  --credits: var(--secondary-foreground);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  position: relative;
   height: 38px;
   flex: none;
-  padding: 0 8px;
-  font-size: 14px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
   color: var(--credits);
-  transition: color 0.15s ease;
+  transition:
+    color 0.2s ease,
+    background-color 0.4s ease-out;
 }
 .captain-credits[data-state='low'] {
   --credits: var(--warning-soft-foreground);
@@ -309,8 +312,44 @@
 .captain-credits[data-state='blocked'] {
   --credits: var(--destructive);
 }
-.captain-credits:hover {
-  color: color-mix(in srgb, var(--credits) 45%, var(--foreground));
+@media (hover: hover) {
+  .captain-credits:hover {
+    background: var(--action-hover);
+  }
+  .captain-credits:not([data-state]):hover {
+    color: var(--captain-accent);
+  }
+}
+/* Todos os ciclos começam e terminam no repouso: a repetição não tem salto. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .captain-credits:hover > svg > path {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  /* Traços do CaptainMark, em ordem: os dois olhos, a cabeça e as duas estrelas. */
+  .captain-credits:hover > svg > path:nth-child(-n + 2) {
+    animation: captain-credits-blink 1.8s ease-in-out infinite;
+  }
+  .captain-credits:hover > svg > path:nth-last-child(-n + 2) {
+    animation: captain-credits-twinkle 0.9s ease-in-out infinite;
+  }
+  .captain-credits:hover > svg > path:last-child {
+    animation-delay: 0.3s;
+  }
+}
+@keyframes captain-credits-blink {
+  42%,
+  58% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes captain-credits-twinkle {
+  50% {
+    transform: scale(0.6) rotate(45deg);
+  }
 }
 
 .captain-docs-button {

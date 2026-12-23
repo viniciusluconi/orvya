@@ -73,12 +73,12 @@ export const ChainOfThoughtHeader = memo(
         )}
         {...props}
       >
-        {icon ?? <Icon name="lightbulb" className="size-4" />}
+        {icon ?? <Icon name="lightbulb" className="size-[17px]" />}
         <span className="min-w-0 flex-1 truncate text-left">{children ?? 'Raciocínio'}</span>
         <Icon
           name="angle-down"
           className={cn(
-            'size-4 transition-transform motion-reduce:transition-none',
+            'size-[17px] transition-transform motion-reduce:transition-none',
             isOpen ? 'rotate-180' : 'rotate-0',
           )}
         />
@@ -122,7 +122,7 @@ export const ChainOfThoughtStep = memo(
       >
         <div className="relative mt-0.5">
           {StepIcon ? (
-            <StepIcon className="size-4" />
+            <StepIcon className="size-[17px]" />
           ) : (
             <span aria-hidden className="flex size-4 items-center justify-center">
               <span className="size-1 rounded-full bg-current" />

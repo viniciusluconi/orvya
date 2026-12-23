@@ -7,9 +7,11 @@ import {
   useState,
   type ComponentProps,
   type KeyboardEventHandler,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDownIcon, Funnel } from '@orvya/ui/icons';
 import { Checkbox, RadioGroup } from './Form';
 import { Chip } from './Chips';
@@ -190,6 +192,133 @@ export interface MenuItem {
 
 const ENABLED_ITEM = '[role="menuitem"]:not([data-disabled])';
 
+/** Itens de um menu, iguais no `Dropdown` e no menu do botão direito. */
+const menuItems = (items: MenuItem[]) =>
+  items
+    .filter((i) => !i.hidden)
+    // Grupos sem título: o início de cada grupo vira uma divisória simples, só entre grupos (nunca no topo, no fim
+    // nem duas seguidas). O nome do grupo fica no rótulo acessível da divisória.
+    .filter(
+      (i, idx, list) =>
+        !(i.separator || i.group) ||
+        (idx > 0 && idx < list.length - 1 && !list[idx - 1].separator && !list[idx - 1].group),
+    )
+    .map((i, idx) =>
+      i.separator || i.group ? (
+        <DropdownMenuSeparator key={idx} aria-label={i.group} />
+      ) : i.href ? (
+        <DropdownMenuItem
+          key={idx}
+          asChild
+          disabled={i.disabled}
+          variant={i.danger ? 'destructive' : 'default'}
+        >
+          <a href={i.disabled ? undefined : i.href} className="text-popover-foreground no-underline">
+            {i.icon}
+            {i.label}
+          </a>
+        </DropdownMenuItem>
+      ) : (
+        <DropdownMenuItem
+          key={idx}
+          disabled={i.disabled}
+          variant={i.danger ? 'destructive' : 'default'}
+          onSelect={() => i.onClick?.()}
+        >
+          {i.icon}
+          {i.label}
+        </DropdownMenuItem>
+      ),
+    );
+
+/** Onde o botão direito continua sendo o do navegador (colar, corrigir texto). */
+const TEXT_FIELD = 'input:not([type="checkbox"]), textarea, select, [contenteditable="true"]';
+
+/**
+ * Menu do botão direito sobre uma linha (23/12/2026, pedido do dono): as ações do registro clicado, no ponto do clique. Só
+ * entram as cabíveis (as ocultas e as desabilitadas ficam de fora); sem nenhuma, vale o menu do navegador, que também abre
+ * com Shift + botão direito. `menu` vai uma vez na tela; `openKey` é a linha com o menu aberto.
+ */
+export function useContextMenu() {
+  const [state, setState] = useState<{
+    x: number;
+    y: number;
+    items: MenuItem[];
+    key: string;
+    n: number;
+  } | null>(null);
+  const open = (event: ReactMouseEvent<HTMLElement>, key: string, items: () => MenuItem[]) => {
+    const target = event.target as Element;
+    // Menus e diálogos abertos pela linha ficam em portal, mas os eventos deles também chegam aqui.
+    if (event.shiftKey || !event.currentTarget.contains(target) || target.closest(TEXT_FIELD)) return;
+    const usable = items().filter((item) => !item.hidden && !item.disabled);
+    if (!usable.some((item) => item.label)) return;
+    event.preventDefault();
+    const { clientX: x, clientY: y } = event;
+    setState((current) => ({ x, y, items: usable, key, n: (current?.n ?? 0) + 1 }));
+  };
+  return {
+    open,
+    openKey: state?.key,
+    menu: state && (
+      <PointMenu key={state.n} x={state.x} y={state.y} items={state.items} onClose={() => setState(null)} />
+    ),
+  };
+}
+
+function PointMenu({
+  x,
+  y,
+  items,
+  onClose,
+}: {
+  x: number;
+  y: number;
+  items: MenuItem[];
+  onClose: () => void;
+}) {
+  const [menu, setMenu] = useState<HTMLDivElement | null>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  // O ponto do clique não acompanha a página: rolar fora do menu o fecha.
+  useEffect(() => {
+    const onScroll = (event: Event) => {
+      if (!(event.target instanceof Node) || !menu?.contains(event.target)) close.current();
+    };
+    window.addEventListener('scroll', onScroll, true);
+    return () => window.removeEventListener('scroll', onScroll, true);
+  }, [menu]);
+  return (
+    <DropdownMenu open onOpenChange={(open) => !open && onClose()} modal={false}>
+      {createPortal(
+        <DropdownMenuTrigger asChild>
+          <span
+            aria-hidden
+            tabIndex={-1}
+            className="pointer-events-none fixed size-0"
+            style={{ left: x, top: y }}
+          />
+        </DropdownMenuTrigger>,
+        document.body,
+      )}
+      <DropdownMenuContent
+        ref={setMenu}
+        align="start"
+        sideOffset={2}
+        alignOffset={2}
+        collisionPadding={8}
+        aria-label="Ações do item"
+        className={cn(LAYER, 'max-w-[calc(100vw-var(--space-5))]')}
+        // O gatilho é só um ponto na tela: o foco não volta para ele.
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        onContextMenu={(event) => event.preventDefault()}
+      >
+        {menuItems(items)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /** Menu suspenso (doc 02 §4.7) sobre o DropdownMenu do shadcn. `trigger` recebe props para abrir/fechar. */
 export function Dropdown({
   trigger,
@@ -273,42 +402,7 @@ export function Dropdown({
           ref.current?.focus({ preventScroll: true });
         }}
       >
-        {items
-          .filter((i) => !i.hidden)
-          // Grupos sem título: o início de cada grupo vira uma divisória simples, só entre grupos (nunca no topo, no fim
-          // nem duas seguidas). O nome do grupo fica no rótulo acessível da divisória.
-          .filter(
-            (i, idx, list) =>
-              !(i.separator || i.group) ||
-              (idx > 0 && idx < list.length - 1 && !list[idx - 1].separator && !list[idx - 1].group),
-          )
-          .map((i, idx) =>
-            i.separator || i.group ? (
-              <DropdownMenuSeparator key={idx} aria-label={i.group} />
-            ) : i.href ? (
-              <DropdownMenuItem
-                key={idx}
-                asChild
-                disabled={i.disabled}
-                variant={i.danger ? 'destructive' : 'default'}
-              >
-                <a href={i.disabled ? undefined : i.href} className="text-popover-foreground no-underline">
-                  {i.icon}
-                  {i.label}
-                </a>
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem
-                key={idx}
-                disabled={i.disabled}
-                variant={i.danger ? 'destructive' : 'default'}
-                onSelect={() => i.onClick?.()}
-              >
-                {i.icon}
-                {i.label}
-              </DropdownMenuItem>
-            ),
-          )}
+        {menuItems(items)}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -337,7 +431,8 @@ export function FilterPanel({
       )}
     >
       {children}
-      <div className="-mx-4 flex flex-wrap justify-end gap-2 border-t border-border px-4 pt-3">
+      {/* O rodapé acompanha a rolagem: Cancelar e Aplicar ficam sempre à vista. */}
+      <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap justify-end gap-2 border-t border-border bg-popover px-4 py-3">
         <Button type="button" variant="cancel" size="sm" onClick={onCancel}>
           Cancelar
         </Button>
@@ -569,16 +664,24 @@ function FilterGroupsPanel({
     ),
   );
   const set = (patch: Record<string, string>) => setDraft((current) => ({ ...current, ...patch }));
+  const sections = groups.map((group) => (
+    <FilterGroupSection
+      key={group.key}
+      group={group}
+      value={draft[group.key] ?? ''}
+      onChange={(next) => set({ [group.key]: next })}
+    />
+  ));
+  // Com três grupos ou mais, duas colunas (23/12/2026, pedido do dono): numa só, o painel passava da altura da tela. No
+  // celular, continuam empilhados.
+  const columns = groups.length > 2;
   return (
-    <FilterPanel onCancel={onCancel} onApply={() => onApply(draft)}>
-      {groups.map((group) => (
-        <FilterGroupSection
-          key={group.key}
-          group={group}
-          value={draft[group.key] ?? ''}
-          onChange={(next) => set({ [group.key]: next })}
-        />
-      ))}
+    <FilterPanel
+      onCancel={onCancel}
+      onApply={() => onApply(draft)}
+      className={columns ? 'sm:w-[520px]' : undefined}
+    >
+      {columns ? <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">{sections}</div> : sections}
       {fields?.(draft, set)}
     </FilterPanel>
   );
