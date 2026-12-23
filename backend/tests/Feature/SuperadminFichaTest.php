@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Core\Services\AuditService;
 use App\Models\AuditLog;
 use App\Models\Tenant;
+use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
 
 /** Ficha do escritório no Super Admin: cadastro, capacidade e resumo da cobrança. */
@@ -77,5 +79,45 @@ class SuperadminFichaTest extends TestCase
         ['sa' => $sa, 'id' => $id] = $this->escritorio(['address' => null]);
         $sa['client']->patch("/superadmin/tenants/$id", ['phone' => '(45) 3025-1234', 'address' => ['city' => '']])->assertStatus(200);
         $this->assertNull(Tenant::admin()->findOrFail($id)->address);
+    }
+
+    private function apagados(string $id, array $opcoes = []): string
+    {
+        $this->assertSame(0, Artisan::call('orvya:cadastro-apagado', ['--escritorio' => $id] + $opcoes));
+
+        return Artisan::output();
+    }
+
+    public function test_comando_conta_o_cadastro_apagado_sem_gravar_nem_mostrar_os_valores(): void
+    {
+        ['id' => $id] = $this->escritorio(['phone' => '(45) 9999-0000']);
+        $vazio = array_fill_keys(array_keys(self::CADASTRO), null);
+        $registro = static fn (array $antes, array $depois) => app(AuditService::class)->log(['action' => 'tenant.update', 'entity' => 'Tenant', 'entityId' => $id, 'tenantId' => $id, 'before' => $antes, 'after' => $depois]);
+        // Observações salvas pela tela antiga; o telefone já foi preenchido de novo.
+        $registro(self::CADASTRO + ['internalNotes' => null], $vazio + ['internalNotes' => 'Ligar em janeiro']);
+        // Cadastro editado pela tela antiga: perdeu as observações e o CEP; o site vazio foi escolha de quem editou.
+        $registro(['name' => 'Silva', 'website' => 'https://escolha.adv.br', 'internalNotes' => 'Cliente antigo', 'address' => ['zipCode' => '01310-100', 'city' => 'São Paulo']], ['name' => 'Silva', 'website' => null, 'internalNotes' => null, 'address' => ['city' => 'São Paulo']]);
+        $antes = Tenant::admin()->findOrFail($id)->getAttributes();
+
+        $saida = $this->apagados($id);
+        foreach (['CPF/CNPJ' => 1, 'Telefone' => 0, 'Site' => 1, 'OAB' => 1, 'CCM' => 1, 'Observações internas' => 1, 'CEP' => 1] as $campo => $total) {
+            $this->assertMatchesRegularExpression('#\| '.preg_quote($campo, '#').'\s+\| '.$total.'\s+\|#u', $saida);
+        }
+        $this->assertStringContainsString('Escritórios com dado apagado e ainda vazio: 1.', $saida);
+        $this->assertStringNotContainsString(self::CADASTRO['document'], $saida);
+        $valores = $this->apagados($id, ['--valores' => true]);
+        foreach ([self::CADASTRO['document'], self::CADASTRO['website'], 'Cliente antigo', '01310-100'] as $valor) {
+            $this->assertStringContainsString($valor, $valores);
+        }
+        $this->assertStringNotContainsString('escolha.adv.br', $valores);
+        $this->assertSame($antes, Tenant::admin()->findOrFail($id)->getAttributes());
+    }
+
+    public function test_comando_nao_conta_o_que_foi_apagado_de_proposito(): void
+    {
+        ['sa' => $sa, 'id' => $id] = $this->escritorio(self::CADASTRO + ['internalNotes' => 'Nota', 'address' => ['zipCode' => '01310-100', 'city' => 'São Paulo']]);
+        $sa['client']->patch("/superadmin/tenants/$id", ['name' => 'Silva', 'phone' => '', 'address' => ['zipCode' => '', 'city' => 'São Paulo']])->assertStatus(200);
+        $sa['client']->patch("/superadmin/tenants/$id", ['internalNotes' => ''])->assertStatus(200);
+        $this->assertStringContainsString('ainda vazio: 0.', $this->apagados($id));
     }
 }
