@@ -310,7 +310,7 @@ class AppleAuthService
         $this->auth->limitPasswordCheck($c->userId);
         $user = User::admin()->findOrFail($c->userId);
         if (! AuthService::verifyPassword($user->passwordHash, $password)) {
-            throw Errors::field('password', $user->passwordChangedAt ? 'Senha incorreta.' : 'Sua conta ainda não tem senha. Defina uma em "Esqueci minha senha" antes de conectar a Apple.');
+            throw Errors::field('password', AuthService::hasOwnPassword($user) ? 'Senha incorreta.' : 'Sua conta ainda não tem senha. Defina uma em "Esqueceu a senha?" antes de conectar a Apple.');
         }
         try {
             // Vale o token do iPhone ou o do navegador; o código é trocado pelo mesmo cliente que o emitiu.
@@ -365,7 +365,7 @@ class AppleAuthService
             return;
         }
         if (! AuthService::verifyPassword($user->passwordHash, $password)) {
-            throw Errors::field('password', $user->passwordChangedAt ? 'Senha incorreta.' : 'Sua conta ainda não tem senha. Defina uma em "Esqueci minha senha" antes de desconectar a Apple.');
+            throw Errors::field('password', AuthService::hasOwnPassword($user) ? 'Senha incorreta.' : 'Sua conta ainda não tem senha. Defina uma em "Esqueceu a senha?" antes de desconectar a Apple.');
         }
         [$email, $refresh] = Db::adminTx(function () use ($user, $c) {
             $current = $this->auth->lockIdentity($user->id);

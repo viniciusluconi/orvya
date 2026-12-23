@@ -36,7 +36,7 @@ class ContaSemSenhaTest extends TestCase
         $this->assertSame($user->passwordHash, User::admin()->find($user->id)->passwordHash);
         $this->assertSame('INVITED', Membership::admin()->find($membership->id)->status);
 
-        // Depois de "Esqueceu sua senha?", o mesmo convite aceita a senha definida.
+        // Depois de "Esqueceu a senha?", o mesmo convite aceita a senha definida.
         $password = 'Primeira-Senha-2026!';
         AcessoAgent::guest($this)->post('/auth/reset-password', ['token' => $this->tokenDeReset($user->id), 'password' => $password])->assertSuccessful();
         $guest->get("/auth/invite/$token")->assertOk()->assertJson(['requiresApple' => false, 'hasPassword' => true]);
@@ -51,5 +51,23 @@ class ContaSemSenhaTest extends TestCase
         $office['agent']->get('/auth/me')->assertOk()->assertJsonPath('user.hasPassword', true);
         ['token' => $token] = $this->conviteDe($this->escritorio()['tenant']->id, $office['user']->id);
         AcessoAgent::guest($this)->get("/auth/invite/$token")->assertOk()->assertJson(['requiresApple' => false, 'hasPassword' => true]);
+    }
+
+    /** Sem senha, a troca pede uma "senha atual" que a pessoa nunca teve: a resposta diz por onde criar a primeira. */
+    public function test_troca_de_senha_da_conta_sem_senha_aponta_a_saida(): void
+    {
+        $r = $this->contaSoDaApple()['agent']->put('/auth/password', ['currentPassword' => 'qualquer-123', 'newPassword' => 'Senha-Nova-2026!', 'confirm' => 'Senha-Nova-2026!'])->assertStatus(422);
+        $this->assertSame(['currentPassword', 'Sua conta ainda não tem senha. Saia e defina uma em "Esqueceu a senha?", na tela de login.'], array_values($r->json('error.details.fieldErrors.0')));
+    }
+
+    /** A conta migrada tem senha, só não tem a data dela: errar a senha não vira "sua conta ainda não tem senha". */
+    public function test_conta_migrada_que_erra_a_senha_ao_desconectar_o_provedor_le_senha_incorreta(): void
+    {
+        foreach (['apple' => 'appleSub', 'google' => 'googleSub'] as $provider => $column) {
+            $office = $this->escritorio();
+            $signup = Carbon::now()->subYear();
+            User::admin()->where('id', $office['user']->id)->update(['createdAt' => $signup, 'emailVerifiedAt' => $signup, $column => 'sub-'.self::uid(), $provider.'LinkedAt' => Carbon::now(), 'passwordChangedAt' => $provider === 'google' ? $signup : null]);
+            $office['agent']->del("/auth/$provider/link", ['password' => 'errada-123'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Senha incorreta.');
+        }
     }
 }

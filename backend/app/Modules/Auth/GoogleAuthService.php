@@ -475,7 +475,7 @@ class GoogleAuthService
         $this->auth->limitPasswordCheck($c->userId);
         $user = User::admin()->findOrFail($c->userId);
         if (! AuthService::verifyPassword($user->passwordHash, $password)) {
-            throw Errors::field('password', 'Senha incorreta.');
+            throw Errors::field('password', AuthService::hasOwnPassword($user) ? 'Senha incorreta.' : 'Sua conta ainda não tem senha. Defina uma em "Esqueceu a senha?" antes de conectar o Google.');
         }
 
         return ['url' => $this->redirectToGoogle($creds, ['purpose' => 'LINK', 'userId' => $user->id, 'sessionId' => $c->sessionId], $user->email)];
@@ -669,7 +669,7 @@ class GoogleAuthService
             return;
         }
         if (! AuthService::verifyPassword($user->passwordHash, $password)) {
-            throw Errors::field('password', $user->passwordChangedAt ? 'Senha incorreta.' : 'Sua conta ainda não tem senha. Defina uma em "Esqueceu sua senha?" antes de desconectar o Google.');
+            throw Errors::field('password', $user->passwordChangedAt ? 'Senha incorreta.' : 'Sua conta ainda não tem senha. Defina uma em "Esqueceu a senha?" antes de desconectar o Google.');
         }
         $previousEmail = Db::adminTx(function () use ($user, $c) {
             $current = $this->auth->lockIdentity($user->id);

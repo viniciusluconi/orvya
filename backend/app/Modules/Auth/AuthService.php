@@ -692,7 +692,7 @@ class AuthService
         $this->rate->hit("invite:password:user:{$m->userId}", 10, 900);
         $userHasPassword = self::inviteConfirmsPassword($m->user);
         if (! $userHasPassword && $m->user->googleSub) {
-            throw Errors::rule('GOOGLE_SIGNIN_REQUIRED', 'Esta conta usa o Google. Aceite com Google ou defina sua senha por e-mail em "Esqueceu sua senha?".');
+            throw Errors::rule('GOOGLE_SIGNIN_REQUIRED', 'Esta conta usa o Google. Aceite com Google ou defina sua senha por e-mail em "Esqueceu a senha?".');
         }
         if (! $userHasPassword) {
             $problem = Password::passwordProblem($password, $m->user->email);
@@ -723,7 +723,7 @@ class AuthService
                 throw Errors::rule('TOKEN_INVALID', 'Sua conta foi alterada. Abra novamente o convite e confirme sua identidade.');
             }
             if (isset($userData['passwordHash']) && ! $this->isUnclaimedInvitee($current)) {
-                throw Errors::field('password', 'Defina a senha da sua conta em "Esqueceu sua senha?" e abra o convite novamente.');
+                throw Errors::field('password', 'Defina a senha da sua conta em "Esqueceu a senha?" e abra o convite novamente.');
             }
             $this->assertAccessOpen($current->platformRole);
             $claimed = Membership::admin()->where('id', $m->id)->where('status', 'INVITED')->where('inviteTokenHash', $m->inviteTokenHash)->where('inviteExpiresAt', '>', Carbon::now())
@@ -761,7 +761,7 @@ class AuthService
         $this->limitPasswordCheck($c->userId);
         $user = User::admin()->findOrFail($c->userId);
         if (! self::verifyPassword($user->passwordHash, $currentPassword)) {
-            throw Errors::field('currentPassword', 'Senha atual incorreta.');
+            throw Errors::field('currentPassword', self::hasOwnPassword($user) ? 'Senha atual incorreta.' : 'Sua conta ainda não tem senha. Saia e defina uma em "Esqueceu a senha?", na tela de login.');
         }
         $problem = Password::passwordProblem($newPassword, $user->email);
         if ($problem) {

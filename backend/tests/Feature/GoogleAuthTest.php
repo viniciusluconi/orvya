@@ -801,7 +801,7 @@ class GoogleAuthTest extends TestCase
         User::admin()->where('id', $owner['user']->id)->update(['googleSub' => 'g-'.self::uid(), 'passwordChangedAt' => null]);
         $r = $owner['agent']->del('/auth/google/link', ['password' => 'errada-errada']);
         $r->assertStatus(422);
-        $this->assertStringContainsString('Esqueceu sua senha?', $r->json('error.details.fieldErrors.0.message'));
+        $this->assertStringContainsString('Esqueceu a senha?', $r->json('error.details.fieldErrors.0.message'));
     }
 
     private static function s256(string $verifier): string
