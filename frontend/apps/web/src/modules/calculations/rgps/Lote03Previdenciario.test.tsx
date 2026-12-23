@@ -203,3 +203,50 @@ describe('salvar e calcular recusado', () => {
     expect(Object.keys(server.rows)).toEqual(['n1']);
   });
 });
+
+describe('aviso de edição em outra sessão', () => {
+  const running = () => row({ status: 'RUNNING', queuedAt: new Date().toISOString() });
+  const editDuringTheQueue = async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    server.rows.c1 = running();
+    server.other = () => ({
+      state: 'done',
+      result: {
+        periodosContribuicao: [
+          { dataInicial: '2001-01-01', dataFinal: '2002-01-01', descricao: 'IMPORTADA' },
+        ],
+      },
+    });
+    let sent = (_: unknown) => undefined as void;
+    vi.spyOn(api, 'upload').mockReturnValue(new Promise((resolve) => (sent = resolve)) as never);
+    server.rows.c1.status = 'DRAFT';
+    show(`${BENEFITS}/c1`);
+    const picker = (await button('Importar CNIS')).parentElement!.querySelector('input')!;
+    fireEvent.change(picker, { target: { files: [new File(['x'], 'cnis.pdf')] } });
+    server.run = (id) => Object.assign(server.rows[id], { status: 'RUNNING', updatedAt: 'fila' });
+    await press('Salvar e calcular');
+    await screen.findByText(/o resultado fica salvo aqui/);
+    await act(async () => sent({ id: 'r1' }));
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(await screen.findByDisplayValue('IMPORTADA')).toBeTruthy();
+  };
+
+  it('o resultado do próprio cálculo não é anunciado como mudança de outra pessoa', async () => {
+    await editDuringTheQueue();
+    Object.assign(server.rows.c1, { status: 'COMPUTED', updatedAt: 'pronto', result: {} });
+    await act(() => vi.advanceTimersByTimeAsync(4000));
+    expect(await screen.findByText('Demonstrativos')).toBeTruthy();
+    expect(screen.queryByText(/mudou em outra sessão/)).toBeNull();
+  });
+
+  it('a mudança feita por outra pessoa continua avisada', async () => {
+    await editDuringTheQueue();
+    Object.assign(server.rows.c1, {
+      status: 'DRAFT',
+      updatedAt: 'outra',
+      description: 'Mudado por outra pessoa',
+    });
+    await act(() => vi.advanceTimersByTimeAsync(4000));
+    expect(await screen.findByText(/mudou em outra sessão/)).toBeTruthy();
+  });
+});

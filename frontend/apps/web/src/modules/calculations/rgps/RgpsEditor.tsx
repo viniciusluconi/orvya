@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -20,7 +20,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
 import { suggest } from '@/lib/lookups';
-import { useEditorGuard } from '@/lib/useEditorGuard';
+import { contentSignature, useEditorGuard } from '@/lib/useEditorGuard';
 import {
   isRunning,
   RGPS_STATUS_LABEL,
@@ -71,11 +71,16 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
     refetchInterval: (query) => (isRunning(query.state.data?.status) ? 3000 : false),
   });
   const loadedId = useRef<string | undefined>(undefined);
+  // Só o que a pessoa edita conta como mudança de outra sessão: a fila também muda a versão (updatedAt) ao calcular.
+  const saved = useMemo(() => {
+    const d = detail.data;
+    return d && contentSignature([d.input, d.description, d.options, d.matter, d.contact]);
+  }, [detail.data]);
   const editor = useEditorGuard(
     { input, description, options, matter, contact },
     busy,
     !id || !!detail.data,
-    detail.data?.updatedAt,
+    saved,
   );
   useEffect(() => {
     if (!detail.data || (editor.dirty && loadedId.current === id)) return;
