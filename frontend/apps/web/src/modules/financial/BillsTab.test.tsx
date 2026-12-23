@@ -319,3 +319,26 @@ it('marcar paga: o aviso diz o motivo da recusa do campo', async () => {
   await markPaid();
   await screen.findByText('Conta inativa');
 });
+
+it('busca procura em todos os meses, com contagem e vazio da própria busca', async () => {
+  const get = answer({
+    '/financial/bills': (params: { q?: string }) =>
+      params.q === 'ninguém'
+        ? listOf()
+        : params.q
+          ? listOf(bill({ number: 152 }))
+          : listOf(bill(), bill({ id: 'b2', number: 6 })),
+  });
+  mount('/app/financial/bills?view=issued');
+  await screen.findByText(/2 faturas/);
+  const search = screen.getByLabelText('Buscar faturas');
+  fireEvent.change(search, { target: { value: '152' } });
+  await screen.findByText(/1 fatura ·/);
+  const last = () => get.mock.calls.filter((c) => c[0] === '/financial/bills').at(-1)![1];
+  expect(last()).toEqual({ q: '152', status: undefined });
+  expect(screen.getByText(/em todos os meses/)).toBeTruthy();
+  fireEvent.change(search, { target: { value: 'ninguém' } });
+  await screen.findByText('Nenhuma fatura encontrada');
+  expect(screen.queryByText('Nenhuma fatura emitida neste mês')).toBeNull();
+  expect(screen.queryByText(/faturas? ·/)).toBeNull();
+});

@@ -36,6 +36,7 @@ import {
 import { BILL_STATUS_LABEL, formatBRL } from '@orvya/shared';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
+import { useDebounced } from '@/lib/useDebounced';
 import { addDaysIso, date, todayIso, plural } from '@/lib/format';
 import { viewApiFile } from '@/components/document-viewer';
 import { STATUS_TONE, type Expense, type Honorary } from '../billing/shared';
@@ -534,23 +535,29 @@ function IssuedBills({
   const [month, setMonth] = useState(todayIso().slice(0, 7));
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
+  // A busca procura em todos os meses: quem tem o número ou o nome nem sempre sabe o mês da emissão.
+  const term = useDebounced(q).trim();
   const list = useQuery({
-    queryKey: ['financial', 'bills', month, status],
+    queryKey: ['financial', 'bills', term ? { q: term } : month, status],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       api.get<{ items: Bill[]; count: number; totals: { gross: string; net: string; paid: string } }>(
         '/financial/bills',
-        { month, status: status || undefined },
+        { ...(term ? { q: term } : { month }), status: status || undefined },
         { signal },
       ),
   });
-  const rows = (list.data?.items ?? []).filter(
-    (b) => !q || b.client.name.toLowerCase().includes(q.toLowerCase()) || String(b.number) === q.trim(),
-  );
+  const rows = list.data?.items ?? [];
   return (
     <>
       <Toolbar>
         {switcher}
-        <MonthNav value={month} onChange={setMonth} />
+        <MonthNav
+          value={month}
+          onChange={(value) => {
+            setMonth(value);
+            setQ('');
+          }}
+        />
         <FilterButton
           title="Filtros das faturas"
           groups={BILL_GROUPS}
@@ -569,10 +576,11 @@ function IssuedBills({
         <TableCount>
           {plural(list.data.count, 'fatura', 'faturas')} · {formatBRL(list.data.totals.net)} líquido ·{' '}
           {formatBRL(list.data.totals.paid)} pago
+          {term && ' · em todos os meses'}
         </TableCount>
       )}
       <Table
-        selectionScope={{ month, status, q }}
+        selectionScope={{ month, status, term }}
         onBulkComplete={() => {
           void qc.invalidateQueries({ queryKey: ['financial'] });
           void qc.invalidateQueries({ queryKey: ['billing'] });
@@ -631,6 +639,7 @@ function IssuedBills({
             width: COLUMN_WIDTH.number,
             render: (b) => <strong>{b.number}</strong>,
           },
+          { key: 'issue', header: 'Emissão', width: COLUMN_WIDTH.date, render: (b) => date(b.issueDate) },
           { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (b) => date(b.dueDate) },
           {
             key: 'paid',
@@ -668,12 +677,23 @@ function IssuedBills({
           },
         ]}
         empty={
-          <EmptyState
-            compact
-            illustration="invoice"
-            title="Nenhuma fatura emitida neste mês"
-            description="Gere faturas a partir da aba A faturar."
-          />
+          term ? (
+            <EmptyState
+              compact
+              filtered
+              title="Nenhuma fatura encontrada"
+              description="Confira o nome do cliente ou o número da fatura. A busca vale para todos os meses."
+            />
+          ) : status ? (
+            <EmptyState compact filtered title="Nenhuma fatura com esta situação neste mês" />
+          ) : (
+            <EmptyState
+              compact
+              illustration="invoice"
+              title="Nenhuma fatura emitida neste mês"
+              description="Gere faturas a partir da aba A faturar."
+            />
+          )
         }
       />
       {bulkSettle && (
