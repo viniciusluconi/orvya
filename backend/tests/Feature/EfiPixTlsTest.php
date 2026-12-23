@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Core\Errors\AppError;
 use App\Modules\Efi\EfiPixClient;
 use App\Modules\Efi\EfiUpstreamError;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -118,6 +120,37 @@ class EfiPixTlsTest extends TestCase
         $e = $this->refusal(new EfiPixClient(self::CREDENTIALS, self::certificate('outro-ambiente')['p12'], $url));
         self::assertSame('EFI_PIX_TLS', $e->errorCode);
         self::assertStringContainsString('mesmo ambiente', $e->getMessage());
+    }
+
+    /** No TLS 1.3 a recusa chega depois do handshake, e o cURL conta a mesma recusa de mais de uma forma. */
+    public function test_conexao_encerrada_depois_do_certificado_orienta_a_conferir_e_a_tentar_de_novo(): void
+    {
+        foreach ([
+            'cURL error 55: getpeername() failed with errno 107: Transport endpoint is not connected',
+            'cURL error 56: OpenSSL SSL_read: OpenSSL/3.0.13: error:0A000418:SSL routines::tlsv1 alert unknown ca, errno 0',
+            'cURL error 56: Recv failure: Connection reset by peer',
+            'cURL error 52: Empty reply from server',
+        ] as $message) {
+            $e = $this->refusalWhen($message);
+            self::assertSame('EFI_PIX_TLS', $e->errorCode, $message);
+            self::assertStringContainsString('mesmo ambiente', $e->getMessage());
+            self::assertStringContainsString('tente novamente', $e->getMessage());
+        }
+    }
+
+    public function test_falha_antes_da_conexao_nao_culpa_o_certificado(): void
+    {
+        foreach (['cURL error 28: SSL connection timeout', 'cURL error 6: Could not resolve host', 'cURL error 60: SSL certificate problem: unable to get local issuer certificate'] as $message) {
+            self::assertSame('UPSTREAM_ERROR', $this->refusalWhen($message)->errorCode, $message);
+        }
+    }
+
+    private function refusalWhen(string $curl): AppError
+    {
+        Http::swap(new Factory);
+        Http::fake(fn () => throw new ConnectionException($curl));
+
+        return $this->refusal(new EfiPixClient(self::CREDENTIALS, self::certificate('conta')['p12'], 'https://api-pix.teste'));
     }
 
     public function test_servidor_fora_nao_culpa_o_certificado(): void

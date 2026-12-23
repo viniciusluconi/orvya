@@ -218,14 +218,15 @@ class EfiPixClient
     }
 
     /**
-     * O certificado da conta foi recusado no TLS? Falha de rede, prazo esgotado e erro nosso ao montar a chamada não
-     * podem mandar a pessoa trocar um certificado que está certo.
+     * O certificado da conta pode ter sido recusado no TLS? Falha de rede, prazo esgotado e erro nosso ao montar a
+     * chamada não podem mandar a pessoa trocar um certificado que está certo. No TLS 1.3 a recusa chega depois do
+     * handshake, e o cURL a conta ora como alerta do TLS, ora só como conexão encerrada (52, 55 e 56).
      */
     private static function certificateRefused(Throwable $e): bool
     {
         // 28 = prazo esgotado, 60 e 77 = o certificado do servidor (não o do cliente) não pôde ser conferido.
         return $e instanceof ConnectionException && ! preg_match('/cURL error (28|60|77)\b/', $e->getMessage())
-            && preg_match('/ssl|tls|certificate/i', $e->getMessage()) === 1;
+            && preg_match('/cURL error (52|55|56)\b|ssl|tls|certificate/i', $e->getMessage()) === 1;
     }
 
     /** @return array{token: string, ttl: int|float} */
@@ -239,7 +240,7 @@ class EfiPixClient
             if (! self::certificateRefused($e)) {
                 throw EfiUpstreamError::upstream('Não foi possível falar com a API Pix da Efí agora. Tente novamente em alguns minutos.', null, network: true);
             }
-            $error = new EfiUpstreamError(422, 'EFI_PIX_TLS', 'Não foi possível conectar à API Pix da Efí com este certificado. Confira se o certificado é do mesmo ambiente (homologação ou produção) da conta.');
+            $error = new EfiUpstreamError(422, 'EFI_PIX_TLS', 'A Efí encerrou a conexão com este certificado. Confira se ele é do mesmo ambiente (homologação ou produção) da conta; se for, tente novamente em alguns minutos.');
             $error->network = true;
             throw $error;
         }
