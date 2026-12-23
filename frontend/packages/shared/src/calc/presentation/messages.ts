@@ -1,6 +1,6 @@
 // presentation/messages.ts (adaptado ao Orvya: textos de diálogo, botões e LIST_TEXT)
 import { plusDays } from '../engine/local-date';
-import type { IndexCode, InterestRule, RateRef, SeriesCode } from '../engine/types';
+import type { CalculationWarning, IndexCode, InterestRule, RateRef, SeriesCode } from '../engine/types';
 import { DEFAULT_CUTOVER_12, DEFAULT_LEGAL_RATE_START } from '../engine/interest';
 import { formatDate, formatPct } from './format';
 
@@ -81,6 +81,51 @@ export function interestColumn(rule: InterestRule): string | null {
     case 'SELIC_DAILY':
       return 'Juros (SELIC)';
   }
+}
+
+/** Texto exato de cada aviso. */
+export function warningMessage(w: CalculationWarning): string {
+  switch (w.code) {
+    case 'ROW_WITHOUT_DATE_IGNORED':
+      return `Parcela ${w.seq} tem valor, mas não tem data, e foi ignorada.`;
+    case 'INTEREST_FROM_AFTER_UPDATE':
+      return `Parcela ${w.seq}: os juros começam na data de atualização ou depois dela e ficaram zerados.`;
+    case 'FUTURE_ITEMS':
+      return 'Há parcelas com vencimento posterior à data de atualização (marcadas com *).';
+    case 'SELIC_WITH_CORRECTION':
+      return 'A SELIC já inclui atualização monetária; verifique se a correção pelo índice deve ser mantida.';
+  }
+}
+
+/** Posições das parcelas, com três ou mais seguidas em intervalo: "1 a 4 e 8". */
+function seqList(seqs: number[]): string {
+  const parts: string[] = [];
+  for (let i = 0; i < seqs.length; i++) {
+    let end = i;
+    while (seqs[end + 1] === seqs[end] + 1) end++;
+    if (end - i >= 2) {
+      parts.push(`${seqs[i]} a ${seqs[end]}`);
+      i = end;
+    } else parts.push(`${seqs[i]}`);
+  }
+  const last = parts.pop() ?? '';
+  return parts.length ? `${parts.join(', ')} e ${last}` : last;
+}
+
+/**
+ * Avisos para quem confere o resultado, com as parcelas do mesmo aviso juntas. FUTURE_ITEMS fica de fora: a planilha já o
+ * explica em `futureNote`.
+ */
+export function warningNotes(warnings: CalculationWarning[]): string[] {
+  const codes = [...new Set(warnings.map((w) => w.code))].filter((code) => code !== 'FUTURE_ITEMS');
+  return codes.map((code) => {
+    const group = warnings.filter((w) => w.code === code);
+    if (group.length === 1) return warningMessage(group[0]);
+    const items = `Parcelas ${seqList(group.map((w) => w.seq ?? 0))}`;
+    return code === 'ROW_WITHOUT_DATE_IGNORED'
+      ? `${items} têm valor, mas não têm data, e foram ignoradas.`
+      : `${items}: os juros começam na data de atualização ou depois dela e ficaram zerados.`;
+  });
 }
 
 /** Mensagens de estado da interface. */

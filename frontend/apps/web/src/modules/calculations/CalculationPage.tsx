@@ -43,7 +43,7 @@ import type {
 import type { ComputeResponse } from '@orvya/shared/calc/contracts';
 import { defaultInput } from '@orvya/shared/calc/presentation/defaults';
 import { INDEX_CODES } from '@orvya/shared/calc/engine/types';
-import { INDEX_LABELS } from '@orvya/shared/calc/presentation/messages';
+import { INDEX_LABELS, warningMessage, warningNotes } from '@orvya/shared/calc/presentation/messages';
 import { plusMonthsClamped } from '@orvya/shared/calc/engine/local-date';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -274,10 +274,12 @@ export default function CalculationPage() {
     action('Salvando cálculo…', async (toastId) => {
       const savedId = await save(true);
       toast.loading('Cálculo salvo. Calculando os valores…', { id: toastId });
-      await api.post<ComputeResponse>(`/calculations/${savedId}/run`);
+      const { result } = await api.post<ComputeResponse>(`/calculations/${savedId}/run`);
       await qc.invalidateQueries({ queryKey: ['calculation', savedId] });
       navigate(`/app/calculos/${savedId}/memoria`, { replace: !id });
-      return 'Cálculo salvo e calculado.';
+      return warningNotes(result.warnings).length
+        ? 'Cálculo salvo e calculado. Confira os avisos na memória.'
+        : 'Cálculo salvo e calculado.';
     });
 
   if (id && detail.isPending) return <PageLoading />;
@@ -456,6 +458,10 @@ function CalculationDataCard({
 /** Modalidade de juros e os parâmetros de cada uma. */
 function InterestCard({ input, change }: SectionProps) {
   const interest = input.interest;
+  const hint =
+    interest.kind === 'SELIC_DAILY' && input.index !== 'NONE'
+      ? warningMessage({ code: 'SELIC_WITH_CORRECTION' })
+      : undefined;
   const switchInterest = (kind: InterestKind) =>
     change({
       interest:
@@ -469,7 +475,7 @@ function InterestCard({ input, change }: SectionProps) {
     <Card title="Juros">
       <FormStack>
         <FormRow cols={3}>
-          <Field label="Modalidade" htmlFor="calc-interest">
+          <Field label="Modalidade" htmlFor="calc-interest" hint={hint}>
             <Select
               id="calc-interest"
               value={interest.kind}

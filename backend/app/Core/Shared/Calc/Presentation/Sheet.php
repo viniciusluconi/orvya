@@ -202,7 +202,7 @@ final class Sheet
         $summary[] = ['label' => 'TOTAL GERAL', 'sign' => '', 'value' => Format::formatBRL($s['grandTotalDisplay']), 'emphasis' => 'total'];
 
         // Notas e rodapé
-        $notes = [];
+        $notes = Messages::warningNotes($res['warnings'] ?? []);
         if ($anyFuture) {
             $notes[] = Messages::UI_TEXT['futureNote'];
         }

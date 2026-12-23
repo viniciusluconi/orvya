@@ -1,0 +1,209 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FeedbackProvider } from '@orvya/ui';
+import type { CalculationInput, CalculationResult } from '@orvya/shared/calc/engine/types';
+import { defaultInput } from '@orvya/shared/calc/presentation/defaults';
+import { NavigationCoordinator } from '@/app/NavigationCoordinator';
+import { api, ApiError } from '@/lib/api';
+import { createAppQueryClient } from '@/lib/queryClient';
+import CalculationMemoryPage from './CalculationMemoryPage';
+import CalculationPage from './CalculationPage';
+
+vi.mock('@/lib/auth', async (original) => ({
+  ...(await original<typeof import('@/lib/auth')>()),
+  usePerms: () => ({ can: () => true, feature: () => true, planFeature: () => true, readOnly: false }),
+  useMe: () => ({
+    user: { id: 'u1', name: 'Pessoa', google: null, platformRole: 'NONE' },
+    tenant: { id: 't1', name: 'Escritório' },
+    membership: { profile: 'COORDINATOR' },
+  }),
+}));
+
+type Row = CalculationInput['items'][number];
+const item = (patch: Partial<Row> = {}): Row => ({
+  seq: 1,
+  date: '2026-01-10',
+  value: '1000.00',
+  interestFrom: null,
+  description: '',
+  kind: 'DEBIT',
+  ...patch,
+});
+const input = (patch: Partial<CalculationInput> = {}): CalculationInput => ({
+  ...defaultInput('2026-10-01'),
+  index: 'NONE',
+  interest: { kind: 'NONE' },
+  items: [item()],
+  ...patch,
+});
+const result = (warnings: CalculationResult['warnings']): CalculationResult => ({
+  engineVersion: '2.0.0',
+  updateDate: '2026-10-01',
+  correctionBaseDate: '2026-10-01',
+  index: 'NONE',
+  interestKind: 'NONE',
+  seriesCoverage: [],
+  items: [],
+  costs: [],
+  columnTotals: {
+    value: '0.00',
+    updatedValue: '0.00',
+    interest: '0.00',
+    penalty: '0',
+    penaltyDisplay: '0.00',
+    total: '0',
+    totalDisplay: '0.00',
+  },
+  summary: {
+    subtotal: '0',
+    subtotalDisplay: '0.00',
+    attorneyFee: '0.00',
+    subtotalAfterFees: '0',
+    subtotalAfterFeesDisplay: '0.00',
+    art523Fine: '0.00',
+    art523Fees: '0.00',
+    subtotalAfter523: '0',
+    subtotalAfter523Display: '0.00',
+    costsTotal: '0.00',
+    freeField: null,
+    grandTotal: '0',
+    grandTotalDisplay: '0.00',
+  },
+  warnings,
+});
+
+/** Servidor em memória: uma versão por gravação, com o 409 do servidor para a versão velha. */
+const server = {
+  saved: new Map<string, { input: CalculationInput; version: number; warnings: unknown }>(),
+  runError: null as Error | null,
+  warnings: [] as CalculationResult['warnings'],
+};
+const detail = (id: string) => {
+  const row = server.saved.get(id)!;
+  return {
+    id,
+    status: row.warnings ? 'COMPUTED' : 'DRAFT',
+    updatedAt: `v${row.version}`,
+    input: row.input,
+    matter: null,
+    contact: null,
+    canManage: true,
+    lastResult: row.warnings
+      ? {
+          input: row.input,
+          result: result(row.warnings as CalculationResult['warnings']),
+          computedAt: '2026-10-01T12:00:00.000Z',
+          indexVersions: {},
+        }
+      : null,
+  };
+};
+
+beforeEach(() => {
+  server.saved.clear();
+  server.runError = null;
+  server.warnings = [];
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    const id = /^\/calculations\/(c\d+)$/.exec(path)?.[1];
+    return (id ? detail(id) : { items: [] }) as never;
+  });
+  vi.spyOn(api, 'put').mockImplementation(async (path, body) => {
+    const id = path.split('/')[2];
+    const row = server.saved.get(id)!;
+    const sent = body as { input: CalculationInput; expectedUpdatedAt?: string };
+    if (sent.expectedUpdatedAt !== `v${row.version}`)
+      throw new ApiError(409, 'CALCULATION_CHANGED', 'O cálculo foi alterado em outra sessão.');
+    server.saved.set(id, { input: sent.input, version: row.version + 1, warnings: null });
+    return { id } as never;
+  });
+  vi.spyOn(api, 'post').mockImplementation(async (path, body) => {
+    const [, , id, step] = path.split('/');
+    if (step === 'run') {
+      if (server.runError) throw server.runError;
+      const row = server.saved.get(id)!;
+      server.saved.set(id, { ...row, version: row.version + 1, warnings: server.warnings });
+      return detail(id).lastResult as never;
+    }
+    const next = `c${server.saved.size + 1}`;
+    const source =
+      step === 'duplicate' ? server.saved.get(id)!.input : (body as { input: CalculationInput }).input;
+    server.saved.set(next, { input: source, version: 1, warnings: null });
+    return { id: next } as never;
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const save = (data: CalculationInput, warnings: CalculationResult['warnings'] | null = null) =>
+  server.saved.set(`c${server.saved.size + 1}`, { input: data, version: 1, warnings });
+
+function open(url: string) {
+  const router = createMemoryRouter(
+    [
+      {
+        element: <NavigationCoordinator />,
+        children: [
+          { path: '/app/calculos/novo', element: <CalculationPage key="new" /> },
+          { path: '/app/calculos/:id', element: <CalculationPage /> },
+          { path: '/app/calculos/:id/memoria', element: <CalculationMemoryPage /> },
+        ],
+      },
+    ],
+    { initialEntries: [url] },
+  );
+  render(
+    <QueryClientProvider client={createAppQueryClient()}>
+      <FeedbackProvider>
+        <RouterProvider router={router} />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
+describe('avisos do cálculo', () => {
+  it('a memória destaca os avisos uma vez só, sem repetir nas notas', async () => {
+    save(input(), [
+      { code: 'ROW_WITHOUT_DATE_IGNORED', seq: 2 },
+      { code: 'INTEREST_FROM_AFTER_UPDATE', seq: 3 },
+      { code: 'SELIC_WITH_CORRECTION' },
+      { code: 'FUTURE_ITEMS' },
+    ]);
+    open('/app/calculos/c1/memoria');
+    const banner = await screen.findByRole('note');
+    expect(banner.textContent).toContain('Parcela 2 tem valor, mas não tem data, e foi ignorada.');
+    expect(banner.textContent).toContain('Parcela 3: os juros começam na data de atualização');
+    expect(banner.textContent).toContain('A SELIC já inclui atualização monetária');
+    expect(banner.textContent).not.toContain('marcadas com *');
+    expect(screen.getAllByText(/tem valor, mas não tem data/)).toHaveLength(1);
+  });
+
+  it('sem avisos, a memória não mostra destaque', async () => {
+    save(input(), []);
+    open('/app/calculos/c1/memoria');
+    await screen.findByText(/^Calculado em/);
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('"Salvar e calcular" com aviso não responde como se estivesse tudo certo', async () => {
+    save(input());
+    server.warnings = [{ code: 'ROW_WITHOUT_DATE_IGNORED', seq: 2 }];
+    const router = open('/app/calculos/c1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Salvar e calcular' }));
+    expect(await screen.findByText('Cálculo salvo e calculado. Confira os avisos na memória.')).toBeTruthy();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/calculos/c1/memoria'));
+  });
+});
+
+it('SELIC com índice de correção avisa já no formulário', async () => {
+  save(input({ index: 'IPCA' }));
+  open('/app/calculos/c1');
+  fireEvent.change(await screen.findByLabelText('Modalidade'), { target: { value: 'SELIC_DAILY' } });
+  expect(screen.getByText(/A SELIC já inclui atualização monetária/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Índice de correção'), { target: { value: 'NONE' } });
+  expect(screen.queryByText(/A SELIC já inclui atualização monetária/)).toBeNull();
+});

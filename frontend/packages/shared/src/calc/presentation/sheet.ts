@@ -23,6 +23,7 @@ import {
   interestHeader,
   isDailySeries,
   seriesLabel,
+  warningNotes,
 } from './messages';
 
 export type ColumnKey =
@@ -269,7 +270,7 @@ export function buildSheet(input: CalculationInput, res: CalculationResult, comp
   });
 
   // Notas e rodapé
-  const notes: string[] = [];
+  const notes = warningNotes(res.warnings ?? []);
   if (res.items.some((it) => it.isFuture)) notes.push(UI_TEXT.futureNote);
   const series = res.seriesCoverage.map((c) => {
     const until = isDailySeries(c.code) ? formatDate(c.coveredThrough) : formatMonth(c.coveredThrough);

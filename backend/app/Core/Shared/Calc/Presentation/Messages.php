@@ -309,4 +309,52 @@ final class Messages
             'SELIC_WITH_CORRECTION' => 'A SELIC já inclui atualização monetária; verifique se a correção pelo índice deve ser mantida.',
         };
     }
+
+    /**
+     * Avisos para quem confere o resultado, com as parcelas do mesmo aviso juntas. FUTURE_ITEMS fica de fora: a planilha já o
+     * explica em `futureNote`.
+     *
+     * @param  list<array{code: string, seq?: int}>  $warnings
+     * @return list<string>
+     */
+    public static function warningNotes(array $warnings): array
+    {
+        $byCode = [];
+        foreach ($warnings as $w) {
+            if ($w['code'] !== 'FUTURE_ITEMS') {
+                $byCode[$w['code']][] = $w;
+            }
+        }
+        $notes = [];
+        foreach ($byCode as $code => $group) {
+            $items = 'Parcelas '.self::seqList(array_map(static fn (array $w): int => $w['seq'] ?? 0, $group));
+            $notes[] = count($group) === 1 ? self::warningMessage($group[0]) : match ($code) {
+                'ROW_WITHOUT_DATE_IGNORED' => "$items têm valor, mas não têm data, e foram ignoradas.",
+                default => "$items: os juros começam na data de atualização ou depois dela e ficaram zerados.",
+            };
+        }
+
+        return $notes;
+    }
+
+    /** Posições das parcelas, com três ou mais seguidas em intervalo: "1 a 4 e 8". @param list<int> $seqs */
+    private static function seqList(array $seqs): string
+    {
+        $parts = [];
+        for ($i = 0; $i < count($seqs); $i++) {
+            $end = $i;
+            while (($seqs[$end + 1] ?? null) === $seqs[$end] + 1) {
+                $end++;
+            }
+            if ($end - $i >= 2) {
+                $parts[] = "{$seqs[$i]} a {$seqs[$end]}";
+                $i = $end;
+            } else {
+                $parts[] = (string) $seqs[$i];
+            }
+        }
+        $last = array_pop($parts);
+
+        return $parts === [] ? $last : implode(', ', $parts).' e '.$last;
+    }
 }
