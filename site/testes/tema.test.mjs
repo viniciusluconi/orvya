@@ -42,8 +42,10 @@ test('o PHP do tema não tem erro de sintaxe', () => {
 test('os cartões de /planos/, que ficam no WordPress, usam os mesmos ícones das lojas', () => {
   const doTema = [...texto.get('parts/store-buttons.php').matchAll(/src="(data:[^"]+)"/g)].map((m) => m[1]);
   assert.equal(doTema.length, 2);
-  const planos = JSON.parse(ler('site/conteudo/textos/2026-12-23.json')).find((p) => p.caminho === '/planos/').pares;
-  const trocas = planos.filter((x) => x.antes.startsWith('data:'));
+  const paginas = JSON.parse(ler('site/conteudo/textos/2026-12-23.json'));
+  const pares = (caminho) => paginas.find((p) => p.caminho === caminho).pares;
+  const trocas = pares('/planos/').filter((x) => x.antes.startsWith('data:'));
   assert.ok(trocas.every((x) => /Font%20Awesome%20Pro/.test(x.antes) && x.conteudo === 5));
   assert.deepEqual(trocas.map((x) => x.depois), doTema);
+  assert.ok(pares('/blog/orvya-para-android-ja-esta-no-google-play/').some((x) => x.depois === doTema[1]));
 });

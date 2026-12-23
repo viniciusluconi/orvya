@@ -1091,11 +1091,16 @@
   {
     "id": 82,
     "caminho": "/blog/orvya-para-android-ja-esta-no-google-play/",
-    "motivo": "Endereços atuais da central de ajuda.",
+    "motivo": "Endereços atuais da central de ajuda. Ícone da loja com desenho livre.",
     "pares": [
       {
         "antes": "href=\"https://ajuda.orvya.net/hc/orvya/pt_BR\"",
         "depois": "href=\"https://ajuda.orvya.net/pt-BR\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20448%20512'%3e%3c!--!%20Font%20Awesome%20Pro%207.3.1%20by%20@fontawesome%20-%20https://fontawesome.com%20License%20-%20https://fontawesome.com/license%20(Commercial%20License)%20Copyright%202026%20Fonticons,%20Inc.%20--%3e%3cpath%20fill='%2334a853'%20d='M293.6%20234.3L72.9%2013%20353.7%20174.2%20293.6%20234.3z'/%3e%3cpath%20fill='%234285f4'%20d='M15.3%200C2.3%206.8-6.4%2019.2-6.4%2035.3l0%20441.3c0%2016.1%208.7%2028.5%2021.7%2035.3L271.9%20255.9%2015.3%200z'/%3e%3cpath%20fill='%23fbbc04'%20d='M440.5%20225.6l-58.9-34.1-65.7%2064.5%2065.7%2064.5%2060.1-34.1c18-14.3%2018-46.5-1.2-60.8z'/%3e%3cpath%20fill='%23ea4335'%20d='M72.9%20499L353.7%20337.8%20293.6%20277.7%2072.9%20499z'/%3e%3c/svg%3e",
+        "depois": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3e%3cpath%20fill='%23fbbc04'%20d='M22.018%2013.298l-3.919%202.218-3.515-3.493%203.543-3.521%203.891%202.202a1.49%201.49%200%200%201%200%202.594z'/%3e%3cpath%20fill='%234285f4'%20d='M1.337.924a1.486%201.486%200%200%200-.112.568v21.017c0%20.217.045.419.124.6l11.155-11.087L1.337.924z'/%3e%3cpath%20fill='%2334a853'%20d='M13.544%2010.989l3.258-3.238L3.45.195a1.466%201.466%200%200%200-.946-.179l11.04%2010.973z'/%3e%3cpath%20fill='%23ea4335'%20d='M13.544%2013.056l-11%2010.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z'/%3e%3c/svg%3e",
         "conteudo": 1
       }
     ]
