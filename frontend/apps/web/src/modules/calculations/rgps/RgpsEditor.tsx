@@ -24,13 +24,11 @@ import { suggest } from '@/lib/lookups';
 import { contentSignature, useEditorGuard } from '@/lib/useEditorGuard';
 import {
   isRunning,
-  isStalled,
   RGPS_STATUS_LABEL,
   RGPS_STATUS_TONE,
   rgpsPath,
   useReading,
   useRgpsIntegration,
-  useStalled,
   type ReadingType,
   type RgpsDetail,
   type RgpsKind,
@@ -76,7 +74,7 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
     enabled: !!id,
     queryFn: ({ signal }) => api.get<RgpsDetail<I>>(`/rgps-calculations/${id}`, undefined, { signal }),
     refetchInterval: ({ state: { data } }) =>
-      isRunning(data?.status) ? (isStalled(data) ? 30_000 : 3000) : false,
+      isRunning(data?.status) ? (data?.stalled ? 30_000 : 3000) : false,
   });
   const loadedId = useRef<string | undefined>(undefined);
   // Só o que a pessoa edita conta como mudança de outra sessão: a fila também muda a versão (updatedAt) ao calcular.
@@ -147,7 +145,7 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
 
   const currentKind = detail.data?.kind ?? kind;
   const editable = !perms.readOnly && (!id || detail.data?.canManage === true);
-  const stalled = useStalled(detail.data);
+  const stalled = detail.data?.stalled === true;
   const running = isRunning(detail.data?.status) && !stalled;
 
   const action = async (loading: string, fn: () => Promise<string>) => {

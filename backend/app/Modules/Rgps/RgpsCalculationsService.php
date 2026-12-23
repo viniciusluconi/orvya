@@ -43,6 +43,8 @@ class RgpsCalculationsService
     /** Um cálculo parado na fila por mais que isto (fila perdida) pode ser enviado de novo. */
     private const STALE_QUEUE_MINUTES = 20;
 
+    private const IN_QUEUE = ['QUEUED', 'RUNNING'];
+
     public function __construct(
         private AuditService $audit,
         private PlanLimitsService $limits,
@@ -261,6 +263,8 @@ class RgpsCalculationsService
             'createdAt' => Dates::iso($r->createdAt),
             'updatedAt' => Dates::iso($r->updatedAt),
             'queuedAt' => $r->queuedAt ? Dates::iso($r->queuedAt) : null,
+            // Pelo relógio do servidor: o do aparelho pode estar adiantado.
+            'stalled' => in_array($r->status, self::IN_QUEUE, true) && ! self::waiting($r),
             'computedAt' => $r->computedAt ? Dates::iso($r->computedAt) : null,
         ];
     }
@@ -380,6 +384,17 @@ class RgpsCalculationsService
         });
     }
 
+    private static function staleSince(): Carbon
+    {
+        return Carbon::now()->subMinutes(self::STALE_QUEUE_MINUTES);
+    }
+
+    /** Na fila e ainda no prazo: o resultado pode chegar, e um novo envio é recusado. */
+    private static function waiting(RgpsCalculation $row): bool
+    {
+        return in_array($row->status, self::IN_QUEUE, true) && $row->queuedAt && $row->queuedAt->gt(self::staleSince());
+    }
+
     /**
      * Envia o cálculo à fila da Fábrica de Cálculos. A entrada é conferida antes (sem gastar a cota) e o job leva um
      * `runToken`: uma edição no meio do caminho descarta o resultado que chegar depois.
@@ -390,8 +405,8 @@ class RgpsCalculationsService
         if (! $this->fabrica->active()) {
             throw Errors::rule('RGPS_INTEGRATION_OFF', 'A integração com a Fábrica de Cálculos não está ativa. Avise o administrador da plataforma.');
         }
-        $stale = Carbon::now()->subMinutes(self::STALE_QUEUE_MINUTES);
-        if (in_array($row->status, ['QUEUED', 'RUNNING'], true) && $row->queuedAt && $row->queuedAt->gt($stale)) {
+        $stale = self::staleSince();
+        if (self::waiting($row)) {
             throw Errors::conflict('RGPS_RUNNING', 'Este cálculo já está sendo feito pela Fábrica de Cálculos. Aguarde o resultado.');
         }
         RgpsInput::assert($row->kind, self::arrayOf($row->input));
@@ -399,7 +414,7 @@ class RgpsCalculationsService
         $token = Crypto::token(12);
         $now = Carbon::now();
         $updated = RgpsCalculation::query()->where('id', $id)
-            ->where(static fn ($q) => $q->whereNotIn('status', ['QUEUED', 'RUNNING'])->orWhereNull('queuedAt')->orWhere('queuedAt', '<', Dates::dbTimestamp($stale)))
+            ->where(static fn ($q) => $q->whereNotIn('status', self::IN_QUEUE)->orWhereNull('queuedAt')->orWhere('queuedAt', '<', Dates::dbTimestamp($stale)))
             ->update(['status' => 'QUEUED', 'runToken' => $token, 'queuedAt' => Dates::dbTimestamp($now), 'errorCode' => null, 'errorMessage' => null]);
         if ($updated === 0) {
             throw Errors::conflict('RGPS_RUNNING', 'Este cálculo já está sendo feito pela Fábrica de Cálculos. Aguarde o resultado.');
@@ -494,7 +509,7 @@ class RgpsCalculationsService
         $id = (string) ($data['id'] ?? '');
         $token = (string) ($data['run'] ?? '');
         $row = RgpsCalculation::query()->where('id', $id)->first();
-        if ($row === null || $token === '' || $row->runToken !== $token || ! in_array($row->status, ['QUEUED', 'RUNNING'], true)) {
+        if ($row === null || $token === '' || $row->runToken !== $token || ! in_array($row->status, self::IN_QUEUE, true)) {
             return ['skipped' => true];
         }
         RgpsCalculation::query()->where('id', $id)->where('runToken', $token)->update(['status' => 'RUNNING']);

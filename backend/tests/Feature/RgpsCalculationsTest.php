@@ -8,6 +8,7 @@ use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
 use App\Models\GlobalSetting;
 use App\Models\RgpsCalculation;
+use App\Modules\Calculations\Dates;
 use App\Modules\Rgps\FabricaClient;
 use App\Modules\Rgps\FabricaException;
 use App\Modules\Rgps\FabricaSettings;
@@ -259,6 +260,24 @@ class RgpsCalculationsTest extends TestCase
         $this->execute($job);
         Http::assertNothingSent();
         $this->assertSame('DRAFT', RgpsCalculation::admin()->find($id)->status);
+    }
+
+    public function test_calculo_parado_na_fila_e_dito_pelo_servidor(): void
+    {
+        $this->integration();
+        $id = $this->create($this->a, 'BENEFICIOS', self::benefits());
+        $this->a['client']->get("/rgps-calculations/$id")->assertOk()->assertJsonPath('stalled', false);
+        $this->runQueued($this->a, $id);
+        $queued = fn (?int $minutes) => RgpsCalculation::admin()->where('id', $id)->update(['queuedAt' => $minutes === null ? null : Dates::dbTimestamp(now()->subMinutes($minutes))]);
+        foreach ([[0, false], [19, false], [21, true], [null, true]] as [$minutes, $stalled]) {
+            $queued($minutes);
+            $this->a['client']->get("/rgps-calculations/$id")->assertOk()->assertJsonPath('status', 'QUEUED')->assertJsonPath('stalled', $stalled);
+        }
+        // O mesmo prazo vale para aceitar o reenvio, e o cálculo reenviado deixa de estar parado.
+        $queued(19);
+        $this->a['client']->post("/rgps-calculations/$id/run")->assertStatus(409)->assertJsonPath('error.code', 'RGPS_RUNNING');
+        $queued(21);
+        $this->a['client']->post("/rgps-calculations/$id/run")->assertOk()->assertJsonPath('stalled', false);
     }
 
     public function test_atrasados_e_valor_da_causa_enviam_o_contrato_de_cada_rota(): void

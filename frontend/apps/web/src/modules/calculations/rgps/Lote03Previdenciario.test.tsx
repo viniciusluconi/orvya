@@ -39,7 +39,17 @@ const server = {
   run: (_id: string): unknown => ({}),
   version: 0,
   versionsSent: [] as unknown[],
+  /** Quanto o relógio do aparelho está adiantado em relação ao do servidor. */
+  deviceAhead: 0,
 };
+const serverNow = () => Date.now() - server.deviceAhead;
+/** Como na API: parado na fila é o servidor que diz, com o prazo de 20 minutos e o relógio dele. */
+const read = (r: Row) =>
+  r && {
+    ...structuredClone(r),
+    stalled:
+      ['QUEUED', 'RUNNING'].includes(r.status) && serverNow() - Date.parse(r.queuedAt ?? 0) >= 20 * 60_000,
+  };
 const row = (more: Row = {}): Row => ({
   id: 'c1',
   kind: 'BENEFICIOS',
@@ -77,12 +87,13 @@ beforeEach(() => {
     run: () => ({}),
     version: 0,
     versionsSent: [],
+    deviceAhead: 0,
   });
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/rgps/status') return server.integration() as never;
     const id = /^\/rgps-calculations\/(\w+)$/.exec(path)?.[1];
-    return (id ? structuredClone(server.rows[id]) : server.other(path)) as never;
+    return (id ? read(server.rows[id]) : server.other(path)) as never;
   });
   vi.spyOn(api, 'put').mockImplementation(async (path, body) => {
     const current = server.rows[path.split('/')[2]];
@@ -176,11 +187,11 @@ describe('salvar e calcular recusado', () => {
     server.rows.c1 = row();
     show(`${BENEFITS}/c1`);
     await button('Salvar rascunho');
-    const read = vi.mocked(api.get).getMockImplementation()!;
+    const answer = vi.mocked(api.get).getMockImplementation()!;
     let down = true;
     vi.mocked(api.get).mockImplementation(async (path, ...rest) => {
       if (down && path === '/rgps-calculations/c1') throw new ApiError(403, 'X', 'Falhou.');
-      return read(path, ...rest);
+      return answer(path, ...rest);
     });
     await press('Salvar rascunho');
     await screen.findByText('Cálculo salvo.');
@@ -296,6 +307,27 @@ describe('cálculo parado na fila', () => {
     await act(() => vi.advanceTimersByTimeAsync(61_000));
     expect(await screen.findByText(/parado na fila há mais de 20 minutos/)).toBeTruthy();
     expect(await states()).toEqual([false, false, false]);
+  });
+});
+
+describe('relógio do aparelho adiantado', () => {
+  it('o cálculo recém-enviado segue esperando, e o resultado aparece na hora', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    server.deviceAhead = 60 * 60_000;
+    server.rows.c1 = row();
+    server.run = (id) =>
+      Object.assign(server.rows[id], {
+        status: 'QUEUED',
+        updatedAt: 'fila',
+        queuedAt: new Date(serverNow()).toISOString(),
+      });
+    show(`${BENEFITS}/c1`);
+    await press('Salvar e calcular');
+    expect(await screen.findByText(/o resultado fica salvo aqui/)).toBeTruthy();
+    expect(screen.queryByText(/parado na fila/)).toBeNull();
+    Object.assign(server.rows.c1, { status: 'COMPUTED', updatedAt: 'pronto', result: {} });
+    await act(() => vi.advanceTimersByTimeAsync(4000));
+    expect(await screen.findByText('Demonstrativos')).toBeTruthy();
   });
 });
 

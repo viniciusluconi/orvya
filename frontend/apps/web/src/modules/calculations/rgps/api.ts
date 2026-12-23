@@ -29,6 +29,8 @@ export interface RgpsDetail<I = Record<string, unknown>, R = unknown> {
   createdAt: string;
   updatedAt: string;
   queuedAt: string | null;
+  /** Na fila há mais tempo do que uma tentativa pode levar, pelo relógio do servidor: só um novo envio traz o resultado. */
+  stalled?: boolean;
   computedAt: string | null;
 }
 
@@ -63,29 +65,6 @@ export const rgpsPath = (kind: RgpsKind, id?: string) => {
 };
 
 export const isRunning = (status?: RgpsStatus) => status === 'QUEUED' || status === 'RUNNING';
-
-/** Prazo do servidor para dar a fila por perdida e aceitar o reenvio (RgpsCalculationsService::STALE_QUEUE_MINUTES). */
-const STALE_QUEUE_MS = 20 * 60_000;
-
-type Queued = Pick<RgpsDetail, 'status' | 'queuedAt'>;
-const staleAt = (d?: Queued) =>
-  d && isRunning(d.status) ? (d.queuedAt ? Date.parse(d.queuedAt) : 0) + STALE_QUEUE_MS : Infinity;
-
-/** Na fila há mais tempo do que uma tentativa pode levar: nada mais vai chegar sem um novo envio. */
-export const isStalled = (d?: Queued) => Date.now() >= staleAt(d);
-
-/** O mesmo, com a tela aberta se atualizando na hora em que o prazo passa. */
-export function useStalled(d?: Queued) {
-  const [, refresh] = useState(0);
-  const at = staleAt(d);
-  useEffect(() => {
-    const left = at - Date.now();
-    if (left <= 0 || left === Infinity) return;
-    const timer = setTimeout(() => refresh((n) => n + 1), left);
-    return () => clearTimeout(timer);
-  }, [at]);
-  return isStalled(d);
-}
 
 /** A tela nova só aparece com a chave do /auth/me (uma API anterior ao módulo não envia a chave). */
 export function useRgpsEnabled() {
