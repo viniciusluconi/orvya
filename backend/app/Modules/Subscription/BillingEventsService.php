@@ -460,7 +460,9 @@ class BillingEventsService
         if ($event === 'SUBSCRIPTION_INACTIVATED' || $event === 'SUBSCRIPTION_DELETED') {
             $ours = $sub->lastAsaasOpAt && (Js::now() - B::ms($sub->lastAsaasOpAt)) < 600000;
             $sub->update(['asaasStatus' => 'INACTIVE', 'lastSyncedAt' => Carbon::now()]);
-            if (! $ours && $sub->status !== 'CANCELED') {
+            // Uma divergência por caso: o provedor manda inativada e removida para a mesma assinatura.
+            $known = ReconciliationItem::admin()->where('type', 'SUBSCRIPTION_MISMATCH')->where('localRef', $sub->id)->where('status', 'OPEN')->exists();
+            if (! $ours && ! $known && $sub->status !== 'CANCELED') {
                 Db::adminTx(static function () use ($sub, $rs) {
                     $run = ReconciliationRun::admin()->create(['scope' => 'WEBHOOK', 'status' => 'DONE', 'finishedAt' => Carbon::now(), 'totals' => ['checked' => 1, 'divergences' => 1, 'autoFixed' => 0, 'open' => 1]]);
                     ReconciliationItem::admin()->create(['runId' => $run->id, 'tenantId' => $sub->tenantId, 'type' => 'SUBSCRIPTION_MISMATCH', 'localRef' => $sub->id, 'localSnapshot' => ['status' => $sub->status, 'asaasSubscriptionId' => $sub->asaasSubscriptionId], 'remoteSnapshot' => $rs]);
