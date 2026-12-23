@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readPublicCourtConfig } from './engine/server/publicCourts/config';
-import { connectorFor, eprocAccountDetailPage, projudiAccountDetail, type ConnectorDeps } from './engine/server/publicCourts/connectors';
+import { connectorFor, eprocAccountDetailPage, projudiAccountDetail, projudiAccountSearch, type ConnectorDeps } from './engine/server/publicCourts/connectors';
 import { PUBLIC_COURT_DEFS, type PublicCourtDef } from './engine/server/publicCourts/courts';
 import { classifyProjudiResult, parseEprocDetail, parseEsajMovements, parseProjudiDetail } from './engine/server/publicCourts/parsers';
 import { parsePjeJtDetail } from './engine/server/publicCourts/pjeJt';
@@ -214,5 +214,88 @@ describe('um andamento ilegível não derruba os demais', () => {
     expect(jt).toMatchObject({ movementsComplete: false, partialReason: '1 andamento sem data ou texto' });
     const mt = parseTjmtDetail({ numeroUnico: '1', classe: { nome: 'X' }, partes: [], eventos: [{ data: '2026-05-24T10:00', tipo: 'Conclusos' }, { data: null, tipo: 'Y' }] }, '1');
     expect(mt).toMatchObject({ movementsComplete: false, partialReason: '1 andamento sem data ou texto' });
+  });
+});
+
+describe('histórico em mais de uma página', () => {
+  /** Linhas da tabela de eventos do eproc, do evento `last` ao `first`. */
+  const rows = (last: number, first: number) =>
+    Array.from({ length: last - first + 1 }, (_, index) => last - index)
+      .map((n) => `<tr id="trEvento${n}"><td>${n}</td><td>09/10/2026 16:46:05</td><td>Ato ${n}</td><td></td><td></td></tr>`)
+      .join('');
+  const link = '<a href="externo_controlador.php?acao=processo_seleciona_publica&amp;todos=S&amp;hash=9">Listar todos os eventos</a>';
+  const form = '<form id="frmProcessoLista" action="externo_controlador.php?acao=processo_consulta_publica"><input type="text" name="txtNumProcesso" value=""></form>';
+  const run = (first: string, more: (url: URL) => string | null, requests: string[] = [], knownKeys?: ReadonlySet<string>) =>
+    connectorFor('TJPR')(EPROC, {
+      ...deps('TJPR', portal((url, init) => (init.method === 'POST' ? first : /todos=S/.test(url.search) ? more(url) : form), requests)),
+      knownKeys,
+    });
+
+  it('eproc: segue o link dos demais eventos até o evento 1', async () => {
+    const process = await run(eprocPage(rows(150, 51), link), () => eprocPage(rows(150, 1)));
+    expect(process.movements).toHaveLength(150);
+    expect(process.movements[0].sequence).toBe(150);
+    expect(process.movementsComplete).toBe(true);
+  });
+  it('eproc: a página seguinte pode vir só com as linhas', async () => {
+    const process = await run(eprocPage(rows(150, 51), link), () => rows(50, 1));
+    expect(process.movements).toHaveLength(150);
+    expect(process.movementsComplete).toBe(true);
+  });
+  it('eproc: sem o link, ou com ele fora do ar, fica o que foi lido, como parcial', async () => {
+    const reason = 'os eventos anteriores ao 51 não foram lidos';
+    expect(await run(eprocPage(rows(150, 51)), () => null)).toMatchObject({ movementsComplete: false, partialReason: reason });
+    const failed = await run(eprocPage(rows(150, 51), link), () => null);
+    expect(failed).toMatchObject({ movementsComplete: false, partialReason: reason });
+    expect(failed.movements).toHaveLength(100);
+    // Página que se repete não prende a coleta.
+    expect(await run(eprocPage(rows(150, 51), link), () => eprocPage(rows(150, 51), link))).toMatchObject({ movementsComplete: false });
+  });
+  it('eproc: o que já está gravado não é lido de novo', async () => {
+    const requests: string[] = [];
+    const process = await run(eprocPage(rows(150, 51), link), () => eprocPage(rows(150, 1)), requests, new Set(['TJPR:EPROC:51']));
+    expect(process).toMatchObject({ movementsComplete: true, partialReason: null });
+    expect(requests).toHaveLength(2);
+  });
+
+  const projudi = (movements: string, next = false) =>
+    fixture('projudi-detail-sintetico.html').replace(/<tbody>[\s\S]*?<\/tbody>/, `<tbody>${movements}</tbody>`) +
+    (next ? '<a class="arrowNextOn" href="#">Próxima página</a>' : '');
+  const act = (n: number, at = '11/09/2025 09:10:00') => `<tr><td>${n}</td><td>${at}</td><td>ATO ${n}</td><td>S</td></tr>`;
+  it('Projudi: página do processo com "próxima página" não é o histórico completo', () => {
+    expect(parseProjudiDetail(projudi(act(3) + act(2), true), PROJUDI)).toMatchObject({ movementsComplete: false });
+    expect(parseProjudiDetail(projudi(act(2) + act(1)), PROJUDI)).toMatchObject({ movementsComplete: true });
+  });
+});
+
+describe('Projudi com a conta: páginas de andamentos', () => {
+  const logout = '<a href="/projudi/logon.do?actionType=logout">Sair</a>';
+  const search = `${logout}<form id="buscaProcessosQualquerInstanciaForm" action="/projudi/processo/buscaProcessosQualquerInstancia.do?actionType=pesquisar"><input type="hidden" name="numeroProcesso" value=""></form>`;
+  const act = (n: number, at = '11/09/2025 09:10:00') => `<tr><td>${n}</td><td>${at}</td><td>ATO ${n}</td><td>S</td></tr>`;
+  const detail = (movements: string, next: boolean) =>
+    `${logout}<form id="processoForm"><input type="hidden" name="movimentacoesPageSize" value="500"></form>` +
+    fixture('projudi-detail-sintetico.html').replace(/<tbody>[\s\S]*?<\/tbody>/, `<tbody>${movements}</tbody>`) +
+    (next ? '<a class="arrowNextOn" href="#">Próxima página</a>' : '');
+  const run = (pages: (string | null)[]) => {
+    const session = new CourtSession('https://projudi.tjpr.jus.br', {
+      fetch: portal((url, init) => {
+        const body = String(init.body ?? '');
+        const page = /movimentacoesPageNumber=(\d+)/.exec(body)?.[1];
+        if (page) return pages[Number(page) - 1];
+        if (/selectedIcon=/.test(body)) return `${logout}`;
+        return init.method === 'POST' ? pages[0] : search;
+      }),
+    });
+    return projudiAccountSearch(session, PROJUDI);
+  };
+  it('lê todas, mesmo com linha ilegível na primeira, e guarda o motivo', async () => {
+    const process = await run([detail(act(6) + act(5, '') + act(4), true), detail(act(3) + act(2) + act(1), false)]);
+    expect(process.movements.map((item) => item.sequence).sort()).toEqual([1, 2, 3, 4, 6]);
+    expect(process).toMatchObject({ movementsComplete: false, partialReason: '1 andamento sem data ou texto (sequência 5)' });
+  });
+  it('página seguinte fora do ar: ficam as já lidas, como parcial', async () => {
+    const process = await run([detail(act(9), true), detail(act(8), true), null]);
+    expect(process.movements).toHaveLength(2);
+    expect(process).toMatchObject({ movementsComplete: false, partialReason: 'a página 3 dos andamentos não abriu' });
   });
 });

@@ -442,13 +442,21 @@ function eprocSubjects(html: string): PublicProcess['subjects'] {
   return subjects.sort((a, b) => Number(b.main) - Number(a.main));
 }
 
+/** Tabela de eventos do eproc; a página seguinte pode vir só com as linhas (`trEvento…`), sem o cabeçalho. */
+export function eprocEventTable(html: string): string | null {
+  const tables = html.match(/<table\b[\s\S]*?<\/table>/gi) ?? [];
+  return (
+    tables.find((item) => /<th[^>]*>\s*Evento\s*<\/th>/i.test(item)) ??
+    (/<tr\b[^>]*\bid=["']?trEvento/i.test(html) ? html : null)
+  );
+}
+
 /** Tabela de eventos do eproc, do mais recente ao mais antigo, e o motivo da leitura parcial (evento ilegível). */
 export function parseEprocEvents(
   html: string,
   court: PublicCourt,
 ): { movements: PublicMovement[]; partialReason: string | null } {
-  const tables = html.match(/<table\b[\s\S]*?<\/table>/gi) ?? [];
-  const table = tables.find((item) => /<th[^>]*>\s*Evento\s*<\/th>/i.test(item));
+  const table = eprocEventTable(html);
   // Todo processo tem ao menos a distribuição: capa sem a tabela é outro formato, não histórico vazio.
   if (!table) throw new PublicCourtError('INVALID_RESPONSE', 'O eproc não mostrou a tabela de eventos do processo.');
   const movements: PublicMovement[] = [];
@@ -493,6 +501,43 @@ export function parseEprocEvents(
   return { movements: movements.sort((a, b) => (b.sequence ?? 0) - (a.sequence ?? 0)), partialReason };
 }
 
+/**
+ * O histórico do eproc está inteiro quando chega ao evento 1 (a distribuição): processo grande vem com os 100 eventos
+ * mais recentes. `movements` do mais recente ao mais antigo; `unreadable`, o motivo de `parseEprocEvents`.
+ */
+export function eprocCompleteness(
+  movements: PublicMovement[],
+  unreadable: string | null,
+): Pick<PublicProcess, 'movementsComplete' | 'partialReason'> {
+  const oldest = movements.at(-1)?.sequence ?? 1;
+  const partialReason = unreadable ?? (oldest > 1 ? `os eventos anteriores ao ${oldest} não foram lidos` : null);
+  return { movementsComplete: !partialReason, partialReason };
+}
+
+/**
+ * Endereço dos demais eventos na capa do eproc: o link (ou o endereço do `onclick`) com o rótulo "todos os eventos",
+ * "mais eventos", "próxima página"… Tudo sai da própria página; sem ele, `null`.
+ */
+export function eprocMoreEventsLink(html: string): string | null {
+  for (const match of withoutComments(html).matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
+    const tag = /^<[^>]*>/.exec(match[0])![0];
+    const label = `${htmlText(match[2])} ${attribute(tag, 'title') ?? ''} ${attribute(tag, 'aria-label') ?? ''}`;
+    if (
+      !/(?:tod[oa]s|demais|mais|outr[oa]s|pr[oó]xim[oa]s?|anterior(?:es)?)\s+(?:\S+\s+){0,2}?(?:eventos?|fases|p[aá]ginas?|movimenta)|eventos\s+anteriores/i.test(
+        label,
+      )
+    )
+      continue;
+    const href = attribute(tag, 'href');
+    const target =
+      href && !/^(?:#|javascript:)/i.test(href)
+        ? href
+        : /['"]([^'"]*controlador\.php\?acao=[^'"]+)['"]/.exec(attribute(tag, 'onclick') ?? href ?? '')?.[1];
+    if (target && /controlador\.php\?/i.test(target)) return target;
+  }
+  return null;
+}
+
 /** Detalhe do processo no eproc (`processo_seleciona_publica`). */
 export function parseEprocDetail(html: string, court: PublicCourt, digits: string): PublicProcess {
   const number = textById(html, 'txtNumProcesso');
@@ -516,8 +561,7 @@ export function parseEprocDetail(html: string, court: PublicCourt, digits: strin
     parties: eprocParties(html),
     claimAmount: claim ? brMoney(claim[1]) : null,
     movements: events.movements,
-    movementsComplete: !events.partialReason,
-    partialReason: events.partialReason,
+    ...eprocCompleteness(events.movements, events.partialReason),
   };
 }
 
@@ -1108,7 +1152,8 @@ export function parseProjudiDetail(source: string, digits: string): PublicProces
     movements: movements.sort((a, b) =>
       b.at > a.at ? 1 : b.at < a.at ? -1 : (b.sequence ?? 0) - (a.sequence ?? 0),
     ),
-    movementsComplete: !partialReason,
+    // Seta "Próxima página" dos andamentos (`projudiMovementPages`): há mais do que esta página mostra.
+    movementsComplete: !partialReason && !/arrowNextOn/.test(html),
     partialReason,
   };
 }
