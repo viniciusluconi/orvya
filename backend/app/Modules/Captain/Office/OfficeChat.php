@@ -196,7 +196,7 @@ class OfficeChat
      *
      * @var array<string, list<string>>
      */
-    private const LEGAL_PINS = [
+    public const LEGAL_PINS = [
         'prazo' => ['4.1', '4.2', '4.4'],
         'publicacoes' => ['4.1', '4.2', '2.10'],
         'minuta' => ['5.3', '6.1', '6.11', '6.12'],
@@ -206,6 +206,9 @@ class OfficeChat
         'pesquisa' => ['10.1', '10.2', '10.3', '10.6'],
         'resumo' => ['2.3', 'Anexo A'],
     ];
+
+    /** As da análise profunda, antes das da habilidade. @var list<string> */
+    public const DEEP_PINS = ['2.12', '2.4'];
 
     /** Para os testes: diz se a pessoa pediu para parar (padrão: OfficeChatLive::stopReason). */
     public static ?Closure $aborted = null;
@@ -718,7 +721,7 @@ class OfficeChat
         $stable = $this->copilot->rules(true)."\n\n".self::SYSTEM.$this->copilot->researchPrompt();
         $dynamic = $this->copilot->today().$this->copilot->titlesPrompt().$this->copilot->people()->prompt().$this->copilot->assistantPrompt();
         $query = trim($question.' '.($skill !== null ? self::SKILLS[$skill]['label'] : ''));
-        $pinned = [...($deep ? ['2.12', '2.4'] : []), ...(self::LEGAL_PINS[$skill ?? ''] ?? [])];
+        $pinned = [...($deep ? self::DEEP_PINS : []), ...(self::LEGAL_PINS[$skill ?? ''] ?? [])];
 
         return $this->legal->compose($stable, $dynamic, $query, $deep ? LegalBaseService::DEEP : LegalBaseService::STANDARD, $pinned);
     }
