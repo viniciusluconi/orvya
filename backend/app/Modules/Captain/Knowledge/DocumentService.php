@@ -13,6 +13,7 @@ use App\Models\CaptainAccount;
 use App\Models\CaptainDocument;
 use App\Models\CaptainResponse;
 use App\Modules\Captain\Office\OfficeAccountService;
+use App\Modules\Captain\Office\OfficeContext;
 use App\Modules\Captain\Office\OfficePolicy;
 use Illuminate\Support\Carbon;
 use Throwable;
@@ -37,9 +38,6 @@ class DocumentService
     public const SYNC_JOB = 'captain.document.sync';
 
     private const EMPTY = 'Não foi encontrado conteúdo aproveitável neste documento.';
-
-    /** Menos de um dia: a leitura termina minutos depois da volta do cron, e com 24 horas a página ficaria para o outro dia. */
-    public const SYNC_EVERY_HOURS = 20;
 
     /** Páginas relidas por minuto na volta do cron, para não disparar tudo de uma vez. */
     public const SYNC_BATCH = 20;
@@ -356,14 +354,16 @@ class DocumentService
     }
 
     /**
-     * Releitura das páginas acompanhadas, uma volta do cron: todas as que venceram, em levas de {@see SYNC_BATCH} por
-     * minuto. Fica de fora a do escritório sem o Assistente no plano ou com a base desligada: a leitura só falharia.
+     * Releitura das páginas acompanhadas, uma volta do cron: todas as que ainda não foram lidas hoje, em levas de
+     * {@see SYNC_BATCH} por minuto. Fica de fora a do escritório sem o Assistente no plano ou com a base desligada: a
+     * leitura só falharia.
      */
     public function syncDue(): array
     {
-        $cutoff = Carbon::now()->subHours(self::SYNC_EVERY_HOURS);
+        // O dia de Brasília, e não um número de horas: a página lida ontem à tarde também é relida nesta madrugada.
+        $today = Carbon::now(OfficeContext::TZ)->startOfDay()->utc();
         $due = CaptainDocument::admin()->where('kind', 'URL')->where('syncEnabled', true)
-            ->where(static fn ($w) => $w->whereNull('lastSyncAttemptedAt')->orWhere('lastSyncAttemptedAt', '<', $cutoff))
+            ->where(static fn ($w) => $w->whereNull('lastSyncAttemptedAt')->orWhere('lastSyncAttemptedAt', '<', $today))
             ->orderByRaw('"lastSyncAttemptedAt" nulls first')
             ->get(['id', 'tenantId']);
         $uses = [];

@@ -580,30 +580,47 @@ class CaptainKnowledgeTest extends TestCase
         $this->assertNotEmpty($search->search($assistantId, 'qual o horário de atendimento'));
     }
 
+    /** O horário da volta diária que relê as páginas: 4h23 em Brasília. */
+    private function voltaDaMadrugada(): Carbon
+    {
+        return Carbon::now('America/Sao_Paulo')->setTime(4, 23)->utc();
+    }
+
+    private function sincronizar(JobsService $jobs, Carbon $volta): void
+    {
+        Carbon::setTestNow($volta);
+        try {
+            $jobs->runNow(DocumentService::SYNC_JOB);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     public function test_pagina_acompanhada_e_relida_pelo_cron_e_a_de_uma_vez_nao(): void
     {
         $this->enable();
         $t = $this->createTenantWithOwner();
         $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $volta = $this->voltaDaMadrugada();
 
         $acompanhada = CaptainDocument::admin()->create([
             'tenantId' => $t['tenant']->id, 'assistantId' => $assistantId, 'title' => 'Página acompanhada',
             'kind' => 'URL', 'sourceUrl' => 'https://exemplo.adv.br/faq', 'syncEnabled' => true, 'status' => 'READY',
-            'lastSyncAttemptedAt' => Carbon::now()->subDays(2),
+            'lastSyncAttemptedAt' => $volta->copy()->subDays(2),
         ]);
         $deUmaVez = CaptainDocument::admin()->create([
             'tenantId' => $t['tenant']->id, 'assistantId' => $assistantId, 'title' => 'Página de uma vez',
             'kind' => 'URL', 'sourceUrl' => 'https://exemplo.adv.br/sobre', 'syncEnabled' => false, 'status' => 'READY',
-            'lastSyncAttemptedAt' => Carbon::now()->subDays(2),
+            'lastSyncAttemptedAt' => $volta->copy()->subDays(2),
         ]);
         $recemLida = CaptainDocument::admin()->create([
             'tenantId' => $t['tenant']->id, 'assistantId' => $assistantId, 'title' => 'Acompanhada e recém-lida',
             'kind' => 'URL', 'sourceUrl' => 'https://exemplo.adv.br/novidades', 'syncEnabled' => true, 'status' => 'READY',
-            'lastSyncAttemptedAt' => Carbon::now()->subMinutes(10),
+            'lastSyncAttemptedAt' => $volta->copy()->subMinutes(10),
         ]);
 
         $jobs = app(JobsService::class);
-        $jobs->runNow(DocumentService::SYNC_JOB);
+        $this->sincronizar($jobs, $volta);
 
         // O cron é de toda a plataforma e o banco de testes guarda as páginas de outros cenários: o que se confere é
         // quais destas três entraram na fila.
@@ -635,18 +652,22 @@ class CaptainKnowledgeTest extends TestCase
         ])->id;
         // A volta das 4h23 enfileira; a leitura de cada página termina alguns minutos depois. No dia seguinte, faz
         // menos de 24 horas.
-        $ontem = Carbon::now()->subDay()->addMinutes(4);
+        $volta = $this->voltaDaMadrugada();
+        $ontem = $volta->copy()->subDay()->addMinutes(4);
         $ids = [];
         for ($i = 0; $i < DocumentService::SYNC_BATCH + 5; $i++) {
             $ids[] = $page($t['tenant']->id, $assistantId, ['lastSyncAttemptedAt' => $ontem]);
         }
         // Leitura que ficou presa no meio (o servidor reiniciou): volta a ser lida no dia seguinte.
         $ids[] = $page($t['tenant']->id, $assistantId, ['lastSyncAttemptedAt' => $ontem, 'status' => 'PROCESSING']);
+        // Página cadastrada, ou relida a pedido, na tarde ou na noite da véspera (22h em Brasília já é o dia seguinte em UTC).
+        $ids[] = $page($t['tenant']->id, $assistantId, ['lastSyncAttemptedAt' => $volta->copy()->subDay()->setTimezone('America/Sao_Paulo')->setTime(14, 0)->utc()]);
+        $ids[] = $page($t['tenant']->id, $assistantId, ['lastSyncAttemptedAt' => $volta->copy()->subDay()->setTimezone('America/Sao_Paulo')->setTime(22, 0)->utc()]);
         // Com a base desligada, a página não é relida (e não vira "Falhou").
         $off = $page($desligada['tenant']->id, $assistantOff, ['lastSyncAttemptedAt' => $ontem]);
 
         $jobs = app(JobsService::class);
-        $jobs->runNow(DocumentService::SYNC_JOB);
+        $this->sincronizar($jobs, $volta);
         CaptainDocument::admin()->whereIn('id', [...$ids, $off])->delete();
 
         $fila = array_values(array_filter($jobs->records(), static fn (array $j) => ($j['name'] ?? '') === DocumentService::JOB && in_array($j['data']['documentId'] ?? null, [...$ids, $off], true)));
