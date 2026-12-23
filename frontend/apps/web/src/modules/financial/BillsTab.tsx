@@ -241,15 +241,26 @@ function ToBillClientView({
       d.expenses.filter((e) => exp.includes(e.id)).reduce((a, e) => a + Number(e.value), 0)
     );
   }, [d, hon, exp]);
-  if (data.isLoading || !d) return <PageLoading />;
+  const back = (
+    <div className="row">
+      <Button variant="link" size="sm" icon={<Icon name="arrow-left" />} onClick={onBack}>
+        A faturar
+      </Button>
+    </div>
+  );
+  if (!d)
+    return data.isError ? (
+      <div className="stack-sm">
+        {back}
+        <ErrorCard error={data.error} onRetry={() => data.refetch()} />
+      </div>
+    ) : (
+      <PageLoading />
+    );
   const count = hon.length + exp.length;
   return (
     <div className="stack-sm">
-      <div className="row">
-        <Button variant="link" size="sm" icon={<Icon name="arrow-left" />} onClick={onBack}>
-          A faturar
-        </Button>
-      </div>
+      {back}
       <h2 style={{ margin: 0 }}>{d.client.name}</h2>
       {d.honoraries.length > 0 && (
         <Card title="Honorários">
@@ -824,7 +835,11 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
       }
     >
       {!b ? (
-        <Spinner />
+        bill.isError ? (
+          <ErrorCard error={bill.error} onRetry={() => bill.refetch()} />
+        ) : (
+          <Spinner />
+        )
       ) : (
         <div className="stack-sm">
           <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3">

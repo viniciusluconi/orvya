@@ -234,3 +234,20 @@ it('A faturar: a quantidade de itens sai no singular e no plural', async () => {
   await screen.findByText('1 item');
   expect(screen.getByText('3 itens')).toBeTruthy();
 });
+
+it('itens do cliente: falha ao carregar mostra o erro e a volta, não um carregamento sem fim', async () => {
+  answer({ '/financial/to-bill/c': new ApiError(404, 'NOT_FOUND', 'Cliente não encontrado.') });
+  mount('/app/financial/bills?client=c');
+  await screen.findByText('Cliente não encontrado.');
+  expect(button('Tentar novamente')).toBeTruthy();
+  expect(button('A faturar')).toBeTruthy();
+});
+
+it('detalhe da fatura: falha ao carregar mostra o erro, não um carregamento sem fim', async () => {
+  answer({
+    '/financial/bills': listOf(),
+    '/financial/bills/b1': new ApiError(404, 'NOT_FOUND', 'Fatura não encontrada.'),
+  });
+  mount('/app/financial/bills?bill=b1');
+  await screen.findByText('Fatura não encontrada.');
+});
