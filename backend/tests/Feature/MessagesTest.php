@@ -14,6 +14,8 @@ use App\Models\MessageTemplate;
 use App\Models\OutboundMessage;
 use App\Modules\Email\MailApiSettings;
 use App\Modules\Messages\MessageUnsubscribe;
+use App\Modules\Trash\TrashService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -245,5 +247,27 @@ class MessagesTest extends TestCase
         } finally {
             $api->clear();
         }
+    }
+
+    public function test_mensagem_de_processo_restrito_segue_restrita_depois_do_expurgo(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        $colleague = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $contact = Contact::admin()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => 'Cliente', 'createdById' => $u]);
+        $ids = [];
+        foreach (['PRIVATE', 'PUBLIC'] as $visibility) {
+            $matter = Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'CASE', 'title' => "Processo $visibility", 'responsibleId' => $u, 'createdById' => $u, 'visibility' => $visibility, 'deletedAt' => Carbon::now()->subDays(40)]);
+            $ids[$visibility] = ContactMessage::admin()->create(['tenantId' => $tenantId, 'contactId' => $contact->id, 'matterId' => $matter->id, 'channel' => 'WHATSAPP', 'toAddress' => '11987654321', 'body' => "Mensagem $visibility", 'sentById' => $u])->id;
+        }
+        $seen = fn (array $who) => collect($who['client']->get("/messages?contactId={$contact->id}")->assertOk()->json())->pluck('matter', 'id')->all();
+        // O processo na lixeira não vira atalho para uma página que não abre.
+        $this->assertSame([null, null], array_values($seen($t)));
+
+        app(TrashService::class)->purge(Carbon::now(), $tenantId);
+
+        $this->assertSame([$ids['PUBLIC']], array_keys($seen($colleague)));
+        $this->assertCount(2, $seen($t));
     }
 }

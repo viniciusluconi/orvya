@@ -284,7 +284,7 @@ class MessagesService
         $outIds = array_values(array_filter(array_map(static fn ($r) => $r->outboundMessageId, $rows)));
         $outs = $outIds === [] ? collect() : OutboundMessage::admin()->whereIn('id', $outIds)->get(['id', 'status', 'sentAt'])->keyBy('id');
         $matterIds = array_values(array_unique(array_filter(array_map(static fn ($r) => $r->matterId, $rows))));
-        $matters = $matterIds === [] ? collect() : Matter::query()->whereIn('id', $matterIds)->get(['id', 'title'])->keyBy('id');
+        $matters = $matterIds === [] ? collect() : Matter::query()->whereIn('id', $matterIds)->whereNull('deletedAt')->get(['id', 'title'])->keyBy('id');
         $contactIds = array_values(array_unique(array_map(static fn ($r) => $r->contactId, $rows)));
         $contacts = Contact::query()->whereIn('id', $contactIds)->pluck('name', 'id');
 

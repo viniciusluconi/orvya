@@ -13,6 +13,7 @@ use App\Models\ActivityAttachment;
 use App\Models\AuditLog;
 use App\Models\Consultation;
 use App\Models\Contact;
+use App\Models\ContactMessage;
 use App\Models\DebtCalculation;
 use App\Models\Demand;
 use App\Models\Document;
@@ -236,6 +237,9 @@ class TrashService
                     }
                     try {
                         $gone = Db::adminTx(static function () use ($type, $model, $row) {
+                            if ($type === 'MATTER' && self::matterKeptBy($row->id)) {
+                                return false;
+                            }
                             if ($type === 'CONSULTATION' && ! self::releaseConsultation($row->id)) {
                                 return false;
                             }
@@ -258,6 +262,16 @@ class TrashService
         }
 
         return ['purged' => $purged, 'kept' => $kept];
+    }
+
+    /**
+     * Mensagem ao cliente ou envelope de assinatura de processo restrito: o banco apagaria só o vínculo (fica nulo), e
+     * eles passariam a aparecer para todo o escritório. O processo fica, oculto e sem os dados, só para a restrição valer.
+     */
+    private static function matterKeptBy(string $matterId): bool
+    {
+        return Matter::admin()->where('id', $matterId)->where('visibility', '<>', 'PUBLIC')->exists()
+            && (ContactMessage::admin()->where('matterId', $matterId)->exists() || OdsignEnvelope::admin()->where('matterId', $matterId)->exists());
     }
 
     /**
