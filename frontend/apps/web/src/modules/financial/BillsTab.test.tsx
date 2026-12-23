@@ -268,3 +268,21 @@ it('a seleção da pessoa continua quando entra um item novo na lista', async ()
   // Parcela 1 e a nova; a despesa desmarcada continua fora.
   await waitFor(() => expect(screen.getByText(/bruto$/).textContent).toMatch(/^2 ite\S* · R\$\s30,00/));
 });
+
+it('gerar fatura: o vencimento sugerido conta a partir de hoje no fuso da pessoa', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-11T01:30:00.000Z') }); // 22h30 do dia 10 em São Paulo
+  answer({ '/financial/to-bill/c': toBillClient() });
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ ...preview, id: 'b1', number: 5 } as never);
+  mount('/app/financial/bills?client=c');
+  await waitFor(() => expect(button('Gerar fatura').disabled).toBe(false));
+  fireEvent.click(button('Gerar fatura'));
+  await waitFor(() => {
+    const all = screen.getAllByRole<HTMLButtonElement>('button', { name: 'Gerar fatura' });
+    expect(all[all.length - 1].disabled).toBe(false);
+  });
+  const all = screen.getAllByRole('button', { name: 'Gerar fatura' });
+  fireEvent.click(all[all.length - 1]);
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/financial/bills', expect.objectContaining({ dueDate: '2026-12-20' })),
+  );
+});

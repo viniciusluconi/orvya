@@ -36,7 +36,7 @@ import {
 import { BILL_STATUS_LABEL, formatBRL } from '@orvya/shared';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { date, todayIso, plural } from '@/lib/format';
+import { addDaysIso, date, todayIso, plural } from '@/lib/format';
 import { viewApiFile } from '@/components/document-viewer';
 import { STATUS_TONE, type Expense, type Honorary } from '../billing/shared';
 import type { Bill, BillDetail, BillTaxes, ChargeResult, ToBillRow } from './api';
@@ -397,11 +397,7 @@ function GenerateBillModal({
 }) {
   const toast = useToast();
   const qc = useQueryClient();
-  const [dueDate, setDueDate] = useState<string | null>(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 10);
-    return d.toISOString().slice(0, 10);
-  });
+  const [dueDate, setDueDate] = useState<string | null>(() => addDaysIso(todayIso(), 10));
   const [notes, setNotes] = useState('');
   const sel = { clientId, honoraryIds, expenseIds };
   const preview = useQuery({
