@@ -492,6 +492,12 @@ function SuspendModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) 
   const [reason, setReason] = useState('');
   const [detail, setDetail] = useState('');
   const [notify, setNotify] = useState(true);
+  // Suspender só muda o acesso: a assinatura no provedor continua gerando cobrança.
+  const charging =
+    !!t.subscription &&
+    !t.subscription.isComplimentary &&
+    !t.subscription.cancelAt &&
+    ['ACTIVE', 'PAST_DUE'].includes(t.subscription.status);
   const m = useTenantMutation(
     () => api.post(`/superadmin/tenants/${t.id}/suspend`, { reason, detail: detail || null, notify }),
     'Suspendendo escritório…',
@@ -513,6 +519,11 @@ function SuspendModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) 
         Administradores do escritório passam a acessar em somente leitura; os demais usuários ficam bloqueados
         e têm as sessões revogadas.
       </p>
+      {charging && (
+        <p className="m-0">
+          A cobrança da assinatura continua. Para encerrá-la, use Cancelar assinatura.
+        </p>
+      )}
       <Field label="Motivo" required htmlFor="su-reason">
         <Select
           id="su-reason"

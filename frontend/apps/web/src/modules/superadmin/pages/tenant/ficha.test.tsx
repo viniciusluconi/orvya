@@ -376,3 +376,40 @@ it('não oferece o fuso do escritório, que nada usa', async () => {
   await waitFor(() => expect(patch).toHaveBeenCalled());
   expect(patch.mock.calls[0][1]).not.toHaveProperty('timezone');
 });
+
+const NOTICE = 'A cobrança da assinatura continua. Para encerrá-la, use Cancelar assinatura.';
+const paying = (over: Partial<NonNullable<TenantDetail['subscription']>> = {}) =>
+  ({
+    id: 's1',
+    status: 'ACTIVE',
+    cycle: 'MONTHLY',
+    billingType: 'CREDIT_CARD',
+    isComplimentary: false,
+    value: '219.00',
+    cancelAt: null,
+    pendingPlan: null,
+    plan: { id: 'p1', code: 'PROFISSIONAL', name: 'Escritório' },
+    ...over,
+  }) as NonNullable<TenantDetail['subscription']>;
+async function openSuspend(t: TenantDetail) {
+  open(t);
+  const trigger = await screen.findByRole('button', { name: 'Mais ações' });
+  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' });
+  fireEvent.click(trigger);
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Suspender' }));
+  return screen.findByRole('dialog', { name: 'Suspender escritório?' });
+}
+
+it('Suspender avisa que a assinatura continua cobrando', async () => {
+  const dialog = await openSuspend(office('A', { subscription: paying() }));
+  expect(within(dialog).getByText(NOTICE)).toBeTruthy();
+});
+
+it.each([
+  ['cortesia', paying({ isComplimentary: true })],
+  ['teste grátis', paying({ status: 'TRIAL' })],
+  ['sem assinatura', null],
+])('Suspender não fala em cobrança quando não há: %s', async (_name, subscription) => {
+  const dialog = await openSuspend(office('A', { subscription }));
+  expect(within(dialog).queryByText(NOTICE)).toBeNull();
+});
