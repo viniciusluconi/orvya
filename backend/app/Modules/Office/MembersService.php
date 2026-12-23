@@ -119,7 +119,8 @@ class MembersService
             $query->where($this->searchWhere($term));
         }
         // Ordena pelo nome exibido: ordenar no banco revelaria a posição do nome global do convidado.
-        $views = $this->withUsers($query->get())->map(fn (Membership $r) => $this->view($r))->all();
+        $open = MemberRemoval::openActivities(Ctx::tenantId());
+        $views = $this->withUsers($query->get())->map(fn (Membership $r) => $this->view($r) + ['openActivities' => $open[$r->userId] ?? 0])->all();
         $collator = self::collator();
         usort($views, static fn ($a, $b) => $collator->compare($a['name'], $b['name']));
 
@@ -322,6 +323,10 @@ class MembersService
     public function update(string $id, array $input): array
     {
         $m = $this->findMember($id);
+        $transferTo = $input['transferTo'] ?? null;
+        if ($transferTo !== null && (($input['status'] ?? null) !== 'INACTIVE' || $transferTo === $m->userId || ! MemberRemoval::canReceive($m->tenantId, $transferTo))) {
+            throw Errors::field('transferTo', 'Escolha outra pessoa ativa do escritório para receber as atividades.');
+        }
         $pick = static fn (Membership $x) => ['profile' => $x->profile, 'isAdmin' => $x->isAdmin, 'canAccessFinancial' => $x->canAccessFinancial, 'canAccessHonoraries' => $x->canAccessHonoraries, 'status' => $x->status];
         ['before' => $before, 'updated' => $updated] = $this->withMembersLock(function () use ($id, $m, $input, $pick) {
             // Relê sob o bloqueio: outro pedido pode ter alterado este vínculo ou os demais administradores.
@@ -393,9 +398,10 @@ class MembersService
             $this->office->revokeUserSessions($m->userId);
             MemberRemoval::handOverPublicationSearches($m->tenantId, Ctx::userId());
         }
+        $moved = $transferTo === null ? null : Db::adminTx(static fn () => MemberRemoval::transferOpenActivities($m->tenantId, $m->userId, $transferTo, Ctx::userId()));
         $updated->setRelation('user', $m->user);
 
-        return $this->view($updated);
+        return $this->view($updated) + ($moved === null ? [] : ['transferredActivities' => $moved['transferred'], 'keptActivities' => $moved['kept']]);
     }
 
     public function remove(string $id): array

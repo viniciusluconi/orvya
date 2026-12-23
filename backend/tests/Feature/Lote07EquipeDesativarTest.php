@@ -1,0 +1,96 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Activity;
+use App\Models\Alert;
+use App\Models\Comment;
+use App\Models\Membership;
+use Illuminate\Support\Carbon;
+use Tests\TestCase;
+
+/** Desativar alguém com atividades em aberto: a lista diz quantas são e quem desativa pode passá-las a outra pessoa. */
+class Lote07EquipeDesativarTest extends TestCase
+{
+    use ActivitiesHelpers;
+
+    private function tarefa(string $tenantId, string $criador, array $dados): Activity
+    {
+        return Activity::admin()->create($dados + ['tenantId' => $tenantId, 'type' => 'DEADLINE', 'title' => 'Contestação', 'status' => 'OPEN', 'createdById' => $criador, 'dueDate' => $this->addDays($this->spToday(), 2)]);
+    }
+
+    private function vinculo(string $tenantId, string $userId): string
+    {
+        return Membership::admin()->where('tenantId', $tenantId)->where('userId', $userId)->value('id');
+    }
+
+    /** @return array<string, int> */
+    private function emAberto($client): array
+    {
+        return collect($client->get('/office/members')->assertOk()->json())->pluck('openActivities', 'userId')->all();
+    }
+
+    public function test_lista_diz_quantas_atividades_em_aberto_dependem_de_cada_pessoa(): void
+    {
+        ['user' => $titular, 'tenant' => $t, 'client' => $c] = $this->createTenantWithOwner();
+        $ana = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        $sozinha = $this->makeTeam($t->id, 'Só a Ana', [$ana->id]);
+        $dupla = $this->makeTeam($t->id, 'Dupla', [$ana->id, $titular->id]);
+        $this->tarefa($t->id, $titular->id, ['responsibleId' => $ana->id]);
+        $this->tarefa($t->id, $titular->id, ['responsibleId' => $ana->id, 'status' => 'DONE']);
+        $this->tarefa($t->id, $titular->id, ['responsibleId' => $ana->id, 'deletedAt' => Carbon::now()]);
+        $this->tarefa($t->id, $titular->id, ['responsibleTeamId' => $sozinha->id]);
+        $this->tarefa($t->id, $titular->id, ['responsibleTeamId' => $dupla->id]);
+        $this->assertSame([$ana->id => 2, $titular->id => 0], array_replace([$ana->id => null, $titular->id => null], $this->emAberto($c)));
+    }
+
+    public function test_desativar_sem_escolher_ninguem_nao_transfere(): void
+    {
+        ['user' => $titular, 'tenant' => $t, 'client' => $c] = $this->createTenantWithOwner();
+        $ana = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        $a = $this->tarefa($t->id, $titular->id, ['responsibleId' => $ana->id]);
+        $c->patch('/office/members/'.$this->vinculo($t->id, $ana->id), ['status' => 'INACTIVE'])->assertOk();
+        $this->assertSame($ana->id, Activity::admin()->find($a->id)->responsibleId);
+        // Mudou de ideia depois: dá para transferir de quem já está desativado.
+        $c->patch('/office/members/'.$this->vinculo($t->id, $ana->id), ['status' => 'INACTIVE', 'transferTo' => $titular->id])->assertOk()->assertJsonPath('transferredActivities', 1);
+        $this->assertSame($titular->id, Activity::admin()->find($a->id)->responsibleId);
+    }
+
+    public function test_desativar_passando_as_atividades_a_um_colega(): void
+    {
+        ['user' => $titular, 'tenant' => $t, 'client' => $c] = $this->createTenantWithOwner();
+        $ana = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        $bruno = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        $equipe = $this->makeTeam($t->id, 'Prazos', [$ana->id]);
+        $restrito = $this->newMatter($t->id, $titular->id, ['visibility' => 'PRIVATE']);
+        $aberta = $this->tarefa($t->id, $titular->id, ['responsibleId' => $ana->id, 'alertAmount' => 3, 'alertUnit' => 'DAYS', 'alertSentAt' => Carbon::now()]);
+        $feita = $this->tarefa($t->id, $titular->id, ['responsibleId' => $ana->id, 'status' => 'DONE']);
+        $naoVe = $this->tarefa($t->id, $titular->id, ['responsibleId' => $ana->id, 'matterId' => $restrito->id]);
+        $this->tarefa($t->id, $titular->id, ['responsibleTeamId' => $equipe->id]);
+
+        $c->patch('/office/members/'.$this->vinculo($t->id, $ana->id), ['status' => 'INACTIVE', 'transferTo' => $bruno->id])->assertOk()
+            ->assertJsonPath('status', 'INACTIVE')->assertJsonPath('transferredActivities', 1)->assertJsonPath('keptActivities', 1);
+        $aberta = Activity::admin()->find($aberta->id);
+        $this->assertSame([$bruno->id, null, 2], [$aberta->responsibleId, $aberta->alertSentAt, $aberta->version]);
+        $this->assertSame([$ana->id, $ana->id], [Activity::admin()->find($feita->id)->responsibleId, Activity::admin()->find($naoVe->id)->responsibleId]);
+        $this->assertEqualsCanonicalizing([$ana->id, $bruno->id], array_column($c->get("/office/teams/{$equipe->id}")->json('members'), 'userId'));
+        $this->assertSame([["Atividades de {$ana->name} passaram para você", '1 atividade em aberto. Você também entrou na equipe Prazos, que ficaria sem ninguém ativo.']],
+            Alert::admin()->where('userId', $bruno->id)->get()->map(static fn (Alert $x) => [$x->title, $x->body])->all());
+        $this->assertSame(["Responsável alterado de \"{$ana->name}\" para \"{$bruno->name}\" com a desativação do acesso de {$ana->name}."], Comment::admin()->where('activityId', $aberta->id)->pluck('text')->all());
+    }
+
+    public function test_recusa_transferir_para_quem_nao_pode_receber_ou_sem_desativar(): void
+    {
+        ['user' => $titular, 'tenant' => $t, 'client' => $c] = $this->createTenantWithOwner();
+        $ana = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        $inativo = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        $alheio = $this->createTenantWithOwner()['user'];
+        $c->patch('/office/members/'.$this->vinculo($t->id, $inativo->id), ['status' => 'INACTIVE'])->assertOk();
+        $id = $this->vinculo($t->id, $ana->id);
+        foreach ([$ana->id, $inativo->id, $alheio->id, 'nada'] as $para) {
+            $c->patch("/office/members/$id", ['status' => 'INACTIVE', 'transferTo' => $para])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'transferTo');
+        }
+        $c->patch("/office/members/$id", ['transferTo' => $titular->id])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'transferTo');
+        $this->assertSame('ACTIVE', Membership::admin()->find($id)->status);
+    }
+}

@@ -2,6 +2,7 @@
 
 namespace App\Core\Support;
 
+use App\Core\Context\MemberCtx;
 use App\Core\Database\Db;
 use App\Core\Database\Model;
 use App\Core\Errors\Errors;
@@ -25,9 +26,11 @@ use App\Models\TeamMember;
 use App\Models\Tenant;
 use App\Models\Transfer;
 use App\Models\WorkflowStep;
+use App\Modules\Activities\ActivityUtils;
 use App\Modules\Alerts\AlertsService;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB as Database;
 
 /** Exclusão do vínculo com o escritório (core/member-removal.ts). */
@@ -76,7 +79,7 @@ final class MemberRemoval
         if ($successor) {
             $name = MemberIdentity::memberName($member, $member->user);
             $left = [
-                'activities' => self::handOverReminders($responsible(Activity::class), $name, $successor),
+                'activities' => self::handOverReminders($responsible(Activity::class), $name, $successor, "com a saída de $name do escritório"),
                 'matters' => $responsible(Matter::class)->where('status', 'ACTIVE')->whereNull('deletedAt')->count(),
                 'consultations' => $responsible(Consultation::class)->where('status', 'ACTIVE')->whereNull('deletedAt')->count(),
                 'teams' => self::joinTeamsLeftAlone($tenantId, $member->userId, $successor->userId),
@@ -107,7 +110,7 @@ final class MemberRemoval
         Membership::admin()->where('id', $member->id)->delete();
         // Quem clicou em excluir já leu na tela que recebe tudo; quem recebe sem ter pedido é avisado.
         if ($successor && $successor->userId !== $preferredSuccessor) {
-            self::notifySuccessor($tenantId, $successor->userId, $name, $left);
+            self::notifySuccessor($tenantId, $successor->userId, "As responsabilidades de $name passaram para você", $left);
         }
 
         return ['userId' => $member->userId, 'reassignedTo' => $successor?->userId];
@@ -132,20 +135,80 @@ final class MemberRemoval
         return TaskList::admin()->where('tenantId', $tenantId)->where('ownerId', $userId)->exists() || self::teamsLeftAlone($tenantId, $userId) !== [];
     }
 
+    /** Em aberto como na Agenda: registro não tem conclusão nem prazo. @param Builder<Activity>|QueryBuilder $q */
+    private static function openActivity(Builder|QueryBuilder $q): void
+    {
+        $q->where('Activity.status', 'OPEN')->where('Activity.type', '!=', 'RECORD')->whereNull('Activity.deletedAt');
+    }
+
+    /**
+     * Atividades em aberto que dependem de cada pessoa: as dela e as de equipe em que mais ninguém entra no escritório.
+     *
+     * @return array<string, int> por usuário, só quem tem alguma
+     */
+    public static function openActivities(string $tenantId): array
+    {
+        $open = static fn (string $column) => Activity::admin()->where('tenantId', $tenantId)->where(self::openActivity(...))->whereNotNull($column)
+            ->groupBy($column)->selectRaw("\"$column\" as id, count(*) as n")->toBase()->pluck('n', 'id')->map(static fn ($n) => (int) $n)->all();
+        $count = $open('responsibleId');
+        $teams = $open('responsibleTeamId');
+        $active = self::activeMembers($tenantId)->pluck('userId')->all();
+        foreach (TeamMember::admin()->where('tenantId', $tenantId)->whereIn('teamId', array_keys($teams))->get(['teamId', 'userId'])->groupBy('teamId') as $teamId => $members) {
+            $ids = $members->pluck('userId')->all();
+            foreach ($ids as $userId) {
+                if (array_diff(array_intersect($ids, $active), [$userId]) === []) {
+                    $count[$userId] = ($count[$userId] ?? 0) + $teams[$teamId];
+                }
+            }
+        }
+
+        return $count;
+    }
+
+    /** Pode receber atividades de outra pessoa: entra no escritório. */
+    public static function canReceive(string $tenantId, string $userId): bool
+    {
+        return self::activeMembers($tenantId)->where('userId', $userId)->exists();
+    }
+
+    /**
+     * Passa a outra pessoa, a pedido de quem desativa, as atividades em aberto que dependiam de `$fromId`. As que `$toId` não
+     * vê (processo restrito) ficam como estão: o aviso delas não chegaria. Chamar dentro de `Db::adminTx`.
+     *
+     * @return array{transferred: int, kept: int}
+     */
+    public static function transferOpenActivities(string $tenantId, string $fromId, string $toId, ?string $actorId = null): array
+    {
+        $from = Membership::admin()->where('tenantId', $tenantId)->where('userId', $fromId)->firstOrFail();
+        $to = self::activeMembers($tenantId)->where('userId', $toId)->firstOrFail();
+        $teams = self::joinTeamsLeftAlone($tenantId, $fromId, $toId);
+        $sees = MemberCtx::from($to, TeamMember::admin()->where('tenantId', $tenantId)->where('userId', $toId)->pluck('teamId')->all());
+        $mine = static fn () => Activity::admin()->where('tenantId', $tenantId)->where('responsibleId', $fromId)->where(self::openActivity(...));
+        $ids = $mine()->where(ActivityUtils::visibleActivityWhere($sees))->pluck('id')->all();
+        $name = MemberIdentity::memberName($from, $from->user);
+        $transferred = self::handOverReminders($mine()->whereIn('id', $ids), $name, $to, "com a desativação do acesso de $name");
+        $mine()->whereIn('id', $ids)->update(['responsibleId' => $toId, 'version' => Database::raw('"version" + 1')]);
+        if ($toId !== $actorId) {
+            self::notifySuccessor($tenantId, $toId, "Atividades de $name passaram para você", ['activities' => $transferred, 'matters' => 0, 'consultations' => 0, 'teams' => $teams]);
+        }
+
+        return ['transferred' => $transferred, 'kept' => $mine()->count()];
+    }
+
     /**
      * Atividades em aberto que mudam de mãos: a troca entra no histórico de cada uma, e o lembrete que só quem saiu
      * recebeu volta a valer para quem assume.
      *
      * @param  Builder<Activity>  $activities
      */
-    private static function handOverReminders(Builder $activities, string $name, Membership $successor): int
+    private static function handOverReminders(Builder $activities, string $name, Membership $successor, string $reason): int
     {
-        $ids = $activities->where('status', 'OPEN')->whereNull('deletedAt')->lockForUpdate()->pluck('id')->all();
+        $ids = $activities->where(self::openActivity(...))->lockForUpdate()->pluck('id')->all();
         Activity::admin()->whereIn('id', $ids)->update(['alertSentAt' => null]);
         $to = $successor->user->name;
         Comment::insertRows(array_map(static fn (string $id) => [
             'tenantId' => $successor->tenantId, 'activityId' => $id, 'authorId' => null, 'kind' => 'AUTOMATIC', 'mentions' => [],
-            'text' => "Responsável alterado de \"$name\" para \"$to\" com a saída de $name do escritório.",
+            'text' => "Responsável alterado de \"$name\" para \"$to\" $reason.",
         ], $ids), 'admin');
 
         return count($ids);
@@ -161,7 +224,7 @@ final class MemberRemoval
     {
         return Team::admin()->where('tenantId', $tenantId)->whereHas('members', static fn ($m) => $m->where('userId', $userId))
             ->where(static fn ($w) => $w
-                ->whereExists(static fn ($q) => $q->selectRaw('1')->from('Activity')->whereColumn('Activity.responsibleTeamId', 'Team.id')->where('Activity.status', 'OPEN')->whereNull('Activity.deletedAt'))
+                ->whereExists(static fn ($q) => $q->selectRaw('1')->from('Activity')->whereColumn('Activity.responsibleTeamId', 'Team.id')->where(self::openActivity(...)))
                 ->orWhereExists(static fn ($q) => $q->selectRaw('1')->from('Matter')->whereColumn('Matter.responsibleTeamId', 'Team.id')->where('Matter.status', 'ACTIVE')->whereNull('Matter.deletedAt')))
             ->whereDoesntHave('members', static fn ($m) => $m->where('userId', '!=', $userId)->whereIn('userId', self::activeMembers($tenantId)->select('userId')))
             ->orderBy('name')->pluck('id')->all();
@@ -175,7 +238,7 @@ final class MemberRemoval
         $names = [];
         foreach (Team::admin()->with('members')->whereIn('id', self::teamsLeftAlone($tenantId, $userId))->orderBy('name')->get() as $team) {
             TeamMember::insertRows([['tenantId' => $tenantId, 'teamId' => $team->id, 'userId' => $successorId]], 'admin', true);
-            Activity::admin()->where('responsibleTeamId', $team->id)->where('status', 'OPEN')->whereNull('deletedAt')->update(['alertSentAt' => null]);
+            Activity::admin()->where('responsibleTeamId', $team->id)->where(self::openActivity(...))->update(['alertSentAt' => null]);
             $before = $team->members->pluck('userId')->all();
             app(AuditService::class)->log(['action' => 'team.update', 'entity' => 'Team', 'entityId' => $team->id, 'tenantId' => $tenantId, 'before' => ['memberIds' => $before], 'after' => ['memberIds' => [...$before, $successorId]]]);
             $names[] = $team->name;
@@ -185,7 +248,7 @@ final class MemberRemoval
     }
 
     /** @param array{activities: int, matters: int, consultations: int, teams: list<string>} $left */
-    private static function notifySuccessor(string $tenantId, string $userId, string $from, array $left): void
+    private static function notifySuccessor(string $tenantId, string $userId, string $title, array $left): void
     {
         $count = static fn (int $n, string $one, string $many) => $n === 0 ? null : ($n === 1 ? "1 $one" : number_format($n, 0, ',', '.')." $many");
         $list = static fn (array $items) => implode(' e ', array_filter([implode(', ', array_slice($items, 0, -1)), end($items) ?: '']));
@@ -201,7 +264,7 @@ final class MemberRemoval
         app(AlertsService::class)->notifyInTransaction($userId, [
             'tenantId' => $tenantId,
             'category' => 'OTHER',
-            'title' => "As responsabilidades de $from passaram para você",
+            'title' => $title,
             'body' => implode(' ', array_filter([$counts === [] ? null : $list($counts).'.', $teams])),
             'link' => '/app/calendar?view=list',
             'important' => true,

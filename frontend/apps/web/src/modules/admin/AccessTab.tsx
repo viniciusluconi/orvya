@@ -16,6 +16,7 @@ import {
   Checkbox,
   EmptyState,
   Field,
+  FormModal,
   FormRow,
   IconButton,
   Modal,
@@ -31,7 +32,7 @@ import {
 import { ACCESS_PROFILE_LABEL, ACCESS_PROFILES, type AccessProfile } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe, useRefreshMe } from '@/lib/auth';
-import { date } from '@/lib/format';
+import { date, plural } from '@/lib/format';
 import { suggest } from '@/lib/lookups';
 import { cn } from '@orvya/ui/lib/utils';
 import { PROFILE_INFO } from './profiles';
@@ -54,6 +55,8 @@ interface Member {
   createdAt: string;
   isMe: boolean;
   contactName?: string | null;
+  /** Atividades em aberto que dependem da pessoa: as dela e as de equipe em que mais ninguém tem acesso. */
+  openActivities?: number;
 }
 interface Usage {
   seats: { max: number; used: number; available: number };
@@ -106,21 +109,52 @@ export default function AccessTab() {
   );
 }
 
+interface StatusChange {
+  id: string;
+  status: 'ACTIVE' | 'INACTIVE';
+  /** Quem recebe as atividades em aberto de `from`; `only` quando o acesso já estava desativado. */
+  transfer?: { to: AcOption; from: string; only?: boolean };
+}
+
 function useStatusMutation(kind: 'members' | 'portal-clients') {
   const toast = useToast();
   const qc = useQueryClient();
   const refreshMe = useRefreshMe();
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: 'ACTIVE' | 'INACTIVE' }) =>
-      api.patch(`/office/${kind}/${id}`, { status }),
-    onMutate: (v) => toast.loading(v.status === 'ACTIVE' ? 'Reativando acesso…' : 'Desativando acesso…'),
-    onSuccess: (_r, v, toastId) => {
-      toast.success(
+    mutationFn: ({ id, status, transfer }: StatusChange) =>
+      api.patch<{ transferredActivities?: number; keptActivities?: number } | undefined>(
+        `/office/${kind}/${id}`,
+        transfer ? { status, transferTo: transfer.to.id } : { status },
+      ),
+    onMutate: (v) =>
+      toast.loading(
+        v.status === 'ACTIVE'
+          ? 'Reativando acesso…'
+          : v.transfer?.only
+            ? 'Transferindo atividades…'
+            : 'Desativando acesso…',
+      ),
+    onSuccess: (r, v, toastId) => {
+      const done =
         v.status === 'ACTIVE'
           ? 'Acesso reativado.'
-          : 'Acesso desativado. As sessões do usuário foram encerradas.',
-        { id: toastId },
-      );
+          : 'Acesso desativado. As sessões do usuário foram encerradas.';
+      if (v.transfer) {
+        const kept = r?.keptActivities ?? 0;
+        const moved = `${plural(r?.transferredActivities ?? 0, 'atividade passou', 'atividades passaram')} para ${v.transfer.to.label}.`;
+        (kept ? toast.warning : toast.success)(v.transfer.only ? moved : done, {
+          id: toastId,
+          description:
+            [
+              v.transfer.only ? '' : moved,
+              kept
+                ? `${plural(kept, 'atividade continua', 'atividades continuam')} com ${v.transfer.from}: ${v.transfer.to.label} não vê ${kept === 1 ? 'o processo restrito dela' : 'os processos restritos delas'}.`
+                : '',
+            ]
+              .filter(Boolean)
+              .join(' ') || undefined,
+        });
+      } else toast.success(done, { id: toastId });
       qc.invalidateQueries({ queryKey: ['office'] });
       qc.invalidateQueries({ queryKey: ['lookups', 'members'] });
       refreshMe();
@@ -150,6 +184,7 @@ function UsersPane() {
   const dq = useDebounced(q);
   const [activeOnly, setActiveOnly] = useState(false);
   const [modal, setModal] = useState<Member | 'new' | null>(null);
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
   const list = useQuery({
     queryKey: ['office', 'members', dq, activeOnly],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -230,9 +265,22 @@ function UsersPane() {
             label: 'Desativar usuários',
             danger: true,
             when: (row) => !row.isMe && row.status !== 'INACTIVE',
-            confirmation:
-              'O acesso ao escritório e as sessões dos usuários selecionados serão encerrados. As pesquisas de publicações que só avisavam essas pessoas passam a avisar você.',
-            run: (row) => api.patch(`/office/members/${row.id}`, { status: 'INACTIVE' }),
+            confirmInPrepare: true,
+            prepare: (chosen) =>
+              new Promise((resolve) =>
+                setLeaving({
+                  rows: chosen,
+                  onCancel: () => resolve(null),
+                  onConfirm: (to) =>
+                    resolve((row) =>
+                      api.patch(`/office/members/${row.id}`, {
+                        status: 'INACTIVE',
+                        ...(to && { transferTo: to.id }),
+                      }),
+                    ),
+                }),
+              ),
+            run: () => Promise.resolve(),
           },
           {
             label: 'Reativar usuários',
@@ -298,6 +346,9 @@ function UsersPane() {
                       : `Válido até ${date(r.inviteExpiresAt)}`}
                   </Sub>
                 )}
+                {r.status === 'INACTIVE' && !!r.openActivities && (
+                  <Sub>{plural(r.openActivities, 'atividade em aberto', 'atividades em aberto')}</Sub>
+                )}
               </div>
             ),
           },
@@ -342,20 +393,42 @@ function UsersPane() {
               <IconButton
                 label="Desativar"
                 variant="ghost"
-                onClick={async () => {
-                  if (
-                    await confirm({
-                      title: 'Desativar usuário',
-                      message: `${r.name} perderá o acesso ao escritório imediatamente e suas sessões serão encerradas. Os registros dele serão mantidos. As pesquisas de publicações que só avisavam essa pessoa passam a avisar você.`,
-                      confirmLabel: 'Desativar',
-                      danger: true,
-                    })
-                  )
-                    status.mutate({ id: r.id, status: 'INACTIVE' });
-                }}
+                onClick={() =>
+                  setLeaving({
+                    rows: [r],
+                    onConfirm: (to) =>
+                      status.mutate({
+                        id: r.id,
+                        status: 'INACTIVE',
+                        transfer: to ? { to, from: r.name } : undefined,
+                      }),
+                  })
+                }
                 size="icon-sm"
               >
                 <Icon name="user-times" />
+              </IconButton>
+            )}
+            {r.status === 'INACTIVE' && !!r.openActivities && (
+              <IconButton
+                label="Transferir atividades"
+                variant="ghost"
+                onClick={() =>
+                  setLeaving({
+                    rows: [r],
+                    transferOnly: true,
+                    onConfirm: (to) =>
+                      to &&
+                      status.mutate({
+                        id: r.id,
+                        status: 'INACTIVE',
+                        transfer: { to, from: r.name, only: true },
+                      }),
+                  })
+                }
+                size="icon-sm"
+              >
+                <Icon name="exchange" />
               </IconButton>
             )}
             {r.status === 'INACTIVE' && !r.inviteCancelled && (
@@ -373,7 +446,88 @@ function UsersPane() {
         empty={<EmptyState compact illustration="filter" title="Nenhum usuário encontrado" />}
       />
       {modal && <MemberModal member={modal === 'new' ? null : modal} onClose={() => setModal(null)} />}
+      {leaving && <LeavingModal {...leaving} onClose={() => setLeaving(null)} />}
     </>
+  );
+}
+
+interface Leaving {
+  rows: Member[];
+  /** Já desativado: só passa adiante as atividades que ficaram com a pessoa. */
+  transferOnly?: boolean;
+  onConfirm: (to: AcOption | null) => void;
+  onCancel?: () => void;
+}
+
+/** Desativar diz o que fica com quem sai e deixa passar as atividades em aberto a outra pessoa. */
+function LeavingModal({
+  rows,
+  transferOnly,
+  onConfirm,
+  onCancel,
+  onClose,
+}: Leaving & { onClose: () => void }) {
+  const [to, setTo] = useState<AcOption | null>(null);
+  const one = rows.length === 1;
+  const who = one ? rows[0].name : 'dessas pessoas';
+  const open = rows.reduce((sum, row) => sum + (row.openActivities ?? 0), 0);
+  return (
+    <FormModal
+      open
+      size="narrow"
+      title={
+        transferOnly
+          ? 'Transferir atividades'
+          : one
+            ? 'Desativar usuário'
+            : `Desativar ${plural(rows.length, 'usuário', 'usuários')}`
+      }
+      confirmLabel={transferOnly ? 'Transferir' : 'Desativar'}
+      danger={!transferOnly}
+      disabled={transferOnly && !to}
+      onClose={() => {
+        onCancel?.();
+        onClose();
+      }}
+      onConfirm={() => {
+        onConfirm(to);
+        onClose();
+      }}
+    >
+      {!transferOnly && (
+        <p>
+          {one
+            ? `${who} perderá o acesso ao escritório imediatamente e as sessões serão encerradas. Os registros serão mantidos. As pesquisas de publicações que só avisavam essa pessoa passam a avisar você.`
+            : 'Essas pessoas perderão o acesso ao escritório imediatamente e as sessões serão encerradas. Os registros serão mantidos. As pesquisas de publicações que só avisavam essas pessoas passam a avisar você.'}
+        </p>
+      )}
+      {open > 0 && (
+        <>
+          <p>
+            <strong>{plural(open, 'atividade em aberto depende', 'atividades em aberto dependem')}</strong>{' '}
+            {one ? `de ${who}` : who}.
+          </p>
+          <Field
+            label="Passar as atividades em aberto para"
+            hint={
+              transferOnly
+                ? 'As de processo restrito que essa pessoa não vê ficam como estão.'
+                : 'Se ficar em branco, nada muda de responsável, e os avisos do que mais ninguém acompanha vão para o titular ou outro administrador. As de processo restrito que a pessoa escolhida não vê ficam como estão.'
+            }
+          >
+            <Autocomplete
+              value={to}
+              onChange={setTo}
+              load={async (q) =>
+                (await suggest('user')(q)).filter((option) => !rows.some((row) => row.userId === option.id))
+              }
+              placeholder="Escolha uma pessoa"
+              aria-label="Quem recebe as atividades"
+            />
+          </Field>
+        </>
+      )}
+    </FormModal>
   );
 }
 
