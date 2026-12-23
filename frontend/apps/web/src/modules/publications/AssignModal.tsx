@@ -27,8 +27,9 @@ import {
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useMe, usePerms } from '@/lib/auth';
-import { combineDateTime, splitDateTime, isCivilDate, plural } from '@/lib/format';
+import { combineDateTime, date, splitDateTime, isCivilDate, plural } from '@/lib/format';
 import { useMembers, suggest } from '@/lib/lookups';
+import { publicationText } from './publicationText';
 import type { Publication, SuggestionsResponse } from './types';
 
 interface Row {
@@ -41,11 +42,41 @@ interface Row {
   reason?: string | null;
 }
 
+const isTimed = (type: ActivityType) => type === 'HEARING' || type === 'EVENT';
+const suggestedDay = (x: PublicationSuggestion) => x.dueDate ?? x.startAt?.slice(0, 10) ?? '';
+
+/**
+ * Sugestões do Assistente e das regras numa lista só. As das regras que repetem o mesmo tipo e data ficam de fora; os
+ * prazos que sobram dos dois lados com datas diferentes são, provavelmente, o mesmo ato contado de dois jeitos: os dois
+ * aparecem, com o aviso, e só o de data mais próxima vem marcado.
+ */
+function mergeSuggestions(captain: PublicationSuggestion[], rules: PublicationSuggestion[]) {
+  const same = (a: PublicationSuggestion, b: PublicationSuggestion) =>
+    a.type === b.type && suggestedDay(a) === suggestedDay(b);
+  const extra = rules.filter((x) => !captain.some((y) => same(x, y)));
+  const dated = (x: PublicationSuggestion) => x.type === 'DEADLINE' && !!x.dueDate;
+  const theirs = captain.filter((x) => dated(x) && !rules.some((y) => same(x, y)));
+  const ours = extra.filter(dated);
+  const unchecked = new Set<PublicationSuggestion>();
+  const notes = new Map<PublicationSuggestion, string>();
+  theirs.slice(0, ours.length).forEach((x, i) => {
+    const y = ours[i];
+    unchecked.add(x.dueDate! <= y.dueDate! ? y : x);
+    const note = `O Assistente e as regras chegaram a datas diferentes para este prazo: ${date(x.dueDate)} e ${date(y.dueDate)}. Confira no texto e marque só a certa.`;
+    notes.set(x, note);
+    notes.set(y, note);
+  });
+  return [...captain, ...extra].map((suggestion) => ({
+    suggestion,
+    checked: !unchecked.has(suggestion),
+    note: notes.get(suggestion),
+  }));
+}
+
 /**
  * "Adicionar atividade" da publicação: no processo vinculado (automaticamente pelo CNJ ou escolhido
  * aqui), cria as atividades sugeridas pelo texto (revisáveis) e, opcionalmente, um workflow; ao salvar,
- * a publicação fica concluída. Vindo do Assistente, as sugestões dele entram primeiro (as das regras que repetem o mesmo
- * tipo e data ficam de fora), sempre para revisão.
+ * a publicação fica concluída. Vindo do Assistente, as sugestões dele entram primeiro, sempre para revisão.
  */
 export function AssignModal({
   publication,
@@ -75,6 +106,7 @@ export function AssignModal({
   const [rows, setRows] = useState<Row[] | null>(null);
   const [workflowId, setWorkflowId] = useState('');
   const [matterError, setMatterError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
 
   // As sugestões do texto já vêm ao abrir: o usuário só revisa.
   const [analysisRequested, setAnalysisRequested] = useState(true);
@@ -96,22 +128,20 @@ export function AssignModal({
   useEffect(() => {
     if (rows !== null) return;
     if (sug.data || (sug.isError && captainSuggestions?.length)) {
-      const fromCaptain = captainSuggestions ?? [];
-      const day = (x: PublicationSuggestion) => x.dueDate ?? x.startAt?.slice(0, 10) ?? '';
-      const rules = (sug.data?.suggestions ?? []).filter(
-        (x) => !fromCaptain.some((y) => y.type === x.type && day(y) === day(x)),
-      );
+      // As sugestões chegam sozinhas: preencher a lista não é uma alteração da pessoa.
+      editor.hydrate();
       setRows(
-        [...fromCaptain, ...rules].map((x) => {
+        mergeSuggestions(captainSuggestions ?? [], sug.data?.suggestions ?? []).map((merged) => {
+          const x = merged.suggestion;
           const dt = x.startAt ? splitDateTime(x.startAt) : { date: x.dueDate ?? '', time: '' };
           return {
-            checked: perms.canCreateActivity(x.type),
+            checked: merged.checked && perms.canCreateActivity(x.type),
             type: x.type,
             title: x.title,
             date: dt.date || null,
             time: dt.time || '09:00',
             responsibleId: me.user.id,
-            reason: x.reason,
+            reason: [x.reason, merged.note].filter(Boolean).join(' '),
           };
         }),
       );
@@ -123,13 +153,13 @@ export function AssignModal({
       const createActivities = (rows ?? [])
         .filter((r) => r.checked)
         .map((r) => {
-          const timed = r.type === 'HEARING' || r.type === 'EVENT';
+          const timed = isTimed(r.type);
           return {
             type: r.type,
             title: r.title,
             responsibleId: r.responsibleId,
             dueDate: timed ? null : r.date,
-            startAt: timed && r.date ? combineDateTime(r.date, r.time || '09:00') : null,
+            startAt: timed && r.date ? combineDateTime(r.date, r.time) : null,
           };
         });
       return api.post<{ createdActivities: unknown[] }>(`/publications/${publication.id}/assign`, {
@@ -150,8 +180,15 @@ export function AssignModal({
       onDone();
     },
     onError: (e, _v, id) => {
-      if (e instanceof ApiError && e.fieldErrors.matterId) setMatterError(e.fieldErrors.matterId);
-      toast.error(errorMessage(e), { id });
+      const { matterId, ...others } = e instanceof ApiError ? e.fieldErrors : {};
+      if (matterId) setMatterError(matterId);
+      // O servidor numera só as marcadas; a tela, todas.
+      const positions = (rows ?? []).flatMap((r, i) => (r.checked ? [i + 1] : []));
+      const reasons = Object.entries(others).map(([path, message]) => {
+        const index = /^createActivities\.(\d+)\./.exec(path)?.[1];
+        return index === undefined ? message : `Atividade ${positions[Number(index)]}: ${message}`;
+      });
+      toast.error(reasons.join(' ') || errorMessage(e), { id });
     },
   });
 
@@ -168,11 +205,10 @@ export function AssignModal({
     (r) =>
       r.checked &&
       (!r.title.trim() ||
-        ((r.type === 'HEARING' || r.type === 'EVENT') && !!r.time && !isClockTime(r.time)) ||
         (r.date !== null && !isCivilDate(r.date)) ||
-        ((r.type === 'DEADLINE' || r.type === 'HEARING' || r.type === 'EVENT') &&
-          (!r.date || !isCivilDate(r.date)))),
+        ((r.type === 'DEADLINE' || isTimed(r.type)) && (!r.date || !isCivilDate(r.date)))),
   );
+  const missingTime = (r: Row) => r.checked && isTimed(r.type) && !isClockTime(r.time);
 
   return (
     <Modal
@@ -194,6 +230,11 @@ export function AssignModal({
               toast.error('Preencha título e data das atividades selecionadas');
               return;
             }
+            if ((rows ?? []).some(missingTime)) {
+              setSubmitted(true);
+              toast.error('Informe a hora das audiências e dos eventos selecionados');
+              return;
+            }
             save.mutate();
           }}
           loading={save.isPending}
@@ -202,7 +243,7 @@ export function AssignModal({
     >
       <div className="stack-sm">
         <CodeBlock wrap label="Conteúdo da publicação" className="max-h-45 font-sans text-sm">
-          {publication.content}
+          {publicationText(publication.content)}
         </CodeBlock>
         <Field label="Processo" required error={matterError ?? undefined} htmlFor="assign-matter">
           <Autocomplete
@@ -244,7 +285,7 @@ export function AssignModal({
                 </p>
               )}
               {(rows ?? []).map((r, i) => {
-                const timed = r.type === 'HEARING' || r.type === 'EVENT';
+                const timed = isTimed(r.type);
                 return (
                   <div key={i}>
                     {/* Celular: a caixa fica sozinha na primeira coluna e os campos empilham na segunda. Tablet: tipo e título ao lado da
@@ -266,6 +307,7 @@ export function AssignModal({
                       </Field>
                       <Field label="Título">
                         <TextInput
+                          maxLength={500}
                           value={r.title}
                           onChange={(e) => update(i, { title: e.target.value })}
                           invalid={r.checked && !r.title.trim()}
@@ -282,7 +324,10 @@ export function AssignModal({
                               ? [{ label: 'Hora', value: r.time, onChange: (time) => update(i, { time }) }]
                               : undefined
                           }
-                          invalid={r.checked && r.type !== 'TASK' && (!r.date || !isCivilDate(r.date))}
+                          invalid={
+                            (r.checked && r.type !== 'TASK' && (!r.date || !isCivilDate(r.date))) ||
+                            (submitted && missingTime(r))
+                          }
                         />
                       </Field>
                       <Field label="Responsável">
@@ -329,7 +374,7 @@ export function AssignModal({
                 { value: '', label: 'Nenhum' },
                 ...(workflows.data ?? []).map((w) => ({
                   value: w.id,
-                  label: `${w.title} (${w.stepCount} atividades)`,
+                  label: `${w.title} (${plural(w.stepCount, 'atividade', 'atividades')})`,
                 })),
               ]}
               value={workflowId}

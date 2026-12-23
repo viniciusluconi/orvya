@@ -1,0 +1,163 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { FeedbackProvider } from '@orvya/ui';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { PublicationSuggestion } from '@orvya/shared';
+import { api, ApiError } from '@/lib/api';
+import { AssignModal } from './AssignModal';
+import type { Publication } from './types';
+
+vi.mock('@/lib/auth', () => ({
+  useMe: () => ({ user: { id: 'u1', name: 'Ana' } }),
+  usePerms: () => ({ can: () => true, canCreateActivity: () => true, feature: () => true, readOnly: false }),
+}));
+vi.mock('@/lib/lookups', async (original) => ({
+  ...(await original<object>()),
+  useMembers: () => ({ members: [{ userId: 'u1', name: 'Ana', status: 'ACTIVE' }] }),
+}));
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const deadline = (dueDate: string, title = 'Prazo para manifestação'): PublicationSuggestion => ({
+  type: 'DEADLINE',
+  title,
+  dueDate,
+  reason: null,
+});
+const HEARING: PublicationSuggestion = {
+  type: 'HEARING',
+  title: 'Audiência',
+  startAt: '2027-03-10T17:00:00.000Z',
+  reason: null,
+};
+
+function setup({
+  rules = [],
+  captain,
+  content = 'Intimação',
+}: {
+  rules?: PublicationSuggestion[];
+  captain?: PublicationSuggestion[];
+  content?: string;
+} = {}) {
+  vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
+    path.endsWith('/suggestions')
+      ? { suggestions: rules }
+      : path === '/workflows'
+        ? [
+            { id: 'w1', title: 'Contestação', stepCount: 1 },
+            { id: 'w2', title: 'Recurso', stepCount: 2 },
+          ]
+        : []) as typeof api.get);
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ createdActivities: [] } as never);
+  const publication: Publication = {
+    id: 'p1',
+    searchId: null,
+    source: 'DJEN',
+    publishedAt: '2026-10-20T15:00:00.000Z',
+    journal: 'TJSP',
+    content,
+    cnjNumber: null,
+    cnjFormatted: null,
+    status: 'RECEIVED',
+    matterId: 'm1',
+    matter: { id: 'm1', recordNumber: '0001', label: 'Maria x Banco', sublabel: null },
+    matterSuggestion: null,
+    treatedByName: null,
+    treatedAt: null,
+    activitiesCount: 0,
+  };
+  const onClose = vi.fn();
+  const onDone = vi.fn();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter([
+    {
+      path: '/',
+      element: (
+        <AssignModal
+          publication={publication}
+          captainSuggestions={captain}
+          onClose={onClose}
+          onDone={onDone}
+        />
+      ),
+    },
+  ]);
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <RouterProvider router={router} />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
+  return { post, onClose, onDone };
+}
+const checked = () =>
+  screen
+    .getAllByRole('checkbox', { name: /^Criar atividade/ })
+    .map((box) => box.getAttribute('aria-checked') === 'true');
+const save = () => fireEvent.click(screen.getByRole('button', { name: 'Salvar e concluir' }));
+
+it('mostra o texto da publicação sem as etiquetas HTML', async () => {
+  setup({ content: '<p style="text-align:justify"><b>Intimação</b> de SILVA &amp; CIA.</p>' });
+  expect(await screen.findByText('Intimação de SILVA & CIA.')).toBeTruthy();
+  expect(document.body.textContent).not.toContain('<p');
+});
+
+it('abrir e fechar sem mexer em nada não pede confirmação', async () => {
+  const { onClose } = setup({ rules: [deadline('2026-11-05')] });
+  await screen.findByRole('checkbox', { name: 'Criar atividade 1' });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+});
+
+it('o mesmo prazo com datas diferentes no Assistente e nas regras vem marcado uma vez, na data mais próxima', async () => {
+  setup({ captain: [deadline('2026-11-05', 'Manifestação')], rules: [deadline('2026-11-03')] });
+  await screen.findByRole('checkbox', { name: 'Criar atividade 2' });
+  expect(checked()).toEqual([false, true]);
+  expect(
+    screen.getAllByText(
+      /O Assistente e as regras chegaram a datas diferentes para este prazo: 05\/11\/2026 e 03\/11\/2026/,
+    ),
+  ).toHaveLength(2);
+});
+
+it('prazos que não disputam a mesma leitura continuam marcados', async () => {
+  // O de 05/11 coincide; o de 10/11 só as regras viram: é outro prazo.
+  setup({ captain: [deadline('2026-11-05')], rules: [deadline('2026-11-05'), deadline('2026-11-10')] });
+  await screen.findByRole('checkbox', { name: 'Criar atividade 2' });
+  expect(checked()).toEqual([true, true]);
+  expect(screen.queryByText(/datas diferentes/)).toBeNull();
+});
+
+it('audiência sem a hora não é salva', async () => {
+  const { post } = setup({ rules: [HEARING] });
+  const field = await screen.findByLabelText('Data e hora');
+  fireEvent.change(field, { target: { value: '10/03/2027' } });
+  fireEvent.blur(field);
+  save();
+  await screen.findByText('Informe a hora das audiências e dos eventos selecionados');
+  expect(screen.getByLabelText('Data e hora').getAttribute('aria-invalid')).toBe('true');
+  expect(post).not.toHaveBeenCalled();
+});
+
+it('a recusa do servidor aparece com o motivo e a atividade', async () => {
+  const { post } = setup({ rules: [deadline('2026-11-03'), deadline('2026-11-05')] });
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Criar atividade 1' }));
+  const refuse = (path: string, message: string) =>
+    post.mockRejectedValueOnce(
+      new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+        fieldErrors: [{ path, message }],
+      }),
+    );
+  refuse('createActivities', 'Responsável não encontrado no escritório.');
+  save();
+  await screen.findByText('Responsável não encontrado no escritório.');
+  // O índice do servidor conta só as marcadas: a primeira delas é a segunda da tela.
+  refuse('createActivities.0.title', 'Máximo de 500 caracteres');
+  save();
+  await screen.findByText('Atividade 2: Máximo de 500 caracteres');
+});
