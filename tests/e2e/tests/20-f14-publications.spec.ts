@@ -41,7 +41,7 @@ test.describe('F-14 Publicações', () => {
       const imp = page.getByRole('dialog', { name: 'Importar publicações' });
       await imp.locator('input[type=file]').setInputFiles({ name: `pubs-${sfx}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) });
       await imp.getByRole('button', { name: /^Importar/ }).click();
-      await expectToastText(page, '2 publicação(ões) importada(s).');
+      await expectToastText(page, '2 publicações importadas.');
       await expect.poll(async () => (await a.get('/alerts?category=PUBLICATION&limit=50')).total).toBeGreaterThan(alertsBefore);
       const alerts = await a.get('/alerts?category=PUBLICATION&limit=5');
       expect(alerts.items[0].title).toMatch(/novas? publicaç(ão|ões) recebidas?/);

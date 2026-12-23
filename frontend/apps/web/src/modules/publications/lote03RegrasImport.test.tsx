@@ -130,3 +130,32 @@ describe('importação parcial', () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 });
+
+describe('singular e plural', () => {
+  it.each([
+    [1, 0, '1 publicação importada.'],
+    [2, 0, '2 publicações importadas.'],
+    [1, 1, '1 publicação importada; 1 linha ignorada.'],
+    [48, 2, '48 publicações importadas; 2 linhas ignoradas.'],
+    [0, 1, 'Nenhuma publicação foi importada; 1 linha ignorada.'],
+  ])('%i importadas e %i rejeitadas', async (imported, rejected, text) => {
+    vi.spyOn(api, 'post').mockResolvedValue(result(imported, rejected));
+    open();
+    paste();
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+
+  it.each([
+    [1, 'Nenhuma publicação foi importada; 1 linha com erro.'],
+    [2, 'Nenhuma publicação foi importada; 2 linhas com erro.'],
+  ])('%i linhas com erro na recusa', async (count, text) => {
+    vi.spyOn(api, 'post').mockRejectedValue(
+      new ApiError(422, 'IMPORT_INVALID', 'Nenhuma publicação válida para importar.', {
+        errors: result(0, count).errors,
+      }),
+    );
+    open();
+    paste();
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+});

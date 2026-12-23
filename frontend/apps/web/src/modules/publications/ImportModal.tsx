@@ -42,6 +42,8 @@ export function importText(bytes: ArrayBuffer): string {
 /** O pedido inteiro, com o texto do arquivo, cabe em 2 MB no servidor. */
 const MAX_SIZE = 2 * 1024 * 1024;
 
+const lineCount = (n: number) => `${n} ${n === 1 ? 'linha' : 'linhas'}`;
+
 const EXAMPLE =
   'data;diario;conteudo;cnj\n20/10/2026;DJE-SP;"Intimação: manifeste-se a parte no prazo de 15 dias.";1000123-45.2026.8.26.0100';
 
@@ -88,14 +90,16 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
     },
     onMutate: () => toast.loading('Importando publicações…'),
     onSuccess: (r, _v, id) => {
-      if (!r.rejected) toast.success(`${r.imported} publicação(ões) importada(s).`, { id });
+      const imported = r.imported === 1 ? '1 publicação importada' : `${r.imported} publicações importadas`;
+      const ignored = `${lineCount(r.rejected)} ${r.rejected === 1 ? 'ignorada' : 'ignoradas'}`;
+      if (!r.rejected) toast.success(`${imported}.`, { id });
       else if (r.imported)
-        toast.warning(`${r.imported} publicação(ões) importada(s); ${r.rejected} linha(s) ignorada(s).`, {
+        toast.warning(`${imported}; ${ignored}.`, {
           id,
           description: 'Corrija as linhas rejeitadas e reimporte.',
         });
       else
-        toast.error(`Nenhuma publicação foi importada; ${r.rejected} linha(s) ignorada(s).`, {
+        toast.error(`Nenhuma publicação foi importada; ${ignored}.`, {
           id,
           description: 'Corrija as linhas rejeitadas e reimporte.',
         });
@@ -116,7 +120,7 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
       if (lines) setErrors(lines);
       toast.error(
         lines
-          ? `Nenhuma publicação foi importada; ${lines.length} linha(s) com erro.`
+          ? `Nenhuma publicação foi importada; ${lineCount(lines.length)} com erro.`
           : e instanceof ApiError
             ? // O arquivo recusado inteiro (vazio, linhas demais, aspas abertas) traz o motivo no campo.
               (e.fieldErrors.csv ?? e.fieldErrors.items ?? errorMessage(e))
