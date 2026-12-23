@@ -31,6 +31,16 @@ arquivos que não entram neste repositório: as fontes proprietárias, Inter e H
 A fonte da verdade é o servidor: antes de mudar o tema, compare `ORVYA_TR_VERSION` (`functions.php`) dos dois lados e
 traga para cá o que estiver só lá.
 
+## Regras do servidor (`htaccess`)
+
+`site/htaccess` é o `.htaccess` da raiz do site. O bloco entre `BEGIN WordPress` e `END WordPress` é do WordPress e não se
+edita à mão.
+
+## Testes
+
+`node --test site/testes/*.test.mjs` (também roda em `scripts/checks.sh frontend-tests`): privacidade, chat, planos, tema,
+regras do servidor e textos. Precisa das dependências de `frontend/`.
+
 ## Conteúdo das páginas
 
 Gerado por `conteudo/home.py` (página inicial, ID 8) e `conteudo/lp.py` (campanhas: software jurídico, ID 27, e
