@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Core\Shared\Validators;
+use App\Models\Activity;
+use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Movement;
 use App\Models\Publication;
@@ -63,5 +65,60 @@ class Lote03TratamentoTest extends TestCase
         // Quem vê o processo continua trocando o vínculo e excluindo.
         $owner->post("/publications/{$pub->id}/link", ['matterId' => $mine->id])->assertOk()->assertJsonPath('matterId', $mine->id);
         $lawyer->post("/publications/{$pub->id}/exclude")->assertOk();
+    }
+
+    public function test_etapa_do_workflow_nunca_nasce_com_responsavel_que_saiu_ou_que_nao_ve_o_processo(): void
+    {
+        ['client' => $c, 'user' => $me, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['user' => $ana] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        ['user' => $bia] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        ['user' => $caio] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $workflow = $this->workflow($tenant->id, [
+            ['type' => 'DEADLINE', 'title' => 'Com pessoa fixa', 'responsibleMode' => 'SPECIFIC_USER', 'responsibleUserId' => $ana->id],
+            ['type' => 'DEADLINE', 'title' => 'Do responsável'],
+        ]);
+        self::deactivate($tenant->id, $ana->id);
+        $assign = function (Matter $matter) use ($c, $tenant, $workflow) {
+            $r = $c->post("/publications/{$this->publication($tenant->id)->id}/assign", ['matterId' => $matter->id, 'workflowId' => $workflow->id])->assertOk();
+
+            return [array_column($r->json('createdActivities'), 'responsibleId', 'title'), $r->json('reassignedActivities')];
+        };
+
+        // Pessoa fixa desativada: a etapa passa ao responsável do processo.
+        $this->assertSame([['Com pessoa fixa' => $bia->id, 'Do responsável' => $bia->id], 1], $assign($this->newMatter($tenant->id, $bia->id)));
+        // Responsável do processo desativado: fica com quem tratou a publicação.
+        $this->assertSame([['Com pessoa fixa' => $me->id, 'Do responsável' => $me->id], 2], $assign($this->newMatter($tenant->id, $ana->id)));
+        // Pessoa fixa ativa que não vê o processo restrito não abriria a atividade nem seria avisada.
+        WorkflowStep::admin()->where('workflowId', $workflow->id)->where('position', 1)->update(['responsibleUserId' => $caio->id]);
+        $this->assertSame([['Com pessoa fixa' => $bia->id, 'Do responsável' => $bia->id], 1], $assign($this->newMatter($tenant->id, $bia->id, ['visibility' => 'PRIVATE', 'createdById' => $me->id])));
+    }
+
+    public function test_responsavel_informado_que_nao_ve_o_processo_restrito_e_recusado(): void
+    {
+        ['client' => $c, 'user' => $me, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['user' => $caio] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $pub = $this->publication($tenant->id);
+        $body = static fn (string $matterId) => ['matterId' => $matterId, 'createActivities' => [['type' => 'DEADLINE', 'title' => 'Prazo', 'dueDate' => '2027-02-01', 'responsibleId' => $caio->id]]];
+        $c->post("/publications/{$pub->id}/assign", $body($this->newMatter($tenant->id, $me->id, ['visibility' => 'PRIVATE'])->id))->assertStatus(422)
+            ->assertJsonPath('error.details.fieldErrors.0', ['path' => 'createActivities', 'message' => 'O responsável escolhido não tem acesso a este processo.']);
+        $this->assertSame('RECEIVED', Publication::admin()->find($pub->id)->status);
+        $c->post("/publications/{$pub->id}/assign", $body($this->newMatter($tenant->id, $me->id)->id))->assertOk();
+    }
+
+    public function test_tarefa_do_workflow_em_processo_de_equipe_nasce_com_lista(): void
+    {
+        ['client' => $c, 'user' => $me, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['user' => $ana] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $list = $this->defaultList($c);
+        $team = $this->makeTeam($tenant->id, 'Cível', [$ana->id]);
+        $matter = $this->newMatter($tenant->id, $me->id, ['responsibleId' => null, 'responsibleTeamId' => $team->id]);
+        $workflow = $this->workflow($tenant->id, [['title' => 'Separar documentos']]);
+        $id = $c->post("/publications/{$this->publication($tenant->id)->id}/assign", ['matterId' => $matter->id, 'workflowId' => $workflow->id])->assertOk()->json('createdActivities.0.id');
+        $task = Activity::admin()->find($id);
+        $this->assertSame([null, $team->id, $list], [$task->responsibleId, $task->responsibleTeamId, $task->taskListId]);
+        // Equipe sem ninguém ativo não avisaria pessoa alguma: fica com quem tratou.
+        self::deactivate($tenant->id, $ana->id);
+        $r = $c->post("/publications/{$this->publication($tenant->id)->id}/assign", ['matterId' => $matter->id, 'workflowId' => $workflow->id])->assertOk();
+        $this->assertSame([$me->id, 1], [$r->json('createdActivities.0.responsibleId'), $r->json('reassignedActivities')]);
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Modules\Publications;
 
 use App\Core\Context\Ctx;
+use App\Core\Context\MemberCtx;
 use App\Core\Database\Cuid;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
@@ -20,6 +21,7 @@ use App\Models\Membership;
 use App\Models\Publication;
 use App\Models\PublicationSearch;
 use App\Models\TaskList;
+use App\Models\TeamMember;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Workflow;
@@ -496,6 +498,28 @@ class PublicationsService
         return ['imported' => count($data), 'rejected' => count($errors), 'errors' => $errors, 'rejectedItems' => array_values(array_filter($raw, static fn (int $index) => in_array($index + 1, $rejected, true), ARRAY_FILTER_USE_KEY))];
     }
 
+    /**
+     * Dos usuários informados, os que podem responder por uma atividade do processo: integrantes ativos que o veem. Aos
+     * outros, nenhum aviso, lembrete ou resumo chegaria.
+     *
+     * @param  list<string>  $userIds
+     * @return array<string, true>
+     */
+    private static function ableToRespond(array $userIds, Matter $matter): array
+    {
+        $members = Membership::admin()->where('tenantId', Ctx::tenantId())->whereIn('userId', $userIds)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->get();
+        $teams = TeamMember::query()->whereIn('userId', $userIds)->get(['userId', 'teamId']);
+        $able = [];
+        foreach ($members as $member) {
+            $ctx = MemberCtx::from($member, $teams->where('userId', $member->userId)->pluck('teamId')->values()->all());
+            if (Permissions::canViewMatter($ctx, $matter)) {
+                $able[$member->userId] = true;
+            }
+        }
+
+        return $able;
+    }
+
     public function assign(string $id, array $b): array
     {
         $tenantId = Ctx::tenantId();
@@ -519,6 +543,9 @@ class PublicationsService
             if ($ok !== count($responsibleIds)) {
                 throw Errors::field('createActivities', 'Responsável não encontrado no escritório.');
             }
+            if (count(self::ableToRespond($responsibleIds, $matter)) !== count($responsibleIds)) {
+                throw Errors::field('createActivities', 'O responsável escolhido não tem acesso a este processo.');
+            }
         }
         if (Js::truthy($b['workflowId'])) {
             FeatureAccess::require('workflows', $tenantId);
@@ -529,12 +556,19 @@ class PublicationsService
         }
 
         $toCreate = array_map(static fn (array $a) => ['type' => $a['type'], 'title' => $a['title'], 'dueDate' => $a['dueDate'], 'startAt' => $a['startAt'], 'responsibleId' => $a['responsibleId'], 'responsibleTeamId' => null], $b['createActivities']);
+        // Atividades do workflow que não puderam ficar com quem o modelo previa (saiu do escritório ou não vê o processo).
+        $reassigned = 0;
         if ($workflow) {
             $year = (int) gmdate('Y');
             $holidays = PublicationRules::holidaySet($tenantId, [$year - 1, $year, $year + 1, $year + 2]);
             $first = $toCreate[0] ?? null;
             $activityDate = $first ? ($first['dueDate'] ?? (Js::truthy($first['startAt']) ? self::spDate(Carbon::parse($first['startAt'])) : null)) : null;
             $pubDate = self::spDate($pub->publishedAt);
+            // Sem pessoa definida na etapa: responsável da primeira atividade, do processo, a equipe dele ou quem trata.
+            $default = $first['responsibleId'] ?? $matter->responsibleId;
+            $team = ActivityUtils::responsibleUserIds(null, $matter->responsibleTeamId);
+            $able = self::ableToRespond(array_values(array_filter([$default, $matter->responsibleId, ...$workflow->steps->pluck('responsibleUserId')->all(), ...$team], Js::truthy(...))), $matter);
+            $teamAble = array_intersect($team, array_keys($able)) !== [];
             foreach ($workflow->steps as $step) {
                 if ($step->type === 'RECORD' || ! Permissions::canCreateActivity($me, $step->type)) {
                     continue;
@@ -542,17 +576,24 @@ class PublicationsService
                 $base = Dates::parseISODate($step->baseDate === 'CREATION_DATE' ? self::spDate(Carbon::now()) : ($activityDate ?? $pubDate));
                 $n = $step->offsetDays * ($step->offsetSign < 0 ? -1 : 1);
                 $date = Dates::toISODate($step->businessDays ? Dates::addBusinessDays($base, $n, $holidays) : Dates::addDays($base, $n));
-                $responsibleId = $step->responsibleMode === 'SPECIFIC_USER' && Js::truthy($step->responsibleUserId)
-                    ? $step->responsibleUserId
-                    : ($step->responsibleMode === 'CREATOR' ? $me->userId : ($first['responsibleId'] ?? $matter->responsibleId));
+                $wanted = $step->responsibleMode === 'SPECIFIC_USER' && Js::truthy($step->responsibleUserId) ? $step->responsibleUserId : $default;
+                $responsibleId = $step->responsibleMode === 'CREATOR'
+                    ? $me->userId
+                    : array_find([$wanted, $default, $matter->responsibleId], static fn (?string $userId) => $userId !== null && isset($able[$userId]));
                 // Processo sob responsabilidade de uma equipe: a atividade também fica com a equipe.
-                $responsibleTeamId = $responsibleId === null ? $matter->responsibleTeamId : null;
+                $responsibleTeamId = $responsibleId === null && $teamAble ? $matter->responsibleTeamId : null;
+                if ($responsibleId === null && $responsibleTeamId === null) {
+                    $responsibleId = $me->userId;
+                }
+                if ($step->responsibleMode !== 'CREATOR' && ($wanted ?? $matter->responsibleTeamId) !== null && $responsibleId !== $wanted) {
+                    $reassigned++;
+                }
                 $timed = $step->type === 'HEARING' || $step->type === 'EVENT';
                 $toCreate[] = ['type' => $step->type, 'title' => $step->title, 'dueDate' => $timed ? null : $date, 'startAt' => $timed ? self::at9($date)->format('Y-m-d\TH:i:s.v\Z') : null, 'responsibleId' => $responsibleId, 'responsibleTeamId' => $responsibleTeamId];
             }
         }
 
-        $listBy = TaskList::query()->whereIn('ownerId', array_values(array_unique(array_column($toCreate, 'responsibleId'))))->where('isDefault', true)->pluck('id', 'ownerId')->all();
+        $listBy = TaskList::query()->whereIn('ownerId', array_values(array_unique([$me->userId, ...array_filter(array_column($toCreate, 'responsibleId'))])))->where('isDefault', true)->pluck('id', 'ownerId')->all();
         $now = Carbon::now();
         $created = Db::tx(static function () use ($pub, $tenantId, $matter, $me, $now, $toCreate, $listBy) {
             self::assertLinkVisible($pub->id);
@@ -583,7 +624,8 @@ class PublicationsService
                     'responsibleTeamId' => $a['responsibleTeamId'],
                     'createdById' => $me->userId,
                     'matterId' => $matter->id,
-                    'taskListId' => $a['type'] === 'TASK' ? ($listBy[$a['responsibleId']] ?? null) : null,
+                    // Tarefa sem lista (de equipe, por exemplo) recusa as alterações rápidas: fica na de quem trata.
+                    'taskListId' => $a['type'] === 'TASK' ? ($listBy[$a['responsibleId']] ?? $listBy[$me->userId] ?? null) : null,
                     'sourcePublicationId' => $pub->id,
                     'description' => "Criada a partir da publicação de $publishedOn".(Js::truthy($pub->journal) ? " ({$pub->journal})" : '').'.',
                 ]);
@@ -613,7 +655,7 @@ class PublicationsService
         }
         $this->audit->log(['action' => 'publication.assign', 'entity' => 'Publication', 'entityId' => $pub->id, 'after' => ['matterId' => $matter->id, 'activities' => array_column($created, 'id'), 'workflowId' => $b['workflowId']]]);
 
-        return $this->get($pub->id) + ['createdActivities' => $created];
+        return $this->get($pub->id) + ['createdActivities' => $created, 'reassignedActivities' => $reassigned];
     }
 
     /**
