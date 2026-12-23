@@ -192,7 +192,8 @@ class RealAsaasGateway implements AsaasGateway
         } catch (Throwable $e) {
             if (self::uncertain($e) && Js::truthy($input['externalReference'] ?? null)) {
                 $found = self::lookup(fn () => $this->findPaymentByExternalReference($input['externalReference']));
-                if ($found) {
+                // A estornada é de uma emissão anterior do mesmo registro: não aceita pagamento nem é a que acabou de ser pedida.
+                if ($found && ($found['status'] ?? null) !== 'REFUNDED') {
                     return self::confirmedCreation($found);
                 }
             }
@@ -212,16 +213,22 @@ class RealAsaasGateway implements AsaasGateway
         }
     }
 
+    /** A cobrança que vale para a referência; a estornada, só na falta de outra. */
     public function findPaymentByExternalReference(string $ref): ?array
     {
         $r = $this->client->request('GET', '/payments', null, ['externalReference' => $ref]);
+        $refunded = null;
         foreach (self::rows($r) as $p) {
-            if (is_array($p) && ! Js::truthy($p['deleted'] ?? null)) {
+            if (! is_array($p) || Js::truthy($p['deleted'] ?? null)) {
+                continue;
+            }
+            if (($p['status'] ?? null) !== 'REFUNDED') {
                 return $p;
             }
+            $refunded ??= $p;
         }
 
-        return null;
+        return $refunded;
     }
 
     public function listPayments(array $filter): array

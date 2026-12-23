@@ -129,4 +129,25 @@ class AsaasGatewayRealTest extends TestCase
         $this->expectException(AppError::class);
         $this->real()->listCustomers();
     }
+
+    /** A resposta da emissão se perdeu: a cobrança já estornada do mesmo registro não é a que acabou de ser pedida. */
+    public function test_resposta_incerta_nao_devolve_a_cobranca_ja_estornada(): void
+    {
+        $rows = [['id' => 'pay_velha', 'status' => 'REFUNDED', 'externalReference' => 'entry:1']];
+        Http::fake(static function (HttpRequest $q) use (&$rows) {
+            return $q->method() === 'POST' ? Http::response([], 503) : Http::response(['data' => $rows, 'hasMore' => false]);
+        });
+        $emit = fn () => $this->real()->createPayment(['customer' => 'c', 'value' => 10, 'externalReference' => 'entry:1']);
+        try {
+            $emit();
+            $this->fail('devia continuar incerta');
+        } catch (Throwable $e) {
+            $this->assertTrue(B::uncertain($e));
+        }
+        $rows[] = ['id' => 'pay_nova', 'status' => 'PENDING', 'externalReference' => 'entry:1'];
+        $this->assertSame('pay_nova', $emit()['id']);
+        // Quem consulta pela referência de uma fatura só dela ainda vê o estorno.
+        $rows = [$rows[0]];
+        $this->assertSame('pay_velha', $this->real()->findPaymentByExternalReference('entry:1')['id']);
+    }
 }
