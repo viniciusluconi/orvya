@@ -10,11 +10,12 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRefresh, type CursorList } from '@/lib/lists';
 import { colors, hairline, size, space } from '@/theme';
 import { Button } from './Button';
+import { KeyboardScroll } from './KeyboardScroll';
 import { SkeletonRows } from './Loading';
 import { ErrorState } from './States';
 import { Text } from './Text';
@@ -71,7 +72,10 @@ export interface ScrollScreenProps {
   testID?: string;
 }
 
-/** Tela que rola, com puxar para atualizar, teclado e largura de leitura no iPad. */
+/**
+ * Tela que rola, com puxar para atualizar, teclado e largura de leitura no iPad. Num formulário sem `footer`, o botão
+ * principal vai dentro de `MainAction`, para o teclado não o cobrir.
+ */
 export function ScrollScreen({
   children,
   onRefresh,
@@ -85,7 +89,7 @@ export function ScrollScreen({
   const refresh = useRefresh(onRefresh ?? (async () => undefined));
   return (
     <View style={styles.screen}>
-      <KeyboardAwareScrollView
+      <KeyboardScroll
         testID={testID}
         style={styles.fill}
         bottomOffset={(footer ? FOOTER_HEIGHT : 0) + space.xxl}
@@ -99,7 +103,7 @@ export function ScrollScreen({
         ]}
       >
         {children}
-      </KeyboardAwareScrollView>
+      </KeyboardScroll>
       {footer && <Footer>{footer}</Footer>}
     </View>
   );

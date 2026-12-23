@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { openBrowserAsync } from 'expo-web-browser';
 import { htmlToBlocks, type HtmlBlock, type TableCell, type TextBlock, type TextRun } from '@/lib/html';
+import { openAppLink } from '@/lib/links';
 import { colors, fonts, hairline, radius, space } from '@/theme';
 import { Text } from './Text';
 
@@ -43,8 +44,12 @@ interface Shared {
   onLinkPress: (url: string) => void;
 }
 
-/** Abre o link: páginas no navegador dentro do app; e-mail e telefone no aplicativo do aparelho. */
+/**
+ * Abre o link: o do próprio Orvya, na tela do app (o navegador pediria para entrar de novo); as outras páginas, no navegador
+ * dentro do app; e-mail e telefone, no aplicativo do aparelho.
+ */
 export async function openRichTextLink(url: string): Promise<void> {
+  if (openAppLink(url)) return;
   try {
     if (/^https?:/i.test(url))
       await openBrowserAsync(url, { controlsColor: colors.primary, dismissButtonStyle: 'close' });

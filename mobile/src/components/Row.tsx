@@ -159,6 +159,7 @@ export function MenuRow({
   description,
   value,
   badge,
+  badgeLabel,
   danger,
   disabled,
   last,
@@ -172,6 +173,8 @@ export function MenuRow({
   /** Valor atual, à direita. */
   value?: string;
   badge?: ReactNode;
+  /** O que o selo diz, para o VoiceOver. */
+  badgeLabel?: string;
   danger?: boolean;
   disabled?: boolean;
   last?: boolean;
@@ -179,11 +182,14 @@ export function MenuRow({
   onPress: () => void;
   testID?: string;
 }) {
+  // Com rótulo próprio, o VoiceOver não lê os textos de dentro da linha: a descrição e o selo vão como valor dela.
+  const details = [description, badgeLabel].filter(Boolean).join(', ');
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityValue={details ? { text: details } : undefined}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

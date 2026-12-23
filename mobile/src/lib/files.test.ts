@@ -1,4 +1,5 @@
 import * as DocumentPicker from 'expo-document-picker';
+import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { Alert, Linking } from 'react-native';
@@ -20,6 +21,9 @@ import { send } from './transport';
 jest.mock('./transport', () => ({ send: jest.fn(), cookieHeader: () => ({}) }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('expo-sharing', () => ({ shareAsync: jest.fn(async () => undefined) }));
+jest.mock('expo-image', () => ({
+  Image: { clearMemoryCache: jest.fn(async () => true), clearDiskCache: jest.fn(async () => true) },
+}));
 jest.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: jest.fn(),
   launchCameraAsync: jest.fn(),
@@ -170,6 +174,13 @@ test('a limpeza apaga tudo e um download em andamento não deixa arquivo', async
   finish(served('b.pdf', 'application/pdf'));
   await expect(pending).rejects.toThrow(StaleSessionError);
   expect(disk.size).toBe(0);
+});
+
+test('a limpeza também esquece as fotos já mostradas, que têm o mesmo endereço em qualquer conta', () => {
+  jest.clearAllMocks();
+  clearOpenedFiles();
+  expect(Image.clearMemoryCache).toHaveBeenCalledTimes(1);
+  expect(Image.clearDiskCache).toHaveBeenCalledTimes(1);
 });
 
 test('documentos escolhidos entram na pasta do app, com nome e tipo certos', async () => {

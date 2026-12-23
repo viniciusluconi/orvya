@@ -19,6 +19,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FullWindowOverlay } from 'react-native-screens';
+import { useAuth } from '@/lib/auth';
 import { errorMessage, isStale } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { colors, floatingShadow, radius, space, typography } from '@/theme';
@@ -67,6 +68,7 @@ let nextId = 1;
 
 /** Avisos curtos no fim da tela, acima das abas, das folhas e dos formulários. */
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { locked } = useAuth();
   const [items, setItems] = useState<ToastItem[]>([]);
   const [raised, setRaised] = useState<{ height: number } | null>(null);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
@@ -133,7 +135,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={toasts}>
       {children}
-      {items.length > 0 && (
+      {/* Com o app bloqueado, o aviso novo ficaria por cima do bloqueio, com o texto e os botões à mostra. */}
+      {items.length > 0 && !locked && (
         <Overlay>
           <ToastList items={items} raised={raised?.height ?? 0} onDismiss={dismiss} />
         </Overlay>

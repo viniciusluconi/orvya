@@ -12,6 +12,8 @@ import { stackHeaderOptions } from '@/components/Header';
 import { LockScreen } from '@/components/LockScreen';
 import { ScreenError } from '@/components/ScreenError';
 import { ToastProvider } from '@/components/Toast';
+// Já na abertura, antes das telas de dentro: a sessão pode terminar sem elas, e os avisos deste iPhone param junto.
+import '@/features/notificacoes/push';
 import { AuthProvider, useAuthState, viewOf } from '@/lib/auth';
 import { connectQueryManagers } from '@/lib/query';
 

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError, errorMessage, isOffline } from '@/lib/errors';
 import { alpha, colors, radius, space } from '@/theme';
-import { Button } from './Button';
+import { Button, type ButtonVariant } from './Button';
 import { Icon, type IconName } from './Icon';
 import { Illustration, type IllustrationName } from './Illustration';
 import { Text } from './Text';
@@ -48,7 +48,7 @@ export function Banner({
   tone?: BannerTone;
   title?: string;
   children?: ReactNode;
-  action?: { label: string; onPress: () => void; loading?: boolean };
+  action?: { label: string; onPress: () => void; loading?: boolean; variant?: ButtonVariant };
 }) {
   const look = BANNER[tone];
   return (
@@ -68,7 +68,7 @@ export function Banner({
           <Button
             title={action.label}
             size="sm"
-            variant="neutral"
+            variant={action.variant ?? 'neutral'}
             loading={action.loading}
             onPress={action.onPress}
             style={styles.bannerAction}

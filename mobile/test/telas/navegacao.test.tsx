@@ -1,18 +1,27 @@
 import { renderRouter } from 'expo-router/testing-library';
+import { useState } from 'react';
+import { Text } from 'react-native';
 import * as AppRoot from '@/app/_layout';
 import OpeningScreen from '@/app/index';
 import SignInScreen from '@/app/entrar';
 import * as AppStack from '@/app/(app)/_layout';
 import * as AppTabs from '@/app/(app)/(abas)/_layout';
 import MoreScreen from '@/app/(app)/(abas)/mais';
+import { api } from '@/lib/api';
 import { secureStore } from '@/lib/secure-store';
 import { storage } from '@/lib/storage';
-import { fireEvent, ME, person, screen, server, testRouter, waitFor } from '../telas';
+import { act, fireEvent, ME, person, Refusal, screen, server, testRouter, waitFor } from '../telas';
 
 jest.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () => undefined }) }));
 jest.mock('@/features/notificacoes/AppBackground', () => ({ AppBackground: () => null }));
 
 const Blank = () => null;
+
+/** Aba que guarda uma escolha da pessoa, como os filtros da Agenda. */
+function Agenda() {
+  const [filter, setFilter] = useState('todos');
+  return <Text onPress={() => setFilter('Carla')}>{`Responsável: ${filter}`}</Text>;
+}
 
 /** O app com a raiz, a pilha e as abas de verdade, e as telas das abas em branco. */
 async function openTabs(received: number, me = ME) {
@@ -34,7 +43,7 @@ async function openTabs(received: number, me = ME) {
       'recuperar-senha': Blank,
       '(app)/_layout': AppStack as never,
       '(app)/(abas)/_layout': AppTabs as never,
-      '(app)/(abas)/agenda': Blank,
+      '(app)/(abas)/agenda': Agenda,
       '(app)/(abas)/inicio': Blank,
       '(app)/(abas)/mais': MoreScreen,
       '(app)/(abas)/processos': Blank,
@@ -78,4 +87,43 @@ test('por cima de uma folha ou da tela inteira, a tela comum ganha o botão Fech
     await fireEvent.press(await screen.findByText('Fechar'));
     expect(screen).toHavePathname(modal);
   }
+});
+
+describe('troca de escritório', () => {
+  const inSilva = {
+    ...ME,
+    memberships: [
+      ...ME.memberships,
+      { tenantId: 't-lima', tenantName: 'Lima Advocacia', tenantStatus: 'ACTIVE' as const },
+    ],
+  };
+  const inLima = { ...inSilva, tenant: { ...ME.tenant!, id: 't-lima', name: 'Lima Advocacia' } };
+
+  test('volta ao Início, e as abas não guardam as escolhas do escritório anterior', async () => {
+    await openTabs(0, inSilva);
+    server.on({ 'POST /auth/switch-tenant': () => server.on({ 'GET /auth/me': inLima }) });
+    await testRouter.push('/agenda');
+    await fireEvent.press(await screen.findByText('Responsável: todos'));
+    expect(screen.getByText('Responsável: Carla')).toBeTruthy();
+
+    await testRouter.push('/mais');
+    await fireEvent.press(await screen.findByText('Trocar de escritório'));
+    await fireEvent.press(await screen.findByText('Lima Advocacia'));
+    expect(await screen.findByText('Escritório alterado.')).toBeTruthy();
+    expect(screen).toHavePathname('/inicio');
+    await testRouter.push('/agenda');
+    expect(await screen.findByText('Responsável: todos')).toBeTruthy();
+  });
+
+  test('quando o acesso muda sozinho, o detalhe aberto do escritório anterior também fecha', async () => {
+    await openTabs(0, inSilva);
+    await testRouter.push('/processos/p1');
+    server.on({
+      'GET /matters/p1': new Refusal(409, 'SESSION_CONTEXT_CHANGED'),
+      'GET /auth/me': inLima,
+    });
+    await act(async () => void (await api.get('/matters/p1').catch(() => undefined)));
+    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    expect(testRouter.canGoBack()).toBe(false);
+  });
 });

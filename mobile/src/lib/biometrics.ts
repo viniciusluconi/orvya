@@ -26,5 +26,6 @@ export async function confirmIdentity(reason: string): Promise<boolean> {
     cancelLabel: 'Cancelar',
     fallbackLabel: 'Usar código',
   });
-  return result.success;
+  // Sem código no aparelho (retirado depois), não há o que pedir: o bloqueio nunca mais abriria.
+  return result.success || result.error === 'passcode_not_set';
 }

@@ -56,8 +56,14 @@ export const session = {
     sid = id;
     context = null;
     generation++;
-    if (keep) await secureStore.set(KEY, id);
-    else await secureStore.remove(KEY).catch(() => undefined);
+    // Se o Keychain recusar, a entrada vale até o app fechar. O acesso anterior nunca fica guardado no lugar deste.
+    const kept =
+      keep &&
+      (await secureStore.set(KEY, id).then(
+        () => true,
+        () => false,
+      ));
+    if (!kept) await secureStore.remove(KEY).catch(() => undefined);
   },
 
   async clear() {

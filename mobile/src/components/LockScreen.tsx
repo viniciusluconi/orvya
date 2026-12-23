@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
-import { AppState, Platform, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Keyboard, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FullWindowOverlay } from 'react-native-screens';
 import { useAuth, useAuthState } from '@/lib/auth';
 import { biometricLabel, biometricLock, confirmIdentity, type BiometricLabel } from '@/lib/biometrics';
+import { useSignOut } from '@/lib/useSignOut';
 import { colors, space } from '@/theme';
 import { Button } from './Button';
 import { LogoSymbol } from './Logo';
@@ -15,16 +16,18 @@ import { Text } from './Text';
  */
 export function LockScreen() {
   const { status } = useAuthState();
-  const { locked, unlock, forget } = useAuth();
+  const { locked, unlock } = useAuth();
+  const signOut = useSignOut();
   const [away, setAway] = useState(false);
   const [label, setLabel] = useState<BiometricLabel | null>(null);
-  const protectedNow = status !== 'signedOut';
+  const asked = useRef(false);
 
   useEffect(() => {
     void biometricLabel().then(setLabel);
-    const subscription = AppState.addEventListener('change', (next) =>
-      setAway(next !== 'active' && biometricLock.enabled()),
-    );
+    const subscription = AppState.addEventListener('change', (next) => {
+      setAway(next !== 'active' && biometricLock.enabled());
+      if (next === 'background') asked.current = false;
+    });
     return () => subscription.remove();
   }, []);
 
@@ -33,14 +36,21 @@ export function LockScreen() {
     if (await confirmIdentity('Confirme que é você para abrir o Orvya')) unlock();
   }, [unlock]);
 
-  const asking = locked && protectedNow && !away;
+  const asking = locked && !away;
   useEffect(() => {
-    if (asking) void ask();
-  }, [asking, ask]);
+    if (!locked) asked.current = false;
+    // Uma vez por bloqueio: a pergunta tira o app da frente e o devolve. Perguntar de novo a cada volta prenderia quem
+    // cancelou, que nunca chegaria aos botões.
+    if (!asking || asked.current) return;
+    asked.current = true;
+    // O teclado do iPhone fica acima de qualquer camada, e o que se digita iria para o campo de baixo.
+    Keyboard.dismiss();
+    void ask();
+  }, [locked, asking, ask]);
 
-  if (!protectedNow || (!locked && !away)) return null;
+  if (status === 'signedOut' || (!locked && !away)) return null;
   const cover = (
-    <Cover asking={asking} label={label} onUnlock={() => void ask()} onLeave={() => void forget()} />
+    <Cover asking={asking} label={label} onUnlock={() => void ask()} onLeave={() => void signOut()} />
   );
   return Platform.OS === 'ios' ? <FullWindowOverlay>{cover}</FullWindowOverlay> : cover;
 }

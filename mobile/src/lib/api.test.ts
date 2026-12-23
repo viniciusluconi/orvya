@@ -1,5 +1,6 @@
+import { onlineManager } from '@tanstack/react-query';
 import { api, queryString, setApiHandlers } from './api';
-import { ApiError, errorMessage, NetworkError, StaleSessionError } from './errors';
+import { ApiError, errorMessage, NetworkError, StaleSessionError, unconfirmed } from './errors';
 import { session } from './session';
 import { send } from './transport';
 
@@ -94,6 +95,61 @@ test('falta de internet vira erro de conexão, sem derrubar a sessão', async ()
   mockSend.mockRejectedValueOnce(new Error('The Internet connection appears to be offline.'));
   await expect(api.get('/contacts')).rejects.toBeInstanceOf(NetworkError);
   expect(handlers.unauthenticated).not.toHaveBeenCalled();
+});
+
+test('um envio cancelado enquanto a proteção é buscada não chega ao servidor', async () => {
+  const controller = new AbortController();
+  mockSend.mockImplementation(async (request) => {
+    if (!request.url.endsWith('/auth/csrf')) return respond(204);
+    controller.abort();
+    return respond(200, { csrfToken: 'token-1' });
+  });
+  await expect(api.post('/captain/chat/messages', {}, { signal: controller.signal })).rejects.toThrow();
+  expect(mockSend).toHaveBeenCalledTimes(1);
+});
+
+test('a conexão que cai no meio da resposta de uma gravação também é falta de conexão', async () => {
+  session.setCsrf('token-1');
+  const text = () => Promise.reject(new Error('The network connection was lost.'));
+  mockSend.mockResolvedValueOnce(Object.assign(respond(201), { text }));
+  await expect(api.post('/honoraries', {})).rejects.toBeInstanceOf(NetworkError);
+});
+
+test('só o que pode ter chegado ao servidor pede para conferir antes de repetir', async () => {
+  const create = async () => {
+    mockSend.mockResolvedValueOnce(respond(200, { csrfToken: 'token' }));
+    mockSend.mockRejectedValueOnce(new TypeError('Network request failed'));
+    session.setCsrf(null);
+    return unconfirmed(await api.post('/contacts', {}).catch((error) => error));
+  };
+  await expect(create()).resolves.toMatchObject({ code: 'UNCONFIRMED' });
+  onlineManager.setOnline(false);
+  await expect(create()).resolves.toMatchObject({ name: 'NetworkError' });
+  onlineManager.setOnline(true);
+});
+
+test('um arquivo grande num sinal fraco tem tempo de chegar; um pequeno desiste em três minutos', async () => {
+  session.setCsrf('token-1');
+  jest.useFakeTimers();
+  try {
+    // O envio só termina quando o app desiste dele.
+    mockSend.mockImplementation(
+      ({ signal }) =>
+        new Promise((_, reject) => signal?.addEventListener('abort', () => reject(new Error('cancelado')))),
+    );
+    const outcome = (bytes: number) => {
+      const upload = { failed: false };
+      api.upload('/documents', new FormData(), bytes).catch(() => (upload.failed = true));
+      return upload;
+    };
+    const [small, large] = [outcome(1024), outcome(25 * 1024 * 1024)];
+    await jest.advanceTimersByTimeAsync(200_000);
+    expect([small.failed, large.failed]).toEqual([true, false]);
+    await jest.advanceTimersByTimeAsync(500_000);
+    expect(large.failed).toBe(true);
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test('mensagens de venda e termos técnicos do servidor não chegam à pessoa', async () => {

@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import * as Application from 'expo-application';
 import * as Device from 'expo-device';
 import { UPLOAD_MAX_TOTAL_BYTES } from '@orvya/shared';
@@ -18,7 +19,8 @@ export interface RequestOptions {
 }
 
 const TIMEOUT = 30_000;
-const UPLOAD_TIMEOUT = 180_000;
+/** Três minutos, ou o que um arquivo grande leva num sinal fraco (uns 300 kbps). */
+const uploadTimeout = (bytes: number) => Math.max(180_000, bytes / 40);
 
 const VERSION = Application.nativeApplicationVersion ?? '0';
 const IDENTITY = {
@@ -90,10 +92,13 @@ async function dispatch(
   headers: Record<string, string>,
   options: RequestOptions,
 ): Promise<TransportResponse> {
+  // Quem desistiu antes da vez do pedido (a proteção ainda era buscada) não chega a enviar nada.
+  if (options.signal?.aborted) throw new Error('Cancelado');
   const controller = new AbortController();
   const cancel = () => controller.abort();
   options.signal?.addEventListener('abort', cancel);
   let timedOut = false;
+  const online = onlineManager.isOnline();
   const limit = options.timeout ?? TIMEOUT;
   const timer = limit
     ? setTimeout(() => {
@@ -112,7 +117,7 @@ async function dispatch(
     });
   } catch (error) {
     if (options.signal?.aborted) throw error;
-    throw new NetworkError(timedOut);
+    throw new NetworkError(timedOut, timedOut || online);
   } finally {
     // O limite vale até a resposta começar. O corpo pode levar mais, e o sinal de quem pediu continua cancelando-o.
     clearTimeout(timer);
@@ -159,7 +164,10 @@ async function json<T>(method: string, path: string, body?: unknown, options?: R
   const generation = session.generation();
   const response = await request(method, path, body, options);
   if (response.status === 204) return undefined as T;
-  const text = await response.text();
+  const text = await response.text().catch((error) => {
+    // A conexão que cai no meio da resposta não é recusa: o servidor já pode ter gravado.
+    throw options?.signal?.aborted ? error : new NetworkError(false, true);
+  });
   if (!PUBLIC.test(path) && generation !== session.generation()) throw new StaleSessionError();
   return (text ? JSON.parse(text) : undefined) as T;
 }
@@ -191,7 +199,7 @@ export const api = {
   upload: <T>(path: string, form: FormData, bytes: number, options?: RequestOptions) =>
     bytes > UPLOAD_MAX_TOTAL_BYTES
       ? Promise.reject<T>(apiErrorFrom(413, null))
-      : json<T>('POST', path, repeatedAsList(form), { timeout: UPLOAD_TIMEOUT, ...options }),
+      : json<T>('POST', path, repeatedAsList(form), { timeout: uploadTimeout(bytes), ...options }),
   /** Resposta crua, com o corpo ainda por ler (respostas do Assistente que chegam aos poucos, arquivos). */
   response: (method: string, path: string, body?: unknown, options?: RequestOptions) =>
     request(method, path, body, options),

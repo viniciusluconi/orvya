@@ -25,7 +25,8 @@ type Base = Omit<FieldProps, 'children'> & {
 /** A partir de quantas opções a folha ganha a pesquisa. */
 const SEARCH_FROM = 9;
 
-function OptionRow({
+/** Linha de opção das folhas de escolha, com a marca na atual. */
+export function OptionRow({
   label,
   description,
   selected,

@@ -15,6 +15,7 @@ import { useAssistant } from '@/features/assistente/status';
 import { useUnreadCount } from '@/features/notificacoes/useUnreadCount';
 import { useAuth, useMe, usePerms } from '@/lib/auth';
 import { SITE_LINKS } from '@/lib/config';
+import { plural } from '@/lib/format';
 import { useSignOut } from '@/lib/useSignOut';
 import { colors, radius, space } from '@/theme';
 
@@ -80,7 +81,6 @@ export default function MoreScreen() {
     const id = toast.loading('Trocando de escritório…');
     try {
       await switchOffice(tenantId);
-      router.replace('/inicio');
       toast.success('Escritório alterado.', { id });
     } catch (error) {
       toast.error(error, { id });
@@ -154,11 +154,8 @@ function EntryGroup({ entries }: { entries: Entry[] }) {
           key={entry.label}
           icon={entry.icon}
           label={entry.label}
-          badge={
-            entry.count ? (
-              <Counter value={entry.count} tone="danger" label={`${entry.count} não lidas`} />
-            ) : undefined
-          }
+          badge={entry.count ? <Counter value={entry.count} tone="danger" /> : undefined}
+          badgeLabel={entry.count ? plural(entry.count, 'não lida', 'não lidas') : undefined}
           last={index === visible.length - 1}
           onPress={() => router.push(entry.href)}
         />

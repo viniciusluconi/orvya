@@ -1,5 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
+import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { Alert, Linking } from 'react-native';
@@ -113,7 +114,10 @@ export const shareFile = (request: FileRequest): Promise<void> =>
     await Sharing.shareAsync(file.uri);
   });
 
-/** Apaga do aparelho os arquivos abertos e os escolhidos. Chamada na saída da conta. */
+/**
+ * Apaga do aparelho os arquivos abertos, os escolhidos e as imagens já mostradas: a foto da pessoa tem o mesmo endereço em
+ * qualquer conta e apareceria para a próxima. Chamada na saída da conta.
+ */
 export function clearOpenedFiles(): void {
   cleanups++;
   folders.clear();
@@ -125,6 +129,8 @@ export function clearOpenedFiles(): void {
   } catch {
     // A saída da conta não pode parar por isto: o iOS também esvazia o cache.
   }
+  void Image.clearMemoryCache().catch(() => undefined);
+  void Image.clearDiskCache().catch(() => undefined);
 }
 
 /** Leva a cópia feita pelo seletor para a pasta do app, para sair junto na limpeza. */

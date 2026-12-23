@@ -1,6 +1,7 @@
 /* eslint-disable no-restricted-syntax -- as cores aqui são dados dos textos lidos, não do visual do app */
 import { Alert, Linking } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
 import { colors, fonts } from '@/theme';
 import { RichTextView } from './RichText';
@@ -91,6 +92,14 @@ test('avisa quando o aparelho não abre o endereço', async () => {
   await render(<RichTextView html='<a href="tel:+551130000000">ligar</a>' />);
   await fireEvent.press(screen.getByText('ligar'));
   await waitFor(() => expect(alert).toHaveBeenCalledWith('Não foi possível abrir o link', '+551130000000'));
+});
+
+test('o endereço de um registro do Orvya abre a tela do app, e não o navegador', async () => {
+  const navigate = jest.spyOn(router, 'navigate').mockImplementation(() => undefined);
+  await render(<RichTextView html='<a href="https://app.orvya.net/app/matters/p1">processo</a>' />);
+  await fireEvent.press(screen.getByText('processo'));
+  expect(navigate).toHaveBeenCalledWith('/processos/p1');
+  expect(openBrowserAsync).not.toHaveBeenCalled();
 });
 
 test('onLinkPress substitui a abertura', async () => {

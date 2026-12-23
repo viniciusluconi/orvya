@@ -52,10 +52,10 @@ export async function requestAppleCredential() {
 }
 
 /** Entra com a Apple. Devolve `false` se a pessoa desistiu na folha da Apple. */
-export async function signInWithApple(): Promise<boolean> {
+export async function signInWithApple(keep: boolean): Promise<boolean> {
   const credential = await requestAppleCredential();
   if (!credential) return false;
-  await openSession('/auth/apple/app/token', { identityToken: credential.identityToken }, true);
+  await openSession('/auth/apple/app/token', { identityToken: credential.identityToken }, keep);
   return true;
 }
 
@@ -64,7 +64,7 @@ const base64Url = (value: string) => value.replaceAll('+', '-').replaceAll('/', 
 const randomToken = (bytes: number) => base64Url(btoa(String.fromCharCode(...Crypto.getRandomBytes(bytes))));
 
 /** Entra com o Google, na folha de entrada do sistema. Devolve `false` se a pessoa desistiu. */
-export async function signInWithGoogle(): Promise<boolean> {
+export async function signInWithGoogle(keep: boolean): Promise<boolean> {
   const { clientId, nonce } = await api.post<{ clientId: string; nonce: string }>('/auth/google/app/start');
   const verifier = randomToken(48);
   const state = randomToken(24);
@@ -94,7 +94,7 @@ export async function signInWithGoogle(): Promise<boolean> {
   await openSession(
     '/auth/google/app/token',
     { idToken: await googleIdToken({ clientId, code, verifier, redirectUri }) },
-    true,
+    keep,
   );
   return true;
 }

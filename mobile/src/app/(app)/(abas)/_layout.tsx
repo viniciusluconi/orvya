@@ -36,7 +36,10 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.muted,
         // Sem a área segura do fim (iPhone SE), a barra tem 49 de altura, e o nome da aba precisa de 13.
         tabBarIconStyle: { height: 25 },
-        tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 10, lineHeight: 13 },
+        // A folga dos lados cortaria "Publicações" numa tela de 320 de largura.
+        tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 10, lineHeight: 13, marginHorizontal: -5 },
+        // Também no iPad: ao lado do ícone, o nome ficaria embaixo da etiqueta.
+        tabBarLabelPosition: 'below-icon',
         // A etiqueta fica mais para fora, para não cobrir o ícone.
         tabBarBadgeStyle: {
           backgroundColor: colors.danger,

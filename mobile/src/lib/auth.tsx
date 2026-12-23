@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import {
   createContext,
   useCallback,
@@ -96,7 +96,7 @@ function announceLeaving(): Promise<void> {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'loading' });
-  const [locked, setLocked] = useState(() => biometricLock.enabled());
+  const [locked, setLocked] = useState(false);
   const loadedAt = useRef(0);
   const status = useRef<AuthState['status']>('loading');
 
@@ -137,15 +137,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [end, fetchMe, update]);
 
-  /** Com sessão guardada no aparelho, confere no servidor; sem ela, vai para a entrada. */
-  const resume = useCallback(
-    (stored: string | null) => (stored ? load() : update({ status: 'signedOut', expired: false })),
-    [load, update],
-  );
-
+  /** Com sessão guardada no aparelho, pede o rosto ou a digital e confere no servidor; sem ela, vai para a entrada. */
   useEffect(() => {
-    void session.restore().then(resume);
-  }, [resume]);
+    void session.restore().then((stored) => {
+      if (!stored) {
+        update({ status: 'signedOut', expired: false });
+        return;
+      }
+      setLocked(biometricLock.enabled());
+      void load();
+    });
+  }, [load, update]);
 
   useEffect(() => {
     setApiHandlers({
@@ -158,23 +160,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let leftAt = 0;
+    // Quem ficou sem resposta do servidor na abertura não precisa tocar em "Tentar novamente".
+    const recover = () => {
+      if (status.current === 'unavailable') void load();
+    };
     const subscription = AppState.addEventListener('change', (next) => {
       if (next === 'background') leftAt = Date.now();
       if (next !== 'active') return;
-      if (leftAt && biometricLock.enabled() && Date.now() - leftAt > LOCK_AFTER) setLocked(true);
+      const signedOut = status.current === 'signedOut';
+      if (leftAt && !signedOut && biometricLock.enabled() && Date.now() - leftAt > LOCK_AFTER)
+        setLocked(true);
       leftAt = 0;
+      recover();
       if (status.current === 'signedIn' && Date.now() - loadedAt.current > FRESH_FOR) void load();
     });
-    return () => subscription.remove();
+    const stopWatching = onlineManager.subscribe((online) => {
+      if (online) recover();
+    });
+    return () => {
+      subscription.remove();
+      stopWatching();
+    };
   }, [load]);
 
   const actions = useMemo<AuthActions>(
     () => ({
       locked,
       unlock: () => setLocked(false),
+      // Vale a sessão em uso, e não a guardada: a de quem não quis manter o acesso só existe na memória.
       retry: () => {
         update({ status: 'loading' });
-        void session.restore().then(resume);
+        void load();
       },
       refresh: load,
       signIn: async (enter) => {
@@ -195,7 +211,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await fetchMe();
       },
     }),
-    [end, fetchMe, load, locked, resume, update],
+    [end, fetchMe, load, locked, update],
   );
 
   return (

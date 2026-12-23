@@ -1,30 +1,25 @@
 import { useCallback } from 'react';
-import { useToast } from '@/components/Toast';
 import { useAuth } from './auth';
 import { confirm } from './dialogs';
-import { isOffline } from './errors';
+import { isOffline, isStale } from './errors';
 
-/** Sair, com confirmação. Sem internet, oferece encerrar só neste aparelho. */
+/** Sair, com confirmação. Se o servidor não responder ou recusar, oferece encerrar só neste aparelho. */
 export function useSignOut() {
   const { signOut, forget } = useAuth();
-  const toast = useToast();
   return useCallback(async () => {
     if (!(await confirm({ title: 'Sair do Orvya?', confirmLabel: 'Sair', destructive: true }))) return;
     try {
       await signOut();
     } catch (error) {
-      if (!isOffline(error)) {
-        toast.error(error);
-        return;
-      }
+      if (isStale(error)) return;
       const leave = await confirm({
-        title: 'Você está sem conexão',
+        title: isOffline(error) ? 'Você está sem conexão' : 'O servidor não confirmou a saída',
         message:
-          'Dá para sair só neste aparelho agora. O acesso termina sozinho no servidor depois de algumas horas.',
+          'Dá para sair só neste aparelho agora. O acesso continua na lista da sua conta, em Meu perfil › Acessos, até ser encerrado ou vencer.',
         confirmLabel: 'Sair mesmo assim',
         destructive: true,
       });
       if (leave) await forget();
     }
-  }, [forget, signOut, toast]);
+  }, [forget, signOut]);
 }

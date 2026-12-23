@@ -8,14 +8,9 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import {
-  decimalToMoneyInput,
-  formatMoneyInput,
-  masks,
-  moneyInputToDecimal,
-  type MaskName,
-} from '@orvya/ui/masks';
+import { decimalToMoneyInput, masks, type MaskName } from '@orvya/ui/masks';
 import { haptics } from '@/lib/haptics';
+import { readMoney } from '@/lib/money-input';
 import { colors, fonts, radius, size as sizes, space, typography } from '@/theme';
 import { IconButton } from './Button';
 import { Icon, type IconName } from './Icon';
@@ -215,23 +210,36 @@ export function MaskField({
   );
 }
 
-/** Valor em reais: os algarismos digitados são centavos. `value` é o decimal da API ("1234.56") ou `null`. */
+/**
+ * Valor em reais ou, com `prefix="%"`, percentual de duas casas: os algarismos digitados são centavos, e o que é colado vale
+ * como está escrito. `value` é o decimal da API ("1234.56") ou `null`.
+ */
 export function MoneyField({
   value,
   onChangeValue,
+  prefix = 'R$',
   ...props
-}: Omit<TextFieldProps, 'value' | 'onChangeText' | 'prefix' | 'keyboardType'> & {
+}: Omit<TextFieldProps, 'value' | 'onChangeText' | 'keyboardType'> & {
   value: string | null;
   onChangeValue: (value: string | null) => void;
 }) {
+  const shown = decimalToMoneyInput(value);
+  /** Último texto do teclado, com os valores de antes e de depois dele: outro valor veio de fora, e o texto não conta. */
+  const last = useRef<{ text: string; values: unknown[] }>({ text: '', values: [] });
   return (
     <TextField
       placeholder="0,00"
       {...props}
-      prefix="R$"
+      prefix={prefix}
       keyboardType="number-pad"
-      value={decimalToMoneyInput(value)}
-      onChangeText={(text) => onChangeValue(moneyInputToDecimal(formatMoneyInput(text)))}
+      value={shown}
+      onChangeText={(text) => {
+        const { current } = last;
+        const next = readMoney(text, shown, current.values.includes(value) ? current.text : shown);
+        last.current = { text, values: [value, next] };
+        // O que não cabe não entra: o campo volta ao que mostrava.
+        if (next !== undefined) onChangeValue(next);
+      }}
     />
   );
 }

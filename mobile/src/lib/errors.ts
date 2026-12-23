@@ -25,7 +25,11 @@ export class ApiError extends Error {
 
 /** Sem resposta do servidor: aparelho sem internet, servidor fora do alcance ou demora além do limite. */
 export class NetworkError extends Error {
-  constructor(public timedOut = false) {
+  constructor(
+    public timedOut = false,
+    /** O pedido pode ter chegado ao servidor antes de a conexão cair. */
+    public maybeSaved = timedOut,
+  ) {
     super(NETWORK_MESSAGE);
     this.name = 'NetworkError';
   }
@@ -48,7 +52,7 @@ const MAINTENANCE_MESSAGE = 'O Orvya está em manutenção. Aguarde alguns insta
  * de plano, e esses termos não fazem sentido no telefone.
  */
 const MESSAGES: Record<string, string> = {
-  UNAUTHENTICATED: 'Sua sessão terminou. Entre de novo para continuar de onde parou.',
+  UNAUTHENTICATED: 'Sua sessão terminou. Entre de novo para continuar.',
   CSRF_INVALID: GENERIC_ERROR_MESSAGE,
   TENANT_BLOCKED:
     'O acesso a este escritório está temporariamente suspenso. Procure o administrador do escritório.',
@@ -80,6 +84,18 @@ export function errorMessage(error: unknown): string {
 }
 
 export const isOffline = (error: unknown): error is NetworkError => error instanceof NetworkError;
+/**
+ * Erro de um cadastro novo. O servidor não reconhece a repetição: quando a resposta não chega, o registro pode ter sido
+ * gravado, e enviar de novo criaria outro igual. A pessoa confere antes de tentar outra vez.
+ */
+export const unconfirmed = (error: unknown): unknown =>
+  isOffline(error) && error.maybeSaved
+    ? new ApiError(
+        0,
+        'UNCONFIRMED',
+        'Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.',
+      )
+    : error;
 export const isStale = (error: unknown): error is StaleSessionError => error instanceof StaleSessionError;
 export const isNotFound = (error: unknown): error is ApiError =>
   error instanceof ApiError && error.status === 404;
