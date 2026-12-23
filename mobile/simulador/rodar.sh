@@ -51,15 +51,25 @@ step 'Percorrendo as telas'
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true MAESTRO_DISABLE_UPDATE_CHECK=true
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 run() {
-  maestro --device "$id" test --format junit --output "$output/$1.xml" --test-output-dir "$output" \
-    --debug-output "$output/detalhes" "$2"
+  local report=$1
+  shift
+  maestro --device "$id" test --format junit --output "$output/$report.xml" --test-output-dir "$output" \
+    --debug-output "$output/detalhes" "$@"
 }
-# Numa máquina lenta, o controle do simulador às vezes cai no meio. Só isso merece outra tentativa: uma tela errada, não.
+# Numa máquina lenta, o controle do simulador às vezes cai no meio, ou um toque se perde antes de chegar ao app. Só isso
+# merece outra tentativa, uma vez: uma tela errada, não.
 flows() {
   if run "$@"; then return 0; fi
-  grep -q 'became unreachable' "$output/$1.xml" || return 1
-  step 'O controle do simulador caiu: de novo'
-  run "$@"
+  if grep -q 'became unreachable' "$output/$1.xml"; then
+    step 'O controle do simulador caiu: de novo'
+    run "$@"
+    return
+  fi
+  local again=() flow
+  while IFS= read -r flow; do again+=("$flow"); done < <(node "$here/toque-perdido.mjs" "$output" "$1.xml")
+  if [ "${#again[@]}" = 0 ]; then return 1; fi
+  step "O simulador perdeu o toque: de novo ${again[*]##*/}"
+  run "$1-de-novo" "${again[@]}"
 }
 # Sem entrar, nenhum outro roteiro anda: para aqui, em vez de esperar cada um falhar.
 flows entrada "$here/roteiros/entrada"
