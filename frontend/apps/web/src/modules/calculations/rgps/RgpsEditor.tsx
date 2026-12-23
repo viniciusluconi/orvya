@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Autocomplete,
@@ -35,6 +35,8 @@ import {
 
 type Options = RgpsDetail['options'];
 
+const fieldErrors = (e: unknown) => (e instanceof ApiError ? Object.values(e.fieldErrors) : []);
+
 /**
  * Estado e ações comuns às calculadoras da Fábrica (RGPS Benefícios e RGPS Atrasados): carregar, salvar rascunho,
  * salvar e calcular (fila da Fábrica, acompanhada até o resultado), duplicar e excluir, com os vínculos de processo e
@@ -44,6 +46,8 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
   const { id } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const navigationType = useNavigationType();
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
@@ -55,7 +59,11 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
   const [matter, setMatter] = useState<AcOption | null>(null);
   const [contact, setContact] = useState<AcOption | null>(null);
   const [busy, setBusy] = useState(false);
-  const [errors, setErrors] = useState<string[]>([]);
+  // O que faltava no cálculo recém-criado vem com a troca de rota; ao recarregar ou voltar, a lista não reaparece.
+  const [errors, setErrors] = useState<string[]>(
+    () =>
+      (navigationType !== 'POP' && (location.state as { rgpsErrors?: string[] } | null)?.rgpsErrors) || [],
+  );
   const detail = useQuery({
     queryKey: ['rgps-calculation', id],
     enabled: !!id,
@@ -134,7 +142,7 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
     try {
       toast.success(await fn(), { id: toastId });
     } catch (e) {
-      if (e instanceof ApiError && Object.keys(e.fieldErrors).length) setErrors(Object.values(e.fieldErrors));
+      setErrors(fieldErrors(e));
       toast.error(errorMessage(e), { id: toastId });
     } finally {
       setBusy(false);
@@ -156,21 +164,32 @@ export function useRgpsEditor<I extends object>(kind: RgpsKind, defaults: () => 
     editor.commit();
     await qc.invalidateQueries({ queryKey: ['rgps-calculations'] });
     await qc.invalidateQueries({ queryKey: ['saved-calculations'] });
+    // Relê já a versão gravada: o envio à fila pode ser recusado, e o próximo salvar precisa dela.
+    if (id) await detail.refetch();
     return r.id;
+  };
+  /** O cálculo novo passa a ter endereço próprio: daqui em diante, salvar altera em vez de criar outro. */
+  const openCreated = (savedId: string, rgpsErrors: string[] = []) => {
+    editor.commit();
+    navigate(rgpsPath(currentKind, savedId), { replace: true, state: { rgpsErrors } });
   };
   const saveDraft = () =>
     action('Salvando cálculo…', async () => {
       const savedId = await save();
-      if (!id) navigate(rgpsPath(currentKind, savedId), { replace: true });
-      else await detail.refetch();
+      if (!id) openCreated(savedId);
       return 'Cálculo salvo.';
     });
   const saveAndRun = () =>
     action('Salvando e enviando à Fábrica de Cálculos…', async () => {
       const savedId = await save();
-      await api.post(`/rgps-calculations/${savedId}/run`);
+      try {
+        await api.post(`/rgps-calculations/${savedId}/run`);
+      } catch (e) {
+        if (!id) openCreated(savedId, fieldErrors(e));
+        throw e;
+      }
       await qc.invalidateQueries({ queryKey: ['rgps-calculation', savedId] });
-      if (!id) navigate(rgpsPath(currentKind, savedId), { replace: true });
+      if (!id) openCreated(savedId);
       return 'Cálculo enviado. O resultado aparece aqui assim que a Fábrica responder.';
     });
   const duplicate = () =>

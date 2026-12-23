@@ -1,0 +1,205 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { Suspense } from 'react';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FeedbackProvider } from '@orvya/ui';
+import { NavigationCoordinator } from '@/app/NavigationCoordinator';
+import { api, ApiError } from '@/lib/api';
+import { createAppQueryClient } from '@/lib/queryClient';
+import { routes } from '../routes';
+
+const perms = { readOnly: false };
+vi.mock('@/lib/auth', async (original) => ({
+  ...(await original<typeof import('@/lib/auth')>()),
+  usePerms: () => ({ can: () => true, feature: () => true, planFeature: () => true, ...perms }),
+  useMe: () => ({
+    user: { id: 'u1', name: 'Pessoa', google: null, platformRole: 'NONE' },
+    tenant: { id: 't1', name: 'Escritório' },
+    membership: { profile: 'COORDINATOR' },
+    features: { rgpsCalculations: true },
+  }),
+}));
+
+type Row = Record<string, any>;
+const benefitsInput = (more: Row = {}) => ({
+  dataApuracao: '2026-01-01',
+  dadosSegurado: { nascimento: '1960-01-01', sexo: 'M', tipo: 'COMUM' },
+  opcoesContagem: { especie: 42 },
+  periodosContribuicao: [],
+  periodosPcd: [],
+  ...more,
+});
+/** Servidor simulado: guarda os cálculos, troca a versão a cada gravação e recusa a versão antiga, como a API. */
+const server = {
+  rows: {} as Record<string, Row>,
+  integration: (): unknown => ({ active: true, tables: true, message: null }),
+  other: (_path: string): unknown => ({ items: [] }),
+  run: (_id: string): unknown => ({}),
+  version: 0,
+  versionsSent: [] as unknown[],
+};
+const row = (more: Row = {}): Row => ({
+  id: 'c1',
+  kind: 'BENEFICIOS',
+  kindLabel: 'RGPS Benefícios',
+  status: 'DRAFT',
+  input: benefitsInput(),
+  options: {},
+  description: 'Cálculo salvo',
+  result: null,
+  messages: [],
+  error: null,
+  permalinks: {},
+  pdfs: [],
+  summary: null,
+  matter: null,
+  contact: null,
+  canManage: true,
+  createdAt: '2026-12-01T12:00:00.000Z',
+  updatedAt: 'v0',
+  queuedAt: null,
+  computedAt: null,
+  ...more,
+});
+const refused = (...messages: string[]) =>
+  new ApiError(422, 'VALIDATION_ERROR', 'Confira os dados do cálculo.', {
+    fieldErrors: messages.map((message, i) => ({ path: `input.${i}`, message })),
+  });
+
+beforeEach(() => {
+  perms.readOnly = false;
+  Object.assign(server, {
+    rows: {},
+    integration: () => ({ active: true, tables: true, message: null }),
+    other: () => ({ items: [] }),
+    run: () => ({}),
+    version: 0,
+    versionsSent: [],
+  });
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/rgps/status') return server.integration() as never;
+    const id = /^\/rgps-calculations\/(\w+)$/.exec(path)?.[1];
+    return (id ? structuredClone(server.rows[id]) : server.other(path)) as never;
+  });
+  vi.spyOn(api, 'put').mockImplementation(async (path, body) => {
+    const current = server.rows[path.split('/')[2]];
+    const { expectedUpdatedAt, ...data } = body as Row;
+    server.versionsSent.push(expectedUpdatedAt);
+    if (expectedUpdatedAt !== current.updatedAt)
+      throw new ApiError(
+        409,
+        'CALCULATION_CHANGED',
+        'O cálculo foi alterado em outra sessão. Reabra antes de salvar.',
+      );
+    Object.assign(current, data, { status: 'DRAFT', updatedAt: `v${++server.version}` });
+    return { id: current.id } as never;
+  });
+  vi.spyOn(api, 'post').mockImplementation(async (path, body) => {
+    const [, , id, step] = path.split('/');
+    if (step === 'run') return server.run(id) as never;
+    const novo = `n${Object.keys(server.rows).length + 1}`;
+    server.rows[novo] = row({ ...(step === 'duplicate' ? server.rows[id] : (body as Row)), id: novo });
+    return { id: novo } as never;
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+function show(path: string) {
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/app',
+        element: (
+          <Suspense fallback="Carregando">
+            <NavigationCoordinator />
+          </Suspense>
+        ),
+        children: [...routes, { path: 'outra', element: <p>Outra tela</p> }],
+      },
+    ],
+    { initialEntries: [path] },
+  );
+  render(
+    <QueryClientProvider client={createAppQueryClient()}>
+      <FeedbackProvider>
+        <RouterProvider router={router} />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
+  return router;
+}
+const button = async (name: string | RegExp) => {
+  const element = await screen.findByRole('button', { name });
+  await waitFor(() => expect((element as HTMLButtonElement).disabled).toBe(false));
+  return element;
+};
+const press = async (name: string | RegExp) => fireEvent.click(await button(name));
+const type = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+/** Digita tecla a tecla, como a pessoa: cada letra entra no texto que o campo mostra naquele momento. */
+const keys = (label: string | RegExp, text: string) => {
+  const field = screen.getByLabelText(label) as HTMLInputElement;
+  fireEvent.change(field, { target: { value: '' } });
+  for (const key of text) fireEvent.change(field, { target: { value: field.value + key } });
+  return field;
+};
+const settle = (ms = 0) => act(async () => void (await new Promise((resolve) => setTimeout(resolve, ms))));
+const BENEFITS = '/app/calculos/rgps/beneficios';
+const ARREARS = '/app/calculos/rgps/atrasados';
+
+describe('salvar e calcular recusado', () => {
+  it('o cálculo salvo continua podendo ser salvo e calculado', async () => {
+    server.rows.c1 = row();
+    server.run = () => {
+      throw refused('Informe ao menos um período de contribuição.');
+    };
+    show(`${BENEFITS}/c1`);
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await press('Salvar e calcular');
+      await waitFor(() => expect(server.versionsSent).toHaveLength(attempt));
+      expect(await screen.findByText('Informe ao menos um período de contribuição.')).toBeTruthy();
+    }
+    await button('Salvar e calcular');
+    expect(server.versionsSent).toEqual(['v0', 'v1', 'v2']);
+    expect(screen.queryByText(/outra sessão/)).toBeNull();
+  });
+
+  it('se a releitura depois de salvar falha, a gravação seguinte busca a versão atual', async () => {
+    server.rows.c1 = row();
+    show(`${BENEFITS}/c1`);
+    await button('Salvar rascunho');
+    const read = vi.mocked(api.get).getMockImplementation()!;
+    let down = true;
+    vi.mocked(api.get).mockImplementation(async (path, ...rest) => {
+      if (down && path === '/rgps-calculations/c1') throw new ApiError(403, 'X', 'Falhou.');
+      return read(path, ...rest);
+    });
+    await press('Salvar rascunho');
+    await screen.findByText('Cálculo salvo.');
+    down = false;
+    await press(/Tentar|Salvar rascunho/);
+    await press('Salvar rascunho');
+    await waitFor(() => expect(server.versionsSent).toEqual(['v0', 'v1']));
+    expect(screen.queryByText(/outra sessão/)).toBeNull();
+  });
+
+  it('o cálculo novo recusado abre o que já foi criado, com a lista do que falta', async () => {
+    server.run = () => {
+      throw refused('Escolha o sexo do segurado.');
+    };
+    const router = show(BENEFITS);
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await press('Salvar e calcular');
+      expect(await screen.findByText('Escolha o sexo do segurado.')).toBeTruthy();
+      await waitFor(() => expect(router.state.location.pathname).toBe(`${BENEFITS}/n1`));
+      await button('Salvar e calcular');
+    }
+    expect(Object.keys(server.rows)).toEqual(['n1']);
+  });
+});
