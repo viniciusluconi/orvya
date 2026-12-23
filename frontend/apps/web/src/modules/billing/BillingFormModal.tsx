@@ -31,7 +31,7 @@ import {
   UPLOAD_LIMITS,
 } from '@orvya/shared';
 import type { QuickAddProps } from '@/app/quickAdd';
-import { api, errorMessage } from '@/lib/api';
+import { api, fileErrorMessage } from '@/lib/api';
 import { useMembers } from '@/lib/lookups';
 import { todayIso } from '@/lib/format';
 import {
@@ -323,7 +323,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       refreshLists();
       toast.warning('Os dados da despesa foram salvos, mas o envio dos anexos falhou.', {
         id,
-        description: errorMessage(e.original),
+        description: fileErrorMessage(e.original),
       });
     },
   });

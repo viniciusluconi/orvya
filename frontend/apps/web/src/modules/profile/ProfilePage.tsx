@@ -38,7 +38,7 @@ import {
   TIMEZONE_OPTIONS,
   type ProfileInput,
 } from '@orvya/shared';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { ME_KEY, useMe, useRefreshMe } from '@/lib/auth';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
 import { useOdsignEnabled } from '@/modules/odsign/api';
@@ -129,7 +129,7 @@ function IdentificationTab() {
       setPhotoV(Date.now());
       refreshMe();
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => toast.error(fileErrorMessage(e), { id }),
   });
   const removePhoto = useMutation({
     mutationFn: () => api.del('/me/photo'),

@@ -5,7 +5,7 @@ import { UPLOAD_LIMITS } from '@orvya/shared';
 import { AttachmentList } from '@/components/AttachmentList';
 import { canViewDocument, viewApiFile } from '@/components/document-viewer';
 import { ErrorCard } from '@/components/ErrorCard';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { plural } from '@/lib/format';
 import type { Entry } from './api';
 
@@ -54,7 +54,7 @@ export function EntryAttachments({
         id,
       });
     },
-    onError: (error, _form, id) => toast.error(errorMessage(error), { id }),
+    onError: (error, _form, id) => toast.error(fileErrorMessage(error), { id }),
     onSettled: finish,
   });
   const remove = useMutation({

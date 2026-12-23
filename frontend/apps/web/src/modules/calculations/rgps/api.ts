@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { BadgeTone } from '@orvya/ui';
-import { api, ApiError, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage, fileErrorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 
 /** Cálculos previdenciários (RGPS) feitos pela API da Fábrica de Cálculos do TRF3 (docs/modulos/calculos-previdenciarios.md). */
@@ -161,7 +161,7 @@ export function useReading<T = unknown>(onDone?: (result: T, messages: string[])
       if (run === current.current) poll(run, r.id, file.name);
     } catch (e) {
       if (run === current.current)
-        setReading({ state: 'failed', fileName: file.name, error: errorMessage(e) });
+        setReading({ state: 'failed', fileName: file.name, error: fileErrorMessage(e) });
     }
   };
   return { reading, start, reset: () => setReading({ state: 'idle' }) };
