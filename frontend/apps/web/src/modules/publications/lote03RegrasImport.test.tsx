@@ -110,3 +110,23 @@ describe('importação recusada inteira', () => {
     expect(post).not.toHaveBeenCalled();
   });
 });
+
+describe('importação parcial', () => {
+  it('ao fechar, a lista é atualizada com o que já entrou', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue(result(48, 2));
+    const { onClose, onDone } = open();
+    paste();
+    fireEvent.click(await screen.findByRole('button', { name: 'Fechar' }));
+    // As linhas rejeitadas ainda estão no campo: a confirmação de sempre.
+    fireEvent.click(await screen.findByRole('button', { name: /Descartar/ }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('sem nada importado, fechar não mexe na lista', async () => {
+    const { onClose, onDone } = open();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onDone).not.toHaveBeenCalled();
+  });
+});

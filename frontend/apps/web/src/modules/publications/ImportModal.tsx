@@ -127,7 +127,8 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
   });
 
   const editor = useEditorGuard({ mode, files, text }, run.isPending);
-  const requestClose = () => editor.close(onClose);
+  // Depois de uma importação parcial, fechar também atualiza a lista com o que entrou.
+  const requestClose = () => editor.close(saved ? onDone : onClose);
   return (
     <Modal
       open
