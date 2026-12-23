@@ -9,12 +9,14 @@ use App\Core\Services\AuditService;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
+use App\Core\Support\Pagination;
 use App\Models\Activity;
 use App\Models\ActivityAttachment;
 use App\Models\AuditLog;
 use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\Contact;
+use App\Models\ContactMessage;
 use App\Models\DebtCalculation;
 use App\Models\Demand;
 use App\Models\Document;
@@ -35,6 +37,7 @@ use App\Models\RecordFollower;
 use App\Models\RgpsCalculation;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Matters\MatterAccess;
 use App\Modules\Matters\MatterRows;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Database\Eloquent\Builder;
@@ -60,20 +63,23 @@ class TrashService
 
     private const ENTITY = ['CONTACT' => 'Contact', 'MATTER' => 'Matter', 'CONSULTATION' => 'Consultation'];
 
-    /** Lote de leitura da lixeira e da rotina. */
+    /** Lote de leitura da rotina. */
     private const BATCH = 500;
 
-    /** Itens mostrados por tipo na lixeira. */
+    /** Itens por tipo na lista sem paginação. */
     private const SHOWN = 200;
 
-    public function __construct(private AuditService $audit, private StorageService $storage, private PlanLimitsService $limits) {}
+    public function __construct(private AuditService $audit, private StorageService $storage, private PlanLimitsService $limits, private MatterAccess $matters) {}
 
     private static function since(): Carbon
     {
         return Carbon::now()->subDays(self::DAYS);
     }
 
-    /** Registros na lixeira (até 30 dias) de um tipo. */
+    /**
+     * Registros na lixeira (até 30 dias) de um tipo que a pessoa vê e pode excluir (é quem restaura): quem não coordena,
+     * só os que criou; processo e atendimento, só os que via antes da exclusão.
+     */
     private function deleted(string $type): Builder
     {
         $model = match ($type) {
@@ -81,48 +87,29 @@ class TrashService
             'MATTER' => Matter::class,
             default => Consultation::class,
         };
+        $member = Ctx::member();
 
-        return $model::query()->whereNotNull('deletedAt')->where('deletedAt', '>=', self::since());
+        return $model::query()->whereNotNull('deletedAt')->where('deletedAt', '>=', self::since())
+            ->when($member->profile !== 'COORDINATOR', static fn ($q) => $q->where('createdById', $member->userId))
+            ->when($type === 'MATTER', fn ($q) => $q->where($this->matters->visibilityWhere($member)))
+            ->when($type === 'CONSULTATION', static fn ($q) => $q->where(ActivityUtils::visibleConsultationWhere($member)));
     }
 
-    /** A pessoa vê o registro excluído e pode excluí-lo (é quem restaura). */
-    private function allowed(string $type, Model $row): bool
+    /**
+     * Sem `limit`, os mais recentes em lista (clientes antigos); com ele, página `{ items, nextCursor, total }`.
+     *
+     * @return array<mixed>
+     */
+    public function list(string $type, ?int $limit = null, ?string $cursor = null): array
     {
-        $member = Ctx::member();
-        if (! Permissions::canDeleteRecord($member, $row)) {
-            return false;
-        }
-        if ($type === 'MATTER') {
-            return Permissions::canViewMatter($member, $row);
-        }
-        if ($type === 'CONSULTATION') {
-            return Consultation::query()->where('id', $row->getKey())->where(ActivityUtils::visibleConsultationWhere($member))->exists();
-        }
-
-        return true;
-    }
-
-    /** @return list<array<string, mixed>> */
-    public function list(string $type): array
-    {
-        // Quem não coordena só exclui (e restaura) o que criou: o filtro vai ao banco. As demais regras (processo que a
-        // pessoa vê) são conferidas em lotes, até juntar os itens da tela ou acabar a lixeira dos 30 dias.
-        $member = Ctx::member();
-        $base = $this->deleted($type)->when($member->profile !== 'COORDINATOR', static fn ($q) => $q->where('createdById', $member->userId));
-        $rows = collect();
-        for ($offset = 0; $rows->count() < self::SHOWN; $offset += self::BATCH) {
-            $batch = (clone $base)->orderByDesc('deletedAt')->orderBy('id')->offset($offset)->limit(self::BATCH)->get();
-            $rows = $rows->merge($batch->filter(fn (Model $row) => $this->allowed($type, $row)));
-            if ($batch->count() < self::BATCH) {
-                break;
-            }
-        }
-        $rows = $rows->take(self::SHOWN)->values();
+        $offset = $limit ? Pagination::decodeCursor($cursor) : 0;
+        $total = $limit ? $this->deleted($type)->count() : null;
+        $rows = $this->deleted($type)->orderByDesc('deletedAt')->orderBy('id')->offset($offset)->limit($limit ? $limit + 1 : self::SHOWN)->get();
         $by = AuditLog::query()->where('entity', self::ENTITY[$type])->where('action', self::ACTION[$type].'.delete')
             ->whereIn('entityId', $rows->pluck('id')->all())->orderBy('createdAt')->pluck('actorId', 'entityId')->all();
         $names = $by !== [] ? User::admin()->whereIn('id', array_values(array_unique(array_filter($by))))->pluck('name', 'id')->all() : [];
 
-        return $rows->map(static fn (Model $row) => [
+        $items = $rows->map(static fn (Model $row) => [
             'id' => $row->getKey(),
             'type' => $type,
             'title' => (string) match ($type) {
@@ -135,12 +122,14 @@ class TrashService
             'purgeAt' => $row->deletedAt->copy()->addDays(self::DAYS)->utc()->format('Y-m-d\TH:i:s.v\Z'),
             'deletedByName' => isset($by[$row->getKey()]) ? ($names[$by[$row->getKey()]] ?? null) : null,
         ])->all();
+
+        return $limit ? Pagination::toPage($items, $offset, $limit, $total) : $items;
     }
 
     public function restore(string $type, string $id): array
     {
         $row = $this->deleted($type)->where('id', $id)->first();
-        if (! $row || ! $this->allowed($type, $row)) {
+        if (! $row) {
             throw Errors::notFound('Registro não encontrado na lixeira.');
         }
         $deletedAt = $row->deletedAt;
@@ -246,6 +235,9 @@ class TrashService
                     $gone = false;
                     try {
                         $gone = Db::adminTx(static function () use ($type, $model, $row) {
+                            if ($type === 'MATTER' && self::matterKeptBy($row->id)) {
+                                return false;
+                            }
                             if ($type === 'CONSULTATION' && ! self::releaseConsultation($row->id)) {
                                 return false;
                             }
@@ -273,6 +265,16 @@ class TrashService
         }
 
         return ['purged' => $purged, 'kept' => $kept];
+    }
+
+    /**
+     * Mensagem ao cliente ou envelope de assinatura de processo restrito: o banco apagaria só o vínculo (fica nulo), e
+     * eles passariam a aparecer para todo o escritório. O processo fica, oculto e sem os dados, só para a restrição valer.
+     */
+    private static function matterKeptBy(string $matterId): bool
+    {
+        return Matter::admin()->where('id', $matterId)->where('visibility', '<>', 'PUBLIC')->exists()
+            && (ContactMessage::admin()->where('matterId', $matterId)->exists() || OdsignEnvelope::admin()->where('matterId', $matterId)->exists());
     }
 
     /**

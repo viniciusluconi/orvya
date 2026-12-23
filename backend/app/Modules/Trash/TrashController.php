@@ -13,7 +13,13 @@ class TrashController extends Controller
 
     public function list()
     {
-        return $this->svc->list($this->query(Z::object(['type' => Z::enum(TrashService::TYPES)]))['type']);
+        $q = $this->query(Z::object([
+            'type' => Z::enum(TrashService::TYPES),
+            'limit' => Z::coerceNumber()->int()->min(1)->max(100)->optional(),
+            'cursor' => Z::string()->optional(),
+        ]));
+
+        return $this->svc->list($q['type'], $q['limit'] ?? null, $q['cursor'] ?? null);
     }
 
     #[HttpCode(200)]
