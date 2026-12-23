@@ -13,7 +13,7 @@ use Tests\TestCase;
 
 require_once __DIR__.'/AssinaturaFixtures.php';
 
-/** Quem desce para um plano gratuito não tem mais recorrência no provedor, e volta a pagar por uma contratação. */
+/** Quem desce para um plano gratuito fica com a recorrência parada, e o escritório volta a pagar por uma contratação. */
 class AssinaturaPlanoGratuitoTest extends TestCase
 {
     use AssinaturaFixtures;
@@ -26,7 +26,7 @@ class AssinaturaPlanoGratuitoTest extends TestCase
         return ReconciliationItem::admin()->where('runId', $run->id)->where('tenantId', $t['tenant']->id)->pluck('type')->all();
     }
 
-    public function test_descer_para_o_gratuito_encerra_a_recorrencia_e_voltar_a_pagar_passa_pela_contratacao(): void
+    public function test_descer_para_o_gratuito_para_a_recorrencia_e_voltar_a_pagar_passa_pela_contratacao(): void
     {
         $gratis = $this->planoFixture('GRATIS', '0.00');
         $gratis->update(['isPublic' => true]);
@@ -42,13 +42,13 @@ class AssinaturaPlanoGratuitoTest extends TestCase
         $this->sub($t)->update(['pendingChangeAt' => Carbon::now()->subSecond()]);
         app(SubscriptionService::class)->applyScheduled();
         $s = $this->sub($t);
-        $this->assertSame([$gratis->id, null], [$s->planId, $s->asaasSubscriptionId]);
-        $this->assertTrue($this->gateway()->getSubscription($antiga)['deleted'] ?? false);
+        $this->assertSame([$gratis->id, 'INACTIVE'], [$s->planId, $this->remota($t)['status']]);
         $this->assertSame([], $this->divergencias($t));
 
         $s->update(['currentPeriodEnd' => B::dateOf(B::addDaysIso(B::todaySP(), -40))]);
         $this->assertSame('CHECKOUT_REQUIRED', $t['client']->post('/subscription/change-plan', ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY'])->assertStatus(409)->json('error.code'));
         $t['client']->post('/subscription/checkout', $this->corpo('BUSINESS'))->assertOk();
+        $this->assertTrue($this->gateway()->getSubscription($antiga)['deleted'] ?? false);
         $this->assertGreaterThanOrEqual(0, strcmp($this->remota($t)['nextDueDate'], B::todaySP()));
     }
 
@@ -90,6 +90,42 @@ class AssinaturaPlanoGratuitoTest extends TestCase
         $mudar('150.00');
         $remota = $this->remota($t);
         $this->assertEquals(['ACTIVE', 150, B::todaySP()], [$remota['status'], $remota['value'], $remota['nextDueDate']]);
+    }
+
+    public function test_repetir_o_agendamento_com_a_renovacao_vencida_e_desfazer_mantem_a_recorrencia(): void
+    {
+        $gratis = $this->planoFixture('GRATIS', '0.00');
+        $gratis->update(['isPublic' => true]);
+        $t = $this->ativo('BUSINESS');
+        $this->vencer($t, $this->aberta($t), 14);
+        $id = $this->sub($t)->asaasSubscriptionId;
+        foreach ([1, 2] as $vez) {
+            $t['client']->post('/subscription/change-plan', ['planCode' => $gratis->code, 'cycle' => 'MONTHLY'])->assertOk();
+            $this->assertSame($id, $this->sub($t)->asaasSubscriptionId, "envio $vez");
+        }
+        $t['client']->del('/subscription/scheduled-change')->assertOk();
+        $remota = $this->remota($t);
+        $this->assertEquals([$id, 'ACTIVE', 419, B::todaySP()], [$remota['id'], $remota['status'], $remota['value'], $remota['nextDueDate']]);
+    }
+
+    /** Pelo Super Admin não há contratação: a volta do gratuito para um plano pago retoma a cobrança na mesma recorrência. */
+    public function test_super_admin_que_volta_do_gratuito_para_um_plano_pago_retoma_a_cobranca(): void
+    {
+        $gratis = $this->planoFixture('GRATIS', '0.00');
+        foreach (['NOW_NO_CHARGE', 'NEXT_RENEWAL'] as $quando) {
+            $t = $this->ativo();
+            $mudar = fn (string $plano, string $when) => $t['sa']['client']->post("/superadmin/subscriptions/{$this->sub($t)->id}/change-plan", ['planCode' => $plano, 'cycle' => 'MONTHLY', 'when' => $when])->assertOk();
+            $mudar($gratis->code, $quando);
+            if ($quando === 'NEXT_RENEWAL') {
+                $this->sub($t)->update(['pendingChangeAt' => Carbon::now()->subSecond()]);
+                app(SubscriptionService::class)->applyScheduled();
+            }
+            $this->assertSame($gratis->id, $this->sub($t)->planId);
+            $mudar('PROFISSIONAL', 'NOW_NO_CHARGE');
+            $remota = $this->remota($t);
+            $this->assertEquals(['ACTIVE', 219], [$remota['status'], $remota['value']], $quando);
+            $this->assertSame([], $this->divergencias($t), $quando);
+        }
     }
 
     /** Sem o que cobrar, a recorrência parada é esperada; com plano pago, ou removida do provedor, continua sendo divergência. */

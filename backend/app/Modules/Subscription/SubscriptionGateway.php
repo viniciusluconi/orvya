@@ -280,11 +280,6 @@ class SubscriptionGateway
                     $open->update(['cycle' => $cycle, 'description' => SubscriptionRows::description($plan, $cycle), 'updatedAt' => Carbon::now()]);
                 }
             }
-            // O plano gratuito agendado passou a valer: não há mais o que cobrar, e voltar a pagar é uma contratação nova.
-            if ($value <= 0 && $s->pendingPlanId === $plan->id && $s->pendingChangeAt?->lte(Carbon::now())) {
-                $gw->deleteSubscription($remote['id']);
-                SubscriptionRows::saveSub($s->id, ['asaasSubscriptionId' => null, 'asaasStatus' => null]);
-            }
         } catch (Throwable $e) {
             $this->restoreRemote($gw, $s, array_intersect_key($remote, $payload + ['id' => true]), $touched);
             throw $e;
