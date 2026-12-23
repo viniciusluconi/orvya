@@ -67,6 +67,9 @@ export function courtMovementText(html: string): string {
     uacute: 'ú',
     uuml: 'ü',
     ccedil: 'ç',
+    ordf: 'ª',
+    ordm: 'º',
+    deg: '°',
   };
   return html
     .replace(/<br\s*\/?>|<\/(?:p|div|li|h\d)>/gi, '\n')
@@ -234,7 +237,7 @@ export function detectCourtHearing(contentHtml: string): CourtHearingDetection |
 
   const dates: DateCandidate[] = [];
   const datePattern =
-    /\b(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})\b|\b(\d{4})-(\d{2})-(\d{2})\b|\b(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+(\d{4})\b/g;
+    /\b(\d{1,2})(?:\s*\.?\s*[º°]|o)?[/.\-](\d{1,2})[/.\-](\d{4})\b|\b(\d{4})-(\d{2})-(\d{2})\b|\b(\d{1,2})(?:\s*\.?\s*[º°]|o)?\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+(\d{4})\b/g;
   for (const match of n.matchAll(datePattern)) {
     const date = match[1]
       ? civilDate(match[1], match[2], match[3])

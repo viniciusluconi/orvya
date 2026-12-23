@@ -46,4 +46,24 @@ class F1AudienciasDetectadasTest extends TestCase
     {
         $this->assertDetected($text, $expected);
     }
+
+    /** @return list<array{string, array<string, mixed>}> */
+    public static function primeiro(): array
+    {
+        return [
+            ['Audiência de instrução designada para 1º de fevereiro de 2027 às 14h', ['date' => '2027-02-01', 'time' => '14:00']],
+            ['Audiência designada para 1º/02/2027 às 14h', ['date' => '2027-02-01']],
+            ['Audiência designada para 1o de fevereiro de 2027 às 14h', ['date' => '2027-02-01']],
+            ['Audiência designada para 1.º de fevereiro de 2027 às 14h', ['date' => '2027-02-01']],
+            ['Audiência designada para 1&ordm; de fevereiro de 2027 &agrave;s 14h', ['date' => '2027-02-01', 'time' => '14:00']],
+            ['Audiência designada para 1° de fevereiro de 2027 às 14h', ['date' => '2027-02-01']],
+        ];
+    }
+
+    /** @param array<string, mixed> $expected */
+    #[DataProvider('primeiro')]
+    public function test_le_a_data_no_primeiro_dia_do_mes(string $text, array $expected): void
+    {
+        $this->assertDetected($text, $expected);
+    }
 }

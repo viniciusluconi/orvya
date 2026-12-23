@@ -32,4 +32,21 @@ describe('audiências nos andamentos: horários, datas e atos', () => {
   ])('o horário de um intervalo é o do início: %s', (text, expected) => {
     expect(detectCourtHearing(text)).toMatchObject(expected);
   });
+
+  it.each<[string, object]>([
+    [
+      'Audiência de instrução designada para 1º de fevereiro de 2027 às 14h',
+      { date: '2027-02-01', time: '14:00' },
+    ],
+    ['Audiência designada para 1º/02/2027 às 14h', { date: '2027-02-01' }],
+    ['Audiência designada para 1o de fevereiro de 2027 às 14h', { date: '2027-02-01' }],
+    ['Audiência designada para 1.º de fevereiro de 2027 às 14h', { date: '2027-02-01' }],
+    [
+      'Audiência designada para 1&ordm; de fevereiro de 2027 &agrave;s 14h',
+      { date: '2027-02-01', time: '14:00' },
+    ],
+    ['Audiência designada para 1° de fevereiro de 2027 às 14h', { date: '2027-02-01' }],
+  ])('lê a data no primeiro dia do mês: %s', (text, expected) => {
+    expect(detectCourtHearing(text)).toMatchObject(expected);
+  });
 });

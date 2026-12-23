@@ -45,7 +45,7 @@ final class CourtHearings
     /** Trecho que só repete outro evento do processo: "Referente ao evento (seq. 50) …", "Referente à Mov. …". */
     private const REFERENCE = 'referente (?:ao|a|a\s+o)\s+(?:evento|mov(?:imentacao|imento)?\.?|seq)[^\n]*';
 
-    private const DATE_PATTERN = '\b(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})\b|\b(\d{4})-(\d{2})-(\d{2})\b|\b(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+(\d{4})\b';
+    private const DATE_PATTERN = '\b(\d{1,2})(?:\s*\.?\s*[º°]|o)?[/.\-](\d{1,2})[/.\-](\d{4})\b|\b(\d{4})-(\d{2})-(\d{2})\b|\b(\d{1,2})(?:\s*\.?\s*[º°]|o)?\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+(\d{4})\b';
 
     private const ANCHORED_TIME = '^\s*(?:[,\-–]\s*)?(?:(?:as|a partir das|horario|hora|hs?)\s*:?\s*)?(\d{1,2})\s*(?::\s*(\d{2})(?::\d{2})?(?:\s*(?:h|horas))?|'.self::HOURS.'|(?='.self::RANGE_END.'))\b';
 
@@ -56,6 +56,7 @@ final class CourtHearings
         'aacute' => 'á', 'agrave' => 'à', 'acirc' => 'â', 'atilde' => 'ã', 'auml' => 'ä',
         'eacute' => 'é', 'egrave' => 'è', 'ecirc' => 'ê', 'euml' => 'ë', 'iacute' => 'í', 'icirc' => 'î', 'iuml' => 'ï',
         'oacute' => 'ó', 'ograve' => 'ò', 'ocirc' => 'ô', 'otilde' => 'õ', 'ouml' => 'ö', 'uacute' => 'ú', 'uuml' => 'ü', 'ccedil' => 'ç',
+        'ordf' => 'ª', 'ordm' => 'º', 'deg' => '°',
     ];
 
     /** `\b` do JavaScript sem a flag u: o modificador u do PHP tornaria a fronteira de palavra sensível a letras não ASCII. */
