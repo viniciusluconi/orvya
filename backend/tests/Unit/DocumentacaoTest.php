@@ -174,4 +174,30 @@ class DocumentacaoTest extends TestCase
             $this->assertStringContainsString("$key={$m[1]}", $example, "padrão de $key");
         }
     }
+
+    public function test_readme_do_engine_lista_as_rotas_e_os_jobs(): void
+    {
+        $readme = self::read('services/engine/README.md');
+        $court = self::read('services/engine/src/routes/court.ts');
+        $names = [];
+        foreach (['calculations', 'documents', 'pdf', 'reports'] as $file) {
+            preg_match_all("/^  '(\\/v1\\/[^']+)':/m", self::read("services/engine/src/routes/$file.ts"), $m);
+            array_push($names, ...$m[1]);
+        }
+        $this->assertSame(1, preg_match('/const adminMethods.*?= \\{\\n(.*?)\\n\\};/s', $court, $admin));
+        preg_match_all('/^  (\\w+): \\(/m', $admin[1], $m);
+        array_push($names, ...array_map(static fn (string $method): string => "`$method`", $m[1]));
+        preg_match_all("/=== '([\\w-]+)'\\)/", $court, $m);
+        array_push($names, ...array_map(static fn (string $method): string => "`$method`", $m[1]));
+        $this->assertGreaterThan(30, count($names), 'as rotas não foram lidas');
+        $this->assertSame([], array_values(array_filter($names, static fn (string $name): bool => ! str_contains($readme, $name))), 'fora do README');
+
+        preg_match_all('/^\\| `(searchApi[\\w.]+)` \\| `([^`]+)`/m', $readme, $m);
+        $documented = array_combine($m[1], $m[2]);
+        preg_match_all("/jobs\\.cron\\('(searchApi[\\w.]+)', '([^']+)'/", self::read('services/engine/src/modules/search-api/search-api.service.ts').self::read('services/engine/src/modules/search-api/publication-capture.service.ts'), $m);
+        $registered = array_combine($m[1], $m[2]);
+        ksort($documented);
+        ksort($registered);
+        $this->assertSame($registered, $documented, 'jobs e horários');
+    }
 }
