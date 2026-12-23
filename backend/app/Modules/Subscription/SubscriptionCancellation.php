@@ -195,18 +195,25 @@ class SubscriptionCancellation
             if ($s->cancelAt->lte(Carbon::now())) {
                 throw Errors::conflict('CANCEL_ALREADY_EFFECTIVE', 'A data do cancelamento já foi atingida. Aguarde a conclusão para solicitar uma nova contratação.');
             }
-            if (Js::truthy($s->asaasSubscriptionId)) {
+            $value = B::subscriptionValue($s, $s->plan);
+            $recurring = Js::truthy($s->asaasSubscriptionId) && $value > 0;
+            if ($recurring) {
                 $gw = $this->gateway->asaas()->platform();
                 try {
-                    $gw->updateSubscription($s->asaasSubscriptionId, ['status' => 'ACTIVE', 'billingType' => B::hostedBillingType($s->billingType), 'nextDueDate' => B::isoOf($s->currentPeriodEnd) ?? B::addDaysIso(B::todaySP(), 1)]);
+                    // A mudança agendada já tinha levado ao provedor o valor e o ciclo novos, e o cancelamento a descartou:
+                    // a recorrência volta com as condições do plano atual, não com as que estavam gravadas lá.
+                    $gw->updateSubscription($s->asaasSubscriptionId, [
+                        'status' => 'ACTIVE', 'billingType' => B::hostedBillingType($s->billingType), 'nextDueDate' => B::isoOf($s->currentPeriodEnd) ?? B::addDaysIso(B::todaySP(), 1),
+                        'value' => $value, 'cycle' => $s->cycle, 'description' => SubscriptionRows::description($s->plan, $s->cycle),
+                    ]);
                 } catch (AppError $e) {
                     throw $e;
                 } catch (Throwable $e) {
                     throw Errors::upstream($e->getMessage());
                 }
             }
-            Db::adminTx(function () use ($s, $tenantId) {
-                SubscriptionRows::saveSub($s->id, ['cancelAt' => null, 'cancelReason' => null, 'asaasStatus' => Js::truthy($s->asaasSubscriptionId) ? 'ACTIVE' : $s->asaasStatus, 'lastAsaasOpAt' => Carbon::now()]);
+            Db::adminTx(function () use ($s, $tenantId, $recurring) {
+                SubscriptionRows::saveSub($s->id, ['cancelAt' => null, 'cancelReason' => null, 'asaasStatus' => $recurring ? 'ACTIVE' : $s->asaasStatus, 'lastAsaasOpAt' => Carbon::now()]);
                 $this->audit->log(['action' => 'subscription.cancel.undo', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['cancelAt' => $s->cancelAt]]);
             });
 
