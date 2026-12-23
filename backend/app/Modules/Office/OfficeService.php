@@ -18,6 +18,7 @@ use App\Models\Bill;
 use App\Models\CaptainChat;
 use App\Models\CaptainChatMessage;
 use App\Models\CaptainContactInsight;
+use App\Models\CaptainPublicationTriage;
 use App\Models\CaptainRun;
 use App\Models\Comment;
 use App\Models\Consultation;
@@ -42,6 +43,7 @@ use App\Models\ProviderCharge;
 use App\Models\ProviderCustomerLink;
 use App\Models\ProviderStatementLine;
 use App\Models\Publication;
+use App\Models\PublicationSearch;
 use App\Models\RgpsCalculation;
 use App\Models\Session;
 use App\Models\Tenant;
@@ -62,6 +64,9 @@ use Throwable;
 class OfficeService
 {
     private const OFFICE_FIELDS = ['id', 'name', 'document', 'oabNumber', 'ccm', 'email', 'phone', 'website', 'address', 'practiceAreas', 'deadlineRecessSuspension', 'consultationWaitDays', 'legalName', 'piecesCity', 'legalProfile', 'timezone', 'status', 'createdAt'];
+
+    /** Dias que a captura do DJEN relê a cada rodada (publication-capture.service.ts). */
+    private const RECAPTURE_DAYS = 7;
 
     /** Situações em que o cliente ainda pode pagar a cobrança. */
     private const OPEN_CHARGE = ['PENDING', 'AWAITING_RISK_ANALYSIS', 'OVERDUE', 'DUNNING_REQUESTED'];
@@ -336,7 +341,7 @@ class OfficeService
             $r['activities'] = $where(Activity::class)->delete();
             $r['documents'] = $where(Document::class)->delete();
             $r['consultations'] = $where(Consultation::class)->delete();
-            $where(Publication::class)->delete();
+            $this->cleanupPublications($tenantId);
             $where(LawsuitMonitor::class)->delete();
             $r['matters'] = $where(Matter::class)->delete();
             $where(Folder::class)->delete();
@@ -377,6 +382,24 @@ class OfficeService
         $this->removeObjects($storageKeys);
 
         return $counts;
+    }
+
+    /**
+     * As pesquisas continuam e a captura relê os últimos 7 dias a cada rodada (`RECAPTURE_DAYS`, no engine): das publicações
+     * que ela ainda pode reler fica só o registro mínimo, como em `PublicationsService::exclude()`, senão voltariam com aviso
+     * novo. Adiantar o início da pesquisa perderia as comunicações que o tribunal publica com data de dias anteriores.
+     */
+    private function cleanupPublications(string $tenantId): void
+    {
+        $publications = static fn () => Publication::admin()->where('tenantId', $tenantId);
+        $since = PublicationSearch::admin()->where('tenantId', $tenantId)->selectRaw('min(coalesce("lastSyncAt", "activeFrom")) AS since')->toBase()->value('since');
+        $publications()->when($since !== null, static fn ($q) => $q->where(static fn ($w) => $w->where('source', '!=', 'DJEN')
+            ->orWhere('publishedAt', '<', Carbon::parse($since, 'UTC')->subDays(self::RECAPTURE_DAYS + 1))))->delete();
+        CaptainPublicationTriage::admin()->where('tenantId', $tenantId)->delete();
+        $publications()->where('status', '!=', 'EXCLUDED')->update([
+            'status' => 'EXCLUDED', 'content' => '', 'journal' => null, 'cnjNumber' => null, 'communicationType' => null, 'matterId' => null,
+            'treatedById' => Ctx::userId(), 'treatedAt' => Carbon::now(),
+        ]);
     }
 
     /** Depois do commit. Falha aqui deixa objeto órfão, sem desfazer a limpeza: fica registrada para a varredura. @param list<string> $keys */

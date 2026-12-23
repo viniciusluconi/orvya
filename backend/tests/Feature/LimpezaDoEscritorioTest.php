@@ -7,6 +7,7 @@ use App\Models\Bill;
 use App\Models\CaptainChat;
 use App\Models\CaptainChatMessage;
 use App\Models\CaptainContactInsight;
+use App\Models\CaptainPublicationTriage;
 use App\Models\CaptainRun;
 use App\Models\Contact;
 use App\Models\DebtCalculation;
@@ -21,6 +22,8 @@ use App\Models\ProcessMonitoring;
 use App\Models\ProviderCharge;
 use App\Models\ProviderCustomerLink;
 use App\Models\ProviderStatementLine;
+use App\Models\Publication;
+use App\Models\PublicationSearch;
 use App\Models\RgpsCalculation;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -128,5 +131,35 @@ class LimpezaDoEscritorioTest extends TestCase
         $this->assertSame([null, null, null], [$conta->chargeSyncedAt, $conta->chargeSyncFrom, $conta->statementSyncedAt]);
         // A conferência do ODSign continua de agora: o que já existia lá não volta sozinho.
         $this->assertTrue(OdsignConnection::admin()->where('tenantId', $tenant->id)->firstOrFail()->syncedUntil->isFuture());
+    }
+
+    /** A captura relê os últimos dias e grava pelo id: sem o registro mínimo, as publicações apagadas voltariam com aviso novo. */
+    public function test_limpeza_de_conta_nao_deixa_a_captura_trazer_de_volta_as_publicacoes(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $pesquisa = PublicationSearch::admin()->create([
+            'tenantId' => $tenant->id, 'personKind' => 'PF', 'name' => 'Ana Prado', 'homonymRisk' => false, 'oabNumber' => '123456', 'oabUf' => 'SP',
+            'scope' => 'ALL', 'states' => [], 'recipientIds' => [$user->id], 'isActive' => true, 'activeFrom' => Carbon::now()->subYear(), 'lastSyncAt' => Carbon::now()->subHour(),
+        ]);
+        $id = static fn (string $nome) => "djen_{$tenant->id}_$nome";
+        foreach (['ontem' => ['DJEN', 1], 'semana' => ['DJEN', 7], 'antiga' => ['DJEN', 40], 'importada' => ['IMPORT', 1]] as $nome => [$origem, $dias]) {
+            Publication::admin()->create(['id' => $id($nome), 'tenantId' => $tenant->id, 'searchId' => $pesquisa->id, 'source' => $origem, 'status' => 'ASSIGNED', 'publishedAt' => Carbon::now()->subDays($dias)->startOfDay(),
+                'journal' => 'DJEN — TJSP', 'content' => 'Intimação de Fulano', 'cnjNumber' => '10000000020268260100', 'communicationType' => 'Intimação']);
+        }
+        CaptainPublicationTriage::admin()->create(['tenantId' => $tenant->id, 'publicationId' => $id('ontem'), 'status' => 'OK', 'result' => ['resumo' => 'Fulano']]);
+
+        $client->post('/office/maintenance/cleanup-account', ['confirm' => $tenant->name])->assertOk();
+
+        $restantes = Publication::admin()->where('tenantId', $tenant->id)->orderBy('id')->get();
+        $this->assertSame([$id('ontem'), $id('semana')], $restantes->pluck('id')->all());
+        foreach ($restantes as $p) {
+            $this->assertSame(['EXCLUDED', '', null, null, null, null], [$p->status, $p->content, $p->journal, $p->cnjNumber, $p->matterId, $p->communicationType]);
+        }
+        $this->assertSame(0, CaptainPublicationTriage::admin()->where('tenantId', $tenant->id)->count());
+        // Nada aparece na tela, e a pesquisa segue lendo desde o mesmo ponto: publicação atrasada do tribunal não se perde.
+        $client->get('/publications/counts')->assertOk()->assertJson(['RECEIVED' => 0, 'ASSIGNED' => 0, 'REJECTED' => 0]);
+        $depois = PublicationSearch::admin()->findOrFail($pesquisa->id);
+        $this->assertTrue($depois->isActive);
+        $this->assertEquals($pesquisa->activeFrom, $depois->activeFrom);
     }
 }
