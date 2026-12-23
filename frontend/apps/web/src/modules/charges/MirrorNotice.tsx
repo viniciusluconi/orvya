@@ -23,12 +23,18 @@ export function MirrorNotice({ mirror, action }: { mirror?: ChargeMirror | null;
 }
 
 /** "Todo o período" da Efí começa numa data de emissão; antes dela, só informando o período no relatório. */
-export function MirrorCoverage({ mirror }: { mirror?: ChargeMirror | null }) {
+export function MirrorCoverage({
+  mirror,
+  older = 'informe o período em Relatórios › Cobranças',
+}: {
+  mirror?: ChargeMirror | null;
+  /** Como trazer as anteriores, a partir da tela em que o aviso está. */
+  older?: string;
+}) {
   if (!mirror?.from) return null;
   return (
     <p className="m-0 text-xs text-muted-foreground">
-      Mostra as cobranças emitidas desde {date(mirror.from)}. Para trazer as anteriores, informe o período em
-      Relatórios › Cobranças.
+      Mostra as cobranças emitidas desde {date(mirror.from)}. Para trazer as anteriores, {older}.
     </p>
   );
 }

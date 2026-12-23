@@ -317,3 +317,19 @@ async function pickReport(current: string, next: string) {
 function reportSearch() {
   return screen.getByRole('searchbox', { name: 'Pesquisar' });
 }
+
+it('02-1b-14 e 02-1b-15: o relatório de cobranças avisa se a conta não sincronizou e desde quando há cobranças', async () => {
+  const get = vi.mocked(api.get).getMockImplementation()!;
+  const mirror = { syncedAt: null, from: '2025-08-10', problem: 'UNAVAILABLE', message: 'Efí fora do ar.' };
+  vi.mocked(api.get).mockImplementation(async (path, ...rest) =>
+    path === '/reports/charges/count'
+      ? ({ count: 3, unit: 'registros', mirror } as never)
+      : get(path, ...rest),
+  );
+  open('?tab=charges');
+  await screen.findByRole('option', { name: 'Conta Efí' });
+  fireEvent.change(screen.getByLabelText(/^Conta de cobrança/), { target: { value: 'efi' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
+  expect(await screen.findByText('Lista sem as últimas mudanças da Efí')).toBeTruthy();
+  expect(screen.getByText(/emitidas desde 10\/08\/2025.*informe a data inicial do período/)).toBeTruthy();
+});

@@ -245,7 +245,7 @@ final class OfficeCharges
         $q = Controller::validated(ChargeSchemas::chargeSummaryQuery(), array_filter(['accountId' => $account->id, 'from' => self::date($in, 'de'), 'to' => self::date($in, 'ate')], static fn ($v) => $v !== null));
         $r = $this->charges->summary($q);
 
-        return ['conta' => $account->name, 'provedor' => $r['provider'] ?? null, 'total' => $r['total'] ?? null, 'situacoes' => $r['groups'] ?? []];
+        return ['conta' => $account->name, 'provedor' => $r['provider'] ?? null, 'total' => $r['total'] ?? null, 'situacoes' => $r['groups'] ?? []] + self::mirrorNotice($r['mirror'] ?? null, $q);
     }
 
     /** @return array<string, mixed> */
@@ -264,9 +264,9 @@ final class OfficeCharges
         $r = $this->charges->list($q);
 
         return [
-            'conta' => $account->name, 'total' => (int) $r['total'], 'valorTotal' => $r['totalValue'] ?? null, 'pagina' => $page,
+            'conta' => $account->name, 'total' => (int) $r['total'], 'cobrancas' => $r['chargeCount'], 'valorTotal' => $r['totalValue'] ?? null, 'pagina' => $page,
             'itens' => array_map(self::row(...), self::shield($r['items'])), 'link' => self::LINK,
-        ];
+        ] + self::mirrorNotice($r['mirror'] ?? null, $q);
     }
 
     /** @return array<string, mixed> */
@@ -309,13 +309,35 @@ final class OfficeCharges
             return ['erro' => 'Contato não encontrado.'];
         }
         $r = $this->charges->byContact($contact->id);
+        $notices = array_unique(array_merge(...array_map(static fn ($a) => array_values(self::mirrorNotice($a['mirror'] ?? null, [])), $r['accounts'])));
 
         return [
             'contato' => $contact->name, 'total' => count($r['items']),
             ...(count($r['items']) > 50 ? ['observacao' => 'Mostrando 50 de '.count($r['items']).': use buscar_cobrancas com o nome do cliente para ver o resto.'] : []),
             'itens' => array_map(static fn ($i) => self::row($i) + (isset($i['accountName']) ? ['conta' => $i['accountName']] : []), self::shield(array_slice($r['items'], 0, 50))),
             'contasComFalha' => array_values(array_map(static fn ($a) => ($a['name'] ?? $a['accountName'] ?? '').': '.$a['error'], array_filter($r['accounts'] ?? [], static fn ($a) => Js::truthy($a['error'] ?? null)))),
-        ];
+        ] + ($notices === [] ? [] : ['aviso' => implode(' ', $notices)]);
+    }
+
+    /**
+     * O que falta nas cobranças lidas da cópia sincronizada (Efí), para a resposta não dar o parcial como completo.
+     *
+     * @param  ?array<string, mixed>  $mirror
+     * @param  array<string, mixed>  $q
+     * @return array{aviso?: string}
+     */
+    private static function mirrorNotice(?array $mirror, array $q): array
+    {
+        $notice = array_filter([
+            match ($mirror['problem'] ?? null) {
+                'UNAVAILABLE' => 'As cobranças estão sem as últimas mudanças do provedor, que não respondeu. '.$mirror['message'],
+                'BUSY' => 'A conta está sendo sincronizada com o provedor: as cobranças podem estar incompletas. Consulte de novo em alguns minutos.',
+                default => null,
+            },
+            isset($mirror['from']) && ! Js::truthy($q['from'] ?? null) ? 'Só há cobranças emitidas desde '.self::br($mirror['from']).'; para as anteriores, busque com a data inicial do vencimento.' : null,
+        ]);
+
+        return $notice === [] ? [] : ['aviso' => implode(' ', $notice)];
     }
 
     /**

@@ -7,6 +7,8 @@ import { ActivitiesAnalysisPanel } from '../dashboards/ActivitiesAnalysisPage';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { ErrorCard } from '@/components/ErrorCard';
+import type { ChargeMirror } from '../charges/api';
+import { MirrorCoverage, MirrorNotice } from '../charges/MirrorNotice';
 import { REPORT_TABS, defaults, exportTarget, needsSelection, type Filters, type ReportType } from './config';
 import { customFilterCount, filtersEqual } from './filterUtils';
 import { ReportFilters } from './ReportFilters';
@@ -50,13 +52,14 @@ export default function ReportsPage() {
   const count = useQuery({
     queryKey: ['reports', type, filters],
     queryFn: ({ signal }) =>
-      api.get<{ count: number; unit: string }>(
+      api.get<{ count: number; unit: string; mirror?: ChargeMirror }>(
         `/reports/${type}/count`,
         { filters: JSON.stringify(filters) },
         { signal },
       ),
     enabled: !bi && !analysis && !selection,
     retry: false,
+    refetchInterval: ({ state }) => (state.data?.mirror?.problem === 'BUSY' ? 15_000 : false),
   });
   const target = exportTarget(type, filters);
   const disabled =
@@ -250,6 +253,14 @@ export default function ReportsPage() {
             </div>
             {!dirty && !selection && count.isError && (
               <ErrorCard error={count.error} onRetry={() => count.refetch()} />
+            )}
+            {!dirty && !selection && (
+              <>
+                <MirrorNotice mirror={count.data?.mirror} />
+                {!period.from && (
+                  <MirrorCoverage mirror={count.data?.mirror} older="informe a data inicial do período" />
+                )}
+              </>
             )}
           </div>
         </section>
