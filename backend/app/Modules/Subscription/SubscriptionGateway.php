@@ -68,12 +68,13 @@ class SubscriptionGateway
     }
 
     /**
-     * A recorrência foi pedida e o Orvya ainda não guardou o id dela. ACTIVE sem id é o aviso do provedor que chegou
-     * antes da resposta da criação: a recorrência existe lá.
+     * A recorrência foi pedida e o Orvya ainda não guardou o id dela. Na contratação pendente, ACTIVE sem id é o aviso do
+     * provedor que chegou antes da resposta da criação: a recorrência existe lá. Fora dela, é o aviso atrasado de uma
+     * contratação de que a pessoa já desistiu.
      */
     public static function issuancePending(Subscription $s): bool
     {
-        return self::issuing($s) || ($s->asaasStatus === 'ACTIVE' && ! Js::truthy($s->asaasSubscriptionId));
+        return self::issuing($s) || ($s->status === 'PENDING_PAYMENT' && $s->asaasStatus === 'ACTIVE' && ! Js::truthy($s->asaasSubscriptionId));
     }
 
     /** A consulta que não acha a emissão só é conclusiva depois do prazo. Sem registro do início, a emissão é antiga. */

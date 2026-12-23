@@ -164,4 +164,29 @@ class AssinaturaEmissaoIncertaTest extends TestCase
         $t['client']->post('/subscription/checkout', $this->corpo())->assertOk();
         $this->assertSame(2, count(array_keys(ProvedorRoteiro::$chamadas, 'createSubscription', true)));
     }
+
+    /** O provedor avisa a criação com atraso, quando a pessoa já desistiu: não há emissão a esperar. */
+    public function test_aviso_de_criacao_depois_da_desistencia_nao_segura_a_nova_contratacao(): void
+    {
+        $avisar = function (array $t, array $remota): void {
+            app(WebhooksService::class)->ingest(['scope' => 'PLATFORM', 'payload' => ['id' => 'evt_'.self::uid(), 'event' => 'SUBSCRIPTION_CREATED', 'subscription' => ['status' => 'ACTIVE'] + $remota]], ['inline' => 'await']);
+            $this->assertSame([null, 'ACTIVE'], [$this->sub($t)->asaasSubscriptionId, $this->sub($t)->asaasStatus]);
+        };
+        $t = $this->trial();
+        $t['client']->post('/subscription/checkout', $this->corpo())->assertOk();
+        $remota = $this->remota($t);
+        $t['client']->del('/subscription/checkout')->assertOk();
+        $avisar($t, $remota);
+        $t['client']->post('/subscription/checkout', $this->corpo('BUSINESS'))->assertOk();
+
+        $t = $this->ativo();
+        $id = $this->sub($t)->id;
+        $t['sa']['client']->post("/superadmin/subscriptions/$id/cancel", ['when' => 'NOW', 'reason' => 'x'])->assertSuccessful();
+        $t['client']->post('/subscription/checkout', $this->corpo())->assertOk();
+        $remota = $this->remota($t);
+        $t['client']->del('/subscription/checkout')->assertOk();
+        $avisar($t, $remota);
+        $t['sa']['client']->post("/superadmin/subscriptions/$id/reactivate", [])->assertSuccessful();
+        $this->assertSame('ACTIVE', $this->sub($t)->status);
+    }
 }
