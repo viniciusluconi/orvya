@@ -384,9 +384,9 @@ class ProviderChargeMirrorService
     /**
      * Cobranças da conta com vencimento no período, a partir do espelho. Sincroniza antes quando: nunca sincronizou,
      * houve emissão/ação/notificação desde a última sincronização, o período pede cobranças mais antigas que as cobertas
-     * ou o usuário pediu "Sincronizar" (`fresh`).
+     * ou o usuário pediu "Sincronizar" (`fresh`). `wholeCarnets` traz também as demais parcelas dos carnês do período.
      *
-     * @param  array{from?: ?string, to?: ?string, fresh?: bool}  $q
+     * @param  array{from?: ?string, to?: ?string, fresh?: bool, wholeCarnets?: bool}  $q
      * @return list<array{payment: mixed, contactId: ?string}>
      */
     public function list(FinancialAccount $account, array $q): array
@@ -403,11 +403,21 @@ class ProviderChargeMirrorService
             $this->sync($account, self::FULL_SYNC_DAYS, $need);
         }
         $rows = ProviderCharge::admin()->where('tenantId', $account->tenantId)->where('accountId', $account->id);
-        if (Js::truthy($q['from'] ?? null)) {
-            $rows->where('dueDate', '>=', $q['from']);
-        }
-        if (Js::truthy($q['to'] ?? null)) {
-            $rows->where('dueDate', '<=', $q['to']);
+        $inPeriod = static function ($w) use ($q) {
+            if (Js::truthy($q['from'] ?? null)) {
+                $w->where('dueDate', '>=', $q['from']);
+            }
+            if (Js::truthy($q['to'] ?? null)) {
+                $w->where('dueDate', '<=', $q['to']);
+            }
+
+            return $w;
+        };
+        if (Js::truthy($q['wholeCarnets'] ?? null) && (Js::truthy($q['from'] ?? null) || Js::truthy($q['to'] ?? null))) {
+            $carnets = $inPeriod((clone $rows)->whereNotNull('carnetId'))->distinct()->pluck('carnetId')->all();
+            $rows->where(static fn ($w) => $w->where(static fn ($x) => $inPeriod($x))->orWhereIn('carnetId', $carnets));
+        } else {
+            $inPeriod($rows);
         }
 
         return $rows->get(['payment', 'contactId', 'externalId'])->map(static fn (ProviderCharge $r) => ['payment' => $r->payment, 'contactId' => $r->contactId])->all();

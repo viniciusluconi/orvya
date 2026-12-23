@@ -63,10 +63,10 @@ class TenantChargeCarnets
         $open = array_values(array_filter($live, static fn ($p) => TenantChargeFormat::isEditable($p['status'])));
         usort($open, static fn ($a, $b) => strcmp((string) $a['dueDate'], (string) $b['dueDate']));
         $paid = count(array_filter($live, static fn ($p) => TenantChargeFormat::isPaid($p['status'])));
-        $status = ($c['status'] ?? null) === 'canceled' || $live === [] ? 'CANCELED' : ($paid === count($live) ? 'PAID' : (in_array('OVERDUE', array_column($live, 'status'), true) ? 'OVERDUE' : 'UP_TO_DATE'));
+        $status = ($c['status'] ?? null) === 'canceled' ? 'CANCELED' : TenantChargeViews::carnetStatus(array_column($live, 'status'));
 
         return [
-            'provider' => $gw->provider, 'id' => $c['id'], 'status' => $status, 'statusLabel' => Schemas::CARNET_STATUS_LABEL[$status], 'value' => TenantChargeFormat::fix2($c['value'] ?? 0), 'createdAt' => $c['createdAt'] ?? null,
+            'provider' => $gw->provider, 'id' => $c['id'], 'status' => $status, 'statusLabel' => TenantChargeViews::carnetStatusLabel($status), 'value' => TenantChargeFormat::fix2($c['value'] ?? 0), 'createdAt' => $c['createdAt'] ?? null,
             'parcelsCount' => count($parcels), 'paid' => $paid, 'nextDueDate' => $open[0]['dueDate'] ?? null, 'customer' => $c['customer'] ?? null, 'history' => $c['history'] ?? null, 'items' => $c['items'] ?? null, 'links' => $c['links'] ?? null,
             'parcels' => array_map(static fn ($p) => array_merge($p, ['canceled' => $deleted[(string) $p['id']] ?? false]), $parcels),
         ];

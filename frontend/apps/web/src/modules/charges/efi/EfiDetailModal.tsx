@@ -63,7 +63,7 @@ const CARNET_TONE: Record<string, 'success' | 'danger' | 'info' | 'neutral'> = {
 const OPEN = new Set(['PENDING', 'OVERDUE']);
 
 export function chargeStatusBadge(r: Pick<ChargeRow, 'group' | 'statusLabel' | 'status'>, canceled = false) {
-  if (canceled || r.status === 'CANCELED')
+  if (canceled)
     return (
       <Badge tone="neutral" pill>
         Cancelada

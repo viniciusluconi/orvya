@@ -503,7 +503,15 @@ export function ChargesList({
       header: 'Valor',
       width: COLUMN_WIDTH.money,
       sortable: true,
-      render: (r: ChargeRow) => <span className="whitespace-nowrap tabular-nums">{formatBRL(r.value)}</span>,
+      render: (r: ChargeRow) => (
+        <span className="tabular-nums">
+          <span className="whitespace-nowrap">{formatBRL(r.value)}</span>
+          {/* Carnê com só parte das parcelas no período ou na situação filtrada: quanto dele entra no total. */}
+          {r.carnet?.matchedValue && r.carnet.matchedCount !== r.carnet.parcels && (
+            <Sub>{formatBRL(r.carnet.matchedValue)} no filtro</Sub>
+          )}
+        </span>
+      ),
     },
     {
       key: 'number',
@@ -987,7 +995,10 @@ export function ChargesList({
         {data && data.total > 0 && (
           <>
             <TableCount>
-              {plural(data.total, 'cobrança', 'cobranças')} · {formatBRL(data.totalValue)}
+              {data.chargeCount && data.chargeCount !== data.total
+                ? `${plural(data.chargeCount, 'cobrança', 'cobranças')} em ${plural(data.total, 'linha', 'linhas')}`
+                : plural(data.total, 'cobrança', 'cobranças')}{' '}
+              · {formatBRL(data.totalValue)}
             </TableCount>
             <Pagination
               page={page}

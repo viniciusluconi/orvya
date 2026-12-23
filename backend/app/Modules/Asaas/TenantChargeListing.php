@@ -103,11 +103,16 @@ class TenantChargeListing
         return array_values(array_filter($payments, static fn ($p) => isset($refs[(string) ($p['externalReference'] ?? '')]) || isset($ids[(string) ($p['id'] ?? '')])));
     }
 
-    /** @return array{rows: list<array<string, mixed>>, existing: int} */
+    /**
+     * `rows` são as linhas da tela (na Efí, o carnê inteiro numa só) e `charges`, as cobranças e parcelas que atendem ao
+     * período e aos filtros: é a mesma conta dos cartões, em que cada parcela vale por si.
+     *
+     * @return array{rows: list<array<string, mixed>>, charges: list<array<string, mixed>>, existing: int}
+     */
     private function rows(array $q): array
     {
         [$account, $gw] = $this->accounts->credentialed($q['accountId']);
-        $all = $this->data->payments($account, $gw, $q);
+        $all = $this->data->payments($account, $gw, ['wholeCarnets' => true] + $q);
         $cus = $this->data->customers($account, $gw, array_values(array_unique(array_map(static fn ($p) => $p['customer'] ?? '', $all))));
         $inv = $this->data->invoices($account, $gw, Js::truthy($q['fresh'] ?? null));
         $term = Js::truthy($q['q'] ?? null) ? TenantChargeFormat::norm($q['q']) : null;
@@ -115,29 +120,64 @@ class TenantChargeListing
             $all = $this->onlyMine($all);
         }
         $views = array_map(fn ($p) => $this->views->view($p, $cus, $inv), $all);
-        $grouped = $gw->provider === 'EFI' ? $this->views->groupCarnets($views) : $views;
+        $efi = $gw->provider === 'EFI';
+        $rowId = static fn ($r) => $efi ? TenantChargeViews::rowIdOf($r) : (string) $r['id'];
+        $from = $q['from'] ?? null;
+        $to = $q['to'] ?? null;
+        $inPeriod = array_filter($views, static fn ($r) => (! Js::truthy($from) || strcmp((string) $r['dueDate'], $from) >= 0) && (! Js::truthy($to) || strcmp((string) $r['dueDate'], $to) <= 0));
         // Linhas existentes no período (na Efí, o carnê conta como uma).
-        $existing = count($grouped);
+        $existing = count(array_unique(array_map($rowId, $inPeriod)));
         $billingType = $q['billingType'] ?? null;
         $status = $q['status'] ?? null;
-        $rows = array_values(array_filter($grouped, static function ($r) use ($billingType, $status, $term) {
+        $matched = [];
+        foreach ($inPeriod as $r) {
             if (Js::truthy($billingType) && $r['billingType'] !== $billingType) {
-                return false;
+                continue;
             }
             if (Js::truthy($status) && ($status === 'OTHER' ? Js::truthy($r['group']) : $r['group'] !== $status)) {
-                return false;
+                continue;
             }
-            if ($term === null) {
+            $matched[$rowId($r)][] = $r;
+        }
+        $rows = [];
+        $charges = [];
+        foreach ($efi ? $this->views->groupCarnets($views) : $views as $r) {
+            $hits = $matched[$r['id']] ?? null;
+            if ($hits === null || ($term !== null && ! self::contains($r, $term))) {
+                continue;
+            }
+            if ($r['carnet'] !== null) {
+                $r['carnet'] += ['matchedCount' => count($hits), 'matchedValue' => self::totalOf($hits)];
+            }
+            $rows[] = $r;
+            array_push($charges, ...$hits);
+        }
+
+        return ['rows' => self::sorted($rows, $q), 'charges' => $charges, 'existing' => $existing];
+    }
+
+    private static function contains(array $r, string $term): bool
+    {
+        foreach ([$r['customerName'], $r['customerEmail'], $r['description']] as $v) {
+            if (Js::truthy($v) && str_contains(TenantChargeFormat::norm((string) $v), $term)) {
                 return true;
             }
-            foreach ([$r['customerName'], $r['customerEmail'], $r['description']] as $v) {
-                if (Js::truthy($v) && str_contains(TenantChargeFormat::norm((string) $v), $term)) {
-                    return true;
-                }
-            }
+        }
 
-            return false;
-        }));
+        return false;
+    }
+
+    private static function totalOf(array $rows): string
+    {
+        return TenantChargeFormat::fix2(array_sum(array_map(static fn ($r) => Js::number($r['value']), $rows)));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function sorted(array $rows, array $q): array
+    {
         $dir = ($q['dir'] ?? 'desc') === 'asc' ? 1 : -1;
         $key = match ($q['sort'] ?? 'dueDate') {
             'name' => static fn ($r) => TenantChargeFormat::norm((string) $r['customerName']),
@@ -156,28 +196,30 @@ class TenantChargeListing
             return ($c !== 0 ? $c : (int) $collator->compare((string) $a['id'], (string) $b['id'])) * $dir;
         });
 
-        return ['rows' => $rows, 'existing' => $existing];
+        return $rows;
     }
 
     /** @return array<string, mixed> */
     public function list(array $q): array
     {
-        ['rows' => $rows, 'existing' => $existing] = $this->rows($q);
+        ['rows' => $rows, 'charges' => $charges, 'existing' => $existing] = $this->rows($q);
         $start = ($q['page'] - 1) * $q['pageSize'];
 
         return [
             'items' => array_slice($rows, $start, $q['pageSize']),
             'total' => count($rows),
-            'totalValue' => TenantChargeFormat::fix2(array_sum(array_map(static fn ($r) => Js::number($r['value']), $rows))),
+            'totalValue' => self::totalOf($charges),
+            'chargeCount' => count($charges),
             'existing' => $existing,
             'page' => $q['page'],
             'pageSize' => $q['pageSize'],
         ];
     }
 
+    /** Uma linha por cobrança: a parcela do carnê vem com o vencimento, o pagamento e a situação dela. */
     public function exportCsv(array $q): string
     {
-        $rows = $this->rows($q)['rows'];
+        $rows = self::sorted($this->rows($q)['charges'], $q);
         $esc = static function (mixed $v): string {
             $s = $v === null ? '' : (string) $v;
             // Evita fórmulas ao abrir no Excel (CSV injection).

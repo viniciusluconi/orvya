@@ -141,12 +141,24 @@ export interface ChargeRow {
   invoice: { id: string; status: string; number: string | null; pdfUrl: string | null } | null;
   /** Efí: linha de carnê (parcelas agrupadas) ou cobrança avulsa. */
   kind?: 'CHARGE' | 'CARNET';
-  carnet?: { id: string; parcels: number; paid: number; nextDueDate: string | null } | null;
+  carnet?: {
+    id: string;
+    parcels: number;
+    paid: number;
+    nextDueDate: string | null;
+    /** Parcelas que atendem ao período e aos filtros da lista, e o valor delas. */
+    matchedCount?: number;
+    matchedValue?: string;
+  } | null;
 }
 export interface ChargesPage {
   items: ChargeRow[];
+  /** Linhas da lista (o carnê conta como uma). */
   total: number;
+  /** Valor das cobranças e parcelas que atendem ao período e aos filtros, como nos cartões. */
   totalValue: string;
+  /** Quantas são essas cobranças e parcelas. */
+  chargeCount?: number;
   existing: number;
   page: number;
   pageSize: number;
