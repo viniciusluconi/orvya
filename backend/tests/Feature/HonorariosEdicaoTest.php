@@ -63,4 +63,39 @@ class HonorariosEdicaoTest extends TestCase
         }
         $this->assertSame($o['contact']->id, Honorary::admin()->find($o['hon']['id'])->clientId);
     }
+
+    public function test_edicao_nao_deixa_o_honorario_sem_processo_nem_vencimento_nem_valor(): void
+    {
+        $o = $this->itens('PRIVATE');
+        $path = "/honoraries/{$o['hon']['id']}";
+        ['client' => $biller] = $this->addMember($o['tenant']->id, 'AUTONOMOUS_LAWYER', ['canAccessHonoraries' => true]);
+        $biller->get($path)->assertStatus(404);
+        foreach ([['matterId' => null, 'consultationId' => null], ['matterId' => null]] as $body) {
+            $this->assertSame(['matterId'], self::fieldPaths($o['client']->put($path, $body)->assertStatus(422)));
+        }
+        $this->assertSame(['dueDate'], self::fieldPaths($o['client']->put($path, ['dueDate' => null])->assertStatus(422)));
+        $this->assertSame(['value'], self::fieldPaths($o['client']->put($path, ['value' => null])->assertStatus(422)));
+        // Sem o vínculo, o honorário de processo restrito passaria a aparecer para quem não vê o processo.
+        $biller->get($path)->assertStatus(404);
+        $h = Honorary::admin()->find($o['hon']['id']);
+        $this->assertSame([$o['matter']->id, '2026-11-10', '1000'], [$h->matterId, $h->dueDate->format('Y-m-d'), $h->value]);
+
+        // Trocar por outro processo e apagar o vínculo da despesa, que é opcional, continuam valendo.
+        $case = $this->newCase($o['tenant']->id, $o['user']->id);
+        $o['client']->put($path, ['matterId' => $case->id, 'consultationId' => null])->assertOk()->assertJsonPath('matterId', $case->id);
+        $o['client']->put("/expenses/{$o['exp']['id']}", ['matterId' => null, 'consultationId' => null])->assertOk()->assertJsonPath('matterId', null);
+
+        // Honorário antigo que já estava sem vínculo ainda pode ser corrigido.
+        Honorary::admin()->where('id', $h->id)->update(['matterId' => null]);
+        $o['client']->put($path, ['value' => '1100', 'matterId' => null, 'consultationId' => null])->assertOk()->assertJsonPath('value', '1100');
+    }
+
+    public function test_percentual_no_exito_apagado_na_edicao_e_recusado(): void
+    {
+        $o = $this->itens();
+        $id = $o['client']->post('/honoraries', ['kind' => 'SUCCESS_PERCENTAGE', 'successPct' => 20, 'description' => '20% do proveito'] + $o['links'])->assertStatus(201)->json('0.id');
+        $this->assertSame(['successPct'], self::fieldPaths($o['client']->put("/honoraries/$id", ['successPct' => null, 'description' => 'Outro texto'])->assertStatus(422)));
+        $this->assertSame(['20', '20% do proveito'], array_values(Honorary::admin()->find($id)->only(['successPct', 'description'])));
+        $o['client']->put("/honoraries/$id", ['successPct' => 12.5, 'dueDate' => null, 'value' => null])->assertOk()->assertJsonPath('successPct', '12.5')->assertJsonPath('status', 'PENDING_SUCCESS');
+    }
 }

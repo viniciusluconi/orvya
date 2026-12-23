@@ -214,6 +214,28 @@ class BillingService
         return $rows->map(static fn (Honorary $h) => array_merge($h->toArray(), $lab($h)))->all();
     }
 
+    /**
+     * O que o cadastro exige, a edição não apaga. Sem processo nem atendimento, o honorário de processo restrito ficaria
+     * visível a quem não vê o processo. O que já estava sem vínculo ou sem data continua editável.
+     */
+    private static function assertRequired(Honorary $h, array $input): void
+    {
+        $lost = static fn (string $field) => array_key_exists($field, $input) && ! Js::truthy($input[$field]) && Js::truthy($h->{$field});
+        $kept = static fn (string $field) => Js::truthy(array_key_exists($field, $input) ? $input[$field] : $h->{$field});
+        $errors = [];
+        if (($lost('matterId') || $lost('consultationId')) && ! $kept('matterId') && ! $kept('consultationId')) {
+            $errors[] = 'matterId';
+        }
+        foreach ($h->kind === 'SUCCESS_PERCENTAGE' ? ['successPct'] : ['dueDate', 'value'] as $field) {
+            if ($lost($field)) {
+                $errors[] = $field;
+            }
+        }
+        if ($errors !== []) {
+            throw Errors::validation(array_map(static fn (string $path) => ['path' => $path, 'message' => 'Obrigatório'], $errors));
+        }
+    }
+
     public function updateHonorary(string $id, array $input): array
     {
         $h = Honorary::query()->where($this->visibleOne($id))->first();
@@ -223,6 +245,7 @@ class BillingService
         if (Js::truthy($h->billId) || $h->status === 'BILLED' || $h->status === 'RECEIVED') {
             throw Errors::conflict('HONORARY_BILLED', 'Honorário já faturado não pode ser alterado. Cancele a fatura antes.');
         }
+        self::assertRequired($h, $input);
         $this->assertLinks(self::changedLinks($h, $input));
         $data = [];
         if (array_key_exists('description', $input)) {

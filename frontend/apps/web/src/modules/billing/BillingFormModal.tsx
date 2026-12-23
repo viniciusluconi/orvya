@@ -167,12 +167,24 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
     responsibleId: responsible?.id ?? '',
   });
 
+  // O que o cadastro exige, a edição não apaga. O honorário antigo que já estava sem vínculo continua editável.
+  const hadLink = !!(existing.data?.matterId || existing.data?.consultationId);
+  const honoraryEditSchema = honoraryUpdateSchema.superRefine((v, ctx) => {
+    const missing = {
+      matterId: hadLink && !v.matterId && !v.consultationId,
+      dueDate: kind === 'HONORARY' && !v.dueDate,
+      successPct: kind === 'HONORARY_SUCCESS' && !v.successPct,
+    };
+    for (const [field, empty] of Object.entries(missing))
+      if (empty) ctx.addIssue({ code: 'custom', path: [field], message: 'Obrigatório' });
+  });
+
   /** Valida o formulário do tipo atual; `null` quando há erros (o toast de validação já foi exibido). */
   const validBody = (): unknown => {
     if (kind === 'HONORARY') {
       if (editId) {
         const r = hon[0];
-        return validate(honoraryUpdateSchema, {
+        return validate(honoraryEditSchema, {
           dueDate: r.dueDate,
           value: r.value ?? '',
           description: r.description,
@@ -193,7 +205,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
         ...common(),
       };
       return editId
-        ? validate(honoraryUpdateSchema, raw)
+        ? validate(honoraryEditSchema, raw)
         : validate(honoraryCreateSchema, { kind: 'SUCCESS_PERCENTAGE', ...raw });
     }
     if (kind === 'EXPENSE') {
