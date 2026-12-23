@@ -50,6 +50,12 @@ const MODALS: TenantModal[] = [
   'restore',
 ];
 
+/** Motivos do aviso de suspensão: os que a equipe escolhe e o que o próprio sistema grava. */
+const SUSPENDED_BY: Record<string, string> = {
+  ...SUSPEND_REASON_LABEL,
+  PAYMENT_REQUIRED: 'Contratação sem pagamento',
+};
+
 /** Detalhe do escritório: cadastro, membros, plano e limites, assinatura e faturas, contas de cobrança, atividades e exportações. */
 export default function OfficeDetailPage() {
   const { id = '' } = useParams();
@@ -179,7 +185,7 @@ function OfficeDetail({ id }: { id: string }) {
           deleted
             ? `Excluído em ${dateTime(t.deletedAt)}. ${t.purgedAt ? `Exclusão definitiva concluída em ${dateTime(t.purgedAt)}.` : 'Exclusão definitiva pendente.'}`
             : t.status === 'SUSPENDED'
-              ? `Suspenso em ${dateTime(t.suspendedAt)}. Motivo: ${SUSPEND_REASON_LABEL[t.suspendedReason ?? ''] ?? t.suspendedReason ?? 'não informado'}.`
+              ? `Suspenso em ${dateTime(t.suspendedAt)}. Motivo: ${SUSPENDED_BY[t.suspendedReason ?? ''] ?? 'não informado'}.`
               : undefined
         }
         actions={

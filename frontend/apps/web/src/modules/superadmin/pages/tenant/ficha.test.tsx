@@ -413,3 +413,11 @@ it.each([
   const dialog = await openSuspend(office('A', { subscription }));
   expect(within(dialog).queryByText(NOTICE)).toBeNull();
 });
+
+it.each([
+  ['TRIAL_EXPIRED', 'Teste grátis encerrado'],
+  ['PAYMENT_REQUIRED', 'Contratação sem pagamento'],
+])('escreve em português o motivo da suspensão %s', async (suspendedReason, label) => {
+  open(office('A', { status: 'SUSPENDED', suspendedAt: '2026-12-01T12:00:00Z', suspendedReason }));
+  await screen.findByText(new RegExp(`Motivo: ${label}\\.`));
+});
