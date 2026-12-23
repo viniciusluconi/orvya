@@ -8,6 +8,7 @@ use App\Models\ActivityParticipant;
 use App\Models\ActivitySeries;
 use App\Models\Matter;
 use App\Models\Membership;
+use App\Modules\Activities\ActivityJobsService;
 use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\ApiClient;
@@ -328,5 +329,26 @@ class Lote03SeriesTest extends TestCase
         $c->put("/activities/{$rows[0]->id}?scope=following", ['recurrenceUntil' => $this->addDays($this->spToday(), 9)])->assertOk()->assertJsonPath('following.removed', count($rows) - 3);
         $this->assertSame(self::days([$rows[0], $rows[1], $rows[3]]), self::days($this->open()));
         $this->assertSame('Ata assinada', Activity::admin()->find($rows[3]->id)->completionResult);
+    }
+
+    public function test_expurgo_apaga_o_modelo_da_serie_que_ficou_sem_ocorrencia(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $purge = fn (int $days) => app(ActivityJobsService::class)->purge(Carbon::now()->addDays($days), $this->tenantId);
+        $kept = $this->series($c, $user->id);
+        $root = $this->series($c, $user->id, $this->catalogTitle($c, 'EVENT', 'Encerrada'));
+        $second = $this->open('Encerrada')[1];
+        $c->del("/activities/{$second->id}?scope=following")->assertOk();
+        $series = fn () => ActivitySeries::admin()->where('tenantId', $this->tenantId)->pluck('template')->pluck('title')->sort()->values()->all();
+        // Ainda há a primeira ocorrência; a outra série continua, mesmo sem nenhuma no momento.
+        $purge(32);
+        $this->assertSame(['Encerrada', 'Reunião'], $series());
+        $c->del("/activities/$root")->assertOk();
+        Activity::admin()->whereIn('id', array_map(static fn (Activity $a) => $a->id, $this->open('Reunião')))->delete();
+        $purge(1);
+        $this->assertSame(['Encerrada', 'Reunião'], $series());
+        $purge(32);
+        $this->assertSame(['Reunião'], $series());
+        $this->assertNull(Activity::admin()->find($kept));
     }
 }
