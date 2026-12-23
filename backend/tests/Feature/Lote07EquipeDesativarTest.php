@@ -114,6 +114,22 @@ class Lote07EquipeDesativarTest extends TestCase
         $this->assertEqualsCanonicalizing([$acesso->id, $responsavel->id], TeamMember::admin()->where('tenantId', $t->id)->where('userId', $titular->id)->pluck('teamId')->all());
     }
 
+    public function test_resposta_diz_em_que_equipes_a_pessoa_entrou_e_quantas_atividades_vieram_com_elas(): void
+    {
+        ['user' => $titular, 'tenant' => $t, 'client' => $c] = $this->createTenantWithOwner();
+        $ana = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        $bruno = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        $prazos = $this->makeTeam($t->id, 'Prazos', [$ana->id]);
+        $soProcesso = $this->makeTeam($t->id, 'Só processo', [$ana->id]);
+        $this->newMatter($t->id, $titular->id, ['responsibleId' => null, 'responsibleTeamId' => $soProcesso->id]);
+        foreach (['OPEN', 'OPEN', 'DONE'] as $status) {
+            $this->tarefa($t->id, $titular->id, ['responsibleTeamId' => $prazos->id, 'status' => $status]);
+        }
+        $c->patch('/office/members/'.$this->vinculo($t->id, $ana->id), ['status' => 'INACTIVE', 'transferTo' => $bruno->id])->assertOk()
+            ->assertJsonPath('transferredActivities', 0)
+            ->assertJsonPath('joinedTeams', [['id' => $prazos->id, 'name' => 'Prazos', 'openActivities' => 2], ['id' => $soProcesso->id, 'name' => 'Só processo', 'openActivities' => 0]]);
+    }
+
     public function test_serie_recorrente_continua_com_quem_recebeu_as_atividades(): void
     {
         ['user' => $titular, 'tenant' => $t, 'client' => $c] = $this->createTenantWithOwner();

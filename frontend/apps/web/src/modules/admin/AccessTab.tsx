@@ -113,11 +113,46 @@ interface TransferResult {
   transferredActivities?: number;
   /** De processo restrito que quem recebe não vê: continuam com quem saiu. */
   keptActivities?: number;
+  /** Equipes que ficariam sem ninguém ativo e receberam a pessoa, com as atividades em aberto de cada uma. */
+  joinedTeams?: { id: string; name: string; openActivities: number }[];
   /** Equipes sem ninguém ativo em que quem recebe não entrou, porque veria processos restritos delas. */
   keptTeams?: { id: string; name: string }[];
 }
 
 const listNames = (names: string[]) => new Intl.ListFormat('pt-BR').format(names);
+
+/** Resultado de várias pessoas desativadas juntas; a mesma equipe pode vir em mais de uma. */
+function sumTransfers(results: TransferResult[]): TransferResult {
+  const byId = <X extends { id: string }>(items: X[]) => [
+    ...new Map(items.map((item) => [item.id, item])).values(),
+  ];
+  return {
+    transferredActivities: results.reduce((sum, r) => sum + (r.transferredActivities ?? 0), 0),
+    keptActivities: results.reduce((sum, r) => sum + (r.keptActivities ?? 0), 0),
+    joinedTeams: byId(results.flatMap((r) => r.joinedTeams ?? [])),
+    keptTeams: byId(results.flatMap((r) => r.keptTeams ?? [])),
+  };
+}
+
+function movedText(r: TransferResult | undefined, to: string) {
+  const moved = r?.transferredActivities ?? 0;
+  const teams = r?.joinedTeams ?? [];
+  const open = teams.reduce((sum, team) => sum + team.openActivities, 0);
+  if (!moved && !teams.length) return `Nenhuma atividade passou para ${to}.`;
+  const one = teams.length === 1;
+  return [
+    moved ? `${plural(moved, 'atividade passou', 'atividades passaram')} para ${to}.` : '',
+    teams.length
+      ? `${to} entrou ${one ? 'na equipe' : 'nas equipes'} ${listNames(teams.map((team) => team.name))}, que ${
+          open
+            ? `${one ? 'responde' : 'respondem'} por ${plural(open, 'atividade', 'atividades')} em aberto`
+            : `${one ? 'ficaria' : 'ficariam'} sem ninguém ativo`
+        }.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
 
 /** O que ficou para trás na transferência, para quem desativou decidir o resto. */
 function keptText(r: TransferResult | undefined, from: string, to: string) {
@@ -167,7 +202,7 @@ function useStatusMutation(kind: 'members' | 'portal-clients') {
           : 'Acesso desativado. As sessões do usuário foram encerradas.';
       if (v.transfer) {
         const kept = keptText(r, v.transfer.from, v.transfer.to.label);
-        const moved = `${plural(r?.transferredActivities ?? 0, 'atividade passou', 'atividades passaram')} para ${v.transfer.to.label}.`;
+        const moved = movedText(r, v.transfer.to.label);
         (kept ? toast.warning : toast.success)(v.transfer.only ? moved : done, {
           id: toastId,
           description: [v.transfer.only ? '' : moved, kept].filter(Boolean).join(' ') || undefined,
@@ -234,6 +269,8 @@ function UsersPane() {
 
   const seats = usage.data?.seats;
   const rows = list.data ?? [];
+  /** O que cada pessoa do lote passou adiante, para o aviso do fim. */
+  const bulkTransfer = useRef<{ to: string; results: TransferResult[] } | null>(null);
   return (
     <>
       <div className="page-toolbar">
@@ -272,6 +309,14 @@ function UsersPane() {
         selectionScope={{ dq, activeOnly }}
         onBulkComplete={() => {
           void qc.invalidateQueries({ queryKey: ['office'] });
+          const done = bulkTransfer.current;
+          bulkTransfer.current = null;
+          if (!done?.results.length) return;
+          const total = sumTransfers(done.results);
+          const kept = keptText(total, 'quem foi desativado', done.to);
+          (kept ? toast.warning : toast.success)(movedText(total, done.to), {
+            description: kept || undefined,
+          });
         }}
         bulkActions={[
           {
@@ -289,13 +334,17 @@ function UsersPane() {
                 setLeaving({
                   rows: chosen,
                   onCancel: () => resolve(null),
-                  onConfirm: (to) =>
-                    resolve((row) =>
-                      api.patch(`/office/members/${row.id}`, {
+                  onConfirm: (to) => {
+                    const results: TransferResult[] = [];
+                    bulkTransfer.current = to && { to: to.label, results };
+                    resolve(async (row) => {
+                      const r = await api.patch<TransferResult | undefined>(`/office/members/${row.id}`, {
                         status: 'INACTIVE',
                         ...(to && { transferTo: to.id }),
-                      }),
-                    ),
+                      });
+                      if (to && r) results.push(r);
+                    });
+                  },
                 }),
               ),
             run: () => Promise.resolve(),

@@ -139,10 +139,48 @@ it('desativar diz antes que a pessoa entra nas equipes e, no fim, quais ficaram 
   });
   fireEvent.click(await screen.findByRole('button', { name: 'Desativar' }));
   const dialog = await screen.findByRole('dialog', { name: 'Desativar usuário' });
-  expect(dialog.textContent).toContain('A pessoa escolhida entra nas equipes que ficariam sem ninguém ativo.');
+  expect(dialog.textContent).toContain(
+    'A pessoa escolhida entra nas equipes que ficariam sem ninguém ativo.',
+  );
   await choose(dialog, 'Bia');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Desativar' }));
   await screen.findByText(
     /A equipe Sigilosos continua sem ninguém ativo: ao entrar, Bia veria os processos restritos dela\./,
+  );
+});
+
+it('o aviso final diz as equipes em que a pessoa entrou, e não "0 atividades passaram"', async () => {
+  open([member('ana', 'Ana', { openActivities: 2 })], {
+    transferredActivities: 0,
+    keptActivities: 0,
+    joinedTeams: [{ id: 't1', name: 'Prazos', openActivities: 2 }],
+    keptTeams: [],
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Desativar' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Desativar usuário' });
+  await choose(dialog, 'Bia');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Desativar' }));
+  await screen.findByText('Bia entrou na equipe Prazos, que responde por 2 atividades em aberto.');
+  expect(screen.queryByText(/0 atividades/)).toBeNull();
+});
+
+it('desativar em lote também diz o que passou e o que ficou', async () => {
+  open([member('ana', 'Ana', { openActivities: 1 }), member('caio', 'Caio', { openActivities: 2 })], {
+    transferredActivities: 1,
+    keptActivities: 1,
+    joinedTeams: [{ id: 't1', name: 'Prazos', openActivities: 3 }],
+    keptTeams: [{ id: 't2', name: 'Sigilosos' }],
+  });
+  await screen.findByText('Ana');
+  fireEvent.click(screen.getAllByRole('checkbox', { name: 'Selecionar todos desta página' })[0]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Desativar usuários' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Desativar 2 usuários' });
+  await choose(dialog, 'Bia');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Desativar' }));
+  await screen.findByText(
+    '2 atividades passaram para Bia. Bia entrou na equipe Prazos, que responde por 3 atividades em aberto.',
+  );
+  await screen.findByText(
+    '2 atividades continuam com quem foi desativado: Bia não vê os processos restritos delas. A equipe Sigilosos continua sem ninguém ativo: ao entrar, Bia veria os processos restritos dela.',
   );
 });

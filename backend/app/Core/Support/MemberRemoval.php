@@ -179,7 +179,7 @@ final class MemberRemoval
      * vê (processo restrito) ficam como estão: o aviso delas não chegaria. Também entra nas equipes que ficariam sem ninguém,
      * menos nas que lhe abririam processo restrito. Chamar dentro de `Db::adminTx`.
      *
-     * @return array{transferred: int, kept: int, keptTeams: list<array{id: string, name: string}>}
+     * @return array{transferred: int, kept: int, joinedTeams: list<array{id: string, name: string, openActivities: int}>, keptTeams: list<array{id: string, name: string}>}
      */
     public static function transferOpenActivities(string $tenantId, string $fromId, string $toId, ?string $actorId = null): array
     {
@@ -203,6 +203,7 @@ final class MemberRemoval
         return [
             'transferred' => $transferred,
             'kept' => $mine()->count(),
+            'joinedTeams' => $teams,
             'keptTeams' => Team::admin()->whereIn('id', $keptTeams)->orderBy('name')->get(['id', 'name'])->map(static fn (Team $t) => ['id' => $t->id, 'name' => $t->name])->all(),
         ];
     }
@@ -264,22 +265,27 @@ final class MemberRemoval
         return array_values(array_intersect($teamIds, [...$hidden->pluck('responsibleTeamId'), ...$hidden->pluck('teamId')]));
     }
 
-    /** Quem assume entra nas equipes que ficariam sem ninguém. @param list<string> $teamIds @return list<string> nomes das equipes */
+    /**
+     * Quem assume entra nas equipes que ficariam sem ninguém.
+     *
+     * @param  list<string>  $teamIds
+     * @return list<array{id: string, name: string, openActivities: int}>
+     */
     private static function joinTeams(string $tenantId, array $teamIds, string $successorId): array
     {
-        $names = [];
+        $joined = [];
         foreach (Team::admin()->with('members')->whereIn('id', $teamIds)->orderBy('name')->get() as $team) {
             TeamMember::insertRows([['tenantId' => $tenantId, 'teamId' => $team->id, 'userId' => $successorId]], 'admin', true);
-            Activity::admin()->where('responsibleTeamId', $team->id)->where(self::openActivity(...))->update(['alertSentAt' => null]);
+            $open = Activity::admin()->where('responsibleTeamId', $team->id)->where(self::openActivity(...))->update(['alertSentAt' => null]);
             $before = $team->members->pluck('userId')->all();
             app(AuditService::class)->log(['action' => 'team.update', 'entity' => 'Team', 'entityId' => $team->id, 'tenantId' => $tenantId, 'before' => ['memberIds' => $before], 'after' => ['memberIds' => [...$before, $successorId]]]);
-            $names[] = $team->name;
+            $joined[] = ['id' => $team->id, 'name' => $team->name, 'openActivities' => $open];
         }
 
-        return $names;
+        return $joined;
     }
 
-    /** @param array{activities: int, matters: int, consultations: int, teams: list<string>} $left */
+    /** @param array{activities: int, matters: int, consultations: int, teams: list<array{name: string}>} $left */
     private static function notifySuccessor(string $tenantId, string $userId, string $title, array $left): void
     {
         $count = static fn (int $n, string $one, string $many) => $n === 0 ? null : ($n === 1 ? "1 $one" : number_format($n, 0, ',', '.')." $many");
@@ -288,7 +294,7 @@ final class MemberRemoval
             $count($left['activities'], 'atividade em aberto', 'atividades em aberto'), $count($left['matters'], 'processo ativo', 'processos ativos'),
             $count($left['consultations'], 'atendimento em andamento', 'atendimentos em andamento'),
         ]));
-        $teams = $left['teams'] === [] ? null : 'Você '.($counts === [] ? '' : 'também ').'entrou '.(count($left['teams']) === 1 ? 'na equipe ' : 'nas equipes ').$list($left['teams']).', que '.(count($left['teams']) === 1 ? 'ficaria' : 'ficariam').' sem ninguém ativo.';
+        $teams = $left['teams'] === [] ? null : 'Você '.($counts === [] ? '' : 'também ').'entrou '.(count($left['teams']) === 1 ? 'na equipe ' : 'nas equipes ').$list(array_column($left['teams'], 'name')).', que '.(count($left['teams']) === 1 ? 'ficaria' : 'ficariam').' sem ninguém ativo.';
         if ($counts === [] && $teams === null) {
             return;
         }
