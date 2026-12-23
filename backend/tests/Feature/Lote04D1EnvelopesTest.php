@@ -531,4 +531,16 @@ class Lote04D1EnvelopesTest extends TestCase
         // O motivo da recusa só vem no detalhe.
         $this->assertSame('Maria Souza recusou: Valor errado', Alert::admin()->where('link', "/app/odsign/envelopes/$declined")->value('body'));
     }
+
+    public function test_conferencia_sem_novidade_nao_conta_alteracao(): void
+    {
+        $o = $this->connected();
+        [$id, $odsignId] = $this->imported($o);
+        $sync = fn () => $o['client']->post('/odsign/sync')->assertOk()->json();
+        $this->assertSame([0, 0], [$sync()['imported'], $sync()['updated']]);
+        $this->becomes($odsignId, 'delivered');
+        $this->assertSame(1, $sync()['updated']);
+        $this->assertSame('delivered', self::envelope($id)->status);
+        $this->assertSame(0, $sync()['updated']);
+    }
 }

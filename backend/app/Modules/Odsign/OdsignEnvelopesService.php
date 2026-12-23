@@ -299,7 +299,8 @@ class OdsignEnvelopesService
                 $this->ensureArchived($fresh);
             }
 
-            return 'updated';
+            // A sobreposição da conferência traz de volta o que ela já viu: mesma data e mesma situação não é alteração.
+            return $incoming && $existing->odsignUpdatedAt?->format('Uv') === $incoming->format('Uv') && $columns['status'] === $existing->status ? 'kept' : 'updated';
         }
         OdsignEnvelope::upsertOne(['tenantId' => Ctx::tenantId(), 'odsignId' => $odsignId], $columns + ['origin' => 'ODSIGN'], $columns);
 
