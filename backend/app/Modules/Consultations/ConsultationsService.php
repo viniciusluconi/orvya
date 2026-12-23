@@ -195,17 +195,23 @@ class ConsultationsService
         ];
     }
 
-    /** @return list<string> */
-    private function validate(array $b): array
+    /**
+     * Na edição (`$current`), confere só o que muda: o cliente na lixeira ou o responsável que saiu do escritório, já
+     * gravados no atendimento, não impedem corrigir o resto.
+     *
+     * @return list<string>
+     */
+    private function validate(array $b, ?Consultation $current = null): array
     {
         $ids = array_values(array_unique($b['clientIds']));
-        if (Contact::query()->whereIn('id', $ids)->whereNull('deletedAt')->count() !== count($ids)) {
+        $new = array_values(array_diff($ids, $current->clientIds ?? []));
+        if (Contact::query()->whereIn('id', $new)->whereNull('deletedAt')->count() !== count($new)) {
             throw Errors::field('clientIds', 'Cliente não encontrado');
         }
-        if (Js::truthy($b['matterId'] ?? null) && ! $this->visibleMatter($b['matterId'])) {
+        if (Js::truthy($b['matterId'] ?? null) && $b['matterId'] !== $current?->matterId && ! $this->visibleMatter($b['matterId'])) {
             throw Errors::field('matterId', 'Processo não encontrado');
         }
-        if (Js::truthy($b['responsibleId'] ?? null)) {
+        if (Js::truthy($b['responsibleId'] ?? null) && $b['responsibleId'] !== $current?->responsibleId) {
             $membership = Membership::admin()->where('tenantId', Ctx::tenantId())->where('userId', $b['responsibleId'])->first();
             if (! $membership || $membership->status !== 'ACTIVE' || $membership->isCustomerPortal) {
                 throw Errors::field('responsibleId', 'Responsável inválido');
@@ -240,7 +246,7 @@ class ConsultationsService
     public function update(string $id, array $b): array
     {
         $before = $this->editable($id);
-        $clientIds = $this->validate($b);
+        $clientIds = $this->validate($b, $before);
         $previous = FieldHistory::snapshot('Consultation', $before);
         $before->update(['subject' => $b['subject'], 'clientIds' => $clientIds, 'matterId' => $b['matterId'], 'responsibleId' => $b['responsibleId'] ?? $before->responsibleId]);
         $this->auditChanges($id, $previous);

@@ -722,7 +722,7 @@ class OfficeWrites
             return ['erro' => 'Nada a mudar: o que foi pedido já está assim no processo.'];
         }
         if ($patch !== []) {
-            MattersUtil::zb(MatterSchemas::matter($current['parties']), array_merge($current, $patch));
+            MattersUtil::zb(MatterSchemas::matter($current['parties'], $m->visibility === 'TEAM' && ! $m->teamId), array_merge($current, $patch));
         }
 
         // Os mesmos avisos da ficha: encerrar desliga o monitoramento, e reabrir não o religa.
@@ -749,7 +749,7 @@ class OfficeWrites
             }
             // A edição do processo substitui o cadastro inteiro: vai o atual com o que mudou.
             $current = $this->matterPayload($m);
-            $this->matters->update($m->id, MattersUtil::zb(MatterSchemas::matter($current['parties']), array_merge($current, $patch)), (int) $m->version);
+            $this->matters->update($m->id, MattersUtil::zb(MatterSchemas::matter($current['parties'], $m->visibility === 'TEAM' && ! $m->teamId), array_merge($current, $patch)), (int) $m->version);
         }
         if (Js::truthy($input['status'] ?? null)) {
             $this->matters->setStatus($m->id, (string) $input['status']);

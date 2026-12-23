@@ -40,6 +40,31 @@ export const MATTER_EDIT_GROUPS = {
 } as const satisfies Record<string, { title: string; fields: readonly MatterEditField[] }>;
 export type MatterEditGroup = keyof typeof MATTER_EDIT_GROUPS;
 
+/** Campos que a API nomeia e que a gaveta mostra junto de outro. */
+const SHOWN_WITH: Record<string, MatterEditField> = {
+  responsibleTeamId: 'responsibleId',
+  teamId: 'visibility',
+  judicialSecrecy: 'visibility',
+  courtBranch: 'courtDivision',
+  courtForum: 'courtDivision',
+};
+
+/** Erros de campos que a gaveta aberta não mostra, por extenso e com o grupo em que se corrigem. */
+export function hiddenFieldErrors(
+  errors: Record<string, string | undefined>,
+  shown: readonly MatterEditField[],
+): string | null {
+  const texts = Object.entries(errors).flatMap(([path, message]) => {
+    const root = path.split(/[.[]/)[0];
+    const key = SHOWN_WITH[root] ?? root;
+    const group = Object.values(MATTER_EDIT_GROUPS).find((g) => (g.fields as readonly string[]).includes(key));
+    return group && message && !(shown as readonly string[]).includes(key)
+      ? [`Corrija antes em “${group.title}”: ${message.replace(/\.$/, '')}.`]
+      : [];
+  });
+  return texts.length ? [...new Set(texts)].join(' ') : null;
+}
+
 type Input = z.output<typeof matterSchema>;
 /** O PUT continua completo, mas apenas os campos do grupo aberto são alterados. */
 export function mergeMatterEdit(

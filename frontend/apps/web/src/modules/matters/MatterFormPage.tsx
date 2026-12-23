@@ -1,4 +1,4 @@
-import { mergeMatterEdit, type MatterEditField } from './matterEditing';
+import { hiddenFieldErrors, mergeMatterEdit, type MatterEditField } from './matterEditing';
 export type { MatterEditField } from './matterEditing';
 import { FormErrorSummary } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
@@ -253,6 +253,10 @@ export default function MatterFormPage({
   // Falha ao trazer o atendimento ou o contato de origem: sem o aviso, o cadastro abria vazio e salvava sem o vínculo.
   const [prefillError, setPrefillError] = useState<unknown>(null);
   const [prefillAttempt, setPrefillAttempt] = useState(0);
+  const editable = field ? [field] : fields;
+  const show = (key: MatterEditField) => !editable || editable.includes(key);
+  // O acesso que a gaveta não mostra vai como está gravado: não é conferido aqui (a equipe pode ter sido excluída).
+  const hidden = show('visibility') ? {} : { visibility: 'PUBLIC' as const };
   const partiesUntouched = field ? field !== 'parties' : !!fields && !fields.includes('parties');
 
   const form = useForm<FormValues>({
@@ -261,13 +265,14 @@ export default function MatterFormPage({
         values.type === 'CASE'
           ? {
               ...values,
+              ...hidden,
               cnjNumber: null,
               tribunalUrl: null,
               claimValue: null,
               convictionValue: null,
               distributedAt: null,
             }
-          : values,
+          : { ...values, ...hidden },
         context,
         options,
       ),
@@ -311,8 +316,6 @@ export default function MatterFormPage({
     enabled: editing && !initialMatter,
   });
   const source = initialMatter ?? existing.data;
-  const editable = field ? [field] : fields;
-  const show = (key: MatterEditField) => !editable || editable.includes(key);
 
   useEffect(() => onSubmittingChange?.(formState.isSubmitting), [formState.isSubmitting, onSubmittingChange]);
 
@@ -551,6 +554,13 @@ export default function MatterFormPage({
     }
   };
 
+  const invalid = (found: Record<string, { message?: string } | undefined>) => {
+    const messages = Object.fromEntries(Object.entries(found).map(([key, error]) => [key, error?.message]));
+    const elsewhere = editable ? hiddenFieldErrors(messages, editable) : null;
+    if (elsewhere) toast.error(elsewhere);
+    else onInvalid(toast)();
+  };
+
   const onSubmit = handleSubmit(async (v) => {
     if (lookup.isPending) return;
     const parsed = v as unknown as z.output<typeof matterSchema>;
@@ -581,9 +591,14 @@ export default function MatterFormPage({
     } catch (e) {
       if (initialMatter && e instanceof ApiError && e.code === 'VERSION_CONFLICT')
         qc.invalidateQueries({ queryKey: ['matters', id] });
-      applyApiErrors(e, setError, toast, toastId);
+      const elsewhere =
+        editable && e instanceof ApiError && e.code === 'VALIDATION_ERROR'
+          ? hiddenFieldErrors(e.fieldErrors, editable)
+          : null;
+      if (elsewhere) toast.error(elsewhere, { id: toastId });
+      else applyApiErrors(e, setError, toast, toastId);
     }
-  }, onInvalid(toast));
+  }, invalid);
 
   if (!initialMatter && existing.isError)
     return (

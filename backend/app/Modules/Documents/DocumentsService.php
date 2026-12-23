@@ -625,12 +625,13 @@ class DocumentsService
         if (! $this->canEdit($document)) {
             throw Errors::forbidden();
         }
-        $this->assertLinks([
-            'matterId' => $input['matterId'] ?? null,
-            'consultationId' => $input['consultationId'] ?? null,
-            'contactId' => $input['contactId'] ?? null,
-            'responsibleId' => $input['responsibleId'] ?? null,
-        ]);
+        // Só os vínculos que mudam: o cliente na lixeira ou o responsável que saiu do escritório, já gravados no
+        // documento, não impedem corrigir o resto.
+        $this->assertLinks(array_filter(
+            array_intersect_key($input, array_flip(['matterId', 'consultationId', 'contactId', 'responsibleId'])),
+            static fn ($value, string $field) => $value !== $document->{$field},
+            ARRAY_FILTER_USE_BOTH,
+        ));
         $data = [];
         if (array_key_exists('description', $input)) {
             $data['description'] = $input['description'];

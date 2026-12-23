@@ -37,28 +37,37 @@ class MatterWrites
         private MatterAlerts $alerts,
     ) {}
 
-    private function validateRefs(array $b): void
+    /**
+     * Referências do formulário. Na edição (`$current`), só as que mudam: a tela manda o cadastro inteiro de volta, e o
+     * responsável que saiu do escritório, a equipe sem membros ou a parte na lixeira, já gravados no processo, não
+     * impedem corrigir o resto.
+     */
+    private function validateRefs(array $b, ?Matter $current = null): void
     {
         $tenantId = Ctx::tenantId();
-        if (Js::truthy($b['responsibleId'] ?? null)) {
+        $kept = static fn (string $field) => $current !== null && ($b[$field] ?? null) === $current->{$field};
+        $stored = $current ? MatterParties::stored($current->id) : [];
+        [$contacts, $roles] = [array_column($stored, 'contactId'), array_column($stored, 'roleId')];
+        $sameResponsible = $kept('responsibleId') && $kept('responsibleTeamId');
+        if (! $sameResponsible && Js::truthy($b['responsibleId'] ?? null)) {
             $membership = Membership::admin()->where('tenantId', $tenantId)->where('userId', $b['responsibleId'])->first();
             if (! $membership || $membership->status !== 'ACTIVE' || $membership->isCustomerPortal) {
                 throw Errors::field('responsibleId', 'Responsável inválido');
             }
-        } elseif (! Team::query()->where('id', $b['responsibleTeamId'] ?? '')->whereHas('members')->exists()) {
+        } elseif (! $sameResponsible && ! Team::query()->where('id', $b['responsibleTeamId'] ?? '')->whereHas('members')->exists()) {
             throw Errors::field('responsibleId', 'Equipe responsável inválida ou sem membros');
         }
-        if (Js::truthy($b['teamId'] ?? null) && ! Team::query()->where('id', $b['teamId'])->exists()) {
+        if (! $kept('teamId') && Js::truthy($b['teamId'] ?? null) && ! Team::query()->where('id', $b['teamId'])->exists()) {
             throw Errors::field('teamId', 'Equipe inválida');
         }
-        if (Js::truthy($b['courtId'] ?? null) && ! Court::admin()->where('id', $b['courtId'])->exists()) {
+        if (! $kept('courtId') && Js::truthy($b['courtId'] ?? null) && ! Court::admin()->where('id', $b['courtId'])->exists()) {
             throw Errors::field('courtId', 'Tribunal inválido');
         }
         foreach ($b['parties'] as $i => $p) {
-            if (Js::truthy($p['contactId'] ?? null) && ! Contact::query()->where('id', $p['contactId'])->whereNull('deletedAt')->exists()) {
+            if (Js::truthy($p['contactId'] ?? null) && ! in_array($p['contactId'], $contacts, true) && ! Contact::query()->where('id', $p['contactId'])->whereNull('deletedAt')->exists()) {
                 throw Errors::field("parties[$i].contactId", 'Contato não encontrado');
             }
-            if (Js::truthy($p['roleId'] ?? null) && ! $this->parties->roleExists($p['roleId'])) {
+            if (Js::truthy($p['roleId'] ?? null) && ! in_array($p['roleId'], $roles, true) && ! $this->parties->roleExists($p['roleId'])) {
                 throw Errors::field("parties[$i].roleId", 'Qualificação inválida');
             }
         }
@@ -162,7 +171,7 @@ class MatterWrites
         if ($current->isMonitored && ($current->cnjNumber !== $b['cnjNumber'] || $current->courtId !== $b['courtId'])) {
             throw Errors::field($current->cnjNumber !== $b['cnjNumber'] ? 'cnjNumber' : 'courtId', 'Desvincule o processo do tribunal antes de alterar o número CNJ ou o tribunal.');
         }
-        $this->validateRefs($b);
+        $this->validateRefs($b, $current);
         $before = MatterHistory::snapshot($id);
         Db::tx(function () use ($id, $b, $current) {
             $updated = Matter::query()->where('id', $id)->where('version', $current->version)->whereNull('deletedAt')

@@ -119,13 +119,14 @@ class MovementsService
         return $page;
     }
 
-    private function validate(string $matterId, array $b): string
+    /** Na edição (`$current`), o responsável gravado que saiu do escritório não impede corrigir o resto. */
+    private function validate(string $matterId, array $b, ?Movement $current = null): string
     {
         $html = Sanitize::cleanHtml($b['contentHtml']);
         if (Sanitize::plainText($html) === '') {
             throw Errors::field('contentHtml', 'Obrigatório');
         }
-        if (Js::truthy($b['responsibleId'] ?? null)) {
+        if (Js::truthy($b['responsibleId'] ?? null) && $b['responsibleId'] !== $current?->responsibleId) {
             $membership = Membership::admin()->where('tenantId', Ctx::tenantId())->where('userId', $b['responsibleId'])->first();
             if (! $membership || $membership->status !== 'ACTIVE' || $membership->isCustomerPortal) {
                 throw Errors::field('responsibleId', 'Responsável inválido');
@@ -187,7 +188,7 @@ class MovementsService
         if ($b['shareWithClient'] && ! $row->shareWithClient) {
             $this->matters->getEditable($matterId);
         }
-        $html = $this->validate($matterId, $b);
+        $html = $this->validate($matterId, $b, $row);
         // Desde quando está compartilhado: o aviso ao cliente conta a novidade daqui, não da criação.
         $sharedAt = match (true) {
             ! $b['shareWithClient'] => null,

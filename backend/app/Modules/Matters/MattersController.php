@@ -13,6 +13,7 @@ use App\Core\Services\AuditService;
 use App\Core\Shared\Schemas\Common;
 use App\Core\Support\SheetTemplate;
 use App\Core\Validation\Schema;
+use App\Models\Matter;
 use App\Modules\Contacts\ContactsController;
 use Illuminate\Http\Request;
 use stdClass;
@@ -143,7 +144,9 @@ class MattersController extends Controller
 
     public function update(Request $request, string $id)
     {
-        return $this->svc->update($id, self::zb(Schemas::matter(MatterParties::stored($id))), MattersUtil::parseIfMatch($request->header('if-match')));
+        $teamless = Matter::query()->where('id', $id)->where('visibility', 'TEAM')->whereNull('teamId')->exists();
+
+        return $this->svc->update($id, self::zb(Schemas::matter(MatterParties::stored($id), $teamless)), MattersUtil::parseIfMatch($request->header('if-match')));
     }
 
     #[HttpCode(204)]
