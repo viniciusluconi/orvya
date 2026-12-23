@@ -281,6 +281,13 @@ export function RecipientCard({
     ready.current = { email, phone };
     onChange({ name: c.name, email, phone, contactId: c.id }, c.name);
   };
+  const unlink =
+    onUnlinkContact &&
+    (() => {
+      // Também é da pessoa que sai o que foi digitado enquanto o contato dela estava ligado.
+      ready.current = { email: value.email, phone: value.phone };
+      onUnlinkContact();
+    });
 
   /**
    * Campo Papel da tela Preparar do ODSign: um só campo com "Assinar" (sem papel), as qualificações, as ações e, no
@@ -538,11 +545,7 @@ export function RecipientCard({
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         {value.contactId ? (
           // A etiqueta removível do design system, com o "x" nomeado pela ação.
-          <Chip
-            icon={<Icon name="user" aria-hidden />}
-            onRemove={onUnlinkContact}
-            removeLabel="Desvincular o contato"
-          >
+          <Chip icon={<Icon name="user" aria-hidden />} onRemove={unlink} removeLabel="Desvincular o contato">
             {`Contato do Orvya: ${contactName ?? 'vinculado'}`}
           </Chip>
         ) : (

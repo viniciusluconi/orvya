@@ -91,6 +91,26 @@ describe('ODSign › Destinatário a partir de um contato', () => {
     expect(data()).toEqual(['Beto Cliente', '', '']);
   });
 
+  it('nem o que foi digitado para o contato anterior, depois de desfazer o vínculo', async () => {
+    show();
+    await pick('beto');
+    fireEvent.change(screen.getByRole('textbox', { name: 'E-mail' }), { target: { value: 'beto@novo.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Desvincular o contato' }));
+    await waitFor(() => expect(current.contactId).toBeNull());
+    expect(current.email).toBe('beto@novo.com');
+    await pick('caio');
+    expect(data()).toEqual(['Caio Celular', '', '11933333333']);
+
+    // Digitado depois de desvincular, já é para a próxima pessoa.
+    fireEvent.click(screen.getByRole('button', { name: 'Desvincular o contato' }));
+    await waitFor(() => expect(current.contactId).toBeNull());
+    fireEvent.change(screen.getByRole('textbox', { name: 'E-mail' }), {
+      target: { value: 'beto@outro.com' },
+    });
+    await pick('beto');
+    expect(data()).toEqual(['Beto Cliente', 'beto@outro.com', '']);
+  });
+
   it('no envelope copiado, os dados do destinatário sem contato ligado também saem', async () => {
     show({ name: 'Ana Ré', email: 'ana@re.com', phone: '+5511911111111' });
     await pick('beto');
