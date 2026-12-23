@@ -7,6 +7,7 @@ use App\Models\Activity;
 use App\Models\Consultation;
 use App\Models\ConsultationNote;
 use App\Models\Contact;
+use App\Models\DebtCalculation;
 use App\Models\Document;
 use App\Models\DocumentTemplate;
 use App\Models\Matter;
@@ -147,6 +148,30 @@ class CaptainLeituraTest extends TestCase
         // Sem corte, só o total.
         $this->assertSame(1, $few['total']);
         $this->assertArrayNotHasKey('observacao', $few);
+    }
+
+    public function test_calculos_atrasados_e_modelos_tambem_trazem_o_total(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tid = $t['tenant']->id;
+        $u = $t['user']->id;
+        $this->setPlanFunctions($tid, []);
+        for ($i = 1; $i <= 16; $i++) {
+            DebtCalculation::admin()->create(['tenantId' => $tid, 'description' => "Dívida $i", 'createdById' => $u, 'updateDate' => '2026-11-01', 'indexCode' => 'NONE', 'interestRule' => ['kind' => 'NONE'], 'penalty' => ['kind' => 'NONE'], 'attorneyFee' => ['kind' => 'NONE']]);
+            Activity::admin()->create(['tenantId' => $tid, 'type' => 'DEADLINE', 'title' => "Prazo $i", 'dueDate' => Carbon::now()->subDays($i + 1)->toDateString(), 'responsibleId' => $u, 'createdById' => $u]);
+        }
+        for ($i = 1; $i <= 81; $i++) {
+            DocumentTemplate::admin()->create(['tenantId' => $tid, 'title' => "Modelo $i", 'position' => $i]);
+        }
+
+        [$calculations, $deadlines, $templates] = $this->ask($t['client'], [['listar_calculos', []], ['listar_prazos', []], ['listar_modelos', []]]);
+
+        $this->assertSame([16, 15], [$calculations['total'], count($calculations['itens'])]);
+        $this->assertStringStartsWith('Mostrando 15 de 16', $calculations['observacao']);
+        $this->assertSame([16, 10], [$deadlines['atrasados']['total'], count($deadlines['atrasados']['itens'])]);
+        $this->assertStringStartsWith('Mostrando 10 de 16', $deadlines['atrasados']['observacao']);
+        $this->assertSame([81, 80], [$templates['total'], count($templates['modelos'])]);
+        $this->assertStringStartsWith('Mostrando 80 de 81', $templates['observacao']);
     }
 
     public function test_publicacoes_do_dia_passam_da_primeira_pagina(): void
