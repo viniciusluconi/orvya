@@ -195,6 +195,12 @@
         "antes": "<h3>Conecta os sistemas do escritório</h3><p>Para equipes com sistemas próprios: cadastre uma ferramenta que consulta um endereço do escritório ou conecte um servidor MCP. Você escolhe, uma a uma, quais ferramentas o Assistente pode usar.</p>",
         "depois": "<h3>Pesquisa em sites oficiais</h3><p>Peça a jurisprudência ou a lei sobre um tema: o Assistente procura decisões, súmulas e leis em sites oficiais e mostra o link de cada fonte, para você conferir antes de usar.</p>",
         "conteudo": 1
+      },
+      {
+        "antes": "Ele é orientado a usar só os dados do Orvya e a dizer quando falta informação, mas",
+        "depois": "Ele é orientado a usar os dados do Orvya e, para jurisprudência e lei, a pesquisa em sites oficiais, com o link de cada fonte. Também é orientado a dizer quando falta informação, mas",
+        "conteudo": 1,
+        "fora": 1
       }
     ]
   },
@@ -233,6 +239,11 @@
       {
         "antes": "Resumir processo, Minha semana, Triagem de publicações, Preparar audiência, Panorama do cliente, Explicar ao cliente, Redigir minuta, Escrever e-mail, Revisar texto, Calcular prazo, Transformar em tarefas e Resumo financeiro.",
         "depois": "Resumir processo, Minha semana, Triagem de publicações, Preparar audiência, Panorama do cliente, Explicar ao cliente, Pesquisar jurisprudência e lei, Redigir minuta, Escrever e-mail, Revisar texto, Enviar para assinatura, Calcular prazo, Transformar em tarefas, Resumo financeiro e Emitir cobrança ou carnê.",
+        "conteudo": 1
+      },
+      {
+        "antes": "Ele foi orientado a usar apenas o que está no Orvya. Quando",
+        "depois": "Ele foi orientado a usar o que está no Orvya e, para jurisprudência e lei, a pesquisa em sites oficiais, com o link de cada fonte. Quando",
         "conteudo": 1
       }
     ]

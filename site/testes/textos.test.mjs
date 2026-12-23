@@ -54,6 +54,16 @@ test('o site não promete o que o portal e o chat não fazem', () => {
   }
 });
 
+test('o que o site diz da orientação do Assistente combina com a pesquisa em sites oficiais', () => {
+  assert.match(ler('backend/app/Modules/Captain/Office/OfficeCopilot.php'), /'web_search'/);
+  for (const [id, velho] of [[213, 'usar só os dados do Orvya'], [215, 'usar apenas o que está no Orvya']]) {
+    const par = textos.find((p) => p.id === id).pares.find((x) => x.antes.includes(velho));
+    assert.ok(par, `a página ${id} ainda diz «${velho}»`);
+    assert.match(par.depois, /os? (dados|que está) (do|no) Orvya e, para jurisprudência e lei, a pesquisa em sites oficiais/);
+  }
+  assert.doesNotMatch(depois, /usar (só|apenas) o/);
+});
+
 test('a minuta de cookies diz quando o chat carrega sozinho', () => {
   const minuta = textos.find((p) => p.caminho === '/cookies/').pares.map((x) => x.depois).join('\n');
   assert.match(ler('site/tema-orvya-hs/assets/js/orvya/chat.js'), /document\.cookie\)\) load\(false\)/);
