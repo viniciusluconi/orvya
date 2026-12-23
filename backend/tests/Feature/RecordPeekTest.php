@@ -35,9 +35,9 @@ class RecordPeekTest extends TestCase
         $act('DEADLINE', 'Prazo cumprido', ['dueDate' => Carbon::parse('2026-01-05'), 'status' => 'DONE']);
         $act('TASK', 'Tarefa comum', ['dueDate' => Carbon::parse('2026-01-01')]);
         $category = FinancialCategory::admin()->where('tenantId', $tenantId)->where('allowsEntries', true)->where('name', 'Honorários')->firstOrFail();
-        $entry = static fn (string $description, array $extra = []) => FinancialEntry::admin()->create($extra + ['tenantId' => $tenantId, 'direction' => 'IN', 'kind' => 'STANDALONE', 'dueDate' => Carbon::parse('2026-12-01'), 'description' => $description, 'value' => '200.00', 'categoryId' => $category->id, 'accountId' => $t['account']->id, 'matterId' => $m->id, 'counterpartId' => $client->id, 'createdById' => $u]);
+        $entry = static fn (string $description, array $extra = []) => FinancialEntry::admin()->create($extra + ['tenantId' => $tenantId, 'direction' => 'IN', 'kind' => 'STANDALONE', 'dueDate' => Carbon::today()->subDays(20), 'description' => $description, 'value' => '200.00', 'categoryId' => $category->id, 'accountId' => $t['account']->id, 'matterId' => $m->id, 'counterpartId' => $client->id, 'createdById' => $u]);
         $entry('Parcela 1');
-        $entry('Parcela 2', ['value' => '300.50', 'dueDate' => Carbon::parse('2027-01-01')]);
+        $entry('Parcela 2', ['value' => '300.50', 'dueDate' => Carbon::today()->addDays(20)]);
         $entry('Paga', ['settled' => true]);
         $entry('Cancelada', ['chargeStatus' => 'CANCELED']);
         $entry('Despesa', ['direction' => 'OUT']);
@@ -48,7 +48,7 @@ class RecordPeekTest extends TestCase
         $this->assertTrue($res->json('deadlines.items.0.overdue'));
         $this->assertSame(2, $res->json('charges.total'));
         $this->assertSame('500.50', $res->json('charges.value'));
-        // 2026-12-01 já passou: a parcela 1 está vencida; a parcela 2 (2027) não.
+        // A parcela 1 venceu há 20 dias; a parcela 2 vence daqui a 20.
         $this->assertSame(['total' => 1, 'value' => '200.00'], $res->json('charges.overdue'));
         $this->assertSame(['Parcela 1', 'Parcela 2'], array_column($res->json('charges.items'), 'description'));
         $this->assertSame(['Ana Cliente', 'Banco Réu'], array_column($res->json('parties.items'), 'name'));
