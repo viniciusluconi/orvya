@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidCnpj, isValidCpf, onlyDigits } from '../validators';
+import { cleanCpfCnpj, isValidCnpj, isValidCpf, onlyDigits } from '../validators';
 import { optIsoDate, optStr } from './common';
 
 // Schemas Zod do módulo "contacts" (especificação, doc 01 §3.7).
@@ -88,13 +88,18 @@ const optDigits = z
   .optional()
   .nullable()
   .transform((v) => (v ? onlyDigits(v) || null : null));
+const optCnpj = z
+  .string()
+  .optional()
+  .nullable()
+  .transform((v) => (v ? cleanCpfCnpj(v) || null : null));
 const sub = <T extends z.ZodRawShape>(shape: T) => z.object(shape).partial().optional().nullable();
 
 /** Documentação do contato (PF/PJ). `cpf`/`cnpj` são usados também pela integração Asaas (doc 06 A2). */
 export const contactDocumentsSchema = z
   .object({
     cpf: optDigits.refine((v) => !v || isValidCpf(v), 'CPF inválido.'),
-    cnpj: optDigits.refine((v) => !v || isValidCnpj(v), 'CNPJ inválido.'),
+    cnpj: optCnpj.refine((v) => !v || isValidCnpj(v), 'CNPJ inválido.'),
     rg: sub({ number: optStr, issuedAt: optIsoDate, issuer: optStr }),
     ctps: sub({ number: optStr, series: optStr, issuedAt: optIsoDate, uf: optStr }),
     pis: optStr,

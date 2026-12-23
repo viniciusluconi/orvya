@@ -17,7 +17,6 @@ import { courtRuntime } from '../court/runtime';
 import { HttpError, toErrorResponse } from '../http/errors';
 import { nullableDate, nullableString, optionalBoolean, optionalObject, optionalString, record } from '../http/schema';
 import { Binary, STREAMED, type Dispatch, type EngineRequest } from '../http/types';
-import { collectAlerts } from '../modules/alerts/alerts.service';
 import { withCourtName, type CourtCollectionOptions, type CourtLawsuit, type CourtSearchOptions } from '../modules/matters/court-data.provider';
 import type { PublicationSearchRef } from '../modules/publications/publication.provider';
 import { oabPreview } from '../modules/search-api/oab-preview';
@@ -283,7 +282,7 @@ async function documents(name: string, request: EngineRequest): Promise<unknown>
 async function jobs(name: string, request: EngineRequest): Promise<unknown> {
   const input = z.object({ context, data: record(z.unknown()).nullish() }).parse(request.body);
   const { jobs: registry } = courtRuntime();
-  return inContext(input.context, () => collectAlerts(() => registry.runNow(name, input.data ?? {})));
+  return inContext(input.context, async () => ({ result: (await registry.runNow(name, input.data ?? {})) ?? null }));
 }
 
 export const dispatch: Dispatch = (request) => {

@@ -36,7 +36,7 @@ const FLEX: ColumnKey[] = ['description', 'interestPeriod'];
 /** Largura máxima natural das colunas flexíveis, para a sobra não ir toda para a descrição. */
 const FLEX_MAX: Partial<Record<ColumnKey, number>> = { description: 150 };
 
-/** Textos em caixa alta do modelo de exibição ("PLANILHA…", "TOTAIS", "TOTAL GERAL"): o design system não usa caixa alta. */
+/** Textos fixos em caixa alta do modelo de exibição ("PLANILHA…", "TOTAIS", "TOTAL GERAL"): o design system não usa caixa alta. Nunca no texto digitado, onde ela é sigla ("FGTS"). */
 const sentence = (s: string) => (s.length > 1 && s === s.toUpperCase() && /\p{L}/u.test(s) ? s.charAt(0) + s.slice(1).toLocaleLowerCase('pt-BR') : s);
 
 export function renderCalculationPdf(sheet: Sheet, user: string): Promise<Buffer> {
@@ -196,7 +196,7 @@ export function renderCalculationPdf(sheet: Sheet, user: string): Promise<Buffer
       const strong = s.emphasis !== 'normal';
       const size = total ? SIZE.total : SIZE.body + 0.5;
       const font = strong ? F.medium : F.regular;
-      const label = sentence(s.label);
+      const label = total ? sentence(s.label) : s.label;
       const value = s.sign ? `${s.sign} ${s.value}` : s.value;
       const h = Math.max(measure(label, { font, size, width: labelW }), measure(value, { font, size, width: valueW, tabular: true })) + (total ? 2 * 7 : 2 * 3.5);
       ensure(h + 4);

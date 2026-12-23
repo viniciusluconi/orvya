@@ -67,6 +67,7 @@ interface WorkflowDto {
   title: string;
   description: string | null;
   steps: (WorkflowStepInput & { id: string })[];
+  version?: string;
 }
 
 const newKey = () => Math.random().toString(36).slice(2);
@@ -105,6 +106,8 @@ export default function WorkflowEditorPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [steps, setSteps] = useState<Step[]>([]);
+  // A versão que preencheu o formulário: salvar troca todas as etapas e não pode apagar as de outra pessoa.
+  const [version, setVersion] = useState<string>();
   const [editing, setEditing] = useState<Step | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState(false);
@@ -124,6 +127,7 @@ export default function WorkflowEditorPage() {
       setTitle(q.data.title);
       setDescription(q.data.description ?? '');
       setSteps(q.data.steps.map((st) => ({ ...st, key: st.id })));
+      setVersion(q.data.version);
     }
   }, [q.data]);
 
@@ -180,7 +184,11 @@ export default function WorkflowEditorPage() {
     try {
       const r = isNew
         ? await api.post<WorkflowDto>('/workflows', payload)
-        : await api.put<WorkflowDto>(`/workflows/${id}`, payload);
+        : await api.put<WorkflowDto>(
+            `/workflows/${id}`,
+            payload,
+            version ? { 'If-Match': version } : undefined,
+          );
       qc.invalidateQueries({ queryKey: ['workflows'] });
       qc.invalidateQueries({ queryKey: ['workflow', r.id] });
       toast.success(isNew ? 'O workflow foi criado.' : 'O workflow foi atualizado.', { id: toastId });

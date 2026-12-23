@@ -66,6 +66,8 @@ export function invoiceMenu(
   opts: { canBilling: boolean; mode?: string },
 ): MenuItem[] {
   const isOpen = OPEN_STATUSES.includes(inv.status) && !!inv.asaasPaymentId;
+  // A cobrança que nunca chegou ao provedor também se cancela: senão, fica em aberto para sempre.
+  const cancelable = OPEN_STATUSES.includes(inv.status);
   const isPaid = PAID_STATUSES.includes(inv.status);
   const b = opts.canBilling;
   const sim = canSimulate(inv, opts.mode);
@@ -113,8 +115,8 @@ export function invoiceMenu(
       onClick: () => open('simulateRefund'),
       hidden: !b || !canSimulateRefund(inv, opts.mode) || !isPaid,
     },
-    { separator: true, hidden: !b || !isOpen },
-    { label: 'Cancelar cobrança', onClick: () => open('cancel'), hidden: !b || !isOpen, danger: true },
+    { separator: true, hidden: !b || !cancelable },
+    { label: 'Cancelar cobrança', onClick: () => open('cancel'), hidden: !b || !cancelable, danger: true },
   ];
 }
 
@@ -224,7 +226,12 @@ export function InvoiceActionModal({
       onDone?.();
       onClose();
     },
-    onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
+    onError: (e, _v, toastId) => {
+      toast.error(errorMessage(e), { id: toastId });
+      // A recusa pode vir de uma situação que mudou no provedor (estorno já feito): a tela mostra a atual.
+      qc.invalidateQueries({ queryKey: ['sa', 'invoices'] });
+      qc.invalidateQueries({ queryKey: ['sa', 'invoice'] });
+    },
   });
 
   const recipients = useQuery({
@@ -253,7 +260,11 @@ export function InvoiceActionModal({
         (!to.trim() && !recipients.data.recipients.length);
       body = (
         <>
-          <p className="m-0">Enviaremos um e-mail com o link da fatura e a linha digitável.</p>
+          <p className="m-0">
+            {invoice.billingType === 'BOLETO'
+              ? 'Enviaremos um e-mail com o link da fatura e a linha digitável do boleto.'
+              : 'Enviaremos um e-mail com o link da fatura.'}
+          </p>
           {recipients.isError ? (
             <ErrorCard error={recipients.error} onRetry={recipients.refetch} />
           ) : recipients.data ? (
@@ -288,7 +299,9 @@ export function InvoiceActionModal({
         <>
           {action === 'cancel' ? (
             <p className="m-0">
-              A cobrança será removida no provedor de pagamentos. Valores já pagos não são estornados.
+              {invoice.asaasPaymentId
+                ? 'A cobrança será removida no provedor de pagamentos. Valores já pagos não são estornados.'
+                : 'A emissão não foi confirmada. Se a cobrança existir no provedor de pagamentos, ela será removida; se não existir, só este registro é cancelado.'}
             </p>
           ) : (
             <>
@@ -326,7 +339,7 @@ export function InvoiceActionModal({
             <MoneyInput aria-label="Valor recebido" value={value} onChange={setValue} />
           </Field>
           <Checkbox
-            label="Notificar o cliente"
+            label="Notificar o cliente por e-mail"
             checked={notify}
             onCheckedChange={(checked) => setNotify(checked === true)}
           />

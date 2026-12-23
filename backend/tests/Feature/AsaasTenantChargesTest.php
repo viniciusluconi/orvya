@@ -255,7 +255,7 @@ class AsaasTenantChargesTest extends TestCase
         $csv->assertStatus(200);
         $this->assertStringContainsString('Atualizada', $csv->getContent());
         $this->assertStringStartsWith("\u{FEFF}Cliente;E-mail;Valor", $csv->getContent());
-        $this->assertStringContainsString('cobrancas-'.gmdate('Y-m-d').'.csv', (string) $csv->headers->get('content-disposition'));
+        $this->assertStringContainsString('cobrancas-'.self::todaySP().'.csv', (string) $csv->headers->get('content-disposition'));
 
         app(AsaasService::class)->simulatedForAccount($a)->simulate($c['id'], 'PAYMENT_RECEIVED');
         $fresh = $client->get('/financial/charges?'.self::q($t, ['fresh' => 'true']))->json('items.0');

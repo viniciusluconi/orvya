@@ -138,6 +138,7 @@ export interface Bill {
   paidAt: string | null;
   entryId: string | null;
   notes: string | null;
+  chargeProvider?: string | null;
   chargeExternalId: string | null;
   chargeStatus: string | null;
   chargeUrl: string | null;
@@ -149,7 +150,7 @@ export interface Bill {
     settled: boolean;
     settledAt: string | null;
     accountId: string;
-    account?: { id: string; name: string; chargeEnabled: boolean };
+    account?: { id: string; name: string; chargeProvider?: string | null; chargeEnabled: boolean };
   } | null;
 }
 export interface BillDetail extends Bill {

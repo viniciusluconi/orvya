@@ -111,7 +111,7 @@ class CalculationsTest extends TestCase
         $this->assertSame(201, $dup->status());
         $this->assertSame('DRAFT', $c->get('/calculations/'.$dup->json('id'))->json('status'));
         $this->assertSame('Cálculo integrado (cópia)', $c->get('/calculations/'.$dup->json('id'))->json('input.description'));
-        $this->assertSame(200, $c->put("/calculations/$id", ['input' => self::input(['description' => 'Alterado'])])->status());
+        $this->assertSame(200, $c->put("/calculations/$id", ['input' => self::input(['description' => 'Alterado', 'updateDate' => '2026-09-01'])])->status());
         $this->assertNull($c->get("/calculations/$id")->json('lastResult'));
         $this->assertSame(200, $c->del("/calculations/$id")->status());
         $this->assertSame(404, $c->get("/calculations/$id")->status());

@@ -24,6 +24,7 @@ import {
   Modal,
   PageHeader,
   Pagination,
+  RowMenu,
   SearchField,
   Select,
   TableCount,
@@ -52,6 +53,10 @@ const BATCH_TEXT: Record<DocumentBatchInput['action'], [(n: number) => string, s
   SHARE: [(n) => `Compartilhando ${docs(n)} com os clientes`, 'compartilhado', 'compartilhados'],
   UNSHARE: [(n) => `Ocultando ${docs(n)} dos clientes`, 'ocultado', 'ocultados'],
 };
+
+/** O que falta para o documento compartilhado chegar ao cliente. */
+const UNSEEN_HELP =
+  'Vincule o documento a um cliente, ou a um processo dele, e libere o acesso dele ao portal em Configurações › Acesso › Clientes.';
 
 export { openDocument } from './openDocument';
 
@@ -246,7 +251,7 @@ export default function DocumentsPage() {
         ids,
         100,
         (batchIds) =>
-          api.post<{ updated: string[]; failed: string[] }>('/documents/batch', {
+          api.post<{ updated: string[]; failed: string[]; unseen?: string[] }>('/documents/batch', {
             ids: batchIds,
             action,
             responsibleId: batchResponsible || undefined,
@@ -260,6 +265,7 @@ export default function DocumentsPage() {
         scope,
         total: ids.length,
         updated: result.results.flatMap((r) => r.updated),
+        unseen: result.results.flatMap((r) => r.unseen ?? []),
         failed: [...result.failed, ...result.results.flatMap((r) => r.failed)],
       };
     },
@@ -271,8 +277,21 @@ export default function DocumentsPage() {
       const ok = result.updated.length,
         failed = result.failed.length;
       const [, one, many] = BATCH_TEXT[action];
-      const description = 'Verifique suas permissões. Os que falharam permanecem selecionados.';
-      if (!failed)
+      const unseen = result.unseen.length;
+      const description = [
+        failed && 'Verifique suas permissões. Os que falharam permanecem selecionados.',
+        unseen && UNSEEN_HELP,
+      ]
+        .filter(Boolean)
+        .join(' ');
+      if (!failed && unseen)
+        toast.warning(
+          unseen < ok
+            ? `${unseen} dos ${ok} documentos compartilhados não ${unseen === 1 ? 'aparece' : 'aparecem'} para nenhum cliente.`
+            : `Nenhum cliente vê ${ok === 1 ? 'o documento compartilhado' : `os ${ok} documentos compartilhados`}.`,
+          { id, description },
+        );
+      else if (!failed)
         toast.success(`${ok} ${ok === 1 ? `documento ${one}` : `documentos ${many}`} com sucesso.`, { id });
       else if (ok)
         toast.warning(
@@ -422,6 +441,16 @@ export default function DocumentsPage() {
             >
               Modelos
             </Button>
+            <RowMenu
+              label="Mais ações dos documentos"
+              items={[
+                {
+                  label: 'Lixeira',
+                  icon: <Icon name="trash-alt" />,
+                  onClick: () => navigate('/app/trash?type=DOCUMENT'),
+                },
+              ]}
+            />
             {addMenu}
           </>
         }
@@ -559,7 +588,7 @@ export default function DocumentsPage() {
                   if (
                     await confirm({
                       title: `Excluir ${docs(selected.length)}?`,
-                      message: 'Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.',
+                      message: 'Os documentos selecionados ficarão na lixeira por 30 dias e poderão ser restaurados.',
                       danger: true,
                       confirmLabel: 'Excluir',
                     })
@@ -586,7 +615,7 @@ export default function DocumentsPage() {
               if (
                 await confirm({
                   title: 'Deseja excluir este documento?',
-                  message: d.description,
+                  message: `“${d.description}” ficará na lixeira por 30 dias e poderá ser restaurado.`,
                   danger: true,
                   confirmLabel: 'Excluir',
                 })

@@ -32,9 +32,8 @@ final class RgpsInput
      */
     public static function assert(string $kind, array $input): void
     {
-        $encoded = json_encode($input);
-        if ($encoded === false || strlen($encoded) > RgpsCatalog::INPUT_MAX_BYTES) {
-            throw Errors::field('input', 'Os dados do cálculo passam do tamanho aceito (4 MB). Divida o cálculo ou remova salários repetidos.');
+        if (self::tooLarge($input)) {
+            throw Errors::field('input', 'Os dados do cálculo passam do tamanho aceito (2 MB). Divida o cálculo ou remova salários repetidos.');
         }
         $check = new self($input);
         if ($kind === 'BENEFICIOS') {
@@ -45,6 +44,14 @@ final class RgpsInput
         if ($check->errors !== []) {
             throw Errors::validation(array_slice($check->errors, 0, 40), 'Confira os dados do cálculo.');
         }
+    }
+
+    /** Mede como o texto chega da tela: com o escape padrão do PHP, cada letra acentuada contaria seis bytes. @param array<string, mixed> $input */
+    public static function tooLarge(array $input): bool
+    {
+        $encoded = json_encode($input, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return $encoded === false || strlen($encoded) > RgpsCatalog::INPUT_MAX_BYTES;
     }
 
     private function get(string $path): mixed
@@ -129,7 +136,13 @@ final class RgpsInput
             if (! is_array($p) || ! is_string($p['descricao'] ?? null) || trim($p['descricao']) === '') {
                 $this->fail("periodosContribuicao.$i.descricao", "Período {$n}: informe a descrição (empresa ou atividade).");
             }
-            foreach ($p['salarios'] ?? [] as $j => $s) {
+            $salaries = is_array($p) ? ($p['salarios'] ?? []) : [];
+            if (! is_array($salaries)) {
+                $this->fail("periodosContribuicao.$i.salarios", "Período {$n}: lista de salários inválida.");
+
+                continue;
+            }
+            foreach ($salaries as $j => $s) {
                 if (! is_array($s) || ! is_string($s['competencia'] ?? null) || ! preg_match(self::COMPETENCE, $s['competencia']) || ! is_numeric($s['valor'] ?? null)) {
                     $this->fail("periodosContribuicao.$i.salarios.$j", "Período {$n}: salário com competência (AAAA-MM) ou valor inválido.");
                     break;

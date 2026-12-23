@@ -15,6 +15,7 @@ import {
 import { chargeResendSchema, formatBRL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { runBulkItems } from '@/lib/bulkSelection';
+import { viewApiFile } from '@/components/document-viewer';
 import { isCivilDate, todayIso, plural } from '@/lib/format';
 import type { ChargeRow } from './api';
 import { ChargeFormModal } from './ChargeFormModal';
@@ -224,17 +225,29 @@ export function BulkChargeReview({
 }) {
   const [index, setIndex] = useState(0);
   const saved = useRef(false);
+  const toPrint = useRef<string[]>([]);
   const row = rows[index];
+  // Os boletos marcados para imprimir abrem juntos no fim: o visualizador cobriria a revisão dos itens seguintes.
+  const finish = () => {
+    const ids = toPrint.current.splice(0);
+    onClose();
+    if (ids.length)
+      viewApiFile('/financial/charges/boletos', {
+        name: ids.length === 1 && !ids[0].startsWith('carnet:') ? 'boleto.pdf' : 'boletos.pdf',
+        query: { accountId, ids: ids.join(',') },
+        tab: true,
+      });
+  };
   const next = () => {
     saved.current = false;
     if (index + 1 < rows.length) setIndex(index + 1);
-    else onClose();
+    else finish();
   };
   const close = () => {
     if (saved.current) {
       onProcessed(row.id);
       next();
-    } else onClose();
+    } else finish();
   };
   const review = { label: `${index + 1} de ${rows.length} — ${row.customerName}`, onSkip: next };
   const onSaved = () => {
@@ -279,7 +292,11 @@ export function BulkChargeReview({
       }
       review={review}
       onClose={close}
-      onSaved={onSaved}
+      onSaved={(charge, print) => {
+        onSaved();
+        // A emissão do carnê devolve a 1ª parcela: `carnet:<id>` abre todas.
+        if (print) toPrint.current.push(charge.installment ? `carnet:${charge.installment}` : charge.id);
+      }}
     />
   );
 }

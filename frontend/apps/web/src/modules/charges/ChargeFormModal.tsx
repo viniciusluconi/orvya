@@ -1,8 +1,10 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
+import { useRequestIntent } from '@/lib/useRequestIntent';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Autocomplete,
+  Banner,
   Button,
   Checkbox,
   DateInput,
@@ -40,10 +42,15 @@ const ADJUST_TYPES = [
   { value: 'PERCENTAGE', label: 'Percentual' },
   { value: 'FIXED', label: 'Valor fixo' },
 ];
-const DISCOUNT_DAYS = [0, 1, 2, 3, 5, 7, 10, 15, 20, 30].map((d) => ({
-  value: String(d),
-  label: d === 0 ? 'Até o dia do vencimento' : `Até ${d} dia${d > 1 ? 's' : ''} antes do vencimento`,
-}));
+const DISCOUNT_DAYS = [0, 1, 2, 3, 5, 7, 10, 15, 20, 30];
+/** Prazos da lista mais os que a conta ou a cobrança já usam (de 0 a 60 dias). */
+const discountDayOptions = (...extra: (number | undefined)[]) =>
+  [...new Set([...DISCOUNT_DAYS, ...extra.filter((d) => d !== undefined)])]
+    .sort((a, b) => a - b)
+    .map((d) => ({
+      value: String(d),
+      label: d === 0 ? 'Até o dia do vencimento' : `Até ${d} dia${d > 1 ? 's' : ''} antes do vencimento`,
+    }));
 const num = (v: string | null) => (v ? Number(v) : 0);
 const dec = (n: number | null | undefined) => (n ? Number(n).toFixed(2) : '0.00');
 
@@ -76,6 +83,7 @@ export function ChargeFormModal({
   const caps = { ...FULL_CAPABILITIES, ...(settings.data?.capabilities ?? {}) };
   const providerName = chargeProviderLabel(settings.data?.provider);
   const locked = editing && !caps.editableFields.includes('value');
+  const intent = useRequestIntent();
   const { errors, validate, apiError, clear } = useFormErrors();
   const [client, setClient] = useState<AcOption | null>(null);
   const [billingType, setBillingType] = useState(
@@ -162,14 +170,16 @@ export function ChargeFormModal({
     };
   });
   const printable = billingType === 'BOLETO' || billingType === 'UNDEFINED' || carnet;
+  // O link de cartão da Efí expira no vencimento: não tem juros nem multa.
+  const noLateFees = settings.data?.provider === 'EFI' && billingType === 'CREDIT_CARD';
 
   const payload = () => ({
     accountId,
     billingType,
     value: value ?? '',
     dueDate: dueDate ?? '',
-    interestPct: num(interest),
-    fine: { type: fineType, value: num(fine) },
+    interestPct: noLateFees ? 0 : num(interest),
+    fine: noLateFees ? { type: 'PERCENTAGE', value: 0 } : { type: fineType, value: num(fine) },
     discount: {
       type: discountType,
       value: carnet ? 0 : num(discount),
@@ -182,7 +192,7 @@ export function ChargeFormModal({
     mutationFn: (body: unknown) =>
       editing
         ? api.put<ChargeRow>(`/financial/charges/${charge!.id}`, body)
-        : api.post<ChargeRow>('/financial/charges', body),
+        : api.post<ChargeRow>('/financial/charges', body, undefined, { headers: intent.headers(body) }),
     // A cobrança só é anunciada depois que o provedor confirma a emissão/alteração.
     onMutate: () =>
       toast.loading(
@@ -194,6 +204,7 @@ export function ChargeFormModal({
       ),
     onSuccess: (c, _v, id) => {
       editor.commit();
+      intent.commit();
       toast.success(
         editing
           ? 'Cobrança atualizada.'
@@ -232,7 +243,8 @@ export function ChargeFormModal({
               Pular cobrança
             </Button>
           )}
-          <Button loading={save.isPending} onClick={submit}>
+          {/* Sem os padrões da conta, a cobrança sairia com juros, multa e desconto zerados. */}
+          <Button loading={save.isPending} disabled={!editing && !s} onClick={submit}>
             {editing ? 'Salvar alterações' : 'Adicionar cobrança'}
           </Button>
         </>
@@ -240,6 +252,23 @@ export function ChargeFormModal({
     >
       <div className="flex flex-col gap-4">
         {review && <p className="m-0 text-sm text-muted-foreground">{review.label}</p>}
+        {!editing && !s && settings.isError && (
+          <Banner
+            tone="danger"
+            action={
+              <Button
+                variant="outline"
+                size="sm"
+                loading={settings.isFetching}
+                onClick={() => void settings.refetch()}
+              >
+                Tentar de novo
+              </Button>
+            }
+          >
+            Não foi possível carregar as configurações de cobrança da conta (juros, multa e desconto).
+          </Banner>
+        )}
         <Heading>Dados da cobrança</Heading>
         {editing && charge && (
           <p className="m-0 text-sm text-muted-foreground">
@@ -341,45 +370,51 @@ export function ChargeFormModal({
 
         <Heading>Juros e multa</Heading>
         {/* Um só campo de valor por ajuste: percentual (%) ou valor fixo (R$), conforme o tipo escolhido ao lado. */}
-        <FormRow cols={3}>
-          <Field label="Juros ao mês" error={errors.interestPct} htmlFor="ch-interest">
-            <PercentInput
-              id="ch-interest"
-              disabled={locked}
-              value={interest}
-              onChange={(v) => (clear('interestPct'), setInterest(v))}
-              invalid={!!errors.interestPct}
-            />
-          </Field>
-          <Field label="Multa por atraso" htmlFor="ch-fine-type">
-            <Select
-              id="ch-fine-type"
-              disabled={locked}
-              value={fineType}
-              onChange={(e) => (clear('fine.value'), setFineType(e.target.value))}
-              options={caps.fixedFine ? ADJUST_TYPES : ADJUST_TYPES.filter((t) => t.value === 'PERCENTAGE')}
-            />
-          </Field>
-          <Field label="Valor da multa" error={errors['fine.value']} htmlFor="ch-fine">
-            {fineType === 'FIXED' ? (
-              <MoneyInput
-                id="ch-fine"
-                value={fine}
-                onChange={(v) => (clear('fine.value'), setFine(v))}
-                disabled={locked}
-                invalid={!!errors['fine.value']}
-              />
-            ) : (
+        {noLateFees ? (
+          <p className="m-0 text-sm text-muted-foreground">
+            O link de pagamento não cobra juros nem multa: ele expira no vencimento.
+          </p>
+        ) : (
+          <FormRow cols={3}>
+            <Field label="Juros ao mês" error={errors.interestPct} htmlFor="ch-interest">
               <PercentInput
-                id="ch-fine"
-                value={fine}
-                onChange={(v) => (clear('fine.value'), setFine(v))}
+                id="ch-interest"
                 disabled={locked}
-                invalid={!!errors['fine.value']}
+                value={interest}
+                onChange={(v) => (clear('interestPct'), setInterest(v))}
+                invalid={!!errors.interestPct}
               />
-            )}
-          </Field>
-        </FormRow>
+            </Field>
+            <Field label="Multa por atraso" htmlFor="ch-fine-type">
+              <Select
+                id="ch-fine-type"
+                disabled={locked}
+                value={fineType}
+                onChange={(e) => (clear('fine.value'), setFineType(e.target.value))}
+                options={caps.fixedFine ? ADJUST_TYPES : ADJUST_TYPES.filter((t) => t.value === 'PERCENTAGE')}
+              />
+            </Field>
+            <Field label="Valor da multa" error={errors['fine.value']} htmlFor="ch-fine">
+              {fineType === 'FIXED' ? (
+                <MoneyInput
+                  id="ch-fine"
+                  value={fine}
+                  onChange={(v) => (clear('fine.value'), setFine(v))}
+                  disabled={locked}
+                  invalid={!!errors['fine.value']}
+                />
+              ) : (
+                <PercentInput
+                  id="ch-fine"
+                  value={fine}
+                  onChange={(v) => (clear('fine.value'), setFine(v))}
+                  disabled={locked}
+                  invalid={!!errors['fine.value']}
+                />
+              )}
+            </Field>
+          </FormRow>
+        )}
 
         <Heading>Desconto</Heading>
         {carnet && (
@@ -421,7 +456,7 @@ export function ChargeFormModal({
               id="ch-disc-days"
               value={discountDays}
               onChange={(e) => setDiscountDays(e.target.value)}
-              options={DISCOUNT_DAYS}
+              options={discountDayOptions(s?.discount?.dueDateLimitDays, charge?.discount?.dueDateLimitDays)}
               disabled={locked || carnet || !num(discount)}
             />
           </Field>
@@ -431,7 +466,11 @@ export function ChargeFormModal({
           label="Descrição"
           error={errors.description}
           htmlFor="ch-desc"
-          hint="Impressa no boleto."
+          hint={
+            !editing && s?.instructions
+              ? 'Impressa no boleto, seguida das instruções da conta.'
+              : 'Impressa no boleto.'
+          }
           counter={{ value: description.length, max: 500 }}
         >
           <Textarea
@@ -475,8 +514,12 @@ export function ChargeFormModal({
             </div>
           )}
         </div>
-        {editing && (
-          <p className="m-0 text-sm text-muted-foreground">O cliente recebe a cobrança atualizada.</p>
+        {editing && s && (
+          <p className="m-0 text-sm text-muted-foreground">
+            {settings.data?.provider !== 'EFI' && s.notifyPayer
+              ? `O ${providerName} envia notificações ao cliente, conforme os avisos ativos na conta.`
+              : 'O Orvya não avisa o cliente desta alteração. Envie a ele a cobrança atualizada.'}
+          </p>
         )}
       </div>
       {newContact && (

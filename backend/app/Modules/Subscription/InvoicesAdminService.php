@@ -26,12 +26,16 @@ use App\Modules\Asaas\WebhooksService;
 use App\Modules\Subscription\BillingUtil as B;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /** Cobranças da plataforma no Super Admin (doc 06 §A.9.2–A.9.4, §A.12.1). */
 class InvoicesAdminService
 {
+    /** Passado este prazo sem a cobrança aparecer no provedor, a emissão não aconteceu. */
+    public const ISSUANCE_WINDOW_MINUTES = 10;
+
     public function __construct(
         private AuditService $audit,
         private SubscriptionService $subs,
@@ -75,6 +79,12 @@ class InvoicesAdminService
         return $v === null ? '' : str_replace('.', ',', B::fixed2($v));
     }
 
+    /** O mesmo rótulo da tela (`invoiceBillingTypeLabel`): `UNDEFINED` é a fatura paga na página do provedor. */
+    public static function billingTypeLabel(?string $type): string
+    {
+        return Schemas::BILLING_TYPE_LABEL[$type ?? ''] ?? ($type === 'UNDEFINED' ? 'Página de pagamento' : (string) $type);
+    }
+
     /** @param array<string, string> $q */
     private function where(Builder $w, array $q): Builder
     {
@@ -102,17 +112,11 @@ class InvoicesAdminService
         if ($plan !== null) {
             $w->whereHas('subscription.plan', static fn ($p) => $p->whereIn('code', $plan));
         }
-        if (Js::truthy($q['dueFrom'] ?? null)) {
-            $w->where('dueDate', '>=', B::dateOf($q['dueFrom']));
-        }
-        if (Js::truthy($q['dueTo'] ?? null)) {
-            $w->where('dueDate', '<=', B::dateOf($q['dueTo']));
-        }
-        if (Js::truthy($q['paidFrom'] ?? null)) {
-            $w->where('paidAt', '>=', B::dateOf($q['paidFrom']));
-        }
-        if (Js::truthy($q['paidTo'] ?? null)) {
-            $w->where('paidAt', '<', B::dateOf($q['paidTo'])->addDay());
+        foreach (['dueFrom' => ['dueDate', '>='], 'dueTo' => ['dueDate', '<='], 'paidFrom' => ['paidAt', '>='], 'paidTo' => ['paidAt', '<']] as $key => [$column, $operator]) {
+            $day = B::filterDate($q[$key] ?? null);
+            if ($day) {
+                $w->where($column, $operator, $key === 'paidTo' ? $day->addDay() : $day);
+            }
         }
         $term = isset($q['q']) ? Js::trim($q['q']) : '';
         if (Js::length($term) >= 2) {
@@ -135,8 +139,10 @@ class InvoicesAdminService
         }
         $rows = $rows->offset($skip)->limit($take)->get();
         $total = $this->where(PlatformInvoice::admin(), $q)->count();
-        $gross = $this->where(PlatformInvoice::admin(), $q)->sum('value');
-        $paid = $this->where(PlatformInvoice::admin(), $q)->whereIn('status', B::PAID_STATUSES)->sum('value');
+        // A cancelada não foi cobrada (contratação desistida, emissão recusada).
+        $gross = $this->where(PlatformInvoice::admin(), $q)->where('status', '!=', 'CANCELED')->sum('value');
+        // Pago de fato: o recebido em dinheiro pode ser outro valor, e o estornado sai, como em MetricsService::received.
+        $paid = $this->where(PlatformInvoice::admin(), $q)->whereIn('status', B::PAID_STATUSES)->sum(Database::raw('COALESCE("receivedValue", "value") - "refundedValue"'));
         $open = $this->where(PlatformInvoice::admin(), $q)->whereIn('status', B::OPEN_STATUSES)->sum('value');
         $mode = $this->asaas()->platformConfig()['mode'];
 
@@ -159,8 +165,13 @@ class InvoicesAdminService
 
         return self::toCsv(
             ['Vencimento', 'Escritório', 'Descrição', 'Tipo', 'Valor', 'Líquido', 'Status', 'Forma', 'Pago em', 'ID no provedor'],
-            $rows->map(static fn (PlatformInvoice $r) => [self::brDate($r->dueDate), $r->subscription?->tenant?->name, $r->description, $r->kind, self::brNum($r->value), self::brNum($r->netValue), Schemas::INVOICE_STATUS_LABEL[$r->status] ?? $r->status, $r->billingType, self::brDate($r->paidAt), $r->asaasPaymentId])->values()->all(),
+            $rows->map(static fn (PlatformInvoice $r) => [self::brDate($r->dueDate), $r->subscription?->tenant?->name, $r->description, Schemas::INVOICE_KIND_LABEL[$r->kind] ?? $r->kind, self::brNum($r->value), self::brNum($r->netValue), Schemas::INVOICE_STATUS_LABEL[$r->status] ?? $r->status, self::billingTypeLabel($r->billingType), self::brDate($r->paidAt), $r->asaasPaymentId])->values()->all(),
         );
+    }
+
+    public function tenantOf(string $id): string
+    {
+        return $this->find($id)->tenantId;
     }
 
     private function find(string $id): PlatformInvoice
@@ -225,6 +236,11 @@ class InvoicesAdminService
             'externalReference' => $inv->externalReference,
             'refundedValue' => (float) Js::number($inv->refundedValue ?? 0),
         ], $patch);
+    }
+
+    private static function issuanceExpired(PlatformInvoice $inv): bool
+    {
+        return $inv->createdAt->lt(Carbon::now()->subMinutes(self::ISSUANCE_WINDOW_MINUTES));
     }
 
     private function mustBeRemote(PlatformInvoice $inv): void
@@ -338,6 +354,19 @@ class InvoicesAdminService
         return ['recipients' => $this->defaultRecipients($inv), 'environment' => $this->asaas()->platformConfig()['mode']];
     }
 
+    /** Linha digitável de quem paga por boleto. Sem ela o e-mail sai do mesmo jeito: o link leva ao boleto. */
+    private function slipLine(PlatformInvoice $inv): ?string
+    {
+        if ($inv->billingType !== 'BOLETO') {
+            return null;
+        }
+        try {
+            return $this->subs->invoiceBoleto($inv->id)['identificationField'];
+        } catch (AppError) {
+            return null;
+        }
+    }
+
     /** @param list<string>|null $to */
     public function resend(string $id, ?array $to = null): array
     {
@@ -350,13 +379,18 @@ class InvoicesAdminService
         if ($recipients === []) {
             throw Errors::conflict('BILLING_RECIPIENT_REQUIRED', 'Cadastre um destinatário de cobrança antes de enviar a fatura.');
         }
+        $details = [['Escritório', $inv->subscription->tenant->name], ['Valor', Money::formatBRL((string) $inv->value)], ['Vencimento', self::brDate($inv->dueDate)]];
+        $slip = $this->slipLine($inv);
+        if ($slip !== null) {
+            $details[] = ['Linha digitável do boleto', $slip];
+        }
         $outboundIds = [];
         foreach ($recipients as $r) {
             $out = $this->mail->persist([
                 'to' => $r, 'template' => 'invoice-resend', 'tenantId' => $inv->tenantId, 'subject' => 'Sua fatura Orvya',
                 'html' => MailTemplates::mailTemplate(
                     'invoice-resend', 'Sua fatura está disponível',
-                    '<p>Uma cópia da cobrança da sua assinatura foi solicitada.</p>'.MailTemplates::mailDetails([['Escritório', $inv->subscription->tenant->name], ['Valor', Money::formatBRL((string) $inv->value)], ['Vencimento', self::brDate($inv->dueDate)]]).'<p>Confira o favorecido, o valor e as condições na página de pagamento antes de confirmar. Se já pagou, aguarde a confirmação do provedor antes de pagar novamente.</p>',
+                    '<p>Uma cópia da cobrança da sua assinatura foi solicitada.</p>'.MailTemplates::mailDetails($details).'<p>Confira o favorecido, o valor e as condições na página de pagamento antes de confirmar. Se já pagou, aguarde a confirmação do provedor antes de pagar novamente.</p>',
                     Js::truthy($inv->invoiceUrl) ? ['label' => 'Consultar fatura', 'url' => $inv->invoiceUrl] : null,
                 ),
             ], 'admin');
@@ -373,7 +407,19 @@ class InvoicesAdminService
         $inv = $this->find($id);
         $this->mustBeOpen($inv);
         if (! Js::truthy($inv->asaasPaymentId)) {
-            throw Errors::conflict('ISSUANCE_VERIFYING', 'Verifique a emissão antes de cancelar: o provedor ainda pode estar processando a cobrança.');
+            // A resposta da emissão pode ter se perdido: procura a cobrança antes de concluir que ela não existe.
+            $this->sync($id);
+            $inv = $this->find($id);
+            $this->mustBeOpen($inv);
+        }
+        if (! Js::truthy($inv->asaasPaymentId)) {
+            if (! self::issuanceExpired($inv)) {
+                throw Errors::conflict('ISSUANCE_VERIFYING', 'O provedor ainda pode estar processando a emissão. Aguarde '.self::ISSUANCE_WINDOW_MINUTES.' minutos depois da criação para cancelar.');
+            }
+            $inv->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'failureReason' => 'Cancelada sem emissão: o provedor não registrou esta cobrança.']);
+            $this->audit->log(['action' => 'billing.invoice.cancel', 'entity' => 'PlatformInvoice', 'entityId' => $id, 'tenantId' => $inv->tenantId, 'before' => ['status' => 'PENDING'], 'after' => ['issued' => false], 'reason' => $reason]);
+
+            return $this->detail($id)['invoice'];
         }
         $this->asaas()->platform($inv->asaasPaymentId)->deletePayment($inv->asaasPaymentId);
         $this->audit->log(['action' => 'billing.invoice.cancel', 'entity' => 'PlatformInvoice', 'entityId' => $id, 'tenantId' => $inv->tenantId, 'before' => ['status' => $inv->status], 'reason' => $reason]);
@@ -392,9 +438,9 @@ class InvoicesAdminService
         }
         $this->mustBeRemote($inv);
         $p = B::arr($this->asaas()->platform($inv->asaasPaymentId)->receiveInCash($inv->asaasPaymentId, ['paymentDate' => $input['paymentDate'], 'value' => (float) Js::number($input['value']), 'notifyCustomer' => $input['notifyCustomer']]));
-        PlatformInvoice::admin()->findOrFail($id)->update(['receivedInCashById' => Ctx::get()->userId ?? null]);
+        PlatformInvoice::admin()->findOrFail($id)->update(['receivedInCashById' => Ctx::get()->userId ?? null, 'receivedValue' => $input['value']]);
         $this->audit->log(['action' => 'billing.invoice.receive_in_cash', 'entity' => 'PlatformInvoice', 'entityId' => $id, 'tenantId' => $inv->tenantId, 'before' => ['status' => $inv->status], 'after' => $input]);
-        $this->applyLocal('PAYMENT_RECEIVED', $this->remoteOf($inv, array_merge($p ?? [], ['id' => $inv->asaasPaymentId, 'status' => 'RECEIVED_IN_CASH', 'paymentDate' => $input['paymentDate'], 'clientPaymentDate' => $input['paymentDate']])));
+        $this->applyLocal('PAYMENT_RECEIVED', $this->remoteOf($inv, array_merge($p ?? [], ['id' => $inv->asaasPaymentId, 'status' => 'RECEIVED_IN_CASH', 'paymentDate' => $input['paymentDate'], 'clientPaymentDate' => $input['paymentDate'], 'notifyCustomer' => $input['notifyCustomer']])));
 
         return $this->detail($id)['invoice'];
     }
@@ -432,17 +478,52 @@ class InvoicesAdminService
         }
         $this->mustBeRemote($inv);
         $value = $valueCents / 100;
-        $p = B::arr($this->asaas()->platform($inv->asaasPaymentId)->refund($inv->asaasPaymentId, ['value' => $value, 'description' => $input['reason']]));
+        $gw = $this->asaas()->platform($inv->asaasPaymentId);
+        // Um estorno anterior pode ter valido no provedor sem resposta: repetir agora devolveria o valor em dobro.
+        $remoteRefunded = self::refundedCents(B::arr($gw->getPayment($inv->asaasPaymentId)));
+        if ($remoteRefunded > $alreadyRefunded) {
+            $this->applyRefund($inv, $remoteRefunded);
+            throw Errors::conflict('REFUND_CHANGED', 'O provedor já registra '.Money::formatBRL($remoteRefunded / 100).' estornados nesta fatura, e a situação foi atualizada. Confira o saldo antes de estornar de novo.');
+        }
+        try {
+            $p = B::arr($gw->refund($inv->asaasPaymentId, ['value' => $value, 'description' => $input['reason']]));
+        } catch (Throwable $e) {
+            // Resposta perdida: só a consulta diz se o estorno valeu. Nunca repete a operação.
+            $p = B::uncertain($e) ? B::arr($gw->getPayment($inv->asaasPaymentId)) : null;
+            if (self::refundedCents($p) < $alreadyRefunded + $valueCents) {
+                throw $e;
+            }
+        }
         $this->audit->log(['action' => 'billing.invoice.refund', 'entity' => 'PlatformInvoice', 'entityId' => $id, 'tenantId' => $inv->tenantId, 'after' => ['value' => $value], 'reason' => $input['reason']]);
-        $refundedCents = isset($p['refundedValue']) ? B::cents($p['refundedValue']) : $alreadyRefunded + $valueCents;
+        $this->applyRefund($inv, max(self::refundedCents($p), $alreadyRefunded + $valueCents));
+
+        return $this->detail($id)['invoice'];
+    }
+
+    /** Total já estornado na cobrança do provedor: o acumulado, ou a soma dos estornos listados que não foram recusados. */
+    private static function refundedCents(?array $payment): int
+    {
+        if (isset($payment['refundedValue'])) {
+            return B::cents($payment['refundedValue']);
+        }
+        $cents = 0;
+        foreach (B::arrList($payment['refunds'] ?? []) as $refund) {
+            if (($refund['status'] ?? null) !== 'CANCELLED') {
+                $cents += B::cents($refund['value'] ?? 0);
+            }
+        }
+
+        return $cents;
+    }
+
+    private function applyRefund(PlatformInvoice $inv, int $refundedCents): void
+    {
         $refunded = $refundedCents / 100;
-        if ($refundedCents >= $invoiceCents) {
+        if ($refundedCents >= B::cents($inv->value)) {
             $this->applyLocal('PAYMENT_REFUNDED', $this->remoteOf($inv, ['status' => 'REFUNDED', 'refundedValue' => $refunded]));
         } else {
             $this->applyLocal('PAYMENT_PARTIALLY_REFUNDED', $this->remoteOf($inv, ['refundedValue' => $refunded]));
         }
-
-        return $this->detail($id)['invoice'];
     }
 
     public function updateDueDate(string $id, string $dueDate): array
@@ -455,9 +536,8 @@ class InvoicesAdminService
         $this->mustBeRemote($inv);
         $p = B::arr($this->asaas()->platform($inv->asaasPaymentId)->updatePayment($inv->asaasPaymentId, ['dueDate' => $dueDate]));
         $before = ['dueDate' => B::isoOf($inv->dueDate), 'status' => $inv->status];
-        // Outro vencimento muda o código de barras: a linha digitável guardada é descartada, como em upsertInvoiceFromPayment.
-        PlatformInvoice::admin()->findOrFail($id)->update(['dueDate' => B::dateOf($dueDate)] + ($inv->status === 'OVERDUE' ? ['status' => 'PENDING'] : []) + ($before['dueDate'] !== $dueDate ? ['identificationField' => null] : []));
         $this->audit->log(['action' => 'billing.invoice.due_date', 'entity' => 'PlatformInvoice', 'entityId' => $id, 'tenantId' => $inv->tenantId, 'before' => $before, 'after' => ['dueDate' => $dueDate, 'status' => $p['status'] ?? null]]);
+        $this->applyLocal('PAYMENT_UPDATED', $this->remoteOf($inv, array_merge($p ?? [], ['id' => $inv->asaasPaymentId, 'dueDate' => $dueDate, 'status' => $inv->status === 'OVERDUE' ? 'PENDING' : $inv->status])));
 
         return $this->detail($id)['invoice'];
     }
@@ -475,6 +555,10 @@ class InvoicesAdminService
         }
         if (! Js::truthy($inv->asaasPaymentId)) {
             if (! $remote) {
+                if (self::issuanceExpired($inv)) {
+                    $inv->update(['failureReason' => 'O provedor não encontrou esta cobrança. Você pode cancelá-la e emitir outra.']);
+                }
+
                 return $this->detail($id)['invoice'];
             }
             $this->subs->upsertInvoiceFromPayment($inv->subscription, $remote, $inv->kind, $inv->description);

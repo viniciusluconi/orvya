@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseRegionalProcess } from './engine/server/publicCourts/regional';
-import { CIRCUIT_FAILURES, PUBLIC_SEALED_MESSAGE, type PublicProcess } from './engine/server/publicCourts/types';
+import { CIRCUIT_FAILURES, PUBLIC_SEALED_MESSAGE, PublicCourtError, type PublicProcess } from './engine/server/publicCourts/types';
 
 type Shared = {
   validate: (value: unknown) => unknown;
@@ -18,9 +18,21 @@ const events: Record<string, unknown>[] = [];
 const released: unknown[] = [];
 const cache = new Map<string, unknown>();
 let courtConfig: Record<string, unknown> = {};
+/** Dia do andamento mais recente já gravado no sistema que caiu (`recordedUntil`). */
+let recorded: string | null = null;
+const recordedQueries: unknown[][] = [];
 
 vi.mock('./engine/server/integrationConfig', () => ({
   getIntegration: vi.fn(async (kind: string) => ({ kind, exists: true, enabled: true, config: courtConfig, secrets: {} })),
+}));
+vi.mock('./engine/server/db', () => ({
+  db: {
+    $queryRaw: vi.fn(async (sql: TemplateStringsArray, ...values: unknown[]) => {
+      if (!sql.join('?').includes('"Movement"')) return [];
+      recordedQueries.push(values);
+      return [{ day: recorded }];
+    }),
+  },
 }));
 vi.mock('./engine/server/publicCourts/events', () => ({
   todayCount: vi.fn(async () => 0),
@@ -61,6 +73,8 @@ beforeEach(() => {
   released.length = 0;
   cache.clear();
   courtConfig = {};
+  recorded = null;
+  recordedQueries.length = 0;
 });
 
 describe('recurso que não abre', () => {
@@ -280,6 +294,135 @@ describe('eproc com mais de 100 eventos', () => {
     const requests: string[] = [];
     expect((await read(152, requests)).movements).toHaveLength(152);
     expect(requests).toEqual([]);
+  });
+});
+
+describe('tribunal com mais de um sistema', () => {
+  const cover = readFileSync(join(__dirname, '../../../test/fixtures/search-api/eproc-detail.html'), 'utf8');
+  const form = '<form id="frmProcessoLista" action="externo_controlador.php?acao=processo_consulta_publica"><input type="text" name="txtNumProcesso" value=""></form>';
+  // Número do PJe do TJRJ (08): o PJe vai primeiro, e o eproc depois.
+  const TJRJ = '08012346820268190001';
+  const read = (eproc: () => Response) =>
+    queryPublicCourt(TJRJ, {
+      kind: 'MONITORING',
+      tenantId: 't',
+      fetch: (async (url: URL, init: RequestInit) => {
+        if (url.hostname === 'tjrj.pje.jus.br') throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } });
+        return init.method === 'POST' ? eproc() : html(form);
+      }) as never,
+    });
+
+  it('sistema fora do ar não impede a leitura no outro', async () => {
+    const result = await read(() => html(cover.replaceAll('6001234-20.2026.8.16.0021', '0801234-68.2026.8.19.0001')));
+    expect(result).toMatchObject({ ok: true, process: { system: 'EPROC', digits: TJRJ } });
+  });
+
+  it('com um sistema fora do ar, "não encontrado" no outro não vale como resposta', async () => {
+    const result = await read(() => html('<textarea id="txaInfraValidacao">Processo não encontrado.</textarea>'));
+    expect(result).toMatchObject({ ok: false, error: { code: 'UNAVAILABLE', message: 'O tribunal interrompeu a conexão.' } });
+  });
+
+  // TJAC: o eproc vai primeiro, e o e-SAJ depois.
+  const TJAC = '07001238120228010001';
+  const copy = (status: string) =>
+    queryPublicCourt(TJAC, {
+      kind: 'MONITORING',
+      tenantId: 't',
+      fetch: (async (url: URL) => {
+        if (url.hostname.startsWith('eproc')) throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } });
+        return html(
+          url.pathname.endsWith('search.do')
+            ? `${detail.replace(NUMBER, '0700123-81.2022.8.01.0001')}<span id="labelSituacaoProcesso">${status}</span>`
+            : table(line('24/05/2026', 'Conclusos')),
+        );
+      }) as never,
+    });
+  const DOWN = { ok: false, error: { code: 'UNAVAILABLE', message: 'O tribunal interrompeu a conexão.' } };
+
+  it('com o eproc fora do ar, a cópia antiga de um processo migrado não vale como coleta', async () => {
+    expect(await copy('Migrado para o eproc')).toMatchObject(DOWN);
+    expect(ttl).toBe(60_000);
+  });
+
+  it('processo já acompanhado no sistema fora do ar não troca de sistema por uma cópia sem nada mais novo', async () => {
+    recorded = '2026-05-24';
+    expect(await copy('Em andamento')).toMatchObject(DOWN);
+    expect(recordedQueries[0]).toEqual(expect.arrayContaining(['TJAC:EPROC:']));
+    // Andamento mais novo que os gravados: o processo passou mesmo para o outro sistema.
+    recorded = '2026-05-23';
+    expect(await copy('Em andamento')).toMatchObject({ ok: true, process: { system: 'ESAJ' } });
+  });
+
+  /** TJMG com o eproc fora do ar e o PJe pedindo CAPTCHA; `answer` é a resposta da pesquisa no PJe. */
+  const paid = async (answer: string) => {
+    const solve = vi.fn(async () => ({ id: '1', value: 'token' }));
+    const result = await queryPublicCourt('50001233220228130024', {
+      kind: 'MONITORING',
+      tenantId: 't',
+      solver: { solve, rejected: async () => undefined } as never,
+      fetch: (async (url: URL, init: RequestInit) => {
+        if (url.hostname.startsWith('eproc')) throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } });
+        if (init.method === 'POST') return html(answer);
+        return html('<form id="fPP" action="/pje/x"><input name="fPP:numProcesso-inputNumeroProcesso" value=""><input name="javax.faces.ViewState" value="1"><div class="g-recaptcha" data-sitekey="6LcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"></div></form>');
+      }) as never,
+    });
+    expect(solve).toHaveBeenCalledOnce();
+    return result;
+  };
+
+  it('CAPTCHA pago e recusado pelo outro sistema fica com a própria causa', async () => {
+    expect(await paid('<p>Captcha inválido</p>')).toMatchObject({ ok: false, error: { code: 'CAPTCHA_FAILED' } });
+    expect(events).toMatchObject([{ outcome: 'ERROR', errorCode: 'CAPTCHA_FAILED', captcha: 'FAILED' }]);
+    expect(ttl).toBe(900_000);
+  });
+
+  it('CAPTCHA pago sem achar o processo não é pago de novo um minuto depois', async () => {
+    expect(await paid('<p>Consulta pública</p><table><tbody id="fPP:processosTable:tb"></tbody></table>')).toMatchObject({ ok: false, error: { code: 'UNAVAILABLE' } });
+    expect(ttl).toBe(900_000);
+  });
+});
+
+describe('prazo da coleta', () => {
+  const TJMS = '08001238320228120001';
+  const timeout = () => Promise.reject(new PublicCourtError('TIMEOUT'));
+  const slow = (fetch: () => Promise<Response>) =>
+    queryPublicCourt(TJMS, { kind: 'MONITORING', tenantId: 't', fetch: fetch as never });
+
+  it('dois sistemas sem responder: a rodada que não cabe no prazo não se repete, e a falha fica registrada', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const fetch = vi.fn(async () => {
+        vi.setSystemTime(Date.now() + 90_000);
+        return timeout();
+      });
+      expect(await slow(fetch)).toMatchObject({ ok: false, error: { code: 'TIMEOUT' } });
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(events).toMatchObject([{ court: 'TJMS', outcome: 'ERROR', errorCode: 'TIMEOUT', durationMs: 180_000 }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('demora curta nos dois sistemas ainda tem nova tentativa', async () => {
+    const fetch = vi.fn(timeout);
+    await slow(fetch);
+    expect(fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it.each([
+    ['fim do prazo vai para o registro', new PublicCourtError('TIMEOUT'), 1],
+    ['coleta interrompida pelo Orvya não conta contra o tribunal', new Error('Reserva perdida.'), 0],
+  ])('%s', async (_, reason, recordedEvents) => {
+    const { sharedPublicCollect } = await import('./engine/server/publicCourts/shared');
+    const controller = new AbortController();
+    vi.mocked(sharedPublicCollect).mockImplementationOnce((options) => options.task(controller.signal, null, 'id') as never);
+    const fetch = async () => {
+      controller.abort(reason);
+      throw reason;
+    };
+    await slow(fetch).catch(() => undefined);
+    expect(events).toHaveLength(recordedEvents);
+    if (recordedEvents) expect(events[0]).toMatchObject({ court: 'TJMS', grade: 'G1', outcome: 'ERROR', errorCode: 'TIMEOUT', numberDigits: TJMS });
   });
 });
 

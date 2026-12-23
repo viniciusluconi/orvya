@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, COLUMN_WIDTH, EmptyState, Icon, Modal, Table } from '@orvya/ui';
+import { Badge, Button, COLUMN_WIDTH, EmptyState, Icon, Modal, Pagination, Table } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
@@ -21,7 +21,7 @@ export function MessagesTab({
   contacts?: { id: string; name: string }[];
 }) {
   const perms = usePerms();
-  const list = useMessages(matterId ? { matterId } : { contactId });
+  const { query: list, rows, pagination } = useMessages(matterId ? { matterId } : { contactId });
   const [sending, setSending] = useState(false);
   const [open, setOpen] = useState<ContactMessage | null>(null);
   const canSend = !perms.readOnly && (!!contactId || (contacts?.length ?? 0) > 0);
@@ -43,7 +43,7 @@ export function MessagesTab({
       ) : (
         <Table<ContactMessage>
           caption="Mensagens enviadas"
-          rows={list.data ?? []}
+          rows={rows}
           loading={list.isLoading}
           rowKey={(m) => m.id}
           onRowClick={setOpen}
@@ -121,6 +121,7 @@ export function MessagesTab({
           }
         />
       )}
+      <Pagination {...pagination} />
       {sending && (
         <SendMessageModal
           contactId={contactId}

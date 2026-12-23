@@ -2,7 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Core\Database\Cuid;
 use App\Models\Contact;
+use App\Models\Expense;
+use App\Models\Matter;
+use App\Models\MatterParty;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -196,5 +200,60 @@ class ContactsTest extends TestCase
         } finally {
             $admin->table('Contact')->where('tenantId', $tenant->id)->delete();
         }
+    }
+
+    public function test_abas_paginam_sem_cortar_e_o_saldo_corre_por_todos_os_lancamentos(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        $lawyer = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER', ['canAccessHonoraries' => true]);
+        $id = $t['client']->post('/contacts', $this->payload())->json('id');
+        // Os 210 mais recentes são privados: o corte antes do filtro escondia os públicos de quem não vê os privados.
+        $matters = $parties = $expenses = [];
+        for ($i = 1; $i <= 260; $i++) {
+            $matterId = Cuid::generate();
+            $matters[] = ['id' => $matterId, 'tenantId' => $tenantId, 'type' => 'CASE', 'title' => "P $i", 'recordNumber' => $i, 'responsibleId' => $u, 'createdById' => $u, 'visibility' => $i <= 210 ? 'PRIVATE' : 'PUBLIC', 'updatedAt' => Carbon::now()->subMinutes($i)->format('Y-m-d H:i:s.v')];
+            $parties[] = ['tenantId' => $tenantId, 'matterId' => $matterId, 'contactId' => $id, 'isClient' => true];
+        }
+        Matter::insertRows($matters, 'admin');
+        MatterParty::insertRows($parties, 'admin');
+        for ($i = 0; $i < 310; $i++) {
+            $expenses[] = ['tenantId' => $tenantId, 'kind' => $i === 0 ? 'ADVANCE' : 'CLIENT_EXPENSE', 'date' => Carbon::parse('2025-01-01')->addDays($i)->format('Y-m-d'), 'value' => $i === 0 ? '1000.00' : '0.10', 'description' => "D $i", 'clientId' => $id, 'responsibleId' => $u, 'status' => 'TO_REIMBURSE'];
+        }
+        Expense::insertRows($expenses, 'admin');
+
+        $page = $lawyer['client']->get("/contacts/$id/related/matters?limit=30")->assertOk()->json();
+        $this->assertSame([50, 30], [$page['total'], count($page['items'])]);
+        $this->assertSame(50, $lawyer['client']->get("/contacts/$id/summary")->json('counts.matters'));
+        $this->assertCount(50, $lawyer['client']->get("/contacts/$id/related/matters")->assertOk()->json());
+        $this->assertSame(260, $t['client']->get("/contacts/$id/related/matters?limit=30")->json('total'));
+
+        $page = $t['client']->get("/contacts/$id/related/expenses?limit=100&kind=CLIENT_EXPENSE")->assertOk()->json();
+        $this->assertSame([309, '969.10', 'D 309'], [$page['total'], $page['items'][0]['clientBalance'], $page['items'][0]['description']]);
+        $page = $t['client']->get("/contacts/$id/related/expenses?limit=100&kind=ADVANCE")->assertOk()->json();
+        $this->assertSame([1, '1000.00'], [$page['total'], $page['items'][0]['clientBalance']]);
+        // Lista sem paginação (clientes antigos): o saldo também parte do primeiro lançamento.
+        $this->assertSame('969.10', $t['client']->get("/contacts/$id/related/expenses")->json('0.clientBalance'));
+        foreach (['documents', 'consultations', 'honoraries'] as $kind) {
+            $this->assertSame(['items' => [], 'nextCursor' => null, 'total' => 0], $t['client']->get("/contacts/$id/related/$kind?limit=30")->assertOk()->json());
+        }
+    }
+
+    public function test_edicao_de_ficha_que_outra_pessoa_alterou_avisa_em_vez_de_sobrescrever(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $colleague = $this->addMember($t['tenant']->id, 'COORDINATOR')['client'];
+        $opened = $t['client']->post('/contacts', $this->payload(['name' => 'Ana', 'profession' => 'Médica']))->json();
+        $url = "/contacts/{$opened['id']}";
+        // As duas pessoas abriram a mesma versão; a primeira grava.
+        $colleague->put($url, $this->payload(['name' => 'Ana Lima', 'profession' => 'Dentista']), ['If-Match' => $opened['updatedAt']])->assertOk();
+        $t['client']->put($url, $this->payload(['name' => 'Ana', 'nickname' => 'Aninha']), ['If-Match' => $opened['updatedAt']])
+            ->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        $now = $t['client']->get($url)->json();
+        $this->assertSame(['Ana Lima', 'Dentista', null], [$now['name'], $now['profession'], $now['nickname']]);
+        $t['client']->put($url, $this->payload(['name' => 'Ana Lima', 'nickname' => 'Aninha']), ['If-Match' => $now['updatedAt']])->assertOk();
+        // Aplicativos antigos não mandam a versão e continuam gravando.
+        $t['client']->put($url, $this->payload(['name' => 'Ana Lima Costa']))->assertOk();
     }
 }

@@ -17,10 +17,10 @@ class ContactDuplicates
     /** Telefone com menos dígitos que isso não identifica ninguém (ramal, código curto). */
     private const MIN_PHONE_DIGITS = 8;
 
-    /** Chaves comparáveis: documento só com dígitos, e-mail em minúsculas, telefone só com dígitos. */
+    /** Chaves comparáveis: documento sem máscara, e-mail em minúsculas, telefone só com dígitos. */
     public static function keys(?string $document, ?string $email, ?string $phone): array
     {
-        $doc = Validators::onlyDigits((string) $document);
+        $doc = Validators::cleanCpfCnpj((string) $document);
         $mail = mb_strtolower(trim((string) $email));
         $tel = Validators::onlyDigits((string) $phone);
 
@@ -126,9 +126,9 @@ class ContactDuplicates
 
     /**
      * Pares de contatos parecidos: mesmo CPF/CNPJ, e-mail, telefone ou nome (sem acento, maiúsculas e espaços a mais).
-     * Os mais fortes (mais coincidências) primeiro.
+     * Os mais fortes (mais coincidências) primeiro, até `$limit`, com o total de pares.
      *
-     * @return list<array<string, mixed>>
+     * @return array{items: list<array<string, mixed>>, total: int}
      */
     public function pairs(int $limit = 200): array
     {
@@ -141,7 +141,7 @@ class ContactDuplicates
                 UNION ALL SELECT id, \'name\', f_unaccent(lower(regexp_replace(trim(name), \'\s+\', \' \', \'g\'))) FROM c
              ),
              f AS (SELECT DISTINCT id, kind, v FROM k WHERE v IS NOT NULL AND (kind <> \'phone\' OR length(v) >= ?) AND length(v) >= 3)
-             SELECT a.id AS a, b.id AS b, array_agg(DISTINCT a.kind) AS kinds, count(DISTINCT a.kind) AS strength
+             SELECT a.id AS a, b.id AS b, array_agg(DISTINCT a.kind) AS kinds, count(DISTINCT a.kind) AS strength, count(*) OVER () AS total
              FROM f a JOIN f b ON a.kind = b.kind AND a.v = b.v AND a.id < b.id
              GROUP BY a.id, b.id
              ORDER BY strength DESC, a.id, b.id
@@ -149,7 +149,7 @@ class ContactDuplicates
             [Ctx::tenantId(), self::MIN_PHONE_DIGITS, $limit],
         ));
         if ($rows === []) {
-            return [];
+            return ['items' => [], 'total' => 0];
         }
         $ids = array_values(array_unique(array_merge(array_column($rows, 'a'), array_column($rows, 'b'))));
         $contacts = Contact::query()->whereIn('id', $ids)->get(['id', 'name', 'kind', 'isClient', 'documents', 'emails', 'phones', 'createdAt'])->keyBy('id');
@@ -169,7 +169,7 @@ class ContactDuplicates
         };
         $order = ['document' => 0, 'email' => 1, 'phone' => 2, 'name' => 3];
 
-        return array_values(array_filter(array_map(static function ($r) use ($contacts, $card, $order) {
+        $items = array_values(array_filter(array_map(static function ($r) use ($contacts, $card, $order) {
             $kinds = array_values(array_filter(explode(',', trim((string) $r->kinds, '{}'))));
             usort($kinds, static fn ($x, $y) => ($order[$x] ?? 9) <=> ($order[$y] ?? 9));
             $a = $card($contacts[$r->a] ?? null);
@@ -177,5 +177,7 @@ class ContactDuplicates
 
             return $a && $b ? ['a' => $a, 'b' => $b, 'matches' => $kinds] : null;
         }, $rows)));
+
+        return ['items' => $items, 'total' => (int) $rows[0]->total];
     }
 }

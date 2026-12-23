@@ -64,3 +64,14 @@ describe('simulações da fatura no Super Admin', () => {
     );
   });
 });
+
+describe('cancelamento da cobrança', () => {
+  it('vale também para a que nunca chegou ao provedor, e não para a paga ou cancelada', () => {
+    const cancel = (over: Partial<Invoice>) =>
+      labels(invoice({ paidAt: null, ...over }), 'PRODUCTION').includes('Cancelar cobrança');
+    expect(cancel({ status: 'PENDING' })).toBe(true);
+    expect(cancel({ status: 'PENDING', asaasPaymentId: null, issuanceStatus: 'VERIFYING' })).toBe(true);
+    expect(cancel({ status: 'RECEIVED' })).toBe(false);
+    expect(cancel({ status: 'CANCELED', asaasPaymentId: null })).toBe(false);
+  });
+});

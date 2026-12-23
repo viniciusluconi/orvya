@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { PublicCourt } from '@prisma/client';
-import { isValidCnpj, isValidCpf } from '@orvya/shared';
+import { cleanCpfCnpj, isValidCnpj, isValidCpf } from '@orvya/shared';
 import { formatCnjNumber } from '../../lib/cnj';
 import type { LookupParty } from '../../lib/jusbr';
 import { onlyDigits } from '../../lib/text';
@@ -85,16 +85,19 @@ export function poleOfRole(role: string | null, fallback: LookupParty['pole']): 
   return fallback;
 }
 
+/** Começo visível de um documento mascarado: dígitos e, no CNPJ alfanumérico, letras. */
+const visiblePrefix = (masked: string) => (masked.split('*')[0] ?? '').replace(/[^0-9A-Z]/g, '');
+
 /** "Nome   (076.**********)" → nome, tipo e dígitos visíveis do documento mascarado. */
 function splitMaskedDocument(text: string): {
   name: string;
   kind: PublicParty['kind'];
   documentPrefix: string | null;
 } {
-  const match = text.match(/^(.*?)\s*\(([\d.\-/*]{11,20})\)\s*$/);
+  const match = text.match(/^(.*?)\s*\(([\d.\-/*]{11,20}|[0-9A-Z]{2}\.[0-9A-Z.\-/*]{8,17})\)\s*$/);
   if (!match) return { name: text.trim(), kind: null, documentPrefix: null };
   const masked = match[2];
-  const prefix = onlyDigits(masked.split('*')[0] ?? '');
+  const prefix = visiblePrefix(masked);
   // A máscara mantém o tamanho do documento formatado: CPF 14, CNPJ 18.
   const kind = masked.length >= 17 ? 'COMPANY' : masked.length >= 13 ? 'INDIVIDUAL' : null;
   return {
@@ -110,9 +113,11 @@ function splitMaskedDocument(text: string): {
  */
 export function fullPartyDocument(text: string | null | undefined): string | null {
   if (!text || text.includes('*')) return null;
-  const digits = onlyDigits(text);
-  if (digits.length === 11) return isValidCpf(digits) ? digits : null;
-  if (digits.length === 14) return isValidCnpj(digits) ? digits : null;
+  // CNPJ alfanumérico: com outro texto na mesma célula, vale o trecho no formato do documento.
+  const formatted = text.match(/\b[0-9A-Z]{2}\.[0-9A-Z]{3}\.[0-9A-Z]{3}\/[0-9A-Z]{4}-\d{2}\b/)?.[0];
+  const document = cleanCpfCnpj(formatted ?? text);
+  if (document.length === 11) return isValidCpf(document) ? document : null;
+  if (document.length === 14) return isValidCnpj(document) ? document : null;
   return null;
 }
 
@@ -395,7 +400,7 @@ function eprocAccountParties(cell: string, pole: PublicParty['pole'], role: stri
     const shown = rest.match(/<span\b[^>]*id\s*=\s*["']spnCpfParte[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
     const shownText = shown ? htmlText(shown[1]) : '';
     const document = fullPartyDocument(shownText);
-    const prefix = onlyDigits(shownText.split('*')[0] ?? '');
+    const prefix = visiblePrefix(shownText);
     const text = htmlText(rest);
     const lawyers = htmlLines(rest)
       .map((line) => splitLawyer(line.replace(/\s*Tipo de Usu[áa]rio:.*$/i, '').trim()))
@@ -1024,7 +1029,7 @@ function projudiParties(html: string): PublicParty[] {
       )
         continue;
       if (parties.some((party) => party.name === first && party.pole === pole)) continue;
-      const masked = cells.join(' ').match(/(\d{2,3}[.\d]*\*[*.\-/\d]*)/);
+      const masked = cells.join(' ').match(/(\d{2,3}[.\d]*\*[*.\-/\d]*|\b[0-9A-Z]{2}\.[0-9A-Z.]*\*[*.\-/0-9A-Z]*)/);
       const lawyers = cells
         .slice(1)
         .flatMap((cell) => cell.split(/\s{2,}|;|\n/))
@@ -1041,7 +1046,7 @@ function projudiParties(html: string): PublicParty[] {
         role: null,
         kind: masked ? (masked[1].length >= 17 ? 'COMPANY' : 'INDIVIDUAL') : null,
         document: null,
-        documentPrefix: masked ? onlyDigits(masked[1].split('*')[0]) || null : null,
+        documentPrefix: masked ? visiblePrefix(masked[1]) || null : null,
         lawyers,
       });
     }

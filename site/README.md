@@ -9,7 +9,7 @@ Layout no padrão de sites de software B2B de referência (HubSpot): barra utili
 abertos no clique, barra fixa com o ícone da marca ao rolar, fontes HubSpot Sans e HubSpot Serif (usadas com
 permissão do titular; os arquivos `assets/fonts/HubSpot*.woff2` ficam só no servidor e não entram neste
 repositório público), com Onest e Literata (OFL) como alternativas, ícones Lucide (ISC) em
-`assets/img/hs-icons.svg` com os mesmos ids `oi-*` do conjunto anterior,
+`assets/img/hs-icons.svg` com os mesmos ids `oi-*` do conjunto anterior, ícones das lojas de aplicativos do Simple Icons (CC0),
 fundo creme, cartões com borda fina, faixa final escura e rodapé em colunas. Mantém a cor primária (`#2781F6`)
 e os logotipos do Orvya. O Assistente usa o azul primário com degradê até o azul bebê `#7FD4FF` (`orvya-captain.css`, variável
 `--cpt-grad`; ver `docs/identidade-visual/assistente-cores.md`).
@@ -38,14 +38,15 @@ edita à mão.
 
 ## Testes
 
-`node --test site/testes/*.test.mjs` (também roda em `scripts/checks.sh frontend-tests`): privacidade, chat, planos, tema,
-regras do servidor e textos. Precisa das dependências de `frontend/`.
+`node --test site/testes/*.test.mjs` (também roda em `scripts/checks.sh frontend-tests`): privacidade, chat, planos, menu,
+telas estreitas, listagens, tema, regras do servidor e textos. Precisa das dependências de `frontend/` e do PHP: `tema-de-mentira.php`
+desenha os modelos do tema sem WordPress.
 
 ## Conteúdo das páginas
 
 Gerado por `conteudo/home.py` (página inicial, ID 8) e `conteudo/lp.py` (campanhas: software jurídico, ID 27, e
-monitoramento de publicações, ID 227, criada nesta mudança). O HTML gerado está em `conteudo/gerado/`.
-`conteudo/golive.php` publica o conteúdo e os metadados (SEO e FAQ em JSON-LD) com `wp eval-file`.
+monitoramento de publicações, ID 227, criada nesta mudança). O HTML gerado está em `conteudo/gerado/`
+e é o registro do que está no ar: mudança em página publicada entra como troca de trecho (`conteudo/textos.php`, abaixo).
 
 Recursos e soluções (25 páginas e os 2 índices, exceto a do Assistente) são convertidos do HTML anterior por
 `conteudo/convert.py` (`python3 convert.py <export-das-páginas.json> <saída>`); o resultado está em

@@ -89,4 +89,14 @@ class MailTemplatesTest extends TestCase
         $this->assertStringNotContainsString('https://app.exemplo/privacidade', $html);
         $this->assertStringNotContainsString('https://app.exemplo/termos', $html);
     }
+
+    /** A página do link de descadastro usa os mesmos cinzas do e-mail de onde a pessoa vem. */
+    public function test_pagina_do_descadastro_tem_os_cinzas_do_email(): void
+    {
+        $html = (string) $this->get('/api/v1/email/unsubscribe')->assertStatus(400)->getContent();
+        $theme = MailTemplates::theme();
+
+        $this->assertStringContainsString('sans-serif;color:'.$theme['text'].'}', $html);
+        $this->assertStringContainsString('.muted{color:'.$theme['muted'].';', $html);
+    }
 }

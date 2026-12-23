@@ -136,7 +136,7 @@ class CardPayments
                 if ($settled && $settled['outcome'] !== 'PENDING') {
                     return $settled;
                 }
-                throw Errors::conflict('CARD_PAYMENT_VERIFYING', 'Ainda estamos confirmando a tentativa anterior com o Asaas. Aguarde um minuto antes de tentar de novo.');
+                throw Errors::conflict('CARD_PAYMENT_VERIFYING', 'Ainda estamos confirmando a tentativa anterior com o provedor de pagamentos. Aguarde um minuto antes de tentar de novo.');
             }
             try {
                 foreach (self::CARD_ATTEMPTS as [$max, $window]) {
@@ -164,7 +164,7 @@ class CardPayments
                         return $settled;
                     }
                     $this->auditCard($inv, 'UNCERTAIN');
-                    throw new AppError(502, 'CARD_PAYMENT_UNCERTAIN', 'O Asaas não confirmou o pagamento a tempo. Aguarde um minuto: se ele for aprovado, o plano é ativado automaticamente. Só tente de novo se a fatura continuar em aberto.');
+                    throw new AppError(502, 'CARD_PAYMENT_UNCERTAIN', 'O provedor de pagamentos não confirmou a tempo. Aguarde um minuto: se ele for aprovado, o plano é ativado automaticamente. Só tente de novo se a fatura continuar em aberto.');
                 }
                 if ($e instanceof AppError && $e->status === 422 && str_starts_with($e->errorCode, 'ASAAS_')) {
                     $this->auditCard($inv, 'DECLINED');

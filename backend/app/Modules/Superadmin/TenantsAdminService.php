@@ -165,7 +165,7 @@ class TenantsAdminService
         }
         $term = isset($q['q']) ? Js::trim($q['q']) : '';
         if (mb_strlen($term) >= 2) {
-            $digits = preg_replace('/\D/', '', $term);
+            $digits = Validators::documentTerm($term);
             $like = '%'.Db::likeEscape($term).'%';
             $lower = '%'.Db::likeEscape(mb_strtolower($term)).'%';
             $w->where(static function ($x) use ($like, $lower, $digits) {

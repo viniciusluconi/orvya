@@ -75,7 +75,7 @@ final class Common
     {
         return Z::string()->optional()->nullable()
             ->refine(static fn ($v) => ! Js::truthy($v) || Validators::isValidCpfCnpj($v), 'CPF/CNPJ inválido.')
-            ->transform(static fn ($v) => Js::truthy($v) ? Validators::onlyDigits($v) : null);
+            ->transform(static fn ($v) => Js::truthy($v) ? Validators::cleanCpfCnpj($v) : null);
     }
 
     public static function cnj(): Schema

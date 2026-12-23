@@ -3,6 +3,7 @@
 namespace App\Modules\Efi;
 
 use App\Core\Context\Ctx;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
@@ -31,8 +32,17 @@ class EfiAccountService
 {
     private const BALANCE_TTL = 60;
 
-    /** Primeira sincronização do extrato: 90 dias. As seguintes recomeçam 1 dia antes da última. */
-    private const FIRST_SYNC_DAYS = 90;
+    /**
+     * Histórico lido na primeira sincronização e de novo uma vez por dia; as demais leem só desde ontem. A API Pix
+     * filtra pela data do Pix, e a devolução pode vir até 90 dias depois dele.
+     */
+    private const HISTORY_DAYS = 91;
+
+    /** A rotina roda a cada 30 min: acima disto, o extrato está parado e a pessoa precisa saber. */
+    private const STALE_MS = 2 * 3600000;
+
+    /** Consultas que formam o extrato, na ordem em que são lidas, e o nome de cada uma nos avisos. */
+    private const STATEMENT_SCOPES = ['pix.read' => 'Pix recebidos', 'gn.pix.send.read' => 'Pix enviados'];
 
     /** Intervalo de cada consulta à API Pix (a confirmar em homologação o máximo aceito pela Efí). */
     private const WINDOW_DAYS = 5;
@@ -90,16 +100,22 @@ class EfiAccountService
         return number_format($v, 2, '.', '');
     }
 
+    /** @return list<string> escritórios que não foram excluídos */
+    private static function liveTenants(): array
+    {
+        return Tenant::admin()->whereNull('deletedAt')->whereNull('purgedAt')->pluck('id')->all();
+    }
+
     /** Toda segunda-feira: avisa os administradores das contas com certificado vencido ou vencendo em até 30 dias. */
     public function checkCertificates(): array
     {
         $soon = Carbon::now()->addDays(30);
-        $accounts = FinancialAccount::admin()->where('chargeEnabled', true)->where('chargeProvider', 'EFI')->whereNotNull('chargeCertificateEnc')->where('chargeCertificateExpiresAt', '<=', $soon)->get();
+        $accounts = FinancialAccount::admin()->where('chargeEnabled', true)->where('chargeProvider', 'EFI')->whereNotNull('chargeCertificateEnc')->where('chargeCertificateExpiresAt', '<=', $soon)->whereIn('tenantId', self::liveTenants())->get();
         $notified = 0;
         foreach ($accounts as $a) {
             $admins = Membership::admin()->where('tenantId', $a->tenantId)->where('status', 'ACTIVE')->where('isAdmin', true)->where('isCustomerPortal', false)->pluck('userId')->all();
             $expired = (int) $a->chargeCertificateExpiresAt->valueOf() < Js::now();
-            $date = implode('/', array_reverse(explode('-', self::daySP($a->chargeCertificateExpiresAt))));
+            $date = self::brDate(self::daySP($a->chargeCertificateExpiresAt));
             try {
                 $notified += $this->alerts->notify($admins, [
                     'tenantId' => $a->tenantId,
@@ -135,6 +151,12 @@ class EfiAccountService
     public function available(FinancialAccount $a): bool
     {
         return $a->chargeEnabled && $a->chargeProvider === 'EFI' && ($a->chargeEnvironment === 'SIMULATED' || Js::truthy($a->chargeCertificateEnc));
+    }
+
+    /** Sem o certificado, o extrato já sincronizado continua disponível para consulta. */
+    private function hasStatement(FinancialAccount $a): bool
+    {
+        return $this->available($a) || $a->statementSyncedAt !== null;
     }
 
     private function certificateOf(FinancialAccount $a): string
@@ -196,6 +218,7 @@ class EfiAccountService
             'expired' => $expiresAt !== null && (int) $expiresAt->valueOf() < Js::now(),
             'available' => $this->available($a),
             'statementSyncedAt' => self::iso($a->statementSyncedAt),
+            'statementWarnings' => $this->hasStatement($a) ? $this->statementWarnings($a, null, self::todaySP()) : [],
         ];
     }
 
@@ -247,17 +270,29 @@ class EfiAccountService
     public function testCertificate(string $accountId): array
     {
         $a = $this->account($accountId);
-        $gw = $this->gatewayFor($a);
+        $probes = $this->gatewayFor($a)->probe();
+        // Permissão ativada na Efí depois da recusa: busca já o que ficou de fora do extrato.
+        $refused = $this->refusedScopes($a->id);
+        $still = array_values(array_intersect($refused, array_column(array_filter($probes, static fn ($p) => ! $p['ok']), 'scope')));
+        if ($still !== $refused) {
+            $this->rememberRefused($a->id, $still);
+            $mark = $this->historyMark($a->id);
+            if ($mark !== null) {
+                // Se a rotina passar antes da tarefa, é ela quem relê o histórico.
+                $this->saveHistoryMark($a->id, ['day' => '', 'since' => self::todaySP()] + $mark);
+            }
+            $this->enqueueSync(['id' => $a->id, 'tenantId' => $a->tenantId]);
+        }
 
-        return $this->certificateView($a) + ['probes' => $gw->probe()];
+        return $this->certificateView($a) + ['probes' => $probes];
     }
 
+    /** O extrato já sincronizado fica: a credencial continua a mesma, e um certificado novo retoma de onde parou. */
     public function removeCertificate(string $accountId): void
     {
         $a = $this->account($accountId);
-        FinancialAccount::query()->where('id', $a->id)->update(['chargeCertificateEnc' => null, 'chargeCertificateExpiresAt' => null, 'chargeCertificateFingerprint' => null, 'statementSyncedAt' => null]);
-        ProviderStatementLine::query()->where('accountId', $a->id)->delete();
-        Redis::connection()->del($this->balanceKey($a->id));
+        FinancialAccount::query()->where('id', $a->id)->update(['chargeCertificateEnc' => null, 'chargeCertificateExpiresAt' => null, 'chargeCertificateFingerprint' => null]);
+        Redis::connection()->del($this->balanceKey($a->id), $this->refusedKey($a->id));
         $this->audit->log(['action' => 'financial.account.efi.certificate.remove', 'entity' => 'FinancialAccount', 'entityId' => $a->id, 'before' => ['fingerprint' => $a->chargeCertificateFingerprint]]);
     }
 
@@ -329,8 +364,175 @@ class EfiAccountService
         return "efi:statement:lock:$accountId";
     }
 
-    /** Pix recebidos e enviados desde a última sincronização (−1 dia), em janelas de 5 dias. */
-    public function sync(FinancialAccount $a): array
+    private function refusedKey(string $accountId): string
+    {
+        return "efi:statement:refused:$accountId";
+    }
+
+    /** @param list<string> $scopes consultas que a Efí recusou na última sincronização */
+    private function rememberRefused(string $accountId, array $scopes): void
+    {
+        if ($scopes === []) {
+            Redis::connection()->del($this->refusedKey($accountId));
+        } else {
+            Redis::connection()->set($this->refusedKey($accountId), json_encode($scopes), 'EX', 7 * 86400);
+        }
+    }
+
+    /** @return list<string> */
+    private function refusedScopes(string $accountId): array
+    {
+        $raw = Redis::connection()->get($this->refusedKey($accountId));
+        $scopes = is_string($raw) ? json_decode($raw, true) : null;
+
+        return is_array($scopes) ? array_values(array_intersect(array_keys(self::STATEMENT_SCOPES), $scopes)) : [];
+    }
+
+    private function historyKey(string $accountId): string
+    {
+        return "efi:statement:history:$accountId";
+    }
+
+    /**
+     * Releitura do histórico, feita do dia mais novo para o mais antigo: dia em que começou, até onde já chegou, onde
+     * termina e desde quando os Pix da conta já foram trazidos.
+     *
+     * @return array{day: string, reached: string, target: string, since: string}|null
+     */
+    private function historyMark(string $accountId): ?array
+    {
+        $raw = Redis::connection()->get($this->historyKey($accountId));
+        $mark = is_string($raw) ? json_decode($raw, true) : null;
+
+        return is_array($mark) && isset($mark['day'], $mark['reached'], $mark['target'], $mark['since']) ? $mark : null;
+    }
+
+    /** @param array{day: string, reached: string, target: string, since: string} $mark */
+    private function saveHistoryMark(string $accountId, array $mark): void
+    {
+        Redis::connection()->set($this->historyKey($accountId), json_encode($mark), 'EX', 400 * 86400);
+    }
+
+    /** @param array{day: string, reached: string, target: string, since: string}|null $mark */
+    private static function historyPending(?array $mark): bool
+    {
+        return $mark !== null && strcmp($mark['reached'], $mark['target']) > 0;
+    }
+
+    /**
+     * Início do histórico de uma conta sincronizada antes de existir a marca: a primeira sincronização trazia 90 dias, e
+     * o Pix mais antigo gravado mostra se ela foi antes disso.
+     */
+    private function oldestKnown(FinancialAccount $a, Carbon $synced): string
+    {
+        $first = self::addDays(self::daySP($synced), -90);
+        $line = ProviderStatementLine::admin()->where('tenantId', $a->tenantId)->where('accountId', $a->id)->orderBy('occurredAt')->first(['occurredAt']);
+
+        return $line === null ? $first : min($first, self::daySP($line->occurredAt));
+    }
+
+    private static function brDate(string $iso): string
+    {
+        return implode('/', array_reverse(explode('-', $iso)));
+    }
+
+    /**
+     * O que pode faltar no extrato de `$from` (null = sem período escolhido) a `$to`, em frases prontas para a tela e a planilha.
+     *
+     * @return list<string>
+     */
+    private function statementWarnings(FinancialAccount $a, ?string $from, string $to): array
+    {
+        if ($a->chargeEnvironment === 'SIMULATED') {
+            return [];
+        }
+        $out = [];
+        $synced = $a->statementSyncedAt;
+        $refused = $this->refusedScopes($a->id);
+        if ($synced === null && $refused === []) {
+            $out[] = 'O Pix desta conta ainda não foi sincronizado: por enquanto aparecem só os boletos e links pagos.';
+        } elseif ($synced !== null && strcmp($to, self::daySP($synced)) >= 0 && Js::now() - (int) $synced->valueOf() > self::STALE_MS) {
+            $at = $synced->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y \à\s H:i');
+            $out[] = "O Pix desta conta foi sincronizado pela última vez em $at. O que aconteceu depois não aparece.";
+        }
+        $mark = $synced !== null ? $this->historyMark($a->id) : null;
+        if (self::historyPending($mark)) {
+            $out[] = 'Os Pix anteriores a '.self::brDate($mark['reached']).', e as devoluções deles, ainda não foram conferidos por completo na Efí e podem faltar aqui.'.($this->available($a) ? ' O Orvya tenta de novo a cada 30 minutos.' : '');
+        } elseif ($synced !== null && $from !== null && strcmp($from, $since = $mark['since'] ?? $this->oldestKnown($a, $synced)) < 0) {
+            $out[] = 'Os Pix anteriores a '.self::brDate($since).' não foram todos trazidos da Efí e podem faltar aqui.';
+        }
+        if ($refused !== []) {
+            $names = implode(' e ', array_map(static fn (string $s) => self::STATEMENT_SCOPES[$s], $refused));
+            $out[] = "A Efí recusou a consulta de $names, que não aparecem no extrato. Ative a permissão na Efí (API › Aplicações) e clique em Testar no certificado da conta.";
+        }
+
+        return $out;
+    }
+
+    /** Início do dia `$day` em São Paulo, em milissegundos. */
+    private static function startOf(string $day): int
+    {
+        return (int) Carbon::parse("{$day}T00:00:00".self::SP_OFFSET)->valueOf();
+    }
+
+    /**
+     * Lê e grava uma janela. A consulta sem permissão entra em `$refused` e não é pedida de novo na mesma sincronização.
+     *
+     * @param  array<string, AppError>  $refused
+     * @param  array{lines: int, written: int}  $count
+     */
+    private function readWindow(FinancialAccount $a, EfiAccountGateway $gw, int $from, int $to, array &$refused, array &$count): void
+    {
+        $inicio = Carbon::createFromTimestampMsUTC($from);
+        $fim = Carbon::createFromTimestampMsUTC($to);
+        foreach (array_keys(array_diff_key(self::STATEMENT_SCOPES, $refused)) as $scope) {
+            try {
+                $batch = $scope === 'pix.read' ? $gw->received($inicio, $fim) : $gw->sent($inicio, $fim);
+            } catch (AppError $e) {
+                if ($e->errorCode !== 'EFI_PIX_SCOPE') {
+                    throw $e;
+                }
+                $refused[$scope] = $e;
+
+                continue;
+            }
+            $count['lines'] += count($batch);
+            $count['written'] += $this->upsertLines($a, $batch);
+        }
+    }
+
+    /**
+     * Continua a releitura do histórico em janelas de 5 dias. O recente já está gravado: uma falha aqui não o derruba, e
+     * a próxima sincronização segue de onde esta parou.
+     *
+     * @param  array{day: string, reached: string, target: string, since: string}  $mark
+     * @param  array<string, AppError>  $refused
+     * @param  array{lines: int, written: int}  $count
+     */
+    private function readHistory(FinancialAccount $a, EfiAccountGateway $gw, array $mark, array &$refused, array &$count): void
+    {
+        while (self::historyPending($mark)) {
+            $from = max($mark['target'], self::addDays($mark['reached'], -self::WINDOW_DAYS));
+            try {
+                $this->readWindow($a, $gw, self::startOf($from), self::startOf($mark['reached']) - 1000, $refused, $count);
+            } catch (AppError $e) {
+                Log::warning("[EfiAccount] Histórico do extrato da conta {$a->id} parou em {$mark['reached']}: ".$e->getMessage());
+
+                return;
+            }
+            $mark['reached'] = $from;
+            if (! self::historyPending($mark)) {
+                $mark['since'] = min($mark['since'], $from);
+            }
+            $this->saveHistoryMark($a->id, $mark);
+        }
+    }
+
+    /**
+     * Pix recebidos e enviados desde ontem e, na primeira vez do dia ou a pedido da pessoa (`$history`), também o
+     * histórico, para trazer devoluções, mudanças de situação de Pix antigos e o período em que a conta ficou parada.
+     */
+    public function sync(FinancialAccount $a, bool $history = false): array
     {
         if (! $this->available($a)) {
             return ['skipped' => true];
@@ -342,30 +544,42 @@ class EfiAccountService
             return ['lines' => 0, 'written' => 0];
         }
         $redis = Redis::connection();
-        if (! $redis->set($this->lockKey($a->id), '1', 'EX', 600, 'NX')) {
+        $token = bin2hex(random_bytes(16));
+        if (! $redis->set($this->lockKey($a->id), $token, 'EX', 600, 'NX')) {
             return ['busy' => true];
         }
         try {
             $now = Carbon::now()->utc();
-            $nowMs = (int) $now->valueOf();
-            $startDay = $a->statementSyncedAt !== null ? self::addDays(self::daySP($a->statementSyncedAt), -1) : self::addDays(self::todaySP(), -self::FIRST_SYNC_DAYS);
-            $lines = 0;
-            $written = 0;
-            for ($from = (int) Carbon::parse("{$startDay}T00:00:00".self::SP_OFFSET)->valueOf(); $from < $nowMs; $from += self::WINDOW_DAYS * self::DAY_MS) {
-                $to = min($from + self::WINDOW_DAYS * self::DAY_MS - 1000, $nowMs);
-                $inicio = Carbon::createFromTimestampMsUTC($from);
-                $fim = Carbon::createFromTimestampMsUTC($to);
-                $batch = array_merge($gw->received($inicio, $fim), $gw->sent($inicio, $fim));
-                $lines += count($batch);
-                $written += $this->upsertLines($a, $batch);
+            $today = self::todaySP();
+            $recent = self::addDays($today, -1);
+            $lastDay = $a->statementSyncedAt !== null ? self::daySP($a->statementSyncedAt) : null;
+            $mark = $lastDay !== null ? $this->historyMark($a->id) : null;
+            $refused = [];
+            $count = ['lines' => 0, 'written' => 0];
+            $this->readWindow($a, $gw, self::startOf($recent), (int) $now->valueOf(), $refused, $count);
+            // Permissão ativada na Efí desde a última vez: o histórico desse tipo de Pix ainda não veio.
+            $returned = array_diff($this->refusedScopes($a->id), array_keys($refused)) !== [];
+            if (count($refused) === count(self::STATEMENT_SCOPES)) {
+                $this->rememberRefused($a->id, array_keys($refused));
+                throw reset($refused);
             }
+            if ($history || $returned || $mark === null || $lastDay !== $today || $mark['day'] !== $today) {
+                $target = min(self::addDays($today, -self::HISTORY_DAYS), self::addDays($lastDay ?? $today, -1), self::historyPending($mark) ? $mark['target'] : $today);
+                $mark = ['day' => $today, 'reached' => $recent, 'target' => $target, 'since' => $returned ? $recent : $mark['since'] ?? ($a->statementSyncedAt !== null ? $this->oldestKnown($a, $a->statementSyncedAt) : $recent)];
+            }
+            // O recente já vale: a marca do que falta vem antes, para uma interrupção não dar o extrato por completo.
+            $this->saveHistoryMark($a->id, $mark);
+            $this->rememberRefused($a->id, array_keys($refused));
             FinancialAccount::admin()->where('id', $a->id)->where('tenantId', $a->tenantId)->update(['statementSyncedAt' => $now]);
+            $this->readHistory($a, $gw, $mark, $refused, $count);
+            $this->rememberRefused($a->id, array_keys($refused));
             $redis->del($this->balanceKey($a->id));
 
-            return ['lines' => $lines, 'written' => $written];
+            return $count;
         } finally {
             try {
-                $redis->del($this->lockKey($a->id));
+                // Só a dona solta a trava: se o prazo venceu, ela já pode ser de outra sincronização.
+                $redis->eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", 1, $this->lockKey($a->id), $token);
             } catch (Throwable) {
                 // Redis fora: expira no TTL
             }
@@ -375,7 +589,7 @@ class EfiAccountService
     public function syncNow(string $accountId): array
     {
         $a = $this->account($accountId);
-        $r = $this->sync($a);
+        $r = $this->sync($a, history: true);
 
         return $r + $this->certificateView(FinancialAccount::query()->where('id', $a->id)->first());
     }
@@ -387,13 +601,12 @@ class EfiAccountService
             return ['ignored' => true];
         }
 
-        return Ctx::runAsTenant($tenantId, fn () => $this->sync($a));
+        return Ctx::runAsTenant($tenantId, fn () => $this->sync($a, history: true));
     }
 
     public function syncAll(): array
     {
-        $live = Tenant::admin()->whereNull('deletedAt')->whereNull('purgedAt')->pluck('id')->all();
-        $accounts = FinancialAccount::admin()->where('chargeEnabled', true)->where('chargeProvider', 'EFI')->whereNotNull('chargeCertificateEnc')->whereIn('tenantId', $live)->get();
+        $accounts = FinancialAccount::admin()->where('chargeEnabled', true)->where('chargeProvider', 'EFI')->whereNotNull('chargeCertificateEnc')->whereIn('tenantId', self::liveTenants())->get();
         $ok = 0;
         foreach ($accounts as $a) {
             try {
@@ -454,7 +667,7 @@ class EfiAccountService
             'source' => 'BOLETO',
             'sourceLabel' => ($p['billingType'] ?? null) === 'CREDIT_CARD' ? 'Cartão recebido' : Schemas::STATEMENT_SOURCE_LABEL['BOLETO'],
             'direction' => 'IN',
-            'amount' => self::fixed2(self::cents(Js::number($c->value))),
+            'amount' => self::fixed2(self::cents(Js::number($p['paidValue'] ?? $c->value))),
             'occurredAt' => self::iso(Carbon::parse("{$date}T12:00:00".self::SP_OFFSET)),
             'date' => $date,
             'dateOnly' => true,
@@ -495,11 +708,19 @@ class EfiAccountService
         return $rows;
     }
 
+    /** Valor digitado na pesquisa: 1.234,56, 1234,56 ou 1234.56. Sem vírgula, ponto a cada três algarismos é milhar. */
+    private static function amountTerm(string $text): string
+    {
+        $v = (string) preg_replace('/[^\d,.]/', '', $text);
+
+        return str_contains($v, ',') || preg_match('/^\d{1,3}(\.\d{3})+$/D', $v) === 1 ? str_replace(['.', ','], ['', '.'], $v) : $v;
+    }
+
     /** @param array<string, mixed> $q StatementQuery */
     public function statement(string $accountId, array $q): array
     {
         $a = $this->account($accountId);
-        if (! $this->available($a)) {
+        if (! $this->hasStatement($a)) {
             throw Errors::rule('EFI_CERTIFICATE_MISSING', 'Envie o certificado da API Pix da Efí nas configurações da conta para ver saldo e extrato.');
         }
         $to = $q['to'] ?? self::todaySP();
@@ -510,7 +731,7 @@ class EfiAccountService
         $all = $this->lines($a, $from, $to);
         $text = $q['q'] ?? null;
         $term = Js::truthy($text) ? self::norm($text) : null;
-        $amountTerm = Js::truthy($text) ? (string) preg_replace('/,/', '.', str_replace('.', '', (string) preg_replace('/[^\d,.]/', '', $text)), 1) : '';
+        $amountTerm = Js::truthy($text) ? self::amountTerm($text) : '';
         $direction = $q['direction'] ?? null;
         $rows = array_values(array_filter($all, static function (array $r) use ($direction, $term, $amountTerm) {
             if (Js::truthy($direction) && $r['direction'] !== $direction) {
@@ -548,6 +769,7 @@ class EfiAccountService
             'pageSize' => $pageSize,
             'totals' => ['in' => self::fixed2(self::cents($totalIn)), 'out' => self::fixed2(self::cents($totalOut)), 'net' => self::fixed2(self::cents($totalIn - $totalOut))],
             'syncedAt' => self::iso($a->statementSyncedAt),
+            'warnings' => $this->statementWarnings($a, $from, $to),
         ];
     }
 
@@ -571,7 +793,7 @@ class EfiAccountService
     /** @param array<string, mixed> $q StatementQuery */
     public function exportCsv(string $accountId, array $q): string
     {
-        $items = $this->statement($accountId, array_merge($q, ['page' => 1, 'pageSize' => 1000000]))['items'];
+        ['items' => $items, 'warnings' => $warnings] = $this->statement($accountId, array_merge($q, ['page' => 1, 'pageSize' => 1000000]));
         $esc = static function (mixed $v): string {
             $s = $v === null ? '' : (string) $v;
             $safe = preg_match('/^[=+\-@\t\r]/', $s) === 1 ? "'$s" : $s;
@@ -580,7 +802,7 @@ class EfiAccountService
         };
         $br = static fn (string $iso) => substr($iso, 8, 2).'/'.substr($iso, 5, 2).'/'.substr($iso, 0, 4);
         $header = ['Data', 'Hora', 'Tipo', 'Situação', 'Contraparte', 'Documento', 'Instituição', 'Descrição', 'Entrada', 'Saída', 'Identificador'];
-        $lines = [];
+        $lines = array_map(static fn (string $w) => implode(';', array_map($esc, ['', '', 'Aviso', '', '', '', '', $w, '', '', ''])), $warnings);
         foreach ($items as $r) {
             $time = $r['dateOnly'] ? '' : substr(Js::isoFromMs((int) Carbon::parse($r['occurredAt'])->valueOf() - 3 * 3600000), 11, 5);
             $value = str_replace('.', ',', $r['amount']);
