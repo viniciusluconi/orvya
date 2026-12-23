@@ -60,16 +60,16 @@ x-php-env: &php-env
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
   # GitHub (Super Admin › Repositório): em branco, vale o token salvo no painel.
   GITHUB_TOKEN: ${GITHUB_TOKEN:-}
-  # Chat do suporte no app, pelo Chatwoot: em branco, o app fica sem chat.
+  # Chat do suporte no app, pelo Libredesk: em branco, o app fica sem chat.
   SUPPORT_LIBREDESK_INBOX_ID: ${SUPPORT_LIBREDESK_INBOX_ID:-}
   SUPPORT_LIBREDESK_SECRET: ${SUPPORT_LIBREDESK_SECRET:-}
-  # Servidor MCP do atendimento, para o assistente do Chatwoot: SHA-256 do token. Em branco, fica desligado.
+  # Servidor MCP do atendimento, para um assistente externo: SHA-256 do token. Em branco, fica desligado.
   SUPPORT_MCP_TOKEN_HASH: ${SUPPORT_MCP_TOKEN_HASH:-}
   ATENDE_TOOLS_TOKEN_HASH: ${ATENDE_TOOLS_TOKEN_HASH:-}
   # Super Admins como agentes do Libredesk (atende.orvya.net): em branco, a sincronização fica desligada.
   LIBREDESK_URL: ${LIBREDESK_URL:-}
   LIBREDESK_API_KEY: ${LIBREDESK_API_KEY:-}
-  # Captain: a chave de API do Claude. Em branco, vale a que estiver salva em Super Admin › Captain › Configurações.
+  # Assistente: a chave de API do Claude. Em branco, vale a que estiver salva em Super Admin › Assistente › Configurações.
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   # Embeddings da base de conhecimento do Captain: o serviço `embeddings` deste compose.
   EMBEDDINGS_URL: ${EMBEDDINGS_URL:-http://embeddings:3500}
