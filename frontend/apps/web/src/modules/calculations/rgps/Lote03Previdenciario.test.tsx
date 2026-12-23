@@ -425,3 +425,70 @@ describe('listas do que falta e dos avisos', () => {
     expect(await screen.findByText('Aviso 23.')).toBeTruthy();
   });
 });
+
+/** Escolhe o arquivo no botão de leitura; a Fábrica simulada responde o que estiver em `server.other`. */
+const pick = async (name: string) => {
+  const picker = (await button(name)).parentElement!.querySelector('input')!;
+  fireEvent.change(picker, { target: { files: [new File(['x'], 'arquivo.pdf')] } });
+};
+const cnis = {
+  periodosContribuicao: [{ dataInicial: '2001-01-01', dataFinal: '2002-01-01', descricao: 'LIDA' }],
+};
+
+describe('leitura de arquivo', () => {
+  const read = async (path: string, name: string, result: unknown) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.spyOn(api, 'upload').mockResolvedValue({ id: 'r1' } as never);
+    server.other = () => ({ state: 'done', result });
+    const router = show(path);
+    await pick(name);
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    return router;
+  };
+
+  it.each([
+    [BENEFITS, 'Abrir arquivo .calc', { outraCalculadora: 1 }],
+    [BENEFITS, 'Abrir arquivo .calc', null],
+    [BENEFITS, 'Importar CNIS', null],
+    [ARREARS, 'Abrir arquivo .calc', { outraCalculadora: 1 }],
+  ])('sem dados do cálculo, avisa em vez de anunciar sucesso (%s, %s, %o)', async (path, name, result) => {
+    await read(path, name, result);
+    expect(await screen.findByText(/não traz dados para este cálculo/)).toBeTruthy();
+    expect(screen.queryByText('Arquivo lido e dados importados.')).toBeNull();
+  });
+
+  it.each([
+    [BENEFITS, 'Importar CNIS', cnis, 'Substituir os períodos?', 'Substituir'],
+    [BENEFITS, 'Abrir arquivo .calc', cnis, 'Abrir o arquivo da Fábrica?', 'Abrir'],
+    [
+      ARREARS,
+      'Abrir arquivo .calc',
+      { dadosProcesso: { numero: '1', protocolo: '' } },
+      'Abrir o arquivo da Fábrica?',
+      'Abrir',
+    ],
+  ])(
+    'só anuncia a importação depois de confirmada (%s, %s)',
+    async (path, name, result, question, confirm) => {
+      server.rows.c1 = row({
+        kind: path === BENEFITS ? 'BENEFICIOS' : 'ATRASADOS',
+        input:
+          path === BENEFITS
+            ? benefitsInput({
+                periodosContribuicao: [{ dataInicial: '', dataFinal: '', descricao: 'ATUAL' }],
+              })
+            : {},
+      });
+      await read(`${path}/c1`, name, result);
+      expect(await screen.findByText(question)).toBeTruthy();
+      expect(screen.queryByText('Arquivo lido e dados importados.')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(screen.queryByText('Arquivo lido e dados importados.')).toBeNull();
+      await pick(name);
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      fireEvent.click(await screen.findByRole('button', { name: confirm }));
+      expect(await screen.findByText('Arquivo lido e dados importados.')).toBeTruthy();
+    },
+  );
+});

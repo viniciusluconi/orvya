@@ -51,6 +51,7 @@ import {
   RgpsNotices,
   RgpsOutputs,
   useRgpsEditor,
+  type ReadingOutcome,
   type RgpsEditor,
 } from './RgpsEditor';
 
@@ -169,11 +170,14 @@ export default function BenefitsPage() {
   const setSegurado = (value: Partial<BenefitsInput['dadosSegurado']>) =>
     patch({ dadosSegurado: { ...segurado, ...value } });
 
-  const applyCnis = async (r: {
-    dadosSegurado?: { nome?: string; nascimento?: string };
-    periodosContribuicao?: Periodo[];
-    salariosAnoCivil?: Salario[];
-  }) => {
+  const applyCnis = async (
+    r: {
+      dadosSegurado?: { nome?: string; nascimento?: string };
+      periodosContribuicao?: Periodo[];
+      salariosAnoCivil?: Salario[];
+    } | null,
+  ): Promise<ReadingOutcome> => {
+    if (!r?.periodosContribuicao?.length && !r?.salariosAnoCivil?.length) return 'empty';
     if (
       input.periodosContribuicao.length &&
       !(await confirm({
@@ -182,7 +186,7 @@ export default function BenefitsPage() {
         confirmLabel: 'Substituir',
       }))
     )
-      return;
+      return 'cancelled';
     patch({
       periodosContribuicao: (r.periodosContribuicao ?? []).map((p) => ({ ...newPeriod(), ...p })),
       salariosAnoCivil: r.salariosAnoCivil ?? [],
@@ -190,14 +194,15 @@ export default function BenefitsPage() {
     });
     if (!editor.description && r.dadosSegurado?.nome)
       editor.setDescription(`RGPS Benefícios — ${r.dadosSegurado.nome}`);
+    return 'imported';
   };
-  const applyCalc = async (r: Record<string, unknown> | null) => {
-    if (!r || typeof r !== 'object') return;
+  const applyCalc = async (r: Record<string, unknown> | null): Promise<ReadingOutcome> => {
+    if (!r || typeof r !== 'object') return 'empty';
     const source = (r.dados && typeof r.dados === 'object' ? r.dados : r) as Record<string, unknown>;
     const picked = Object.fromEntries(
       INPUT_KEYS.filter((k) => source[k] !== undefined).map((k) => [k, source[k]]),
     );
-    if (!Object.keys(picked).length) return;
+    if (!Object.keys(picked).length) return 'empty';
     if (
       input.periodosContribuicao.length &&
       !(await confirm({
@@ -206,8 +211,9 @@ export default function BenefitsPage() {
         confirmLabel: 'Abrir',
       }))
     )
-      return;
+      return 'cancelled';
     editor.setInput({ ...defaults(), ...(picked as Partial<BenefitsInput>) } as BenefitsInput);
+    return 'imported';
   };
 
   return (
@@ -229,7 +235,7 @@ export default function BenefitsPage() {
                 type="calc-tempo"
                 label="Abrir arquivo .calc"
                 accept=".calc,.json"
-                onResult={(r) => void applyCalc(r)}
+                onResult={applyCalc}
                 disabled={!editor.integration.data?.active}
               />
             }
@@ -521,7 +527,7 @@ export default function BenefitsPage() {
                 type="cnis"
                 label="Importar CNIS"
                 accept=".pdf,.txt,application/pdf,text/plain"
-                onResult={(r) => void applyCnis(r)}
+                onResult={applyCnis}
                 disabled={!editor.integration.data?.active}
               />
             }

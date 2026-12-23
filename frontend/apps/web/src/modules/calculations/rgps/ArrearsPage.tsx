@@ -47,6 +47,7 @@ import {
   RgpsNotices,
   RgpsOutputs,
   useRgpsEditor,
+  type ReadingOutcome,
   type RgpsEditor,
 } from './RgpsEditor';
 
@@ -249,13 +250,13 @@ export default function ArrearsPage() {
       ...(sameAccessories ? { consectariosAcessorios: principal } : {}),
     });
   };
-  const applyCalc = async (r: Record<string, unknown> | null) => {
-    if (!r || typeof r !== 'object') return;
+  const applyCalc = async (r: Record<string, unknown> | null): Promise<ReadingOutcome> => {
+    if (!r || typeof r !== 'object') return 'empty';
     const source = (r.dados && typeof r.dados === 'object' ? r.dados : r) as Record<string, unknown>;
     const picked = Object.fromEntries(
       INPUT_KEYS.filter((k) => source[k] !== undefined).map((k) => [k, source[k]]),
     );
-    if (!Object.keys(picked).length) return;
+    if (!Object.keys(picked).length) return 'empty';
     if (
       !(await confirm({
         title: 'Abrir o arquivo da Fábrica?',
@@ -263,8 +264,9 @@ export default function ArrearsPage() {
         confirmLabel: 'Abrir',
       }))
     )
-      return;
+      return 'cancelled';
     editor.setInput({ ...defaults(), ...(picked as Partial<ArrearsInput>) } as ArrearsInput);
+    return 'imported';
   };
 
   return (
@@ -301,7 +303,7 @@ export default function ArrearsPage() {
                 type="calc-atrasados"
                 label="Abrir arquivo .calc"
                 accept=".calc,.json"
-                onResult={(r) => void applyCalc(r)}
+                onResult={applyCalc}
                 disabled={!editor.integration.data?.active}
               />
             }

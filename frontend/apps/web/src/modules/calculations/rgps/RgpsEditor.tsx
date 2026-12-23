@@ -416,6 +416,9 @@ export function RgpsLinksFields<I extends object>({
   );
 }
 
+/** O que a tela fez com o arquivo lido: importou, a pessoa desistiu na confirmação ou não havia nada a importar. */
+export type ReadingOutcome = 'imported' | 'cancelled' | 'empty';
+
 /** Botão de arquivo que manda o documento para leitura pela Fábrica e devolve o resultado. */
 export function ReadingButton<T>({
   type,
@@ -427,14 +430,16 @@ export function ReadingButton<T>({
   type: ReadingType;
   label: string;
   accept: string;
-  onResult: (result: T, messages: string[]) => void;
+  onResult: (result: T, messages: string[]) => Promise<ReadingOutcome>;
   disabled?: boolean;
 }) {
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
-  const { reading, start } = useReading<T>((result, messages) => {
-    onResult(result, messages);
-    toast.success('Arquivo lido e dados importados.');
+  const { reading, start } = useReading<T>(async (result, messages) => {
+    const outcome = await onResult(result, messages);
+    if (outcome === 'imported') toast.success('Arquivo lido e dados importados.');
+    if (outcome === 'empty')
+      toast.warning('O arquivo não traz dados para este cálculo. Confira se é o arquivo certo.');
   });
   const running = reading.state === 'running';
   return (
