@@ -345,6 +345,30 @@ class CaptainKnowledgeTest extends TestCase
         $this->assertCount(2, $this->llm->calls);
     }
 
+    public function test_resposta_cortada_do_modelo_nao_vira_documento_sem_conteudo_e_a_releitura_recupera(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $doc = $t['client']->post('/captain/knowledge/assistants/'.$assistantId.'/documents', ['kind' => 'TEXT', 'content' => 'O prazo de retorno ao cliente é de cinco dias.'])->assertStatus(201);
+        $reler = static fn () => app(JobsService::class)->runNow(DocumentService::JOB, ['documentId' => $doc->json('id'), '__tenantId' => $t['tenant']->id]);
+
+        $this->llm->script[] = ['text' => '{"faqs":[{"pergunta":"Qual o prazo de retorno?","resposta":"Cin'];
+        try {
+            $reler();
+        } catch (\Throwable) {
+            // O job falha; o que interessa é o recado na tela e a releitura do dia seguinte.
+        }
+        $d = CaptainDocument::admin()->find($doc->json('id'));
+        $this->assertSame(['FAILED', 'Não foi possível ler este documento. Tente de novo.'], [$d->status, $d->error]);
+
+        // A releitura diária, com o mesmo conteúdo, tenta de novo.
+        $this->scriptFaqs([['Qual o prazo de retorno?', 'Cinco dias.']]);
+        $this->assertSame(['status' => 'READY', 'faqs' => 1], $reler());
+        $d->refresh();
+        $this->assertSame(['READY', null], [$d->status, $d->error]);
+    }
+
     public function test_arquivo_do_escritorio_so_aceita_pdf_e_texto(): void
     {
         $this->enable();
@@ -763,7 +787,9 @@ class CaptainKnowledgeTest extends TestCase
         $this->assertSame([['question' => 'Qual o horário?', 'answer' => 'Das 9h às 18h.']], $cercado['faqs']);
         $this->assertTrue($cercado['hasMore']);
 
-        $this->assertSame(['faqs' => [], 'hasMore' => false], FaqGenerator::parse('Desculpe, não consegui.'));
+        $this->assertSame(['faqs' => [], 'hasMore' => false, 'valid' => false], FaqGenerator::parse('Desculpe, não consegui.'));
+        $this->assertSame(['faqs' => [], 'hasMore' => false, 'valid' => true], FaqGenerator::parse('{"faqs":[]}'));
+        $this->assertFalse(FaqGenerator::parse('{"faqs":[{"q":"Qual o prazo?","a":"Cinco dias."}]}')['valid']);
         // Item sem pergunta ou sem resposta é descartado, e o resto da lista aproveitado.
         $parcial = FaqGenerator::parse('{"faqs":[{"pergunta":"","resposta":"x"},{"pergunta":"Vale?","resposta":""},{"pergunta":"Qual o prazo?","resposta":"Cinco dias."}]}');
         $this->assertSame([['question' => 'Qual o prazo?', 'answer' => 'Cinco dias.']], $parcial['faqs']);
