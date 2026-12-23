@@ -122,10 +122,10 @@ Erros relevantes do original: 422 `SEARCH_NOT_CONFIGURED`, `SEARCH_INVALID`, `SE
 | `oabPreview` | `{ oabNumber, uf, since, until, maxPages }` (datas `AAAA-MM-DD`) | `{ result: { publications, matters, complete, pagesRead } }`: só contagens, para a busca pública pela OAB, na prioridade baixa do limitador do DJEN |
 
 A captura do DJEN roda pelo cron `searchApi.publications` (`POST /v1/court/jobs/searchApi.publications`, abaixo) e devolve
-`{ result: { searches, added, synced, failed }, alerts: [{ userIds, input }] }`. O aviso das publicações novas não vem na
-resposta: a captura grava, no mesmo commit, `Publication.alertPending` e quem deve saber dela (`alertUserIds`), e o
-Laravel entrega a partir do banco, mesmo que a rodada caia (`PublicationCaptureAlerts`). `alerts` traz só as comunicações
-que o DJEN devolveu ilegíveis, entregues com `AlertsService::notify($a['userIds'], $a['input'])`.
+`{ result: { searches, added, synced, failed } }`. O aviso das publicações novas não vem na resposta: a captura grava, no
+mesmo commit, `Publication.alertPending` e quem deve saber dela (`alertUserIds`), e o Laravel entrega a partir do banco,
+mesmo que a rodada caia (`PublicationCaptureAlerts`). A comunicação que o DJEN devolve sem identificador ou data segue o
+mesmo caminho: `PublicationSearch.unreadableKeys` guarda as já contadas e `unreadablePending`, quantas falta avisar.
 A comunicação que o DJEN cancela depois de capturada (vista na releitura dos últimos 7 dias) não é excluída: ganha
 `canceledAt` e `cancelReason` e volta à fila de avisos.
 `synced` e `failed` são os ids das pesquisas lidas e das que falharam (pesquisa ocupada por outra captura, `BUSY`, não
@@ -158,7 +158,7 @@ Corpo: `{ context, args: [...] }`, com os parâmetros do método do original, na
 
 ### `POST /v1/court/jobs/<nome>` (crons `searchApi.*`)
 
-Corpo: `{ context?, data? }`. Resposta: `{ result, alerts }` (`alerts` como na captura do DJEN, acima). Quem agenda é o Laravel, no fuso `America/Sao_Paulo`:
+Corpo: `{ context?, data? }`. Resposta: `{ result }`. Quem agenda é o Laravel, no fuso `America/Sao_Paulo`:
 
 | Job | Cron | Efeito |
 | --- | --- | --- |

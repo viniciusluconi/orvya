@@ -116,6 +116,7 @@ class SearchApiJobs
         // Cron sem escritório: o `tenantId` do contexto não vai junto.
         $requestId = Ctx::get()->requestId;
         $response = $this->engine->json('/v1/court/jobs/'.$name, ['context' => $requestId !== null ? ['requestId' => $requestId] : new \stdClass, 'data' => new \stdClass], self::TIMEOUT);
+        // Só o serviço da versão anterior ainda manda avisos na resposta (troca de versão no meio de uma rodada).
         foreach (is_array($response['alerts'] ?? null) ? $response['alerts'] : [] as $alert) {
             try {
                 $this->alerts->notify($alert['userIds'], $alert['input']);
