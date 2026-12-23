@@ -26,6 +26,16 @@ final class PublicationRules
     /** Contagem em dias de calendário. */
     private const CALENDAR_DAYS = 'corridos|continuos|consecutivos|ininterruptos';
 
+    /** Indícios de matéria criminal, de outra matéria e da infância e juventude, no texto sem acentos e com espaços simples. */
+    private const CRIMINAL = '/\b(?:varas?|juizados?|juizos?|turmas?|camaras?|secao)(?: [a-z,]+){0,3} crimina(?:l|is)\b|\b(?:vara|juizo|secretaria)(?: [a-z]+){0,3} do crime\b|\b(?:vara|tribunal) do juri\b|\bac(?:ao penal|oes penais)\b|\bexecuc(?:ao|oes) pena(?:l|is)\b|\b(?:processo|persecucao) penal\b|\bcpp\b|\binquerito policial\b|\btermo circunstanciado\b|\bresposta a acusacao\b|\bviolencia domestica\b/';
+
+    private const NOT_CRIMINAL = '/\bcive(?:l|is)\b|\bprocesso civil\b|\bcpc\b|\bvaras? d[ae]s? familia\b|\bfamilia e sucessoes\b|\b(?:vara|justica|juiz|juiza) do trabalho\b|\btrabalhista\b|\bclt\b|\bfazenda publica\b|\bexecuc(?:ao|oes) fisca(?:l|is)\b|\bprevidenciari[oa]\b/';
+
+    private const CHILDHOOD = '/\binfancia\b.{0,12}\bjuventude\b|\bestatuto da crianca\b|\beca\b/';
+
+    /** Réu preso e Lei Maria da Penha: o prazo penal não se suspende de 20/12 a 20/01 (CPP, art. 798-A). "Maria da Penha" sozinho é nome de pessoa. */
+    private const NO_SUSPENSION = '/(?<!nao ha )(?<!sem )\b(?:reus?|re|acusad[oa]s?|denunciad[oa]s?|indiciad[oa]s?|apenad[oa]s?|sentenciad[oa]s?) pres[oa]s?\b(?!\W{0,3}nao\b)|\blei maria da penha\b|\blei[^\d]{0,8}11\.?340\b/';
+
     private const DEADLINE_TOPICS = [
         ['/contesta/u', 'Prazo para contestação'],
         ['/replica/u', 'Prazo para réplica'],
@@ -46,11 +56,12 @@ final class PublicationRules
     }
 
     /**
-     * Como o prazo foi contado, para quem confere a sugestão.
+     * Como o prazo foi contado, para quem confere a sugestão. $penal: por que segue o processo penal (vazio quando a contagem em
+     * dias corridos está escrita); null no processo civil.
      *
      * @param  array{published: Carbon, start: Carbon, due: Carbon, suspended: bool}  $deadline
      */
-    private static function deadlineReason(int $days, bool $business, Carbon $base, array $deadline, bool $fromPublication): string
+    private static function deadlineReason(int $days, bool $business, Carbon $base, array $deadline, bool $fromPublication, ?string $penal, bool $exempt): string
     {
         $br = static fn (Carbon $d) => $d->format('d/m/Y');
         $quote = $days === 1 ? '"prazo de 1 dia", contado' : "\"prazo de $days dias\", contados";
@@ -58,8 +69,29 @@ final class PublicationRules
             ? "Data informada ({$br($base)}) tratada como a da publicação"
             : "Disponibilizada em {$br($base)} e publicada em {$br($deadline['published'])}";
 
-        return "Publicação menciona $quote em dias ".($business ? 'úteis' : 'corridos').". $origin; contagem a partir de {$br($deadline['start'])} (CPC, art. 224), com os feriados nacionais e os do escritório"
-            .($deadline['suspended'] ? ' e a suspensão de 20/12 a 20/01 (CPC, art. 220)' : '').'.';
+        return "Publicação menciona $quote em dias ".($business ? 'úteis' : 'corridos')."$penal. $origin; contagem a partir de {$br($deadline['start'])} (".($penal === null ? 'CPC, art. 224' : 'CPP, art. 798').'), com os feriados nacionais e os do escritório'
+            .($deadline['suspended'] ? ' e a suspensão de 20/12 a 20/01 ('.($penal === null ? 'CPC, art. 220' : 'CPP, art. 798-A').')' : '')
+            .($exempt ? ', sem a suspensão de 20/12 a 20/01, que não vale com réu preso nem na Lei Maria da Penha (CPP, art. 798-A)' : '').'.';
+    }
+
+    /**
+     * Matéria criminal, em que o prazo corre em dias corridos (CPP, art. 798): true quando o juízo ou a classe do processo
+     * dizem, ou quando só há indício dela no texto; null quando os indícios se contradizem (vara cível e criminal, processo cível
+     * que cita uma ação penal), para avisar em vez de adivinhar.
+     */
+    private static function criminal(string $text, string $court): ?bool
+    {
+        $signs = static fn (string $v) => [preg_match(self::CRIMINAL, $v) || preg_match(self::NO_SUSPENSION, $v), (bool) preg_match(self::NOT_CRIMINAL, $v)];
+        [$courtCriminal, $courtOther] = $signs($court);
+        [$textCriminal, $textOther] = $signs($text);
+        if ($courtCriminal !== $courtOther) {
+            return $courtCriminal ? true : ($textCriminal ? null : false);
+        }
+        if ($textCriminal !== $textOther) {
+            return $textCriminal;
+        }
+
+        return $textCriminal || $courtCriminal ? null : false;
     }
 
     /** Remove tags HTML (andamentos são armazenados em HTML sanitizado). */
@@ -173,24 +205,32 @@ final class PublicationRules
      * da publicação capturada do DJEN é a da disponibilização, a publicação é o 1º dia útil seguinte e a contagem começa no
      * 1º dia útil depois dela ({@see Dates::deadline}). Com $fromPublication (publicação importada), a data recebida já é
      * tratada como a da publicação, o lado seguro quando não se sabe qual das duas veio. $suspension aplica a suspensão de
-     * 20/12 a 20/01 (configurável pelo escritório, porque há ritos com regra própria).
+     * 20/12 a 20/01 (configurável pelo escritório, porque há ritos com regra própria). Matéria criminal segue o CPP (arts. 798
+     * e 798-A), reconhecida pelo texto e por $court, o juízo e a classe do processo da publicação ({@see criminal}).
      *
      * @param  array<string, true>  $holidays
      * @return list<array<string, mixed>>
      */
-    public static function suggestFromText(string $content, Carbon $publishedAt, array $holidays, ?Carbon $today = null, bool $fromPublication = false, bool $suspension = true): array
+    public static function suggestFromText(string $content, Carbon $publishedAt, array $holidays, ?Carbon $today = null, bool $fromPublication = false, bool $suspension = true, string $court = ''): array
     {
         $text = self::stripHtml($content);
         $n = self::norm($text);
         $out = [];
         $pubIso = Dates::toISODate($publishedAt->copy()->utc()->subHours(3));
+        $base = Dates::parseISODate($pubIso);
         $s = self::JS_SPACE;
+        $plain = (string) preg_replace("/[$s]+/u", ' ', $n);
+        $court = (string) preg_replace("/[$s]+/u", ' ', self::norm($court));
+        $criminal = self::criminal($plain, $court);
+        $noSuspension = preg_match(self::NO_SUSPENSION, "$court $plain") === 1;
+        $childhood = $criminal === false && preg_match(self::CHILDHOOD, $court !== '' ? $court : $plain) === 1;
 
         preg_match_all("/\\bprazo(?:[$s,]+(?:e[$s]+)?(?:".self::DEADLINE_KINDS."))*[$s,]+de[$s]+(?:ate[$s]+)?(\\d{1,3}|[a-z]+(?:[$s]+e[$s]+[a-z]+){0,2})[$s]*(?:\\([$s]*(\\d{1,3}|[a-z$s]+)[$s]*\\)[$s]*)?dias?\\b/u", $n, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         $seen = [];
         foreach ($matches as $m) {
             $days = self::number($m[1][0]) ?: self::number($m[2][0] ?? '');
-            $business = self::writtenUnit($n, $m[0][1] + strlen($m[0][0])) ?? true;
+            $written = self::writtenUnit($n, $m[0][1] + strlen($m[0][0]));
+            $business = $written ?? $criminal !== true;
             $key = $days.($business ? 'u' : 'c');
             if ($days === 0 || $days > 365 || isset($seen[$key])) {
                 continue;
@@ -213,9 +253,25 @@ final class PublicationRules
                     }
                 }
             }
-            $base = Dates::parseISODate($pubIso);
-            $deadline = Dates::deadline($base, $days, $holidays, $business, $suspension, $fromPublication);
-            $out[] = ['type' => 'DEADLINE', 'title' => $title, 'dueDate' => Dates::toISODate($deadline['due']), 'reason' => self::deadlineReason($days, $business, $base, $deadline, $fromPublication)];
+            $count = static fn (bool $business, bool $suspension) => Dates::deadline($base, $days, $holidays, $business, $suspension, $fromPublication);
+            $br = static fn (array $d) => $d['due']->format('d/m/Y');
+            $deadline = $count($business, $suspension);
+            $exempt = $criminal === true && $noSuspension && $deadline['suspended'];
+            if ($exempt) {
+                $deadline = $count($business, false);
+            }
+            $warnings = [];
+            if ($business && ($criminal || ($criminal === null && $written === null))) {
+                $penal = $count(false, $suspension && ! $noSuspension);
+                $warnings[] = "Há indício de matéria criminal: se o processo for penal, o prazo corre em dias corridos (CPP, art. 798) e vence em {$br($penal)}".($penal['suspended'] ? " ou, com réu preso, em {$br($count(false, false))}" : '').'.';
+            } elseif ($criminal && $deadline['suspended']) {
+                $warnings[] = "Com réu preso ou na Lei Maria da Penha não há suspensão de fim de ano (CPP, art. 798-A) e o prazo vence em {$br($count($business, false))}.";
+            } elseif ($childhood && $written === null) {
+                $warnings[] = "Há indício de matéria da infância e juventude: nos procedimentos do Estatuto da Criança e do Adolescente, o prazo corre em dias corridos (ECA, art. 152, § 2º) e vence em {$br($count(false, $suspension))}.";
+            }
+            $penal = $criminal && ! $business ? ($written === null ? ', porque há indicação de matéria criminal' : '') : null;
+            $reason = self::deadlineReason($days, $business, $base, $deadline, $fromPublication, $penal, $exempt);
+            $out[] = ['type' => 'DEADLINE', 'title' => $title, 'dueDate' => Dates::toISODate($deadline['due']), 'reason' => implode(' ', [...$warnings, $reason])];
         }
 
         preg_match_all('/(\d{2})\/(\d{2})\/(\d{4})/', $text, $dates, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);

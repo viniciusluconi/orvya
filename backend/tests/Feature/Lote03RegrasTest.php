@@ -124,4 +124,73 @@ class Lote03RegrasTest extends TestCase
         $this->assertSame([], self::suggest('Comparecer ao cartório em 30/02/2027.'));
         $this->assertCount(1, self::suggest('Audiência em 29/02/2028 às 9h.'));
     }
+
+    public function test_materia_criminal_conta_em_dias_corridos_e_com_reu_preso_nao_suspende(): void
+    {
+        // Art. 798 do CPP: dias corridos. Disponibilizada em 10/11/2026: publicada em 11/11, contada de 12/11; o 10º dia
+        // (sábado 21/11) passa para segunda 23/11. Em dias úteis seria 26/11.
+        $trial = '1ª Vara Criminal de Cascavel. Ação Penal. Apresente alegações finais no prazo de 10 (dez) dias.';
+        $found = self::suggest($trial, '2026-11-10', '2026-11-11')[0];
+        $this->assertSame('2026-11-23', $found['dueDate']);
+        $this->assertSame('Publicação menciona "prazo de 10 dias", contados em dias corridos, porque há indicação de matéria criminal. Disponibilizada em 10/11/2026 e publicada em 11/11/2026; contagem a partir de 12/11/2026 (CPP, art. 798), com os feriados nacionais e os do escritório.', $found['reason']);
+
+        // Recesso (20/12 a 20/01): suspende também no processo penal, salvo réu preso e Lei Maria da Penha (art. 798-A).
+        $free = self::suggest($trial, '2026-12-15', '2026-12-23')[0];
+        $this->assertSame('2027-01-27', $free['dueDate']);
+        $this->assertStringStartsWith('Com réu preso ou na Lei Maria da Penha não há suspensão de fim de ano (CPP, art. 798-A) e o prazo vence em 28/12/2026. ', $free['reason']);
+        $this->assertStringEndsWith(' e a suspensão de 20/12 a 20/01 (CPP, art. 798-A).', $free['reason']);
+        foreach (['Réu preso. '.$trial, 'Lei Maria da Penha. '.$trial] as $text) {
+            $jailed = self::suggest($text, '2026-12-15', '2026-12-23')[0];
+            $this->assertSame('2026-12-28', $jailed['dueDate'], $text);
+            $this->assertStringEndsWith(', sem a suspensão de 20/12 a 20/01, que não vale com réu preso nem na Lei Maria da Penha (CPP, art. 798-A).', $jailed['reason'], $text);
+        }
+        $this->assertSame('2027-01-27', self::suggest('Réu preso: não. '.$trial, '2026-12-15', '2026-12-23')[0]['dueDate']);
+        // Fora do recesso, o réu preso não muda a conta nem o motivo.
+        $this->assertStringEndsWith('com os feriados nacionais e os do escritório.', self::suggest('Réu preso. '.$trial, '2026-11-10', '2026-11-11')[0]['reason']);
+    }
+
+    public function test_indicio_duvidoso_de_materia_criminal_avisa_em_vez_de_adivinhar(): void
+    {
+        $doubt = self::suggest('Juizado Especial Cível e Criminal. Manifeste-se no prazo de 10 dias.', '2026-11-10', '2026-11-11')[0];
+        $this->assertSame('2026-11-26', $doubt['dueDate']);
+        $this->assertStringStartsWith('Há indício de matéria criminal: se o processo for penal, o prazo corre em dias corridos (CPP, art. 798) e vence em 23/11/2026. Publicação menciona', $doubt['reason']);
+        // Texto que diz dias úteis em processo penal: fica o que está escrito, com o aviso.
+        $written = self::suggest('Vara Criminal. Manifeste-se no prazo de 10 dias úteis.', '2026-11-10', '2026-11-11')[0];
+        $this->assertSame('2026-11-26', $written['dueDate']);
+        $this->assertStringStartsWith('Há indício de matéria criminal: se o processo for penal,', $written['reason']);
+        // Infância e juventude: o ECA também conta em dias corridos nos procedimentos dele.
+        $child = self::suggest('Vara da Infância e Juventude. Manifeste-se no prazo de 10 dias.', '2026-11-10', '2026-11-11')[0];
+        $this->assertSame('2026-11-26', $child['dueDate']);
+        $this->assertStringStartsWith('Há indício de matéria da infância e juventude: nos procedimentos do Estatuto da Criança e do Adolescente, o prazo corre em dias corridos (ECA, art. 152, § 2º) e vence em 23/11/2026. ', $child['reason']);
+        // Processo civil: "cláusula penal" e crime de desobediência não são indício.
+        foreach (['2ª Vara Cível. Cláusula penal. Pague no prazo de 10 dias, sob pena de crime de desobediência (art. 330 do Código Penal).', 'Manifeste-se no prazo de 10 dias.'] as $text) {
+            $civil = self::suggest($text, '2026-11-10', '2026-11-11')[0];
+            $this->assertSame('2026-11-26', $civil['dueDate'], $text);
+            $this->assertStringStartsWith('Publicação menciona "prazo de 10 dias", contados em dias úteis. ', $civil['reason'], $text);
+        }
+    }
+
+    public function test_juizo_e_classe_do_processo_decidem_a_contagem(): void
+    {
+        $due = static fn (string $text, string $court) => self::suggest($text, '2026-11-10', '2026-11-11', court: $court)[0];
+        // O texto não diz a vara, mas o processo vinculado é criminal.
+        $this->assertSame('2026-11-23', $due('Manifeste-se no prazo de 10 dias.', '4ª Vara Criminal de Cascavel/PR')['dueDate']);
+        $this->assertSame('2026-11-23', $due('Manifeste-se no prazo de 10 dias.', 'Juízo Único de Salto do Lontra/PR Ação Penal - Procedimento Ordinário')['dueDate']);
+        // O processo é cível e o texto só cita uma ação penal: conta em dias úteis e avisa.
+        $cited = $due('Aguarde o desfecho da ação penal. Manifeste-se no prazo de 10 dias.', '5ª Vara Cível de Cascavel/PR');
+        $this->assertSame('2026-11-26', $cited['dueDate']);
+        $this->assertStringStartsWith('Há indício de matéria criminal', $cited['reason']);
+        $this->assertStringStartsWith('Publicação menciona', $due('Manifeste-se no prazo de 10 dias.', '5ª Vara Cível de Cascavel/PR')['reason']);
+    }
+
+    public function test_suspensao_desligada_pelo_escritorio_continua_valendo(): void
+    {
+        $found = self::suggest('Vara Criminal. Prazo de 10 dias para alegações finais.', '2026-12-15', '2026-12-23', suspension: false)[0];
+        $this->assertSame('2026-12-28', $found['dueDate']);
+        $this->assertStringEndsWith('com os feriados nacionais e os do escritório.', $found['reason']);
+        // Cível no recesso: suspende (CPC, art. 220).
+        $civil = self::suggest('Prazo de 10 dias para réplica.', '2026-12-15', '2026-12-23')[0];
+        $this->assertSame('2027-02-01', $civil['dueDate']);
+        $this->assertStringEndsWith(' e a suspensão de 20/12 a 20/01 (CPC, art. 220).', $civil['reason']);
+    }
 }
