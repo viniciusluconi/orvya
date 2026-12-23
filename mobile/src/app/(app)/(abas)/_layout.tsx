@@ -18,6 +18,14 @@ export default function TabsLayout() {
   const perms = usePerms();
   const publications = perms.feature('publications') && perms.can('publications.access');
   const received = useReceivedBadge(publications);
+  const names = ['Início', 'Agenda', 'Processos', ...(publications ? ['Publicações'] : []), 'Mais'];
+  // Sem isto, o VoiceOver leria a posição da aba em inglês.
+  const named = (title: string, detail?: string) => ({
+    title,
+    tabBarAccessibilityLabel: [title, detail, `aba ${names.indexOf(title) + 1} de ${names.length}`]
+      .filter(Boolean)
+      .join(', '),
+  });
   return (
     <Tabs
       backBehavior="initialRoute"
@@ -45,19 +53,19 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.background },
       }}
     >
-      <Tabs.Screen name="inicio" options={{ title: 'Início', tabBarIcon: icon('home') }} />
-      <Tabs.Screen name="agenda" options={{ title: 'Agenda', tabBarIcon: icon('calendar-alt') }} />
-      <Tabs.Screen name="processos" options={{ title: 'Processos', tabBarIcon: icon('folder') }} />
+      <Tabs.Screen name="inicio" options={{ ...named('Início'), tabBarIcon: icon('home') }} />
+      <Tabs.Screen name="agenda" options={{ ...named('Agenda'), tabBarIcon: icon('calendar-alt') }} />
+      <Tabs.Screen name="processos" options={{ ...named('Processos'), tabBarIcon: icon('folder') }} />
       <Tabs.Screen
         name="publicacoes"
         options={{
-          title: 'Publicações',
+          ...named('Publicações', received && `${received} a tratar`),
           tabBarIcon: icon('bullhorn'),
           tabBarBadge: received,
           href: publications ? undefined : null,
         }}
       />
-      <Tabs.Screen name="mais" options={{ title: 'Mais', tabBarIcon: icon('bars') }} />
+      <Tabs.Screen name="mais" options={{ ...named('Mais'), tabBarIcon: icon('bars') }} />
     </Tabs>
   );
 }

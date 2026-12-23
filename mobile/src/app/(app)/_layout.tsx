@@ -1,29 +1,14 @@
 import { Stack } from 'expo-router';
+import { useNavigationState } from 'expo-router/react-navigation';
 import { HeaderButton, modalOptions, stackHeaderOptions } from '@/components/Header';
 import { AppBackground } from '@/features/notificacoes/AppBackground';
 import { goBack } from '@/lib/navigation';
 
 export const unstable_settings = { anchor: '(abas)' };
 
-const SHEET = /\(folha\)/;
-const FULL_SCREEN = /\(cheia\)/;
-
-interface StackRoute {
-  key?: string;
-  name: string;
-}
-
-function presentationOf(route: StackRoute, opened: StackRoute[]) {
-  if (SHEET.test(route.name)) return modalOptions;
-  if (FULL_SCREEN.test(route.name)) return { presentation: 'fullScreenModal' as const };
-  // Aberta de dentro de uma folha, uma tela comum também vira folha no iPhone, e ali não existe o botão de voltar.
-  const below = opened.slice(
-    0,
-    opened.findIndex((other) => other.key === route.key),
-  );
-  if (!below.some((other) => SHEET.test(other.name) || FULL_SCREEN.test(other.name))) return null;
-  return { headerLeft: () => <HeaderButton title="Fechar" onPress={goBack} /> };
-}
+const isSheet = (route: string) => route.includes('(folha)');
+const isFullScreen = (route: string) => route.includes('(cheia)');
+const isModal = (route: string) => isSheet(route) || isFullScreen(route);
 
 /**
  * Pilha de dentro do app: as abas embaixo e, por cima, os detalhes, com o gesto de voltar do iPhone. As telas da pasta
@@ -33,14 +18,35 @@ export default function AppLayout() {
   return (
     <>
       <Stack
-        screenOptions={({ route, navigation }) => ({
+        screenOptions={({ route }) => ({
           ...stackHeaderOptions,
-          ...presentationOf(route, navigation.getState()?.routes ?? []),
+          ...(isSheet(route.name) && modalOptions),
+          ...(isFullScreen(route.name) && { presentation: 'fullScreenModal' }),
         })}
+        screenLayout={({ route, children }) => (
+          <>
+            {!isModal(route.name) && <CloseAboveModal route={route.key} />}
+            {children}
+          </>
+        )}
       >
         <Stack.Screen name="(abas)" options={{ headerShown: false, title: 'Voltar' }} />
       </Stack>
       <AppBackground />
     </>
   );
+}
+
+/** Aberta por cima de uma folha, uma tela comum também vira folha no iPhone, e ali não existe o botão de voltar. */
+function CloseAboveModal({ route }: { route: string }) {
+  const above = useNavigationState(({ routes }) =>
+    routes
+      .slice(
+        0,
+        routes.findIndex(({ key }) => key === route),
+      )
+      .some(({ name }) => isModal(name)),
+  );
+  if (!above) return null;
+  return <Stack.Screen options={{ headerLeft: () => <HeaderButton title="Fechar" onPress={goBack} /> }} />;
 }

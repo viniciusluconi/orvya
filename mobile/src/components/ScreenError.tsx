@@ -14,7 +14,7 @@ export function ScreenError({ retry }: ErrorBoundaryProps) {
         description="Tente de novo. Se continuar, volte ao Início ou feche e abra o app."
         action={{ label: 'Tentar novamente', onPress: () => void retry() }}
       />
-      <Button title="Ir para o Início" variant="link" onPress={() => router.navigate('/inicio')} />
+      <Button title="Ir para o Início" variant="link" onPress={() => router.dismissTo('/inicio')} />
     </View>
   );
 }
