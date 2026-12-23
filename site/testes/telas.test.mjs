@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { abrir, doTema, estilo, ler } from './apoio.mjs';
+import { abrir, doTema, estilo, ler, TEMA } from './apoio.mjs';
 
 const pagina = (corpo) => abrir('https://orvya.net/', { corpo }).document;
 const LARGURAS = [320, 375, 430, 767];
@@ -33,4 +33,22 @@ test('a comparação dos planos rola dentro dela enquanto não cabe na tela', ()
   }
   assert.equal(estilo(caixa, ['overflow-x', 'overflow'], { largura: 1280 }), 'visible', 'com a tabela inteira na tela, o título das colunas acompanha a página');
   assert.equal(estilo(titulo, 'position', { largura: 1280 }), 'sticky');
+});
+
+test('nas campanhas, o botão do chat fica acima da barra fixa do celular', () => {
+  const p = abrir('https://orvya.net/campanhas/software-juridico/', { corpo: ler('site/conteudo/gerado/27.html') });
+  p.rodar(`${TEMA}assets/js/orvya/chat.js`);
+  const raiz = p.document.documentElement;
+  const barra = p.document.querySelector('.hs-sticky-cta');
+  const espaco = () => estilo(raiz, '--cta-space', { largura: 375 });
+  assert.equal(espaco(), '', 'barra recolhida');
+  barra.classList.add('is-visible');
+  const altura = parseInt(estilo(barra.querySelector('.hs-btn'), 'min-height', { largura: 375 }), 10) + 2 * 10;
+  assert.equal(espaco(), `calc(${altura}px + env(safe-area-inset-bottom))`);
+  assert.equal(estilo(raiz, '--cta-space', { largura: 1280 }), '', 'no computador a barra não existe');
+  const regras = [...p.document.querySelectorAll('style')].map((s) => s.textContent).join('');
+  for (const alvo of ['.orvya-chat{', 'div:has(> [aria-controls^="libredesk-widget-"]){bottom']) {
+    assert.match(regras.slice(regras.indexOf(alvo)).split('}')[0], /bottom:max\(.*var\(--cta-space,0px\) \+ 8px/, alvo);
+  }
+  p.window.close();
 });

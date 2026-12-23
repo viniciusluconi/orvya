@@ -8,9 +8,9 @@
   const BASE = 'https://atende.orvya.net';
   const INBOX = '914bdb19-bffc-411f-9a63-10e20dcc1746';
 
-  // O aviso de cookies informa a própria altura em --notice-space: o botão do chat (e a janela, no computador)
-  // fica acima dele enquanto o aviso estiver na tela. Sem aviso, vale a posição padrão do widget (20px).
-  const lift = 'max(20px,calc(var(--notice-space,0px) + 8px))';
+  // O aviso de cookies informa a própria altura em --notice-space, e a barra fixa das campanhas, em --cta-space: o botão
+  // do chat (e a janela, no computador) fica acima do que estiver na tela. Sem eles, vale a posição padrão do widget (20px).
+  const lift = 'max(20px,calc(var(--notice-space,0px) + 8px),calc(var(--cta-space,0px) + 8px))';
   const style = document.createElement('style');
   style.textContent =
     `div:has(> [aria-controls^="libredesk-widget-"]){bottom:${lift}!important}` +
