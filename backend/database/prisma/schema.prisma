@@ -1,7 +1,5 @@
 // =============================================================================
 // ORVYA — schema Prisma (PostgreSQL 16)
-// Base: docs/especificacao/evidencias/inventario/schema_proposto.prisma
-// Mesclado com "Alterações no schema" dos docs 05 (Super Admin) e 06 (Asaas/VPS/Docker).
 // Convenções: toda tabela de escritório tem `tenantId` + RLS (prisma/sql/rls.sql).
 // IDs cuid; dinheiro Decimal(14,2); datas timestamptz.
 // =============================================================================
@@ -1806,7 +1804,7 @@ model Alert {
   @@unique([tenantId, userId, dedupeKey])
 }
 
-/// Feedback sobre as sugestões de audiência extraídas dos andamentos (docs/SUGESTOES_AUDIENCIA.md).
+/// Feedback sobre as sugestões de audiência extraídas dos andamentos (HearingFeedback, no backend).
 /// Um voto por usuário e andamento; o texto e os dados extraídos ficam guardados mesmo se o andamento sair.
 model HearingSuggestionFeedback {
   id           String   @id @default(cuid())
