@@ -35,7 +35,7 @@ class SuggestController extends Controller
     {
         $b = $this->body(Schemas::createRole());
         $tenantId = Ctx::tenantId();
-        if (StakeholderRole::query()->whereRaw('"name" ILIKE ?', [$b['name']])->exists()) {
+        if (StakeholderRole::query()->whereRaw('"name" ILIKE ?', [Db::likeEscape($b['name'])])->exists()) {
             throw Errors::field('name', 'Esta qualificação já existe.');
         }
 

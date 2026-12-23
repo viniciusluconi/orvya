@@ -3,6 +3,7 @@
 namespace App\Modules\Matters;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Shared\Matters;
 use App\Core\Support\Js;
@@ -60,7 +61,7 @@ class MatterParties
             }
             $roleId = Js::truthy($p['roleId'] ?? null) ? $p['roleId'] : null;
             if ($roleId === null && Js::truthy($p['roleName'] ?? null)) {
-                $existing = StakeholderRole::query()->whereRaw('"name" ILIKE ?', [$p['roleName']])->where(static fn ($q) => $q->whereNull('tenantId')->orWhere('tenantId', $tenantId))->first();
+                $existing = StakeholderRole::query()->whereRaw('"name" ILIKE ?', [Db::likeEscape($p['roleName'])])->where(static fn ($q) => $q->whereNull('tenantId')->orWhere('tenantId', $tenantId))->first();
                 $roleId = $existing?->id ?? StakeholderRole::query()->create(['tenantId' => $tenantId, 'name' => $p['roleName']])->id;
             }
             $pole = $p['pole'] ?? null;
