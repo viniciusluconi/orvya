@@ -298,6 +298,8 @@ it('recupera a senha em três etapas e cria a nova senha pelo link do e-mail', a
   fireEvent.change(screen.getByLabelText(/Confirmar senha/), { target: { value: 'nova-senha' } });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar nova senha' }));
   expect(((await screen.findByLabelText(/^E-mail/)) as HTMLInputElement).value).toBe('mariana@example.com');
+  // A senha nova troca o link da agenda assinada em outro calendário: a pessoa precisa saber que ela parou.
+  expect(await screen.findByText(/copie o novo link em Meu perfil › Agenda/)).toBeTruthy();
   expect(api.post).toHaveBeenCalledWith('/auth/reset-password/code', {
     token: 'r'.repeat(43),
     code: '654321',
