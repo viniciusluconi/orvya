@@ -30,8 +30,7 @@ workflows:
       - name: Versão e build
         script: |
           set -euo pipefail
-          export ASC_KEY_ID="$APP_STORE_CONNECT_KEY_IDENTIFIER" ASC_ISSUER_ID="$APP_STORE_CONNECT_ISSUER_ID"
-          export ASC_KEY_P8_BASE64="$APP_STORE_CONNECT_PRIVATE_KEY" GITHUB_OUTPUT=/tmp/envio.env
+          export GITHUB_OUTPUT=/tmp/envio.env
           : > "$GITHUB_OUTPUT"
           node scripts/app-store-connect.mjs proxima "$VERSAO"
           . "$GITHUB_OUTPUT"
@@ -73,20 +72,24 @@ workflows:
         submit_to_testflight: false
         submit_to_app_store: false
 
-  # Só quando o app passa a usar um recurso novo da Apple: liga o recurso no identificador do app, se ainda não estiver, e
-  # mostra o que os perfis da App Store permitem. Rodar de novo não muda nada.
-  ios-recursos-da-apple:
-    name: iOS – Recursos do app na Apple
+  # Consulta curta: diz se o último envio já foi processado e quem o recebe, e o que os perfis da App Store permitem. Se
+  # "Entrar com a Apple" ainda não estiver ligado no identificador do app, liga; rodar de novo não muda nada.
+  ios-situacao-na-apple:
+    name: iOS – Situação na Apple
     instance_type: mac_mini_m2
     max_build_duration: 10
+    working_directory: mobile
     integrations:
       app_store_connect: Orvya ASC
     environment:
+      node: 22
       groups:
         - orvya_ios
       vars:
         BUNDLE_ID: net.orvya.ios
     scripts:
+      - name: Envios e grupos de teste
+        script: node scripts/app-store-connect.mjs situacao
       - name: Entrar com a Apple
         script: |
           set -euo pipefail

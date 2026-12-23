@@ -1,6 +1,7 @@
-// Consultas ao App Store Connect usadas pelo workflow do app móvel. Só lê; o envio do build é do xcodebuild.
+// Consultas ao App Store Connect usadas pelos workflows do app móvel. Só lê; quem envia o build é o xcodebuild ou o
+// Codemagic.
 //
-// Uso (com ASC_KEY_ID, ASC_ISSUER_ID e ASC_KEY_P8_BASE64 no ambiente):
+// Uso (com ASC_KEY_ID, ASC_ISSUER_ID e ASC_KEY_P8_BASE64 no ambiente, ou com as variáveis que o Codemagic já preenche):
 //   node scripts/app-store-connect.mjs situacao               resumo do app: versões, últimos builds e grupos internos
 //   node scripts/app-store-connect.mjs proxima [versão]       versão e build do próximo envio (também em GITHUB_OUTPUT)
 //   node scripts/app-store-connect.mjs aguardar <versão> <build>   espera o processamento do build no TestFlight
@@ -83,12 +84,18 @@ export function nextRelease({ versions, builds, wanted }) {
 }
 
 function client() {
-  const missing = ['ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_KEY_P8_BASE64'].filter((name) => !process.env[name]);
+  const { env } = process;
+  const given = {
+    ASC_KEY_ID: env.ASC_KEY_ID || env.APP_STORE_CONNECT_KEY_IDENTIFIER,
+    ASC_ISSUER_ID: env.ASC_ISSUER_ID || env.APP_STORE_CONNECT_ISSUER_ID,
+    ASC_KEY_P8_BASE64: env.ASC_KEY_P8_BASE64 || env.APP_STORE_CONNECT_PRIVATE_KEY,
+  };
+  const missing = Object.keys(given).filter((name) => !given[name]);
   if (missing.length) throw new Error(`Segredos ausentes: ${missing.join(', ')}`);
   const credentials = {
-    keyId: process.env.ASC_KEY_ID.trim(),
-    issuerId: process.env.ASC_ISSUER_ID.trim(),
-    privateKey: readPrivateKey(process.env.ASC_KEY_P8_BASE64),
+    keyId: given.ASC_KEY_ID.trim(),
+    issuerId: given.ASC_ISSUER_ID.trim(),
+    privateKey: readPrivateKey(given.ASC_KEY_P8_BASE64),
   };
   const get = async (path) => {
     const url = path.startsWith('http') ? path : `${API}${path}`;
