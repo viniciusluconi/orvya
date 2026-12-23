@@ -78,4 +78,38 @@ class FaturasBaixaComCobrancaTest extends TestCase
         $this->assertStringContainsString('já foi paga', $cancel->json('error.message'));
         $s['client']->post("/financial/bills/{$s['bill']['id']}/mark-paid", ['date' => self::today()])->assertOk()->assertJsonPath('status', 'PAID');
     }
+
+    public function test_reabrir_devolve_a_conta_trocada_na_baixa_e_o_boleto_continua_sendo_reconhecido(): void
+    {
+        $s = $this->officeWithBill();
+        $other = $this->secondAccount($s);
+        $entry = fn () => FinancialEntry::admin()->find($s['bill']['entryId']);
+        $url = "/financial/bills/{$s['bill']['id']}";
+        // Sem cobrança: a baixa muda a conta e a reabertura a devolve.
+        $s['client']->post("$url/mark-paid", ['date' => self::today(), 'accountId' => $other->id])->assertOk();
+        $this->assertSame($other->id, $entry()->accountId);
+        $s['client']->post("$url/reopen")->assertOk();
+        $this->assertSame($s['defaultAccount']['id'], $entry()->accountId);
+
+        // Com cobrança viva, a baixa em outra conta faria o pagamento do boleto ser ignorado.
+        $pay = $this->issueCharge($s);
+        $s['client']->post("$url/mark-paid", ['date' => self::today(), 'accountId' => $other->id, 'cancelCharge' => false])
+            ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'accountId');
+        $s['client']->post("$url/mark-paid", ['date' => self::today(), 'cancelCharge' => false])->assertOk();
+        $s['client']->post("$url/reopen")->assertOk();
+        $this->providerEvent($s, 'PAYMENT_RECEIVED', $pay);
+        $this->assertSame(['PAID', 'RECEIVED'], [$this->billOf($s)->status, $this->billOf($s)->chargeStatus]);
+    }
+
+    public function test_reabrir_mantem_a_conta_escolhida_depois_da_baixa(): void
+    {
+        $s = $this->officeWithBill();
+        $a = $this->secondAccount($s);
+        $b = $this->secondAccount($s);
+        $url = "/financial/bills/{$s['bill']['id']}";
+        $s['client']->post("$url/mark-paid", ['date' => self::today(), 'accountId' => $a->id])->assertOk();
+        FinancialEntry::admin()->where('id', $s['bill']['entryId'])->update(['accountId' => $b->id]);
+        $s['client']->post("$url/reopen")->assertOk();
+        $this->assertSame($b->id, FinancialEntry::admin()->find($s['bill']['entryId'])->accountId);
+    }
 }

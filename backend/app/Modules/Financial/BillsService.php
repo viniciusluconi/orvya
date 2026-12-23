@@ -16,6 +16,7 @@ use App\Core\Support\Js;
 use App\Core\Support\MatterAccess;
 use App\Core\Support\Reports;
 use App\Models\Alert;
+use App\Models\AuditLog;
 use App\Models\Bill;
 use App\Models\Contact;
 use App\Models\Expense;
@@ -441,6 +442,12 @@ class BillsService
         }
         if ($cancelCharge && self::hasOpenCharge($b)) {
             $this->cancelOpenCharge($id);
+        } elseif (Js::truthy($accountId) && self::hasOpenCharge($b)) {
+            // O pagamento do boleto só é reconhecido na conta que o emitiu (`TenantAsaasService::applyEvent`).
+            $current = FinancialEntry::query()->with('account:id,chargeEnabled')->where('id', $b->entryId)->first(['id', 'accountId']);
+            if ($current && $current->accountId !== $accountId && $current->account?->chargeEnabled) {
+                throw Errors::field('accountId', 'Com a cobrança em aberto, o recebimento fica na conta que a emitiu. Cancele a cobrança para receber em outra conta.');
+            }
         }
         $run = function () use ($b, $id, $date, $accountId, $cancelCharge) {
             $tenantId = Ctx::tenantId();
@@ -451,6 +458,7 @@ class BillsService
             self::assertPayable($b, $cancelCharge);
             $ratio = BillingUtil::netRatio($b->taxes);
             Bill::query()->where('id', $id)->where('tenantId', $tenantId)->update(['status' => 'PAID', 'paidAt' => BillingUtil::dateOf($date)]);
+            $previousAccount = $b->entryId ? FinancialEntry::query()->where('id', $b->entryId)->value('accountId') : null;
             if ($b->entryId) {
                 FinancialEntry::query()->where('id', $b->entryId)->where('tenantId', $tenantId)->update(['settled' => true, 'settledAt' => BillingUtil::dateOf($date)] + (Js::truthy($accountId) ? ['accountId' => $accountId] : []));
             }
@@ -458,7 +466,7 @@ class BillsService
                 Honorary::query()->where('id', $h->id)->where('tenantId', $tenantId)->update(['status' => 'RECEIVED', 'receivedValue' => BillingUtil::receivedValue($h->value, $ratio)]);
             }
             Expense::query()->where('tenantId', $tenantId)->where('billId', $id)->update(['status' => 'REIMBURSED']);
-            $this->audit->log(['action' => 'financial.bill.markPaid', 'entity' => 'Bill', 'entityId' => $id, 'before' => ['status' => $b->status], 'after' => ['status' => 'PAID', 'date' => $date, 'accountId' => $accountId]], 'pgsql');
+            $this->audit->log(['action' => 'financial.bill.markPaid', 'entity' => 'Bill', 'entityId' => $id, 'before' => ['status' => $b->status, 'accountId' => $previousAccount], 'after' => ['status' => 'PAID', 'date' => $date, 'accountId' => $accountId]], 'pgsql');
         };
         if ($inTransaction) {
             $run();
@@ -467,6 +475,25 @@ class BillsService
         }
 
         return $this->get($id);
+    }
+
+    /**
+     * Conta que a baixa manual trocou, para a reabertura devolvê-la: na conta errada, o boleto não pode ser reemitido e o
+     * pagamento dele não é reconhecido. Conta mudada depois da baixa fica como está.
+     *
+     * @return array{accountId?: string}
+     */
+    private function accountBeforePayment(Bill $b): array
+    {
+        $payment = AuditLog::query()->where('entity', 'Bill')->where('entityId', $b->id)->where('action', 'financial.bill.markPaid')->orderByDesc('createdAt')->first(['before', 'after']);
+        $previous = data_get($payment?->before, 'accountId');
+        $used = data_get($payment?->after, 'accountId');
+        if (! Js::truthy($previous) || ! Js::truthy($used) || $previous === $used) {
+            return [];
+        }
+        $unchanged = FinancialEntry::query()->where('id', $b->entryId)->where('accountId', $used)->exists();
+
+        return $unchanged && FinancialAccount::query()->where('id', $previous)->exists() ? ['accountId' => $previous] : [];
     }
 
     /** Desfaz a baixa manual (a do provedor só se desfaz pelo estorno): fatura volta a Em aberto/Vencida e itens a Faturado. */
@@ -481,7 +508,7 @@ class BillsService
             $status = strcmp(BillingUtil::isoOf($b->dueDate), BillingUtil::todayIsoSP()) < 0 ? 'OVERDUE' : 'OPEN';
             Bill::query()->where('id', $id)->where('tenantId', $tenantId)->update(['status' => $status, 'paidAt' => null]);
             if ($b->entryId) {
-                FinancialEntry::query()->where('id', $b->entryId)->where('tenantId', $tenantId)->update(['settled' => false, 'settledAt' => null]);
+                FinancialEntry::query()->where('id', $b->entryId)->where('tenantId', $tenantId)->update(['settled' => false, 'settledAt' => null] + $this->accountBeforePayment($b));
             }
             Honorary::query()->where('tenantId', $tenantId)->where('billId', $id)->update(['status' => 'BILLED', 'receivedValue' => null]);
             Expense::query()->where('tenantId', $tenantId)->where('billId', $id)->update(['status' => 'BILLED']);
