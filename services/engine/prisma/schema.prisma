@@ -1723,6 +1723,8 @@ model LawsuitMonitor {
   finishedAt DateTime?
   errorCode String?
   errorMessage String?
+  /// Busca por OAB: números sem as duas partes, fora de `result`.
+  withoutParties String[] @default([])
   updatedAt DateTime @default(now()) @updatedAt
   id          String    @id @default(cuid())
   tenantId    String
