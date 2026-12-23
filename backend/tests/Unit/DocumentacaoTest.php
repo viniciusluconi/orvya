@@ -227,6 +227,18 @@ class DocumentacaoTest extends TestCase
         $this->assertSame([], $wrong);
     }
 
+    public function test_troca_de_nome_nao_repete_o_assistente(): void
+    {
+        // A troca de "Captain" por "Assistente" em massa dobrou o nome onde o texto já dizia "assistente do Captain".
+        $wrong = [];
+        foreach (self::files('/\.(php|tsx?|css|md)$/') as $path) {
+            foreach (preg_grep('/\b(assistente) do \1\b/iu', explode("\n", self::read($path))) ?: [] as $n => $line) {
+                $wrong[] = "$path:".($n + 1);
+            }
+        }
+        $this->assertSame([], $wrong);
+    }
+
     public function test_links_dos_documentos_abrem(): void
     {
         $broken = [];

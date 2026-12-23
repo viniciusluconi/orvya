@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { CAPTAIN_SPARK_MAIN, CAPTAIN_SPARK_SMALL, CAPTAIN_VIEWBOX } from '../icons';
 import { cn } from '@orvya/ui/lib/utils';
 
-// Ícones do assistente do Assistente no formato do Breeze do HubSpot (16/12/2026): os traços do Lucide, que é o desenho do
+// Ícones do Assistente no formato do Breeze do HubSpot (16/12/2026): os traços do Lucide, que é o desenho do
 // app, nos símbolos que o catálogo não tem (os três layouts, histórico, expandir). O degradê da marca sai dos tokens.
 
 const PATHS = {
