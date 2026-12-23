@@ -168,20 +168,21 @@ final class OfficeChatGuard
         return array_values(array_unique($closed));
     }
 
-    /** @param list<string> $cnjs @return list<string> */
+    /**
+     * Só o segredo de justiça fecha pelo número: o de um processo restrito também aparece nas publicações, que a pessoa lê.
+     *
+     * @param  list<string>  $cnjs
+     * @return list<string>
+     */
     private static function closedNumbers(array $cnjs): array
     {
-        $member = Ctx::member();
-        if ($cnjs === [] || $member === null) {
+        if ($cnjs === []) {
             return [];
         }
-        $matters = Matter::query()->whereIn('cnjNumber', $cnjs);
-        $secret = (clone $matters)->where('judicialSecrecy', true)->pluck('cnjNumber')->all();
+        $secret = Matter::query()->whereIn('cnjNumber', $cnjs)->where('judicialSecrecy', true)->pluck('cnjNumber')->all();
         $instances = MatterInstance::query()->whereIn('matterId', OfficeSecrecy::matterIds())->whereNotNull('cnjNumber')
             ->whereIn('cnjNumber', [...$cnjs, ...array_map(Validators::formatCnj(...), $cnjs)])->pluck('cnjNumber')->map(Validators::onlyDigits(...))->all();
-        $live = (clone $matters)->whereNull('deletedAt');
-        $hidden = array_diff((clone $live)->pluck('cnjNumber')->all(), $live->where(ActivityUtils::visibleMatterWhere($member))->pluck('cnjNumber')->all());
 
-        return array_values(array_unique([...$secret, ...$instances, ...$hidden]));
+        return array_values(array_unique([...$secret, ...$instances]));
     }
 }
