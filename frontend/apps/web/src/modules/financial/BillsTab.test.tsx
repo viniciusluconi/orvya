@@ -360,3 +360,24 @@ it('conta não credenciada: "Emitir boleto/PIX" fica desabilitado e a tela diz o
   );
   expect(screen.getByText(/Financeiro › Configurações › Contas/)).toBeTruthy();
 });
+
+it('enquanto o boleto é emitido, não deixa cancelar nem marcar como paga', async () => {
+  vi.spyOn(api, 'post').mockReturnValue(new Promise(() => undefined) as never);
+  openBill(bill());
+  fireEvent.click(await screen.findByRole('button', { name: 'Emitir boleto/PIX' }));
+  await waitFor(() => expect(button('Marcar paga').disabled).toBe(true));
+  expect(button('Cancelar fatura').disabled).toBe(true);
+});
+
+it('somente leitura: a fatura abre sem as ações liberadas', async () => {
+  perms.readOnly = true;
+  openBill(bill());
+  await screen.findByRole('button', { name: 'Marcar paga' });
+  for (const name of ['Marcar paga', 'Cancelar fatura', 'Emitir boleto/PIX'])
+    expect(button(name).disabled).toBe(true);
+  cleanup();
+  openBill(bill({ status: 'PAID' }));
+  expect(
+    (await screen.findByRole<HTMLButtonElement>('button', { name: 'Desfazer pagamento' })).disabled,
+  ).toBe(true);
+});

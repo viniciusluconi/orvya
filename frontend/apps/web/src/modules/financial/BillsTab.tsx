@@ -719,6 +719,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
+  const perms = usePerms();
   const [paying, setPaying] = useState(false);
   const [charge, setCharge] = useState<ChargeResult | null>(null);
   const bill = useQuery({
@@ -797,6 +798,8 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
     },
     onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
   });
+  // Cancelar ou dar baixa durante a emissão deixaria um boleto vivo de uma fatura encerrada.
+  const busy = perms.readOnly || emit.isPending || action.isPending;
   // A fatura abre no visualizador em tela cheia, sem sair da tela, com Imprimir e Baixar no cabeçalho (17/12/2026; antes,
   // numa nova aba).
   const print = (layout: 'grouped' | 'separated') =>
@@ -822,6 +825,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
                 variant="outline"
                 className="sm:mr-auto"
                 icon={<Icon name="ban" />}
+                disabled={busy}
                 onClick={async () =>
                   (await confirm({
                     title: `Cancelar a fatura nº ${b.number}?`,
@@ -852,6 +856,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
               <Button
                 variant="outline"
                 icon={<Icon name="undo-alt" />}
+                disabled={busy}
                 onClick={async () => {
                   if (
                     await confirm({
@@ -871,14 +876,14 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
                 variant="outline"
                 icon={<Icon name="qrcode" />}
                 loading={emit.isPending}
-                disabled={b.entry?.account?.chargeEnabled === false}
+                disabled={perms.readOnly || action.isPending || b.entry?.account?.chargeEnabled === false}
                 onClick={() => emit.mutate()}
               >
                 Emitir boleto/PIX
               </Button>
             )}
             {open && (
-              <Button icon={<Icon name="check" />} onClick={() => setPaying(true)}>
+              <Button icon={<Icon name="check" />} disabled={busy} onClick={() => setPaying(true)}>
                 Marcar paga
               </Button>
             )}
