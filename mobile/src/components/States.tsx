@@ -220,6 +220,6 @@ const styles = StyleSheet.create({
     padding: space.xxl,
     paddingBottom: 56,
   },
-  stateCompact: { flexGrow: 0, gap: space.md, padding: space.lg },
+  stateCompact: { flexGrow: 0, gap: space.md, padding: space.lg, paddingBottom: space.lg },
   stateText: { gap: space.xs, maxWidth: 340 },
 });

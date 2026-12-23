@@ -11,8 +11,9 @@ export interface ServerRequest {
   headers: Record<string, string>;
 }
 
-/** Resposta: um valor (200), `undefined` (204), uma recusa ou uma função que decide a cada pedido. */
-export type ServerAnswer = unknown | Refusal | ((request: ServerRequest, params: string[]) => unknown);
+/** Resposta: um valor (200), `undefined` (204), uma recusa, um `Stream` ou uma função que decide a cada pedido. */
+export type ServerAnswer =
+  unknown | Refusal | Stream | ((request: ServerRequest, params: string[]) => unknown);
 
 export class Refusal {
   constructor(
@@ -21,6 +22,11 @@ export class Refusal {
     public message = 'Mensagem do servidor.',
     public details?: { fieldErrors?: { path: string; message: string }[]; [key: string]: unknown },
   ) {}
+}
+
+/** Resposta que chega aos poucos, em bytes, como as do Assistente. Quem combina decide quando cada pedaço sai. */
+export class Stream {
+  constructor(public chunks: AsyncIterable<Uint8Array>) {}
 }
 
 let routes: { method: string; pattern: RegExp; answer: ServerAnswer }[] = [];
@@ -66,11 +72,25 @@ const reply = (status: number, body?: unknown) => ({
   body: null,
 });
 
+/** O corpo lido por pedaços. Cancelar o pedido derruba a leitura, como no aparelho. */
+const streamed = ({ chunks }: Stream, signal?: AbortSignal) => {
+  const iterator = chunks[Symbol.asyncIterator]();
+  const aborted = new Promise<never>((_, reject) => {
+    signal?.addEventListener('abort', () => reject(new Error('Cancelado')));
+  });
+  aborted.catch(() => undefined);
+  return {
+    ...reply(200),
+    body: { getReader: () => ({ read: () => Promise.race([iterator.next(), aborted]) }) },
+  };
+};
+
 export async function send(request: {
   url: string;
   method: string;
   headers: Record<string, string>;
   body?: BodyInit;
+  signal?: AbortSignal;
 }) {
   if (server.offline) throw new TypeError('Network request failed');
   const url = new URL(request.url);
@@ -92,6 +112,7 @@ export async function send(request: {
       const { status, code, message, details } = value;
       return reply(status, { error: { code, message, details, requestId: 'req_teste' } });
     }
+    if (value instanceof Stream) return streamed(value, request.signal);
     return value === undefined ? reply(204) : reply(200, value);
   }
   server.missing.push(`${request.method} ${path}`);

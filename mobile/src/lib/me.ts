@@ -44,6 +44,8 @@ export interface Me {
   memberships: { tenantId: string; tenantName: string; tenantStatus: string }[];
   impersonation: { by: string; mode: 'READ_WRITE' | 'READ_ONLY'; endsAt: string } | null;
   features: Partial<Record<Feature, boolean>>;
+  /** Vagas do escritório para acompanhar processos no tribunal. */
+  plan?: { limits: { monitoredLawsuits: number }; usage: { monitoredLawsuits: number } } | null;
   preferences: {
     timezone: string;
     notificationPrefs: unknown;

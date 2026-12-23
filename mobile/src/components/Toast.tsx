@@ -9,7 +9,14 @@ import {
   type ReactNode,
 } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
+import Animated, {
+  FadeInDown,
+  FadeOutDown,
+  LinearTransition,
+  ReduceMotion,
+  useAnimatedStyle,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FullWindowOverlay } from 'react-native-screens';
 import { errorMessage, isStale } from '@/lib/errors';
@@ -25,6 +32,8 @@ interface ToastOptions {
   id?: number;
   description?: string;
   action?: { label: string; onPress: () => void };
+  /** Fica até ser trocado ou fechado, para uma situação que continua (ex.: sem conexão). */
+  sticky?: boolean;
 }
 
 interface ToastItem extends ToastOptions {
@@ -48,6 +57,8 @@ export interface Toasts {
   error: (error: unknown, options?: ToastOptions) => number;
   loading: (title: string, options?: ToastOptions) => number;
   dismiss: (id: number) => void;
+  /** Sobe todos os avisos enquanto a tela tem uma barra fixa no fim (ex.: a caixa de mensagem). Devolve como desfazer. */
+  raise: (height: number) => () => void;
 }
 
 const ToastContext = createContext<Toasts | null>(null);
@@ -57,6 +68,7 @@ let nextId = 1;
 /** Avisos curtos no fim da tela, acima das abas, das folhas e dos formulários. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
+  const [raised, setRaised] = useState<{ height: number } | null>(null);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
 
   const dismiss = useCallback((id: number) => {
@@ -82,10 +94,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       clearTimeout(timers.current.get(id));
       if (tone !== 'loading') {
         const duration = Math.max(LOOK[tone].duration, options.action ? 10_000 : 0);
-        timers.current.set(
-          id,
-          setTimeout(() => dismiss(id), duration),
-        );
+        if (!options.sticky)
+          timers.current.set(
+            id,
+            setTimeout(() => dismiss(id), duration),
+          );
         AccessibilityInfo.announceForAccessibility(
           options.description ? `${title}. ${options.description}` : title,
         );
@@ -109,6 +122,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         return show('error', typeof error === 'string' ? error : errorMessage(error), options);
       },
       dismiss,
+      raise: (height) => {
+        const mine = { height };
+        setRaised(mine);
+        return () => setRaised((current) => (current === mine ? null : current));
+      },
     };
   }, [dismiss]);
 
@@ -117,24 +135,62 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {items.length > 0 && (
         <Overlay>
-          <ToastList items={items} onDismiss={dismiss} />
+          <ToastList items={items} raised={raised?.height ?? 0} onDismiss={dismiss} />
         </Overlay>
       )}
     </ToastContext.Provider>
   );
 }
 
-/** No iPhone, a camada de janela inteira fica acima das folhas nativas. */
+/**
+ * No iPhone, a camada de janela inteira fica acima das folhas nativas. Ela não prende o VoiceOver: o aviso é lido, e a tela
+ * de baixo continua ao alcance.
+ */
 function Overlay({ children }: { children: ReactNode }) {
-  return Platform.OS === 'ios' ? <FullWindowOverlay>{children}</FullWindowOverlay> : children;
+  return Platform.OS === 'ios' ? (
+    <FullWindowOverlay unstable_accessibilityContainerViewIsModal={false}>{children}</FullWindowOverlay>
+  ) : (
+    children
+  );
 }
 
-function ToastList({ items, onDismiss }: { items: ToastItem[]; onDismiss: (id: number) => void }) {
+function ToastList({
+  items,
+  raised,
+  onDismiss,
+}: {
+  items: ToastItem[];
+  raised: number;
+  onDismiss: (id: number) => void;
+}) {
   const insets = useSafeAreaInsets();
+  const keyboard = useReanimatedKeyboardAnimation();
+  const above = 64 + raised;
+  // O teclado do iPhone cobre qualquer camada do app: com ele aberto, o aviso fica logo acima.
+  const lift = useAnimatedStyle(() => ({
+    paddingBottom: Math.max(insets.bottom, -keyboard.height.get()) + above,
+  }));
   return (
-    <View pointerEvents="box-none" style={[styles.host, { paddingBottom: insets.bottom + 64 }]}>
+    <Animated.View pointerEvents="box-none" style={[styles.host, lift]}>
       {items.map((item) => {
         const look = item.tone === 'loading' ? null : LOOK[item.tone];
+        // Um texto longo fica com a largura toda e o botão vai para baixo: ao lado, ele o espremeria numa coluna estreita.
+        const long = !!item.description || item.title.length > 40;
+        const action = item.action && (
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={10}
+            style={long && styles.below}
+            onPress={() => {
+              item.action?.onPress();
+              onDismiss(item.id);
+            }}
+          >
+            <Text variant="strong" tone="primary">
+              {item.action.label}
+            </Text>
+          </Pressable>
+        );
         return (
           <Animated.View
             key={item.id}
@@ -157,21 +213,9 @@ function ToastList({ items, onDismiss }: { items: ToastItem[]; onDismiss: (id: n
                   {item.description}
                 </Text>
               )}
+              {long && action}
             </View>
-            {item.action && (
-              <Pressable
-                accessibilityRole="button"
-                hitSlop={10}
-                onPress={() => {
-                  item.action?.onPress();
-                  onDismiss(item.id);
-                }}
-              >
-                <Text variant="strong" tone="primary">
-                  {item.action.label}
-                </Text>
-              </Pressable>
-            )}
+            {!long && action}
             {item.tone !== 'loading' && (
               <Pressable
                 accessibilityRole="button"
@@ -185,7 +229,7 @@ function ToastList({ items, onDismiss }: { items: ToastItem[]; onDismiss: (id: n
           </Animated.View>
         );
       })}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -221,4 +265,5 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2 },
   title: { fontSize: 13, lineHeight: 20 },
   description: { fontSize: 13, lineHeight: typography.body.lineHeight - 1 },
+  below: { alignSelf: 'flex-start', paddingTop: space.xs },
 });

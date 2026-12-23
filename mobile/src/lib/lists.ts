@@ -4,8 +4,10 @@ import {
   type InfiniteData,
   type QueryKey,
   type UseInfiniteQueryResult,
+  type UseQueryResult,
 } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 /** Página das listas da API. `nextCursor` volta como veio, em `cursor`; `null` é o fim. */
 export interface CursorPage<T> {
@@ -55,10 +57,21 @@ export function useCursorList<T extends { id: string }, P extends CursorPage<T> 
       page.items.filter((item) => !seen.has(item.id) && !!seen.add(item.id)),
     );
   }, [pages]);
-  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
+  const { hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
+  const canLoadMore = hasNextPage && !isFetchNextPageError;
+  // Pedir uma página durante uma atualização a cancelaria, e o cursor antigo pularia os itens que saíram da lista: o
+  // pedido espera a atualização terminar.
+  const waiting = useRef(false);
   const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
+    if (!canLoadMore || isFetchingNextPage) return;
+    if (isFetching) waiting.current = true;
+    else void fetchNextPage();
+  }, [canLoadMore, isFetching, isFetchingNextPage, fetchNextPage]);
+  useEffect(() => {
+    if (isFetching || !waiting.current) return;
+    waiting.current = false;
+    if (canLoadMore) void fetchNextPage();
+  }, [canLoadMore, isFetching, fetchNextPage]);
   return { items, total: pages?.[0]?.total, first: pages?.[0], query, loadMore };
 }
 
@@ -70,4 +83,16 @@ export function useRefresh(refresh: () => Promise<unknown>) {
     void refresh().finally(() => setRefreshing(false));
   }, [refresh]);
   return { refreshing, onRefresh };
+}
+
+/** Quando a tela volta a aparecer, busca de novo o que tem mais de um minuto. */
+export function useRefetchOnFocus({
+  dataUpdatedAt,
+  refetch,
+}: Pick<UseQueryResult, 'dataUpdatedAt' | 'refetch'>) {
+  useFocusEffect(
+    useCallback(() => {
+      if (dataUpdatedAt && Date.now() - dataUpdatedAt > 60_000) void refetch();
+    }, [dataUpdatedAt, refetch]),
+  );
 }

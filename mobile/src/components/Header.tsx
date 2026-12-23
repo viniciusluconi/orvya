@@ -20,12 +20,15 @@ export const modalOptions = { presentation: 'modal' } as const;
 /** Botão de texto da barra ("Cancelar", "Editar", "Salvar"). */
 export function HeaderButton({
   title,
+  accessibilityLabel = title,
   onPress,
   strong,
   disabled,
   loading,
 }: {
   title: string;
+  /** O que o VoiceOver diz, quando o título sozinho não basta. */
+  accessibilityLabel?: string;
   onPress: () => void;
   strong?: boolean;
   disabled?: boolean;
@@ -34,6 +37,7 @@ export function HeaderButton({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       disabled={disabled || loading}
       hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}

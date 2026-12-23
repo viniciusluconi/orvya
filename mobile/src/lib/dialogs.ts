@@ -29,6 +29,11 @@ export function confirm({
   });
 }
 
+/** Aviso do sistema com um botão só, para textos longos demais para o aviso que some sozinho. */
+export function inform({ title, message }: { title: string; message?: string }) {
+  Alert.alert(title, message, [{ text: 'Entendi' }]);
+}
+
 export interface MenuAction {
   label: string;
   onPress: () => void;

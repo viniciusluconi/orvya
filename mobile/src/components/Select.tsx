@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
-import { errorMessage } from '@/lib/errors';
+import { ApiError, errorMessage } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { normalizeText } from '@/lib/text';
 import { useDebounced } from '@/lib/useDebounced';
@@ -83,6 +83,7 @@ export function OptionSheet<T extends string>({
   value,
   onSelect,
   clearLabel,
+  searchable = options.length >= SEARCH_FROM,
 }: {
   open: boolean;
   onClose: () => void;
@@ -92,9 +93,10 @@ export function OptionSheet<T extends string>({
   onSelect: (value: T | null) => void;
   /** Primeira linha, que limpa a escolha (ex.: "Todos"). */
   clearLabel?: string;
+  /** Pesquisa na folha; por padrão, quando as opções são muitas. Listas de números não precisam dela. */
+  searchable?: boolean;
 }) {
   const [term, setTerm] = useState('');
-  const searchable = options.length >= SEARCH_FROM;
   const wanted = normalizeText(term);
   const visible = wanted
     ? options.filter((option) =>
@@ -125,6 +127,7 @@ export function OptionSheet<T extends string>({
           <OptionRow
             label={item.label}
             description={item.description}
+            leading={item.leading}
             disabled={item.disabled}
             selected={item.value === value}
             onPress={() => choose(item.value)}
@@ -144,6 +147,7 @@ export function SelectField<T extends string>({
   clearLabel,
   placeholder = 'Selecione',
   sheetTitle,
+  searchable,
   ...field
 }: Base & {
   value: T | null;
@@ -152,6 +156,7 @@ export function SelectField<T extends string>({
   /** Permite voltar a ficar sem escolha. */
   clearable?: boolean;
   clearLabel?: string;
+  searchable?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const selected = options.find((option) => option.value === value);
@@ -171,6 +176,7 @@ export function SelectField<T extends string>({
         value={value}
         onSelect={onChange}
         clearLabel={clearLabel ?? (clearable ? 'Nenhum' : undefined)}
+        searchable={searchable}
       />
     </>
   );
@@ -270,6 +276,7 @@ export function MultiOptionSheet<T extends string>({
           <OptionRow
             label={item.label}
             description={item.description}
+            leading={item.leading}
             disabled={item.disabled}
             selected={draft.includes(item.value)}
             onPress={() =>
@@ -351,7 +358,9 @@ export function LookupSheet({
       const created = await onCreate(applied);
       if (created) select(created);
     } catch (error) {
-      setCreateError(errorMessage(error));
+      // A recusa do nome vem no campo ("Esta qualificação já existe."); a mensagem geral não diria o motivo.
+      const [reason] = error instanceof ApiError ? Object.values(error.fieldErrors) : [];
+      setCreateError(reason ?? errorMessage(error));
     } finally {
       setCreating(false);
     }

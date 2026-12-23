@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardAvoidingView, KeyboardProvider } from 'react-native-keyboard-controller';
@@ -8,6 +8,7 @@ import Animated, {
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,7 +32,14 @@ export interface SheetProps {
   tall?: boolean;
   /** Impede fechar pelo gesto, pelo fundo e pelo X (ex.: enquanto salva). */
   locked?: boolean;
+  /** Depois que a folha saiu da tela: o iPhone não abre uma tela em folha enquanto esta ainda está aberta. */
+  onClosed?: () => void;
 }
+
+const openSheets = new Set<() => void>();
+
+/** Fecha as folhas abertas, para quem muda de tela por fora delas (um aviso do iPhone tocado). As travadas ficam. */
+export const closeSheets = () => openSheets.forEach((close) => close());
 
 const OPEN = { duration: 280, easing: Easing.bezier(0.2, 0, 0, 1), reduceMotion: ReduceMotion.System };
 const CLOSE = { duration: 200, easing: Easing.in(Easing.ease), reduceMotion: ReduceMotion.System };
@@ -50,13 +58,27 @@ export function Sheet({
   action,
   tall,
   locked,
+  onClosed,
 }: SheetProps) {
   const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(open);
   const progress = useSharedValue(0);
   const drag = useSharedValue(0);
 
   if (open && !mounted) setMounted(true);
+
+  useEffect(() => {
+    if (!open || locked) return;
+    openSheets.add(onClose);
+    return () => void openSheets.delete(onClose);
+  }, [open, locked, onClose]);
+
+  const shown = useRef(false);
+  useEffect(() => {
+    if (shown.current && !mounted) onClosed?.();
+    shown.current = mounted;
+  }, [mounted, onClosed]);
 
   const unmount = useCallback(() => setMounted(false), []);
   useEffect(() => {
@@ -78,8 +100,10 @@ export function Sheet({
     .activeOffsetY(8)
     .onUpdate((event) => drag.set(Math.max(0, event.translationY)))
     .onEnd((event) => {
-      if (event.translationY > 120 || event.velocityY > 900) scheduleOnRN(onClose);
-      else drag.set(withTiming(0, OPEN));
+      const closing = event.translationY > 120 || event.velocityY > 900;
+      if (closing) scheduleOnRN(onClose);
+      // Quem pergunta antes de fechar pode desistir: a folha que continua aberta volta ao lugar.
+      drag.set(closing ? withDelay(CLOSE.duration + 100, withTiming(0, OPEN)) : withTiming(0, OPEN));
     });
 
   const surface = useAnimatedStyle(() => ({
@@ -108,7 +132,11 @@ export function Sheet({
               accessibilityRole="button"
             />
           </Animated.View>
-          <KeyboardAvoidingView behavior="padding" style={styles.host} pointerEvents="box-none">
+          <KeyboardAvoidingView
+            behavior="padding"
+            style={[styles.host, { paddingTop: insets.top }]}
+            pointerEvents="box-none"
+          >
             <SheetSurface animated={surface} pan={pan} maxHeight={height * 0.9} tall={tall}>
               {title !== undefined && (
                 <View style={styles.header}>
@@ -183,6 +211,8 @@ const styles = StyleSheet.create({
   backdrop: { backgroundColor: colors.overlay },
   host: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
   surface: {
+    // Com o teclado aberto, a folha encolhe: sem isso, o título e a pesquisa sairiam pelo alto da tela.
+    flexShrink: 1,
     width: '100%',
     maxWidth: size.content,
     backgroundColor: colors.background,

@@ -1,27 +1,35 @@
 import { Tabs } from 'expo-router';
 import { Icon, type IconName } from '@/components/Icon';
+import { useReceivedBadge } from '@/features/publicacoes/queries';
 import { usePerms } from '@/lib/auth';
 import { haptics } from '@/lib/haptics';
 import { colors, fonts, hairline } from '@/theme';
 
 const icon = (name: IconName) =>
   function TabIcon({ focused }: { focused: boolean }) {
-    return <Icon name={name} size={28} color={focused ? colors.primary : colors.muted} />;
+    return <Icon name={name} size={26} color={focused ? colors.primary : colors.muted} />;
   };
+
+/** O app abre no Início; sem isto, o roteador escolheria a primeira aba pela própria ordem. */
+export const unstable_settings = { anchor: 'inicio' };
 
 /** Abas inferiores, com os ícones do menu do web. Publicações depende do plano e do perfil da pessoa. */
 export default function TabsLayout() {
   const perms = usePerms();
   const publications = perms.feature('publications') && perms.can('publications.access');
+  const received = useReceivedBadge(publications);
   return (
     <Tabs
-      backBehavior="firstRoute"
+      backBehavior="initialRoute"
       screenListeners={{ tabPress: () => haptics.selection() }}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
-        tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 10 },
+        // Sem a área segura do fim (iPhone SE), a barra tem 49 de altura, e o nome da aba precisa de 13.
+        tabBarIconStyle: { height: 25 },
+        tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 10, lineHeight: 13 },
+        tabBarBadgeStyle: { backgroundColor: colors.danger, fontFamily: fonts.regular, fontSize: 11 },
         tabBarStyle: {
           backgroundColor: colors.background,
           borderTopWidth: hairline,
@@ -39,6 +47,7 @@ export default function TabsLayout() {
         options={{
           title: 'Publicações',
           tabBarIcon: icon('bullhorn'),
+          tabBarBadge: received,
           href: publications ? undefined : null,
         }}
       />

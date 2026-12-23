@@ -189,7 +189,7 @@ export function MonthCalendar({
                 maxFontSizeMultiplier={1.2}
                 style={styles.weekday}
               >
-                {header === 'left' ? capitalize(name) : name}
+                {header === 'center' ? name : capitalize(name)}
               </Text>
             ))}
           </View>
@@ -225,7 +225,8 @@ export function MonthCalendar({
 }
 
 const NO_MARKS: DayMark[] = [];
-const VISIBLE_MARKS = 3;
+/** Três pontos; dois quando o "+N" tem dois algarismos, para caber na coluna de uma tela estreita. */
+const visibleMarks = (total: number) => (total > 12 ? 2 : 3);
 
 function Day({
   iso,
@@ -254,7 +255,8 @@ function Day({
     total > 0 && plural(total, ...noun),
     today && 'hoje',
   ];
-  const extra = (marks?.length ?? 0) - VISIBLE_MARKS;
+  const shown = visibleMarks(marks?.length ?? 0);
+  const extra = (marks?.length ?? 0) - shown;
   return (
     <Pressable
       testID={`day-${iso}`}
@@ -292,7 +294,7 @@ function Day({
           </View>
           {marks && (
             <View style={styles.marks}>
-              {marks.slice(0, VISIBLE_MARKS).map((mark, index) => (
+              {marks.slice(0, shown).map((mark, index) => (
                 <View
                   key={index}
                   style={[styles.mark, { backgroundColor: mark.color }, mark.dim && styles.markDim]}

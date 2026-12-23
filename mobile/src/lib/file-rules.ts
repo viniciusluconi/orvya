@@ -26,6 +26,8 @@ export interface PickOptions {
   multiple?: boolean;
   /** Formatos aceitos, como no `accept` do web: `.pdf,.docx,image/*`. */
   accept?: string;
+  /** Uma foto só, com o recorte quadrado do iPhone, que a entrega reduzida: para a foto de perfil. */
+  square?: boolean;
 }
 
 export const BINARY = 'application/octet-stream';

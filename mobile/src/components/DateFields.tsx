@@ -122,6 +122,8 @@ export interface DateFieldProps extends FieldBase {
   max?: string | null;
   /** `due`: "Hoje", "Amanhã" e "Próxima segunda" embaixo do calendário. */
   shortcuts?: 'due' | 'none';
+  /** Dia da semana ao lado da data; dispensável em nascimento e documentos. */
+  weekday?: boolean;
 }
 
 /** Data escolhida no calendário. O toque no dia já aplica e fecha. */
@@ -131,6 +133,7 @@ export function DateField({
   min,
   max,
   shortcuts = 'none',
+  weekday = true,
   clearable,
   placeholder = 'Escolha a data',
   ...field
@@ -149,7 +152,7 @@ export function DateField({
         {...field}
         icon="calendar"
         value={selected && formatDate(selected)}
-        detail={selected ? weekdayLabel(selected) : undefined}
+        detail={selected && weekday ? weekdayLabel(selected) : undefined}
         placeholder={placeholder}
         open={open}
         onClear={clear}

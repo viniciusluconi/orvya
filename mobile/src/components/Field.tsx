@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -333,6 +333,11 @@ export function SearchField({
     setApplied(term);
     onSearch(term);
   };
+  // Durante a pausa a pessoa pode ter escolhido um filtro: vale o `onSearch` de agora, e não o de quando ela digitou.
+  const latest = useRef(commit);
+  useEffect(() => {
+    latest.current = commit;
+  });
   return (
     <View style={[styles.search, focused && { borderColor: colors.primary }, style]}>
       <Icon name="search-field" size={16} color={colors.muted} />
@@ -351,7 +356,7 @@ export function SearchField({
         onChangeText={(next) => {
           setText(next);
           clearTimeout(timer.current);
-          timer.current = setTimeout(() => commit(next), 350);
+          timer.current = setTimeout(() => latest.current(next), 350);
         }}
         onSubmitEditing={() => commit(text)}
         onFocus={() => setFocused(true)}
@@ -398,6 +403,7 @@ export function Checkbox({
     <Pressable
       accessibilityRole="checkbox"
       accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={description}
       accessibilityState={{ checked, disabled }}
       disabled={disabled}
       hitSlop={12}
@@ -429,6 +435,8 @@ export interface Option<T extends string = string> {
   label: string;
   description?: string;
   disabled?: boolean;
+  /** Antes do nome, nas folhas de opções (ex.: a cor da etiqueta). */
+  leading?: ReactNode;
 }
 
 /** Escolha única com todas as opções à vista. */
@@ -455,6 +463,7 @@ export function RadioGroup<T extends string>({
             key={option.value}
             accessibilityRole="radio"
             accessibilityLabel={option.label}
+            accessibilityHint={option.description}
             accessibilityState={{ checked: selected, disabled: off }}
             disabled={off}
             hitSlop={8}

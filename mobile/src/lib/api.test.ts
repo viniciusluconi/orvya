@@ -43,6 +43,7 @@ test('leitura leva os cookies e a identidade do escritório', async () => {
   expect(request.cookies.orvya_sid).toBe('sessao-de-teste-com-tamanho');
   expect(request.headers['X-Orvya-Context']).toBe('["u1","t1","APP",null]');
   expect(request.headers['X-CSRF-Token']).toBeUndefined();
+  expect(request.headers['X-Orvya-App']).toMatch(/^ios\/.+/);
 });
 
 test('gravações simultâneas buscam a proteção uma vez só', async () => {

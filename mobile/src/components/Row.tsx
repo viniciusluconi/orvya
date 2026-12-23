@@ -41,6 +41,26 @@ export function Row({
   style,
   ...props
 }: RowProps) {
+  const look = [
+    styles.row,
+    !last && styles.divided,
+    highlighted && { backgroundColor: colors.primarySoft },
+    selected && { backgroundColor: colors.neutral },
+  ];
+  const content = (
+    <>
+      {leading}
+      <View style={styles.content}>{children}</View>
+      {trailing}
+    </>
+  );
+  // Linha que só informa: como botão desligado, o VoiceOver a leria "indisponível" e não alcançaria os botões de dentro.
+  if (!onPress && !onLongPress && !onAccessibilityAction)
+    return (
+      <View {...props} accessible={!!props.accessibilityLabel} style={[look, style]}>
+        {content}
+      </View>
+    );
   return (
     <Pressable
       {...props}
@@ -49,21 +69,11 @@ export function Row({
       onAccessibilityAction={
         onAccessibilityAction && ((event) => onAccessibilityAction(event.nativeEvent.actionName))
       }
-      disabled={!onPress && !onLongPress}
       onPress={onPress}
       onLongPress={onLongPress}
-      style={({ pressed }) => [
-        styles.row,
-        !last && styles.divided,
-        highlighted && { backgroundColor: colors.primarySoft },
-        selected && { backgroundColor: colors.neutral },
-        pressed && { backgroundColor: colors.pressed },
-        style,
-      ]}
+      style={({ pressed }) => [look, pressed && { backgroundColor: colors.pressed }, style]}
     >
-      {leading}
-      <View style={styles.content}>{children}</View>
-      {trailing}
+      {content}
     </Pressable>
   );
 }

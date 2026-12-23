@@ -71,6 +71,8 @@ export function errorMessage(error: unknown): string {
     if (MESSAGES[error.code]) return MESSAGES[error.code];
     if (error.code === 'HTTP_ERROR')
       return error.status >= 502 && error.status <= 504 ? UNAVAILABLE_MESSAGE : GENERIC_ERROR_MESSAGE;
+    // Quem mostra o erro num aviso não tem campo para apontar: vale o motivo do primeiro, e não "Revise os campos".
+    if (error.code === 'VALIDATION_ERROR') return error.details?.fieldErrors?.[0]?.message ?? error.message;
     return error.message;
   }
   if (error instanceof NetworkError) return NETWORK_MESSAGE;

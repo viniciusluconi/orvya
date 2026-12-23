@@ -86,6 +86,16 @@ export const activityColors: Record<ActivityType, string> = {
   RECORD: colors.muted,
 };
 
+/** Etiquetas do escritório: fundo e texto de cada cor, com o contraste do web. Cor desconhecida vale como cinza. */
+export const tagColors: Record<string, { background: string; text: string }> = {
+  gray: { background: colors.muted, text: colors.inverse },
+  red: { background: colors.danger, text: colors.inverse },
+  amber: { background: token['identity-amber-400'], text: colors.navy },
+  yellow: { background: colors.priority, text: colors.navy },
+  green: { background: colors.success, text: colors.inverse },
+  blue: { background: colors.primaryPressed, text: colors.inverse },
+};
+
 const px = (value: string) => Number.parseFloat(value);
 
 export const space = {

@@ -25,6 +25,7 @@ jest.mock('expo-image-picker', () => ({
   launchCameraAsync: jest.fn(),
   requestCameraPermissionsAsync: jest.fn(),
   UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' },
+  CameraType: { front: 'front', back: 'back' },
 }));
 
 /** Disco em memória, com as operações usadas aqui. */
@@ -221,6 +222,21 @@ test('fotos são pedidas em formato compatível, e a da câmera ganha nome', asy
   });
   const [shot] = await takePhoto();
   expect(shot.name).toMatch(/^Foto \d{2}-\d{2}-\d{4} \d{2}\.\d{2}\.\d{2}\.jpg$/);
+});
+
+test('foto de perfil sai uma só, com o recorte do iPhone e a câmera da frente', async () => {
+  const chosen = { canceled: false, assets: [{ uri: 'tmp/3.jpg', mimeType: 'image/jpeg', fileSize: 9 }] };
+  (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValue(chosen);
+  await pickPhotos({ square: true });
+  expect(ImagePicker.launchImageLibraryAsync).toHaveBeenLastCalledWith(
+    expect.objectContaining({ allowsEditing: true, allowsMultipleSelection: false }),
+  );
+  (ImagePicker.requestCameraPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
+  (ImagePicker.launchCameraAsync as jest.Mock).mockResolvedValue(chosen);
+  await takePhoto({ square: true });
+  expect(ImagePicker.launchCameraAsync).toHaveBeenLastCalledWith(
+    expect.objectContaining({ allowsEditing: true, cameraType: 'front' }),
+  );
 });
 
 test('câmera sem permissão explica e leva aos Ajustes', async () => {

@@ -190,25 +190,27 @@ const PHOTO: ImagePicker.ImagePickerOptions = {
 };
 
 /** Abre as fotos do iPhone. O seletor do sistema entrega só as escolhidas, por isso não há pedido de permissão. */
-export async function pickPhotos({ multiple = true }: Pick<PickOptions, 'multiple'> = {}): Promise<
-  PickedFile[]
-> {
+export async function pickPhotos({
+  multiple = true,
+  square = false,
+}: Pick<PickOptions, 'multiple' | 'square'> = {}): Promise<PickedFile[]> {
   return fromPhotos(
     await ImagePicker.launchImageLibraryAsync({
       ...PHOTO,
-      allowsMultipleSelection: multiple,
-      orderedSelection: multiple,
+      allowsMultipleSelection: multiple && !square,
+      orderedSelection: multiple && !square,
+      allowsEditing: square,
     }),
   );
 }
 
 /** Abre a câmera. Sem permissão, explica e leva aos Ajustes. */
-export async function takePhoto(): Promise<PickedFile[]> {
+export async function takePhoto({ square = false }: Pick<PickOptions, 'square'> = {}): Promise<PickedFile[]> {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
     Alert.alert(
       'Câmera sem permissão',
-      'Para fotografar um documento, permita o uso da câmera pelo Orvya nos Ajustes do iPhone.',
+      `Para ${square ? 'tirar a sua foto' : 'fotografar um documento'}, permita o uso da câmera pelo Orvya nos Ajustes do iPhone.`,
       [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Abrir Ajustes', onPress: () => void Linking.openSettings().catch(() => undefined) },
@@ -216,7 +218,11 @@ export async function takePhoto(): Promise<PickedFile[]> {
     );
     return [];
   }
-  return fromPhotos(await ImagePicker.launchCameraAsync(PHOTO));
+  return fromPhotos(
+    await ImagePicker.launchCameraAsync(
+      square ? { ...PHOTO, allowsEditing: true, cameraType: ImagePicker.CameraType.front } : PHOTO,
+    ),
+  );
 }
 
 /**

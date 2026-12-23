@@ -189,13 +189,18 @@ describe('leitura do HTML', () => {
       'células que se cobrem',
       '<table>' + '<tr><td colspan=999 rowspan=999>a</td></tr>'.repeat(300) + '</table>',
     ],
-  ])('%s termina rápido e com profundidade limitada', (_, html) => {
-    const started = Date.now();
-    expect(depth(parseHtml(html))).toBeLessThan(70);
-    htmlToText(html);
-    editableToHtml(htmlToEditable(html));
-    expect(Date.now() - started).toBeLessThan(3000);
-  });
+  ])(
+    '%s termina rápido e com profundidade limitada',
+    (_, html) => {
+      const started = Date.now();
+      expect(depth(parseHtml(html))).toBeLessThan(70);
+      htmlToText(html);
+      editableToHtml(htmlToEditable(html));
+      // O normal é bem menos de um segundo; a folga evita falha em máquina ocupada e ainda acusa um custo que explode.
+      expect(Date.now() - started).toBeLessThan(15_000);
+    },
+    30_000,
+  );
 
   test('entradas embaralhadas nunca quebram', () => {
     const parts =

@@ -1,6 +1,7 @@
 import { renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import type { ComponentType } from 'react';
 import { View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ToastProvider } from '@/components/Toast';
 import { AuthProvider, useAuthState } from '@/lib/auth';
 import type { Me } from '@/lib/me';
@@ -75,11 +76,14 @@ function SignedIn({ children }: { children: React.ReactNode }) {
 
 function Wrapper({ children }: { children: React.ReactNode }) {
   return (
-    <AuthProvider>
-      <ToastProvider>
-        <SignedIn>{children}</SignedIn>
-      </ToastProvider>
-    </AuthProvider>
+    // Como na raiz do app: sem ela, as linhas com ações ao arrastar não se desenham.
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <AuthProvider>
+        <ToastProvider>
+          <SignedIn>{children}</SignedIn>
+        </ToastProvider>
+      </AuthProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -104,6 +108,9 @@ export async function openScreen(
   server.on({
     'GET /auth/me': me,
     'GET /alerts/counts': { unread: 0 },
+    // Peças comuns de Notificações que o Início e o processo mostram: aviso da plataforma e sugestões de audiência.
+    'GET /notices': [],
+    'GET /matters/:id/hearing-suggestions': { items: [] },
     'GET /lookups/members': [],
     'GET /lookups/teams': [],
     ...answers,

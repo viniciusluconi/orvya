@@ -58,6 +58,10 @@ export function confirm({
   );
 }
 
+export function inform({ title, message }: { title: string; message?: string }) {
+  open(title, [title, message], [{ label: 'Entendi', run: () => undefined }]);
+}
+
 export function showMenu(actions: MenuAction[], options: { title?: string; message?: string } = {}) {
   const visible = actions.filter((action) => !action.hidden && !action.disabled);
   if (!visible.length) return;

@@ -35,6 +35,7 @@ export function Badge({
   solid,
   icon,
   strike,
+  wrap,
   style,
 }: {
   children: string;
@@ -43,6 +44,8 @@ export function Badge({
   solid?: boolean;
   icon?: IconName;
   strike?: boolean;
+  /** Quebra a linha em vez de cortar o texto, como no web. */
+  wrap?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const look = TONES[tone];
@@ -62,7 +65,7 @@ export function Badge({
       {icon && <Icon name={icon} size={12} color={color} />}
       <Text
         variant="tiny"
-        numberOfLines={1}
+        numberOfLines={wrap ? undefined : 1}
         maxFontSizeMultiplier={1.2}
         style={[{ color, flexShrink: 1 }, strike && styles.strike]}
       >
@@ -168,7 +171,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    maxWidth: 260,
+    // Cabe um período inteiro ("Último andamento 23/09/2026 a 22/12/2026").
+    maxWidth: 300,
     height: 28,
     paddingHorizontal: 10,
     borderRadius: radius.chip,

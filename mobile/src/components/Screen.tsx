@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { ComponentRef, ReactElement, ReactNode, Ref } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -114,7 +114,9 @@ export function Footer({ children, style }: { children: ReactNode; style?: Style
   const bottom = Math.max(insets.bottom, space.md);
   return (
     <KeyboardStickyView offset={{ closed: 0, opened: bottom - space.md }}>
-      <View style={[styles.footer, { paddingBottom: bottom }, style]}>{children}</View>
+      <View style={[styles.footerBar, { paddingBottom: bottom }]}>
+        <View style={[styles.footer, style]}>{children}</View>
+      </View>
     </KeyboardStickyView>
   );
 }
@@ -138,14 +140,17 @@ export function PagedList<T extends { id: string }>({
   skeleton,
   contentStyle,
   testID,
+  onRefresh,
   ...props
 }: ListBase & {
   list: Pick<CursorList<T>, 'items' | 'query' | 'loadMore'>;
   renderItem: (item: T, index: number) => ReactElement;
+  /** No lugar de recarregar só a lista, quando o cabeçalho também mostra dados (totais, contagens). */
+  onRefresh?: () => Promise<unknown>;
 } & Pick<FlatListProps<T>, 'extraData' | 'ItemSeparatorComponent' | 'onScrollToIndexFailed'>) {
   const insets = useSafeAreaInsets();
   const { items, query, loadMore } = list;
-  const refresh = useRefresh(() => query.refetch());
+  const refresh = useRefresh(onRefresh ?? (() => query.refetch()));
   const waiting = query.data === undefined;
   return (
     <FlatList
@@ -199,7 +204,7 @@ export interface ListSection<T> {
   data: T[];
 }
 
-/** Lista já carregada por inteiro, dividida em grupos com título fixo ao rolar (dias da agenda, tipos de busca). */
+/** Lista dividida em grupos com título fixo ao rolar (dias da agenda, tipos de busca), inteira ou, com `more`, paginada. */
 export function GroupedList<T extends { id: string }>({
   sections,
   renderItem,
@@ -212,6 +217,9 @@ export function GroupedList<T extends { id: string }>({
   skeleton,
   contentStyle,
   testID,
+  more,
+  footer,
+  ref,
 }: ListBase & {
   sections: ListSection<T>[];
   renderItem: (item: T, section: ListSection<T>) => ReactElement;
@@ -219,11 +227,19 @@ export function GroupedList<T extends { id: string }>({
   loading?: boolean;
   error?: unknown;
   onRefresh: () => Promise<unknown>;
+  /** Lista paginada: pede a próxima página ao chegar perto do fim. */
+  more?: Pick<CursorList<T>, 'query' | 'loadMore'>;
+  /** Depois das linhas, junto da rolagem. */
+  footer?: ReactElement;
+  /** Para rolar a lista de fora (ex.: `useScrollToTop`, na abertura de uma aba). */
+  ref?: Ref<ComponentRef<typeof SectionList>>;
 }) {
   const insets = useSafeAreaInsets();
   const refresh = useRefresh(onRefresh);
   return (
-    <SectionList
+    <SectionList<T, ListSection<T>>
+      // Quem rola a lista de fora não conhece o tipo das linhas; sem o tipo aqui, `item` deixaria de ser `T`.
+      ref={ref as Ref<SectionList<T, ListSection<T>>>}
       testID={testID}
       sections={sections}
       keyExtractor={(item) => item.id}
@@ -250,6 +266,14 @@ export function GroupedList<T extends { id: string }>({
         ) : (
           empty
         )
+      }
+      onEndReached={more?.loadMore}
+      onEndReachedThreshold={1}
+      ListFooterComponent={
+        <View>
+          {more && <ListFooter query={more.query} visible={sections.length > 0} />}
+          {footer}
+        </View>
       }
     />
   );
@@ -291,14 +315,20 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   content: { flexGrow: 1, width: '100%', maxWidth: size.content, alignSelf: 'center' },
   list: { flexGrow: 1, width: '100%', maxWidth: 900, alignSelf: 'center' },
-  footer: {
-    flexDirection: 'row',
-    gap: space.sm,
+  footerBar: {
     paddingHorizontal: space.lg,
     paddingTop: space.md,
     borderTopWidth: hairline,
     borderTopColor: colors.border,
     backgroundColor: colors.background,
+  },
+  // No iPad, os botões acompanham a largura do conteúdo.
+  footer: {
+    flexDirection: 'row',
+    gap: space.sm,
+    width: '100%',
+    maxWidth: size.content - space.lg * 2,
+    alignSelf: 'center',
   },
   more: { paddingVertical: space.xl, alignItems: 'center', gap: space.md },
   group: {

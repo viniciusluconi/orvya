@@ -66,6 +66,33 @@ const ActionsContext = createContext<AuthActions | null>(null);
 const FRESH_FOR = 60_000;
 /** Tempo fora do app até pedir o rosto ou a digital de novo. */
 const LOCK_AFTER = 60_000;
+/** Quanto a saída espera por `leaving`, em milissegundos. */
+const LEAVING_LIMIT = 3_000;
+
+/** Quem precisa agir no fim da sessão, sem depender da tela aberta (ex.: os avisos deste iPhone). */
+export interface SessionWatcher {
+  /** Antes de sair, com a sessão ainda aberta. A saída não espera mais de 3 s nem para se isto falhar. */
+  leaving?: () => Promise<unknown>;
+  /** Depois do fim, por qualquer motivo: saída, sessão vencida (`expired`) ou conta excluída. */
+  ended?: (expired: boolean) => void;
+}
+
+const watchers = new Set<SessionWatcher>();
+
+export function watchSession(watcher: SessionWatcher): () => void {
+  watchers.add(watcher);
+  return () => void watchers.delete(watcher);
+}
+
+function announceLeaving(): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, LEAVING_LIMIT);
+    void Promise.allSettled([...watchers].map((watcher) => watcher.leaving?.())).then(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'loading' });
@@ -81,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const end = useCallback(
     async (expired: boolean) => {
       await session.clear();
+      watchers.forEach((watcher) => watcher.ended?.(expired));
       setLocked(false);
       update({ status: 'signedOut', expired });
     },
@@ -157,6 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return true;
       },
       signOut: async () => {
+        await announceLeaving();
         await api.post('/auth/logout');
         await end(false);
       },

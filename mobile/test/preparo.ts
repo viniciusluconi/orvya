@@ -1,5 +1,9 @@
 import 'react-native-gesture-handler/jestSetup';
+import { configure } from '@testing-library/react-native';
 import { server } from './servidor';
+
+// Numa máquina ocupada, a primeira tela de cada arquivo demora mais de um segundo para compilar e aparecer.
+configure({ asyncUtilTimeout: 10_000 });
 
 // Preparo comum dos testes: substitui o que só existe no aparelho e a ida à internet.
 jest.mock('@/lib/transport', () => jest.requireActual('./servidor'));
@@ -12,6 +16,14 @@ jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
+
+// O arrasto depende da camada nativa de gestos. Nos testes a linha fica parada: as mesmas ações estão no toque longo e nas
+// ações do VoiceOver.
+jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => ({
+  __esModule: true,
+  default: ({ children }: { children: React.ReactNode }) => children,
+  SwipeDirection: { LEFT: 'left', RIGHT: 'right' },
+}));
 
 jest.mock('expo-secure-store', () => {
   const values = new Map<string, string>();

@@ -17,6 +17,8 @@ export interface TabItem<T extends string = string> {
   icon?: IconName;
   /** Quantidade ao lado do nome; zero não aparece. */
   count?: number;
+  /** O que o ícone diz além do nome, lido depois dele pelo VoiceOver. */
+  description?: string;
 }
 
 /** Abas com o traço azul do web, numa barra que rola para os lados e mantém a aba atual à vista. */
@@ -24,6 +26,7 @@ export function Tabs<T extends string>({
   items,
   value,
   onChange,
+  onReselect,
   onLongPress,
   trailing,
   style,
@@ -31,6 +34,8 @@ export function Tabs<T extends string>({
   items: TabItem<T>[];
   value: T;
   onChange: (value: T) => void;
+  /** Toque na aba já aberta. */
+  onReselect?: (value: T) => void;
   onLongPress?: (value: T) => void;
   /** Botão fixo no fim da barra. */
   trailing?: React.ReactNode;
@@ -62,7 +67,7 @@ export function Tabs<T extends string>({
             <Pressable
               key={item.value}
               accessibilityRole="tab"
-              accessibilityLabel={item.count ? `${item.label}, ${item.count}` : item.label}
+              accessibilityLabel={[item.label, item.description, item.count].filter(Boolean).join(', ')}
               accessibilityState={{ selected: active }}
               onLayout={(event) => {
                 const { x, width } = event.nativeEvent.layout;
@@ -73,9 +78,10 @@ export function Tabs<T extends string>({
                 );
               }}
               onPress={() => {
-                if (active) return;
+                const act = active ? onReselect : onChange;
+                if (!act) return;
                 haptics.selection();
-                onChange(item.value);
+                act(item.value);
               }}
               onLongPress={onLongPress && (() => onLongPress(item.value))}
               style={styles.tab}
@@ -129,8 +135,12 @@ export function Segmented<T extends string>({
     items.findIndex((item) => item.value === value),
   );
   const offset = useSharedValue(0);
+  const placed = useRef(false);
   useEffect(() => {
-    offset.set(withTiming(index * step, SLIDE));
+    if (!step) return;
+    // A marca já nasce na opção atual; só desliza quando a pessoa troca.
+    offset.set(placed.current ? withTiming(index * step, SLIDE) : index * step);
+    placed.current = true;
   }, [index, step, offset]);
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: offset.get() }] }));
   return (
@@ -161,6 +171,9 @@ export function Segmented<T extends string>({
               variant="medium"
               tone={active ? 'default' : 'muted'}
               numberOfLines={1}
+              // Em tela estreita o nome encolhe um pouco, em vez de sair cortado.
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
               maxFontSizeMultiplier={1.2}
             >
               {item.label}

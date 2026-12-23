@@ -20,8 +20,13 @@ export interface RequestOptions {
 const TIMEOUT = 30_000;
 const UPLOAD_TIMEOUT = 180_000;
 
-/** Nome do aparelho na lista de acessos do perfil. */
-const USER_AGENT = `Orvya/${Application.nativeApplicationVersion ?? '0'} (${Device.modelName ?? 'iPhone'}; iOS ${Device.osVersion ?? ''})`;
+const VERSION = Application.nativeApplicationVersion ?? '0';
+const IDENTITY = {
+  /** Nome do aparelho na lista de acessos do perfil. */
+  'User-Agent': `Orvya/${VERSION} (${Device.modelName ?? 'iPhone'}; iOS ${Device.osVersion ?? ''})`,
+  /** Diz ao servidor que o pedido é deste app: a sessão guardada no aparelho não termina de um dia para o outro. */
+  'X-Orvya-App': `ios/${VERSION}`,
+};
 
 let onUnauthenticated: (() => void) | null = null;
 let onContextChanged: (() => void) | null = null;
@@ -100,7 +105,7 @@ async function dispatch(
     return await send({
       url: `${API_URL}${path}${queryString(options.query)}`,
       method,
-      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT, ...headers, ...options.headers },
+      headers: { Accept: 'application/json', ...IDENTITY, ...headers, ...options.headers },
       body,
       signal: controller.signal,
       cookies: cookies(),
@@ -198,7 +203,7 @@ export function authenticatedSource(path: string, query?: Query) {
   return {
     uri: `${API_URL}${path}${queryString(query)}`,
     headers: {
-      'User-Agent': USER_AGENT,
+      ...IDENTITY,
       ...(context ? { 'X-Orvya-Context': context } : {}),
       ...cookieHeader(cookies()),
     } as Record<string, string>,

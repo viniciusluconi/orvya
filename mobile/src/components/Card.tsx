@@ -1,5 +1,12 @@
-import { Fragment, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Children, cloneElement, Fragment, type ReactElement, type ReactNode } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { colors, hairline, radius, space } from '@/theme';
 import { Icon, type IconName } from './Icon';
 import { Skeleton } from './Loading';
@@ -65,6 +72,8 @@ export function Kpi({
   share,
   loading,
   onPress,
+  arrow = true,
+  accessibilityLabel,
   style,
 }: {
   label: string;
@@ -75,8 +84,13 @@ export function Kpi({
   share?: number;
   loading?: boolean;
   onPress?: () => void;
+  /** Seta de que o toque abre algo. */
+  arrow?: boolean;
+  /** Leitura em voz alta, quando o texto da tela não serve (ex.: valor oculto). */
+  accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }) {
+  const spoken = accessibilityLabel ?? `${label}: ${value}${hint ? `, ${hint}` : ''}`;
   const bar = {
     default: colors.primary,
     success: colors.success,
@@ -86,10 +100,17 @@ export function Kpi({
   const content = (
     <>
       <View style={styles.kpiLabel}>
-        <Text variant="support" tone="muted" numberOfLines={1} style={styles.fill}>
+        <Text
+          variant="support"
+          tone="muted"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
+          style={styles.fill}
+        >
           {label}
         </Text>
-        {onPress && <Icon name="angle-right" size={18} color={colors.muted} />}
+        {onPress && arrow && <Icon name="angle-right" size={18} color={colors.muted} />}
       </View>
       {loading ? (
         <Skeleton width={96} height={28} />
@@ -97,6 +118,9 @@ export function Kpi({
         <Text
           variant="section"
           tone={tone === 'success' ? 'success' : tone === 'danger' ? 'danger' : 'default'}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
         >
           {value}
         </Text>
@@ -109,11 +133,16 @@ export function Kpi({
       {share !== undefined && <ProgressBar value={share} color={bar} />}
     </>
   );
-  if (!onPress) return <View style={[styles.card, styles.kpi, style]}>{content}</View>;
+  if (!onPress)
+    return (
+      <View accessible accessibilityLabel={spoken} style={[styles.card, styles.kpi, style]}>
+        {content}
+      </View>
+    );
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}: ${value}${hint ? `, ${hint}` : ''}`}
+      accessibilityLabel={spoken}
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
@@ -124,6 +153,31 @@ export function Kpi({
     >
       {content}
     </Pressable>
+  );
+}
+
+/**
+ * `Kpi` em grade, com a mesma altura em cada linha: dois por linha no iPhone, quatro no iPad e um por linha com a tela
+ * estreita ou a letra grande. Os filhos recebem o tamanho por `style`.
+ */
+export function KpiGrid({
+  children,
+  style,
+}: {
+  children: ReactElement<{ style?: StyleProp<ViewStyle> }> | ReactElement<{ style?: StyleProp<ViewStyle> }>[];
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { fontScale } = useWindowDimensions();
+  const cell = {
+    flexGrow: 1,
+    flexBasis: KPI_WIDTH * Math.min(1.4, Math.max(1, fontScale)),
+    // Com dois por linha, sobra largura para valores de seis algarismos sem diminuir a letra.
+    paddingHorizontal: space.md,
+  };
+  return (
+    <View style={[styles.grid, style]}>
+      {Children.map(children, (child) => cloneElement(child, { style: [cell, child.props.style] }))}
+    </View>
   );
 }
 
@@ -201,8 +255,12 @@ export function SectionTitle({
   );
 }
 
+/** Menor largura de um indicador na grade, com a letra no tamanho normal. */
+const KPI_WIDTH = 156;
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   card: {
     borderWidth: 1,
     borderColor: colors.border,

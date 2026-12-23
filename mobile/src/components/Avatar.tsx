@@ -1,7 +1,9 @@
 import { Image } from 'expo-image';
+import { useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { authenticatedSource } from '@/lib/api';
 import { colors } from '@/theme';
+import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
 /** Iniciais como no web: a primeira letra do primeiro e do último nome; "EU" para a própria pessoa e "?" sem nome. */
@@ -13,6 +15,20 @@ export function initialsOf(name?: string | null, me?: boolean): string {
   return letters.map((part) => part.charAt(0).toLocaleUpperCase('pt-BR')).join('');
 }
 
+// O endereço de uma foto não muda quando ela é trocada, e a imagem fica guardada por endereço: a versão a renova.
+let photoVersion = 0;
+const photoListeners = new Set<() => void>();
+const watchPhotos = (listener: () => void) => {
+  photoListeners.add(listener);
+  return () => void photoListeners.delete(listener);
+};
+
+/** Busca as fotos de novo em todas as telas, depois de a pessoa trocar a dela. */
+export function refreshPhotos() {
+  photoVersion++;
+  photoListeners.forEach((listener) => listener());
+}
+
 export interface AvatarProps {
   name?: string | null;
   /** A própria pessoa: mostra "EU". */
@@ -22,9 +38,12 @@ export interface AvatarProps {
   photo?: string | null;
   /** `soft`: azul claro com letras azuis, para a pessoa em destaque; `gray`: cinza, nas listas. */
   tone?: 'gray' | 'soft';
+  /** No lugar das iniciais (ex.: `users`, numa equipe). */
+  icon?: IconName;
 }
 
-export function Avatar({ name, me, size = 24, photo, tone = 'gray' }: AvatarProps) {
+export function Avatar({ name, me, size = 24, photo, tone = 'gray', icon }: AvatarProps) {
+  const version = useSyncExternalStore(watchPhotos, () => photoVersion);
   const soft = tone === 'soft';
   const box = { width: size, height: size, borderRadius: size / 2 };
   return (
@@ -33,22 +52,32 @@ export function Avatar({ name, me, size = 24, photo, tone = 'gray' }: AvatarProp
       accessibilityLabel={me ? 'Você' : (name ?? 'Sem responsável')}
       style={[styles.box, box, { backgroundColor: soft ? colors.primary100 : colors.avatar }]}
     >
-      <Text
-        maxFontSizeMultiplier={1}
-        variant="smallStrong"
-        style={{
-          color: soft ? colors.primaryPressed : colors.avatarText,
-          fontSize: size >= 56 ? 18 : size >= 32 ? 14 : Math.max(9, Math.round(size / 2)),
-          lineHeight: size,
-        }}
-      >
-        {initialsOf(name, me)}
-      </Text>
+      {icon ? (
+        <Icon
+          name={icon}
+          size={Math.round(size * 0.58)}
+          color={soft ? colors.primaryPressed : colors.avatarText}
+        />
+      ) : (
+        <Text
+          maxFontSizeMultiplier={1}
+          variant="smallStrong"
+          style={{
+            color: soft ? colors.primaryPressed : colors.avatarText,
+            fontSize: size >= 56 ? 18 : size >= 32 ? 14 : Math.max(9, Math.round(size / 2)),
+            lineHeight: size,
+          }}
+        >
+          {initialsOf(name, me)}
+        </Text>
+      )}
       {photo && (
         <Image
-          source={authenticatedSource(photo)}
+          source={authenticatedSource(photo, { v: version || null })}
           style={[StyleSheet.absoluteFill, box]}
           contentFit="cover"
+          // Só na memória: nada do escritório fica gravado no aparelho.
+          cachePolicy="memory"
           transition={120}
         />
       )}
@@ -62,7 +91,7 @@ export function AvatarStack({
   max = 3,
   size = 24,
 }: {
-  people: { id: string; name?: string | null; me?: boolean; photo?: string | null }[];
+  people: { id: string; name?: string | null; me?: boolean; photo?: string | null; icon?: IconName }[];
   max?: number;
   size?: number;
 }) {
@@ -78,7 +107,7 @@ export function AvatarStack({
     >
       {visible.map((person, index) => (
         <View key={person.id} style={[styles.ring, { borderRadius: size }, index > 0 && styles.overlap]}>
-          <Avatar name={person.name} me={person.me} photo={person.photo} size={size} />
+          <Avatar name={person.name} me={person.me} photo={person.photo} icon={person.icon} size={size} />
         </View>
       ))}
       {rest > 0 && (
