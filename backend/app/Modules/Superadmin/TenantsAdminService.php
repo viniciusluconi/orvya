@@ -492,12 +492,30 @@ class TenantsAdminService
         return $user;
     }
 
+    /**
+     * O endereço gravado com as mudanças pedidas. O CEP fica em `zipCode`, o campo que o cadastro e os documentos leem;
+     * `postalCode` é o nome antigo desta tela, ainda aceito.
+     */
+    private static function mergedAddress(array $current, array $sent): ?array
+    {
+        $address = array_merge($current, $sent);
+        if (array_key_exists('postalCode', $address)) {
+            $address['zipCode'] = $sent['postalCode'] ?? (array_key_exists('zipCode', $sent) ? $sent['zipCode'] : ($current['zipCode'] ?? $current['postalCode'] ?? null));
+            unset($address['postalCode']);
+        }
+
+        return array_filter($address, static fn ($v) => $v !== null) === [] ? null : $address;
+    }
+
     public function update(string $id, array $input): array
     {
         $t = $this->find($id);
         $slug = $input['slug'] ?? null;
         if (Js::truthy($slug) && $slug !== $t->slug && Tenant::admin()->where('slug', $slug)->exists()) {
             throw self::slugTaken();
+        }
+        if (is_array($input['address'] ?? null)) {
+            $input['address'] = self::mergedAddress((array) ($t->address ?? []), $input['address']);
         }
         $before = [];
         foreach (array_keys($input) as $key) {

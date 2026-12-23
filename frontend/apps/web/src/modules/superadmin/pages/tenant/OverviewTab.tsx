@@ -1,12 +1,13 @@
 import { SectionAction } from '@/components/SectionAction';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, DescriptionList, Textarea, useToast } from '@orvya/ui';
 import { formatCpfCnpj } from '@orvya/shared';
+import { RemoteUpdateNotice } from '@/components/RemoteUpdateNotice';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { api, errorMessage } from '@/lib/api';
 import { useSaPerms } from '../../ui';
-import type { TenantDetail } from '../../components/TenantActionModal';
+import { officeAddress, type TenantDetail } from '../../components/TenantActionModal';
 import { OriginCard } from './OriginCard';
 
 /**
@@ -17,26 +18,38 @@ export function OverviewTab({ t, onEdit }: { t: TenantDetail; onEdit: () => void
   const perms = useSaPerms();
   const toast = useToast();
   const qc = useQueryClient();
-  const [notes, setNotes] = useState(t.internalNotes ?? '');
+  const stored = t.internalNotes ?? '';
+  const [notes, setNotes] = useState(stored);
   const saveNotes = useMutation({
-    mutationFn: () => api.patch(`/superadmin/tenants/${t.id}`, { internalNotes: notes }),
+    mutationFn: () => api.patch<TenantDetail>(`/superadmin/tenants/${t.id}`, { internalNotes: notes }),
     onMutate: () => toast.loading('Salvando observações…'),
-    onSuccess: (_r, _v, id) => {
+    onSuccess: (saved, _v, id) => {
       editor.commit();
+      editor.adoptRemote(saved.internalNotes ?? '');
       toast.success('Observações salvas.', { id });
       qc.invalidateQueries({ queryKey: ['sa', 'tenant', t.id] });
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
-  const editor = useEditorGuard(notes, saveNotes.isPending);
-  const a = t.address ?? {};
+  const editor = useEditorGuard(notes, saveNotes.isPending, true, stored);
+  const showStored = () => {
+    if (notes === stored) return;
+    editor.hydrate();
+    setNotes(stored);
+  };
+  // Observação gravada por outra pessoa entra no campo enquanto não há texto por salvar.
+  useEffect(() => {
+    if (!editor.dirty) showStored();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só quando o que está gravado muda
+  }, [stored]);
+  const a = officeAddress(t);
   const addr = [
     a.street,
     a.number,
     a.complement,
     a.district,
     a.city && `${a.city}${a.state ? `/${a.state}` : ''}`,
-    a.postalCode,
+    a.zipCode,
   ]
     .filter(Boolean)
     .join(', ');
@@ -72,6 +85,10 @@ export function OverviewTab({ t, onEdit }: { t: TenantDetail; onEdit: () => void
       <div className="stack">
         {perms.canClients && <OriginCard tenantId={t.id} />}
         <Card title="Observações internas">
+          <RemoteUpdateNotice
+            visible={editor.remoteChanged}
+            onReview={() => void editor.close(showStored)}
+          />
           <Textarea
             aria-label="Observações internas"
             rows={5}
@@ -86,7 +103,7 @@ export function OverviewTab({ t, onEdit }: { t: TenantDetail; onEdit: () => void
                 size="sm"
                 loading={saveNotes.isPending}
                 onClick={() => saveNotes.mutate()}
-                disabled={notes === (t.internalNotes ?? '')}
+                disabled={!editor.dirty}
               >
                 Salvar
               </Button>

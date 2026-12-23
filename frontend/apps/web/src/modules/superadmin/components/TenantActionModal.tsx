@@ -85,6 +85,12 @@ export interface TenantDetail {
   recentExport: { id: string; finishedAt: string; expiresAt: string } | null;
 }
 
+/** O endereço com o CEP no campo que o cadastro usa (`zipCode`); `postalCode` é o nome que esta tela gravava antes. */
+export function officeAddress(t: Pick<TenantDetail, 'address'>): Record<string, string | null> {
+  const { postalCode, ...address } = t.address ?? {};
+  return address.zipCode || !postalCode ? address : { ...address, zipCode: postalCode };
+}
+
 export interface MemberRow {
   id: string;
   userId: string;
@@ -210,7 +216,7 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
     timezone: t.timezone || 'America/Sao_Paulo',
   });
   const [addr, setAddr] = useState<Record<string, string>>(() =>
-    Object.fromEntries(Object.entries(t.address ?? {}).map(([k, x]) => [k, x ?? ''])),
+    Object.fromEntries(Object.entries(officeAddress(t)).map(([k, x]) => [k, x ?? ''])),
   );
   const [errs, setErrs] = useState<Record<string, string>>({});
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) =>
@@ -310,7 +316,7 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
         </Field>
       </FormRow>
       <FormRow cols={3}>
-        {a('postalCode', 'CEP', 'cep')}
+        {a('zipCode', 'CEP', 'cep')}
         {a('street', 'Rua')}
         {a('number', 'Número')}
       </FormRow>

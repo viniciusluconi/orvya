@@ -76,10 +76,11 @@ final class Schemas
     public static function tenantUpdate(): Schema
     {
         $address = Z::object([
-            'type' => self::optText(30), 'postalCode' => self::optText(9), 'street' => self::optText(200), 'number' => self::optText(20),
+            'type' => self::optText(30), 'zipCode' => self::optText(9), 'postalCode' => self::optText(9), 'street' => self::optText(200), 'number' => self::optText(20),
             'complement' => self::optText(100), 'district' => self::optText(100), 'city' => self::optText(100), 'state' => self::optText(2), 'country' => self::optText(60),
         ])->partial();
 
+        // Cada tela manda só a sua parte: campo ausente fica como está (sem o `partial`, optText o traria nulo); vazio apaga.
         return Z::object([
             'name' => Z::string()->trim()->min(2, 'Informe o nome (mín. 2 caracteres).')->max(120)->optional(),
             'slug' => Z::string()->trim()->regex(self::SLUG_RE, 'Use letras minúsculas, números e hífen (3 a 48 caracteres).')->optional(),
@@ -92,7 +93,7 @@ final class Schemas
             'address' => $address->optional()->nullable(),
             'timezone' => Z::string()->optional(),
             'internalNotes' => self::optText(2000),
-        ]);
+        ])->partial();
     }
 
     public const TENANT_BULK = ['suspend', 'reactivate', 'trial-extension', 'revoke-sessions'];

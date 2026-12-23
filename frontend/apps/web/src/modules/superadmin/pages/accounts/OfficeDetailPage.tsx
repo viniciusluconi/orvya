@@ -53,6 +53,11 @@ const MODALS: TenantModal[] = [
 /** Detalhe do escritório: cadastro, membros, plano e limites, assinatura e faturas, contas de cobrança, atividades e exportações. */
 export default function OfficeDetailPage() {
   const { id = '' } = useParams();
+  // Uma ficha por escritório: trocar de escritório não leva o texto, a página da lista nem a janela aberta do anterior.
+  return <OfficeDetail key={id} id={id} />;
+}
+
+function OfficeDetail({ id }: { id: string }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const perms = useSaPerms();
