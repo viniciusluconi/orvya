@@ -328,7 +328,7 @@ function HonorariesTab({ summary }: { summary?: BillingSummary }) {
           quickAdd(h.kind === 'SUCCESS_PERCENTAGE' ? 'HONORARY_SUCCESS' : 'HONORARY', { editId: h.id })
         }
         actions={(h) =>
-          h.status === 'TO_BILL' || h.status === 'PENDING_SUCCESS' ? (
+          !list.readOnly && (h.status === 'TO_BILL' || h.status === 'PENDING_SUCCESS') ? (
             <>
               <IconButton
                 label="Editar"
@@ -514,7 +514,7 @@ function ExpensesTab({ summary }: { summary?: BillingSummary }) {
           },
         ]}
         actions={(e) =>
-          e.status === 'TO_REIMBURSE' || e.status === 'ADVANCED' ? (
+          !list.readOnly && (e.status === 'TO_REIMBURSE' || e.status === 'ADVANCED') ? (
             <>
               <IconButton
                 label="Editar"

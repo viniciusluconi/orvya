@@ -80,3 +80,17 @@ it('percentual no êxito aparece com vírgula', async () => {
   mount('honoraries', ok);
   expect(await screen.findByText('12,5% no êxito')).toBeTruthy();
 });
+
+it.each(['honoraries', 'expenses'] as const)(
+  'somente leitura: a lista de %s não oferece editar nem excluir',
+  async (tab) => {
+    mount(tab, ok);
+    expect((await screen.findAllByRole('button', { name: 'Excluir' })).length).toBeGreaterThan(0);
+    cleanup();
+    perms.readOnly = true;
+    mount(tab, ok);
+    await screen.findByText(tab === 'honoraries' ? 'Êxito' : 'Custas');
+    expect(screen.queryByRole('button', { name: 'Excluir' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
+  },
+);
