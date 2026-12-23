@@ -1,11 +1,12 @@
 import { AppState } from 'react-native';
 import type { MovementHearingSuggestion } from '@orvya/shared';
 import type { AlertRow } from '@/features/notificacoes/types';
+import { NOW } from '../relogio';
 import type { ServerAnswer, ServerRequest } from '../servidor';
 
 /** Dados fictícios de Notificações e um iPhone de mentira, no lugar do expo-notifications. */
 
-const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
 
 export const alert = (id: string, changes: Partial<AlertRow> = {}): AlertRow => ({
   id,

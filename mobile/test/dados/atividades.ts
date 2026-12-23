@@ -1,29 +1,7 @@
 import type { Activity, ActivityDetail, TaskList } from '@/features/atividades/types';
 
-/** Dados fictícios das atividades. Hoje, nos testes, é terça-feira, 22/12/2026, 12h em Brasília. */
-export const NOW = new Date('2026-12-22T15:00:00.000Z');
-
-/** Fixa a data de hoje sem parar os temporizadores: as telas continuam carregando e animando de verdade. */
-export const freezeToday = (now = NOW) =>
-  jest.useFakeTimers({
-    now,
-    doNotFake: [
-      'setTimeout',
-      'clearTimeout',
-      'setInterval',
-      'clearInterval',
-      'setImmediate',
-      'clearImmediate',
-      'queueMicrotask',
-      'nextTick',
-      'performance',
-      'hrtime',
-      'requestAnimationFrame',
-      'cancelAnimationFrame',
-      'requestIdleCallback',
-      'cancelIdleCallback',
-    ],
-  });
+/** Dados fictícios das atividades. */
+export { freezeToday, NOW } from '../relogio';
 
 const member = (userId: string, name: string, status = 'ACTIVE') => ({
   userId,

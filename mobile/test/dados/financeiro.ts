@@ -4,27 +4,7 @@ import type { Account, Category, CostCenter } from '@/features/financeiro/accoun
 import type { BillDetail } from '@/features/financeiro/bills';
 import type { EntriesPage, EntryDetail } from '@/features/financeiro/entries';
 
-/** Congela só a data, em 22/12/2026: os temporizadores seguem de verdade, para as consultas responderem. */
-export const freezeToday = () =>
-  jest.useFakeTimers({
-    now: new Date('2026-12-22T15:00:00Z'),
-    doNotFake: [
-      'hrtime',
-      'nextTick',
-      'performance',
-      'queueMicrotask',
-      'requestAnimationFrame',
-      'cancelAnimationFrame',
-      'requestIdleCallback',
-      'cancelIdleCallback',
-      'setImmediate',
-      'clearImmediate',
-      'setInterval',
-      'clearInterval',
-      'setTimeout',
-      'clearTimeout',
-    ],
-  });
+export { freezeToday } from '../relogio';
 
 /** Responde às perguntas do sistema tocando no botão com este nome, e guarda o que elas diziam. */
 export function answerAlert(label: string) {

@@ -3,6 +3,7 @@ import { ActionSheetIOS } from 'react-native';
 import { NotificationsScreen } from '@/features/notificacoes/NotificationsScreen';
 import type { AlertRow } from '@/features/notificacoes/types';
 import { alert, certificate, deadline, discontinued, inbox, movement } from '../dados/notificacoes';
+import { freezeToday } from '../relogio';
 import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 
 // A linha de verdade depende da camada nativa de gestos: aqui, `swipe` faz o que ela faz ao ser arrastada.
@@ -77,6 +78,7 @@ function choose(label: string) {
   });
   return shown;
 }
+beforeEach(() => void freezeToday());
 afterEach(() => jest.restoreAllMocks());
 
 describe('a lista', () => {

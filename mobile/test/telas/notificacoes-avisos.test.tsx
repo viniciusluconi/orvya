@@ -15,6 +15,7 @@ import {
   phone,
   pushPayload,
 } from '../dados/notificacoes';
+import { freezeToday } from '../relogio';
 import { act, fireEvent, ME, openScreen, Refusal, screen, server, waitFor } from '../telas';
 
 jest.mock('expo-device', () => ({ isDevice: true }));
@@ -105,6 +106,7 @@ const scenario = (name: string, run: () => Promise<void>) =>
   });
 
 beforeEach(() => {
+  freezeToday();
   phone.reset();
   mockEnvironment.mockReset().mockResolvedValue(null);
   for (const key of ['avisos-de', 'convite-avisos', 'bloqueio-biometrico']) storage.remove(key);
