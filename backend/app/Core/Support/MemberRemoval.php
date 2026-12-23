@@ -194,8 +194,8 @@ final class MemberRemoval
         $name = MemberIdentity::memberName($from, $from->user);
         $transferred = self::handOverReminders($mine()->whereIn('id', $ids), $name, $to, "com a desativação do acesso de $name");
         $mine()->whereIn('id', $ids)->update(['responsibleId' => $toId, 'version' => Database::raw('"version" + 1')]);
-        // As próximas ocorrências das séries nascem com quem recebeu.
-        ActivitySeries::admin()->where('tenantId', $tenantId)->where('responsibleId', $fromId)->update(['responsibleId' => $toId]);
+        // As próximas ocorrências das séries nascem com quem recebeu, menos as da série que ficou como estava.
+        ActivitySeries::admin()->where('tenantId', $tenantId)->where('responsibleId', $fromId)->whereNotIn('id', $mine()->whereNotNull('seriesId')->select('seriesId'))->update(['responsibleId' => $toId]);
         if ($toId !== $actorId) {
             self::notifySuccessor($tenantId, $toId, "Atividades de $name passaram para você", ['activities' => $transferred, 'matters' => 0, 'consultations' => 0, 'teams' => $teams]);
         }

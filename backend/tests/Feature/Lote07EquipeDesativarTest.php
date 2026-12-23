@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\ActivitySeries;
 use App\Models\Alert;
 use App\Models\Comment;
+use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\TeamMember;
 use Illuminate\Support\Carbon;
@@ -123,6 +124,18 @@ class Lote07EquipeDesativarTest extends TestCase
         $this->assertSame($ana->id, $serie->responsibleId);
         $c->patch('/office/members/'.$this->vinculo($t->id, $ana->id), ['status' => 'INACTIVE', 'transferTo' => $bruno->id])->assertOk();
         $this->assertSame($bruno->id, ActivitySeries::admin()->find($serie->id)->responsibleId);
+    }
+
+    public function test_serie_de_processo_restrito_que_quem_recebe_nao_ve_fica_como_esta(): void
+    {
+        ['user' => $titular, 'tenant' => $t, 'client' => $c] = $this->createTenantWithOwner();
+        $ana = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        $bruno = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        $restrito = $this->newMatter($t->id, $titular->id);
+        $c->post('/activities', $this->catalogTitle($c, 'DEADLINE', 'Relatório mensal') + ['dueDate' => $this->addDays($this->spToday(), 2), 'responsibleId' => $ana->id, 'matterId' => $restrito->id, 'recurrenceRule' => 'MONTHLY'])->assertStatus(201);
+        Matter::admin()->where('id', $restrito->id)->update(['visibility' => 'PRIVATE']);
+        $c->patch('/office/members/'.$this->vinculo($t->id, $ana->id), ['status' => 'INACTIVE', 'transferTo' => $bruno->id])->assertOk()->assertJsonPath('transferredActivities', 0);
+        $this->assertSame([$ana->id], ActivitySeries::admin()->where('tenantId', $t->id)->pluck('responsibleId')->all());
     }
 
     public function test_recusa_transferir_para_quem_nao_pode_receber_ou_sem_desativar(): void
