@@ -5,11 +5,14 @@ namespace Tests\Feature;
 use App\Core\Context\Ctx;
 use App\Core\Jobs\HandlerJob;
 use App\Models\Document;
+use App\Models\FinancialAccount;
+use App\Modules\Asaas\AsaasService;
 use App\Modules\Asaas\ChargeSlipArchive;
 use App\Modules\Asaas\TenantChargesService;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Redis;
 use Tests\TestCase;
 
 /** O boleto guardado nos documentos acompanha a cobrança: mudou, o antigo fica marcado e o novo entra; cancelou, fica marcado. */
@@ -76,6 +79,35 @@ class BoletoArquivadoTest extends TestCase
         $t['client']->put("/financial/charges/$id", ['accountId' => $t['account']->id, 'billingType' => 'PIX', 'value' => '200.00', 'dueDate' => self::addDays(self::todaySP(), 9), 'description' => 'Consulta'])->assertStatus(200);
         $this->runJobs($t);
         $this->assertSame(['Boleto substituído: Consulta — vence '.self::br(5), 'Boleto substituído: Consulta — vence '.self::br(9)], $this->documents($t));
+    }
+
+    /** Altera a cobrança (vencimento em 9 dias) e roda os jobs do boleto. */
+    private function edit(array $t, string $id, string $billingType, string $description = 'Consulta'): void
+    {
+        $t['client']->put("/financial/charges/$id", ['accountId' => $t['account']->id, 'billingType' => $billingType, 'value' => '150.00', 'dueDate' => self::addDays(self::todaySP(), 9), 'description' => $description])->assertStatus(200);
+        $this->runJobs($t);
+    }
+
+    public function test_cobranca_que_passa_a_ter_boleto_na_alteracao_tem_o_pdf_guardado(): void
+    {
+        $t = $this->setupOffice();
+        $pix = $this->issue($t, ['billingType' => 'PIX'])['id'];
+        $this->assertSame([], $this->documents($t));
+        // O provedor devolve o endereço do boleto ao trocar a forma de pagamento; o simulado só o cria na emissão.
+        $key = 'asaas:sim:'.app(AsaasService::class)->simulatedForAccount($t['account']->id)->scope.':payment';
+        Redis::hset($key, $pix, json_encode(['bankSlipUrl' => 'https://simulado.local/boleto'] + json_decode(Redis::hget($key, $pix), true)));
+        $this->edit($t, $pix, 'BOLETO', 'Parecer');
+        $this->assertSame(['Boleto: Parecer — vence '.self::br(9)], $this->documents($t));
+        $this->assertSame($t['contact']->id, Document::admin()->where('sourceKey', "boleto:asaas:$pix")->value('contactId'));
+
+        // Boleto que virou Pix e voltou a ser boleto, mais de uma vez.
+        $boleto = $this->issue($t)['id'];
+        foreach ([1, 2] as $_) {
+            $this->edit($t, $boleto, 'PIX');
+            $this->assertSame(0, Document::admin()->where('sourceKey', "boleto:asaas:$boleto")->count());
+            $this->edit($t, $boleto, 'BOLETO');
+            $this->assertSame(['Boleto: Consulta — vence '.self::br(9)], Document::admin()->where('sourceKey', "boleto:asaas:$boleto")->pluck('description')->all());
+        }
     }
 
     public function test_remover_a_cobranca_marca_o_boleto_como_cancelado(): void

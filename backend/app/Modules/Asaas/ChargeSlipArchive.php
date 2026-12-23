@@ -13,6 +13,7 @@ use App\Modules\Charges\ChargeProviderRegistry;
 use App\Modules\Documents\DocumentsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
@@ -44,14 +45,15 @@ class ChargeSlipArchive
      * Agenda a gravação dos boletos de uma cobrança recém-emitida. Uma falha aqui não desfaz a emissão: só fica no log.
      *
      * @param  array<string, mixed>  $payment  a cobrança devolvida pelo provedor (a 1ª parcela, se parcelada)
+     * @param  ?string  $jobId  identificação do agendamento; por padrão, um só por cobrança
      */
-    public function schedule(FinancialAccount $account, array $payment, ?string $contactId, ?string $matterId, string $label): void
+    public function schedule(FinancialAccount $account, array $payment, ?string $contactId, ?string $matterId, string $label, ?string $jobId = null): void
     {
         $id = (string) ($payment['id'] ?? '');
         if ($id === '' || in_array($payment['billingType'] ?? null, self::NO_SLIP, true)) {
             return;
         }
-        $this->push($id, 'charge-slip-'.$account->tenantId.'-'.$id, [
+        $this->push($id, $jobId ?? 'charge-slip-'.$account->tenantId.'-'.$id, [
             'accountId' => $account->id, 'paymentId' => $id, 'installment' => $payment['installment'] ?? null, 'externalReference' => $payment['externalReference'] ?? null,
             'contactId' => $contactId, 'matterId' => $matterId, 'label' => mb_substr($label, 0, 120),
         ]);
@@ -84,6 +86,19 @@ class ChargeSlipArchive
                 'accountId' => $accountId, 'paymentId' => $id, 'contactId' => $old['contactId'], 'matterId' => $old['matterId'],
                 'title' => preg_replace('/ — vence \d{2}\/\d{2}\/\d{4}$/u', '', $old['description']),
             ]);
+        }
+    }
+
+    /**
+     * A cobrança sem boleto (Pix, cartão) passou a ter um na alteração: não há documento anterior de onde tirar os
+     * vínculos, e o boleto entra como na emissão. Ela pode ir e voltar mais de uma vez: cada alteração agenda de novo.
+     *
+     * @param  array<string, mixed>  $payment  a cobrança já alterada
+     */
+    public function gained(FinancialAccount $account, ?string $previousBillingType, array $payment, ?string $contactId, string $label): void
+    {
+        if ($contactId !== null && in_array($previousBillingType, self::NO_SLIP, true)) {
+            $this->schedule($account, $payment, $contactId, null, $label, 'charge-slip-'.Str::uuid());
         }
     }
 

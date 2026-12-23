@@ -202,6 +202,8 @@ class TenantChargeWrites
             app(ChargeSlipArchive::class)->replace($account->id, $updated);
         }
         $cus = $this->data->customers($account, $gw, [$updated['customer'] ?? '']);
+        $customer = $cus[$updated['customer'] ?? ''] ?? null;
+        app(ChargeSlipArchive::class)->gained($account, $p['billingType'] ?? null, $updated, $customer['contactId'] ?? null, (string) ($input['description'] ?? $customer['name'] ?? ''));
         $inv = $this->data->invoices($account, $gw, false);
 
         return $this->views->view($updated, $cus, $inv);
