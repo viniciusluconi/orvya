@@ -150,4 +150,20 @@ class ReguaAvisosTest extends TestCase
         $this->regua()->run();
         $this->assertSame(['dunning-overdue-1'], $this->emails($t, 'dunning%'));
     }
+
+    public function test_recuperado_soma_so_a_fatura_paga_depois_de_vencer(): void
+    {
+        $kpis = fn (array $q = []) => $this->regua()->list($q)['kpis'];
+        $t = $this->ativo();
+        $antes = $kpis()['recovered30d'];
+        $dia = static fn (int $d) => B::dateOf(self::emDias($d));
+        $this->fatura($t['first'])->update(['dueDate' => $dia(-3), 'paidAt' => $dia(-5)]);
+        $this->assertSame($antes, $kpis()['recovered30d']);
+        $this->fatura($t['first'])->update(['dueDate' => $dia(-3), 'paidAt' => $dia(-1)]);
+        $this->assertEqualsWithDelta(219, (float) $kpis()['recovered30d'] - (float) $antes, 0.001);
+
+        // O total vencido é o de todos, como os outros indicadores, e não o da lista filtrada.
+        $this->vencer($this->renovacao($t)->id, 3);
+        $this->assertSame($kpis()['overdueTotal'], $kpis(['stage' => '5', 'plan' => 'NENHUM'])['overdueTotal']);
+    }
 }

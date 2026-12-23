@@ -314,6 +314,7 @@ class DunningService
                 'lastContactAt' => null,
             ];
         }
+        $overdueCents = array_sum(array_map(static fn ($r) => B::cents($r['overdueValue']), $rows));
         if (Js::truthy($q['stage'] ?? null)) {
             $rows = array_values(array_filter($rows, static fn ($r) => (string) $r['stage'] === $q['stage']));
         }
@@ -332,12 +333,9 @@ class DunningService
             $r['lastContactAt'] = $contacts->firstWhere('tenantId', $r['tenant']['id'])?->createdAt;
         }
         unset($r);
-        $recovered = PlatformInvoice::admin()->where('paidAt', '>=', Carbon::createFromTimestampMs(Js::now() - 30 * 86400000)->utc())->where('dueDate', '<', B::dateOf(B::todaySP()))
-            ->whereIn('status', ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'])->sum('value');
-        $overdueCents = 0;
-        foreach ($rows as $r) {
-            $overdueCents += B::cents($r['overdueValue']);
-        }
+        // Recuperada é a fatura paga depois de vencer; a paga em dia não conta.
+        $recovered = PlatformInvoice::admin()->where('paidAt', '>=', Carbon::createFromTimestampMs(Js::now() - 30 * 86400000)->utc())->whereColumn('paidAt', '>', 'dueDate')
+            ->whereIn('status', B::PAID_STATUSES)->sum('value');
         $kpis = [
             'overdueTotal' => Money::fromCents($overdueCents),
             'pastDueTenants' => Tenant::admin()->where('status', 'PAST_DUE')->whereNull('deletedAt')->count(),
