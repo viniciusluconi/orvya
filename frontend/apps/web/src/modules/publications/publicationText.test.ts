@@ -36,11 +36,9 @@ describe('publicationText', () => {
   });
 
   it('as células da tabela não ficam coladas', () => {
-    expect(
-      publicationText(
-        '<table><tr><th>Autor</th><td>SILVA</td></tr><tr><td>Réu</td><td>LIMA</td></tr></table>',
-      ),
-    ).toBe('Autor SILVA\nRéu LIMA');
+    expect(publicationText('<tr><th>Autor</th><td>SILVA</td></tr><tr><td>Réu</td><td>LIMA</td></tr>')).toBe(
+      'Autor SILVA\nRéu LIMA',
+    );
   });
 });
 

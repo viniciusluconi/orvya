@@ -15,7 +15,13 @@ function card(suggestions: SuggestionItem[], publication: Partial<PublicationDet
     <MemoryRouter>
       <PublicationActivitiesCard
         publication={
-          { id: 'p1', status: 'RECEIVED', activities: [], activitiesCount: 0, ...publication } as PublicationDetail
+          {
+            id: 'p1',
+            status: 'RECEIVED',
+            activities: [],
+            activitiesCount: 0,
+            ...publication,
+          } as PublicationDetail
         }
         suggestions={suggestions}
         loadingSuggestions={false}

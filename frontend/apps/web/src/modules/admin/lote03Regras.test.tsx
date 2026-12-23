@@ -35,9 +35,7 @@ it('feriado municipal pede o estado e a cidade, o estadual pede o estado, e o fo
   const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
   const scope = (value: string) =>
     fireEvent.change(dialog.getByLabelText('Abrangência'), { target: { value } });
-  expect(
-    dialog.getByText('Sem estado e cidade, vale para os prazos de todos os processos.'),
-  ).toBeTruthy();
+  expect(dialog.getByText('Sem estado e cidade, vale para os prazos de todos os processos.')).toBeTruthy();
   scope('MUNICIPAL');
   expect(dialog.getByText('Vale para os prazos dos processos da comarca informada.')).toBeTruthy();
   fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
