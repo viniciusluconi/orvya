@@ -15,6 +15,7 @@ use App\Models\Contact;
 use App\Models\Document;
 use App\Models\Matter;
 use App\Models\OdsignConnection;
+use App\Models\OdsignEnvelope;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Matters\MattersService;
 use App\Modules\Odsign\OdsignCatalog;
@@ -274,8 +275,8 @@ final class OfficeSignatures
             'limit' => self::PAGE, 'offset' => ($page - 1) * self::PAGE,
         ], static fn ($v) => $v !== null));
         $r = $this->envelopes->list($q);
-        $secret = self::secretMatters(array_map(static fn ($i) => $i['matter']['id'] ?? null, $r['items']));
-        $items = array_values(array_filter($r['items'], static fn ($i) => ! isset($secret[$i['matter']['id'] ?? ''])));
+        $secret = self::secretEnvelopes(array_column($r['items'], 'id'));
+        $items = array_values(array_filter($r['items'], static fn ($i) => ! isset($secret[$i['id']])));
 
         return array_filter([
             'total' => (int) $r['total'], 'pagina' => $page, 'periodo' => $period === 'all' ? 'tudo' : $period,
@@ -875,7 +876,7 @@ final class OfficeSignatures
             throw self::no('Informe o id do envelope (buscar_envelopes).');
         }
         $v = $this->envelopes->get($id);
-        if (isset($v['matter']['id']) && isset(self::secretMatters([$v['matter']['id']])[$v['matter']['id']])) {
+        if (self::secretEnvelopes([$v['id']]) !== []) {
             throw new AppError(422, 'CAPTAIN_SECRECY', OfficeContext::SECRECY);
         }
 
@@ -883,19 +884,15 @@ final class OfficeSignatures
     }
 
     /**
-     * Ids dos processos em segredo de justiça entre os dados.
+     * Os envelopes de processo em segredo de justiça entre os dados, lidos do banco: a tela devolve sem o processo o
+     * envelope de um que a pessoa não vê ou que está na lixeira.
      *
-     * @param  list<?string>  $ids
+     * @param  list<string>  $ids
      * @return array<string, true>
      */
-    private static function secretMatters(array $ids): array
+    private static function secretEnvelopes(array $ids): array
     {
-        $ids = array_values(array_unique(array_filter($ids, Js::truthy(...))));
-        if ($ids === []) {
-            return [];
-        }
-
-        return array_fill_keys(Matter::query()->whereIn('id', $ids)->where('judicialSecrecy', true)->pluck('id')->all(), true);
+        return array_fill_keys(OdsignEnvelope::query()->whereIn('id', $ids)->whereIn('matterId', OfficeSecrecy::matterIds())->pluck('id')->all(), true);
     }
 
     /** Processo visível e fora do segredo, para vincular ou filtrar. */

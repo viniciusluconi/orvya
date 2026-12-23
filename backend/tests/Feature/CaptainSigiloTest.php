@@ -14,6 +14,8 @@ use App\Models\FinancialAccount;
 use App\Models\FinancialCategory;
 use App\Models\FinancialEntry;
 use App\Models\Matter;
+use App\Models\OdsignConnection;
+use App\Models\OdsignEnvelope;
 use App\Models\Publication;
 use App\Models\StakeholderRole;
 use App\Modules\Captain\Office\FakeOfficeLlm;
@@ -258,5 +260,25 @@ class CaptainSigiloTest extends TestCase
         }
         $this->assertSame(2, CaptainPublicationTriage::admin()->where('tenantId', $tid)->where('status', 'SKIPPED')->count());
         $this->assertSame([], $t['client']->get('/captain/chat/mentions?q=guarda')->assertOk()->json());
+    }
+
+    public function test_envelope_de_processo_em_segredo_fica_fora_mesmo_sem_acesso_ao_processo(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tid = $t['tenant']->id;
+        $this->setPlanFunctions($tid, ['odsign' => true]);
+        OdsignConnection::admin()->create(['tenantId' => $tid, 'status' => 'DISCONNECTED']);
+        $member = $this->addMember($tid, 'AUTONOMOUS_LAWYER');
+        $private = self::matter($t, 'Guarda reservada', ['judicialSecrecy' => true, 'visibility' => 'PRIVATE']);
+        $trashed = self::matter($t, 'Outra guarda', ['judicialSecrecy' => true, 'deletedAt' => Carbon::now()]);
+        $make = static fn (string $subject, ?string $matterId) => OdsignEnvelope::admin()->create(['tenantId' => $tid, 'odsignId' => 'env-'.self::uid(), 'subject' => $subject, 'status' => 'completed', 'origin' => 'ORVYA', 'recipientsText' => 'Ana', 'recipients' => [], 'matterId' => $matterId]);
+        $envelopes = [$make('Acordo da guarda', $private->id), $make('Termo da guarda', $trashed->id)];
+        $make('Contrato comum', null);
+
+        [$list, $a, $b] = $this->ask($member['client'], [['buscar_envelopes', ['periodo' => 'tudo']], ['ver_envelope', ['id' => $envelopes[0]->id]], ['ver_envelope', ['id' => $envelopes[1]->id]]]);
+
+        $this->assertSame(['Contrato comum'], array_column($list['itens'] ?? [], 'assunto'));
+        $this->assertStringNotContainsString('guarda', mb_strtolower(self::text([$list, $a, $b])));
+        $this->assertStringNotContainsString('da guarda', $this->page($member['client'], "/app/odsign/envelopes/{$envelopes[1]->id}"));
     }
 }
