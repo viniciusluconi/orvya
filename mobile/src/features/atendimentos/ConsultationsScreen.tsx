@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Button } from '@/components/Button';
 import { DateRangeField } from '@/components/DateFields';
 import { Field, RadioGroup } from '@/components/Field';
 import { HeaderIcons } from '@/components/Header';
@@ -11,10 +12,10 @@ import { FilterSheet, SearchToolbar } from '@/components/Toolbar';
 import { useAddMenu } from '@/features/comum/addActions';
 import { RecordField } from '@/features/comum/fields';
 import { TagsFilterField, useTagNames } from '@/features/etiquetas/Tags';
-import { useRefetchOnFocus } from '@/features/processos/queries';
 import { ViewTabs, type ViewChoice } from '@/features/visoes/ViewTabs';
 import { api } from '@/lib/api';
-import { useCursorList } from '@/lib/lists';
+import { useCursorList, useRefetchOnFocus } from '@/lib/lists';
+import { space } from '@/theme';
 import { ConsultationRow } from './ConsultationRow';
 import {
   appliedLabels,
@@ -55,7 +56,12 @@ export function ConsultationsScreen() {
 
   const labels = appliedLabels(filters, tagName);
   const everything = list.first?.grandTotal ?? 0;
-  const isNew = list.first !== undefined && everything === 0 && !isFiltering(filters);
+  const filtering = isFiltering(filters);
+  const isNew = list.first !== undefined && everything === 0 && !filtering;
+  const clear = () => {
+    setView('all');
+    setFilters(NO_FILTERS);
+  };
 
   return (
     <>
@@ -104,9 +110,12 @@ export function ConsultationsScreen() {
                   }))}
                 />
                 {list.first !== undefined && (
-                  <Text tone="muted">
-                    {`${(list.total ?? 0).toLocaleString('pt-BR')} de ${everything.toLocaleString('pt-BR')} atendimentos`}
-                  </Text>
+                  <View style={styles.summary}>
+                    <Text tone="muted" accessibilityLiveRegion="polite">
+                      {`${(list.total ?? 0).toLocaleString('pt-BR')} de ${everything.toLocaleString('pt-BR')} atendimentos`}
+                    </Text>
+                    {filtering && <Button title="Limpar filtros" variant="link" size="sm" onPress={clear} />}
+                  </View>
                 )}
               </ListHeader>
             </View>
@@ -176,3 +185,7 @@ export function ConsultationsScreen() {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
+});

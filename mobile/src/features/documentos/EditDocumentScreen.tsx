@@ -109,13 +109,20 @@ function EditForm({ opened }: { opened: DocumentItem }) {
     const changed = changes();
     if (!file && !Object.keys(changed).length) return;
     const { shareWithClient, ...fields } = documentUpdateSchema.parse(changed);
-    if (file) {
-      const texts = fields as Record<string, string | null | undefined>;
-      await api.upload(`/documents/${document.id}/file`, documentForm('file', file, texts), file.size);
-      // A troca do arquivo ignora a visibilidade, que vai em seguida.
-      if (shareWithClient !== undefined) await api.put(`/documents/${document.id}`, { shareWithClient });
-    } else await api.put(`/documents/${document.id}`, { ...fields, shareWithClient });
-    void refresh('documents');
+    try {
+      if (file) {
+        const texts = fields as Record<string, string | null | undefined>;
+        // A troca do arquivo não leva a visibilidade. Esconder vem antes dela: o cliente não vê o arquivo novo nem por um
+        // instante, nem se o envio parar no meio. Mostrar fica para depois.
+        const share = () => api.put(`/documents/${document.id}`, { shareWithClient });
+        if (shareWithClient === false) await share();
+        await api.upload(`/documents/${document.id}/file`, documentForm('file', file, texts), file.size);
+        if (shareWithClient) await share();
+      } else await api.put(`/documents/${document.id}`, { ...fields, shareWithClient });
+    } finally {
+      // Também na falha: uma das duas gravações pode ter valido, e a lista mostra.
+      void refresh('documents');
+    }
     toast.success(isLink ? 'O link foi alterado.' : 'O documento foi alterado.');
   };
 

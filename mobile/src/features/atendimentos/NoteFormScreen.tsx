@@ -8,10 +8,11 @@ import { RichTextField } from '@/components/RichTextField';
 import { useToast } from '@/components/Toast';
 import { FieldPair } from '@/components/FieldPair';
 import { PendingForm } from '@/features/comum/PendingForm';
-import { unconfirmed } from '@/features/processos/formularios/unconfirmed';
 import { useFormBase } from '@/features/comum/useFormBase';
+import { ReadOnlyForm } from '@/features/contatos/ReadOnlyForm';
 import { api, ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
+import { unconfirmed } from '@/lib/errors';
 import { combineDateTime, splitDateTime } from '@/lib/format';
 import { useRefreshAreas } from '@/lib/refresh';
 import type { ConsultationDetail, ConsultationNote } from './types';
@@ -22,7 +23,9 @@ const LABELS: Record<string, string> = { contentHtml: 'Registro', occurredAt: 'D
 /** Registro novo no atendimento. */
 export function NewNoteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <NoteForm title="Adicionar registro" consultationId={id} />;
+  const perms = usePerms();
+  const title = 'Adicionar registro';
+  return perms.readOnly ? <ReadOnlyForm title={title} /> : <NoteForm title={title} consultationId={id} />;
 }
 
 export function EditNoteScreen() {
@@ -59,18 +62,30 @@ function NoteForm({
   const refresh = useRefreshAreas();
   const toast = useToast();
   const today = useToday();
-  const [opened] = useState(() => splitDateTime(note?.occurredAt ?? new Date().toISOString()));
+  const [openedAt] = useState(() => note?.occurredAt ?? new Date().toISOString());
+  const opened = splitDateTime(openedAt);
   const form = useForm({ contentHtml: note?.contentHtml ?? '', ...opened });
   const { values, errors, set } = form;
 
   const validate = (): Record<string, string> => (values.contentHtml ? {} : { contentHtml: 'Obrigatório' });
 
+  /** A tela ainda mostra a data e a hora deste instante? */
+  const shows = (instant: string) => {
+    const { date, time } = splitDateTime(instant);
+    return values.date === date && values.time === time;
+  };
+
   const save = async () => {
-    const moved = values.date !== opened.date || values.time !== opened.time;
+    // Fica gravado o que está na tela, também para quem demorou a escrever. A hora de agora, ou a que já estava gravada,
+    // é com o servidor; a da abertura vai com os segundos, que mantêm a ordem entre registros do mesmo minuto.
+    const unchanged = shows(note ? openedAt : new Date().toISOString());
     const body = {
       contentHtml: values.contentHtml,
-      // Sem mudança na data, vale a hora exata do servidor: a do envio, no registro novo, ou a que já estava gravada.
-      ...(moved ? { occurredAt: combineDateTime(values.date, values.time) } : {}),
+      occurredAt: unchanged
+        ? undefined
+        : shows(openedAt)
+          ? openedAt
+          : combineDateTime(values.date, values.time),
     };
     const saved = note
       ? await api.put<ConsultationDetail>(`/consultations/${consultationId}/notes/${note.id}`, body)

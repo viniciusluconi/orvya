@@ -1,7 +1,8 @@
+import { router, Stack } from 'expo-router';
 import { listItem, page } from '../dados/atendimentos';
 import { savedView } from '../dados/compartilhado';
 import { chooseFromMenus } from '../dados/processos';
-import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
+import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import { ConsultationsScreen } from '@/features/atendimentos/ConsultationsScreen';
 import { ContactConsultationsPanel } from '@/features/atendimentos/ContactConsultationsPanel';
 
@@ -82,6 +83,20 @@ describe('lista de atendimentos', () => {
     expect(lastQuery().get('waitingOn')).toBe('OFFICE');
   });
 
+  test('"Limpar filtros" aparece com algum filtro e volta à lista como ela abre', async () => {
+    await open();
+    await screen.findByText('Situação: Ativos');
+    expect(screen.queryByText('Limpar filtros')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Meus atendimentos'));
+    await waitFor(() => expect(lastQuery().get('mine')).toBe('true'));
+    await fireEvent.press(await screen.findByLabelText('Remover Situação: Ativos'));
+    await waitFor(() => expect(lastQuery().get('status')).toBe('ALL'));
+    await fireEvent.press(await screen.findByText('Limpar filtros'));
+    await waitFor(() => expect(screen.queryByText('Limpar filtros')).toBeNull());
+    expect(screen.getByText('Situação: Ativos')).toBeTruthy();
+    expect(screen.getByLabelText('Todos os atendimentos').props.accessibilityState.selected).toBe(true);
+  });
+
   test('"Meus atendimentos" e as visões salvas trocam os filtros', async () => {
     await open({
       'GET /saved-views': [
@@ -145,7 +160,8 @@ describe('atendimentos do contato', () => {
   const openPanel = (rows: unknown, options = {}) =>
     openScreen(
       '/painel',
-      { painel: Panel },
+      // Numa pilha, como no app: a ficha continua montada por trás do atendimento.
+      { _layout: Stack, painel: Panel },
       { [ROUTE]: rows },
       { others: ['atendimentos/novo', 'atendimentos/[id]'], ...options },
     );
@@ -163,6 +179,17 @@ describe('atendimentos do contato', () => {
     await fireEvent.press(screen.getByText('Pensão alimentícia'));
     expect(screen).toHavePathname('/atendimentos/a2');
     expect(server.missing).toEqual([]);
+  });
+
+  test('na volta, minutos depois, mostra o que mudou enquanto a pessoa estava em outra tela', async () => {
+    await openPanel([RENT]);
+    await fireEvent.press(await screen.findByText('Revisão de contrato de aluguel'));
+    expect(screen).toHavePathname('/atendimentos/a1');
+    server.on({ [ROUTE]: [{ ...RENT, status: 'CLOSED' }] });
+    const now = Date.now();
+    jest.spyOn(Date, 'now').mockReturnValue(now + 120_000);
+    await act(async () => router.back());
+    expect(await screen.findByText('Encerrado')).toBeTruthy();
   });
 
   test('"Adicionar atendimento" abre o formulário já ligado ao contato', async () => {

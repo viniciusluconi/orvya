@@ -324,6 +324,21 @@ describe('editar contato', () => {
     expect(body('PUT /contacts/c-ana')).toMatchObject({ contactRole: 'Dono', documents });
   });
 
+  test('pessoa jurídica: um CPF digitado por engano não trava o envio nem fica gravado escondido', async () => {
+    await openEdit({ ...PADARIA, id: 'c-ana' });
+    await fireEvent.press(await screen.findByText('Pessoa física'));
+    await write('CPF', '123');
+    await fireEvent.press(screen.getByText('Pessoa jurídica'));
+    expect(screen.queryByLabelText('CPF')).toBeNull();
+    await write('Cargo', 'Dono');
+    await save();
+    await waitFor(() => expect(server.sent('PUT /contacts/c-ana')).toHaveLength(1));
+    expect(body('PUT /contacts/c-ana')).toMatchObject({
+      kind: 'COMPANY',
+      documents: { cpf: null, cnpj: '11222333000181', stateRegistration: 'ISENTO' },
+    });
+  });
+
   test('sem permissão, o aviso do servidor aparece e nada se perde', async () => {
     await openEdit(ANA, {
       'PUT /contacts/c-ana': new Refusal(

@@ -322,17 +322,47 @@ describe('enviar mensagem', () => {
     expect(screen.getByDisplayValue('Bom dia.')).toBeTruthy();
   });
 
-  test('sem resposta do servidor, avisa que o envio pode ter saído', async () => {
-    await openForm({
-      'POST /messages/email': () => {
-        throw new TypeError('Network request failed');
+  test('com o e-mail enviado, a tela fecha sem esperar o histórico responder', async () => {
+    let sent = false;
+    const slow = (answer: unknown) => () => (sent ? new Promise(() => undefined) : answer);
+    await openForm(
+      {
+        'GET /messages/context': slow(CONTEXT),
+        'GET /message-templates': slow(TEMPLATES),
+        'POST /messages/email': () => {
+          sent = true;
+          return MESSAGES[0];
+        },
       },
-    });
+      FORM,
+      { others: ['inicio'] },
+    );
+    await screen.findByText('ana.lima@exemplo.com.br');
+    await write('Assunto', 'Oi');
+    await write('Mensagem', 'Bom dia.');
+    await fireEvent.press(screen.getByRole('button', { name: 'Enviar e-mail' }));
+    expect(await screen.findByText('E-mail enviado.')).toBeTruthy();
+    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+  });
+
+  test.each([
+    ['a internet cai', () => Promise.reject(new TypeError('Network request failed'))],
+    ['o servidor cai no meio', () => new Refusal(502, 'HTTP_ERROR')],
+  ])('quando %s, o envio pode ter saído: mostra a última mensagem do histórico', async (_case, lost) => {
+    await openForm({ 'POST /messages/email': lost, 'GET /messages': [MESSAGES[0]] });
     await screen.findByText('ana.lima@exemplo.com.br');
     await write('Assunto', 'Oi');
     await write('Mensagem', 'Bom dia.');
     await fireEvent.press(screen.getByRole('button', { name: 'Enviar e-mail' }));
     expect(await screen.findByText('Não recebemos a confirmação do envio')).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'A última mensagem registrada para este contato é “Audiência confirmada”, de 20/12/2026, 10:30. Se for esta, não envie de novo.',
+      ),
+    ).toBeTruthy();
+    // O aviso não manda tentar de novo, e o texto continua no lugar.
+    expect(screen.getByText('Não recebemos a confirmação do envio. Confira antes de repetir.')).toBeTruthy();
+    expect(screen.getByDisplayValue('Bom dia.')).toBeTruthy();
     expect(server.sent('POST /messages/email')).toHaveLength(1);
   });
 

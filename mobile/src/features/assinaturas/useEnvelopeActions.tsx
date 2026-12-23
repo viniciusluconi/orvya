@@ -87,7 +87,6 @@ export function useEnvelopeActions({
     const id = toast.loading(loading);
     try {
       await work(id);
-      void refresh('odsign');
       return true;
     } catch (error) {
       const refused = error instanceof ApiError && error.status === 422;
@@ -95,6 +94,8 @@ export function useEnvelopeActions({
       return false;
     } finally {
       setWorking((current) => current.filter((id) => id !== envelope.id));
+      // Também na falha: sem resposta, o convite ou a anulação podem ter saído, e a tela não pode oferecer de novo.
+      void refresh('odsign');
     }
   };
 

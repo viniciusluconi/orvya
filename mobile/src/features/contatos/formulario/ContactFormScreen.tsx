@@ -21,7 +21,7 @@ import { ChannelFields } from './ChannelFields';
 import { useDuplicates } from './Duplicates';
 import { CompanyIdentity, FormText, PersonIdentity, type DocumentKind } from './IdentityFields';
 import { OptionalSections } from './OptionalSections';
-import { checkContact, invalidLabels, valuesOf } from './values';
+import { checkContact, companyWithCpf, invalidLabels, valuesOf } from './values';
 
 /** "Adicionar contato". `?nome=` e `?cliente=1` já vêm preenchidos por quem abriu o formulário. */
 export function NewContactScreen() {
@@ -144,11 +144,7 @@ function ContactFormScreen({ initial, saved }: { initial: Partial<Contact>; save
             onSwapDocument={setDocument}
           />
         ) : (
-          <CompanyIdentity
-            form={form}
-            duplicates={duplicates}
-            withCpf={saved?.kind === 'COMPANY' && !!saved.documents.cpf}
-          />
+          <CompanyIdentity form={form} duplicates={duplicates} withCpf={companyWithCpf(saved)} />
         )}
       </FormSection>
       <FormSection title="Contato">

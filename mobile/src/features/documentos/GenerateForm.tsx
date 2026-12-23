@@ -11,7 +11,7 @@ import { Banner, EmptyState, ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
-import { errorMessage } from '@/lib/errors';
+import { errorMessage, unconfirmed } from '@/lib/errors';
 import { openFile } from '@/lib/files';
 import { goBack } from '@/lib/navigation';
 import { useRefreshAreas } from '@/lib/refresh';
@@ -104,6 +104,8 @@ export function GenerateForm() {
         goBack();
         void show(document);
       };
+    } catch (error) {
+      throw unconfirmed(error);
     } finally {
       // Também na falha: sem resposta, o documento pode ter sido gerado, e a lista mostra.
       void refresh('documents');

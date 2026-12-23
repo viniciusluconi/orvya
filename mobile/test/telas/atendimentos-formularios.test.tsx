@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import { Alert } from 'react-native';
 import { consultation, NOTES } from '../dados/atendimentos';
-import { fireEvent, openScreen, Refusal, screen, server, waitFor } from '../telas';
+import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import {
   EditConsultationScreen,
   NewConsultationScreen,
@@ -180,6 +180,29 @@ describe('registros', () => {
     });
   });
 
+  test('quem demora a escrever grava a hora que está na tela, e não a do envio', async () => {
+    // 23h55 em São Paulo: o envio, meia hora depois, já cairia no dia seguinte.
+    jest.useFakeTimers({ advanceTimers: true, now: Date.parse('2026-12-23T02:55:30.500Z') });
+    try {
+      await open('/atendimentos/a1/registros/novo', { 'POST /consultations/a1/notes': consultation() });
+      await screen.findByLabelText('Registro');
+      expect(screen.getByLabelText('Data, obrigatório').props.accessibilityValue.text).toContain(
+        '22/12/2026',
+      );
+      expect(screen.getByLabelText('Hora, obrigatório').props.accessibilityValue.text).toBe('23:55');
+      await type('Registro', 'Plantão.');
+      jest.setSystemTime(Date.parse('2026-12-23T03:25:00.000Z'));
+      await press('Salvar');
+      await waitFor(() => expect(server.sent('POST /consultations/a1/notes')).toHaveLength(1));
+      expect(server.sent('POST /consultations/a1/notes')[0].body).toEqual({
+        contentHtml: '<p>Plantão.</p>',
+        occurredAt: '2026-12-23T02:55:30.500Z',
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test('uma conversa de outro dia vai com a data escolhida, no fuso do escritório', async () => {
     await open('/atendimentos/a1/registros/n1', {
       'GET /consultations/a1': consultation(),
@@ -212,3 +235,18 @@ describe('registros', () => {
     expect(await screen.findByText('Você não tem permissão para editar este registro.')).toBeTruthy();
   });
 });
+
+test.each(['/atendimentos/novo', '/atendimentos/a1/registros/novo'])(
+  'escritório só para consulta: %s diz por quê antes de a pessoa escrever',
+  async (url) => {
+    await openScreen(
+      url,
+      { 'atendimentos/novo': NewConsultationScreen, 'atendimentos/[id]/registros/novo': NewNoteScreen },
+      {},
+      { me: person({ tenant: { readOnly: true } }) },
+    );
+    expect(await screen.findByText('Escritório em modo somente leitura')).toBeTruthy();
+    expect(screen.queryByLabelText(/^(Registro|Primeiro registro)$/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled();
+  },
+);

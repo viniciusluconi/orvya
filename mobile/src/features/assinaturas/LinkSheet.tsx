@@ -8,9 +8,9 @@ import { RecordField } from '@/features/comum/fields';
 import { space } from '@/theme';
 import type { EnvelopeDetail, EnvelopeItem } from './types';
 
+/** Um vínculo ausente fica como está no servidor; `null` desfaz. */
 export interface EnvelopeLinks {
-  contactId: string | null;
-  /** Ausente mantém o processo atual, quando ele é um que a pessoa não pode ver. */
+  contactId?: string | null;
   matterId?: string | null;
 }
 
@@ -42,11 +42,18 @@ export function LinkSheet({
   const restricted = !!shown?.matterRestricted;
 
   const save = async () => {
+    // Só o que a pessoa mudou: a linha da lista pode estar atrasada, e o vínculo que um colega fez, ou o processo que ela não
+    // pode ver, continua.
+    const links: EnvelopeLinks = {
+      ...(contact?.id !== shown?.contact?.id ? { contactId: contact?.id ?? null } : null),
+      ...(matter?.id !== shown?.matter?.id ? { matterId: matter?.id ?? null } : null),
+    };
+    if (!Object.keys(links).length) {
+      onClose();
+      return;
+    }
     setBusy(true);
-    const saved = await onSave({
-      contactId: contact?.id ?? null,
-      matterId: restricted && !matter ? undefined : (matter?.id ?? null),
-    });
+    const saved = await onSave(links);
     setBusy(false);
     if (saved) onClose();
   };

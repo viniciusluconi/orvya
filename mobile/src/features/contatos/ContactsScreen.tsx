@@ -11,9 +11,9 @@ import { Text } from '@/components/Text';
 import { FilterSheet, SearchToolbar } from '@/components/Toolbar';
 import { useAddMenu } from '@/features/comum/addActions';
 import { TagsFilterField, useTagNames } from '@/features/etiquetas/Tags';
-import { useRefetchOnFocus } from '@/features/processos/queries';
 import { ViewTabs } from '@/features/visoes/ViewTabs';
 import { plural } from '@/lib/format';
+import { useRefetchOnFocus } from '@/lib/lists';
 import { space } from '@/theme';
 import { ContactRow } from './ContactRow';
 import {

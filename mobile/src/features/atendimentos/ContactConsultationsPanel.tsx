@@ -10,7 +10,7 @@ import { useAddMenu } from '@/features/comum/addActions';
 import type { RecordRef } from '@/features/comum/context';
 import { api } from '@/lib/api';
 import { date } from '@/lib/format';
-import { useCursorList } from '@/lib/lists';
+import { useCursorList, useRefetchOnFocus } from '@/lib/lists';
 import { space } from '@/theme';
 import type { ConsultationStatus } from './types';
 
@@ -40,6 +40,7 @@ export function ContactConsultationsPanel({ contact }: { contact: RecordRef }) {
     }),
     keepPrevious: false,
   });
+  useRefetchOnFocus(list.query);
   return (
     <PagedList
       list={list}

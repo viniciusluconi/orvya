@@ -8,10 +8,11 @@ import { useToast } from '@/components/Toast';
 import { useRecordContext } from '@/features/comum/context';
 import { RecordField, RecordsField } from '@/features/comum/fields';
 import { PendingForm } from '@/features/comum/PendingForm';
-import { unconfirmed } from '@/features/processos/formularios/unconfirmed';
 import { useFormBase } from '@/features/comum/useFormBase';
+import { ReadOnlyForm } from '@/features/contatos/ReadOnlyForm';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
+import { unconfirmed } from '@/lib/errors';
 import { useRefreshAreas } from '@/lib/refresh';
 import type { ConsultationDetail } from './types';
 import { consultationKey } from './useConsultationCommands';
@@ -34,11 +35,14 @@ const LABELS: Record<string, string> = {
 /** Atendimento novo, em branco ou ligado ao contato ou ao processo de onde a pessoa veio. */
 export function NewConsultationScreen() {
   const { contact, matter } = useRecordContext();
+  const perms = usePerms();
   const refresh = useRefreshAreas();
   const toast = useToast();
+  const title = 'Adicionar atendimento';
+  if (perms.readOnly) return <ReadOnlyForm title={title} />;
   return (
     <ConsultationForm
-      title="Adicionar atendimento"
+      title={title}
       isNew
       initial={{
         // Um atalho pode chegar sem o nome do registro.

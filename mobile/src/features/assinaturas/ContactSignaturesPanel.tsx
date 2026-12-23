@@ -1,7 +1,7 @@
 import { ListHeader, PagedList } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
-import { useRefetchOnFocus } from '@/features/processos/queries';
 import { usePerms } from '@/lib/auth';
+import { useRefetchOnFocus } from '@/lib/lists';
 import { AccountNotice, isActivated, NotActivated, SignaturesUnavailable } from './AccountNotice';
 import { EnvelopeRow } from './EnvelopeRow';
 import { useEnvelopeList, useSignatureConnection } from './queries';

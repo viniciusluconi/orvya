@@ -323,9 +323,30 @@ describe('envelope', () => {
     expectNoProvider();
   });
 
-  test('vincula contato e processo, e desvincula com o campo vazio', async () => {
+  test('sem resposta do envio, confere o envelope: se ele saiu, não oferece enviar de novo', async () => {
+    const draft: Partial<EnvelopeDetail> = {
+      status: 'created',
+      statusLabel: 'Rascunho',
+      waitingFor: null,
+      sentAt: null,
+    };
+    await open(draft, {
+      // O convite saiu, e a internet caiu antes da resposta.
+      'POST /odsign/envelopes/e1/send': () => {
+        server.on({ 'GET /odsign/envelopes/e1': envelopeDetail() });
+        throw new TypeError('Network request failed');
+      },
+    });
+    answerAlert('Enviar');
+    await fireEvent.press(await screen.findByLabelText('Enviar'));
+    expect(await screen.findByText(/^Sem conexão com o servidor\./)).toBeTruthy();
+    expect(await screen.findByText('Aguardando Otávio Lemos')).toBeTruthy();
+    expect(screen.queryByLabelText('Enviar')).toBeNull();
+  });
+
+  test('vincula o processo, e desvincula o contato com o campo vazio', async () => {
     await open(
-      { contact: null, matter: null },
+      { matter: null },
       {
         'GET /suggest': [{ id: 'p9', label: 'Inventário de Lúcia', kind: 'MATTER' }],
         'PATCH /odsign/envelopes/e1': envelopeDetail(),
@@ -335,12 +356,13 @@ describe('envelope', () => {
     await menuOf();
     await fireEvent.press(await screen.findByLabelText('Processo ou caso'));
     await fireEvent.press(await screen.findByLabelText('Inventário de Lúcia'));
+    await fireEvent.press(screen.getByLabelText('Limpar Contato'));
     await fireEvent.press(screen.getByLabelText('Salvar vínculos'));
     expect(await screen.findByText('Vínculos do envelope atualizados.')).toBeTruthy();
     expect(server.sent('PATCH /odsign/envelopes/e1')[0].body).toEqual({ contactId: null, matterId: 'p9' });
   });
 
-  test('o processo que a pessoa não pode ver continua vinculado', async () => {
+  test('só vai o vínculo que mudou: o que um colega fez, ou um processo restrito, continua', async () => {
     await open(
       { matter: null, matterRestricted: true },
       { 'PATCH /odsign/envelopes/e1': envelopeDetail({ matter: null, matterRestricted: true }) },
@@ -350,8 +372,16 @@ describe('envelope', () => {
     await menuOf();
     expect(await screen.findByText(/ele continua vinculado\.$/)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Salvar vínculos'));
+    // Nada mudou: a folha fecha sem gravar.
+    await waitFor(() => expect(screen.queryByLabelText('Salvar vínculos')).toBeNull());
+    expect(server.sent('PATCH /odsign/envelopes/e1')).toHaveLength(0);
+
+    chooseFromMenus('Vincular contato ou processo');
+    await menuOf();
+    await fireEvent.press(await screen.findByLabelText('Limpar Contato'));
+    await fireEvent.press(screen.getByLabelText('Salvar vínculos'));
     await waitFor(() =>
-      expect(server.sent('PATCH /odsign/envelopes/e1')[0]?.body).toEqual({ contactId: 'c1' }),
+      expect(server.sent('PATCH /odsign/envelopes/e1')[0]?.body).toEqual({ contactId: null }),
     );
   });
 

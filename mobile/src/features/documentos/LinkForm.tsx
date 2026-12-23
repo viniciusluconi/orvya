@@ -4,6 +4,7 @@ import { TextField } from '@/components/Field';
 import { FormScreen, useForm } from '@/components/FormScreen';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { unconfirmed } from '@/lib/errors';
 import { useRefreshAreas } from '@/lib/refresh';
 import { problemsOf } from '@/lib/validation';
 import { DescriptionField, invalidLabels, LinkFields, useLinkDefaults } from './form';
@@ -32,7 +33,9 @@ export function LinkForm() {
         form.submit(
           () => problemsOf(documentLinkSchema.safeParse(body)),
           async () => {
-            await api.post('/documents/link', documentLinkSchema.parse(body));
+            await api.post('/documents/link', documentLinkSchema.parse(body)).catch((error) => {
+              throw unconfirmed(error);
+            });
             void refresh('documents');
             toast.success('O link foi adicionado.');
           },

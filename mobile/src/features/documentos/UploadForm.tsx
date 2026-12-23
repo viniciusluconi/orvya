@@ -9,7 +9,7 @@ import { FormScreen, useForm, type FormScrollRef } from '@/components/FormScreen
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
-import { ApiError, errorMessage } from '@/lib/errors';
+import { ApiError, errorMessage, unconfirmed } from '@/lib/errors';
 import type { PickedFile } from '@/lib/files';
 import { plural } from '@/lib/format';
 import { useRefreshAreas } from '@/lib/refresh';
@@ -97,10 +97,11 @@ export function UploadForm({
       return true;
     }
     // Nada entrou: a recusa segue o caminho comum, para o campo certo ou para um aviso.
-    if (!sent && result.error) throw result.error;
+    const error = unconfirmed(result.error);
+    if (!sent && error) throw error;
     form.set({ files: result.left });
     const partial = `${sent} de ${total} documentos foram adicionados.`;
-    if (result.error) toast.warning(partial, { description: errorMessage(result.error) });
+    if (error) toast.warning(partial, { description: errorMessage(error) });
     else toast.info('Envio cancelado.', { description: sent ? partial : undefined });
     return false;
   };

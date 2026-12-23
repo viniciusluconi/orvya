@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type { DocumentKind } from '@orvya/shared';
 import { Button } from '@/components/Button';
 import { SearchField } from '@/components/Field';
 import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
+import { PagedList } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
-import { EmptyState, ErrorState } from '@/components/States';
+import { EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { bytes } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
@@ -98,15 +99,10 @@ function PickerSheet({ open, onClose, onPick, excludeIds = [], multiple = true }
         placeholder="Descrição ou nome do arquivo"
         style={styles.search}
       />
-      <FlatList
-        data={list.items}
-        keyExtractor={(document) => document.id}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.list}
-        onEndReached={list.loadMore}
-        onEndReachedThreshold={0.6}
-        renderItem={({ item }) => {
+      <PagedList
+        list={list}
+        contentStyle={styles.list}
+        renderItem={(item) => {
           const attached = excludeIds.includes(item.id);
           const checked = attached || picked.some((document) => document.id === item.id);
           return (
@@ -120,24 +116,14 @@ function PickerSheet({ open, onClose, onPick, excludeIds = [], multiple = true }
             />
           );
         }}
-        ListEmptyComponent={
-          list.query.data ? (
-            <EmptyState
-              compact
-              illustration={term ? 'search' : 'documents'}
-              title="Nenhum documento encontrado"
-              description={term ? 'Tente outra descrição ou outro nome de arquivo.' : undefined}
-            />
-          ) : list.query.error ? (
-            <ErrorState compact error={list.query.error} onRetry={() => void list.query.refetch()} />
-          ) : (
-            <Loading label="Buscando documentos…" />
-          )
-        }
-        ListFooterComponent={
-          list.query.isFetchingNextPage ? (
-            <ActivityIndicator color={colors.muted} style={styles.more} />
-          ) : undefined
+        skeleton={<Loading label="Buscando documentos…" />}
+        empty={
+          <EmptyState
+            compact
+            illustration={term ? 'search' : 'documents'}
+            title="Nenhum documento encontrado"
+            description={term ? 'Tente outra descrição ou outro nome de arquivo.' : undefined}
+          />
         }
       />
     </Sheet>
@@ -200,7 +186,8 @@ function PickerRow({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   search: { marginHorizontal: space.lg, marginBottom: space.sm },
-  list: { flexGrow: 1 },
+  // A folha já respeita a área segura.
+  list: { paddingBottom: space.lg },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -213,5 +200,4 @@ const styles = StyleSheet.create({
   },
   disabled: { opacity: 0.5 },
   check: { width: 24, alignItems: 'center' },
-  more: { paddingVertical: space.xl },
 });

@@ -165,7 +165,7 @@ export function CompanyIdentity({
   duplicates,
   withCpf,
 }: IdentityProps & {
-  /** Cadastro antigo de pessoa jurídica com CPF gravado: ele aparece, para poder ser corrigido. */
+  /** Mostra também o CPF, nos cadastros antigos que o têm. */
   withCpf: boolean;
 }) {
   const { values, set } = form;

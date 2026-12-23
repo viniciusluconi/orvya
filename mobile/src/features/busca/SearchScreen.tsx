@@ -1,7 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, IconButton } from '@/components/Button';
+import { StyleSheet, View } from 'react-native';
+import { Button } from '@/components/Button';
 import { SearchField } from '@/components/Field';
 import { Icon, type IconName } from '@/components/Icon';
 import { Row } from '@/components/Row';
@@ -12,8 +12,8 @@ import { Text } from '@/components/Text';
 import { spoken } from '@/features/contatos/labels';
 import { plural } from '@/lib/format';
 import { openAppLink } from '@/lib/links';
-import { colors, hairline, size, space } from '@/theme';
-import { useRecentSearches, useSearch } from './queries';
+import { colors, hairline, space } from '@/theme';
+import { useSearch } from './queries';
 import { canSearch, groupResults, highlight, subtitleOf, type ResultGroup } from './rules';
 import { TYPES, type SearchResult, type SearchType } from './types';
 
@@ -28,17 +28,12 @@ export function SearchScreen() {
   const { q } = useLocalSearchParams<{ q?: string }>();
   const [term, setTerm] = useState(q?.trim() ?? '');
   const [type, setType] = useState<SearchType | 'all'>('all');
-  const recent = useRecentSearches();
   const query = useSearch(term, type);
   const ready = canSearch(term);
   // Ao trocar de aba, o que já se sabe do tipo aparece enquanto a lista completa dele não chega.
   const results = ready ? (query.data ?? []).filter((result) => type === 'all' || result.type === type) : [];
   const waiting = query.isPlaceholderData;
 
-  const open = (result: SearchResult) => {
-    recent.add(term);
-    openAppLink(result.link);
-  };
   const sections: ResultGroup[] =
     type === 'all'
       ? groupResults(results)
@@ -79,7 +74,9 @@ export function SearchScreen() {
               }
             />
           )}
-          renderItem={(result) => <ResultRow result={result} term={term} onPress={() => open(result)} />}
+          renderItem={(result) => (
+            <ResultRow result={result} term={term} onPress={() => openAppLink(result.link)} />
+          )}
           empty={
             <EmptyState
               compact
@@ -97,7 +94,12 @@ export function SearchScreen() {
           description="Ou o número da ficha do processo."
         />
       ) : (
-        <RecentSearches recent={recent} onChoose={setTerm} />
+        <EmptyState
+          compact
+          illustration="search"
+          title="O que você procura?"
+          description="Busque por processo, contato, atendimento, tarefa ou prazo."
+        />
       )}
     </View>
   );
@@ -155,56 +157,6 @@ function Highlighted({ text, term, small }: { text: string; term: string; small?
   );
 }
 
-function RecentSearches({
-  recent,
-  onChoose,
-}: {
-  recent: ReturnType<typeof useRecentSearches>;
-  onChoose: (term: string) => void;
-}) {
-  if (!recent.terms.length)
-    return (
-      <EmptyState
-        compact
-        illustration="search"
-        title="O que você procura?"
-        description="Busque por processo, contato, atendimento, tarefa ou prazo."
-      />
-    );
-  return (
-    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-      <View style={styles.group}>
-        <Text variant="strong" accessibilityRole="header" style={styles.fill}>
-          Pesquisas recentes
-        </Text>
-        <Button title="Limpar" variant="link" size="sm" onPress={recent.clear} style={styles.more} />
-      </View>
-      {recent.terms.map((term) => (
-        <View key={term} style={styles.recent}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Pesquisar ${term} de novo`}
-            onPress={() => onChoose(term)}
-            style={({ pressed }) => [styles.recentTerm, pressed && { backgroundColor: colors.pressed }]}
-          >
-            <Icon name="history" size={20} color={colors.muted} />
-            <Text numberOfLines={1} style={styles.fill}>
-              {term}
-            </Text>
-          </Pressable>
-          <IconButton
-            icon="times"
-            label={`Remover ${term} das pesquisas recentes`}
-            color={colors.muted}
-            iconSize={16}
-            onPress={() => recent.remove(term)}
-          />
-        </View>
-      ))}
-    </ScrollView>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   fill: { flex: 1 },
@@ -224,19 +176,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   more: { minHeight: 28, paddingVertical: 0 },
-  recent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingRight: space.sm,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-  },
-  recentTerm: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    minHeight: size.touch + 4,
-    paddingLeft: space.lg,
-  },
 });

@@ -11,11 +11,11 @@ import { EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { FilterSheet, SearchToolbar, type AppliedFilter } from '@/components/Toolbar';
 import { openForm, useRecordContext, type RecordContext } from '@/features/comum/context';
-import { MemberField, RecordField } from '@/features/comum/fields';
+import { RecordField } from '@/features/comum/fields';
 import { useMembers } from '@/features/comum/lookups';
-import { useRefetchOnFocus } from '@/features/processos/queries';
 import { usePerms } from '@/lib/auth';
 import { plural } from '@/lib/format';
+import { useRefetchOnFocus } from '@/lib/lists';
 import { space } from '@/theme';
 import { DocumentRow } from './DocumentRow';
 import { useDocumentList } from './queries';
@@ -73,7 +73,7 @@ function filtersOf({ matter, consultation, contact }: RecordContext): Filters {
 /** Documentos do escritório: pesquisa, filtros e as ações de cada um. */
 export function DocumentsScreen() {
   const perms = usePerms();
-  const { nameOf } = useMembers();
+  const { all: members, nameOf } = useMembers();
   const actions = useDocumentActions();
   const context = useRecordContext();
   const [term, setTerm] = useState('');
@@ -222,10 +222,12 @@ export function DocumentsScreen() {
               options={PERIODS}
             />
             <DateRangeField label="Datas" from={draft.from} to={draft.to} onChange={set} />
-            <MemberField
+            <SelectField
               label="Responsável"
               value={draft.responsibleId}
               onChange={(responsibleId) => set({ responsibleId })}
+              // Também quem já saiu do escritório: os documentos dessa pessoa continuam aqui.
+              options={members.map(({ userId, name }) => ({ value: userId, label: name }))}
               clearLabel="Todos os responsáveis"
             />
             <RecordField

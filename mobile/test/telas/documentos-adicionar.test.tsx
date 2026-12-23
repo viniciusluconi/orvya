@@ -1,5 +1,7 @@
 import { Stack } from 'expo-router';
 import { NewDocumentScreen } from '@/features/documentos/NewDocumentScreen';
+import { api } from '@/lib/api';
+import { NetworkError } from '@/lib/errors';
 import { pickDocuments, pickPhotos, takePhoto, type PickedFile } from '@/lib/files';
 import { documentItem, LINK, MEMBERS, pickedFile } from '../dados/documentos';
 import { answerAlert, chooseFromMenus } from '../dados/processos';
@@ -172,6 +174,24 @@ describe('adicionar documento', () => {
       'b.pdf',
       'c.pdf',
     ]);
+  });
+
+  test('sem resposta a tempo, o arquivo pode ter entrado: manda conferir a lista, e não repetir', async () => {
+    await open();
+    await choose(
+      'Arquivos',
+      ['a.pdf', 'b.pdf'].map((name) => pickedFile({ name })),
+    );
+    await fireEvent.changeText(screen.getByLabelText('Descrição'), 'Provas');
+    jest
+      .spyOn(api, 'upload')
+      .mockResolvedValueOnce([documentItem()])
+      .mockRejectedValueOnce(new NetworkError(true));
+    await save();
+    expect(await screen.findByText('1 de 2 documentos foram adicionados.')).toBeTruthy();
+    expect(
+      screen.getByText('Não foi possível confirmar se foi salvo. Confira a lista antes de tentar de novo.'),
+    ).toBeTruthy();
   });
 
   test('o arquivo que o servidor acha grande não segura os outros', async () => {

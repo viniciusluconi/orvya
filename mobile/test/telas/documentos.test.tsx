@@ -249,6 +249,17 @@ describe('lista de documentos', () => {
     await waitFor(() => expect(lastQuery().has('kind')).toBe(false));
   });
 
+  test('dá para achar os documentos de quem já saiu do escritório', async () => {
+    await open();
+    await row('Petição inicial');
+    await fireEvent.press(screen.getByText('Filtrar'));
+    await fireEvent.press(await screen.findByLabelText('Responsável'));
+    await fireEvent.press(await screen.findByLabelText('Júlia Reis'));
+    await fireEvent.press(screen.getByText('Aplicar'));
+    await waitFor(() => expect(lastQuery().get('responsibleId')).toBe('u-antiga'));
+    expect(screen.getByText('Responsável: Júlia Reis')).toBeTruthy();
+  });
+
   test('aberta a partir de um processo, já vem filtrada por ele', async () => {
     await open({}, {}, '/documentos?processo=p1&processoNome=Helena%20Prates%20x%20Banco%20Horizonte');
     expect(await screen.findByText('Processo: Helena Prates x Banco Horizonte')).toBeTruthy();

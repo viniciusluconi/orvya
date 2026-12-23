@@ -87,6 +87,24 @@ describe('editar documento', () => {
     expect(put()).toEqual([{ shareWithClient: true }]);
   });
 
+  test('trocar o arquivo e esconder do cliente: esconde antes de enviar o arquivo novo', async () => {
+    await open(documentItem({ shareWithClient: true }), {
+      'POST /documents/d1/file': new Refusal(500, 'INTERNAL', 'Falhou.'),
+    });
+    await screen.findByLabelText('Descrição');
+    chooseFromMenus('Arquivos');
+    jest.mocked(pickDocuments).mockResolvedValueOnce([pickedFile({ name: 'interno.docx' })]);
+    await fireEvent.press(screen.getByLabelText('Substituir arquivo'));
+    await screen.findByLabelText('interno.docx, 118 KB');
+    await fireEvent(screen.getByLabelText('Visível para o cliente'), 'valueChange', false);
+    await save();
+    expect(await screen.findByText('Falhou.')).toBeTruthy();
+    expect(
+      server.requests.filter(({ method }) => method !== 'GET').map(({ method, path }) => `${method} ${path}`),
+    ).toEqual(['PUT /documents/d1', 'POST /documents/d1/file']);
+    expect(put()).toEqual([{ shareWithClient: false }]);
+  });
+
   test('o arquivo grande demais é recusado antes do envio', async () => {
     await open();
     await screen.findByLabelText('Descrição');

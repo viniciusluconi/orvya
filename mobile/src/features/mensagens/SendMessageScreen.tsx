@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { TextArea, TextField } from '@/components/Field';
-import { FormScreen, useForm } from '@/components/FormScreen';
+import { FormScreen, useForm, type FormScrollRef } from '@/components/FormScreen';
 import { SelectField } from '@/components/Select';
 import { Banner, ErrorState } from '@/components/States';
 import { Segmented } from '@/components/Tabs';
@@ -11,7 +11,8 @@ import { useRecordContext } from '@/features/comum/context';
 import { ReadOnlyForm } from '@/features/contatos/ReadOnlyForm';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { isOffline } from '@/lib/errors';
+import { ApiError, isOffline } from '@/lib/errors';
+import { dateTime } from '@/lib/format';
 import { useRefreshAreas } from '@/lib/refresh';
 import {
   addressFor,
@@ -21,7 +22,7 @@ import {
   untouched,
   type MessageDraft,
 } from './draft';
-import { useMatterRecipients, useMessageContext, useMessageTemplates } from './queries';
+import { useMatterRecipients, useMessageContext, useMessages, useMessageTemplates } from './queries';
 import { MAX_BODY, MAX_SUBJECT, type ContactMessage, type MessageTemplate } from './types';
 import { openConversation } from './whatsapp';
 
@@ -35,6 +36,9 @@ const LABELS: Record<string, string> = {
 };
 
 const BLOCKED = { OPT_OUT: 'descadastrado', SUPPRESSED: 'não recebe' } as const;
+
+/** O pedido saiu e a resposta não chegou (internet, ou o servidor caiu no meio): a mensagem pode ter sido enviada. */
+const lostAnswer = (error: unknown) => isOffline(error) || (error instanceof ApiError && error.status >= 500);
 
 /**
  * "Enviar mensagem": e-mail, que sai pelo Orvya em nome do escritório, ou WhatsApp, que abre a conversa com o texto
@@ -76,8 +80,8 @@ function MessageForm() {
 
   const [filling, setFilling] = useState(false);
   const [reactivating, setReactivating] = useState(false);
-  /** O pedido saiu e a resposta não chegou: a mensagem pode ter sido enviada. */
   const [unconfirmed, setUnconfirmed] = useState(false);
+  const scroll: FormScrollRef = useRef(null);
 
   /** Preenche o modelo com os dados do cliente e do processo. Até a resposta, os campos que ela usa ficam travados. */
   const fill = async (template: MessageTemplate, draft: MessageDraft) => {
@@ -142,9 +146,10 @@ function MessageForm() {
     const id = toast.loading(email ? 'Enviando e-mail…' : 'Abrindo o WhatsApp…');
     setUnconfirmed(false);
     try {
+      // O histórico se atualiza por trás: esperar por ele deixaria "Enviando…" na tela com a mensagem já enviada.
       if (email) {
         await api.post<ContactMessage>('/messages/email', { ...message, subject });
-        await refresh('messages');
+        void refresh('messages');
         toast.success('E-mail enviado.', { id });
       } else {
         const { url } = await api.post<{ message: ContactMessage; url: string }>(
@@ -159,8 +164,10 @@ function MessageForm() {
       // O histórico e os bloqueios podem ter mudado: é neles que a pessoa confere o que houve.
       void refresh('messages');
       toast.dismiss(id);
-      setUnconfirmed(isOffline(error));
-      throw error;
+      if (!lostAnswer(error)) throw error;
+      setUnconfirmed(true);
+      scroll.current?.scrollTo({ y: 0, animated: true });
+      throw new ApiError(0, 'UNCONFIRMED', 'Não recebemos a confirmação do envio. Confira antes de repetir.');
     }
   };
 
@@ -179,16 +186,13 @@ function MessageForm() {
       dirty={!!(values.subject.trim() || values.body.trim())}
       disabled={!context.data || noAddress || allBlocked || filling}
       invalid={Object.keys(errors).map((field) => LABELS[field] ?? field)}
+      scrollRef={scroll}
     >
       {failed ? (
         <ErrorState error={failed.error} onRetry={() => void failed.refetch()} />
       ) : (
         <>
-          {unconfirmed && (
-            <Banner tone="warning" title="Não recebemos a confirmação do envio">
-              Antes de enviar de novo, confira nas mensagens do contato se esta já aparece.
-            </Banner>
-          )}
+          {unconfirmed && contactId && <Unconfirmed contactId={contactId} />}
           <Segmented
             accessibilityLabel="Canal"
             items={[
@@ -319,5 +323,27 @@ function MessageForm() {
         </>
       )}
     </FormScreen>
+  );
+}
+
+/** O histórico diz se a mensagem saiu, sem a pessoa fechar a folha e perder o que escreveu. */
+function Unconfirmed({ contactId }: { contactId: string }) {
+  const {
+    items: [last],
+    query,
+  } = useMessages({ contactId });
+  const known = query.isSuccess && !query.isFetching;
+  return (
+    <Banner
+      tone="warning"
+      title="Não recebemos a confirmação do envio"
+      action={{ label: 'Conferir de novo', loading: query.isFetching, onPress: () => void query.refetch() }}
+    >
+      {!known
+        ? 'Antes de enviar de novo, confira nas mensagens do contato se esta já aparece.'
+        : last
+          ? `A última mensagem registrada para este contato é “${last.subject ?? last.body.trim().slice(0, 80)}”, de ${dateTime(last.createdAt)}. Se for esta, não envie de novo.`
+          : 'Até agora, nenhuma mensagem foi registrada para este contato.'}
+    </Banner>
   );
 }

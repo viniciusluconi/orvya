@@ -103,18 +103,15 @@ test('um telefone colado acha o contato, que a pesquisa do servidor não olha', 
   expect(screen).toHavePathname('/contatos/c-9');
 });
 
-test('guarda as pesquisas que levaram a algum lugar, e deixa apagar', async () => {
+test('sem termo, convida a pesquisar, sem guardar o que já foi procurado', async () => {
   await openSearch();
+  expect(await screen.findByText('O que você procura?')).toBeTruthy();
   await type('jose');
   await fireEvent.press(await screen.findByRole('button', { name: 'José Exemplo, Cliente, Zé' }));
   await act(async () => router.back());
   await type('');
-  expect(await screen.findByText('Pesquisas recentes')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: 'Pesquisar jose de novo' }));
-  expect(await screen.findByText('Processos judiciais')).toBeTruthy();
-  await type('');
-  await fireEvent.press(await screen.findByRole('button', { name: 'Remover jose das pesquisas recentes' }));
   expect(await screen.findByText('O que você procura?')).toBeTruthy();
+  expect(screen.queryByText('jose')).toBeNull();
 });
 
 test('sem resultado e sem conexão', async () => {

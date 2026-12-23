@@ -200,6 +200,9 @@ const READ_ONLY = [
   'canDelete',
 ];
 
+/** Cadastro antigo de pessoa jurídica com CPF gravado: só nele o campo aparece, para poder ser corrigido. */
+export const companyWithCpf = (saved?: Contact) => saved?.kind === 'COMPANY' && !!saved.documents.cpf;
+
 /**
  * Confere com as regras do web e monta o envio. O PUT troca a ficha inteira: por isso vai tudo, inclusive um campo novo do
  * servidor que esta versão do app ainda não conhece, e os documentos em que ninguém mexeu voltam como vieram.
@@ -208,8 +211,9 @@ export function checkContact(
   values: ContactValues,
   saved?: Contact,
 ): { errors: Record<string, string>; body?: Record<string, unknown> } {
-  // O CPF digitado antes de mudar para pessoa jurídica ficaria gravado sem aparecer em lugar nenhum.
-  const dropCpf = values.kind === 'COMPANY' && saved?.kind !== 'COMPANY';
+  // O CPF digitado antes de mudar para pessoa jurídica não tem campo na tela: ficaria gravado sem aparecer em lugar nenhum
+  // ou, incompleto, impediria de salvar sem dizer onde.
+  const dropCpf = values.kind === 'COMPANY' && !companyWithCpf(saved);
   const parsed = contactSchema.safeParse({
     ...values,
     documents: { ...values.documents, cpf: dropCpf ? null : values.documents.cpf },

@@ -333,6 +333,33 @@ describe('notificações do contato', () => {
     await waitFor(() => expect(server.sent('POST /contacts/c-ana/notifications')).toHaveLength(1));
   });
 
+  test('adicionar e remover mudam a lista na hora, sem esperar outra leitura dela', async () => {
+    let changed = false;
+    await open({
+      'GET /contacts/c-ana/notifications': () => (changed ? new Promise(() => undefined) : [NOTIFICATION]),
+      'POST /contacts/c-ana/notifications': () => {
+        changed = true;
+        return { ...NOTIFICATION, id: 'n-9', type: 'HEARINGS', lastSentAt: null };
+      },
+      'DELETE /contacts/c-ana/notifications/n-9': undefined,
+    });
+    await fireEvent.press(await screen.findByText('Adicionar notificação'));
+    await fireEvent.press(await screen.findByText('Salvar'));
+    expect(await screen.findByText('Notificação adicionada.')).toBeTruthy();
+    expect(await screen.findByText('Audiências agendadas')).toBeTruthy();
+    // A folha fechou: o botão dela não está mais à vista.
+    await waitFor(() => expect(screen.queryByText('Salvar')).toBeNull());
+
+    await fireEvent.press(
+      screen.getByRole('button', {
+        name: 'Remover notificação: Audiências agendadas, ana.lima@exemplo.com.br',
+      }),
+    );
+    expect(await screen.findByText('Notificação removida.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Audiências agendadas')).toBeNull());
+    expect(screen.getByText('Andamentos dos processos')).toBeTruthy();
+  });
+
   test('só para consulta, os avisos aparecem sem ações', async () => {
     await open({}, { me: person({ tenant: { readOnly: true } }) });
     expect(await screen.findByText('Andamentos dos processos')).toBeTruthy();

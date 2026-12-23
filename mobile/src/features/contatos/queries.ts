@@ -1,6 +1,6 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { useCursorList } from '@/lib/lists';
+import { useCursorList, type CursorPage } from '@/lib/lists';
 import { useRefreshAreas } from '@/lib/refresh';
 import { queryOf, type ContactFilters } from './filters';
 import { findByChannel } from './find';
@@ -58,12 +58,16 @@ export function useContactNotifications(contactId: string) {
   });
 }
 
-/** Depois de mudar os avisos: espera a lista deles, para a tela mudar junto com a confirmação, e atualiza o resto depois. */
-export function useNotificationsRefresh(contactId: string) {
+/** Depois de mudar os avisos: a lista já muda com o que o servidor confirmou, sem esperar outra leitura dela. */
+export function useNotificationsChange(contactId: string) {
   const client = useQueryClient();
   const refresh = useRefreshAreas();
-  return async () => {
-    await client.invalidateQueries({ queryKey: notificationsKey(contactId) });
+  return (change: (items: ContactNotification[]) => ContactNotification[]) => {
+    client.setQueryData<InfiniteData<CursorPage<ContactNotification>>>(
+      notificationsKey(contactId),
+      (data) =>
+        data && { ...data, pages: data.pages.map((page) => ({ ...page, items: change(page.items) })) },
+    );
     void refresh('contacts');
   };
 }

@@ -137,6 +137,22 @@ describe('documentos do Orvya', () => {
     expect(picked).toEqual([expect.objectContaining({ id: 'd2', kind: 'LINK' })]);
   });
 
+  test('uma página que falha não some com o resto dos documentos em silêncio', async () => {
+    let failing = true;
+    await openPanel(() => <Host />, {
+      'GET /documents': ({ query }: { query: URLSearchParams }) => {
+        if (!query.get('cursor')) return pageOf([documentItem()], { nextCursor: '1', total: 2 });
+        return failing ? new Refusal(422) : pageOf([LINK]);
+      },
+    });
+    await fireEvent.press(await screen.findByLabelText('Escolher'));
+    await fireEvent(await screen.findByLabelText(/^Petição inicial/), 'endReached');
+    expect(await screen.findByText('Não foi possível carregar mais itens.')).toBeTruthy();
+    failing = false;
+    await fireEvent.press(screen.getByText('Tentar novamente'));
+    expect(await screen.findByLabelText('Pasta de provas, Link')).toBeTruthy();
+  });
+
   test('sem resultado e com erro, explica', async () => {
     await openPanel(() => <Host />, { 'GET /documents': pageOf([]) });
     await fireEvent.press(await screen.findByLabelText('Escolher'));

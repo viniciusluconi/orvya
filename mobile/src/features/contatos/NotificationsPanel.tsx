@@ -7,15 +7,15 @@ import { ListHeader, PagedList } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
-import { useRefetchOnFocus } from '@/features/processos/queries';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { confirm } from '@/lib/dialogs';
 import { dateTime } from '@/lib/format';
+import { useRefetchOnFocus } from '@/lib/lists';
 import { colors } from '@/theme';
 import { labelOf } from './labels';
 import { NOTIFICATION_SCHEDULE, NotificationSheet } from './NotificationSheet';
-import { useContactNotifications, useNotificationsRefresh } from './queries';
+import { useContactNotifications, useNotificationsChange } from './queries';
 import type { Contact, ContactNotification } from './types';
 
 /** Avisos automáticos por e-mail ao cliente: andamentos, audiências e faturas. */
@@ -76,7 +76,7 @@ function NotificationRow({
   readOnly: boolean;
 }) {
   const toast = useToast();
-  const refresh = useNotificationsRefresh(contactId);
+  const changeList = useNotificationsChange(contactId);
   const [removing, setRemoving] = useState(false);
   const { id, type, email, lastSentAt, isActive } = notification;
   const label = labelOf(CONTACT_NOTIFICATION_TYPE_LABEL, type) ?? '';
@@ -96,8 +96,8 @@ function NotificationRow({
     const notice = toast.loading('Removendo notificação…');
     try {
       await api.del(`/contacts/${contactId}/notifications/${id}`);
-      await refresh();
       toast.success('Notificação removida.', { id: notice });
+      changeList((items) => items.filter((item) => item.id !== id));
     } catch (error) {
       toast.error(error, { id: notice });
       setRemoving(false);

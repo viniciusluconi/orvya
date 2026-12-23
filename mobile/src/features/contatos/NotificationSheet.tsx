@@ -1,6 +1,6 @@
 import { CONTACT_NOTIFICATION_TYPE_LABEL, contactEmailSchema } from '@orvya/shared';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/Field';
 import { useForm } from '@/components/FormScreen';
@@ -10,7 +10,7 @@ import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { confirmDiscard } from '@/lib/dialogs';
 import { space } from '@/theme';
-import { useNotificationsRefresh } from './queries';
+import { useNotificationsChange } from './queries';
 import type { ContactNotification, Email } from './types';
 
 export const NOTIFICATION_SCHEDULE = 'Um e-mail por dia, às 7h30, só quando há novidade.';
@@ -42,7 +42,7 @@ export function NotificationSheet({ open, ...props }: NotificationSheetProps) {
 
 function NotificationForm({ contactId, emails, open, onClose }: NotificationSheetProps) {
   const toast = useToast();
-  const refresh = useNotificationsRefresh(contactId);
+  const changeList = useNotificationsChange(contactId);
   const form = useForm({ type: 'MOVEMENTS', email: emails[0]?.address ?? '' });
   const { type, email } = form.values;
   // Com vários e-mails no cadastro, a pessoa escolhe um deles ou digita outro.
@@ -61,11 +61,11 @@ function NotificationForm({ contactId, emails, open, onClose }: NotificationShee
   const save = async () => {
     const notice = toast.loading('Adicionando notificação…');
     try {
-      await api.post<ContactNotification>(`/contacts/${contactId}/notifications`, {
+      const added = await api.post<ContactNotification>(`/contacts/${contactId}/notifications`, {
         type,
         email: email.trim(),
       });
-      await refresh();
+      changeList((items) => [...items, added]);
       toast.success('Notificação adicionada.', { id: notice });
     } catch (error) {
       toast.dismiss(notice);
@@ -103,7 +103,8 @@ function NotificationForm({ contactId, emails, open, onClose }: NotificationShee
         </>
       }
     >
-      <View style={styles.fields}>
+      {/* Num iPhone pequeno, com o teclado aberto, o campo do outro e-mail só aparece rolando. */}
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.fields}>
         <SelectField
           label="Tipo"
           required
@@ -143,12 +144,12 @@ function NotificationForm({ contactId, emails, open, onClose }: NotificationShee
             autoComplete="off"
           />
         )}
-      </View>
+      </ScrollView>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  fields: { gap: space.xl, paddingHorizontal: space.lg },
+  fields: { gap: space.xl, paddingHorizontal: space.lg, paddingBottom: space.md },
 });
