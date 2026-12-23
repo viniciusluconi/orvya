@@ -138,3 +138,18 @@ test('se um trecho mudou no site, nada é gravado', () => {
   assert.deepEqual(lerBanco(), original);
   assert.equal(existsSync(destino), false);
 });
+
+const pares = (caminho) => textos.find((p) => p.caminho === caminho).pares;
+const gerado = (id) => ler(`site/conteudo/gerado/recursos-solucoes/${id}.html`);
+const app = (caminho) => ler(`frontend/apps/web/src/${caminho}`);
+
+test('a página da assinatura eletrônica descreve a conta ODSign como ela nasce no app', () => {
+  assert.match(ler('backend/app/Modules/Odsign/OdsignProvisioningService.php'), /Conta ODSign criada junto com o cadastro do escritório/);
+  assert.match(app('modules/odsign/EnvelopesPage.tsx'), /\n\s+Assinatura digital\n/);
+  const pagina = gerado(38);
+  assert.doesNotMatch(pagina, /integração liberada|integração precisa estar liberada|precisa de uma conta ODSign|área Assinaturas|Conecte sua conta/);
+  assert.match(pagina, /criada junto com o cadastro do escritório/);
+  assert.match(pagina, /Na tela Assinatura digital, consulte/);
+  assert.doesNotMatch(gerado(22), /Conecte sua conta ODSign/);
+  assert.ok(pares('/planos/').some((x) => x.antes.includes('exige uma conta ODSign vinculada')));
+});
