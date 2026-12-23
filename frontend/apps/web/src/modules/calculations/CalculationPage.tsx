@@ -184,29 +184,25 @@ export default function CalculationPage() {
   useEffect(() => {
     if (id) return;
     let active = true;
+    // O vínculo do endereço não conta como alteração, mas também não apaga o aviso do que já foi digitado.
+    const link = (apply: () => void) => {
+      if (!active) return;
+      if (!latest.current.dirty) latest.current.hydrate();
+      apply();
+    };
     const matterId = params.get('matterId');
     const contactId = params.get('contactId');
     if (matterId)
       void api
         .get<{ id: string; title: string }>(`/matters/${matterId}`)
-        .then((r) => {
-          if (active) {
-            editor.hydrate();
-            setMatter({ id: r.id, label: r.title });
-          }
-        })
+        .then((r) => link(() => setMatter({ id: r.id, label: r.title })))
         .catch((e) => {
           if (active) setError(errorMessage(e));
         });
     if (contactId)
       void api
         .get<{ id: string; name: string }>(`/contacts/${contactId}`)
-        .then((r) => {
-          if (active) {
-            editor.hydrate();
-            setContact({ id: r.id, label: r.name });
-          }
-        })
+        .then((r) => link(() => setContact({ id: r.id, label: r.name })))
         .catch((e) => {
           if (active) setError(errorMessage(e));
         });
@@ -250,13 +246,24 @@ export default function CalculationPage() {
     else if (!stay) navigate(`/app/calculos/${r.id}`, { replace: true });
     return r.id;
   };
-  const duplicate = () =>
-    action('Duplicando cálculo…', async () => {
+  const duplicate = async () => {
+    if (editor.dirty) {
+      const ok = await confirm({
+        title: 'Duplicar sem as alterações?',
+        message:
+          'A cópia sai do cálculo como ele está salvo. As alterações não salvas desta tela serão perdidas.',
+        confirmLabel: 'Duplicar',
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    await action('Duplicando cálculo…', async () => {
       const r = await api.post<{ id: string }>(`/calculations/${id}/duplicate`);
       editor.commit();
       navigate(`/app/calculos/${r.id}`);
       return 'Cálculo duplicado.';
     });
+  };
   const remove = async () => {
     const ok = await confirm({
       title: 'Excluir cálculo?',

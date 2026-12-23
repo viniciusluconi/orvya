@@ -264,6 +264,58 @@ describe('"Salvar e calcular" recusado no cálculo', () => {
   });
 });
 
+describe('dados não salvos', () => {
+  it('duplicar com alterações pergunta antes de descartá-las', async () => {
+    save(input({ description: 'Original' }));
+    const router = open('/app/calculos/c1');
+    fireEvent.change(await screen.findByLabelText('Descrição'), { target: { value: 'Variação' } });
+    fireEvent.click(await button('Duplicar'));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('Duplicar sem as alterações?');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(server.saved.size).toBe(1);
+    expect((screen.getByLabelText('Descrição') as HTMLInputElement).value).toBe('Variação');
+    fireEvent.click(await button('Duplicar'));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Duplicar' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/calculos/c2'));
+  });
+
+  it('duplicar sem alterações não pergunta', async () => {
+    save(input());
+    const router = open('/app/calculos/c1');
+    fireEvent.click(await button('Duplicar'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/calculos/c2'));
+  });
+
+  it('o processo que chega depois não esquece o que já foi digitado', async () => {
+    let arrive = (_: unknown) => {};
+    const get = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (path, ...rest) =>
+      path === '/matters/m1' ? new Promise((resolve) => (arrive = resolve)) : get(path, ...rest),
+    );
+    const router = open('/app/calculos/novo?matterId=m1');
+    fireEvent.change(await screen.findByLabelText('Descrição'), { target: { value: 'Digitado antes' } });
+    arrive({ id: 'm1', title: 'Silva x Banco' });
+    await screen.findByDisplayValue('Silva x Banco');
+    void router.navigate('/app/calculos/c1/memoria');
+    expect(await screen.findByText('Descartar alterações?')).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/app/calculos/novo');
+  });
+
+  it('só o processo do endereço não conta como alteração', async () => {
+    save(input(), []);
+    const get = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (path, ...rest) =>
+      path === '/matters/m1' ? ({ id: 'm1', title: 'Silva x Banco' } as never) : get(path, ...rest),
+    );
+    const router = open('/app/calculos/novo?matterId=m1');
+    await screen.findByDisplayValue('Silva x Banco');
+    void router.navigate('/app/calculos/c1/memoria');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/calculos/c1/memoria'));
+  });
+});
+
 it('SELIC com índice de correção avisa já no formulário', async () => {
   save(input({ index: 'IPCA' }));
   open('/app/calculos/c1');
