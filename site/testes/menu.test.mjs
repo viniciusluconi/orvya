@@ -56,3 +56,20 @@ test('no celular, o menu aberto recebe o foco e a página de trás fica fora do 
   for (const s of ['main', 'footer']) assert.equal(p.$(s).hasAttribute('inert'), false, s);
   p.window.close();
 });
+
+test('no computador, o título das colunas do rodapé não recolhe os links nem recebe foco; no celular, sim', () => {
+  const largo = pagina(1280);
+  for (const titulo of largo.document.querySelectorAll('.hs-foot__title')) {
+    titulo.click();
+    assert.equal(titulo.parentElement.open, true, titulo.textContent);
+    assert.equal(titulo.tabIndex, -1);
+  }
+  largo.window.close();
+  const estreito = pagina(375);
+  const titulo = estreito.$('.hs-foot__title');
+  assert.equal(titulo.parentElement.open, false);
+  titulo.click();
+  assert.equal(titulo.parentElement.open, true);
+  assert.notEqual(titulo.tabIndex, -1);
+  estreito.window.close();
+});

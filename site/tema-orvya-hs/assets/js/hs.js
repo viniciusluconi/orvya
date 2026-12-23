@@ -223,8 +223,15 @@
   /* ---------- Rodapé: grupos recolhidos no celular ---------- */
   var narrow = window.matchMedia('(max-width: 899px)');
   function footer() {
-    document.querySelectorAll('.hs-foot__group').forEach(function (d) { d.open = !narrow.matches; });
+    document.querySelectorAll('.hs-foot__group').forEach(function (d) {
+      d.open = !narrow.matches;
+      d.firstElementChild.tabIndex = narrow.matches ? 0 : -1;
+    });
   }
+  /* No computador o título é só título: sem o sinal de abrir, recolher a coluna esconderia os links. */
+  document.querySelectorAll('.hs-foot__title').forEach(function (t) {
+    t.addEventListener('click', function (e) { if (!narrow.matches) { e.preventDefault(); } });
+  });
   narrow.addEventListener('change', footer);
   footer();
 })();
