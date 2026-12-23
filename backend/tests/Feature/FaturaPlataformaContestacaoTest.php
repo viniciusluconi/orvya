@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 require_once __DIR__.'/FaturaPlataformaFixtures.php';
@@ -33,6 +34,28 @@ class FaturaPlataformaContestacaoTest extends TestCase
             }
             $this->assertSame('RECEIVED', $this->fatura($t['first'])->status);
             $this->assertCount(1, $this->emails($t, 'invoice-paid'));
+        }
+    }
+
+    public function test_aviso_antigo_entregue_depois_nao_reabre_a_contestacao_nem_o_estorno(): void
+    {
+        foreach (['PAYMENT_CHARGEBACK_REQUESTED' => 'PAYMENT_RECEIVED', 'PAYMENT_CHARGEBACK_DISPUTE' => 'PAYMENT_RECEIVED', 'PAYMENT_REFUND_IN_PROGRESS' => 'PAYMENT_REFUND_DENIED'] as $aviso => $desfecho) {
+            $t = $this->ativo();
+            $pid = $this->fatura($t['first'])->asaasPaymentId;
+            $pago = $this->gateway()->getPayment($pid);
+            $status = substr($aviso, 8);
+            $this->evento(['status' => $status] + $pago, $aviso);
+            $this->evento($pago, $desfecho);
+            $this->assertSame('RECEIVED', $this->fatura($t['first'])->status);
+
+            $antigo = Carbon::now()->subDays(5);
+            $this->assertSame('IGNORED_STALE', $this->evento(['status' => $status] + $pago, $aviso, $antigo), $aviso);
+            $this->assertSame('RECEIVED', $this->fatura($t['first'])->status);
+
+            // Fora de ordem, mas ainda verdadeiro no provedor: a contestação não pode se perder.
+            $this->gateway()->mutateSilently($pid, ['status' => $status]);
+            $this->assertSame('PROCESSED', $this->evento(['status' => $status] + $pago, $aviso, $antigo), $aviso);
+            $this->assertSame($status, $this->fatura($t['first'])->status);
         }
     }
 

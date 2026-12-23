@@ -91,9 +91,11 @@ trait FaturaPlataformaFixtures
         return B::addDaysIso(B::todaySP(), $dias);
     }
 
-    protected function evento(array $payment, string $type): string
+    /** @param ?Carbon $em quando o provedor criou o evento, para simular a entrega atrasada */
+    protected function evento(array $payment, string $type, ?Carbon $em = null): string
     {
-        $saved = app(WebhooksService::class)->ingest(['scope' => 'PLATFORM', 'payload' => ['id' => 'evt_'.self::uid(), 'event' => $type, 'payment' => $payment]], ['inline' => 'await']);
+        $data = $em ? ['dateCreated' => $em->copy()->setTimezone('America/Sao_Paulo')->format('Y-m-d H:i:s')] : [];
+        $saved = app(WebhooksService::class)->ingest(['scope' => 'PLATFORM', 'payload' => ['id' => 'evt_'.self::uid(), 'event' => $type, 'payment' => $payment] + $data], ['inline' => 'await']);
 
         return WebhookEvent::admin()->findOrFail($saved['id'])->status;
     }

@@ -103,12 +103,12 @@ class BillingEventsService
     private function handlePayment(WebhookEvent $evt, array $p): string
     {
         $afterCommit = new ArrayObject;
-        $disputeWon = $this->disputeWon($evt, $p);
-        $result = Db::adminTx(function () use ($evt, $p, $afterCommit, $disputeWon) {
+        $paidNow = $this->paidNow($evt, $p);
+        $result = Db::adminTx(function () use ($evt, $p, $afterCommit, $paidNow) {
             // Eventos distintos de um mesmo pagamento compartilham o estado; a trava cobre também a criação da fatura.
             Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["asaas:platform:payment:{$p['id']}"]);
 
-            return $this->applyPayment($evt, $p, $afterCommit, $disputeWon);
+            return $this->applyPayment($evt, $p, $afterCommit, $paidNow);
         });
         foreach ($afterCommit as $notify) {
             $notify();
@@ -118,16 +118,25 @@ class BillingEventsService
     }
 
     /**
-     * Recebimento de uma fatura em disputa: ou a contestação foi ganha, ou é um aviso antigo entregue agora. Só a situação
-     * atual no provedor separa os dois; se a consulta falhar, o evento fica para a próxima tentativa.
+     * Confere no provedor se a cobrança está paga agora, nos dois casos em que o evento sozinho não basta: recebimento de
+     * uma fatura em disputa (contestação ganha ou aviso antigo?) e contestação ou estorno em andamento mais antigo que o
+     * último evento de uma fatura paga (já resolvido ou só fora de ordem?). Se a consulta falhar, o evento fica para a
+     * próxima tentativa.
      */
-    private function disputeWon(WebhookEvent $evt, array $p): bool
+    private function paidNow(WebhookEvent $evt, array $p): bool
     {
-        if (! in_array($evt->eventType, ['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED'], true) || ! PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->whereIn('status', B::DISPUTED_STATUSES)->exists()) {
-            return false;
-        }
+        $inv = PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->first();
+        $won = in_array($inv?->status, B::DISPUTED_STATUSES, true) && in_array($evt->eventType, ['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED'], true);
+        $late = B::isPaid($inv?->status) && $inv->lastEventAt && ($evt->eventCreatedAt ?? $evt->receivedAt)->lt($inv->lastEventAt)
+            && self::reopens(self::targetStatus($evt->eventType, $p, $inv));
 
-        return B::isPaid(B::mapRemoteStatus(B::arr(app(AsaasService::class)->platform($p['id'])->getPayment($p['id']))['status'] ?? null));
+        return ($won || $late) && B::isPaid(B::mapRemoteStatus(B::arr(app(AsaasService::class)->platform($p['id'])->getPayment($p['id']))['status'] ?? null));
+    }
+
+    /** Situação que tira a fatura de paga e que ainda pode voltar atrás: contestação ou estorno em andamento. */
+    private static function reopens(?string $target): bool
+    {
+        return $target === 'REFUND_IN_PROGRESS' || in_array($target, B::DISPUTED_STATUSES, true);
     }
 
     private static function lastEventAt(PlatformInvoice $invoice, Carbon $evtAt): Carbon
@@ -135,7 +144,7 @@ class BillingEventsService
         return ! $invoice->lastEventAt || $evtAt->gt($invoice->lastEventAt) ? $evtAt : $invoice->lastEventAt;
     }
 
-    private function applyPayment(WebhookEvent $evt, array $p, ArrayObject $afterCommit, bool $disputeWon): string
+    private function applyPayment(WebhookEvent $evt, array $p, ArrayObject $afterCommit, bool $paidNow): string
     {
         $event = $evt->eventType;
         $ref = (string) ($p['externalReference'] ?? '');
@@ -220,13 +229,14 @@ class BillingEventsService
 
         // Guarda de ordem (doc 06 §A.6.4).
         $cur = $invoice->status;
-        $disputeWon = $disputeWon && in_array($cur, B::DISPUTED_STATUSES, true);
+        $disputeWon = $paidNow && B::isPaid($target) && in_array($cur, B::DISPUTED_STATUSES, true);
         $reset = $disputeWon || in_array($event, ['PAYMENT_RESTORED', 'PAYMENT_REFUND_DENIED', 'PAYMENT_RECEIVED_IN_CASH_UNDONE', 'PAYMENT_REPROVED_BY_RISK_ANALYSIS', 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED'], true);
         $precTarget = B::PRECEDENCE[$target] ?? 0;
         $precCur = B::PRECEDENCE[$cur] ?? 0;
         // A exclusão vale para a cobrança em aberto (pendente, vencida ou em análise) e é obsoleta depois de paga, estornada
         // ou contestada. CANCELED não entra na precedência: por ela (0 < 1), a fatura vencida nunca era cancelada.
         $stale = (! $disputeWon && $invoice->lastEventAt && $evtAt->lt($invoice->lastEventAt) && $target !== 'CANCELED' && $precTarget <= $precCur && $event !== 'PAYMENT_RECEIVED_IN_CASH_UNDONE')
+            || ($paidNow && B::isPaid($cur) && self::reopens($target))
             || ($target === 'CANCELED' && ! B::isOpen($cur) && $cur !== 'CANCELED')
             || (! $reset && $target !== 'CANCELED' && $precTarget < $precCur)
             || ($cur === 'CANCELED' && in_array($target, ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS'], true) && $event !== 'PAYMENT_RESTORED');
