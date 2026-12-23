@@ -54,7 +54,7 @@ class SessionService
         $sliding = $now->copy()->addMilliseconds(self::SLIDING_MS);
         $impersonation = $data['impersonation'] ?? null;
 
-        $session = Session::admin()->create([
+        $attributes = [
             'id' => Crypto::sha256($token),
             'kind' => $data['kind'] ?? 'APP',
             'userId' => $data['userId'],
@@ -69,7 +69,11 @@ class SessionService
             'impersonationReason' => $impersonation['reason'] ?? null,
             'impersonationEndsAt' => $impersonation['endsAt'] ?? null,
             'parentSessionId' => $impersonation['parentSessionId'] ?? null,
-        ]);
+        ];
+        if ($remember && ! $impersonation) {
+            $attributes['expiresAt'] = $absolute;
+        }
+        $session = Session::admin()->create($attributes);
 
         $writeCookie = function () use ($token, $remember) {
             ResponseCookies::queue(new Cookie(self::SESSION_COOKIE, $token, $remember ? time() + (int) (self::ABSOLUTE_REMEMBER_MS / 1000) : 0, '/', null, self::secureCookies(), true, false, Cookie::SAMESITE_LAX));
@@ -105,6 +109,14 @@ class SessionService
         $now = Carbon::now();
         if (! $s || $s->revokedAt || $s->expiresAt->lt($now) || $s->absoluteExpiresAt->lt($now) || ! $s->user->isActive) {
             return null;
+        }
+        // "Manter conectado neste aparelho" vale até o limite absoluto, com ou sem uso: as 12 h são só de quem não marcou a
+        // caixa. Quem já estava conectado ganha o prazo no primeiro uso.
+        if ($s->remember && ! $s->impersonatedBy && ($s->expiresAt->lt($s->absoluteExpiresAt) || $now->diffInMilliseconds($s->lastSeenAt, true) > 5 * 60 * 1000)) {
+            Session::admin()->where('id', $id)->update(['lastSeenAt' => $now, 'expiresAt' => $s->absoluteExpiresAt]);
+            $s->lastSeenAt = $now;
+            $s->expiresAt = $s->absoluteExpiresAt;
+            $s->syncOriginal();
         }
         if ($s->impersonatedBy && ! $this->canImpersonate($s, $now)) {
             return null;
