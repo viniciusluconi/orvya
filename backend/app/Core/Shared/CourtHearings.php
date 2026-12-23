@@ -28,6 +28,9 @@ final class CourtHearings
     /** Datas de atos do processo (registro, publicação, intimação, prazo) e não da audiência. */
     private const NOT_HEARING_DATE = '(?:(?:publicacao|disponibilizacao|assinatura|expedicao|intimacao|leitura|ciencia|juntada|registro|protocolo|envio|decurso|prazo|evento|movimentacao|cumprimento)\b[^\d\n]{0,35}|(?:expedid|juntad|publicad|disponibilizad|certificad|registrad|assinad|protocolad|enviad|lavrad|recebid|cumprid|lid|confirmad|decorrid|intimad|cientificad|realizad|ocorrid|encerrad|inserid|cadastrad)[ao]s?\s+em\s*|\bate\b[^\d\n]{0,20})$';
 
+    /** "Ciência da audiência agendada para 18/12/2026": o texto diz que a data é a da audiência, não a da ciência. */
+    private const HEARING_SCHEDULED_FOR = '\baudiencia\b[^.;\n\d]{0,80}\b(?:agendad|designad|marcad|redesignad|remarcad|reagendad|transferid|adiad)as?\s*(?:para|p\/)\s*:?\s*(?:o\s+)?(?:dia\s+)?$';
+
     /** Minutos depois do "h"; em "14 horas e 15 horas" o 15 é outra hora. */
     private const HOURS = 'h(?:oras)?(?:\s*(?:e\s+(?!\d{2}\s*h))?(\d{2})(?:\s*min(?:utos)?)?)?';
 
@@ -257,7 +260,7 @@ final class CourtHearings
             if (self::test('(?:anterior|original|inicial|antes)[^\d]{0,35}$', $before)) {
                 $score -= 20;
             }
-            if (self::test(self::NOT_HEARING_DATE, $before)) {
+            if (self::test(self::NOT_HEARING_DATE, $before) && ! self::test(self::HEARING_SCHEDULED_FOR, $before)) {
                 $score -= 30;
             }
             if ($inReference($index)) {

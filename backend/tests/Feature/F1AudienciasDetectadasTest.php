@@ -66,4 +66,27 @@ class F1AudienciasDetectadasTest extends TestCase
     {
         $this->assertDetected($text, $expected);
     }
+
+    /** @return list<array{string, array<string, mixed>}> */
+    public static function ciencia(): array
+    {
+        return [
+            ['Ciência da audiência agendada para 18/12/2026', ['date' => '2026-12-18']],
+            ['Mandado de intimação da audiência marcada para o dia 18/12/2026.', ['date' => '2026-12-18']],
+            ['Intimação para audiência designada para 18/12/2026, sexta-feira, às 14h', ['date' => '2026-12-18', 'time' => '14:00']],
+        ];
+    }
+
+    /** @param array<string, mixed> $expected */
+    #[DataProvider('ciencia')]
+    public function test_data_anunciada_vale_em_ciencia_ou_intimacao(string $text, array $expected): void
+    {
+        $this->assertDetected($text, $expected);
+    }
+
+    public function test_descarta_a_data_da_intimacao_ou_do_prazo(): void
+    {
+        $this->assertDetected("AUDIÊNCIA DESIGNADA\nData da intimação: 03/11/2026", ['date' => null, 'time' => null]);
+        $this->assertDetected('Audiência designada. Prazo transferido para 10/01/2027.', ['date' => null, 'time' => null]);
+    }
 }

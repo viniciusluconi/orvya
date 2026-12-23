@@ -49,4 +49,22 @@ describe('audiências nos andamentos: horários, datas e atos', () => {
   ])('lê a data no primeiro dia do mês: %s', (text, expected) => {
     expect(detectCourtHearing(text)).toMatchObject(expected);
   });
+
+  it.each<[string, object]>([
+    ['Ciência da audiência agendada para 18/12/2026', { date: '2026-12-18' }],
+    ['Mandado de intimação da audiência marcada para o dia 18/12/2026.', { date: '2026-12-18' }],
+    [
+      'Intimação para audiência designada para 18/12/2026, sexta-feira, às 14h',
+      { date: '2026-12-18', time: '14:00' },
+    ],
+  ])('a data anunciada para a audiência vale mesmo em ciência ou intimação: %s', (text, expected) => {
+    expect(detectCourtHearing(text)).toMatchObject(expected);
+  });
+
+  it.each([
+    'AUDIÊNCIA DESIGNADA\nData da intimação: 03/11/2026',
+    'Audiência designada. Prazo transferido para 10/01/2027.',
+  ])('descarta a data da própria intimação ou do prazo: %s', (text) => {
+    expect(detectCourtHearing(text)?.date).toBeNull();
+  });
 });
