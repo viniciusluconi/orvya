@@ -971,13 +971,15 @@ class OfficeCopilot
         $end = $start->copy()->endOfMonth();
         $base = FinancialEntry::query()->whereNull('deletedAt')->whereNull('transferId')->whereBetween('dueDate', [$start->toDateString(), $end->toDateString()]);
         $sum = static fn ($q) => round((float) $q->sum('value'), 2);
-        $open = (clone $base)->where('settled', false)->orderByDesc('value')->limit(10)->get(['direction', 'description', 'value', 'dueDate']);
+        $open = (clone $base)->where('settled', false)->orderByDesc('value')->limit(10)->get(['id', 'direction', 'description', 'value', 'dueDate']);
+        // Os valores entram; a descrição do que é de processo em segredo de justiça, não.
+        $shown = array_fill_keys(FinancialEntry::query()->whereIn('id', $open->pluck('id'))->where(OfficeSecrecy::openEntries())->pluck('id')->all(), true);
 
         return [
             'mes' => $m,
             'aReceber' => ['total' => $sum((clone $base)->where('direction', 'IN')), 'recebido' => $sum((clone $base)->where('direction', 'IN')->where('settled', true)), 'emAberto' => $sum((clone $base)->where('direction', 'IN')->where('settled', false))],
             'aPagar' => ['total' => $sum((clone $base)->where('direction', 'OUT')), 'pago' => $sum((clone $base)->where('direction', 'OUT')->where('settled', true)), 'emAberto' => $sum((clone $base)->where('direction', 'OUT')->where('settled', false))],
-            'maioresEmAberto' => $open->map(static fn (FinancialEntry $e) => ['tipo' => $e->direction === 'IN' ? 'receber' : 'pagar', 'descricao' => $e->description, 'valor' => (float) $e->value, 'vencimento' => OfficeContext::day($e->dueDate)])->all(),
+            'maioresEmAberto' => $open->map(static fn (FinancialEntry $e) => ['tipo' => $e->direction === 'IN' ? 'receber' : 'pagar', 'descricao' => isset($shown[$e->id]) ? $e->description : OfficeSecrecy::ENTRY, 'valor' => (float) $e->value, 'vencimento' => OfficeContext::day($e->dueDate)])->all(),
         ];
     }
 

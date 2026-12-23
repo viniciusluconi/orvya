@@ -5,6 +5,7 @@ namespace App\Modules\Captain\Office;
 use App\Models\Activity;
 use App\Models\Consultation;
 use App\Models\Document;
+use App\Models\FinancialEntry;
 use App\Models\Publication;
 use Closure;
 
@@ -14,6 +15,9 @@ use Closure;
  */
 final class OfficeSecrecy
 {
+    /** O que vai no lugar da descrição do lançamento e da cobrança: o texto costuma citar as partes e o assunto. */
+    public const ENTRY = 'Lançamento de processo em segredo de justiça';
+
     /** Ids dos processos em segredo de justiça, para `whereIn` e `whereNotIn`. */
     public static function matterIds(): Closure
     {
@@ -48,11 +52,20 @@ final class OfficeSecrecy
                 ->orWhereNotIn('cnjNumber', static fn ($m) => $m->select('cnjNumber')->from('Matter')->where('judicialSecrecy', true)->whereNotNull('cnjNumber')));
     }
 
+    /** Lançamentos: o do processo e a tarifa do provedor, que copia a descrição do lançamento cobrado e não tem processo. */
+    public static function openEntries(): Closure
+    {
+        return static fn ($q) => $q->where(self::open())
+            ->where(static fn ($w) => $w->whereNull('documentNumber')->orWhereNotIn('documentNumber', static fn ($e) => $e->selectRaw("'asaas-fee:' || \"chargeExternalId\"")
+                ->from('FinancialEntry')->whereNotNull('chargeExternalId')->whereIn('matterId', self::matterIds())));
+    }
+
     /** O registro é de processo em segredo de justiça? As mesmas regras das listas. */
-    public static function covers(Activity|Consultation|Document|Publication $row): bool
+    public static function covers(Activity|Consultation|Document|FinancialEntry|Publication $row): bool
     {
         $open = match (true) {
             $row instanceof Publication => self::openPublications(),
+            $row instanceof FinancialEntry => self::openEntries(),
             $row instanceof Consultation => self::openConsultations(),
             default => self::openItems(),
         };

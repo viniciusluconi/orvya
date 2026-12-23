@@ -120,6 +120,56 @@ class CaptainSigiloTest extends TestCase
         $this->assertSame('Cobrança comum', $ok['processo']);
     }
 
+    public function test_lancamento_de_processo_em_segredo_vai_sem_a_descricao(): void
+    {
+        $t = $this->office();
+        $secret = self::matter($t, 'Guarda reservada', ['judicialSecrecy' => true]);
+        self::entry($t, 'Honorários da guarda de Ana', ['matterId' => $secret->id, 'value' => '5000.00']);
+        self::entry($t, 'Consultoria mensal', ['value' => '900.00']);
+
+        [$r] = $this->ask($t['client'], [['resumo_financeiro', []]]);
+
+        $this->assertStringNotContainsString('guarda', mb_strtolower(self::text($r)));
+        // O valor continua na conta e na lista: só o texto, que identifica o caso, fica de fora.
+        $this->assertEquals(5900, $r['aReceber']['emAberto']);
+        $this->assertEquals([5000, 900], array_column($r['maioresEmAberto'], 'valor'));
+        $this->assertSame(['Lançamento de processo em segredo de justiça', 'Consultoria mensal'], array_column($r['maioresEmAberto'], 'descricao'));
+    }
+
+    public function test_tarifa_de_cobranca_de_processo_em_segredo_nao_leva_a_descricao(): void
+    {
+        $t = $this->office();
+        $secret = self::matter($t, 'Guarda reservada', ['judicialSecrecy' => true]);
+        self::entry($t, 'Honorários da guarda de Ana', ['matterId' => $secret->id, 'settled' => true, 'chargeExternalId' => 'pay_sigilo']);
+        $fee = self::entry($t, 'Tarifa Asaas — Honorários da guarda de Ana', ['direction' => 'OUT', 'documentNumber' => 'asaas-fee:pay_sigilo']);
+
+        [$r] = $this->ask($t['client'], [['resumo_financeiro', []]]);
+
+        $this->assertStringNotContainsString('guarda', mb_strtolower(self::text($r)));
+        $this->assertStringNotContainsString('guarda', mb_strtolower($this->page($t['client'], "/app/financial/entries?entry={$fee->id}")));
+    }
+
+    public function test_cobranca_de_processo_em_segredo_vai_sem_a_descricao(): void
+    {
+        $t = $this->tenantWithCharge();
+        $this->giveDocument($t);
+        $this->connectSimulated($t);
+        $secret = self::matter($t, 'Guarda reservada', ['judicialSecrecy' => true]);
+        FinancialEntry::admin()->where('id', $t['entry']->id)->update(['matterId' => $secret->id, 'description' => 'Honorários da guarda de Ana']);
+        $t['client']->post("/financial/entries/{$t['entry']->id}/charge", ['billingType' => 'BOLETO'])->assertSuccessful();
+        $id = FinancialEntry::admin()->findOrFail($t['entry']->id)->chargeExternalId;
+        $this->assertNotNull($id);
+
+        [$list, $one, $contact] = $this->ask($t['client'], [
+            ['buscar_cobrancas', ['conta' => $t['account']->id]], ['ver_cobranca', ['conta' => $t['account']->id, 'id' => $id]], ['cobrancas_do_contato', ['contatoId' => $t['contact']->id]],
+        ]);
+
+        $this->assertSame($id, $list['itens'][0]['id']);
+        $this->assertSame($id, $one['id']);
+        $this->assertStringNotContainsString('da guarda', mb_strtolower(self::text([$list, $one, $contact])));
+        $this->assertSame('Lançamento de processo em segredo de justiça', $one['descricao']);
+    }
+
     public function test_item_solto_de_processo_em_segredo_excluido_fica_fora(): void
     {
         $t = $this->createTenantWithOwner();

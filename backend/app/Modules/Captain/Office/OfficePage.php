@@ -388,7 +388,7 @@ final class OfficePage
             return null;
         }
 
-        return self::secret($e->matterId) ? OfficeContext::SECRECY : ['label' => $e->description, 'details' => [
+        return OfficeSecrecy::covers($e) ? OfficeContext::SECRECY : ['label' => $e->description, 'details' => [
             $e->direction === 'IN' ? 'a receber' : 'a pagar', self::money($e->value), 'vencimento '.OfficeContext::day($e->dueDate),
             $e->settled ? 'baixado em '.OfficeContext::day($e->settledAt) : 'em aberto', $this->linked($e->matterId),
         ]];
