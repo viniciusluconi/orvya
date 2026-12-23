@@ -76,7 +76,7 @@ final class BillingUtil
         $nm = ($total % 12) + 1;
         $last = (int) gmdate('t', gmmktime(12, 0, 0, $nm, 1, $ny));
 
-        return sprintf('%d-%02d-%02d', $ny, $nm, min($d, $last));
+        return sprintf('%04d-%02d-%02d', $ny, $nm, min($d, $last));
     }
 
     /** Nome original gravado no fim da chave de um anexo (`decodeURIComponent(key.split('/').pop())`). */

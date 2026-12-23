@@ -2,6 +2,7 @@
 
 namespace App\Modules\Billing;
 
+use App\Core\Shared\Dates;
 use App\Core\Shared\Schemas\Common;
 use App\Core\Support\Js;
 use App\Core\Validation\IssueCollector;
@@ -41,7 +42,8 @@ final class Schemas
 
     private static function bDate(): Schema
     {
-        return Common::isoDate();
+        // Ano digitado pela metade ("0026") é uma data que existe, mas não a que a pessoa quis; a mal formada já foi recusada.
+        return Common::isoDate()->refine(static fn ($v) => ! Dates::isValidISODate($v) || strcmp((string) $v, '1900') >= 0, 'Data inválida');
     }
 
     private static function bMoney(): Schema

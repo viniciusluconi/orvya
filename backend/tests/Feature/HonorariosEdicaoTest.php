@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Contact;
 use App\Models\Honorary;
 use App\Models\Membership;
+use App\Modules\Billing\BillingUtil;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
@@ -108,5 +109,18 @@ class HonorariosEdicaoTest extends TestCase
             $this->assertSame($expected, $message($o['client']->put("/honoraries/$id", ['successPct' => $pct])), $pct);
         }
         $this->assertSame('Máximo de 1000 caracteres', $message($o['client']->post('/honoraries', ['kind' => 'SUCCESS_PERCENTAGE', 'successPct' => 20, 'description' => str_repeat('x', 1001)] + $o['links'])));
+    }
+
+    public function test_repeticao_mensal_mantem_o_ano_com_quatro_digitos(): void
+    {
+        $this->assertSame('0026-12-10', BillingUtil::addMonthsIso('0026-12-10', 0));
+        $this->assertSame('0027-01-10', BillingUtil::addMonthsIso('0026-12-10', 1));
+        $o = $this->itens();
+        foreach ([['/honoraries', 'dueDate'], ['/expenses', 'date']] as [$path, $field]) {
+            $res = $o['client']->post($path, ['items' => [[$field => '0026-12-10', 'value' => '10', 'description' => 'Ano digitado errado']]] + $o['links'])->assertStatus(422);
+            $this->assertSame(["items.0.$field"], self::fieldPaths($res));
+            $id = $o[$path === '/honoraries' ? 'hon' : 'exp']['id'];
+            $this->assertSame([$field], self::fieldPaths($o['client']->put("$path/$id", [$field => '0026-12-10'])->assertStatus(422)));
+        }
     }
 }
