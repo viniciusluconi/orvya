@@ -14,7 +14,8 @@ interface TrashItem {
   title: string;
   subtitle: string | null;
   deletedAt: string;
-  purgeAt: string;
+  /** `null` no documento excluído antes de existir a lixeira de documentos: a rotina diária não o apaga. */
+  purgeAt: string | null;
   deletedByName: string | null;
 }
 
@@ -123,7 +124,7 @@ export default function TrashPage() {
                       {[
                         item.subtitle,
                         `Excluído em ${dateTime(item.deletedAt)}${item.deletedByName ? ` por ${item.deletedByName}` : ''}`,
-                        `apagado de vez em ${date(item.purgeAt)}`,
+                        item.purgeAt && `apagado de vez em ${date(item.purgeAt)}`,
                       ]
                         .filter(Boolean)
                         .join(' · ')}

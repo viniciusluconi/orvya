@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Core\Services\StorageService;
+use App\Models\Contact;
 use App\Models\Document;
 use App\Models\Matter;
 use App\Models\OdsignEnvelope;
@@ -115,6 +116,27 @@ class DocumentTrashTest extends TestCase
         $this->app->forgetInstance(TrashService::class);
         $this->assertSame(0, app(TrashService::class)->purge($now, $tenant->id)['purged']);
         $this->assertSame($doc->storageKey, Document::admin()->findOrFail($doc->id)->storageKey);
+    }
+
+    /** A data de "apagado de vez" só aparece para o que a rotina de fato apaga nesse dia. */
+    public function test_data_de_saida_so_para_o_que_a_rotina_apaga(): void
+    {
+        $since = Carbon::parse(TrashService::DOCUMENTS_SINCE);
+        Carbon::setTestNow($since->copy()->addDays(2));
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        [$before, $after] = [$this->upload($c, 'Anterior'), $this->upload($c, 'Posterior')];
+        Document::admin()->where('id', $before->id)->update(['deletedAt' => $since->copy()->subDays(13)]);
+        Document::admin()->where('id', $after->id)->update(['deletedAt' => $since->copy()->addDay()]);
+        $items = array_column($c->get('/trash?type=DOCUMENT')->assertOk()->json(), 'purgeAt', 'id');
+        $this->assertNull($items[$before->id]);
+        $this->assertSame($since->copy()->addDays(31)->format('Y-m-d\TH:i:s.v\Z'), $items[$after->id]);
+
+        $this->assertSame(1, app(TrashService::class)->purge($since->copy()->addDays(32), $tenant->id)['purged']);
+        $this->assertNotNull(Document::admin()->find($before->id));
+        // Os outros tipos não têm marco: a rotina sempre apagou.
+        $contact = $c->post('/contacts', ['kind' => 'PERSON', 'name' => 'Contato antigo'])->assertCreated()->json('id');
+        Contact::admin()->where('id', $contact)->update(['deletedAt' => $since->copy()->subDays(13)]);
+        $this->assertNotNull($c->get('/trash?type=CONTACT')->json('0.purgeAt'));
     }
 
     /** O que foi excluído antes de existir a lixeira de documentos só sai pelo comando, que por padrão apenas conta. */

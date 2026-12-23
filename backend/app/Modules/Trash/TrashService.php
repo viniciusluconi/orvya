@@ -140,7 +140,9 @@ class TrashService
                 default => null,
             },
             'deletedAt' => $row->deletedAt->copy()->utc()->format('Y-m-d\TH:i:s.v\Z'),
-            'purgeAt' => $row->deletedAt->copy()->addDays(self::DAYS)->utc()->format('Y-m-d\TH:i:s.v\Z'),
+            // Documento de antes do marco não sai pela rotina: sem data para prometer.
+            'purgeAt' => $type === 'DOCUMENT' && $row->deletedAt->lt(Carbon::parse(self::DOCUMENTS_SINCE)) ? null
+                : $row->deletedAt->copy()->addDays(self::DAYS)->utc()->format('Y-m-d\TH:i:s.v\Z'),
             'deletedByName' => isset($by[$row->getKey()]) ? ($names[$by[$row->getKey()]] ?? null) : null,
         ])->all();
 

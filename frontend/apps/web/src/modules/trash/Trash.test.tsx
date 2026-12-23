@@ -122,6 +122,24 @@ it('documento excluído aparece na lixeira e volta para a lista de documentos', 
   await waitFor(() => expect(post).toHaveBeenCalledWith('/trash/DOCUMENT/d1/restore'));
 });
 
+it('documento excluído antes da lixeira não promete a data em que será apagado', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue([
+    {
+      id: 'd1',
+      type: 'DOCUMENT',
+      title: 'Procuração',
+      subtitle: null,
+      deletedAt: '2026-12-10T12:00:00.000Z',
+      purgeAt: null,
+      deletedByName: null,
+    },
+  ] as never);
+  renderAt(<TrashPage />, '/app/trash?type=DOCUMENT');
+  const list = await screen.findByRole('list', { name: 'Itens na lixeira' });
+  expect(list.textContent).toContain('Excluído em');
+  expect(list.textContent).not.toContain('apagado de vez');
+});
+
 it('com a API ainda sem a lixeira de documentos, explica em vez de mostrar erro', async () => {
   vi.spyOn(api, 'get').mockRejectedValue(new ApiError(422, 'VALIDATION_ERROR', 'Verifique os campos.'));
   renderAt(<TrashPage />, '/app/trash?type=DOCUMENT');
