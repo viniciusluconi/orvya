@@ -28,6 +28,7 @@ use App\Models\Membership;
 use App\Models\Movement;
 use App\Models\OdsignEnvelope;
 use App\Models\ProviderCharge;
+use App\Models\Publication;
 use App\Models\RgpsCalculation;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
@@ -239,6 +240,9 @@ class TrashService
                             if ($type === 'CONSULTATION' && ! self::releaseConsultation($row->id)) {
                                 return false;
                             }
+                            if ($type === 'MATTER' && self::secrecyKeptBy($row->tenantId, $row->id)) {
+                                return false;
+                            }
                             if ($type === 'CONTACT' && (self::contactInConsultations($row->tenantId, $row->id) || self::contactKeptBy($row->tenantId, $row->id))) {
                                 return false;
                             }
@@ -293,6 +297,19 @@ class TrashService
         }
 
         return true;
+    }
+
+    /**
+     * Processo em segredo de justiça com publicação ou envelope de assinatura: o registro fica, oculto e sem os dados,
+     * porque é ele que diz que os dois são sigilosos e os mantém fora do Assistente.
+     */
+    private static function secrecyKeptBy(string $tenantId, string $matterId): bool
+    {
+        $m = Matter::admin()->where('tenantId', $tenantId)->where('id', $matterId)->where('judicialSecrecy', true)->first(['id', 'cnjNumber']);
+
+        return $m !== null && (OdsignEnvelope::admin()->where('tenantId', $tenantId)->where('matterId', $matterId)->exists()
+            || Publication::admin()->where('tenantId', $tenantId)->where('status', '!=', 'EXCLUDED')
+                ->where(static fn ($q) => $q->where('matterId', $matterId)->when($m->cnjNumber, static fn ($w) => $w->orWhere('cnjNumber', $m->cnjNumber)))->exists());
     }
 
     /** `Consultation.clientIds` é lista, sem chave estrangeira: o contato citado num atendimento não sai de vez. */

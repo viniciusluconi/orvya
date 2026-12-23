@@ -23,6 +23,7 @@ use App\Modules\Captain\Office\OfficeContext;
 use App\Modules\Captain\Office\OfficeLlm;
 use App\Modules\Captain\Office\OfficePolicy;
 use App\Modules\Captain\Office\OfficeTasks;
+use App\Modules\Trash\TrashService;
 use Illuminate\Support\Carbon;
 use Tests\ApiClient;
 use Tests\TestCase;
@@ -280,5 +281,25 @@ class CaptainSigiloTest extends TestCase
         $this->assertSame(['Contrato comum'], array_column($list['itens'] ?? [], 'assunto'));
         $this->assertStringNotContainsString('guarda', mb_strtolower(self::text([$list, $a, $b])));
         $this->assertStringNotContainsString('da guarda', $this->page($member['client'], "/app/odsign/envelopes/{$envelopes[1]->id}"));
+    }
+
+    public function test_processo_em_segredo_com_publicacao_ou_envelope_fica_oculto_depois_dos_30_dias(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tid = $t['tenant']->id;
+        $old = Carbon::now()->subDays(31);
+        $withPublication = self::matter($t, 'Guarda A', ['judicialSecrecy' => true, 'deletedAt' => $old]);
+        $withEnvelope = self::matter($t, 'Guarda B', ['judicialSecrecy' => true, 'deletedAt' => $old]);
+        $alone = self::matter($t, 'Guarda C', ['judicialSecrecy' => true, 'deletedAt' => $old]);
+        $p = Publication::admin()->create(['tenantId' => $tid, 'source' => 'DJEN', 'publishedAt' => Carbon::now()->subDays(40), 'content' => 'Intimação sobre a guarda da menor.', 'status' => 'RECEIVED', 'matterId' => $withPublication->id]);
+        $e = OdsignEnvelope::admin()->create(['tenantId' => $tid, 'odsignId' => 'env-'.self::uid(), 'subject' => 'Acordo da guarda', 'status' => 'completed', 'origin' => 'ORVYA', 'recipientsText' => '', 'recipients' => [], 'matterId' => $withEnvelope->id]);
+
+        app(TrashService::class)->purge(Carbon::now(), $tid);
+
+        // Sem o registro do processo, ninguém mais saberia que a publicação e o envelope são sigilosos.
+        $this->assertSame($withEnvelope->id, OdsignEnvelope::admin()->findOrFail($e->id)->matterId);
+        [$one] = $this->ask($t['client'], [['ver_publicacao', ['id' => $p->id]]]);
+        $this->assertSame(OfficeContext::SECRECY, $one['erro'] ?? null);
+        $this->assertNull(Matter::admin()->find($alone->id));
     }
 }
