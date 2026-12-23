@@ -88,7 +88,7 @@ function PageSections({ barStyle, declared }: { barStyle?: CSSProperties; declar
 }
 
 describe.each([
-  ['seções declaradas na aba', <DeclaredTabs key="a" />, 'Seções de Configurações', 'Categorias'],
+  ['seções declaradas na aba', <DeclaredTabs key="a" />, 'Configurações', 'Categorias'],
   ['seções da página na aba', <PageSections key="b" />, 'Seções do acesso: Usuários', 'Clientes'],
 ])('menu de seções: %s', (_name, view, triggerName, lastItem) => {
   const setup = () => {
@@ -205,6 +205,8 @@ describe('barra de abas escondida pela largura da tela', () => {
     resize('');
     expect(titleButton()).toBeUndefined();
     expect(screen.getByRole('heading', { name: 'Usuários' })).toBeTruthy();
-    expect(document.querySelectorAll('.orvya-tab [role="button"]')).toHaveLength(1);
+    // Com seções declaradas, a aba inteira é o botão; sem elas, é a seta posta dentro da aba.
+    expect(document.querySelectorAll('button.orvya-tab [data-tab-sections]')).toHaveLength(declared ? 1 : 0);
+    expect(document.querySelectorAll('.orvya-tab [role="button"]')).toHaveLength(declared ? 0 : 1);
   });
 });

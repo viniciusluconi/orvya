@@ -34,7 +34,7 @@ export interface TabSection {
 }
 
 /**
- * Menu que abre com o ponteiro sobre o gatilho e fecha ao sair dele e do menu (abas com seções e o "Mais"). No toque e no
+ * Menu que abre com o ponteiro sobre o gatilho e fecha ao sair dele e do menu (o "Mais" das abas). No toque e no
  * teclado, abre e fecha pelo clique, por Enter, Espaço ou seta para baixo.
  */
 export function useHoverMenu() {
@@ -141,15 +141,21 @@ export function TabSectionTab({
   active: boolean;
   children: ReactNode;
 }) {
-  const menu = useHoverMenu();
+  const { open, attach, close, onOpenChange, triggerRef, triggerProps, contentProps, itemProps } =
+    useTabMenu();
+  // A aba inteira é o gatilho: toque, teclado e foco seguem as mesmas regras da seta das outras abas.
+  useEffect(() => (triggerRef.current ? attach(triggerRef.current) : undefined), [attach, triggerRef]);
   return (
-    <DropdownMenu {...menu.root}>
+    <DropdownMenu modal={false} open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
+          {...triggerProps}
+          ref={(el) => {
+            triggerRef.current = el;
+          }}
           className="orvya-tab inline-flex items-center gap-1.5"
           aria-current={active ? 'page' : undefined}
-          {...menu.trigger}
         >
           {children}
           <span aria-hidden data-tab-sections="" className="section-menu-trigger">
@@ -163,9 +169,9 @@ export function TabSectionTab({
         collisionPadding={8}
         aria-label={`Seções de ${label}`}
         className="z-50 min-w-56 max-w-[calc(100vw-var(--space-5))]"
-        {...menu.content}
+        {...contentProps}
       >
-        <TabSectionItems sections={sections} onPick={menu.close} />
+        <TabSectionItems sections={sections} onPick={close} itemProps={itemProps} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

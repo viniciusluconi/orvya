@@ -86,7 +86,7 @@ it('lote de processos: encerrar avisa do monitoramento, no singular certo, e exc
     fireEvent.click(await screen.findByRole('menuitem', { name }));
   };
   await action('Encerrar');
-  const closing = await screen.findByRole('dialog', { name: 'Encerrar 1 processo selecionado?' });
+  const closing = await screen.findByRole('dialog', { name: 'Encerrar este processo?' });
   expect(closing.textContent).toContain('O monitoramento no tribunal será desligado');
   fireEvent.click(within(closing).getByRole('button', { name: 'Cancelar' }));
   await action('Excluir');
