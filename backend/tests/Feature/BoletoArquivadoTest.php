@@ -8,6 +8,7 @@ use App\Models\Bill;
 use App\Models\Document;
 use App\Models\FinancialAccount;
 use App\Models\FinancialEntry;
+use App\Models\Matter;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Asaas\ChargeSlipArchive;
 use App\Modules\Asaas\SimulatedAsaasGateway;
@@ -247,6 +248,40 @@ class BoletoArquivadoTest extends TestCase
         $loose = $this->issue($t, ['description' => 'Parecer'])['id'];
         $this->event($t, 'PAYMENT_DELETED', ['deleted' => true] + $gw->getPayment($loose));
         $this->assertContains('Boleto cancelado: Parecer — vence '.self::br(5), $this->documents($t));
+    }
+
+    public function test_avulsa_cancelada_e_restaurada_no_provedor_volta_a_ter_o_boleto(): void
+    {
+        $t = $this->setupOffice();
+        $gw = $this->gateway($t);
+        $ida = function (string $id, int $vezes = 1) use ($t, $gw): void {
+            $payment = $gw->getPayment($id);
+            $gw->deletePayment($id);
+            $this->event($t, 'PAYMENT_DELETED', ['deleted' => true] + $payment);
+            (new ReflectionMethod(SimulatedAsaasGateway::class, 'write'))->invoke($gw, 'payment', $id, $payment);
+            for ($i = 0; $i < $vezes; $i++) {
+                $this->event($t, 'PAYMENT_RESTORED', $payment);
+            }
+            $this->runJobs($t);
+        };
+        $id = $this->issue($t, ['description' => 'Parecer'])['id'];
+        $matter = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Processo', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        Document::admin()->where('sourceKey', "boleto:asaas:$id")->update(['matterId' => $matter->id]);
+        $ida($id, 2);
+        $this->assertSame(['Boleto cancelado: Parecer — vence '.self::br(5), 'Boleto: Parecer — vence '.self::br(5)], $this->documents($t));
+        $novo = Document::admin()->where('sourceKey', "boleto:asaas:$id")->firstOrFail();
+        $this->assertSame([$t['contact']->id, $matter->id], [$novo->contactId, $novo->matterId]);
+        // Outra vez, e com o nome que a pessoa deu ao documento.
+        $novo->update(['description' => 'Cobrança da Maria']);
+        $ida($id);
+        $this->assertSame('Cobrança da Maria — vence '.self::br(5), Document::admin()->where('sourceKey', "boleto:asaas:$id")->value('description'));
+
+        // O boleto que a pessoa mandou para a lixeira não volta.
+        $outro = $this->issue($t)['id'];
+        Document::admin()->where('sourceKey', "boleto:asaas:$outro")->update(['deletedAt' => now()]);
+        $antes = count($this->documents($t));
+        $ida($outro);
+        $this->assertCount($antes, $this->documents($t));
     }
 
     public function test_alterada_no_provedor_o_boleto_novo_entra_uma_vez_so(): void

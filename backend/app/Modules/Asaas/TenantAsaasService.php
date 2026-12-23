@@ -1293,6 +1293,8 @@ class TenantAsaasService
             if (str_starts_with($ref, 'charge:')) {
                 if ($event === 'PAYMENT_DELETED') {
                     $afterCommit[] = static fn () => app(ChargeSlipArchive::class)->cancel([$paymentId]);
+                } elseif ($event === 'PAYMENT_RESTORED') {
+                    $afterCommit[] = static fn () => app(ChargeSlipArchive::class)->restore((string) $evt->accountId, $p);
                 }
 
                 return $this->noticeLoose($event, $tenantId, $evt->accountId, $p, $afterCommit) ? 'PROCESSED' : 'IGNORED';

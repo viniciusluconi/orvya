@@ -136,6 +136,29 @@ class ChargeSlipArchive
     }
 
     /**
+     * Cobrança restaurada no provedor: o boleto dela volta a valer e entra de novo, com o nome e os vínculos do último que
+     * ficou marcado. O documento que a pessoa excluiu não volta.
+     *
+     * @param  array<string, mixed>  $payment
+     */
+    public function restore(string $accountId, array $payment): void
+    {
+        $id = (string) ($payment['id'] ?? '');
+        if ($id === '' || in_array($payment['billingType'] ?? null, self::NO_SLIP, true)) {
+            return;
+        }
+        $last = Document::query()->where(static fn ($w) => $w->whereRaw('starts_with("sourceKey", ?)', ["boleto:asaas:$id:"])->orWhereRaw('starts_with("sourceKey", ?)', ["boleto:efi:$id:"]))
+            ->whereNull('deletedAt')->orderByDesc('createdAt')->first();
+        if ($last) {
+            $title = (string) preg_replace('/^Boleto (?:cancelado|substituído) — /u', '', self::title($last->description, null));
+            $this->push($id, 'charge-slip-'.Str::uuid(), [
+                'accountId' => $accountId, 'paymentId' => $id, 'contactId' => $last->contactId, 'matterId' => $last->matterId,
+                'title' => preg_replace('/^Boleto (?:cancelado|substituído)/u', 'Boleto', $title),
+            ]);
+        }
+    }
+
+    /**
      * Marca o documento dos boletos que deixaram de valer e solta a origem, para o boleto novo poder ocupá-la. Uma falha
      * aqui não desfaz a mudança já aceita pelo provedor: só fica no log.
      *
