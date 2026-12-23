@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Core\Services\AppleIdService;
+use App\Core\Services\RateLimitService;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
 use App\Models\Session;
@@ -12,6 +13,7 @@ use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AppleAuthTest extends TestCase
@@ -208,6 +210,43 @@ class AppleAuthTest extends TestCase
         $agent->del('/auth/apple/link', ['password' => self::PASSWORD])->assertNoContent();
         $revoke = collect($this->appleCalls)->firstWhere('url', AppleIdService::REVOKE_URL);
         $this->assertSame(['net.orvya.web', 'rt-code-web'], [$revoke['client_id'], $revoke['token']]);
+    }
+
+    /** @return array<string, array{string, string, string}> */
+    public static function entradasComApple(): array
+    {
+        return [
+            'app: entrar' => ['app', 'token', 'apple:start:ip:'],
+            'app: continuar com a Apple' => ['app', 'signup/start', 'apple:start:ip:'],
+            'navegador: cadastrar com a Apple' => ['web', 'signup/start', 'apple:web:start:ip:'],
+        ];
+    }
+
+    /** Escritório atrás de um IP só: quem entra certo não gasta as tentativas dos colegas, e o erro continua contando. */
+    #[DataProvider('entradasComApple')]
+    public function test_entrada_certa_com_a_apple_nao_gasta_o_limite_por_ip(string $client, string $path, string $startKey): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $sub = 'apple-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['appleSub' => $sub]);
+        config(['orvya.node_env' => 'development', 'orvya.apple.web_client_id' => 'net.orvya.web']); // na suíte os limites por IP ficam desligados
+        $ip = '198.51.100.'.random_int(10, 250);
+        $keys = [$startKey.$ip, "apple:verify:ip:$ip"];
+        $over = $client === 'web' ? ['aud' => 'net.orvya.web'] : [];
+        $enter = function (string $sub) use ($client, $path, $ip, $over): int {
+            $agent = AcessoAgent::guest($this);
+            $agent->ip = $ip;
+            $nonce = (string) $agent->post("/auth/apple/$client/start")->assertOk()->json('nonce');
+
+            return $agent->post("/auth/apple/$client/$path", ['identityToken' => $this->token($nonce, $sub, null, $over)])->status();
+        };
+        array_map([app(RateLimitService::class), 'reset'], $keys);
+        try {
+            $this->assertSame(array_fill(0, 22, 200), array_map(fn () => $enter($sub), range(1, 22)));
+            $this->assertSame([...array_fill(0, 20, 422), 429], array_map(fn () => $enter('sem-conta-'.self::uid()), range(1, 21)));
+        } finally {
+            array_map([app(RateLimitService::class), 'reset'], $keys);
+        }
     }
 
     /** A identidade cifrada com outra etiqueta do AES-GCM: o servidor não a abre. */

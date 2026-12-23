@@ -201,6 +201,70 @@ class GoogleAuthTest extends TestCase
         }
     }
 
+    /** Como no navegador: a entrada certa pelos apps não gasta as tentativas dos colegas, e o erro continua contando. */
+    #[DataProvider('entradasDoIphone')]
+    public function test_app_do_iphone_atende_mais_de_vinte_entradas_seguidas_do_mesmo_ip(string $path): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $sub = 'g-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub, 'googleEmail' => $user->email]);
+        $this->simularGoogle($this->baseClaims($sub, $user->email));
+        config(['orvya.node_env' => 'development']);
+        $ip = '198.51.100.'.random_int(10, 250);
+        $keys = ["google:app:start:ip:$ip", "google:app:verify:ip:$ip"];
+        $enter = function (string $sub, string $email) use ($path, $ip): int {
+            $agent = AcessoAgent::guest($this);
+            $agent->ip = $ip;
+            $nonce = (string) $agent->post('/auth/google/app/start')->assertOk()->json('nonce');
+
+            return $agent->post("/auth/google/app/$path", ['idToken' => $this->assinar($this->claimsIos($nonce, $sub, $email))])->status();
+        };
+        array_map([app(RateLimitService::class), 'reset'], $keys);
+        try {
+            $this->assertSame(array_fill(0, 22, 200), array_map(fn () => $enter($sub, $user->email), range(1, 22)));
+            // Outra conta Google com o e-mail de quem já tem conta: nunca entra.
+            $this->assertSame([...array_fill(0, 20, 422), 429], array_map(fn () => $enter('g-'.self::uid(), $user->email), range(1, 21)));
+        } finally {
+            array_map([app(RateLimitService::class), 'reset'], $keys);
+        }
+    }
+
+    /** @return array<string, array{string}> */
+    public static function entradasDoIphone(): array
+    {
+        return ['entrar' => ['token'], 'continuar com o Google' => ['signup/start']];
+    }
+
+    public function test_android_atende_mais_de_vinte_entradas_seguidas_do_mesmo_ip(): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $sub = 'g-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub, 'googleEmail' => $user->email]);
+        $this->simularGoogle($this->baseClaims($sub, $user->email));
+        config(['orvya.node_env' => 'development']);
+        $ip = '198.51.100.'.random_int(10, 250);
+        $keys = ["google:start:ip:$ip", "google:app:exchange:ip:$ip"];
+        $verifier = Crypto::token(48);
+        $exchange = function (string $code) use ($ip, $verifier): int {
+            $app = AcessoAgent::guest($this);
+            $app->ip = $ip;
+
+            return $app->post('/auth/google/app/exchange', ['code' => $code, 'verifier' => $verifier])->status();
+        };
+        array_map([app(RateLimitService::class), 'reset'], $keys);
+        try {
+            for ($i = 1; $i <= 22; $i++) {
+                $browser = AcessoAgent::guest($this);
+                $browser->ip = $ip;
+                [, $back] = $this->concluir($browser, $this->iniciar($browser, 'app=android&challenge='.self::s256($verifier)));
+                $this->assertSame(200, $exchange($back['code'] ?? 'x'), "entrada $i");
+            }
+            $this->assertSame([...array_fill(0, 20, 422), 429], array_map(fn () => $exchange(Crypto::token(32)), range(1, 21)));
+        } finally {
+            array_map([app(RateLimitService::class), 'reset'], $keys);
+        }
+    }
+
     public static function casosInvalidos(): array
     {
         return [['signature'], ['audience'], ['issuer'], ['nonce'], ['expiration'], ['email']];

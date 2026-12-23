@@ -68,7 +68,8 @@ class AppleAuthService
     /** `POST /auth/apple/app/start`: nonce de uso único para o pedido ao ID Apple (login ou vínculo). */
     public function start(Request $req): array
     {
-        $this->rate->hit('apple:start:ip:'.$req->ip(), 20, 300);
+        // Um nonce a cada entrada, certa ou não: o mesmo limite do navegador.
+        $this->rate->hit('apple:start:ip:'.$req->ip(), 60, 300);
 
         return ['nonce' => $this->issueNonce(), 'clientId' => $this->apple->clientId()];
     }
@@ -151,7 +152,10 @@ class AppleAuthService
                     throw new AppleFlowError('desativado');
                 }
 
-                return $this->auth->startSession($req, $user, false, 'APPLE');
+                $started = $this->auth->startSession($req, $user, false, 'APPLE');
+                $this->rate->refund('apple:verify:ip:'.$req->ip());
+
+                return $started;
             }
             $email = $identity['email'] ? mb_strtolower($identity['email'], 'UTF-8') : null;
             if ($email === null) {
@@ -211,7 +215,10 @@ class AppleAuthService
         }
         if ($user) {
             // O iPhone mantém a sessão (como "Lembrar de mim"), como no login pelo app.
-            return $this->auth->startSession($req, $user, true, 'APPLE');
+            $started = $this->auth->startSession($req, $user, true, 'APPLE');
+            $this->rate->refund('apple:verify:ip:'.$req->ip());
+
+            return $started;
         }
         $pending = ['v' => 1, 'iat' => Js::now(), 'sub' => $identity['sub'], 'email' => $email, 'name' => $name !== null ? mb_substr(trim($name), 0, 120) : ''];
 

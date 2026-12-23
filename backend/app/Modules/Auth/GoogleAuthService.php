@@ -231,7 +231,8 @@ class GoogleAuthService
      */
     public function appStart(Request $req): array
     {
-        $this->rate->hit('google:app:start:ip:'.$req->ip(), 20, 300);
+        // Um nonce a cada entrada, certa ou não: o mesmo limite do navegador.
+        $this->rate->hit('google:app:start:ip:'.$req->ip(), 60, 300);
         $clientId = (string) config('orvya.google.ios_client_id');
         if (! $this->google->enabled() || $clientId === '') {
             throw Errors::rule('GOOGLE_DISABLED', self::APP_MESSAGES['indisponivel']);
@@ -297,7 +298,10 @@ class GoogleAuthService
             throw self::appFailure($e);
         }
         if ($user) {
-            return $this->auth->startSession($req, $user, true, 'GOOGLE');
+            $started = $this->auth->startSession($req, $user, true, 'GOOGLE');
+            $this->rate->refund('google:app:verify:ip:'.$req->ip());
+
+            return $started;
         }
 
         return ['signup' => ['token' => $this->seal(['v' => 1, 'iat' => Js::now()] + $identity), 'email' => $identity['email'], 'name' => $identity['name']]];
@@ -364,7 +368,7 @@ class GoogleAuthService
         }
         $st = ['purpose' => $q['purpose'], 'next' => self::safeNextPath($q['next'] ?? null), 'invite' => $q['invite'] ?? null];
         try {
-            $this->rate->hit('google:start:ip:'.$req->ip(), 20, 300);
+            $this->rate->hit('google:start:ip:'.$req->ip(), 60, 300);
             $creds = $this->google->credentials();
             if (! $creds) {
                 throw new GoogleFlowError('indisponivel');
@@ -402,7 +406,7 @@ class GoogleAuthService
             if (($q['purpose'] ?? 'LOGIN') !== 'LOGIN' || ! is_string($q['challenge'] ?? null) || ! preg_match('/^[A-Za-z0-9_-]{43}$/D', $q['challenge'])) {
                 throw new GoogleFlowError('falhou');
             }
-            $this->rate->hit('google:start:ip:'.$req->ip(), 20, 300);
+            $this->rate->hit('google:start:ip:'.$req->ip(), 60, 300);
             $creds = $this->google->credentials();
             if (! $creds) {
                 throw new GoogleFlowError('indisponivel');
@@ -463,7 +467,10 @@ class GoogleAuthService
         }
 
         // O iPhone mantém a sessão (como "Lembrar de mim"); expiração e revogação seguem no servidor.
-        return $this->auth->startSession($req, $user, true, 'GOOGLE');
+        $started = $this->auth->startSession($req, $user, true, 'GOOGLE');
+        $this->rate->refund('google:app:exchange:ip:'.$req->ip());
+
+        return $started;
     }
 
     /** Meu perfil › Identificação: conectar a conta Google exige a senha atual (confirmação de identidade). */
