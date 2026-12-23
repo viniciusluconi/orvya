@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   // O conteúdo clareia ao passar por trás da barra, para os nomes das abas continuarem legíveis.
   fade: {
     ...StyleSheet.absoluteFill,
-    experimental_backgroundImage: `linear-gradient(${alpha(colors.background, 0)}, ${alpha(colors.background, 0.92)})`,
+    backgroundImage: `linear-gradient(${alpha(colors.background, 0)}, ${alpha(colors.background, 0.92)})`,
   },
   bar: {
     flexDirection: 'row',

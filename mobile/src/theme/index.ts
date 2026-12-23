@@ -44,6 +44,8 @@ export const colors = {
   pressed: alpha(ink, 0.06),
   border: token['identity-line'],
   field: alpha(ink, 0.04),
+  /** Fundo do menu lateral. */
+  menu: token['identity-field'],
   fieldBorder: alpha(ink, 0.09),
   search: alpha(ink, 0.06),
   searchBorder: alpha(ink, 0.4),

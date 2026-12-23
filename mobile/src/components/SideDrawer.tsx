@@ -129,8 +129,8 @@ export function SideDrawer({ menu, children }: { menu: ReactNode; children: Reac
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  // O cinza de leve do menu aparece também nos cantos da tela empurrada.
-  host: { flex: 1, overflow: 'hidden', backgroundColor: colors.field },
+  // O fundo do menu aparece também nos cantos da tela empurrada.
+  host: { flex: 1, overflow: 'hidden', backgroundColor: colors.menu },
   menu: { position: 'absolute', top: 0, bottom: 0, left: 0 },
   screen: {
     flex: 1,

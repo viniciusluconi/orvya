@@ -339,7 +339,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: space.md,
-    experimental_backgroundImage: `linear-gradient(${colors.background}, ${alpha(colors.background, 0)})`,
+    backgroundImage: `linear-gradient(${colors.background}, ${alpha(colors.background, 0)})`,
   },
   headerRow: {
     flexDirection: 'row',
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: space.lg,
-    experimental_backgroundImage: `linear-gradient(${alpha(colors.background, 0)}, ${colors.background})`,
+    backgroundImage: `linear-gradient(${alpha(colors.background, 0)}, ${colors.background})`,
   },
   // No iPad, os botões acompanham a largura do conteúdo.
   footer: {

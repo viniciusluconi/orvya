@@ -125,7 +125,7 @@ export function SideMenu() {
         accessibilityLabel="Pesquisar no escritório"
         onPress={go('/busca')}
         style={styles.search}
-        pressedStyle={{ backgroundColor: colors.neutralPressed }}
+        pressedStyle={{ backgroundColor: colors.neutral }}
       >
         <Icon name="search" size={18} color={colors.muted} />
         <Text variant="input" tone="muted" numberOfLines={1} style={styles.fill}>
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
     marginBottom: space.sm,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
-    backgroundColor: colors.neutral,
+    backgroundColor: colors.background,
   },
   entries: { paddingHorizontal: space.md, paddingBottom: space.lg },
   entry: {
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
   fade: {
     height: space.xxl,
     marginTop: -space.xxl,
-    experimental_backgroundImage: `linear-gradient(${alpha(colors.field, 0)}, ${colors.field})`,
+    backgroundImage: `linear-gradient(${alpha(colors.menu, 0)}, ${colors.menu})`,
   },
   version: { paddingHorizontal: space.sm, paddingTop: space.md },
   person: {
