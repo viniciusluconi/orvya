@@ -27,6 +27,18 @@ export function importLineErrors(error: ApiError): LineError[] | null {
     : null;
 }
 
+/**
+ * Texto do arquivo escolhido. O "CSV (separado por ponto e vírgula)" do Excel em português sai em Windows-1252: lido como
+ * UTF-8, cada acento viraria um símbolo.
+ */
+export function importText(bytes: ArrayBuffer): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
 const EXAMPLE =
   'data;diario;conteudo;cnj\n20/10/2026;DJE-SP;"Intimação: manifeste-se a parte no prazo de 15 dias.";1000123-45.2026.8.26.0100';
 
@@ -45,7 +57,7 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
       let raw = text;
       if (mode === 'FILE') {
         if (!files[0]) throw new Error('Selecione um arquivo .csv ou .json');
-        raw = await files[0].text();
+        raw = importText(await files[0].arrayBuffer());
       }
       const trimmed = raw.trim();
       if (!trimmed) throw new Error('Informe o conteúdo a importar');

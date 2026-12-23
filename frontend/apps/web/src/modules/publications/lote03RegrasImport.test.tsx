@@ -1,0 +1,82 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { FeedbackProvider } from '@orvya/ui';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api, ApiError } from '@/lib/api';
+import * as importModal from './ImportModal';
+
+const { ImportModal } = importModal;
+const clients: QueryClient[] = [];
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  clients.splice(0).forEach((client) => client.clear());
+});
+
+const CSV = 'data;diario;conteudo;cnj\n20/10/2026;DJE;Publicação válida para importar.;';
+
+function open() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  const onClose = vi.fn();
+  const onDone = vi.fn();
+  const { container } = render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <ImportModal onClose={onClose} onDone={onDone} />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
+  return { onClose, onDone, container };
+}
+
+function paste(value = CSV) {
+  fireEvent.click(screen.getByText('Colar conteúdo'));
+  fireEvent.change(screen.getByLabelText('Conteúdo (CSV ou JSON)'), { target: { value } });
+  fireEvent.click(screen.getByRole('button', { name: /^(Importar|Reimportar)/ }));
+}
+
+const result = (imported: number, rejected: number) => ({
+  imported,
+  rejected,
+  errors: Array.from({ length: rejected }, (_, i) => ({
+    line: i + 1,
+    message: 'content: Conteúdo muito curto',
+  })),
+  rejectedItems: Array.from({ length: rejected }, () => ({ publishedAt: '20/10/2026', content: 'curto' })),
+});
+
+describe('arquivo salvo pelo Excel', () => {
+  // "Intimação: 15 dias úteis" como o Excel em português grava no CSV comum (Windows-1252).
+  const excel = Uint8Array.from(
+    'data;conte\u00fado\n20/10/2026;Intima\u00e7\u00e3o: 15 dias \u00fateis',
+    (c) => c.charCodeAt(0),
+  );
+
+  it('lê os acentos do CSV comum do Excel e continua lendo o CSV em UTF-8', () => {
+    const { importText } = importModal;
+    expect(importText(excel.buffer)).toBe('data;conteúdo\n20/10/2026;Intimação: 15 dias úteis');
+    // Aspas curvas e travessão só existem no Windows-1252, não no ISO-8859-1.
+    expect(importText(Uint8Array.from([0x93, 0xe9, 0x94, 0x96]).buffer)).toBe('“é”–');
+    expect(importText(new TextEncoder().encode('Intimação').buffer as ArrayBuffer)).toBe('Intimação');
+    expect(importText(new TextEncoder().encode('\ufeffdata;conteudo').buffer as ArrayBuffer)).toBe(
+      'data;conteudo',
+    );
+  });
+
+  it('o arquivo escolhido segue para a importação com os acentos', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue(result(1, 0));
+    open();
+    const file = new File([excel], 'publicacoes.csv', { type: 'text/csv' });
+    // O jsdom não lê o arquivo: só o que o navegador entregaria.
+    Object.assign(file, {
+      arrayBuffer: async () => excel.buffer,
+      text: async () => new TextDecoder().decode(excel),
+    });
+    fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Importar' }));
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    expect(post.mock.calls[0][1]).toEqual({ csv: 'data;conteúdo\n20/10/2026;Intimação: 15 dias úteis' });
+  });
+});
