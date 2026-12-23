@@ -63,6 +63,15 @@ class FaturasConcorrenciaTest extends TestCase
         $this->assertNotSame('PAID', $this->billOf($s)->status);
     }
 
+    public function test_marcar_paga_com_boleto_emitido_no_mesmo_instante_nao_da_a_baixa(): void
+    {
+        $s = $this->officeWithBill();
+        $id = $s['bill']['id'];
+        $this->antesDaTransacao(fn () => $this->billOf($s)->update(['chargeExternalId' => 'pay_1', 'chargeStatus' => 'PENDING']));
+        $s['client']->post("/financial/bills/$id/mark-paid", ['date' => self::today()])->assertStatus(409)->assertJsonPath('error.code', 'BILL_HAS_CHARGE');
+        $this->assertSame('OPEN', $this->billOf($s)->status);
+    }
+
     public function test_baixa_reabertura_e_cancelamento_travam_o_lancamento_antes_da_fatura(): void
     {
         $s = $this->officeWithBill();

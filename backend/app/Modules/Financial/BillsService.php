@@ -5,6 +5,7 @@ namespace App\Modules\Financial;
 use App\Core\Context\Ctx;
 use App\Core\Database\Cuid;
 use App\Core\Database\Db;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Http\Http;
 use App\Core\Services\AuditService;
@@ -26,6 +27,7 @@ use App\Models\OfficeBillingSettings;
 use App\Models\Tenant;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Alerts\PushService;
+use App\Modules\Asaas\TenantAsaasService;
 use App\Modules\Billing\BillingUtil;
 use Collator;
 use DateTimeInterface;
@@ -49,11 +51,18 @@ class BillsService
         private AuditService $audit,
         private EventsService $events,
         private PushService $push,
+        private TenantAsaasService $charges,
     ) {}
 
     private static function activeCharge(?string $status): bool
     {
         return ! in_array($status ?? '', ['CANCELED', 'DELETED', 'REFUNDED'], true);
+    }
+
+    /** O cliente ainda consegue pagar o boleto/PIX: a cobrança não foi cancelada, estornada nem recebida. */
+    public static function chargeAwaitsPayment(?string $status): bool
+    {
+        return in_array($status ?? 'PENDING', ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS', 'DUNNING_REQUESTED'], true);
     }
 
     /** @return array{rules: list<array<string, mixed>>, simplesNacional: bool} */
@@ -365,10 +374,28 @@ class BillsService
         }
     }
 
-    private static function assertPayable(Bill $b): void
+    private static function assertPayable(Bill $b, ?bool $cancelCharge): void
     {
         if ($b->status === 'CANCELED') {
             throw Errors::conflict('BILL_CANCELED', 'Fatura cancelada não pode ser marcada como paga.');
+        }
+        if ($cancelCharge !== false && self::hasOpenCharge($b)) {
+            throw Errors::conflict('BILL_HAS_CHARGE', 'Esta fatura tem uma cobrança em aberto no provedor de cobrança. Cancele a cobrança antes de marcar como paga, para o cliente não pagar duas vezes.');
+        }
+    }
+
+    private static function hasOpenCharge(Bill $b): bool
+    {
+        return Js::truthy($b->chargeExternalId) && self::chargeAwaitsPayment($b->chargeStatus);
+    }
+
+    /** Cancela no provedor a cobrança da fatura recebida por fora; a recusa interrompe a baixa. */
+    private function cancelOpenCharge(string $id): void
+    {
+        try {
+            $this->charges->cancelCharge('bill', $id);
+        } catch (AppError $e) {
+            throw Errors::conflict('BILL_CHARGE_CANCEL_FAILED', 'A fatura não foi marcada como paga porque a cobrança em aberto não pôde ser cancelada. '.$e->getMessage());
         }
     }
 
@@ -382,11 +409,12 @@ class BillsService
     /**
      * Marca a fatura como paga: baixa o lançamento e os itens (honorário recebe o valor líquido proporcional).
      * `$inTransaction` equivale ao `client` do original: quem já abriu `Db::tx` grava na transação ambiente.
+     * Com boleto/PIX em aberto, `$cancelCharge` decide: `true` cancela a cobrança antes da baixa, `false` a mantém e
+     * `null` recusa.
      */
-    public function markPaid(string $id, string $date, ?string $accountId = null, bool $inTransaction = false): array
+    public function markPaid(string $id, string $date, ?string $accountId = null, bool $inTransaction = false, ?bool $cancelCharge = null): array
     {
         $b = $this->find($id);
-        self::assertPayable($b);
         if ($b->status === 'PAID') {
             return $this->get($id);
         }
@@ -399,13 +427,16 @@ class BillsService
                 throw Errors::field('accountId', 'Conta inativa');
             }
         }
-        $run = function () use ($b, $id, $date, $accountId) {
+        if ($cancelCharge && self::hasOpenCharge($b)) {
+            $this->cancelOpenCharge($id);
+        }
+        $run = function () use ($b, $id, $date, $accountId, $cancelCharge) {
             $tenantId = Ctx::tenantId();
             $b = $this->lock($b);
-            self::assertPayable($b);
             if ($b->status === 'PAID') {
                 return;
             }
+            self::assertPayable($b, $cancelCharge);
             $ratio = BillingUtil::netRatio($b->taxes);
             Bill::query()->where('id', $id)->where('tenantId', $tenantId)->update(['status' => 'PAID', 'paidAt' => BillingUtil::dateOf($date)]);
             if ($b->entryId) {

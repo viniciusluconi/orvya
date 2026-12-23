@@ -34,7 +34,7 @@ import {
   COLUMN_WIDTH,
 } from '@orvya/ui';
 import { BILL_STATUS_LABEL, formatBRL } from '@orvya/shared';
-import { api, errorMessage } from '@/lib/api';
+import { ApiError, api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date, todayIso, plural } from '@/lib/format';
 import { viewApiFile } from '@/components/document-viewer';
@@ -42,6 +42,11 @@ import { STATUS_TONE, type Expense, type Honorary } from '../billing/shared';
 import type { Bill, BillDetail, BillTaxes, ChargeResult, ToBillRow } from './api';
 import { ChargeInfo, ChargeResultModal, chargeFromRecord, chargeStatusLabel } from './ChargeResult';
 import { MonthNav, SettleDialog } from './common';
+
+/** Boleto/PIX que o cliente ainda consegue pagar; o cancelado, estornado ou já recebido não conta. */
+const chargeOpen = (b: Bill) =>
+  !!b.chargeExternalId &&
+  ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS', 'DUNNING_REQUESTED'].includes(b.chargeStatus ?? 'PENDING');
 
 /** Situação das faturas emitidas, no botão único de filtros. */
 const BILL_GROUPS: FilterGroup[] = [
@@ -536,7 +541,7 @@ function IssuedBills({
             ? [
                 {
                   label: 'Marcar como pagas',
-                  when: (row: Bill) => ['OPEN', 'OVERDUE'].includes(row.status) && !row.chargeExternalId,
+                  when: (row: Bill) => ['OPEN', 'OVERDUE'].includes(row.status) && !chargeOpen(row),
                   run: (row: Bill) => api.post(`/financial/bills/${row.id}/mark-paid`),
                   prepare: async () => {
                     const value = await new Promise<{ date: string; accountId: string | null } | null>(
@@ -681,6 +686,34 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
     },
     onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
   });
+  /** Com boleto/PIX em aberto, a baixa cancela a cobrança junto; mantê-la só depois de a pessoa saber que falhou. */
+  const markPaid = async (value: { date: string; accountId: string | null }) => {
+    if (!b || !chargeOpen(b)) return action.mutate({ path: 'mark-paid', body: value });
+    const cancelToo = await confirm({
+      title: `Cancelar o boleto/PIX da fatura nº ${b.number}?`,
+      message:
+        'Esta fatura tem uma cobrança em aberto. Ela será cancelada junto com a baixa, para o cliente não pagar duas vezes.',
+      confirmLabel: 'Cancelar cobrança e marcar paga',
+      cancelLabel: 'Voltar',
+    });
+    if (!cancelToo) return;
+    try {
+      await action.mutateAsync({ path: 'mark-paid', body: { ...value, cancelCharge: true } });
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.code === 'BILL_CHARGE_CANCEL_FAILED' &&
+        (await confirm({
+          title: 'Marcar como paga mesmo assim?',
+          message: `${error.message} Se continuar, o boleto/PIX segue valendo e o cliente ainda pode pagá-lo.`,
+          danger: true,
+          confirmLabel: 'Marcar paga e manter a cobrança',
+          cancelLabel: 'Voltar',
+        }))
+      )
+        action.mutate({ path: 'mark-paid', body: { ...value, cancelCharge: false } });
+    }
+  };
   const emit = useMutation({
     mutationFn: () => api.post<ChargeResult>(`/financial/bills/${id}/charge`, { billingType: 'UNDEFINED' }),
     onMutate: () => toast.loading('Emitindo cobrança…'),
@@ -907,7 +940,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
           loading={action.isPending}
           confirmLabel="Marcar paga"
           onClose={() => setPaying(false)}
-          onConfirm={(v) => action.mutate({ path: 'mark-paid', body: v })}
+          onConfirm={markPaid}
         />
       )}
       {charge && <ChargeResultModal result={charge} onClose={() => setCharge(null)} />}

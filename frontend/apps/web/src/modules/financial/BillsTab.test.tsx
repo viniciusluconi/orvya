@@ -1,0 +1,160 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { FeedbackProvider } from '@orvya/ui';
+import { afterEach, expect, it, vi } from 'vitest';
+import { ApiError, api } from '@/lib/api';
+import BillsTab from './BillsTab';
+
+const perms = vi.hoisted(() => ({ readOnly: false }));
+vi.mock('@/lib/auth', async (original) => ({
+  ...(await original<typeof import('@/lib/auth')>()),
+  usePerms: () => ({ can: () => true, readOnly: perms.readOnly, feature: () => true }),
+}));
+
+const clients: QueryClient[] = [];
+let url = '';
+const Location = () => {
+  const l = useLocation();
+  url = l.pathname + l.search;
+  return null;
+};
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  perms.readOnly = false;
+});
+
+const bill = (patch: Record<string, unknown> = {}) => ({
+  id: 'b1',
+  number: 5,
+  status: 'OPEN',
+  issueDate: '2026-12-01T00:00:00.000Z',
+  dueDate: '2026-12-10T00:00:00.000Z',
+  paidAt: null,
+  client: { id: 'c', name: 'Ana' },
+  netValue: '10.00',
+  grossValue: '10.00',
+  chargeExternalId: null,
+  chargeStatus: null,
+  chargeUrl: null,
+  boletoUrl: null,
+  identificationField: null,
+  pixPayload: null,
+  honoraries: [],
+  expenses: [],
+  taxes: null,
+  notes: null,
+  entryId: 'e1',
+  entry: { id: 'e1', accountId: 'a', account: { id: 'a', name: 'Caixa', chargeEnabled: true } },
+  ...patch,
+});
+const charge = (status: string) => ({
+  chargeExternalId: 'pay_1',
+  chargeStatus: status,
+  chargeUrl: 'https://cobranca.exemplo/1',
+  identificationField: '34191.79001',
+});
+
+/** Respostas de GET por caminho; `/financial/bills` também recebe os parâmetros. */
+function answer(routes: Record<string, unknown>) {
+  return vi.spyOn(api, 'get').mockImplementation(async (path, params) => {
+    const value = path in routes ? routes[path] : [];
+    if (value instanceof Error) throw value;
+    return (typeof value === 'function' ? value(params) : value) as never;
+  });
+}
+const listOf = (...items: unknown[]) => ({
+  items,
+  count: items.length,
+  totals: { gross: '10', net: '10', paid: '0' },
+});
+
+function mount(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <FeedbackProvider>
+          <BillsTab />
+          <Location />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return client;
+}
+const openBill = (detail: unknown) => {
+  answer({ '/financial/bills/b1': detail, '/financial/bills': listOf(detail) });
+  return mount('/app/financial/bills?view=issued&bill=b1');
+};
+const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
+
+/** Abre "Marcar paga" e confirma a data. */
+async function markPaid() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Marcar paga' }));
+  await screen.findByText('Marcar a fatura nº 5 como paga');
+  const confirms = screen.getAllByRole('button', { name: 'Marcar paga' });
+  fireEvent.click(confirms[confirms.length - 1]);
+}
+
+it('marcar paga com boleto em aberto confirma e cancela a cobrança junto', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  openBill(bill(charge('PENDING')));
+  await markPaid();
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancelar cobrança e marcar paga' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/financial/bills/b1/mark-paid',
+      expect.objectContaining({ cancelCharge: true }),
+    ),
+  );
+});
+
+it('se a cobrança não puder ser cancelada, só marca como paga depois de avisar', async () => {
+  const post = vi
+    .spyOn(api, 'post')
+    .mockRejectedValueOnce(new ApiError(409, 'BILL_CHARGE_CANCEL_FAILED', 'Serviço de cobrança indisponível.'))
+    .mockResolvedValue({} as never);
+  openBill(bill(charge('OVERDUE')));
+  await markPaid();
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancelar cobrança e marcar paga' }));
+  await screen.findByText('Marcar como paga mesmo assim?');
+  expect(post).toHaveBeenCalledTimes(1);
+  fireEvent.click(button('Marcar paga e manter a cobrança'));
+  await waitFor(() =>
+    expect(post).toHaveBeenLastCalledWith(
+      '/financial/bills/b1/mark-paid',
+      expect.objectContaining({ cancelCharge: false }),
+    ),
+  );
+});
+
+it('sem cobrança em aberto, marca como paga sem perguntar', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  openBill(bill(charge('CANCELED')));
+  await markPaid();
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+  expect(post.mock.calls[0][1]).not.toHaveProperty('cancelCharge');
+});
+
+it('o lote "Marcar como pagas" inclui a fatura de boleto cancelado e deixa de fora a de boleto em aberto', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  answer({
+    '/financial/bills': listOf(
+      bill({ id: 'cancelado', number: 5, ...charge('CANCELED') }),
+      bill({ id: 'aberto', number: 6, client: { id: 'd', name: 'Bruno' }, ...charge('PENDING') }),
+    ),
+  });
+  mount('/app/financial/bills?view=issued');
+  await screen.findByText('Bruno');
+  fireEvent.click(screen.getAllByRole('checkbox', { name: /Selecionar todos/ })[0]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Marcar como pagas' }));
+  await screen.findByText('Marcar faturas selecionadas como pagas');
+  fireEvent.click(button('Confirmar'));
+  await waitFor(() => expect(post).toHaveBeenCalled());
+  expect(post.mock.calls.map((c) => c[0])).toEqual(['/financial/bills/cancelado/mark-paid']);
+});
