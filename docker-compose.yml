@@ -106,6 +106,9 @@ x-php-env: &php-env
   ODSIGN_OAUTH_CLIENT_ID: ${ODSIGN_OAUTH_CLIENT_ID:-}
   ODSIGN_OAUTH_CLIENT_SECRET: ${ODSIGN_OAUTH_CLIENT_SECRET:-}
   ODSIGN_EVENTS_SECRET: ${ODSIGN_EVENTS_SECRET:-}
+  # Fábrica de Cálculos (cálculos previdenciários): em branco, valem o padrão e a chave de Super Admin › Integrações.
+  FABRICA_CALCULOS_API_KEY: ${FABRICA_CALCULOS_API_KEY:-}
+  FABRICA_CALCULOS_URL: ${FABRICA_CALCULOS_URL:-}
   # Site externo (rotas /api/v1/public/site*): domínio do site e chave do X-Site-Key; sem a chave, as rotas com chave respondem 503.
   SITE_URL: ${SITE_URL:-}
   SITE_API_KEY: ${SITE_API_KEY:-}
