@@ -9,6 +9,7 @@ use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Http\Http;
 use App\Core\Http\UploadFile;
+use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
 use App\Core\Services\EventsService;
 use App\Core\Services\StorageService;
@@ -49,7 +50,7 @@ use Throwable;
  */
 class OdsignEnvelopesService
 {
-    /** Páginas por conferência: incremental (a cada 30 min) e importação completa (na conexão). */
+    /** Páginas lidas de uma vez: incremental (a cada 30 min) e importação completa (na conexão) ou o resto dela, em fila. */
     private const SYNC_PAGES = 10;
 
     private const FULL_SYNC_PAGES = 100;
@@ -309,18 +310,29 @@ class OdsignEnvelopesService
 
     /**
      * Conferência com o ODSign: `GET /envelopes?from_date=...` desde a última alteração já vista (ou tudo, na importação
-     * completa), página a página, em ordem da alteração mais recente.
+     * completa), página a página, em ordem da alteração mais recente. Se parar no limite de páginas (`partial`), o resto
+     * vai em fila (`$resume`), e só o fim da leitura grava até onde a lista está em dia.
      *
-     * @return array{imported: int, updated: int, pages: int}
+     * @param  ?array{page: int, from: ?string, newest: ?string, until: ?string}  $resume  de onde a leitura anterior parou
+     * @return array{imported: int, updated: int, pages: int, partial: bool}
      */
-    public function sync(bool $full = false): array
+    public function sync(bool $full = false, ?array $resume = null): array
     {
         $connection = $this->connections->require();
+        $counts = ['imported' => 0, 'updated' => 0, 'pages' => 0, 'partial' => false];
+        $until = self::iso($connection->syncedUntil);
+        if ($resume !== null && $resume['until'] !== $until) {
+            // Outra leitura chegou ao fim, ou o escritório foi limpo e o que ficou para trás não volta.
+            return $counts;
+        }
         $from = ! $full && $connection->syncedUntil ? $connection->syncedUntil->copy()->subMinutes(self::SYNC_OVERLAP_MINUTES)->utc()->format('Y-m-d\TH:i:sP') : null;
-        $counts = ['imported' => 0, 'updated' => 0, 'pages' => 0];
         $newest = $connection->syncedUntil;
-        $limit = $full ? self::FULL_SYNC_PAGES : self::SYNC_PAGES;
-        for ($page = 1; $page <= $limit; $page++) {
+        if ($resume !== null) {
+            [$from, $newest] = [$resume['from'], self::date($resume['newest'])];
+        }
+        $first = $resume['page'] ?? 1;
+        $last = $first + ($full || $resume !== null ? self::FULL_SYNC_PAGES : self::SYNC_PAGES) - 1;
+        for ($page = $first; ; $page++) {
             $result = $this->connections->call($connection, static fn (OdsignClient $c) => $c->listEnvelopes(['per_page' => 100, 'page' => $page, 'from_date' => $from]));
             $counts['pages']++;
             foreach ($result['data'] as $item) {
@@ -336,11 +348,30 @@ class OdsignEnvelopesService
             if ($page >= (int) ($result['meta']['last_page'] ?? 1) || $result['data'] === []) {
                 break;
             }
+            if ($page >= $last) {
+                $counts['partial'] = true;
+                $this->continueSync(['page' => $page + 1, 'from' => $from, 'newest' => self::iso($newest), 'until' => $until]);
+                break;
+            }
         }
-        OdsignConnection::query()->where('id', $connection->id)->update(['lastSyncAt' => Carbon::now(), 'syncedUntil' => $newest]);
+        OdsignConnection::query()->where('id', $connection->id)->update(['lastSyncAt' => Carbon::now()] + ($counts['partial'] ? [] : ['syncedUntil' => $newest]));
         $this->archiveMissing($connection);
 
         return $counts;
+    }
+
+    /** @param array{page: int, from: ?string, newest: ?string, until: ?string} $resume */
+    private function continueSync(array $resume): void
+    {
+        try {
+            app(JobsService::class)->enqueue('odsign.sync', ['resume' => $resume], [
+                'jobId' => 'odsign-sync-rest-'.Ctx::tenantId().'-'.$resume['page'], 'attempts' => 3, 'backoff' => ['type' => 'exponential', 'delay' => 30000],
+                'removeOnComplete' => true, 'removeOnFail' => true,
+            ]);
+        } catch (Throwable $e) {
+            // A próxima conferência começa do mesmo ponto e tenta de novo.
+            Log::warning('[ODSign] Continuação da leitura dos envelopes não enfileirada: '.$e->getMessage());
+        }
     }
 
     /**

@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Core\Context\Ctx;
 use App\Core\Context\MemberCtx;
 use App\Core\Context\RequestCtx;
+use App\Core\Jobs\HandlerJob;
+use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
 use App\Core\Support\Pagination;
@@ -25,6 +27,7 @@ use App\Models\WebhookEvent;
 use App\Modules\Odsign\OdsignEnvelopesService;
 use App\Modules\Odsign\OdsignWebhooksService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Tests\ApiClient;
 use Tests\TestCase;
@@ -542,5 +545,36 @@ class Lote04D1EnvelopesTest extends TestCase
         $this->assertSame(1, $sync()['updated']);
         $this->assertSame('delivered', self::envelope($id)->status);
         $this->assertSame(0, $sync()['updated']);
+    }
+
+    public function test_importacao_cortada_no_limite_continua_em_vez_de_dar_a_lista_por_lida(): void
+    {
+        $o = $this->connected();
+        $seeded = $this->fake->seed();
+        foreach (range(1, 1009) as $n) {
+            $id = OdsignFake::uuid();
+            $this->fake->envelopes[$id] = ['id' => $id, 'subject' => "Contrato $n", 'updated_at' => gmdate('Y-m-d\TH:i:s+00:00', time() - $n * 60)] + $seeded;
+        }
+        $count = static fn () => OdsignEnvelope::admin()->where('tenantId', $o['tenant']->id)->count();
+        $until = static fn () => OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->value('syncedUntil');
+        Queue::fake();
+        // A importação completa da conexão falhou; a conferência comum lê 10 páginas.
+        $this->assertTrue($this->sync($o)['partial']);
+        $this->assertSame(1000, $count());
+        $this->assertNull($until());
+        $job = null;
+        Queue::assertPushed(HandlerJob::class, function (HandlerJob $j) use (&$job) {
+            return $j->jobName === 'odsign.sync' && ($job = $j) !== null;
+        });
+        // O escritório foi limpo com o resto na fila: o que ficou para trás não volta.
+        OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->update(['syncedUntil' => Carbon::now()]);
+        $rest = static fn () => Ctx::runAsTenant($o['tenant']->id, static fn () => app(JobsService::class)->runNow($job->jobName, $job->data));
+        $rest();
+        $this->assertSame(1000, $count());
+        OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->update(['syncedUntil' => null]);
+        $rest();
+        $this->assertSame(1010, $count());
+        $this->assertSame(Carbon::parse($seeded['updated_at'])->timestamp, $until()->timestamp);
+        $this->assertFalse($this->sync($o)['partial']);
     }
 }
