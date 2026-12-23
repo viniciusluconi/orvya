@@ -34,23 +34,30 @@ class MatterRemoval
         private MatterAlerts $alerts,
     ) {}
 
-    public function remove(string $id): void
+    /** Processo com lançamento, honorário ou despesa já faturada não sai. */
+    public static function requireNoFinancial(string $id): void
     {
-        $m = $this->access->getVisible($id);
-        if (! Permissions::canDeleteRecord(Ctx::member(), $m)) {
-            throw Errors::forbidden();
-        }
         $entries = FinancialEntry::query()->where('matterId', $id)->whereNull('deletedAt')->count();
         $billedHonoraries = Honorary::query()->where('matterId', $id)->whereNull('deletedAt')->where(static fn ($q) => $q->whereNotNull('billId')->orWhereNotIn('status', ['TO_BILL']))->count();
         $billedExpenses = Expense::query()->where('matterId', $id)->whereNull('deletedAt')->whereNotNull('billId')->count();
         if ($entries + $billedHonoraries + $billedExpenses > 0) {
             throw MattersUtil::MATTER_HAS_FINANCIAL_ENTRIES();
         }
+    }
+
+    public function remove(string $id): void
+    {
+        $m = $this->access->getVisible($id);
+        if (! Permissions::canDeleteRecord(Ctx::member(), $m)) {
+            throw Errors::forbidden();
+        }
+        self::requireNoFinancial($id);
 
         $now = Carbon::now();
         $notifyIds = [];
-        // O que sai de processo restrito continua restrito a quem via o processo, que fica na tabela por soft delete.
-        $restricted = $m->visibility === 'PUBLIC' ? [] : ['restrictedMatterId' => $id];
+        // O que sai de processo restrito continua restrito a quem via o processo, que fica na tabela por soft delete; o que
+        // sai de processo em segredo de justiça, mesmo público no escritório, continua fora do Assistente.
+        $restricted = $m->visibility === 'PUBLIC' && ! $m->judicialSecrecy ? [] : ['restrictedMatterId' => $id];
         $unlinked = [];
         $deletedActivities = Db::tx(function () use ($id, $now, $restricted, &$notifyIds, &$unlinked) {
             $this->limits->deactivateMonitoring($id);
@@ -83,6 +90,7 @@ class MatterRemoval
             Consultation::query()->where('matterId', $id)->update(['matterId' => null] + $restricted);
             Document::query()->where('matterId', $id)->update(['matterId' => null] + $restricted);
             Matter::query()->where('parentMatterId', $id)->update(['parentMatterId' => null]);
+            $this->audit->logMany(array_map(static fn (string $child) => ['action' => 'matter.detach', 'entity' => 'Matter', 'entityId' => $child, 'before' => ['parentMatterId' => $id], 'after' => ['parentMatterId' => null]], $unlinked['children']), 'pgsql');
             Honorary::query()->where('matterId', $id)->whereNull('deletedAt')->update(['deletedAt' => $now]);
             Expense::query()->where('matterId', $id)->whereNull('deletedAt')->update(['deletedAt' => $now]);
             MatterRows::updateMatter($id, ['deletedAt' => $now, 'parentMatterId' => null, 'isMonitored' => false, 'version' => MatterRows::bumpVersion()]);

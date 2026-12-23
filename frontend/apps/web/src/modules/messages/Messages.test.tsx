@@ -53,9 +53,9 @@ function mount(node: React.ReactNode) {
 
 function mockGet(extra: Record<string, unknown> = {}) {
   return vi.spyOn(api, 'get').mockImplementation(((path: string) => {
+    if (path in extra) return Promise.resolve(extra[path]);
     if (path === '/messages/context') return Promise.resolve(CONTEXT);
     if (path === '/message-templates') return Promise.resolve(TEMPLATES);
-    if (path in extra) return Promise.resolve(extra[path]);
     return Promise.resolve([]);
   }) as never);
 }
@@ -263,4 +263,35 @@ it('trocar o processo não troca o assunto editado', async () => {
   expect(post.mock.calls.length).toBe(renders);
   expect(subject().value).toBe('Assunto meu');
   expect(within(dialog).getByText(/personalizado com outro processo/)).toBeTruthy();
+});
+
+it('histórico pagina e a janela avisa que há mais processos do que os da lista', async () => {
+  mockGet({
+    '/messages': {
+      items: [
+        {
+          id: 'msg1',
+          channel: 'EMAIL',
+          toAddress: 'ana@ana.test',
+          subject: 'Andamento',
+          body: 'Seu processo andou.',
+          createdAt: '2026-12-16T12:00:00.000Z',
+          status: 'SENT',
+          sentAt: null,
+          sentBy: { id: 'u1', name: 'Bruno' },
+          contact: { id: 'c1', name: 'Ana' },
+          matter: null,
+        },
+      ],
+      nextCursor: 'x',
+      total: 210,
+    },
+    '/messages/context': { ...CONTEXT, mattersTotal: 52 },
+  });
+  mount(<MessagesTab contactId="c1" />);
+  expect(await screen.findByText('Andamento')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Próxima página' })).toBeTruthy();
+  expect(document.body.textContent).toContain('210');
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar mensagem' }));
+  expect(await screen.findByText(/para outro, envie pela ficha do processo/)).toBeTruthy();
 });

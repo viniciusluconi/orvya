@@ -42,7 +42,11 @@ import { ImportModal } from './ImportModal';
 import { useAutoLinkMatter } from './autoLinkMatter';
 import { publicationText } from './publicationText';
 import { CaptainMark } from '@/modules/captain/icons';
-import { usePublicationTriage, type PublicationTriageItem } from '@/modules/captain/api';
+import {
+  useCaptainFeature,
+  usePublicationTriage,
+  type PublicationTriageItem,
+} from '@/modules/captain/api';
 import type { Publication, PublicationCounts } from './types';
 
 type Status = 'RECEIVED' | 'ASSIGNED' | 'REJECTED';
@@ -336,6 +340,7 @@ export default function PublicationsPage() {
   const pageIds = items.map((p) => p.id);
   const pageChecked = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
   const triage = usePublicationTriage(pageIds);
+  const captain = useCaptainFeature('triage');
   // "Atividade sugerida" só nas recebidas com prazo sugerido pelo Assistente e para quem pode tratar.
   const suggestionFor = (p: Publication) => {
     const deadline = triage[p.id]?.deadline;
@@ -367,6 +372,13 @@ export default function PublicationsPage() {
       {noPlan && (
         <Banner action={<Button onClick={() => navigate('/app/plan')}>Conhecer planos</Button>}>
           A captura automática é dos planos pagos. A importação continua disponível.
+        </Banner>
+      )}
+      {captain.visible && captain.status?.triagePaused && (
+        <Banner tone="warning">
+          A triagem automática parou até o dia 1º: acabou a parte dos créditos do Assistente que ela pode usar no
+          mês. As publicações chegam sem urgência, resumo nem prazo sugerido, inclusive as urgentes.
+          {captain.usable && ' Para analisar uma delas, abra-a e use «Resumir e sugerir prazo».'}
         </Banner>
       )}
       {intimationCounts.isLoading || publicationCounts.isLoading ? (
@@ -750,7 +762,7 @@ function PublicationListItem({
         {((onAction && actions.length > 0) || (unlinked && onFindMatter) || onSuggested) && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {/* Com sugestão do Assistente: o botão na cor do Assistente (o .captain-chip), com a marca dele, primeiro. No hover, o
-                mesmo roxo um pouco mais escuro (8% do roxo do Assistente); ao clicar, encolhe a 97% como os demais botões.
+                mesmo azul um pouco mais escuro (8% do azul do Assistente); ao clicar, encolhe a 97% como os demais botões.
                 O `!` vence o fundo do .captain-chip, que fica fora das camadas. */}
             {onSuggested && (
               <button

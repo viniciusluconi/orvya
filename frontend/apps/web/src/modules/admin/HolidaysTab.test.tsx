@@ -75,14 +75,15 @@ it('cadastra um feriado do escritório pelo modal, com a abrangência e o local'
   fireEvent.change(within(dialog).getByLabelText(/^Data/), { target: { value: '2026-07-14' } });
   fireEvent.change(within(dialog).getByLabelText(/^Nome/), { target: { value: 'Aniversário da cidade' } });
   fireEvent.change(within(dialog).getByLabelText('Abrangência'), { target: { value: 'MUNICIPAL' } });
-  fireEvent.change(within(dialog).getByLabelText('Cidade'), { target: { value: 'Cascavel' } });
+  fireEvent.change(within(dialog).getByLabelText(/^Estado/), { target: { value: 'PR' } });
+  fireEvent.change(within(dialog).getByLabelText(/^Cidade/), { target: { value: 'Cascavel' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
   await waitFor(() =>
     expect(post).toHaveBeenCalledWith('/holidays', {
       date: '2026-07-14',
       name: 'Aniversário da cidade',
       scope: 'MUNICIPAL',
-      uf: null,
+      uf: 'PR',
       city: 'Cascavel',
     }),
   );
@@ -91,5 +92,5 @@ it('cadastra um feriado do escritório pelo modal, com a abrangência e o local'
   fireEvent.click(screen.getByRole('button', { name: 'Adicionar feriado' }));
   const next = await screen.findByRole('dialog', { name: 'Adicionar feriado' });
   expect((within(next).getByLabelText('Abrangência') as HTMLSelectElement).value).toBe('MUNICIPAL');
-  expect((within(next).getByLabelText('Cidade') as HTMLInputElement).value).toBe('Cascavel');
+  expect((within(next).getByLabelText(/^Cidade/) as HTMLInputElement).value).toBe('Cascavel');
 });

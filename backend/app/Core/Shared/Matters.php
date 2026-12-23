@@ -18,6 +18,19 @@ final class Matters
         ['Representante', 'Representado'], ['Requerente', 'Requerido'], ['Suscitante', 'Suscitado'],
     ];
 
+    /** Femininos e qualificações fora dos pares padrão, com polo certo (espelho: a função SQL `matter_party_pole` e matters.ts). */
+    private const OTHER_ACTIVE_ROLES = [
+        'Autora', 'Ofendida', 'Querelante', 'Denunciante', 'Demandante', 'Promovente', 'Postulante', 'Arrestante', 'Alimentando', 'Alimentanda',
+        'Credor', 'Credora', 'Polo Ativo',
+    ];
+
+    private const OTHER_PASSIVE_ROLES = [
+        'Ré', 'Acusada', 'Adotada', 'Agravada', 'Apelada', 'Comunicada', 'Corrigida', 'Embargada', 'Excepta', 'Executada', 'Expropriada',
+        'Impetrada', 'Impugnada', 'Interpelada', 'Inventariada', 'Noticiada', 'Notificada', 'Nunciada', 'Ofensora', 'Oposta', 'Reclamada',
+        'Recorrida', 'Representada', 'Requerida', 'Suscitada', 'Querelado', 'Querelada', 'Denunciado', 'Denunciada', 'Demandado', 'Demandada',
+        'Promovido', 'Promovida', 'Arrestado', 'Arrestada', 'Alimentante', 'Devedor', 'Devedora', 'Autoridade coatora', 'Polo Passivo',
+    ];
+
     /** @var array{ACTIVE: array<string, true>, PASSIVE: array<string, true>}|null */
     private static ?array $poles = null;
 
@@ -46,8 +59,8 @@ final class Matters
     private static function poles(): array
     {
         if (self::$poles === null) {
-            $active = [...array_column(self::MATTER_ROLE_PAIRS, 0), 'Autora', 'Polo Ativo'];
-            $passive = [...array_column(self::MATTER_ROLE_PAIRS, 1), 'Ré', 'Requerida', 'Reclamada', 'Executada', 'Impetrada', 'Recorrida', 'Apelada', 'Agravada', 'Polo Passivo'];
+            $active = [...array_column(self::MATTER_ROLE_PAIRS, 0), ...self::OTHER_ACTIVE_ROLES];
+            $passive = [...array_column(self::MATTER_ROLE_PAIRS, 1), ...self::OTHER_PASSIVE_ROLES];
             self::$poles = [
                 'ACTIVE' => array_fill_keys(array_map(self::normalizeRole(...), $active), true),
                 'PASSIVE' => array_fill_keys(array_map(self::normalizeRole(...), $passive), true),

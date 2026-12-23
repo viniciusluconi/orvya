@@ -1,4 +1,4 @@
-# Integração da CLI do Superadmin com o bash (docs/cli.md). O agente a carrega no primeiro prompt, depois dos arquivos
+# Integração da CLI do Superadmin com o bash (docs/modulos/cli.md). O agente a carrega no primeiro prompt, depois dos arquivos
 # de entrada do root, e ela só acrescenta marcas invisíveis à saída, que a tela lê para mostrar onde cada comando começa e
 # termina, se deu certo e em que pasta (OSC 133, 633 e 7, as do VS Code, do iTerm2 e do Windows Terminal). O prompt, os
 # atalhos e o histórico do root ficam como são; o histórico só passa a ser gravado a cada comando, e não na saída.

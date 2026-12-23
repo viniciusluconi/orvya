@@ -201,7 +201,7 @@ function EmailSignup({
   const [existing, setExisting] = useState(false);
   const [problems, setProblems] = useState<Problems>({});
   const [sending, setSending] = useState(false);
-  // Confirmação de humano (Turnstile) na última etapa, quando ligada no servidor.
+  // Confirmação de humano (Turnstile) na etapa da senha, quando ligada no servidor.
   const [humanToken, setHumanToken] = useState<string | null>(null);
   const [humanReset, setHumanReset] = useState(0);
   const lock = useRef(false);
@@ -344,7 +344,7 @@ function PasswordStep({
   return (
     <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
-        <AccessHeading id="signup-title" title="Última etapa: a sua senha">
+        <AccessHeading id="signup-title" title="Falta pouco: a sua senha">
           Escolha a senha que você vai usar para entrar no Orvya.
         </AccessHeading>
         <form
@@ -421,7 +421,7 @@ type StepProgress = { step: number; total: number; label: string };
 /**
  * 1: nome, e-mail e o celular opcional (ou o Google, ou a Apple). O celular fica aqui, e não em etapa própria: o
  * preenchimento automático do navegador traz os três de uma vez e o cadastro segue sem ele. A API confere o e-mail só
- * no envio, na última etapa.
+ * no envio, na etapa da senha.
  */
 function IdentityStep({
   offer,
@@ -767,7 +767,7 @@ function ConfirmEmailStep({
 
   return (
     <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} size="wide">
-      <AccessCard progress={{ step: 5, total: 5, label: 'Andamento do cadastro' }} labelledBy="signup-title">
+      <AccessCard progress={{ step: 4, total: 4, label: 'Andamento do cadastro' }} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Confirme o seu e-mail">
           Mandamos um código de 6 dígitos para <strong className="text-foreground">{pending.email}</strong>.
           Se não aparecer, olhe também o spam.

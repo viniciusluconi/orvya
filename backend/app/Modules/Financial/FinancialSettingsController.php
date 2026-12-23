@@ -6,6 +6,7 @@ use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Attributes\RequirePlanFunction;
 use App\Core\Http\Controller;
+use App\Core\Shared\Schemas\Common;
 
 /** Contas, categorias e centros de custo (financial.controller.ts). */
 #[RequireOffice('financial.access')]
@@ -32,7 +33,7 @@ class FinancialSettingsController extends Controller
     #[RequirePlanFunction('financial')]
     public function updateAccount(string $id)
     {
-        return $this->settings->updateAccount($id, $this->body(Schemas::accountSchema()));
+        return $this->settings->updateAccount($id, $this->body(Common::partialObject(Schemas::accountSchema())));
     }
 
     #[HttpCode(204)]
@@ -56,7 +57,7 @@ class FinancialSettingsController extends Controller
     #[RequirePlanFunction('financial')]
     public function updateCategory(string $id)
     {
-        return $this->settings->updateCategory($id, $this->body(Schemas::categorySchema()));
+        return $this->settings->updateCategory($id, $this->body(Common::partialObject(Schemas::categorySchema())));
     }
 
     #[HttpCode(204)]
@@ -80,7 +81,7 @@ class FinancialSettingsController extends Controller
     #[RequirePlanFunction('financial')]
     public function updateCostCenter(string $id)
     {
-        return $this->settings->updateCostCenter($id, $this->body(Schemas::costCenterSchema()));
+        return $this->settings->updateCostCenter($id, $this->body(Common::partialObject(Schemas::costCenterSchema())));
     }
 
     #[HttpCode(204)]

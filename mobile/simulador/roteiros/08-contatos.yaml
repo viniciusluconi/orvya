@@ -1,0 +1,34 @@
+appId: net.orvya.ios
+name: Contatos
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 120000
+# O menu também abre puxando da borda esquerda.
+- swipe:
+    start: 0%, 50%
+    end: 85%, 50%
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 23-menu
+- tapOn: 'Contatos'
+- extendedWaitUntil:
+    visible: 'Aline Almeida Pereira.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 24-contatos
+# Ações da linha, ao arrastar para a esquerda.
+- swipe:
+    from: 'Aline Barbosa Carvalho.*'
+    direction: LEFT
+- waitForAnimationToEnd
+- takeScreenshot: 24-contatos-acoes
+- tapOn: 'Aline Almeida Pereira.*'
+- extendedWaitUntil:
+    visible: 'WhatsApp'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 25-contato

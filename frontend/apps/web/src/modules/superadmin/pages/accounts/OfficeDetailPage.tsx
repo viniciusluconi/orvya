@@ -9,7 +9,7 @@ import { api } from '@/lib/api';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { AdminCheckoutModal } from '../../billing/AdminCheckoutModal';
 import { getTenantActions } from '../../components/tenantActions';
-import { AuditList, ImpersonateModal, LimitsModal } from '../../components/shared';
+import { AuditList, ImpersonateModal, LimitsModal, StaleNotice } from '../../components/shared';
 import {
   TenantActionModal,
   useExportTracker,
@@ -50,9 +50,20 @@ const MODALS: TenantModal[] = [
   'restore',
 ];
 
+/** Motivos do aviso de suspensão: os que a equipe escolhe e o que o próprio sistema grava. */
+const SUSPENDED_BY: Record<string, string> = {
+  ...SUSPEND_REASON_LABEL,
+  PAYMENT_REQUIRED: 'Contratação sem pagamento',
+};
+
 /** Detalhe do escritório: cadastro, membros, plano e limites, assinatura e faturas, contas de cobrança, atividades e exportações. */
 export default function OfficeDetailPage() {
   const { id = '' } = useParams();
+  // Uma ficha por escritório: trocar de escritório não leva o texto, a página da lista nem a janela aberta do anterior.
+  return <OfficeDetail key={id} id={id} />;
+}
+
+function OfficeDetail({ id }: { id: string }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const perms = useSaPerms();
@@ -88,7 +99,8 @@ export default function OfficeDetailPage() {
     );
   }, [params, setParams, q.data, perms]);
 
-  if (q.isError)
+  // Só sem dados: uma releitura que falha não pode fechar a janela que a pessoa está preenchendo.
+  if (q.isError && !q.data)
     return (
       <>
         <BackLink to={accountsPath('offices')} label="Contas e usuários" />
@@ -145,6 +157,7 @@ export default function OfficeDetailPage() {
   const trialing = s?.status === 'TRIAL';
   return (
     <>
+      {q.isError && <StaleNotice what="esta ficha" onRetry={() => void q.refetch()} />}
       {unavailable && (
         <div className="mb-4">
           <Banner tone="warning">{unavailable}</Banner>
@@ -174,7 +187,7 @@ export default function OfficeDetailPage() {
           deleted
             ? `Excluído em ${dateTime(t.deletedAt)}. ${t.purgedAt ? `Exclusão definitiva concluída em ${dateTime(t.purgedAt)}.` : 'Exclusão definitiva pendente.'}`
             : t.status === 'SUSPENDED'
-              ? `Suspenso em ${dateTime(t.suspendedAt)}. Motivo: ${SUSPEND_REASON_LABEL[t.suspendedReason ?? ''] ?? t.suspendedReason ?? 'não informado'}.`
+              ? `Suspenso em ${dateTime(t.suspendedAt)}. Motivo: ${SUSPENDED_BY[t.suspendedReason ?? ''] ?? 'não informado'}.`
               : undefined
         }
         actions={
@@ -199,7 +212,7 @@ export default function OfficeDetailPage() {
                 {trialActionLabel(t)}
               </Button>
             )}
-            {perms.canBilling && !deleted && s?.status === 'TRIAL' && (
+            {perms.canBilling && !deleted && (s?.status === 'TRIAL' || s?.status === 'CANCELED') && (
               <Button onClick={() => setCheckout(true)}>Enviar contratação</Button>
             )}
             {(perms.canWrite || perms.canBilling) && <RowMenu items={menu} label="Mais ações" />}
@@ -273,6 +286,8 @@ export default function OfficeDetailPage() {
           tenant={{ id: t.id, name: t.name }}
           planLimits={t.planLimits ?? undefined}
           custom={t.customLimits}
+          limits={t.limits}
+          usage={t.usage}
           onClose={() => setLimits(false)}
         />
       )}

@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Super Admin › CLI (docs/cli.md): "User" ganha `cliAccess`, a opção "Acesso à CLI" da Equipe Superadmin. Nasce desligada
+ * Super Admin › CLI (docs/modulos/cli.md): "User" ganha `cliAccess`, a opção "Acesso à CLI" da Equipe Superadmin. Nasce desligada
  * para todos, inclusive para quem tem acesso total, e é ligada por pessoa.
  */
 return new class extends Migration

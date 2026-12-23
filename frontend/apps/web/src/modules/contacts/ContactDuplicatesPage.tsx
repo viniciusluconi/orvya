@@ -50,7 +50,8 @@ export default function ContactDuplicatesPage() {
   const navigate = useNavigate();
   const q = useQuery({
     queryKey: ['contacts', 'duplicate-pairs'],
-    queryFn: ({ signal }) => api.get<{ items: Pair[] }>('/contacts/duplicate-pairs', undefined, { signal }),
+    queryFn: ({ signal }) =>
+      api.get<{ items: Pair[]; total?: number }>('/contacts/duplicate-pairs', undefined, { signal }),
   });
   return (
     <>
@@ -65,33 +66,41 @@ export default function ContactDuplicatesPage() {
       ) : !q.data?.items.length ? (
         <EmptyState illustration="contacts" title="Nenhum contato parecido encontrado." />
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Pares de contatos parecidos">
-          {q.data.items.map((pair) => (
-            <li key={`${pair.a.id}-${pair.b.id}`}>
-              <Card>
-                <div className="flex flex-wrap items-center gap-2">
-                  {pair.matches.map((m) => (
-                    <Badge key={m} tone={m === 'name' ? 'neutral' : 'warning'}>
-                      {MATCH_LABEL[m]}
-                    </Badge>
-                  ))}
-                </div>
-                <div className="mt-3 flex flex-wrap items-start gap-4">
-                  <Side c={pair.a} />
-                  <Side c={pair.b} />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    icon={<Icon name="code-merge" />}
-                    onClick={() => navigate(`/app/contacts/merge?ids=${pair.a.id},${pair.b.id}`)}
-                  >
-                    Mesclar
-                  </Button>
-                </div>
-              </Card>
-            </li>
-          ))}
-        </ul>
+        <>
+          {(q.data.total ?? 0) > q.data.items.length && (
+            <p className="muted mb-3">
+              Mostrando os {q.data.items.length} pares mais parecidos, de{' '}
+              {q.data.total?.toLocaleString('pt-BR')}. Mescle estes para ver os próximos.
+            </p>
+          )}
+          <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Pares de contatos parecidos">
+            {q.data.items.map((pair) => (
+              <li key={`${pair.a.id}-${pair.b.id}`}>
+                <Card>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {pair.matches.map((m) => (
+                      <Badge key={m} tone={m === 'name' ? 'neutral' : 'warning'}>
+                        {MATCH_LABEL[m]}
+                      </Badge>
+                    ))}
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-start gap-4">
+                    <Side c={pair.a} />
+                    <Side c={pair.b} />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      icon={<Icon name="code-merge" />}
+                      onClick={() => navigate(`/app/contacts/merge?ids=${pair.a.id},${pair.b.id}`)}
+                    >
+                      Mesclar
+                    </Button>
+                  </div>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </>
   );

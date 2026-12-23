@@ -158,6 +158,11 @@ ALTER TABLE "Activity" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "Activity";
 CREATE POLICY tenant_isolation ON "Activity" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
+ALTER TABLE "ActivitySeries" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ActivitySeries" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "ActivitySeries";
+CREATE POLICY tenant_isolation ON "ActivitySeries" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
 ALTER TABLE "ActivityAttachment" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "ActivityAttachment" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "ActivityAttachment";

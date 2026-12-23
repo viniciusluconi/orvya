@@ -15,7 +15,7 @@ use Tests\ApiClient;
 use Tests\TestCase;
 
 /**
- * Super Admin › CLI (docs/cli.md): quem abre a página, o ingresso que o app assina para o serviço do host e o que o serviço
+ * Super Admin › CLI (docs/modulos/cli.md): quem abre a página, o ingresso que o app assina para o serviço do host e o que o serviço
  * confere e avisa. O serviço e o agente têm os próprios testes (scripts/cli/tests).
  */
 class CliTest extends TestCase

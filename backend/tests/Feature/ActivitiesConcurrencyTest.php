@@ -4,12 +4,15 @@ namespace Tests\Feature;
 
 use App\Core\Database\Db;
 use App\Models\Activity;
+use App\Models\ActivitySeries;
 use App\Models\Alert;
 use App\Models\Comment;
 use App\Models\Matter;
+use App\Models\Tenant;
 use ReflectionProperty;
 use Symfony\Component\Process\Process;
 use Tests\ApiClient;
+use Tests\PortaLivre;
 use Tests\TestCase;
 
 /** Edições e conclusões simultâneas, com um servidor HTTP real e bloqueio de linha no Postgres (activities-concurrency.api.test.ts). */
@@ -26,7 +29,7 @@ class ActivitiesConcurrencyTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->port = 29000 + (getmypid() % 4000);
+        $this->port = PortaLivre::escolhe();
         $this->server = new Process(['php', '-S', "127.0.0.1:{$this->port}", '-t', 'public', 'public/index.php'], base_path(), self::serverEnv() + ['PHP_CLI_SERVER_WORKERS' => '3']);
         $this->server->setTimeout(null);
         $this->server->start();
@@ -153,6 +156,24 @@ class ActivitiesConcurrencyTest extends TestCase
         $this->assertSame([$winner, 2], [$saved->title, $saved->version]);
     }
 
+    public function test_anexo_excluido_por_duas_pessoas_devolve_o_espaco_uma_vez(): void
+    {
+        $t = $this->task();
+        $attachment = $this->uploadMany($t['client'], "/activities/{$t['id']}/attachments", ['a.txt' => str_repeat('a', 700)])->assertSuccessful()->json('0.id');
+        $this->uploadMany($t['client'], "/activities/{$t['id']}/attachments", ['b.txt' => str_repeat('b', 900)])->assertSuccessful();
+        $used = static fn (): int => (int) Tenant::admin()->findOrFail($t['tenant']->id)->storageUsedBytes;
+        $this->assertSame(1600, $used());
+        Db::admin()->beginTransaction();
+        $this->lockedPid = (int) Db::admin()->selectOne('SELECT pg_backend_pid() AS pid')->pid;
+        Db::admin()->select('SELECT id FROM "ActivityAttachment" WHERE id = ? FOR UPDATE', [$attachment]);
+        $responses = $this->runBlocked(array_map(fn () => $this->curlOf($t['client'], 'DELETE', "/activities/{$t['id']}/attachments/$attachment"), [1, 2]));
+        $statuses = array_column($responses, 'status');
+        sort($statuses);
+        $this->assertSame([200, 404], $statuses);
+        $this->assertSame(900, $used());
+        $this->assertSame(1, Comment::admin()->where('activityId', $t['id'])->where('text', 'like', '% excluiu o arquivo a.txt.')->count());
+    }
+
     public function test_edicao_sem_versao_nao_desfaz_uma_conclusao_simultanea(): void
     {
         $t = $this->task();
@@ -220,6 +241,7 @@ class ActivitiesConcurrencyTest extends TestCase
         $this->assertSame(5, $occurrences);
         // Simula a série ainda sem ocorrências quando criação/edição e o cron a materializam juntos.
         Activity::admin()->where('recurrenceParentId', $rootId)->delete();
+        ActivitySeries::admin()->where('tenantId', $tenant->id)->update(['lastAt' => $created->json('startAt')]);
         $script = tempnam(sys_get_temp_dir(), 'mat').'.php';
         file_put_contents($script, '<?php
             require "'.base_path('vendor/autoload.php').'";

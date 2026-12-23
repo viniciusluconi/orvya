@@ -23,8 +23,8 @@ import {
   type Column,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { api, errorMessage } from '@/lib/api';
-import { date, dateTime } from '@/lib/format';
+import { api, fileErrorMessage } from '@/lib/api';
+import { date, dateTime, plural } from '@/lib/format';
 import { useSaPerms } from '@/modules/superadmin/ui';
 import { integrationPath } from '@/modules/superadmin/paths';
 type Job = {
@@ -93,14 +93,16 @@ function EconomicIndexes() {
     onSuccess: (r, _v, id) => {
       setRejected(r.errors);
       setFiles([]);
+      const imported = `${plural(r.imported, 'valor importado', 'valores importados')}.`;
       if (r.errors.length)
-        toast.warning(`${r.imported} valores importados. ${r.errors.length} linhas não puderam ser lidas.`, {
-          id,
-        });
-      else toast.success(`${r.imported} valores importados.`, { id });
+        toast.warning(
+          `${imported} ${plural(r.errors.length, 'linha não pôde ser lida', 'linhas não puderam ser lidas')}.`,
+          { id },
+        );
+      else toast.success(imported, { id });
       void qc.invalidateQueries({ queryKey: ['sa', 'economic-indexes'] });
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => toast.error(fileErrorMessage(e), { id }),
   });
   return (
     <Card
@@ -166,9 +168,7 @@ function EconomicIndexes() {
           </>
         )}
         {rejected.length > 0 && (
-          <Disclosure
-            title={`${rejected.length} ${rejected.length === 1 ? 'linha não importada' : 'linhas não importadas'}`}
-          >
+          <Disclosure title={plural(rejected.length, 'linha não importada', 'linhas não importadas')}>
             <ul className="m-0 pl-5 text-sm">
               {rejected.map((e) => (
                 <li key={e.line}>

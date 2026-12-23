@@ -122,7 +122,7 @@ class WebhooksReviewTest extends TestCase
         $this->assertTrue($e->settled);
         $this->assertSame('RECEIVED', $e->chargeStatus);
         // A baixa não se repete: uma única entrada liquidada, sem tarifa nem alerta duplicados.
-        $this->assertSame(0, FinancialEntry::admin()->where('tenantId', $t['tenant']->id)->where('documentNumber', "asaas-fee:$pid")->count());
+        $this->assertSame(0, FinancialEntry::admin()->where('tenantId', $t['tenant']->id)->where('direction', 'OUT')->count());
 
         ReconciliationRun::admin()->where('status', 'RUNNING')->update(['status' => 'FAILED', 'finishedAt' => Carbon::now()]);
         $svc = app(ReconcileService::class);
@@ -223,7 +223,7 @@ class WebhooksReviewTest extends TestCase
         DB::purge('admin');
         $statuses = WebhookEvent::admin()->whereIn('id', $ids)->pluck('status')->all();
         $this->assertEqualsCanonicalizing(['PROCESSED', 'PROCESSED', 'PROCESSED'], $statuses);
-        $this->assertSame(1, FinancialEntry::admin()->where('tenantId', $t['tenant']->id)->where('documentNumber', "asaas-fee:$pid")->count());
+        $this->assertSame(1, FinancialEntry::admin()->where('tenantId', $t['tenant']->id)->where('direction', 'OUT')->count());
         $this->assertTrue(FinancialEntry::admin()->findOrFail($entryId)->settled);
         // Um único alerta "Boleto pago" para os três eventos concorrentes.
         $this->assertSame(1, Alert::admin()->where('tenantId', $t['tenant']->id)->where('title', 'like', 'Boleto pago%')->count());

@@ -1,4 +1,6 @@
 import { Prisma, type PublicCourt, type ServiceName } from '@prisma/client';
+import { formatInTimeZone } from 'date-fns-tz';
+import { APP_TIMEZONE } from '../../lib/dates';
 import { db } from '../db';
 import { getIntegration } from '../integrationConfig';
 import { readJusbrConfig } from '../jusbr/config';
@@ -6,7 +8,13 @@ import { captchaStatus, publicCourtsOverview } from '../publicCourts/admin';
 import { egressStatus } from '../publicCourts/egress';
 import { getPublicCourtConfig } from '../publicCourts/config';
 import { PUBLIC_COURT_DEFS, PUBLIC_COURTS } from '../publicCourts/courts';
-import { NOT_CONNECTOR_FAILURES, periodStart, recentStatusEvents, type StatsPeriod } from '../publicCourts/events';
+import {
+  NOT_CONNECTOR_FAILURES,
+  periodStart,
+  recentStatusEvents,
+  testIsCurrent,
+  type StatsPeriod,
+} from '../publicCourts/events';
 import { courtLimiterState } from '../publicCourts/limiter';
 import { integrationStatus } from './integrations';
 
@@ -140,11 +148,15 @@ async function courtItems(period: StatsPeriod, recent: Map<ServiceName, Recent>)
     const def = PUBLIC_COURT_DEFS[row.court];
     let state = FROM_COURT[row.status] ?? 'UNKNOWN';
     let message = row.message;
-    // Sem consulta no histórico: vale o último "Testar conexão" do tribunal.
+    // Sem consulta no histórico: vale o último "Testar conexão" do tribunal, enquanto ele não vence.
     const test = tests[index];
     if (state === 'UNKNOWN' && test.lastTestAt) {
-      state = test.lastTestOk ? 'OPERATIONAL' : 'DOWN';
-      message = test.lastTestMessage ?? message;
+      const ok = test.lastTestOk === true;
+      if (testIsCurrent(test.lastTestAt, ok)) {
+        state = ok ? 'OPERATIONAL' : 'DOWN';
+        message = test.lastTestMessage ?? message;
+      } else
+        message = `Sem consulta recente. O último teste, em ${formatInTimeZone(test.lastTestAt, APP_TIMEZONE, 'dd/MM/yyyy')}, ${ok ? 'funcionou' : 'falhou'}.`;
     }
     return {
       key: row.court,
@@ -156,6 +168,12 @@ async function courtItems(period: StatsPeriod, recent: Map<ServiceName, Recent>)
       path: courtGroup(row.court) === 'LABOR' ? 'trts' : `tribunais/${row.slug}`,
     };
   });
+}
+
+/** Tribunais em vermelho no quadro: os que a verificação de dia testa de novo. */
+export async function downCourts(): Promise<PublicCourt[]> {
+  const items = await courtItems('24h', new Map());
+  return items.filter((item) => item.state === 'DOWN').map((item) => item.key as PublicCourt);
 }
 
 async function credentialSource(kind: 'JUSBR', since: Date | null, recent: Map<ServiceName, Recent>): Promise<BoardItem> {
@@ -242,6 +260,8 @@ async function captchaItem(since: Date | null): Promise<BoardItem> {
   return { key: 'TWOCAPTCHA', name: 'CAPTCHA (2Captcha)', group: 'AUXILIARY', state, message: status.message, total, errors, path: '2captcha' };
 }
 
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+
 /** Saídas alternativas (VMs da AWS): uma linha por VM, só no painel (fora da página pública). */
 async function egressItems(): Promise<BoardItem[]> {
   const status = await egressStatus();
@@ -249,8 +269,8 @@ async function egressItems(): Promise<BoardItem[]> {
     const state: BoardState = !exit.ok ? 'DOWN' : (exit.latencyMs ?? 0) > 3_000 ? 'SLOW' : 'OPERATIONAL';
     const detail = [
       exit.latencyMs != null ? `${exit.latencyMs} ms` : null,
-      `${exit.requests} pedido(s) desde o último reinício`,
-      exit.fallbacks ? `${exit.fallbacks} reserva(s)` : null,
+      `${plural(exit.requests, 'pedido')} desde o último reinício`,
+      exit.fallbacks ? plural(exit.fallbacks, 'reserva') : null,
       exit.refusedBy.length ? `recusada por ${exit.refusedBy.join(', ')}` : null,
     ].filter(Boolean);
     return {

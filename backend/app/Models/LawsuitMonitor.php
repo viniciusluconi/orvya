@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Core\Database\Casts\JsonValue;
+use App\Core\Database\Casts\PgArray;
 use App\Core\Database\Model;
 
 /**
@@ -20,6 +21,7 @@ use App\Core\Database\Model;
  * @property \Illuminate\Support\Carbon|null $finishedAt
  * @property string|null $errorCode
  * @property string|null $errorMessage
+ * @property array $withoutParties
  * @property \Illuminate\Support\Carbon $updatedAt
  * @property string $id
  * @property string $tenantId
@@ -56,6 +58,7 @@ class LawsuitMonitor extends Model
         'searchAttempt' => 'integer',
         'startedAt' => 'datetime',
         'finishedAt' => 'datetime',
+        'withoutParties' => PgArray::class,
         'updatedAt' => 'datetime',
         'result' => JsonValue::class,
         'lastSyncAt' => 'datetime',

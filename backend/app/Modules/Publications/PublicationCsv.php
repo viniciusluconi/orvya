@@ -2,6 +2,7 @@
 
 namespace App\Modules\Publications;
 
+use App\Core\Errors\Errors;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
 use Illuminate\Support\Carbon;
@@ -18,8 +19,18 @@ final class PublicationCsv
         'cnjNumber' => ['cnj', 'numero', 'numero cnj', 'processo', 'cnjnumber', 'numero do processo'],
     ];
 
-    /** Parser CSV mínimo (RFC 4180): separador detectado (`;` ou `,`), aspas duplas e quebras de linha dentro de campos. @return list<list<string>> */
-    public static function parseCsv(string $text): array
+    /**
+     * Parser CSV mínimo (RFC 4180): separador detectado (`;` ou `,`), aspas duplas e quebras de linha dentro de campos. Só abre
+     * aspas o campo que começa com elas: no meio do texto (5") são texto, e as que ficam abertas até o fim recusam o arquivo, em
+     * vez de juntar as linhas seguintes num campo só. O campo sem as aspas dobradas que começa por uma citação ("Autor" x "Réu")
+     * fica com as dela. $lines recebe a linha do arquivo em que cada registro começa: o cabeçalho, as linhas em branco e as
+     * quebras dentro das aspas também contam, como no editor em que a pessoa vai corrigir.
+     *
+     * @param-out list<int> $lines
+     *
+     * @return list<list<string>>
+     */
+    public static function parseCsv(string $text, ?array &$lines = null): array
     {
         $src = (string) preg_replace('/^\x{FEFF}/u', '', $text);
         $firstLine = preg_split('/\r?\n/', $src, 2)[0];
@@ -28,6 +39,16 @@ final class PublicationCsv
         $row = [];
         $cur = '';
         $quoted = false;
+        // Linha em que se abriram as aspas do campo atual, linha da leitura e linha em que o registro começa.
+        $openedAt = null;
+        // Posições no campo das aspas que o abriram e fecharam, e se elas são de uma citação no começo do texto.
+        $opener = $closer = 0;
+        $cited = null;
+        $field = static function () use (&$cur, &$cited, &$opener, &$closer): string {
+            return $cited ? substr($cur, 0, $opener).'"'.($closer === null ? substr($cur, $opener) : substr($cur, $opener, $closer - $opener).'"'.substr($cur, $closer)) : $cur;
+        };
+        $lines = [];
+        $line = $start = 1;
         $blank = static fn (array $cells) => array_filter($cells, static fn (string $c) => Js::trim($c) !== '') === [];
         $length = strlen($src);
         for ($i = 0; $i < $length; $i++) {
@@ -39,32 +60,54 @@ final class PublicationCsv
                         $i++;
                     } else {
                         $quoted = false;
+                        // Seguida de mais texto, não fecha o campo: é a citação dentro dele, sem as aspas dobradas.
+                        if (! in_array($src[$i + 1 + strspn($src, " \t", $i + 1)] ?? '', [$sep, "\r", "\n", ''], true)) {
+                            // Fecha uma palavra ("SENTENÇA" Vistos) ou abre outra (Intimação de "Fulano").
+                            $cited ??= strlen($cur) > $opener && trim(substr($cur, -1)) !== '' && preg_match('/[\s[:punct:]]/', $src[$i + 1]) === 1;
+                            $cur .= '"';
+                        } else {
+                            $closer = strlen($cur);
+                        }
                     }
                 } else {
                     $cur .= $ch;
+                    $line += $ch === "\n" || ($ch === "\r" && ($src[$i + 1] ?? '') !== "\n") ? 1 : 0;
                 }
-            } elseif ($ch === '"') {
+            } elseif ($ch === '"' && ($openedAt !== null || strspn($cur, " \t") === strlen($cur))) {
                 $quoted = true;
+                if ($openedAt === null) {
+                    [$openedAt, $opener, $closer, $cited] = [$line, strlen($cur), null, null];
+                } else {
+                    $cur .= '"';
+                }
             } elseif ($ch === $sep) {
-                $row[] = $cur;
+                $row[] = $field();
                 $cur = '';
+                $openedAt = $cited = null;
             } elseif ($ch === "\n" || $ch === "\r") {
                 if ($ch === "\r" && ($src[$i + 1] ?? '') === "\n") {
                     $i++;
                 }
-                $row[] = $cur;
+                $row[] = $field();
                 if (! $blank($row)) {
                     $rows[] = $row;
+                    $lines[] = $start;
                 }
+                $start = ++$line;
                 $row = [];
                 $cur = '';
+                $openedAt = $cited = null;
             } else {
                 $cur .= $ch;
             }
         }
-        $row[] = $cur;
+        if ($quoted) {
+            throw Errors::field('csv', 'Campo entre aspas não foi fechado (linha '.$openedAt.').');
+        }
+        $row[] = $field();
         if (! $blank($row)) {
             $rows[] = $row;
+            $lines[] = $start;
         }
 
         return $rows;
@@ -113,7 +156,7 @@ final class PublicationCsv
         }, array_slice($rows, $hasHeader ? 1 : 0));
     }
 
-    /** "DD/MM/AAAA" | "AAAA-MM-DD" | ISO → instante (datas puras às 12h de Brasília). */
+    /** "DD/MM/AAAA" | "AAAA-MM-DD" | ISO → instante (datas puras às 12h de Brasília; a meia-noite UTC é uma data pura). */
     public static function parsePubDate(string $v): ?Carbon
     {
         $s = Js::trim($v);
@@ -121,8 +164,8 @@ final class PublicationCsv
             if (preg_match('/^(\d{2})\/(\d{2})\/(\d{4})$/D', $s, $m)) {
                 return Carbon::parse("{$m[3]}-{$m[2]}-{$m[1]}T12:00:00-03:00")->utc();
             }
-            if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $s)) {
-                return Carbon::parse("{$s}T12:00:00-03:00")->utc();
+            if (preg_match('/^(\d{4}-\d{2}-\d{2})(?:T00:00(?::00(?:\.0+)?)?(?:Z|[+-]00:?00))?$/D', $s, $m)) {
+                return Carbon::parse("{$m[1]}T12:00:00-03:00")->utc();
             }
 
             return Carbon::parse($s)->utc();

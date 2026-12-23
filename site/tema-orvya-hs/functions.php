@@ -10,7 +10,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('ORVYA_TR_VERSION', '2.3.5');
+define('ORVYA_TR_VERSION', '2.3.7');
 define('ORVYA_TR_DIR', __DIR__);
 
 require_once ORVYA_TR_DIR . '/inc/helpers.php';
@@ -24,12 +24,6 @@ add_action('after_setup_theme', function () {
     add_theme_support('automatic-feed-links');
     add_theme_support('responsive-embeds');
     add_theme_support('html5', ['search-form', 'comment-form', 'comment-list', 'gallery', 'caption', 'style', 'script', 'navigation-widgets']);
-    register_nav_menus([
-        'primary' => 'Menu principal (mega menu)',
-        'utility' => 'Barra superior',
-        'footer'  => 'Rodapé: colunas de links',
-        'legal'   => 'Rodapé: links legais',
-    ]);
 });
 
 /* O texto do Orvya já vem com a tipografia certa: não converter aspas e traços. */
@@ -76,7 +70,7 @@ add_action('wp_enqueue_scripts', function () {
 
     wp_enqueue_script('orvya-tr', $js . 'tr.js', [], $ver, ['in_footer' => true, 'strategy' => 'defer']);
     wp_enqueue_script('orvya-hs', $js . 'hs.js', [], $ver, ['in_footer' => true, 'strategy' => 'defer']);
-    /* O chat de atendimento carrega depois da primeira interação (ou de 12 s): não cobre o herói nem pesa no carregamento. */
+    /* O botão do chat aparece depois da primeira interação (ou de 12 s), para não cobrir o herói; o atendimento só carrega no clique. */
     wp_register_script('orvya-chat-lazy', false, [], $ver, ['in_footer' => true]);
     wp_enqueue_script('orvya-chat-lazy');
     wp_add_inline_script('orvya-chat-lazy', '(function(){var d=false,s=' . wp_json_encode($js . 'orvya/chat.js?ver=' . $ver) . ';function l(){if(d)return;d=true;var e=document.createElement("script");e.src=s;e.defer=true;document.body.appendChild(e);["scroll","pointerdown","keydown"].forEach(function(t){removeEventListener(t,w)})}function w(){setTimeout(l,4000)}["scroll","pointerdown","keydown"].forEach(function(t){addEventListener(t,w,{once:true,passive:true})});setTimeout(l,12000)})();');
@@ -87,7 +81,7 @@ add_action('wp_enqueue_scripts', function () {
         wp_enqueue_script('orvya-planos', $js . 'orvya/planos.js', [], $ver, ['in_footer' => true, 'strategy' => 'defer']);
     }
 
-    $modules = ['orvya-privacy' => 'SitePrivacy.astro_astro_type_script_index_0_lang.Md14dz02.js'];
+    $modules = ['orvya-privacy' => 'SitePrivacy.astro_astro_type_script_index_0_lang.Md14dz04.js'];
     if (in_array('video', $scripts, true)) {
         $modules['orvya-video'] = 'ProductVideo.astro_astro_type_script_index_0_lang.CKDT5a5b.js';
     }

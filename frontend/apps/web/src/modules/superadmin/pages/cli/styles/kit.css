@@ -1,5 +1,5 @@
 /*
- * O desenho da CLI do Console Admin (docs/cli.md), trazido do ODSign com o módulo: cores, medidas, tipografia e os componentes
+ * O desenho da CLI do Console Admin (docs/modulos/cli.md), trazido do ODSign com o módulo: cores, medidas, tipografia e os componentes
  * que a tela usa. Tudo vale só dentro de `.ods-scope` (a página de entrada e o que a CLI abre no fim do documento) e em camadas
  * próprias, depois das do app: nada daqui muda o resto do Orvya, e as regras do Orvya não mudam a CLI. As classes `ods-*`
  * mantêm o nome de lá, para as duas telas seguirem iguais.

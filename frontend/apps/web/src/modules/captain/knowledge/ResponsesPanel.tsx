@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Badge,
@@ -46,6 +46,12 @@ export default function ResponsesPanel({ assistantId }: { assistantId: string })
         signal,
       ),
   });
+
+  // A última pergunta da última página saiu do filtro (aprovada, recusada ou excluída): volta para a que ainda existe.
+  const lastPage = Math.max(1, Math.ceil((q.data?.total ?? 0) / 25));
+  useEffect(() => {
+    if (q.data && page > lastPage) setPage(lastPage);
+  }, [q.data, page, lastPage]);
 
   const keys = [responsesKey(assistantId, filter, page)];
   const invalidate = [['captain', 'responses', assistantId] as const, ...keys];

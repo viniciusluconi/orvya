@@ -1,0 +1,35 @@
+appId: net.orvya.ios
+name: Agenda
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 120000
+- tapOn: 'Agenda, aba.*'
+- extendedWaitUntil:
+    visible: 'Semana'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 06-agenda-semana
+- tapOn: 'Mês'
+- waitForAnimationToEnd
+- takeScreenshot: 07-agenda-mes
+- tapOn: 'Lista'
+- extendedWaitUntil:
+    visible: 'Tarefa: Conferir prazo de contestação.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 08-agenda-lista
+- tapOn: 'Tarefa: Conferir prazo de contestação.*'
+- extendedWaitUntil:
+    visible: 'Compartilhar lembrete'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 09-atividade
+# O gesto de voltar do iPhone, a partir da borda esquerda.
+- swipe:
+    start: 0%, 50%
+    end: 90%, 50%
+- extendedWaitUntil:
+    visible: 'Tarefa: Conferir prazo de contestação.*'
+    timeout: 60000

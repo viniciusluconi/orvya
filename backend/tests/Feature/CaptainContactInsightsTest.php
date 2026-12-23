@@ -128,6 +128,24 @@ class CaptainContactInsightsTest extends TestCase
         $this->assertNotContains('Tarefa do segredo', array_column($r->json('pending'), 'title'));
     }
 
+    public function test_cliente_com_muitos_processos_diz_quantos_ficaram_de_fora(): void
+    {
+        [$t, $client, $matters] = $this->scenario();
+        $u = $t['user']->id;
+        $role = StakeholderRole::admin()->where('tenantId', $t['tenant']->id)->firstOrFail();
+        for ($i = 1; $i <= 20; $i++) {
+            $m = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'CASE', 'title' => "Execução $i", 'responsibleId' => $u, 'createdById' => $u]);
+            MatterParty::admin()->create(['tenantId' => $t['tenant']->id, 'matterId' => $m->id, 'contactId' => $client->id, 'roleId' => $role->id, 'isClient' => true]);
+            Activity::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'TASK', 'title' => "Providência $i", 'status' => 'OPEN', 'matterId' => $matters['open']->id, 'responsibleId' => $u, 'createdById' => $u]);
+        }
+        $this->answer();
+        $r = $t['client']->post("/captain/tasks/contacts/{$client->id}")->assertOk();
+        // 22 visíveis fora do segredo (dois do cenário e estes 20): o modelo e a pessoa sabem que dois ficaram de fora.
+        $this->assertStringContainsString('<processos total="22" enviados="20">', end($this->llm->calls)['messages'][0]['content']);
+        $this->assertContains('O cliente tem 22 processos: o Assistente considerou 20, os ativos e os atualizados mais recentemente primeiro.', $r->json('insight.notes'));
+        $this->assertStringContainsString('<atividades_em_aberto total="21" enviadas="21">', end($this->llm->calls)['messages'][0]['content']);
+    }
+
     public function test_evento_de_dia_inteiro_vai_ao_modelo_sem_hora(): void
     {
         [$t, $client, $matters] = $this->scenario();

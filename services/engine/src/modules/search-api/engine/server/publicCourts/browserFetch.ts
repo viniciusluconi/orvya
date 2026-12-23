@@ -81,12 +81,18 @@ export function createBrowserFetch(
     let response: Response;
     for (;;) {
       const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-      response = await fetch(`${endpoint}/fetch`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: payload,
-        signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
-      });
+      try {
+        response = await fetch(`${endpoint}/fetch`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
+        });
+      } catch (error) {
+        if (init.signal?.aborted || timeout.aborted) throw error;
+        // Quem não respondeu foi o navegador do Orvya, não o tribunal.
+        throw new PublicCourtError('UNAVAILABLE', 'O navegador que consulta este tribunal não respondeu.');
+      }
       if (response.status !== 503) break;
       await response.body?.cancel().catch(() => undefined);
       if (Date.now() + BROWSER_FETCH_TIMING.busyPollMs > busyUntil) throw new PublicCourtError('BUSY');

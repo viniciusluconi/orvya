@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala no servidor a CLI do Super Admin (docs/cli.md): o serviço que o nginx do host chama, sem privilégio nenhum, e a
+# Instala no servidor a CLI do Super Admin (docs/modulos/cli.md): o serviço que o nginx do host chama, sem privilégio nenhum, e a
 # porta do su, que pede a senha do root. Rode como root, na pasta do Orvya, e de novo quando a página da CLI avisar que o
 # servidor está em outra versão:
 #   sudo bash scripts/install-cli-agent.sh                 instala ou atualiza (encerra os terminais abertos)

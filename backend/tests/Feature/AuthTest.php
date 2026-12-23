@@ -214,6 +214,7 @@ class AuthTest extends TestCase
     {
         $rate = Mockery::mock(RateLimitService::class);
         $rate->shouldReceive('hit')->andReturn(1);
+        $rate->shouldReceive('refund');
         $rate->shouldReceive('reset')->andThrow(new \RuntimeException('redis fora'));
         $this->app->instance(RateLimitService::class, $rate);
         // O login dentro de `escritorio` confere 200 mesmo com a limpeza das tentativas falhando.
@@ -286,7 +287,7 @@ class AuthTest extends TestCase
         $owner->post('/office/members', ['name' => 'Ana Convidada', 'email' => $email, 'profile' => 'SUPERVISED_LAWYER', 'canAccessFinancial' => true])->assertStatus(201);
         $token = $this->tokenDeConvite($email);
         $info = AcessoAgent::guest($this)->get("/auth/invite/$token")->assertOk();
-        $this->assertSame(['email' => $email, 'name' => 'Ana Convidada', 'tenantName' => $tenant->name, 'hasPassword' => false, 'requiresGoogle' => false, 'portal' => false], $info->json());
+        $this->assertSame(['email' => $email, 'name' => 'Ana Convidada', 'tenantName' => $tenant->name, 'hasPassword' => false, 'requiresGoogle' => false, 'portal' => false, 'requiresApple' => false], $info->json());
         $guest = AcessoAgent::guest($this);
         $guest->post('/auth/accept-invite', ['token' => $token, 'name' => 'Ana Convidada', 'password' => 'Senha-Convidada-2026!'])->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
         $me = $guest->get('/auth/me')->assertOk();

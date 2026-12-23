@@ -5,6 +5,7 @@ namespace App\Modules\Captain\Knowledge;
 use App\Models\CaptainDocument;
 use App\Modules\Captain\Office\OfficeAccountService;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 /**
  * Transforma o conteúdo de um documento em perguntas e respostas, como o `FaqGeneratorService` do Captain do Chatwoot:
@@ -74,6 +75,9 @@ class FaqGenerator
      * Perguntas e respostas do conteúdo já lido de um documento, sem repetições. Quem lê o conteúdo é o
      * {@see DocumentService}, que o guarda antes de chamar aqui.
      *
+     * Lista vazia quer dizer que o modelo leu e não achou o que perguntar. Resposta fora do formato, sem nenhuma
+     * pergunta aproveitada, é falha: quem relê a página precisa tentar de novo.
+     *
      * @param  list<array{name: string, mime: string, bytes: string}>  $attachments
      * @return list<array{question: string, answer: string}>
      */
@@ -92,14 +96,16 @@ class FaqGenerator
         $slices = self::slice($text);
         $collected = new FaqCollection;
         $parts = count($slices);
+        $valid = true;
         foreach ($slices as $index => $slice) {
             $pass = $this->onePass($d, $slice, $index + 1, $parts, []);
+            $valid = $valid && $pass['valid'];
             if ($collected->addAll($pass['faqs'])) {
                 break;
             }
         }
 
-        return $collected->all();
+        return self::result($collected, $valid);
     }
 
     /**
@@ -112,14 +118,27 @@ class FaqGenerator
     private function fromAttachment(CaptainDocument $d, array $attachments): array
     {
         $collected = new FaqCollection;
+        $valid = true;
         for ($part = 1; $part <= self::MAX_PASSES; $part++) {
             $pass = $this->onePass($d, '', $part, 0, $attachments);
+            $valid = $valid && $pass['valid'];
             if ($collected->addAll($pass['faqs']) || ! $pass['hasMore']) {
                 break;
             }
         }
 
-        return $collected->all();
+        return self::result($collected, $valid);
+    }
+
+    /** @return list<array{question: string, answer: string}> */
+    private static function result(FaqCollection $collected, bool $valid): array
+    {
+        $faqs = $collected->all();
+        if ($faqs === [] && ! $valid) {
+            throw new RuntimeException('A resposta da geração de perguntas veio fora do formato.');
+        }
+
+        return $faqs;
     }
 
     /**
@@ -128,7 +147,7 @@ class FaqGenerator
      * `$parts` é quantas partes o texto tem; 0 quando é anexo e o número de voltas não se sabe de antemão.
      *
      * @param  list<array{name: string, mime: string, bytes: string}>  $attachments
-     * @return array{faqs: list<array{question: string, answer: string}>, hasMore: bool}
+     * @return array{faqs: list<array{question: string, answer: string}>, hasMore: bool, valid: bool}
      */
     private function onePass(CaptainDocument $d, string $text, int $part, int $parts, array $attachments): array
     {
@@ -152,7 +171,7 @@ class FaqGenerator
     }
 
     /**
-     * @return array{faqs: list<array{question: string, answer: string}>, hasMore: bool}
+     * @return array{faqs: list<array{question: string, answer: string}>, hasMore: bool, valid: bool}
      */
     public static function parse(string $raw): array
     {
@@ -160,7 +179,7 @@ class FaqGenerator
         if (! is_array($json) || ! is_array($json['faqs'] ?? null)) {
             Log::warning('Assistente: resposta da geração de FAQs fora do formato', ['trecho' => mb_substr($raw, 0, 300)]);
 
-            return ['faqs' => [], 'hasMore' => false];
+            return ['faqs' => [], 'hasMore' => false, 'valid' => false];
         }
         $faqs = [];
         foreach ($json['faqs'] as $item) {
@@ -175,7 +194,7 @@ class FaqGenerator
             $faqs[] = ['question' => mb_substr($question, 0, 500), 'answer' => mb_substr($answer, 0, 5_000)];
         }
 
-        return ['faqs' => $faqs, 'hasMore' => ($json['temMais'] ?? $json['hasMore'] ?? false) === true];
+        return ['faqs' => $faqs, 'hasMore' => ($json['temMais'] ?? $json['hasMore'] ?? false) === true, 'valid' => $faqs !== [] || $json['faqs'] === []];
     }
 
     /** O modelo às vezes embrulha o JSON em ```json; tira a cerca antes de ler. */

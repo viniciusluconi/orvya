@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
- * Super Admin › CLI (docs/cli.md): o terminal do root no servidor. Quem o abre é o serviço do host
+ * Super Admin › CLI (docs/modulos/cli.md): o terminal do root no servidor. Quem o abre é o serviço do host
  * (scripts/cli/gateway.py), e a senha do root e o que se digita vão do navegador direto a ele, sem passar por aqui. O app só
  * assina o ingresso de quem pode abrir a conexão, responde ao serviço se a pessoa ainda pode estar lá e registra quem entrou,
  * quem errou a senha e quem saiu. A chave das assinaturas é criada pelo instalador (scripts/install-cli-agent.sh).

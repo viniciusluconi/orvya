@@ -94,11 +94,12 @@ class TenantLifecycleService
     }
 
     /**
-     * E-mails do titular + administradores ativos do escritório.
+     * E-mails do titular + administradores ativos do escritório; com `$allAdmins` falso, só o do titular, se ele ainda
+     * tem acesso.
      *
      * @return list<string>
      */
-    public function adminEmails(string $tenantId): array
+    public function adminEmails(string $tenantId, bool $allAdmins = true): array
     {
         $ownerId = Tenant::admin()->where('id', $tenantId)->value('ownerUserId');
         $members = Membership::admin()->with('user:id,email,isActive')->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
@@ -108,6 +109,10 @@ class TenantLifecycleService
                     $w->orWhere('userId', $ownerId);
                 }
             })->get();
+        if (! $allAdmins) {
+            $owner = $members->filter(static fn ($m) => $m->userId === $ownerId && $m->user?->isActive);
+            $members = $owner->isEmpty() ? $members : $owner;
+        }
         $emails = [];
         foreach ($members as $m) {
             if ($m->user && $m->user->isActive) {
@@ -135,12 +140,12 @@ class TenantLifecycleService
      * @param  array{label: string, url: string}|null  $cta
      * @param  bool  $officeLine  acrescenta o nome do escritório no fim do texto; `false` quando o corpo já o traz
      */
-    public function notifyTenantAdmins(string $tenantId, string $template, string $subject, string $title, string $bodyHtml, ?array $cta = null, ?NotificationTransaction $delivery = null, bool $officeLine = true): void
+    public function notifyTenantAdmins(string $tenantId, string $template, string $subject, string $title, string $bodyHtml, ?array $cta = null, ?NotificationTransaction $delivery = null, bool $officeLine = true, bool $allAdmins = true): void
     {
         try {
             $name = $officeLine ? Tenant::admin()->where('id', $tenantId)->value('name') : null;
             $content = $bodyHtml.($name !== null ? '<p>Escritório: <strong>'.MailTemplates::escapeHtml($name).'</strong>.</p>' : '');
-            foreach ($this->adminEmails($tenantId) as $to) {
+            foreach ($this->adminEmails($tenantId, $allAdmins) as $to) {
                 $this->notifyMail([
                     'to' => $to, 'subject' => $subject, 'template' => $template, 'tenantId' => $tenantId,
                     'html' => MailTemplates::mailTemplate($template, $title, $content, $cta ?? ['label' => 'Consultar assinatura', 'url' => $this->planUrl()]),

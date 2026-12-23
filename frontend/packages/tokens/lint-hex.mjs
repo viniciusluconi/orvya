@@ -24,7 +24,7 @@ function tailwindThemeTokens(roots) {
 const files = [];
 const visit = (path) => {
   if (statSync(path).isDirectory()) {
-    // A CLI do Console Admin tem o desenho próprio, com escopo e camadas dela (docs/cli.md).
+    // A CLI do Console Admin tem o desenho próprio, com escopo e camadas dela (docs/modulos/cli.md).
     if (path.endsWith('modules/superadmin/pages/cli')) return;
     if (path.includes('node_modules') || path.endsWith('dist')) return;
     for (const file of readdirSync(path)) visit(join(path, file));

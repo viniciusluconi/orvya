@@ -81,7 +81,7 @@ class ContactsController extends Controller
     /** "Possíveis duplicados": pares parecidos, para abrir a mesclagem. */
     public function duplicatePairs()
     {
-        return ['items' => $this->duplicates->pairs()];
+        return $this->duplicates->pairs();
     }
 
     #[HttpCode(200)]
@@ -112,9 +112,10 @@ class ContactsController extends Controller
         return app(RecordPeek::class)->contact($id);
     }
 
-    public function update(string $id)
+    /** `If-Match` leva o `updatedAt` da ficha aberta: se alguém a alterou depois, responde 409 em vez de sobrescrever. */
+    public function update(Request $request, string $id)
     {
-        return $this->svc->update($id, $this->body(Schemas::contact()));
+        return $this->svc->update($id, $this->body(Schemas::contact()), $request->header('if-match'));
     }
 
     #[HttpCode(204)]
@@ -131,7 +132,7 @@ class ContactsController extends Controller
     /** Listas das abas do detalhe: matters | consultations | documents | expenses | honoraries. */
     public function related(string $id, string $kind)
     {
-        return $this->svc->related($id, $kind);
+        return $this->svc->related($id, $kind, $this->query(Schemas::related()));
     }
 
     public function notifications(string $id)

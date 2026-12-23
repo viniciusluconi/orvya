@@ -117,7 +117,7 @@ Route::prefix('superadmin')->group(function () {
     Route::get('system/vps', [S::class, 'vps']);
     Route::post('system/vps/hostname', [S::class, 'hostname']);
     Route::post('system/vps/dns', [S::class, 'dns']);
-    // CLI (docs/cli.md): situação e ingresso para a página, e os pedidos assinados do serviço do host.
+    // CLI (docs/modulos/cli.md): situação e ingresso para a página, e os pedidos assinados do serviço do host.
     Route::get('cli', [Cli::class, 'show']);
     Route::post('cli/ticket', [Cli::class, 'ticket']);
     Route::post('cli/event', [Cli::class, 'event']);

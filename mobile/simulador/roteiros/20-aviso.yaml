@@ -1,0 +1,51 @@
+appId: net.orvya.ios
+name: Aviso no iPhone
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 120000
+- tapOn: 'Notificações, .*'
+- extendedWaitUntil:
+    visible: 'Ativar notificações'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 45-convite-dos-avisos
+- tapOn: 'Ativar notificações'
+- extendedWaitUntil:
+    visible: Permitir|Allow
+    timeout: 60000
+- takeScreenshot: 46-pergunta-do-iphone
+- tapOn: Permitir|Allow
+- waitForAnimationToEnd
+- pressKey: Home
+- evalScript: ${http.get('http://localhost:8099/_aviso')}
+- extendedWaitUntil:
+    visible: '.*Novo andamento em Letícia.*'
+    timeout: 20000
+    optional: true
+- takeScreenshot: 47-aviso
+# O aviso some do alto da tela em poucos segundos. Procurar o texto de novo levaria mais que isso, e o toque cairia no
+# ícone que está atrás: vai direto no lugar dele.
+- tapOn:
+    point: 50%, 12%
+- extendedWaitUntil:
+    visible: 'Andamentos, .*'
+    timeout: 60000
+    optional: true
+# Se ele sumiu antes do toque, continua na Central de Notificações.
+- runFlow:
+    when:
+      notVisible: 'Andamentos, .*'
+    commands:
+      - pressKey: Home
+      - swipe:
+          start: 20%, 0%
+          end: 20%, 80%
+      - waitForAnimationToEnd
+      - tapOn: '.*Novo andamento em Letícia.*'
+- extendedWaitUntil:
+    visible: 'Andamentos, .*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 48-aviso-aberto

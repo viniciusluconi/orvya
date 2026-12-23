@@ -62,7 +62,7 @@ export function BillingSettings({ readOnly }: { readOnly: boolean }) {
                 (t) =>
                   [
                     t.name,
-                    `${String(t.pct).replace('.', ',')}% do valor bruto, mínimo de ${formatBRL(t.minRetention)}`,
+                    `${String(t.pct).replace('.', ',')}% dos honorários, mínimo de ${formatBRL(t.minRetention)}`,
                   ] as [string, string],
               ),
               ['Simples nacional', b.simplesNacional ? 'Sim, sem retenções' : 'Não'],
@@ -151,7 +151,7 @@ function BillingModal({ billing, onClose }: { billing: Billing; onClose: () => v
                     <TextInput
                       aria-label="Percentual"
                       inputMode="decimal"
-                      value={String(t.pct)}
+                      value={String(t.pct).replace('.', ',')}
                       onChange={(e) => up({ ...t, pct: e.target.value.replace(',', '.') })}
                       invalid={!!err(`taxes.${i}.pct`)}
                     />

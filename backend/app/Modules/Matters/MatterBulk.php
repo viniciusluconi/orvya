@@ -5,7 +5,6 @@ namespace App\Modules\Matters;
 use App\Core\Context\Ctx;
 use App\Core\Context\MemberCtx;
 use App\Core\Context\RequestCtx;
-use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobHandle;
 use App\Core\Jobs\JobsService;
@@ -35,6 +34,7 @@ class MatterBulk
         private MatterWrites $writes,
         private MatterRemoval $removals,
         private MatterMonitoring $monitoring,
+        private MatterHistory $history,
     ) {}
 
     /** @return list<string> */
@@ -184,11 +184,11 @@ class MatterBulk
                 break;
             case 'CHANGE_RESPONSIBLE':
                 $this->access->getEditable($id);
-                MatterRows::updateMatter($id, ['responsibleId' => $p['responsibleId'], 'responsibleTeamId' => null, 'version' => MatterRows::bumpVersion()]);
+                $this->history->record($id, static fn () => MatterRows::updateMatter($id, ['responsibleId' => $p['responsibleId'], 'responsibleTeamId' => null, 'version' => MatterRows::bumpVersion()]));
                 break;
             case 'CHANGE_CLIENT':
                 $this->access->getEditable($id);
-                Db::tx(function () use ($id, $p) {
+                $this->history->record($id, static function () use ($id, $p) {
                     // O contato que já é parte continua na mesma linha, com a qualificação e o polo dele; antes ela era
                     // apagada e recriada sem polo e com o papel do cliente anterior (nulo em processo sem cliente).
                     $main = MatterParty::query()->where('matterId', $id)->where('isClient', true)->orderByDesc('isMainClient')->first();

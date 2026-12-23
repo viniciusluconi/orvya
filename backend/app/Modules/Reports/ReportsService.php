@@ -130,14 +130,14 @@ class ReportsService
                 $unit = 'meses';
                 break;
             case 'charges':
-                $count = app(TenantChargesService::class)->list(\App\Modules\Asaas\Schemas::chargeListQuery()->parse(array_merge($f, ['page' => 1, 'pageSize' => 1])))['total'];
+                ['chargeCount' => $count, 'mirror' => $mirror] = app(TenantChargesService::class)->list(\App\Modules\Asaas\Schemas::chargeListQuery()->parse(array_merge($f, ['page' => 1, 'pageSize' => 1])));
                 break;
             case 'statement':
                 $count = app(EfiAccountService::class)->statement(self::accountId($f), \App\Modules\Efi\Schemas::statementQuery()->parse(array_merge($f, ['page' => 1, 'pageSize' => 1])))['total'];
                 break;
         }
 
-        return ['count' => $count, 'unit' => $unit];
+        return ['count' => $count, 'unit' => $unit] + (isset($mirror) ? ['mirror' => $mirror] : []);
     }
 
     /** @param array<string, mixed> $f @return list<array<string, mixed>> */

@@ -50,6 +50,34 @@ class PortalTest extends TestCase
         return ['owner' => $owner, 'portal' => $this->clientFor($pu->id, $t, 'PORTAL'), 'm1' => $m1, 'm2' => $m2, 'doc' => $doc, 'hidden' => $hidden, 'clientA' => $a];
     }
 
+    /** "Compartilhar com clientes" separa o que algum cliente vê do que só ficou marcado, sem cliente ou sem portal. */
+    public function test_compartilhar_diz_quais_documentos_nenhum_cliente_ve(): void
+    {
+        ['owner' => $owner, 'portal' => $portal, 'm1' => $m1, 'm2' => $m2, 'clientA' => $a] = $this->setUpPortal();
+        $c = $owner['client'];
+        $link = static fn (string $name, array $links) => $c->post('/documents/link', ['description' => $name, 'url' => 'https://exemplo.com.br/doc'] + $links)->assertCreated()->json('id');
+        $byMatter = $link('Do processo do cliente', ['matterId' => $m1->id]);
+        $byContact = $link('Do cadastro do cliente', ['contactId' => $a->id]);
+        $noPortal = $link('De cliente sem portal', ['matterId' => $m2->id]);
+        $loose = $link('Sem cliente nem processo', []);
+
+        $res = $c->post('/documents/batch', ['ids' => [$byMatter, $byContact, $noPortal, $loose], 'action' => 'SHARE'])->assertCreated();
+        $this->assertEqualsCanonicalizing([$byMatter, $byContact, $noPortal, $loose], $res->json('updated'));
+        $this->assertEqualsCanonicalizing([$noPortal, $loose], $res->json('unseen'));
+
+        $rows = array_column($c->get('/documents?limit=30')->assertOk()->json('items'), 'clientCanView', 'id');
+        $this->assertSame([true, true, false, false], [$rows[$byMatter], $rows[$byContact], $rows[$noPortal], $rows[$loose]]);
+        // A mesma conta do que o portal entrega.
+        $seen = [...array_column($portal->get("/portal/matters/{$m1->id}")->json('documents'), 'id'), ...array_column($portal->get('/portal/documents')->json(), 'id')];
+        $this->assertContains($byMatter, $seen);
+        $this->assertContains($byContact, $seen);
+        $this->assertNotContains($noPortal, $seen);
+
+        Membership::admin()->where('contactId', $a->id)->update(['status' => 'INACTIVE']);
+        $this->assertFalse($c->get("/documents/$byContact")->json('clientCanView'));
+        $this->assertNull($c->post('/documents/batch', ['ids' => [$byContact], 'action' => 'UNSHARE'])->json('unseen'));
+    }
+
     public function test_cliente_ve_apenas_o_que_e_seu(): void
     {
         ['portal' => $portal, 'm1' => $m1, 'm2' => $m2, 'doc' => $doc, 'hidden' => $hidden] = $this->setUpPortal();

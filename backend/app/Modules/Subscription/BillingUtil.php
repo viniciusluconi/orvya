@@ -22,6 +22,9 @@ final class BillingUtil
         'REFUNDED', 'CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE', 'AWAITING_CHARGEBACK_REVERSAL', 'CANCELED',
     ];
 
+    /** Pagamento contestado: volta a pago se a disputa for ganha, o que a precedência sozinha não distingue de um aviso atrasado. */
+    public const DISPUTED_STATUSES = ['CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE', 'AWAITING_CHARGEBACK_REVERSAL'];
+
     /** Precedência para a guarda de ordem (doc 06 §A.6.4). */
     public const PRECEDENCE = [
         'PENDING' => 0,
@@ -62,6 +65,17 @@ final class BillingUtil
         return in_array($s, self::KNOWN_INVOICE_STATUSES, true) ? $s : null;
     }
 
+    /**
+     * Valor da fatura na cobrança do provedor: paga com juros, multa ou desconto, ela passa a mostrar em `value` o valor pago
+     * e guarda o da fatura em `originalValue`.
+     *
+     * @param  array<string, mixed>  $p
+     */
+    public static function invoiceValue(array $p): mixed
+    {
+        return $p['originalValue'] ?? $p['value'] ?? null;
+    }
+
     /** Evento sintético que leva uma fatura ao status remoto (conciliação). */
     public static function eventForStatus(?string $status): string
     {
@@ -74,6 +88,8 @@ final class BillingUtil
             'CANCELED' => 'PAYMENT_DELETED',
             'AWAITING_RISK_ANALYSIS' => 'PAYMENT_AWAITING_RISK_ANALYSIS',
             'CHARGEBACK_REQUESTED' => 'PAYMENT_CHARGEBACK_REQUESTED',
+            'CHARGEBACK_DISPUTE' => 'PAYMENT_CHARGEBACK_DISPUTE',
+            'AWAITING_CHARGEBACK_REVERSAL' => 'PAYMENT_AWAITING_CHARGEBACK_REVERSAL',
             default => 'PAYMENT_UPDATED',
         };
     }
@@ -262,6 +278,12 @@ final class BillingUtil
     public static function dateOf(string $iso): Carbon
     {
         return Carbon::parse("{$iso}T00:00:00Z")->utc();
+    }
+
+    /** Data de um filtro vindo do endereço; texto ou dia inexistente vale como filtro ausente. */
+    public static function filterDate(?string $iso): ?Carbon
+    {
+        return $iso !== null && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $iso, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? self::dateOf($iso) : null;
     }
 
     public static function addCycle(DateTimeInterface $d, ?string $cycle): Carbon

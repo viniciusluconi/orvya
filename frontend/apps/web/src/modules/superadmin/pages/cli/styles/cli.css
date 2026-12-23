@@ -1,5 +1,5 @@
 /*
- * A CLI aberta (docs/cli.md): a tela toda por cima do Console Admin, na camada das gavetas do kit, para as janelas e os menus
+ * A CLI aberta (docs/modulos/cli.md): a tela toda por cima do Console Admin, na camada das gavetas do kit, para as janelas e os menus
  * abrirem acima. A moldura usa os papéis de cor do kit, no escuro ou no claro conforme o tema do terminal; o terminal, as cores
  * do tema (`--term` e `--term-ink`, lib/themes.ts). Carregado só com a CLI aberta.
  */

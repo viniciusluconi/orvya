@@ -1,0 +1,32 @@
+appId: net.orvya.ios
+name: Início
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: 03-inicio
+- tapOn: 'Adicionar'
+- extendedWaitUntil:
+    visible: 'Tarefa'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 04-adicionar
+- tapOn: 'Contato'
+- extendedWaitUntil:
+    visible: 'Adicionar contato'
+    timeout: 60000
+- tapOn: 'Cancelar'
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 60000
+- scrollUntilVisible:
+    element: Mostrar valores em reais
+    centerElement: true
+- tapOn: 'Mostrar valores em reais'
+- swipe:
+    start: 50%, 60%
+    end: 50%, 45%
+- waitForAnimationToEnd
+- takeScreenshot: 05-inicio-financeiro

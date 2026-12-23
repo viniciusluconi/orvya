@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Agente da CLI do Superadmin (docs/cli.md): o lado que roda como root, aberto pelo su depois da senha certa.
+"""Agente da CLI do Superadmin (docs/modulos/cli.md): o lado que roda como root, aberto pelo su depois da senha certa.
 
 Fala só com o serviço da CLI (gateway.py), pelo socket que recebe na entrada padrão, em quadros: o tamanho (4 bytes), o
 tipo (J, um JSON; D, dados) e o conteúdo. Os dados levam na frente o canal (1, terminal; 2, arquivo) e o número (4 bytes).

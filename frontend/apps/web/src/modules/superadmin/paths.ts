@@ -32,7 +32,7 @@ export const conversionsPath = `${SA}/acquisition/conversions`;
 export const settingsPath = (tab?: string) => withQuery(`${SA}/settings`, { tab });
 /** Prévia das telas do cadastro público e da configuração inicial do app. */
 export const signupScreensPath = `${SA}/settings/telas-do-cadastro`;
-/** CLI: o terminal do servidor, como root (docs/cli.md). O mesmo endereço do nginx, que dá a esta página uma política própria. */
+/** CLI: o terminal do servidor, como root (docs/modulos/cli.md). O mesmo endereço do nginx, que dá a esta página uma política própria. */
 export const cliPath = `${SA}/cli`;
 /** Repositório: alterações no código, commit e envio ao GitHub (só em desenvolvimento). */
 export const repositoryPath = (tab?: 'changes' | 'github') =>

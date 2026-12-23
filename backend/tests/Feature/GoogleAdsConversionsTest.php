@@ -164,6 +164,8 @@ class GoogleAdsConversionsTest extends TestCase
 
     public function test_monta_o_evento_com_clique_valor_order_id_e_email_e_celular_com_hash(): void
     {
+        // E-mail e celular só vão com clique recente: sem fixar o dia, o teste venceria sozinho.
+        Carbon::setTestNow('2026-11-25T12:00:00Z');
         $this->googleApi();
         $o = $this->escritorio(['gclid' => 'GCLID-'.self::uid(), 'utmSource' => 'google', 'utmMedium' => 'cpc', 'arrivedAt' => Carbon::parse('2026-11-23T12:00:00Z')]);
         [$row] = app(ConversionsService::class)->record($o['tenantId'], 'pagamento_1', 'fatura-'.self::uid(), 21900, Carbon::parse('2026-11-24T15:30:00Z'));

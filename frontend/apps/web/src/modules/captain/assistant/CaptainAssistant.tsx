@@ -23,7 +23,7 @@ import { CaptainMark } from '../icons';
 import { pageContext, type PageContext } from './pageContext';
 
 /**
- * Assistente do Assistente no formato do Breeze do HubSpot (16/12/2026, a pedido do dono): o mesmo chat em três modos, que a
+ * Assistente no formato do Breeze do HubSpot (16/12/2026, a pedido do dono): o mesmo chat em três modos, que a
  * pessoa troca pelo botão de layout do painel e que fica guardado no navegador.
  * - Barra lateral: um cartão de 400 px colado ao menu, que empurra a página (ela continua usável ao lado).
  * - Flutuante: uma janela sobre a página, no canto inferior esquerdo; arrasta pelo topo e redimensiona pelos 4 cantos.
@@ -368,7 +368,7 @@ function useInternal() {
   return ctx;
 }
 
-/** Abrir, fechar e trocar o modo do assistente do Assistente de qualquer tela do app. */
+/** Abrir, fechar e trocar o modo do Assistente de qualquer tela do app. */
 export function useCaptainAssistant(): PublicContext {
   return useInternal();
 }

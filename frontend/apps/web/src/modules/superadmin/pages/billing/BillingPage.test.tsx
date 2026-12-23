@@ -92,7 +92,7 @@ function renderPage(path: string) {
 describe('cobranças da plataforma', () => {
   it('mostra no topo só o que pede ação, sem a faixa de indicadores', async () => {
     renderPage('/superadmin/billing');
-    expect(await screen.findByText('2 divergência(s) aberta(s) com o provedor')).toBeTruthy();
+    expect(await screen.findByText('2 divergências abertas com o provedor')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Indicadores' })).toBeNull();
     expect(screen.queryByText('Receita mensal recorrente')).toBeNull();
     const tabs = within(screen.getByRole('tablist', { name: 'Cobranças' }));

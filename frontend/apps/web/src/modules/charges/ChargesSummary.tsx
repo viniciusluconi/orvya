@@ -9,6 +9,7 @@ import { plural } from '@/lib/format';
 import { axis } from '../dashboards/charts';
 import { PERIOD_LABEL, type ChargePeriod, type ChargeSummary } from './api';
 import { GROUP_TONE } from './chargeGroups';
+import { MirrorCoverage } from './MirrorNotice';
 
 export interface SummaryFilters {
   period: ChargePeriod;
@@ -74,6 +75,7 @@ export function ChargesSummary({
     queryKey: ['financial', 'charges', 'summary', query],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       api.get<ChargeSummary>('/financial/charges/summary', query, { signal }),
+    refetchInterval: ({ state }) => (state.data?.mirror?.problem === 'BUSY' ? 15_000 : false),
   });
   const data = summary.data;
   if (summary.isError) return <ErrorCard error={summary.error} onRetry={() => summary.refetch()} />;
@@ -85,18 +87,21 @@ export function ChargesSummary({
         ))}
       </KpiRow>
     );
-  if (chart)
-    return (
-      <Card>
-        <SummaryChart data={data} onOpenGroup={onOpenGroup} />
-      </Card>
-    );
   return (
-    <KpiRow>
-      {CHARGE_GROUPS.map((g) => (
-        <GroupKpi key={g} group={g} data={data.groups[g]} onOpen={() => onOpenGroup(g)} />
-      ))}
-    </KpiRow>
+    <>
+      {chart ? (
+        <Card>
+          <SummaryChart data={data} onOpenGroup={onOpenGroup} />
+        </Card>
+      ) : (
+        <KpiRow>
+          {CHARGE_GROUPS.map((g) => (
+            <GroupKpi key={g} group={g} data={data.groups[g]} onOpen={() => onOpenGroup(g)} />
+          ))}
+        </KpiRow>
+      )}
+      <MirrorCoverage mirror={data.mirror} from={range.from} />
+    </>
   );
 }
 

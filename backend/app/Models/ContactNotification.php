@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Core\Database\Casts\JsonValue;
+use App\Core\Database\Casts\PgArray;
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -14,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $type
  * @property string $email
  * @property \Illuminate\Support\Carbon|null $lastSentAt
+ * @property mixed|null $sentHearings
+ * @property array $mergedIds
  * @property bool $isActive
  * @property \Illuminate\Support\Carbon $createdAt
  */
@@ -31,6 +35,8 @@ class ContactNotification extends Model
 
     protected $casts = [
         'lastSentAt' => 'datetime',
+        'sentHearings' => JsonValue::class,
+        'mergedIds' => PgArray::class,
         'isActive' => 'boolean',
         'createdAt' => 'datetime',
     ];

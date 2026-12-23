@@ -54,6 +54,10 @@ export function useEditorGuard(value: unknown, pending = false, enabled = true, 
       baseline.current = signature;
       guard.commit();
     },
+    /** O que o servidor devolveu depois do próprio salvar não é mudança de outra sessão, mesmo com edição em curso. */
+    adoptRemote(saved: unknown) {
+      remoteBaseline.current = JSON.stringify(saved);
+    },
     hydrate() {
       hydrating.current = true;
     },

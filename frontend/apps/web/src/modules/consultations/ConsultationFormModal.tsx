@@ -1,6 +1,6 @@
 import { ErrorCard } from '@/components/ErrorCard';
 import { useEditorGuard } from '@/lib/useEditorGuard';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -12,6 +12,7 @@ import {
   RichTextEditor,
   Spinner,
   TextInput,
+  useConfirm,
   useToast,
   type AcOption,
   ModalActions,
@@ -26,6 +27,7 @@ import type { ConsultationDetail } from './types';
 export default function ConsultationFormModal({ context, onClose }: QuickAddProps) {
   const navigate = useNavigate();
   const toast = useToast();
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const editing = !!context.editId;
   const [loading, setLoading] = useState(editing);
@@ -42,11 +44,14 @@ export default function ConsultationFormModal({ context, onClose }: QuickAddProp
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
+  // Versão que preencheu os campos: a gravação só vale se ninguém alterou o atendimento depois.
+  const version = useRef<string | undefined>(undefined);
+  const discard = useRef(false);
   const editor = useEditorGuard({ clients, subject, matter, noteHtml }, busy);
   const requestClose = () => editor.close(onClose);
 
   useEffect(() => {
-    if (!editing || editor.dirty) return;
+    if (!editing || (editor.dirty && !discard.current)) return;
     let active = true;
     setLoading(true);
     setLoadError(null);
@@ -54,7 +59,10 @@ export default function ConsultationFormModal({ context, onClose }: QuickAddProp
       .get<ConsultationDetail>(`/consultations/${context.editId}`)
       .then((c) => {
         if (!active) return;
+        // Só depois de carregar: se a busca falha, tentar de novo ainda precisa passar pelo que foi digitado.
+        discard.current = false;
         editor.hydrate();
+        version.current = c.version;
         setClients(c.clients.map((x) => ({ id: x.id, label: x.name })));
         setSubject(c.subject);
 
@@ -83,7 +91,11 @@ export default function ConsultationFormModal({ context, onClose }: QuickAddProp
     try {
       const body = { clientIds: clients.map((c) => c.id), subject, matterId: matter?.id ?? null };
       const saved = editing
-        ? await api.put<ConsultationDetail>(`/consultations/${context.editId}`, body)
+        ? await api.put<ConsultationDetail>(
+            `/consultations/${context.editId}`,
+            body,
+            version.current ? { 'If-Match': version.current } : undefined,
+          )
         : await api.post<ConsultationDetail>('/consultations', { ...body, noteHtml });
       qc.invalidateQueries({ queryKey: ['consultations'] });
       qc.invalidateQueries({ queryKey: ['matters'] });
@@ -97,6 +109,18 @@ export default function ConsultationFormModal({ context, onClose }: QuickAddProp
     } catch (e) {
       if (e instanceof ApiError && e.code === 'VALIDATION_ERROR') setErrors(e.fieldErrors);
       applyApiErrors(e, null, toast, toastId);
+      if (!(e instanceof ApiError) || e.code !== 'VERSION_CONFLICT') return;
+      const reload = await confirm({
+        title: 'Atendimento alterado por outra pessoa',
+        message:
+          'Alguém salvou este atendimento enquanto você editava. Carregar a versão atual descarta o que você digitou aqui.',
+        confirmLabel: 'Carregar a versão atual',
+        cancelLabel: 'Continuar editando',
+      });
+      if (!reload) return;
+      qc.invalidateQueries({ queryKey: ['consultations'] });
+      discard.current = true;
+      setAttempt((n) => n + 1);
     } finally {
       setBusy(false);
     }

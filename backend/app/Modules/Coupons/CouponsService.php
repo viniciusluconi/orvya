@@ -65,7 +65,7 @@ class CouponsService
         $where = static function ($query) use ($term) {
             if (Js::truthy($term) && is_string($term)) {
                 $query->where(static fn ($w) => $w->where('code', 'like', '%'.Db::likeEscape(mb_strtoupper($term, 'UTF-8')).'%')
-                    ->orWhere('description', 'ilike', '%'.Db::likeEscape($term).'%'));
+                    ->orWhereRaw(Db::textLike('description'), ['%'.Db::likeEscape($term).'%']));
             }
         };
         $rows = Coupon::admin()->where($where)->orderBy('createdAt', 'desc')->offset((int) (($page - 1) * $pageSize))->limit((int) $pageSize)->get();

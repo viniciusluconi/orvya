@@ -856,12 +856,13 @@ function ReachCard({ d }: { d: EmailOverview }) {
         created?: number;
         unsubscribed?: number;
         optedOutInApp?: number;
+        resubscribed?: number;
         tags?: number;
         skipped?: string;
       };
       return s.skipped
         ? 'Sincronização já em andamento.'
-        : `${s.contacts ?? 0} contatos conferidos: ${s.created ?? 0} novos, ${s.tags ?? 0} tags, ${(s.unsubscribed ?? 0) + (s.optedOutInApp ?? 0)} descadastros alinhados.`;
+        : `${s.contacts ?? 0} contatos conferidos: ${s.created ?? 0} novos, ${s.tags ?? 0} tags, ${(s.unsubscribed ?? 0) + (s.optedOutInApp ?? 0) + (s.resubscribed ?? 0)} inscrições alinhadas.`;
     },
   );
   const disconnect = useEmailAction(

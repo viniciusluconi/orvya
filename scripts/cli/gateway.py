@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serviço da CLI do Superadmin (docs/cli.md): a porta entre o navegador e o agente que roda como root.
+"""Serviço da CLI do Superadmin (docs/modulos/cli.md): a porta entre o navegador e o agente que roda como root.
 
 Roda no servidor como o usuário orvya-cli, sem privilégio nenhum. O nginx entrega aqui o WebSocket da página, aceito só
 com o ingresso que o app assina para quem está no Superadmin com o módulo CLI. A senha do root vai para o su do próprio
@@ -616,7 +616,7 @@ class Gateway:
 
 async def main():
     if os.environ.get('LISTEN_FDS') != '1':
-        raise SystemExit('Este serviço é aberto pelo systemd (orvya-cli.socket): veja docs/cli.md.')
+        raise SystemExit('Este serviço é aberto pelo systemd (orvya-cli.socket): veja docs/modulos/cli.md.')
     listener = socket.socket(fileno=3)
     folder = os.environ.get('CREDENTIALS_DIRECTORY', '')
     with open(os.path.join(folder, 'cli.json'), encoding='utf-8') as file:

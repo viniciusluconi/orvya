@@ -126,6 +126,15 @@ export function validateActivityByType(
     e.push({ path: 'endAt', message: 'O término deve ser após o início' });
   if (a.alertAmount && !a.alertUnit) e.push({ path: 'alertUnit', message: 'Obrigatório' });
   if (a.recurrenceUntil && !a.recurrenceRule) e.push({ path: 'recurrenceRule', message: 'Obrigatório' });
+  // Início ou data; o fim da repetição é um dia civil, comparado ao dia do início em Brasília.
+  const day = a.startAt
+    ? new Date(Date.parse(a.startAt) - 3 * 3_600_000).toISOString().slice(0, 10)
+    : a.dueDate?.slice(0, 10);
+  if (a.recurrenceRule && a.recurrenceUntil && day && a.recurrenceUntil.slice(0, 10) < day)
+    e.push({
+      path: 'recurrenceUntil',
+      message: 'A repetição não pode terminar antes da data da atividade.',
+    });
   return e;
 }
 

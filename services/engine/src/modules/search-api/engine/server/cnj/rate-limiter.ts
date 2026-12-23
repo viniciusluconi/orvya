@@ -55,6 +55,12 @@ const LEASE_MS = 30_000;
  * a resposta de 40 s chegava com a vaga vencida e não recuperava nada.
  */
 const LEASE_MARGIN_MS = 10_000;
+/**
+ * Recusa de acesso (401/403) do DJEN: as consultas param por este prazo e uma só volta a tentar, como já acontecia no
+ * JUS.BR. Antes, uma única recusa passageira parava a captura de todos os escritórios até alguém usar o "Testar". No
+ * JUS.BR, a recusa que chega aqui é da conta da plataforma: continua esperando o painel.
+ */
+const ACCESS_RETRY_MS: Record<CnjService, number> = { DJEN: 30 * WINDOW_MS, JUSBR: Infinity };
 const CIRCUIT_FAILURES = 5;
 const CIRCUIT_OPEN_MS = 5 * WINDOW_MS;
 const HIGH_WAIT_MS = 2_500;
@@ -220,7 +226,7 @@ export type CallOptions = {
   responseType?: 'json' | 'binary';
   validateJson?: (value: unknown) => boolean;
   validateBody?: (body: Buffer, headers: HttpResult['headers']) => boolean;
-  /** Exclusivo do teste explícito no painel; uma única sondagem após investigar 401/403. */
+  /** Exclusivo do teste explícito no painel: sonda mesmo com o circuito aberto ou o acesso suspenso. */
   diagnostic?: boolean;
   /** Testes com várias chamadas só recuperam acesso/circuito no último retorno validado. */
   recoverAccess?: boolean;
@@ -230,7 +236,7 @@ export type CallOptions = {
    * busca de um escritório pode negar só aquela consulta (processo sigiloso, critério recusado):
    * quem o recebe confere a conta com uma sondagem neutra antes de suspender
    * (`src/server/jusbr/http.ts`). Fora desta lista, 401/403 suspendem o serviço até o teste do
-   * painel.
+   * painel ou, no DJEN, até a nova tentativa (`ACCESS_RETRY_MS`).
    */
   refusedAsResponse?: readonly (401 | 403)[];
   signal?: AbortSignal;
@@ -271,7 +277,9 @@ type Reservation =
 async function tryReserve(service: CnjService, options: CallOptions, leaseMs: number): Promise<Reservation> {
   return withLock(service, async (tx, state, now) => {
     await assertCnjOwnership(tx);
-    if (state.accessBlockedStatus && !options.diagnostic) throw new CnjAccessError(state.accessBlockedStatus);
+    const retryAccessAt = (state.accessBlockedAt?.getTime() ?? 0) + ACCESS_RETRY_MS[service];
+    if (state.accessBlockedStatus && !options.diagnostic && now < retryAccessAt)
+      throw new CnjAccessError(state.accessBlockedStatus);
     const circuit = state.circuitOpenUntil?.getTime() ?? 0;
     // O "Testar" do painel é a sondagem explícita: consulta mesmo com o circuito aberto (uma de cada
     // vez) e, com sucesso, fecha o circuito.
@@ -388,6 +396,7 @@ async function receiveHeaders(
   pace: JusbrPace = paceOf(service, undefined),
 ): Promise<number> {
   const base = BASE_INTERVAL_MS[service];
+  const refused = (status === 401 || status === 403) && !refusedAsResponse.includes(status);
   let unknown: string[] = [];
   const waitMs = await withLock(service, async (tx, state, now) => {
     // Retry-After é um mínimo em todos os serviços; o teto de reset continua independente.
@@ -486,7 +495,7 @@ async function receiveHeaders(
         data.floorUntil = new Date(pause + JUSBR_TIMING.floorMs);
       }
     }
-    if ((status === 401 || status === 403) && !refusedAsResponse.includes(status)) {
+    if (refused) {
       data.accessBlockedStatus = status;
       data.accessBlockedAt = new Date(now);
       // Invalida sucessos antigos, inclusive de outra instância.
@@ -508,13 +517,20 @@ async function receiveHeaders(
       `[cnj] Cabeçalho de limite não interpretado (${service}): ${header.slice(0, 60)}; o ritmo segue os cabeçalhos conhecidos.`,
     );
   }
-  if (status === 429 || ((status === 401 || status === 403) && !refusedAsResponse.includes(status)))
+  if (status === 429 || refused)
     logServerFailure('cnj/limiter:restricted', undefined, {
       service,
       status,
       pauseMs: waitMs,
       correlationId,
     });
+  // O card do JUS.BR é da sessão da conta (`jusbr/session.ts`). O do DJEN muda aqui, e o Laravel avisa os Super Admins.
+  if (refused && service === 'DJEN') {
+    const retryAt = formatInTimeZone(new Date(Date.now() + ACCESS_RETRY_MS.DJEN), APP_TIMEZONE, 'HH:mm:ss');
+    await reportService('DJEN', false, `O DJEN recusou o acesso (HTTP ${status}). Nova tentativa a partir das ${retryAt}.`).catch(
+      (error) => logServerFailure('cnj/limiter:heartbeat', error),
+    );
+  }
   return waitMs;
 }
 
@@ -538,6 +554,7 @@ async function release(
   let opened: Date | null = null;
   let circuitOpened = 0;
   let circuitClosed = 0;
+  let answered = false;
   try {
     await withLock(service, async (tx, state, now) => {
       const leases = readLeases(state.inFlight, now);
@@ -549,6 +566,7 @@ async function release(
       if (own && lease.generation === state.circuitGeneration) {
         if (outcome === 'OK') {
           data.consecutiveFailures = 0;
+          answered = true;
           if (service === 'JUSBR' && pace.adaptive) {
             // Respostas seguidas sem recusa, fora da penalidade: o intervalo encurta 15%, até o piso.
             const calm = state.calmStreak + 1;
@@ -565,7 +583,7 @@ async function release(
             data.circuitOpenUntil = null;
             circuitClosed = 1;
           }
-          if (lease.diagnostic && lease.recover && state.accessBlockedStatus) {
+          if (lease.probe && lease.recover && state.accessBlockedStatus) {
             data.accessBlockedStatus = null;
             data.accessBlockedAt = null;
           }
@@ -609,6 +627,12 @@ async function release(
     logServerFailure('cnj/limiter:circuit-open', undefined, { service });
     await reportService(service, false, circuitMessage(service, opened));
   }
+  // A resposta válida tira o DJEN da falha. Antes, só o "Testar" gravava a volta: depois da primeira falha, o painel e a
+  // página de situação o davam como parado para sempre, com a captura funcionando.
+  if (answered && service === 'DJEN' && lease.recover)
+    await db.serviceHeartbeat
+      .updateMany({ where: { service, ok: false }, data: { ok: true, message: null, lastSeenAt: new Date() } })
+      .catch((error) => logServerFailure('cnj/limiter:heartbeat', error));
 }
 
 function backoff(attempt: number): number {

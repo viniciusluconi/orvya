@@ -18,8 +18,10 @@ import {
   type AppealGrade,
   type PublicGrade,
   type PublicRoute,
+  type PublicSystem,
 } from './courts';
-import { recordPublicEvent, todayCount } from './events';
+import { recordPublicEvent, stoppedBefore, todayCount } from './events';
+import { recordedUntil } from './recorded';
 import { acquireCourtSlot } from './limiter';
 import {
   CAPTCHA_REFUSAL_MESSAGES,
@@ -31,6 +33,7 @@ import type { FetchLike } from './session';
 import {
   PUBLIC_ERROR_MESSAGES,
   PublicCourtError,
+  SYSTEM_DOWN_CODES,
   type CaptchaTrace,
   type PublicProcess,
   type PublicCourtErrorCode,
@@ -46,7 +49,7 @@ import { appealFromMovements, appealHint, mergeAppeal } from './appeal';
  * monitoramento e pelo "Testar conexão" do painel. Escolhe o conector pelo número CNJ, confere o
  * interruptor e o teto diário, reserva a vez no limitador do tribunal, executa (com uma nova
  * tentativa depois de falha passageira de rede ou recusa do firewall, e passando aos outros sistemas
- * do tribunal quando um não encontra o número ou recusa o acesso) e grava o registro com o
+ * do tribunal quando um não encontra o número, recusa o acesso ou está fora do ar) e grava o registro com o
  * resultado do tribunal.
  * Ordem das fontes do número: (1) a conta da plataforma no tribunal (consulta autenticada), quando
  * configurada; (2) a consulta pública do mesmo tribunal, com o 2Captcha; (3) o JUS.BR, decidido por
@@ -59,6 +62,10 @@ export type PublicQueryContext = {
   /** Espera máxima pela vez no tribunal (ms). */
   waitMs?: number;
   knownKeys?: ReadonlySet<string>;
+  /** Andamentos já gravados do 1º grau: a leitura para neles, e a remessa ao recurso pode ser um deles. */
+  knownOrigin?: PublicProcess['movements'];
+  /** Coleta anterior que parou no meio do histórico (`PublicProcess.movementsCursor`); `grade`: no do recurso. */
+  resume?: NonNullable<ConnectorDeps['resume']> & { grade?: AppealGrade };
   signal?: AbortSignal;
   /** Testes: `fetch` e solver no lugar dos reais. */
   fetch?: FetchLike;
@@ -91,6 +98,11 @@ export type PublicQueryContext = {
    * tribunal (`chosenCourtRoute`). Nos demais, vale o número.
    */
   court?: PublicCourt;
+  /**
+   * Portal que o teste do painel já viu fora do ar: a consulta vai direto aos outros sistemas do tribunal. Com `error`, o
+   * "não encontrado" deles não vale como resposta (o número de teste, que não existe em nenhum, dispensa).
+   */
+  downPortal?: { url: string; error: PublicCourtError | null };
   /** Recurso da coleta anterior (o sistema que respondeu vai primeiro). */
   previousAppellate?: PublicProcess['appellate'];
 };
@@ -256,11 +268,16 @@ async function externalPublicQuery(digits: string, context: PublicQueryContext):
     if (!config.appellate && context.kind !== 'TEST') return unsupported(route.court);
     return gradeQuery(route.court, route.grade, digits, context, config);
   }
-  const first = await gradeQuery(route.court, route.grade, digits, context, config);
+  const { resume } = context;
+  const first = await gradeQuery(route.court, route.grade, digits, { ...context, resume: resume?.grade ? undefined : resume }, config);
   if (!first.ok || route.grade !== 'G1' || context.grade === 'G1') return first;
+  // Histórico que continua na próxima coleta: o recurso entra quando o 1º grau terminar.
+  if (first.process.movementsCursor) return first;
   const appealCourt = appealCourtOf(route.court);
   const grade =
-    context.appealGrade ?? appealFromMovements(first.process.movements) ?? (await appealHint(digits));
+    context.appealGrade ??
+    appealFromMovements([...first.process.movements, ...(context.knownOrigin ?? [])]) ??
+    (await appealHint(digits));
   if (!grade) return first;
   const appealConfig = appealCourt === route.court ? config : await courtConfigFor(appealCourt, context);
   if (!appealConfig.enabled || (!appealConfig.appellate && courtGrade(appealCourt) === 'G1')) return first;
@@ -280,7 +297,11 @@ async function externalPublicQuery(digits: string, context: PublicQueryContext):
       appealCourt,
       item,
       digits,
-      { ...context, preferredSystem: previous?.grade === item ? previous.system : undefined },
+      {
+        ...context,
+        resume: resume?.grade === item ? resume : undefined,
+        preferredSystem: previous?.grade === item ? previous.system : undefined,
+      },
       appealConfig,
     );
     captcha = [captcha, second.captcha].includes('SOLVED')
@@ -304,7 +325,17 @@ async function externalPublicQuery(digits: string, context: PublicQueryContext):
     second.error.code === 'NOT_SUPPORTED'
   )
     return { ...first, captcha, shareable };
-  return { ...first, process: { ...first.process, movementsComplete: false }, captcha, shareable };
+  return {
+    ...first,
+    process: {
+      ...first.process,
+      movementsComplete: false,
+      partialReason: `o recurso não foi lido: ${second.error.message}`.slice(0, 300),
+      appealError: second.error.code,
+    },
+    captcha,
+    shareable,
+  };
 }
 
 /** Uma instância do número no conector: vaga, perfis, resolução de CAPTCHA, registro e circuito. */
@@ -326,7 +357,7 @@ async function gradeQuery(
   const definitions = gradeProfiles(court, grade, digits, {
     useAccount: config.useAccount,
     preferredSystem: context.preferredSystem,
-  });
+  }).filter((definition) => definition.portalUrl !== context.downPortal?.url);
   if (!definitions.length) return unsupported(court);
   // Ritmo e circuito da instância: o serviço do perfil (`PUBLIC_<TRIBUNAL>_G2` no 2º grau).
   const service = definitions[0].service;
@@ -361,6 +392,17 @@ async function gradeQuery(
   const rssBefore = process.memoryUsage().rss;
   let complete: boolean | null = null;
   let failure: PublicCourtError | null = null;
+  const eventBase = () => ({
+    court,
+    kind: context.kind,
+    durationMs: Date.now() - started,
+    captcha: trace.captcha,
+    httpRequests: trace.httpRequests,
+    tenantId: context.tenantId,
+    numberDigits: digits,
+    grade,
+    service,
+  });
   try {
     const deps: ConnectorDeps = {
       court,
@@ -375,11 +417,18 @@ async function gradeQuery(
               context.kind,
               context.previousCollectionIds,
             ),
-      // As chaves gravadas do 2º grau trazem o grau; o leitor compara com as que monta, sem ele.
+      // As chaves gravadas do 2º grau trazem o grau; o leitor compara com as que monta, sem ele. As do 1º grau ficam de
+      // fora: um andamento igual ao dele encerraria a leitura do recurso antes do fim.
       knownKeys:
         context.knownKeys && grade !== 'G1'
-          ? new Set([...context.knownKeys].map((key) => stripGradeMovementKey(key, grade)))
+          ? new Set(
+              [...context.knownKeys].flatMap((key) => {
+                const own = stripGradeMovementKey(key, grade);
+                return own === key ? [] : [own];
+              }),
+            )
           : context.knownKeys,
+      resume: context.resume,
       signal: context.signal,
       fetch: Object.assign(
         async (url: URL, init: RequestInit) => {
@@ -420,29 +469,40 @@ async function gradeQuery(
         (await todayCount(court)) >= dailyLimitFor(config.dailyLimit, context.kind)
       )
         throw new PublicCourtError('DAILY_LIMIT');
-      // Perfil que recusou o acesso: o "não encontrado" dos seguintes não prova que o número não existe.
-      let blocked: PublicCourtError | null = null;
+      // Perfil que recusou o acesso ou está fora do ar: o "não encontrado" dos seguintes não prova que o número não existe.
+      let skipped: PublicCourtError | null = context.downPortal?.error ?? null;
+      let skippedSystem: PublicSystem | null = null;
       for (const [index, definition] of definitions.entries()) {
         const last = index === definitions.length - 1;
+        const solvesBefore = solves;
         try {
           const process = readPublicProcess(
             withGrade(await connector(digits, { ...deps, definition }), grade),
           );
           if (!process || process.court !== court || process.digits !== digits)
             throw new PublicCourtError('INVALID_RESPONSE');
-          if (/migrad/i.test(process.status ?? '') && !last) continue;
+          const migrated = /migrad/i.test(process.status ?? '');
+          if (migrated && !last) continue;
+          // O sistema onde o processo está é o que caiu: esta é a cópia antiga dele, e valer como coleta completa esconderia
+          // os andamentos novos e gravaria o histórico de novo, com as chaves deste sistema.
+          if (skipped && (migrated || (await staleCopy(process, skippedSystem, grade)))) throw skipped;
           return process;
         } catch (error) {
           const code = error instanceof PublicCourtError ? error.code : null;
-          if (code === 'BLOCKED' && !last) {
-            blocked ??= error as PublicCourtError;
+          if (code && SYSTEM_DOWN_CODES.has(code) && !last && !context.signal?.aborted) {
+            skipped ??= error as PublicCourtError;
+            skippedSystem ??= definition.system;
             continue;
           }
-          if (code === 'NOT_FOUND' && last && blocked) throw blocked;
+          // Fora do ar é passageiro: vale a nova tentativa, seja qual for a falha do outro sistema. Se ele já gastou o
+          // CAPTCHA da coleta, não há nova tentativa, e a causa que fica é a dele.
+          const spentHere = solves > 0 && solvesBefore === 0;
+          if (last && skipped && (code === 'NOT_FOUND' || (code !== null && skipped.code !== 'BLOCKED' && !spentHere)))
+            throw skipped;
           if (code !== 'NOT_FOUND' || last) throw error;
         }
       }
-      throw blocked ?? new PublicCourtError('NOT_FOUND');
+      throw skipped ?? new PublicCourtError('NOT_FOUND');
     };
     let process: PublicProcess | null = null;
     for (let attempt = 1; ; attempt++) {
@@ -452,17 +512,19 @@ async function gradeQuery(
       } catch (error) {
         if (context.signal?.aborted) {
           failure = new PublicCourtError('TIMEOUT');
+          // Fim do prazo da coleta (`shared.ts`): a demora é do tribunal e conta na situação dele. Reserva perdida, não.
+          if (context.signal.reason instanceof PublicCourtError)
+            await recordPublicEvent({ ...eventBase(), outcome: 'ERROR', errorCode: failure.code, message: failure.message });
           throw error;
         }
         const known = error instanceof PublicCourtError ? error : null;
         if (!known) logServerFailure(`publicCourts/${court}`, error);
-        const current = known ?? new PublicCourtError('INVALID_RESPONSE');
+        const current = known ?? new PublicCourtError('INTERNAL');
         // Recusa do firewall também repete uma vez: no TJRJ, parte dos acessos ao eproc volta 403.
-        if (
-          solves === 0 &&
-          attempt < 2 &&
-          (current.code === 'UNAVAILABLE' || current.code === 'TIMEOUT' || current.code === 'BLOCKED')
-        ) {
+        // Só quando outra rodada como esta cabe no prazo da coleta (dois sistemas lentos já o consomem quase todo).
+        const roundMs = Date.now() - started;
+        const fits = roundMs * 2 + PUBLIC_QUERY_TIMING.transientRetryMs < SHARED_TIMING.maxRunMs;
+        if (solves === 0 && attempt < 2 && fits && SYSTEM_DOWN_CODES.has(current.code)) {
           await new Promise((resolve) => setTimeout(resolve, PUBLIC_QUERY_TIMING.transientRetryMs));
           continue;
         }
@@ -473,29 +535,25 @@ async function gradeQuery(
 
     if (failure?.code === 'DAILY_LIMIT')
       return { ok: false, court, error: failure, eventId: null, captcha: 'NONE' };
-    const durationMs = Date.now() - started;
-    const base = {
-      court,
-      kind: context.kind,
-      durationMs,
-      captcha: trace.captcha,
-      httpRequests: trace.httpRequests,
-      tenantId: context.tenantId,
-      numberDigits: digits,
-      grade,
-      service,
-    };
+    const base = eventBase();
     if (process) {
       complete = process.movementsComplete;
+      // O começo da frase identifica a coleta parcial na situação do conector (`courtStatusFrom`).
+      const message = process.movementsComplete
+        ? null
+        : `Coleta parcial dos andamentos públicos${process.partialReason ? `: ${process.partialReason}` : ''}.`;
+      // Parou de novo no mesmo ponto: é a página do tribunal, e esperar deixaria o processo sem andamento nenhum.
+      if (process.movementsRetry && message && (await stoppedBefore({ court, numberDigits: digits, grade, message })))
+        process.movementsRetry = false;
       const eventId = await recordPublicEvent({
         ...base,
         outcome: 'SUCCESS',
         movements: process.movements.length,
-        message: process.movementsComplete ? null : 'Coleta parcial dos andamentos públicos.',
+        message,
       });
       return { ok: true, court, process, eventId, captcha: trace.captcha, shareable: !account };
     }
-    const error = failure ?? new PublicCourtError('INVALID_RESPONSE');
+    const error = failure ?? new PublicCourtError('INTERNAL');
     const eventId = await recordPublicEvent({
       ...base,
       outcome: error.code === 'NOT_FOUND' ? 'NOT_FOUND' : 'ERROR',
@@ -537,6 +595,13 @@ async function gradeQuery(
   }
 }
 
+/** O processo já é acompanhado no sistema que caiu, e o lido agora não tem nenhum andamento mais novo que os gravados. */
+async function staleCopy(process: PublicProcess, system: PublicSystem | null, grade: PublicGrade): Promise<boolean> {
+  if (!system || system === process.system) return false;
+  const recorded = await recordedUntil(process.digits, process.court, system, grade);
+  return recorded !== null && !process.movements.some((movement) => movement.at.slice(0, 10) > recorded);
+}
+
 /**
  * Marca a instância no processo lido: no 2º grau e na turma recursal, o grau na capa e nos
  * andamentos e o grau nas chaves (`gradeMovementKey`); o 1º grau fica como sempre foi gravado.
@@ -552,6 +617,20 @@ function withGrade(process: PublicProcess, grade: PublicGrade): PublicProcess {
       grade,
     })),
   };
+}
+
+/**
+ * Coleta do eproc gravada como completa quando só a capa era lida (100 eventos): sem o evento 1 de cada instância, volta a
+ * ser parcial, e a próxima lê o histórico inteiro em vez de parar no que já conhece.
+ */
+function withoutFalseCompleteness(process: PublicProcess): PublicProcess {
+  if (!process.movementsComplete) return process;
+  const first = new Map<PublicGrade, number>();
+  for (const { key, grade = 'G1', sequence } of process.movements)
+    if (/^[^:]+:EPROC:/.test(key)) first.set(grade, Math.min(first.get(grade) ?? Infinity, sequence ?? 1));
+  return [...first.values()].some((sequence) => sequence > 1)
+    ? { ...process, movementsComplete: false, partialReason: 'o começo do histórico não foi lido', movementsRetry: true }
+    : process;
 }
 
 /** Coleta externa única por CNJ/sistema entre escritórios e instâncias; TEST mantém diagnóstico real. */
@@ -621,7 +700,7 @@ export async function queryPublicCourt(
         if (stored.ok === true) {
           const process = readPublicProcess(stored.process);
           return process && process.digits === digits
-            ? { ok: true, court: answering, process, eventId, captcha, shareable: true }
+            ? { ok: true, court: answering, process: withoutFalseCompleteness(process), eventId, captcha, shareable: true }
             : null;
         }
         if (stored.ok !== false || !stored.error || typeof stored.error !== 'object') return null;
@@ -635,7 +714,7 @@ export async function queryPublicCourt(
           shareable: true,
           error: new PublicCourtError(
             error.code as PublicCourtErrorCode,
-            undefined,
+            typeof error.message === 'string' && error.message ? error.message : undefined,
             typeof error.retryAfterMs === 'number' ? error.retryAfterMs : null,
           ),
         };
@@ -644,7 +723,9 @@ export async function queryPublicCourt(
         value.ok
           ? value.process.movementsComplete
             ? SHARED_TIMING.monitoringAgeMs
-            : 60_000
+            : value.process.movementsCursor
+              ? 60_000
+              : 900_000
           : Math.max(
               60_000,
               Math.min(
@@ -652,7 +733,8 @@ export async function queryPublicCourt(
                 value.error.retryAfterMs ??
                   (value.error.code === 'AUTH_REQUIRED'
                     ? 86_400_000
-                    : ['NOT_FOUND', 'CAPTCHA_FAILED', 'INVALID_RESPONSE'].includes(value.error.code)
+                    : // CAPTCHA pago sem resultado (um sistema fora do ar, o número ausente do outro): repetir logo pagaria outro.
+                      value.captcha === 'SOLVED' || ['NOT_FOUND', 'CAPTCHA_FAILED', 'INVALID_RESPONSE'].includes(value.error.code)
                       ? 900_000
                       : 60_000),
               ),
@@ -661,6 +743,11 @@ export async function queryPublicCourt(
       shareable: (value) => value.shareable === true,
       async task(signal, previous, collectionId) {
         const full = previous?.ok && previous.process.movementsComplete ? previous.process : null;
+        const partial = previous?.ok && previous.process.movementsCursor ? previous.process : null;
+        // Histórico do recurso pela metade: o 1º grau está inteiro (`mergeAppeal`) e só o recurso continua.
+        const appeal = partial?.appellate ?? null;
+        const ofOrigin = (movement: PublicProcess['movements'][number]) => (movement.grade ?? 'G1') === 'G1';
+        const known = full ?? (appeal && partial ? { ...partial, movements: partial.movements.filter(ofOrigin) } : null);
         const previousCollectionId = publicCollectionKey(court, digits, [
           'public-v2',
           config.maxMovementPages,
@@ -676,15 +763,27 @@ export async function queryPublicCourt(
             previousCollectionId,
             publicCollectionKey(court, digits, parameters('public-v3')),
           ],
-          preferredSystem: full?.system,
-          previousAppellate: full?.appellate,
-          knownKeys: full ? new Set(full.movements.map((movement) => movement.key)) : undefined,
+          preferredSystem: known?.system,
+          previousAppellate: known?.appellate,
+          resume: partial?.movementsCursor
+            ? {
+                cursor: partial.movementsCursor,
+                grade: appeal?.grade,
+                movements: appeal ? partial.movements.filter((movement) => !ofOrigin(movement)) : partial.movements,
+              }
+            : undefined,
+          knownKeys: known ? new Set(known.movements.map((movement) => movement.key)) : undefined,
+          knownOrigin: known?.movements.filter(ofOrigin),
         });
         if (!value.ok) return { ...value, shareable: value.shareable !== false };
         const process = readPublicProcess(value.process);
         if (!process) throw new PublicCourtError('INVALID_RESPONSE');
-        if (full && full.system === process.system && process.movementsComplete) {
-          const movements = new Map(full.movements.map((movement) => [movement.key, movement]));
+        // Os andamentos já conhecidos encurtaram a leitura e voltam aqui, também quando faltou o recurso. A instância com o
+        // histórico pela metade fica de fora: a próxima coleta continua do que ela leu agora.
+        const pending = process.movementsCursor;
+        if (known && known.system === process.system && (!pending || process.appellate)) {
+          const kept = pending ? known.movements.filter(ofOrigin) : known.movements;
+          const movements = new Map(kept.map((movement) => [movement.key, movement]));
           for (const movement of process.movements) movements.set(movement.key, movement);
           process.movements = [...movements.values()].sort((a, b) => b.at.localeCompare(a.at));
         }

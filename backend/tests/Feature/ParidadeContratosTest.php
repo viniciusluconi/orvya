@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Core\Support\WhatwgUrl;
 use App\Core\Validation\JsonList;
 use App\Core\Validation\JsonShape;
+use Illuminate\Support\Carbon;
 use ReflectionMethod;
 use Tests\TestCase;
 
@@ -45,8 +46,16 @@ class ParidadeContratosTest extends TestCase
      */
     private const ADDED_FIELDS = ['contactsQuery' => ['tagIds'], 'matterFiltersSchema' => ['tagIds'], 'matterSearchSchema' => ['tagIds'], 'consultationListQuerySchema' => ['tagIds']];
 
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
     public function test_schemas_php_respondem_como_o_zod_original(): void
     {
+        // As fixtures saíram do zod em 2026: os padrões que dependem do dia (o ano dos feriados) valem para aquele ano.
+        Carbon::setTestNow('2026-12-01T12:00:00Z');
         // A fixture é decodificada como a API decodifica o corpo: `{}` e `[]` distintos (REV-016).
         $cases = JsonShape::decode((string) file_get_contents(self::DIR.'/schemas.json'));
         $accepted = json_decode((string) file_get_contents(self::DIR.'/accepted.json'), true);

@@ -54,7 +54,7 @@ class AsaasConcorrenciaTest extends TestCase
         $fresh = FinancialEntry::admin()->findOrFail($entry->id);
         $this->assertTrue($fresh->settled);
         $this->assertSame('RECEIVED', $fresh->chargeStatus);
-        $this->assertSame(1, FinancialEntry::admin()->where('tenantId', $t['tenant']->id)->where('documentNumber', "asaas-fee:$paymentId")->count());
+        $this->assertSame(1, FinancialEntry::admin()->where('tenantId', $t['tenant']->id)->where('direction', 'OUT')->count());
         $this->assertSame(1, Alert::admin()->where('tenantId', $t['tenant']->id)->where('category', 'FINANCIAL')->where('title', 'like', 'Boleto pago%')->count());
     }
 }

@@ -4,7 +4,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import { Button, Card, Field, Skeleton, Switch, TextInput, useToast } from '@orvya/ui';
-import { dunningPolicySchema, type DunningPolicy } from '@orvya/shared';
+import { DUNNING_NOTICES, dunningPolicySchema, type DunningPolicy } from '@orvya/shared';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { api } from '@/lib/api';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
@@ -87,9 +87,10 @@ function PolicyForm() {
         />
         <DaySchedule
           label="Avisar após o vencimento"
-          hint="E-mail de fatura vencida, em dias contados do vencimento."
+          hint="Até três e-mails de fatura vencida, em dias contados do vencimento, antes da suspensão."
           values={toList(after)}
           suffix="dias de atraso"
+          max={DUNNING_NOTICES}
           disabled={ro}
           error={e.overdueNoticeDays?.message}
           onChange={(days) => {
@@ -126,7 +127,7 @@ function PolicyForm() {
               checked={!!field.value}
               disabled={ro}
               onChange={field.onChange}
-              label="Notificar todos os administradores do escritório"
+              label="Notificar todos os administradores do escritório (desligado, só o titular)"
             />
           )}
         />
@@ -173,6 +174,7 @@ function DaySchedule({
   hint,
   values,
   suffix,
+  max,
   disabled,
   error,
   onChange,
@@ -181,6 +183,7 @@ function DaySchedule({
   hint?: string;
   values: number[];
   suffix: string;
+  max: number;
   disabled: boolean;
   error?: string;
   onChange: (values: number[]) => void;
@@ -215,7 +218,7 @@ function DaySchedule({
             )}
           </div>
         ))}
-        {!disabled && (
+        {!disabled && values.length < max && (
           <Button
             variant="link"
             size="sm"

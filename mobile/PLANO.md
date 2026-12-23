@@ -1,0 +1,88 @@
+# Plano do app iOS
+
+Levantamento feito no código do web e do servidor (versão 2.15.0) em 22/12/2026. A referência de telas, regras e visual é
+o app web deste repositório.
+
+## O que o levantamento mostrou
+
+- O app Orvya já está na App Store do Brasil: versão 1.0.14, para iPhone e iPad, iOS 17 ou mais. A versão nova precisa ter
+  número maior, manter o iPad (a loja recusa a atualização que o remove) e aceitar o iOS 17.
+- O servidor já tem o que o iPhone precisa: entrada por senha, Apple e Google, aparelho para avisos e exclusão de conta.
+- A sessão terminava depois de 12 horas sem uso, mesmo com "Manter conectado"; na `main`, já dura 30 dias. Quando ela
+  termina, o app avisa e a entrada abre com o e-mail preenchido.
+- Os avisos trazem endereços do web (`/app/...`). O app traduz cada um para a própria tela.
+- Alguns textos vindos do servidor falam de assinatura, plano, aba e banco de dados, ou citam serviços de terceiros. O app
+  troca esses textos por outros, neutros.
+
+## Telas
+
+### Prontas
+
+| Área | Telas |
+| --- | --- |
+| Acesso | Entrada (senha, Apple, Google), recuperar a senha com código, Face ID, acesso bloqueado, conta sem escritório |
+| Início | Números do dia, financeiro e cobranças, calendário, atividades de hoje com visões, filas da equipe, prazos um a um, avisos da plataforma, menu Adicionar |
+| Agenda e atividades | Lista, semana e mês, filtros, detalhe, criar e editar tarefa, evento, prazo e audiência, registro, repetição, concluir, cancelar, reagendar, trocar responsável, anexos, excluir |
+| Publicações | Lista com visões e filtros, detalhe com destaques, vincular processo, criar atividades e concluir, dispensar, não é do escritório, seleção múltipla, nomes acompanhados |
+| Processos | Lista, visões e filtros, detalhe (visão geral, andamentos, atividades, publicações, documentos, financeiro, mensagens, comentários), criar e editar por partes, andamento manual, recursos, desdobramentos, valores, apensos, etiquetas, seguir, histórico de alterações |
+| Atendimentos | Lista, filtros, detalhe com registros e comentários, criar e editar, de quem é a vez, transformar em processo |
+| Contatos | Lista, filtros, ficha com todas as seções, criar e editar pessoa física e jurídica, aviso de repetido no cadastro, mensagens, notificações ao cliente, ligar, WhatsApp e e-mail |
+| Documentos | Lista, filtros, abrir no visualizador do iPhone, enviar (arquivos, fotos, câmera), link, gerar a partir de modelo, editar, mostrar ao cliente, excluir |
+| Assinatura digital | Lista por situação, detalhe, histórico, reenviar, anular e excluir |
+| Financeiro | Lançamentos, detalhe, criar e editar, transferência, baixa, anexos, faturas, contas, honorários, despesas, adiantamentos, cobranças com segunda via, carnê e nova cobrança |
+| Assistente | Conversas, resposta em tempo real, fontes, documentos, confirmação de alterações, anexos, habilidades, cartões no processo, no contato e na publicação |
+| Notificações | Lista por categoria, lidas e importantes, avisos no iPhone, sugestão de audiência |
+| Painéis | Visão geral, gestão, estatísticas pessoais, comparativo e análise de atividades |
+| Perfil | Dados, foto, senha, celular, contas conectadas, avisos por tipo, fuso, calendário, acessos, excluir conta |
+| Configurações | Dados do escritório, usuários e acessos, equipes, etiquetas, feriados, Assistente |
+| Busca geral e Suporte | Busca em tudo que o web busca; contato e ajuda |
+
+### Só no computador, por enquanto
+
+| Área | O que falta no app |
+| --- | --- |
+| Listas em geral | Criar, renomear e ordenar visões salvas (as que existem abrem); agir em vários registros de uma vez, menos em Publicações e Notificações; lixeira; importar e exportar planilhas |
+| Processos | Busca automática nos tribunais, fluxos de trabalho |
+| Contatos | Juntar cadastros repetidos, dar acesso ao Portal do Cliente, editar modelos de mensagem |
+| Documentos | Editar o texto dentro do app, cadastrar modelos |
+| Assinatura digital | Montar, copiar e corrigir envelopes; ligar a conta de assinaturas |
+| Financeiro | Gerar fatura com honorários e despesas, fluxo de caixa, cadastro de contas, categorias e centros de custo, nota fiscal, editar uma cobrança além do vencimento |
+| Configurações | Logotipo, dados para as peças, títulos padrão, modelos de mensagem, integrações, base de conhecimento do Assistente, limpezas da conta |
+| Acesso | Aceitar convite, criar a senha pelo link do e-mail (o app usa o código do mesmo e-mail), conectar o Google |
+| Outros | Cálculos, relatórios para impressão, arrastar atividades na agenda (o app usa Reagendar) |
+
+### Fora do app
+
+Painel de superadministrador, Portal do Cliente, cadastro de escritório, compra de plano ou de créditos (sem preço, botão
+ou link de compra) e as páginas de integração.
+
+## Decisões
+
+| Assunto | Decisão |
+| --- | --- |
+| Base | Expo SDK 58, React Native 0.88, React 19.3, TypeScript 6. Versões conferidas pelo `expo-doctor` |
+| Pastas | `mobile/src` comum às plataformas; `mobile/ios` com o projeto nativo; `mobile/android` só com o LEIA-ME |
+| Reaproveitamento | `packages/shared` (tipos, validações, permissões, datas), `packages/tokens` (cores e medidas) e os desenhos dos ícones de `packages/ui`, direto da fonte. As funções de data e formatação do web foram para `packages/shared` |
+| Navegação | Barra de abas de vidro (Início, Agenda, Processos, Publicações e Assistente); menu lateral, que abre da esquerda pelo botão ou puxando da borda, com as abas e as outras áreas; detalhes em pilha, com gesto de voltar; formulários e filtros em folhas |
+| Visual | Cores de `packages/tokens` e ícones Lucide do catálogo do web, só tema claro, como o web; fonte SF Pro, cantos e molas do iOS, e todos os botões em pílula de vidro. O vidro de verdade aparece do iOS 26 em diante; antes dele, e nas linhas das listas longas, um desenho com a mesma aparência faz o papel |
+| Sessão | O identificador da sessão fica no Keychain, só neste aparelho; Face ID opcional para abrir o app |
+| Dados | Cada tela tem carregamento, vazio, erro e sem conexão. Nada do escritório é gravado no aparelho além do cache temporário de arquivos abertos |
+| Permissões | As mesmas regras do web, de `packages/shared`, mais o que a API devolve em cada registro |
+| Documentos | Visualizador nativo do iOS; nenhuma tela usa navegador embutido |
+
+## Testes e envio
+
+- Testes automáticos do cliente da API, da sessão, das regras e das telas, com dados fictícios.
+- O app é conferido contra o servidor real em ambiente local, com a base de demonstração, e no simulador do iPhone, com
+  roteiros que percorrem as telas principais.
+- O workflow `App móvel` roda tipos, lint, testes e simulador só quando `mobile/` ou os pacotes compartilhados mudam.
+- O envio ao TestFlight sai pelo GitHub Actions ou pelo Codemagic, consulta a última versão e o último build e usa
+  números maiores. Vai só para teste interno: nada segue para revisão nem para a App Store.
+
+## Mudanças no servidor
+
+Nenhuma com este app. As três de que ele se beneficia já estão na `main` (sessão de 30 dias com "Manter conectado", exclusão
+da conta criada só com a Apple e pesquisa de processos em modo de consulta), e ele funciona sem elas.
+
+Ficam sugeridas, sem código: conectar a conta Google pelo próprio app; textos dos avisos sem nome de serviço de terceiros,
+porque aparecem na tela bloqueada; e chave contra repetição na criação de registros, para uma rede ruim nunca duplicar.

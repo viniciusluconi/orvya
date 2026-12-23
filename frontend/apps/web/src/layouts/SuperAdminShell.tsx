@@ -330,7 +330,7 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
   const { pathname } = useLocation();
   const signOut = useAdminSignOut();
   // Chat do suporte, como no app dos escritórios.
-  // Na CLI não entra nenhum código de fora: ali se digita a senha do root (docs/cli.md).
+  // Na CLI não entra nenhum código de fora: ali se digita a senha do root (docs/modulos/cli.md).
   useSupportChat(pathname === '/superadmin/cli' ? null : me.supportChat, me.user);
   const [commandOpen, setCommandOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);

@@ -27,6 +27,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./format": {
+      "types": "./dist/format.d.ts",
+      "default": "./dist/format.js"
+    },
     "./calc/*": {
       "types": "./dist/calc/*.d.ts",
       "default": "./dist/calc/*.js"
@@ -34,6 +38,9 @@
   },
   "typesVersions": {
     "*": {
+      "format": [
+        "dist/format"
+      ],
       "calc/*": [
         "dist/calc/*"
       ]

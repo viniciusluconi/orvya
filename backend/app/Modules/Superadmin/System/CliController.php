@@ -18,7 +18,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Super Admin › CLI (docs/cli.md): a situação do serviço para a página do terminal do root, o ingresso da conexão e os
+ * Super Admin › CLI (docs/modulos/cli.md): a situação do serviço para a página do terminal do root, o ingresso da conexão e os
  * avisos do serviço do host. A política de conteúdo da página é do nginx interno (infra/nginx/default.conf).
  */
 #[RequirePlatformAreas('OPERATIONS')]

@@ -166,7 +166,7 @@ class SearchApiGatewayTest extends TestCase
         $crons = collect($this->app->make(JobsService::class)->listCrons())->pluck('pattern', 'name');
         foreach ([
             'searchApi.publications' => '0 */2 * * *', 'searchApi.sessions' => '* * * * *', 'searchApi.captcha.balance' => '0 */6 * * *',
-            'searchApi.dailyList' => '35 * * * *', 'searchApi.probes' => '0 4 * * 1', 'searchApi.quota.reconcile' => '0 */8 * * *',
+            'searchApi.dailyList' => '35 * * * *', 'searchApi.probes' => '0 4 * * 1', 'searchApi.probes.retry' => '0 11,15 * * 1-5', 'searchApi.quota.reconcile' => '0 */8 * * *',
             'searchApi.metrics' => '15 3 * * *', 'searchApi.cleanup' => '30 3 * * *',
             'monitors.auto-import.recover' => '* * * * *', 'monitors.search.recover' => '* * * * *', 'monitors.sync' => '* * * * *', 'monitors.oab.weekly' => '0 5 * * 0',
         ] as $name => $pattern) {
@@ -180,7 +180,7 @@ class SearchApiGatewayTest extends TestCase
         Http::swap(new Factory);
         Http::fake(['*/v1/court/jobs/searchApi.publications' => Http::response(['result' => ['added' => 1], 'alerts' => [[
             'userIds' => [$owner['user']->id],
-            'input' => ['tenantId' => $owner['tenant']->id, 'category' => 'PUBLICATION', 'title' => '1 nova(s) publicação(ões) recebida(s)', 'link' => '/app/publications'],
+            'input' => ['tenantId' => $owner['tenant']->id, 'category' => 'PUBLICATION', 'title' => '1 comunicação do DJEN não pôde ser lida', 'link' => '/app/publications'],
         ]]])]);
         $result = $this->app->make(JobsService::class)->runNow('searchApi.publications');
         $this->assertSame(['added' => 1], $result);

@@ -1,0 +1,43 @@
+appId: net.orvya.ios
+name: Nova tarefa
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 120000
+- tapOn: 'Adicionar'
+- tapOn: 'Tarefa'
+- extendedWaitUntil:
+    visible: 'Título da tarefa.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 10-nova-tarefa
+- tapOn:
+    id: data
+- extendedWaitUntil:
+    visible: 'Amanhã'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 11-escolher-data
+- tapOn: 'Amanhã'
+- scrollUntilVisible:
+    element:
+      id: observacoes
+    centerElement: true
+- tapOn:
+    id: observacoes
+- inputText: Levar duas vias assinadas.
+- extendedWaitUntil:
+    visible:
+      id: observacoes
+      text: 'Levar duas vias assinadas.'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 12-nova-tarefa-com-teclado
+- tapOn: 'Cancelar'
+- extendedWaitUntil:
+    visible: 'Descartar alterações'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 13-descartar
+- tapOn: 'Descartar alterações'

@@ -80,7 +80,7 @@ function TrialShowcase() {
   );
 }
 
-/** Marca do Assistente grande e recortada no canto, no degradê azul → laranja dele (definido no SVG oculto ao lado). */
+/** Marca do Assistente grande e recortada no canto, no degradê azul → azul bebê dele (definido no SVG oculto ao lado). */
 function ShowcaseMark() {
   return (
     <div className="access-showcase-mark" aria-hidden>

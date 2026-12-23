@@ -111,12 +111,24 @@ class Publications
         ]);
     }
 
+    /** Processo escolhido no formulário, ainda não vinculado: a sugestão de prazo é a dele. */
+    public static function publicationSuggestionsQuery(): Schema
+    {
+        return Z::object(['matterId' => Z::string()->optional()]);
+    }
+
     /** Vínculo da publicação a um processo sem concluí-la (a conclusão a registra nele). */
     public static function publicationLink(): Schema
     {
         return Z::object([
             'matterId' => Z::string('Selecione o processo')->min(1, 'Selecione o processo'),
         ]);
+    }
+
+    /** "Não é do escritório": o que fazer com as atividades em aberto criadas da publicação (omitido: a exclusão é recusada se houver). */
+    public static function publicationExclude(): Schema
+    {
+        return Z::object(['cancelActivities' => Z::boolean()->optional()->nullable()]);
     }
 
     private static function pubDate(): Schema
@@ -172,6 +184,9 @@ class Publications
             'dueDate' => self::dateOrNull(),
             'startAt' => self::dateTimeOrNull(),
             'responsibleId' => Z::string('Obrigatório')->min(1, 'Obrigatório'),
+            // Aviso com antecedência, como no formulário de atividades.
+            'alertAmount' => Z::coerceNumber()->int()->min(1, 'Mínimo 1')->max(365, 'Máximo 365')->optional()->nullable(),
+            'alertUnit' => Z::enum(Activities::ALERT_UNITS)->optional(),
         ])->superRefine(static function ($v, IssueCollector $ctx) {
             if ($v['type'] === 'DEADLINE' && ! Js::truthy($v['dueDate'])) {
                 $ctx->addIssue(['path' => ['dueDate'], 'message' => 'Informe a data do prazo']);

@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  * (signatários, regra de assinatura, preposto padrão e conta para alvará).
  *
  * Documento: `origin` = 'CAPTAIN' na minuta salva do Captain e `allowFields` no modelo em branco pedido expressamente;
- * sem ele, a minuta do Captain e o documento de modelo só são gerados (DOCX/PDF) limpos ({@see CleanDocument}).
+ * sem ele, a minuta do Captain só é gerada (DOCX/PDF) limpa ({@see CleanDocument}).
  *
  * A versão 1 entra aqui, a partir de resources/captain/base-juridica-v1.md, só se ainda não existir.
  */

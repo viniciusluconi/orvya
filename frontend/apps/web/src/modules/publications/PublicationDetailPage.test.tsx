@@ -155,6 +155,10 @@ it('mostra o texto completo com prazos e datas em destaque e a pesquisa, e vincu
   post.mockResolvedValueOnce(publication({ matterId: 'm1', matter: MATTER, matterSuggestion: null }));
   fireEvent.click(screen.getByRole('button', { name: 'Vincular a este processo' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/publications/p1/link', { matterId: 'm1' }));
+  // O prazo depende do juízo, da classe e da comarca do processo: a sugestão é calculada de novo.
+  await waitFor(() =>
+    expect(get.mock.calls.filter(([path]) => path === '/publications/p1/suggestions')).toHaveLength(2),
+  );
   expect(await screen.findByText(/A publicação está nos andamentos do processo\./)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Trocar' })).toBeTruthy();
   // Vincular não conclui: os botões de tratamento continuam, e o título mostra o processo vinculado.
@@ -262,6 +266,19 @@ it('concluída: mostra quem tratou, as atividades criadas e o processo, sem aç�
   expect(screen.getByRole('link', { name: 'Ver no processo' }).getAttribute('href')).toBe(
     '/app/matters/m1?tab=events',
   );
+});
+
+it('vincular a outro processo troca o prazo sugerido pelo do processo novo', async () => {
+  const { post } = setup();
+  await screen.findByText(/Venc\w+ em 11\/12\/2026/);
+  const other = { ...MATTER, id: 'm2', label: 'Justiça Pública x João' };
+  post.mockImplementation((async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ suggestions: [{ ...DEADLINE, dueDate: '2026-12-08' }] });
+    return publication({ matterId: 'm2', matter: other, matterSuggestion: null });
+  }) as typeof api.post);
+  fireEvent.click(screen.getByRole('button', { name: 'Vincular a este processo' }));
+  await screen.findByText(/Venc\w+ em 08\/12\/2026/);
+  expect(screen.queryByText(/Venc\w+ em 11\/12\/2026/)).toBeNull();
 });
 
 it('sem processo com o número: busca o processo ou leva ao cadastro já com o número, voltando para a publicação', async () => {

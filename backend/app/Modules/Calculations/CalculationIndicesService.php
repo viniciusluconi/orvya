@@ -2,6 +2,7 @@
 
 namespace App\Modules\Calculations;
 
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobHandle;
 use App\Core\Jobs\JobsService;
@@ -57,7 +58,16 @@ class CalculationIndicesService
     /** Cron `calculations.indices.tick`, a cada minuto. @param array<string, mixed> $data */
     public function tickJob(array $data = [], ?JobHandle $job = null): array
     {
-        return $this->whileWorkerRuns(fn () => $this->tick());
+        try {
+            return $this->whileWorkerRuns(fn () => $this->tick());
+        } catch (AppError $e) {
+            if ($e->errorCode !== 'INDEX_SYNC_BUSY') {
+                throw $e;
+            }
+
+            // A rodada anterior ainda está em andamento: o próximo minuto confere de novo, sem contar como falha.
+            return ['ok' => true, 'failed' => [], 'busy' => true];
+        }
     }
 
     /** `jobs.onWorkerStopping`: repassa SIGTERM/SIGQUIT do worker à rotina e mantém o tratamento original do worker. */
@@ -153,7 +163,7 @@ class CalculationIndicesService
         IndexSyncJob::admin()->where('status', 'RUNNING')->update([
             'status' => 'FAILED',
             'finishedAt' => Dates::dbTimestamp($now),
-            'error' => 'Execução interrompida; será retomada pela próxima atualização.',
+            'error' => Sync::INTERRUPTED_MESSAGE,
         ]);
     }
 
@@ -284,7 +294,8 @@ class CalculationIndicesService
     {
         $where = IndexSyncJob::admin();
         if (Js::truthy($code)) {
-            $where->where('indexCode', $code);
+            // A série derivada é atualizada dentro do job da série de origem, como em `list`.
+            $where->whereIn('indexCode', array_filter([$code, Sync::DERIVED_SOURCE[$code] ?? null]));
         }
         $total = (clone $where)->count();
         $items = $where->orderByDesc('startedAt')->orderByDesc('id')->offset($offset)->limit(25)->get();

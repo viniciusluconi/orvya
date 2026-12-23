@@ -17,8 +17,7 @@ import { courtRuntime } from '../court/runtime';
 import { HttpError, toErrorResponse } from '../http/errors';
 import { nullableDate, nullableString, optionalBoolean, optionalObject, optionalString, record } from '../http/schema';
 import { Binary, STREAMED, type Dispatch, type EngineRequest } from '../http/types';
-import { collectAlerts } from '../modules/alerts/alerts.service';
-import { withCourtName, type CourtCollectionOptions, type CourtLawsuit, type CourtSearchOptions } from '../modules/matters/court-data.provider';
+import { withCourtName, type CourtCollectionOptions, type CourtLawsuit, type CourtSearchOptions, type OabSearchGaps } from '../modules/matters/court-data.provider';
 import type { PublicationSearchRef } from '../modules/publications/publication.provider';
 import { oabPreview } from '../modules/search-api/oab-preview';
 import {
@@ -113,18 +112,24 @@ async function provider(method: string, request: EngineRequest): Promise<unknown
   }
   if (method === 'searchByOab') {
     const input = providerBody.searchByOab.parse(request.body);
+    let gaps: OabSearchGaps | null = null;
+    const onGaps = (value: OabSearchGaps) => {
+      gaps = value;
+    };
     if (!input.stream) {
-      return inContext(input.context, async () => ({
-        result: (await court.searchByOab(input.oabNumber, input.uf, input.courtCode, input.since, searchHooks(request, input.options) as CourtSearchOptions)).map(withCourtName),
-      }));
+      return inContext(input.context, async () => {
+        const options = { ...searchHooks(request, input.options), onGaps } as CourtSearchOptions;
+        const result = await court.searchByOab(input.oabNumber, input.uf, input.courtCode, input.since, options);
+        return { result: result.map(withCourtName), gaps };
+      });
     }
     const send = writer(request.res);
     const onResults = async (lawsuits: CourtLawsuit[]) => send({ event: 'results', lawsuits: lawsuits.map(withCourtName) });
     try {
       const result = await inContext(input.context, () =>
-        court.searchByOab(input.oabNumber, input.uf, input.courtCode, input.since, searchHooks(request, input.options, onResults) as CourtSearchOptions),
+        court.searchByOab(input.oabNumber, input.uf, input.courtCode, input.since, { ...searchHooks(request, input.options, onResults), onGaps } as CourtSearchOptions),
       );
-      send({ event: 'result', result: result.map(withCourtName) });
+      send({ event: 'result', result: result.map(withCourtName), gaps });
     } catch (error) {
       send({ event: 'error', error: toErrorResponse(error).error });
     }
@@ -283,7 +288,7 @@ async function documents(name: string, request: EngineRequest): Promise<unknown>
 async function jobs(name: string, request: EngineRequest): Promise<unknown> {
   const input = z.object({ context, data: record(z.unknown()).nullish() }).parse(request.body);
   const { jobs: registry } = courtRuntime();
-  return inContext(input.context, () => collectAlerts(() => registry.runNow(name, input.data ?? {})));
+  return inContext(input.context, async () => ({ result: (await registry.runNow(name, input.data ?? {})) ?? null }));
 }
 
 export const dispatch: Dispatch = (request) => {

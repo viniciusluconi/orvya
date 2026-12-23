@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { startCli } from './server.mjs';
 
-/** Super Admin › CLI (docs/cli.md), com o serviço e o agente de verdade: só o su e a API do app são de mentira. */
+/** Super Admin › CLI (docs/modulos/cli.md), com o serviço e o agente de verdade: só o su e a API do app são de mentira. */
 const PASSWORD = 'açúcar com senha';
 const DESKTOP = { viewport: { width: 1440, height: 900 } };
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };

@@ -11,12 +11,16 @@ class OdsignModule extends ServiceProvider
 {
     public function boot(): void
     {
+        if ($this->app->runningInConsole()) {
+            $this->commands([ArchiveSignedCommand::class]);
+        }
         $jobs = $this->app->make(JobsService::class);
         $envelopes = fn (): OdsignEnvelopesService => $this->app->make(OdsignEnvelopesService::class);
         $webhooks = fn (): OdsignWebhooksService => $this->app->make(OdsignWebhooksService::class);
         $jobs->register('odsign.webhook.process', static fn (array $d) => $webhooks()->process((string) $d['id']));
-        // Na conexão: importação completa dos envelopes que o token alcança (contexto do escritório que conectou).
-        $jobs->register('odsign.sync', static fn (array $d) => $envelopes()->sync((bool) ($d['full'] ?? false)));
+        // Na conexão: importação completa dos envelopes que o token alcança (contexto do escritório que conectou). Com
+        // `resume`, o resto de uma leitura que parou no limite de páginas.
+        $jobs->register('odsign.sync', static fn (array $d) => $envelopes()->sync((bool) ($d['full'] ?? false), $d['resume'] ?? null));
         // account.plan_changed: relê o plano, os limites e as formas disponíveis da conta conectada.
         $connections = fn (): OdsignConnectionService => $this->app->make(OdsignConnectionService::class);
         $jobs->register('odsign.account.refresh', static function () use ($connections) {

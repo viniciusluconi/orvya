@@ -39,7 +39,7 @@ const loadedAt = () => {
 };
 
 /**
- * Super Admin › CLI (docs/cli.md). A política de conteúdo desta página é mais fechada que a das outras (infra/nginx/default.conf),
+ * Super Admin › CLI (docs/modulos/cli.md). A política de conteúdo desta página é mais fechada que a das outras (infra/nginx/default.conf),
  * e o navegador só a aplica numa carga completa: ao entrar vindo de outra tela do painel e ao sair, a página recarrega.
  */
 export default function CliPage() {

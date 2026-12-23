@@ -9,6 +9,7 @@ import {
   Icon,
   Autocomplete,
   Badge,
+  Banner,
   Button,
   DateInput,
   EmptyState,
@@ -39,7 +40,7 @@ import {
 } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { suggest } from '@/lib/lookups';
-import { useFormErrors } from '@/lib/forms';
+import { changedInput, useFormErrors } from '@/lib/forms';
 import { cn } from '@orvya/ui/lib/utils';
 import {
   useAccounts,
@@ -91,6 +92,8 @@ const cssColor = (name: string) =>
     ? getComputedStyle(document.documentElement).getPropertyValue(name).trim()
     : '';
 
+const READ_ONLY = 'Escritório em modo somente leitura';
+
 function useInvalidate() {
   const qc = useQueryClient();
   return () => qc.invalidateQueries({ queryKey: ['financial'] });
@@ -99,6 +102,7 @@ function useInvalidate() {
 // ------------------------------------------------------------------ Categorias
 
 function Categories() {
+  const { readOnly } = usePerms();
   const cats = useCategories();
   const toast = useToast();
   const confirm = useConfirm();
@@ -124,26 +128,36 @@ function Categories() {
   return (
     <>
       <div className="row" style={{ justifyContent: 'flex-end' }}>
-        <AddButton label="Adicionar categoria" onClick={() => setEditing(null)} />
+        <AddButton
+          label="Adicionar categoria"
+          disabled={readOnly}
+          title={readOnly ? READ_ONLY : undefined}
+          onClick={() => setEditing(null)}
+        />
       </div>
       <Table
         onBulkComplete={invalidate}
-        bulkActions={[
-          {
-            label: 'Excluir categorias',
-            one: 'Excluir categoria',
-            danger: true,
-            when: (row) => !row.isSystem,
-            confirmation: 'Categorias com lançamentos não podem ser excluídas e continuarão selecionadas.',
-            run: (row) => api.del(`/financial/categories/${row.id}`),
-          },
-        ]}
+        bulkActions={
+          readOnly
+            ? []
+            : [
+                {
+                  label: 'Excluir categorias',
+                  one: 'Excluir categoria',
+                  danger: true,
+                  when: (row) => !row.isSystem,
+                  confirmation:
+                    'Categorias com lançamentos não podem ser excluídas e continuarão selecionadas.',
+                  run: (row) => api.del(`/financial/categories/${row.id}`),
+                },
+              ]
+        }
         caption="Categorias"
         rowKey={(c) => c.id}
         rows={rows}
         loading={cats.isLoading || cats.isPlaceholderData}
         error={cats.isError ? <ErrorCard error={cats.error} onRetry={() => cats.refetch()} /> : undefined}
-        onRowClick={(c) => setEditing(c)}
+        onRowClick={readOnly ? undefined : (c) => setEditing(c)}
         columns={[
           {
             key: 'name',
@@ -197,13 +211,20 @@ function Categories() {
         actionsVisibility="always"
         actions={(c) => (
           <>
-            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(c)} size="icon-sm">
+            <IconButton
+              label="Editar"
+              variant="ghost"
+              disabled={readOnly}
+              onClick={() => setEditing(c)}
+              size="icon-sm"
+            >
               <Icon name="edit" />
             </IconButton>
             {!c.isSystem && (
               <IconButton
                 label="Excluir"
                 variant="ghost"
+                disabled={readOnly}
                 onClick={async () =>
                   (await confirm({
                     title: `Excluir a categoria "${c.name}"?`,
@@ -250,6 +271,7 @@ function CategoryForm({
     allowsEntries: category?.allowsEntries ?? true,
     status: category?.status ?? 'ACTIVE',
   });
+  const [saved] = useState(f);
   const { errors, validate, apiError } = useFormErrors();
   const hasChildren = !!category?.children?.length;
   const save = useMutation({
@@ -268,7 +290,7 @@ function CategoryForm({
   });
   const submit = () => {
     const body = validate(categorySchema, { ...f, parentId: f.parentId || null });
-    if (body) save.mutate(body);
+    if (body) save.mutate(category ? changedInput(body, f, saved) : body);
   };
   const editor = useEditorGuard(f, save.isPending);
   const requestClose = () => editor.close(onClose);
@@ -353,6 +375,7 @@ function CategoryForm({
 // ------------------------------------------------------------------ Centros de custo
 
 function CostCenters() {
+  const { readOnly } = usePerms();
   const centers = useCostCenters();
   const toast = useToast();
   const confirm = useConfirm();
@@ -368,18 +391,27 @@ function CostCenters() {
   return (
     <>
       <div className="row" style={{ justifyContent: 'flex-end' }}>
-        <AddButton label="Adicionar centro de custo" onClick={() => setEditing(null)} />
+        <AddButton
+          label="Adicionar centro de custo"
+          disabled={readOnly}
+          title={readOnly ? READ_ONLY : undefined}
+          onClick={() => setEditing(null)}
+        />
       </div>
       <Table
         onBulkComplete={invalidate}
-        bulkActions={[
-          {
-            label: 'Excluir centros de custo',
-            one: 'Excluir centro de custo',
-            danger: true,
-            run: (row) => api.del(`/financial/cost-centers/${row.id}`),
-          },
-        ]}
+        bulkActions={
+          readOnly
+            ? []
+            : [
+                {
+                  label: 'Excluir centros de custo',
+                  one: 'Excluir centro de custo',
+                  danger: true,
+                  run: (row) => api.del(`/financial/cost-centers/${row.id}`),
+                },
+              ]
+        }
         caption="Centros de custo"
         rowKey={(c) => c.id}
         rows={rows}
@@ -387,7 +419,7 @@ function CostCenters() {
         error={
           centers.isError ? <ErrorCard error={centers.error} onRetry={() => centers.refetch()} /> : undefined
         }
-        onRowClick={(c) => setEditing(c)}
+        onRowClick={readOnly ? undefined : (c) => setEditing(c)}
         columns={[
           { key: 'name', header: 'Nome', render: (c) => <span className="font-medium">{c.name}</span> },
           {
@@ -404,15 +436,23 @@ function CostCenters() {
         actionsVisibility="always"
         actions={(c) => (
           <>
-            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(c)} size="icon-sm">
+            <IconButton
+              label="Editar"
+              variant="ghost"
+              disabled={readOnly}
+              onClick={() => setEditing(c)}
+              size="icon-sm"
+            >
               <Icon name="edit" />
             </IconButton>
             <IconButton
               label="Excluir"
               variant="ghost"
+              disabled={readOnly}
               onClick={async () =>
                 (await confirm({
                   title: `Excluir o centro de custo "${c.name}"?`,
+                  message: 'Centros de custo com lançamentos não podem ser excluídos; desative-os.',
                   danger: true,
                   confirmLabel: 'Excluir',
                 })) && remove.mutate(c.id)
@@ -450,9 +490,11 @@ function CostCenterForm({ center, onClose }: { center: CostCenter | null; onClos
     },
     onError: (e, _v, id) => apiError(e, id),
   });
+  const now = { name, status: active ? 'ACTIVE' : 'INACTIVE' };
+  const [saved] = useState(now);
   const submit = () => {
-    const body = validate(costCenterSchema, { name, status: active ? 'ACTIVE' : 'INACTIVE' });
-    if (body) save.mutate(body);
+    const body = validate(costCenterSchema, now);
+    if (body) save.mutate(center ? changedInput(body, now, saved) : body);
   };
   const editor = useEditorGuard({ name, active }, save.isPending);
   const requestClose = () => editor.close(onClose);
@@ -489,6 +531,7 @@ function CostCenterForm({ center, onClose }: { center: CostCenter | null; onClos
 // ------------------------------------------------------------------ Contas
 
 function Accounts() {
+  const { readOnly } = usePerms();
   const accounts = useAccounts();
   const toast = useToast();
   const confirm = useConfirm();
@@ -503,20 +546,33 @@ function Accounts() {
   return (
     <>
       <div className="row" style={{ justifyContent: 'flex-end' }}>
-        <AddButton label="Adicionar conta" onClick={() => setEditing(null)} />
+        <AddButton
+          label="Adicionar conta"
+          disabled={readOnly}
+          title={readOnly ? READ_ONLY : undefined}
+          onClick={() => setEditing(null)}
+        />
       </div>
       <Table
         onBulkComplete={invalidate}
-        bulkActions={[
-          {
-            label: 'Excluir contas',
-            one: 'Excluir conta',
-            danger: true,
-            when: (row) => !row.isDefault,
-            confirmation: 'Contas com lançamentos não podem ser excluídas e continuarão selecionadas.',
-            run: (row) => api.del(`/financial/accounts/${row.id}`),
-          },
-        ]}
+        bulkActions={
+          readOnly
+            ? []
+            : [
+                {
+                  label: 'Excluir contas',
+                  one: 'Excluir conta',
+                  danger: true,
+                  when: (row) => !row.isDefault,
+                  confirmation: `Contas com lançamentos não podem ser excluídas e continuarão selecionadas.${
+                    (accounts.data ?? []).some((a) => a.chargeEnabled && !a.isDefault)
+                      ? ' Nas credenciadas, as cobranças em aberto continuam válidas no provedor, mas saem do Orvya, e os pagamentos deixam de ser acompanhados.'
+                      : ''
+                  }`,
+                  run: (row) => api.del(`/financial/accounts/${row.id}`),
+                },
+              ]
+        }
         caption="Contas"
         rowKey={(a) => a.id}
         rows={accounts.data ?? []}
@@ -526,7 +582,7 @@ function Accounts() {
             <ErrorCard error={accounts.error} onRetry={() => accounts.refetch()} />
           ) : undefined
         }
-        onRowClick={(a) => setEditing(a)}
+        onRowClick={readOnly ? undefined : (a) => setEditing(a)}
         columns={[
           {
             key: 'name',
@@ -597,17 +653,26 @@ function Accounts() {
         actionsVisibility="always"
         actions={(a) => (
           <>
-            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(a)} size="icon-sm">
+            <IconButton
+              label="Editar"
+              variant="ghost"
+              disabled={readOnly}
+              onClick={() => setEditing(a)}
+              size="icon-sm"
+            >
               <Icon name="edit" />
             </IconButton>
             {!a.isDefault && (
               <IconButton
                 label="Excluir"
                 variant="ghost"
+                disabled={readOnly}
                 onClick={async () =>
                   (await confirm({
                     title: `Excluir a conta "${a.name}"?`,
-                    message: 'Contas com lançamentos não podem ser excluídas; desative-as.',
+                    message: a.chargeEnabled
+                      ? 'As cobranças em aberto desta conta continuam válidas no provedor, mas saem da tela Cobranças, e o Orvya deixa de acompanhar os pagamentos. Cancele antes as que não devem mais ser pagas. Contas com lançamentos não podem ser excluídas; desative-as.'
+                      : 'Contas com lançamentos não podem ser excluídas; desative-as.',
                     danger: true,
                     confirmLabel: 'Excluir',
                   })) && remove.mutate(a.id)
@@ -660,13 +725,11 @@ function AccountForm({ account, onClose }: { account: Account | null; onClose: (
     },
     onError: (e, _v, id) => apiError(e, id),
   });
+  const now = { ...f, openingBalance: f.openingBalance ?? '0', managerContactId: manager?.id ?? null };
+  const [saved] = useState(now);
   const submit = (credential: boolean) => {
-    const body = validate(accountSchema, {
-      ...f,
-      openingBalance: f.openingBalance ?? '0',
-      managerContactId: manager?.id ?? null,
-    });
-    if (body) save.mutate({ body, credential });
+    const body = validate(accountSchema, now);
+    if (body) save.mutate({ body: account ? changedInput(body, now, saved) : body, credential });
   };
   const editor = useEditorGuard({ f, manager }, save.isPending);
   const requestClose = () => editor.close(onClose);
@@ -719,7 +782,11 @@ function AccountForm({ account, onClose }: { account: Account | null; onClose: (
           />
         </Field>
         <FormRow>
-          <Field label="Início" error={errors.startDate}>
+          <Field
+            label="Início"
+            error={errors.startDate}
+            hint="O saldo inicial entra no fluxo de caixa neste mês. Em branco, vale para todos os anos."
+          >
             <DateInput
               value={f.startDate}
               onChange={(v) => setF({ ...f, startDate: v })}
@@ -789,6 +856,12 @@ function AccountForm({ account, onClose }: { account: Account | null; onClose: (
           label="Ativa"
           disabled={f.isDefault}
         />
+        {account?.chargeEnabled && !f.isActive && (
+          <Banner tone="warning">
+            Com a conta inativa, as cobranças dela saem da tela Cobranças e não é possível emitir novas. As já
+            emitidas continuam válidas, e os pagamentos continuam sendo registrados.
+          </Banner>
+        )}
         {account?.chargeEnabled && (
           <p className="muted" style={{ margin: 0 }}>
             Credenciada para cobranças.{' '}

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Errors\AppError;
+use App\Core\Jobs\HandlerJob;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
@@ -36,6 +37,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Testing\TestResponse;
 use RuntimeException;
@@ -157,8 +159,14 @@ class EfiTest extends TestCase
     {
         $server = ['CONTENT_TYPE' => 'application/x-www-form-urlencoded'] + $headers;
         $content = is_array($body) ? http_build_query($body) : (string) $body;
+        // A consulta à Efí roda na fila: executa aqui o que a notificação enfileirou.
+        Queue::fake([HandlerJob::class]);
+        $r = $this->call('POST', "/api/v1/webhooks/efi/tenant/$tenantId/$token", [], [], [], $server, $content);
+        foreach (Queue::pushed(HandlerJob::class, static fn (HandlerJob $j) => $j->jobName === 'efi.notification.fetch') as $job) {
+            app(JobsService::class)->execute($job->jobId, $job->jobName, $job->data, 0, $job->tries, []);
+        }
 
-        return $this->call('POST', "/api/v1/webhooks/efi/tenant/$tenantId/$token", [], [], [], $server, $content);
+        return $r;
     }
 
     private static function bodyContains(TestResponse $r, string $needle): bool
@@ -461,7 +469,7 @@ class EfiTest extends TestCase
         self::assertSame(0, ProviderCharge::admin()->where('accountId', $b['account']->id)->count());
     }
 
-    public function test_recebe_notificacao_efi_e_fila_fora_responde_503(): void
+    public function test_fila_fora_responde_503(): void
     {
         $jobs = $this->createMock(JobsService::class);
         $jobs->method('enqueue')->willThrowException(new RuntimeException('Fila temporariamente indisponível'));
@@ -475,10 +483,10 @@ class EfiTest extends TestCase
         }
     }
 
-    public function test_so_a_efi_fora_enfileira_e_confirma(): void
+    public function test_notificacao_vai_para_a_fila_e_e_confirmada(): void
     {
         $jobs = $this->createMock(JobsService::class);
-        $jobs->expects(self::once())->method('enqueue')->with('efi.notification.fetch', self::callback(static fn ($d) => $d['tenantId'] === 'office' && $d['accountId'] === 'conta' && $d['token'] === 'token' && $d['__tenantId'] === 'office'), self::callback(static fn ($o) => $o['attempts'] === 8 && $o['delay'] === 30000 && $o['backoff'] === ['type' => 'exponential', 'delay' => 60000]))->willReturn(['id' => 'x', 'name' => 'efi.notification.fetch', 'data' => []]);
+        $jobs->expects(self::once())->method('enqueue')->with('efi.notification.fetch', self::callback(static fn ($d) => $d['tenantId'] === 'office' && $d['accountId'] === 'conta' && $d['token'] === 'token' && $d['__tenantId'] === 'office'), self::callback(static fn ($o) => $o['attempts'] === 8 && ! isset($o['delay']) && $o['backoff'] === ['type' => 'exponential', 'delay' => 60000]))->willReturn(['id' => 'x', 'name' => 'efi.notification.fetch', 'data' => []]);
         self::assertSame(['queued' => true], $this->notificationsWith($jobs)->receive('office', 'conta', 'token'));
     }
 

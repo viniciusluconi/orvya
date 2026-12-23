@@ -22,6 +22,7 @@ import {
 } from '@orvya/ui';
 import { formatBRL, formatCpfCnpj } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
+import { usePerms } from '@/lib/auth';
 import { date, todayIso } from '@/lib/format';
 import { useOpenRecord } from '@/modules/captain/assistant/pageContext';
 import type { ChargeRow } from '../api';
@@ -63,7 +64,7 @@ const CARNET_TONE: Record<string, 'success' | 'danger' | 'info' | 'neutral'> = {
 const OPEN = new Set(['PENDING', 'OVERDUE']);
 
 export function chargeStatusBadge(r: Pick<ChargeRow, 'group' | 'statusLabel' | 'status'>, canceled = false) {
-  if (canceled || r.status === 'CANCELED')
+  if (canceled)
     return (
       <Badge tone="neutral" pill>
         Cancelada
@@ -269,6 +270,7 @@ function DetailActions({ items, label }: { items: MenuItem[]; label: string }) {
 
 /** Ações de uma cobrança/parcela (as mesmas do painel da Efí). */
 export function useChargeActions(accountId: string, onChanged?: () => void) {
+  const { readOnly } = usePerms();
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
@@ -305,7 +307,7 @@ export function useChargeActions(accountId: string, onChanged?: () => void) {
       {
         label: 'Marcar como pago',
         icon: <Icon name="check-circle" />,
-        hidden: !open,
+        hidden: readOnly || !open,
         onClick: async () => {
           if (
             await confirm({
@@ -320,14 +322,14 @@ export function useChargeActions(accountId: string, onChanged?: () => void) {
       {
         label: 'Alterar vencimento',
         icon: <Icon name="calendar-alt" />,
-        hidden: !open,
+        hidden: readOnly || !open,
         onClick: () => setDueDateFor(r),
       },
       {
         label: `Cancelar ${name}`,
         icon: <Icon name="times-circle" />,
         danger: true,
-        hidden: !open,
+        hidden: readOnly || !open,
         onClick: async () => {
           if (
             await confirm({
@@ -363,7 +365,7 @@ export function useChargeActions(accountId: string, onChanged?: () => void) {
       {
         label: 'Enviar por e-mail',
         icon: <Icon name="envelope" />,
-        hidden: !open || r.billingType === 'CREDIT_CARD',
+        hidden: readOnly || !open || r.billingType === 'CREDIT_CARD',
         onClick: () =>
           setEmailFor({
             path: `/financial/charges/${encodeURIComponent(r.id)}/resend`,

@@ -48,6 +48,19 @@ LUA;
         return $n;
     }
 
+    /**
+     * Devolve uma contagem de `hit` quando a operação deu certo e o limite é só de tentativas erradas. Diferente de `reset`,
+     * mantém o que as outras tentativas da janela somaram. Sem Redis, nada muda: a janela expira sozinha.
+     */
+    public function refund(string $key): void
+    {
+        try {
+            Redis::connection()->client()->eval("if tonumber(redis.call('GET', KEYS[1]) or '0') > 0 then return redis.call('DECR', KEYS[1]) end return 0", ["rl:$key"], 1);
+        } catch (Throwable $e) {
+            Log::warning('Limite não devolvido: '.$e->getMessage());
+        }
+    }
+
     public function reset(string $key): void
     {
         Redis::connection()->del("rl:$key");

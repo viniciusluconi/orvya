@@ -1,7 +1,7 @@
 import type { SavedCommand } from './protocol';
 
 /**
- * Comandos prontos para o servidor do Orvya (docs/cli.md), todos de consulta ou que só abrem um console. Os contêineres
+ * Comandos prontos para o servidor do Orvya (docs/modulos/cli.md), todos de consulta ou que só abrem um console. Os contêineres
  * têm nome fixo na produção, `orvya-prod-<serviço>`. `[[nome]]` é perguntado antes de o comando ir para o terminal.
  */
 const app = 'docker exec -it orvya-prod-app';

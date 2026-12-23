@@ -15,6 +15,7 @@ use App\Models\Contact;
 use App\Models\Document;
 use App\Models\Matter;
 use App\Models\OdsignConnection;
+use App\Models\OdsignEnvelope;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Matters\MattersService;
 use App\Modules\Odsign\OdsignCatalog;
@@ -274,8 +275,8 @@ final class OfficeSignatures
             'limit' => self::PAGE, 'offset' => ($page - 1) * self::PAGE,
         ], static fn ($v) => $v !== null));
         $r = $this->envelopes->list($q);
-        $secret = self::secretMatters(array_map(static fn ($i) => $i['matter']['id'] ?? null, $r['items']));
-        $items = array_values(array_filter($r['items'], static fn ($i) => ! isset($secret[$i['matter']['id'] ?? ''])));
+        $secret = self::secretEnvelopes(array_column($r['items'], 'id'));
+        $items = array_values(array_filter($r['items'], static fn ($i) => ! isset($secret[$i['id']])));
 
         return array_filter([
             'total' => (int) $r['total'], 'pagina' => $page, 'periodo' => $period === 'all' ? 'tudo' : $period,
@@ -297,6 +298,9 @@ final class OfficeSignatures
                     'quando' => self::when($e['createdAt'] ?? null), 'evento' => $e['actionLabel'] ?? $e['action'] ?? null, 'descricao' => $e['description'] ?? null,
                     'quem' => $e['actorName'] ?? $e['actorEmail'] ?? null,
                 ], static fn ($x) => $x !== null && $x !== ''), array_slice($events, -40));
+                if (count($events) > 40) {
+                    array_unshift($history, ['aviso' => 'Mostrando os 40 mais recentes de '.count($events).' eventos.']);
+                }
             } catch (Throwable) {
                 $history = null;
             }
@@ -503,6 +507,12 @@ final class OfficeSignatures
             'recipients' => array_map(static fn ($r) => array_diff_key($r, ['label' => true]), $recipients), 'fields' => [], 'documents' => $documents,
             'contactId' => $contact?->id, 'matterId' => $matter?->id,
         ]);
+        foreach ($payload['recipients'] as $x) {
+            if (($x['email'] ?? null) === null) {
+                return ['erro' => $x['name'].' está sem e-mail. '.OdsignEnvelopesService::EMAIL_REQUIRED];
+            }
+        }
+        $kept = array_column(array_filter($payload['recipients'], static fn ($r) => (bool) ($r['saveContact'] ?? false)), 'name');
         $rows = [
             ['Assunto', null, $payload['subject']],
             ['Documentos', null, implode('; ', $shown)],
@@ -512,10 +522,11 @@ final class OfficeSignatures
         }
         array_push($rows,
             ['Ordem de assinatura', null, $order ? 'Sim, cada um na sua vez' : null],
-            ['Mensagem', null, $payload['message'] !== null ? self::clip((string) $payload['message'], 240) : null],
+            ['Mensagem', null, $payload['message'] !== null ? (string) $payload['message'] : null],
             ['Contato', null, $contact?->name],
             ['Processo', null, $matter?->title],
-            ['Guardar o assinado', null, 'Sim, nos documentos do Orvya ao concluir'],
+            ['Agenda do ODSign', null, $kept !== [] ? 'Guarda '.implode(', ', $kept).' nos contatos de lá' : null],
+            ['Guardar o assinado', null, ($this->connections->connection()?->autoArchive ?? true) ? 'Sim, nos documentos do Orvya ao concluir' : 'Não: está desligado em Assinatura digital › Configurações'],
             ['Envio', null, $send ? 'Enviar agora aos destinatários' : 'Guardar como rascunho'],
             ['Rascunho anterior', null, $replace ? 'Sai do Orvya («'.$source['subject'].'»)' : null],
         );
@@ -662,11 +673,16 @@ final class OfficeSignatures
         [$kind, $value] = str_contains($ref, ':') ? array_map('trim', explode(':', $ref, 2)) : ['', $ref];
         $kind = Str::lower(Str::ascii($kind));
         if ($kind === 'envelope' || $kind === 'odsign') {
-            return ['ref' => 'odsign:'.$value, 'label' => 'Original do envelope'];
+            $v = $this->view($value);
+            if ($v['status'] !== 'completed') {
+                return ['erro' => '«'.$v['subject'].'»: o ODSign só libera o original de envelopes concluídos.'];
+            }
+
+            return ['ref' => 'odsign:'.$v['id'], 'label' => 'Original de «'.$v['subject'].'»'];
         }
         if ($kind === 'documento' || $kind === 'document' || ($kind === '' && preg_match('/^[A-Za-z0-9_-]{20,64}$/D', $value))) {
             $doc = Document::query()->where('id', $value)->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere(Ctx::member()))->first(['id', 'description', 'kind', 'fileName', 'storageKey', 'matterId']);
-            if ($doc !== null && $doc->matterId !== null && isset(self::secretMatters([$doc->matterId])[$doc->matterId])) {
+            if ($doc !== null && OfficeSecrecy::covers($doc)) {
                 $doc = null;
             }
             if ($doc !== null) {
@@ -737,7 +753,7 @@ final class OfficeSignatures
             return ['erro' => $refusal.' Situação agora: '.$v['statusLabel'].'.'];
         }
         $reason = mb_substr(self::str($in, 'motivo'), 0, 200);
-        $rows = [['Situação', $v['statusLabel'], null], ['Destinatários', null, $v['recipientsText'] ?: null]];
+        $rows = [['Situação', null, $v['statusLabel']], ['Destinatários', null, $v['recipientsText'] ?: null]];
         $warning = null;
         $payload = ['action' => $action, 'id' => $v['id']];
         switch ($action) {
@@ -763,7 +779,7 @@ final class OfficeSignatures
                 }
                 if ($voidable) {
                     $title = 'Anular e excluir envelope';
-                    $rows = [['Situação', $v['statusLabel'], 'Anulado'], ['Motivo', null, $reason]];
+                    $rows = [['Situação', $v['statusLabel'], 'Anulado'], ['Motivo', null, $reason], ['Destinatários', null, $v['recipientsText'] ?: null]];
                     $payload['reason'] = $reason;
                 }
                 $rows[] = ['Pasta', null, 'Excluídos (dá para restaurar)'];
@@ -875,7 +891,7 @@ final class OfficeSignatures
             throw self::no('Informe o id do envelope (buscar_envelopes).');
         }
         $v = $this->envelopes->get($id);
-        if (isset($v['matter']['id']) && isset(self::secretMatters([$v['matter']['id']])[$v['matter']['id']])) {
+        if (self::secretEnvelopes([$v['id']]) !== []) {
             throw new AppError(422, 'CAPTAIN_SECRECY', OfficeContext::SECRECY);
         }
 
@@ -883,19 +899,15 @@ final class OfficeSignatures
     }
 
     /**
-     * Ids dos processos em segredo de justiça entre os dados.
+     * Os envelopes de processo em segredo de justiça entre os dados, lidos do banco: a tela devolve sem o processo o
+     * envelope de um que a pessoa não vê ou que está na lixeira.
      *
-     * @param  list<?string>  $ids
+     * @param  list<string>  $ids
      * @return array<string, true>
      */
-    private static function secretMatters(array $ids): array
+    private static function secretEnvelopes(array $ids): array
     {
-        $ids = array_values(array_unique(array_filter($ids, Js::truthy(...))));
-        if ($ids === []) {
-            return [];
-        }
-
-        return array_fill_keys(Matter::query()->whereIn('id', $ids)->where('judicialSecrecy', true)->pluck('id')->all(), true);
+        return array_fill_keys(OdsignEnvelope::query()->whereIn('id', $ids)->whereIn('matterId', OfficeSecrecy::matterIds())->pluck('id')->all(), true);
     }
 
     /** Processo visível e fora do segredo, para vincular ou filtrar. */
@@ -959,6 +971,7 @@ final class OfficeSignatures
     private static function recipientText(array $r): string
     {
         $parts = [$r['name'], OdsignCatalog::RECIPIENT_TYPE_LABEL[$r['type']] ?? $r['type']];
+        $phone = $r['phone'] ?? null;
         $channel = OdsignCatalog::CHANNEL_LABEL[$r['channel']] ?? $r['channel'];
         $parts[] = $channel.' ('.($r['channel'] === 'email' ? ($r['email'] ?? '—') : ($r['phone'] ?? '—')).')';
         if ($r['channel'] !== 'email' && ($r['email'] ?? null) !== null) {
@@ -970,14 +983,23 @@ final class OfficeSignatures
         if ($r['signAs'] !== []) {
             $parts[] = 'como '.implode(', ', array_map(static fn ($c) => $c === 'other' ? ($r['signAsLabel'] ?? 'Outro') : (OdsignCatalog::SIGN_AS[$c] ?? $c), $r['signAs']));
         }
-        if (! empty($r['requireTaxId'])) {
+        if (! empty($r['requireTaxId']) || in_array('witness', $r['signAs'], true)) {
             $parts[] = 'pede CPF';
         }
         if (! empty($r['initials'])) {
             $parts[] = 'rubrica';
         }
+        if (! empty($r['whatsappAuth']) || ! empty($r['smsAuth'])) {
+            $parts[] = 'código '.(! empty($r['whatsappAuth']) ? 'pelo WhatsApp' : 'por SMS').' para abrir ('.$phone.')';
+        } elseif ($r['channel'] === 'email' && array_intersect($r['authMethods'], OdsignCatalog::PHONE_AUTH_METHODS) !== []) {
+            $parts[] = 'celular '.$phone;
+        }
         if (! empty($r['attachmentRequests'])) {
-            $parts[] = 'envia: '.implode(', ', array_column($r['attachmentRequests'], 'name'));
+            $parts[] = 'envia: '.implode(', ', array_map(static function (array $a): string {
+                $note = implode('; ', array_filter([($a['required'] ?? true) ? null : 'opcional', $a['help'] ?? null]));
+
+                return $a['name'].($note !== '' ? " ($note)" : '');
+            }, $r['attachmentRequests']));
         }
 
         return implode(' · ', $parts);
@@ -1038,11 +1060,6 @@ final class OfficeSignatures
     private static function fold(string $text): string
     {
         return trim(Str::lower(Str::ascii($text)));
-    }
-
-    private static function clip(string $text, int $max): string
-    {
-        return mb_strlen($text) > $max ? rtrim(mb_substr($text, 0, $max)).'…' : $text;
     }
 
     /** @param list<array{0: string, 1: ?string, 2: ?string}> $rows */

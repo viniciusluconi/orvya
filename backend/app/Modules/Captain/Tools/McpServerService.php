@@ -78,15 +78,8 @@ class McpServerService
         if (CaptainMcpServer::query()->where('assistantId', $assistantId)->count() >= self::MAX_PER_ASSISTANT) {
             throw Errors::rule('CAPTAIN_MCP_LIMIT', 'Este assistente já tem '.self::MAX_PER_ASSISTANT.' servidores.');
         }
-        $url = trim((string) $input['url']);
-        try {
-            McpClient::assertUrl($url);
-        } catch (McpException $e) {
-            throw Errors::field('url', $e->getMessage());
-        }
-        if (CaptainMcpServer::query()->where('assistantId', $assistantId)->whereRaw('md5("url") = md5(?)', [$url])->exists()) {
-            throw Errors::field('url', 'Este servidor já está ligado a este assistente.');
-        }
+        $name = self::name($assistantId, $input['name']);
+        $url = self::url($assistantId, $input['url']);
         $authType = (string) ($input['authType'] ?? 'none');
         if (! in_array($authType, self::AUTH_TYPES, true)) {
             throw Errors::field('authType', 'Forma de autenticação inválida.');
@@ -98,7 +91,7 @@ class McpServerService
         $server = CaptainMcpServer::query()->create([
             'tenantId' => Ctx::tenantId(),
             'assistantId' => $assistantId,
-            'name' => mb_substr(trim((string) $input['name']), 0, 120),
+            'name' => $name,
             'url' => $url,
             'authType' => $authType,
             'authHeader' => self::authHeader($input),
@@ -112,13 +105,20 @@ class McpServerService
         return $this->refresh($server->id);
     }
 
-    /** @param array<string, mixed> $input */
+    /**
+     * Mudou o endereço ou a credencial: a conexão é conferida na hora, como na criação.
+     *
+     * @param  array<string, mixed>  $input
+     */
     public function update(string $id, array $input): array
     {
         $server = $this->find($id);
         $patch = [];
         if (isset($input['name'])) {
-            $patch['name'] = mb_substr(trim((string) $input['name']), 0, 120);
+            $patch['name'] = self::name($server->assistantId, $input['name'], $server->id);
+        }
+        if (isset($input['url']) && trim((string) $input['url']) !== $server->url) {
+            $patch['url'] = self::url($server->assistantId, $input['url'], $server->id);
         }
         if (isset($input['authType'])) {
             $authType = (string) $input['authType'];
@@ -134,19 +134,50 @@ class McpServerService
         $token = trim((string) ($input['token'] ?? ''));
         if ($token !== '') {
             $patch['tokenEnc'] = Crypto::encrypt($token);
-            // Token novo substitui o recusado.
-            $patch['status'] = 'ACTIVE';
-            $patch['lastError'] = null;
         }
         if (isset($input['enabled'])) {
             $patch['enabled'] = $input['enabled'] !== false;
         }
         if ($patch !== []) {
-            $server->update($patch);
+            $server->fill($patch);
+            $reconnect = $server->isDirty(['url', 'authType', 'authHeader', 'tokenEnc']);
+            $server->save();
             $this->audit->log(['action' => 'captain.mcp.update', 'entity' => 'CaptainMcpServer', 'entityId' => $server->id, 'after' => array_keys($patch)]);
+            if (isset($patch['url'])) {
+                // Endereço novo é outro servidor: o aval dado às ferramentas do anterior não vale para ele.
+                CaptainMcpTool::query()->where('mcpServerId', $server->id)->update(['approved' => false]);
+            }
+            if ($reconnect) {
+                return $this->refresh($server->id);
+            }
         }
 
-        return self::view($server->refresh());
+        return self::view($server->refresh(), ...$this->counts($server->id));
+    }
+
+    private static function name(string $assistantId, mixed $value, ?string $exceptId = null): string
+    {
+        $name = mb_substr(trim((string) $value), 0, 120);
+        if (CaptainMcpServer::query()->where('assistantId', $assistantId)->where('name', $name)->when($exceptId !== null, static fn ($q) => $q->where('id', '!=', $exceptId))->exists()) {
+            throw Errors::field('name', 'Já existe um servidor com este nome neste assistente.');
+        }
+
+        return $name;
+    }
+
+    private static function url(string $assistantId, mixed $value, ?string $exceptId = null): string
+    {
+        $url = trim((string) $value);
+        try {
+            McpClient::assertUrl($url);
+        } catch (McpException $e) {
+            throw Errors::field('url', $e->getMessage());
+        }
+        if (CaptainMcpServer::query()->where('assistantId', $assistantId)->whereRaw('md5("url") = md5(?)', [$url])->when($exceptId !== null, static fn ($q) => $q->where('id', '!=', $exceptId))->exists()) {
+            throw Errors::field('url', 'Este servidor já está ligado a este assistente.');
+        }
+
+        return $url;
     }
 
     public function delete(string $id): void

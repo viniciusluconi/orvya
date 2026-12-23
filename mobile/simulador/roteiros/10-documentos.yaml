@@ -1,0 +1,23 @@
+appId: net.orvya.ios
+name: Documentos
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje: .*'
+    timeout: 120000
+- tapOn: 'Abrir o menu'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 60000
+- tapOn: 'Documentos'
+- extendedWaitUntil:
+    visible: 'Novo documento'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 28-documentos
+- tapOn: 'Novo documento'
+- extendedWaitUntil:
+    visible: 'Câmera.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 29-novo-documento

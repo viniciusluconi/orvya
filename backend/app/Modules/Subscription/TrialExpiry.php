@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Plan;
 use App\Models\Tenant;
 use App\Modules\Subscription\BillingUtil as B;
+use App\Modules\Tenants\PlanLimitsService;
 use ArrayObject;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -106,8 +107,7 @@ class TrialExpiry
         $failed = 0;
         foreach ($tenants as $t) {
             $cl = is_array($t->customLimits) ? $t->customLimits : [];
-            $now = Carbon::now();
-            $kept = array_filter($cl, static fn ($v) => is_array($v) && (! Js::truthy($v['expiresAt'] ?? null) || Carbon::parse((string) $v['expiresAt'])->gt($now)));
+            $kept = array_filter($cl, static fn ($v) => PlanLimitsService::customActive($v));
             if (count($kept) === count($cl)) {
                 continue;
             }

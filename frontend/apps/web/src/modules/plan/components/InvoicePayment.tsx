@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Banner, Button, CopyButton, Dropdown, Icon, Modal, Skeleton, Textarea } from '@orvya/ui';
-import { INVOICE_OPEN, isBillingType, planBillingType, type BillingType } from '@orvya/shared';
+import { INVOICE_OPEN, INVOICE_PAID, isBillingType, planBillingType, type BillingType } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { date, money } from '@/lib/format';
+import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import type { PlanInvoice } from '../shared';
-import { CardPaymentPanel, type CardHolderDefaults } from './CardPayment';
+import { CardPaymentPanel, PaidBanner, ReviewBanner, type CardHolderDefaults } from './CardPayment';
 import { PaymentMethods } from './PaymentMethods';
 
 /**
@@ -18,6 +19,20 @@ export function invoicePayMethod(
   preferred?: string | null,
 ): BillingType {
   return isBillingType(invoice.billingType) ? invoice.billingType : planBillingType(preferred);
+}
+
+/** Situação que a fatura alcançou com a janela de pagamento aberta; nula enquanto ainda dá para pagar. */
+function settledBody(invoice: PlanInvoice, method?: BillingType) {
+  if ((INVOICE_PAID as readonly string[]).includes(invoice.status))
+    return <PaidBanner invoice={invoice} card={method === 'CREDIT_CARD'} />;
+  if (invoice.status === 'AWAITING_RISK_ANALYSIS') return <ReviewBanner />;
+  if (!(INVOICE_OPEN as readonly string[]).includes(invoice.status))
+    return (
+      <Banner tone="info" title="Fatura atualizada">
+        Esta fatura não está mais em aberto. Confira a situação dela em Faturas e pagamentos.
+      </Banner>
+    );
+  return null;
 }
 
 /** A mesma hierarquia de ações no histórico, resumo da assinatura e confirmação do checkout. */
@@ -125,9 +140,12 @@ export function PixModal({
   invoiceId,
   onClose,
   scope = 'tenant',
+  invoice,
 }: {
   invoiceId: string;
   onClose: () => void;
+  /** Fatura relida enquanto a janela está aberta: paga, a confirmação toma o lugar do código. */
+  invoice?: PlanInvoice;
   scope?: 'tenant' | 'platform';
 }) {
   return (
@@ -142,7 +160,7 @@ export function PixModal({
         </Button>
       }
     >
-      <PixPanel invoiceId={invoiceId} scope={scope} />
+      {(invoice && settledBody(invoice)) ?? <PixPanel invoiceId={invoiceId} scope={scope} />}
     </Modal>
   );
 }
@@ -224,14 +242,16 @@ export function PixPanel({
         <p className="text-xs text-muted-foreground">Válido até {date(q.data.expirationDate)}</p>
       )}
       <p className="text-center text-xs leading-5 text-muted-foreground">
-        A confirmação aparece aqui automaticamente.
+        {scope === 'platform'
+          ? 'A situação da fatura muda quando o provedor confirmar o pagamento.'
+          : 'A confirmação aparece aqui automaticamente.'}
       </p>
     </div>
   );
 }
 
-/** Linha digitável e PDF do boleto, sem sair da plataforma. */
-export function BoletoPanel({ invoice }: { invoice: PlanInvoice }) {
+/** Linha digitável e PDF do boleto, sem sair da plataforma. `activates`: é a contratação, e o pagamento ativa o plano. */
+export function BoletoPanel({ invoice, activates = false }: { invoice: PlanInvoice; activates?: boolean }) {
   const q = useQuery({
     queryKey: ['subscription', 'boleto', invoice.id],
     queryFn: ({ signal }) =>
@@ -282,7 +302,7 @@ export function BoletoPanel({ invoice }: { invoice: PlanInvoice }) {
       )}
       <p className="text-center text-xs leading-5 text-muted-foreground">
         Vencimento em {date(q.data?.dueDate ?? invoice.dueDate)}. A compensação do boleto pode levar até 3
-        dias úteis; o plano é ativado automaticamente em seguida.
+        dias úteis; {activates ? 'o plano é ativado' : 'a fatura é baixada'} automaticamente em seguida.
       </p>
     </div>
   );
@@ -327,7 +347,7 @@ export function InvoicePaymentPanel({
   return (
     <div className="space-y-5">
       {method === 'PIX' && <PixPanel invoiceId={invoice.id} />}
-      {method === 'BOLETO' && <BoletoPanel invoice={invoice} />}
+      {method === 'BOLETO' && <BoletoPanel invoice={invoice} activates />}
       {method === 'CREDIT_CARD' && cardInApp && (
         <CardPaymentPanel invoice={invoice} holder={holder} email={email} />
       )}
@@ -389,36 +409,45 @@ export function InvoicePayModal({
   const [method, setMethod] = useState<BillingType | undefined>(
     methods.includes(preferredMethod) ? preferredMethod : methods[0],
   );
+  // Com o cartão em andamento, trocar de forma ou fechar perderia a recusa e ofereceria pagar a mesma fatura de novo. A
+  // fatura baixada antes da resposta também espera por ela: é o formulário do cartão que destrava a janela.
+  const [busy, setBusy] = useState(false);
+  const editor = useEditorGuard('', busy);
+  const close = () => editor.close(onClose);
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={() => void close()}
       title="Pagar fatura"
       description={`${money(invoice.value)} · vencimento em ${date(invoice.dueDate)}`}
       size="medium"
       footer={
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" disabled={busy} onClick={() => void close()}>
           Fechar
         </Button>
       }
     >
-      <div className="space-y-5">
-        {methods.length > 1 && method && (
-          <PaymentMethods value={method} onChange={setMethod} options={methods} />
-        )}
-        {method === 'CREDIT_CARD' && <CardPaymentPanel invoice={invoice} holder={holder} email={email} />}
-        {method === 'PIX' && <PixPanel invoiceId={invoice.id} />}
-        {method === 'BOLETO' && <BoletoPanel invoice={invoice} />}
-        {!method && invoice.invoiceUrl && (
-          <Button
-            block
-            icon={<Icon name="external-link" />}
-            onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}
-          >
-            Abrir fatura
-          </Button>
-        )}
-      </div>
+      {(!busy && settledBody(invoice, method)) || (
+        <div className="space-y-5">
+          {methods.length > 1 && method && (
+            <PaymentMethods value={method} onChange={setMethod} options={methods} disabled={busy} />
+          )}
+          {method === 'CREDIT_CARD' && (
+            <CardPaymentPanel invoice={invoice} holder={holder} email={email} onBusy={setBusy} />
+          )}
+          {method === 'PIX' && <PixPanel invoiceId={invoice.id} />}
+          {method === 'BOLETO' && <BoletoPanel invoice={invoice} />}
+          {!method && invoice.invoiceUrl && (
+            <Button
+              block
+              icon={<Icon name="external-link" />}
+              onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}
+            >
+              Abrir fatura
+            </Button>
+          )}
+        </div>
+      )}
     </Modal>
   );
 }

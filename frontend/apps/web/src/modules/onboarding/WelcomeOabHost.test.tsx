@@ -122,6 +122,35 @@ it('conta os processos monitorados e avisa quando as vagas do plano acabam', asy
     ),
   ).toBeTruthy();
 });
+it('diz que a busca terminou em parte, com o motivo, mesmo com o andamento já ocultado', async () => {
+  auth.pending = false;
+  const search = { id: 'search', status: 'LINKED', pending: false, found: 2, imported: 2, failed: 0 };
+  vi.mocked(api.get).mockResolvedValue({ search: { ...search, status: 'RUNNING', pending: true } });
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Ocultar' }));
+  await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+  cleanup();
+
+  const errorMessage = 'Uma das fontes não terminou a consulta, e a lista pode estar incompleta.';
+  vi.mocked(api.get).mockResolvedValue({ search: { ...search, errorCode: 'SEARCH_PARTIAL', errorMessage } });
+  open();
+  await screen.findByText('Busca pela OAB concluída em parte');
+  expect(screen.getByText(errorMessage)).toBeTruthy();
+  cleanup();
+
+  // Lida por inteiro, com processos fora da lista: concluída, com o aviso.
+  vi.mocked(api.get).mockResolvedValue({
+    search: {
+      ...search,
+      id: 'other',
+      errorCode: 'SEARCH_WITHOUT_PARTIES',
+      errorMessage: '1 processo ficou fora da lista.',
+    },
+  });
+  open();
+  await screen.findByText('Busca pela OAB concluída');
+  expect(screen.getByText('1 processo ficou fora da lista.')).toBeTruthy();
+});
 it('não abre o modal depois que a etapa já foi concluída', async () => {
   auth.pending = false;
   open();

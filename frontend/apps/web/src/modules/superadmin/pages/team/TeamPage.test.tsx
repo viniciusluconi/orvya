@@ -279,3 +279,11 @@ describe('Equipe Superadmin', () => {
     expect(within(dialog).getByText('Última sincronização falhou: O Libredesk não respondeu.')).toBeTruthy();
   });
 });
+
+it('com o Libredesk recusando o Orvya, a Equipe avisa que os acessos e as senhas não estão chegando lá', async () => {
+  renderPage(admins(), { ...LIBREDESK, roles: [], error: 'O Libredesk recusou a chave de API.' });
+  expect(
+    await screen.findByText(/Os acessos e as senhas da equipe não estão chegando ao Libredesk\./),
+  ).toBeTruthy();
+  expect(screen.getByText(/O Libredesk recusou a chave de API\./)).toBeTruthy();
+});
