@@ -20,3 +20,17 @@ test('em 320 px, a barra do cabeçalho cabe na tela', () => {
   assert.equal(estilo(acoes, 'gap', { largura: 375 }), '14px');
   assert.equal(estilo(acoes, 'gap', { largura: 320 }), '6px', 'com 14px, o menu passa 1 px da tela');
 });
+
+const TABELA = '<details class="plan-compare" open><div class="plan-table"><table><thead><tr><th>Recurso</th></tr></thead></table></div></details>';
+
+test('a comparação dos planos rola dentro dela enquanto não cabe na tela', () => {
+  const doc = pagina(TABELA);
+  doc.body.className = 'hs-site';
+  const [caixa, titulo] = [doc.querySelector('.plan-table'), doc.querySelector('th')];
+  for (const largura of [320, 768, 900, 1024, 1091, 1199]) {
+    assert.equal(estilo(caixa, ['overflow-x', 'overflow'], { largura }), 'auto', `${largura} px`);
+    assert.equal(estilo(titulo, 'position', { largura }), 'static', `${largura} px`);
+  }
+  assert.equal(estilo(caixa, ['overflow-x', 'overflow'], { largura: 1280 }), 'visible', 'com a tabela inteira na tela, o título das colunas acompanha a página');
+  assert.equal(estilo(titulo, 'position', { largura: 1280 }), 'sticky');
+});
