@@ -459,7 +459,12 @@ class BillingEventsService
         if (Js::truthy($sub->asaasSubscriptionId) && $sub->asaasSubscriptionId !== ($rs['id'] ?? null)) {
             return 'IGNORED';
         }
+        // Enquanto a emissão nova não responde, o que está gravado é a recorrência antiga: o aviso dela não encerra a espera.
         $event = $evt->eventType;
+        $alive = in_array($event, ['SUBSCRIPTION_CREATED', 'SUBSCRIPTION_UPDATED'], true) && ($rs['status'] ?? null) === 'ACTIVE';
+        if (SubscriptionGateway::issuing($sub) && (Js::truthy($sub->asaasSubscriptionId) || ! $alive)) {
+            return 'IGNORED';
+        }
         if ($event === 'SUBSCRIPTION_CREATED' || $event === 'SUBSCRIPTION_UPDATED') {
             $sub->update(['asaasStatus' => $rs['status'] ?? $sub->asaasStatus, 'lastSyncedAt' => Carbon::now()]);
 

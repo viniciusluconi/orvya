@@ -189,4 +189,31 @@ class AssinaturaEmissaoIncertaTest extends TestCase
         $t['sa']['client']->post("/superadmin/subscriptions/$id/reactivate", [])->assertSuccessful();
         $this->assertSame('ACTIVE', $this->sub($t)->status);
     }
+
+    /** O aviso atrasado da exclusão da recorrência antiga não apaga a espera da emissão que ainda está sem resposta. */
+    public function test_exclusao_da_recorrencia_antiga_nao_libera_uma_segunda_emissao(): void
+    {
+        $t = $this->ativo();
+        $antiga = $this->remota($t);
+        $id = $this->sub($t)->id;
+        $sa = $t['sa']['client'];
+        $sa->post("/superadmin/subscriptions/$id/cancel", ['when' => 'NOW', 'reason' => 'x'])->assertSuccessful();
+        ProvedorRoteiro::$chamadas = [];
+        ProvedorRoteiro::$antes['createSubscription'][] = self::semRede();
+        $sa->post("/superadmin/subscriptions/$id/reactivate", [])->assertStatus(502);
+        $this->assertSame([$antiga['id'], 'VERIFYING'], [$this->sub($t)->asaasSubscriptionId, $this->sub($t)->asaasStatus]);
+
+        $avisar = static fn (string $evento, string $status = 'INACTIVE') => app(WebhooksService::class)->ingest(['scope' => 'PLATFORM', 'payload' => ['id' => 'evt_'.self::uid(), 'event' => $evento, 'subscription' => ['status' => $status] + $antiga]], ['inline' => 'await']);
+        foreach (['SUBSCRIPTION_UPDATED', 'SUBSCRIPTION_INACTIVATED', 'SUBSCRIPTION_DELETED'] as $evento) {
+            $avisar($evento);
+            $this->assertSame('VERIFYING', $this->sub($t)->asaasStatus, $evento);
+        }
+        $this->assertSame('ISSUANCE_VERIFYING', $sa->post("/superadmin/subscriptions/$id/reactivate", [])->assertStatus(409)->json('error.code'));
+        $this->assertSame(1, count(array_keys(ProvedorRoteiro::$chamadas, 'createSubscription', true)));
+
+        // Sem a antiga gravada, a referência é a única pista, e o aviso continua sendo o da antiga.
+        $this->sub($t)->update(['asaasSubscriptionId' => null]);
+        $avisar('SUBSCRIPTION_DELETED', 'ACTIVE');
+        $this->assertSame('VERIFYING', $this->sub($t)->asaasStatus);
+    }
 }
