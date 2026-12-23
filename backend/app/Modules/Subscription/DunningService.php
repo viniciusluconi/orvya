@@ -91,6 +91,12 @@ class DunningService
         return $stage;
     }
 
+    /** Etapa em que a assinatura está. Reativada por versão anterior, ela guardava a etapa da suspensão com o acesso já devolvido. */
+    private static function stage(Subscription $s): int
+    {
+        return in_array($s->status, ['SUSPENDED', 'CANCELED'], true) || $s->tenant->status === 'SUSPENDED' ? $s->dunningStage : min($s->dunningStage, 3);
+    }
+
     /** Próxima medida que a régua vai tomar, ou por que ela não vai tomar nenhuma. @param array<string, mixed> $p */
     private function nextAction(Subscription $s, int $days, array $p): string
     {
@@ -109,7 +115,7 @@ class DunningService
         if ($idle !== null) {
             return $idle;
         }
-        if (! $suspended && $s->dunningStage < 4) {
+        if (! $suspended && self::stage($s) < 4) {
             return self::inDays('Suspensão', $p['suspendAfterDays'] - $days);
         }
 
@@ -193,7 +199,7 @@ class DunningService
         $days = B::daysBetween($oldest->dueDate, B::dateOf($today));
         $target = $this->stageFor($days, $p);
 
-        return $target > $s->dunningStage ? ['s' => $s, 'oldest' => $oldest, 'days' => $days, 'target' => $target] : null;
+        return $target > self::stage($s) ? ['s' => $s, 'oldest' => $oldest, 'days' => $days, 'target' => $target] : null;
     }
 
     /** Executa o próximo estágio pendente; devolve false quando não há mais o que fazer. @param array<string, mixed> $p @param array<string, int> $result */
@@ -207,7 +213,7 @@ class DunningService
             }
             ['s' => $s, 'oldest' => $oldest, 'days' => $days, 'target' => $target] = $found;
             // Vai direto à etapa do dia: depois de uma pausa, os avisos que ficaram para trás não saem todos juntos.
-            $stage = $s->dunningStage < 4 ? min($target, 4) : $s->dunningStage + 1;
+            $stage = self::stage($s) < 4 ? min($target, 4) : $s->dunningStage + 1;
             if ($stage === 5) {
                 return ['days' => $days];
             }
@@ -299,6 +305,7 @@ class DunningService
             $o = $overdue[$s->id];
             $minDue = Carbon::parse((string) $o->getAttributes()['min_due'], 'UTC')->utc();
             $days = B::daysBetween($minDue, $today);
+            $stage = self::stage($s);
             $paused = $s->tenant->dunningPausedUntil;
             $rows[] = [
                 'tenant' => ['id' => $s->tenant->id, 'name' => $s->tenant->name, 'status' => $s->tenant->status],
@@ -307,8 +314,8 @@ class DunningService
                 'overdueValue' => B::money2($o->getAttributes()['sum_value']),
                 'oldestDueDate' => $minDue,
                 'daysOverdue' => $days,
-                'stage' => $s->dunningStage,
-                'stageLabel' => self::STAGE_LABEL[$s->dunningStage] ?? (string) $s->dunningStage,
+                'stage' => $stage,
+                'stageLabel' => self::STAGE_LABEL[$stage] ?? (string) $stage,
                 'nextAction' => $this->nextAction($s, $days, $p),
                 'pausedUntil' => $paused && $paused->isFuture() ? $paused : null,
                 'lastContactAt' => null,

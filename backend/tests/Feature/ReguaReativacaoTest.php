@@ -58,6 +58,37 @@ class ReguaReativacaoTest extends TestCase
         $this->assertSame(['dunning-suspended', 'dunning-suspended'], $this->emails($t, 'dunning%'));
     }
 
+    public function test_reativado_por_versao_anterior_volta_a_regua_no_prazo(): void
+    {
+        $regua = app(DunningService::class);
+        $regua->savePolicy(self::POLITICA);
+        // Como a versão anterior deixava: escritório e assinatura ativos, com a etapa da suspensão e a fatura vencida.
+        $reativado = function (int $dias): array {
+            $t = $this->ativo();
+            $this->vencer($this->renovacao($t)->id, $dias);
+            $this->sub($t)->update(['status' => 'ACTIVE', 'dunningStage' => 4]);
+            $this->tenantRow($t)->update(['status' => 'ACTIVE']);
+
+            return $t;
+        };
+        $linha = fn (array $t) => collect($regua->list(['pageSize' => '100'])['data'])->firstWhere('tenant.id', $t['tenant']->id);
+        $t = $reativado(20);
+        $recente = $reativado(12);
+        $pausado = $reativado(20);
+        $this->tenantRow($pausado)->update(['dunningPausedUntil' => Carbon::now()->addDays(3)]);
+        $this->assertSame(['Aviso de suspensão', 'Suspensão na próxima verificação'], [$linha($t)['stageLabel'], $linha($t)['nextAction']]);
+        $this->assertSame('Suspensão em 3 dias', $linha($recente)['nextAction']);
+
+        $regua->run();
+        $this->assertSame(['SUSPENDED', 'SUSPENDED', 4], $this->situacao($t));
+        $this->assertSame(['dunning-suspended'], $this->emails($t, 'dunning%'));
+        $this->assertSame(['Suspenso', 'Cancelamento em 40 dias'], [$linha($t)['stageLabel'], $linha($t)['nextAction']]);
+        $this->assertSame(['ACTIVE', 'ACTIVE'], array_slice($this->situacao($recente), 0, 2));
+        $this->assertSame(['ACTIVE', 'ACTIVE'], array_slice($this->situacao($pausado), 0, 2));
+        $regua->run();
+        $this->assertSame(['dunning-suspended'], $this->emails($t, 'dunning%'));
+    }
+
     public function test_reativar_quem_ja_nao_deve_nada_encerra_o_atraso(): void
     {
         app(DunningService::class)->savePolicy(self::POLITICA);
