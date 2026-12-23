@@ -14,13 +14,14 @@ afterEach(() => {
   access.admin = true;
 });
 
-function openSettings() {
+function openSettings(extra: { taxes?: { name: string; pct: number; minRetention: number }[] } = {}) {
   const billing = {
     nextInvoiceNumber: 8,
     taxes: [],
     simplesNacional: true,
     serviceType: 'Serviço antigo',
     notes: 'Observações antigas',
+    ...extra,
   };
   vi.spyOn(api, 'get').mockImplementation(
     async (path) => (path === '/office/billing-settings' ? billing : []) as never,
@@ -68,4 +69,33 @@ it('o acesso direto sem permissão administrativa não consulta o faturamento', 
   expect(within(menu).queryByRole('menuitem', { name: /Faturamento/ })).toBeNull();
   expect(screen.queryByText('Próxima fatura')).toBeNull();
   expect(api.get).not.toHaveBeenCalledWith('/office/billing-settings', undefined, expect.anything());
+});
+
+const iss = { name: 'ISS', pct: 1.5, minRetention: 10 };
+async function editBilling(taxes = [iss]) {
+  openSettings({ taxes });
+  await screen.findByText('Próxima fatura');
+  fireEvent.click(screen.getByRole('button', { name: 'Editar dados do faturamento' }));
+  return within(screen.getByRole('dialog'));
+}
+
+it('a retenção é descrita sobre os honorários, que são a base do cálculo', async () => {
+  openSettings({ taxes: [iss] });
+  expect(await screen.findByText(/^1,5% dos honorários, mínimo de R\$\s10,00$/)).toBeTruthy();
+});
+
+it('o percentual aparece e é digitado com vírgula', async () => {
+  const save = vi.spyOn(api, 'put').mockResolvedValue({});
+  const dialog = await editBilling();
+  const pct = dialog.getByLabelText<HTMLInputElement>('Percentual');
+  expect(pct.value).toBe('1,5');
+  fireEvent.change(pct, { target: { value: '2,75' } });
+  expect(pct.value).toBe('2,75');
+  fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith(
+      '/office/billing-settings',
+      expect.objectContaining({ taxes: [{ name: 'ISS', pct: 2.75, minRetention: 10 }] }),
+    ),
+  );
 });
